@@ -19,7 +19,7 @@
   };
   const MIGHT_USE = /\b(virtual-)?keyboard\b/i;
 
-  // ponytail: page script can't tell whether a keyboard is connected. A device with no touch input is a desktop or
+  // TODO: arronei: page script can't tell whether a keyboard is connected. A device with no touch input is a desktop or
   // laptop, for which the spec says physical. Anything else is unknown, so (keyboard) queries don't match there.
   const keyboard = () => (navigator.maxTouchPoints === 0 ? 'physical' : undefined);
 
@@ -30,7 +30,7 @@
   let tallest = 0;
   let width = 0;
 
-  // ponytail: a heuristic. On-screen keyboards shrink the visual viewport by far more than 150px while a text field
+  // TODO: arronei: a heuristic. On-screen keyboards shrink the visual viewport by far more than 150px while a text field
   // has focus; multiplying by the scale ignores pinch zoom. Resizing a desktop window while typing can fool it. The
   // VirtualKeyboard API reports the keyboard directly, but only for pages that let it overlay their content.
   function virtualKeyboard() {

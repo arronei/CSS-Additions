@@ -22,7 +22,7 @@
   };
   const MIGHT_USE = /\b(hour-cycle|measurement-system|temperature-unit|first-day-of-week)\b/i;
 
-  // ponytail: copied from CLDR 48 supplemental measurementData, including its temperature category. Every other region
+  // Copied from CLDR 48 supplemental measurementData, including its temperature category. Every other region
   // is metric and Celsius. Update by hand if CLDR changes these lists.
   const US_SYSTEM = ['US', 'LR'];
   const UK_SYSTEM = ['GB', 'MM'];

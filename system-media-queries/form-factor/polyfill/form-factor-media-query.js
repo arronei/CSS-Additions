@@ -20,7 +20,7 @@
   const coarseFor = (ua, mobile) =>
     (mobile ?? /Mobile|Android|iPhone|iPad|Watch/i.test(ua)) ? 'mobile' : 'desktop';
 
-  // ponytail: heuristics for devices the browser doesn't classify for us. The client hint is the real source; these
+  // TODO: arronei: heuristics for devices the browser doesn't classify for us. The client hint is the real source; these
   // tokens only cover the cases where guessing beats reporting a plain desktop, and `tv` isn't in the hint at all.
   function guessFor(ua) {
     const guesses = [];
@@ -33,7 +33,7 @@
 
   function fallback(ua = navigator.userAgent, mobile = navigator.userAgentData?.mobile) {
     const factors = new Set([coarseFor(ua, mobile), ...guessFor(ua)]);
-    // ponytail: (update: slow) is the closest capability the platform already exposes for e-ink.
+    // TODO: arronei: (update: slow) is the closest capability the platform already exposes for e-ink.
     if (matchMedia('(update: slow)').matches) factors.add('eink');
     return [...factors];
   }

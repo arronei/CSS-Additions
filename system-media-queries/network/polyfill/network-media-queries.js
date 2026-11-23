@@ -19,7 +19,7 @@
   };
   const MIGHT_USE = /\b(network|connection)\b/i;
 
-  // ponytail: navigator.connection.type is the only signal browsers expose, and only Chromium has it. The spec's
+  // TODO: arronei: navigator.connection.type is the only signal browsers expose, and only Chromium has it. The spec's
   // "metered" comes from the operating system, which page script can't read, so cellular stands in for it.
   const actual = () => ({
     network: navigator.onLine ? 'online' : 'offline',

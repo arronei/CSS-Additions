@@ -23,7 +23,7 @@
   const BETWEEN = ['waxing-crescent', 'waxing-gibbous', 'waning-gibbous', 'waning-crescent'];
   const SEASONS = ['winter', 'spring', 'summer', 'autumn'];
 
-  // ponytail: generated once from tzdb 2026d (zone.tab, zone1970.tab, backward), latitude < 0. Regenerate if zones
+  // TODO: arronei: generated once from tzdb 2026d (zone.tab, zone1970.tab, backward), latitude < 0. Regenerate if zones
   // are added. Legacy links that the database points at a southern zone but that are northern were removed by hand.
   const SOUTH = new Set(`
     Africa/Blantyre Africa/Brazzaville Africa/Bujumbura Africa/Dar_es_Salaam Africa/Gaborone Africa/Harare
@@ -243,7 +243,7 @@
   // Astronomy, from Meeus, Astronomical Algorithms, 2nd edition.
 
   const RAD = Math.PI / 180;
-  // ponytail: a fixed Delta T (TT - UT) for the 2020s. It drifts by about a second a year, well inside the spec's
+  // TODO: arronei: a fixed Delta T (TT - UT) for the 2020s. It drifts by about a second a year, well inside the spec's
   // one-minute tolerance for decades. Use a Delta T table if the polyfill needs to be right for other centuries.
   const DELTA_T_MS = 69000;
   const fromJDE = (jde) => Temporal.Instant.fromEpochMilliseconds(Math.round((jde - 2440587.5) * 864e5) - DELTA_T_MS);
@@ -370,7 +370,7 @@
     for (const sheet of document.styleSheets) visit(sheet, now);
   }
 
-  // ponytail: walks every rule on every tick. Cache the date rules and watch for new style sheets if a page with
+  // TODO: arronei: walks every rule on every tick. Cache the date rules and watch for new style sheets if a page with
   // thousands of rules shows the cost.
   function visit(parent, now) {
     let rules;
