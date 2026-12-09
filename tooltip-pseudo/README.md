@@ -1,0 +1,70 @@
+# The `::tooltip` pseudo-element
+
+## Disclaimer
+
+This proposal is an early draft. It follows the CSS Working Group's July 2023 resolution to standardize a
+`::tooltip` pseudo-element ([csswg-drafts #8930](https://github.com/w3c/csswg-drafts/issues/8930)) and defines the
+open details that resolution left, including the property list from
+[#9447](https://github.com/w3c/csswg-drafts/issues/9447). In November 2026 its original author opened
+[#14763](https://github.com/w3c/csswg-drafts/issues/14763), which asks whether `::tooltip` should be built on interest
+invokers instead. That question is open, and the spec lists it as its first open issue.
+
+---
+
+The tooltip a browser shows for a `title` attribute can't be styled: not its font, its colors, its border, or how long
+it takes to appear. Most sites replace it with a script. This proposal lets a page style the native one.
+
+```css
+::tooltip {
+  font-family: system-ui;
+  color: white;
+  background: #1d1d1f;
+  border-radius: .4em;
+  padding: .35em .7em;
+
+  /* Fade in over .3s, after a short delay. */
+  transition: opacity .3s 1s, visibility 0s 1s;
+  @starting-style { opacity: 0; }
+}
+```
+
+```html
+<button title="Save the document">💾</button>
+```
+
+- **The user agent keeps the tooltip's behavior.** It decides when the tooltip shows, where it goes, and what it
+  says (always the `title`). The page styles it. It can't change the text, the trigger, or the position.
+- **A short list of properties.** Fonts, text, colors, border, padding, shadows, `opacity`, transitions, transforms,
+  and custom properties, plus an at-risk extended set (`clip-path`, filters, `outline`, `color-scheme`, and a few more).
+  Everything else is ignored, and the spec says why for each likely request.
+- **The pseudo-element exists only while a tooltip is displayed.** It costs nothing on elements that never get one, and
+  a selector doesn't need `:hover`.
+- **Colors that follow the page.** Two new system colors, `TooltipText` and `TooltipBackground`, resolve with the
+  element's `color-scheme`, so a dark operating system no longer puts a dark tooltip on a light page.
+- **Safe by construction.** Clipped to the window (and to an iframe's own viewport), no pointer or timing information
+  exposed, no events, and the tooltip stays dismissible, hoverable, and persistent so the page can't take away what
+  WCAG 1.4.13 requires.
+- **Not included:** custom content, author-chosen triggers, author positioning, interactive tooltips (use
+  `popover="hint"`), and tooltips for form validation or range inputs.
+
+| Folder | Contents |
+| --- | --- |
+| [spec/](spec/) | The specification. [index.bs](spec/index.bs) is the Bikeshed source, and [index.html](spec/index.html) is the rendered spec. |
+
+A companion proposal, [Tooltip templates](../tooltip-template/), adds a `tooltip-template` property that gives the tooltip an
+arrow, an icon, or a header.
+
+To rebuild the spec after editing `index.bs`, run this from this folder:
+
+```sh
+pip install bikeshed
+bikeshed spec spec/index.bs spec/index.html
+```
+
+## License
+
+This document and all associated files in the github project are licensed under [CC0](https://creativecommons.org/publicdomain/zero/1.0/) ![](https://licensebuttons.net/p/zero/1.0/80x15.png).
+This means you can reuse, remix, or otherwise appropriate this project for your own use **without restriction**.
+(The actual legal meaning can be found at the above link.)
+Don't ask me for permission to use any part of this project, **just use it**.
+I would appreciate attribution, but that is not required by the license.

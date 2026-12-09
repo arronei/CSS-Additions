@@ -1,0 +1,66 @@
+# Tooltip templates
+
+## Disclaimer
+
+This proposal is an early draft, and it isn't in any Working Group issue. It builds on the
+[`::tooltip` pseudo-element](../tooltip-pseudo/), and depends on how that proposal turns out. In particular,
+[csswg-drafts #14763](https://github.com/w3c/csswg-drafts/issues/14763) asks whether `::tooltip` should be built on
+interest invokers, which would change the model this proposal assumes. The spec lists that as an open issue.
+
+---
+
+`::tooltip` styles the box that holds a tooltip's text. It can't build anything *around* the text: an arrow, an icon,
+a header, a keyboard shortcut. This proposal adds a `tooltip-template` property whose value is the id of a `<template>`. The
+browser copies the template into the tooltip and puts the tooltip's text in the template's `<slot>`.
+
+```html
+<template id="bubble">
+  <style>
+    .bubble { position: relative; background: #1d1d1f; color: white;
+              padding: .35em .7em; border-radius: .4em; }
+    .bubble::after { content: ""; position: absolute; inset-block-end: -.3em; inset-inline-start: 1em;
+                     inline-size: .6em; block-size: .6em; background: inherit; rotate: 45deg; }
+  </style>
+  <div class="bubble"><slot></slot></div>
+</template>
+
+<style>
+  ::tooltip { tooltip-template: #bubble; background: none; box-shadow: none; padding: 0; }
+</style>
+
+<button title="Save the document">💾</button>
+```
+
+- **The text is still the `title`.** A template can't change what a tooltip says, and it adds nothing to the
+  accessibility tree. Whatever it shows that isn't in the `title` is invisible to a screen reader, and the spec tells
+  authors so.
+- **Host and slot.** The template goes *inside* the `::tooltip` box, which stays the one box the browser positions,
+  clips to the window, delays, and fades. The spec compares the other design, a template that wraps the pseudo-element,
+  and says why it wasn't chosen. This is the main open question.
+- **The template styles itself.** A `<style>` inside it applies only to its own copy, like a shadow tree. The page's
+  style sheets don't reach in, but inherited properties and custom properties flow through from the element, so one
+  template can show a different shortcut or color for each element (see the examples in the spec).
+- **Inert.** Nothing in a template can be focused, clicked, or scripted, and elements that run code or embed other
+  pages aren't rendered. A tooltip with a link or a button is a `popover="hint"`; the spec has a comparison.
+- **Safe fallbacks.** A missing id, or one that isn't a `<template>`, gives the ordinary tooltip.
+- **Not included:** slots filled from the element's attributes (listed as a possible next step), and any
+  interactivity.
+
+| Folder | Contents |
+| --- | --- |
+| [spec/](spec/) | The specification. [index.bs](spec/index.bs) is the Bikeshed source, and [index.html](spec/index.html) is the rendered spec. |
+
+To rebuild the spec after editing `index.bs`, run this from this folder:
+
+```sh
+pip install bikeshed
+bikeshed spec spec/index.bs spec/index.html
+```
+
+## License
+
+This document and all associated files in the github project are licensed under [CC0](https://creativecommons.org/publicdomain/zero/1.0/) ![](https://licensebuttons.net/p/zero/1.0/80x15.png).
+This means you can reuse, remix, or otherwise appropriate this project for your own use **without restriction**.
+(The actual legal meaning can be found at the above link.)
+Don't ask me for permission to use any part of this project, **just use it**.
+I would appreciate attribution, but that is not required by the license.

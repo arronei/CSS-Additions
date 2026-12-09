@@ -1,0 +1,687 @@
+<pre class=metadata>
+Title: CSS Tooltip Templates
+Shortname: css-tooltip-template
+Level: none
+Status: LD
+ED: https://arronei.github.io/CSS-Additions/tooltip-template/spec/
+Repository: arronei/CSS-Additions
+Editor: Arron Eicholz
+Abstract: This specification adds a ''tooltip-template'' property for the ''::tooltip'' pseudo-element. Its value is the id of
+    a `template` element. When a tooltip is displayed, the user agent makes a copy of the template's content and
+    puts it inside the tooltip box, with the tooltip's text in the template's `slot`. The template can carry its own
+    style sheet, so an author can give a tooltip an arrow, an icon, or a header, and style them, with no script and
+    without changing the `title`. The template is presentation only: it is inert, it adds no information for
+    assistive technology, and the tooltip keeps the rules that the ''::tooltip'' pseudo-element gives it.
+Markup Shorthands: markdown yes, css yes
+Complain About: accidental-2119 no, missing-example-ids yes
+Assume Explicit For: yes
+</pre>
+
+<pre class=link-defaults>
+spec:css-transitions-1; type:property; text:transition
+spec:css-content-3; type:property; text:content
+spec:css-display-3; type:property; text:display
+spec:css-display-3; type:value; for:display; text:contents
+spec:css-position-3; type:property; text:position
+spec:css-backgrounds-3; type:property; text:background
+spec:css-backgrounds-3; type:property; text:border
+spec:css-box-4; type:property; text:padding
+spec:css-color-4; type:property; text:color
+spec:css-variables-1; type:dfn; text:custom property
+spec:css-pseudo-4; type:selector; text:::before
+spec:css-pseudo-4; type:selector; text:::after
+spec:css-shadow-1; type:selector; text::host
+spec:css-shadow-1; type:selector; text:::slotted()
+spec:css-shadow-1; type:dfn; for:CSS; text:tree-scoped reference
+spec:css-cascade-5; type:dfn; text:cascade
+spec:html; type:element; text:template
+spec:html; type:element; text:slot
+spec:html; type:element; text:style
+spec:html; type:dfn; text:template contents
+</pre>
+
+<pre class=anchors>
+urlPrefix: https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/; spec: css-tooltip
+    type: dfn
+        text: tooltip; url: #tooltip
+        text: originating element; url: #originating-element
+        text: tooltip text; url: #tooltip-text
+        text: tooltip box; url: #tooltip-box
+        text: tooltip area; url: #tooltip-area
+        text: tooltip properties; url: #tooltip-properties
+    type: selector
+        text: ::tooltip; url: #selectordef-tooltip
+</pre>
+
+<pre class=biblio>
+{
+    "CSS-TOOLTIP": {
+        "title": "CSS Tooltip Pseudo-element",
+        "href": "https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/",
+        "publisher": "Arron Eicholz"
+    },
+    "CSSWG-14763": {
+        "title": "[css-ui] Define ::tooltip in terms of interest invokers?",
+        "href": "https://github.com/w3c/csswg-drafts/issues/14763",
+        "publisher": "W3C CSS Working Group"
+    },
+    "CSSWG-8930": {
+        "title": "[css-ui] Standardize tooltip styling and expose as ::tooltip",
+        "href": "https://github.com/w3c/csswg-drafts/issues/8930",
+        "publisher": "W3C CSS Working Group"
+    }
+}
+</pre>
+
+
+<h2 id=intro>Introduction</h2>
+
+*This section is non-normative.*
+
+The ''::tooltip'' pseudo-element [[CSS-TOOLTIP]] lets a page style the box that holds a tooltip's text: its font, colors,
+border, padding, shadow, and fade. It doesn't let a page build anything *around* the text, and the tooltips that
+authors write by hand nearly always do:
+
+* an arrow that points at the element;
+* an icon beside the text, or a colored bar down one side;
+* a heading above the text, or a keyboard shortcut after it;
+* a box inside a box, for a border that isn't a rectangle.
+
+A single ''::tooltip'' box can't draw most of these. It can't have an arrow, because there is no element to carry
+one. The original proposal [[CSSWG-8930]] suggests sub-pseudo-elements so that a tooltip can have a pointer, and that
+would handle the arrow, but not the icon, the header, or the shortcut.
+
+This specification adds a property, ''tooltip-template'', whose value is the id of a `template` element. The `template` holds
+the structure and the style, and the user agent fills in the text.
+
+<div class=example id=example-intro>
+    <pre highlight=html>
+    &lt;template id=bubble>
+      &lt;style>
+        .bubble {
+          position: relative;
+          background: #1d1d1f;
+          color: white;
+          padding: .35em .7em;
+          border-radius: .4em;
+        }
+        /* The arrow. */
+        .bubble::after {
+          content: "";
+          position: absolute;
+          inset-block-end: -.3em;
+          inset-inline-start: 1em;
+          inline-size: .6em;
+          block-size: .6em;
+          background: inherit;
+          rotate: 45deg;
+        }
+      &lt;/style>
+      &lt;div class=bubble>&lt;slot>&lt;/slot>&lt;/div>
+    &lt;/template>
+
+    &lt;style>
+      ::tooltip {
+        tooltip-template: #bubble;
+        /* The template draws the box, so the default one is removed. */
+        background: none;
+        box-shadow: none;
+        padding: 0;
+      }
+    &lt;/style>
+
+    &lt;button title="Save the document">💾&lt;/button>
+    </pre>
+
+    The tooltip for the button is a dark rounded box with an arrow, and its text is "Save the document".
+</div>
+
+Three things don't change, and they are the reason this is a small step from ''::tooltip'' and not a second tooltip
+system:
+
+1. **The text is still the `title`.** The template can't change what the tooltip says. The `title` is what
+    assistive technology reads, and a template adds nothing to the accessibility tree.
+2. **The user agent still owns the box.** The ''::tooltip'' box is the outer box of the tooltip: the one that is
+    positioned, clipped to the window, delayed, and faded, with the tooltip properties from [[CSS-TOOLTIP]]. The template's
+    content is inside it.
+3. **It is inert.** Nothing in a template can be focused, clicked, or scripted. A tooltip that needs a link or a button
+    is a popover [[#popover]].
+
+<div class=note>
+    This feature was proposed by the editor and isn't in a Working Group issue. The Working Group's discussion of
+    ''::tooltip'' asks whether the design can scale from plain text to richer content [[CSSWG-8930]], and
+    this is one answer.
+</div>
+
+
+<h2 id=terms>Terminology</h2>
+
+The terms [=tooltip=], [=originating element=], [=tooltip text=], [=tooltip box=], [=tooltip area=], and
+[=tooltip properties=] are defined in [[CSS-TOOLTIP]].
+
+: <dfn export>tooltip template</dfn>
+:: The `template` element that a ''::tooltip'' names with ''tooltip-template''.
+
+: <dfn export>tooltip tree</dfn>
+:: The tree of nodes that the user agent makes from a [=tooltip template=] for one display of a tooltip. It is hosted by
+    the [=tooltip box=].
+
+: <dfn export>tooltip host</dfn>
+:: The [=tooltip box=], as the host of the [=tooltip tree=]. Like a shadow host, but it is a pseudo-element.
+
+: <dfn export>tooltip slot</dfn>
+:: The first `slot` element in the [=tooltip tree=], in tree order, that has no `name` attribute or an empty one.
+
+
+<h2 id=property>The ''tooltip-template'' property</h2>
+
+<pre class=propdef>
+Name: tooltip-template
+Value: none | <<id-selector>>
+Initial: none
+Applies to: ''::tooltip'' pseudo-elements
+Inherited: no
+Percentages: n/a
+Computed value: as specified
+Canonical order: per grammar
+Animation type: discrete
+</pre>
+
+: <dfn export for=tooltip-template>none</dfn>
+:: The tooltip has no template. It is displayed as [[CSS-TOOLTIP]] describes.
+
+: <dfn export for=tooltip-template><<id-selector>></dfn>
+:: The tooltip has a template: the element with that id.
+
+The ''tooltip-template'' property is a [=tooltip properties|tooltip property=]. This specification adds it to the set.
+
+<h3 id=resolving>Finding the template</h3>
+
+When a tooltip is about to be displayed, the user agent resolves the computed value of ''tooltip-template'' on its ''::tooltip''
+as follows.
+
+1. If the value is ''tooltip-template/none'', there is no [=tooltip template=].
+2. Otherwise, find the element that has an id equal to the value, in the tree of the declaration. The value is a
+    [=CSS/tree-scoped reference=] [[CSS-SHADOW-1]], so it captures the root of the element hosting the style sheet that holds
+    the declaration, and keeps it as it is inherited: for a declaration in a document style sheet that is the
+    document, and for one in a shadow tree's style sheet it is that shadow root. Only that tree is searched, and not
+    its host's tree, as for an SVG reference such as ''filter: url(#blur)''. If more than one element has the id, use the
+    first in tree order.
+3. If there is no such element, or it isn't an HTML `template` element, there is no [=tooltip template=].
+
+When there is no tooltip template the tooltip is displayed as if ''tooltip-template'' were ''tooltip-template/none''. A page that
+names a template that has gone missing gets an ordinary tooltip, not an empty one.
+
+<div class=note>
+    Looking the id up in the scope of the style sheet, and not the scope of the element, lets a component keep its
+    template and its style in the same shadow tree, and lets a page's own style sheet use its own templates from a rule
+    that reaches into a component through `::part()`.
+</div>
+
+<div class=example id=example-fallback>
+    <pre highlight=css>
+    ::tooltip { tooltip-template: #fancy; }   /* There is no #fancy on this page. */
+    </pre>
+
+    The tooltip isn't hidden or empty. It's the default tooltip, with the page's other ''::tooltip'' rules applied.
+</div>
+
+
+<h2 id=tree>The tooltip tree</h2>
+
+<h3 id=instantiating>Making the tree</h3>
+
+When a tooltip is displayed and it has a [=tooltip template=], the user agent makes a [=tooltip tree=] before it
+generates the [=tooltip box=]:
+
+1. Let |contents| be the [=template contents=] of the [=tooltip template=].
+2. Make a deep clone of |contents|, as the DOM's *clone a node* algorithm does with the *clone children* flag set. The
+    nodes of the clone have the [=originating element=]'s node document as their node document, but they aren't
+    connected to its tree.
+3. Make the clone the [=tooltip tree=] of the [=tooltip host=]: its nodes are the children of the host in the flat
+    tree, in order, as the nodes of a shadow tree are.
+4. Remove from the tree each node that [[#inert]] says isn't rendered.
+5. If there is a [=tooltip slot=], assign the [=tooltip text=] to it, as [[#slotting]] describes.
+
+The tree is made again each time a tooltip is displayed. A change to the template while a tooltip is displayed doesn't
+change that tooltip, and the next one shows the change. A user agent can keep the parsed result of a template, and the
+parsed style sheets in it, between displays, as long as no one can tell.
+
+If the template contents are very large, a user agent can refuse to build the tree, and then displays the tooltip as if
+there were no template. A user agent can set the limit.
+
+<h3 id=slotting>The tooltip text and the slot</h3>
+
+The [=tooltip text=] is rendered as the content of the [=tooltip slot=], in the way assigned nodes are rendered in a shadow
+tree: in the place of the slot, in a box that inherits from the slot.
+
+* If the tree has no [=tooltip slot=], the text isn't rendered. The accessible description of the originating element
+    is still its `title`, so nothing is lost for assistive technology. This is deliberate, and matches a shadow tree with no slot.
+* A slot that has a `name` isn't a [=tooltip slot=] and shows its fallback content, if any, as the slot of a shadow tree
+    with no assigned nodes does.
+* If the tree has more than one slot, only the first is a [=tooltip slot=], and the rest show their fallback content.
+* The text is a run of text, not an element. It can't be selected by ''::slotted()'', and gets its style by
+    inheritance from the slot and its ancestors in the tree. An author who wants to style the text sets properties on the
+    `slot`, which has ''display: contents'' by default, or on one of its ancestors in the tree.
+
+<div class=example id=example-slot-style>
+    <pre highlight=html>
+    &lt;template id=labelled>
+      &lt;style>
+        .tip   { display: flex; gap: .5em; align-items: baseline; }
+        .icon  { color: gold; }
+        slot   { display: block; font-weight: 600; }
+      &lt;/style>
+      &lt;div class=tip>&lt;span class=icon>★&lt;/span>&lt;slot>&lt;/slot>&lt;/div>
+    &lt;/template>
+    </pre>
+
+    The slot is made a block box with ''display'', so the text in it is bold, and the star is next to it.
+</div>
+
+<h3 id=encapsulation>Style and encapsulation</h3>
+
+The [=tooltip tree=] is encapsulated in the way a closed shadow tree is.
+
+* **Its style sheets are its own.** A `style` element in the tree makes a style sheet whose rules match only elements in
+    the tree. This is how the template "already styles the elements it has". A `link` element in the tree is ignored,
+    and so is an ''@import'' rule in the tree's style sheets, so that displaying a tooltip doesn't have to fetch a style sheet.
+* **The page's style sheets don't reach in.** A selector in the document, or in the document's shadow trees,
+    doesn't match the elements of a [=tooltip tree=], and the elements have no parts to match with `::part()`.
+* **Inheritance goes in.** The top-level nodes of the tree inherit from the [=tooltip host=], which inherits from the
+    [=originating element=], as [[CSS-TOOLTIP]] says. The font, the color, and every [=custom property=] of the element
+    reach the template. See <a href="#example-data">the example</a>.
+* **Media queries and container queries** in the tree's style sheets are evaluated against the originating element's
+    document. A container query can't look out of the tree.
+* **'':host'' matches the tooltip host.** A rule in the tree's style sheets with '':host'' as its subject applies to the
+    [=tooltip box=], and is limited, as every declaration on the box is, to the [=tooltip properties=]. In the
+    [=cascade=], it behaves as the ''::host'' rule of a shadow tree does: a declaration for ''::tooltip'' in the page
+    beats a normal ''tooltip-template'' declaration of the same property in the template. The template sets defaults and the page
+    wins.
+
+The tree can't be reached by script: it isn't a shadow root, no property exposes it, and `getComputedStyle()`,
+`elementFromPoint()`, `getAnimations()`, and `querySelector()` don't see its nodes.
+
+<div class=note>
+    The elements and style sheets in the tree are separate copies for each display of a tooltip, so a rule such as
+    <code>.bubble:hover</code> has no effect: the tree gets no hover state. See [[#inert]].
+</div>
+
+<h3 id=box>The tooltip box and the tree's painting</h3>
+
+The [=tooltip box=] is the outer box of the tooltip. It is sized, placed, clipped to the [=tooltip area=], delayed,
+and transitioned as [[CSS-TOOLTIP]] says, and the properties that apply to it are the [=tooltip properties=]. The tree
+is laid out inside it, as the children of a block container.
+
+The author's declarations on the box, the default style of the user agent, and the template are three layers that all
+style one box. In particular, the default background, padding, and shadow of a tooltip are still there when a
+template is used, which is why the example in [[#intro]] removes them. A template doesn't change any default, and the
+author decides what to keep.
+
+The tree has the full set of properties and not only the tooltip properties, except that:
+
+* The box is the containing block of everything in the tree that is positioned, including ''position: fixed''. An
+    absolutely positioned arrow is placed relative to the nearest positioned ancestor in the tree, or if there is none,
+    to the box.
+* Nothing in the tree paints outside the [=tooltip area=]. An arrow or a shadow can extend past the edge of the
+    tooltip box, but not past the window, or the frame's viewport, whichever [[CSS-TOOLTIP]] says.
+* The tree's size doesn't change the limit that the user agent puts on the box. The tree is clipped to it.
+* The tree doesn't scroll, and ''overflow'' that would make it scroll clips instead.
+
+<div class=note>
+    This is the point of making the template go *inside* the pseudo-element, and not around it. The window clip, the size
+    limit, the delay, and the fade are all properties of one box that the user agent owns, and a template can't escape
+    them. See [[#alt-wrap]].
+</div>
+
+
+<h2 id=inert>Inertness and accessibility</h2>
+
+A tooltip is displayed to be read. The [=tooltip tree=] is presentation, and it is treated as such.
+
+<h3 id=inert-rules>Rules</h3>
+
+* **No focus, no events.** No node in the tree is focusable, or in the tab order, and none receives events, including
+    from the pointer. A press on the tree dismisses the tooltip, as a press on the box does [[CSS-TOOLTIP]]. Event
+    handler content attributes in the template have no effect, and the nodes aren't reachable to add listeners to.
+* **No script.** A `script` element in the tree isn't run, and isn't rendered. Custom elements in the tree aren't
+    upgraded, and are treated as unknown elements.
+* **No embedded content that runs or navigates.** These elements are removed from the tree, and not rendered:
+    `script`, `iframe`, `frame`, `object`, `embed`, `canvas`, `audio`, `video`, `form` controls (`input`, `button`,
+    `select`, `textarea`, `output`, `meter`, `progress`), `details`, and `dialog`. A link, `a`, is rendered as a plain
+    element and isn't a link.
+* **Images are allowed.** `img`, `picture`, and `svg` (with SVG's script, animation scripting, and links disabled)
+    render, and load when the tooltip is first displayed. See [[#privacy]].
+* **The accessibility tree is unchanged.** The tree isn't exposed to assistive technology. The only text it contributes
+    is the [=tooltip text=], and the accessible description of the originating element is still its `title`. The
+    `alt` of an image, an `aria-label`, and a `role` in the tree have no effect.
+
+<h3 id=authoring>What this means for authors</h3>
+
+*This subsection is non-normative.*
+
+* Whatever the template shows that isn't in the `title` isn't available to someone who uses a screen reader. An icon in
+    a template is decoration. If the icon means "warning", put "Warning:" in the `title`.
+* Don't use a template to show a different message than the title. A user of assistive technology will get the `title`,
+    and a sighted user will get the template.
+* A tooltip with a link in it, or a button, or a form control, can't be built with a template. It is a popover, and
+    [[#popover]] says how to choose.
+
+<h3 id=wcag>Dismissible, hoverable, persistent</h3>
+
+The rules in [[CSS-TOOLTIP]] for dismissing, hovering, and persistence cover the tooltip and its tree as one. The pointer is over the
+tooltip when it is over any visible part of the box or of the tree, including a part that sticks out of the box, such as an
+arrow.
+
+
+<h2 id=examples>Examples</h2>
+
+<h3 id=example-data-heading>Data from the element</h3>
+
+*This section is non-normative.*
+
+A template can't read the originating element's attributes. It can read its custom properties, since they inherit
+into the tree. A page can use that to give each element its own value.
+
+<div class=example id=example-data>
+    <pre highlight=html>
+    &lt;template id=with-shortcut>
+      &lt;style>
+        .row  { display: flex; gap: 1em; align-items: baseline; }
+        .keys { font-family: ui-monospace, monospace; opacity: .7; }
+        .keys::before { content: var(--shortcut, none); }
+      &lt;/style>
+      &lt;div class=row>&lt;slot>&lt;/slot>&lt;span class=keys>&lt;/span>&lt;/div>
+    &lt;/template>
+
+    &lt;style>
+      ::tooltip { tooltip-template: #with-shortcut; }
+      #save   { --shortcut: "⌘S"; }
+      #print  { --shortcut: "⌘P"; }
+    &lt;/style>
+
+    &lt;button id=save  title="Save">Save&lt;/button>
+    &lt;button id=print title="Print">Print&lt;/button>
+    &lt;button id=help  title="Help">Help&lt;/button>
+    </pre>
+
+    The Save tooltip reads "Save ⌘S" and the Print tooltip reads "Print ⌘P". The Help tooltip has no shortcut, because
+    ''content'' falls back to ''content/none'' and the `::before` doesn't make a box.
+
+    The shortcut isn't in the `title`, so a screen reader user isn't told it. A page that wants them to know it also
+    puts it in the `title` or an `aria-keyshortcuts` attribute on the button.
+</div>
+
+<h3 id=example-shadow-heading>A component with its own template</h3>
+
+<div class=example id=example-shadow>
+    <pre highlight=html>
+    &lt;x-toolbar>
+      &lt;template shadowrootmode=open>
+        &lt;template id=tip>
+          &lt;style> .t { padding: .3em .6em; background: Canvas; color: CanvasText; border: 1px solid; } &lt;/style>
+          &lt;div class=t>&lt;slot>&lt;/slot>&lt;/div>
+        &lt;/template>
+        &lt;style> ::tooltip { tooltip-template: #tip; padding: 0; background: none; border: none; } &lt;/style>
+        &lt;button title="Bold">B&lt;/button>
+      &lt;/template>
+    &lt;/x-toolbar>
+    </pre>
+
+    The id is looked up in the shadow tree, because the declaration is in the shadow tree's style sheet. The component
+    keeps its template and its style together, and the page's own `#tip` doesn't affect it.
+</div>
+
+<h3 id=example-states>Matching the page's theme</h3>
+
+<div class=example id=example-theme>
+    <pre highlight=css>
+    @media (prefers-color-scheme: dark) {
+      ::tooltip { --tip-bg: #f2f2f2; --tip-fg: #111; }
+    }
+    ::tooltip { --tip-bg: #1d1d1f; --tip-fg: #fff; tooltip-template: #bubble; }
+    </pre>
+
+    The `#bubble` template from <a href="#example-intro">the introductory example</a> would use `background: var(--tip-bg)` and `color: var(--tip-fg)`.
+    The two custom properties are set on ''::tooltip'', inherit into the tree, and the template stays the same.
+</div>
+
+
+<h2 id=popover>Relationship to popovers and interest invokers</h2>
+
+*This section is non-normative.*
+
+HTML's `popover=hint` and the `interestfor` attribute can already make a tooltip from arbitrary HTML, with anchor
+positioning. They overlap with this feature, and they are different.
+
+<table class=data>
+    <thead>
+        <tr><th><th>''::tooltip'' with ''tooltip-template''<th>`popover=hint` with `interestfor`
+    <tbody>
+        <tr><th>Markup the page needs<td>A `title`, and one shared `template`<td>A trigger with `interestfor`, and a uniquely named popover for each
+        <tr><th>Content<td>The `title`, with a structure around it<td>Any HTML, including links, buttons, and forms
+        <tr><th>Interactive<td>No<td>Yes
+        <tr><th>Position<td>The user agent's<td>The author's, with anchor positioning
+        <tr><th>Accessible description<td>The `title`, as always<td>Wired by the browser from the popover's content
+        <tr><th>Without support<td>The native tooltip<td>Nothing, unless there's a polyfill
+        <tr><th>Existing pages<td>Restyles `title` tooltips that are already there<td>Needs each one rewritten
+    </tbody>
+</table>
+
+[[CSSWG-14763]] (November 2026) proposes making ''::tooltip'' itself a `popover=hint` tooltip created from CSS. If that
+direction is taken, the two columns above would merge into one feature, the tooltip's content could be arbitrary HTML
+by definition, and a template would be one way, among others, to give it structure. See
+<a href="#issue-interest">the open issue</a>.
+
+A page that has a few hundred `title` attributes and wants them all to look like part of the site can do it with one
+template. A page that wants a hovercard with a link in it should use a popover.
+
+
+<h2 id=alternate-proposals>Alternate proposals</h2>
+
+<h3 id=alt-wrap>The template wraps the pseudo-element</h3>
+
+The other design the editor considered is the reverse of this one. The template's content is the outer box of the tooltip,
+and the ''::tooltip'' pseudo-element, with the text, takes the place of the `slot` inside it.
+
+The two give authors almost the same results. An author of the wrapping design who wants a bubble with an arrow
+writes the arrow and the bubble in the template and puts the slot in the bubble, which is what the design here does.
+
+This specification chose the host-and-slot design for these reasons:
+
+1. **There is one box that the user agent controls.** In the wrapping design the template root is an author-made box
+    outside ''::tooltip'', and the user agent still needs a box that it can position, clip, limit, and transition. That
+    box would have to be a second wrapper around the template, which makes it the host design with the names changed.
+2. **The tooltip properties would apply to the wrong box.** In the wrapping design ''::tooltip'' is the *inner*
+    box, the text box. A rule such as `::tooltip { transition: opacity .3s; @starting-style { opacity: 0 } }` would
+    fade the text and not the bubble around it, and `::tooltip { padding: 1em }` would pad the text inside the bubble.
+    That isn't what an author who has read [[CSS-TOOLTIP]] expects. In the host design the box that the pseudo-element
+    names is the whole tooltip.
+3. **It matches the shadow-tree model.** A host with a template tree and a slot is what authors know from web components,
+    including `:host`, inheritance into the tree, and slot fallback.
+4. **The wrapper's security limits are already there.** The window clip, size limit, and inertness apply to a box that
+    the user agent owns. In the wrapping design they have to be repeated for the template's root.
+
+What would change the decision: if anchor positioning were to be given to authors in a later level, it would be more natural
+to anchor the *template's root*. A host design can still do it, by anchoring the host, which has the template inside it.
+See <a href="#issue-wrap">the open issue</a>.
+
+An author who wants the wrapping design's results gets them in the host design by removing the host's default chrome, as
+<a href="#example-intro">the introductory example</a> does.
+
+<h3 id=alt-pseudos>Sub-pseudo-elements for an arrow</h3>
+
+[[CSSWG-8930]] suggests sub-pseudo-elements so that a tooltip can have a pointer. They solve the arrow and nothing else. They
+are not exclusive with a template, since the template's own style can use ''::before'' and ''::after'', as
+<a href="#example-intro">the introductory example</a> does for the arrow.
+
+<h3 id=alt-content>Extending ''content''</h3>
+
+The text could be changed by letting ''content'' on ''::tooltip'' take an `element()` or `url()` reference to the template.
+It would have the problems that [[CSS-TOOLTIP]] cites for overriding ''content'', since it can replace the text, and it would
+move the element and not clone it.
+
+<h3 id=alt-attribute-slots>Slots filled from attributes</h3>
+
+A template could have named slots that the user agent fills from attributes of the originating element, such as
+`<slot name=shortcut>` taking `data-shortcut`, so that each element could give its own part without a custom property.
+It's a clean extension and a larger one, and it opens questions about which attributes are readable. It can be added on
+top of this specification. See <a href="#issue-attrslots">the open issue</a>.
+
+<h3 id=alt-url>A ''url()'' reference</h3>
+
+The value could be ''url(#bubble)'' and not ''#bubble''. A ''url()'' resolves against the base URL and can point to another
+document, which brings in fetching and a cross-origin question. ''<<id-selector>>'' says "the same tree, by id" and nothing
+more, and it is what ''element()'' [[CSS-IMAGES-4]] does.
+
+<h3 id=alt-html>An HTML attribute</h3>
+
+A `tooltiptemplate` attribute on the originating element, or on an ancestor, could name the template. It couldn't be set
+for a whole page in one rule, which is the case that matters, and it would put presentation in the markup.
+
+
+<h2 id=privacy>Privacy considerations</h2>
+
+*This section is non-normative.*
+
+The considerations in [[CSS-TOOLTIP]] apply. The template adds two things.
+
+* **Resources in the template.** An `img`, a `background`, or another URL in a template, or in a style sheet in it, loads when the tooltip is
+    first displayed, and not before. That tells the server that the user rested on an element for about the delay, which
+    a ''hover'' rule with a background image does too. A user agent should treat the requests as it does those, and should not
+    preload resources that are only in templates.
+* **The tree isn't observable.** Script can't read the tree, its layout, or its style, and doesn't receive events from it.
+    It learns nothing about the user's pointer from it.
+* **Computed style.** `getComputedStyle(element, "::tooltip").template` returns the author's own id, which the page
+    already has.
+
+
+<h2 id=security>Security considerations</h2>
+
+*This section is non-normative.*
+
+The considerations in [[CSS-TOOLTIP]] apply, and the template doesn't weaken them.
+
+* **A template can draw more than the default tooltip can**, including a whole fake dialog inside the box. It can't draw
+    outside the [=tooltip area=], which is the same area that any content of the page has, and it can't be interacted
+    with. A page that wants to fake a dialog can do so in its own content, without this feature.
+* **Script.** The tree is inert and runs no script, so a template isn't a way to run code at a time the page can't
+    otherwise choose, and a `template` element's content, which the HTML specification already keeps inert, is copied
+    without being activated. Style sheets in the tree are subject to the page's Content Security Policy, as other
+    style sheets are.
+* **Cost.** Making a tree each time a tooltip is displayed could be used to slow a page that hovers rapidly. A user agent
+    can cache the parsed template, limit its size, and fall back to a plain tooltip.
+* **Spoofing.** The template can show different text from the `title`, but the `title` is what assistive technology gets,
+    and a sighted user sees the template. This is the same as any page that shows one thing and says another in its
+    markup.
+
+
+<h2 id=integration>Changes to other specifications</h2>
+
+*This section is non-normative.*
+
+* **CSS Tooltip Pseudo-element** adds ''tooltip-template'' to the [=tooltip properties=].
+* **CSS Pseudo-Elements 4** would define the ''tooltip-template'' property alongside ''::tooltip''.
+* **CSS Shadow 1** would say that an id reference like this one is a tree-scoped reference, and **CSS Scoping 1** would
+    extend '':host'' to a pseudo-element host.
+* **HTML** would define how the contents of a `template` are cloned into a pseudo-element's tree, and the list of
+    elements that aren't rendered in one.
+
+
+<h2 id=open-issues>Open issues</h2>
+
+<div class=issue id=issue-interest>
+    **Depends on the foundation of ''::tooltip''.** This specification assumes the model of [[CSS-TOOLTIP]]: a styled
+    native tooltip with fixed text, no interaction, and a user-agent-owned box. [[CSSWG-14763]] proposes ''::tooltip'' as a
+    `popover=hint` element with settable ''content''. Under that model the inertness rules in [[#inert]] would be an
+    unnecessary restriction and the host box would be a popover, so a template would need to be redefined (or may
+    be redundant). The idea of a tooltip template is worth carrying over either way: the need for an arrow, an icon, and a header
+    around the text is the same. Should this specification wait for that issue to settle?
+</div>
+
+<div class=issue id=issue-wrap>
+    **Host and slot, or wrapper?** This specification puts the template *inside* the ''::tooltip'' box, with the text in the
+    template's slot, for the reasons in [[#alt-wrap]]. The editor isn't certain. The deciding questions are who
+    gets the tooltip properties, and which box future positioning attaches to. Does the host-and-slot design give
+    authors what they expect, or would the wrapping design?
+</div>
+
+<div class=issue id=issue-attrslots>
+    **Named slots from attributes.** Should a later level fill named slots from attributes of the originating element?
+    Which attributes? `data-*` only?
+</div>
+
+<div class=issue id=issue-syntax>
+    **The value.** ''#id'' is the shortest. Should it also accept ''url(#id)'', for the ones who expect that from SVG's
+    ''filter'' and ''mask''? If so, nothing but a fragment of the same document should be allowed.
+</div>
+
+<div class=issue id=issue-host>
+    **'':host'' in the tooltip tree.** It is defined to match the tooltip box and to be subject to the tooltip
+    properties. Is it needed, or is it enough that the page sets those properties on ''::tooltip''? And does it behave
+    like a shadow host in the cascade?
+</div>
+
+<div class=issue id=issue-elements>
+    **Which elements are rendered.** The list in [[#inert]] is a first guess. Is `a` right as an unlinked element,
+    and `details`, `dialog`, and `meter` right as not rendered? Should `link` be allowed after all?
+</div>
+
+<div class=issue id=issue-sharing>
+    **One template, several tooltips.** A user agent that displays one tooltip at a time makes one tree at a time. Is it
+    allowed to keep one tree and change its slot text, as a shared tooltip surface would? That would make the tree
+    persist, and a page could in principle see state left from the previous tooltip through the animation of a
+    style rule.
+</div>
+
+
+<h2 id=questionnaire class=no-num>Appendix: Security and privacy questionnaire</h2>
+
+*This section is non-normative.* These are the answers to the questions in
+[[SECURITY-PRIVACY-QUESTIONNAIRE]]. The answers in [[CSS-TOOLTIP]] apply too.
+
+: What information does this feature expose, and for what purposes?
+:: None to the page. It lets the page add presentation around a tooltip's text.
+: Do features in your specification expose the minimum amount of information necessary?
+:: Yes. The tree can't be observed from script.
+: Do the features expose personal information, PII, or information derived from either?
+:: No.
+: How do the features deal with sensitive information?
+:: They don't handle any.
+: Does data exposed carry related but distinct information that may not be obvious to users?
+:: No.
+: Do the features introduce state that persists across browsing sessions?
+:: No.
+: Do the features expose information about the underlying platform to origins?
+:: No.
+: Does this specification allow an origin to send data to the underlying platform?
+:: No.
+: Do features enable access to device sensors?
+:: No.
+: Do features enable new script execution or loading mechanisms?
+:: No script. Images and backgrounds in a template load when the tooltip is displayed, as a `:hover` rule's would.
+: Do features allow an origin to access other devices?
+:: No.
+: Do features allow an origin some measure of control over a user agent's native UI?
+:: Yes, over the look of a tooltip, within the limits of [[CSS-TOOLTIP]]: the window, the size, no interaction.
+: What temporary identifiers do the features create or expose to the web?
+:: None.
+: How does this specification distinguish between behavior in first-party and third-party contexts?
+:: A tooltip in a nested browsing context is limited to that context's viewport. See [[CSS-TOOLTIP]].
+: How do the features work in the context of a browser's Private Browsing or Incognito mode?
+:: The same way.
+: Does this specification have both "Security Considerations" and "Privacy Considerations" sections?
+:: Yes.
+: Do features enable origins to downgrade default security protections?
+:: No.
+: What happens when a document that uses your feature is kept alive in BFCache?
+:: Nothing is kept. The tree exists only while a tooltip is displayed.
+: What happens when a document that uses your feature gets disconnected?
+:: The tooltip, and its tree, are dismissed.
+: Does your spec define when and how new kinds of errors should be raised?
+:: No. A missing or invalid template makes an ordinary tooltip.
+: Does your feature allow sites to learn about the user's use of assistive technology?
+:: No.
+: What should this questionnaire have asked?
+:: Whether a feature lets a page show information to some users that it hides from others. A template can, which is why
+    it adds nothing to the accessibility tree and why [[#authoring]] says what to do.
