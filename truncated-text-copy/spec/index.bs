@@ -1,0 +1,564 @@
+<pre class=metadata>
+Title: Copying Truncated Text
+Shortname: truncated-text-copy
+Level: none
+Status: LD
+ED: https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/
+Repository: arronei/CSS-Additions
+Editor: Arron Eicholz
+Abstract: This specification lets a user copy text that a page hides behind an ellipsis. Today the ellipsis
+    drawn by ''text-overflow: ellipsis'', and the one that ends a clamped paragraph, can't be copied from: the text
+    it replaces is on the page, but the user can't select it. This specification makes the ellipsis a selectable
+    unit and adds a second copy command, "copy with hidden text", that copies from the start of the selection
+    through everything the ellipsis hides, and from the word the ellipsis is attached to if only the ellipsis is
+    selected. The ordinary copy command is unchanged. The same rules cover an
+    ellipsis at the start of a line, and an ellipsis in the middle of a line if one is ever added.
+Markup Shorthands: markdown yes, css yes
+Complain About: accidental-2119 no, missing-example-ids yes
+Assume Explicit For: yes
+</pre>
+
+<pre class=link-defaults>
+spec:css-overflow-3; type:property; text:text-overflow
+spec:css-overflow-3; type:property; text:overflow
+spec:css-overflow-4; type:property; text:line-clamp
+spec:css-ui-4; type:property; text:user-select
+spec:css-overflow-4; type:value; text:ellipsis
+spec:css-pseudo-4; type:selector; text:::selection
+spec:css-display-3; type:value; for:display; text:none
+spec:css-text-4; type:property; text:white-space
+spec:selection-api; type:dfn; text:selection
+spec:selection-api; type:dfn; text:range
+spec:clipboard-apis; type:dfn; text:copy
+spec:dom; type:dfn; text:range
+spec:dom; type:dfn; text:boundary point
+spec:dom; type:dfn; text:shadow-including inclusive ancestor
+</pre>
+
+<pre class=biblio>
+{
+    "CSS-OVERFLOW-3": {
+        "title": "CSS Overflow Module Level 3",
+        "href": "https://drafts.csswg.org/css-overflow-3/",
+        "publisher": "W3C"
+    },
+    "CSS-OVERFLOW-4": {
+        "title": "CSS Overflow Module Level 4",
+        "href": "https://drafts.csswg.org/css-overflow-4/",
+        "publisher": "W3C"
+    },
+    "CLIPBOARD-APIS": {
+        "title": "Clipboard API and events",
+        "href": "https://w3c.github.io/clipboard-apis/",
+        "publisher": "W3C"
+    },
+    "SELECTION-API": {
+        "title": "Selection API",
+        "href": "https://w3c.github.io/selection-api/",
+        "publisher": "W3C"
+    }
+}
+</pre>
+
+
+<h2 id=intro>Introduction</h2>
+
+*This section is non-normative.*
+
+A page truncates text when it doesn't fit. A table cell shows a long file name as `quarterly-report-final-v…`, a
+list of search results shows the first line of each snippet, and a card shows three lines of a description ending
+in "…". The page does this with ''text-overflow: ellipsis'' on a single line, or with ''line-clamp'' on several:
+
+<div class=example id=example-intro>
+    <pre highlight=html>
+    &lt;style>
+      .name { width: 12em; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    &lt;/style>
+    &lt;div class=name>quarterly-report-final-v3-reviewed-by-legal.pdf&lt;/div>
+    </pre>
+
+    The user sees:
+
+    <pre>
+    quarterly-report-final-v…
+    </pre>
+</div>
+
+The full name is in the document, but the user can't get it without opening the developer tools or finding a
+page that offers a "copy" button. The ellipsis isn't text in the document; it is drawn by the browser, so there
+is nothing to put the selection on. A user who drags across the visible text selects only what is visible, and
+the rest stays out of reach.
+
+This specification does two things.
+
+1. It makes the ellipsis a selectable unit. The user can select it with the mouse, with a touch, or with the
+    keyboard, and it highlights like any other selected text.
+2. When a selection includes an ellipsis, it adds a second copy command next to the ordinary one. The ordinary
+    **copy** copies what the user sees, as it does now. **Copy with hidden text** copies the visible text plus
+    the text the ellipsis hides.
+
+<div class=example id=example-menu>
+    The user drags from the start of the name through the ellipsis and opens the context menu:
+
+    <pre>
+    ┌──────────────────────────────────────┐
+    │ Copy                                 │   → quarterly-report-final-v
+    │ Copy with hidden text                │   → quarterly-report-final-v3-reviewed-by-legal.pdf
+    │ Search the web for "quarterly-rep…"  │
+    └──────────────────────────────────────┘
+    </pre>
+</div>
+
+The change is in the browser, not in the page. No CSS property is added, and a page needs no change to benefit.
+The text was already in the document and already reachable by selecting the whole block, so the page loses
+nothing by it. See [[#privacy]] and [[#security]].
+
+The same rules work wherever a browser replaces text with a marker: an ellipsis that ends a clamped paragraph,
+an ellipsis at the start of a line, and an ellipsis in the middle of a line, if one is ever added.
+
+
+<h2 id=terms>Terminology</h2>
+
+: <dfn>truncation marker</dfn>
+:: A string or glyph that the user agent draws in place of text it hid because the text didn't fit, such as the
+    ellipsis drawn for ''text-overflow'' (with the keyword ''text-overflow/ellipsis'' or a <<string>>) or at
+    the end of a line-clamped box [[CSS-OVERFLOW-3]] [[CSS-OVERFLOW-4]]. A marker isn't part of the document's
+    text. In this specification the marker is usually called "the ellipsis".
+
+: <dfn>hidden run</dfn>
+:: The text, in document order, that a [=truncation marker=] stands for. It is the text that was laid out but not
+    painted because it was clipped. For a marker at the end of the text, the run is limited to the end of the
+    [=truncation parent=]; for a marker at the start, to the start of the [=truncation parent=]. A hidden run is a
+    [=range=] with a start and an end [=boundary point=]. A marker has exactly one hidden run.
+
+: <dfn>truncation parent</dfn>
+:: The parent node of the text node that holds the truncation point. For a marker at the end of the text, the
+    truncation point is the first hidden character; for a marker at the start, it is the last hidden character.
+    See [[#parent]].
+
+: <dfn>attached word</dfn>
+:: The visible part of the word that touches a [=truncation marker=], where words are the ones the user agent
+    uses to select a word on double click. A marker that has whitespace or the edge of the line next to it has no
+    attached word on that side. See [[#attached]].
+
+: <dfn export>visible text</dfn>
+:: The text of the selection that is painted: the selection without any [=hidden run=].
+
+: <dfn>plain copy</dfn>
+:: The copy command the user agent already has. It doesn't change.
+
+: <dfn>extended copy</dfn>
+:: The new command, "copy with hidden text", defined in [[#extended-copy-cmd]].
+
+
+<h2 id=selecting>Selecting the ellipsis</h2>
+
+A [=truncation marker=] is selectable. It behaves as one atomic character:
+
+* A selection that reaches any part of the marker, by dragging, by touch handles, by double or triple click, or by
+    extending with the keyboard, includes all of it. The user can't select half of an ellipsis.
+* It highlights as selected text does, using the ''::selection'' style of the element that drew it, so a page's
+    selection colors apply to it.
+* It is not a character the selection can place a caret before and after independently of the hidden run. For
+    selection purposes the marker occupies one position, the position of its [=hidden run=].
+* Moving the selection with the arrow keys steps over the marker in one key press.
+
+Marker selection exists for the copy commands in this specification. It doesn't make the hidden text appear on
+the page, and it doesn't move or scroll anything.
+
+<div class=note>
+    This specification doesn't define how the selection is drawn when it includes a marker but not the text
+    before it, except that the highlight covers the marker. Everything else about selection painting stays as it
+    is.
+</div>
+
+A select-all, a triple click, or any other selection that already covers the whole [=truncation parent=] is
+unchanged: its range already includes the hidden text, and a [=plain copy=] already copies it. The marker is
+highlighted in these selections.
+
+
+<h2 id=copying>Copy commands</h2>
+
+When a selection includes a [=truncation marker=], the user agent offers two copy commands.
+
+<h3 id=plain-copy-cmd>Plain copy</h3>
+
+[=Plain copy=] copies the text the user agent would copy today, with one rule for the marker:
+
+<div algorithm="resolve endpoints for plain copy">
+    To <dfn export>resolve a marker endpoint for plain copy</dfn> given a selection endpoint that is on a
+    [=truncation marker=]:
+
+    1. Let |run| be the marker's [=hidden run=].
+    1. If the endpoint is the selection's **end** and the marker follows the visible text before it, return the
+        start of |run|. Otherwise, if the endpoint is the selection's **start** and the marker precedes the
+        visible text after it, return the end of |run|.
+    1. Otherwise, return the boundary of |run| that is nearest to the visible text the selection also covers.
+</div>
+
+In plain words, an endpoint that lands on the ellipsis stops where the visible text stops, so the hidden run is
+left out. The marker itself contributes no characters to the copied text. A selection that contains only a marker
+copies the empty string.
+
+A hidden run that lies strictly between two selected pieces of visible text, which can only happen with a middle
+marker, is in the selection's range, and [=plain copy=] includes it as it does today. This keeps [=plain copy=]
+the same as the current command in every case a user can already reach.
+
+<h3 id=extended-copy-cmd>Copy with hidden text</h3>
+
+[=Extended copy=] copies the selection with every [=hidden run=] of every marker the selection includes.
+
+<div algorithm="extended copy range">
+    To compute the <dfn export>extended copy range</dfn> of a selection:
+
+    1. Let |range| be the selection's range, with each endpoint on a [=truncation marker=] resolved the way
+        [=plain copy=] resolves it.
+    1. Let |markers| be the [=truncation markers=] that the selection includes, in document order.
+    1. If the selection includes no [=visible text=], then for each marker in |markers|, extend |range| over the
+        marker's [=attached word=] on each side that has one.
+    1. For each marker in |markers|, let |run| be its [=hidden run=]:
+        1. If |run|'s start is before |range|'s start, set |range|'s start to |run|'s start.
+        1. If |run|'s end is after |range|'s end, set |range|'s end to |run|'s end.
+    1. Return |range|.
+</div>
+
+The text of the returned range is serialized as the user agent serializes any selection of that range. This is
+what keeps the command from copying text the user couldn't copy any other way: ''user-select: none'' text,
+''display: none'' boxes, and anything else a normal selection of the same range leaves out is left out here too.
+See [[#interactions]].
+
+<div class=example id=example-end-marker>
+    The usual case, an ellipsis at the end of a line. The user selects from the "r" of "report" through the
+    ellipsis:
+
+    <pre>
+    page shows:      quarterly-<mark>report-final-v…</mark>
+    plain copy:      report-final-v
+    extended copy:   report-final-v3-reviewed-by-legal.pdf
+    </pre>
+
+    The hidden run is everything after the "v", through the end of the [=truncation parent=], so extended copy
+    runs from the start of the selection to the end of that parent.
+</div>
+
+<div class=example id=example-start-marker>
+    An ellipsis at the start of a line, as with ''text-overflow: ellipsis'' on a right-to-left line or the
+    start side of a two-value ''text-overflow''. The user selects the ellipsis through "final":
+
+    <pre>
+    page shows:      <mark>…report-final</mark>-v3.pdf
+    plain copy:      report-final
+    extended copy:   quarterly-report-final
+    </pre>
+
+    The hidden run is before the visible text, so extended copy runs from the start of the [=truncation parent=] to
+    the end of the selection.
+</div>
+
+<div class=example id=example-middle-marker>
+    An ellipsis in the middle of a line, if a browser adds one. The user selects the ellipsis and the "v3" after
+    it:
+
+    <pre>
+    page shows:      quarterly-rep<mark>…v3.pdf</mark>
+    plain copy:      v3.pdf
+    extended copy:   ort-final-v3.pdf
+    </pre>
+
+    The hidden run is between the two visible parts, so extended copy adds exactly that run and no more. It
+    doesn't reach to the end of the [=truncation parent=].
+</div>
+
+<h3 id=multiple>More than one marker</h3>
+
+A selection can include several markers, for example a drag over a list of truncated items. [=Plain copy=] copies
+what is visible in the items the selection ends in and everything in the items between, as it does now.
+[=Extended copy=] adds the hidden run of every marker the selection includes, so each truncated item the
+selection reaches is copied in full. An item the selection doesn't reach is not touched.
+
+<div class=example id=example-list>
+    The user drags from the middle of the first item to the ellipsis of the third:
+
+    <pre>
+    - Lorem ipsum dolor sit am…       first item: from the selection start to its end
+    - Consectetur adipiscing e…       second item: all of it
+    - Sed do eiusmod tempor in…       third item: all of it, through the hidden run
+    </pre>
+</div>
+
+<h3 id=attached>Selecting only the ellipsis</h3>
+
+A user can select the ellipsis alone, for example by double-clicking it. [=Plain copy=] then copies nothing, because
+the marker contributes no characters and the hidden run is left out.
+
+[=Extended copy=] copies more than the hidden run, because the word the ellipsis cuts through begins before it. When
+the selection includes no [=visible text=], the command also takes each marker's [=attached word=]: the visible
+characters that touch the marker and belong to the same word. The user gets the whole word and everything the
+marker hides. If the selection already includes visible text, the user chose where to start, so no word is added.
+
+<div class=example id=example-attached>
+    The user double-clicks the ellipsis only:
+
+    <pre>
+    page shows:      Revenue grew strongly in the <mark>…</mark>
+    visible word:    thi
+    hidden run:      rd quarter of the year.
+    plain copy:      (nothing)
+    extended copy:   third quarter of the year.
+    </pre>
+
+    The marker touches "thi", which is the visible part of "third", so extended copy starts there.
+</div>
+
+Words are the ones the user agent selects on double click, so they follow the browser's rules for the language and
+for punctuation. In `quarterly-report-final-v…`, where a hyphen ends a word, the attached word is only "v".
+
+If the character next to the marker is whitespace or the edge of the line, there is no attached word on that side
+and extended copy adds only the hidden run. A middle marker can have an attached word on both sides, and extended
+copy takes both.
+
+<h3 id=parent>The end of the parent node</h3>
+
+The end of a hidden run that reaches the end of the text is the end of the [=truncation parent=], the parent node of
+the text node holding the first hidden character. For a marker at the start of the text, the run starts at the
+start of the parent node of the text node holding the last hidden character.
+
+<div class=example id=example-inline>
+    The truncation point is inside a link, so the parent node is the link:
+
+    <pre highlight=html>
+    &lt;p class=clamp>
+      See &lt;a href=/spec>the full specification for details&lt;/a> on how every browser handles it.
+    &lt;/p>
+    </pre>
+
+    If the marker hides everything in the link after "full", extended copy stops at the end of the link text: it
+    copies "specification for details" and not the rest of the sentence, even though that text is clipped too.
+    If the truncation point were in the text after the link, the parent would be the paragraph, and the run would
+    reach the end of the paragraph.
+</div>
+
+A user who wants the rest of the sentence in this case selects the visible text that follows, or uses select-all.
+
+<h3 id=line-clamp>Line clamping</h3>
+
+For ''line-clamp'' [[CSS-OVERFLOW-4]], the marker is at the end of the last visible line, and its hidden run is the
+rest of the [=truncation parent=]'s text. Extended copy of a selection that includes the marker adds that rest. A line that
+simply ends before the clamp has no marker and no hidden run.
+
+<h3 id=other-markers>Other truncation</h3>
+
+The rules in this specification apply to every [=truncation marker=], including ones drawn from a custom
+<<string>> in ''text-overflow''. A marker that stands for no hidden text, because the text turned out to fit, is
+not drawn, and a selection can't include it.
+
+A text control, such as an ''input'' element, truncates its value with an ellipsis only while it isn't focused. A
+selection in the control needs it focused, so a marker can't be selected there and this specification doesn't
+apply to it.
+
+
+<h2 id=ui>User interface</h2>
+
+*This section is non-normative, except where it uses "must".*
+
+[=Extended copy=] is a user command, offered in the places a user agent offers copy:
+
+* **Context menu.** When the context menu is opened on a selection that includes a [=truncation marker=], the menu
+    shows the extended command beside the plain one. A label such as "Copy with hidden text" is suggested. When
+    the selection includes no marker, the extended command is not offered and the menu is as it is now.
+* **Showing what is added.** A user agent can add a hint to the label, such as the number of hidden characters
+    ("Copy with hidden text (142 characters)"). The hint helps the user see that the command copies more than is
+    on screen.
+* **Touch.** A user agent that shows a floating selection toolbar shows the extended command in it, or in its
+    overflow menu, on the same condition.
+* **Keyboard.** The context menu key and the platform's menu shortcut open the same menu. A user agent can add a
+    shortcut for extended copy, and it must not reuse an existing platform shortcut.
+* **Other selection commands.** Drag and drop, "search for", "share", and "translate" use the plain selection,
+    as they do now. A user agent can offer extended versions of them but isn't asked to.
+
+The plain command, its shortcut, and the context menu item for it must keep copying exactly what they copy today.
+A page can't be broken by this change, because a user who never uses the new command never gets a different result.
+
+<h3 id=a11y>Accessibility</h3>
+
+The marker is presentational. It is not in the accessibility tree, and a screen reader reads the full text of the
+element as it does now, so a user of assistive technology already has the hidden text. Extended copy, like
+every context menu command, must be reachable without a pointer. See [[#ui]].
+
+
+<h2 id=script>Script</h2>
+
+Both commands fire the <code>copy</code> event once [[CLIPBOARD-APIS]], with the same interface as any copy event. Nothing
+tells a page which command the user chose, and a page can't add, remove, relabel, or turn off either one. They are
+browser commands, not page features, and how a user agent offers them is its own implementation detail. A page that
+handles the event and calls <code>preventDefault()</code> sets the clipboard itself, as it can for any copy.
+
+The Selection API [[SELECTION-API]] is unchanged. <code>getSelection().toString()</code> and the selection's ranges
+describe the same selection as before, and a marker in a selection doesn't add a range. The extended range is
+computed when the user chooses the command, and isn't exposed to script.
+
+
+<h2 id=interactions>Interactions with other features</h2>
+
+*This section is non-normative.*
+
+: ''user-select''
+:: Text with ''user-select: none'' isn't part of any selection, so it is not in a hidden run's copy. Extended
+    copy copies only text the user could select if the ellipsis weren't there.
+
+: ''display: none'' and ''visibility: hidden''
+:: Boxes that aren't rendered or visible aren't in the hidden run. The hidden run is text that was laid out and
+    clipped, not text the page hid some other way.
+
+: ''overflow'' that scrolls
+:: With ''overflow: auto'' or ''scroll'' and no ellipsis, nothing is truncated: the text can be scrolled to and
+    selected. This specification only concerns text a marker replaces.
+
+: ''::selection''
+:: The marker takes the style of the element that drew it, so the highlight matches the text around it.
+
+: Shadow trees, slots, and iframes
+:: The hidden run follows the flat tree, the same order as the selection's text. A selection can't cross an
+    iframe boundary, and neither does a hidden run.
+
+: Writing modes and bidirectional text
+:: "Start", "end", "before", and "after" are in document order, as they are for a selection's range, not in
+    physical directions. A line in a right-to-left paragraph that truncates its visual left edge has a hidden
+    run at the logical end of the text, and the marker is at the visual left. Extended copy adds the run on
+    the logical side the marker stands for.
+
+: Page-supplied copy buttons
+:: A page's own "copy full text" button is unaffected. This is a browser feature for text the page didn't make
+    copyable.
+
+
+<h2 id=privacy>Privacy considerations</h2>
+
+*This section is non-normative.*
+
+Extended copy doesn't read anything the page couldn't already read: the hidden text is in the document, and a page
+script can already read it. It adds no information flow from the user to the page, from the page to another origin,
+or between origins. It acts on the user's command and writes only to the clipboard.
+
+Page script isn't told which command the user chose. A page sees a <code>copy</code> event, as it does for any copy,
+and learns nothing new about what the user was interested in.
+
+
+<h2 id=security>Security considerations</h2>
+
+*This section is non-normative.*
+
+**Pasting something other than what was seen.** A page could truncate text so that a user copies what looks like a
+short, safe value and pastes a longer one, for example a command with something after the ellipsis. This risk is
+not new. A selection that covers a whole block already copies the hidden text, and a page can already rewrite the
+clipboard on <code>copy</code>. Extended copy is no worse, and in one respect it is better: the user chooses it by
+name, and a user agent can show how much it adds. [=Plain copy=] is unchanged, so no existing copy behavior is made
+more dangerous.
+
+**Hiding text only from the copy.** A page can't use truncation to hide text from the user but not from the
+clipboard, because extended copy is a user command and plain copy is unchanged. Users who need to review what they
+copy can use the character count shown in the menu, or paste into a text field before using the text.
+
+**Spoofed markers.** A page can draw its own "…" in text, which is ordinary text and is not a
+[=truncation marker=]. Only markers the user agent draws because it hid text are selectable units, and a page
+can't make one for text it didn't truncate.
+
+
+<h2 id=alternate-proposals>Alternate proposals</h2>
+
+<h3 id=alt-word>Always copying the rest of the word</h3>
+
+Extended copy could always add the attached word, even when the user selected visible text. When the selection
+includes visible text the user has already chosen where to start, so the command leaves it alone, and the word is
+added only when the ellipsis is selected by itself.
+
+<h3 id=alt-property>A CSS property to turn it off</h3>
+
+A property could let a page prevent extended copy on an element. It would be the only author-controlled part of
+the feature. It isn't proposed: the commands belong to the user, not the author, and the hidden text is already in the page and reachable with a select-all;
+a property would only make the feature unreliable for users, and pages that want to stop copying have
+''user-select: none'', which this specification respects.
+
+<h3 id=alt-event>Telling the page which command was used</h3>
+
+A flag on the <code>copy</code> event could say whether the user chose extended copy. It would let a page that
+rewrites the clipboard cooperate with the command, but it would hand pages a detail of how the browser's own UI
+works, and it would expose one more thing about what the user chose. It isn't proposed.
+
+<h3 id=alt-always>Always copy the hidden text</h3>
+
+Selecting the ellipsis could make the ordinary copy include the hidden text, with no new command. That changes
+what copy does today, and users who want only what they see would lose it. Two commands keep the old result and
+add the new one.
+
+<h3 id=alt-click>Clicking the ellipsis expands the text</h3>
+
+A click on the marker could reveal the hidden text on the page. That changes the page's layout, and a page already
+does this with script when it wants it. It isn't a copy feature and doesn't replace one.
+
+<h3 id=alt-pseudo>A pseudo-element for the marker</h3>
+
+The marker could be exposed as a pseudo-element, so a page could style it and read its hidden run. It would give
+pages more control than they have now, and is a larger change than this one. This specification leaves the
+marker unstyled except for ''::selection'', and a pseudo-element can be added on top of it.
+
+
+<h2 id=open-issues>Open issues</h2>
+
+<div class=issue id=issue-today>
+    Verify how current engines treat a selection that ends on or near an ellipsis. This specification defines the
+    marker as selectable and the plain copy as unchanged, so engines that already select differently need a
+    migration note.
+</div>
+
+
+<h2 id=questionnaire class=no-num>Appendix: Security and privacy questionnaire</h2>
+
+*This section is non-normative.* These are the answers to the questions in
+[[SECURITY-PRIVACY-QUESTIONNAIRE]].
+
+: What information does this feature expose, and for what purposes?
+:: To the user, text the page hid with an ellipsis, so the user can copy it. Nothing new to the page.
+: Do features in your specification expose the minimum amount of information necessary?
+:: Yes. The hidden text is already in the document, and the page learns nothing.
+: Do the features expose personal information, PII, or information derived from either?
+:: No.
+: How do the features deal with sensitive information?
+:: The user's selection is used only to compute the clipboard text, and isn't exposed beyond what a copy event
+    exposes today.
+: Does data exposed carry related but distinct information that may not be obvious to users?
+:: No. A user agent can show the number of characters added.
+: Do the features introduce state that persists across browsing sessions?
+:: No.
+: Do the features expose information about the underlying platform to origins?
+:: No.
+: Does this specification allow an origin to send data to the underlying platform?
+:: No. The command writes to the clipboard on the user's request, as any copy does.
+: Do features enable access to device sensors?
+:: No.
+: Do features enable new script execution or loading mechanisms?
+:: No.
+: Do features allow an origin to access other devices?
+:: No.
+: Do features allow an origin some measure of control over a user agent's native UI?
+:: No. The command is added by the user agent, not the page, and a page can't remove or relabel it.
+: What temporary identifiers do the features create or expose to the web?
+:: None.
+: How does this specification distinguish between behavior in first-party and third-party contexts?
+:: It doesn't.
+: How do the features work in the context of a browser's Private Browsing or Incognito mode?
+:: The same way.
+: Does this specification have both "Security Considerations" and "Privacy Considerations" sections?
+:: Yes.
+: Do features enable origins to downgrade default security protections?
+:: No.
+: What happens when a document that uses your feature is kept alive in BFCache?
+:: Nothing is kept.
+: What happens when a document that uses your feature gets disconnected?
+:: Nothing is kept.
+: Does your spec define when and how new kinds of errors should be raised?
+:: No.
+: Does your feature allow sites to learn about the user's use of assistive technology?
+:: No.
+: What should this questionnaire have asked?
+:: Whether a feature changes what an existing user command puts on the clipboard. This one doesn't.
