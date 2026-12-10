@@ -1,0 +1,560 @@
+<pre class=metadata>
+Title: CSS Selection Behavior
+Shortname: css-selection-behavior
+Level: none
+Status: LD
+ED: https://arronei.github.io/CSS-Additions/selection/spec/
+Repository: arronei/CSS-Additions
+Editor: Arron Eicholz
+Abstract: This specification adds a 'selection' property that says how an element's content takes part in a selection.
+    ''selection/individual'', the initial value, is how selection works today: a selection holds any run of characters
+    and images between its two ends. ''selection/atomic'' makes an element one unit that a selection holds whole or
+    not at all, the way it holds a single character, so a double-click or a drag can't split an order number, a
+    mention, or a keyboard shortcut. ''selection/skip'' leaves an element out of a selection that started outside it,
+    so selecting an article passes over its asides, figures, line numbers, and share buttons, while a selection started
+    inside one of them still works. 'user-select' already says where a selection can start and end. This property says
+    what the selection holds, and what it holds is what is highlighted, what is copied, and what script reads.
+Markup Shorthands: markdown yes, css yes
+Complain About: accidental-2119 no, missing-example-ids yes
+Assume Explicit For: yes
+</pre>
+
+<pre class=link-defaults>
+spec:css-ui-4; type:property; text:user-select
+spec:css-pseudo-4; type:selector; text:::selection
+spec:css-display-3; type:property; text:display
+spec:html; type:dfn; text:editing host
+spec:dom; type:dfn; text:shadow-including inclusive descendant
+spec:dom; type:dfn; text:shadow-including ancestor
+</pre>
+
+<pre class=biblio>
+{
+    "SELECTION-API": {
+        "title": "Selection API",
+        "href": "https://w3c.github.io/selection-api/",
+        "publisher": "W3C"
+    },
+    "CLIPBOARD-APIS": {
+        "title": "Clipboard API and events",
+        "href": "https://w3c.github.io/clipboard-apis/",
+        "publisher": "W3C"
+    },
+    "CSSWG-13838": {
+        "title": "[css-ui] Limit user-select due to popular misuse",
+        "href": "https://github.com/w3c/csswg-drafts/issues/13838",
+        "publisher": "W3C CSS Working Group"
+    },
+    "WEBKIT-ATOMIC": {
+        "title": "[ui] time to re-introduce the 'user-select' property to the spec?",
+        "href": "https://lists.w3.org/Archives/Public/www-style/2012Jul/0541.html",
+        "publisher": "www-style mailing list"
+    },
+    "CSS-TRUNCATED-TEXT-COPY": {
+        "title": "Copying Truncated Text",
+        "href": "https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/",
+        "publisher": "Arron Eicholz"
+    }
+}
+</pre>
+
+
+<h2 id=intro>Introduction</h2>
+
+*This section is non-normative.*
+
+A selection is everything between two points in the document, taken one character at a time. That is right for prose,
+and wrong in two common cases:
+
+* **Some things are one thing.** An order number such as `4417-XK-0093`, a mention such as `@Dana Ruiz`, a tag, a
+    keyboard shortcut, or an inline formula is useful only whole. A double-click on the order number selects `4417`,
+    and a drag that starts a little late copies `417-XK-0093`.
+* **Some things aren't part of the text around them.** Selecting an article and copying it picks up the pull quote,
+    the photo and its caption, the share buttons, and the newsletter box. Copying a code sample picks up its line
+    numbers and its `$` prompts.
+
+'user-select' does part of this [[CSS-UI-4]]. ''user-select: all'' makes an element atomic, but it grows the selection
+over the whole element as soon as any part of it is selected, so a drag jumps. ''user-select: none'' leaves an element
+out of a selection that crosses it, but it also stops the user from selecting anything in it, and pages use it for
+that, as a weak form of copy protection [[CSSWG-13838]]. Neither says what a selection holds separately from where the
+user can put its ends.
+
+This specification adds a property that does:
+
+<div class=example id=example-intro>
+    <pre highlight=css>
+    .order-number, .mention, kbd { selection: atomic; }
+    article aside, article figure, .share-buttons { selection: skip; }
+    pre .line-number { selection: skip; }
+    </pre>
+
+    A double-click on `XK` selects all of `4417-XK-0093`, and a drag that ends in the middle of it either holds all of
+    it or none of it. Dragging from the first paragraph of the article to the last highlights and copies the
+    paragraphs, and passes over the asides, figures, and share buttons between them. A user who wants the caption can
+    still select it, by starting the selection in the caption.
+</div>
+
+The design has three parts:
+
+1. **Two questions, two properties.** 'user-select' says where a selection can start and end. 'selection' says what a
+    selection holds once it is made. Either can be set without the other. See [[#user-select]].
+2. **Atomic means one character.** An [=atomic unit=] is selected the way an image is: an end of a selection can't be
+    inside it, and goes before or after it by which half of it the pointer is in. See [[#atomic]].
+3. **Skipped means passed over, not locked.** An element with ''selection/skip'' is left out of a selection that
+    started outside it. A selection that starts inside it holds it as usual. See [[#skip]].
+
+What a selection holds is what is highlighted, what is copied or dragged, and what `toString()` returns, so they always
+agree. See [[#holds]].
+
+
+<h2 id=terms>Terminology</h2>
+
+The <dfn>anchor</dfn> of a selection is the end where it started, and its <dfn>focus</dfn> is the end that moves as
+the user extends it [[SELECTION-API]]. A selection made by script has the anchor and focus that script gave it.
+
+: <dfn>atomic unit</dfn>
+:: An element whose 'selection' is ''selection/atomic'' and that has no [=shadow-including ancestor=] whose 'selection'
+    is ''selection/atomic''. See [[#atomic]].
+
+: <dfn>skipped by</dfn>
+:: An element is skipped by a selection when the selection leaves it out. See [[#skip]].
+
+: <dfn>selected content</dfn>
+:: What a selection holds. See [[#holds]].
+
+
+<h2 id=property>The 'selection' property</h2>
+
+<pre class=propdef>
+Name: selection
+Value: individual | atomic | skip
+Initial: individual
+Applies to: all elements
+Inherited: no
+Percentages: n/a
+Computed value: specified keyword
+Canonical order: per grammar
+Animation type: discrete
+</pre>
+
+: <dfn value for=selection>individual</dfn>
+:: The element adds no constraint. A selection can hold any part of its content, as 'user-select' allows. This is how
+    selection works without this specification.
+
+: <dfn value for=selection>atomic</dfn>
+:: The element is selected as one unit, the way a single character is. See [[#atomic]].
+
+: <dfn value for=selection>skip</dfn>
+:: The element is left out of any selection that didn't start in it. See [[#skip]].
+
+Each value describes the element and everything in it, in the flat tree, so the property isn't inherited.
+''selection/skip'' on an aside leaves out the whole aside, and a selection started anywhere in the aside holds the rest
+of it. If the property were inherited, each paragraph in the aside would leave out the others.
+
+The property changes how selections behave, whether the user or script makes them. It doesn't change the DOM, the box
+tree, focus, find-in-page, or the accessibility tree.
+
+
+<h2 id=atomic>Atomic units</h2>
+
+An [=atomic unit=] is selected as if it were one character:
+
+: Ends of a selection
+:: When the user puts the [=anchor=] or [=focus=] of a selection at a point inside an atomic unit, with a pointer or by
+    touch, the user agent puts it just before the unit or just after it instead, whichever is nearer the point, as it
+    does for an image. For a unit on one line, that is by which half of the unit's box the point is in, in the inline
+    direction. So a selection the user makes holds an atomic unit whole or not at all.
+
+: Keyboard
+:: Moving or extending a selection by character moves over an atomic unit in one step. Moving by word treats the unit
+    as one word.
+
+: Clicks
+:: A click in an atomic unit collapses the selection just before or just after it, by the same rule. There is a word
+    boundary just before and just after every atomic unit, so a double-click in one selects the unit, and only the
+    unit. A triple-click selects the paragraph, as it does today.
+
+: Script
+:: The Selection API and `Range` are unchanged: script can set a selection whose ends are inside an atomic unit. Such a
+    selection holds the whole unit (see [[#holds]]), so no unit is ever split.
+
+Inside an atomic unit:
+
+* An element with ''selection/atomic'' is part of the unit, and has no effect of its own.
+* An element with ''selection/skip'' is left out of the unit, because a selection the user makes can't start inside
+    the unit. A remove button in a tag doesn't end up in a copy of the tag.
+
+Replaced elements, such as images, are already selected as one unit, so ''selection/atomic'' on one has no effect.
+
+<h3 id=atomic-editing>Atomic units in editable content</h3>
+
+An atomic unit inside an [=editing host=] keeps the caret out of it. The caret moves over the unit in one step, and
+deleting with a collapsed caret just before or just after the unit should delete the whole unit. ''selection/atomic''
+has no effect on an editing host itself or on a form control, because the caret has to be able to go inside them.
+
+<div class=example id=example-editor>
+    A message box with mentions and order numbers:
+
+    <pre highlight=html>
+    &lt;div contenteditable>
+      Thanks &lt;span class=mention>@Dana Ruiz&lt;/span>, see order
+      &lt;span class=order>4417-XK-0093&lt;/span>.
+    &lt;/div>
+    </pre>
+
+    <pre highlight=css>
+    .mention, .order { selection: atomic; }
+    </pre>
+
+    <kbd>Backspace</kbd> just after the mention deletes all of it. <kbd>Shift</kbd>+<kbd>→</kbd> moves over the order
+    number in one step. Today an editor gets this by putting `contenteditable=false` on each one, which also makes it a
+    separate island of non-editable content with its own quirks.
+</div>
+
+<h3 id=atomic-vs-all>''selection/atomic'' and ''user-select/all''</h3>
+
+''user-select: all'' grows a selection over the whole element as soon as any part of the element is in it, and over
+its parent too if the parent also has ''user-select/all'' [[CSS-UI-4]]. A drag into such an element makes the
+selection jump to cover it. ''selection/atomic'' uses the nearer edge, the way an image or a character does, so a drag
+passes over the unit the way it passes over a letter. This is the difference WebKit gave in 2012 for proposing an
+`atomic` value of its own [[WEBKIT-ATOMIC]].
+
+The two are for different things. ''user-select: all'' suits a block the user copies whole, such as a code snippet or
+an API key. ''selection/atomic'' suits small units in running text, which a selection passes over as it goes.
+
+
+<h2 id=skip>Skipped elements</h2>
+
+An element is [=skipped by=] a selection if all of these are true:
+
+* Its 'selection' is ''selection/skip''.
+* The selection's [=anchor=] isn't in it: the anchor's node isn't a [=shadow-including inclusive descendant=] of the
+    element.
+* It isn't an [=editing host=], and isn't inside one. See [[#skip-editing]].
+
+The element and everything in it are left out of the selection's [=selected content=]. Each element is tested on its
+own, so a selection started in an aside holds the aside, and still skips a figure inside the aside that it didn't start
+in.
+
+: Ends of a selection
+:: When the user moves the [=focus=] of a selection to a point inside an element skipped by it, the user agent puts the
+    focus just before or just after the element, whichever is nearer the point, as for an [=atomic unit=]. Extending a
+    selection by character or by word moves over a skipped element in one step, so the focus never goes somewhere the
+    user can't see.
+
+: Starting inside
+:: A selection that starts in the element, from a click, a drag, a double-click, or script, holds the element's content
+    as usual. It can extend out of the element, unless 'user-select' stops it.
+
+: Select All
+:: Select All selects the contents of the document, or of the editing host, so it starts outside every skipped element
+    and skips them all.
+
+: Not copy protection
+:: ''selection/skip'' leaves content out of the selections that pass over it, not out of reach. The user can select it
+    by starting inside it. As with ''user-select: none'', the user agent may give the user a way to ignore the property.
+
+<div class=example id=example-article>
+    <pre highlight=html>
+    &lt;article>
+      &lt;p>The bridge opened in 1932…&lt;/p>
+      &lt;figure>
+        &lt;img src=bridge.jpg alt="The bridge at dusk">
+        &lt;figcaption>The bridge at dusk. Photo: R. Okafor.&lt;/figcaption>
+      &lt;/figure>
+      &lt;aside class=newsletter>Get stories like this every week. &lt;button>Sign up&lt;/button>&lt;/aside>
+      &lt;p>It was rebuilt in 1987…&lt;/p>
+    &lt;/article>
+    </pre>
+
+    <pre highlight=css>
+    article figure, article aside { selection: skip; }
+    </pre>
+
+    Dragging from "The bridge" to "1987" highlights the two paragraphs and nothing between them. Copying gives the two
+    paragraphs, with no image, caption, or newsletter text. Dragging inside the caption selects and copies the caption.
+</div>
+
+<div class=example id=example-code>
+    <pre highlight=html>
+    &lt;pre>&lt;span class=ln>1&lt;/span>&lt;span class=prompt>$ &lt;/span>npm install
+    &lt;span class=ln>2&lt;/span>&lt;span class=prompt>$ &lt;/span>npm test&lt;/pre>
+    </pre>
+
+    <pre highlight=css>
+    pre .ln, pre .prompt { selection: skip; }
+    </pre>
+
+    Selecting both lines copies `npm install` and `npm test`, with no numbers or prompts. A selection the user starts on
+    a line number holds that number, which ''user-select: none'' wouldn't allow.
+</div>
+
+<div class=example id=example-icons>
+    Icons inside links and buttons are images or inline SVG, and come out as stray alt text or as nothing in a copy:
+
+    <pre highlight=css>
+    a > svg.icon, .badge img { selection: skip; }
+    </pre>
+</div>
+
+<h3 id=skip-editing>Skipped elements in editable content</h3>
+
+''selection/skip'' has no effect in an [=editing host=] or inside one. Deleting, cutting, or typing over a selection
+in editable content removes everything in its range, and content that isn't highlighted or copied would be removed
+without the user seeing it. See <a href="#issue-editing">the open issue on editing</a>.
+
+
+<h2 id=holds>What a selection holds</h2>
+
+The [=selected content=] of a selection is:
+
+1. The content in the selection's range: the nodes, and parts of text nodes, that the range holds [[DOM]].
+2. Plus the whole of each [=atomic unit=] that the range holds part of.
+3. Less each element [=skipped by=] the selection, with everything in it.
+4. Less each element the user agent leaves out of the selection because of its 'user-select' value, as
+    ''user-select/none'' allows [[CSS-UI-4]].
+
+The range doesn't change. `getRangeAt()`, `anchorNode`, `focusNode`, and `containsNode()` work as they do today. These
+use the selected content instead of the range:
+
+: Painting
+:: Selected content is painted as selected, with the ''::selection'' styles. Content in the range that isn't selected
+    content is painted as unselected, including the tint over a selected image.
+
+: Copying and dragging
+:: What the user agent puts on the clipboard for copy and cut, and in the data of a drag, in every format, is made from
+    the selected content, as if the content left out weren't rendered [[CLIPBOARD-APIS]]. A skipped block between two
+    paragraphs leaves a paragraph break, not a blank line of its own.
+
+: `toString()`
+:: The `Selection` stringifier returns the text of the selected content [[SELECTION-API]]. A page that handles the
+    `copy` event and reads the selection gets what the user would have copied.
+
+: Other uses
+:: Anything the user agent does with the selection, such as sharing it, searching for it, translating it, looking it up,
+    or reading it aloud, uses the selected content.
+
+<div class=note>
+    So what is highlighted is what is copied. [[CSS-UI-4]] encourages this for ''user-select: none'', and this
+    specification requires it for the content it leaves out. At the time of writing, `toString()` in Chrome already
+    leaves out content with ''user-select: none'', and copies of the same selection differ between browsers.
+</div>
+
+A selection that holds an [=atomic unit=] only because script put its ends inside the unit holds the whole unit, but
+its range still ends where script put it.
+
+
+<h2 id=user-select>Interaction with 'user-select'</h2>
+
+'user-select' says where a selection can start and end. 'selection' says what a selection holds. Both apply to every
+element, and neither changes the other's value.
+
+<table class=data>
+    <thead>
+        <tr><th>'user-select'<th>'selection'<th>Result
+    </thead>
+    <tbody>
+        <tr>
+            <td>''user-select/text''
+            <td>''selection/individual''
+            <td>Selection as it works today.
+        <tr>
+            <td>''user-select/text''
+            <td>''selection/atomic''
+            <td>One unit, whole or not at all, with ends at its nearer edge.
+        <tr>
+            <td>''user-select/text''
+            <td>''selection/skip''
+            <td>Passed over by selections from outside, and selectable from inside: an aside or a figure.
+        <tr>
+            <td>''user-select/none''
+            <td>''selection/individual''
+            <td>No selection starts or ends inside, and a selection across it leaves it out, or may hold it in a user
+                agent with one range per selection [[CSS-UI-4]].
+        <tr>
+            <td>''user-select/none''
+            <td>''selection/skip''
+            <td>No selection starts or ends inside, and every selection leaves it out, in every user agent: a toolbar, a
+                line number the user never needs.
+        <tr>
+            <td>''user-select/contain''
+            <td>''selection/skip''
+            <td>An island: a selection started inside stays inside, and a selection from outside passes over it.
+        <tr>
+            <td>''user-select/all''
+            <td>any
+            <td>''user-select/all'' grows the selection over the element. ''selection/atomic'' adds nothing to it, and
+                ''selection/skip'' still leaves the element out of a selection that started outside it.
+    </tbody>
+</table>
+
+[[CSS-UI-4]] makes the used value of 'user-select' ''user-select/contain'' on editable elements. An editing host also
+ignores ''selection/skip'' and ''selection/atomic'', so its content can always be selected and edited.
+
+
+<h2 id=a11y>Accessibility</h2>
+
+* **Nothing is hidden.** The property doesn't change the accessibility tree, focus, find-in-page, or what assistive
+    technology reads. A screen reader can still read inside an atomic unit and read a skipped aside.
+* **The selection.** Assistive technology that reports the selection reports the [=selected content=], the same content
+    that is highlighted and copied.
+* **Keyboard.** Extending a selection with the keyboard moves over atomic units and skipped elements in one step, so a
+    keyboard user gets the same selections as a pointer user, and the focus doesn't disappear into content that won't be
+    highlighted.
+* **Caret browsing.** The caret can go inside a skipped element, because a selection can start there, and can't go
+    inside an atomic unit.
+* **Reaching skipped content.** A user who wants skipped content selects it by starting inside it. Authors should use
+    ''selection/skip'' for content that is beside the text, not for text the user is likely to want with it.
+
+
+<h2 id=privacy>Privacy considerations</h2>
+
+The property exposes nothing. It changes what the user's own selections hold, and script could already read the
+selection and the page's styles.
+
+
+<h2 id=security>Security considerations</h2>
+
+* **Copying something other than what was read.** ''selection/skip'' can leave out visible text, so the text the user
+    pastes isn't the text they read. For example, a page can skip a `#` that turns the rest of a shell command into a
+    comment, so the command that is pasted runs what the reader thought was commented out. The gap shows in the
+    highlight, because skipped content isn't painted as selected, but a single character is easy to miss. Pages can do
+    this today with ''user-select: none'' in user agents that leave it out of copies, and with text that is hidden or
+    moved off screen, which doesn't show in the highlight at all. Terminals that warn before running pasted text, and
+    user agents that let the user ignore the property, help with both.
+* **Across documents.** A selection doesn't cross into another document, so the property affects only the document it
+    is set in.
+* **Requests.** None.
+
+
+<h2 id=alternate-proposals>Alternate proposals</h2>
+
+<h3 id=alt-off>An `off` value</h3>
+
+An earlier draft of this property had an `off` value, for content that can't be selected at all. That is
+''user-select: none''. ''selection/skip'' is the part that 'user-select' can't say, and
+`selection: skip; user-select: none` gives `off` with a copy that is the same in every user agent.
+
+<h3 id=alt-user-select>New values for 'user-select'</h3>
+
+`user-select: atomic` and `user-select: skip` would need no new property. But 'user-select' takes one keyword, so a
+skipped element couldn't also be ''user-select/contain'' or ''user-select/none'', and ''user-select/none'' already mixes
+the two questions, which is why it gets used to stop copying. Keeping what a selection holds in its own property lets
+the two combine, as the table in [[#user-select]] shows.
+
+<h3 id=alt-inherit>An inherited property</h3>
+
+The earlier draft made the property inherited. A skipped element needs to know where it ends, so that a selection
+started in one of its paragraphs holds the others. That works when the value applies to the element and everything in
+it, as ''display: none'' and `opacity` do. With inheritance, every paragraph would have ''selection/skip'' of its own,
+and each would leave out the rest.
+
+<h3 id=alt-contenteditable>`contenteditable=false` islands</h3>
+
+Editors make atomic units today with `contenteditable=false`. It works only inside editable content, changes whether
+the content is editable, and gives no atomic behavior to a selection outside an editor.
+
+<h3 id=alt-inert>`inert` and ''interactivity: inert''</h3>
+
+Inert content is left out of selection, but it also can't be clicked, focused, or found, and is removed from the
+accessibility tree [[CSS-UI-4]]. A newsletter box needs its button to work.
+
+<h3 id=alt-ranges>A selection with more than one range</h3>
+
+A skipped element could be a gap between two ranges of one selection, as Gecko does for ''user-select: none''. The
+Selection API gives a selection one range, and pages read it with `getRangeAt(0)`. Keeping one range and defining what
+it holds works in every user agent and with every page.
+
+
+<h2 id=integration>Changes to other specifications</h2>
+
+*This section is non-normative.*
+
+* **CSS UI** would define 'selection' next to 'user-select'. It could also define ''user-select/none'' and
+    ''user-select/all'' in terms of the [=selected content=], so that what is copied matches what is highlighted in
+    every user agent.
+* **Selection API** would define the stringifier as the text of the selected content.
+* **Clipboard APIs** and **HTML** would build the data for copy, cut, and drag from the selected content.
+* **Editing** would define caret movement and deletion around atomic units.
+* **[[CSS-TRUNCATED-TEXT-COPY]]** makes the ellipsis of truncated text a selectable unit, which is an atomic unit in
+    the sense of this specification.
+
+
+<h2 id=open-issues>Open issues</h2>
+
+<div class=issue id=issue-name>
+    **The name.** `selection` on its own reads like ''::selection'' and like the Selection API. Would
+    `selection-behavior` or `select-as` be clearer?
+</div>
+
+<div class=issue id=issue-editing>
+    **Editing.** ''selection/skip'' has no effect in editable content, so that deleting a selection can't remove
+    content the user didn't see selected. Could deleting, cutting, and typing over a selection leave skipped content in
+    place instead, so that an editor can skip its own widgets?
+</div>
+
+<div class=issue id=issue-none>
+    **''user-select: none''.** Should [[CSS-UI-4]] drop the exception for user agents with one range per selection, and
+    define how ''user-select/none'' leaves content out in terms of the [=selected content=]?
+</div>
+
+<div class=issue id=issue-lines>
+    **Units on more than one line.** The nearer edge of an atomic unit on one line is by which half of its box the point
+    is in. Which edge is nearer for a unit that wraps onto a second line, or for a block-level unit?
+</div>
+
+<div class=issue id=issue-pseudo>
+    **Generated content.** Should the property apply to ''::before'' and ''::after'' content that 'user-select' has
+    made selectable?
+</div>
+
+
+<h2 id=questionnaire class=no-num>Appendix: Security and privacy questionnaire</h2>
+
+*This section is non-normative.* These are the answers to the questions in [[SECURITY-PRIVACY-QUESTIONNAIRE]].
+
+: What information does this feature expose, and for what purposes?
+:: None. It changes what the user's selections hold.
+: Do features in your specification expose the minimum amount of information necessary?
+:: Yes. They expose nothing.
+: Do the features expose personal information, PII, or information derived from either?
+:: No.
+: How do the features deal with sensitive information?
+:: They don't handle any.
+: Does data exposed carry related but distinct information that may not be obvious to users?
+:: No.
+: Do the features introduce state that persists across browsing sessions?
+:: No.
+: Do the features expose information about the underlying platform to origins?
+:: No.
+: Does this specification allow an origin to send data to the underlying platform?
+:: It changes what a copy puts on the clipboard, which the page could already change with the `copy` event.
+: Do features enable access to device sensors?
+:: No.
+: Do features enable new script execution or loading mechanisms?
+:: No.
+: Do features allow an origin to access other devices?
+:: No.
+: Do features allow an origin some measure of control over a user agent's native UI?
+:: It changes what the user agent's selection highlights and copies, within the page's own content. See [[#security]].
+: What temporary identifiers do the features create or expose to the web?
+:: None.
+: How does this specification distinguish between behavior in first-party and third-party contexts?
+:: It doesn't need to. Each document's styles affect only selections in that document.
+: How do the features work in the context of a browser's Private Browsing or Incognito mode?
+:: The same way.
+: Does this specification have both "Security Considerations" and "Privacy Considerations" sections?
+:: Yes.
+: Do features enable origins to downgrade default security protections?
+:: No.
+: What happens when a document that uses your feature is kept alive in BFCache?
+:: Nothing. The property keeps no state.
+: What happens when a document that uses your feature gets disconnected?
+:: Nothing.
+: Does your spec define when and how new kinds of errors should be raised?
+:: No.
+: Does your feature allow sites to learn about the user's use of assistive technology?
+:: No.
+: What should this questionnaire have asked?
+:: Whether a feature that changes what is copied keeps what is copied the same as what the user sees selected. This one
+    does. See [[#holds]].
