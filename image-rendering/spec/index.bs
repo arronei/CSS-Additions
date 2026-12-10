@@ -1,0 +1,390 @@
+<pre class=metadata>
+Title: CSS Image Rendering Filters
+Shortname: css-image-rendering-filters
+Level: none
+Status: LD
+ED: https://arronei.github.io/CSS-Additions/image-rendering/spec/
+Repository: arronei/CSS-Additions
+Editor: Arron Eicholz
+Abstract: This specification adds values to 'image-rendering' that name the filter used to resample an image when it
+    is drawn at a size other than its own: ''nearest-neighbor'', ''box'', ''bilinear'', ''bicubic'', and ''lanczos''.
+    The existing values are hints, and the browser chooses the filter. The new values are exact, so the same image
+    looks the same in every browser, and nothing is added to it. Any value can also say which color space colors are
+    blended in, such as linear light, which keeps fine detail from darkening as an image shrinks. The initial value
+    is unchanged, so a page that doesn't use the new values doesn't change.
+Markup Shorthands: markdown yes, css yes
+Complain About: accidental-2119 no, missing-example-ids yes
+Assume Explicit For: yes
+</pre>
+
+<pre class=link-defaults>
+spec:css-images-3; type:property; text:image-rendering
+spec:css-images-3; type:property; text:image-orientation
+spec:css-images-3; type:property; text:object-fit
+spec:css-images-3; type:value; for:image-rendering; text:auto
+spec:css-images-3; type:value; for:image-rendering; text:smooth
+spec:css-images-3; type:value; for:image-rendering; text:high-quality
+spec:css-images-3; type:value; for:image-rendering; text:pixelated
+spec:css-images-3; type:value; for:image-rendering; text:crisp-edges
+spec:css-images-3; type:dfn; text:nearest neighbor
+spec:css-color-4; type:type; text:<rectangular-color-space>
+</pre>
+
+<pre class=biblio>
+{
+    "CSSWG-6252": {
+        "title": "[css-images] Specific algorithms for image-rendering",
+        "href": "https://github.com/w3c/csswg-drafts/issues/6252",
+        "publisher": "W3C CSS Working Group"
+    },
+    "CSSWG-4195": {
+        "title": "[css-images-4] Gamma errors in image downsampling",
+        "href": "https://github.com/w3c/csswg-drafts/issues/4195",
+        "publisher": "W3C CSS Working Group"
+    },
+    "KEYS-1981": {
+        "title": "Cubic convolution interpolation for digital image processing",
+        "authors": ["Robert G. Keys"],
+        "href": "https://doi.org/10.1109/TASSP.1981.1163711",
+        "publisher": "IEEE Transactions on Acoustics, Speech, and Signal Processing 29(6)",
+        "date": "December 1981"
+    },
+    "SEAM-CARVING": {
+        "title": "Seam Carving for Content-Aware Image Resizing",
+        "authors": ["Shai Avidan", "Ariel Shamir"],
+        "href": "https://doi.org/10.1145/1276377.1276390",
+        "publisher": "ACM SIGGRAPH 2007",
+        "date": "2007"
+    },
+    "PILLOW-RESIZE": {
+        "title": "Pillow: Image.resize()",
+        "href": "https://pillow.readthedocs.io/en/stable/reference/Image.html#PIL.Image.Image.resize",
+        "publisher": "Pillow"
+    }
+}
+</pre>
+
+
+<h2 id=intro>Introduction</h2>
+
+*This section is non-normative.*
+
+When an image is drawn at a size other than its own, the browser has to make new pixels from old ones. How it does
+that is up to the browser. 'image-rendering' [[CSS-IMAGES-3]] lets a page say what matters, such as
+''image-rendering/pixelated'' for pixel art, but its values are hints on purpose: browsers wanted to keep choosing,
+and to switch to a cheaper filter when the device is busy [[CSSWG-6252]]. That leaves three things a page can't get:
+
+1. **The same result in every browser.** One browser's ''image-rendering/auto'' is bilinear and another's is
+    Lanczos, so a photo is softer in one than the other, and a design checked in one browser isn't what the other
+    shows.
+2. **The pixels it sent, and nothing more.** Browsers have started to enlarge video with machine-learning super
+    resolution, which invents detail. Medical images, evidence, documents, pixel art, and screenshots need to show
+    what the image contains, and a page has no way to say so.
+3. **Correct light when shrinking.** Browsers blend pixels in gamma-encoded sRGB, which darkens fine light-on-dark
+    detail as an image shrinks [[CSSWG-4195]]. There is no way to ask for linear light.
+
+This specification adds values to 'image-rendering' that name the filter, as [[CSSWG-6252]] asks. Each filter is
+defined exactly, so the result can be tested, and every browser draws the same pixels.
+
+<div class=example id=example-intro>
+    <pre highlight=css>
+    /* Pixel art: big square pixels when enlarged, averaged when shrunk */
+    .sprite { image-rendering: pixelated; image-rendering: box; }
+
+    /* A heat map: every pixel shown is one of the image's own values */
+    .heatmap { image-rendering: nearest-neighbor; }
+
+    /* Photos: sharp when shrunk, without darkening fine detail */
+    .gallery img { image-rendering: lanczos in srgb-linear; }
+
+    /* The browser's choice of filter, blending in linear light */
+    .thumbnails img { image-rendering: smooth in srgb-linear; }
+    </pre>
+
+    A browser that doesn't support ''box'' drops the second declaration and keeps the first, so the sprite is still
+    pixelated there.
+</div>
+
+
+<h2 id=terms>Terminology</h2>
+
+: <dfn>image pixel</dfn>
+:: One pixel of the image's data, after ''image-orientation'' is applied.
+
+: <dfn>scale factor</dfn>
+:: For each axis, the number of device pixels that one [=image pixel=] covers in the final rendering. It includes
+    everything that sizes the image: its box, ''object-fit'', `background-size`, `zoom`, transforms, and the device
+    pixel ratio. A factor above 1 enlarges the image along that axis, and a factor below 1 shrinks it.
+
+: <dfn>scaled</dfn>
+:: An image is scaled when its [=scale factor=] isn't 1 on either axis, or when its image pixels don't line up with
+    device pixels.
+
+
+<h2 id=property>The 'image-rendering' property</h2>
+
+This specification adds the <<scaling-filter>> keywords and the `in` clause to 'image-rendering'. The other values,
+and everything not said here, are as in [[CSS-IMAGES-3]]. The deprecated values `optimizeSpeed` and
+`optimizeQuality` stay as that specification says, and don't take `in`.
+
+<pre class=propdef>
+Name: image-rendering
+Value: [ auto | smooth | high-quality | pixelated | crisp-edges | <<scaling-filter>> ] [ in <<rectangular-color-space>> ]?
+Initial: auto
+Applies to: all elements
+Inherited: yes
+Percentages: n/a
+Computed value: the specified keyword, followed by the color space if one was given, except that `in srgb` is dropped after a <<scaling-filter>>, where it is the default
+Canonical order: per grammar
+Animation type: discrete
+</pre>
+
+<pre class=prod>
+<dfn type export>&lt;scaling-filter></dfn> = nearest-neighbor | box | bilinear | bicubic | lanczos
+</pre>
+
+The values are of two kinds:
+
+: <dfn export>hint keywords</dfn>
+:: ''image-rendering/auto'', ''image-rendering/smooth'', ''image-rendering/high-quality'',
+    ''image-rendering/pixelated'', and ''image-rendering/crisp-edges''. They say what matters about the image, and
+    the user agent chooses the filter, and can change it under load, as [[CSS-IMAGES-3]] says.
+
+: <dfn export>filter keywords</dfn>
+:: The <<scaling-filter>> values. Each names one filter, and the result is defined exactly by [[#resampling]]. The
+    user agent doesn't choose, and can lower it only as [[#motion]] allows.
+
+The filter keywords are:
+
+: <dfn value for=image-rendering>nearest-neighbor</dfn>
+:: Each device pixel takes the color of one [=image pixel=]: the one its center falls in. No colors are blended, when
+    enlarging or shrinking. This is the [=nearest neighbor=] algorithm of [[CSS-IMAGES-3]], with the sample point
+    fixed at the pixel's center.
+
+: <dfn value for=image-rendering>box</dfn>
+:: When shrinking, each device pixel is the average of the image pixels whose centers it covers. When enlarging, it is
+    the same as ''nearest-neighbor''.
+
+: <dfn value for=image-rendering>bilinear</dfn>
+:: A triangle filter. When enlarging, it is bilinear interpolation. When shrinking, it widens with the
+    [=scale factor=], so every image pixel contributes and the result doesn't alias.
+
+: <dfn value for=image-rendering>bicubic</dfn>
+:: The Catmull-Rom cubic, the cubic convolution of [[KEYS-1981]] with *a* = −0.5. Sharper than ''bilinear''. It
+    widens when shrinking, as ''bilinear'' does.
+
+: <dfn value for=image-rendering>lanczos</dfn>
+:: A Lanczos filter with three lobes. The sharpest of these filters, and the slowest. It widens when shrinking, as
+    ''bilinear'' does.
+
+The `in` clause works with both kinds:
+
+: <dfn value for=image-rendering>in <<rectangular-color-space>></dfn>
+:: The color space that colors are blended in. `srgb-linear` blends in linear light, which keeps the brightness of
+    fine detail as an image shrinks.
+
+    With a filter keyword, when `in` is omitted, colors are blended in `srgb`, which is what browsers and most
+    image tools do now.
+
+    With a hint keyword, the user agent still chooses the filter, but whatever it chooses must blend in the given
+    space. When `in` is omitted, the space is up to the user agent, as it is now.
+
+    The space has no effect when nothing is blended: with ''nearest-neighbor'', ''box'' when enlarging, and
+    ''image-rendering/crisp-edges'' when it doesn't blend.
+
+<div class=example id=example-values>
+    <pre highlight=css>
+    image-rendering: bicubic;                 /* Catmull-Rom, blended in sRGB */
+    image-rendering: bicubic in srgb;         /* the same; serializes as "bicubic" */
+    image-rendering: box in srgb-linear;      /* average in linear light */
+    image-rendering: lanczos in oklab;        /* any rectangular color space */
+    image-rendering: high-quality in srgb-linear; /* the browser's filter, in linear light */
+    </pre>
+</div>
+
+
+<h2 id=resampling>Resampling</h2>
+
+When an image is [=scaled=] and 'image-rendering' is a [=filter keyword=], each device pixel the image covers is
+computed by these steps. Only the result is defined. A user agent can compute it any way it likes, on a CPU or a GPU,
+as long as the result is the same.
+
+1. Convert each [=image pixel=] to the [=interpolation color space=], without clamping, and premultiply its color
+    by its alpha.
+2. Resample the image horizontally, row by row, with [[#one-axis]], using the horizontal [=scale factor=]. Keep the
+    results at full precision: don't round or clamp them.
+3. Resample that result vertically, column by column, the same way, using the vertical [=scale factor=].
+4. Clamp alpha to the range 0 to 1, and divide the color by it. A pixel whose alpha is 0 is transparent black.
+5. Convert the color back to the image's color space, and clamp it to that space's range.
+
+The <dfn>interpolation color space</dfn> is the color space given with `in`, or `srgb` if none is given.
+
+The image is the whole image. Parts of it that aren't shown, because ''object-fit'' crops it, `object-view-box`
+selects part of it, or it is clipped, are still used as neighbors of the parts that are. Each tile of a repeated
+background is resampled on its own, so a tile's neighbors come only from that tile.
+
+A user agent that decodes an image at a smaller size than its data, to save memory, must still give the result above,
+as if it had decoded the whole image.
+
+Note: Python's Pillow library gives the same results with `Image.resize()` on a 32-bit float image (mode `"F"`),
+using `NEAREST`, `BOX`, `BILINEAR`, `BICUBIC`, and `LANCZOS` [[PILLOW-RESIZE]]. That makes it a convenient source
+of test references. On an 8-bit image Pillow clamps between its two passes, so high-contrast images can differ.
+
+
+<h3 id=one-axis>Resampling along one axis</h3>
+
+Along one axis, the image is a row of *n* pixel values, *v*<sub>0</sub> to *v*<sub>*n*−1</sub>, and the
+[=scale factor=] is *r*. For each device pixel, let *p* be the position of its center, mapped into the image, in
+[=image pixels=], where the image's first edge is at 0 and its last edge is at *n*. Pixel *j*'s center is at
+*j* + 0.5.
+
+: For ''nearest-neighbor''
+:: The result is *v*<sub>*i*</sub>, where *i* is ⌊*p*⌋, clamped to the range 0 to *n* − 1.
+
+: For the other filters
+:: Let *c* be *p* − 0.5, the position in pixel indices, and let *s* be the larger of 1 and 1 / *r*. The weight of
+    pixel *j* is *w*<sub>*j*</sub> = *k*((*j* − *c*) / *s*), where *k* is the filter's [=kernel=]. The result is
+    the sum of *w*<sub>*j*</sub> × *v*<sub>*j*</sub> over every pixel of the image, divided by the sum of
+    *w*<sub>*j*</sub> over every pixel of the image.
+
+    When the image is enlarged, *s* is 1 and the kernel has its own width. When it is shrunk, *s* widens the kernel
+    so that it covers every image pixel. Positions outside the image have no pixels, so near an edge, the weights
+    of the pixels inside are divided by their own sum.
+
+The <dfn>kernel</dfn> of each filter is a function of the distance *x*, in pixels:
+
+: ''box''
+:: *k*(*x*) = 1 if −0.5 &lt; *x* ≤ 0.5, and 0 otherwise. The interval is half open so that when enlarging, exactly
+    one pixel has weight, and it is the pixel ''nearest-neighbor'' picks.
+
+: ''bilinear''
+:: *k*(*x*) = 1 − |*x*| if |*x*| &lt; 1, and 0 otherwise.
+
+: ''bicubic''
+:: *k*(*x*) = 1.5|*x*|<sup>3</sup> − 2.5|*x*|<sup>2</sup> + 1 if |*x*| &lt; 1;
+    −0.5|*x*|<sup>3</sup> + 2.5|*x*|<sup>2</sup> − 4|*x*| + 2 if 1 ≤ |*x*| &lt; 2; and 0 otherwise.
+
+: ''lanczos''
+:: *k*(*x*) = sinc(*x*) × sinc(*x* / 3) if |*x*| &lt; 3, and 0 otherwise, where sinc(0) = 1 and
+    sinc(*x*) = sin(π*x*) / (π*x*).
+
+<div class=example id=example-shrink>
+    An image 8 pixels wide is drawn 4 device pixels wide, so *r* is 0.5 and *s* is 2. With ''box'', the first device
+    pixel's center maps to *p* = 1, so *c* is 0.5, and pixels 0 and 1 have weight 1: it is their average. With
+    ''nearest-neighbor'', the same pixel is *v*<sub>1</sub>, and pixel 0 is never shown.
+</div>
+
+
+<h3 id=transforms>Transforms</h3>
+
+The steps above are exact when the mapping from image pixels to device pixels is a scale and a translation. When it
+also rotates, skews, or has perspective, the user agent applies the filter as closely as it can. For example, it can
+resample the image with the named filter to the size it will be drawn at, then draw that with bilinear interpolation
+through the rest of the transform.
+
+
+<h3 id=motion>Moving images and video</h3>
+
+While the mapping from image pixels to device pixels is changing, during a transition, an animation, a scroll by part
+of a pixel, or a pinch-zoom, the user agent may draw frames with a faster filter. Once the mapping stops changing, the
+image must be drawn as [[#resampling]] says.
+
+For a video or an animated image, the user agent must resample each frame as [[#resampling]] says. If it can't do
+that in time to show a frame, it may use ''bilinear'' for that frame instead.
+
+
+<h3 id=faithful>Nothing added</h3>
+
+When 'image-rendering' is a [=filter keyword=], the user agent must not change the image's pixels in any other way
+while scaling it. In particular, it must not apply super resolution, sharpening, artifact removal, or any other
+processing that adds detail the image's data doesn't have. Color management still applies.
+
+With a [=hint keyword=], this specification doesn't restrict what the user agent does, as it doesn't today.
+
+
+<h2 id=considered>Alternatives considered</h2>
+
+*This section is non-normative.*
+
+: A separate `image-scaling` property
+:: An earlier sketch of this proposal used a new property, `image-scaling`, with ''image-rendering/auto'' deferring to
+    'image-rendering'. That needs a rule for which property wins, and it splits the color space between two
+    properties. Adding values to 'image-rendering' is what [[CSSWG-6252]] asks for, none of the new names clashes with
+    an existing value, and the cascade already gives a fallback: a browser that doesn't know a filter keyword drops
+    the declaration and keeps the one before it. The cost is that one property now has two kinds of value, hints and
+    exact filters, which [[#property]] names so the difference is clear.
+
+: Seam carving
+:: Seam carving [[SEAM-CARVING]] changes an image's aspect ratio by removing or duplicating the paths of pixels
+    that matter least, so the important parts aren't stretched. It isn't a filter. It changes what the image shows,
+    and after it runs the image still needs a filter for the rest of the scaling. It would fit as an ''object-fit''
+    value, next to `cover` and `contain`, something like `object-fit: retarget`. It is left out because its result
+    depends on how "matters least" is measured, which isn't standard; because it has to run again every time the box
+    changes size, which makes resizing and animation slow; because removing content means the image shown isn't the
+    author's image, which matters for photos of people, text, and evidence; and because it is still under patent:
+    Mitsubishi Electric Research Laboratories' US 7,477,800 is listed as active until about March 2027.
+    `object-position` and `object-view-box` already keep the important part of an image in view.
+
+: Fractal interpolation
+:: Fractal interpolation isn't one algorithm. It is a family of methods that model an image with iterated function
+    systems, and the products that use it are proprietary, so two browsers wouldn't draw the same result, which is
+    what the filter keywords are for. What it does, inventing plausible detail when enlarging, is what
+    machine-learning super resolution does now. That can't be exact either, so it isn't a value here. Instead,
+    [[#faithful]] gives pages the opposite guarantee, which they can't get today: every filter keyword rules out
+    invented detail.
+
+: `trilinear`
+:: Trilinear filtering blends two mipmap levels with bilinear interpolation. It is a fast GPU approximation of a
+    widened filter. ''bilinear'' here is already widened when shrinking, so it gives the result trilinear
+    approximates. A user agent can still use mipmaps to compute it, if the result is the same.
+
+: Other cubics, such as Mitchell-Netravali
+:: "Bicubic" is a family, and image tools disagree on which one the name means. Catmull-Rom is the one the
+    discussion in [[CSSWG-6252]] preferred, because it passes through the original pixel values. A softer cubic with
+    less ringing could be added as a function, such as `cubic(<B>, <C>)`, if pages need one.
+
+: Pixel-art scalers, such as hqx, xBR, and EPX
+:: These detect edges and draw smooth diagonals at whole-number factors. Each has variants and none is standard.
+    ''image-rendering/crisp-edges'' already allows a browser to use one.
+
+
+<h2 id=open>Open questions</h2>
+
+*This section is non-normative.*
+
+- **One filter, or two?** GPUs choose filters separately for enlarging and shrinking, and
+    ''image-rendering/pixelated'' does too. Here, ''box'' covers the common case, pixel art that is shrunk as well as
+    enlarged, so the draft takes one filter. A second <<scaling-filter>> for shrinking could be added later.
+- **The default color space.** Without `in`, a filter keyword blends in `srgb`. Blending in the image's own encoding
+    would match image editors for wide-gamut images, but then the result would depend on how a video's frames are
+    decoded. High dynamic range images may need their own answer.
+- **Repeated backgrounds.** Each tile is resampled on its own. Using the neighboring tile as the neighbor, when tiles
+    touch, would hide the seams that ''bicubic'' and ''lanczos'' can leave between tiles.
+- **Canvas.** `CanvasRenderingContext2D` has `imageSmoothingQuality` for `drawImage()`. A matching attribute that
+    takes these filter names would let a canvas draw the same pixels.
+- **Asking for no invented detail without choosing a filter.** A page that wants the browser's own filter but no
+    super resolution has to name a filter. A hint keyword could say only that.
+
+
+<h2 id=a11y>Accessibility considerations</h2>
+
+*This section is non-normative.*
+
+A filter keyword never adds detail, so it can't make an image show something its data doesn't, as super resolution
+can. That matters for images people make decisions from: medical images, documents, evidence, and maps.
+
+''nearest-neighbor'' skips pixels when it shrinks an image, so thin lines and the strokes of text in an image can
+disappear. Pages that shrink images of text should use ''box'', ''bilinear'', or ''lanczos''. The property never
+changes an image's alternative text or accessible name.
+
+
+<h2 id=privacy>Privacy and security considerations</h2>
+
+*This section is non-normative.*
+
+The property chooses how an image is drawn. It exposes nothing about the user, their device, or their settings.
+Script can't read the pixels a browser draws for an element, so the result of a filter isn't observable, and exact
+filters make browsers more alike, not less.
+
+''lanczos'' costs more to compute than ''bilinear'', and a page that uses it on many large images can slow itself
+down. It can't slow other pages, and [[#motion]] lets a user agent use a faster filter while images move.
