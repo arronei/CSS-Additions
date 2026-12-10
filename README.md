@@ -4,7 +4,7 @@ Proposals for new CSS features. Each proposal has its own folder, with its spec 
 and self-checking tests in `polyfill/`, and conformance tests in `tests/`. The polyfill's page says how to use it, and
 the tests' page says what each test checks and how to run it.
 
-| Proposal | What it adds | Read and try |
+| Proposal | What it adds | Read&nbsp;and&nbsp;try |
 | --- | --- | --- |
 | [Date and time media queries](date-media-queries/) | Media features and functions that test the current date and time: `(date >= "2026-09-09")`, `(time >= "18:00")`, `(weekday: saturday)`, `holiday(us, thanksgiving)`, `calendar(hebrew, (month: M07))`, `(moon-phase: full-moon)`, and `(season: winter)`. | [Spec](date-media-queries/spec/) · [Polyfill](date-media-queries/polyfill/) · [Demo](date-media-queries/polyfill/demo.html) · [Tests](date-media-queries/tests/) |
 | [System media queries](system-media-queries/) | Nine proposals for media features about the user's system, each with a detailed privacy analysis, built on a shared privacy protections spec: `(prefers-reduced-power: reduce)`, `(network: offline)`, `(connection: metered)`, `(window-focus: inactive)`, `(screen-capture: active)`, `(keyboard: physical)`, `(virtual-keyboard: visible)`, accessibility settings such as `(prefers-button-shapes: show)`, regional preferences such as `(hour-cycle: h23)`, `(platform: macos)`, and `(form-factor: tv)`. | [A spec, polyfill, demo, and tests for each](system-media-queries/) |

@@ -18,7 +18,7 @@ questionnaire, built on a shared set of protections.
 
 ---
 
-| Proposal | What it adds | Main protections | Read and try |
+| Proposal | What it adds | Main protections | Read&nbsp;and&nbsp;try |
 | --- | --- | --- | --- |
 | [Privacy protections](privacy-protections/) | The shared threat model and mechanisms: protected evaluation, delayed change delivery, frame-scoped exposure, and reduced-exposure contexts | — | [Spec](privacy-protections/spec/) · [Polyfill](privacy-protections/polyfill/) · [Tests](privacy-protections/tests/) |
 | [Reduced power preference](power-saver/) | `(prefers-reduced-power: reduce)` | Delayed change delivery; no battery level | [Spec](power-saver/spec/) · [Polyfill](power-saver/polyfill/) · [Demo](power-saver/polyfill/demo.html) · [Tests](power-saver/tests/) |
