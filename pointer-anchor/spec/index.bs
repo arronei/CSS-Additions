@@ -1,0 +1,645 @@
+<pre class=metadata>
+Title: CSS Anchoring to the Pointer
+Shortname: css-pointer-anchor
+Level: none
+Status: LD
+ED: https://arronei.github.io/CSS-Additions/pointer-anchor/spec/
+Repository: arronei/CSS-Additions
+Editor: Arron Eicholz
+Abstract: This specification adds a ''position-anchor/pointer'' value to the ''position-anchor'' property. A box with
+    ''position-anchor: pointer'' is anchored to the point where the pointer was when the box started being displayed,
+    and it stays there: it doesn't follow the pointer afterwards. A context menu, a tooltip, or a card can open where
+    the user clicked, tapped, or rested the pointer, with ''position-area'' and ''position-try-fallbacks'' keeping it
+    on screen, and with no script to move an anchor element around. The point is recorded once, at the moment anchor
+    positioning already takes its measurements, so nothing is laid out again when the pointer moves. When the box
+    wasn't opened with the pointer, for example from the keyboard or by assistive technology, it uses its implicit
+    anchor element instead, so the box opens next to what the user is working with and not wherever the mouse was left.
+Markup Shorthands: markdown yes, css yes
+Complain About: accidental-2119 no, missing-example-ids yes
+Assume Explicit For: yes
+</pre>
+
+<pre class=link-defaults>
+spec:css-anchor-position-1; type:property; text:position-anchor
+spec:css-anchor-position-1; type:property; text:position-area
+spec:css-anchor-position-1; type:property; text:position-try-fallbacks
+spec:css-anchor-position-1; type:property; text:position-visibility
+spec:css-anchor-position-1; type:property; text:anchor-name
+spec:css-anchor-position-1; type:function; text:anchor()
+spec:css-anchor-position-1; type:function; text:anchor-size()
+spec:css-anchor-position-1; type:dfn; text:default anchor box
+spec:css-anchor-position-1; type:dfn; text:default anchor element
+spec:css-anchor-position-1; type:dfn; text:implicit anchor element
+spec:css-anchor-position-1; type:dfn; text:anchor recalculation point
+spec:css-anchor-position-1; type:dfn; text:remembered scroll offset
+spec:css-display-3; type:dfn; text:containing block
+spec:css-position-3; type:property; text:position
+spec:css-display-3; type:property; text:display
+spec:css-ui-4; type:property; text:cursor
+spec:css-box-4; type:property; text:margin
+spec:html; type:dfn; text:child navigable
+spec:css2; type:dfn; text:viewport
+</pre>
+
+<pre class=biblio>
+{
+    "CSSWG-8639": {
+        "title": "[css-anchor] Allow anchoring to pointer",
+        "href": "https://github.com/w3c/csswg-drafts/issues/8639",
+        "publisher": "W3C CSS Working Group"
+    },
+    "CSSWG-12172": {
+        "title": "[css-pseudo] Click or Tap Location",
+        "href": "https://github.com/w3c/csswg-drafts/issues/12172",
+        "publisher": "W3C CSS Working Group"
+    },
+    "CSSWG-6733": {
+        "title": "Proposal: Expose Pointer Position Information on Hovered Elements",
+        "href": "https://github.com/w3c/csswg-drafts/issues/6733",
+        "publisher": "W3C CSS Working Group"
+    },
+    "CSSWG-8315": {
+        "title": "[css-values-4] Add new relative length units that are relative to the size of the system cursor",
+        "href": "https://github.com/w3c/csswg-drafts/issues/8315",
+        "publisher": "W3C CSS Working Group"
+    },
+    "OPENUI-427": {
+        "title": "Anchor position for popup contextmenu",
+        "href": "https://github.com/openui/open-ui/issues/427",
+        "publisher": "Open UI Community Group"
+    },
+    "CHROME-CONTEXT-MENU": {
+        "title": "Context Menu (Modern web guidance)",
+        "href": "https://developer.chrome.com/docs/modern-web-guidance/guides/ui-components/context-menu",
+        "publisher": "Google"
+    },
+    "CSS-TOOLTIP": {
+        "title": "CSS Tooltip Pseudo-element",
+        "href": "https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/",
+        "publisher": "Arron Eicholz"
+    }
+}
+</pre>
+
+
+<h2 id=intro>Introduction</h2>
+
+*This section is non-normative.*
+
+Anchor positioning places a box next to an element [[CSS-ANCHOR-POSITION-1]]. Many boxes belong next to a point
+instead: the place where the user right-clicked, tapped, or rested the pointer. The context menus of an office suite, a
+chat app, or a file manager open at the click. A card about a place on a map or a bar in a chart opens where the user
+clicked it. A tooltip on a long link is easier to read next to the pointer than centered under the whole link.
+
+Today a page does this with script. It listens for the pointer event, moves a hidden anchor element to the event's
+coordinates, and then opens the popover with that element as its anchor [[CHROME-CONTEXT-MENU]]. This specification
+lets the page skip the anchor element:
+
+<div class=example id=example-intro>
+    <pre highlight=css>
+    #file-menu {
+      position-anchor: pointer;
+      position-area: bottom span-right;
+      position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+      margin: 2px;
+    }
+    </pre>
+
+    <pre highlight=js>
+    files.addEventListener("contextmenu", event => {
+      event.preventDefault();
+      fileMenu.showPopover({ source: event.target.closest("li") });
+    });
+    </pre>
+
+    The user right-clicks a file. The menu opens with its top-left corner at the click, 2px away so the pointer isn't
+    already on it. Near the right or bottom edge of the window it flips to the other side of the point. Moving the
+    pointer afterwards doesn't move the menu.
+
+    A user who opens the menu from the keyboard, with the Menu key or <kbd>Shift</kbd>+<kbd>F10</kbd>, gets a menu
+    below the file's list item: the `source` makes the list item the menu's [=implicit anchor element=], and that is
+    what ''position-anchor/pointer'' uses when the pointer didn't open the box.
+</div>
+
+The design has three parts:
+
+1. **The point is recorded once.** It is taken at the [=anchor recalculation point=] that occurs when the box starts
+    being displayed, the moment when anchor positioning already measures where the anchor is. Moving the pointer
+    doesn't lay anything out again. That avoids the cost that has held up anchoring that tracks the pointer
+    [[CSSWG-8639]].
+2. **The point is in the containing block.** The anchor is a box with no size, placed at the point in the positioned
+    box's [=containing block=]. If the containing block scrolls, the box moves with it, the same as any other
+    absolutely positioned box in it. See [[#scrolling]].
+3. **No pointer, no point.** If the box wasn't opened with the pointer, it uses its [=implicit anchor element=], as
+    ''position-anchor/auto'' does. A box opened from the keyboard, by assistive technology, or by voice control
+    opens next to what the user is working with, and not at wherever the mouse was left. See [[#input]].
+
+<div class=note>
+    Anchoring that follows the pointer as it moves is discussed in [[CSSWG-8639]]. Anchoring a context menu to the
+    point that opened it was asked of Open UI in [[OPENUI-427]], which closed it in 2025 and left it to the CSS
+    Working Group. No CSS Working Group issue covers that version yet, and this specification is a proposal for it.
+    It doesn't conflict with [[CSSWG-8639]]: see [[#alt-tracking]].
+</div>
+
+
+<h2 id=terms>Terminology</h2>
+
+: pointer
+:: A mouse, a pen, or a touch contact, as in Pointer Events [[POINTEREVENTS]].
+
+: <dfn>last pointer position</dfn>
+:: A point in a document's [=viewport=] where the user agent last fired [=pointer input=] at the document, or nothing.
+    See [[#last-position]].
+
+: <dfn>pointer anchor point</dfn>
+:: The point that a box with ''position-anchor/pointer'' is anchored to, recorded in the coordinate space of its
+    [=containing block=]. A box has one or none. See [[#recording]].
+
+: <dfn>pointer anchor box</dfn>
+:: A box with no size at a [=pointer anchor point=], which a box uses as its [=default anchor box=]. See [[#anchor-box]].
+
+
+<h2 id=value>The ''position-anchor/pointer'' value</h2>
+
+<pre class=propdef partial>
+Name: position-anchor
+New values: pointer
+</pre>
+
+: <dfn value export for=position-anchor>pointer</dfn>
+:: If the box has a [=pointer anchor point=], its [=default anchor box=] is the [=pointer anchor box=] at that point,
+    and it has no [=default anchor element=]. Otherwise the value behaves as ''position-anchor/auto'': the box uses
+    its [=implicit anchor element=] if it has one, and has no default anchor box if it doesn't.
+
+Everything in anchor positioning that uses the [=default anchor box=] uses the [=pointer anchor box=]:
+''position-area'', the ''anchor-center'' alignment, the ''anchor()'' and ''anchor-size()'' functions without an
+<<anchor-name>>, ''position-try-fallbacks'', and ''position-visibility''. The functions with an <<anchor-name>> are
+unchanged and still refer to the named element, so one axis can come from the pointer and the other from an element.
+
+The value is a keyword, not an <<anchor-name>>. Anchor names are <<dashed-ident>>s, so `pointer` can't clash with a
+name an author gave an element.
+
+
+<h3 id=anchor-box>The pointer anchor box</h3>
+
+The [=pointer anchor box=] is a box with a width and height of zero, placed in the positioned box's
+[=containing block=] at the [=pointer anchor point=]. It isn't an element and isn't in the box tree. It doesn't paint,
+isn't hit tested, and doesn't affect layout. It exists only to be anchored to.
+
+: Edges
+:: All four edges of the pointer anchor box are at the point. ''anchor()'' resolves to the point for every
+    <<anchor-side>>: `top` and `bottom` are the same, as are `left`, `right`, `center`, and any percentage.
+
+: Size
+:: The pointer anchor box has no size to measure. An ''anchor-size()'' function that refers to it is resolved as if
+    it had no anchor: it uses its fallback value, or, if it has none, makes the declaration invalid at computed-value
+    time.
+
+    <div class=example id=example-size>
+        A menu that is as wide as its list item when it is opened from the keyboard, and at least 12em wide when it is
+        opened with the pointer:
+
+        <pre highlight=css>
+        #file-menu { min-width: anchor-size(width, 12em); }
+        </pre>
+
+        A size of zero would make `anchor-size(width)` without a fallback collapse the menu. Resolving to the fallback
+        lets one rule serve both ways of opening it.
+    </div>
+
+: Position area
+:: ''position-area'' builds its grid around the point, so the center row and column have no size.
+    ''position-area: bottom span-right'' puts the box's top-left corner at the point (in a left-to-right, top-to-bottom
+    writing mode), the way most context menus open. ''position-area: bottom span-all'' centers the box under the point
+    with ''anchor-center'', shifting it to stay in the containing block. A box with only the center column or row
+    selected, such as ''position-area: bottom'', has no room in that axis and shrinks to its min-content size.
+
+: Visibility
+:: The pointer anchor box is in the [=containing block=] itself, so no box lies between it and the positioned box. It
+    is never clipped by intervening boxes, and ''position-visibility: anchor-visible'', the initial value, never hides
+    a box because of it. ''position-visibility: anchor-valid'' hides a box with ''position-anchor/pointer'' only when it
+    has neither a pointer anchor point nor an implicit anchor element.
+
+: Scroll
+:: No scroll container lies between the pointer anchor box and the containing block, so its
+    [=remembered scroll offset=] is zero. See [[#scrolling]].
+
+
+<h3 id=match-parent>''position-anchor: match-parent''</h3>
+
+If a box has ''position-anchor: match-parent'' and its parent, or its originating element if it is a pseudo-element,
+uses a [=pointer anchor box=] as its [=default anchor box=], the box uses that same pointer anchor box: the same point,
+in the parent's [=containing block=]. It is acceptable as an anchor, because the parent's containing block is laid out
+before the box. The box doesn't record a point of its own.
+
+<div class=example id=example-arrow>
+    A callout popover above the place the user clicked, with an arrow pointing at it. The arrow is a pseudo-element of
+    the callout, anchored to the same point.
+
+    <pre highlight=css>
+    .callout {
+      position-anchor: pointer;
+      position-area: top span-all;
+      margin-bottom: 10px;
+    }
+    .callout::after {
+      content: "";
+      position: absolute;
+      position-anchor: match-parent;
+      justify-self: anchor-center;
+      bottom: anchor(top);
+      width: 12px;
+      height: 10px;
+      clip-path: polygon(0 0, 100% 0, 50% 100%);
+      background: inherit;
+    }
+    </pre>
+</div>
+
+
+<h2 id=recording>Recording the point</h2>
+
+<h3 id=last-position>The last pointer position</h3>
+
+Each document has a [=last pointer position=], which is a point in the document's [=viewport=] or nothing. It is
+nothing to begin with.
+
+* When the user agent fires [=pointer input=] at a node in the document for a primary pointer (one whose `isPrimary`
+    is true), it sets the document's last pointer position to the event's `clientX` and `clientY`.
+* When a mouse or a pen moves to where the user agent no longer fires pointer events at the document, it sets the
+    document's last pointer position to nothing. That is when the pointer leaves the viewport, and when it moves over
+    a [=child navigable=], whose document keeps its own last pointer position.
+* When a touch contact ends, the last pointer position is kept. The point where the finger lifted is where a box
+    opened by the tap belongs.
+
+Events that script dispatches aren't trusted, and don't change the last pointer position.
+
+
+<h3 id=input>Pointer input</h3>
+
+A trusted `PointerEvent` whose `pointerType` is not the empty string is <dfn>pointer input</dfn>. This
+includes `pointerdown`, `pointermove`, and `pointerup`, and also `click`, `auxclick`, and `contextmenu` when a pointer
+caused them [[POINTEREVENTS]]. A `click` or `contextmenu` that the keyboard or assistive technology caused has an
+empty `pointerType`, and isn't pointer input.
+
+A box is <dfn>pointer-initiated</dfn> if, of the following events that the user agent has fired at the box's document
+as a result of user interaction, the most recent is [=pointer input=]:
+
+* [=pointer input=];
+* keyboard events;
+* events with an empty `pointerType`, such as a `click` from the keyboard or from assistive technology;
+* focus events, except those fired while the user agent handles pointer input (such as the focus that a `pointerdown`
+    moves to a button).
+
+A screen reader that activates a button through an accessibility API usually fires a `click` with no pointer events
+before it. The mouse may be anywhere on the screen when that happens, far from the button and from what the user is
+listening to. That `click` has an empty `pointerType`, so a box it opens isn't pointer-initiated and uses its implicit
+anchor element.
+
+<div class=note>
+    The decision uses only events that were fired at the document, so it tells the page nothing that it couldn't learn
+    by listening to the same events. See [[#privacy]].
+
+    A box that script opens with no user interaction, such as after a timer or a network response, is
+    pointer-initiated if the user's most recent interaction was with a pointer.
+</div>
+
+
+<h3 id=record>The record steps</h3>
+
+To <dfn>record a pointer anchor</dfn> for a box |box|:
+
+1. If the computed value of ''position-anchor'' on |box| is not ''position-anchor/pointer'', end these steps.
+2. Remove |box|'s [=pointer anchor point=], if it has one.
+3. If |box| is not [=pointer-initiated=], or its document's [=last pointer position=] is nothing, end these steps.
+    |box| has no pointer anchor point.
+4. Let |point| be the document's last pointer position, mapped from the viewport into the coordinate space of
+    |box|'s [=containing block=], through the scroll offsets and transforms between them, so that |point| is the place
+    on the containing block that is under the pointer now. If the mapping isn't possible, for example because a
+    transform can't be inverted, end these steps.
+5. Set |box|'s pointer anchor point to |point|.
+
+The user agent must [=record a pointer anchor=] for a box:
+
+* At the [=anchor recalculation point=] that occurs when its element begins generating boxes [[CSS-ANCHOR-POSITION-1]].
+* When the computed value of ''position-anchor'' on it changes to ''position-anchor/pointer'' while it generates boxes.
+* When its [=containing block=] changes to a different box.
+* When the host language says to. See [[#integration]].
+
+It must not record one at any other time. In particular:
+
+* The anchor recalculation point that occurs when the box's position fallback styles are determined doesn't record
+    the point again. Otherwise a menu that flips because the window was resized would jump to wherever the pointer had
+    moved to since it opened.
+* Moving the pointer, scrolling, layout, and changes to other properties don't record the point again.
+
+When the element stops generating boxes, the box's pointer anchor point is removed.
+
+
+<h3 id=scrolling>Scrolling and the containing block</h3>
+
+The [=pointer anchor point=] is fixed in the box's [=containing block=]. If the containing block moves, or scrolls
+along with content, the box moves with it. If something under the point moves but the containing block doesn't, the
+box stays where it is.
+
+So the author decides what the box stays with by choosing its containing block:
+
+* A popover, a modal dialog, or any box with ''position: fixed'' has the viewport as its containing block. It stays in
+    the same place in the window when the page scrolls, like a native context menu.
+* An absolutely positioned box inside scrolled content stays with that content: it scrolls away with the place that
+    was clicked.
+
+<div class=example id=example-map>
+    A map scrolls inside a frame. Clicking it opens a card above the clicked place, which stays over that place as the
+    map is scrolled.
+
+    <pre highlight=html>
+    &lt;div class=map>
+      &lt;div class=map-content>
+        &lt;img src=map.png alt="Street map of the old town">
+        &lt;div class=place-card hidden>…&lt;/div>
+      &lt;/div>
+    &lt;/div>
+    </pre>
+
+    <pre highlight=css>
+    .map { overflow: auto; }
+    .map-content { position: relative; }
+    .place-card {
+      position: absolute;
+      position-anchor: pointer;
+      position-area: top span-all;
+      margin-bottom: 8px;
+    }
+    </pre>
+
+    <pre highlight=js>
+    map.addEventListener("click", () => { card.hidden = false; });
+    </pre>
+
+    The card's containing block is `.map-content`, which scrolls. If the card were a popover, its containing block would
+    be the viewport, and it would stay in the window while the map scrolled under it.
+</div>
+
+
+<h2 id=examples>More examples</h2>
+
+<div class=example id=example-interest>
+    A card that appears where the user rests the pointer on a link, using interest invokers [[HTML]].
+
+    <pre highlight=html>
+    &lt;a href="/reports/q3" interestfor=q3-card>Third-quarter report&lt;/a>
+    &lt;div id=q3-card popover=hint>Revenue up 4%, costs flat.&lt;/div>
+    </pre>
+
+    <pre highlight=css>
+    #q3-card {
+      position-anchor: pointer;
+      position-area: bottom span-right;
+      margin: 20px 0 0 4px;
+    }
+    </pre>
+
+    The card opens after the interest delay, so the point is recorded where the pointer came to rest, not where it
+    entered the link. The top margin keeps the card clear of the cursor image. When the link gets interest from
+    keyboard focus, the card isn't pointer-initiated and opens below the start of the link, its implicit anchor element.
+</div>
+
+<div class=example id=example-axis>
+    A details card for a chart opens above the plot at the horizontal position of the click. The horizontal axis comes
+    from the pointer, and the vertical axis from the plot.
+
+    <pre highlight=css>
+    .plot { anchor-name: --plot; }
+    .bar-details {
+      position: absolute;
+      position-anchor: pointer;
+      justify-self: anchor-center;
+      bottom: anchor(--plot top);
+    }
+    </pre>
+</div>
+
+
+<h2 id=a11y>Accessibility</h2>
+
+* **Keyboard and assistive technology.** A box that the pointer didn't open uses its [=implicit anchor element=]. A
+    page should give every box that uses ''position-anchor/pointer'' an implicit anchor element, for example by
+    opening a popover with a `source` or from an invoker, so the box has a sensible place to go in that case. Without
+    one, a box opened from the keyboard has no default anchor box, and ''position-area'' doesn't apply to it.
+* **Magnification.** Screen magnifiers usually follow the mouse while the mouse is being used and the focus while the
+    keyboard is, which is the same split as [=pointer-initiated=], so a box tends to open where the magnifier is
+    looking.
+* **Order and focus.** The value changes only where the box is drawn. It doesn't change the order of the document, the
+    focus order, or the accessibility tree.
+* **The box under the pointer.** A box whose corner is at the point has the pointer over it from the start, so
+    `:hover` matches it, and a box shown by hovering something else can cover that thing and flicker. A margin of a
+    few pixels avoids this. A tooltip needs more, to clear the cursor image, whose size the page doesn't know
+    [[CSSWG-8315]]. See <a href="#issue-hotspot">the open issue on the hotspot</a>.
+
+
+<h2 id=interactions>Interactions with other features</h2>
+
+: ''::tooltip''
+:: [[CSS-TOOLTIP]] leaves the placement of a styled tooltip to the user agent, and says a later level could describe it
+    with anchor positioning. A native tooltip opens below the cursor where the pointer came to rest, and doesn't
+    follow it afterwards, which is ''position-anchor/pointer''. A user agent style sheet such as
+    `::tooltip { position-anchor: pointer; position-area: bottom span-right; }` could describe it, with the originating
+    element as the implicit anchor element for keyboard focus.
+
+: Popovers, dialogs, and interest invokers
+:: These open in the top layer with a fixed containing block, and record the point when they are shown. See
+    [[#integration]].
+
+: ''display'' transitions
+:: A box with a transition on ''display'' that uses `allow-discrete` keeps generating boxes while it fades out. If it
+    is shown again before the transition ends, it never stopped generating boxes, so it doesn't record a new point. The
+    HTML steps in [[#integration]] cover popovers and dialogs. Other boxes are
+    <a href="#issue-transitions">an open issue</a>.
+
+: Containment and skipped content
+:: The [=pointer anchor box=] isn't an element, so ''anchor-scope'' and the rules about skipped contents don't apply
+    to it.
+
+
+<h2 id=privacy>Privacy considerations</h2>
+
+* **The point.** The position of a box with ''position-anchor/pointer'' tells the page where the pointer was when the
+    box was displayed, through `getBoundingClientRect()` and similar. The [=last pointer position=] comes only from
+    pointer events that the user agent fired at the same document, with the same coordinates, so the page learns
+    nothing that a `pointermove` listener wouldn't tell it.
+* **Other documents.** A document only gets the position of a pointer over its own viewport. A pointer over a
+    [=child navigable=], or outside the window, leaves it as nothing. A frame can't learn where the pointer is in the
+    document that embeds it, or the other way round.
+* **No tracking.** A page gets one point each time it displays a box. It can't follow the pointer this way without
+    displaying boxes over and over, which tells it no more than pointer events already do.
+* **Input method.** Whether a box is [=pointer-initiated=] tells the page whether the user's last interaction was
+    with a pointer. The decision uses only events that were fired at the document, so the page could already tell from
+    them. In particular, a `click` with no pointer events before it, which assistive technology can cause, is already
+    visible to the page, and this feature doesn't add another way to detect assistive technology.
+
+
+<h2 id=security>Security considerations</h2>
+
+* **Content under the pointer.** A page can put a box under the pointer at the moment it appears, so that the user's
+    next click lands on it. Script can do this already, and keep doing it as the pointer moves. A document without
+    script, such as a sandboxed frame, can now place a box at the pointer once, each time a box is displayed. That
+    is less than a `:hover` rule can do already, by covering the whole area under the pointer. The defenses against
+    framing a page to click it, such as `frame-ancestors`, are unchanged.
+* **Across origins.** The last pointer position belongs to one document, so the point can't cross a frame boundary.
+* **Requests.** None.
+
+
+<h2 id=alternate-proposals>Alternate proposals</h2>
+
+<h3 id=alt-tracking>Following the pointer</h3>
+
+[[CSSWG-8639]] asks for an anchor that follows the pointer, for dragging and for tooltips that move with the cursor.
+That needs layout on every pointer move, on the main thread, which is what has held it up. A context menu that followed
+the pointer would also be broken. Following and recording once are different features, and both can exist:
+a later level could add a value that follows. Which of the two gets the name `pointer` is
+<a href="#issue-name">an open issue</a>.
+
+<h3 id=alt-anchor-name>A name in the anchor functions</h3>
+
+`anchor(pointer top)` and `anchor-size(pointer width)` were suggested in [[CSSWG-8639]]. The functions without a name
+already refer to the default anchor box, so `position-anchor: pointer` makes ''anchor()'' refer to the point. A
+point and an element can already be mixed, with the point as the default anchor and the element named, as in
+<a href="#example-axis">the chart example</a>. If a later level adds a name, it should refer to the same recorded
+point.
+
+<h3 id=alt-script>A script argument</h3>
+
+`showPopover()` could take a point, such as `showPopover({ at: event })`. That needs script, and doesn't help a box
+that interest invokers or a style rule display. It is a reasonable addition, but it would use the same anchor box
+underneath, so CSS needs the concept either way.
+
+<h3 id=alt-hit>A pseudo-element at the click</h3>
+
+[[CSSWG-12172]] proposes a `::hit` pseudo-element at the place of the last click or tap, which could be named as an
+anchor. It moves with each click, not with the opening of the box, so a box anchored to it would jump at the next
+click. It is for showing where a click landed, which is a different feature.
+
+<h3 id=alt-freeze>A property to freeze any anchor</h3>
+
+A property could freeze any anchor at the anchor recalculation point. The remembered scroll offset already does most
+of that for element anchors, and the pointer is the only anchor that moves on its own, so a general property has no
+use case that ''position-anchor/pointer'' doesn't cover.
+
+<h3 id=alt-viewport>A point fixed in the viewport</h3>
+
+The point could be fixed in the viewport instead of the containing block. For a popover, these are the same. For an
+absolutely positioned box in scrolled content, the box would stay in the window while the place that was clicked
+scrolled away from it. Using the containing block lets the author choose, as [[#scrolling]] describes.
+
+<h3 id=alt-env>Environment variables</h3>
+
+`env(pointer-x)` and `env(pointer-y)`, or a pseudo-class that exposes the pointer's position over an element
+[[CSSWG-6733]], would update as the pointer moves and could be used in any property. They have the cost of following
+the pointer, and expose its position continuously.
+
+
+<h2 id=integration>Changes to other specifications</h2>
+
+*This section is non-normative.*
+
+* **CSS Anchor Positioning** would add ''position-anchor/pointer'' to ''position-anchor'', define the
+    [=pointer anchor box=] and when it is recorded, extend ''position-anchor/match-parent'', and say that the anchor
+    recalculation point for position fallback keeps the recorded point.
+* **HTML** would [=record a pointer anchor=] for an element in the steps that show a popover and the steps that show a
+    dialog, after the element is added to the top layer. That records a new point when a popover is shown again while
+    its exit transition is still running.
+* **Pointer Events** or **HTML** would define a document's [=last pointer position=] and [=pointer-initiated=], next
+    to the other state that the user agent keeps about user interaction.
+
+
+<h2 id=open-issues>Open issues</h2>
+
+<div class=issue id=issue-name>
+    **The name.** In [[CSSWG-8639]], `pointer` was suggested for an anchor that follows the pointer. Should `pointer`
+    be the value that records once, which is cheaper and fits more of the use cases, with a different value for
+    following added later? Or should this value have a name such as `pointer-origin`, and leave `pointer` for
+    following?
+</div>
+
+<div class=issue id=issue-fallback>
+    **Fallback.** When the box isn't pointer-initiated, the value behaves as ''position-anchor/auto''. Should it also
+    accept an anchor name to use in that case, such as `position-anchor: pointer --row`? Should the focused element be
+    used when there is no implicit anchor element?
+</div>
+
+<div class=issue id=issue-touch>
+    **Touch.** The point where a finger lifted is kept until the next interaction, so a box opened much later by script
+    could open where the user last tapped. Should a touch point expire? A finger covers the point it touches: should
+    the user agent prefer placing the box above it, or leave that to ''position-area'' and ''position-try-fallbacks''?
+</div>
+
+<div class=issue id=issue-transitions>
+    **Showing a box again while it fades out.** HTML records a new point when a popover or dialog is shown again. A box
+    shown by a style rule, with a `display` transition that uses `allow-discrete`, doesn't stop generating boxes while
+    it fades out, and keeps its old point if it is shown again. Is that acceptable, or should the end of a transition
+    to ''display: none'' also be treated as a point where the box starts again?
+</div>
+
+<div class=issue id=issue-hotspot>
+    **The hotspot.** Native context menus open a pixel or two away from the hotspot, so the pointer isn't on them, and
+    native tooltips open below the cursor image. Should the user agent offset the point, or is a margin, set by the
+    author, enough? An offset by the cursor's size would need the cursor's size, which [[CSSWG-8315]] asks to expose.
+</div>
+
+<div class=issue id=issue-pointers>
+    **More than one pointer.** The last pointer position comes from the most recent event for a primary pointer. With a
+    mouse and a pen, or several touch contacts, is that the right one?
+</div>
+
+
+<h2 id=questionnaire class=no-num>Appendix: Security and privacy questionnaire</h2>
+
+*This section is non-normative.* These are the answers to the questions in [[SECURITY-PRIVACY-QUESTIONNAIRE]].
+
+: What information does this feature expose, and for what purposes?
+:: The position of the pointer when a box is displayed, through the box's position. The page already gets it from
+    pointer events.
+: Do features in your specification expose the minimum amount of information necessary?
+:: Yes. One point per display, from events fired at the same document.
+: Do the features expose personal information, PII, or information derived from either?
+:: No.
+: How do the features deal with sensitive information?
+:: They don't handle any.
+: Does data exposed carry related but distinct information that may not be obvious to users?
+:: Whether the last interaction was with a pointer. The page can already tell this from the same events.
+: Do the features introduce state that persists across browsing sessions?
+:: No.
+: Do the features expose information about the underlying platform to origins?
+:: No.
+: Does this specification allow an origin to send data to the underlying platform?
+:: No.
+: Do features enable access to device sensors?
+:: No.
+: Do features enable new script execution or loading mechanisms?
+:: No.
+: Do features allow an origin to access other devices?
+:: No.
+: Do features allow an origin some measure of control over a user agent's native UI?
+:: No.
+: What temporary identifiers do the features create or expose to the web?
+:: None.
+: How does this specification distinguish between behavior in first-party and third-party contexts?
+:: Each document gets only the pointer positions over its own viewport. See [[#privacy]].
+: How do the features work in the context of a browser's Private Browsing or Incognito mode?
+:: The same way.
+: Does this specification have both "Security Considerations" and "Privacy Considerations" sections?
+:: Yes.
+: Do features enable origins to downgrade default security protections?
+:: No.
+: What happens when a document that uses your feature is kept alive in BFCache?
+:: Nothing is kept beyond the last pointer position, which the next pointer event replaces.
+: What happens when a document that uses your feature gets disconnected?
+:: Its boxes stop being displayed, and their points are removed.
+: Does your spec define when and how new kinds of errors should be raised?
+:: No. A box with no point uses its implicit anchor element, or has no default anchor.
+: Does your feature allow sites to learn about the user's use of assistive technology?
+:: No more than they can now. See [[#privacy]].
+: What should this questionnaire have asked?
+:: Whether a feature that places content by pointer works for people who don't use a pointer. This one falls back to
+    the implicit anchor element for them.
