@@ -1,0 +1,71 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>tooltip-template: white-space on the tooltip box</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-template/spec/#slotting">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-template/spec/#resolving">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#computed">
+<meta name="assert" content="When a tooltip has a tooltip tree, the user agent style sheet gives the tooltip box white-space: normal instead of pre-line. getComputedStyle() reports the style the tooltip would have if displayed, so it reports normal when tooltip-template finds a template element, and pre-line when it finds none.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style id="rules"></style>
+<body>
+<template id="tip"><div class="bubble">
+  <slot></slot>
+</div></template>
+<template id="no-slot"><b>No slot</b></template>
+<div id="not-a-template"></div>
+<div id="host"></div>
+<p id="target" title="First line
+Second line">target</p>
+<script>
+  const rules = document.getElementById('rules');
+  const target = document.getElementById('target');
+  const whiteSpace = (css) => {
+    rules.textContent = css;
+    const value = getComputedStyle(target, '::tooltip').whiteSpace;
+    rules.textContent = '';
+    return value;
+  };
+
+  test(() => {
+    assert_equals(whiteSpace(''), 'pre-line');
+  }, 'without tooltip-template, the box is pre-line');
+
+  test(() => {
+    assert_equals(whiteSpace('#target::tooltip { tooltip-template: #tip; }'), 'normal');
+  }, 'with a template, the box is normal');
+
+  test(() => {
+    assert_equals(whiteSpace('#target::tooltip { tooltip-template: #no-slot; }'), 'normal');
+  }, 'with a template that has no slot, the box is still normal');
+
+  test(() => {
+    assert_equals(whiteSpace('#target::tooltip { tooltip-template: #missing; }'), 'pre-line');
+  }, 'with an id that no element has, there is no tree, and the box is pre-line');
+
+  test(() => {
+    assert_equals(whiteSpace('#target::tooltip { tooltip-template: #not-a-template; }'), 'pre-line');
+  }, 'with the id of an element that isn\'t a template, the box is pre-line');
+
+  test(() => {
+    const root = document.getElementById('host').attachShadow({ mode: 'open' });
+    root.innerHTML = '<template id="inside"><slot></slot></template>';
+    assert_equals(whiteSpace('#target::tooltip { tooltip-template: #inside; }'), 'pre-line');
+  }, 'a document rule doesn\'t find a template in a shadow tree, so the box is pre-line');
+
+  test(() => {
+    assert_equals(whiteSpace('#target::tooltip { tooltip-template: #tip; white-space: pre; }'), 'normal',
+      'with a template');
+    assert_equals(whiteSpace('#target::tooltip { white-space: nowrap !important; }'), 'pre-line', 'without one');
+  }, 'white-space isn\'t a tooltip property, so an author\'s value doesn\'t apply to the box');
+
+  test((t) => {
+    const template = document.getElementById('tip');
+    t.add_cleanup(() => document.body.prepend(template));
+    rules.textContent = '#target::tooltip { tooltip-template: #tip; }';
+    t.add_cleanup(() => { rules.textContent = ''; });
+    assert_equals(getComputedStyle(target, '::tooltip').whiteSpace, 'normal', 'with the template');
+    template.remove();
+    assert_equals(getComputedStyle(target, '::tooltip').whiteSpace, 'pre-line', 'after it is removed');
+  }, 'removing the template makes the box pre-line again');
+</script>

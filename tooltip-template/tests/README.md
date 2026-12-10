@@ -18,3 +18,4 @@ web-platform-tests server, not from this site. [Running the tests](../../#tests)
 | Test | What it checks |
 | --- | --- |
 | [tooltip-template-parsing.html](https://github.com/arronei/CSS-Additions/blob/main/tooltip-template/tests/tooltip-template-parsing.html) | tooltip-template accepts none or an ID selector, computes as specified, isn't inherited, and is a tooltip property. |
+| [tooltip-template-white-space.html](https://github.com/arronei/CSS-Additions/blob/main/tooltip-template/tests/tooltip-template-white-space.html) | When a tooltip has a tooltip tree, the user agent style sheet gives the tooltip box white-space: normal instead of pre-line. getComputedStyle() reports the style the tooltip would have if displayed, so it reports normal when tooltip-template finds a template element, and pre-line when it finds none. |
