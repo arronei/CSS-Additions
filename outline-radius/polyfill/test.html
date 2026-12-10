@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>outline-radius polyfill: tests</title>
+<script src="outline-radius.js"></script>
+<style>
+  /* .on stands in for :focus, which doesn't match while the window isn't focused, as in a background tab. */
+  body { margin: 0; height: 2000px; }
+  .box { position: absolute; left: 50px; top: 40px; width: 100px; height: 50px; }
+  .box.on { outline: 4px solid rgb(255, 0, 0); outline-offset: 6px; outline-radius: 12px; }
+  #percent.on { outline-radius: 10% / 20%; outline-offset: 0; }
+  #auto-style.on { outline-style: auto; }
+  #none.on { outline-style: none; }
+  #auto-value.on { outline-radius: auto; }
+  #invalid.on { outline-radius: -1px; }
+  #parent { outline-radius: 9px; }
+  #inline-color.on { outline-radius: 3px; }
+  img { position: absolute; left: 300px; top: 40px; width: 40px; height: 40px; }
+  img.on { outline: 2px solid black; outline-offset: 0; outline-radius: 50%; }
+  #pop { margin: 0; inset: auto; left: 200px; top: 200px; width: 120px; height: 80px; border: 0; padding: 0; }
+  #pop button.on { outline: 2px solid black; outline-radius: 5px; }
+</style>
+<div id="ring" class="box" tabindex="0"></div>
+<div id="percent" class="box" tabindex="0"></div>
+<div id="auto-style" class="box" tabindex="0"></div>
+<div id="none" class="box" tabindex="0"></div>
+<div id="auto-value" class="box" tabindex="0"></div>
+<div id="invalid" class="box" tabindex="0"></div>
+<div id="parent"><div id="child" class="box" tabindex="0" style="outline-radius: 7px"></div></div>
+<div id="inline-color" class="box" tabindex="0" style="outline-color: rgb(0, 128, 0)"></div>
+<img id="img" tabindex="0" alt="" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
+<div id="pop" popover><button>In a popover</button></div>
+<pre id="log"></pre>
+<script>
+  'use strict';
+  const log = document.getElementById('log');
+  const tests = [];
+  const test = (name, body) => tests.push([name, body]);
+  const frames = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  const check = (ok, message) => { if (!ok) throw new Error(message); };
+  const $ = (id) => document.getElementById(id);
+  const ring = () => document.querySelector('outline-radius-polyfill');
+  const radius = (el) => getComputedStyle(el).getPropertyValue('--outline-radius').trim();
+  const near = (a, b) => Math.abs(a - b) <= 1;
+  const focus = async (el) => {
+    document.activeElement?.classList.remove('on');
+    el.classList.add('on');
+    el.focus();
+    OutlineRadius.update();
+    await frames();
+  };
+  const blur = async () => {
+    document.activeElement.classList.remove('on');
+    document.activeElement.blur();
+    OutlineRadius.update();
+    await frames();
+  };
+
+  test('outline-radius survives the cascade as --outline-radius', () => {
+    check(radius($('parent')) === '9px', radius($('parent')));
+  });
+
+  test('it isn\'t inherited', () => {
+    const child = document.createElement('div');
+    $('parent').append(child);
+    const value = radius(child);
+    child.remove();
+    check(value === '', `the child has "${value}"`);
+  });
+
+  test('a style attribute works too', () => {
+    check(radius($('child')) === '7px', radius($('child')));
+  });
+
+  test('focusing an element with an outline and a radius draws a ring at the inner edge', async () => {
+    await focus($('ring'));
+    const r = ring()?.getBoundingClientRect();
+    const live = ring() && getComputedStyle(ring()); // It empties when the ring is removed, so copy what's checked.
+    const style = live && { borderTopLeftRadius: live.borderTopLeftRadius, outlineWidth: live.outlineWidth,
+      outlineStyle: live.outlineStyle, outlineOffset: live.outlineOffset, outlineColor: live.outlineColor };
+    await blur();
+    check(r, 'no ring');
+    // The box is at 50,40 and 100x50, and the offset is 6px.
+    check(near(r.left, 44) && near(r.top, 34) && near(r.width, 112) && near(r.height, 62),
+      `ring at ${r.left},${r.top} ${r.width}x${r.height}`);
+    check(style.borderTopLeftRadius === '12px', style.borderTopLeftRadius);
+    check(style.outlineWidth === '4px' && style.outlineStyle === 'solid' && style.outlineOffset === '0px',
+      `${style.outlineWidth} ${style.outlineStyle} ${style.outlineOffset}`);
+    check(style.outlineColor === 'rgb(255, 0, 0)', style.outlineColor);
+  });
+
+  test('the native outline is hidden while the ring shows, and comes back after', async () => {
+    await focus($('ring'));
+    const during = getComputedStyle($('ring')).outlineColor;
+    await blur();
+    const inline = $('ring').style.getPropertyValue('outline-color');
+    check(during === 'rgba(0, 0, 0, 0)', `during: ${during}`);
+    check(inline === '', `inline after: "${inline}"`);
+  });
+
+  test('blurring removes the ring', async () => {
+    await focus($('ring'));
+    await blur();
+    check(!ring(), 'the ring is still there');
+  });
+
+  test('moving focus moves the ring', async () => {
+    await focus($('ring'));
+    await focus($('img'));
+    const r = ring()?.getBoundingClientRect();
+    const count = document.querySelectorAll('outline-radius-polyfill').length;
+    const restored = $('ring').style.outlineColor === '';
+    await blur();
+    check(count === 1 && r && near(r.left, 300) && near(r.top, 40), `${count} rings, at ${r?.left},${r?.top}`);
+    check(restored, 'the first element\'s outline wasn\'t put back');
+  });
+
+  test('percentages refer to the border box, across and down', async () => {
+    await focus($('percent'));
+    const value = ring() && getComputedStyle(ring()).borderTopLeftRadius;
+    await blur();
+    // 10% of 100px across, 20% of 50px down.
+    check(value === '10px', value); // Equal radii serialize as one value.
+  });
+
+  test('a circle on an image, which can\'t have a pseudo-element', async () => {
+    await focus($('img'));
+    const value = ring() && getComputedStyle(ring()).borderTopLeftRadius;
+    await blur();
+    check(value === '20px', value);
+  });
+
+  test('no ring for outline-style: auto, outline-style: none, outline-radius: auto, or an invalid radius', async () => {
+    for (const id of ['auto-style', 'none', 'auto-value', 'invalid']) {
+      await focus($(id));
+      const drawn = Boolean(ring());
+      await blur();
+      check(!drawn, `a ring for #${id}`);
+    }
+  });
+
+  test('an inline outline-color is put back as it was', async () => {
+    await focus($('inline-color'));
+    const color = ring() && getComputedStyle(ring()).outlineColor;
+    await blur();
+    check(color === 'rgb(0, 128, 0)', `ring color ${color}`);
+    check($('inline-color').style.outlineColor === 'rgb(0, 128, 0)', $('inline-color').style.outlineColor);
+  });
+
+  test('the ring follows the element when the page scrolls', async () => {
+    await focus($('ring'));
+    scrollTo(0, 25);
+    await frames();
+    const r = ring()?.getBoundingClientRect();
+    await blur();
+    scrollTo(0, 0);
+    check(r && near(r.top, 34 - 25), `ring top ${r?.top}`);
+  });
+
+  test('in a popover, the ring is drawn in the popover\'s top layer', async () => {
+    $('pop').showPopover();
+    await focus($('pop').querySelector('button'));
+    const parent = ring()?.parentElement;
+    await blur();
+    $('pop').hidePopover();
+    check(parent === $('pop'), `the ring is in ${parent?.localName}`);
+  });
+
+  addEventListener('load', async () => {
+    let failed = 0;
+    for (const [name, body] of tests) {
+      try {
+        await body();
+        log.textContent += `PASS ${name}\n`;
+      } catch (e) {
+        failed++;
+        log.textContent += `FAIL ${name}: ${e.message}\n`;
+      }
+    }
+    log.textContent += `${tests.length - failed} of ${tests.length} passed\n`;
+  });
+</script>

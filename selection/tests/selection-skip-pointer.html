@@ -1,0 +1,67 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>selection: skip with pointer input</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/selection/spec/#skip">
+<meta name="assert" content="A drag that passes over an element with selection: skip leaves it out. A drag from outside that ends inside it puts the focus at its edge. A drag that starts inside it selects its content, including while another selection holds it in its range.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="support/selection.js"></script>
+<style>
+  body { margin: 20px; font: 20px/1.5 monospace; width: 40ch; }
+  .skip { selection: skip; }
+</style>
+<body>
+<p id="first">First paragraph.</p>
+<p id="caption" class="skip">The bridge at dusk.</p>
+<p id="last">Last paragraph.</p>
+<script>
+  const sel = getSelection();
+  const $ = (id) => document.getElementById(id);
+  const caption = $('caption');
+  // A point just inside the left edge of the character at `offset` in an element's text, so before that character.
+  const at = (el, offset) => {
+    const range = new Range();
+    range.setStart(el.firstChild, offset);
+    range.setEnd(el.firstChild, offset + 1);
+    const box = range.getBoundingClientRect();
+    return [Math.round(box.left + 1), Math.round(box.top + box.height / 2)];
+  };
+
+  promise_test(async (t) => {
+    clear_selection(t);
+    await drag(at($('first'), 0), at($('last'), 3));
+    await frames();
+    const held = sel.toString();
+    assert_true(held.startsWith('First paragraph.'), held);
+    assert_true(held.includes('Las'), held);
+    assert_false(held.includes('bridge'), held);
+  }, 'a drag over a skipped element leaves it out');
+
+  promise_test(async (t) => {
+    clear_selection(t);
+    await drag(at($('first'), 0), at(caption, 8));
+    await frames();
+    assert_false(sel.toString().includes('bridge'), sel.toString());
+    assert_at_edge(sel.focusNode, sel.focusOffset, caption, 'start', 'the focus is');
+  }, 'a drag from outside that ends in a skipped element puts the focus at its edge');
+
+  promise_test(async (t) => {
+    clear_selection(t);
+    await drag(at(caption, 0), at(caption, 18));
+    await frames();
+    assert_equals(sel.toString(), 'The bridge at dusk');
+  }, 'a drag inside a skipped element selects it');
+
+  promise_test(async (t) => {
+    clear_selection(t);
+    await drag(at($('first'), 0), at($('last'), 3));
+    await frames();
+    assert_true(sel.containsNode(caption), 'the first selection\'s range holds the caption');
+    await drag(at(caption, 0), at(caption, 10));
+    await frames();
+    assert_equals(sel.toString(), 'The bridge');
+  }, 'a drag inside a skipped element selects it while another selection holds it in its range');
+</script>

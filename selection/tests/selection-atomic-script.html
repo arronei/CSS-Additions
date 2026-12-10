@@ -1,0 +1,56 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>selection: atomic with selections made by script</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/selection/spec/#atomic">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/selection/spec/#holds">
+<meta name="assert" content="Script can put the ends of a selection inside an atomic unit, and the range stays where script put it, but the selection holds the whole unit. A nested atomic element is part of the outermost unit. A skipped element inside a unit is left out of it. atomic has no effect on an editing host.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/selection.js"></script>
+<style>
+  .unit { selection: atomic; }
+  .unit button { selection: skip; }
+</style>
+<body>
+<p id="line">Order <span id="order" class="unit">4417-XK-0093</span> shipped.</p>
+<p id="nested">See <span id="outer" class="unit">outer <span id="inner" class="unit">inner</span> end</span> now.</p>
+<p id="tags">Tag: <span id="tag" class="unit">urgent<button>remove</button></span>.</p>
+<div id="editor" class="unit" contenteditable>Editable host</div>
+<script>
+  const sel = getSelection();
+  const $ = (id) => document.getElementById(id);
+
+  test((t) => {
+    clear_selection(t);
+    sel.setBaseAndExtent($('line').firstChild, 0, $('order').firstChild, 4);
+    assert_equals(sel.toString(), 'Order 4417-XK-0093', 'what the selection holds');
+    assert_equals(sel.focusNode, $('order').firstChild, 'focusNode');
+    assert_equals(sel.focusOffset, 4, 'focusOffset');
+  }, 'a selection that script ends inside a unit holds the whole unit, and keeps its range');
+
+  test((t) => {
+    clear_selection(t);
+    sel.setBaseAndExtent($('order').firstChild, 5, $('order').firstChild, 7);
+    assert_equals(sel.toString(), '4417-XK-0093');
+    assert_equals(sel.anchorOffset, 5, 'anchorOffset');
+    assert_equals(sel.focusOffset, 7, 'focusOffset');
+  }, 'a selection that script puts entirely inside a unit holds the whole unit');
+
+  test((t) => {
+    clear_selection(t);
+    sel.setBaseAndExtent($('inner').firstChild, 1, $('inner').firstChild, 3);
+    assert_equals(sel.toString(), 'outer inner end');
+  }, 'a nested atomic element is part of the outermost unit');
+
+  test((t) => {
+    clear_selection(t);
+    sel.setBaseAndExtent($('tags').firstChild, 0, $('tags').lastChild, 1);
+    assert_equals(sel.toString(), 'Tag: urgent.');
+  }, 'a skipped element inside a unit is left out of it');
+
+  test((t) => {
+    clear_selection(t);
+    sel.setBaseAndExtent($('editor').firstChild, 2, $('editor').firstChild, 6);
+    assert_equals(sel.toString(), 'itab');
+  }, 'atomic has no effect on an editing host');
+</script>

@@ -1,0 +1,62 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>selection: atomic with keyboard input and editing</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/selection/spec/#atomic">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/selection/spec/#atomic-editing">
+<meta name="assert" content="Extending a selection by character moves over an atomic unit in one step. In an editing host, the caret moves over a unit in one step, and Backspace just after a unit deletes the whole unit.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="support/selection.js"></script>
+<style>
+  body { font: 20px/1.5 monospace; }
+  .unit { selection: atomic; }
+</style>
+<body>
+<p id="line">Order <span id="order" class="unit">4417-XK-0093</span> shipped.</p>
+<div id="editor" contenteditable>Thanks <span id="mention" class="unit">@Dana Ruiz</span>, bye</div>
+<script>
+  const sel = getSelection();
+  const $ = (id) => document.getElementById(id);
+  const order = $('order');
+  const editor = $('editor');
+  const original = editor.innerHTML;
+
+  promise_test(async (t) => {
+    clear_selection(t);
+    sel.setBaseAndExtent($('line').firstChild, 0, order.parentNode, index_of(order));
+    await press(SHIFT, ARROW_RIGHT);
+    await frames();
+    assert_equals(sel.toString(), 'Order 4417-XK-0093', 'one step forwards takes the whole unit');
+    await press(SHIFT, ARROW_LEFT);
+    await frames();
+    assert_equals(sel.toString(), 'Order ', 'one step backwards leaves it out again');
+  }, 'extending a selection by character moves over a unit in one step');
+
+  promise_test(async (t) => {
+    clear_selection(t);
+    t.add_cleanup(() => { editor.innerHTML = original; });
+    editor.focus();
+    const mention = $('mention');
+    sel.collapse(editor, index_of(mention));
+    await press(ARROW_RIGHT);
+    await frames();
+    assert_at_edge(sel.focusNode, sel.focusOffset, mention, 'end', 'ArrowRight from before the unit puts the caret');
+    await press(ARROW_LEFT);
+    await frames();
+    assert_at_edge(sel.focusNode, sel.focusOffset, mention, 'start', 'ArrowLeft from after the unit puts the caret');
+  }, 'in an editing host, the caret moves over a unit in one step');
+
+  promise_test(async (t) => {
+    clear_selection(t);
+    t.add_cleanup(() => { editor.innerHTML = original; });
+    editor.focus();
+    const mention = $('mention');
+    sel.collapse(editor, index_of(mention) + 1);
+    await press(BACKSPACE);
+    await frames();
+    assert_equals(editor.textContent, 'Thanks , bye');
+  }, 'in an editing host, Backspace just after a unit deletes the whole unit');
+</script>

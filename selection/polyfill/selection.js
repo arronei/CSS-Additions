@@ -50,12 +50,12 @@
   const before = (el) => [el.parentNode, [...el.parentNode.childNodes].indexOf(el)];
   const after = (el) => [el.parentNode, [...el.parentNode.childNodes].indexOf(el) + 1];
 
-  // Which edge of `el` is nearer to the point (node, offset) inside it, counted in characters of its text.
-  function nearer(el, node, offset) {
+  // How many characters of `el`'s text come before the point (node, offset) inside it.
+  function charsBefore(el, node, offset) {
     const range = document.createRange();
     range.setStart(el, 0);
     range.setEnd(node, offset);
-    return range.toString().length * 2 <= el.textContent.length ? before(el) : after(el);
+    return range.toString().length;
   }
 
   // -1 if (a, ao) is before (b, bo), 0 if they're the same, 1 if it's after.
@@ -71,25 +71,51 @@
   let input = 'pointer'; // 'pointer' or 'key'
   let clicks = 0; // The click count of the last mousedown, so 2 for a double-click.
   let target = null; // What the last mousedown was on.
+  let dragged = false; // Whether the pointer has moved with a button down since then.
+  let pressed = false; // Whether a pointer button is down now.
+  let point = null; // [x, y] where the pointer last dragged, until the next press or key, or null.
   let lastFocus = null; // [node, offset] of the focus after the last change.
 
   addEventListener('pointerdown', (event) => {
     input = 'pointer';
+    pressed = true;
+    point = null;
     // A selection can start inside a skipped element, so take the mark off before the browser starts one.
+    let unmarked = false;
     for (const el of document.querySelectorAll(`[${MARK}]`)) {
-      if (el.contains(event.target)) el.removeAttribute(MARK);
+      if (!el.contains(event.target)) continue;
+      el.removeAttribute(MARK);
+      unmarked = true;
+    }
+    // The old selection's range still holds the element, so the browser would take the press as the start of a drag
+    // of the selection. Drop it, unless the press is on a control, which may act on the selection.
+    if (unmarked && !event.target.closest('a, button, input, select, textarea, label, summary')) {
+      getSelection().removeAllRanges();
     }
   }, { capture: true });
   addEventListener('mousedown', (event) => {
     clicks = event.detail;
     target = event.target;
+    dragged = false;
   }, { capture: true });
+  addEventListener('mousemove', (event) => {
+    if (!event.buttons) return;
+    dragged = true;
+    point = [event.clientX, event.clientY];
+  }, { capture: true, passive: true });
   addEventListener('keydown', () => {
     input = 'key';
     clicks = 0;
+    point = null;
   }, { capture: true });
-  // A click that didn't change the selection still needs the marks put back.
-  for (const type of ['pointerup', 'pointercancel']) addEventListener(type, () => refresh(), { capture: true });
+  // A caret that a press put in a unit moves out when the button comes up. A click that didn't change the selection
+  // still needs the marks put back.
+  for (const type of ['pointerup', 'pointercancel']) {
+    addEventListener(type, () => {
+      pressed = false;
+      refresh();
+    }, { capture: true });
+  }
 
   // ---------------------------------------------------------------------------------------------------------------
   // The selection
@@ -101,20 +127,35 @@
     }
   }
 
-  // Where an end at (node, offset) goes, if it's inside an atomic unit or a skipped element, or null.
-  function snap(node, offset, { skipped = false, forward = true, other = null } = {}) {
+  function outermostMark(el) {
+    let found = null;
+    for (; el; el = el.parentElement) if (el.hasAttribute(MARK)) found = el;
+    return found;
+  }
+
+  // Where an end at (node, offset) goes, if it's inside an atomic unit, or for the focus a skipped element, or null.
+  function snap(node, offset, { focus = false, forward = true, other = null } = {}) {
+    // The outermost atomic unit or skipped element around the end.
     let unit = unitOf(node);
-    if (skipped) {
-      for (let el = elementOf(node); el; el = el.parentElement) if (el.hasAttribute(MARK)) unit = el;
+    for (let el = elementOf(node); focus && el; el = el.parentElement) {
+      if (el.hasAttribute(MARK) && !unit?.contains(el)) unit = el;
     }
     if (!unit) return null;
+    // At the very start or end of the unit's text, the point is already at its edge. Browsers put the caret just
+    // after an element at the end of its text.
+    const chars = charsBefore(unit, node, offset);
+    const length = unit.textContent.length;
+    if (chars === 0) return before(unit);
+    if (chars === length) return after(unit);
     if (clicks === 2 && input === 'pointer') {
       // A double-click selects the unit it was in, and leaves out a unit it only reached.
       if (unit.contains(target)) return forward ? after(unit) : before(unit);
+      // Dragging after a double-click selects word by word, and a unit is one word.
+      if (focus && dragged) return forward ? after(unit) : before(unit);
       return other && compare(...other, ...before(unit)) <= 0 ? before(unit) : after(unit);
     }
     if (input === 'key') return forward ? after(unit) : before(unit);
-    return nearer(unit, node, offset);
+    return chars * 2 <= length ? before(unit) : after(unit);
   }
 
   function refresh() {
@@ -127,6 +168,11 @@
     let { anchorNode, anchorOffset, focusNode, focusOffset } = sel;
     const forward = compare(anchorNode, anchorOffset, focusNode, focusOffset) <= 0; // Is the focus after the anchor?
     const moved = lastFocus && lastFocus[0].isConnected ? compare(focusNode, focusOffset, ...lastFocus) : 1;
+    if (sel.isCollapsed && pressed && input === 'pointer') {
+      mark(anchorNode); // Snapping a caret now would end the browser's drag. pointerup snaps it.
+      lastFocus = [focusNode, focusOffset];
+      return;
+    }
 
     const a = snap(anchorNode, anchorOffset, {
       forward: sel.isCollapsed ? moved >= 0 : !forward,
@@ -138,8 +184,17 @@
       mark(anchorNode);
     } else {
       mark(anchorNode);
+      // Chrome puts the focus of a drag that ends over a skipped element after the element. Find the point under the
+      // pointer instead, so the focus goes to the nearer edge. user-select: none hides it, so lift the mark to look.
+      const over = point && outermostMark(document.elementFromPoint(...point));
+      if (over && !over.contains(focusNode) && document.caretPositionFromPoint) {
+        over.removeAttribute(MARK);
+        const caret = document.caretPositionFromPoint(...point);
+        over.setAttribute(MARK, '');
+        if (caret && over.contains(caret.offsetNode)) [focusNode, focusOffset] = [caret.offsetNode, caret.offset];
+      }
       const f = snap(focusNode, focusOffset, {
-        skipped: true,
+        focus: true,
         forward: input === 'key' ? moved >= 0 : forward,
         other: [anchorNode, anchorOffset],
       });
@@ -243,11 +298,13 @@
     // The range that deleting `range` in editable content removes, or null if it doesn't reach an atomic unit.
     expandForDelete,
     // Apply the spec to the current selection now, as if the user made it: with 'pointer' or 'key', and for a
-    // pointer, the click count and target of a double-click. Tests use this, since they can't send trusted input.
+    // pointer, the click count and target of a double-click and whether it dragged. Tests use this, since they
+    // can't send trusted input.
     refresh(as = {}) {
       if (as.input) input = as.input;
       if ('clicks' in as) clicks = as.clicks;
       if ('target' in as) target = as.target;
+      if ('dragged' in as) dragged = as.dragged;
       if ('from' in as) lastFocus = as.from;
       refresh();
     },

@@ -44,6 +44,48 @@ pre .line-number { selection: skip; }
 | Folder | Contents |
 | --- | --- |
 | [spec/](spec/) | The specification. [index.bs](spec/index.bs) is the Bikeshed source, and [index.html](spec/index.html) is the rendered spec. |
+| [polyfill/](polyfill/) | A polyfill, [selection.js](polyfill/selection.js); a demo, [demo.html](polyfill/demo.html); and self-checking tests, [test.html](polyfill/test.html). |
+
+## Polyfill
+
+```html
+<script src="selection.js"></script>
+<style>
+  .order-number, .mention { selection: atomic; }
+  article aside { selection: skip; }
+</style>
+```
+
+Browsers drop `selection`, so the polyfill rewrites it in `<style>` elements, same-origin or CORS `<link>` style sheets,
+and `style` attributes, to a registered, non-inherited custom property, and lets the cascade work out each element's
+value.
+
+- **`skip`:** while a selection is anchored outside a skipped element, the element gets `user-select: none`, which
+  browsers already leave out of the highlight, the copy, and `toString()`. The mark comes off at `pointerdown` in the
+  element, so a selection can still start inside it.
+- **`atomic`:** after each selection change, an end inside a unit moves to the unit's nearer edge, or past it in the
+  direction the keyboard moved. A double-click in a unit selects the unit. In editable content, deleting into a unit
+  deletes all of it.
+
+`SelectionBehavior.update()` re-reads the style sheets and the selection. `SelectionBehavior.refresh({ input, clicks,
+target, from })` applies the spec to the current selection as if the user made it, for tests, which can't send
+trusted input.
+
+To run the tests, from the repository's root:
+
+```sh
+chrome --headless=new --virtual-time-budget=5000 --dump-dom selection/polyfill/test.html | grep -E "PASS|FAIL"
+```
+
+All 13 tests pass in Chrome 158.
+
+Limits:
+
+- It rescans every element after a change to the DOM, which is slow on a big page.
+- Selections made with a pointer or keyboard are corrected after the browser has made them, so a highlight can flash
+  across a unit for a frame.
+- Style sheets in shadow roots, `@import`ed sheets, and constructed style sheets aren't read.
+- Copy, drag, and `toString()` of a `skip` element rely on `user-select: none`, so a browser that copies it anyway does.
 
 To rebuild the spec after editing `index.bs`, run this from this folder:
 

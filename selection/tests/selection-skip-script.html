@@ -1,0 +1,84 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>selection: skip with selections made by script</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/selection/spec/#skip">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/selection/spec/#skip-editing">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/selection/spec/#holds">
+<meta name="assert" content="An element with selection: skip is left out of a selection whose anchor isn't in it, and toString() leaves it out, while the range still holds it. A selection anchored in the element holds it, and still leaves out a skipped element inside it that it didn't start in. Selecting all the contents of an ancestor leaves out every skipped element. skip has no effect in an editing host.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/selection.js"></script>
+<style>
+  .skip { selection: skip; }
+</style>
+<body>
+<article id="article">
+  <p id="first">First paragraph.</p>
+  <aside id="aside" class="skip"><p id="aside-text">Aside text.</p><figure id="figure" class="skip">Figure text.</figure></aside>
+  <p id="last">Last paragraph.</p>
+</article>
+<div id="editor" contenteditable>Edit <span id="editable-skip" class="skip">kept</span> here.</div>
+<script>
+  const sel = getSelection();
+  const text = (id) => document.getElementById(id).firstChild;
+
+  test((t) => {
+    clear_selection(t);
+    sel.setBaseAndExtent(text('first'), 0, text('last'), 4);
+    const held = sel.toString();
+    assert_true(held.includes('First paragraph.'), held);
+    assert_true(held.includes('Last'), held);
+    assert_false(held.includes('Aside'), held);
+    assert_false(held.includes('Figure'), held);
+  }, 'a selection anchored before a skipped element leaves it out');
+
+  test((t) => {
+    clear_selection(t);
+    sel.setBaseAndExtent(text('last'), 4, text('first'), 0);
+    const held = sel.toString();
+    assert_true(held.includes('First') && held.includes('Last'), held);
+    assert_false(held.includes('Aside'), held);
+  }, 'a selection anchored after a skipped element leaves it out');
+
+  test((t) => {
+    clear_selection(t);
+    sel.setBaseAndExtent(text('first'), 0, text('last'), 4);
+    const aside = document.getElementById('aside');
+    assert_true(sel.containsNode(aside), 'containsNode');
+    const range = sel.getRangeAt(0);
+    assert_equals(range.startContainer, text('first'), 'startContainer');
+    assert_equals(range.endContainer, text('last'), 'endContainer');
+    assert_true(range.toString().includes('Aside text.'), 'the range\'s own toString() holds everything in it');
+  }, 'the range is unchanged: only what the selection holds leaves the element out');
+
+  test((t) => {
+    clear_selection(t);
+    sel.setBaseAndExtent(text('aside-text'), 0, text('last'), 4);
+    const held = sel.toString();
+    assert_true(held.includes('Aside text.'), held);
+    assert_true(held.includes('Last'), held);
+    assert_false(held.includes('Figure'), 'the figure, which the selection didn\'t start in, is still skipped');
+  }, 'a selection anchored in a skipped element holds it');
+
+  test((t) => {
+    clear_selection(t);
+    sel.setBaseAndExtent(text('figure'), 0, text('first'), 0);
+    const held = sel.toString();
+    assert_true(held.includes('Figure') && held.includes('Aside') && held.includes('First'), held);
+  }, 'a selection anchored in a nested skipped element holds both skipped elements');
+
+  test((t) => {
+    clear_selection(t);
+    sel.selectAllChildren(document.getElementById('article'));
+    const held = sel.toString();
+    assert_true(held.includes('First') && held.includes('Last'), held);
+    assert_false(held.includes('Aside') || held.includes('Figure'), held);
+  }, 'selecting all the contents of an ancestor leaves out every skipped element');
+
+  test((t) => {
+    clear_selection(t);
+    const editor = document.getElementById('editor');
+    sel.setBaseAndExtent(editor.firstChild, 0, editor.lastChild, 5);
+    assert_true(sel.toString().includes('kept'), sel.toString());
+  }, 'skip has no effect in an editing host');
+</script>

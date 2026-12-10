@@ -1,0 +1,44 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>::fallback on a broken image: parsing and generation</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/image-fallback/spec/#pseudo">
+<meta name="assert" content="::fallback is a pseudo-element that can end a compound selector, and is generated for an img that has failed to load.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/css/support/parsing-testcommon.js"></script>
+<style>
+  img:broken::fallback { content: "failed"; color: rgb(1, 2, 3); }
+</style>
+<body>
+<script>
+  test(() => assert_true(CSS.supports('selector(::fallback)')), 'CSS.supports(selector(::fallback))');
+
+  test_valid_selector('img::fallback');
+  test_valid_selector('img:broken::fallback');
+  test_valid_selector('.card img::fallback');
+
+  test_invalid_selector(':fallback');
+  test_invalid_selector('::fallback()');
+  test_invalid_selector('::fallback span');
+  test_invalid_selector('::fallback::before');
+
+  promise_test(async t => {
+    const img = document.createElement('img');
+    img.alt = 'missing';
+    img.src = 'does-not-exist.png';
+    t.add_cleanup(() => img.remove());
+    await new Promise(resolve => { img.onerror = resolve; document.body.append(img); });
+    assert_true(img.matches(':broken'), 'matches :broken');
+    assert_equals(getComputedStyle(img, '::fallback').color, 'rgb(1, 2, 3)');
+  }, 'A failed img generates ::fallback and takes author style');
+
+  promise_test(async t => {
+    const img = document.createElement('img');
+    img.alt = 'ok';
+    img.src = 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"/>';
+    t.add_cleanup(() => img.remove());
+    await new Promise(resolve => { img.onload = resolve; document.body.append(img); });
+    assert_false(img.matches(':broken'), 'does not match :broken');
+    assert_not_equals(getComputedStyle(img, '::fallback').color, 'rgb(1, 2, 3)');
+  }, 'An img that loads has no ::fallback');
+</script>

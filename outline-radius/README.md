@@ -2,8 +2,8 @@
 
 ## Disclaimer
 
-This proposal is an early draft, with a spec and tests but no polyfill. It reopens a question the CSS Working Group
-closed in 2014, so it starts with why that answer may no longer hold.
+This proposal is an early draft, with a spec, tests, and a polyfill for focus rings. It reopens a question the CSS
+Working Group closed in 2014, so it starts with why that answer may no longer hold.
 
 ---
 
@@ -83,14 +83,42 @@ until someone has a use for them.
 | Folder | Contents |
 | --- | --- |
 | [spec/](spec/) | The specification. [index.bs](spec/index.bs) is the Bikeshed source, and [index.html](spec/index.html) is the rendered spec. |
+| [polyfill/](polyfill/) | A polyfill for focus rings, [outline-radius.js](polyfill/outline-radius.js); a demo with a card, an image, a text field, a transition, and a modal dialog, [demo.html](polyfill/demo.html); and self-checking tests, [test.html](polyfill/test.html). |
 | [tests/](tests/) | Conformance tests in [web-platform-tests](https://web-platform-tests.org/) format. |
 
-## Polyfill (not written)
+## Polyfill
 
-A full polyfill isn't possible, since a script can't draw an outline around a replaced element. The best it could do
-is the pseudo-element trick for ordinary elements and a wrapper-free overlay for the rest, which has the layout and
-stacking problems that made the property worth asking for. Chromium or WebKit could prototype it by passing a second
-radius to the code that already draws the outline along `border-radius`.
+```html
+<script src="outline-radius.js"></script>
+<style>
+  .card:focus-visible { outline: 2px solid; outline-offset: 3px; outline-radius: 12px; }
+</style>
+```
+
+Browsers drop `outline-radius` as an unknown property, so the polyfill rewrites it in the page's `<style>` elements,
+same-origin or CORS `<link>` style sheets, and `style` attributes, to `--outline-radius`, a custom property it
+registers as not inherited. A script can't reshape the browser's outline, so while the focused element has an outline
+and an `outline-radius`, the polyfill hides that outline with `outline-color: transparent` and draws one of its own:
+a box at the outline's inner edge, with the radii as its `border-radius`, and an outline at zero offset. Browsers
+already draw an outline along `border-radius`, so that gives the spec's shape, outer edge included. Percentages are
+turned into lengths of the element's border box. The ring is redrawn every frame while it shows, so it follows
+scrolling, layout, and `outline-offset` and `outline-width` transitions. In a popover, a modal dialog, or a
+fullscreen element, the ring is drawn in that element, so it paints in the same top layer. The polyfill does nothing
+in a browser that supports `outline-radius`.
+
+`OutlineRadius.update()` re-reads the style sheets and style attributes, for example after script sets a `style`
+attribute.
+
+To try the demo, serve this folder over HTTP (for example `python -m http.server`), open `polyfill/demo.html`, and
+press <kbd>Tab</kbd>. To run the tests, open `polyfill/test.html` the same way. All 13 pass in Chrome 156.
+
+Limits:
+
+- Only the focused element gets a ring. An outline on an element that isn't focused keeps its native shape.
+- `outline-style: auto` keeps the browser's ring, as the spec allows.
+- The ring isn't clipped by scrolling ancestors, as a real outline is, and doesn't rotate or skew with the element.
+- The outline's color is read when the ring appears, so an `outline-color` transition doesn't play.
+- Style sheets in shadow roots, `@import`ed sheets, and constructed style sheets aren't read.
 
 ## Next steps
 

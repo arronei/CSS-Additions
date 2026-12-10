@@ -1,0 +1,83 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>selection: atomic with pointer input</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/selection/spec/#atomic">
+<meta name="assert" content="With a pointer, an end of a selection that would be inside an atomic unit goes to the edge of the unit nearer the point, so a selection holds a unit whole or not at all. A click in a unit collapses the selection at its nearer edge. A double-click in a unit selects the unit, and only the unit, and a double-click on a word that touches a unit doesn't select the unit.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="support/selection.js"></script>
+<style>
+  body { margin: 20px; font: 20px/1.5 monospace; }
+  .unit { selection: atomic; }
+</style>
+<body>
+<p id="line">Order <span id="order" class="unit">4417-XK-0093</span> shipped.</p>
+<p id="mentions"><span id="mention" class="unit">@Dana</span>'s team</p>
+<script>
+  const sel = getSelection();
+  const $ = (id) => document.getElementById(id);
+  const order = $('order');
+
+  promise_test(async (t) => {
+    clear_selection(t);
+    await click_at(point_in(order, 0.2));
+    await frames();
+    assert_true(sel.isCollapsed, 'collapsed');
+    assert_at_edge(sel.focusNode, sel.focusOffset, order, 'start', 'a click in the first half:');
+
+    await click_at(point_in(order, 0.8));
+    await frames();
+    assert_true(sel.isCollapsed, 'collapsed');
+    assert_at_edge(sel.focusNode, sel.focusOffset, order, 'end', 'a click in the second half:');
+  }, 'a click in a unit collapses the selection at its nearer edge');
+
+  promise_test(async (t) => {
+    clear_selection(t);
+    await drag(point_in($('line'), 0), point_in(order, 0.3));
+    await frames();
+    assert_equals(sel.toString(), 'Order ', 'ending in the first half');
+    assert_at_edge(sel.focusNode, sel.focusOffset, order, 'start', 'the focus is');
+
+    sel.removeAllRanges(); // A press on selected text would drag the text.
+    await drag(point_in($('line'), 0), point_in(order, 0.7));
+    await frames();
+    assert_equals(sel.toString(), 'Order 4417-XK-0093', 'ending in the second half');
+    assert_at_edge(sel.focusNode, sel.focusOffset, order, 'end', 'the focus is');
+  }, 'a drag that ends in a unit holds it whole or not at all, by the nearer edge');
+
+  promise_test(async (t) => {
+    clear_selection(t);
+    await drag(point_in(order, 0.3), point_in($('line'), 0.99));
+    await frames();
+    assert_true(sel.toString().startsWith('4417-XK-0093'), `starting in the first half: ${sel.toString()}`);
+    assert_at_edge(sel.anchorNode, sel.anchorOffset, order, 'start', 'the anchor is');
+
+    sel.removeAllRanges();
+    await drag(point_in(order, 0.7), point_in($('line'), 0.99));
+    await frames();
+    assert_false(sel.toString().includes('0093'), `starting in the second half: ${sel.toString()}`);
+    assert_at_edge(sel.anchorNode, sel.anchorOffset, order, 'end', 'the anchor is');
+  }, 'a drag that starts in a unit starts at its nearer edge');
+
+  promise_test(async (t) => {
+    clear_selection(t);
+    await double_click_at(point_in(order, 0.5)); // On "XK".
+    await frames();
+    assert_equals(sel.toString(), '4417-XK-0093');
+  }, 'a double-click in a unit selects the unit');
+
+  promise_test(async (t) => {
+    clear_selection(t);
+    const after = $('mention').nextSibling; // "'s team"
+    const range = new Range();
+    range.setStart(after, 1);
+    range.setEnd(after, 2);
+    const box = range.getBoundingClientRect();
+    await double_click_at([Math.round(box.left + box.width / 2), Math.round(box.top + box.height / 2)]);
+    await frames();
+    assert_false(sel.toString().includes('Dana'), sel.toString());
+  }, 'a double-click on a word that touches a unit doesn\'t select the unit');
+</script>

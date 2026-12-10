@@ -1,0 +1,164 @@
+<pre class=metadata>
+Title: CSS Image Fallback Pseudo-element
+Shortname: css-image-fallback
+Level: none
+Status: LD
+ED: https://arronei.github.io/CSS-Additions/image-fallback/spec/
+Repository: arronei/CSS-Additions
+Editor: Arron Eicholz
+Abstract: This specification defines the ''::fallback'' pseudo-element. It is the part of an <{img}> that a user
+    agent draws when the image can't be shown: the broken-image icon and the alt text. It builds on the
+    '':broken'' pseudo-class that the CSS Working Group resolved to add to Selectors, which says when an image has
+    failed, and adds the part that says what is drawn in its place.
+Markup Shorthands: markdown yes, css yes
+Complain About: accidental-2119 no, missing-example-ids yes
+Assume Explicit For: yes
+</pre>
+
+<pre class=link-defaults>
+spec:css-content-3; type:property; text:content
+spec:css-display-3; type:property; text:display
+spec:css-overflow-3; type:property; text:overflow
+spec:css-pseudo-4; type:selector; text:::marker
+spec:css-pseudo-4; type:selector; text:::before
+spec:css-pseudo-4; type:selector; text:::after
+</pre>
+
+<pre class=biblio>
+{
+    "CSSWG-7467": {
+        "title": "[selectors-5] additional resource state pseudo-classes for img / picture elements",
+        "href": "https://github.com/w3c/csswg-drafts/issues/7467",
+        "publisher": "W3C CSS Working Group"
+    },
+    "EDGE-IMAGE-PREVIEW": {
+        "title": "Image Preview (explainer)",
+        "href": "https://github.com/MicrosoftEdge/MSEdgeExplainers/blob/main/ImagePreview/explainer.md",
+        "publisher": "Microsoft Edge"
+    }
+}
+</pre>
+
+<h2 id=intro>Introduction</h2>
+
+*This section is non-normative.*
+
+When an image fails to load, the browser draws something in its place: usually an icon and the `alt` text, sometimes
+nothing. That drawing is internal. A page can't change its font or color, drop the icon, replace it, or give a
+broken image a size and a background that look like they belong on the page. The usual answer is a script that
+listens for `error` and swaps in other markup.
+
+The Working Group has already resolved to add a '':broken'' pseudo-class "with alt fallback semantics" [[CSSWG-7467]].
+That selects the `<img>` when it has failed, so a page can style the image's own box. It can't reach what the
+browser draws inside the box. This specification adds that part.
+
+<div class=example id=example-intro>
+    <pre highlight=css>
+    img:broken {
+      background: #fdecea;
+      aspect-ratio: 4 / 3;
+    }
+    img:broken::fallback {
+      content: "Photo unavailable: " attr(alt);
+      color: #c0392b;
+    }
+    </pre>
+
+    The state, '':broken'', styles the image's box. The part, ''::fallback'', styles and replaces what is drawn
+    in it.
+</div>
+
+The two are named for different things on purpose. '':broken'' is the condition of the element, as '':stalled'' is
+for a video. ''::fallback'' is a thing the element has, as ''::marker'' is for a list item. Neither name repeats the
+other.
+
+This specification does not define '':broken'', '':loading'', or any other state. They belong to [[CSSWG-7467]].
+
+<h2 id=pseudo>The ''::fallback'' pseudo-element</h2>
+
+<dfn selector id=selectordef-fallback>::fallback</dfn> represents the content a user agent draws in place of an
+image that can't be shown. It is generated only for an <{img}> element that matches '':broken''. It can't be
+generated for any other element, and a selector for it that isn't tied to '':broken'' matches nothing until the
+image fails.
+
+The ''::fallback'' box is a child of the <{img}>'s box, and an <{img}> that matches '':broken'' stops being a replaced
+element for layout: it is a flow-root box whose only content is the ''::fallback'' box. The <{img}>'s own
+`width`, `height`, `aspect-ratio`, and `object-*` properties keep applying, as they do for the image when it loads, so
+a failed image doesn't change the layout of the page.
+
+<div class=note>
+    This matches what browsers do today: a failed image with a specified size keeps it and clips the alt text, and
+    one with no size shrinks to fit the text. The change is that the box is named.
+</div>
+
+<h3 id=content>Content</h3>
+
+The initial value of ''content'' on ''::fallback'' is ''content/normal'', which computes to the user agent's
+default rendering: the broken-image icon, if the user agent draws one, and the value of the `alt` attribute. This is
+the same as ''::marker'', where ''content/normal'' computes to the marker.
+
+Any other value replaces the default rendering:
+
+* ''content: none'': nothing is drawn. The <{img}> is an empty box.
+* ''content: attr(alt)'': the `alt` text without the icon.
+* ''content: url(icon.svg) attr(alt)'': the author's icon and the `alt` text.
+
+When the <{img}> has an empty `alt` attribute, ''content/normal'' draws nothing, as today. The ''::fallback''
+box still exists, so a decorative image can still have a background and a size.
+
+<h3 id=properties>Properties</h3>
+
+All properties that apply to ''::before'' apply to ''::fallback'', with these exceptions:
+
+* ''position'' computes to ''static'' when its specified value is ''absolute'' or ''fixed'', and ''float''
+    computes to ''none'', so the box can't leave the image's box.
+* ''display'' is ignored. The box is always block-level and fills the <{img}>'s content box.
+* ''overflow'' has the initial value ''clip'', so text longer than the image is clipped, as today.
+
+''::fallback'' inherits from the <{img}>, so a page that sets `color` on the image changes the alt text too.
+
+<h2 id=accessibility>Accessibility</h2>
+
+* The `alt` attribute is still the image's accessible name. Content generated for ''::fallback'' is presentation,
+    and the user agent exposes it to assistive technology as if its alternative text were empty, so the alt text is
+    never announced twice and an author's replacement text can't contradict the accessible name.
+* An image with no `alt` attribute still has no accessible text. ''::fallback'' can't be used to give it one.
+* ''forced-color-adjust'' and forced colors apply as for any other box. The user agent can't let the author's
+    colors take the alt text below the contrast forced colors mode guarantees.
+
+<h2 id=privacy>Privacy</h2>
+
+''::fallback'' exists only when '':broken'' matches, and '':broken'' matches only when the `error` event fires for the
+image, so a page learns nothing from this that the `error` event doesn't already tell it. A cross-origin image
+loaded in `no-cors` mode doesn't expose its HTTP status through '':broken'' any more than it does through `error`.
+
+<h2 id=issues>Open issues</h2>
+
+<div class=issue id=issue-name>
+    **The name.** ''::fallback'' names a role, so it could also cover `<object>` content and a video's poster. It is
+    also a name other features could want. Alternatives are ''::alt'', ''::alt-content'', and ''::image-unavailable''.
+    The last one repeats the state when written as ''img:broken::image-unavailable''.
+</div>
+
+<div class=issue id=issue-edge>
+    **Image Preview.** Microsoft Edge's Image Preview explainer sketches `::image-placeholder`, `::preview`, and a
+    read-only `:image-phase()` pseudo-class for the time before an image loads [[EDGE-IMAGE-PREVIEW]]. Its text says a
+    failed image falls back to the browser's own broken-image rendering. ''::fallback'' would be the styleable
+    form of that rendering, so the two could share a naming scheme.
+</div>
+
+<div class=issue id=issue-picture>
+    **`<picture>` and non-`<img>` elements.** For `<picture>`, the failed element is the inner `<img>`. Whether
+    `<object>` fallback content should use the same pseudo-element is open, as is a video's poster.
+</div>
+
+<div class=issue id=issue-select>
+    **Selection and text.** Browsers differ on whether the alt text of a failed image can be selected. This
+    specification doesn't say.
+</div>
+
+<div class=issue id=issue-ua>
+    **`:broken` isn't specified yet.** Selectors 5 has a resolution but no text [[CSSWG-7467]]. Until it does, this
+    specification can't define exactly when ''::fallback'' is generated: for an `error` event only, or also for an
+    <{img}> with no `src`.
+</div>

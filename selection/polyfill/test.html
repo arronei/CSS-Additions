@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Selection Behavior polyfill: tests</title>
+<script src="selection.js"></script>
+<style>
+  .unit { selection: atomic; }
+  aside, figure, .tag button { selection: skip; }
+  .later { selection: skip; }
+  .later.individual { selection: individual; }
+  ::selection { background-color: rgb(1, 2, 3); }
+  .selection:hover { color: red; }
+</style>
+<p id="p1">Order <span id="order" class="unit">4417-XK-0093<b id="deep" class="unit">!</b></span> shipped.
+  <span id="mention" class="unit">@Dana</span>'s tag: <span id="tag" class="unit tag">urgent<button>×</button></span>.</p>
+<article id="art">
+  <p id="a1">First paragraph.</p>
+  <aside id="aside">Sign up for the newsletter. <b id="asidechild">Now.</b><figure id="figure">Figure text.</figure></aside>
+  <p id="a2">Second paragraph.</p>
+</article>
+<div id="msg" contenteditable>Thanks <span id="msgunit" class="unit">@Dana Ruiz</span>, see
+  <span id="msgskip" class="later">kept</span>, bye</div>
+<p><span id="later" class="later individual">later</span> <span id="byattr" style="selection: atomic">attr</span>
+  <span id="plain" class="selection">plain</span></p>
+<pre id="log"></pre>
+<script>
+  'use strict';
+  const log = document.getElementById('log');
+  const tests = [];
+  const test = (name, body) => tests.push([name, body]);
+  const check = (ok, message) => { if (!ok) throw new Error(message); };
+  const $ = (id) => document.getElementById(id);
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const text = (id) => $(id).firstChild;
+  const sel = getSelection();
+  const got = () => JSON.stringify(sel.toString());
+  const index = (el) => [...el.parentNode.childNodes].indexOf(el);
+  const focusAt = (node, offset) => sel.focusNode === node && sel.focusOffset === offset;
+  const isBefore = (el) => focusAt(el.parentNode, index(el));
+  const isAfter = (el) => focusAt(el.parentNode, index(el) + 1);
+  const select = (a, ao, f, fo) => sel.setBaseAndExtent(a, ao, f, fo);
+  // Apply the spec to the selection as the given kind of input. The refresh is synchronous, so it runs before the
+  // browser's own selectionchange does.
+  const apply = async (as) => { SelectionBehavior.refresh(as); await sleep(0); };
+  const pointer = { input: 'pointer', clicks: 1 };
+
+  // Values
+
+  test('selection survives the cascade, and isn\'t inherited', () => {
+    const v = SelectionBehavior.valueOf;
+    check(v($('order')) === 'atomic', `order: ${v($('order'))}`);
+    check(v($('aside')) === 'skip', `aside: ${v($('aside'))}`);
+    check(v($('asidechild')) === 'individual', 'a child of skip');
+    check(v($('plain')) === 'individual', 'the initial value');
+    check(v($('later')) === 'individual', 'a later, more specific rule wins');
+    check(v($('byattr')) === 'atomic', 'a style attribute');
+  });
+
+  test('::selection and .selection selectors are left alone', () => {
+    const background = getComputedStyle($('a1'), '::selection').backgroundColor;
+    check(background === 'rgb(1, 2, 3)', `::selection background: ${background}`);
+  });
+
+  test('the atomic unit is the outermost one', () => {
+    check(SelectionBehavior.unitOf($('deep')) === $('order'), 'nested unit');
+    check(SelectionBehavior.unitOf(text('order')) === $('order'), 'text in a unit');
+    check(SelectionBehavior.unitOf(text('a1')) === null, 'plain text');
+  });
+
+  // Atomic
+
+  test('a click in a unit goes to its nearer edge', async () => {
+    select(text('order'), 2, text('order'), 2);
+    await apply(pointer);
+    check(isBefore($('order')) && sel.isCollapsed, 'near the start');
+    select(text('order'), 10, text('order'), 10);
+    await apply(pointer);
+    check(isAfter($('order')) && sel.isCollapsed, 'near the end');
+  });
+
+  test('a selection never holds part of a unit', async () => {
+    for (const offset of [1, 4, 6, 8, 11]) {
+      select(text('p1'), 0, text('order'), offset);
+      await apply(pointer);
+      const held = sel.toString().includes('4417');
+      check(held === sel.toString().includes('0093'), `offset ${offset}: ${got()}`);
+      check(held === offset > 6, `offset ${offset} goes to the nearer edge: ${got()}`);
+    }
+  });
+
+  test('a backwards drag goes to the nearer edge too', async () => {
+    select($('order').nextSibling, 3, text('order'), 3); // From " shipped" back into the unit.
+    await apply(pointer);
+    check(sel.toString().startsWith('4417-XK-0093!') && isBefore($('order')), got());
+  });
+
+  test('the keyboard moves over a unit in one step', async () => {
+    const order = $('order');
+    select(text('p1'), 0, text('order'), 2);
+    await apply({ input: 'key', from: [text('p1'), 6] });
+    check(sel.toString().includes('4417-XK-0093'), `extending: ${got()}`);
+    select(text('order'), 1, text('order'), 1);
+    await apply({ input: 'key', from: [order.parentNode, index(order)] });
+    check(isAfter(order), 'a caret moving forwards');
+    select(text('order'), 11, text('order'), 11);
+    await apply({ input: 'key', from: [order.parentNode, index(order) + 1] });
+    check(isBefore(order), 'a caret moving backwards');
+    select(text('mention'), 5, text('mention'), 5); // The end of the unit's text is just after the unit.
+    await apply({ input: 'key', from: [$('mention').nextSibling, 1] });
+    check(isAfter($('mention')), 'a caret at the end of the unit\'s text');
+  });
+
+  test('a double-click selects the unit, and only the unit', async () => {
+    select(text('order'), 5, text('order'), 7);
+    await apply({ input: 'pointer', clicks: 2, target: $('order') });
+    check(sel.toString() === '4417-XK-0093!', `in the unit: ${got()}`);
+    select(text('mention'), 1, $('mention').nextSibling, 2);
+    await apply({ input: 'pointer', clicks: 2, target: $('p1') });
+    check(sel.toString() === '\'s', `on a word that touches a unit: ${got()}`);
+  });
+
+  test('dragging after a double-click takes a unit as one word', async () => {
+    select(text('p1'), 0, text('order'), 4);
+    await apply({ input: 'pointer', clicks: 2, target: $('p1'), dragged: true });
+    check(sel.toString() === 'Order 4417-XK-0093!', got());
+    await apply({ dragged: false });
+  });
+
+  test('a skipped element inside a unit is left out of it', async () => {
+    select(text('p1'), 0, $('p1').lastChild, 1);
+    await apply(pointer);
+    check(sel.toString().includes('urgent') && !sel.toString().includes('×'), got());
+  });
+
+  test('deleting into a unit in an editor takes the whole unit', () => {
+    const range = document.createRange();
+    range.setStart(text('msgunit'), 3);
+    range.setEnd(text('msgunit'), 5);
+    const expanded = SelectionBehavior.expandForDelete(range);
+    check(expanded?.toString() === '@Dana Ruiz', JSON.stringify(expanded?.toString()));
+    const plain = document.createRange();
+    plain.setStart(text('msg'), 0);
+    plain.setEnd(text('msg'), 3);
+    check(SelectionBehavior.expandForDelete(plain) === null, 'text outside a unit is untouched');
+  });
+
+  // Skip
+
+  test('a skipped element is left out of a selection that passes over it, and the range keeps it', async () => {
+    select(text('a1'), 2, text('a2'), 6);
+    await apply(pointer);
+    check($('aside').hasAttribute('data-selection-skipped'), 'the aside is marked');
+    check(getComputedStyle($('aside')).userSelect === 'none', getComputedStyle($('aside')).userSelect);
+    check(!sel.toString().includes('newsletter') && !sel.toString().includes('Figure'), got());
+    check(sel.toString().includes('paragraph.') && sel.toString().includes('Second'), got());
+    check(sel.containsNode($('aside')), 'the range still holds the aside');
+  });
+
+  test('a selection that starts in a skipped element holds it, but not a skipped element inside it', async () => {
+    select(text('aside'), 3, text('a2'), 5);
+    await apply(pointer);
+    check(!$('aside').hasAttribute('data-selection-skipped'), 'the aside isn\'t marked');
+    check(sel.toString().includes('newsletter') && !sel.toString().includes('Figure'), got());
+  });
+
+  test('an end inside a skipped element moves out of it', async () => {
+    select(text('a1'), 2, text('aside'), 8);
+    await apply(pointer);
+    check(!sel.toString().includes('newsletter'), got());
+  });
+
+  test('Select All leaves out every skipped element', async () => {
+    sel.selectAllChildren($('art'));
+    await apply({ input: 'key' });
+    check(sel.toString().includes('First') && !sel.toString().includes('newsletter'), got());
+  });
+
+  test('with no selection, a skipped element is marked until a pointer goes down in it', async () => {
+    sel.removeAllRanges();
+    await apply({});
+    check($('aside').hasAttribute('data-selection-skipped'), 'marked, so a new selection passes over it');
+    $('asidechild').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    check(!$('aside').hasAttribute('data-selection-skipped'), 'unmarked, so a selection can start in it');
+  });
+
+  test('skip has no effect in editable content', async () => {
+    select(text('msg'), 0, $('msg').lastChild, 3);
+    await apply(pointer);
+    check(sel.toString().includes('kept'), got());
+  });
+
+  addEventListener('load', async () => {
+    let failed = 0;
+    for (const [name, body] of tests) {
+      try {
+        await body();
+        log.textContent += `PASS ${name}\n`;
+      } catch (e) {
+        failed++;
+        log.textContent += `FAIL ${name}: ${e.message}\n`;
+      }
+    }
+    sel.removeAllRanges();
+    log.textContent += `${tests.length - failed} of ${tests.length} passed\n`;
+  });
+</script>
