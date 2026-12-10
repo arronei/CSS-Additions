@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reduced Power Preference Media Query polyfill: demo</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; margin: 2rem auto; max-width: 52rem; padding-inline: 1rem; }
+  code { font: 0.9em ui-monospace, monospace; }
+  fieldset { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; border: 1px solid #ccc; }
+  .hero { position: relative; height: 8rem; border-radius: 8px; overflow: hidden; color: white; padding: 1rem;
+          background: linear-gradient(120deg, #1e3a8a, #9333ea, #db2777, #1e3a8a) 0 0 / 300% 100%;
+          animation: drift 6s linear infinite; }
+  .hero .still { display: none; }
+  .spinner { display: inline-block; width: 1em; height: 1em; border: 3px solid #93c5fd; border-top-color: #1e3a8a;
+             border-radius: 50%; animation: spin 0.8s linear infinite; vertical-align: middle; }
+  .saving { display: none; background: #dcfce7; padding: 0.5rem 1rem; }
+  @keyframes drift { to { background-position: 300% 0; } }
+  @keyframes spin { to { rotate: 1turn; } }
+
+  @media (prefers-reduced-power: reduce) {
+    .hero { animation: none; background: #1e3a8a; }
+    .hero .moving { display: none; }
+    .hero .still { display: inline; }
+    .spinner { animation: none; border-top-color: #93c5fd; }
+    .saving { display: block; }
+  }
+</style>
+
+<h1>Reduced Power Preference Media Query</h1>
+<p>The hero, the spinner, and the banner below use <code>@media (prefers-reduced-power: reduce)</code>.</p>
+
+<fieldset>
+  <legend>Pretend</legend>
+  <label><input type="checkbox" id="reduce"> A power-saving mode is on</label>
+  <label>Delivery
+    <select id="timing">
+      <option value="spec">As specified: up to 60 s later, at most every 10 minutes</option>
+      <option value="fast" selected>For this demo: up to 2 s later, at most every 3 s</option>
+    </select>
+  </label>
+</fieldset>
+<p id="status" role="status">The page has no-preference.</p>
+
+<p class="saving">Low Power Mode is on, so this page stopped its animations.</p>
+<div class="hero"><span class="moving">An animated background</span><span class="still">A still background</span></div>
+<p><span class="spinner"></span> Loading messages…</p>
+<p>A change reaches the page after a random delay, so two pages can't be linked by the moment it happened. Switch to
+another tab and back: a hidden page gets the change as soon as it's visible again.</p>
+
+<script src="../../privacy-protections/polyfill/media-feature-privacy.js"></script>
+<script src="power-saver-media-query.js"></script>
+<script>
+  'use strict';
+  const reduce = document.getElementById('reduce');
+  const timing = document.getElementById('timing');
+  const status = document.getElementById('status');
+  const saving = document.querySelector('.saving');
+  const TIMINGS = { spec: { maxDelay: 60_000, minInterval: 600_000 }, fast: { maxDelay: 2_000, minInterval: 3_000 } };
+  const setTiming = () => Object.assign(PowerSaverMediaQuery.timing, TIMINGS[timing.value]);
+  setTiming();
+  timing.addEventListener('change', setTiming);
+  reduce.addEventListener('change', () => {
+    PowerSaverMediaQuery.pretend(reduce.checked ? 'reduce' : 'no-preference');
+    status.textContent = `Waiting for the change to be delivered (asked at ${new Date().toLocaleTimeString()})…`;
+  });
+  // Watch the style the page actually gets.
+  let was = getComputedStyle(saving).display;
+  setInterval(() => {
+    const now = getComputedStyle(saving).display;
+    if (now === was) return;
+    was = now;
+    status.textContent = `Delivered at ${new Date().toLocaleTimeString()}: the page has ${
+      now === 'none' ? 'no-preference' : 'reduce'}.`;
+  }, 100);
+</script>

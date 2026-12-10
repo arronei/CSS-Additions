@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Screen Capture Media Query polyfill: demo</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; margin: 2rem auto; max-width: 52rem; padding-inline: 1rem; }
+  code { font: 0.9em ui-monospace, monospace; }
+  fieldset { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; border: 1px solid #ccc; }
+  .account { border: 1px solid #9ca3af; border-radius: 8px; padding: 1rem; }
+  .balance { font-size: 2rem; font-weight: 600; }
+  .key { font-family: ui-monospace, monospace; background: #f3f4f6; padding: 0.1rem 0.4rem; }
+  .message { position: relative; }
+  .message::after { content: ""; position: absolute; inset: 0; pointer-events: none; background-color: transparent; }
+
+  @media (screen-capture: active) {
+    .balance, .key { color: transparent; text-shadow: 0 0 0.6em rgb(0 0 0 / 0.6); }
+    .message::after { background-color: #d1d5db; }
+    /* Ignored: display isn't a paint-only property, so the page's layout never shows the capture. */
+    .account { display: none; }
+  }
+</style>
+
+<h1>Screen Capture Media Query</h1>
+<p>Share this tab, or your whole screen, and the details below are hidden in both the capture and on your screen.
+  The page's layout, <code>matchMedia()</code>, and <code>getComputedStyle()</code>'s view of layout don't change.</p>
+
+<fieldset>
+  <legend>Try it</legend>
+  <button type="button" id="share">Share this tab</button>
+  <button type="button" id="stop" disabled>Stop sharing</button>
+  <label><input type="checkbox" id="pretend"> Pretend a capture is running</label>
+</fieldset>
+
+<div class="account">
+  <p>Balance: <span class="balance">$12,480.33</span></p>
+  <p>API key: <span class="key">demo-key-7f3a-9c2e-1b84</span></p>
+  <p class="message">Latest message: "Your code is 492-118. Don't share it with anyone."</p>
+</div>
+<p>Inside <code>@media (screen-capture: active)</code>, <code>.account { display: none; }</code> is ignored, so the
+  account stays where it is.</p>
+<p><code>matchMedia('(screen-capture: active)').matches</code>: <output id="mm">false</output></p>
+
+<script src="../../privacy-protections/polyfill/media-feature-privacy.js"></script>
+<script src="screen-capture-media-query.js"></script>
+<script>
+  'use strict';
+  const share = document.getElementById('share');
+  const stop = document.getElementById('stop');
+  let stream = null;
+  share.addEventListener('click', async () => {
+    try {
+      stream = await navigator.mediaDevices.getDisplayMedia({ video: true, preferCurrentTab: true });
+    } catch {
+      return; // The user cancelled.
+    }
+    share.disabled = true;
+    stop.disabled = false;
+    stream.getVideoTracks()[0].addEventListener('ended', () => stop.click());
+  });
+  stop.addEventListener('click', () => {
+    stream?.getTracks().forEach((track) => track.stop());
+    share.disabled = false;
+    stop.disabled = true;
+  });
+  document.getElementById('pretend').addEventListener('change', (event) => {
+    ScreenCaptureMediaQuery.pretend(event.target.checked ? 'active' : null);
+  });
+  setInterval(() => {
+    document.getElementById('mm').value = matchMedia('(screen-capture: active)').matches;
+  }, 250);
+</script>

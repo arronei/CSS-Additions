@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy protections for media features polyfill: tests</title>
+<script src="media-feature-privacy.js"></script>
+<style>
+  .probe { width: 10px; height: 1px; }
+  @media (x-test-protected: on) {
+    #painted { color: rgb(0, 128, 0); width: 20px; --flag: on; }
+    @keyframes x-test-keyframes { from { width: 1px; } }
+  }
+  @media (x-test-protected: none) { #observable { color: rgb(0, 128, 0); width: 20px; } }
+  @supports (color: red) { @media not (x-test-protected) { #nested { color: rgb(0, 128, 0); } } }
+  #nesting { @media (x-test-protected: on) { color: rgb(0, 128, 0); width: 20px; } }
+  @media (x-test-delayed: on) { #delayed { color: rgb(0, 128, 0); } }
+</style>
+<p class="probe" id="painted"></p><p class="probe" id="observable"></p><p class="probe" id="nested"></p>
+<p class="probe" id="nesting"></p><p class="probe" id="delayed"></p>
+<pre id="log"></pre>
+<script>
+  'use strict';
+  const log = document.getElementById('log');
+  const tests = [];
+  const test = (name, body) => tests.push([name, body]);
+  const style = (id) => getComputedStyle(document.getElementById(id));
+  const GREEN = 'rgb(0, 128, 0)';
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const check = (ok, message) => { if (!ok) throw new Error(message); };
+
+  const setProtected = MediaFeaturePrivacy.define('x-test-protected', {
+    values: ['none', 'on'], falsy: 'none', observable: 'none', protected: () => true, actual: 'none',
+  });
+  const timing = { maxDelay: 50, minInterval: 0 };
+  const setDelayed = MediaFeaturePrivacy.define('x-test-delayed', {
+    values: ['none', 'on'], falsy: 'none', timing, actual: 'none',
+  });
+
+  test('evaluate() gives the painted and the observable condition', () => {
+    setProtected('on');
+    const painted = MediaFeaturePrivacy.evaluate('(x-test-protected: on)', 'painted');
+    const observable = MediaFeaturePrivacy.evaluate('(x-test-protected: on)', 'observable');
+    setProtected('none');
+    check(matchMedia(painted).matches && !matchMedia(observable).matches, `${painted} / ${observable}`);
+    check(!matchMedia(MediaFeaturePrivacy.evaluate('(x-test-protected: maybe)')).matches, 'unknown value matched');
+  });
+
+  test('paint-only properties follow the rules in the spec', () => {
+    const cases = [
+      ['color', 'red', true], ['outline-width', '2px', true], ['border-inline-start-color', 'red', true],
+      ['display', 'none', false], ['width', '1px', false], ['opacity', '0', false], ['--anything', '1', true],
+      ['background-image', 'linear-gradient(red, blue)', true], ['background-image', 'url(a.png)', false],
+      ['fill', 'url(#gradient)', true], ['fill', 'url(other.svg#gradient)', false],
+    ];
+    const wrong = cases.filter(([p, v, expected]) => MediaFeaturePrivacy.paintOnly(p, v) !== expected);
+    check(!wrong.length, wrong.map(([p, v]) => `${p}: ${v}`).join('; '));
+  });
+
+  test('protected evaluation paints paint-only properties and leaves layout alone', () => {
+    setProtected('on');
+    const on = [style('painted').color, style('painted').width, style('painted').getPropertyValue('--flag')];
+    setProtected('none');
+    const off = [style('painted').color, style('painted').width];
+    check(on[0] === GREEN && on[1] === '10px' && on[2] === 'on', `on: ${on}`);
+    check(off[0] !== GREEN && off[1] === '10px', `off: ${off}`);
+  });
+
+  test('a rule that matches the observable value keeps its layout and loses its paint', () => {
+    setProtected('on');
+    const on = [style('observable').color, style('observable').width];
+    setProtected('none');
+    const off = [style('observable').color, style('observable').width];
+    check(on[0] !== GREEN && on[1] === '20px', `on: ${on}`);
+    check(off[0] === GREEN && off[1] === '20px', `off: ${off}`);
+  });
+
+  test('nested and nesting rules are split too', () => {
+    setProtected('on');
+    const on = [style('nested').color, style('nesting').color, style('nesting').width];
+    setProtected('none');
+    const off = [style('nested').color, style('nesting').color];
+    check(on[0] !== GREEN && on[1] === GREEN && on[2] === '10px', `on: ${on}`);
+    check(off[0] === GREEN && off[1] !== GREEN, `off: ${off}`);
+  });
+
+  test('the painted copy has no keyframes to override the observable ones', () => {
+    setProtected('on');
+    const all = [...document.styleSheets[0].cssRules].flatMap((r) => [...(r.cssRules ?? [])]);
+    setProtected('none');
+    const keyframes = all.filter((r) => r instanceof CSSKeyframesRule);
+    check(keyframes.length === 1 && keyframes[0].cssRules[0].style.width === '1px', `${keyframes.length} copies`);
+  });
+
+  test('delayed change delivery waits a random delay, then delivers', async () => {
+    setDelayed('on');
+    const before = style('delayed').color;
+    await sleep(120);
+    const after = style('delayed').color;
+    check(before !== GREEN && after === GREEN, `before ${before}, after ${after}`);
+  });
+
+  test('delayed change delivery waits for the minimum interval', async () => {
+    timing.minInterval = 300;
+    setDelayed('none');
+    await sleep(150);
+    const early = style('delayed').color;
+    await sleep(350);
+    const late = style('delayed').color;
+    check(early === GREEN && late !== GREEN, `early ${early}, late ${late}`);
+  });
+
+  addEventListener('DOMContentLoaded', async () => {
+    let failed = 0;
+    for (const [name, body] of tests) {
+      try {
+        await body();
+        log.textContent += `PASS ${name}\n`;
+      } catch (e) {
+        failed++;
+        log.textContent += `FAIL ${name}: ${e.message}\n`;
+      }
+    }
+    log.textContent += `${tests.length - failed} of ${tests.length} passed\n`;
+  });
+</script>

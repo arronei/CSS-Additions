@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reduced Power Preference Media Query polyfill: tests</title>
+<script src="../../privacy-protections/polyfill/media-feature-privacy.js"></script>
+<script src="power-saver-media-query.js"></script>
+<style>
+  #probe { width: 10px; }
+  @media (prefers-reduced-power: reduce) { #probe { color: rgb(0, 128, 0); width: 20px; } }
+  @media (prefers-reduced-power) { #boolean { color: rgb(0, 128, 0); } }
+  @media (prefers-reduced-power: low) { #unknown { color: rgb(0, 128, 0); } }
+  @media not (prefers-reduced-power: low) { #unknown-not { color: rgb(0, 128, 0); } }
+</style>
+<p id="probe"></p><p id="boolean"></p><p id="unknown"></p><p id="unknown-not"></p>
+<pre id="log"></pre>
+<script>
+  'use strict';
+  const log = document.getElementById('log');
+  const tests = [];
+  const test = (name, body) => tests.push([name, body]);
+  const style = (id) => getComputedStyle(document.getElementById(id));
+  const GREEN = 'rgb(0, 128, 0)';
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const check = (ok, message) => { if (!ok) throw new Error(message); };
+  const { timing } = PowerSaverMediaQuery;
+
+  test('the spec timing is the default', () => {
+    check(timing.maxDelay === 60_000 && timing.minInterval === 600_000, JSON.stringify(timing));
+  });
+
+  test('no-preference until a power-saving mode is on', () => {
+    check(style('probe').color !== GREEN && style('boolean').color !== GREEN, 'matched');
+  });
+
+  test('a change arrives after the delay, not at once, and changes layout', async () => {
+    Object.assign(timing, { maxDelay: 50, minInterval: 0 });
+    PowerSaverMediaQuery.pretend('reduce');
+    const before = style('probe').color;
+    await sleep(120);
+    const after = [style('probe').color, style('probe').width, style('boolean').color];
+    check(before !== GREEN, 'delivered at once');
+    check(after.every((v) => v === GREEN || v === '20px'), `after: ${after}`);
+  });
+
+  test('values the spec doesn\'t define are unknown', () => {
+    check(style('unknown').color !== GREEN && style('unknown-not').color !== GREEN, 'an unknown value matched');
+  });
+
+  test('turning the mode off is delivered too', async () => {
+    PowerSaverMediaQuery.pretend(null);
+    await sleep(120);
+    check(style('probe').color !== GREEN, 'still reduce');
+  });
+
+  addEventListener('DOMContentLoaded', async () => {
+    let failed = 0;
+    for (const [name, body] of tests) {
+      try {
+        await body();
+        log.textContent += `PASS ${name}\n`;
+      } catch (e) {
+        failed++;
+        log.textContent += `FAIL ${name}: ${e.message}\n`;
+      }
+    }
+    log.textContent += `${tests.length - failed} of ${tests.length} passed\n`;
+  });
+</script>

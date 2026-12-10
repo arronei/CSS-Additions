@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Screen Capture Media Query polyfill: tests</title>
+<script src="../../privacy-protections/polyfill/media-feature-privacy.js"></script>
+<script src="screen-capture-media-query.js"></script>
+<style>
+  #balance { display: block; }
+  @media (screen-capture: active) {
+    #balance { color: rgb(0, 128, 0); text-shadow: 0 0 4px black; display: none; }
+  }
+  @media not (screen-capture) { #idle { color: rgb(0, 128, 0); } }
+</style>
+<p id="balance"></p><p id="idle"></p>
+<pre id="log"></pre>
+<script>
+  'use strict';
+  const log = document.getElementById('log');
+  const tests = [];
+  const test = (name, body) => tests.push([name, body]);
+  const style = (id) => getComputedStyle(document.getElementById(id));
+  const GREEN = 'rgb(0, 128, 0)';
+  const check = (ok, message) => { if (!ok) throw new Error(message); };
+
+  test('during a capture, paint-only declarations apply', () => {
+    ScreenCaptureMediaQuery.pretend('active');
+    const s = [style('balance').color, style('balance').textShadow];
+    ScreenCaptureMediaQuery.pretend(null);
+    check(s[0] === GREEN && s[1] !== 'none', `${s}`);
+  });
+
+  test('during a capture, display: none is ignored', () => {
+    ScreenCaptureMediaQuery.pretend('active');
+    const display = style('balance').display;
+    ScreenCaptureMediaQuery.pretend(null);
+    check(display === 'block', display);
+  });
+
+  test('rules for the observable value keep their layout and lose their paint during a capture', () => {
+    ScreenCaptureMediaQuery.pretend('active');
+    const during = style('idle').color;
+    ScreenCaptureMediaQuery.pretend(null);
+    check(during !== GREEN && style('idle').color === GREEN, `during ${during}`);
+  });
+
+  test('matchMedia() never reports the capture', () => {
+    ScreenCaptureMediaQuery.pretend('active');
+    const matched = matchMedia('(screen-capture: active)').matches;
+    ScreenCaptureMediaQuery.pretend(null);
+    check(!matched, 'matched');
+  });
+
+  test('with no capture, nothing changes', () => {
+    check(style('balance').color !== GREEN && style('balance').display === 'block', 'changed');
+  });
+
+  addEventListener('DOMContentLoaded', () => {
+    let failed = 0;
+    for (const [name, body] of tests) {
+      try {
+        body();
+        log.textContent += `PASS ${name}\n`;
+      } catch (e) {
+        failed++;
+        log.textContent += `FAIL ${name}: ${e.message}\n`;
+      }
+    }
+    log.textContent += `${tests.length - failed} of ${tests.length} passed\n`;
+  });
+</script>

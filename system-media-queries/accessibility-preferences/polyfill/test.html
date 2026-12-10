@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Accessibility Preference Media Queries polyfill: tests</title>
+<script src="../../privacy-protections/polyfill/media-feature-privacy.js"></script>
+<script src="accessibility-preference-media-queries.js"></script>
+<style>
+  #link { outline-style: none; padding: 0px; }
+  @media (prefers-button-shapes: show) { #link { text-decoration-line: underline; padding: 4px; } }
+  @media (prefers-bold-text: bold) { #heading { -webkit-text-stroke-width: 1px; font-weight: 900; } }
+  @media (prefers-reduced-caret-blink) { #editor { caret-color: rgb(0, 128, 0); } }
+  @media (prefers-on-off-labels: show) and (prefers-differentiate-without-color: differentiate) {
+    #both { color: rgb(0, 128, 0); }
+  }
+  @media (prefers-on-off-labels: yes) { #unknown { color: rgb(0, 128, 0); } }
+</style>
+<p id="link"></p><p id="heading"></p><p id="editor"></p><p id="both"></p><p id="unknown"></p>
+<pre id="log"></pre>
+<script>
+  'use strict';
+  const log = document.getElementById('log');
+  const tests = [];
+  const test = (name, body) => tests.push([name, body]);
+  const style = (id) => getComputedStyle(document.getElementById(id));
+  const GREEN = 'rgb(0, 128, 0)';
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const check = (ok, message) => { if (!ok) throw new Error(message); };
+  const A = AccessibilityPreferenceMediaQueries;
+
+  test('private by default: only paint-only properties change', () => {
+    A.pretend({ 'prefers-button-shapes': 'show', 'prefers-bold-text': 'bold' });
+    const s = [style('link').textDecorationLine, style('link').paddingTop,
+      style('heading').webkitTextStrokeWidth, style('heading').fontWeight];
+    A.pretend(null);
+    check(s[0] === 'underline' && s[1] === '0px' && s[2] === '1px' && s[3] === '400', `${s}`);
+  });
+
+  test('a boolean context and an and condition work', () => {
+    A.pretend({ 'prefers-reduced-caret-blink': 'reduce', 'prefers-on-off-labels': 'show',
+      'prefers-differentiate-without-color': 'differentiate' });
+    const s = [style('editor').caretColor, style('both').color, style('unknown').color];
+    A.pretend(null);
+    check(s[0] === GREEN && s[1] === GREEN && s[2] !== GREEN, `${s}`);
+  });
+
+  test('matchMedia() reports no-preference while private', () => {
+    A.pretend({ 'prefers-bold-text': 'bold' });
+    const matched = matchMedia('(prefers-bold-text: bold)').matches;
+    A.pretend(null);
+    check(!matched, 'matched');
+  });
+
+  test('a shared feature changes layout, after the delivery delay', async () => {
+    Object.assign(A.timing, { maxDelay: 50, minInterval: 0 });
+    A.share(true, 'prefers-button-shapes');
+    A.pretend({ 'prefers-button-shapes': 'show' });
+    const before = style('link').paddingTop;
+    await sleep(120);
+    const after = style('link').paddingTop;
+    A.share(false);
+    A.pretend(null);
+    check(before === '0px' && after === '4px', `before ${before}, after ${after}`);
+  });
+
+  test('sharing one feature leaves the others protected', () => {
+    A.share(true, 'prefers-button-shapes');
+    A.pretend({ 'prefers-bold-text': 'bold' });
+    const weight = style('heading').fontWeight;
+    A.share(false);
+    A.pretend(null);
+    check(weight === '400', weight);
+  });
+
+  addEventListener('DOMContentLoaded', async () => {
+    let failed = 0;
+    for (const [name, body] of tests) {
+      try {
+        await body();
+        log.textContent += `PASS ${name}\n`;
+      } catch (e) {
+        failed++;
+        log.textContent += `FAIL ${name}: ${e.message}\n`;
+      }
+    }
+    log.textContent += `${tests.length - failed} of ${tests.length} passed\n`;
+  });
+</script>
