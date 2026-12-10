@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>External Queries polyfill: demo</title>
+<script>
+  // A pretend server for https://shop.example, so the demo runs from static files. Its answers and its speed come
+  // from this page's URL, which the form below sets.
+  const settings = new URLSearchParams(location.search);
+  const latency = Number(settings.get('latency') ?? 50);
+  const realFetch = window.fetch;
+  window.fetch = (url, init = {}) => {
+    url = new URL(url, location.href);
+    if (url.origin !== 'https://shop.example') return realFetch(url, init);
+    console.log('GET', url.href);
+    const answers = {
+      '/api/store/open': settings.get('store') !== 'closed',
+      '/api/sale': settings.has('sale'),
+      '/api/holiday': url.searchParams.get('param') === (settings.get('holiday') ?? 'winter'),
+    };
+    const status = settings.has('broken') && url.pathname === '/api/store/open' ? 503 : 200;
+    return new Promise((resolve, reject) => {
+      init.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
+      setTimeout(() => resolve(new Response(JSON.stringify({ result: answers[url.pathname] }), {
+        status, headers: { 'Content-Type': 'application/external-query+json' },
+      })), latency);
+    });
+  };
+</script>
+<script src="external-queries.js"></script>
+<style>
+  @api --store-open url("https://shop.example/api/store/open") swap;
+  @api --sale url("https://shop.example/api/sale" timeout(2s)) fallback;
+  @api --holiday url("https://shop.example/api/holiday") optional;
+  @script --moon url("moon.js");
+
+  :root { --accent: #6b7280; }
+  body { font: 16px/1.5 system-ui, sans-serif; margin: 2rem auto; max-width: 52rem; padding-inline: 1rem; }
+  code { font: 0.9em ui-monospace, monospace; }
+  header { border-bottom: 4px solid var(--accent); display: flex; justify-content: space-between; align-items: center; }
+  .badge::after { content: "…"; padding: 0.2rem 0.6rem; border-radius: 1rem; background: #e5e7eb; }
+  .sale-banner { display: none; background: #fde68a; padding: 0.5rem 1rem; }
+  .moon::after { content: "🌑"; font-size: 3rem; }
+  fieldset { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; border: 1px solid #ccc; }
+  table { border-collapse: collapse; width: 100%; }
+  td, th { text-align: start; border-top: 1px solid #ddd; padding: 0.3rem 0.5rem; }
+  .status { font-style: italic; }
+  .status::after { content: if(param(--store-open): "We're open: come in."; else: "Waiting for the store's answer, or closed."); }
+
+  /* The store badge: swap, so the page never waits for it. */
+  @param(--store-open) { .badge::after { content: "Open now"; background: #bbf7d0; } }
+  @param not (--store-open) { .badge::after { content: "Closed"; } }
+  @error(--store-open) { .badge { display: none; } }
+
+  /* The sale banner: fallback, so it appears only if the answer comes within 3s, and gives up after 2s. */
+  @param(--sale) { .sale-banner { display: block; } }
+  @error(--sale, timeout) { .sale-note::after { content: "The sale API took over 2s, so there's no banner."; } }
+
+  /* The holiday theme: optional, so a late answer is skipped for this page view. */
+  @param(--holiday, "winter") { :root { --accent: #3a6ea5; } }
+  @param(--holiday, "summer") { :root { --accent: #f59e0b; } }
+
+  /* The moon, from a JavaScript module. */
+  @param(--moon, "waxing-crescent") { .moon::after { content: "🌒"; } }
+  @param(--moon, "first-quarter") { .moon::after { content: "🌓"; } }
+  @param(--moon, "waxing-gibbous") { .moon::after { content: "🌔"; } }
+  @param(--moon, "full") { .moon::after { content: "🌕"; } }
+  @param(--moon, "waning-gibbous") { .moon::after { content: "🌖"; } }
+  @param(--moon, "last-quarter") { .moon::after { content: "🌗"; } }
+  @param(--moon, "waning-crescent") { .moon::after { content: "🌘"; } }
+</style>
+
+<header><h1>External Queries</h1><span class="badge"></span></header>
+<p class="sale-banner">Winter sale: 20% off everything.</p>
+<p class="status"></p>
+<p class="sale-note"></p>
+<p>The moon tonight, from <code>@script --moon url("moon.js")</code>: <span class="moon"></span></p>
+
+<form>
+  <fieldset>
+    <legend>The pretend server (reloads the page)</legend>
+    <label>Answers in <input name="latency" type="number" min="0" step="50" size="5"> ms</label>
+    <label><input name="store" type="checkbox" value="closed"> Store closed</label>
+    <label><input name="broken" type="checkbox"> Store API fails (503)</label>
+    <label><input name="sale" type="checkbox"> Sale on</label>
+    <label>Holiday <select name="holiday"><option>winter</option><option>summer</option><option>none</option></select></label>
+    <button>Reload</button>
+  </fieldset>
+</form>
+<p>Try 1000 ms: the badge swaps in late, the sale banner still appears, and the holiday theme is skipped. Try 2500 ms:
+  the sale API times out.</p>
+
+<table>
+  <thead><tr><th>Question</th><th><code>status</code></th><th><code>error</code></th></tr></thead>
+  <tbody id="questions"></tbody>
+</table>
+
+<script>
+  'use strict';
+  const form = document.querySelector('form');
+  form.latency.value = latency;
+  form.store.checked = settings.get('store') === 'closed';
+  form.broken.checked = settings.has('broken');
+  form.sale.checked = settings.has('sale');
+  form.holiday.value = settings.get('holiday') ?? 'winter';
+
+  const asked = [['--store-open'], ['--sale'], ['--holiday', 'winter'], ['--holiday', 'summer'], ['--moon', 'full']];
+  for (const [name, ...values] of asked) {
+    const row = document.getElementById('questions').insertRow();
+    row.insertCell().innerHTML = `<code>${name}${values.map((v) => `, "${v}"`).join('')}</code>`;
+    const show = () => {
+      const q = document.externalQueries.get(name, ...values);
+      row.cells[1].textContent = q?.status ?? 'not declared';
+      row.cells[2].textContent = q?.error ?? '';
+    };
+    row.insertCell();
+    row.insertCell();
+    show();
+    document.externalQueries.get(name, ...values)?.addEventListener('change', show);
+  }
+</script>

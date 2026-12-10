@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>External Queries polyfill: tests</title>
+<script>
+  // A pretend server, so the tests need no network. Each route is [status, body, content type, delay in ms].
+  const requests = [];
+  const JSON_TYPE = 'application/external-query+json';
+  const routes = {
+    'https://api.test/moon?param=full': [200, { result: true }],
+    'https://api.test/moon?param=new': [200, { result: false }],
+    'https://api.test/moon?param=between,10,20': [200, { result: true }],
+    'https://api.test/moon?param=a%2Cb,c': [200, { result: true }],
+    'https://api.test/store?lang=en': [200, { result: true, extra: 1 }],
+    'https://api.test/gone?param=x': [404, {}],
+    'https://api.test/plain?param=x': [200, { result: true }, 'application/json'],
+    'https://api.test/slow?param=x': [200, { result: true }, JSON_TYPE, 400],
+    'https://api.test/late?param=x': [200, { result: true }, JSON_TYPE, 250],
+    'https://api.test/narrow': [200, { result: true }],
+    'https://api.test/wide': [200, { result: false }],
+  };
+  window.fetch = (url, init = {}) => new Promise((resolve, reject) => {
+    requests.push({ url: String(url), init });
+    const [status, body, type = JSON_TYPE, delay = 0] = routes[String(url)] ?? [599, {}];
+    init.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
+    setTimeout(() => resolve(new Response(JSON.stringify(body), { status, headers: { 'Content-Type': type } })), delay);
+  });
+  globalThis.calcAnswer = 'yes';
+</script>
+<script src="external-queries.js"></script>
+<style>
+  @api --moon url("https://api.test/moon");
+  @api --store url("https://api.test/store?lang=en") swap;
+  @api --gone url("https://api.test/gone");
+  @api --plain url("https://api.test/plain");
+  @api --slow url("https://api.test/slow" timeout(100ms));
+  @api --late url("https://api.test/late") optional;
+  @api --size url("https://api.test/wide");
+  @media (min-width: 0px) { @api --size url("https://api.test/narrow"); }
+  @media not all { @api --size url("https://api.test/never"); }
+  @api --broken url("https://api.test/moon" integrity("sha384-x"));
+  @script --calc url("data:text/javascript,export default (v) => globalThis.calcAnswer === v; export function watch(refresh) { globalThis.refreshCalc = refresh; }");
+  @script --bad url("data:text/javascript,export default 42");
+
+  @param(--moon, "full") { #full { color: rgb(0, 128, 0); } }
+  @param(--moon, "full") { #full-again { color: rgb(0, 128, 0); } }
+  @param not (--moon, "new") { #not-new { color: rgb(0, 128, 0); } }
+  @param(--moon, "full") and (--moon, "new") { #and { color: rgb(0, 128, 0); } }
+  @param(--moon, "new") or (--moon, "between", 10, 20) { #or { color: rgb(0, 128, 0); } }
+  @param(--moon, "a,b", "c") { #comma { color: rgb(0, 128, 0); } }
+  @param(--store) { #store { color: rgb(0, 128, 0); } }
+  @param(--nobody) { #undeclared { color: rgb(0, 128, 0); } }
+  @param not (--nobody) { #undeclared-not { color: rgb(0, 128, 0); } }
+  @param(--gone, "x") { #gone { color: rgb(0, 128, 0); } }
+  @error(--gone, 404) { #gone-404 { color: rgb(0, 128, 0); } }
+  @error(--gone, 500) { #gone-500 { color: rgb(0, 128, 0); } }
+  @param(--plain, "x") { #plain { color: rgb(0, 128, 0); } }
+  @error(--plain, invalid) { #plain-invalid { color: rgb(0, 128, 0); } }
+  @param(--slow, "x") { #slow { color: rgb(0, 128, 0); } }
+  @error(--slow, timeout) { #slow-timeout { color: rgb(0, 128, 0); } }
+  @param(--late, "x") { #late { color: rgb(0, 128, 0); } }
+  @param(--size) { #size { color: rgb(0, 128, 0); } }
+  @param(--broken) { #broken { color: rgb(0, 128, 0); } }
+  @param(--calc, "yes") { #calc { color: rgb(0, 128, 0); } }
+  @error(--bad, invalid) { #bad { color: rgb(0, 128, 0); } }
+  @param(--bad, "x") { #bad-param { color: rgb(0, 128, 0); } }
+  #nested { @param(--moon, "full") { color: rgb(0, 128, 0); } }
+  #if { color: if(param(--moon, "full"): rgb(0, 128, 0); else: red); }
+  #if-else { color: if(param(--moon, "new"): red; else: rgb(0, 128, 0)); }
+  #kept { color: rgb(0, 128, 0); }
+</style>
+<div id="probes"></div>
+<pre id="log"></pre>
+<script>
+  'use strict';
+  const ids = ['full', 'full-again', 'not-new', 'and', 'or', 'comma', 'store', 'undeclared', 'undeclared-not', 'gone',
+    'gone-404', 'gone-500', 'plain', 'plain-invalid', 'slow', 'slow-timeout', 'late', 'size', 'broken', 'calc', 'bad',
+    'bad-param', 'nested', 'if', 'if-else', 'kept'];
+  document.getElementById('probes').innerHTML = ids.map((id) => `<p id="${id}"></p>`).join('');
+  const log = document.getElementById('log');
+  const tests = [];
+  const test = (name, body) => tests.push([name, body]);
+  const green = (id) => getComputedStyle(document.getElementById(id)).color === 'rgb(0, 128, 0)';
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const check = (ok, message) => { if (!ok) throw new Error(message); };
+  const expectGreen = (on, off = []) => {
+    const wrong = [...on.filter((id) => !green(id)), ...off.filter(green)];
+    check(!wrong.length, `wrong: ${wrong.join(', ')}`);
+  };
+
+  test('conditions parse as the grammar says', () => {
+    const p = (text, kind = 'param') => JSON.stringify(ExternalQueries.parseCondition(text, kind));
+    check(p('(--a, "x", 2)') === '{"type":"test","name":"--a","values":["x",2]}', p('(--a, "x", 2)'));
+    check(p('not (--a)') === '{"type":"not","args":[{"type":"test","name":"--a","values":[]}]}', p('not (--a)'));
+    check(JSON.parse(p('(--a) or ((--b) and (--c))')).type === 'or', 'or');
+    check(p('(--a) and (--b) or (--c)') === 'null', 'mixed and/or must be invalid');
+    check(JSON.parse(p('(--a) and (foo bar)')).args[1].type === 'unknown', 'general-enclosed');
+    check(p('(--a, 404, timeout)', 'error') === '{"type":"test","name":"--a","values":["404","timeout"]}', 'error kinds');
+    check(p('(--a, 99)', 'error') === '{"type":"unknown"}', 'status out of range');
+  });
+
+  test('the style sheet is rewritten into rules the browser keeps', () => {
+    const { text, decls, blocks, ifs } = ExternalQueries.transform(
+      '@api --a url("/x" timeout(2s)) swap; @param(--a) { p { color: red } } p { color: if(param(--a): red); }',
+      'https://site.test/css/');
+    check(!text.includes('@api') && text.includes('@media (max-width: -') && text.includes('style(--xq-'), text);
+    check(decls[0].url === 'https://site.test/x' && decls[0].timeout === 2000 && decls[0].display === 'swap',
+      JSON.stringify(decls[0]));
+    check(blocks.length === 1 && ifs.length === 1, `${blocks.length} blocks, ${ifs.length} ifs`);
+  });
+
+  test('invalid declarations are ignored', () => {
+    const bad = ['--a url("/x" integrity("sha384-x"))', '--a url("/x" timeout(0s))', '--a url("/x" foo(1))',
+      '--a url("/x" timeout(1s) timeout(2s))', '--a url(/x timeout(1s))', 'a url("/x")'];
+    const valid = bad.filter((p) => !ExternalQueries.transform(`@api ${p};`).decls[0]?.invalid);
+    check(!valid.length, `accepted: ${valid.join(' | ')}`);
+  });
+
+  test('each test is one GET with its values in ?param=, asked once', async () => {
+    await document.externalQueries.ready;
+    const urls = requests.map((r) => r.url);
+    const expected = ['https://api.test/moon?param=full', 'https://api.test/moon?param=between,10,20',
+      'https://api.test/moon?param=a%2Cb,c', 'https://api.test/store?lang=en'];
+    check(expected.every((u) => urls.includes(u)), urls.join(' '));
+    check(urls.filter((u) => u === 'https://api.test/moon?param=full').length === 1, 'asked twice');
+    const init = requests[0].init;
+    check(init.mode === 'cors' && init.credentials === 'same-origin' && init.headers.Accept === JSON_TYPE, 'request');
+  });
+
+  test('@param, not, and, or, and nesting follow the answers', async () => {
+    await document.externalQueries.ready;
+    expectGreen(['full', 'full-again', 'not-new', 'or', 'comma', 'store', 'nested', 'kept'], ['and']);
+  });
+
+  test('an undeclared name never applies, even with not', () => expectGreen([], ['undeclared', 'undeclared-not']));
+
+  test('@error matches HTTP statuses and invalid answers', async () => {
+    await document.externalQueries.ready;
+    expectGreen(['gone-404', 'plain-invalid'], ['gone', 'gone-500', 'plain']);
+  });
+
+  test('timeout() makes a slow test an error that an answer can\'t undo', async () => {
+    await sleep(500);
+    expectGreen(['slow-timeout'], ['slow']);
+  });
+
+  test('optional ignores an answer after its swap period', async () => {
+    await sleep(300);
+    expectGreen([], ['late']);
+    check(document.externalQueries.get('--late', 'x').status === 'abandoned', 'not abandoned');
+  });
+
+  test('the last declaration whose conditions are true is used', async () => {
+    await document.externalQueries.ready;
+    expectGreen(['size']);
+    check(!requests.some((r) => r.url.includes('/never')), 'asked a declaration in a false @media');
+  });
+
+  test('a declaration made invalid by integrity() on @api asks nothing', () => expectGreen([], ['broken']));
+
+  test('@script calls the default export, and refresh asks again', async () => {
+    await document.externalQueries.ready;
+    const first = green('calc');
+    globalThis.calcAnswer = 'no';
+    globalThis.refreshCalc();
+    await sleep(300);
+    check(first && !green('calc'), `first ${first}, after refresh ${green('calc')}`);
+  });
+
+  test('a module whose default export isn\'t a function is invalid', () => expectGreen(['bad'], ['bad-param']));
+
+  test('param() in if() works', () => expectGreen(['if', 'if-else']));
+
+  test('document.externalQueries reports status, errors, and answers', async () => {
+    const q = document.externalQueries;
+    check(q.get('--moon', 'full') === q.get('--moon', 'full'), 'not the same object');
+    check(q.get('--nobody') === null, 'undeclared name');
+    check(q.get('--moon', 'unused').status === 'unasked', 'asked a question no rule asks');
+    check(q.get('--gone', 'x').error === '404', `error ${q.get('--gone', 'x').error}`);
+    check(await q.get('--moon', 'full').answered === true, 'answered');
+    const rejected = await q.get('--gone', 'x').answered.catch((e) => e.name);
+    check(rejected === 'NetworkError', String(rejected));
+  });
+
+  test('a style sheet added later is read too', async () => {
+    const style = document.createElement('style');
+    style.textContent = '@param(--moon, "new") { #kept { color: red; } } @param(--moon, "full") { #added { color: rgb(0, 128, 0); } }';
+    document.head.append(style);
+    const p = document.createElement('p');
+    p.id = 'added';
+    document.body.append(p);
+    await sleep(50);
+    expectGreen(['added', 'kept']);
+  });
+
+  addEventListener('load', async () => {
+    let failed = 0;
+    for (const [name, body] of tests) {
+      try {
+        await body();
+        log.textContent += `PASS ${name}\n`;
+      } catch (e) {
+        failed++;
+        log.textContent += `FAIL ${name}: ${e.message}\n`;
+      }
+    }
+    log.textContent += `${tests.length - failed} of ${tests.length} passed\n`;
+  });
+</script>

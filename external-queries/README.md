@@ -83,6 +83,7 @@ them, so styles a page needs without an answer go outside them.
 | Folder | Contents |
 | --- | --- |
 | [spec/](spec/) | The specification. [index.bs](spec/index.bs) is the Bikeshed source, and [index.html](spec/index.html) is the rendered spec. |
+| [polyfill/](polyfill/) | A JavaScript implementation, a demo, tests, and notes on where it differs from the spec. |
 
 To rebuild the spec after editing `index.bs`, run this from this folder:
 
