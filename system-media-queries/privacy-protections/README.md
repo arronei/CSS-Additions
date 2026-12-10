@@ -30,8 +30,11 @@ the average across all users is under 0.1 bits.
 | Folder | Contents |
 | --- | --- |
 | [spec/](spec/) | The specification. [index.bs](spec/index.bs) is the Bikeshed source, and [index.html](spec/index.html) is the rendered spec. |
+| [polyfill/](polyfill/) | The shared engine of the power saver, screen capture, and accessibility preferences polyfills: protected evaluation and delayed change delivery, with tests and notes on where it differs from the spec. |
 
-There is no polyfill: the protections limit what a page can learn, and a polyfill is part of the page.
+The protections limit what a page can learn, and a polyfill is part of the page, so the polyfill can't keep anything
+from the page. It shows how the mechanisms behave: what protected evaluation paints and lays out, and when delayed
+changes arrive.
 
 ## License
 

@@ -31,10 +31,14 @@ questionnaire, built on a shared set of protections.
 | [Platform](platform/) | `(platform: macos)` | Must match the `User-Agent` header, so it adds nothing; closed keyword list; fixed per document |
 | [Form factor](form-factor/) | `(form-factor: tv)` | Frame-scoped by the client hint's own policy; falls back to the mobile bit; closed list; fixed per document |
 
-The specs link to the privacy protections spec for the mechanisms they use. Specs with a polyfill have it in their own
-`polyfill/` folder: [network](network/polyfill/), [window focus](window-focus/polyfill/),
-[keyboard](keyboard/polyfill/), [regional preferences](regional-preferences/polyfill/), [platform](platform/polyfill/),
-and [form factor](form-factor/polyfill/). The others describe state that page script can't observe.
+The specs link to the privacy protections spec for the mechanisms they use. Every spec has a polyfill in its own
+`polyfill/` folder: [privacy protections](privacy-protections/polyfill/), [power saver](power-saver/polyfill/),
+[network](network/polyfill/), [window focus](window-focus/polyfill/), [screen capture](screen-capture/polyfill/),
+[keyboard](keyboard/polyfill/), [accessibility preferences](accessibility-preferences/polyfill/),
+[regional preferences](regional-preferences/polyfill/), [platform](platform/polyfill/), and
+[form factor](form-factor/polyfill/). Where page script can't observe the state a feature describes, as for power
+saving, other apps' screen captures, and accessibility settings, the polyfill lets a page pretend it, and implements
+the privacy protections around it.
 
 To build every spec, run this from this folder:
 
