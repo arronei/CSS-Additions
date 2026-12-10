@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>::tooltip polyfill: tests</title>
+<script src="tooltip.js"></script>
+<style>
+  body { margin: 0; }
+  #plain::tooltip { color: rgb(1, 2, 3); display: none; width: 500px; position: absolute; }
+  .loud::tooltip { color: rgb(0, 128, 0); }
+  #ranked::tooltip { color: rgb(255, 0, 0); }
+  button::tooltip { color: rgb(0, 0, 255); }
+  #themed { font-family: monospace; --accent: rgb(4, 5, 6); }
+  #themed::tooltip { background-color: var(--accent); }
+  #system::tooltip { color: TooltipText; }
+  .nest { span::tooltip { color: rgb(7, 8, 9); } }
+  #outer::tooltip, #svg-shape::tooltip { color: rgb(10, 11, 12); }
+  .descendants ::tooltip { color: rgb(13, 14, 15); }
+</style>
+<button id="plain" title="Plain text">Plain</button>
+<button id="ranked" class="loud" title="Ranked">Ranked</button>
+<button id="themed" title="Themed">Themed</button>
+<button id="system" title="System colors">System</button>
+<p class="nest"><span id="nested" title="Nested">Nested</span></p>
+<p class="descendants" title="Not this one"><span id="descendant" title="Descendant">Descendant</span></p>
+<div id="outer" title="Outer">Outer <span id="silent" title="">silent</span> <b id="inner">inner</b></div>
+<svg width="40" height="40"><rect id="svg-shape" width="40" height="40"><title>A square</title></rect></svg>
+<pre id="log"></pre>
+<script>
+  'use strict';
+  const log = document.getElementById('log');
+  const tests = [];
+  const test = (name, body) => tests.push([name, body]);
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const check = (ok, message) => { if (!ok) throw new Error(message); };
+  const $ = (id) => document.getElementById(id);
+  const over = (el, x = 10, y = 10) => el.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, clientX: x, clientY: y }));
+  const away = () => over(log);
+  const style = () => getComputedStyle(TooltipPolyfill.box);
+  const reset = async () => { TooltipPolyfill.hide(); document.activeElement?.blur(); await sleep(0); };
+
+  test('hovering an element with a title shows its tooltip and hides the native one', async () => {
+    over($('plain'));
+    check(TooltipPolyfill.box?.textContent === 'Plain text', `box ${TooltipPolyfill.box?.textContent}`);
+    check(!$('plain').hasAttribute('title'), 'title still there');
+    check($('plain').getAttribute('aria-description') === 'Plain text', 'no aria-description');
+    await reset();
+    check($('plain').title === 'Plain text' && !$('plain').hasAttribute('aria-description'), 'title not restored');
+  });
+
+  test('only the tooltip properties apply', async () => {
+    over($('plain'));
+    const s = style();
+    const result = [s.color, s.display, s.width, s.position];
+    await reset();
+    check(result[0] === 'rgb(1, 2, 3)', `color ${result[0]}`);
+    check(result[1] === 'block' && result[2] !== '500px' && result[3] === 'relative', `${result}`);
+  });
+
+  test('specificity is that of the originating selector', async () => {
+    over($('ranked'));
+    const color = style().color;
+    await reset();
+    check(color === 'rgb(255, 0, 0)', color);
+  });
+
+  test('the tooltip inherits from its originating element', async () => {
+    over($('themed'));
+    const s = style();
+    const result = [s.fontFamily, s.backgroundColor];
+    await reset();
+    check(result[0] === 'monospace' && result[1] === 'rgb(4, 5, 6)', `${result}`);
+  });
+
+  test('TooltipText falls back to ButtonText', async () => {
+    const probe = document.body.appendChild(document.createElement('i'));
+    probe.style.color = 'ButtonText';
+    const expected = getComputedStyle(probe).color;
+    probe.remove();
+    over($('system'));
+    const color = style().color;
+    await reset();
+    check(color === expected, `${color} not ${expected}`);
+  });
+
+  test('a nested ::tooltip rule is relative to its parent', async () => {
+    over($('nested'));
+    const color = style().color;
+    await reset();
+    check(color === 'rgb(7, 8, 9)', color);
+  });
+
+  test('a space before ::tooltip is a descendant combinator', async () => {
+    over($('descendant'));
+    const color = style().color;
+    over($('descendant').parentElement);
+    const parent = style().color;
+    await reset();
+    check(color === 'rgb(13, 14, 15)' && parent !== color, `${color} ${parent}`);
+  });
+
+  test('a descendant takes its ancestor\'s title, and an empty title means no tooltip', async () => {
+    over($('inner'));
+    const inner = TooltipPolyfill.origin;
+    over($('silent'));
+    await sleep(350);
+    const silent = TooltipPolyfill.origin;
+    await reset();
+    check(inner === $('outer'), `inner gave ${inner?.id}`);
+    check(silent === null, `silent gave ${silent?.id}`);
+  });
+
+  test('leaving the element hides the tooltip after a moment, so it can be hovered', async () => {
+    over($('plain'));
+    away();
+    const during = TooltipPolyfill.origin;
+    over(TooltipPolyfill.box);
+    await sleep(350);
+    const onTooltip = TooltipPolyfill.origin;
+    away();
+    await sleep(350);
+    const after = TooltipPolyfill.origin;
+    await reset();
+    check(during === $('plain') && onTooltip === $('plain') && after === null, `${during?.id} ${onTooltip?.id} ${after?.id}`);
+  });
+
+  test('Escape dismisses the tooltip until the pointer leaves', async () => {
+    over($('plain'));
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    const dismissed = TooltipPolyfill.origin;
+    over($('plain'));
+    const again = TooltipPolyfill.origin;
+    away();
+    over($('plain'));
+    const back = TooltipPolyfill.origin;
+    await reset();
+    check(dismissed === null && again === null && back === $('plain'), `${dismissed?.id} ${again?.id} ${back?.id}`);
+  });
+
+  test('an SVG <title> gives a tooltip, and comes back afterwards', async () => {
+    over($('svg-shape'));
+    const result = [TooltipPolyfill.box?.textContent, style().color, $('svg-shape').querySelector('title'),
+      $('svg-shape').getAttribute('aria-label')];
+    await reset();
+    check(result[0] === 'A square' && result[1] === 'rgb(10, 11, 12)', `${result}`);
+    check(result[2] === null && result[3] === 'A square', 'title not swapped for aria-label');
+    check($('svg-shape').querySelector('title') && !$('svg-shape').hasAttribute('aria-label'), 'title not restored');
+  });
+
+  test('keyboard focus shows the tooltip below the element, and keeps the title', async () => {
+    $('ranked').focus({ focusVisible: true });
+    const result = [TooltipPolyfill.origin, $('ranked').title];
+    const box = TooltipPolyfill.box?.getBoundingClientRect();
+    const button = $('ranked').getBoundingClientRect();
+    $('ranked').blur();
+    const after = TooltipPolyfill.origin;
+    await reset();
+    check(result[0] === $('ranked') && result[1] === 'Ranked', `${result[0]?.id} ${result[1]}`);
+    check(box.top >= button.bottom && box.top - button.bottom < 10, `box at ${box.top}, button bottom ${button.bottom}`);
+    check(after === null, 'still shown after blur');
+  });
+
+  test('a line feed in the title ends a line', async () => {
+    $('plain').title = 'one';
+    over($('plain'));
+    const one = TooltipPolyfill.box.offsetHeight;
+    await reset();
+    $('plain').title = 'one\ntwo';
+    over($('plain'));
+    const two = TooltipPolyfill.box.offsetHeight;
+    await reset();
+    $('plain').title = 'Plain text';
+    check(two > one * 1.5, `${one} then ${two}`);
+  });
+
+  test('scrolling hides a pointer tooltip', async () => {
+    over($('plain'));
+    dispatchEvent(new Event('scroll'));
+    const after = TooltipPolyfill.origin;
+    await reset();
+    check(after === null, `still shown for ${after?.id}`);
+  });
+
+  test('the tooltip stays in the window', async () => {
+    TooltipPolyfill.show($('plain'), { x: innerWidth - 2, y: innerHeight - 2 });
+    const r = TooltipPolyfill.box.getBoundingClientRect();
+    await reset();
+    check(r.right <= innerWidth && r.bottom <= innerHeight && r.left >= 0 && r.top >= 0, `${r.left},${r.top} ${r.right},${r.bottom}`);
+  });
+
+  addEventListener('load', async () => {
+    let failed = 0;
+    for (const [name, body] of tests) {
+      try {
+        await body();
+        log.textContent += `PASS ${name}\n`;
+      } catch (e) {
+        failed++;
+        log.textContent += `FAIL ${name}: ${e.message}\n`;
+      }
+    }
+    log.textContent += `${tests.length - failed} of ${tests.length} passed\n`;
+  });
+</script>

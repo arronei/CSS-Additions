@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tooltip templates polyfill: tests</title>
+<script src="../../tooltip-pseudo/polyfill/tooltip.js"></script>
+<template id="bubble">
+  <style>
+    :host { display: none; color: rgb(1, 2, 3); }
+    .bubble { color: rgb(4, 5, 6); }
+    .key::after { content: var(--shortcut, "none"); }
+  </style>
+  <div class="bubble"><slot></slot> <span class="key"></span></div>
+</template>
+<template id="unsafe">
+  <script>window.ran = true;</script>
+  <button>Click</button><input><iframe></iframe>
+  <p onclick="window.ran = true" tabindex="0" contenteditable>Text <a href="https://example.com/">link</a></p>
+  <img src="data:," onerror="window.ran = true">
+  <slot></slot>
+</template>
+<div id="not-a-template"><slot></slot></div>
+<style>
+  #save::tooltip, #unsafe-user::tooltip { tooltip-template: #bubble; }
+  #unsafe-user::tooltip { tooltip-template: #unsafe; }
+  #missing::tooltip { tooltip-template: #nothing-has-this-id; }
+  #wrong::tooltip { tooltip-template: #not-a-template; }
+  #save { --shortcut: "Ctrl+S"; }
+  .bubble { color: rgb(200, 0, 0); }
+  #on-element { tooltip-template: #bubble; }
+</style>
+<button id="save" title="Save">Save</button>
+<button id="unsafe-user" title="Unsafe">Unsafe</button>
+<button id="missing" title="Missing">Missing</button>
+<button id="wrong" title="Wrong">Wrong</button>
+<button id="on-element" title="On the element">On the element</button>
+<div class="bubble" id="page-bubble">The page's own .bubble</div>
+<pre id="log"></pre>
+<script>
+  'use strict';
+  const log = document.getElementById('log');
+  const tests = [];
+  const test = (name, body) => tests.push([name, body]);
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const check = (ok, message) => { if (!ok) throw new Error(message); };
+  const $ = (id) => document.getElementById(id);
+  const show = (el) => TooltipPolyfill.show(el, { x: 10, y: 10 });
+  const bareSlot = () => TooltipPolyfill.tree.children.length === 1 && TooltipPolyfill.tree.firstElementChild.localName === 'slot';
+
+  test('the template is copied into the tooltip, with the text in its slot', () => {
+    show($('save'));
+    const tree = TooltipPolyfill.tree;
+    const slotted = tree.querySelector('.bubble slot')?.assignedNodes().map((n) => n.textContent).join('');
+    TooltipPolyfill.hide();
+    check(slotted === 'Save', `slotted ${slotted}`);
+  });
+
+  test('the template\'s style sheet styles its copy and nothing else', () => {
+    show($('save'));
+    const inside = getComputedStyle(TooltipPolyfill.tree.querySelector('.bubble')).color;
+    const outside = getComputedStyle($('page-bubble')).color;
+    TooltipPolyfill.hide();
+    check(inside === 'rgb(4, 5, 6)' && outside === 'rgb(200, 0, 0)', `${inside} ${outside}`);
+  });
+
+  test('custom properties flow from the element into the template', () => {
+    show($('save'));
+    const content = getComputedStyle(TooltipPolyfill.tree.querySelector('.key'), '::after').content;
+    TooltipPolyfill.hide();
+    check(content === '"Ctrl+S"', content);
+  });
+
+  test('the template\'s indentation doesn\'t add lines', () => {
+    show($('save'));
+    const height = TooltipPolyfill.box.offsetHeight;
+    TooltipPolyfill.hide();
+    check(height < 40, `height ${height}`);
+  });
+
+  test(':host rules keep only the tooltip properties', () => {
+    show($('save'));
+    const s = getComputedStyle(TooltipPolyfill.box);
+    const result = [s.display, s.color];
+    TooltipPolyfill.hide();
+    check(result[0] === 'block' && result[1] === 'rgb(1, 2, 3)', `${result}`);
+  });
+
+  test('a missing id gives the ordinary tooltip', () => {
+    show($('missing'));
+    const ok = bareSlot();
+    TooltipPolyfill.hide();
+    check(ok, 'not a bare slot');
+  });
+
+  test('an id that isn\'t a <template> gives the ordinary tooltip', () => {
+    show($('wrong'));
+    const ok = bareSlot();
+    TooltipPolyfill.hide();
+    check(ok, 'not a bare slot');
+  });
+
+  test('tooltip-template on an element, not its ::tooltip, does nothing', () => {
+    show($('on-element'));
+    const ok = bareSlot();
+    TooltipPolyfill.hide();
+    check(ok, 'not a bare slot');
+  });
+
+  test('the copy is inert: no scripts, controls, embeds, handlers, focus, editing, or links', async () => {
+    show($('unsafe-user'));
+    const tree = TooltipPolyfill.tree;
+    await sleep(50);
+    const result = {
+      ran: window.ran === true,
+      controls: tree.querySelectorAll('script, button, input, iframe').length,
+      handlers: tree.querySelectorAll('[onclick], [onerror]').length,
+      focus: tree.querySelectorAll('[tabindex], [contenteditable]').length,
+      links: tree.querySelectorAll('a[href]').length,
+      text: tree.querySelector('p')?.textContent,
+    };
+    TooltipPolyfill.hide();
+    check(!result.ran && !result.controls && !result.handlers && !result.focus && !result.links, JSON.stringify(result));
+    check(result.text === 'Text link', `text ${result.text}`);
+  });
+
+  addEventListener('load', async () => {
+    let failed = 0;
+    for (const [name, body] of tests) {
+      try {
+        await body();
+        log.textContent += `PASS ${name}\n`;
+      } catch (e) {
+        failed++;
+        log.textContent += `FAIL ${name}: ${e.message}\n`;
+      }
+    }
+    log.textContent += `${tests.length - failed} of ${tests.length} passed\n`;
+  });
+</script>
