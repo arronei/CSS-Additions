@@ -31,7 +31,7 @@ img:broken::fallback { content: "Photo unavailable: " attr(alt); color: #c0392b;
 | Folder | Contents |
 | --- | --- |
 | [spec/](spec/) | The specification. [index.bs](spec/index.bs) is the Bikeshed source, and [index.html](spec/index.html) is the rendered spec. |
-| [polyfill/](polyfill/) | [fallback.js](polyfill/fallback.js) and a [demo](polyfill/demo.html). It rewrites `:broken` and `::fallback` to `[data-broken]` and `::before`, so it works where the browser draws `::before` on a failed image (Chromium and Firefox). It hides the browser's own icon and alt text by clipping them below the author's content, which needs the image to have a height. |
+| [polyfill/](polyfill/) | [fallback.js](polyfill/fallback.js) and a [demo](polyfill/demo.html), and a self-checking [test page](polyfill/test.html). It rewrites `:broken` and `::fallback` to `[data-broken]` and `::before`, so it works where the browser draws `::before` on a failed image (Chromium and Firefox). It hides the browser's own icon and alt text by clipping them below the author's content, which needs the image to have a height. |
 | [tests/](tests/) | Conformance tests in [web-platform-tests](https://web-platform-tests.org/) format. |
 
 To rebuild the spec after editing `index.bs`, run this from this folder:

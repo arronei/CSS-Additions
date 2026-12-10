@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>:broken and ::fallback polyfill: tests</title>
+<script src="fallback.js"></script>
+<style>
+  body { margin: 0; }
+  img { width: 192px; height: 128px; }
+  img:broken { background-color: rgb(1, 2, 3); }
+  img:broken::fallback { content: "Unavailable: " attr(alt); color: rgb(4, 5, 6); padding: 8px; }
+  .plain:broken { outline: 2px solid rgb(7, 8, 9); }
+</style>
+<img id="ok" alt="Loads" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='192' height='128'/%3E">
+<img id="bad" alt="Missing" src="missing-a.png">
+<img id="plain" class="plain" alt="Also missing" src="missing-b.png">
+<img id="nosrc" alt="No source">
+<pre id="log"></pre>
+<script>
+  'use strict';
+  const log = document.getElementById('log');
+  const tests = [];
+  const test = (name, body) => tests.push([name, body]);
+  const check = (ok, message) => { if (!ok) throw new Error(message); };
+  const $ = (id) => document.getElementById(id);
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  // The polyfill marks an image when its error or load event fires, so wait for the mark to settle.
+  const until = async (fn, ms = 2000) => { for (let t = 0; t < ms && !fn(); t += 20) await sleep(20); return fn(); };
+  const good = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='192' height='128'/%3E";
+
+  test('a failed image gets data-broken, and one that loads does not', async () => {
+    check(await until(() => $('bad').hasAttribute('data-broken')), 'failed image not marked');
+    check(!$('ok').hasAttribute('data-broken'), 'loaded image marked');
+  });
+
+  test('an image with no src is not broken', () => {
+    check(!$('nosrc').hasAttribute('data-broken'), 'no-src image marked');
+  });
+
+  test(':broken styles the failed image and nothing else', async () => {
+    await until(() => $('bad').hasAttribute('data-broken'));
+    check(getComputedStyle($('bad')).backgroundColor === 'rgb(1, 2, 3)', getComputedStyle($('bad')).backgroundColor);
+    check(getComputedStyle($('ok')).backgroundColor !== 'rgb(1, 2, 3)', 'loaded image styled');
+  });
+
+  test('a class before :broken still matches', async () => {
+    await until(() => $('plain').hasAttribute('data-broken'));
+    check(getComputedStyle($('plain')).outlineColor === 'rgb(7, 8, 9)', getComputedStyle($('plain')).outlineColor);
+  });
+
+  test('::fallback takes author content and style', async () => {
+    await until(() => $('bad').hasAttribute('data-broken'));
+    const s = getComputedStyle($('bad'), '::before');
+    check(s.content === '"Unavailable: Missing"', s.content);
+    check(s.color === 'rgb(4, 5, 6)', s.color);
+  });
+
+  test('an image that loads has no ::fallback', () => {
+    check(getComputedStyle($('ok'), '::before').content === 'none', getComputedStyle($('ok'), '::before').content);
+  });
+
+  test('a failed image keeps its size, and the fallback fills it', async () => {
+    await until(() => $('bad').hasAttribute('data-broken'));
+    const box = $('bad').getBoundingClientRect();
+    check(box.width === 192 && box.height === 128, `${box.width}x${box.height}`);
+    check(getComputedStyle($('bad'), '::before').height === '128px', getComputedStyle($('bad'), '::before').height);
+  });
+
+  test('the browser\'s own icon and text are clipped below the fallback', async () => {
+    await until(() => $('bad').hasAttribute('data-broken'));
+    check(getComputedStyle($('bad')).overflow === 'hidden', getComputedStyle($('bad')).overflow);
+  });
+
+  test('an image added later is marked when it fails', async () => {
+    const img = document.body.appendChild(new Image());
+    img.alt = 'Late';
+    img.src = 'missing-c.png';
+    const marked = await until(() => img.hasAttribute('data-broken'));
+    img.remove();
+    check(marked, 'late image not marked');
+  });
+
+  test('changing src to one that loads clears the mark, and a bad one sets it again', async () => {
+    const img = document.body.appendChild(new Image());
+    img.alt = 'Swap';
+    img.src = 'missing-d.png';
+    await until(() => img.hasAttribute('data-broken'));
+    img.src = good;
+    const cleared = await until(() => !img.hasAttribute('data-broken'));
+    img.src = 'missing-e.png';
+    const again = await until(() => img.hasAttribute('data-broken'));
+    img.remove();
+    check(cleared, 'mark not cleared after a good src');
+    check(again, 'mark not set after a bad src');
+  });
+
+  addEventListener('load', async () => {
+    let failed = 0;
+    for (const [name, body] of tests) {
+      try {
+        await body();
+        log.textContent += `PASS ${name}\n`;
+      } catch (e) {
+        failed++;
+        log.textContent += `FAIL ${name}: ${e.message}\n`;
+      }
+    }
+    log.textContent += `${tests.length - failed} of ${tests.length} passed\n`;
+  });
+</script>

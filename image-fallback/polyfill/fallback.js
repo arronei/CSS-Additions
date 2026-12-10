@@ -18,20 +18,26 @@
   // error and load don't bubble, but a capturing listener on document still sees them.
   for (const type of ['error', 'load'])
     document.addEventListener(type, e => e.target instanceof HTMLImageElement && mark(e.target), true);
-  document.querySelectorAll('img').forEach(mark);
 
   const rewrite = css => css.replace(/::fallback/g, '::before').replace(/:broken/g, '[data-broken]');
-  const sources = [...document.querySelectorAll('style')].map(s => s.textContent);
-  const links = [...document.querySelectorAll('link[rel~=stylesheet]')]
-    .filter(l => new URL(l.href, location).origin === location.origin)
-    .map(l => fetch(l.href).then(r => r.text()).catch(() => ''));
+  const run = () => {
+    document.querySelectorAll('img').forEach(mark);
+    const sources = [...document.querySelectorAll('style')].map(s => s.textContent);
+    const links = [...document.querySelectorAll('link[rel~=stylesheet]')]
+      .filter(l => new URL(l.href, location).origin === location.origin)
+      .map(l => fetch(l.href).then(r => r.text()).catch(() => ''));
 
-  Promise.all(links).then(texts => {
-    let css = [...sources, ...texts].filter(t => /:broken|::fallback/.test(t)).map(rewrite).join('\n');
-    // A failed <img> with alt text turns inline and ignores width and height. The spec's box keeps them.
-    // Flex puts ::before first and as tall as the image, so the native icon and text fall below it and are clipped.
-    if (css) css = 'img[data-broken]{display:flex;flex-direction:column;overflow:hidden;box-sizing:border-box}\n' +
-      'img[data-broken]::before{flex:none;height:100%;box-sizing:border-box}\n' + css;
-    if (css) document.head.append(Object.assign(document.createElement('style'), { textContent: css }));
-  });
+    Promise.all(links).then(texts => {
+      let css = [...sources, ...texts].filter(t => /:broken|::fallback/.test(t)).map(rewrite).join('\n');
+      // A failed <img> with alt text turns inline and ignores width and height. The spec's box keeps them.
+      // Flex puts ::before first and as tall as the image, so the native icon and text fall below it and are clipped.
+      if (css) css = 'img[data-broken]{display:flex;flex-direction:column;overflow:hidden;box-sizing:border-box}\n' +
+        'img[data-broken]::before{flex:none;height:100%;box-sizing:border-box}\n' + css;
+      if (css) document.head.append(Object.assign(document.createElement('style'), { textContent: css }));
+    });
+  };
+
+  // The style sheets don't exist yet when the script is in <head>.
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run);
+  else run();
 })();
