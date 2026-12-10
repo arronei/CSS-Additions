@@ -48,6 +48,41 @@ files.addEventListener("contextmenu", event => {
 | Folder | Contents |
 | --- | --- |
 | [spec/](spec/) | The specification. [index.bs](spec/index.bs) is the Bikeshed source, and [index.html](spec/index.html) is the rendered spec. |
+| [polyfill/](polyfill/) | A polyfill, [pointer-anchor.js](polyfill/pointer-anchor.js), and a demo page that doubles as a manual test, [index.html](polyfill/index.html). |
+
+## Polyfill
+
+Browsers drop `position-anchor: pointer` as an unknown value, so the polyfill reads a custom property. Write both, so
+the rule keeps working when browsers support the value:
+
+```html
+<script src="pointer-anchor.js"></script>
+<style>
+  #file-menu {
+    position-anchor: pointer;
+    --position-anchor: pointer;
+    position-area: bottom span-right;
+  }
+</style>
+```
+
+For each box with `--position-anchor: pointer`, the polyfill puts an anchor element with no size at the pointer and
+sets the box's `position-anchor` to it, inline. Popovers and dialogs get their point when they are shown, from the
+`beforetoggle` event. Other boxes get it when they start being rendered, from a `ResizeObserver`, which runs before
+paint. A box that wasn't opened with the pointer gets `position-anchor: auto`. The polyfill does nothing in a browser
+that supports `position-anchor: pointer`, or one without anchor positioning.
+
+To try the demo, serve this folder over HTTP (for example `python -m http.server`) and open `polyfill/index.html`.
+
+Limits:
+
+- It needs native anchor positioning.
+- Set `--position-anchor` in a style sheet. The polyfill doesn't watch inline style changes, and doesn't look inside
+  shadow roots.
+- The anchor element goes first in the box's containing block (first in `body` for a fixed box). A selector such as
+  `:first-child` on that element's children can see it.
+- `anchor-size()` resolves to 0 and not to its fallback, as the spec asks.
+- A containing block that is scaled or rotated puts the point in the wrong place.
 
 To rebuild the spec after editing `index.bs`, run this from this folder:
 
