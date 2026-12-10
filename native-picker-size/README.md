@@ -34,9 +34,37 @@ select::picker(select native) {
 | Folder | Contents |
 | --- | --- |
 | [spec/](spec/) | The specification. [index.bs](spec/index.bs) is the Bikeshed source, and [index.html](spec/index.html) is the rendered spec. |
+| [polyfill/](polyfill/) | [native-picker.js](polyfill/native-picker.js) and a [demo](polyfill/demo.html), and a self-checking [test page](polyfill/test.html). |
 | [tests/](tests/) | Conformance tests in [web-platform-tests](https://web-platform-tests.org/) format, with a page that says what each one checks and how to run it. |
 
-There is no polyfill. The native picker is drawn outside the page, where no script can reach it.
+## Polyfill
+
+No script can size the browser's native picker, so the polyfill stands in the closest thing that can be sized. A
+`select` that a `::picker(select native)` rule matches gets `appearance: base-select`, and the rule's sizes go to its
+`::picker(select)`. The polyfill rewrites `X::picker(select native)` to `X[data-picker-native]::picker(select)` in the
+page's `<style>` elements and same-origin `<link>` style sheets, keeps only `inline-size`, `min-inline-size`,
+`max-inline-size`, and their physical forms, and adds the result as a new `<style>`. It reverts the page's own
+`::picker(select)` rules on those pickers, because the spec keeps them away from the native picker. Long options wrap.
+
+```html
+<script src="native-picker.js"></script>
+<style>
+  select::picker(select native) { max-inline-size: anchor-size(self-inline); }
+</style>
+```
+
+Where it differs from the spec:
+
+1. **The stand-in has base appearance.** The list and the select's button look like the browser's base picker, not its
+   native one.
+2. **It works only where `appearance: base-select` does, and only with a fine pointer.** Elsewhere it does nothing,
+   which on a phone is what the spec says too.
+3. **Matching is checked at load, and when a `select` is added.** After a class or media change, call
+   `NativePickerPolyfill.update()`.
+4. **Style sheets.** Constructed style sheets and `@import` aren't read.
+
+To try the demo, serve this folder over HTTP (for example `python -m http.server`), open `polyfill/demo.html`, and
+open each list. To run the tests, open `polyfill/test.html` the same way. All 12 pass in Chrome 156.
 
 To rebuild the spec after editing `index.bs`, run this from this folder:
 

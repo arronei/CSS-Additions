@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>::picker(select native) polyfill: tests</title>
+<script src="native-picker.js"></script>
+<style>
+  select { width: 160px; }
+
+  /* Written for base appearance. The spec keeps it away from the native picker. */
+  ::picker(select) { inline-size: 300px; padding: 9px; }
+
+  #sized::picker(select native) { max-inline-size: 240px; background-color: rgb(255, 0, 0); }
+  #base, #base::picker(select) { appearance: base-select; }
+  #base::picker(select native) { max-inline-size: 240px; }
+  #multi::picker(select native) { max-inline-size: 240px; }
+  @media (min-width: 1px) { #media::picker(select native) { min-inline-size: 0; } }
+  @media (max-width: 1px) { #nomedia::picker(select native) { min-inline-size: 0; } }
+  #list-a::picker(select native), #list-b::picker(select) { max-inline-size: 200px; }
+  .nest { & select::picker(select native) { max-inline-size: 220px; } }
+  .late::picker(select native) { max-inline-size: 230px; }
+</style>
+<select id="sized"><option>One</option></select>
+<select id="plain"><option>One</option></select>
+<select id="base"><option>One</option></select>
+<select id="multi" multiple><option>One</option></select>
+<select id="media"><option>One</option></select>
+<select id="nomedia"><option>One</option></select>
+<select id="list-a"><option>One</option></select>
+<select id="list-b"><option>One</option></select>
+<div class="nest"><select id="nested"><option>One</option></select></div>
+<select id="changed"><option>One</option></select>
+<pre id="log"></pre>
+<script>
+  'use strict';
+  const log = document.getElementById('log');
+  const tests = [];
+  const test = (name, body) => tests.push([name, body]);
+  const check = (ok, message) => { if (!ok) throw new Error(message); };
+  const $ = (id) => document.getElementById(id);
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  // The polyfill reads the style sheets after the page loads, so wait for it to mark the selects.
+  const until = async (fn, ms = 2000) => { for (let t = 0; t < ms && !fn(); t += 20) await sleep(20); return fn(); };
+  const on = (el) => el.getAttribute('data-picker-native') === 'on';
+  const picker = (el) => getComputedStyle(el, '::picker(select)');
+  const ready = () => until(() => on($('sized')));
+
+  test('a select that a native rule matches gets base appearance', async () => {
+    check(await ready(), 'not marked');
+    check(getComputedStyle($('sized')).appearance === 'base-select', getComputedStyle($('sized')).appearance);
+    check(picker($('sized')).appearance === 'base-select', picker($('sized')).appearance);
+  });
+
+  test('the native rule sizes the stand-in picker', async () => {
+    await ready();
+    check(picker($('sized')).maxInlineSize === '240px', picker($('sized')).maxInlineSize);
+  });
+
+  test('only the picker sizing properties are kept', async () => {
+    await ready();
+    check(picker($('sized')).backgroundColor !== 'rgb(255, 0, 0)', picker($('sized')).backgroundColor);
+  });
+
+  test('rules for ::picker(select) don\'t reach the stand-in picker', async () => {
+    await ready();
+    check(picker($('sized')).inlineSize !== '300px', picker($('sized')).inlineSize);
+    check(picker($('sized')).paddingTop !== '9px', picker($('sized')).paddingTop);
+  });
+
+  test('a select with no native rule is left alone', async () => {
+    await ready();
+    check(!$('plain').hasAttribute('data-picker-native'), 'marked');
+    check(getComputedStyle($('plain')).appearance !== 'base-select', 'base appearance');
+  });
+
+  test('a select the page gave base appearance is left alone, and keeps its own picker rules', async () => {
+    await ready();
+    check(!$('base').hasAttribute('data-picker-native'), 'marked');
+    check(picker($('base')).maxInlineSize === 'none', `max-inline-size ${picker($('base')).maxInlineSize}`);
+    check(picker($('base')).inlineSize === '300px', `inline-size ${picker($('base')).inlineSize}`);
+  });
+
+  test('a list box is left alone', async () => {
+    await ready();
+    check(!$('multi').hasAttribute('data-picker-native'), 'marked');
+  });
+
+  test('a rule in a matching @media applies, and one in a media query that doesn\'t match doesn\'t', async () => {
+    await ready();
+    check(on($('media')), '@media (min-width: 1px) not applied');
+    check(picker($('media')).minInlineSize === '0px', picker($('media')).minInlineSize);
+    check(!$('nomedia').hasAttribute('data-picker-native'), '@media (max-width: 1px) applied');
+  });
+
+  test('a selector list keeps only its native selectors', async () => {
+    await ready();
+    check(on($('list-a')), '#list-a not marked');
+    check(!$('list-b').hasAttribute('data-picker-native'), '#list-b marked');
+    check(picker($('list-b')).maxInlineSize === 'none', `#list-b ${picker($('list-b')).maxInlineSize}`);
+  });
+
+  test('a nested rule applies', async () => {
+    await ready();
+    check(on($('nested')), 'not marked');
+    check(picker($('nested')).maxInlineSize === '220px', picker($('nested')).maxInlineSize);
+  });
+
+  test('a select added later is marked', async () => {
+    await ready();
+    const select = document.body.appendChild(Object.assign(document.createElement('select'), { className: 'late' }));
+    const marked = await until(() => on(select));
+    const size = picker(select).maxInlineSize;
+    select.remove();
+    check(marked, 'not marked');
+    check(size === '230px', size);
+  });
+
+  test('update() picks up a select whose class changed', async () => {
+    await ready();
+    check(!$('changed').hasAttribute('data-picker-native'), 'marked before the change');
+    $('changed').className = 'late';
+    await NativePickerPolyfill.update();
+    check(on($('changed')), 'not marked after update()');
+  });
+
+  addEventListener('load', async () => {
+    let failed = 0;
+    for (const [name, body] of tests) {
+      try {
+        await body();
+        log.textContent += `PASS ${name}\n`;
+      } catch (e) {
+        failed++;
+        log.textContent += `FAIL ${name}: ${e.message}\n`;
+      }
+    }
+    log.textContent += `${tests.length - failed} of ${tests.length} passed\n`;
+  });
+</script>

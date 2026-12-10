@@ -1,7 +1,7 @@
 # Native picker size: tests
 
-Conformance tests for the [native picker size spec](../spec/), for browsers that implement it. There is no polyfill:
-the native picker is drawn outside the page, where no script can reach it.
+Conformance tests for the [native picker size spec](../spec/), for browsers that implement it. They test the spec,
+not the polyfill, and load no polyfill. The polyfill has its own self-checking tests: see [the polyfill](../polyfill/).
 
 ## Manual tests
 
