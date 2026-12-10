@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Copying Truncated Text polyfill: tests</title>
+<script src="truncated-text-copy.js"></script>
+<style>
+  body { font: 16px/1.25 monospace; }
+  .one { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .clamp { width: 20ch; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  ul { padding: 0; list-style: none; width: 12ch; }
+</style>
+<div class="one" id="file" style="width: 25ch">quarterly-report-final-v3-reviewed-by-legal.pdf</div>
+<div class="one" id="sentence" style="width: 33ch">Revenue grew strongly in the third quarter of the year.</div>
+<div class="one" id="link" style="width: 14ch">See <a href="#">the full specification for details</a> on how every browser handles it.</div>
+<div class="clamp" id="clamp">Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt.</div>
+<ul id="list">
+  <li class="one">Lorem ipsum dolor sit amet</li>
+  <li class="one">Consectetur adipiscing elit</li>
+  <li class="one">Sed do eiusmod tempor incididunt</li>
+</ul>
+<div class="one" id="hidden" style="width: 6ch">0123456789<span style="user-select: none">NOPE</span><span style="display: none">GONE</span>tail</div>
+<div class="one" id="fits" style="width: 30ch">This fits.</div>
+<pre id="log"></pre>
+<script>
+  'use strict';
+  const log = document.getElementById('log');
+  const tests = [];
+  const test = (name, body) => tests.push([name, body]);
+  const check = (ok, message) => { if (!ok) throw new Error(message); };
+  const $ = (id) => document.getElementById(id);
+  const span = (node, from, to = from, endNode = node) => {
+    const r = document.createRange();
+    r.setStart(node, from);
+    r.setEnd(endNode, to);
+    return r;
+  };
+  const textOf = (id) => $(id).firstChild;
+
+  test('the truncation point is the first character the ellipsis hides', () => {
+    const m = TruncatedTextCopy.marker($('file'));
+    check(m?.node === textOf('file') && m.offset === 24, `offset ${m?.offset}`);
+    check(m.run.toString() === '3-reviewed-by-legal.pdf', m.run.toString());
+  });
+
+  test('text that fits has no ellipsis', () => {
+    check(TruncatedTextCopy.marker($('fits')) === null, 'found one');
+  });
+
+  test('a selection through the ellipsis copies the hidden text too', () => {
+    const r = span(textOf('file'), 10, 24);
+    check(r.toString() === 'report-final-v', r.toString());
+    const text = TruncatedTextCopy.text(r);
+    check(text === 'report-final-v3-reviewed-by-legal.pdf', text);
+  });
+
+  test('a selection that doesn\'t reach the ellipsis has no extended copy', () => {
+    check(TruncatedTextCopy.text(span(textOf('file'), 10, 16)) === null, 'had one');
+  });
+
+  test('the ellipsis alone copies its attached word and the hidden text', () => {
+    const sentence = TruncatedTextCopy.text(span(textOf('sentence'), 32, 34));
+    const file = TruncatedTextCopy.text(span(textOf('file'), 24, 25));
+    check(sentence === 'third quarter of the year.', sentence);
+    check(file === 'v3-reviewed-by-legal.pdf', file);
+  });
+
+  test('the hidden run ends at the end of the truncation parent', () => {
+    const m = TruncatedTextCopy.marker($('link'));
+    const text = TruncatedTextCopy.text(span(textOf('link'), 0, m.offset, m.node));
+    check(text === 'See the full specification for details', text);
+  });
+
+  test('a line-clamped box hides the rest of its text', () => {
+    const m = TruncatedTextCopy.marker($('clamp'));
+    const all = $('clamp').textContent;
+    check(m && m.offset > 20 && m.offset < 40, `offset ${m?.offset}`);
+    const text = TruncatedTextCopy.text(span(m.node, 0, m.offset));
+    check(text === all, text);
+  });
+
+  test('a selection over several truncated items copies each in full', () => {
+    const items = [...$('list').children];
+    const last = TruncatedTextCopy.marker(items[2]);
+    const text = TruncatedTextCopy.text(span(items[0].firstChild, 6, last.offset, last.node));
+    check(text.replace(/\s+/g, ' ') === 'ipsum dolor sit amet Consectetur adipiscing elit Sed do eiusmod tempor incididunt', text);
+  });
+
+  test('user-select: none and display: none text stays out', () => {
+    const text = TruncatedTextCopy.text(span(textOf('hidden'), 0, 5));
+    check(text === '0123456789tail', text);
+  });
+
+  test('the selection is put back afterwards', () => {
+    const sel = getSelection();
+    sel.setBaseAndExtent(textOf('file'), 24, textOf('file'), 10); // Backwards.
+    TruncatedTextCopy.text();
+    check(sel.anchorOffset === 24 && sel.focusOffset === 10, `${sel.anchorOffset} ${sel.focusOffset}`);
+    sel.removeAllRanges();
+  });
+
+  addEventListener('load', async () => {
+    let failed = 0;
+    for (const [name, body] of tests) {
+      try {
+        await body();
+        log.textContent += `PASS ${name}\n`;
+      } catch (e) {
+        failed++;
+        log.textContent += `FAIL ${name}: ${e.message}\n`;
+      }
+    }
+    log.textContent += `${tests.length - failed} of ${tests.length} passed\n`;
+  });
+</script>
