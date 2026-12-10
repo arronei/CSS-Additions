@@ -1,0 +1,294 @@
+<pre class=metadata>
+Title: CSS Relative Stacking
+Shortname: css-relative-stacking
+Level: none
+Status: LD
+ED: https://arronei.github.io/CSS-Additions/z-index/spec/
+Repository: arronei/CSS-Additions
+Editor: Arron Eicholz
+Abstract: This specification adds values to 'z-index' that place a box relative to other boxes instead of by a number
+    that has to be bigger than every other number on the page. ''top-most'' and ''bottom-most'' put a box above or
+    below everything else in its stacking context. ''above()'' and ''below()'' put a box a number of levels above or
+    below another element, named with a dashed name from CSS Anchor Positioning, or its own anchor. An earlier draft
+    of this proposal named the other element with ''element()''. That name now belongs to CSS Images and CSS Generated
+    Content, so this draft uses anchor names.
+Markup Shorthands: markdown yes, css yes
+Complain About: accidental-2119 no, missing-example-ids yes
+Assume Explicit For: yes
+</pre>
+
+<pre class=link-defaults>
+spec:css2; type:property; text:z-index
+spec:css-anchor-position-1; type:property; text:anchor-name
+spec:css-anchor-position-1; type:property; text:position-anchor
+spec:css-anchor-position-1; type:property; text:anchor-scope
+spec:css-position-3; type:dfn; text:stacking context
+</pre>
+
+<pre class=biblio>
+{
+    "CSSWG-9816": {
+        "title": "[css-anchor-position] Use anchor() for z-index",
+        "href": "https://github.com/w3c/csswg-drafts/issues/9816",
+        "publisher": "W3C CSS Working Group"
+    },
+    "CSSWG-9108": {
+        "title": "[css-position] named stacking contexts and containing blocks",
+        "href": "https://github.com/w3c/csswg-drafts/issues/9108",
+        "publisher": "W3C CSS Working Group"
+    }
+}
+</pre>
+
+<h2 id=intro>Introduction</h2>
+
+*This section is non-normative.*
+
+'z-index' is a number, and a number says nothing about what it is above. A dropdown is `z-index: 10` because the header
+is 5. A modal is `z-index: 1000`, and the toast that has to beat it is `9999`. Then a third-party widget arrives with
+`z-index: 2147483647`. Nobody can say which of these numbers matters, and every fix is a bigger number.
+
+The top layer, ''popover'' and `dialog` answer part of this: a box in the top layer is above everything in the page,
+and the browser orders them [[CSS-POSITION-4]]. It is not a replacement. A box in the top layer leaves its place in
+the tree, so it loses the stacking context it was in, and a box that is only meant to be above one sibling, such as a
+badge on a card or a tooltip on its trigger, shouldn't be above the page [[CSSWG-9816]].
+
+This specification lets a box say what it means:
+
+<div class=example id=example-intro>
+    <pre highlight=css>
+    .toast   { z-index: top-most; }
+    .shadow  { z-index: bottom-most; }
+    .card    { anchor-name: --card; }
+    .badge   { z-index: above(--card); }
+    .caption { z-index: below(--card, 2); }
+    </pre>
+
+    The toast is above everything else in its stacking context, and the shadow is below everything else in its.
+    The badge is one level above the card, and the caption two levels below it. Nothing else in the page needs to
+    know a number.
+</div>
+
+The design has three parts:
+
+1. **Extremes.** ''top-most'' and ''bottom-most'' are the largest and smallest stack levels in the stacking context.
+    See [[#extremes]].
+2. **Relative to another box.** ''above()'' and ''below()'' take the stack level of another element and add to or
+    subtract from it. See [[#relative]].
+3. **Names that already exist.** The other element is named with an 'anchor-name', in the same scope rules as an anchor,
+    and ''anchor'' means the box's own anchor, so a tooltip can stack with its trigger. See [[#reference]].
+
+Nothing here changes how stacking contexts are created or how a stacking context paints. A box with one of these
+values is a box with an integer 'z-index'. The integer is found, not written.
+
+
+<h2 id=property>The 'z-index' property</h2>
+
+This specification adds values to 'z-index'. The other values, and everything not said here, are as in CSS 2 and
+[[CSS-POSITION-3]].
+
+<pre class=propdef>
+Name: z-index
+New values: top-most | bottom-most | <<relative-stack>>
+Initial: auto
+Applies to: positioned elements, and flex items and grid items
+Inherited: no
+Percentages: n/a
+Computed value: ''auto'', an integer, ''top-most'', ''bottom-most'', or the specified function with its name made
+    tree-scoped and its integer as specified
+Animation type: discrete
+</pre>
+
+<pre class=prod>
+<dfn export>&lt;relative-stack></dfn> = [ above() | below() ]
+above() = above( [ <<dashed-ident>> | anchor ] [, <<integer [1,∞]>> ]? )
+below() = below( [ <<dashed-ident>> | anchor ] [, <<integer [1,∞]>> ]? )
+</pre>
+
+: <dfn value for=z-index>top-most</dfn>
+:: The box's stack level is greater than that of every other box in its stacking context. See [[#extremes]].
+
+: <dfn value for=z-index>bottom-most</dfn>
+:: The box's stack level is less than that of every other box in its stacking context.
+
+: <dfn function for=z-index>above()</dfn>, <dfn function for=z-index>below()</dfn>
+:: The box's stack level is that of the referenced box plus or minus the integer, which is 1 if omitted. See
+    [[#relative]].
+
+: ''anchor''
+:: The referenced element is the box's default anchor element. See [[#reference]].
+
+A box with any of these values, and that 'z-index' applies to, establishes a stacking context as it does for an
+integer, and its used stack level is the integer found by these rules. They are the same box with the same painting
+order as if the author had written the integer.
+
+<div class=note>
+    ''top-most'' is **not** the top layer. It is above every other box *in the same stacking context*, and a
+    stacking context that is itself low in the page stays low. A box that has to be above the whole page, such as a
+    modal, belongs in the top layer, as `dialog` and popovers do today.
+</div>
+
+
+<h2 id=extremes>Top-most and bottom-most</h2>
+
+To find the used stack level of a box with ''top-most'':
+
+1. Let |context| be the stacking context the box belongs to.
+2. Let |max| be the greatest used stack level of every other box in |context| that is a child of that stacking context
+    in painting order, ignoring boxes with ''top-most''.
+3. The used stack level is |max| + 1.
+
+''bottom-most'' is the same with the least level and − 1. If |context| holds no other box, the level is 0.
+
+When more than one box in a stacking context is ''top-most'', they share the used level, and paint in tree order, as
+equal integers do: the later one is on top. ''bottom-most'' is the same, so the later one is on top of the earlier
+one, and both are below everything else.
+
+<div class=example id=example-extremes>
+    <pre highlight=css>
+    .menu    { position: absolute; z-index: 10; }
+    .sticky  { position: sticky;   z-index: 5; }
+    .toast   { position: fixed;    z-index: top-most; }
+    </pre>
+
+    The toast is level 11, one above the menu, and it stays above if the menu later becomes `z-index: 40`. The
+    author doesn't have to find the menu's number to beat it.
+</div>
+
+A box whose level changes, because another box in its context changed, is repainted at the new level and nothing else
+is laid out again. Because ''top-most'' ignores other ''top-most'' boxes, a box can't depend on itself.
+
+
+<h2 id=relative>Above and below another box</h2>
+
+To find the used stack level of a box with ''above()'' or ''below()'':
+
+1. Find the referenced element (see [[#reference]]). If there isn't one, the value is ''z-index/auto''.
+2. Find the <dfn>peer</dfn> of the referenced element: the box, in the referenced element's box tree, that is a child
+    of the box's own stacking context, in painting order. This is the referenced element's own box if it is in the
+    same stacking context, and its nearest ancestor that is a child of that context if it isn't. If there is none,
+    because the referenced element is outside the box's stacking context, the value is ''z-index/auto''.
+3. Let |level| be the used stack level of the [=peer=]. ''z-index/auto'' counts as 0.
+4. The used stack level is |level| + |n| for ''above()'', or |level| − |n| for ''below()'', where |n| is the integer.
+
+A [=peer=] with ''above()'' or ''below()'' itself is resolved first. If the references form a cycle, every box in the
+cycle has ''z-index/auto'' as its used value. A box that refers to ''top-most'' or ''bottom-most'' box uses the level
+that box was given.
+
+<div class=example id=example-relative>
+    A badge beside a card in a list item. Each list item has its own stacking context, and the card has one too, from
+    `transform`, so the badge could never be compared with the card by number:
+
+    <pre highlight=css>
+    li     { isolation: isolate; }
+    .card  { anchor-name: --card; transform: translateZ(0); }
+    .badge { position: absolute; z-index: above(--card); }
+    </pre>
+
+    The card is a child of the list item's stacking context, and so is the badge, so the badge is one level above the
+    card. It is not above the next list item, and not above the page.
+</div>
+
+Stacking contexts are still the boundary: ''above()'' can't move a box out of its stacking context, or above a box in
+another one, which is what keeps the page's order stable. A box can only be relative to a box it could be compared
+with by number.
+
+<div class=note>
+    This is why the reference is a [=peer=], not the element. If the badge's `--card` were deeper in another list item,
+    the badge would be one level above that list item, since the list item is what its stacking context holds. A box
+    that is inside the card, whose stacking context is the card, has no [=peer=] and is ''z-index/auto''.
+</div>
+
+
+<h2 id=reference>Naming the other box</h2>
+
+The referenced element of ''above(--name)'' or ''below(--name)'' is found as for ''anchor-name'': the element whose
+'anchor-name' includes the dashed identifier, visible to the box by the tree-scoped and 'anchor-scope' rules of
+CSS Anchor Positioning [[CSS-ANCHOR-POSITION-1]]. The box need not have an anchor, or be positioned by an anchor.
+
+''anchor'' is the box's default anchor element, from 'position-anchor', and the implicit anchor of a popover or
+a `<dialog>` with an invoker. With ''anchor'', a tooltip stacks relative to the element it belongs to without a name:
+
+<div class=example id=example-anchor>
+    <pre highlight=css>
+    [popover].tip {
+      position-anchor: auto;
+      position-area: block-end;
+      z-index: above(anchor);
+    }
+    </pre>
+</div>
+
+If the name matches more than one element, the last one before the box in tree order is used, as for an anchor.
+
+Naming is the same as the one for anchors for these reasons:
+
+* There is already a name for "that element" that is tree-scoped and works in shadow trees, so this adds none.
+* Authors who position a box by an anchor usually want it to stack with the same box, which this makes one name.
+* The name doesn't have to mean the box is anchored: the property is only the name.
+
+Using the name this way adds nothing to an element that has it: it is not an anchor unless something uses it as one.
+
+
+<h2 id=interaction>Interaction with other features</h2>
+
+: 'z-index: auto' and integers
+:: Are unchanged. A box with ''z-index/auto'' that is the referenced element counts as level 0, as it paints in step 8
+    of the painting order of Appendix E of CSS 2 [[CSS2]].
+
+: The top layer
+:: A box in the top layer is above every box not in it, and an ''above()'' or ''below()'' that refers to a box in the
+    top layer is ''z-index/auto'', since the box is not in the stacking context.
+
+: Transitions and animations
+:: Discrete. The used integer can change when another box's does, and that is not a transition of the property.
+
+: <code>reading-flow</code> and tab order
+:: Unchanged. Stacking is paint only, and nothing here changes the order of the accessibility tree, focus, or hit
+    testing other than what a higher stack level already does.
+
+: Anchored boxes
+:: A box with ''position-try-fallbacks'' keeps its z-index when it moves, so a tooltip that flips to the other side
+    stays one level above its trigger.
+
+<div class=note>
+    ''top-most'' can't be used to put a box above one in the top layer, and ''above(anchor)'' on a box that isn't
+    in the top layer with an anchor that is in it has no effect. For that, the box has to be in the top layer, too.
+</div>
+
+
+<h2 id=privacy>Privacy and security</h2>
+
+*This section is non-normative.*
+
+The property only reads names that style could already match, and changes only paint order. It exposes nothing about
+other pages or the user. A box can't be placed above another origin's frame by it, since a frame is a box in a stacking
+context like any other, and those rules aren't changed: a cross-origin frame's contents are in the frame.
+
+A page can still use stacking to cover another part of the page, such as a button, which is how clickjacking works
+today with integers. These values add no ability to do it that a big integer doesn't, and the same defenses apply.
+
+<h2 id=changes>Changes from the earlier draft</h2>
+
+*This section is non-normative.*
+
+The first draft of this proposal was:
+
+<pre>
+z-index: top-most | bottom-most | &lt;element-reference> &lt;integer>
+&lt;element-reference> = element( [ &lt;id-selector> | &lt;identifier> ] || &lt;integer> )
+</pre>
+
+* **''element()'' is taken.** CSS Images 4 defines `element(#id)` as an image of the element, and CSS Generated Content
+    defines `element(<custom-ident>)` for running elements, and the two already disagree about the name. A third use
+    would make `z-index` parsing confusing. This draft doesn't use it.
+* **Anchor names replace ids.** An `#id` can only name one element in one tree. A dashed name is tree-scoped, so a
+    component's badge can refer to its own card in a shadow tree, and a page can't hit it by accident.
+* **Up and down are words.** The sign of the integer carried the direction (`element(#a 1)` up and `element(#a -1)`
+    down). ''above()'' and ''below()'' say it, and the integer is a distance of 1 or more.
+* **The reference is a peer.** The earlier draft didn't say what happens when the other element is in another stacking
+    context. This one uses the box in the shared context.
+* **Cycles and extremes are defined.**
+* **Related issues:** the top layer was added, and answers the "above everything" case [[CSS-POSITION-4]]. Named
+    stacking contexts are [[CSSWG-9108]]. Tying 'z-index' to an anchor is [[CSSWG-9816]]. This proposal takes the
+    second half of the last one, relative levels, and leaves named contexts to the first.

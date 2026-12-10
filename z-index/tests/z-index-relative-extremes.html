@@ -1,0 +1,64 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>z-index: top-most and bottom-most</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/z-index/spec/#extremes">
+<meta name="assert" content="top-most paints above every other box in its stacking context, bottom-most below every other box, and neither leaves its stacking context.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  .stage { position: absolute; left: 0; top: 0; width: 100px; height: 100px; isolation: isolate; }
+  .box { position: absolute; left: 0; top: 0; width: 100px; height: 100px; }
+  #mid { z-index: 10; } #high { z-index: 4000; } #low { z-index: -7; }
+  #toast { z-index: top-most; } #shadow { z-index: bottom-most; }
+
+  /* The stage is level 1, so nothing in it is above the box at level 2, however big it is. */
+  #s2 { z-index: 1; }
+  #s2 .box { z-index: top-most; }
+  #over { position: absolute; left: 0; top: 0; width: 100px; height: 100px; z-index: 2; }
+
+  /* Two of each: the later one is on top. */
+  #s3 { left: 200px; }
+  #s3 .a, #s3 .b { z-index: top-most; }
+  #s3 .c, #s3 .d { z-index: bottom-most; }
+  #s3 .e { z-index: 3; }
+</style>
+<div class="stage" id="s1">
+  <div class="box" id="low"></div><div class="box" id="mid"></div><div class="box" id="high"></div>
+  <div class="box" id="toast"></div><div class="box" id="shadow"></div>
+</div>
+<div class="stage" id="s2" style="left: 100px"><div class="box" id="inner"></div></div>
+<div id="over"></div>
+<div class="stage" id="s3"><div class="box a"></div><div class="box b"></div><div class="box c"></div><div class="box d"></div><div class="box e"></div></div>
+<script>
+  const order = (x, y) => document.elementsFromPoint(x, y).map((el) => el.id || el.className.replace('box ', ''));
+
+  test(() => {
+    const o = order(50, 50).filter((n) => ['toast', 'high', 'mid', 'low', 'shadow'].includes(n));
+    assert_array_equals(o, ['toast', 'high', 'mid', 'low', 'shadow']);
+    assert_equals(o[0], 'toast', 'top-most is above the box at 4000');
+    assert_equals(o[o.length - 1], 'shadow', 'bottom-most is below the box at -7');
+  }, 'top-most is above and bottom-most is below every other box in the stacking context');
+
+  test(() => {
+    const o = order(150, 50);
+    assert_true(o.indexOf('over') < o.indexOf('inner'), `a top-most box doesn't leave its stacking context: ${o}`);
+  }, 'top-most doesn\'t put a box above boxes outside its stacking context');
+
+  test(() => {
+    const o = order(250, 50);
+    assert_true(o.indexOf('b') < o.indexOf('a'), 'of two top-most boxes the later is on top');
+    assert_true(o.indexOf('a') < o.indexOf('e'), 'a top-most box is above the box at 3');
+    assert_true(o.indexOf('e') < o.indexOf('d'), 'a bottom-most box is below the box at 3');
+    assert_true(o.indexOf('d') < o.indexOf('c'), 'of two bottom-most boxes the later is on top');
+  }, 'boxes that share top-most or bottom-most paint in tree order');
+
+  test(() => {
+    const s = document.createElement('div');
+    s.className = 'stage';
+    s.style.left = '400px';
+    s.innerHTML = '<div class="box" id="only" style="z-index: top-most"></div>';
+    document.body.append(s);
+    assert_equals(document.elementFromPoint(450, 50).id, 'only');
+    s.remove();
+  }, 'top-most in a stacking context with no other box still paints');
+</script>

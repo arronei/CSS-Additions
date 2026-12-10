@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Relative Stacking polyfill: tests</title>
+<script src="z-index.js"></script>
+<style>
+  body { margin: 0; }
+  .box { position: absolute; width: 100px; height: 100px; }
+  #stage { position: absolute; left: 0; top: 0; width: 300px; height: 300px; isolation: isolate; }
+  #low { z-index: -3; left: 0; top: 0; }
+  #mid { z-index: 7; left: 0; top: 0; }
+  #high { z-index: 20; left: 0; top: 0; }
+  #card { anchor-name: --card; z-index: 5; left: 150px; top: 0; }
+  #badge { z-index: above(--card); left: 150px; top: 0; }
+  #caption { z-index: below(--card, 2); left: 150px; top: 0; }
+  #toast { z-index: top-most; left: 0; top: 0; }
+  #shadow { z-index: bottom-most; left: 0; top: 0; }
+
+  /* The reference is inside another stacking context. */
+  #list { position: absolute; left: 0; top: 150px; isolation: isolate; width: 300px; height: 100px; }
+  #item { position: absolute; z-index: 3; left: 0; top: 0; }
+  #inner { position: absolute; anchor-name: --inner; z-index: 99; left: 0; top: 0; width: 50px; height: 50px; }
+  #flag { z-index: above(--inner); left: 0; top: 0; }
+
+  /* A cycle, and a name nothing has. */
+  #a { z-index: above(--b); } #b { anchor-name: --b; z-index: above(--a); }
+  #c { anchor-name: --a; }
+  #lost { z-index: above(--nobody); }
+
+  /* A later plain declaration wins. */
+  #plain { z-index: top-most; z-index: 4; }
+</style>
+<div id="stage">
+  <div class="box" id="low"></div><div class="box" id="mid"></div><div class="box" id="high"></div>
+  <div class="box" id="card"></div>
+  <div class="box" id="badge"></div>
+  <div class="box" id="caption"></div>
+  <div class="box" id="toast"></div>
+  <div class="box" id="shadow"></div>
+</div>
+<div id="list"><div class="box" id="item"><div id="inner"></div></div><div class="box" id="flag"></div></div>
+<div class="box" id="a"></div><div class="box" id="b"></div><div class="box" id="c"></div>
+<div class="box" id="lost"></div>
+<div class="box" id="plain"></div>
+<div class="box" id="inline" style="z-index: above(--card, 3)"></div>
+<pre id="log"></pre>
+<script>
+  'use strict';
+  const log = document.getElementById('log');
+  const tests = [];
+  const test = (name, body) => tests.push([name, body]);
+  const check = (ok, message) => { if (!ok) throw new Error(message); };
+  const $ = (id) => document.getElementById(id);
+  const z = (id) => getComputedStyle($(id)).zIndex;
+
+  test('the declarations survive the cascade', () => {
+    check(z('toast') !== 'auto' && z('badge') !== 'auto', `${z('toast')} ${z('badge')}`);
+  });
+
+  test('top-most is one above the greatest level in its stacking context', () => {
+    check(z('toast') === '21', z('toast'));
+  });
+
+  test('bottom-most is one below the least level', () => {
+    check(z('shadow') === '-4', z('shadow'));
+  });
+
+  test('above() is one above the named element', () => {
+    check(z('badge') === '6', z('badge'));
+  });
+
+  test('below() with an integer is that far below', () => {
+    check(z('caption') === '3', z('caption'));
+  });
+
+  test('a style attribute works too', () => {
+    // --card is inside #stage, whose level is auto, so the box is compared with #stage: 0 + 3.
+    check(z('inline') === '3', z('inline'));
+  });
+
+  test('a reference in another stacking context is compared at the shared one', () => {
+    check(z('flag') === '4', z('flag')); // #item is level 3 in #list, so one above it.
+  });
+
+  test('a cycle is auto', () => {
+    check(z('a') === 'auto' && z('b') === 'auto', `${z('a')} ${z('b')}`);
+  });
+
+  test('a name nothing has is auto', () => {
+    check(z('lost') === 'auto', z('lost'));
+  });
+
+  test('a later plain declaration wins', () => {
+    check(z('plain') === '4', z('plain'));
+  });
+
+  test('the badge paints over the card, and the caption under it', () => {
+    const r = $('card').getBoundingClientRect();
+    // Of the boxes at this point, the order from the top must put the badge before the card before the caption.
+    const order = document.elementsFromPoint(r.left + 10, r.top + 10).map((e) => e.id);
+    check(order.indexOf('badge') < order.indexOf('card') && order.indexOf('card') < order.indexOf('caption'), order);
+  });
+
+  test('a change to the level it depends on is followed', async () => {
+    $('card').style.zIndex = '30';
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    const ok = z('badge') === '31' && z('toast') === '32';
+    $('card').style.zIndex = '';
+    check(ok, `${z('badge')} ${z('toast')}`);
+  });
+
+  addEventListener('load', async () => {
+    let failed = 0;
+    for (const [name, body] of tests) {
+      try {
+        await body();
+        log.textContent += `PASS ${name}\n`;
+      } catch (e) {
+        failed++;
+        log.textContent += `FAIL ${name}: ${e.message}\n`;
+      }
+    }
+    log.textContent += `${tests.length - failed} of ${tests.length} passed\n`;
+  });
+</script>
