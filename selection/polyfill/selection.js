@@ -147,7 +147,7 @@
     const length = unit.textContent.length;
     if (chars === 0) return before(unit);
     if (chars === length) return after(unit);
-    if (clicks === 2 && input === 'pointer') {
+    if (clicks === 2 && input === 'pointer' && !unit.hasAttribute(MARK)) {
       // A double-click selects the unit it was in, and leaves out a unit it only reached.
       if (unit.contains(target)) return forward ? after(unit) : before(unit);
       // Dragging after a double-click selects word by word, and a unit is one word.
