@@ -1,0 +1,67 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>z-index: above(anchor) and the top layer</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/z-index/spec/#reference">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/z-index/spec/#interaction">
+<meta name="assert" content="above(anchor) is relative to the box's default anchor element, and a box in the top layer is above every box that isn't, and can't be a reference.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  .row { position: absolute; top: 0; width: 100px; height: 100px; isolation: isolate; }
+  .box { position: absolute; left: 0; top: 0; width: 100px; height: 100px; }
+
+  #r1 { left: 0; }
+  #r1 .trigger { anchor-name: --trigger; z-index: 5; }
+  #r1 .tip { position-anchor: --trigger; z-index: above(anchor); }
+  #r1 .six { z-index: 6; }
+  #r1 .seven { z-index: 7; }
+
+  #r2 { left: 100px; }
+  #r2 .low { z-index: 1; }
+  #r2 .toast { z-index: top-most; }
+  #pop { position: absolute; inset: 0 auto auto 100px; width: 100px; height: 100px; margin: 0; padding: 0; border: 0; z-index: 1; anchor-name: --pop; }
+
+  /* The reference is in the top layer, so there is none. */
+  #r3 { left: 200px; }
+  #r3 .ref { z-index: above(--pop); }
+  #r3 .zero { z-index: 0; }
+</style>
+<div class="row" id="r1"><div class="box trigger"></div><div class="box tip"></div><div class="box six"></div><div class="box seven"></div></div>
+<div class="row" id="r2"><div class="box low"></div><div class="box toast"></div></div>
+<div id="pop" popover="manual"></div>
+<div class="row" id="r3"><div class="box zero"></div><div class="box ref"></div></div>
+<script>
+  const order = (x) => document.elementsFromPoint(x, 50).map((el) => el.id || el.className.replace('box ', ''));
+  const before = (o, a, b, why) => assert_true(o.indexOf(a) !== -1 && o.indexOf(a) < o.indexOf(b), `${why}: ${o}`);
+
+  test(() => {
+    const o = order(50);
+    before(o, 'tip', 'trigger', 'the tip is over its anchor');
+    before(o, 'six', 'tip', 'the tip is at 6, tied with the box at 6, which is later in tree order');
+    before(o, 'seven', 'six', 'a box at 7 is over both');
+  }, 'above(anchor) is one level above the default anchor element');
+
+  test(() => {
+    const el = document.querySelector('#r1 .tip');
+    el.style.positionAnchor = 'none';
+    const o = order(50);
+    el.style.positionAnchor = '';
+    before(o, 'six', 'tip', 'with no anchor the tip is auto, so under the boxes at 6 and 7');
+  }, 'above(anchor) with no default anchor element is auto');
+
+  test(() => {
+    pop.showPopover();
+    const o = order(150);
+    pop.hidePopover();
+    before(o, 'pop', 'toast', 'a box in the top layer is over a top-most box that isn\'t');
+    before(o, 'toast', 'low', 'the toast is still over the box in its own stacking context');
+  }, 'top-most is not the top layer');
+
+  test(() => {
+    pop.showPopover();
+    const o = order(250);
+    pop.hidePopover();
+    before(o, 'ref', 'zero', 'later in tree order and auto, so it is on top of the box at 0');
+    assert_true(o.indexOf('pop') === -1, 'the popover is not at this point');
+  }, 'a reference to a box in the top layer is auto');
+</script>
