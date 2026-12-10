@@ -44,7 +44,8 @@ pre .line-number { selection: skip; }
 | Folder | Contents |
 | --- | --- |
 | [spec/](spec/) | The specification. [index.bs](spec/index.bs) is the Bikeshed source, and [index.html](spec/index.html) is the rendered spec. |
-| [polyfill/](polyfill/) | A polyfill, [selection.js](polyfill/selection.js); a demo, [demo.html](polyfill/demo.html); and self-checking tests, [test.html](polyfill/test.html). |
+| [polyfill/](polyfill/) | A polyfill, [selection.js](polyfill/selection.js); a demo with units, an article, code, tags, and an editor, [demo.html](polyfill/demo.html); and self-checking tests, [test.html](polyfill/test.html). |
+| [tests/](tests/) | Conformance tests in [web-platform-tests](https://web-platform-tests.org/) format, and a manual test for what is highlighted and copied, with a page that says what each one checks and how to run it. |
 
 ## Polyfill
 
@@ -61,15 +62,16 @@ and `style` attributes, to a registered, non-inherited custom property, and lets
 value.
 
 - **`skip`:** while a selection is anchored outside a skipped element, the element gets `user-select: none`, which
-  browsers already leave out of the highlight, the copy, and `toString()`. The mark comes off at `pointerdown` in the
-  element, so a selection can still start inside it.
+  browsers already leave out of the highlight, the copied and dragged data, and `toString()`. The mark comes off at
+  `pointerdown` in the element, so a selection can still start inside it, and the old selection is dropped, since a
+  press on it would otherwise drag it. A drag that ends over a skipped element puts the focus at its nearer edge.
 - **`atomic`:** after each selection change, an end inside a unit moves to the unit's nearer edge, or past it in the
-  direction the keyboard moved. A double-click in a unit selects the unit. In editable content, deleting into a unit
-  deletes all of it.
+  direction the keyboard moved. A double-click in a unit selects the unit, and a drag after a double-click takes a
+  unit as one word. In editable content, deleting into a unit deletes all of it, as one step that undo puts back.
 
-`SelectionBehavior.update()` re-reads the style sheets and the selection. `SelectionBehavior.refresh({ input, clicks,
-target, from })` applies the spec to the current selection as if the user made it, for tests, which can't send
-trusted input.
+`SelectionBehavior.update()` re-reads the style sheets and applies the spec to the selection now.
+`SelectionBehavior.refresh({ input, clicks, target, dragged, from })` applies it as if the user had made the selection
+that way, for tests, which can't send trusted input.
 
 To run the tests, from the repository's root:
 
@@ -77,13 +79,19 @@ To run the tests, from the repository's root:
 chrome --headless=new --virtual-time-budget=5000 --dump-dom selection/polyfill/test.html | grep -E "PASS|FAIL"
 ```
 
-All 13 tests pass in Chrome 158.
+All 17 tests pass in Chrome 158. In the demo, drags, double-clicks, the keyboard, and Backspace were also tried
+by hand in Chrome 156.
 
 Limits:
 
 - It rescans every element after a change to the DOM, which is slow on a big page.
 - Selections made with a pointer or keyboard are corrected after the browser has made them, so a highlight can flash
   across a unit for a frame.
+- Selections made by script are corrected at the next `selectionchange`, so `toString()` straight after
+  `setBaseAndExtent()` is out of date until then, or until `SelectionBehavior.update()`. An end that script puts
+  inside a unit is moved to the nearer edge, where the spec keeps the range and holds the whole unit.
+- A press on a link, button, or other control in a skipped element keeps the old selection, which the control may act
+  on, and the selection's highlight takes in the element until the press ends.
 - Style sheets in shadow roots, `@import`ed sheets, and constructed style sheets aren't read.
 - Copy, drag, and `toString()` of a `skip` element rely on `user-select: none`, so a browser that copies it anyway does.
 
