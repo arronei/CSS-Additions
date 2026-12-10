@@ -48,39 +48,46 @@ files.addEventListener("contextmenu", event => {
 | Folder | Contents |
 | --- | --- |
 | [spec/](spec/) | The specification. [index.bs](spec/index.bs) is the Bikeshed source, and [index.html](spec/index.html) is the rendered spec. |
-| [polyfill/](polyfill/) | A polyfill, [pointer-anchor.js](polyfill/pointer-anchor.js), and a demo page that doubles as a manual test, [index.html](polyfill/index.html). |
+| [polyfill/](polyfill/) | A polyfill, [pointer-anchor.js](polyfill/pointer-anchor.js); a demo with a context menu, a scrolling map, and a chart, [demo.html](polyfill/demo.html); a shorter demo that doubles as a manual test, [index.html](polyfill/index.html); and self-checking tests, [test.html](polyfill/test.html). |
 
 ## Polyfill
-
-Browsers drop `position-anchor: pointer` as an unknown value, so the polyfill reads a custom property. Write both, so
-the rule keeps working when browsers support the value:
 
 ```html
 <script src="pointer-anchor.js"></script>
 <style>
-  #file-menu {
-    position-anchor: pointer;
-    --position-anchor: pointer;
-    position-area: bottom span-right;
-  }
+  #file-menu { position-anchor: pointer; position-area: bottom span-right; }
 </style>
 ```
 
-For each box with `--position-anchor: pointer`, the polyfill puts an anchor element with no size at the pointer and
-sets the box's `position-anchor` to it, inline. Popovers and dialogs get their point when they are shown, from the
-`beforetoggle` event. Other boxes get it when they start being rendered, from a `ResizeObserver`, which runs before
-paint. A box that wasn't opened with the pointer gets `position-anchor: auto`. The polyfill does nothing in a browser
-that supports `position-anchor: pointer`, or one without anchor positioning.
+Browsers drop `position-anchor: pointer` as an unknown value, so the polyfill rewrites it in the page's `<style>`
+elements, same-origin or CORS `<link>` style sheets, and `style` attributes, to an anchor name the cascade keeps.
+When a box with that name starts being displayed, the polyfill records the point: it puts an anchor element with no
+size at the last pointer position, just before the box, so it has the box's containing block, and sets the box's
+`position-anchor` to it, inline. Popovers and dialogs get their point when they are shown, from the `beforetoggle`
+event. Other boxes get it when a change to the DOM displays them, from a `MutationObserver`. A box that wasn't opened
+with the pointer gets `position-anchor: auto`, so it uses its implicit anchor element. Everything else, such as
+`position-area`, `anchor()`, fallbacks, and scrolling, is the browser's own anchor positioning. The polyfill does
+nothing in a browser that supports `position-anchor: pointer`, or one without anchor positioning.
 
-To try the demo, serve this folder over HTTP (for example `python -m http.server`) and open `polyfill/index.html`.
+`PointerAnchor.update()` re-reads the style sheets and checks every element, for a box shown without a change to the
+DOM. `PointerAnchor.record(box)` records the point for one box now, and `PointerAnchor.pretend({ x, y })` stands in for
+pointer input in tests, which can't fire trusted events.
+
+To try the demos, serve this folder over HTTP (for example `python -m http.server`) and open `polyfill/demo.html` or
+`polyfill/index.html`. To run the tests, from the repository's root:
+
+```sh
+chrome --headless=new --virtual-time-budget=5000 --dump-dom pointer-anchor/polyfill/test.html | grep -E "PASS|FAIL"
+```
+
+All 9 tests pass in Chrome 158.
 
 Limits:
 
 - It needs native anchor positioning.
-- Set `--position-anchor` in a style sheet. The polyfill doesn't watch inline style changes, and doesn't look inside
-  shadow roots.
-- The anchor element goes first in the box's containing block (first in `body` for a fixed box). A selector such as
-  `:first-child` on that element's children can see it.
+- A box shown by a selector such as `:hover`, with no change to the DOM, isn't noticed until `PointerAnchor.update()`.
+- Style sheets in shadow roots, `@import`ed sheets, and constructed style sheets aren't read.
+- The anchor element is a sibling just before the box, so a selector such as `+` or `:nth-child()` can see it.
 - `anchor-size()` resolves to 0 and not to its fallback, as the spec asks.
 - A containing block that is scaled or rotated puts the point in the wrong place.
 

@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anchoring to the Pointer polyfill: tests</title>
+<script src="pointer-anchor.js"></script>
+<style>
+  body { margin: 0; height: 2000px; }
+  .menu { position-anchor: pointer; position-area: bottom span-right; margin: 0; padding: 0; border: 0;
+          width: 100px; height: 50px; position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline; }
+  #source { position: absolute; left: 300px; top: 300px; width: 80px; height: 20px; }
+  .scroller { position: absolute; left: 0; top: 400px; width: 300px; height: 100px; overflow: auto; border: 5px solid; }
+  .content { position: relative; height: 400px; }
+  #card { position: absolute; position-anchor: pointer; position-area: top span-all; width: 40px; height: 20px; }
+</style>
+<div id="menu" class="menu" popover></div>
+<button id="source">Source</button>
+<div class="scroller"><div class="content"><div id="card" hidden></div></div></div>
+<div id="inline" popover style="position-anchor: pointer; position-area: bottom span-right; margin: 0; width: 10px"></div>
+<pre id="log"></pre>
+<script>
+  'use strict';
+  const log = document.getElementById('log');
+  const tests = [];
+  const test = (name, body) => tests.push([name, body]);
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const check = (ok, message) => { if (!ok) throw new Error(message); };
+  const $ = (id) => document.getElementById(id);
+  const at = (el) => { const r = el.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top)]; };
+  const same = (a, b) => Math.abs(a[0] - b[0]) <= 1 && Math.abs(a[1] - b[1]) <= 1;
+  const open = async (el, options) => { el.showPopover(options); await sleep(0); };
+
+  test('position-anchor: pointer survives the cascade', () => {
+    check(getComputedStyle($('menu')).positionAnchor === '--pointer-anchor-polyfill', getComputedStyle($('menu')).positionAnchor);
+  });
+
+  test('a popover opened with the pointer has its corner at the point', async () => {
+    PointerAnchor.pretend({ x: 120, y: 80 });
+    await open($('menu'));
+    const where = at($('menu'));
+    $('menu').hidePopover();
+    check(same(where, [120, 80]), `at ${where}`);
+  });
+
+  test('moving the pointer afterwards doesn\'t move it', async () => {
+    PointerAnchor.pretend({ x: 120, y: 80 });
+    await open($('menu'));
+    PointerAnchor.pretend({ x: 400, y: 400 });
+    PointerAnchor.update();
+    await sleep(20);
+    const where = at($('menu'));
+    $('menu').hidePopover();
+    check(same(where, [120, 80]), `at ${where}`);
+  });
+
+  test('showing it again records a new point', async () => {
+    PointerAnchor.pretend({ x: 200, y: 100 });
+    await open($('menu'));
+    const where = at($('menu'));
+    $('menu').hidePopover();
+    check(same(where, [200, 100]), `at ${where}`);
+  });
+
+  test('near the edge of the window, position fallbacks flip around the point', async () => {
+    PointerAnchor.pretend({ x: innerWidth - 20, y: innerHeight - 20 });
+    await open($('menu'));
+    const where = at($('menu'));
+    $('menu').hidePopover();
+    check(same(where, [innerWidth - 120, innerHeight - 70]), `at ${where} in ${innerWidth}x${innerHeight}`);
+  });
+
+  test('opened from the keyboard, it uses its implicit anchor element', async () => {
+    PointerAnchor.pretend(null);
+    await open($('menu'), { source: $('source') });
+    const where = at($('menu'));
+    $('menu').hidePopover();
+    check(same(where, [300, 320]), `at ${where}`);
+  });
+
+  test('a box in scrolled content stays with the content', async () => {
+    const scroller = document.querySelector('.scroller');
+    PointerAnchor.pretend({ x: 105, y: 455 });
+    $('card').hidden = false;
+    await sleep(0);
+    const before = at($('card'));
+    scroller.scrollTop = 30;
+    await sleep(20);
+    const after = at($('card'));
+    $('card').hidden = true;
+    scroller.scrollTop = 0;
+    check(same(before, [85, 435]) && same(after, [85, 405]), `before ${before}, after ${after}`);
+  });
+
+  test('a popover stays in the window when the page scrolls', async () => {
+    PointerAnchor.pretend({ x: 50, y: 50 });
+    await open($('menu'));
+    scrollTo(0, 100);
+    await sleep(20);
+    const where = at($('menu'));
+    $('menu').hidePopover();
+    scrollTo(0, 0);
+    check(same(where, [50, 50]), `at ${where}`);
+  });
+
+  test('a style attribute works too', async () => {
+    PointerAnchor.pretend({ x: 60, y: 70 });
+    await open($('inline'));
+    const where = at($('inline'));
+    $('inline').hidePopover();
+    check(same(where, [60, 70]), `at ${where}`);
+  });
+
+  addEventListener('load', async () => {
+    let failed = 0;
+    for (const [name, body] of tests) {
+      try {
+        await body();
+        log.textContent += `PASS ${name}\n`;
+      } catch (e) {
+        failed++;
+        log.textContent += `FAIL ${name}: ${e.message}\n`;
+      }
+    }
+    log.textContent += `${tests.length - failed} of ${tests.length} passed\n`;
+  });
+</script>
