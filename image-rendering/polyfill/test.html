@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>image-rendering filters polyfill: tests</title>
+<script src="image-rendering.js"></script>
+<style>
+  body { margin: 0; }
+  img { position: absolute; left: 20px; top: 20px; }
+  .box { image-rendering: box; }
+  .fallback { image-rendering: pixelated; image-rendering: box; }
+  .hint-in { image-rendering: smooth in srgb-linear; }
+  .pixelated-in { image-rendering: pixelated in srgb-linear; }
+  .smooth { image-rendering: smooth; }
+  .pixelated { image-rendering: pixelated; }
+  .important { image-rendering: box !important; }
+  .third { width: 2px; height: 2px; }
+  .contain { width: 4px; height: 2px; object-fit: contain; object-position: 0 0; }
+</style>
+<div id="parent" class="box"><div id="child"></div><div id="hint-child" class="smooth"></div></div>
+<div id="fallback" class="fallback"></div>
+<div id="hint-in" class="hint-in"></div>
+<div id="pixelated-in" class="pixelated-in"></div>
+<div id="attribute" style="image-rendering: lanczos"></div>
+<div id="important" class="important" style="image-rendering: lanczos"></div>
+<pre id="log"></pre>
+<script>
+  'use strict';
+  const log = document.getElementById('log');
+  const tests = [];
+  const test = (name, body) => tests.push([name, body]);
+  const frames = async (n = 4) => { for (let i = 0; i < n; i++) await new Promise((r) => requestAnimationFrame(r)); };
+  // Waits for a condition, a frame at a time, for up to two seconds. Drawing an image takes a few frames.
+  const until = async (condition) => {
+    for (const start = performance.now(); performance.now() - start < 2000;) {
+      if (await condition()) return true;
+      await frames(1);
+    }
+    return false;
+  };
+  const check = (ok, message) => { if (!ok) throw new Error(message); };
+  const $ = (id) => document.getElementById(id);
+  const custom = (el) => getComputedStyle(el).getPropertyValue('--image-rendering').trim();
+  const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
+
+  // A gray image from rows of values, and resampling one row of it.
+  const gray = (rows) => {
+    const data = new Uint8ClampedArray(rows.length * rows[0].length * 4);
+    rows.flat().forEach((v, i) => data.set([v, v, v, 255], i * 4));
+    return new ImageData(data, rows[0].length, rows.length);
+  };
+  const row = (values, width, filter, space) => {
+    const out = ImageRenderingFilters.resample(gray([values]),
+      { width, height: 1, filter, space, scaleX: width / values.length, scaleY: 1 });
+    return [...out.data].filter((v, i) => i % 4 === 0);
+  };
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // The filters
+
+  test('nearest-neighbor takes the pixel each center falls in, and skips the others when shrinking', () => {
+    const got = row([0, 10, 20, 30, 40, 50, 60, 70, 80], 3, 'nearest-neighbor');
+    check(same(got, [10, 40, 70]), got);
+  });
+
+  test('nearest-neighbor picks the second pixel when a center falls on the edge between two', () => {
+    // Enlarged 2.5 times, device pixel 7's center is at 3.0, the edge between pixels 2 and 3.
+    const got = row([0, 1, 2, 3, 4, 5, 6, 7], 20, 'nearest-neighbor');
+    check(got[7] === 3 && got[2] === 1, got);
+  });
+
+  test('box averages when shrinking', () => {
+    const got = row([0, 30, 60, 90, 120, 150, 180, 210, 240], 3, 'box');
+    check(same(got, [30, 120, 210]), got);
+  });
+
+  test('box is nearest-neighbor when enlarging', () => {
+    const values = [0, 40, 80, 120, 160, 200, 240, 255];
+    check(same(row(values, 20, 'box'), row(values, 20, 'nearest-neighbor')), row(values, 20, 'box'));
+  });
+
+  test('bilinear interpolates, and an edge pixel uses only the pixels inside the image', () => {
+    const got = row([0, 200], 4, 'bilinear');
+    check(same(got, [0, 50, 150, 200]), got);
+  });
+
+  test('bicubic is the Catmull-Rom cubic, and clamps its overshoot, as Pillow computes it', () => {
+    const got = row([0, 255, 0, 255, 255, 0], 13, 'bicubic');
+    check(same(got, [0, 38, 187, 246, 98, 1, 112, 249, 255, 255, 169, 35, 0]), got);
+  });
+
+  test('lanczos is a 3-lobe Lanczos, as Pillow computes it', () => {
+    const got = row([0, 255, 0, 255, 255, 0], 13, 'lanczos');
+    check(same(got, [0, 48, 196, 247, 101, 0, 87, 245, 255, 255, 154, 35, 0]), got);
+  });
+
+  test('bicubic and lanczos widen when shrinking, as Pillow computes it', () => {
+    const values = [10, 200, 30, 250, 90, 0, 120, 255, 60, 180, 20, 240];
+    check(same(row(values, 5, 'lanczos'), [99, 133, 94, 149, 125]), row(values, 5, 'lanczos'));
+    check(same(row(values, 5, 'bicubic'), [97, 136, 92, 148, 130]), row(values, 5, 'bicubic'));
+  });
+
+  test('in srgb-linear averages black and white to rgb(188, 188, 188), and srgb to 128', () => {
+    check(row([0, 255], 1, 'box')[0] === 128, row([0, 255], 1, 'box'));
+    check(row([0, 255], 1, 'box', 'srgb-linear')[0] === 188, row([0, 255], 1, 'box', 'srgb-linear'));
+  });
+
+  test('every linear-light space gives the same result as srgb-linear', () => {
+    for (const space of ['xyz', 'xyz-d50', 'xyz-d65']) check(row([0, 255], 1, 'box', space)[0] === 188, space);
+  });
+
+  test('in oklab averages lightness', () => {
+    // Oklab L 0.5 is linear 0.125, which is sRGB 99.
+    check(row([0, 255], 1, 'box', 'oklab')[0] === 99, row([0, 255], 1, 'box', 'oklab'));
+  });
+
+  test('colors are premultiplied, so a transparent pixel\'s color doesn\'t show', () => {
+    const source = new ImageData(new Uint8ClampedArray([255, 0, 0, 255, 0, 255, 0, 0]), 2, 1);
+    const out = ImageRenderingFilters.resample(source, { width: 4, height: 1, filter: 'bilinear', scaleX: 2, scaleY: 1 });
+    const second = [...out.data.slice(4, 8)];
+    check(same(second, [255, 0, 0, 191]), second);
+  });
+
+  test('an offset moves where the image starts', () => {
+    // The image starts half a device pixel in, so device pixel 0's center is on the image's first edge.
+    const out = ImageRenderingFilters.resample(gray([[0, 100]]),
+      { width: 2, height: 1, filter: 'bilinear', scaleX: 1, scaleY: 1, offsetX: 0.5 });
+    check(out.data[0] === 0 && out.data[4] === 50, [out.data[0], out.data[4]]);
+  });
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Copying image-rendering to --image-rendering
+
+  test('a filter keyword survives the cascade as --image-rendering', () => {
+    check(custom($('parent')) === 'box', custom($('parent')));
+  });
+
+  test('it inherits, and a hint keyword on a child replaces it', () => {
+    check(custom($('child')) === 'box', custom($('child')));
+    check(custom($('hint-child')) === 'smooth', custom($('hint-child')));
+  });
+
+  test('the browser keeps the declaration before an unsupported filter keyword', () => {
+    check(getComputedStyle($('fallback')).imageRendering === 'pixelated', getComputedStyle($('fallback')).imageRendering);
+    check(custom($('fallback')) === 'box', custom($('fallback')));
+  });
+
+  test('a hint keyword with in gives the browser the hint', () => {
+    // Chrome doesn't support smooth, so this uses pixelated.
+    const value = getComputedStyle($('pixelated-in')).imageRendering;
+    check(value === 'pixelated', value);
+    check(custom($('pixelated-in')) === 'pixelated in srgb-linear', custom($('pixelated-in')));
+    check(custom($('hint-in')) === 'smooth in srgb-linear', custom($('hint-in')));
+  });
+
+  test('style attributes and !important work', () => {
+    check(custom($('attribute')) === 'lanczos', custom($('attribute')));
+    check(custom($('important')) === 'box', custom($('important')));
+  });
+
+  test('copying twice doesn\'t copy again', () => {
+    ImageRenderingFilters.update();
+    ImageRenderingFilters.update();
+    const text = [...document.querySelectorAll('style')].map((s) => s.textContent).join('');
+    const copies = text.match(/--image-rendering:/g).length;
+    check(copies === 8, `${copies} copies`);
+    check($('attribute').getAttribute('style').match(/--image-rendering:/g).length === 1, $('attribute').getAttribute('style'));
+  });
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Drawing images
+
+  // A 6 by 6 image whose 3 by 3 blocks average to 30, 120, 210, and 60.
+  const blocks = (() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 6;
+    const context = canvas.getContext('2d');
+    const rows = [[0, 30, 60, 90, 120, 150], [0, 30, 60, 90, 120, 150], [0, 30, 60, 90, 120, 150],
+      [180, 210, 240, 30, 60, 90], [180, 210, 240, 30, 60, 90], [180, 210, 240, 30, 60, 90]];
+    context.putImageData(gray(rows), 0, 0);
+    return canvas.toDataURL();
+  })();
+
+  const image = async (className) => {
+    const img = new Image();
+    img.alt = '';
+    img.className = className;
+    img.src = blocks;
+    await img.decode();
+    document.body.append(img);
+    ImageRenderingFilters.update();
+    await frames(2);
+    return img;
+  };
+  const drawn = (img) => img.hasAttribute('data-image-rendering-polyfill');
+  const bitmapOf = async (img) => {
+    const url = getComputedStyle(img).getPropertyValue('--image-rendering-bitmap').match(/url\("?([^")]+)"?\)/)?.[1];
+    if (!url) return null;
+    const bitmap = await createImageBitmap(await (await fetch(url)).blob());
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+    canvas.getContext('2d').drawImage(bitmap, 0, 0);
+    return canvas.getContext('2d').getImageData(0, 0, bitmap.width, bitmap.height);
+  };
+
+  test('an img with a filter keyword is drawn by the polyfill, with the spec\'s pixels', async () => {
+    const img = await image('box third');
+    await until(() => drawn(img));
+    const bitmap = await bitmapOf(img);
+    const position = getComputedStyle(img).objectPosition;
+    img.remove();
+    const dpr = devicePixelRatio;
+    check(bitmap, 'no bitmap');
+    check(bitmap.width === Math.round(2 * dpr) && bitmap.height === Math.round(2 * dpr), `${bitmap.width}x${bitmap.height}`);
+    if (dpr === 1) {
+      const values = [...bitmap.data].filter((v, i) => i % 4 === 0);
+      check(same(values, [30, 120, 210, 60]), values);
+    }
+    check(position === '-99999px -99999px', `the browser's image is at ${position}`);
+  });
+
+  test('a hint keyword is left to the browser', async () => {
+    const img = await image('pixelated third');
+    await frames(10);
+    const was = drawn(img);
+    img.remove();
+    check(!was, 'drawn');
+  });
+
+  test('a hint keyword with in is drawn by the polyfill', async () => {
+    const img = await image('hint-in third');
+    const was = await until(() => drawn(img));
+    img.remove();
+    check(was, 'not drawn');
+  });
+
+  test('an image that isn\'t scaled is left to the browser', async () => {
+    const img = await image('box');
+    await frames(10);
+    const was = drawn(img);
+    img.remove();
+    check(!was || devicePixelRatio !== 1, 'drawn at its own size');
+  });
+
+  test('object-fit and object-position place the bitmap', async () => {
+    const img = await image('box contain');
+    await until(() => drawn(img));
+    const size = getComputedStyle(img).backgroundSize;
+    const position = getComputedStyle(img).backgroundPosition;
+    img.remove();
+    // A 6 by 6 image contained in 4 by 2 is drawn 2 by 2, at the left.
+    check(size === '2px 2px' && position === '0px 0px', `${size} at ${position}`);
+  });
+
+  test('changing the size draws it again', async () => {
+    const img = await image('box third');
+    await until(() => drawn(img));
+    img.style.width = img.style.height = '3px';
+    const wide = Math.round(3 * devicePixelRatio);
+    await until(async () => (await bitmapOf(img))?.width === wide);
+    const bitmap = await bitmapOf(img);
+    img.remove();
+    check(bitmap?.width === wide, `${bitmap?.width} wide`);
+  });
+
+  test('removing the filter gives the image back to the browser', async () => {
+    const img = await image('box third');
+    await until(() => drawn(img));
+    img.classList.remove('box');
+    await until(() => !drawn(img));
+    const was = drawn(img);
+    const left = img.style.getPropertyValue('--image-rendering-bitmap');
+    img.remove();
+    check(!was && !left, 'still drawn');
+  });
+
+  addEventListener('load', async () => {
+    let failed = 0;
+    for (const [name, body] of tests) {
+      try {
+        await body();
+        log.textContent += `PASS ${name}\n`;
+      } catch (e) {
+        failed++;
+        log.textContent += `FAIL ${name}: ${e.message}\n`;
+      }
+    }
+    log.textContent += `${tests.length - failed} of ${tests.length} passed\n`;
+  });
+</script>

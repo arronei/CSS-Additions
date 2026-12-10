@@ -2,7 +2,7 @@
 
 ## Disclaimer
 
-This proposal is an early draft, with a spec and parsing tests. It answers
+This proposal is an early draft, with a spec, a polyfill, and tests. It answers
 [csswg-drafts #6252](https://github.com/w3c/csswg-drafts/issues/6252), which asks for named algorithms in
 `image-rendering` and is still open, and [#4195](https://github.com/w3c/csswg-drafts/issues/4195), about gamma errors
 when images shrink. Check both before citing this as new.
@@ -54,9 +54,9 @@ image-rendering: [ auto | smooth | high-quality | pixelated | crisp-edges | <sca
 - **Moving images may be cheaper.** During a transition, a scroll, or a pinch-zoom, a browser can use a faster
   filter, but once the image stops moving it must draw the exact result. A video frame that can't be resampled in
   time may use `bilinear`.
-- **Same results as Pillow.** Python's `Image.resize()` on a 32-bit float image gives the spec's result for all five
-  filters, so it can make test references. I checked this on images enlarged and shrunk by whole and fractional
-  factors.
+- **Same results as Pillow.** Python's `Image.resize()` on a 32-bit float image gives the spec's result for `box`,
+  `bilinear`, `bicubic`, and `lanczos`, so it can make test references. Its `NEAREST` can pick the other pixel when a
+  center falls exactly on a pixel edge, so the tests compute `nearest-neighbor` directly.
 
 ## The values, and what changed from the first list
 
@@ -89,10 +89,8 @@ none of the new names clashes with an old value, and the cascade gives a fallbac
 | Folder | Contents |
 | --- | --- |
 | [spec/](spec/) | The specification. [index.bs](spec/index.bs) is the Bikeshed source, and [index.html](spec/index.html) is the rendered spec. |
-| [tests/](tests/) | Conformance tests in [web-platform-tests](https://web-platform-tests.org/) format. |
-
-There's no polyfill yet. A script can't change how the browser scales an image, so one would draw each image into a
-canvas with the spec's filters.
+| [polyfill/](polyfill/) | [image-rendering.js](polyfill/image-rendering.js); a demo with pixel art, a zone plate, and linear light, [demo.html](polyfill/demo.html); and self-checking tests, [test.html](polyfill/test.html). |
+| [tests/](tests/) | Conformance tests in [web-platform-tests](https://web-platform-tests.org/) format: parsing, and reftests for each filter. |
 
 To rebuild the spec after editing `index.bs`, run this from this folder:
 
@@ -101,12 +99,55 @@ pip install bikeshed
 bikeshed spec spec/index.bs spec/index.html
 ```
 
+## Polyfill
+
+```html
+<script src="image-rendering.js"></script>
+<style>
+  .sprite { image-rendering: pixelated; image-rendering: box; }
+  .gallery img { image-rendering: lanczos in srgb-linear; }
+</style>
+```
+
+Browsers drop the new values, so the polyfill copies every `image-rendering` declaration in the page's `<style>`
+elements, same-origin or CORS `<link>` style sheets, and `style` attributes to `--image-rendering`, a custom
+property that inherits as `image-rendering` does. The original declaration stays, so the browser still uses a hint
+keyword, and keeps the declaration before a filter keyword it doesn't know. A hint keyword with `in` is given to the
+browser without it.
+
+A script can't change how the browser scales an image, so for each `<img>` whose `--image-rendering` is a filter
+keyword, the polyfill reads the image's pixels, resamples them with the spec's filters to the device pixels the image
+covers, and shows the result as the `<img>`'s background, one bitmap pixel to one device pixel. It moves the browser's
+own copy out of the box with `object-position`, where the browser's `overflow: clip` for images hides it.
+`object-fit` and `object-position` are followed. The image is drawn again when it loads, changes size, or moves to a
+screen with a different pixel density, and while it changes the browser draws it, as the spec allows. A hint keyword
+with `in` is drawn with `bilinear` for `auto` and `smooth`, and `lanczos` for `high-quality`. The polyfill does
+nothing in a browser that supports the new values.
+
+`ImageRenderingFilters.update()` re-reads the style sheets and style attributes, for example after script sets a
+`style` attribute. `ImageRenderingFilters.resample(imageData, options)` is the spec's resampling for an `ImageData`,
+which a canvas can use.
+
+To try the demo, serve this folder over HTTP (for example `python -m http.server`), open `polyfill/demo.html`, and
+move the sliders. To run the tests, open `polyfill/test.html` the same way. All 26 pass in Chrome 156. The polyfill's
+pixels also match the reftests' references, within one level, for every case it covers.
+
+Limits:
+
+- Only `<img>` elements. Background images, videos, and canvases are scaled by the browser.
+- It needs to read the image's pixels, so a cross-origin image without CORS is left to the browser.
+- Images are resampled on the main thread. A large image with `lanczos` can take a moment.
+- Transforms and `zoom` aren't part of the scale, and an image's box is assumed to start on a device pixel.
+- `in` blends in `srgb`, `srgb-linear`, `xyz`, `xyz-d50`, `xyz-d65`, and `oklab`. Other color spaces blend in `srgb`,
+  with a console warning.
+- While the polyfill draws an image, its `background-image`, `background-size`, and `background-position` are the
+  polyfill's. Its `background-color` still shows behind transparent pixels.
+- Style sheets in shadow roots, `@import`ed sheets, and constructed style sheets aren't read.
+
 ## Next steps
 
 - Post the filter definitions and the `in` clause on #6252, and ask which browsers would implement them.
-- Add reftests with references made by Pillow: `box` and `nearest-neighbor` shrinking, `bilinear` and `bicubic`
-  enlarging, and `srgb-linear` against `srgb` on a fine light-on-dark pattern.
-- A polyfill for `<img>` that draws through a canvas.
+- Draw background images in the polyfill, and resample in a worker.
 
 ## License
 

@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>image-rendering filters polyfill: demo</title>
+<script src="image-rendering.js"></script>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; margin: 2rem auto; max-width: 56rem; padding-inline: 1rem; color: #1f2937; }
+  code { font: 0.9em ui-monospace, monospace; }
+  section { margin-block: 2.5rem; }
+  .row { display: flex; flex-wrap: wrap; gap: 1.5rem; align-items: end; }
+  figure { margin: 0; }
+  figure img { display: block; }
+  figcaption { font-size: 0.8rem; color: #4b5563; margin-top: 0.5rem; }
+  .status { padding: 0.5rem 0.75rem; border-radius: 6px; background: #f3f4f6; }
+  label { display: inline-flex; gap: 0.5rem; align-items: center; margin-bottom: 1rem; }
+
+  .pixelated { image-rendering: pixelated; }
+  .nearest-neighbor { image-rendering: nearest-neighbor; }
+  /* A browser without the polyfill or the new values keeps pixelated. */
+  .box { image-rendering: pixelated; image-rendering: box; }
+  .bilinear { image-rendering: bilinear; }
+  .bicubic { image-rendering: bicubic; }
+  .lanczos { image-rendering: lanczos; }
+  .linear { image-rendering: box in srgb-linear; }
+  .lanczos-linear { image-rendering: lanczos in srgb-linear; }
+</style>
+
+<h1>Exact filters for <code>image-rendering</code></h1>
+
+<p class="status" id="status"></p>
+
+<p>Each row shows one image drawn with each filter. The first image in a row is the browser's own choice. The images
+  are drawn by a script on this page, so nothing is downloaded.</p>
+
+<section>
+  <h2>Pixel art, enlarged and shrunk</h2>
+  <p>Enlarged, <code>nearest-neighbor</code> and <code>box</code> keep square pixels, and <code>pixelated</code> keeps
+    them square at a size that isn't a whole multiple. Shrunk below the image's own 16 pixels,
+    <code>nearest-neighbor</code> skips pixels and the outline breaks up, while <code>box</code> averages them.</p>
+  <label>Size <input type="range" id="sprite-size" min="6" max="160" value="88"> <output id="sprite-output"></output></label>
+  <div class="row" id="sprites">
+    <figure><img data-image="sprite" alt="A pixel-art heart, scaled by the browser"><figcaption><code>auto</code></figcaption></figure>
+    <figure><img data-image="sprite" class="pixelated" alt="A pixel-art heart, pixelated"><figcaption><code>pixelated</code></figcaption></figure>
+    <figure><img data-image="sprite" class="nearest-neighbor" alt="A pixel-art heart, nearest-neighbor"><figcaption><code>nearest-neighbor</code></figcaption></figure>
+    <figure><img data-image="sprite" class="box" alt="A pixel-art heart, box"><figcaption><code>box</code></figcaption></figure>
+    <figure><img data-image="sprite" class="bilinear" alt="A pixel-art heart, bilinear"><figcaption><code>bilinear</code></figcaption></figure>
+    <figure><img data-image="sprite" class="bicubic" alt="A pixel-art heart, bicubic"><figcaption><code>bicubic</code></figcaption></figure>
+    <figure><img data-image="sprite" class="lanczos" alt="A pixel-art heart, lanczos"><figcaption><code>lanczos</code></figcaption></figure>
+  </div>
+</section>
+
+<section>
+  <h2>Shrinking fine detail</h2>
+  <p>A zone plate: rings that get finer toward the edge, 400 pixels across. Shrunk, <code>nearest-neighbor</code>
+    turns the fine rings into false patterns, called aliasing. The other filters widen as the image shrinks, so every
+    pixel counts and the edge fades to gray, as it should.</p>
+  <label>Size <input type="range" id="plate-size" min="60" max="400" value="140"> <output id="plate-output"></output></label>
+  <div class="row" id="plates">
+    <figure><img data-image="plate" alt="A zone plate, scaled by the browser"><figcaption><code>auto</code></figcaption></figure>
+    <figure><img data-image="plate" class="nearest-neighbor" alt="A zone plate, nearest-neighbor"><figcaption><code>nearest-neighbor</code></figcaption></figure>
+    <figure><img data-image="plate" class="bilinear" alt="A zone plate, bilinear"><figcaption><code>bilinear</code></figcaption></figure>
+    <figure><img data-image="plate" class="lanczos" alt="A zone plate, lanczos"><figcaption><code>lanczos</code></figcaption></figure>
+  </div>
+</section>
+
+<section>
+  <h2>Linear light</h2>
+  <p>The left half of this image is rows of black and white, one pixel each. The right half is the gray they make
+    together, <code>rgb(188, 188, 188)</code>. Shrunk to half in device pixels, blending in sRGB makes the rows
+    <code>rgb(128, 128, 128)</code>, darker than the right half. Blending in linear light keeps them the same.</p>
+  <div class="row" id="stripes">
+    <figure><img data-image="stripes" alt="Black and white rows next to gray, scaled by the browser"><figcaption><code>auto</code></figcaption></figure>
+    <figure><img data-image="stripes" class="box" alt="Black and white rows next to gray, box"><figcaption><code>box</code></figcaption></figure>
+    <figure><img data-image="stripes" class="linear" alt="Black and white rows next to gray, box in linear light"><figcaption><code>box in srgb-linear</code></figcaption></figure>
+    <figure><img data-image="stripes" class="lanczos-linear" alt="Black and white rows next to gray, lanczos in linear light"><figcaption><code>lanczos in srgb-linear</code></figcaption></figure>
+  </div>
+</section>
+
+<script>
+  'use strict';
+  const native = CSS.supports('image-rendering', 'box');
+  document.getElementById('status').textContent = native
+    ? 'This browser supports the filter keywords, so the polyfill does nothing.'
+    : 'This browser doesn\'t support the filter keywords, so the polyfill draws the images that use one. The browser '
+      + 'draws auto and pixelated.';
+
+  const draw = (width, height, paint) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext('2d');
+    const image = context.createImageData(width, height);
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) image.data.set(paint(x, y), (y * width + x) * 4);
+    }
+    context.putImageData(image, 0, 0);
+    return canvas.toDataURL();
+  };
+
+  const HEART = [
+    '................', '..kkkk....kkkk..', '.krrrrk..krrrrk.', 'krrwwrrkkrrrrrrk',
+    'krwwrrrrrrrrrrrk', 'krwrrrrrrrrrrrdk', 'krrrrrrrrrrrrrdk', '.krrrrrrrrrrrdk.',
+    '..krrrrrrrrrdk..', '...krrrrrrrdk...', '....krrrrrdk....', '.....krrrdk.....',
+    '......krdk......', '.......kk.......', '................', '................',
+  ];
+  const COLORS = { '.': [0, 0, 0, 0], k: [40, 20, 30, 255], r: [220, 40, 60, 255], d: [140, 20, 40, 255],
+    w: [255, 235, 240, 255] };
+  const images = {
+    sprite: draw(16, 16, (x, y) => COLORS[HEART[y][x]]),
+    plate: draw(400, 400, (x, y) => {
+      const r2 = (x - 199.5) ** 2 + (y - 199.5) ** 2; // Reaches two pixels per ring at the edge.
+      const v = Math.round(127.5 + 127.5 * Math.cos((Math.PI * r2) / 400));
+      return [v, v, v, 255];
+    }),
+    stripes: draw(320, 160, (x, y) => (x >= 160 ? [188, 188, 188, 255] : y % 2 ? [255, 255, 255, 255] : [0, 0, 0, 255])),
+  };
+  for (const img of document.querySelectorAll('img[data-image]')) img.src = images[img.dataset.image];
+
+  const slider = (input, output, selector, square) => {
+    const set = () => {
+      for (const img of document.querySelectorAll(selector)) {
+        img.style.width = `${input.value}px`;
+        img.style.height = square ? `${input.value}px` : '';
+      }
+      output.textContent = `${input.value}px`;
+    };
+    input.addEventListener('input', set);
+    set();
+  };
+  slider(document.getElementById('sprite-size'), document.getElementById('sprite-output'), '#sprites img', true);
+  slider(document.getElementById('plate-size'), document.getElementById('plate-output'), '#plates img', true);
+
+  // Half the image's width in device pixels, whatever the screen's pixel density.
+  for (const img of document.querySelectorAll('#stripes img')) img.style.width = `${160 / devicePixelRatio}px`;
+</script>
