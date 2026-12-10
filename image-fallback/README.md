@@ -31,8 +31,32 @@ img:broken::fallback { content: "Photo unavailable: " attr(alt); color: #c0392b;
 | Folder | Contents |
 | --- | --- |
 | [spec/](spec/) | The specification. [index.bs](spec/index.bs) is the Bikeshed source, and [index.html](spec/index.html) is the rendered spec. |
-| [polyfill/](polyfill/) | [fallback.js](polyfill/fallback.js) and a [demo](polyfill/demo.html), and a self-checking [test page](polyfill/test.html). It rewrites `:broken` and `::fallback` to `[data-broken]` and `::before`, so it works where the browser draws `::before` on a failed image (Chromium and Firefox). It hides the browser's own icon and alt text by clipping them below the author's content, which needs the image to have a height. |
-| [tests/](tests/) | Conformance tests in [web-platform-tests](https://web-platform-tests.org/) format. |
+| [polyfill/](polyfill/) | [fallback.js](polyfill/fallback.js) and a [demo](polyfill/demo.html), and a self-checking [test page](polyfill/test.html). |
+| [tests/](tests/) | Conformance tests in [web-platform-tests](https://web-platform-tests.org/) format, with a page that says what each one checks and how to run it. |
+
+## Polyfill
+
+The polyfill marks a failed `<img>` with a `data-broken` attribute, then rewrites `:broken` to `[data-broken]` and
+`::fallback` to `::before` in the page's `<style>` elements and same-origin `<link>` style sheets, and adds the result
+as a new `<style>`. Browsers draw `::before` on a failed image that has alt text, though no spec says they must, so it
+works in Chromium and Firefox.
+
+```html
+<script src="fallback.js"></script>
+<style>
+  img:broken::fallback { content: "Photo unavailable: " attr(alt); }
+</style>
+```
+
+Where it differs from the spec:
+
+1. **Safari.** It doesn't draw `::before` on a failed image, so the polyfill does nothing there.
+2. **The browser's icon and alt text still draw.** The polyfill clips them below the author's content, which needs the
+   image to have a height.
+3. **Style sheets.** Constructed style sheets and `@import` aren't read.
+
+To try the demo, serve this folder over HTTP (for example `python -m http.server`) and open `polyfill/demo.html`. To
+run the tests, open `polyfill/test.html` the same way.
 
 To rebuild the spec after editing `index.bs`, run this from this folder:
 
