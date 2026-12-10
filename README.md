@@ -1,17 +1,18 @@
 # CSS Additions
 
-Proposals for new CSS features. Each proposal has its own folder, with its spec in `spec/` and any supporting
-material, such as a polyfill, alongside it.
+Proposals for new CSS features. Each proposal has its own folder, with its spec in `spec/`, a polyfill with a demo
+and self-checking tests in `polyfill/`, and conformance tests in `tests/`. The polyfill's page says how to use it, and
+the tests' page says what each test checks and how to run it.
 
-| Proposal | What it adds |
-| --- | --- |
-| [Date and time media queries](date-media-queries/) | Media features and functions that test the current date and time: `(date >= "2026-09-09")`, `(time >= "18:00")`, `(weekday: saturday)`, `holiday(us, thanksgiving)`, `calendar(hebrew, (month: M07))`, `(moon-phase: full-moon)`, and `(season: winter)`. |
-| [System media queries](system-media-queries/) | Nine proposals for media features about the user's system, each with a detailed privacy analysis, built on a shared privacy protections spec: `(prefers-reduced-power: reduce)`, `(network: offline)`, `(connection: metered)`, `(window-focus: inactive)`, `(screen-capture: active)`, `(keyboard: physical)`, `(virtual-keyboard: visible)`, accessibility settings such as `(prefers-button-shapes: show)`, regional preferences such as `(hour-cycle: h23)`, `(platform: macos)`, and `(form-factor: tv)`. |
-| [External queries](external-queries/) | Style rules that ask a web API or a JavaScript module a yes-or-no question and style the page by the answer: `@api --moon-phase url("https://moon.example/phase");`, `@script --moon-calc url("/queries/moon.js");`, `@param(--moon-phase, "full") { … }`, `@error(--moon-phase, 404) { … }`, and `if(param(--store-open): …)`. Includes a polyfill. |
-| [Copying truncated text](truncated-text-copy/) | Makes the `text-overflow: ellipsis` marker selectable and adds a context-menu command, "copy with hidden text", that copies the selection plus the text the ellipsis hides. Ordinary copy is unchanged. Includes a polyfill. |
-| [`::tooltip` pseudo-element](tooltip-pseudo/) | Styles the tooltip a browser shows for `title`, following the CSS Working Group's 2023 resolution: `::tooltip { background: #1d1d1f; border-radius: .4em; transition: opacity .3s; @starting-style { opacity: 0; } }`. The browser keeps the trigger, text, and placement. Defines the property list from csswg-drafts #9447, `TooltipText` and `TooltipBackground` system colors, and the accessibility behavior a styled tooltip must keep. Includes a polyfill. |
-| [Tooltip templates](tooltip-template/) | A `tooltip-template` property for `::tooltip`: `::tooltip { tooltip-template: #bubble; }` copies a `<template>` into the tooltip and puts the tooltip's text in its `<slot>`, so a tooltip can have an arrow, an icon, or a header. The template carries its own styles, and is inert and presentation-only. Includes a polyfill. |
-| [Anchoring to the pointer](pointer-anchor/) | A `pointer` value for `position-anchor` that anchors a box to where the pointer was when the box was displayed, and keeps it there: `#menu { position-anchor: pointer; position-area: bottom span-right; }`. The point is recorded once, so nothing is laid out again as the pointer moves. A box opened from the keyboard or by assistive technology uses its implicit anchor element. Includes a polyfill. |
+| Proposal | What it adds | Read and try |
+| --- | --- | --- |
+| [Date and time media queries](date-media-queries/) | Media features and functions that test the current date and time: `(date >= "2026-09-09")`, `(time >= "18:00")`, `(weekday: saturday)`, `holiday(us, thanksgiving)`, `calendar(hebrew, (month: M07))`, `(moon-phase: full-moon)`, and `(season: winter)`. | [Spec](date-media-queries/spec/) · [Polyfill](date-media-queries/polyfill/) · [Demo](date-media-queries/polyfill/demo.html) · [Tests](date-media-queries/tests/) |
+| [System media queries](system-media-queries/) | Nine proposals for media features about the user's system, each with a detailed privacy analysis, built on a shared privacy protections spec: `(prefers-reduced-power: reduce)`, `(network: offline)`, `(connection: metered)`, `(window-focus: inactive)`, `(screen-capture: active)`, `(keyboard: physical)`, `(virtual-keyboard: visible)`, accessibility settings such as `(prefers-button-shapes: show)`, regional preferences such as `(hour-cycle: h23)`, `(platform: macos)`, and `(form-factor: tv)`. | [A spec, polyfill, demo, and tests for each](system-media-queries/) |
+| [External queries](external-queries/) | Style rules that ask a web API or a JavaScript module a yes-or-no question and style the page by the answer: `@api --moon-phase url("https://moon.example/phase");`, `@script --moon-calc url("/queries/moon.js");`, `@param(--moon-phase, "full") { … }`, `@error(--moon-phase, 404) { … }`, and `if(param(--store-open): …)`. Includes a polyfill. | [Spec](external-queries/spec/) · [Polyfill](external-queries/polyfill/) · [Demo](external-queries/polyfill/demo.html) · [Tests](external-queries/tests/) |
+| [Copying truncated text](truncated-text-copy/) | Makes the `text-overflow: ellipsis` marker selectable and adds a context-menu command, "copy with hidden text", that copies the selection plus the text the ellipsis hides. Ordinary copy is unchanged. Includes a polyfill. | [Spec](truncated-text-copy/spec/) · [Polyfill](truncated-text-copy/polyfill/) · [Demo](truncated-text-copy/polyfill/demo.html) · [Tests](truncated-text-copy/tests/) |
+| [`::tooltip` pseudo-element](tooltip-pseudo/) | Styles the tooltip a browser shows for `title`, following the CSS Working Group's 2023 resolution: `::tooltip { background: #1d1d1f; border-radius: .4em; transition: opacity .3s; @starting-style { opacity: 0; } }`. The browser keeps the trigger, text, and placement. Defines the property list from csswg-drafts #9447, `TooltipText` and `TooltipBackground` system colors, and the accessibility behavior a styled tooltip must keep. Includes a polyfill. | [Spec](tooltip-pseudo/spec/) · [Polyfill](tooltip-pseudo/polyfill/) · [Demo](tooltip-pseudo/polyfill/demo.html) · [Tests](tooltip-pseudo/tests/) |
+| [Tooltip templates](tooltip-template/) | A `tooltip-template` property for `::tooltip`: `::tooltip { tooltip-template: #bubble; }` copies a `<template>` into the tooltip and puts the tooltip's text in its `<slot>`, so a tooltip can have an arrow, an icon, or a header. The template carries its own styles, and is inert and presentation-only. Includes a polyfill. | [Spec](tooltip-template/spec/) · [Polyfill](tooltip-template/polyfill/) · [Demo](tooltip-template/polyfill/demo.html) · [Tests](tooltip-template/tests/) |
+| [Anchoring to the pointer](pointer-anchor/) | A `pointer` value for `position-anchor` that anchors a box to where the pointer was when the box was displayed, and keeps it there: `#menu { position-anchor: pointer; position-area: bottom span-right; }`. The point is recorded once, so nothing is laid out again as the pointer moves. A box opened from the keyboard or by assistive technology uses its implicit anchor element. Includes a polyfill. | [Spec](pointer-anchor/spec/) · [Polyfill](pointer-anchor/#polyfill) · [Demo](pointer-anchor/polyfill/demo.html) · [Tests](pointer-anchor/tests/) |
 
 Specs are written in [Bikeshed](https://speced.github.io/bikeshed/). To build one:
 
@@ -47,6 +48,8 @@ cd wpt
 Or run them in a browser with `./wpt run <browser> css-additions/`.
 
 `truncated-text-copy/tests/index.html` is an older manual test page, and isn't in WPT format.
+
+Manual tests need no WPT server: open one from this site, or from a local copy, and follow what it says.
 
 ## License
 
