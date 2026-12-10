@@ -29,7 +29,8 @@ Load the script in `<head>`, before the style sheets, so it can hold the first p
 ```
 
 Browsers drop the new rules, so the polyfill reads the text of each `<style>` element and each same-origin or CORS
-`<link>` style sheet and rewrites it. `@api` and `@script` rules are removed and kept in script. The prelude of each
+`<link>` style sheet, turns its style sheet off, and adds a rewritten copy in a `<style>` element just after it. The
+author's element and its text are left as they are. `@api` and `@script` rules are removed and kept in script. The prelude of each
 `@param` and `@error` rule becomes an `@media` rule that the polyfill turns on (`all`) and off (`not all`) as answers
 arrive. Each `param()` in `if()` becomes `style(--xq-N: true)`, with `--xq-N` set on `:root` while the answer is true.
 

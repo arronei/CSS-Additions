@@ -1,0 +1,184 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>::tooltip: computed style, inheritance, and the tooltip properties</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#cascade">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#computed">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#properties">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#ua-sheet">
+<meta name="assert" content="getComputedStyle(element, '::tooltip') returns the tooltip's style when none is displayed. It inherits from the originating element. Author declarations apply only for the tooltip properties, the extended set applies entirely or not at all, and the user agent's fixed values can't be changed.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  #parent { font-family: serif; letter-spacing: 3px; color: rgb(1, 2, 3); --accent: rgb(4, 5, 6); }
+</style>
+<style id="rules"></style>
+<body>
+<div id="parent"><span id="subject" title="A tooltip">subject</span></div>
+<p id="untitled">no title</p>
+<div id="host"></div>
+<script>
+  const subject = document.getElementById('subject');
+  const rules = document.getElementById('rules');
+  const tooltip = (element = subject) => getComputedStyle(element, '::tooltip');
+
+  // The computed value of a property on #subject::tooltip, with a declaration and without it.
+  function with_declaration(property, value) {
+    const before = tooltip().getPropertyValue(property);
+    rules.textContent = `#subject::tooltip { ${property}: ${value}; }`;
+    const after = tooltip().getPropertyValue(property);
+    rules.textContent = '';
+    return { before, after };
+  }
+
+  test(() => {
+    for (const element of [subject, document.getElementById('untitled')]) {
+      const style = tooltip(element);
+      assert_equals(style.display, 'block', 'display');
+      assert_equals(style.whiteSpace, 'pre-line', 'white-space');
+      assert_equals(style.textAlign, 'start', 'text-align');
+      assert_equals(style.textIndent, '0px', 'text-indent');
+      assert_equals(style.visibility, 'visible', 'visibility');
+    }
+  }, 'the user agent style, with or without a title');
+
+  test(() => {
+    const style = tooltip();
+    assert_equals(style.fontFamily, 'serif', 'font-family');
+    assert_equals(style.letterSpacing, '3px', 'letter-spacing');
+    assert_equals(style.getPropertyValue('--accent').trim(), 'rgb(4, 5, 6)', 'a custom property');
+  }, '::tooltip inherits from its originating element');
+
+  // [property, value, computed value]
+  const CORE = [
+    ['font-size', '21px', '21px'],
+    ['font-weight', '700', '700'],
+    ['font-style', 'italic', 'italic'],
+    ['font-family', 'monospace', 'monospace'],
+    ['line-height', '31px', '31px'],
+    ['text-transform', 'uppercase', 'uppercase'],
+    ['letter-spacing', '2px', '2px'],
+    ['word-spacing', '4px', '4px'],
+    ['direction', 'rtl', 'rtl'],
+    ['unicode-bidi', 'isolate', 'isolate'],
+    ['writing-mode', 'vertical-rl', 'vertical-rl'],
+    ['text-orientation', 'upright', 'upright'],
+    ['text-combine-upright', 'all', 'all'],
+    ['background-color', 'rgb(10, 20, 30)', 'rgb(10, 20, 30)'],
+    ['background-image', 'linear-gradient(rgb(255, 0, 0), rgb(0, 0, 255))',
+      'linear-gradient(rgb(255, 0, 0), rgb(0, 0, 255))'],
+    ['color', 'rgb(40, 50, 60)', 'rgb(40, 50, 60)'],
+    ['box-shadow', 'rgb(0, 0, 0) 1px 2px 3px 0px', 'rgb(0, 0, 0) 1px 2px 3px 0px'],
+    ['text-shadow', 'rgb(0, 0, 0) 1px 2px 3px', 'rgb(0, 0, 0) 1px 2px 3px'],
+    ['border-top-left-radius', '5px', '5px'],
+    ['border-top-style', 'dashed', 'dashed'],
+    ['border-top-color', 'rgb(7, 8, 9)', 'rgb(7, 8, 9)'],
+    ['padding-top', '7px', '7px'],
+    ['padding-inline-start', '9px', '9px'],
+    ['opacity', '0.5', '0.5'],
+    ['transition-property', 'opacity', 'opacity'],
+    ['transition-duration', '0.3s', '0.3s'],
+    ['transition-delay', '0.1s', '0.1s'],
+    ['transform', 'translateX(10px)', 'matrix(1, 0, 0, 1, 10, 0)'],
+    ['transform-origin', '0px 0px', '0px 0px'],
+    ['translate', '10px', '10px'],
+    ['rotate', '45deg', '45deg'],
+    ['scale', '2', '2'],
+    ['--tooltip-theme', 'dark', 'dark'],
+  ];
+  for (const [property, value, computed] of CORE) {
+    test(() => assert_equals(with_declaration(property, value).after, computed), `${property} applies to ::tooltip`);
+  }
+
+  // [property, value]. None of these is a tooltip property, so the declaration changes nothing.
+  const IGNORED = [
+    ['content', '"Free gift"'],
+    ['position', 'absolute'],
+    ['top', '5px'],
+    ['inset-inline-start', '5px'],
+    ['margin-top', '10px'],
+    ['display', 'inline'],
+    ['visibility', 'hidden'],
+    ['overflow-x', 'scroll'],
+    ['float', 'left'],
+    ['width', '100px'],
+    ['max-height', '10px'],
+    ['min-inline-size', '300px'],
+    ['pointer-events', 'none'],
+    ['user-select', 'none'],
+    ['forced-color-adjust', 'none'],
+    ['cursor', 'pointer'],
+    ['position-anchor', '--elsewhere'],
+    ['position-area', 'top'],
+    ['white-space', 'nowrap'],
+    ['text-align', 'center'],
+    ['text-indent', '5px'],
+    ['z-index', '5'],
+  ];
+  for (const [property, value] of IGNORED) {
+    test(() => {
+      const { before, after } = with_declaration(property, value);
+      assert_equals(after, before);
+    }, `${property} is ignored on ::tooltip`);
+  }
+
+  test(() => {
+    rules.textContent = '#subject::tooltip { display: inline !important; margin-top: 10px !important; }';
+    const style = tooltip();
+    const [display, margin] = [style.display, style.marginTop];
+    rules.textContent = '';
+    assert_equals(display, 'block', 'display');
+    assert_equals(margin, '0px', 'margin-top');
+  }, '!important doesn\'t make a property apply');
+
+  test(() => {
+    rules.textContent = '#subject::tooltip { all: unset; }';
+    const style = tooltip();
+    const values = [style.display, style.whiteSpace, style.color, style.paddingTop];
+    rules.textContent = '';
+    assert_array_equals(values, ['block', 'pre-line', 'rgb(1, 2, 3)', '0px']);
+  }, 'a shorthand sets only the longhands that are tooltip properties');
+
+  test(() => {
+    rules.textContent = '#subject::tooltip { inset: 9px; padding: 9px; margin: 9px; }';
+    const style = tooltip();
+    const values = [style.top, style.paddingTop, style.marginTop];
+    rules.textContent = '';
+    assert_array_equals(values, ['auto', '9px', '0px']);
+  }, 'shorthands of tooltip properties apply, and others don\'t');
+
+  test(() => {
+    const EXTENDED = [
+      ['clip-path', 'circle(10px)'],
+      ['filter', 'blur(2px)'],
+      ['backdrop-filter', 'blur(2px)'],
+      ['mix-blend-mode', 'multiply'],
+      ['border-image-source', 'linear-gradient(red, blue)'],
+      ['outline-style', 'dashed'],
+      ['text-decoration-line', 'underline'],
+      ['fill', 'rgb(1, 2, 3)'],
+      ['stroke', 'rgb(1, 2, 3)'],
+      ['animation-name', 'pulse'],
+      ['color-scheme', 'dark'],
+    ];
+    const applied = EXTENDED.filter(([property, value]) => {
+      const { before, after } = with_declaration(property, value);
+      return before !== after;
+    }).map(([property]) => property);
+    assert_in_array(applied.length, [0, EXTENDED.length], `applied: ${applied.join(', ')}`);
+  }, 'the extended set applies entirely or not at all');
+
+  test(() => {
+    const root = document.getElementById('host').attachShadow({ mode: 'open' });
+    root.innerHTML = '<style>button::tooltip { background-color: rgb(1, 1, 1); }</style>' +
+      '<button part="button" title="Inner">inner</button><span title="Other">other</span>';
+    const style = document.createElement('style');
+    style.textContent = '#host::part(button)::tooltip { color: rgb(2, 2, 2); } span::tooltip { color: rgb(3, 3, 3); }';
+    document.head.append(style);
+    const button = root.querySelector('button');
+    const span = root.querySelector('span');
+    assert_equals(tooltip(button).backgroundColor, 'rgb(1, 1, 1)', 'a rule in the shadow tree');
+    assert_equals(tooltip(button).color, 'rgb(2, 2, 2)', 'a rule in the document through ::part()');
+    assert_not_equals(tooltip(span).color, 'rgb(3, 3, 3)', 'a document rule doesn\'t reach into the shadow tree');
+    style.remove();
+  }, 'shadow trees and ::part()');
+</script>

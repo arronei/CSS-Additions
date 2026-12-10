@@ -52,6 +52,7 @@ avoid fingerprinting. None of the features may be derived from whether assistive
 | --- | --- |
 | [spec/](spec/) | The specification. [index.bs](spec/index.bs) is the Bikeshed source, and [index.html](spec/index.html) is the rendered spec. |
 | [polyfill/](polyfill/) | A JavaScript implementation, a demo, tests, and notes on where it differs from the spec. |
+| [tests/](tests/) | Conformance tests in [web-platform-tests](https://web-platform-tests.org/) format, with a page that says what each one checks and how to run it. |
 
 Browsers don't expose these settings to script, so the polyfill can't read them. It lets a page pretend them, to try
 its styles, and implements protected evaluation, sharing, and delayed change delivery.

@@ -1,0 +1,101 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>External queries: @api requests</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#api-request">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#tests">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#loading">
+<meta name="assert" content="Each question is one GET request with its values in one percent-encoded param, an Accept header of application/external-query+json, the document's cookies when same-origin, and the style sheet as referrer. A question is asked once per document, and only when a style sheet needs it.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<body>
+<p id="probe"></p>
+<script>
+  promise_test(async (t) => {
+    const url = answer_url();
+    add_style(t, `
+      @api --values url("${url}");
+      @param(--values, "full") {}
+      @param(--values, "between", 10, 20) {}
+      @param(--values, "a,b", "c") {}
+      @param(--values, 1.50) {}
+      @param(--values, 1e3, -0.5) {}
+      @param(--values, "\\e9  \\fc") {}
+      @param(--values) {}
+    `);
+    await Promise.all([['full'], ['between', 10, 20], ['a,b', 'c'], [1.5], [1000, -0.5], ['é ü'], []]
+      .map((values) => settled('--values', ...values)));
+    const params = (await requests_for(url)).map((request) => request.param);
+    assert_array_equals(params.sort(), ['%C3%A9%20%C3%BC', '1.5', '1000,-0.5', 'a%2Cb,c', 'between,10,20', 'full', null]
+      .sort());
+  }, 'values are sent in one param, comma-separated, percent-encoded, with numbers as CSS serializes them');
+
+  promise_test(async (t) => {
+    const url = answer_url();
+    add_style(t, `@api --headers url("${url}"); @param(--headers) {}`);
+    await settled('--headers');
+    const [request] = await requests_for(url);
+    assert_equals(request.accept, 'application/external-query+json', 'Accept');
+    assert_equals(request.referer, location.href, 'Referer, for a <style> element');
+  }, 'the request has an Accept header, and the document as referrer for a <style> element');
+
+  promise_test(async (t) => {
+    document.cookie = 'external-query-test=1; path=/; Secure; SameSite=Strict';
+    t.add_cleanup(() => { document.cookie = 'external-query-test=; path=/; Secure; SameSite=Strict; max-age=0'; });
+    const url = answer_url();
+    add_style(t, `@api --cookie url("${url}"); @param(--cookie) {}`);
+    await settled('--cookie');
+    const [request] = await requests_for(url);
+    assert_true(request.cookie.includes('external-query-test=1'), request.cookie);
+  }, 'a same-origin request sends cookies');
+
+  promise_test(async (t) => {
+    const url = answer_url();
+    add_style(t, `@api --first url("${url}"); @api --second url("${url}");`);
+    add_style(t, `
+      @param(--first, "x") { #probe { --first: yes; } }
+      #probe { --if: if(param(--first, "x"): yes; else: no); }
+    `);
+    add_style(t, `@param(--second, "x") { #probe { --second: yes; } }  @param(--second, "y") {}`);
+    await Promise.all([settled('--first', 'x'), settled('--second', 'y')]);
+    await wait(t, 300);
+    const params = (await requests_for(url)).map((request) => request.param);
+    assert_array_equals(params.sort(), ['x', 'y']);
+    assert_equals(probe('--second'), 'yes');
+  }, 'the same question, through any name or style sheet, is asked once');
+
+  promise_test(async (t) => {
+    const url = answer_url();
+    const style = add_style(t, `@api --again url("${url}"); @param(--again) { #probe { --again: yes; } }`);
+    await settled('--again');
+    style.remove();
+    await frames();
+    add_style(t, style.textContent);
+    await wait(t, 300);
+    assert_equals((await requests_for(url)).length, 1, 'requests');
+    assert_equals(probe('--again'), 'yes', 'the answer is kept');
+  }, 'a question is asked once per document, even if its rules are removed and added again');
+
+  promise_test(async (t) => {
+    const url = answer_url();
+    add_style(t, `
+      @api --unused url("${url}");
+      @param(--undeclared-name) { #probe { --undeclared: yes; } }
+    `);
+    await wait(t, 500);
+    assert_array_equals(await requests_for(url), [], 'requests');
+    assert_equals(document.externalQueries.get('--unused').status, 'unasked');
+    assert_equals(probe('--undeclared'), '');
+  }, 'declaring a source asks nothing, and a question is asked only when a style sheet needs it');
+
+  promise_test(async (t) => {
+    const url = answer_url();
+    add_style(t, `@api --once url("${url}");`);
+    const query = document.externalQueries.get('--once', 'x');
+    assert_equals(query.status, 'unasked', 'before');
+    add_style(t, '@param(--once, "x") {}');
+    await settled('--once', 'x');
+    assert_equals(query.status, 'true', 'after');
+    assert_equals((await requests_for(url)).length, 1, 'requests');
+  }, 'a rule added later asks the question then');
+</script>

@@ -1,0 +1,61 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>screen-capture: a capture of the tab</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/screen-capture/spec/#capture-definition">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/screen-capture/spec/#timing">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/privacy-protections/spec/#two-styles">
+<meta name="assert" content="While getDisplayMedia() captures the tab, the capture shows the painted style, and script, layout, transitions, and events still see only the observable style.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<style>
+  #overlay {
+    position: fixed;
+    inset: 0;
+    width: 50%;
+    background-color: rgb(0, 0, 255);
+    transition: background-color 1s;
+  }
+  @media (screen-capture: active) {
+    #overlay { background-color: rgb(255, 0, 0); width: 10%; }
+  }
+</style>
+<body>
+<div id="overlay"></div>
+<script>
+  promise_test(async (t) => {
+    const overlay = document.getElementById('overlay');
+    const list = matchMedia('(screen-capture: active)');
+    const seen = [];
+    list.addEventListener('change', () => seen.push('change'));
+    overlay.addEventListener('transitionrun', () => seen.push('transitionrun'));
+    const width = overlay.offsetWidth;
+
+    const stream = await test_driver.bless('start a capture of this tab', () =>
+      navigator.mediaDevices.getDisplayMedia({
+        video: { displaySurface: 'browser' }, preferCurrentTab: true, selfBrowserSurface: 'include',
+      }));
+    t.add_cleanup(() => stream.getTracks().forEach((track) => track.stop()));
+
+    const video = document.createElement('video');
+    video.muted = true;
+    video.srcObject = stream;
+    await video.play();
+    await new Promise((resolve) => t.step_timeout(resolve, 1000));
+
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    context.drawImage(video, 0, 0);
+    // Sample a point that is in the overlay at both widths, near the left edge of the captured viewport.
+    const [r, g, b] = context.getImageData(Math.round(canvas.width * 0.05), Math.round(canvas.height / 2), 1, 1).data;
+
+    assert_false(list.matches, 'matchMedia() during the capture');
+    assert_equals(getComputedStyle(overlay).backgroundColor, 'rgb(0, 0, 255)', 'getComputedStyle() during the capture');
+    assert_equals(overlay.offsetWidth, width, 'layout during the capture: width isn\'t a paint-only property');
+    assert_array_equals(seen, [], 'events during the capture');
+    assert_true(r > 200 && g < 60 && b < 60, `the capture shows the painted style, rgb(${r}, ${g}, ${b})`);
+  }, 'a capture paints the paint-only properties of rules under screen-capture: active, and nothing else changes');
+</script>

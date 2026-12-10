@@ -1,0 +1,136 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>tooltip-template: rendering, encapsulation, and inertness (manual)</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-template/spec/#resolving">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-template/spec/#tree">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-template/spec/#inert">
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; }
+  section { border: 1px solid #8886; border-radius: 6px; margin: 1rem 0; padding: .5rem 1rem; }
+  h2 { font-size: 1.05rem; margin: .25rem 0; }
+  .target { display: inline-block; padding: .25rem .75rem; border: 1px dashed; cursor: default; }
+  #log { font: 13px ui-monospace, monospace; white-space: pre-wrap; background: #8881; padding: .5rem; }
+
+  /* The page's own rules must not reach into a template. */
+  .icon { color: red !important; }
+  slot { display: none !important; }
+
+  #basic::tooltip { tooltip-template: #labelled; background: none; padding: 0; box-shadow: none; }
+  #missing::tooltip { tooltip-template: #no-such-template; background: rgb(20 100 20); color: white; }
+  #not-template::tooltip { tooltip-template: #a-div; }
+  #themed { --tip-accent: rgb(200 120 0); font-family: serif; }
+  #themed::tooltip { tooltip-template: #themed-template; }
+  #no-slot::tooltip { tooltip-template: #no-slot-template; }
+  #inert::tooltip { tooltip-template: #inert-template; }
+  #arrow::tooltip { tooltip-template: #arrow-template; background: rgb(30 30 30); color: white; }
+  #host-rule::tooltip { tooltip-template: #host-template; background-color: rgb(0 0 160); }
+</style>
+
+<template id="labelled">
+  <style>
+    .tip { display: flex; gap: .5em; align-items: baseline; padding: .4em .8em; background: rgb(255 250 200); border: 2px solid gold; }
+    .icon { color: goldenrod; }
+    slot { display: block; font-weight: 600; }
+  </style>
+  <div class="tip"><span class="icon">★</span><slot></slot></div>
+</template>
+<div id="a-div">not a template</div>
+<template id="themed-template">
+  <style>.bar { border-inline-start: .4em solid var(--tip-accent); padding-inline-start: .5em; }</style>
+  <div class="bar"><slot></slot></div>
+</template>
+<template id="no-slot-template"><b>Only this text</b><slot name="named">named fallback</slot></template>
+<template id="inert-template">
+  <div><slot></slot></div>
+  <a href="https://example.com/">a link</a>
+  <button onclick="parent.log('FAIL: button')">a button</button>
+  <input value="an input">
+  <iframe srcdoc="<p>a frame</p>"></iframe>
+  <video controls></video>
+  <script>window.log?.('FAIL: script ran');</script>
+  <img alt="" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Ccircle cx='8' cy='8' r='8' fill='green'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="never-fetched.css">
+  <style>@import url("never-imported.css");</style>
+</template>
+<template id="arrow-template">
+  <style>
+    .wrap { position: relative; }
+    .wrap::after { content: ""; position: absolute; top: -10px; left: 12px; border: 6px solid transparent; border-bottom-color: rgb(30 30 30); }
+  </style>
+  <div class="wrap"><slot></slot></div>
+</template>
+<template id="host-template">
+  <style>:host { background-color: rgb(160 0 0); border-radius: 12px; color: white; }</style>
+  <slot></slot>
+</template>
+
+<h1>tooltip-template</h1>
+<p>Each section says what to do and what you should see. The test passes if every section does what it says, and nothing
+  is logged at the bottom.</p>
+
+<section>
+  <h2>1. A template</h2>
+  <span id="basic" class="target" title="Saved">Hover me</span>
+  <p>The tooltip is a pale yellow box with a gold border, a goldenrod star, and "Saved" in bold, all on one line. The page's
+    rules that make <code>.icon</code> red and hide <code>slot</code> don't apply.</p>
+</section>
+
+<section>
+  <h2>2. A missing template, or an element that isn't one</h2>
+  <span id="missing" class="target" title="Ordinary tooltip">Missing</span>
+  <span id="not-template" class="target" title="Also ordinary">Not a template</span>
+  <p>Both show an ordinary tooltip with their text. The first is green, from the page's other rule.</p>
+</section>
+
+<section>
+  <h2>3. Inheritance</h2>
+  <span id="themed" class="target" title="Themed">Themed</span>
+  <p>The tooltip text is serif, with an orange bar at its start, from the element's custom property.</p>
+</section>
+
+<section>
+  <h2>4. No slot</h2>
+  <span id="no-slot" class="target" title="The title">No slot</span>
+  <p>The tooltip shows "Only this text" and "named fallback", and not "The title". A screen reader still reads "The
+    title" as the description of the box.</p>
+</section>
+
+<section>
+  <h2>5. Inert content</h2>
+  <span id="inert" class="target" title="Inert">Inert</span>
+  <p>The tooltip shows "Inert", the text "a link" not styled or working as a link, and a green circle. It shows no button,
+    input, frame, or video. Move the pointer onto it and click: nothing happens, and the tooltip closes. The developer tools'
+    network panel shows no request for <code>never-fetched.css</code> or <code>never-imported.css</code>.</p>
+</section>
+
+<section>
+  <h2>6. Parts outside the box</h2>
+  <span id="arrow" class="target" title="With an arrow">Arrow</span>
+  <p>The tooltip has an arrow above it, pointing up. Moving the pointer onto the arrow keeps the tooltip open.</p>
+</section>
+
+<section>
+  <h2>7. :host and the page</h2>
+  <span id="host-rule" class="target" title="Host">Host</span>
+  <p>The tooltip is blue, not red: the page's rule for <code>::tooltip</code> beats the template's <code>:host</code> rule.
+    Its corners are rounded and its text white, from <code>:host</code>.</p>
+</section>
+
+<section>
+  <h2>8. Changing the template</h2>
+  <button id="change">Change the template in section 1</button>
+  <p>While the tooltip in section 1 is shown, use the keyboard to press this button (Tab, then Enter). The tooltip doesn't
+    change. Show it again: its star is now a heart.</p>
+</section>
+
+<pre id="log"></pre>
+<script>
+  'use strict';
+  window.log = (text) => { document.getElementById('log').textContent += `${new Date().toISOString()} ${text}\n`; };
+  document.getElementById('change').onclick = () => {
+    document.getElementById('labelled').content.querySelector('.icon').textContent = '♥';
+  };
+  document.addEventListener('click', (event) => {
+    if (!event.target.closest('.target, button')) log(`click reached the page at ${event.clientX}, ${event.clientY}`);
+  });
+</script>

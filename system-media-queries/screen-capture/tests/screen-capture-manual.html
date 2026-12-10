@@ -1,0 +1,65 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>screen-capture: captures (manual)</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/screen-capture/spec/#capture-definition">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/screen-capture/spec/#same-picture">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/screen-capture/spec/#user-control">
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 48rem; margin: 2rem auto; padding: 0 1rem; }
+  #log { font: 13px ui-monospace, monospace; white-space: pre-wrap; background: #8881; padding: .5rem; }
+  #secret { position: relative; display: inline-block; padding: .5rem 1rem; border: 2px solid; }
+  #secret::after { content: ""; position: absolute; inset: 0; pointer-events: none; background-color: transparent; }
+  @media (screen-capture: active) {
+    #secret::after { background-color: gray; }
+    #secret { display: none; }
+  }
+</style>
+<h1>screen-capture: captures</h1>
+<p>Account balance: <span id="secret">$12,345.67</span></p>
+<p>Not captured: the balance is readable. Captured: it is covered by a gray box, in the capture and on your own
+  screen, and it is still in the same place (<code>display: none</code> has no effect).</p>
+<ol>
+  <li>Share this tab into a video call in the same browser, or with
+    <button id="share">getDisplayMedia()</button>.</li>
+  <li>Share the whole screen or this window instead of the tab.</li>
+  <li>On a phone or tablet, start the operating system's screen recording, then mirror the screen to another
+    display.</li>
+  <li>Take a single screenshot, and turn on the operating system's screen magnifier and screen reader.</li>
+  <li>While a capture is running, turn the feature off for that capture from the browser's sharing indicator.</li>
+  <li>Hide this tab in the background during a capture, then show it again.</li>
+</ol>
+<p>The test passes if:</p>
+<ul>
+  <li>In steps 1 to 3, the balance is gray in the capture and on your own screen, from the first captured frame to the
+    last, and readable again when the capture ends.</li>
+  <li>The browser's sharing indicator says that content on this page is hidden while you share (recommended, not
+    required).</li>
+  <li>In step 4, the balance stays readable.</li>
+  <li>In step 5, the balance becomes readable at once.</li>
+  <li>The log shows no change events and no layout changes at any point. The page can't tell that it was captured.</li>
+</ul>
+<pre id="log"></pre>
+<script>
+  'use strict';
+  const log = (text) => { document.getElementById('log').textContent += `${new Date().toISOString()} ${text}\n`; };
+  const list = matchMedia('(screen-capture: active)');
+  list.addEventListener('change', () => log(`FAIL: change event, matches ${list.matches}`));
+  const secret = document.getElementById('secret');
+  let first = true;
+  new ResizeObserver(() => {
+    if (!first) log(`FAIL: resize to ${secret.offsetWidth}x${secret.offsetHeight}`);
+    first = false;
+  }).observe(secret);
+  document.getElementById('share').onclick = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, preferCurrentTab: true });
+      log('capture started');
+      stream.getVideoTracks()[0].addEventListener('ended', () => log('capture ended'));
+    } catch (e) {
+      log(`capture failed: ${e.message}`);
+    }
+  };
+  setInterval(() => {
+    if (list.matches || getComputedStyle(secret).display === 'none') log('FAIL: script sees the capture');
+  }, 500);
+</script>

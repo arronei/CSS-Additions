@@ -18,27 +18,23 @@ questionnaire, built on a shared set of protections.
 
 ---
 
-| Proposal | What it adds | Main protections |
-| --- | --- | --- |
-| [Privacy protections](privacy-protections/) | The shared threat model and mechanisms: protected evaluation, delayed change delivery, frame-scoped exposure, and reduced-exposure contexts | — |
-| [Reduced power preference](power-saver/) | `(prefers-reduced-power: reduce)` | Delayed change delivery; no battery level |
-| [Network](network/) | `(network: offline)`, `(connection: metered)` | Matches `navigator.onLine`; `connection` is delayed and fixed when the IP address is hidden |
-| [Window focus](window-focus/) | `(window-focus: inactive)` | Matches `focus`/`blur` timing; frame-scoped; fixed without script |
-| [Screen capture](screen-capture/) | `(screen-capture: active)` | Always protected: the page can hide content but can't detect the capture |
-| [Keyboard](keyboard/) | `(keyboard: physical)`, `(virtual-keyboard: visible)` | Assistive technology excluded; rare values opt-in; frame-scoped; delayed |
-| [Accessibility preferences](accessibility-preferences/) | `prefers-bold-text`, `prefers-button-shapes`, `prefers-differentiate-without-color`, `prefers-on-off-labels`, `prefers-reduced-caret-blink` | Protected unless the user shares; still adapts in private browsing |
-| [Regional preferences](regional-preferences/) | `hour-cycle`, `measurement-system`, `temperature-unit`, `first-day-of-week` | Matches `Intl`; only `Accept-Language` without script; fixed per document |
-| [Platform](platform/) | `(platform: macos)` | Must match the `User-Agent` header, so it adds nothing; closed keyword list; fixed per document |
-| [Form factor](form-factor/) | `(form-factor: tv)` | Frame-scoped by the client hint's own policy; falls back to the mobile bit; closed list; fixed per document |
+| Proposal | What it adds | Main protections | Read and try |
+| --- | --- | --- | --- |
+| [Privacy protections](privacy-protections/) | The shared threat model and mechanisms: protected evaluation, delayed change delivery, frame-scoped exposure, and reduced-exposure contexts | — | [Spec](privacy-protections/spec/) · [Polyfill](privacy-protections/polyfill/) · [Tests](privacy-protections/tests/) |
+| [Reduced power preference](power-saver/) | `(prefers-reduced-power: reduce)` | Delayed change delivery; no battery level | [Spec](power-saver/spec/) · [Polyfill](power-saver/polyfill/) · [Demo](power-saver/polyfill/demo.html) · [Tests](power-saver/tests/) |
+| [Network](network/) | `(network: offline)`, `(connection: metered)` | Matches `navigator.onLine`; `connection` is delayed and fixed when the IP address is hidden | [Spec](network/spec/) · [Polyfill](network/polyfill/) · [Demo](network/polyfill/demo.html) · [Tests](network/tests/) |
+| [Window focus](window-focus/) | `(window-focus: inactive)` | Matches `focus`/`blur` timing; frame-scoped; fixed without script | [Spec](window-focus/spec/) · [Polyfill](window-focus/polyfill/) · [Demo](window-focus/polyfill/demo.html) · [Tests](window-focus/tests/) |
+| [Screen capture](screen-capture/) | `(screen-capture: active)` | Always protected: the page can hide content but can't detect the capture | [Spec](screen-capture/spec/) · [Polyfill](screen-capture/polyfill/) · [Demo](screen-capture/polyfill/demo.html) · [Tests](screen-capture/tests/) |
+| [Keyboard](keyboard/) | `(keyboard: physical)`, `(virtual-keyboard: visible)` | Assistive technology excluded; rare values opt-in; frame-scoped; delayed | [Spec](keyboard/spec/) · [Polyfill](keyboard/polyfill/) · [Demo](keyboard/polyfill/demo.html) · [Tests](keyboard/tests/) |
+| [Accessibility preferences](accessibility-preferences/) | `prefers-bold-text`, `prefers-button-shapes`, `prefers-differentiate-without-color`, `prefers-on-off-labels`, `prefers-reduced-caret-blink` | Protected unless the user shares; still adapts in private browsing | [Spec](accessibility-preferences/spec/) · [Polyfill](accessibility-preferences/polyfill/) · [Demo](accessibility-preferences/polyfill/demo.html) · [Tests](accessibility-preferences/tests/) |
+| [Regional preferences](regional-preferences/) | `hour-cycle`, `measurement-system`, `temperature-unit`, `first-day-of-week` | Matches `Intl`; only `Accept-Language` without script; fixed per document | [Spec](regional-preferences/spec/) · [Polyfill](regional-preferences/polyfill/) · [Demo](regional-preferences/polyfill/demo.html) · [Tests](regional-preferences/tests/) |
+| [Platform](platform/) | `(platform: macos)` | Must match the `User-Agent` header, so it adds nothing; closed keyword list; fixed per document | [Spec](platform/spec/) · [Polyfill](platform/polyfill/) · [Demo](platform/polyfill/demo.html) · [Tests](platform/tests/) |
+| [Form factor](form-factor/) | `(form-factor: tv)` | Frame-scoped by the client hint's own policy; falls back to the mobile bit; closed list; fixed per document | [Spec](form-factor/spec/) · [Polyfill](form-factor/polyfill/) · [Demo](form-factor/polyfill/demo.html) · [Tests](form-factor/tests/) |
 
 The specs link to the privacy protections spec for the mechanisms they use. Every spec has a polyfill in its own
-`polyfill/` folder: [privacy protections](privacy-protections/polyfill/), [power saver](power-saver/polyfill/),
-[network](network/polyfill/), [window focus](window-focus/polyfill/), [screen capture](screen-capture/polyfill/),
-[keyboard](keyboard/polyfill/), [accessibility preferences](accessibility-preferences/polyfill/),
-[regional preferences](regional-preferences/polyfill/), [platform](platform/polyfill/), and
-[form factor](form-factor/polyfill/). Where page script can't observe the state a feature describes, as for power
-saving, other apps' screen captures, and accessibility settings, the polyfill lets a page pretend it, and implements
-the privacy protections around it.
+`polyfill/` folder and conformance tests in its own `tests/` folder. Where page script can't observe the state a
+feature describes, as for power saving, other apps' screen captures, and accessibility settings, the polyfill lets a
+page pretend it, and implements the privacy protections around it.
 
 To build every spec, run this from this folder:
 

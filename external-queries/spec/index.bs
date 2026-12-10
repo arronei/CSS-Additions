@@ -632,8 +632,9 @@ A [=query module=] is loaded when one of its tests is first [=test/needed=]. To 
     [=test/state/error=] ''@error/unavailable''.
 1. If the module's default export is not a function, sets the state of every test of the module to
     [=test/state/error=] ''@error/invalid''.
-1. Otherwise, if the module has an export named <code>watch</code> that is a function, calls it once with a
-    <var>refresh</var> function and an <code>AbortSignal</code>, then asks every test of the module.
+1. Otherwise, if the module has an export named <code>watch</code> that is a function, calls it with a new
+    <var>refresh</var> function and a new <code>AbortSignal</code>. Then it asks every [=test/needed=] test of
+    the module that is [=test/state/pending=].
 
 The module is governed by the document's Content Security Policy as a module script is, through
 [=script-src=] [[CSP3]]:
@@ -647,7 +648,14 @@ The module is governed by the document's Content Security Policy as a module scr
 ''integrity()'' applies to the module the declaration names. The modules it imports are checked as imports
 always are, for example against the integrity metadata in an import map.
 
-The signal is aborted when no '@script' rule in the document declares the module any more.
+The signal is aborted when no '@script' rule in the document declares the module any more, and the module is
+then unloaded. Calling a <var>refresh</var> function whose signal has been aborted does nothing.
+
+If an '@script' rule declares an unloaded module again, the module is loaded again, with the steps above, when
+one of its tests is next [=test/needed=]. Because of the module map, it isn't fetched or run again, but
+<code>watch</code> is called again, with a new <var>refresh</var> function and a new signal. The module's tests
+keep their states, so a test that was answered isn't asked again until <var>refresh</var> is called; a test
+whose answer was ignored because it arrived while the module was unloaded is still pending, and is asked.
 
 <h3 id=script-test>Asking the module</h3>
 
@@ -817,10 +825,27 @@ interface ExternalQuery : EventTarget {
 <dl>
     <dt><dfn method for=ExternalQuerySet>get(name, ...values)</dfn>
     <dd>
-        Returns the {{ExternalQuery}} for the question that a <<param-test>> with this name and these values
+        Returns an {{ExternalQuery}} for the [=test=] that a <<param-test>> with this name and these values
         would ask, or null if no [=source declaration=] that counts declares the name. Strings are <<string>>
-        values and numbers are <<number>> values. The same question returns the same object for as long as the
-        name refers to the same source. Calling it doesn't ask the question.
+        values and numbers are <<number>> values. Calling it doesn't ask the question.
+
+        The document keeps one {{ExternalQuery}} for each name, list of values, and test: the method returns
+        the existing object for them, or creates one. So:
+
+        * Calls with the same name and values return the same object for as long as the name refers to a
+            source with the same kind and [=source URL=], and again if the name comes back to that source.
+        * Calls with different names return different objects, even when both names refer to the same source
+            and so to the same test. Each object reports that test's state.
+        * When the name comes to refer to another source, the method returns another object. The first object
+            goes on reporting the test it was created for.
+
+    <dt><dfn attribute for=ExternalQuery>name</dfn>
+    <dd>
+        The name the object was created for, as passed to {{ExternalQuerySet/get()}}.
+
+    <dt><dfn attribute for=ExternalQuery>values</dfn>
+    <dd>
+        The values the object was created for, as passed to {{ExternalQuerySet/get()}}: strings and numbers.
 
     <dt><dfn attribute for=ExternalQuerySet>ready</dfn>
     <dd>

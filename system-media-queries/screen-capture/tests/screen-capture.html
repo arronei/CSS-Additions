@@ -1,0 +1,53 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>screen-capture: syntax and protected evaluation</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/screen-capture/spec/#feature">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/privacy-protections/spec/#two-styles">
+<meta name="assert" content="Every document uses protected evaluation for screen-capture, whose observable value is none: script, layout, and fetches never see active.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="../../../support/media-queries.js"></script>
+<link id="link" rel="stylesheet" media="(screen-capture: active)" href="support/marker.css">
+<style id="import">@import url("support/marker.css?import") (screen-capture: active);</style>
+<style>
+  #target { width: 10px; color: rgb(0, 0, 0); }
+  @media (screen-capture: active) { #target { width: 20px; color: rgb(255, 0, 0); display: none; } }
+  @media (screen-capture: none) { #target { outline: 1px solid rgb(0, 0, 255); } }
+</style>
+<body>
+<div id="target">target</div>
+<picture>
+  <source media="(screen-capture: active)" srcset="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' id='active'/%3E">
+  <img id="image" alt="" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' id='none'/%3E">
+</picture>
+<script>
+  const loaded = new Promise((resolve) => addEventListener('load', resolve));
+  test_discrete_feature('screen-capture', ['none', 'active'], { falsy: 'none' });
+
+  test(() => {
+    assert_false(matchMedia('(screen-capture: active)').matches, 'active');
+    assert_true(matchMedia('(screen-capture: none)').matches, 'none');
+    assert_false(matchMedia('(screen-capture)').matches, 'boolean context');
+  }, 'matchMedia() sees the observable value, none');
+
+  test(() => {
+    const style = getComputedStyle(document.getElementById('target'));
+    assert_equals(style.width, '10px', 'width');
+    assert_equals(style.color, 'rgb(0, 0, 0)', 'color, a paint-only property');
+    assert_not_equals(style.display, 'none', 'display');
+    assert_equals(style.outlineColor, 'rgb(0, 0, 255)', 'a rule under none applies');
+  }, 'getComputedStyle() returns the observable style');
+
+  promise_test(async () => {
+    await loaded;
+    assert_true(document.getElementById('image').currentSrc.includes('none'));
+  }, 'a <source media> under screen-capture: active is never chosen');
+
+  promise_test(async () => {
+    await loaded;
+    const link = document.getElementById('link').sheet;
+    assert_equals(link?.cssRules.length, 1, 'link');
+    const imported = document.getElementById('import').sheet.cssRules[0].styleSheet;
+    assert_equals(imported?.cssRules.length, 1, '@import');
+  }, 'style sheets whose media query uses screen-capture are fetched whether or not it matches');
+</script>

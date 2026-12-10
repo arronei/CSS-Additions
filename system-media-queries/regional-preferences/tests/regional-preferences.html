@@ -1,0 +1,70 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Regional preference media features: syntax and agreement with Intl</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/regional-preferences/spec/#locale">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/regional-preferences/spec/#features">
+<meta name="assert" content="hour-cycle, measurement-system, temperature-unit, and first-day-of-week come from the regional locale, which is Intl's default locale where script runs and the Accept-Language locale where it doesn't.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="../../../support/media-queries.js"></script>
+<body>
+<script>
+  const DAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
+
+  test_discrete_feature('hour-cycle', ['h12', 'h23']);
+  test_discrete_feature('measurement-system', ['metric', 'uksystem', 'ussystem']);
+  test_discrete_feature('temperature-unit', ['celsius', 'fahrenheit']);
+  test_discrete_feature('first-day-of-week', DAYS);
+
+  // The expected values for a locale, from Intl and the CLDR data that the spec quotes. A Unicode extension keyword
+  // in the locale (hc, ms, mu, fw) overrides the region.
+  function expected(tag) {
+    const locale = new Intl.Locale(tag);
+    const keyword = (key) => new RegExp(`-u(?:-\\w{3,8})*-${key}-(\\w+)`).exec(locale.toString())?.[1];
+    const region = locale.maximize().region ?? '001';
+    const cycles = locale.getHourCycles?.() ?? locale.hourCycles ??
+      [new Intl.DateTimeFormat(tag, { hour: 'numeric' }).resolvedOptions().hourCycle];
+    const week = locale.getWeekInfo?.() ?? locale.weekInfo;
+    const mu = keyword('mu');
+    return {
+      'hour-cycle': ['h11', 'h12'].includes(cycles[0]) ? 'h12' : 'h23',
+      'measurement-system': keyword('ms') ??
+        ({ US: 'ussystem', LR: 'ussystem', GB: 'uksystem', MM: 'uksystem' }[region] ?? 'metric'),
+      'temperature-unit': mu ? (mu === 'fahrenhe' ? 'fahrenheit' : 'celsius') :
+        (['US', 'BS', 'BZ', 'KY', 'PW', 'PR'].includes(region) ? 'fahrenheit' : 'celsius'),
+      'first-day-of-week': week ? DAYS[week.firstDay - 1] : undefined,
+    };
+  }
+
+  function assert_regional_values(win, tag) {
+    for (const [name, value] of Object.entries(expected(tag))) {
+      if (value === undefined) continue; // TODO: arronei: no Intl.Locale week info in this browser to check against.
+      assert_true(win.matchMedia(`(${name}: ${value})`).matches, `(${name}: ${value}) for ${tag}`);
+    }
+  }
+
+  test(() => {
+    // Script that formats a time without a locale must agree with hour-cycle.
+    const cycle = new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resolvedOptions().hourCycle;
+    assert_true(matchMedia(`(hour-cycle: ${['h11', 'h12'].includes(cycle) ? 'h12' : 'h23'})`).matches, cycle);
+  }, 'hour-cycle agrees with Intl.DateTimeFormat without a locale');
+
+  test(() => {
+    // The default locale, as Intl resolves it. Extension keywords that DateTimeFormat doesn't use are dropped here.
+    assert_regional_values(window, new Intl.DateTimeFormat().resolvedOptions().locale);
+  }, 'the features follow Intl\'s default locale');
+
+  promise_test(async (t) => {
+    const frame = await add_frame(t, { sandbox: 'allow-same-origin' });
+    // navigator.languages reflects the Accept-Language header, whose first tag is the HTTP locale.
+    const tag = new Intl.Locale(navigator.languages[0] ?? 'und-001').baseName;
+    assert_regional_values(frame.contentWindow, tag);
+  }, 'in a document without script, the features follow the first Accept-Language tag');
+
+  test(() => {
+    assert_false(query_is_known('(first-day-of-week: 1)'), 'a number');
+    assert_false(query_is_known('(hour-cycle: h11)'), 'h11 is folded into h12');
+    assert_false(query_is_known('(hour-cycle: h24)'), 'h24 is folded into h23');
+    assert_false(query_is_known('(temperature-unit: kelvin)'), 'kelvin is folded into celsius');
+  }, 'values outside the closed lists are unknown');
+</script>

@@ -1,0 +1,78 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Protected evaluation (manual)</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/privacy-protections/spec/#protected">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/accessibility-preferences/spec/#which-evaluation">
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; }
+  #log { font: 13px ui-monospace, monospace; white-space: pre-wrap; background: #8881; padding: .5rem; }
+  .cell { display: inline-block; width: 12rem; padding: .5rem; margin: .25rem; border: 2px solid gray; vertical-align: top; }
+
+  /* Paint-only properties: painted from the actual value. */
+  .paint { color: gray; transition: color 2s; }
+  @media (prefers-bold-text: bold), (prefers-button-shapes: show), (prefers-differentiate-without-color: differentiate),
+         (prefers-on-off-labels: show), (prefers-reduced-caret-blink: reduce), (screen-capture: active) {
+    .paint {
+      color: rgb(0 128 0);
+      background-color: rgb(220 255 220);
+      border-color: rgb(0 128 0);
+      outline: 3px dashed rgb(0 128 0);
+      box-shadow: 0 0 0 6px rgb(0 128 0 / .3);
+      text-decoration: underline wavy;
+      background-image: repeating-linear-gradient(45deg, transparent 0 6px, rgb(0 128 0 / .15) 6px 12px);
+    }
+    /* Not paint-only: never applied in protected evaluation. */
+    .layout { width: 20rem; font-weight: 900; padding: 2rem; display: none; }
+    .fetch { background-image: url("support/never-fetched.png"); }
+  }
+</style>
+<h1>Protected evaluation</h1>
+<p>This page uses protected evaluation for the accessibility preference features unless you have chosen to share them
+  with websites, and always uses it for <code>screen-capture</code>.</p>
+<div class="cell paint">Paint-only properties: green when a preference is on, or while the tab is captured.</div>
+<div class="cell layout">Layout properties: this box never changes size or disappears.</div>
+<div class="cell fetch">Fetch: no request for never-fetched.png.</div>
+<ol>
+  <li>With sharing turned off, which is the recommended default, turn on Bold Text, Button Shapes, Differentiate Without
+    Color, On/Off Labels, or a non-blinking caret in the operating system.</li>
+  <li>Turn it off again.</li>
+  <li>Share this tab with <code>getDisplayMedia()</code> or a video call in the same browser, then stop.</li>
+  <li>Open this page in a private browsing window, and in a cross-origin frame, and repeat step 1.</li>
+</ol>
+<p>The test passes if, in each step:</p>
+<ul>
+  <li>The first box turns green at once, with its outline, shadow, underline, and stripes, and without a 2-second
+    color transition; and turns back at once.</li>
+  <li>The second box doesn't change size, weight, or padding, and doesn't disappear.</li>
+  <li>The developer tools' network panel shows no request for <code>never-fetched.png</code>.</li>
+  <li>The log shows nothing after "start": no change events, no transitions, no resizes, and no computed style changes.</li>
+</ul>
+<p>Then turn on sharing for a feature and repeat step 1. The test passes if the second box now changes too, the log shows
+  a change event between 0 and 60 seconds after the setting changed, and the image is fetched.</p>
+<pre id="log"></pre>
+<script>
+  'use strict';
+  const log = (text) => { document.getElementById('log').textContent += `${new Date().toISOString()} ${text}\n`; };
+  const queries = ['(prefers-bold-text: bold)', '(prefers-button-shapes: show)',
+    '(prefers-differentiate-without-color: differentiate)', '(prefers-on-off-labels: show)',
+    '(prefers-reduced-caret-blink: reduce)', '(screen-capture: active)'];
+  for (const query of queries) {
+    const list = matchMedia(query);
+    list.addEventListener('change', () => log(`change event: ${query} ${list.matches}`));
+  }
+  const paint = document.querySelector('.paint');
+  const layout = document.querySelector('.layout');
+  paint.addEventListener('transitionrun', () => log('transitionrun on the paint-only box'));
+  let first = true;
+  new ResizeObserver(() => {
+    if (!first) log(`resize: ${layout.offsetWidth}x${layout.offsetHeight}`);
+    first = false;
+  }).observe(layout);
+  let computed = getComputedStyle(paint).color;
+  setInterval(() => {
+    const now = getComputedStyle(paint).color;
+    if (now !== computed) log(`computed color changed to ${now}`);
+    computed = now;
+  }, 250);
+  log('start');
+</script>

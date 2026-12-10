@@ -20,11 +20,22 @@
 
   let nextId = 1;
   const sheets = new Map(); // <style> or <link> -> { decls, blocks, ifs, base, sameOrigin, style }
-  const tests = new Map(); // `${kind} ${url} ${values}` -> ExternalQuery
+  const tests = new Map(); // `${kind} ${url} ${values}` -> Test
   const modules = new Map(); // module URL -> { promise, controller, tests: Set }
 
   // ---------------------------------------------------------------------------------------------------------------
   // Reading style sheet text
+
+  // Decodes the escapes in a string or URL, as CSS Syntax's "consume an escaped code point" does: \ and one to six hex
+  // digits is that code point, and one whitespace after them is dropped; \ and a newline is dropped, as a string's
+  // line continuation; \ and any other character is that character.
+  const decodeEscapes = (text) => text.replace(/\\(?:([\da-f]{1,6})(?:\r\n|[ \t\n\r\f])?|(\r\n|[\n\r\f])|([\s\S]))/gi,
+    (_, hex, newline, char) => {
+      if (newline) return '';
+      if (char !== undefined) return char;
+      const code = parseInt(hex, 16);
+      return code === 0 || (code >= 0xd800 && code <= 0xdfff) || code > 0x10ffff ? '\ufffd' : String.fromCodePoint(code);
+    });
 
   // Skips a comment or a string starting at i, and returns the index after it, or i if there is none.
   function skip(text, i) {
@@ -132,7 +143,7 @@
     if (!m) return { invalid: true };
     const [, name, d, s, bare, modifiers = '', d2, s2, display = 'block'] = m;
     if (bare !== undefined && modifiers.trim()) return { invalid: true }; // Modifiers need url("…").
-    const source = { name, url: new URL((d ?? s ?? bare ?? d2 ?? s2).replace(/\\(.)/g, '$1'), base).href,
+    const source = { name, url: new URL(decodeEscapes(d ?? s ?? bare ?? d2 ?? s2), base).href,
       display: display.toLowerCase(), timeout: 0, credentials: 'same-origin', referrerPolicy: '', integrity: '' };
     const seen = new Set();
     const rest = modifiers.replace(/([a-z-]+)\(\s*("[^"]*"|'[^']*'|[^)\s]*)\s*\)/gi, (all, fn, arg) => {
@@ -161,11 +172,11 @@
   // values } | { type: 'unknown' }. Returns null when the prelude is invalid, so the rule never applies.
   function parseCondition(prelude, kind) {
     const tokens = [];
-    const re = /\s*(?:([(),])|("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')|([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)(?![\w%.-])|(--[\w-]+)|([a-z][\w-]*)|(\S))/giy;
+    const re = /\s*(?:([(),])|("(?:[^"\\]|\\[\s\S])*"|'(?:[^'\\]|\\[\s\S])*')|([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)(?![\w%.-])|(--[\w-]+)|([a-z][\w-]*)|(\S))/giy;
     let m;
     while (re.lastIndex < prelude.length && (m = re.exec(prelude))) {
       if (m[1]) tokens.push({ t: m[1] });
-      else if (m[2]) tokens.push({ t: 'value', v: m[2].slice(1, -1).replace(/\\(.)/g, '$1') });
+      else if (m[2]) tokens.push({ t: 'value', v: decodeEscapes(m[2].slice(1, -1)) });
       else if (m[3]) tokens.push({ t: 'value', v: Number(m[3]), number: true });
       else if (m[4]) tokens.push({ t: 'dashed', v: m[4] });
       else if (m[5]) tokens.push({ t: 'ident', v: m[5].toLowerCase() });
@@ -255,30 +266,50 @@
       c.at === 'media' ? matchMedia(c.prelude).matches : CSS.supports(c.prelude)));
   }
 
-  class ExternalQuery extends EventTarget {
-    #answered;
+  // One question asked of one source, shared by every name that refers to the source.
+  class Test {
     constructor(decl, values) {
-      super();
       this.decl = decl; // The declaration through which it was first asked: its modifiers are used.
       this.name = decl.name;
       this.values = Object.freeze([...values]);
       this.state = 'pending';
       this.error = null;
       this.abandoned = false;
-      this.needed = false;
+      this.asked = false; // Ever asked: asked once per document, and what @error looks at.
+      this.needed = false; // A rule in a connected style sheet asks it now. Recomputed by apply().
       this.reported = 'unasked';
-      this.#answered = new Promise((resolve, reject) => Object.assign(this, { resolve, reject }));
-      this.#answered.catch(() => {});
-      this.onchange = null;
+      this.views = new Map(); // name -> the ExternalQuery that get() returns for that name
+      this.answered = new Promise((resolve, reject) => Object.assign(this, { resolve, reject }));
+      this.answered.catch(() => {});
     }
 
     get status() {
       if (!this.needed) return 'unasked';
       return this.abandoned ? 'abandoned' : this.state;
     }
+  }
+
+  // What document.externalQueries.get() returns: one for each name, values, and test, reporting the test's state.
+  class ExternalQuery extends EventTarget {
+    #test;
+    constructor(name, test) {
+      super();
+      this.#test = test;
+      this.name = name;
+      this.values = test.values;
+      this.onchange = null;
+    }
+
+    get status() {
+      return this.#test.status;
+    }
+
+    get error() {
+      return this.#test.error;
+    }
 
     get answered() {
-      return this.#answered;
+      return this.#test.answered;
     }
   }
 
@@ -286,7 +317,7 @@
     const decl = resolve(name);
     if (!decl) return null;
     const key = `${decl.kind} ${decl.url} ${JSON.stringify(values)}`;
-    if (!tests.has(key)) tests.set(key, new ExternalQuery(decl, values));
+    if (!tests.has(key)) tests.set(key, new Test(decl, values));
     return tests.get(key);
   }
 
@@ -322,7 +353,7 @@
   function errorTest({ name, values }) {
     const decl = resolve(name);
     if (!decl) return null;
-    const asked = [...tests.values()].filter((t) => t.needed && t.decl.kind === decl.kind && t.decl.url === decl.url);
+    const asked = [...tests.values()].filter((t) => t.asked && t.decl.kind === decl.kind && t.decl.url === decl.url);
     const matches = (t) => t.state === 'error' && !t.abandoned && (!values.length || values.includes(t.error));
     if (asked.some(matches)) return true;
     return asked.some((t) => t.state === 'pending' || t.abandoned) ? null : false;
@@ -353,7 +384,7 @@
   }
 
   function ask(test, renderBlocking) {
-    test.needed = true;
+    test.asked = true;
     const { display, timeout, kind } = test.decl;
     const [block, swap] = PERIODS[display];
     if (renderBlocking) holdRendering(test, block);
@@ -520,14 +551,24 @@
 
   function apply() {
     scheduled = false;
-    // Ask every test that a rule needs, now that the names may point somewhere new.
+    // Ask every test that a rule needs, now that the names may point somewhere new. A test no rule needs any more
+    // reports "unasked" again, and keeps its state for when it is needed again.
+    for (const test of tests.values()) test.needed = false;
     for (const [el, sheet] of sheets) {
       if (!el.isConnected) continue;
       const needed = [...sheet.blocks.filter((b) => b.kind === 'param').flatMap((b) => paramTests(b.condition)),
         ...sheet.ifs.map((f) => f.test).filter(Boolean)];
       for (const node of needed) {
         const test = testFor(node.name, node.values);
-        if (test && !test.needed) ask(test, sheet.renderBlocking);
+        if (!test) continue;
+        test.needed = true;
+        if (!test.asked) ask(test, sheet.renderBlocking);
+        else if (test.decl.kind === 'script' && !modules.has(test.decl.url)) {
+          // Its module was unloaded and is declared again: load it again, which calls watch() again. Only a test
+          // that is still pending is asked.
+          if (test.state === 'pending') askScript(test, test.decl.timeout, true);
+          else loadModule(test.decl).tests.add(test);
+        }
       }
     }
     for (const sheet of sheets.values()) {
@@ -544,9 +585,11 @@
       if (test.status === test.reported) continue;
       test.reported = test.status;
       nextFrame(() => {
-        const event = new Event('change');
-        test.onchange?.call(test, event);
-        test.dispatchEvent(event);
+        for (const view of test.views.values()) {
+          const event = new Event('change');
+          view.onchange?.call(view, event);
+          view.dispatchEvent(event);
+        }
       });
     }
     settleReady();
@@ -568,17 +611,18 @@
     const result = transform(text, base);
     // A cross-origin style sheet's URL can't be a fetch() referrer, so its requests get the document's.
     for (const decl of result.decls) Object.assign(decl, { sameOrigin, referrer: sameOrigin ? base : undefined });
-    let target = el;
-    if (el instanceof HTMLLinkElement) {
-      target = document.createElement('style');
-      target.media = el.media;
-      ours.add(target);
-      el.after(target);
-      el.disabled = true;
-    }
+    // The rewritten text goes in a <style> element of our own, just after the author's element, whose own style sheet
+    // is turned off. A <style> element's text is left as the author wrote it.
+    const target = document.createElement('style');
+    target.media = el.media;
+    ours.add(target);
+    el.after(target);
+    // The style sheet's disabled flag, not the element's disabled attribute. A <link> may not have its sheet yet.
+    const off = () => el.sheet && (el.sheet.disabled = true);
+    if (!off()) el.addEventListener('load', off, { once: true });
     target.textContent = result.text;
     for (const block of result.blocks) block.rule = findRule(target.sheet, block.id);
-    sheets.set(el, { ...result, renderBlocking, target, written: result.text });
+    sheets.set(el, { ...result, renderBlocking, target, source: text });
     watchConditions(result.decls);
     changed();
   }
@@ -605,9 +649,10 @@
     if (ours.has(el)) return;
     const renderBlocking = document.readyState === 'loading';
     if (el instanceof HTMLStyleElement) {
-      // The parser is still adding text to a <style> element that has no sheet yet.
-      // A <style> element whose text was changed after this script rewrote it is read again.
-      if (!el.sheet || sheets.get(el)?.written === el.textContent) return;
+      // The parser is still adding text to a <style> element that has no sheet yet. A <style> element is read again
+      // when its text changes, or when the browser gives it a new style sheet, which isn't turned off.
+      if (!el.sheet || (sheets.get(el)?.source === el.textContent && el.sheet.disabled)) return;
+      sheets.get(el)?.target?.remove();
       sheets.delete(el);
       if (MIGHT_USE.test(el.textContent)) take(el, el.textContent, document.baseURI, true, renderBlocking);
     } else if (sheets.has(el)) {
@@ -630,7 +675,7 @@
     document.querySelectorAll('style, link[rel~="stylesheet" i]').forEach(consider);
     for (const [el, sheet] of sheets) {
       if (el.isConnected) continue;
-      if (sheet.target !== el) sheet.target?.remove();
+      sheet.target?.remove();
       sheets.delete(el);
     }
     // A module no @script rule declares any more has its watch() signal aborted.
@@ -662,7 +707,10 @@
 
   const externalQueries = {
     get(name, ...values) {
-      return testFor(name, values);
+      const test = testFor(name, values);
+      if (!test) return null;
+      if (!test.views.has(name)) test.views.set(name, new ExternalQuery(name, test));
+      return test.views.get(name);
     },
     get ready() {
       return ready ?? Promise.resolve(externalQueries);

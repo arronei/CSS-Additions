@@ -1,0 +1,39 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>keyboard and virtual-keyboard: syntax, evaluation, and frames</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/keyboard/spec/#keyboard-feature">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/keyboard/spec/#virtual-keyboard-feature">
+<meta name="assert" content="keyboard takes none or physical, and virtual-keyboard hidden or visible; none and hidden are false in a boolean context. virtual-keyboard is hidden when nothing in the page is being typed into.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="../../../support/media-queries.js"></script>
+<body>
+<script>
+  test_discrete_feature('keyboard', ['none', 'physical'], { falsy: 'none' });
+  test_discrete_feature('virtual-keyboard', ['hidden', 'visible'], { falsy: 'hidden' });
+
+  const frames = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
+  promise_test(async () => {
+    document.activeElement?.blur();
+    await frames();
+    assert_true(matchMedia('(virtual-keyboard: hidden)').matches);
+  }, 'virtual-keyboard is hidden when no editing host or text control in the page has focus');
+
+  promise_test(async (t) => {
+    const frame = await add_frame(t, {});
+    for (const query of ['(keyboard: physical)', '(virtual-keyboard: visible)']) {
+      assert_equals(frame.contentWindow.matchMedia(query).matches, matchMedia(query).matches, query);
+    }
+  }, 'a same-origin frame has the same values as the page');
+
+  promise_test(async (t) => {
+    const frame = await add_frame(t, { allow: "virtual-keyboard-state 'none'" });
+    const input = document.createElement('input');
+    document.body.append(input);
+    t.add_cleanup(() => input.remove());
+    input.focus();
+    await frames();
+    assert_true(frame.contentWindow.matchMedia('(virtual-keyboard: hidden)').matches);
+  }, 'a frame that isn\'t allowed virtual-keyboard-state is hidden while the user types into the page around it');
+</script>

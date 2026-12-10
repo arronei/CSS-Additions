@@ -1,0 +1,68 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>External queries: asking a module again</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#script-refresh">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#script-module">
+<meta name="assert" content="refresh() asks every question of the module again at the next rendering, once however many times it is called. The new answer applies, and a change event fires. Removing the last @script rule for the module aborts its signal and unloads it; declared again, it isn't run again, but watch() is called again with a new refresh function and signal, and the old refresh function does nothing.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<body>
+<p id="probe"></p>
+<script>
+  promise_test(async (t) => {
+    const style = add_style(t, `
+      @script --watched url("support/watch.js");
+      @param(--watched) { #probe { --watched: yes; } }
+    `);
+    const query = await settled('--watched');
+    assert_equals(query.status, 'false', 'first answer');
+    assert_equals(watched.calls, 1, 'calls after the first answer');
+
+    const changes = [];
+    query.addEventListener('change', () => changes.push(query.status));
+    watched.answer = true;
+    watched.refresh();
+    watched.refresh();
+    watched.refresh();
+    await frames();
+    await frames();
+    assert_equals(watched.calls, 2, 'calls after three refresh() calls in one frame');
+    assert_equals(query.status, 'true', 'second answer');
+    assert_array_equals(changes, ['true'], 'change events');
+    assert_equals(probe('--watched'), 'yes', 'the second answer applies at once, without block or swap periods');
+    assert_equals(await query.answered, false, 'answered stays the first answer');
+
+    assert_false(watched.signal.aborted, 'signal while declared');
+    style.remove();
+    await frames();
+    assert_true(watched.signal.aborted, 'signal after the last @script rule is removed');
+  }, 'refresh() asks again once per frame, and the signal aborts when the module is no longer declared');
+
+  promise_test(async (t) => {
+    const rules = '@script --watched url("support/watch.js"); @param(--watched, "again") {}';
+    const style = add_style(t, rules);
+    await settled('--watched', 'again');
+    const { refresh: oldRefresh, signal: oldSignal, watches, calls } = watched;
+    style.remove();
+    await frames();
+    assert_true(oldSignal.aborted, 'the first signal, once the module is no longer declared');
+
+    add_style(t, rules);
+    await settled('--watched', 'again');
+    assert_equals(watched.watches, watches + 1, 'watch() is called again');
+    assert_not_equals(watched.signal, oldSignal, 'a new signal');
+    assert_false(watched.signal.aborted, 'the new signal');
+    assert_not_equals(watched.refresh, oldRefresh, 'a new refresh function');
+    assert_equals(watched.calls, calls, 'a question that was answered isn\'t asked again');
+
+    oldRefresh();
+    await frames();
+    await frames();
+    assert_equals(watched.calls, calls, 'the first refresh function does nothing');
+    watched.refresh();
+    await frames();
+    await frames();
+    assert_equals(watched.calls, calls + 1, 'the new refresh function asks again');
+  }, 'a module declared again after it was unloaded isn\'t run again, but watch() is called again');
+</script>

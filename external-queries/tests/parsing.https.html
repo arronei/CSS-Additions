@@ -1,0 +1,121 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>External queries: parsing and the CSSOM</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#syntax">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#cssom">
+<meta name="assert" content="@api and @script are CSSAPIRule and CSSScriptRule with name, href, and display; @param and @error are CSSParamRule and CSSErrorRule. Declarations with bad names, URLs, modifiers, or keywords are dropped.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script>
+  const parse = (text) => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(text);
+    return [...sheet.cssRules];
+  };
+
+  test(() => {
+    for (const name of ['CSSAPIRule', 'CSSScriptRule', 'CSSParamRule', 'CSSErrorRule', 'ExternalQuerySet', 'ExternalQuery']) {
+      assert_equals(typeof window[name], 'function', name);
+    }
+    assert_true(CSSParamRule.prototype instanceof CSSConditionRule, 'CSSParamRule');
+    assert_true(CSSErrorRule.prototype instanceof CSSConditionRule, 'CSSErrorRule');
+  }, 'the interfaces');
+
+  // [text, interface, name, href, display]
+  const VALID = [
+    ['@api --a url("/api/a");', 'CSSAPIRule', '--a', '/api/a', 'block'],
+    ['@api --a "/api/a";', 'CSSAPIRule', '--a', '/api/a', 'block'],
+    ['@api --a url(/api/a) swap;', 'CSSAPIRule', '--a', '/api/a', 'swap'],
+    ['@api --a url("/api/a") FALLBACK;', 'CSSAPIRule', '--a', '/api/a', 'fallback'],
+    ['@api --a url("/api/a" timeout(10s) cross-origin(use-credentials) referrer-policy(no-referrer)) optional;',
+      'CSSAPIRule', '--a', '/api/a', 'optional'],
+    ['@api --a url("/api/a" timeout(250ms));', 'CSSAPIRule', '--a', '/api/a', 'block'],
+    ['@script --s url("/q.js");', 'CSSScriptRule', '--s', '/q.js', 'block'],
+    ['@script --s url("/q.js" integrity("sha384-abc") timeout(1s)) swap;', 'CSSScriptRule', '--s', '/q.js', 'swap'],
+  ];
+  for (const [text, type, name, href, display] of VALID) {
+    test(() => {
+      const [rule] = parse(text);
+      assert_true(rule instanceof window[type], type);
+      assert_equals(rule.name, name, 'name');
+      assert_equals(rule.href, href, 'href');
+      assert_equals(rule.display, display, 'display');
+    }, `valid: ${text}`);
+  }
+
+  const INVALID = [
+    '@api a url("/api/a");',
+    '@api --a;',
+    '@api url("/api/a");',
+    '@api --a url("/api/a") block swap;',
+    '@api --a url("/api/a") nope;',
+    '@api --a url("/api/a") { }',
+    '@api --a url("/api/a" timeout(0s));',
+    '@api --a url("/api/a" timeout(-1s));',
+    '@api --a url("/api/a" timeout(1s) timeout(2s));',
+    '@api --a url("/api/a" integrity("sha384-abc"));',
+    '@api --a url("/api/a" no-such-modifier(1));',
+    '@api --a url(/api/a timeout(1s));',
+    '@api --a --b url("/api/a");',
+    '@script --s url("/q.js" referrer-policy(no-referrer) referrer-policy(origin));',
+  ];
+  for (const text of INVALID) {
+    test(() => assert_array_equals(parse(text), []), `invalid: ${text}`);
+  }
+
+  test(() => {
+    const [media, supports] =
+      parse('@media all { @api --a url("/a"); } @supports (color: red) { @script --s url("/s.js"); }');
+    assert_true(media.cssRules[0] instanceof CSSAPIRule, '@media');
+    assert_true(supports.cssRules[0] instanceof CSSScriptRule, '@supports');
+    const [style] = parse('#a { @api --a url("/a"); color: red; }');
+    assert_equals(style.cssRules.length, 0, 'a style rule');
+    assert_equals(style.style.color, 'red', 'the style rule keeps its declarations');
+  }, 'declarations are valid in conditional group rules and not in style rules');
+
+  test(() => {
+    const rules = parse(`
+      @api --a url("/a");
+      #a { color: blue; }
+      @api --b url("/b");
+    `);
+    assert_array_equals(rules.map((rule) => rule.constructor.name), ['CSSAPIRule', 'CSSStyleRule', 'CSSAPIRule']);
+  }, 'declarations can appear before and after other rules');
+
+  // [text, interface, conditionText]
+  const CONDITIONS = [
+    ['@param(--a, "full") { #a { color: red; } }', 'CSSParamRule', '(--a, "full")'],
+    ['@param (--a, "between", 10, 20) {}', 'CSSParamRule', '(--a, "between", 10, 20)'],
+    ['@param (--a) {}', 'CSSParamRule', '(--a)'],
+    ['@param not (--a) {}', 'CSSParamRule', 'not (--a)'],
+    ['@param (--a) and (--b, "x") {}', 'CSSParamRule', '(--a) and (--b, "x")'],
+    ['@param ((--a) or (--b)) and (--c) {}', 'CSSParamRule', '((--a) or (--b)) and (--c)'],
+    ['@param (--a, value) {}', 'CSSParamRule', '(--a, value)'],
+    ['@error(--a, 404, timeout) {}', 'CSSErrorRule', '(--a, 404, timeout)'],
+    ['@error (--a) or (--b, unavailable) {}', 'CSSErrorRule', '(--a) or (--b, unavailable)'],
+    ['@error (--a, 99) {}', 'CSSErrorRule', '(--a, 99)'],
+  ];
+  for (const [text, type, condition] of CONDITIONS) {
+    test(() => {
+      const [rule] = parse(text);
+      assert_true(rule instanceof window[type], type);
+      assert_equals(rule.conditionText, condition, 'conditionText');
+    }, `valid: ${text}`);
+  }
+
+  for (const text of ['@param {}', '@param (--a);', '@error {}', '@param (--a) and (--b) or (--c) {}']) {
+    test(() => assert_array_equals(parse(text), []), `invalid: ${text}`);
+  }
+
+  test(() => {
+    const [style] = parse('#a { @param(--a) { color: red; } @error(--a) { color: blue; } }');
+    assert_true(style.cssRules[0] instanceof CSSParamRule, '@param');
+    assert_true(style.cssRules[1] instanceof CSSErrorRule, '@error');
+  }, '@param and @error can be nested in style rules');
+
+  test(() => {
+    assert_true(CSS.supports('width', 'if(param(--a): 1px; else: 2px)'), 'one test');
+    assert_true(CSS.supports('width', 'if(param(--a, "x", 2): 1px; else: 2px)'), 'values');
+  }, 'param() in if()');
+</script>

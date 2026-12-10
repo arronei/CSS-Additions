@@ -15,7 +15,7 @@
   // Feature -> [its values, the value that is false in a boolean context].
   const FEATURES = {
     network: [['online', 'offline'], 'offline'],
-    connection: [['unmetered', 'metered'], null],
+    connection: [['unmetered', 'metered'], 'unmetered'],
   };
   const MIGHT_USE = /\b(network|connection)\b/i;
 

@@ -1,0 +1,53 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Date and time media queries: calendar()</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/date-media-queries/spec/#calendar-function">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/date-media-queries/spec/#month-feature">
+<meta name="assert" content="calendar() evaluates month and day in another calendar, as Temporal's withCalendar() reports them, and leaves date, time, and weekday alone. An unsupported calendar makes it unknown.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/now.js"></script>
+<body>
+<script>
+  const CALENDARS = ['hebrew', 'chinese', 'dangi', 'islamic-umalqura', 'islamic-civil', 'persian', 'ethiopic',
+    'coptic', 'indian', 'buddhist', 'japanese', 'roc', 'gregory'];
+
+  for (const calendar of CALENDARS) {
+    test(() => {
+      assert_implements_optional(Intl.supportedValuesOf('calendar').includes(calendar), calendar);
+      on_one_date((now) => {
+        const { monthCode, day } = now.withCalendar(calendar);
+        const today = now.toPlainDate();
+        expect_matches([
+          [`calendar(${calendar}, (month: ${monthCode}) and (day: ${day}))`, true],
+          [`calendar(${calendar}, (month: ${monthCode}))`, true],
+          [`calendar(${calendar}, (day: ${day}))`, true],
+          [`calendar(${calendar}, (day > ${day}))`, false],
+          [`calendar(${calendar}, not (month: ${monthCode}))`, false],
+          [`calendar(${calendar.toUpperCase()}, (month: ${monthCode}))`, true],
+          [`calendar(${calendar}, (date = "${today}"))`, true],
+          [`calendar(${calendar}, (weekday: ${WEEKDAYS[now.dayOfWeek - 1]}))`, true],
+          [`calendar(${calendar}, (time >= "00:00"))`, true],
+        ]);
+      });
+    }, `calendar(${calendar}) uses the month code and day of the ${calendar} calendar`);
+  }
+
+  test(() => on_one_date((now) => {
+    const hebrew = now.withCalendar('hebrew');
+    const chinese = now.withCalendar('chinese');
+    expect_matches([
+      [`calendar(chinese, calendar(hebrew, (month: ${hebrew.monthCode}) and (day: ${hebrew.day})))`, true],
+      [`calendar(hebrew, calendar(chinese, (month: ${chinese.monthCode}) and (day: ${chinese.day})))`, true],
+      [`calendar(hebrew, (day: ${hebrew.day})) and (day: ${now.day})`, true],
+    ]);
+  }), 'the innermost calendar() wins, and a condition outside calendar() uses the ISO calendar');
+
+  test(() => {
+    expect_matches([
+      ['calendar(klingon, (month: 1))', false],
+      ['not calendar(klingon, (month: 1))', false],
+      ['calendar(klingon, (month: 1)) or (min-width: 0px)', true],
+    ]);
+  }, 'an unsupported calendar makes calendar() unknown');
+</script>

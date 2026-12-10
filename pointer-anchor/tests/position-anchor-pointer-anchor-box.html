@@ -1,0 +1,89 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>position-anchor: pointer, the pointer anchor box</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/pointer-anchor/spec/#anchor-box">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/pointer-anchor/spec/#match-parent">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/pointer-anchor/spec/#record">
+<meta name="assert" content="The pointer anchor box has no size: anchor() resolves every side to the point, anchor-size() uses its fallback, and a named anchor() still refers to its element. match-parent uses the parent's point, and changing position-anchor to pointer records the point then.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="support/pointer.js"></script>
+<style>
+  body { margin: 0; }
+  [popover] { position-anchor: pointer; inset: auto; margin: 0; border: 0; padding: 0; width: 40px; height: 20px; }
+  #ends { top: anchor(bottom); left: anchor(right); }
+  #middles { top: anchor(center); left: anchor(37%); }
+  #sizes { top: anchor(top); left: anchor(left); width: anchor-size(width, 123px); height: anchor-size(height); }
+  #plot { position: absolute; left: 100px; top: 400px; width: 300px; height: 100px; anchor-name: --plot; }
+  #mixed { left: anchor(--plot left); top: anchor(top); }
+  #parent { top: anchor(top); left: anchor(left); position-area: none; }
+  #child {
+    position: absolute;
+    position-anchor: match-parent;
+    top: anchor(top);
+    left: anchor(left);
+    width: 10px;
+    height: 10px;
+  }
+  #late { position-anchor: auto; top: 0; left: 0; }
+  #late.pointer { position-anchor: pointer; top: anchor(top); left: anchor(left); }
+</style>
+<body>
+<div id="plot"></div>
+<div id="ends" popover="manual"></div>
+<div id="middles" popover="manual"></div>
+<div id="sizes" popover="manual">some text</div>
+<div id="mixed" popover="manual"></div>
+<div id="parent" popover="manual"><div id="child"></div></div>
+<div id="late" popover="manual"></div>
+<script>
+  const element = (id) => document.getElementById(id);
+
+  promise_test(async (t) => {
+    close_popovers(t);
+    await move_to(200, 150);
+    element('ends').showPopover();
+    element('middles').showPopover();
+    assert_corner_at(element('ends'), 200, 150, 'anchor(bottom), anchor(right):');
+    assert_corner_at(element('middles'), 200, 150, 'anchor(center), anchor(37%):');
+  }, 'anchor() resolves every side to the point');
+
+  promise_test(async (t) => {
+    close_popovers(t);
+    await move_to(200, 150);
+    element('sizes').showPopover();
+    const style = getComputedStyle(element('sizes'));
+    assert_equals(style.width, '123px', 'anchor-size() with a fallback');
+    assert_not_equals(style.height, '0px', 'anchor-size() without a fallback is invalid, so height is auto');
+  }, 'anchor-size() of the pointer anchor box uses its fallback');
+
+  promise_test(async (t) => {
+    close_popovers(t);
+    await move_to(250, 180);
+    element('mixed').showPopover();
+    assert_corner_at(element('mixed'), 100, 180, 'left from --plot, top from the pointer:');
+  }, 'a named anchor() still refers to its element');
+
+  promise_test(async (t) => {
+    close_popovers(t);
+    await move_to(220, 170);
+    element('parent').showPopover();
+    assert_corner_at(element('parent'), 220, 170, 'parent:');
+    assert_corner_at(element('child'), 220, 170, 'child with match-parent:');
+  }, 'position-anchor: match-parent uses the parent\'s pointer anchor box');
+
+  promise_test(async (t) => {
+    close_popovers(t);
+    const late = element('late');
+    await move_to(50, 60);
+    late.showPopover();
+    assert_corner_at(late, 0, 0, 'before the change:');
+    await move_to(230, 240);
+    late.classList.add('pointer');
+    t.add_cleanup(() => late.classList.remove('pointer'));
+    assert_corner_at(late, 230, 240, 'after position-anchor changed to pointer:');
+  }, 'changing position-anchor to pointer while the box is displayed records the point then');
+</script>

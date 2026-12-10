@@ -1,0 +1,86 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>position-anchor: pointer on a popover</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/pointer-anchor/spec/#value">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/pointer-anchor/spec/#record">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/pointer-anchor/spec/#input">
+<meta name="assert" content="A popover opened with the pointer is anchored to where the pointer was when it opened, and stays there. Opening it again records a new point. Opened from the keyboard, it uses its implicit anchor element. Events that script dispatches don't move the point.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="support/pointer.js"></script>
+<style>
+  body { margin: 0; }
+  #button { position: absolute; left: 300px; top: 300px; width: 100px; height: 40px; margin: 0; }
+  #menu {
+    position-anchor: pointer;
+    position-area: bottom span-right;
+    inset: auto;
+    margin: 0;
+    border: 0;
+    padding: 0;
+    width: 50px;
+    height: 20px;
+  }
+</style>
+<body>
+<button id="button" popovertarget="menu">Open</button>
+<div id="menu" popover>menu</div>
+<script>
+  const button = document.getElementById('button');
+  const menu = document.getElementById('menu');
+
+  promise_test(async (t) => {
+    close_popovers(t);
+    await click_at(310, 310);
+    assert_true(menu.matches(':popover-open'), 'the click opened the popover');
+    assert_corner_at(menu, 310, 310, 'after the click:');
+
+    await move_to(500, 500);
+    await frames();
+    assert_corner_at(menu, 310, 310, 'after the pointer moved:');
+
+    menu.style.paddingLeft = '1px';
+    t.add_cleanup(() => menu.style.removeProperty('padding-left'));
+    await frames();
+    assert_corner_at(menu, 310, 310, 'after another property changed:');
+  }, 'a popover opened by a click is anchored where the click was, and stays there');
+
+  promise_test(async (t) => {
+    close_popovers(t);
+    await click_at(310, 310);
+    menu.hidePopover();
+    await click_at(380, 330);
+    assert_true(menu.matches(':popover-open'));
+    assert_corner_at(menu, 380, 330);
+  }, 'showing the popover again records a new point');
+
+  promise_test(async (t) => {
+    close_popovers(t);
+    await move_to(10, 10);
+    await test_driver.send_keys(button, ''); // Enter
+    assert_true(menu.matches(':popover-open'), 'Enter opened the popover');
+    // The implicit anchor element is the invoker; bottom span-right puts the menu below it, at its left edge.
+    assert_corner_at(menu, 300, 340);
+  }, 'a popover opened from the keyboard uses its implicit anchor element');
+
+  promise_test(async (t) => {
+    close_popovers(t);
+    await move_to(320, 200);
+    for (const type of ['pointermove', 'pointerdown', 'pointerup']) {
+      document.body.dispatchEvent(new PointerEvent(type, { clientX: 600, clientY: 600, pointerType: 'mouse',
+        isPrimary: true, bubbles: true }));
+    }
+    menu.showPopover();
+    assert_corner_at(menu, 320, 200);
+  }, 'events that script dispatches don\'t change the last pointer position');
+
+  promise_test(async (t) => {
+    close_popovers(t);
+    await move_to(250, 120);
+    menu.showPopover({ source: button });
+    assert_corner_at(menu, 250, 120);
+  }, 'a popover that script shows after pointer input is pointer-initiated');
+</script>

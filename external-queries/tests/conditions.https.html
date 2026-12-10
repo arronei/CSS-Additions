@@ -1,0 +1,127 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>External queries: conditions, names, and scope</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#evaluating">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#evaluating-error">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#declaring">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#asking">
+<meta name="assert" content="not, and, and or combine true, false, and unknown as media queries do. Pending, errors, undeclared names, and general-enclosed are unknown. The last declaration of a name wins; declarations count only while their conditions are true, are invalid in style rules, and are tree-scoped.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<body>
+<p id="probe"></p>
+<script>
+  promise_test(async (t) => {
+    // --yes answers true, --no answers false, --slow is still pending, and --none isn't declared.
+    add_style(t, `
+      @api --yes url("${answer_url()}");
+      @api --no url("${answer_url({ yes: 'never' })}");
+      @api --slow url("${answer_url({ delay: 10000 })}");
+      @param (--yes) and (--no) { #probe { --and: yes; } }
+      @param (--yes) or (--no) { #probe { --or: yes; } }
+      @param not (--no) { #probe { --not: yes; } }
+      @param (--yes) and (--slow) { #probe { --and-pending: yes; } }
+      @param (--yes) or (--slow) { #probe { --or-pending: yes; } }
+      @param not (--slow) { #probe { --not-pending: yes; } }
+      @param not ((--no) and (--slow)) { #probe { --false-and-pending: yes; } }
+      @param (--none) { #probe { --undeclared: yes; } }
+      @param not (--none) { #probe { --not-undeclared: yes; } }
+      @param (--yes) or (--none) { #probe { --or-undeclared: yes; } }
+      @param (--yes) and (whatever) { #probe { --and-general: yes; } }
+      @param (--yes) or (whatever) { #probe { --or-general: yes; } }
+      @param (--yes, value) { #probe { --ident-value: yes; } }
+      @error (--slow) { #probe { --error-pending: yes; } }
+      @error not (--slow) { #probe { --not-error-pending: yes; } }
+      @error not (--yes) { #probe { --not-error: yes; } }
+      @error (--none) { #probe { --error-undeclared: yes; } }
+      @error not (--none) { #probe { --not-error-undeclared: yes; } }
+    `);
+    await Promise.all([settled('--yes'), settled('--no')]);
+    assert_equals(document.externalQueries.get('--slow').status, 'pending', 'the slow question is pending');
+    const expected = {
+      '--and': '', '--or': 'yes', '--not': 'yes',
+      '--and-pending': '', '--or-pending': 'yes', '--not-pending': '', '--false-and-pending': 'yes',
+      '--undeclared': '', '--not-undeclared': '', '--or-undeclared': 'yes',
+      '--and-general': '', '--or-general': 'yes', '--ident-value': '',
+      '--error-pending': '', '--not-error-pending': '', '--not-error': 'yes',
+      '--error-undeclared': '', '--not-error-undeclared': '',
+    };
+    for (const [property, value] of Object.entries(expected)) assert_equals(probe(property), value, property);
+  }, 'true, false, and unknown combine as in media queries');
+
+  promise_test(async (t) => {
+    add_style(t, `
+      @api --broken url("${answer_url({ status: 503 })}");
+      @param(--broken, "a") {}
+      @error(--broken, 99) { #probe { --out-of-range: yes; } }
+      @error(--broken, 503) { #probe { --in-range: yes; } }
+      @error(--broken, 404) or (--broken, 503) { #probe { --or: yes; } }
+    `);
+    await settled('--broken', 'a');
+    assert_equals(probe('--in-range'), 'yes', '503');
+    assert_equals(probe('--or'), 'yes', 'or');
+    assert_equals(probe('--out-of-range'), '', 'a status outside 100 to 599 isn\'t an <error-test>, so it\'s unknown');
+  }, '@error with HTTP statuses');
+
+  promise_test(async (t) => {
+    const first = answer_url({ yes: 'never' });
+    add_style(t, `@api --twice url("${first}");`);
+    add_style(t, `
+      @api --twice url("${answer_url()}");
+      @param(--twice) { #probe { --twice: yes; } }
+    `);
+    assert_equals((await settled('--twice')).status, 'true');
+    await wait(t, 200);
+    assert_array_equals(await requests_for(first), [], 'the first declaration is never asked');
+    assert_equals(probe('--twice'), 'yes');
+  }, 'the last declaration of a name wins, across style sheets');
+
+  promise_test(async (t) => {
+    add_style(t, `
+      @media not all { @api --hidden url("${answer_url()}"); }
+      @supports (color: red) { @api --shown url("${answer_url()}"); }
+      #probe { @api --in-rule url("${answer_url()}"); }
+      @param(--shown) { #probe { --shown: yes; } }
+      @param(--hidden) { #probe { --hidden: yes; } }
+      @param(--in-rule) { #probe { --in-rule: yes; } }
+    `);
+    await settled('--shown');
+    assert_equals(probe('--shown'), 'yes', 'a declaration in a true condition counts');
+    assert_equals(document.externalQueries.get('--hidden'), null, 'a declaration in a false condition doesn\'t');
+    assert_equals(document.externalQueries.get('--in-rule'), null, 'a declaration in a style rule is invalid');
+    assert_equals(probe('--hidden'), '');
+    assert_equals(probe('--in-rule'), '');
+  }, 'declarations count only at the top level and in true conditional group rules');
+
+  promise_test(async (t) => {
+    add_style(t, `
+      #probe {
+        @param(--early) { --nested: yes; }
+        --if: if(param(--early): yes; else: no);
+      }
+      @param(--early) { #probe { --before-declaration: yes; } }
+    `);
+    add_style(t, `@api --early url("${answer_url()}");`);
+    await settled('--early');
+    assert_equals(probe('--nested'), 'yes', '@param nested in a style rule');
+    assert_equals(probe('--if'), 'yes', 'param()');
+    assert_equals(probe('--before-declaration'), 'yes', '@param before the declaration, in another style sheet');
+  }, '@param works nested in style rules, and before its name is declared');
+
+  promise_test(async (t) => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    t.add_cleanup(() => host.remove());
+    const root = host.attachShadow({ mode: 'open' });
+    root.innerHTML = `<style>
+      @api --inside url("${answer_url()}");
+      @param(--inside) { #inner { --inside: yes; } }
+    </style><p id=inner></p>`;
+    add_style(t, `@param(--inside) { #probe { --outside: yes; } }`);
+    const inner = root.getElementById('inner');
+    await t.step_wait(() => probe('--inside', inner) === 'yes', 'the shadow tree gets its answer', 3000);
+    await frames();
+    assert_equals(probe('--outside'), '', 'the document can\'t use a name declared in a shadow tree');
+  }, 'source names are tree-scoped');
+</script>

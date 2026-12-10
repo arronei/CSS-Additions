@@ -1,0 +1,127 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>External queries: @api answers and errors</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#api-response">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#evaluating">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#evaluating-error">
+<meta name="assert" content="An @api answer of {result: true} or {result: false}, served as application/external-query+json, applies @param rules; any other response is an error that applies @error rules.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/get-host-info.sub.js"></script>
+<script src="support/helpers.js"></script>
+<body>
+<p id="probe"></p>
+<script>
+  promise_test(async (t) => {
+    add_style(t, `
+      @api --phase url("${answer_url({ yes: 'full' })}");
+      @param(--phase, "full") { #probe { --full: yes; } }
+      @param(--phase, "new") { #probe { --new: yes; } }
+      @param not (--phase, "new") { #probe { --not-new: yes; } }
+      @error(--phase) { #probe { --error: yes; } }
+    `);
+    const [full, fresh] = await Promise.all([settled('--phase', 'full'), settled('--phase', 'new')]);
+    assert_equals(full.status, 'true', 'status of "full"');
+    assert_equals(fresh.status, 'false', 'status of "new"');
+    assert_equals(probe('--full'), 'yes', 'a true answer applies @param');
+    assert_equals(probe('--new'), '', 'a false answer doesn\'t');
+    assert_equals(probe('--not-new'), 'yes', '@param not applies on a false answer');
+    assert_equals(probe('--error'), '', '@error doesn\'t apply after answers');
+  }, 'true and false answers');
+
+  promise_test(async (t) => {
+    add_style(t, `
+      @api --open url("${answer_url()}");
+      @param(--open) { #probe { --open: yes; } }
+    `);
+    assert_equals((await settled('--open')).status, 'true');
+    assert_equals(probe('--open'), 'yes');
+  }, 'a question with no values');
+
+  promise_test(async (t) => {
+    add_style(t, `
+      @api --width url("${answer_url({ yes: 'wide' })}");
+      #probe { width: if(param(--width, "wide"): 100px; else: 50px); height: if(param(--width, "narrow"): 100px; else: 50px); }
+    `);
+    await Promise.all([settled('--width', 'wide'), settled('--width', 'narrow')]);
+    const style = getComputedStyle(document.getElementById('probe'));
+    assert_equals(style.width, '100px', 'true');
+    assert_equals(style.height, '50px', 'false');
+  }, 'param() in if()');
+
+  // [description, answer.py options, the error the question should end with]
+  const ERRORS = [
+    ['a 404 status', { status: 404 }, '404'],
+    ['a 500 status with a valid body', { status: 500 }, '500'],
+    ['another MIME type', { type: 'application/json' }, 'invalid'],
+    ['a result that isn\'t a boolean', { body: '{"result": "true"}' }, 'invalid'],
+    ['a body that isn\'t an object', { body: 'true' }, 'invalid'],
+    ['an array', { body: '[true]' }, 'invalid'],
+    ['a body that isn\'t JSON', { body: 'yes' }, 'invalid'],
+    ['no result member', { body: '{"answer": true}' }, 'invalid'],
+  ];
+
+  for (const [description, options, error] of ERRORS) {
+    promise_test(async (t) => {
+      const other = error === 'invalid' ? 404 : 'invalid';
+      add_style(t, `
+        @api --broken url("${answer_url(options)}");
+        @param(--broken, "x") { #probe { --param: yes; } }
+        @param not (--broken, "x") { #probe { --not-param: yes; } }
+        #probe { --if: if(param(--broken, "x"): yes; else: no); }
+        @error(--broken) { #probe { --any-error: yes; } }
+        @error(--broken, ${error}) { #probe { --this-error: yes; } }
+        @error(--broken, ${other}) { #probe { --other-error: yes; } }
+        @error not (--broken) { #probe { --no-error: yes; } }
+      `);
+      const query = document.externalQueries.get('--broken', 'x');
+      await promise_rejects_dom(t, 'NetworkError', query.answered);
+      await frames();
+      assert_equals(query.status, 'error', 'status');
+      assert_equals(query.error, error, 'error');
+      assert_equals(probe('--param'), '', '@param');
+      assert_equals(probe('--not-param'), '', '@param not: an error is unknown, not false');
+      assert_equals(probe('--if'), 'no', 'param() is false');
+      assert_equals(probe('--any-error'), 'yes', '@error with no kinds');
+      assert_equals(probe('--this-error'), 'yes', `@error with ${error}`);
+      assert_equals(probe('--other-error'), '', `@error with ${other}`);
+      assert_equals(probe('--no-error'), '', '@error not');
+    }, `${description} is an error: ${error}`);
+  }
+
+  promise_test(async (t) => {
+    add_style(t, `
+      @api --extra url("${answer_url({ body: '{"result": false, "more": [1, 2]}' })}");
+      @param not (--extra) { #probe { --extra: no; } }
+    `);
+    assert_equals((await settled('--extra')).status, 'false');
+    assert_equals(probe('--extra'), 'no');
+  }, 'members other than result are ignored');
+
+  promise_test(async (t) => {
+    const remote = get_host_info().HTTPS_REMOTE_ORIGIN;
+    add_style(t, `
+      @api --allowed url("${answer_url({}, remote)}");
+      @api --refused url("${answer_url({ cors: 'none' }, remote)}");
+      @param(--allowed) { #probe { --allowed: yes; } }
+      @param(--refused) { #probe { --refused: yes; } }
+      @error(--refused, unavailable) { #probe { --refused-error: yes; } }
+    `);
+    const [allowed, refused] = await Promise.all([settled('--allowed'), settled('--refused')]);
+    assert_equals(allowed.status, 'true', 'with CORS headers');
+    assert_equals(refused.error, 'unavailable', 'without CORS headers');
+    assert_equals(probe('--allowed'), 'yes');
+    assert_equals(probe('--refused'), '');
+    assert_equals(probe('--refused-error'), 'yes');
+  }, 'a cross-origin API must allow CORS, or the question is unavailable');
+
+  promise_test(async (t) => {
+    add_style(t, `
+      @api --gone url("https://nonexistent.invalid/answer");
+      @error(--gone, unavailable) { #probe { --gone: yes; } }
+      @param(--gone) { color: red; }
+    `);
+    assert_equals((await settled('--gone')).error, 'unavailable');
+    assert_equals(probe('--gone'), 'yes');
+  }, 'a network error is unavailable');
+</script>

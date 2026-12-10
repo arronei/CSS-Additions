@@ -1,0 +1,39 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>form-factor: syntax, the client hint, and frames</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/form-factor/spec/#feature">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/form-factor/spec/#source">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/form-factor/spec/#frames">
+<meta name="assert" content="form-factor matches each of the document's form factors, which are those of Sec-CH-UA-Form-Factors plus tv. A frame that isn't allowed ch-ua-form-factors gets the coarse form factor, mobile or desktop.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="../../../support/media-queries.js"></script>
+<body>
+<script>
+  const FORM_FACTORS = ['desktop', 'mobile', 'tablet', 'tv', 'watch', 'xr', 'eink', 'automotive', 'other'];
+  test_discrete_feature('form-factor', FORM_FACTORS, { several: true });
+
+  const matching = (win = window) => FORM_FACTORS.filter((value) => win.matchMedia(`(form-factor: ${value})`).matches);
+
+  // The mobile bit that every site already receives.
+  const mobile = () => navigator.userAgentData?.mobile ?? /Mobile/.test(navigator.userAgent);
+
+  promise_test(async () => {
+    assert_implements_optional(navigator.userAgentData?.getHighEntropyValues, 'User-Agent Client Hints');
+    const { formFactors } = await navigator.userAgentData.getHighEntropyValues(['formFactors']);
+    const hinted = formFactors.map((value) => value.toLowerCase());
+    for (const value of hinted) assert_true(matchMedia(`(form-factor: ${value})`).matches, value);
+    for (const value of matching()) assert_true(hinted.includes(value) || value === 'tv', `${value} isn't in the hint`);
+  }, 'the form factors are those of the client hint, plus tv');
+
+  promise_test(async (t) => {
+    const frame = await add_frame(t, { allow: "ch-ua-form-factors 'none'" });
+    assert_array_equals(matching(frame.contentWindow), [mobile() ? 'mobile' : 'desktop']);
+  }, 'a frame that isn\'t allowed ch-ua-form-factors gets the coarse form factor');
+
+  test(() => {
+    assert_false(matchMedia('(form-factor: projector)').matches, 'the keyword');
+    assert_false(matchMedia('not (form-factor: projector)').matches, 'its negation');
+    assert_true(matchMedia(`(form-factor: projector), (form-factor: ${matching()[0]})`).matches, 'in a list');
+  }, 'a keyword that isn\'t in the list is unknown');
+</script>

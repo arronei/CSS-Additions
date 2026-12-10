@@ -1,0 +1,69 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Delayed change delivery (manual)</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/privacy-protections/spec/#delayed-delivery">
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; }
+  table { border-collapse: collapse; }
+  td, th { border: 1px solid #8886; padding: .2rem .5rem; text-align: start; }
+  #log { font: 13px ui-monospace, monospace; white-space: pre-wrap; background: #8881; padding: .5rem; }
+</style>
+<h1>Delayed change delivery</h1>
+<p>These features use delayed change delivery. Pick one, and change the setting it reflects three times, as described
+  below. Each feature has its own maximum delay and minimum interval.</p>
+<table>
+  <thead><tr><th>Feature<th>Setting to change<th>Maximum delay<th>Minimum interval<th>Now
+  <tbody id="features"></tbody>
+</table>
+<ol>
+  <li><strong>Visible.</strong> Keep this page visible and change the setting. Note the time.</li>
+  <li><strong>Interval.</strong> Right after the change in step 1 is logged, change the setting back.</li>
+  <li><strong>Hidden.</strong> After the minimum interval has passed, switch to another tab, change the setting, wait a few
+    seconds, and switch back.</li>
+</ol>
+<p>The test passes if:</p>
+<ul>
+  <li>In step 1, the change is logged between 0 seconds and the maximum delay after you changed the setting. Repeat
+    step 1 in two windows side by side: they get the change at different times.</li>
+  <li>In step 2, the change isn't logged until the minimum interval has passed since the change in step 1.</li>
+  <li>In step 3, the change isn't logged while the page is hidden, and is logged within one frame of the
+    <code>visibilitychange</code> that shows the page (well under 100 ms after it).</li>
+  <li>A feature that is fixed for you, for example because you turned off sharing the setting or are in a private
+    browsing mode that counts as a reduced-exposure context, logs no change at all.</li>
+</ul>
+<pre id="log"></pre>
+<script>
+  'use strict';
+  const FEATURES = [
+    ['prefers-reduced-power', 'reduce', 'Low Power Mode, Battery Saver, or Energy Saver', 60, 600],
+    ['connection', 'metered', 'A metered network, or Low Data Mode', 60, 600],
+    ['keyboard', 'physical', 'Connect or disconnect a hardware keyboard', 10, 60],
+    ['prefers-bold-text', 'bold', 'Bold Text (shared with websites)', 60, 600],
+    ['prefers-button-shapes', 'show', 'Button Shapes (shared with websites)', 60, 600],
+    ['prefers-differentiate-without-color', 'differentiate', 'Differentiate Without Color (shared)', 60, 600],
+    ['prefers-on-off-labels', 'show', 'On/Off Labels (shared with websites)', 60, 600],
+    ['prefers-reduced-caret-blink', 'reduce', 'Caret blinking off (shared with websites)', 60, 600],
+  ];
+  const log = (text) => { document.getElementById('log').textContent += `${new Date().toISOString()} ${text}\n`; };
+  let shown = -Infinity;
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') shown = performance.now();
+    log(`visibilitychange: ${document.visibilityState}`);
+  });
+  for (const [name, value, setting, delay, interval] of FEATURES) {
+    const list = matchMedia(`(${name}: ${value})`);
+    const row = document.getElementById('features').insertRow();
+    for (const text of [name, setting, `${delay} s`, `${interval / 60} min`, '']) row.insertCell().textContent = text;
+    const now = row.cells[4];
+    const show = () => { now.textContent = list.matches ? value : 'not ' + value; };
+    show();
+    let last = performance.now();
+    list.addEventListener('change', () => {
+      show();
+      const t = performance.now();
+      log(`${name}: ${now.textContent}; ${Math.round((t - last) / 1000)} s since the last change or page load; ` +
+        `${Math.round(t - shown)} ms after the page was last shown`);
+      last = t;
+    });
+  }
+</script>

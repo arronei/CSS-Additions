@@ -1,0 +1,73 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Date and time media queries: moon-phase and season</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/date-media-queries/spec/#moon-phase-feature">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/date-media-queries/spec/#season-feature">
+<meta name="assert" content="Exactly one moon phase and one season match. Away from the dates where they change, they are the ones a mean lunar cycle and the usual equinox and solstice dates give, and the season follows the hemisphere of the time zone.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/now.js"></script>
+<body>
+<script>
+  const PHASES = ['new-moon', 'waxing-crescent', 'first-quarter', 'waxing-gibbous', 'full-moon', 'waning-gibbous',
+    'last-quarter', 'waning-crescent'];
+  const SEASONS = ['spring', 'summer', 'autumn', 'winter'];
+  const matching = (feature, values) => values.filter((value) => matchMedia(`(${feature}: ${value})`).matches);
+
+  test(() => {
+    const phases = matching('moon-phase', PHASES);
+    assert_equals(phases.length, 1, `matching: ${phases}`);
+    assert_true(matchMedia('(moon-phase)').matches, 'boolean context');
+  }, 'exactly one moon phase matches');
+
+  test(() => on_one_date(() => {
+    // A mean synodic month from the new moon of 2000-01-06 18:14 UTC. True phases differ from mean ones by up to
+    // about 15 hours, so within 1.5 days of a mean principal phase either neighbor is accepted.
+    const SYNODIC = 29.530588853;
+    const QUARTER = SYNODIC / 4;
+    const days = (Date.now() - Date.UTC(2000, 0, 6, 18, 14)) / 86_400_000;
+    const age = ((days % SYNODIC) + SYNODIC) % SYNODIC;
+    const k = Math.floor(age / QUARTER); // The most recent mean principal phase: 0 new, 1 first quarter, ...
+    const sinceLast = age - k * QUARTER;
+    const untilNext = QUARTER - sinceLast;
+    const accepted = [PHASES[2 * k + 1]];
+    if (sinceLast < 1.5) accepted.push(PHASES[2 * k]);
+    if (untilNext < 1.5) accepted.push(PHASES[(2 * k + 2) % 8]);
+    const [phase] = matching('moon-phase', PHASES);
+    assert_in_array(phase, accepted, `moon age ${age.toFixed(2)} days`);
+  }), 'moon-phase follows the lunar cycle');
+
+  // Time zones whose Time Zone Database location is south of the equator, and some that are north. Others are
+  // left unchecked.
+  const SOUTH = /^(Australia|Antarctica)\/|^America\/(Argentina\/|Sao_Paulo|Santiago|Montevideo|Asuncion|Lima|La_Paz)|^Africa\/(Johannesburg|Maputo|Harare|Windhoek)|^Pacific\/(Auckland|Fiji|Tahiti)|^Asia\/Jakarta$/;
+  const NORTH = /^(Europe|Etc)\/|^UTC$|^America\/(New_York|Chicago|Denver|Los_Angeles|Phoenix|Anchorage|Toronto|Vancouver|Mexico_City)$|^Asia\/(Tokyo|Shanghai|Seoul|Kolkata|Calcutta|Dubai|Hong_Kong)$/;
+
+  test(() => {
+    const seasons = matching('season', SEASONS);
+    assert_equals(seasons.length, 1, `matching: ${seasons}`);
+    assert_true(matchMedia('(season)').matches, 'boolean context');
+  }, 'exactly one season matches');
+
+  test(() => on_one_date((now) => {
+    const zone = now.timeZoneId;
+    const south = SOUTH.test(zone) ? true : NORTH.test(zone) ? false : null;
+    // The earliest and latest local dates of each equinox and solstice in this century, as [month, first, last].
+    const EDGES = [[3, 19, 21], [6, 20, 22], [9, 21, 24], [12, 20, 23]];
+    const northern = ['winter', 'spring', 'summer', 'autumn'];
+    const southern = ['summer', 'autumn', 'winter', 'spring'];
+    let index = 0; // Seasons, from the December solstice: 0 before the March equinox, 1 before the June solstice, ...
+    let edge = false;
+    for (const [i, [month, first, last]] of EDGES.entries()) {
+      if (now.month > month || (now.month === month && now.day > last)) index = i + 1;
+      if (now.month === month && now.day >= first && now.day <= last) edge = true;
+    }
+    index %= 4;
+    const [season] = matching('season', SEASONS);
+    const accepted = [];
+    for (const table of south === null ? [northern, southern] : [south ? southern : northern]) {
+      accepted.push(table[index]);
+      if (edge) accepted.push(table[(index + 1) % 4]);
+    }
+    assert_in_array(season, accepted, `${zone}, ${now.toPlainDate()}`);
+  }), 'season follows the equinoxes and solstices, and the hemisphere of the time zone');
+</script>

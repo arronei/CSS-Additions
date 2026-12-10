@@ -1,0 +1,46 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>window-focus: syntax, evaluation, and frames</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/window-focus/spec/#feature">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/window-focus/spec/#frames">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/window-focus/spec/#no-script">
+<meta name="assert" content="window-focus is active when the top-level traversable has system focus. A frame that isn't allowed window-focus-state gets document.hasFocus(), and a document without script is always active.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="../../../support/media-queries.js"></script>
+<body>
+<script>
+  test_discrete_feature('window-focus', ['active', 'inactive'], { falsy: 'inactive' });
+
+  // In the top-level document, the has focus steps return true exactly when the top-level traversable has system
+  // focus, wherever in the page the focus is.
+  test(() => {
+    assert_equals(matchMedia('(window-focus: active)').matches, document.hasFocus());
+  }, 'in the top-level document, window-focus is active when document.hasFocus() is true');
+
+  promise_test(async (t) => {
+    const frame = await add_frame(t, {});
+    assert_false(frame.contentDocument.hasFocus(), 'the frame has no focus');
+    assert_equals(frame.contentWindow.matchMedia('(window-focus: active)').matches, document.hasFocus());
+  }, 'a same-origin frame follows the window, not its own focus');
+
+  promise_test(async (t) => {
+    const frame = await add_frame(t, { allow: "window-focus-state 'none'" },
+      '<!doctype html><title>frame</title><input id=field>');
+    const win = frame.contentWindow;
+    assert_false(frame.contentDocument.hasFocus(), 'the frame has no focus');
+    assert_false(win.matchMedia('(window-focus: active)').matches, 'without focus');
+    assert_true(win.matchMedia('(window-focus: inactive)').matches, 'without focus');
+
+    frame.contentDocument.getElementById('field').focus();
+    t.add_cleanup(() => document.activeElement.blur());
+    assert_equals(win.matchMedia('(window-focus: active)').matches, frame.contentDocument.hasFocus(), 'with focus');
+  }, 'a frame that isn\'t allowed window-focus-state gets document.hasFocus()');
+
+  promise_test(async (t) => {
+    const frame = await add_frame(t, { sandbox: 'allow-same-origin', allow: "window-focus-state 'none'" });
+    assert_false(frame.contentDocument.hasFocus(), 'the frame has no focus');
+    assert_true(frame.contentWindow.matchMedia('(window-focus: active)').matches, 'matchMedia()');
+    assert_true(rule_matches('(window-focus: active)', frame.contentDocument), 'style rule');
+  }, 'a document without script is always active');
+</script>

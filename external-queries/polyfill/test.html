@@ -98,6 +98,12 @@
     check(JSON.parse(p('(--a) and (foo bar)')).args[1].type === 'unknown', 'general-enclosed');
     check(p('(--a, 404, timeout)', 'error') === '{"type":"test","name":"--a","values":["404","timeout"]}', 'error kinds');
     check(p('(--a, 99)', 'error') === '{"type":"unknown"}', 'status out of range');
+    const value = (text) => JSON.parse(p(`(--a, ${text})`)).values[0];
+    check(value('"\\e9  \\fc"') === 'é ü', `hex escapes, and the whitespace after one: ${value('"\\e9  \\fc"')}`);
+    check(value('"\\1F600x"') === '\u{1F600}x', 'a code point above U+FFFF');
+    check(value('"\\0 \\110000 \\d800"') === '\uFFFD\uFFFD\uFFFD', 'zero, too large, and surrogates');
+    check(value('"a\\"b\\\\c\\,"') === 'a"b\\c,', 'other escaped characters');
+    check(value('"a\\\nb"') === 'ab', 'a line continuation');
   });
 
   test('the style sheet is rewritten into rules the browser keeps', () => {
@@ -192,6 +198,17 @@
     document.body.append(p);
     await sleep(50);
     expectGreen(['added', 'kept']);
+    const styles = document.querySelectorAll('style').length;
+    check(style.textContent.startsWith('@param(--moon, "new")'), 'the <style> element\'s text is left as it was');
+    check(style.sheet.disabled && !style.hasAttribute('disabled'), 'its own style sheet is turned off, not the element');
+
+    style.textContent = '@param(--moon, "full") { #added { color: rgb(1, 2, 3); } }';
+    await sleep(50);
+    check(getComputedStyle(p).color === 'rgb(1, 2, 3)', `new text is read again: ${getComputedStyle(p).color}`);
+    check(document.querySelectorAll('style').length === styles, 'the old rewritten copy is removed');
+    style.remove();
+    await sleep(50);
+    check(document.querySelectorAll('style').length === styles - 2, 'removing the element removes its copy');
   });
 
   addEventListener('load', async () => {

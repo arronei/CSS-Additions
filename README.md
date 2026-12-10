@@ -20,6 +20,34 @@ pip install bikeshed
 bikeshed spec <proposal>/spec/index.bs <proposal>/spec/index.html
 ```
 
+## Tests
+
+Each proposal's `tests/` folder holds conformance tests for browsers that implement it. They test the spec, not the
+polyfill, and load no polyfill. They're written in [web-platform-tests](https://web-platform-tests.org/) format, so
+they can move into WPT as they are:
+
+- `*.https.html` tests need a secure context.
+- `*-manual.html` tests are run by a person, and say on the page what to do and what should happen.
+- Tests that use `testdriver.js` send trusted input, such as pointer moves and key presses.
+- `external-queries/tests/support/answer.py` is a [wptserve](https://web-platform-tests.org/tools/wptserve/docs/)
+  handler that answers external queries and records the requests it gets.
+- `support/media-queries.js` has helpers shared by the media query tests.
+
+To run them, put this repository inside a WPT checkout, start its server, and open a test:
+
+```sh
+git clone https://github.com/web-platform-tests/wpt
+git clone https://github.com/arronei/CSS-Additions wpt/css-additions
+cd wpt
+./wpt make-hosts-file | sudo tee -a /etc/hosts
+./wpt serve
+# then open http://web-platform.test:8000/css-additions/<proposal>/tests/<test>.html
+```
+
+Or run them in a browser with `./wpt run <browser> css-additions/`.
+
+`truncated-text-copy/tests/index.html` is an older manual test page, and isn't in WPT format.
+
 ## License
 
 This document and all associated files in the github project are licensed under [CC0](https://creativecommons.org/publicdomain/zero/1.0/) ![](https://licensebuttons.net/p/zero/1.0/80x15.png).

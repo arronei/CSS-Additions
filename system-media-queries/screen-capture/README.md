@@ -34,6 +34,7 @@ The feature is always a **protected media feature**. Rules under it can change o
 | --- | --- |
 | [spec/](spec/) | The specification. [index.bs](spec/index.bs) is the Bikeshed source, and [index.html](spec/index.html) is the rendered spec. |
 | [polyfill/](polyfill/) | A JavaScript implementation, a demo, tests, and notes on where it differs from the spec. |
+| [tests/](tests/) | Conformance tests in [web-platform-tests](https://web-platform-tests.org/) format, with a page that says what each one checks and how to run it. |
 
 Page script can't detect captures made by other apps, so the polyfill only sees captures the page starts itself, and
 can pretend one. It implements protected evaluation for the page's own `@media` rules.

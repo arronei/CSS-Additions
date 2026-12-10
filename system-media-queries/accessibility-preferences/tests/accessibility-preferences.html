@@ -1,0 +1,55 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Accessibility preference media features: syntax and protected evaluation</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/accessibility-preferences/spec/#features">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/accessibility-preferences/spec/#which-evaluation">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/privacy-protections/spec/#two-styles">
+<meta name="assert" content="Each feature takes no-preference or one other value. A document that isn't allowed accessibility-preferences, or that has no script, uses protected evaluation: it sees no-preference, and fetches only what no-preference needs.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="../../../support/media-queries.js"></script>
+<body>
+<script>
+  const FEATURES = [
+    ['prefers-bold-text', 'bold'],
+    ['prefers-button-shapes', 'show'],
+    ['prefers-differentiate-without-color', 'differentiate'],
+    ['prefers-on-off-labels', 'show'],
+    ['prefers-reduced-caret-blink', 'reduce'],
+  ];
+
+  for (const [name, value] of FEATURES) {
+    test_discrete_feature(name, ['no-preference', value], { falsy: 'no-preference' });
+  }
+
+  // Each kind of document that uses protected evaluation, whatever the user's settings.
+  const PROTECTED = {
+    'a frame that isn\'t allowed accessibility-preferences': { allow: "accessibility-preferences 'none'" },
+    'a document without script': { sandbox: 'allow-same-origin' },
+  };
+
+  for (const [description, attributes] of Object.entries(PROTECTED)) {
+    promise_test(async (t) => {
+      const frame = await add_frame(t, attributes);
+      for (const [name, value] of FEATURES) {
+        const win = frame.contentWindow;
+        assert_true(win.matchMedia(`(${name}: no-preference)`).matches, `${name}: no-preference`);
+        assert_false(win.matchMedia(`(${name}: ${value})`).matches, `${name}: ${value}`);
+        assert_false(win.matchMedia(`(${name})`).matches, `(${name})`);
+        assert_false(rule_matches(`(${name}: ${value})`, frame.contentDocument), `style rule for ${value}`);
+      }
+    }, `${description} sees no-preference`);
+
+    promise_test(async (t) => {
+      const url = new URL(`support/probe.png?${Math.random()}`, location.href).href;
+      const rules = FEATURES.map(([name, value], i) =>
+        `@media (${name}: ${value}) { #probe { background-image: url("${url}&${i}"); } }`).join('\n');
+      const frame = await add_frame(t, attributes,
+        `<!doctype html><title>frame</title><style>${rules}</style><p id=probe>probe</p>`);
+      frame.contentWindow.getComputedStyle(frame.contentDocument.getElementById('probe')).backgroundImage;
+      await new Promise((resolve) => t.step_timeout(resolve, 500));
+      const fetched = frame.contentWindow.performance.getEntriesByType('resource').filter((e) => e.name.startsWith(url));
+      assert_array_equals(fetched.map((e) => e.name), []);
+    }, `${description} doesn't fetch an image that only a preference would show`);
+  }
+</script>

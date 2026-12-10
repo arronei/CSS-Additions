@@ -1,0 +1,35 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'self'; script-src 'self' 'unsafe-inline'">
+<title>External queries: Content Security Policy</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#api-request">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#script-module">
+<meta name="assert" content="@api requests are governed by connect-src and query modules by script-src. A blocked source is unavailable.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/get-host-info.sub.js"></script>
+<script src="support/helpers.js"></script>
+<body>
+<p id="probe"></p>
+<script>
+  promise_test(async (t) => {
+    const remote = get_host_info().HTTPS_REMOTE_ORIGIN;
+    add_style(t, `
+      @api --here url("${answer_url()}");
+      @api --there url("${answer_url({}, remote)}");
+      @script --local url("support/module.js");
+      @script --foreign url("${new URL('support/module.js', remote + location.pathname)}");
+      @param(--here) {}
+      @param(--there) {}
+      @param(--local, "true") {}
+      @param(--foreign, "true") {}
+    `);
+    const [here, there, local, foreign] = await Promise.all([
+      settled('--here'), settled('--there'), settled('--local', 'true'), settled('--foreign', 'true'),
+    ]);
+    assert_equals(here.status, 'true', '@api allowed by connect-src');
+    assert_equals(there.error, 'unavailable', '@api blocked by connect-src');
+    assert_equals(local.status, 'true', '@script allowed by script-src');
+    assert_equals(foreign.error, 'unavailable', '@script blocked by script-src');
+  }, 'connect-src governs @api, and script-src governs @script');
+</script>

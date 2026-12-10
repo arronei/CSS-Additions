@@ -1,0 +1,168 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Date and time media queries: date, time, weekday, month, and day</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/date-media-queries/spec/#now">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/date-media-queries/spec/#date-feature">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/date-media-queries/spec/#time-feature">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/date-media-queries/spec/#weekday-feature">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/date-media-queries/spec/#month-feature">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/date-media-queries/spec/#day-feature">
+<meta name="assert" content="The features agree with Temporal.Now in the system time zone: dates and date-times compare locally, strings with a zone or offset compare as instants, and month-days compare every year.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/now.js"></script>
+<style>
+  @media (date >= "2000-01-01") { #past { --applied: yes; } }
+  @media (date < "2000-01-01") { #before { --applied: yes; } }
+  @supports (color: red) { @media (weekday >= monday) { #nested { --applied: yes; } } }
+</style>
+<body>
+<p id="past"></p><p id="before"></p><p id="nested"></p>
+<picture>
+  <source media='(date < "2000-01-01")' srcset="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' id='before'/%3E">
+  <img id="image" alt="" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' id='after'/%3E">
+</picture>
+<script>
+  test(() => on_one_date((now) => {
+    const today = now.toPlainDate();
+    const yesterday = today.subtract({ days: 1 });
+    const tomorrow = today.add({ days: 1 });
+    expect_matches([
+      [`(date = "${today}")`, true],
+      [`(date: "${today}")`, true],
+      [`(date >= "${today}")`, true],
+      [`(date > "${today}")`, false],
+      [`(date < "${tomorrow}")`, true],
+      [`(date <= "${yesterday}")`, false],
+      [`(date = "${today.toString().replaceAll('-', '')}")`, true],
+      [`(min-date: "${today}")`, true],
+      [`(max-date: "${yesterday}")`, false],
+      [`("${yesterday}" < date < "${tomorrow}")`, true],
+      [`(date = "${today}[u-ca=hebrew]")`, true],
+    ]);
+  }), 'date compares with dates in the current time zone');
+
+  test(() => on_one_date((now) => {
+    const today = now.toPlainDate();
+    const tomorrow = today.add({ days: 1 });
+    expect_matches([
+      [`(date >= "${today}T00:00")`, true],
+      [`(date < "${today}T00:00")`, false],
+      [`(date < "${tomorrow}T00:00")`, true],
+      [`("${today}" <= date < "${tomorrow}T00:00")`, true],
+    ]);
+  }), 'date compares with date-times in the current time zone');
+
+  test(() => {
+    const instant = Temporal.Now.instant().round({ smallestUnit: 'second', roundingMode: 'floor' });
+    const hourAgo = instant.subtract({ hours: 1 });
+    const hourOn = instant.add({ hours: 1 });
+    expect_matches([
+      [`(date > "${hourAgo}")`, true],
+      [`(date < "${hourAgo}")`, false],
+      [`(date < "${hourOn}")`, true],
+      [`(date > "${hourAgo.toZonedDateTimeISO('Asia/Tokyo')}")`, true],
+      [`(date < "${hourOn.toZonedDateTimeISO('America/Los_Angeles')}")`, true],
+      [`(date > "${hourOn.toZonedDateTimeISO('Pacific/Kiritimati').toString({ timeZoneName: 'never' })}")`, false],
+    ]);
+  }, 'date compares with instants when the string has a time zone or an offset');
+
+  test(() => {
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const instant = Temporal.Now.instant().round({ smallestUnit: 'second', roundingMode: 'floor' });
+      const matches = matchMedia(`(date = "${instant}")`).matches;
+      if (instant.equals(Temporal.Now.instant().round({ smallestUnit: 'second', roundingMode: 'floor' }))) {
+        assert_true(matches);
+        return;
+      }
+    }
+    assert_unreached('the second changed during every attempt');
+  }, 'the current instant is rounded down to a whole second');
+
+  test(() => on_one_date((now) => {
+    const today = now.toPlainDate();
+    const pad = (n) => String(n).padStart(2, '0');
+    const monthDay = (date) => `${pad(date.month)}-${pad(date.day)}`;
+    const in1972 = (date) => Temporal.PlainDate.from({ year: 1972, month: date.month, day: date.day });
+    const yesterday = today.subtract({ days: 1 });
+    expect_matches([
+      [`(date = "--${monthDay(today)}")`, true],
+      [`(date = "${monthDay(today)}")`, true],
+      [`(date > "--${monthDay(yesterday)}")`, Temporal.PlainDate.compare(in1972(today), in1972(yesterday)) > 0],
+      ['(date >= "--01-01")', true],
+      ['(date <= "--12-31")', true],
+      ['("--12-31" <= date <= "--01-01")', false],
+      ['(date >= "--12-31") or (date <= "--01-01")', monthDay(today) === '12-31' || monthDay(today) === '01-01'],
+      ['(date = "--02-29")', monthDay(today) === '02-29'],
+    ]);
+  }), 'date compares with month-days in every year, and a range of them doesn\'t wrap');
+
+  test(() => {
+    expect_matches([
+      ['(time >= "00:00")', true],
+      ['(time < "00:00")', false],
+      ['(time <= "23:59:59")', true],
+      ['(time > "23:59:59")', false],
+    ]);
+    const now = Temporal.Now.plainTimeISO();
+    const minutes = now.hour * 60 + now.minute;
+    if (minutes < 5 || minutes > 24 * 60 - 5) return; // Too close to midnight for the comparisons below.
+    const earlier = now.subtract({ minutes: 2 }).toString({ smallestUnit: 'minute' });
+    const later = now.add({ minutes: 2 }).toString({ smallestUnit: 'minute' });
+    expect_matches([
+      [`(time >= "${earlier}")`, true],
+      [`(time < "${earlier}")`, false],
+      [`(time < "${later}")`, true],
+      [`("${earlier}" <= time < "${later}")`, true],
+      [`(time >= "${earlier.replace(':', '')}")`, true],
+      [`(time >= "T${earlier}")`, true],
+      [`(min-time: "${earlier}")`, true],
+      [`(max-time: "${earlier}")`, false],
+    ]);
+  }, 'time compares with the current time in the current time zone');
+
+  test(() => on_one_date((now) => {
+    const today = WEEKDAYS[now.dayOfWeek - 1];
+    expect_matches([
+      ...WEEKDAYS.map((day) => [`(weekday: ${day})`, day === today]),
+      ['(weekday >= monday)', true],
+      ['(weekday > sunday)', false],
+      ['(monday <= weekday <= sunday)', true],
+      ['(min-weekday: monday)', true],
+      ['(max-weekday: sunday)', true],
+      [`(weekday: ${today.toUpperCase()})`, true],
+    ]);
+  }), 'weekday is the ISO day of the week, from monday (1) to sunday (7)');
+
+  test(() => on_one_date((now) => {
+    const code = (n) => `M${String(n).padStart(2, '0')}`;
+    const { month, day } = now;
+    expect_matches([
+      [`(month: ${month})`, true],
+      [`(month: ${code(month)})`, true],
+      [`(month: ${code(month).toLowerCase()})`, true],
+      [`(month: ${month % 12 + 1})`, false],
+      [`(month < ${code(month)}L)`, true],
+      [`(month > ${code(month - 1)}L)`, true],
+      ['(min-month: 1)', true],
+      ['(max-month: 12)', true],
+      [`(day: ${day})`, true],
+      [`(day > ${day})`, false],
+      [`(min-day: ${day})`, true],
+      [`(max-day: ${day - 1})`, false],
+      ['(day <= 31)', true],
+    ]);
+  }), 'month and day are the ISO month and day of the month');
+
+  test(() => {
+    const applied = (id) => getComputedStyle(document.getElementById(id)).getPropertyValue('--applied').trim();
+    assert_equals(applied('past'), 'yes', 'a rule for a date in the past');
+    assert_equals(applied('before'), '', 'a rule for before 2000');
+    assert_equals(applied('nested'), 'yes', 'a rule nested in @supports');
+  }, 'style rules use the features');
+
+  promise_test(async () => {
+    await new Promise((resolve) => addEventListener('load', resolve));
+    assert_true(document.getElementById('image').currentSrc.includes('after'));
+  }, '<source media> uses the features');
+</script>

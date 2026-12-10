@@ -1,0 +1,31 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Date and time media queries: change events as time passes</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/date-media-queries/spec/#now">
+<meta name="assert" content="When time passing changes the result of a query, the user agent restyles and fires a change event, not before the boundary and within about a second after it.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>#probe { --passed: no; }</style>
+<style id="rule"></style>
+<body>
+<p id="probe"></p>
+<script>
+  promise_test(async (t) => {
+    const boundary = Temporal.Now.instant().round({ smallestUnit: 'second', roundingMode: 'ceil' }).add({ seconds: 2 });
+    const query = `(date >= "${boundary}")`;
+    assert_true(matchMedia(`${query}, not all and ${query}`).matches, 'the query is known');
+    const list = matchMedia(query);
+    document.getElementById('rule').textContent = `@media ${query} { #probe { --passed: yes; } }`;
+    const passed = () => getComputedStyle(document.getElementById('probe')).getPropertyValue('--passed').trim();
+    assert_false(list.matches, 'before the boundary');
+    assert_equals(passed(), 'no', 'style before the boundary');
+
+    await new Promise((resolve) => list.addEventListener('change', resolve, { once: true }));
+    const late = Temporal.Now.instant().since(boundary).total('milliseconds');
+    assert_true(list.matches, 'after the change event');
+    assert_equals(passed(), 'yes', 'style after the change event');
+    assert_greater_than_equal(late, 0, 'the event came before the boundary');
+    // The spec says "should" for one second. Allow a frame or two on top.
+    assert_less_than(late, 1100, 'the event came more than a second after the boundary');
+  }, 'a change event fires when the current instant passes a boundary in a query');
+</script>

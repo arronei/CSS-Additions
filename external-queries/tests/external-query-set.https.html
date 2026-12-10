@@ -1,0 +1,86 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>External queries: document.externalQueries</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#script-api">
+<meta name="assert" content="get() keeps one ExternalQuery for each name, values, and question, returns null for an undeclared name, and never asks. Two names for one source get two objects that report the same question. status, error, answered, ready, and change events report the question's state.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<body>
+<p id="probe"></p>
+<script>
+  test(() => {
+    assert_true(document.externalQueries instanceof ExternalQuerySet, 'ExternalQuerySet');
+    assert_equals(document.externalQueries, document.externalQueries, '[SameObject]');
+    assert_equals(document.externalQueries.get('--never-declared'), null, 'an undeclared name');
+  }, 'document.externalQueries');
+
+  promise_test(async (t) => {
+    const url = answer_url({ yes: 'a' });
+    add_style(t, `@api --info url("${url}");`);
+    const query = document.externalQueries.get('--info', 'a', 1.5);
+    assert_true(query instanceof ExternalQuery, 'ExternalQuery');
+    assert_true(query instanceof EventTarget, 'EventTarget');
+    assert_equals(document.externalQueries.get('--info', 'a', 1.5), query, 'the same object');
+    assert_not_equals(document.externalQueries.get('--info', 'a', 2), query, 'other values');
+    assert_not_equals(document.externalQueries.get('--info', '1.5'), query, 'a string is not a number');
+    assert_equals(query.name, '--info', 'name');
+    assert_array_equals(query.values, ['a', 1.5], 'values');
+    assert_true(Object.isFrozen(query.values), 'values is frozen');
+    assert_equals(query.status, 'unasked', 'status');
+    assert_equals(query.error, null, 'error');
+    await wait(t, 300);
+    assert_array_equals(await requests_for(url), [], 'get() doesn\'t ask');
+  }, 'get() and the attributes of an unasked question');
+
+  promise_test(async (t) => {
+    add_style(t, `@api --events url("${answer_url({ delay: 300 })}");`);
+    const query = document.externalQueries.get('--events');
+    const statuses = [];
+    query.onchange = () => statuses.push(query.status);
+    add_style(t, '@param(--events) {}');
+    await frames();
+    assert_equals(query.status, 'pending', 'pending once a style sheet needs it');
+    const ready = document.externalQueries.ready;
+    assert_equals(await query.answered, true, 'answered');
+    assert_equals(await ready, document.externalQueries, 'ready fulfills with the set');
+    await frames();
+    assert_equals(query.status, 'true', 'status');
+    assert_array_equals(statuses, ['pending', 'true'], 'change events');
+  }, 'status, answered, ready, and change events follow the question');
+
+  promise_test(async (t) => {
+    const url = answer_url({ delay: 300 });
+    add_style(t, `@api --first url("${url}"); @api --second url("${url}"); @param(--first, "x") {}`);
+    const first = document.externalQueries.get('--first', 'x');
+    const second = document.externalQueries.get('--second', 'x');
+    assert_not_equals(first, second, 'two names get two objects');
+    assert_equals(first.name, '--first', 'name of the first');
+    assert_equals(second.name, '--second', 'name of the second');
+    const changes = [];
+    second.onchange = () => changes.push(second.status);
+    await first.answered;
+    await frames();
+    assert_equals(second.status, 'true', 'the second reports the question asked through the first');
+    assert_equals(await second.answered, true, 'answered');
+    assert_array_equals(changes, ['pending', 'true'], 'change events at the second');
+    assert_equals((await requests_for(url)).length, 1, 'requests');
+  }, 'two names for one source get two objects, which report the same question');
+
+  promise_test(async (t) => {
+    add_style(t, `@api --moved url("${answer_url()}"); @param(--moved, "x") {}`);
+    const before = document.externalQueries.get('--moved', 'x');
+    assert_equals(await before.answered, true, 'the first source answers');
+    const style = add_style(t, `@api --moved url("${answer_url({ yes: 'never' })}");`);
+    const after = document.externalQueries.get('--moved', 'x');
+    assert_not_equals(after, before, 'another source, another object');
+    assert_equals(await after.answered, false, 'the second source answers');
+    await frames();
+    assert_equals(before.status, 'unasked', 'the first object reports its own question, which nothing needs now');
+    assert_equals(after.status, 'false', 'the second object');
+    style.remove();
+    assert_equals(document.externalQueries.get('--moved', 'x'), before, 'back to the first source, and its object');
+    await frames();
+    assert_equals(before.status, 'true', 'the first question, needed again, keeps its answer');
+  }, 'when a name refers to another source, get() returns another object, and the first reports its own question');
+</script>

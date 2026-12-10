@@ -1,0 +1,112 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>External queries: @script</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#script-module">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#script-test">
+<meta name="assert" content="A query module's default export answers each question with its values as arguments. true, false, or a promise of one is an answer; anything else is invalid. A module that can't load, a style sheet from another origin, or a document without script makes the questions unavailable.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/get-host-info.sub.js"></script>
+<script src="support/helpers.js"></script>
+<body>
+<p id="probe"></p>
+<script>
+  const ANSWERS = [['true', 'true'], ['false', 'false'], ['promise-true', 'true'], ['later-false', 'false']];
+  for (const [how, status] of ANSWERS) {
+    promise_test(async (t) => {
+      add_style(t, `
+        @script --module url("support/module.js");
+        @param(--module, "${how}") { #probe { --${how}: yes; } }
+        @param not (--module, "${how}") { #probe { --not-${how}: yes; } }
+      `);
+      assert_equals((await settled('--module', how)).status, status);
+      assert_equals(probe(`--${how}`), status === 'true' ? 'yes' : '', '@param');
+      assert_equals(probe(`--not-${how}`), status === 'false' ? 'yes' : '', '@param not');
+    }, `a function that returns ${how} answers ${status}`);
+  }
+
+  for (const how of ['truthy', 'nothing', 'promise-string', 'throw', 'reject']) {
+    promise_test(async (t) => {
+      add_style(t, `
+        @script --module url("support/module.js");
+        @param(--module, "${how}") {}
+        @error(--module, invalid) { #probe { --invalid-${how}: yes; } }
+      `);
+      const query = await settled('--module', how);
+      assert_equals(query.status, 'error', 'status');
+      assert_equals(query.error, 'invalid', 'error');
+      assert_equals(probe(`--invalid-${how}`), 'yes', '@error');
+    }, `a function that answers with ${how} is invalid`);
+  }
+
+  promise_test(async (t) => {
+    add_style(t, `
+      @script --module url("support/module.js");
+      @param(--module, "types", "a", 1.5, 10) { #probe { --types: yes; } }
+      @param(--module) { #probe { --none: yes; } }
+    `);
+    await Promise.all([settled('--module', 'types', 'a', 1.5, 10), settled('--module')]);
+    assert_equals(probe('--types'), 'yes', 'strings and numbers');
+    assert_equals(probe('--none'), 'yes', 'no values');
+    assert_true(queryModule.calls.some((values) => values.length === 0), 'called with no arguments');
+  }, 'values are passed as JavaScript strings and numbers');
+
+  // [description, module, the error every question of it should end with]
+  const FAILURES = [
+    ['a default export that isn\'t a function', 'support/not-a-function.js', 'invalid'],
+    ['a module that fails to evaluate', 'support/throws.js', 'unavailable'],
+    ['a module that doesn\'t exist', 'support/no-such-module.js', 'unavailable'],
+  ];
+  for (const [description, url, error] of FAILURES) {
+    promise_test(async (t) => {
+      add_style(t, `
+        @script --failing url("${url}");
+        @param(--failing, "a") {}
+        @param(--failing, "b") {}
+        @error(--failing, ${error}) { #probe { --failing: yes; } }
+      `);
+      const queries = await Promise.all([settled('--failing', 'a'), settled('--failing', 'b')]);
+      assert_array_equals(queries.map((query) => query.error), [error, error]);
+      assert_equals(probe('--failing'), 'yes');
+    }, `${description} makes every question ${error}`);
+  }
+
+  promise_test(async (t) => {
+    add_style(t, '@script --module url("support/module.js"); @param(--module, "true") {}');
+    add_style(t, '@script --again url("support/module.js"); @param(--again, "true") {}');
+    await Promise.all([settled('--module', 'true'), settled('--again', 'true')]);
+    const imported = await import('./support/module.js');
+    assert_equals(typeof imported.default, 'function');
+    assert_equals(queryModule.evaluations, 1, 'evaluations');
+    const { refresh, signal } = queryModule.watchCalls.at(-1);
+    assert_equals(typeof refresh, 'function', 'refresh');
+    assert_true(signal instanceof AbortSignal, 'signal');
+  }, 'a module runs once, in the document\'s module map, and watch() gets a function and a signal');
+
+  promise_test(async (t) => {
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = new URL('support/cross-origin-sheet.css', get_host_info().HTTPS_REMOTE_ORIGIN +
+      location.pathname).href;
+    await new Promise((resolve) => { link.onload = link.onerror = resolve; document.head.append(link); });
+    t.add_cleanup(() => link.remove());
+    add_style(t, '@param(--remote, "true") {} @error(--remote, unavailable) { #probe { --remote: yes; } }');
+    assert_equals((await settled('--remote', 'true')).error, 'unavailable');
+    assert_equals(probe('--remote'), 'yes');
+  }, 'an @script rule in a style sheet from another origin is unavailable');
+
+  promise_test(async (t) => {
+    const frame = document.createElement('iframe');
+    frame.sandbox = 'allow-same-origin';
+    frame.srcdoc = `<!doctype html><base href="${location.href}"><style>
+      @script --module url("support/module.js");
+      @param(--module, "true") { #probe { --answer: true; } }
+      @error(--module, unavailable) { #probe { --answer: unavailable; } }
+    </style><p id=probe>probe</p>`;
+    await new Promise((resolve) => { frame.onload = resolve; document.body.append(frame); });
+    t.add_cleanup(() => frame.remove());
+    const target = frame.contentDocument.getElementById('probe');
+    await t.step_wait(() => probe('--answer', target) !== '', 'an answer or an error', 3000);
+    assert_equals(probe('--answer', target), 'unavailable');
+  }, 'in a document without script, questions to a module are unavailable');
+</script>

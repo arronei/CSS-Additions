@@ -1,0 +1,34 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>External queries: pending questions don't delay loading</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#not-blocking">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#display">
+<meta name="assert" content="A pending question in a render-blocking style sheet doesn't block scripts or delay DOMContentLoaded or load, and rendering waits for it no longer than its block period.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<link rel="stylesheet" href="support/slow-question.css">
+<script>
+  // This script runs after the style sheet above, so it would wait if the question blocked scripts.
+  const ranAt = performance.now();
+  const loaded = new Promise((resolve) => addEventListener('load', resolve));
+  const contentLoaded = new Promise((resolve) => addEventListener('DOMContentLoaded', resolve));
+  const firstFrame = new Promise((resolve) => requestAnimationFrame(() => resolve(performance.now())));
+</script>
+<body>
+<p id="probe"></p>
+<script>
+  promise_test(async () => {
+    await contentLoaded;
+    assert_equals(document.externalQueries.get('--slow').status, 'pending', 'at DOMContentLoaded');
+    await loaded;
+    assert_equals(document.externalQueries.get('--slow').status, 'pending', 'at load');
+    assert_less_than(ranAt, 3000, 'the script after the style sheet ran without waiting');
+  }, 'a pending question doesn\'t block scripts or delay DOMContentLoaded and load');
+
+  promise_test(async () => {
+    const frame = await firstFrame;
+    assert_equals(document.externalQueries.get('--slow').status, 'pending', 'at the first frame');
+    // The block period of block is "short; 3 seconds is recommended". Allow some slack for slow test machines.
+    assert_less_than(frame, 5500, 'the first frame came within the block period');
+  }, 'rendering waits for a pending question no longer than its block period');
+</script>

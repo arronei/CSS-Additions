@@ -51,6 +51,7 @@ it takes to appear. Most sites replace it with a script. This proposal lets a pa
 | --- | --- |
 | [spec/](spec/) | The specification. [index.bs](spec/index.bs) is the Bikeshed source, and [index.html](spec/index.html) is the rendered spec. |
 | [polyfill/](polyfill/) | A JavaScript implementation of `::tooltip` and tooltip templates, a demo, tests, and notes on where it differs from the spec. |
+| [tests/](tests/) | Conformance tests in [web-platform-tests](https://web-platform-tests.org/) format, with a page that says what each one checks and how to run it. |
 
 A companion proposal, [Tooltip templates](../tooltip-template/), adds a `tooltip-template` property that gives the tooltip an
 arrow, an icon, or a header.

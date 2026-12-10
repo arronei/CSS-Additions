@@ -49,6 +49,7 @@ files.addEventListener("contextmenu", event => {
 | --- | --- |
 | [spec/](spec/) | The specification. [index.bs](spec/index.bs) is the Bikeshed source, and [index.html](spec/index.html) is the rendered spec. |
 | [polyfill/](polyfill/) | A polyfill, [pointer-anchor.js](polyfill/pointer-anchor.js); a demo with a context menu, a scrolling map, and a chart, [demo.html](polyfill/demo.html); a shorter demo that doubles as a manual test, [index.html](polyfill/index.html); and self-checking tests, [test.html](polyfill/test.html). |
+| [tests/](tests/) | Conformance tests in [web-platform-tests](https://web-platform-tests.org/) format, with a page that says what each one checks and how to run it. |
 
 ## Polyfill
 

@@ -1,0 +1,77 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>External queries: timeout() and query-display</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#timeouts">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#display">
+<meta name="timeout" content="long">
+<meta name="assert" content="A question that hasn't answered within its timeout() is an error: timeout. With optional, a question that hasn't answered when its short swap period ends is abandoned, and a late answer is ignored. With swap, a late answer still applies.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<body>
+<p id="probe"></p>
+<script>
+  promise_test(async (t) => {
+    add_style(t, `
+      @api --late url("${answer_url({ delay: 3000 })}" timeout(500ms));
+      @param(--late) { #probe { --late: yes; } }
+      @error(--late, timeout) { #probe { --late-timeout: yes; } }
+    `);
+    const query = document.externalQueries.get('--late');
+    await promise_rejects_dom(t, 'NetworkError', query.answered);
+    await frames();
+    assert_equals(query.status, 'error', 'status');
+    assert_equals(query.error, 'timeout', 'error');
+    assert_equals(probe('--late-timeout'), 'yes', '@error');
+    await wait(t, 3000);
+    assert_equals(probe('--late'), '', 'the answer that arrives after the timeout is ignored');
+    assert_equals(query.error, 'timeout', 'error, after the answer arrived');
+  }, 'a question that doesn\'t answer within timeout() is an error: timeout');
+
+  promise_test(async (t) => {
+    add_style(t, `
+      @api --quick url("${answer_url({ delay: 200 })}" timeout(5s));
+      @param(--quick) { #probe { --quick: yes; } }
+    `);
+    assert_equals((await settled('--quick')).status, 'true');
+    assert_equals(probe('--quick'), 'yes');
+  }, 'a question that answers within timeout() is answered');
+
+  promise_test(async (t) => {
+    add_style(t, `
+      @api --optional url("${answer_url({ delay: 1500 })}") optional;
+      @param(--optional) { #probe { --optional: yes; } }
+      @param not (--optional) { #probe { --not-optional: yes; } }
+      @error(--optional) { #probe { --optional-error: yes; } }
+    `);
+    const query = document.externalQueries.get('--optional');
+    await promise_rejects_dom(t, 'AbortError', query.answered);
+    assert_equals(query.status, 'abandoned', 'status');
+    await wait(t, 2000);
+    assert_equals(query.status, 'abandoned', 'status after the answer arrived');
+    assert_equals(probe('--optional'), '', '@param');
+    assert_equals(probe('--not-optional'), '', '@param not');
+    assert_equals(probe('--optional-error'), '', '@error');
+  }, 'with optional, a slow question is abandoned and stays unknown');
+
+  promise_test(async (t) => {
+    add_style(t, `
+      @api --swap url("${answer_url({ delay: 1500 })}") swap;
+      @param(--swap) { #probe { --swap: yes; } }
+    `);
+    assert_equals((await settled('--swap')).status, 'true');
+    assert_equals(probe('--swap'), 'yes');
+  }, 'with swap, a slow answer still applies');
+
+  promise_test(async (t) => {
+    const url = answer_url({ delay: 1000 });
+    add_style(t, `
+      @api --one url("${url}" timeout(300ms));
+      @api --two url("${url}" timeout(10s));
+      @param(--one) {}
+    `);
+    add_style(t, '@param(--two, "x") {}');
+    assert_equals((await settled('--one')).error, 'timeout', 'asked through the declaration with 300ms');
+    assert_equals((await settled('--two', 'x')).status, 'true', 'asked through the declaration with 10s');
+  }, 'a question uses the modifiers of the declaration through which it was first asked');
+</script>

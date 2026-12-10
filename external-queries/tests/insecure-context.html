@@ -1,0 +1,34 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>External queries: insecure contexts</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#api-request">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#script-module">
+<meta name="assert" content="In a document that isn't a secure context, every @api and @script question is unavailable, and nothing is fetched.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<body>
+<p id="probe"></p>
+<script>
+  promise_test(async (t) => {
+    assert_false(isSecureContext, 'this test must be loaded over http');
+    const url = answer_url();
+    add_style(t, `
+      @api --api url("${url}");
+      @script --script url("support/module.js");
+      @param(--api) { #probe { --api: yes; } }
+      @param(--script, "true") { #probe { --script: yes; } }
+      @error(--api, unavailable) { #probe { --api-error: yes; } }
+      @error(--script, unavailable) { #probe { --script-error: yes; } }
+    `);
+    const [api, script] = await Promise.all([settled('--api'), settled('--script', 'true')]);
+    assert_equals(api.error, 'unavailable', '@api');
+    assert_equals(script.error, 'unavailable', '@script');
+    assert_equals(probe('--api-error'), 'yes');
+    assert_equals(probe('--script-error'), 'yes');
+    assert_equals(probe('--api'), '');
+    assert_equals(probe('--script'), '');
+    assert_array_equals(await requests_for(url), [], 'requests');
+    assert_equals(globalThis.queryModule, undefined, 'the module didn\'t run');
+  }, 'questions are unavailable outside a secure context');
+</script>
