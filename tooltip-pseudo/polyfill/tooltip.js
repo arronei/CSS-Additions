@@ -51,9 +51,11 @@
   const defaults = new CSSStyleSheet();
   defaults.replaceSync(`
     @layer defaults {
-      /* TODO: arronei: the spec puts pre-line on the box, where a template's indentation would inherit it and show
-         as blank lines. It is on the slot here, so line feeds in the title still end lines. */
-      slot { white-space: pre-line; }
+      /* As tooltip templates say: pre-line on the tooltip slot, and normal on the box, so line feeds in the title end
+         lines and a template's indentation collapses. With no template the tree is a bare slot, so the text lays out
+         as with the ::tooltip spec's pre-line on the box.
+         TODO: arronei: every unnamed slot gets it, not only the first, which is the one that gets the text. */
+      slot:not([name]:not([name=""])) { white-space: pre-line; }
       :host {
         display: block; position: relative; contain: layout; white-space: normal; text-align: start; text-indent: 0;
         visibility: visible; max-inline-size: min(30em, calc(100vw - 16px)); max-block-size: calc(100vh - 16px);

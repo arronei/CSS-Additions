@@ -72,8 +72,9 @@ All 15 tests pass in Chrome 158.
    tooltip hides. Script that reads `title` during that time sees nothing.
 2. **The tooltip box is an element.** It is in the DOM, `:hover` and `:has()` can see it, and a page's own rules for
    `tooltip-polyfill` or `*` apply to it.
-3. **Line feeds.** The spec puts `white-space: pre-line` on the box. The polyfill puts it on the template's slot, so
-   that a template's indentation doesn't show as blank lines (see the template polyfill).
+3. **Line feeds.** The spec puts `white-space: pre-line` on the box. The polyfill always gives the box a tree, a bare
+   slot when there is no template, so it puts `pre-line` on the slot, as the tooltip templates spec does whenever there
+   is a tree. The text lays out the same.
 4. **Selectors.** A selector list that mixes `::tooltip` and other selectors keeps only the tooltip properties for all
    of them. `::part(…)::tooltip` and `::tooltip` in shadow roots aren't supported.
 5. **Placement.** Below the pointer, or below the element for keyboard focus, flipped above it near the bottom of the

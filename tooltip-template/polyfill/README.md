@@ -38,7 +38,7 @@ ordinary tooltip.
 chrome --headless=new --virtual-time-budget=5000 --dump-dom tooltip-template/polyfill/test.html | grep -E "PASS|FAIL"
 ```
 
-All 9 tests pass in Chrome 158.
+All 10 tests pass in Chrome 158.
 
 ## Spec-to-code map
 
@@ -54,9 +54,8 @@ All 9 tests pass in Chrome 158.
 
 1. **Finding the template.** The id is looked up in the document, not in the tree of the style sheet that declared
    `tooltip-template`.
-2. **Line feeds.** The spec's `white-space: pre-line` on the tooltip box would be inherited by the template and turn its
-   indentation into blank lines. The polyfill sets it on the slot instead, so only the title's line feeds end lines.
-   The spec should probably do the same, or reset `white-space` at the top of the tree.
+2. **White space.** Every slot without a name gets `white-space: pre-line`, not only the tooltip slot, which is the
+   first of them.
 3. **The tree is rebuilt** each time a tooltip shows, so a change to the template applies from the next tooltip.
 4. **Custom elements** in a template are upgraded if they are defined, and their scripts can run. The spec's inert
    tree doesn't run them.
