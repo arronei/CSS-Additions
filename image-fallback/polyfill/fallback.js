@@ -29,7 +29,9 @@
   Promise.all(links).then(texts => {
     let css = [...sources, ...texts].filter(t => /:broken|::fallback/.test(t)).map(rewrite).join('\n');
     // A failed <img> with alt text turns inline and ignores width and height. The spec's box keeps them.
-    if (css) css = 'img[data-broken]{display:inline-block;overflow:hidden;box-sizing:border-box}\n' + css;
+    // Flex puts ::before first and as tall as the image, so the native icon and text fall below it and are clipped.
+    if (css) css = 'img[data-broken]{display:flex;flex-direction:column;overflow:hidden;box-sizing:border-box}\n' +
+      'img[data-broken]::before{flex:none;height:100%;box-sizing:border-box}\n' + css;
     if (css) document.head.append(Object.assign(document.createElement('style'), { textContent: css }));
   });
 })();
