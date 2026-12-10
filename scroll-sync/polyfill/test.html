@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>CSS Scroll Synchronization polyfill: tests</title>
+<script src="scroll-sync.js"></script>
+<style>
+  .pane { overflow: hidden; width: 100px; height: 100px; }
+  .pane > div { width: 500px; height: 500px; }
+  .pane > .long { width: 50px; height: 1100px; }
+
+  .diff { scroll-sync: --diff; }
+  .head { scroll-sync: --cols inline; }
+  .side { scroll-sync: --rows block; }
+  .cells { scroll-sync: --cols inline, --rows block; }
+  .card { scroll-sync-scope: --card; }
+  .card .pane { scroll-sync-name: --card; }
+  .doc { scroll-sync: --doc block proportional; }
+  .flat { scroll-sync: --doc block; }
+  .later { scroll-sync: --a both, --b block; }
+  .bad { scroll-sync: --bad; scroll-sync: diagonal; scroll-sync-axis: sideways; }
+  @media (min-width: 1px) { .off { scroll-sync: none; } }
+</style>
+<pre id="log"></pre>
+<div id="fixtures">
+  <div class="pane diff" id="d1"><div></div></div><div class="pane diff" id="d2"><div></div></div>
+
+  <div class="pane head" id="head"><div></div></div><div class="pane side" id="side"><div></div></div>
+  <div class="pane cells" id="cells"><div></div></div>
+
+  <div class="card"><div class="pane" id="c1"><div></div></div><div class="pane" id="c2"><div></div></div></div>
+  <div class="card"><div class="pane" id="c3"><div></div></div></div>
+
+  <div class="pane doc" id="doc1"><div></div></div><div class="pane doc" id="doc2"><div class="long"></div></div>
+  <div class="pane flat" id="doc3"><div class="long"></div></div>
+
+  <div class="pane later" id="l1"><div></div></div><div class="pane" style="scroll-sync: --b" id="l2"><div></div></div>
+  <div class="pane" style="scroll-sync: --a" id="l3"><div></div></div>
+
+  <div class="pane bad" id="b1"><div></div></div><div class="pane bad" id="b2"><div></div></div>
+  <div class="pane diff off" id="o1"><div></div></div><div class="pane diff off" id="o2"><div></div></div>
+</div>
+<script>
+  'use strict';
+  const log = document.getElementById('log');
+  let failed = 0;
+  const tests = [];
+  const test = (name, body) => tests.push([name, body]);
+  const $ = (id) => document.getElementById(id);
+
+  function assertEqual(actual, expected, label) {
+    const a = JSON.stringify(actual);
+    const e = JSON.stringify(expected);
+    if (a !== e) throw new Error(`${label}: expected ${e}, got ${a}`);
+  }
+
+  // The polyfill moves the group when the scroll event fires, at the next frame.
+  const frame = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  const offsets = (...ids) => ids.map((id) => [$(id).scrollTop, $(id).scrollLeft]);
+
+  test('the shorthand syncs both axes at the same offset', async () => {
+    $('d1').scrollTop = 120;
+    $('d1').scrollLeft = 30;
+    await frame();
+    assertEqual(offsets('d2'), [[120, 30]], 'offsets');
+  });
+
+  test('one element can be in a group for each axis', async () => {
+    $('cells').scrollLeft = 80;
+    await frame();
+    $('cells').scrollTop = 60;
+    await frame();
+    assertEqual(offsets('head', 'side'), [[0, 80], [60, 0]], 'offsets');
+  });
+
+  test('scroll-sync-scope keeps each card\'s group apart', async () => {
+    $('c1').scrollTop = 90;
+    await frame();
+    assertEqual([$('c2').scrollTop, $('c3').scrollTop], [90, 0], 'offsets');
+  });
+
+  test('proportional only when both members are proportional', async () => {
+    $('doc1').scrollTop = 200;
+    await frame();
+    assertEqual([$('doc2').scrollTop, $('doc3').scrollTop], [500, 200], 'offsets');
+  });
+
+  test('a later entry wins an axis that two entries cover', async () => {
+    $('l1').scrollTop = 40;
+    $('l1').scrollLeft = 70;
+    await frame();
+    assertEqual(offsets('l2', 'l3'), [[40, 0], [0, 70]], 'offsets');
+  });
+
+  test('an invalid declaration is ignored, and a media query can turn syncing off', async () => {
+    $('b1').scrollTop = 50;
+    $('o1').scrollTop = 50;
+    await frame();
+    assertEqual([$('b2').scrollTop, $('o2').scrollTop], [50, 0], 'offsets');
+  });
+
+  (async () => {
+    await frame();
+    for (const [name, body] of tests) {
+      try {
+        await body();
+        log.textContent += `PASS  ${name}\n`;
+      } catch (error) {
+        failed++;
+        log.textContent += `FAIL  ${name}\n      ${error.message}\n`;
+      }
+    }
+    log.textContent += failed ? `\n${failed} FAILED\n` : '\nALL PASSED\n';
+    document.title = failed ? 'FAIL' : 'PASS';
+  })();
+</script>

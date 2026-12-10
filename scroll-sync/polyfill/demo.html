@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CSS Scroll Synchronization demo</title>
+<script src="scroll-sync.js"></script>
+<style>
+  :root { color-scheme: light dark; font-family: system-ui, sans-serif; line-height: 1.5; }
+  body { max-width: 52rem; margin: 0 auto; padding: 1rem; }
+  code, pre { font-family: ui-monospace, monospace; }
+  .try { color: GrayText; margin: 0.25rem 0 0.5rem; }
+  .css { font-size: 0.8125rem; background: #8881; padding: 0.5rem 0.75rem; border-radius: 0.5rem; margin: 0 0 0.75rem; }
+  .side-by-side { display: flex; gap: 0.75rem; }
+  .side-by-side > * { flex: 1; min-inline-size: 0; block-size: 13rem; overflow: auto; margin: 0;
+                      border: 1px solid #8886; border-radius: 0.5rem; padding: 0.5rem; box-sizing: border-box; }
+  .code { font-size: 0.8125rem; line-height: 1.5; }
+  .code .del { background: #e3494833; }
+  .code .add { background: #1baf7a33; }
+  textarea { font: 0.8125rem/1.5 ui-monospace, monospace; resize: none; }
+  .preview h2 { margin: 1rem 0 0.25rem; font-size: 1.25rem; }
+  .preview p { margin: 0 0 0.5rem; }
+  .file-diff { margin-block-end: 0.75rem; }
+  .file-diff h3 { font-size: 0.875rem; margin: 0 0 0.25rem; }
+
+  /* The spreadsheet: a corner, a header row, a first column, and the cells. */
+  .sheet { display: grid; grid-template: 2rem 12rem / 4rem 1fr; border: 1px solid #8886; border-radius: 0.5rem;
+           overflow: hidden; }
+  .sheet > div { overflow: hidden; }
+  .sheet .cells { overflow: auto; }
+  .sheet table { border-collapse: collapse; table-layout: fixed; }
+  .sheet td, .sheet th { inline-size: 5rem; min-inline-size: 5rem; block-size: 2rem; padding: 0 0.5rem;
+                         text-align: end; box-sizing: border-box; white-space: nowrap; }
+  .sheet .col-head, .sheet .row-head, .sheet .corner { background: #8882; font-weight: 600; }
+  .sheet .row-head td { inline-size: 4rem; min-inline-size: 4rem; }
+
+  /* The proposal. */
+  .diff > *                { scroll-sync: --diff; }
+  .file-diff               { scroll-sync-scope: --diff; }
+  .doc > *                 { scroll-sync: --doc block proportional; }
+  .sheet .col-head         { scroll-sync: --cols inline; }
+  .sheet .row-head         { scroll-sync: --rows block; }
+  .sheet .cells            { scroll-sync: --cols inline, --rows block; }
+  @media (width < 40rem) {
+    .side-by-side          { flex-direction: column; }
+    .side-by-side > *      { flex: none; }
+    .diff > *              { scroll-sync: none; }
+  }
+</style>
+
+<h1>CSS Scroll Synchronization</h1>
+<p>
+  Live versions of the examples in the <a href="../spec/index.html">CSS Scroll Synchronization spec</a>, running on
+  <code>scroll-sync.js</code>. The polyfill moves the other panes when the <code>scroll</code> event fires, so in a fast
+  scroll they can trail by a frame. A browser that supports the properties moves them together. The same idea as an
+  HTML attribute is the <a href="https://arronei.github.io/HTML-Additions/scrollsync-attribute/polyfill/demo.html">scrollsync
+  attribute demo</a>.
+</p>
+
+<h2>Side-by-side diff</h2>
+<pre class="css">.diff > * { scroll-sync: --diff; }
+@media (width &lt; 40rem) { .diff > * { scroll-sync: none; } }</pre>
+<p class="try">Scroll either pane, down or sideways. Make the window narrower than 40rem and the panes stack and scroll on their own.</p>
+<div class="side-by-side diff">
+  <pre class="code" aria-label="Before" tabindex="0"></pre>
+  <pre class="code" aria-label="After" tabindex="0"></pre>
+</div>
+
+<h2>Repeated diffs</h2>
+<pre class="css">.file-diff { scroll-sync-scope: --diff; }</pre>
+<p class="try">Each file's panes scroll together, and not with the other file's, although both use the name <code>--diff</code>.</p>
+<div class="file-diff">
+  <h3>table.js</h3>
+  <div class="side-by-side diff"><pre class="code" aria-label="table.js before" tabindex="0"></pre><pre class="code" aria-label="table.js after" tabindex="0"></pre></div>
+</div>
+<div class="file-diff">
+  <h3>import.js</h3>
+  <div class="side-by-side diff"><pre class="code" aria-label="import.js before" tabindex="0"></pre><pre class="code" aria-label="import.js after" tabindex="0"></pre></div>
+</div>
+
+<h2>Editor and preview</h2>
+<pre class="css">.doc > * { scroll-sync: --doc block proportional; }</pre>
+<p class="try">The preview is longer than the source, so the two keep the same proportion of their scroll range, on the block axis only.</p>
+<div class="side-by-side doc">
+  <textarea aria-label="Markdown source" wrap="off"></textarea>
+  <div class="preview" role="region" aria-label="Preview" tabindex="0"></div>
+</div>
+
+<h2>Frozen header row and column</h2>
+<pre class="css">.col-head { scroll-sync: --cols inline; }
+.row-head { scroll-sync: --rows block; }
+.cells    { scroll-sync: --cols inline, --rows block; }</pre>
+<p class="try">The cells are in two groups, one for each axis. Scroll them and the header row follows sideways, and the first column follows up and down. The <code>scrollsync</code> attribute can't do this, because an element has one group.</p>
+<div class="sheet">
+  <div class="corner"></div>
+  <div class="col-head"><table><tr></tr></table></div>
+  <div class="row-head"><table></table></div>
+  <div class="cells" tabindex="0" role="region" aria-label="Monthly totals"><table></table></div>
+</div>
+
+<script>
+  // Content for the examples. The panes' behavior comes from the style sheet alone.
+  const escape = (text) => text.replace(/[&<>]/g, (c) => `&${{ '&': 'amp', '<': 'lt', '>': 'gt' }[c]};`);
+  const line = (n, text, kind = '') => `<span class="${kind}">${String(n).padStart(3)}  ${escape(text)}</span>`;
+  function diff(lines, every) {
+    const before = [];
+    const after = [];
+    for (let i = 1; i <= lines; i++) {
+      const text = `const row${i} = table.rows[${i}].cells.map((cell) => cell.textContent.trim());`;
+      const changed = i % every === 0;
+      before.push(line(i, text, changed ? 'del' : ''));
+      after.push(changed ? line(i, `${text.slice(0, -1)}.filter(Boolean); // Skip empty cells.`, 'add') : line(i, text));
+    }
+    return [before.join('\n'), after.join('\n')];
+  }
+  document.querySelectorAll('.diff').forEach((pair, i) => {
+    const [old, current] = pair.querySelectorAll('pre');
+    [old.innerHTML, current.innerHTML] = diff(60, [9, 7, 5][i]);
+  });
+
+  const sections = Array.from({ length: 12 }, (_, i) => [`Section ${i + 1}`,
+    `Paragraph ${i + 1} of the document. Each heading in the preview takes more room than its line in the source.`,
+    'A second, shorter paragraph.']);
+  document.querySelector('.doc textarea').value = sections.map(([h, ...ps]) => `## ${h}\n\n${ps.join('\n\n')}\n`).join('\n');
+  document.querySelector('.doc .preview').innerHTML = sections.map(([h, ...ps]) => `<h2>${h}</h2>${ps.map((p) => `<p>${p}</p>`).join('')}`).join('');
+
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const regions = Array.from({ length: 24 }, (_, r) => `R${r + 1}`);
+  document.querySelector('.sheet .col-head tr').innerHTML = months.map((m) => `<th>${m}</th>`).join('');
+  document.querySelector('.sheet .row-head table').innerHTML = regions.map((r) => `<tr><td>${r}</td></tr>`).join('');
+  document.querySelector('.sheet .cells table').innerHTML = regions.map((_, r) =>
+    `<tr>${months.map((_, c) => `<td>${((r + 3) * (c + 7) * 37) % 1000}</td>`).join('')}</tr>`).join('');
+</script>

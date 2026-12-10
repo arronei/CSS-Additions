@@ -1,0 +1,163 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>CSS Scroll Synchronization: groups</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/scroll-sync/spec/#groups">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/scroll-sync/spec/#synchronizing">
+<meta name="assert" content="Scroll containers with the same scroll-sync-name scroll together, on the axes their entries cover, within their sync scope and tree scope.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/fixture.js"></script>
+<body>
+<script>
+  'use strict';
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, pane('a', 'scroll-sync: --g') + pane('b', 'scroll-sync: --g') + pane('c', 'scroll-sync-name: --g'));
+    $('a').scrollTop = 120;
+    $('a').scrollLeft = 30;
+    await frame();
+    assert_array_equals(offsets($('b'), $('c')).flat(), [120, 30, 120, 30], 'from a');
+    $('c').scrollTop = 50;
+    await frame();
+    assert_array_equals(offsets($('a'), $('b')).flat(), [50, 30, 50, 30], 'from c');
+  }, 'any member scrolls the others in its group to the same offset, on both axes');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, pane('a', 'scroll-sync: --g') + pane('b', 'scroll-sync: --g'));
+    $('a').scrollTop = 120;
+    assert_equals($('b').scrollTop, 120);
+  }, 'the group has moved by the time the scroll returns');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, pane('a', 'scroll-sync: --g') + pane('other', 'scroll-sync: --h') +
+      pane('none', 'scroll-sync: none') + pane('plain'));
+    $('a').scrollTop = 100;
+    await frame();
+    assert_array_equals([$('other'), $('none'), $('plain')].map((p) => p.scrollTop), [0, 0, 0]);
+  }, 'elements with another name, or none, don\'t follow');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, pane('head', 'scroll-sync: --cols inline') + pane('side', 'scroll-sync: --rows block') +
+      pane('cells', 'scroll-sync: --cols inline, --rows block'));
+    $('cells').scrollLeft = 80;
+    await frame();
+    $('cells').scrollTop = 60;
+    await frame();
+    assert_array_equals(offsets($('head'), $('side')).flat(), [0, 80, 60, 0], 'from the cells');
+    $('side').scrollTop = 20;
+    await frame();
+    assert_array_equals(offsets($('cells'), $('head')).flat(), [20, 80, 0, 80], 'from the side');
+  }, 'one element can be in a group for each axis');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, pane('a', 'scroll-sync: --a both, --b block') + pane('b', 'scroll-sync: --b') +
+      pane('c', 'scroll-sync: --a'));
+    $('a').scrollTop = 40;
+    $('a').scrollLeft = 70;
+    await frame();
+    assert_array_equals(offsets($('b'), $('c')).flat(), [40, 0, 0, 70]);
+  }, 'a later entry wins an axis that two entries cover');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, pane('a', 'scroll-sync: --g x') + pane('b', 'scroll-sync: --g x') +
+      pane('c', 'scroll-sync: --h y') + pane('d', 'scroll-sync: --h y'));
+    $('a').scrollTop = 50;
+    $('a').scrollLeft = 50;
+    $('c').scrollTop = 60;
+    $('c').scrollLeft = 60;
+    await frame();
+    assert_array_equals(offsets($('b'), $('d')).flat(), [0, 50, 60, 0]);
+  }, 'x and y are the horizontal and vertical axes');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t,
+      `<div style="scroll-sync-scope: --g">${pane('a', 'scroll-sync: --g')}${pane('b', 'scroll-sync: --g')}</div>` +
+      `<div style="scroll-sync-scope: all">${pane('c', 'scroll-sync: --g')}</div>` + pane('d', 'scroll-sync: --g'));
+    $('a').scrollTop = 90;
+    await frame();
+    assert_array_equals([$('b'), $('c'), $('d')].map((p) => p.scrollTop), [90, 0, 0], 'from inside a scope');
+    $('d').scrollTop = 30;
+    await frame();
+    assert_array_equals([$('a'), $('c')].map((p) => p.scrollTop), [90, 0], 'from outside');
+  }, 'scroll-sync-scope keeps a name inside its subtree');
+
+  promise_test(async (t) => {
+    const long = 'width: 50px; height: 1100px';
+    const $ = await fixture(t, pane('a', 'scroll-sync: --g block proportional') +
+      pane('b', 'scroll-sync: --g block proportional', long) + pane('c', 'scroll-sync: --g block', long));
+    $('a').scrollTop = 200;
+    await frame();
+    assert_array_equals([$('b').scrollTop, $('c').scrollTop], [500, 200], 'from a');
+    $('b').scrollTop = 1000;
+    await frame();
+    assert_equals($('a').scrollTop, 400, 'from b, at its end');
+  }, 'members use the same proportion only when both are proportional');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, pane('a', 'scroll-sync: --g', 'width: 50px; height: 500px') + pane('b', 'scroll-sync: --g'));
+    $('b').scrollLeft = 200;
+    await frame();
+    $('a').scrollTop = 100;
+    await frame();
+    assert_array_equals(offsets($('b')).flat(), [100, 200]);
+  }, 'only the axes that moved are copied');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, pane('a', 'scroll-sync: --g') + pane('b', 'scroll-sync: --g', 'width: 500px; height: 200px'));
+    $('a').scrollTop = 300;
+    await frame();
+    assert_equals($('b').scrollTop, 100, 'stopped at its end');
+    $('a').scrollTop = 50;
+    await frame();
+    assert_equals($('b').scrollTop, 50, 'followed again');
+  }, 'a member with less to scroll stops at its end, and follows again within its range');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, pane('a', 'scroll-sync: --g') + pane('b', 'scroll-sync: --g'));
+    $('a').scrollTop = 100;
+    await frame();
+    $('b').scrollTop = 150;
+    for (let i = 0; i < 4; i++) await frame();
+    assert_array_equals(offsets($('a'), $('b')).flat(), [150, 0, 150, 0]);
+  }, 'members don\'t scroll each other back');
+
+  promise_test(async (t) => {
+    const snapped = '<div style="height: 100px; scroll-snap-align: start"></div>'.repeat(5);
+    const $ = await fixture(t, pane('a', 'scroll-sync: --g') +
+      `<div id="b" class="pane" style="scroll-sync: --g; scroll-snap-type: y mandatory">${snapped}</div>`);
+    $('a').scrollTop = 150;
+    await frame();
+    assert_equals($('b').scrollTop, 150);
+  }, 'a member that follows isn\'t snapped');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, '<style>#b { scroll-sync: --g; } @media (min-width: 1px) { #b { scroll-sync: none; } }</style>' +
+      pane('a', 'scroll-sync: --g') + `<div id="b" class="pane"><div style="height: 500px"></div></div>`);
+    $('a').scrollTop = 100;
+    await frame();
+    assert_equals($('b').scrollTop, 0);
+  }, 'a media query can take an element out of its group');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, pane('a', 'scroll-sync: --g') + '<div id="host"></div>');
+    const shadow = $('host').attachShadow({ mode: 'open' });
+    shadow.innerHTML = `<style>.pane { overflow: hidden; width: 100px; height: 100px; scroll-sync: --g; }</style>
+      <div class="pane" id="inner"><div style="height: 500px"></div></div>`;
+    await frame();
+    $('a').scrollTop = 100;
+    await frame();
+    assert_equals(shadow.getElementById('inner').scrollTop, 0);
+  }, 'a name from a shadow tree\'s style sheet doesn\'t match the same name in the page');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, '<style>#host::part(pane) { scroll-sync: --g; }</style>' +
+      pane('a', 'scroll-sync: --g') + '<div id="host"></div>');
+    const shadow = $('host').attachShadow({ mode: 'open' });
+    shadow.innerHTML = `<div part="pane" style="overflow: hidden; width: 100px; height: 100px">
+      <div style="height: 500px"></div></div>`;
+    await frame();
+    $('a').scrollTop = 100;
+    await frame();
+    assert_equals(shadow.querySelector('[part]').scrollTop, 100);
+  }, 'a name given through ::part() joins a pane in a shadow tree to the page\'s group');
+</script>
