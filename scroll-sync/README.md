@@ -83,7 +83,7 @@ The argument for HTML is that which panes belong together is about the content, 
 
 | Folder | Contents |
 | --- | --- |
-| [spec/](spec/) | The specification. [index.bs](spec/index.bs) is the Bikeshed source, and [index.html](spec/index.html) is the rendered spec. |
+| [spec/](spec/) | The specification. [index.bs](spec/index.bs) is the Bikeshed source, and [index.html](spec/index.html) is the rendered spec. [images/](spec/images/) holds its figures, which [screenshots.mjs](spec/screenshots.mjs) takes from the demo. |
 | [polyfill/](polyfill/) | The polyfill, [scroll-sync.js](polyfill/scroll-sync.js); a demo with a diff, repeated diffs, an editor and preview, and a frozen header row and column, [demo.html](polyfill/demo.html); and self-checking tests, [test.html](polyfill/test.html). |
 | [tests/](tests/) | Conformance tests in [web-platform-tests](https://web-platform-tests.org/) format. |
 
@@ -127,6 +127,10 @@ To rebuild the spec after editing `index.bs`, run this from this folder:
 pip install bikeshed
 bikeshed spec spec/index.bs spec/index.html
 ```
+
+To regenerate the spec's images after changing the demo, run `node spec/screenshots.mjs` from this folder. It needs
+Node 22 or later and Chrome or Edge, and it prints each image's size for the `width` and `height` attributes in
+`index.bs`.
 
 ## Next steps
 
