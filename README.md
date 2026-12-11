@@ -1,6 +1,6 @@
 # CSS Additions
 
-> **A note before you read on.** These proposals are general ideas and musings from many years of working on the
+> These proposals are general ideas and musings from many years of working on the
 > web platform and its browsers. In that time I have seen features shipped with poor or inadequate decisions, and
 > some areas of the platform that never got the love or growth I think they deserve. My ideas may fall short too: they
 > may have compatibility problems, or raise security, privacy, accessibility, or other concerns I have not thought of.
