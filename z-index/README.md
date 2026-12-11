@@ -14,16 +14,17 @@ CSS Positioned Layout would need to define as notes. Includes a polyfill.
 .toast   { z-index: top-most; }
 .shadow  { z-index: bottom-most; }
 .card    { anchor-name: --card; }
-.badge   { z-index: above(--card); }
-.caption { z-index: below(--card, 2); }
+.badge   { z-index: stack(--card, 1); }
+.caption { z-index: stack(--card, -2); }
 ```
 
 - **`top-most` and `bottom-most`** are above or below every other box in the *same stacking context*. They aren't the
   top layer: a modal that has to beat the whole page belongs in a `dialog` or a popover.
-- **`above(name, n)` and `below(name, n)`** take the stack level of another element and add or subtract `n` (1 if left
-  out). The result is an ordinary integer, so painting order and stacking contexts work as they do now.
+- **`stack(name, n)`** takes the stack level of another element and adds `n` (1 if left out). A positive `n` is above
+  the element, a negative one below it, and 0 is its level. The result is an ordinary integer, so painting order and
+  stacking contexts work as they do now.
 - **The other element is named with an `anchor-name`**, with its tree scoping and `anchor-scope`, and `anchor` means the
-  box's own anchor, so `z-index: above(anchor)` keeps a tooltip over its trigger. The element isn't made an anchor.
+  box's own anchor, so `z-index: stack(anchor)` keeps a tooltip over its trigger. The element isn't made an anchor.
 - **If the other element is in a different stacking context,** the box is compared with its ancestor in the shared one.
   If there is none, or the references form a cycle, the value is `auto`.
 
@@ -35,7 +36,8 @@ The first draft was `top-most | bottom-most | <element-reference> <integer>`, wi
 - **`element()` is taken.** CSS Images 4 uses it for an image of an element, and GCPM for running elements, and those two
   already conflict.
 - **Dashed names replace ids**, so a component can refer to its own parts, and the name is tree-scoped.
-- **`above()` and `below()` replace the sign of the integer**, and the integer is a distance of 1 or more.
+- **The sign of the integer is still the direction**, now in one `stack()` function. A later version of this draft had
+  `above()` and `below()`; one function is one name, and also allows 0.
 - **Other stacking contexts, cycles, and the top layer are now defined.**
 - **Related:** anchor-based z-index is [csswg-drafts#9816](https://github.com/w3c/csswg-drafts/issues/9816), and named
   stacking contexts are [csswg-drafts#9108](https://github.com/w3c/csswg-drafts/issues/9108).
@@ -52,7 +54,7 @@ The first draft was `top-most | bottom-most | <element-reference> <integer>`, wi
 <script src="z-index.js"></script>
 <style>
   .card  { anchor-name: --card; }
-  .badge { position: absolute; z-index: above(--card); }
+  .badge { position: absolute; z-index: stack(--card, 1); }
   .toast { position: fixed; z-index: top-most; }
 </style>
 ```
@@ -76,7 +78,7 @@ Limits:
 - It reads every element on each change, which is slow on a big page.
 - A change it can't see, such as a `:hover` rule that adds a `transform`, isn't noticed until `RelativeStacking.update()`.
 - Names are looked up in the whole document, so shadow trees and `anchor-scope` aren't followed.
-- `above(anchor)` uses `position-anchor`, or the `popovertarget` button for a popover, and no other implicit anchor.
+- `stack(anchor)` uses `position-anchor`, or the `popovertarget` button for a popover, and no other implicit anchor.
 - Style sheets in shadow roots, `@import`ed sheets, and constructed style sheets aren't read.
 - A box with `z-index: auto` counts as level 0 as a reference, but not in the range `top-most` and `bottom-most` look at.
 

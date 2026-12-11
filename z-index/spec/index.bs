@@ -8,8 +8,9 @@ Repository: arronei/CSS-Additions
 Editor: Arron Eicholz
 Abstract: This specification adds values to 'z-index' that place a box relative to other boxes instead of by a number
     that has to be bigger than every other number on the page. ''top-most'' and ''bottom-most'' put a box above or
-    below everything else in its stacking context. ''above()'' and ''below()'' put a box a number of levels above or
-    below another element, named with a dashed name from CSS Anchor Positioning, or its own anchor. An earlier draft
+    below everything else in its stacking context. ''stack()'' puts a box a number of levels from another element,
+    above it for a positive number and below it for a negative one. The other element is named with a dashed name from
+    CSS Anchor Positioning, or is the box's own anchor. An earlier draft
     of this proposal named the other element with ''element()''. That name now belongs to CSS Images and CSS Generated
     Content, so this draft uses anchor names.
 Markup Shorthands: markdown yes, css yes
@@ -60,8 +61,8 @@ This specification lets a box say what it means:
     .toast   { z-index: top-most; }
     .shadow  { z-index: bottom-most; }
     .card    { anchor-name: --card; }
-    .badge   { z-index: above(--card); }
-    .caption { z-index: below(--card, 2); }
+    .badge   { z-index: stack(--card, 1); }
+    .caption { z-index: stack(--card, -2); }
     </pre>
 
     The toast is above everything else in its stacking context, and the shadow is below everything else in its.
@@ -73,8 +74,8 @@ The design has three parts:
 
 1. **Extremes.** ''top-most'' and ''bottom-most'' are the largest and smallest stack levels in the stacking context.
     See [[#extremes]].
-2. **Relative to another box.** ''above()'' and ''below()'' take the stack level of another element and add to or
-    subtract from it. See [[#relative]].
+2. **Relative to another box.** ''stack()'' takes the stack level of another element and adds a signed integer to
+    it. See [[#relative]].
 3. **Names that already exist.** The other element is named with an 'anchor-name', in the same scope rules as an anchor,
     and ''anchor'' means the box's own anchor, so a tooltip can stack with its trigger. See [[#reference]].
 
@@ -89,7 +90,7 @@ This specification adds values to 'z-index'. The other values, and everything no
 
 <pre class=propdef>
 Name: z-index
-New values: top-most | bottom-most | <<relative-stack>>
+New values: top-most | bottom-most | <<stack()>>
 Initial: auto
 Applies to: positioned elements, and flex items and grid items
 Inherited: no
@@ -100,9 +101,7 @@ Animation type: discrete
 </pre>
 
 <pre class=prod>
-<dfn export>&lt;relative-stack></dfn> = [ above() | below() ]
-above() = above( [ <<dashed-ident>> | anchor ] [, <<integer [1,∞]>> ]? )
-below() = below( [ <<dashed-ident>> | anchor ] [, <<integer [1,∞]>> ]? )
+stack() = stack( [ <<dashed-ident>> | anchor ] [, <<integer>> ]? )
 </pre>
 
 : <dfn value for=z-index>top-most</dfn>
@@ -111,9 +110,9 @@ below() = below( [ <<dashed-ident>> | anchor ] [, <<integer [1,∞]>> ]? )
 : <dfn value for=z-index>bottom-most</dfn>
 :: The box's stack level is less than that of every other box in its stacking context.
 
-: <dfn function for=z-index>above()</dfn>, <dfn function for=z-index>below()</dfn>
-:: The box's stack level is that of the referenced box plus or minus the integer, which is 1 if omitted. See
-    [[#relative]].
+: <dfn function for=z-index>stack()</dfn>
+:: The box's stack level is that of the referenced box plus the integer, which is 1 if omitted. A positive integer
+    puts the box above the referenced box, a negative one below it, and 0 at the same level. See [[#relative]].
 
 : ''anchor''
 :: The referenced element is the box's default anchor element. See [[#reference]].
@@ -161,7 +160,7 @@ is laid out again. Because ''top-most'' ignores other ''top-most'' boxes, a box 
 
 <h2 id=relative>Above and below another box</h2>
 
-To find the used stack level of a box with ''above()'' or ''below()'':
+To find the used stack level of a box with ''stack()'':
 
 1. Find the referenced element (see [[#reference]]). If there isn't one, the value is ''z-index/auto''.
 2. Find the <dfn>peer</dfn> of the referenced element: the box, in the referenced element's box tree, that is a child
@@ -169,9 +168,9 @@ To find the used stack level of a box with ''above()'' or ''below()'':
     same stacking context, and its nearest ancestor that is a child of that context if it isn't. If there is none,
     because the referenced element is outside the box's stacking context, the value is ''z-index/auto''.
 3. Let |level| be the used stack level of the [=peer=]. ''z-index/auto'' counts as 0.
-4. The used stack level is |level| + |n| for ''above()'', or |level| − |n| for ''below()'', where |n| is the integer.
+4. The used stack level is |level| + |n|, where |n| is the integer. A negative |n| puts the box below the [=peer=].
 
-A [=peer=] with ''above()'' or ''below()'' itself is resolved first. If the references form a cycle, every box in the
+A [=peer=] with ''stack()'' itself is resolved first. If the references form a cycle, every box in the
 cycle has ''z-index/auto'' as its used value. A box that refers to ''top-most'' or ''bottom-most'' box uses the level
 that box was given.
 
@@ -182,14 +181,14 @@ that box was given.
     <pre highlight=css>
     li     { isolation: isolate; }
     .card  { anchor-name: --card; transform: translateZ(0); }
-    .badge { position: absolute; z-index: above(--card); }
+    .badge { position: absolute; z-index: stack(--card, 1); }
     </pre>
 
     The card is a child of the list item's stacking context, and so is the badge, so the badge is one level above the
     card. It is not above the next list item, and not above the page.
 </div>
 
-Stacking contexts are still the boundary: ''above()'' can't move a box out of its stacking context, or above a box in
+Stacking contexts are still the boundary: ''stack()'' can't move a box out of its stacking context, or above a box in
 another one, which is what keeps the page's order stable. A box can only be relative to a box it could be compared
 with by number.
 
@@ -202,7 +201,7 @@ with by number.
 
 <h2 id=reference>Naming the other box</h2>
 
-The referenced element of ''above(--name)'' or ''below(--name)'' is found as for ''anchor-name'': the element whose
+The referenced element of ''stack(--name)'' is found as for ''anchor-name'': the element whose
 'anchor-name' includes the dashed identifier, visible to the box by the tree-scoped and 'anchor-scope' rules of
 CSS Anchor Positioning [[CSS-ANCHOR-POSITION-1]]. The box need not have an anchor, or be positioned by an anchor.
 
@@ -214,7 +213,7 @@ a `<dialog>` with an invoker. With ''anchor'', a tooltip stacks relative to the 
     [popover].tip {
       position-anchor: auto;
       position-area: block-end;
-      z-index: above(anchor);
+      z-index: stack(anchor, 1);
     }
     </pre>
 </div>
@@ -237,7 +236,7 @@ Using the name this way adds nothing to an element that has it: it is not an anc
     of the painting order of Appendix E of CSS 2 [[CSS2]].
 
 : The top layer
-:: A box in the top layer is above every box not in it, and an ''above()'' or ''below()'' that refers to a box in the
+:: A box in the top layer is above every box not in it, and a ''stack()'' that refers to a box in the
     top layer is ''z-index/auto'', since the box is not in the stacking context.
 
 : Transitions and animations
@@ -252,7 +251,7 @@ Using the name this way adds nothing to an element that has it: it is not an anc
     stays one level above its trigger.
 
 <div class=note>
-    ''top-most'' can't be used to put a box above one in the top layer, and ''above(anchor)'' on a box that isn't
+    ''top-most'' can't be used to put a box above one in the top layer, and ''stack(anchor)'' on a box that isn't
     in the top layer with an anchor that is in it has no effect. For that, the box has to be in the top layer, too.
 </div>
 
@@ -284,8 +283,10 @@ z-index: top-most | bottom-most | &lt;element-reference> &lt;integer>
     would make `z-index` parsing confusing. This draft doesn't use it.
 * **Anchor names replace ids.** An `#id` can only name one element in one tree. A dashed name is tree-scoped, so a
     component's badge can refer to its own card in a shadow tree, and a page can't hit it by accident.
-* **Up and down are words.** The sign of the integer carried the direction (`element(#a 1)` up and `element(#a -1)`
-    down). ''above()'' and ''below()'' say it, and the integer is a distance of 1 or more.
+* **One function, and the sign is the direction.** As in the earlier draft, a positive integer is above and a
+    negative one below (`element(#a 1)` up and `element(#a -1)` down), now as ''stack(--a, 1)'' and
+    ''stack(--a, -1)''. A later version of this draft had `above()` and `below()` with a distance of 1 or more; one
+    function is one name to learn, and also allows 0, the same level as the other box.
 * **The reference is a peer.** The earlier draft didn't say what happens when the other element is in another stacking
     context. This one uses the box in the shared context.
 * **Cycles and extremes are defined.**

@@ -1,6 +1,6 @@
 // Polyfill for Relative Stacking: https://arronei.github.io/CSS-Additions/z-index/spec/
 //
-// Browsers drop `z-index: top-most` and `z-index: above(--card)`, so this script rewrites them in the page's style
+// Browsers drop `z-index: top-most` and `z-index: stack(--card, 1)`, so this script rewrites them in the page's style
 // sheets and style attributes to `z-index: var(--zr-level, MARK); --zr-spec: <the original value>`. MARK is an
 // integer the author won't use, and tells the script that the rewritten declaration won the cascade. The script then
 // finds each such element's stack level by the spec's rules and sets it in --zr-level, which the declaration reads.
@@ -11,7 +11,7 @@
   if (CSS.supports('z-index', 'top-most')) return; // Supported natively.
 
   const MARK = '2147480001';
-  const USES = /z-index\s*:\s*((?:top-most|bottom-most|above\([^)]*\)|below\([^)]*\))\s*)(!important)?/i;
+  const USES = /z-index\s*:\s*((?:top-most|bottom-most|stack\([^)]*\))\s*)(!important)?/i;
   const PATTERN = new RegExp(USES, 'gi');
   const swap = (text) => text.replace(PATTERN, (all, value, important = '') =>
     `z-index: var(--zr-level, ${MARK})${important}; --zr-spec: ${value.trim()}${important}`);
@@ -56,10 +56,9 @@
   const written = new Set(); // elements that have --zr-level set inline
 
   function parse(text) {
-    const m = /^(top-most|bottom-most)$|^(above|below)\(\s*(--[\w-]+|anchor)\s*(?:,\s*(\d+)\s*)?\)$/i.exec(text);
+    const m = /^(top-most|bottom-most)$|^stack\(\s*(--[\w-]+|anchor)\s*(?:,\s*([+-]?\d+)\s*)?\)$/i.exec(text);
     if (!m) return null;
-    return m[1] ? { kind: m[1].toLowerCase() } :
-      { kind: m[2].toLowerCase(), name: m[3], n: m[4] === undefined ? 1 : Number(m[4]) };
+    return m[1] ? { kind: m[1].toLowerCase() } : { kind: 'stack', name: m[2], n: m[3] === undefined ? 1 : Number(m[3]) };
   }
 
   // The element a name refers to: the last one before the box in tree order, as for an anchor.
@@ -124,7 +123,7 @@
         while (peer && peer !== root && contextOf(peer) !== ctx) peer = peer.parentElement;
         if (peer && peer !== root && peer !== el && !el.contains(peer) && contextOf(peer) === ctx) {
           const base = levelOf(peer) ?? 0; // auto counts as 0
-          level = spec.kind === 'above' ? base + spec.n : base - spec.n;
+          level = base + spec.n; // A negative n is below.
         }
       }
       working.delete(el);
