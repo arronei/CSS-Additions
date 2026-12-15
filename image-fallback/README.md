@@ -1,5 +1,7 @@
 # The `::fallback` pseudo-element
 
+**Stage 0: Proposal.** [What the stages mean](https://arronei.github.io/HTML-Additions/process/)
+
 ## Disclaimer
 
 This proposal is an early draft. The CSS Working Group resolved in November 2025 to add a `:broken` pseudo-class for

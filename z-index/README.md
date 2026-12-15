@@ -1,5 +1,7 @@
 # Relative stacking
 
+**Stage 0: Proposal.** [What the stages mean](https://arronei.github.io/HTML-Additions/process/)
+
 ## Disclaimer
 
 This proposal is an early draft, and an update of an older one. It adds values to `z-index`, and leaves the parts that

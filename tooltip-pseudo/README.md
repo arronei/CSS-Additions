@@ -1,5 +1,7 @@
 # The `::tooltip` pseudo-element
 
+**Stage 0: Proposal.** [What the stages mean](https://arronei.github.io/HTML-Additions/process/)
+
 ## Disclaimer
 
 This proposal is an early draft. It follows the CSS Working Group's July 2023 resolution to standardize a

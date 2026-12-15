@@ -1,5 +1,7 @@
 # Scroll synchronization
 
+**Stage 0: Proposal.** [What the stages mean](https://arronei.github.io/HTML-Additions/process/)
+
 ## Disclaimer
 
 This proposal is an early draft, with a spec, tests, and a polyfill. It is the CSS version of the

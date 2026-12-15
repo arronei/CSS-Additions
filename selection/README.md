@@ -1,5 +1,7 @@
 # Selection behavior
 
+**Stage 0: Proposal.** [What the stages mean](https://arronei.github.io/HTML-Additions/process/)
+
 ## Disclaimer
 
 This proposal is an early draft. It adds one property next to `user-select` in CSS UI, and leaves the parts that

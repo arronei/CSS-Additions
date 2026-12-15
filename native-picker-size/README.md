@@ -1,5 +1,7 @@
 # Native picker size
 
+**Stage 0: Proposal.** [What the stages mean](https://arronei.github.io/HTML-Additions/process/)
+
 ## Disclaimer
 
 This proposal is an early draft. It builds on CSS Form Control Styling's `::picker()` pseudo-element, and asks the

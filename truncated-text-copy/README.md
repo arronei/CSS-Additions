@@ -1,5 +1,7 @@
 # Copying truncated text
 
+**Stage 0: Proposal.** [What the stages mean](https://arronei.github.io/HTML-Additions/process/)
+
 ## Disclaimer
 
 This proposal is an early draft. It changes what a browser offers in its context menu, not what CSS does, and

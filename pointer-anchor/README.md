@@ -1,5 +1,7 @@
 # Anchoring to the pointer
 
+**Stage 0: Proposal.** [What the stages mean](https://arronei.github.io/HTML-Additions/process/)
+
 ## Disclaimer
 
 This proposal is an early draft. It adds one value to CSS Anchor Positioning, and leaves the parts that HTML and

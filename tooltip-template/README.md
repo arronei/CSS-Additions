@@ -1,5 +1,7 @@
 # Tooltip templates
 
+**Stage 0: Proposal.** [What the stages mean](https://arronei.github.io/HTML-Additions/process/)
+
 ## Disclaimer
 
 This proposal is an early draft, and it isn't in any Working Group issue. It builds on the

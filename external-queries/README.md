@@ -1,5 +1,7 @@
 # External queries
 
+**Stage 0: Proposal.** [What the stages mean](https://arronei.github.io/HTML-Additions/process/)
+
 ## Disclaimer
 
 This proposal is an exploratory idea and is likely to be controversial. `@script` lets a style sheet start

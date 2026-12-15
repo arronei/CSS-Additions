@@ -1,5 +1,7 @@
 # Exact filters for `image-rendering`
 
+**Stage 0: Proposal.** [What the stages mean](https://arronei.github.io/HTML-Additions/process/)
+
 ## Disclaimer
 
 This proposal is an early draft, with a spec, a polyfill, and tests. It answers

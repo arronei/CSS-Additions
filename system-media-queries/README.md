@@ -1,5 +1,7 @@
 # System media queries
 
+**Stage 0: Proposal.** [What the stages mean](https://arronei.github.io/HTML-Additions/process/)
+
 ## Disclaimer
 
 These system media query proposals are exploratory ideas and are likely to be controversial. Several of them could

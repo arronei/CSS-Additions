@@ -1,5 +1,7 @@
 # `visibility: visually-hidden`
 
+**Stage 0: Proposal.** [What the stages mean](https://arronei.github.io/HTML-Additions/process/)
+
 ## Disclaimer
 
 This proposal is an early draft. The idea has been raised before, as a `display` value
