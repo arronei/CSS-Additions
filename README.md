@@ -19,6 +19,10 @@ Shelved.
 [Daily patches](https://arronei.github.io/HTML-Additions/daily-patch/) from Project Incubator build proposals into a
 browser so you can try them without a polyfill.
 
+## Stage 0: Proposal
+
+Written up here, with a spec, a polyfill, a demo, and tests. No standards group is considering them yet.
+
 | Proposal | What it adds | Read&nbsp;and&nbsp;try |
 | --- | --- | --- |
 | [Date and time media queries](date-media-queries/) | Media features and functions that test the current date and time: `(date >= "2026-09-09")`, `(time >= "18:00")`, `(weekday: saturday)`, `holiday(us, thanksgiving)`, `calendar(hebrew, (month: M07))`, `(moon-phase: full-moon)`, and `(season: winter)`. | [Spec](date-media-queries/spec/) · [Polyfill](date-media-queries/polyfill/) · [Demo](date-media-queries/polyfill/demo.html) · [Tests](date-media-queries/tests/) |
