@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>visibility: visually-hidden polyfill: tests</title>
+<script src="visually-hidden.js"></script>
+<link rel="stylesheet" href="test.css">
+<style>
+  body { margin: 0; font: 16px/1 monospace; }
+  .vh { visibility: visually-hidden; }
+  .vh-important { visibility: visually-hidden !important; }
+  .loud { color: red; }
+</style>
+<p><span id="before">Report</span><span id="sheet" class="vh">(opens in a new tab)</span><span id="after">.</span></p>
+<p><span id="attr" style="color: blue; visibility: visually-hidden">attribute</span></p>
+<p><span id="important" class="vh-important">important</span></p>
+<p><button id="button" class="vh">Close</button></p>
+<p><span class="vh" id="root"><b id="child" style="visibility: visible">inside</b></span></p>
+<p><span id="linked">linked</span></p>
+<pre id="log"></pre>
+<script>
+  'use strict';
+  const log = document.getElementById('log');
+  const tests = [];
+  const test = (name, body) => tests.push([name, body]);
+  const check = (ok, message) => { if (!ok) throw new Error(message); };
+  const $ = (id) => document.getElementById(id);
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const until = async (fn, ms = 2000) => { for (let t = 0; t < ms && !fn(); t += 20) await sleep(20); return fn(); };
+  const hidden = (el) => {
+    const s = getComputedStyle(el), r = el.getBoundingClientRect();
+    return s.position === 'absolute' && r.width <= 1 && r.height <= 1 && s.clipPath === 'inset(50%)';
+  };
+
+  test('a rule in a <style> hides the element', () => check(hidden($('sheet')), 'not hidden'));
+
+  test('the element takes up no space', () => {
+    check($('after').getBoundingClientRect().left === $('before').getBoundingClientRect().right, 'leaves a gap');
+  });
+
+  test('a style attribute is rewritten, and its other declarations kept', () => {
+    check(hidden($('attr')), 'not hidden');
+    check(getComputedStyle($('attr')).color === 'rgb(0, 0, 255)', getComputedStyle($('attr')).color);
+  });
+
+  test('!important is kept', () => {
+    check($('important').style.position === '', 'set inline');
+    $('important').style.position = 'static';
+    const stillAbsolute = getComputedStyle($('important')).position === 'absolute';
+    $('important').style.position = '';
+    check(stillAbsolute, 'an inline style beat !important');
+  });
+
+  test('the element stays focusable', () => {
+    $('button').focus();
+    check(document.activeElement === $('button'), 'not focused');
+    $('button').blur();
+  });
+
+  test('innerText includes the text', () => {
+    check(document.body.innerText.includes('(opens in a new tab)'), 'missing');
+  });
+
+  test('a descendant with visibility: visible can\'t be hit', () => {
+    const r = $('root').getBoundingClientRect();
+    const hit = document.elementFromPoint(r.left + 0.5, r.top + 0.5);
+    check(hit !== $('child') && hit !== $('root'), `hit ${hit?.id}`);
+  });
+
+  test('an element added later with a style attribute is hidden', async () => {
+    const el = document.body.appendChild(Object.assign(document.createElement('span'), { textContent: 'late' }));
+    el.setAttribute('style', 'visibility: visually-hidden');
+    const ok = await until(() => hidden(el));
+    el.remove();
+    check(ok, 'not hidden');
+  });
+
+  test('a <style> added later is rewritten', async () => {
+    const el = document.body.appendChild(Object.assign(document.createElement('span'), { id: 'late2', textContent: 'late' }));
+    const style = document.head.appendChild(Object.assign(document.createElement('style'), { textContent: '#late2 { visibility: visually-hidden }' }));
+    const ok = await until(() => hidden(el));
+    el.remove();
+    style.remove();
+    check(ok, 'not hidden');
+  });
+
+  test('a same-origin <link> sheet is rewritten, with its url()s still resolved against the sheet', async () => {
+    check(await until(() => hidden($('linked'))), 'not hidden');
+    const bg = getComputedStyle($('linked')).backgroundImage;
+    check(bg.includes('/polyfill/pixel.png'), bg);
+  });
+
+  addEventListener('load', async () => {
+    let failed = 0;
+    for (const [name, body] of tests) {
+      try {
+        await body();
+        log.textContent += `PASS ${name}\n`;
+      } catch (e) {
+        failed++;
+        log.textContent += `FAIL ${name}: ${e.message}\n`;
+      }
+    }
+    log.textContent += `${tests.length - failed} of ${tests.length} passed\n`;
+  });
+</script>

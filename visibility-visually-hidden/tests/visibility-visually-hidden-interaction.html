@@ -1,0 +1,67 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>visibility: visually-hidden: hit testing, focus, and text</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/visibility-visually-hidden/spec/#visually-hidden-boxes">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/visibility-visually-hidden/spec/#other-features">
+<meta name="assert" content="Visually hidden boxes can't be hit, even when a descendant sets visibility: visible, stay focusable and in the tab order, and stay in innerText. A descendant with visibility: hidden is hidden from innerText.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<style>
+  body { font: 20px/1 monospace; margin: 0; }
+  .vh { visibility: visually-hidden; }
+</style>
+<body>
+<script>
+  'use strict';
+
+  function fixture(t, html) {
+    const container = document.createElement('div');
+    container.innerHTML = html;
+    document.body.append(container);
+    t.add_cleanup(() => container.remove());
+    return (id) => container.querySelector(`#${id}`);
+  }
+
+  const center = (el) => {
+    const r = el.getBoundingClientRect();
+    return [r.left + r.width / 2, r.top + r.height / 2];
+  };
+
+  test((t) => {
+    const $ = fixture(t, `
+      <div id="under" style="position: absolute; top: 0; left: 0; width: 300px; height: 100px">
+        <span id="vh" class="vh">hidden text</span>
+        <span id="root" class="vh" style="top: 40px"><b id="child" style="visibility: visible">visible child</b></span>
+      </div>`);
+    assert_equals(document.elementFromPoint(...center($('vh'))), $('under'), 'root');
+    assert_equals(document.elementFromPoint(...center($('child'))), $('under'), 'descendant with visibility: visible');
+  }, 'visually hidden boxes can\'t be hit, and descendants can\'t show themselves');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, '<button id="first">First</button><button id="vh" class="vh">Close</button>');
+    $('first').focus();
+    await test_driver.send_keys(document.body, '');
+    assert_equals(document.activeElement, $('vh'), 'reached with Tab');
+    $('vh').blur();
+    $('vh').focus();
+    assert_equals(document.activeElement, $('vh'), 'focus()');
+  }, 'a visually hidden element stays focusable and in the tab order');
+
+  test((t) => {
+    const $ = fixture(t, `
+      <p id="p">Report <span class="vh">(opens in a new tab)</span></p>
+      <p id="q">Report <span class="vh"><span style="visibility: visible">kept</span><span style="visibility: hidden">dropped</span></span></p>`);
+    assert_true($('p').innerText.includes('(opens in a new tab)'), 'visually hidden text');
+    assert_true($('q').innerText.includes('kept'), 'visible descendant');
+    assert_false($('q').innerText.includes('dropped'), 'hidden descendant');
+  }, 'innerText includes visually hidden text but not hidden descendants');
+
+  test((t) => {
+    const $ = fixture(t, '<p id="p">Report <span class="vh">(opens in a new tab)</span>.</p>');
+    getSelection().selectAllChildren($('p'));
+    t.add_cleanup(() => getSelection().removeAllRanges());
+    assert_true(getSelection().toString().includes('(opens in a new tab)'));
+  }, 'the selection includes visually hidden text');
+</script>

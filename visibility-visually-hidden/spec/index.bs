@@ -1,0 +1,379 @@
+<pre class=metadata>
+Title: CSS Visually Hidden Visibility
+Shortname: css-visibility-visually-hidden
+Level: none
+Status: LD
+ED: https://arronei.github.io/CSS-Additions/visibility-visually-hidden/spec/
+Repository: arronei/CSS-Additions
+Editor: Arron Eicholz
+Abstract: This specification adds a ''visibility/visually-hidden'' value to the 'visibility' property. It hides an
+    element and everything inside it from sight, takes it out of the flow so it takes up no space, and leaves it in
+    the accessibility tree and in the focus order. It is the one-declaration form of the <code>.sr-only</code> and
+    <code>.visually-hidden</code> classes that authors copy from site to site today, and the CSS form of HTML's
+    proposed <code>hidden="visually"</code>.
+Markup Shorthands: markdown yes, css yes
+Complain About: accidental-2119 no, missing-example-ids yes
+Assume Explicit For: yes
+</pre>
+
+<pre class=link-defaults>
+spec:css-display-4; type:property; text:visibility
+spec:css-display-4; type:value; for:visibility; text:visible
+spec:css-display-4; type:value; for:visibility; text:hidden
+spec:css-display-4; type:value; for:visibility; text:force-hidden
+spec:css-display-4; type:value; for:visibility; text:collapse
+spec:css-display-4; type:property; text:display
+spec:css-position-3; type:property; text:position
+spec:css-position-3; type:value; for:position; text:absolute
+spec:css-position-3; type:value; for:position; text:fixed
+spec:css-position-3; type:value; for:position; text:static
+spec:css-position-3; type:value; for:position; text:relative
+spec:css-position-3; type:value; for:position; text:sticky
+spec:css-overflow-3; type:dfn; text:scrollable overflow
+spec:css-speech-1; type:property; text:speak
+spec:css-contain-2; type:property; text:content-visibility
+spec:selectors-4; type:selector; text::focus-within
+</pre>
+
+<pre class=anchors>
+spec: css-display-4; urlPrefix: https://drafts.csswg.org/css-display-4/
+    type: dfn
+        text: invisible; url: #invisible-box
+spec: html; urlPrefix: https://html.spec.whatwg.org/multipage/
+    urlPrefix: dom.html
+        type: dfn
+            text: rendered text collection steps; url: #rendered-text-collection-steps
+    urlPrefix: interaction.html
+        type: dfn
+            text: find-in-page; url: #find-in-page-2
+            text: sequential focus navigation order; url: #sequential-focus-navigation-order
+</pre>
+
+<pre class=biblio>
+{
+    "HIDDEN-VISUALLY": {
+        "title": "Visually Hidden Content",
+        "href": "https://arronei.github.io/HTML-Additions/hidden-visually/spec/",
+        "authors": ["Arron Eicholz"],
+        "publisher": "HTML Additions"
+    },
+    "CSSWG-560": {
+        "title": "[css-display] create a display property value for visually hiding an element while making it available for AT",
+        "href": "https://github.com/w3c/csswg-drafts/issues/560",
+        "publisher": "W3C CSS Working Group"
+    },
+    "CSSWG-9579": {
+        "title": "[css-contain] add new value where content is visually hidden, but exposed to accessibility tree",
+        "href": "https://github.com/w3c/csswg-drafts/issues/9579",
+        "publisher": "W3C CSS Working Group"
+    },
+    "ACCNAME-1.2": {
+        "title": "Accessible Name and Description Computation 1.2",
+        "href": "https://w3c.github.io/accname/",
+        "publisher": "W3C"
+    }
+}
+</pre>
+
+
+<h2 id=intro>Introduction</h2>
+
+*This section is non-normative.*
+
+Some text helps people who use assistive technology but would only clutter the page for people who can see it:
+"(opens in a new tab)" after a link, "Close" on a button that shows only an ✕, or the heading of a column of icons.
+CSS has no way to say "hide this from sight only". Every value that hides something also hides it from assistive
+technology:
+
+* ''display: none'' removes the box, so the content isn't in the accessibility tree.
+* ''visibility: hidden'' makes the box [=invisible=], and invisible boxes aren't rendered to speech, can't take focus,
+    and still take up space. A descendant with ''visibility: visible'' shows through.
+* ''content-visibility: hidden'' skips the element's contents, for speech as well as sight.
+
+So authors copy a class that hides the box by other means:
+
+<div class=example id=example-class>
+    <pre highlight=css>
+    .visually-hidden:not(:focus-within) {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    </pre>
+
+    Each of these six declarations can be undone by an unrelated author rule. `.card span { position: relative }`
+    puts the text back in the flow, and `.toolbar * { width: auto }` lets it spill out of its 1px box.
+</div>
+
+This specification adds a value that does the whole job in one declaration:
+
+<div class=example id=example-intro>
+    <pre highlight=css>
+    .visually-hidden:not(:focus-within) {
+      visibility: visually-hidden;
+    }
+    </pre>
+</div>
+
+It is the CSS form of HTML's proposed <code>hidden="visually"</code> [[HIDDEN-VISUALLY]]. That proposal uses the class
+above in the user agent style sheet, and could use this value instead once it exists.
+
+The idea has been discussed before, as a value of 'display' [[CSSWG-560]] and of 'content-visibility' [[CSSWG-9579]].
+See [[#alternate-proposals]] for why this specification uses 'visibility'.
+
+
+<h2 id=the-value>The ''visibility/visually-hidden'' value</h2>
+
+<pre class=propdef partial>
+Name: visibility
+New values: visually-hidden
+</pre>
+
+<dl dfn-for=visibility dfn-type=value>
+    <dt><dfn>visually-hidden</dfn>
+    <dd>
+        The element and its descendants are hidden from sight, but not from assistive technology, as described in
+        [[#visually-hidden-boxes]]. The element takes up no space, as described in [[#layout]].
+</dl>
+
+The value inherits like every other value of 'visibility'. An element is a <dfn export>visually hidden root</dfn> if
+its computed 'visibility' is ''visibility/visually-hidden'' and it has no parent element, or its parent element's
+computed 'visibility' is not ''visibility/visually-hidden''.
+
+<h3 id=visually-hidden-boxes>Visually hidden boxes</h3>
+
+Every box generated by a [=visually hidden root=] or by any of its descendants is a
+<dfn export lt="visually hidden box" local-lt="visually hidden">visually hidden box</dfn>, whatever the descendant's
+own 'visibility', with one exception: a descendant whose computed 'visibility' is ''visibility/hidden'',
+''visibility/force-hidden'', or ''visibility/collapse'' generates [=invisible=] boxes, as it would anywhere else.
+So a descendant can't show itself with ''visibility: visible'', but can still hide itself from everyone.
+
+If an ancestor of a [=visually hidden root=] has ''visibility: force-hidden'', its boxes are [=invisible=], not
+visually hidden: ''visibility/force-hidden'' applies to all descendants regardless of their 'visibility'.
+
+A [=visually hidden box=]:
+
+* Is not painted. Nothing of it is drawn: not its background, border, content, text, outline, or focus ring.
+* Can't be hit. It behaves as if it had ''pointer-events: none'', so the pointer reaches whatever is under it.
+* Unlike an [=invisible=] box, is not removed from navigation. An element whose boxes are visually hidden can still be
+    focused, by script or by the user, and keeps its place in the [=sequential focus navigation order=].
+* Unlike an [=invisible=] box, is rendered to speech, unless 'speak' is ''speak/never''.
+* Is exposed to assistive technology like a box that is not hidden. It keeps its role, name, and states, contributes
+    to the accessible name and description of its ancestors, and can be the target of <code>aria-labelledby</code>
+    and <code>aria-describedby</code>. Accessible name computation doesn't treat it as hidden [[ACCNAME-1.2]].
+
+Note: Painting nothing includes the focus ring. An author who visually hides focusable content needs to show focus
+somewhere else, or reveal the content while it has focus, as in <a href="#example-focus">the skip link example</a>.
+
+<h3 id=layout>Layout</h3>
+
+A [=visually hidden root=] takes up no space:
+
+* If its specified 'position' is ''position/static'', ''position/relative'', or ''position/sticky'', its 'position'
+    computes to ''position/absolute''. Its 'display' is then blockified, as for any absolutely positioned box. A root
+    that is already ''position/absolute'' or ''position/fixed'' is unchanged.
+* Its insets are used as specified, so with the usual ''top/left: auto'' the box sits at its static position: where it
+    would have been in the flow.
+* [=Visually hidden boxes=] don't contribute to the [=scrollable overflow=] of any box, so they can't cause
+    scrollbars.
+
+Descendants of the root are laid out as usual inside it. Only the root is taken out of the flow.
+
+The box keeps its natural size, rather than the 1px of the class it replaces. Nothing of it is painted, so its size
+can't show, and assistive technologies that outline the current item, such as screen magnifiers and screen readers
+with a visual cursor, can show where it is.
+
+<div class=example id=example-focus>
+    A skip link that appears when it has focus:
+
+    <pre highlight=css>
+    .skip:not(:focus-within) {
+      visibility: visually-hidden;
+    }
+    </pre>
+
+    While the link has focus, the rule doesn't match, so 'visibility' and 'position' go back to their usual values and
+    the link is painted where it is in the flow.
+</div>
+
+<h3 id=author-overrides>Author rules</h3>
+
+*This section is non-normative.*
+
+Because a single property does the whole job, an author rule can only undo it by setting 'visibility' on the same
+element. Rules that set 'position', 'width', 'height', 'overflow', 'clip-path', or 'white-space' change the layout
+of the content inside the box, but can't make it visible. Rules that set ''visibility: visible'' on descendants can't
+either. That is the point of this value over the class it replaces.
+
+An author can still show visually hidden content on purpose:
+
+<div class=example id=example-print>
+    <pre highlight=css>
+    @media print {
+      .visually-hidden { visibility: visible; }
+    }
+    </pre>
+</div>
+
+
+<h2 id=other-features>Interaction with other features</h2>
+
+: Text and selection
+:: Visually hidden text is part of the page's text. Selecting across it includes it, and copying the selection copies
+    it, so the copied text matches what assistive technology read.
+: {{HTMLElement/innerText}}
+:: The [=rendered text collection steps=] of {{HTMLElement/innerText}} leave out text whose 'visibility' is not
+    ''visibility/visible''. They must treat ''visibility/visually-hidden'' as ''visibility/visible'', and treat a
+    descendant of a [=visually hidden root=] by its own value. A visually hidden root is absolutely positioned, so it is blockified and its text can have line
+    breaks around it.
+: Find-in-page
+:: When the user agent runs [=find-in-page=], it must not match text in a [=visually hidden box=]. Sighted users can't
+    see the match. Assistive technologies have their own find commands, which still find the text.
+: Scrolling into view
+:: Scrolling a visually hidden element into view, for example by fragment navigation or by focusing it, scrolls to
+    where its box is, and doesn't reveal it.
+: ''display: none''
+:: An element with ''display: none'' generates no boxes, so it is hidden from everyone, whatever its 'visibility'.
+: 'content-visibility'
+:: Content skipped by 'content-visibility' is skipped for assistive technology too, so a visually hidden element inside
+    it isn't exposed.
+: Animations and transitions
+:: 'visibility' animates as specified in [[CSS-VALUES-4]]: between ''visibility/visible'' and
+    ''visibility/visually-hidden'', the value is ''visibility/visible'' for the whole of the animation except its end
+    at ''visibility/visually-hidden''. The computed 'position' changes with it, at the same moment.
+: The top layer
+:: An element in the top layer is laid out by the top layer's rules, not by [[#layout]], but if it is a
+    [=visually hidden root=] or inside one, its boxes are still [=visually hidden=].
+
+
+<h2 id=html>Relation to HTML</h2>
+
+*This section is non-normative.*
+
+HTML's proposed <code>hidden="visually"</code> and <code>hidden="visually-until-focus"</code> [[HIDDEN-VISUALLY]] use
+the class from <a href="#example-class">the introduction</a> in the user agent style sheet. With this value, that rule could become:
+
+<div class=example id=example-html>
+    <pre highlight=css>
+    :is([hidden=visually i], [hidden=visually-until-focus i]:not(:focus-within, :target, :has(:target))):not(embed) {
+      visibility: visually-hidden;
+    }
+    </pre>
+
+    HTML also reveals <code>visually-until-focus</code> while a popover it opened is showing, which no selector
+    can express, so that part stays in HTML's prose.
+</div>
+
+The attribute is for content that is hidden because of what it is, whatever the page looks like. The property is for
+content hidden by a style sheet: from a class, in one layout but not another, or in a media query. The two produce
+the same result.
+
+
+<h2 id=fallback>Fallback</h2>
+
+*This section is non-normative.*
+
+User agents without support drop the declaration as invalid, so the content stays visible, and stays in the
+accessibility tree. Authors who need it hidden in those user agents can keep the class and use the value where it is
+supported:
+
+<div class=example id=example-supports>
+    <pre highlight=css>
+    .visually-hidden:not(:focus-within) {
+      position: absolute; width: 1px; height: 1px;
+      overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+    }
+    @supports (visibility: visually-hidden) {
+      .visually-hidden:not(:focus-within) {
+        position: static; width: auto; height: auto;
+        overflow: visible; clip-path: none; white-space: normal;
+        visibility: visually-hidden;
+      }
+    }
+    </pre>
+</div>
+
+
+<h2 id=a11y>Accessibility considerations</h2>
+
+This value exists for accessibility, and it can be misused like the class it replaces:
+
+* Visually hidden text should add to what is on screen, not contradict it. Some screen reader users can also see the
+    page.
+* Visually hidden text doesn't help sighted users who would also benefit from it, such as people with cognitive
+    disabilities or people who don't recognize an icon. Visible text is often better, and accessibility experts warn
+    that the class is often used to make up for a design that leaves things out [[CSSWG-560]].
+* Speech recognition users speak what they see. If a control's accessible name comes mostly from visually hidden text,
+    its visible label should still be at the start of the name.
+* Focusable content must be visible while it has focus, or something visible must show where the focus is. Authors
+    should reveal it with '':focus-within'', as in <a href="#example-focus">the skip link example</a>.
+
+
+<h2 id=privacy>Privacy and security considerations</h2>
+
+* This value exposes no new information. It changes how content the author already wrote is shown.
+* Hidden text has long been used to stuff pages with keywords. This value doesn't make that easier than the class it
+    replaces, and search engines can treat it the same way.
+* Pages can already tell whether content is painted, through layout APIs. They can't tell whether the user runs
+    assistive technology, and this value doesn't change that.
+
+
+<h2 id=alternate-proposals>Alternate proposals</h2>
+
+*This section is non-normative.*
+
+<h3 id=alt-display>A 'display' value</h3>
+
+''display: visually-hidden'' was the first form proposed [[CSSWG-560]]. But 'display' is the property authors set
+most often, for layout (`.toolbar > * { display: inline-flex }`), so an author rule would undo it more easily than
+the class. It would also replace the element's display type, which a skip link needs back when it is shown.
+
+<h3 id=alt-content-visibility>A 'content-visibility' value</h3>
+
+A new value of 'content-visibility' was proposed too [[CSSWG-9579]]. But 'content-visibility' hides an element's
+contents, not the element: its own background and border are still painted, and it still takes up space. It is also
+about skipping rendering work, which visually hidden content doesn't need.
+
+<h3 id=alt-speak>''visibility: hidden'' with ''speak: always''</h3>
+
+CSS Speech already lets an [=invisible=] box be rendered to speech with ''speak: always'' [[CSS-SPEECH-1]]. But that
+covers speech only, not the accessibility tree that screen readers and braille displays read, the box still takes up
+space, and its descendants can still show themselves.
+
+<h3 id=alt-paint-only>Painting only</h3>
+
+The value could act on painting only, like ''visibility/hidden'', and leave layout to 'position'. That would be
+simpler and closer to the other values. But the class would still need its 'position', 'width', and 'height'
+declarations, and an author rule that undid them would leave a gap in the text. Taking the box out of the flow follows
+''visibility/collapse'', which already changes layout.
+
+<h3 id=alt-escape>Letting descendants show themselves</h3>
+
+Descendants could show themselves with ''visibility: visible'', as they can inside ''visibility/hidden''. That would be
+more like the other values, but an unrelated rule such as `.icon { visibility: visible }` would show part of the
+hidden content. ''visibility/force-hidden'' doesn't let them either.
+
+
+<h2 id=issues>Open issues</h2>
+
+<div class=issue id=issue-size>
+    **The size of the box.** This specification keeps the box's natural size, so assistive technology can outline it.
+    The class uses 1px because some assistive technologies skipped content with no size, and
+    <code>white-space: nowrap</code> because some read each wrapped line separately. A user agent that implements this
+    value can expose the text whole, whatever its layout, but that is worth checking with assistive technology vendors.
+</div>
+
+<div class=issue id=issue-exist>
+    **Should this exist at all?** Accessibility experts have argued against standardizing the pattern, because it is
+    often used for content that should be visible, or that belongs in an <code>aria-label</code> [[CSSWG-560]]. The
+    response here is that the pattern is used anyway, and today's copies are fragile and sometimes wrong.
+</div>
+
+<div class=issue id=issue-position>
+    **Changing the computed 'position'.** Making 'visibility' change the computed value of 'position' is new.
+    It is the simplest way to blockify the box and take it out of the flow, and keeps
+    `getComputedStyle()` honest, but the same could be done at used-value time.
+</div>

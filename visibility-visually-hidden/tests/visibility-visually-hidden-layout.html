@@ -1,0 +1,62 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>visibility: visually-hidden: layout</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/visibility-visually-hidden/spec/#layout">
+<meta name="assert" content="A visually hidden root computes to position: absolute, is blockified, sits at its static position, keeps its natural size, takes up no space, and adds no scrollable overflow. Its descendants stay in its flow.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  body { font: 20px/1 monospace; margin: 0; }
+  .vh { visibility: visually-hidden; }
+</style>
+<body>
+<script>
+  'use strict';
+
+  function fixture(t, html) {
+    const container = document.createElement('div');
+    container.innerHTML = html;
+    document.body.append(container);
+    t.add_cleanup(() => container.remove());
+    return (id) => container.querySelector(`#${id}`);
+  }
+
+  test((t) => {
+    const $ = fixture(t, `
+      <span id="static" class="vh">a</span>
+      <span id="relative" class="vh" style="position: relative">b</span>
+      <span id="sticky" class="vh" style="position: sticky">c</span>
+      <span id="fixed" class="vh" style="position: fixed">d</span>`);
+    for (const id of ['static', 'relative', 'sticky']) assert_equals(getComputedStyle($(id)).position, 'absolute', id);
+    assert_equals(getComputedStyle($('fixed')).position, 'fixed', 'fixed is unchanged');
+    assert_equals(getComputedStyle($('static')).display, 'block', 'blockified');
+  }, 'a visually hidden root computes to position: absolute and is blockified');
+
+  test((t) => {
+    const $ = fixture(t, '<p><span id="before">Report</span><span id="vh" class="vh">(opens in a new tab)</span><span id="after">.</span></p>');
+    assert_equals($('after').getBoundingClientRect().left, $('before').getBoundingClientRect().right, 'no gap');
+    assert_equals($('vh').getBoundingClientRect().left, $('before').getBoundingClientRect().right, 'static position');
+    assert_greater_than($('vh').getBoundingClientRect().width, 100, 'natural width');
+  }, 'a visually hidden root takes up no space, sits at its static position, and keeps its natural size');
+
+  test((t) => {
+    const $ = fixture(t, '<span id="root" class="vh"><span id="inner">x</span><span id="inner2" style="position: relative">y</span></span>');
+    assert_equals(getComputedStyle($('inner')).visibility, 'visually-hidden', 'inherited');
+    assert_equals(getComputedStyle($('inner')).position, 'static', 'descendant not taken out of flow');
+    assert_equals(getComputedStyle($('inner2')).position, 'relative', 'descendant keeps its position');
+  }, 'only the root is taken out of the flow');
+
+  test((t) => {
+    const $ = fixture(t, `
+      <div id="scroller" style="width: 100px; height: 100px; overflow: auto; position: relative">
+        <div class="vh" style="width: 1000px; height: 1000px"></div>
+      </div>`);
+    assert_equals($('scroller').scrollWidth, 100, 'scrollWidth');
+    assert_equals($('scroller').scrollHeight, 100, 'scrollHeight');
+  }, 'visually hidden boxes add no scrollable overflow');
+
+  test((t) => {
+    const $ = fixture(t, '<span id="vh" class="vh" style="visibility: visible">x</span>');
+    assert_equals(getComputedStyle($('vh')).position, 'static');
+  }, 'an author rule that sets visibility undoes it');
+</script>

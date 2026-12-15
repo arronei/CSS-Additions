@@ -1,0 +1,44 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>visibility: visually-hidden: accessibility tree</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/visibility-visually-hidden/spec/#visually-hidden-boxes">
+<meta name="assert" content="Visually hidden content is in the accessibility tree: it names its ancestors, keeps its role, and works with aria-labelledby. Invisible descendants are not exposed.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<style>.vh { visibility: visually-hidden; }</style>
+<body>
+<script>
+  'use strict';
+
+  function fixture(t, html) {
+    const container = document.createElement('div');
+    container.innerHTML = html;
+    document.body.append(container);
+    t.add_cleanup(() => container.remove());
+    return (id) => container.querySelector(`#${id}`);
+  }
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `
+      <a id="link" href="#">Annual report <span class="vh">(opens in a new tab)</span></a>
+      <button id="icon"><svg aria-hidden="true" width="16" height="16"></svg><span class="vh">Close</span></button>
+      <a id="hidden" href="#">Annual report <span class="vh"><span style="visibility: hidden">(secret)</span></span></a>`);
+    assert_equals(await test_driver.get_computed_label($('link')), 'Annual report (opens in a new tab)', 'link');
+    assert_equals(await test_driver.get_computed_label($('icon')), 'Close', 'icon button');
+    assert_equals((await test_driver.get_computed_label($('hidden'))).trim(), 'Annual report', 'hidden descendant');
+  }, 'visually hidden text contributes to its ancestor\'s accessible name');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `
+      <button id="button" class="vh">Close</button>
+      <input id="box" type="checkbox" class="vh" aria-label="Agree">
+      <span id="name" class="vh">Settings</span>
+      <button id="labelled" aria-labelledby="name"></button>`);
+    assert_equals(await test_driver.get_computed_role($('button')), 'button', 'button role');
+    assert_equals(await test_driver.get_computed_label($('button')), 'Close', 'button label');
+    assert_equals(await test_driver.get_computed_role($('box')), 'checkbox', 'checkbox role');
+    assert_equals(await test_driver.get_computed_label($('labelled')), 'Settings', 'aria-labelledby');
+  }, 'visually hidden elements keep their role and name, and can label others');
+</script>
