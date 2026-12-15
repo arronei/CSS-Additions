@@ -16,8 +16,8 @@ Proposals move through the same three [stages](https://arronei.github.io/HTML-Ad
 0, Proposal; 1, Under consideration by a standards group; and 2, Complete. Proposals that stop are moved to stage -1,
 Shelved.
 
-[Daily patches](https://arronei.github.io/HTML-Additions/daily-patch/) from Project Incubator build proposals into a
-browser so you can try them without a polyfill.
+[Daily patches](daily-patch/) from Project Incubator build proposals into a browser so you can try them without a
+polyfill.
 
 ## Stage 0: Proposal
 
