@@ -12,6 +12,13 @@ Proposals for new CSS features. Each proposal has its own folder, with its spec 
 and self-checking tests in `polyfill/`, and conformance tests in `tests/`. The polyfill's page says how to use it, and
 the tests' page says what each test checks and how to run it.
 
+Proposals move through the same three [stages](https://arronei.github.io/HTML-Additions/process/) as HTML Additions:
+0, Proposal; 1, Under consideration by a standards group; and 2, Complete. Proposals that stop are moved to stage -1,
+Shelved.
+
+[Daily patches](https://arronei.github.io/HTML-Additions/daily-patch/) from Project Incubator build proposals into a
+browser so you can try them without a polyfill.
+
 | Proposal | What it adds | Read&nbsp;and&nbsp;try |
 | --- | --- | --- |
 | [Date and time media queries](date-media-queries/) | Media features and functions that test the current date and time: `(date >= "2026-09-09")`, `(time >= "18:00")`, `(weekday: saturday)`, `holiday(us, thanksgiving)`, `calendar(hebrew, (month: M07))`, `(moon-phase: full-moon)`, and `(season: winter)`. | [Spec](date-media-queries/spec/) · [Polyfill](date-media-queries/polyfill/) · [Demo](date-media-queries/polyfill/demo.html) · [Tests](date-media-queries/tests/) |
