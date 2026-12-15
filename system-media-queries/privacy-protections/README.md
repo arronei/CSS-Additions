@@ -1,7 +1,5 @@
 # Privacy protections for media features
 
-**Stage 0: Proposal.** [What the stages mean](https://arronei.github.io/HTML-Additions/process/)
-
 The shared privacy model for the [system media queries](../). A style sheet can read a media feature without script
 and report it to a server by loading a resource, so features about the user's system need protections that script
 APIs don't. This spec defines them once, and each system media query spec says which it uses and why.
