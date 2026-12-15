@@ -1,5 +1,7 @@
 # Keyboard media queries
 
+**Stage 0: Proposal.** [What the stages mean](https://arronei.github.io/HTML-Additions/process/)
+
 Media features for whether a hardware keyboard is available and whether an on-screen keyboard is covering the page.
 
 ```css

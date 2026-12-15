@@ -1,5 +1,7 @@
 # Form factor media query
 
+**Stage 0: Proposal.** [What the stages mean](https://arronei.github.io/HTML-Additions/process/)
+
 A media feature for the kind of device a page is shown on, for the designs that capability queries can't express: a
 television read from across a room, a watch, a car, an e-ink reader.
 

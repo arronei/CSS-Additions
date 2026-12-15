@@ -1,5 +1,7 @@
 # Network media queries
 
+**Stage 0: Proposal.** [What the stages mean](https://arronei.github.io/HTML-Additions/process/)
+
 Media features for whether the browser is online and whether the connection is metered.
 
 ```css
