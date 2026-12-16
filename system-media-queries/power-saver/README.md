@@ -1,6 +1,6 @@
 # Reduced power preference media query
 
-**Stage 0: Proposal.** [What the stages mean](https://arronei.github.io/HTML-Additions/process/)
+**Stage 0: Proposal.** [What the stages mean](../../process/)
 
 A media feature that reports when the device is saving power, as Low Power Mode, Battery Saver, and Energy Saver do,
 so pages can do less.

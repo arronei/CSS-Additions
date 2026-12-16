@@ -1,6 +1,6 @@
 # Date and time media queries
 
-**Stage 0: Proposal.** [What the stages mean](https://arronei.github.io/HTML-Additions/process/)
+**Stage 0: Proposal.** [What the stages mean](../process/)
 
 Media queries that test the current date and time, written with the ISO 8601 strings that
 [Temporal](https://tc39.es/proposal-temporal/) parses.

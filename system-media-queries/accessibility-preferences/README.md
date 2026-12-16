@@ -1,6 +1,6 @@
 # Accessibility preference media queries
 
-**Stage 0: Proposal.** [What the stages mean](https://arronei.github.io/HTML-Additions/process/)
+**Stage 0: Proposal.** [What the stages mean](../../process/)
 
 Media features for five accessibility settings that operating systems offer and web pages can't see, designed so that
 the people who use them aren't made easier to identify.

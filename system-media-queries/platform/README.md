@@ -1,6 +1,6 @@
 # Platform media query
 
-**Stage 0: Proposal.** [What the stages mean](https://arronei.github.io/HTML-Additions/process/)
+**Stage 0: Proposal.** [What the stages mean](../../process/)
 
 A media feature for the family of the user's operating system, so a style sheet can follow that platform's
 conventions without script.

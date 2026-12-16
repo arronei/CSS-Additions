@@ -1,6 +1,6 @@
 # Regional preference media queries
 
-**Stage 0: Proposal.** [What the stages mean](https://arronei.github.io/HTML-Additions/process/)
+**Stage 0: Proposal.** [What the stages mean](../../process/)
 
 Media features for the user's clock, units, temperature scale, and first day of the week, so a page can show them the
 way the user reads them without script.

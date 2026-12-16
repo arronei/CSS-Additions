@@ -1,6 +1,6 @@
 # `outline-radius`
 
-**Stage 0: Proposal.** [What the stages mean](https://arronei.github.io/HTML-Additions/process/)
+**Stage 0: Proposal.** [What the stages mean](../process/)
 
 ## Disclaimer
 

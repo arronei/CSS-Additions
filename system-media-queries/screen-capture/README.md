@@ -1,6 +1,6 @@
 # Screen capture media query
 
-**Stage 0: Proposal.** [What the stages mean](https://arronei.github.io/HTML-Additions/process/)
+**Stage 0: Proposal.** [What the stages mean](../../process/)
 
 A media feature that lets a page hide personal details while the user shares or records their screen, without the page
 ever finding out that a capture is happening.

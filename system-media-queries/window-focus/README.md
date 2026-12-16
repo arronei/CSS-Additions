@@ -1,6 +1,6 @@
 # Window focus media query
 
-**Stage 0: Proposal.** [What the stages mean](https://arronei.github.io/HTML-Additions/process/)
+**Stage 0: Proposal.** [What the stages mean](../../process/)
 
 A media feature for whether the window showing the page is the one the user is using, so web apps can dim their title
 bars and selections in the background, as native apps do.
