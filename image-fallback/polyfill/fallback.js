@@ -13,6 +13,7 @@
  * them without a spec'd hook isn't possible, so `content: normal` and the author's content show together.
  */
 (() => {
+  if (CSS.supports('selector(::fallback)')) return; // Supported natively.
   const mark = img => img.toggleAttribute('data-broken', img.complete && !img.naturalWidth && !!img.currentSrc);
 
   // error and load don't bubble, but a capturing listener on document still sees them.
