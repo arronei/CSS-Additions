@@ -24,7 +24,9 @@ Proposals that Project Incubator has built into Chromium. Each patch's page says
 **View diff** shows its changes side by side with a list of the changed files, and **Download** saves the `.patch` file.
 
 <!-- patch-index:start -->
+
 No patches yet.
+
 <!-- patch-index:end -->
 
 ## Stage 0: Proposal
