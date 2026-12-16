@@ -17,17 +17,8 @@ Complete. Proposals that stop are moved to stage -1, Shelved.
 
 [Daily patches](daily-patch/) from Project Incubator build proposals into a browser so you can try them without a
 polyfill.
-
-## Chromium patches
-
-Proposals that Project Incubator has built into Chromium. Each patch's page says how to apply and build it,
-**View diff** shows its changes side by side with a list of the changed files, and **Download** saves the `.patch` file.
-
-<!-- patch-index:start -->
-
-No patches yet.
-
-<!-- patch-index:end -->
+A proposal with a patch links it in the table below: **Patch** says how to apply and build it, **View diff** shows its
+changes side by side, and **Download patch** saves the `.patch` file.
 
 ## Stage 0: Proposal
 
