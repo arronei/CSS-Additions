@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Patch diff</title>
+<!--
+  Side-by-side viewer for a proposal's Chromium patch.
+  Open it as diff/?patch=<proposal>; it loads <proposal>/patch/<proposal>.patch from this site.
+  The same file lives in HTML-Additions and CSS-Additions; keep them identical.
+-->
+<script>document.documentElement.dataset.theme = localStorage.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/diff2html@3.8.16/bundles/css/diff2html.min.css" integrity="sha384-auOCTR7JEOGk/iI/WK2O9uq5Roadfl+UKfz/FD4ESCHYX7wdVzjewjYV1J7P3ycj" crossorigin="anonymous">
+<link rel="stylesheet" id="hl-light" href="https://cdn.jsdelivr.net/npm/highlight.js@11.13.0/styles/github.min.css" integrity="sha384-eFTL69TLRZTkNfYZOLM+G04821K1qZao/4QLJbet1pP4tcF+fdXq/9CdqAbWRl/L" crossorigin="anonymous">
+<link rel="stylesheet" id="hl-dark" href="https://cdn.jsdelivr.net/npm/highlight.js@11.13.0/styles/github-dark.min.css" integrity="sha384-wH75j6z1lH97ZOpMOInqhgKzFkAInZPPSPlZpYKYTOqsaizPvhQZmAtLcPKXpLyH" crossorigin="anonymous">
+<script src="https://cdn.jsdelivr.net/npm/diff2html@3.8.16/bundles/js/diff2html-ui-slim.min.js" integrity="sha384-if5Mn2b/UjnZ+dUDKmEdIeGKc9sR0mnjWZowAhRKi/iBZwxyW8BMdIJmGz7Yhd1s" crossorigin="anonymous"></script>
+<style>
+  :root {
+    --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --line: #d1d9e0; --panel: #f6f8fa;
+    --hover: #eaeef2; --current: #ddf4ff; --current-bar: #0969da; --add: #1a7f37; --del: #d1242f; --link: #0969da;
+    color-scheme: light;
+  }
+  [data-theme=dark] {
+    --bg: #0d1117; --fg: #e6edf3; --muted: #9198a1; --line: #30363d; --panel: #151b23;
+    --hover: #1f2630; --current: #1c2b41; --current-bar: #4493f8; --add: #3fb950; --del: #f85149; --link: #4493f8;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    display: grid; grid-template-rows: auto 1fr; background: var(--bg); color: var(--fg);
+    font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
+  }
+  a { color: var(--link); }
+  button, input, select { font: inherit; color: inherit; }
+
+  header {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 10px 16px;
+    border-bottom: 1px solid var(--line); background: var(--panel);
+  }
+  header h1 { font-size: 16px; margin: 0; font-weight: 600; }
+  header .crumbs { color: var(--muted); font-size: 13px; }
+  header .crumbs a { color: inherit; }
+  header .spacer { flex: 1; }
+  .stat-add { color: var(--add); font-weight: 600; }
+  .stat-del { color: var(--del); font-weight: 600; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+  .seg button { border: 0; background: var(--bg); padding: 3px 10px; cursor: pointer; }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button[aria-pressed=true] { background: var(--current); font-weight: 600; }
+  #theme { display: grid; place-items: center; width: 32px; height: 30px; padding: 0; }
+  #theme svg { width: 16px; height: 16px; fill: currentColor; }
+  #theme .sun, [data-theme=dark] #theme .moon { display: none; }
+  [data-theme=dark] #theme .sun { display: block; }
+  .icon-btn { border: 1px solid var(--line); background: var(--bg); border-radius: 6px; padding: 3px 10px; cursor: pointer; }
+
+  .layout { display: grid; grid-template-columns: var(--nav-width, 320px) 1fr; min-height: 0; }
+  nav {
+    display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line); background: var(--panel);
+    resize: horizontal; overflow: hidden; min-width: 200px; max-width: 70vw;
+  }
+  nav .filter { padding: 8px; border-bottom: 1px solid var(--line); }
+  nav .filter input {
+    width: 100%; padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg);
+  }
+  nav ol { list-style: none; margin: 0; padding: 4px 0; overflow: auto; flex: 1; }
+  nav li a {
+    display: grid; grid-template-columns: 1fr auto; gap: 0 8px; padding: 4px 12px 4px 10px; color: inherit;
+    text-decoration: none; border-left: 3px solid transparent;
+  }
+  nav li a:hover { background: var(--hover); }
+  nav li a[aria-current=page] { background: var(--current); border-left-color: var(--current-bar); }
+  nav li a:focus-visible { outline: 2px solid var(--current-bar); outline-offset: -2px; }
+  nav .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  nav .dir {
+    grid-column: 1 / -1; color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis;
+    white-space: nowrap; direction: rtl; text-align: left;
+  }
+  nav .counts { font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  nav .tag { font-size: 11px; color: var(--muted); font-weight: 400; margin-left: 4px; }
+  nav .section { padding: 8px 12px 2px; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+
+  main { overflow: auto; min-width: 0; padding: 16px; }
+  main .file-title { display: flex; align-items: baseline; gap: 12px; margin: 0 0 12px; font-size: 15px; word-break: break-all; }
+  main .file-title code { font-weight: 600; }
+  main .pager { margin-left: auto; display: flex; gap: 6px; flex-shrink: 0; }
+  .message { white-space: pre-wrap; font: 13px/1.5 ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 12px 16px; margin: 0; }
+  .hint { color: var(--muted); font-size: 13px; }
+  kbd { border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; font-size: 12px; background: var(--panel); }
+  .error { color: var(--del); }
+
+  /* diff2html: let the selected file fill the pane and follow the page theme. */
+  .d2h-wrapper .d2h-file-wrapper { margin-bottom: 0; }
+  [data-theme=dark] .d2h-wrapper { --d2h-bg-color: var(--bg); }
+
+  @media (max-width: 760px) {
+    .layout { grid-template-columns: 1fr; grid-template-rows: 40vh 1fr; }
+    nav { resize: none; max-width: none; border-right: 0; border-bottom: 1px solid var(--line); }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1 id="title">Patch diff</h1>
+    <div class="crumbs" id="crumbs"></div>
+  </div>
+  <span id="totals"></span>
+  <span class="spacer"></span>
+  <div class="seg" role="group" aria-label="Diff layout">
+    <button type="button" data-format="side-by-side" aria-pressed="true">Side by side</button>
+    <button type="button" data-format="line-by-line" aria-pressed="false">Unified</button>
+  </div>
+  <button type="button" class="icon-btn" id="theme" aria-label="Toggle light/dark mode" title="Toggle light/dark mode">
+    <svg class="moon" viewBox="0 0 16 16" aria-hidden="true"><path d="M9.598 1.591a.75.75 0 0 1 .785-.175 7 7 0 1 1-8.967 8.967.75.75 0 0 1 .961-.96 5.5 5.5 0 0 0 7.046-7.046.75.75 0 0 1 .175-.786z"/></svg>
+    <svg class="sun" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 12a4 4 0 1 1 0-8 4 4 0 0 1 0 8zm0-1.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM8 0a.75.75 0 0 1 .75.75v1.5a.75.75 0 0 1-1.5 0V.75A.75.75 0 0 1 8 0zm0 13a.75.75 0 0 1 .75.75v1.5a.75.75 0 0 1-1.5 0v-1.5A.75.75 0 0 1 8 13zM2.343 2.343a.75.75 0 0 1 1.061 0l1.06 1.061a.75.75 0 0 1-1.06 1.06l-1.061-1.06a.75.75 0 0 1 0-1.061zm9.193 9.193a.75.75 0 0 1 1.06 0l1.061 1.06a.75.75 0 0 1-1.06 1.061l-1.061-1.06a.75.75 0 0 1 0-1.061zM0 8a.75.75 0 0 1 .75-.75h1.5a.75.75 0 0 1 0 1.5H.75A.75.75 0 0 1 0 8zm13 0a.75.75 0 0 1 .75-.75h1.5a.75.75 0 0 1 0 1.5h-1.5A.75.75 0 0 1 13 8zM2.343 13.657a.75.75 0 0 1 0-1.061l1.06-1.06a.75.75 0 1 1 1.061 1.06l-1.06 1.061a.75.75 0 0 1-1.061 0zm9.193-9.193a.75.75 0 0 1 0-1.06l1.061-1.061a.75.75 0 1 1 1.06 1.06l-1.06 1.061a.75.75 0 0 1-1.061 0z"/></svg>
+  </button>
+</header>
+<div class="layout">
+  <nav aria-label="Changed files">
+    <div class="filter"><input id="filter" type="search" placeholder="Filter files" aria-label="Filter files"></div>
+    <ol id="files"></ol>
+  </nav>
+  <main id="view" tabindex="-1"><p class="hint">Loading…</p></main>
+</div>
+<script>
+"use strict";
+
+const SITE = /\/CSS-Additions\//i.test(location.pathname) ? "CSS Additions" : "HTML Additions";
+const params = new URLSearchParams(location.search);
+const proposal = params.get("patch") || "";
+const view = document.getElementById("view");
+const list = document.getElementById("files");
+const filter = document.getElementById("filter");
+let format = localStorage.diffFormat === "line-by-line" ? "line-by-line" : "side-by-side";
+let files = [];     // { path, oldPath, kind, add, del, diff }
+let message = "";   // commit message from the patch header
+let current = null; // index into files, or -1 for the overview
+
+function el(tag, props = {}, ...children) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children.filter(c => c != null));
+  return node;
+}
+
+function applyTheme() {
+  const dark = document.documentElement.dataset.theme === "dark";
+  document.getElementById("hl-light").disabled = dark;
+  document.getElementById("hl-dark").disabled = !dark;
+}
+
+// Splits a git format-patch file into its commit message and one diff per file.
+function parsePatch(text) {
+  text = text.replace(/\r\n/g, "\n");
+  const first = text.search(/^diff --git /m);
+  if (first < 0) throw new Error("This file has no diffs in it.");
+  const head = text.slice(0, first);
+  let body = text.slice(first);
+  const sig = body.search(/^-- \n[\s\S]*$/m); // format-patch signature, e.g. "-- \n2.47.0"
+  if (sig >= 0) body = body.slice(0, sig);
+
+  const subject = head.match(/^Subject: (?:\[PATCH[^\]]*\] )?([\s\S]*?)\n(?=\S+:|\n)/m);
+  const afterHeaders = head.split(/\n\n/).slice(1).join("\n\n");
+  const msgBody = afterHeaders.split(/^---$/m)[0].trim();
+  const subjectLine = subject ? subject[1].replace(/\n /g, " ").trim() : "";
+  const author = (head.match(/^From: (.*)$/m) || [])[1];
+  const date = (head.match(/^Date: (.*)$/m) || [])[1];
+  message = [subjectLine, "", msgBody].join("\n").trim();
+  if (author || date) message += "\n\n" + [author && "Author: " + author.replace(/<[^>]*>/, "").trim(), date && "Date:   " + date].filter(Boolean).join("\n");
+
+  return body.split(/^(?=diff --git )/m).filter(Boolean).map(diff => {
+    const m = diff.match(/^diff --git a\/(.*?) b\/(.*)$/m);
+    let oldPath = m ? m[1] : "", path = m ? m[2] : "";
+    let kind = "modified";
+    if (/^new file mode/m.test(diff)) kind = "added";
+    else if (/^deleted file mode/m.test(diff)) { kind = "deleted"; path = oldPath; }
+    else if (/^rename from /m.test(diff)) kind = "renamed";
+    let add = 0, del = 0, inHunk = false;
+    for (const line of diff.split("\n")) {
+      if (line.startsWith("@@")) inHunk = true;
+      else if (inHunk && line.startsWith("+")) add++;
+      else if (inHunk && line.startsWith("-")) del++;
+    }
+    return { path, oldPath, kind, add, del, diff: diff.endsWith("\n") ? diff : diff + "\n" };
+  });
+}
+
+function renderList() {
+  const q = filter.value.trim().toLowerCase();
+  list.replaceChildren();
+  if (!q) {
+    list.append(el("li", {}, link(-1, el("span", { className: "name", textContent: "Overview" }),
+      el("span", { className: "counts", textContent: files.length + " files" }),
+      el("span", { className: "dir", textContent: "Commit message" }))));
+    list.append(el("li", { className: "section", textContent: "Files" }));
+  }
+  files.forEach((f, i) => {
+    if (q && !f.path.toLowerCase().includes(q)) return;
+    const slash = f.path.lastIndexOf("/");
+    const name = el("span", { className: "name", title: f.path, textContent: f.path.slice(slash + 1) },
+      f.kind !== "modified" ? el("span", { className: "tag", textContent: f.kind }) : null);
+    const counts = el("span", { className: "counts" },
+      el("span", { className: "stat-add", textContent: "+" + f.add }), " ",
+      el("span", { className: "stat-del", textContent: "−" + f.del }));
+    // The dir uses direction: rtl so long paths lose their start, not their end; bdi keeps the text order.
+    const dir = el("span", { className: "dir" }, el("bdi", { textContent: slash > 0 ? f.path.slice(0, slash) + "/" : "" }));
+    list.append(el("li", {}, link(i, name, counts, dir)));
+  });
+  markCurrent();
+}
+
+function link(i, ...children) {
+  const a = el("a", { href: "#" + (i < 0 ? "" : "file=" + encodeURIComponent(files[i].path)) }, ...children);
+  a.dataset.index = i;
+  a.addEventListener("click", e => { e.preventDefault(); show(i, true); });
+  return a;
+}
+
+function markCurrent() {
+  for (const a of list.querySelectorAll("a")) {
+    if (+a.dataset.index === current) { a.setAttribute("aria-current", "page"); a.scrollIntoView({ block: "nearest" }); }
+    else a.removeAttribute("aria-current");
+  }
+}
+
+function pager() {
+  const prev = el("button", { type: "button", className: "icon-btn", textContent: "← Previous", disabled: current <= -1 });
+  const next = el("button", { type: "button", className: "icon-btn", textContent: "Next →", disabled: current >= files.length - 1 });
+  prev.onclick = () => step(-1);
+  next.onclick = () => step(1);
+  return el("span", { className: "pager" }, prev, next);
+}
+
+function show(i, push) {
+  current = Math.max(-1, Math.min(files.length - 1, i));
+  const hash = current < 0 ? "" : "#file=" + encodeURIComponent(files[current].path);
+  if (push && location.hash !== hash) history.replaceState(null, "", location.pathname + location.search + hash);
+  view.replaceChildren();
+  view.scrollTop = 0;
+  if (current < 0) {
+    view.append(el("h2", { className: "file-title" }, el("span", { textContent: "Commit message" }), pager()),
+      el("pre", { className: "message", textContent: message || "(none)" }),
+      el("p", { className: "hint" }, "Pick a file on the left, or press ", el("kbd", { textContent: "j" }), " / ",
+        el("kbd", { textContent: "k" }), " (or ", el("kbd", { textContent: "↓" }), " / ", el("kbd", { textContent: "↑" }),
+        ") to move through the files."));
+  } else {
+    const f = files[current];
+    const title = el("h2", { className: "file-title" },
+      el("code", { textContent: f.kind === "renamed" ? f.oldPath + " → " + f.path : f.path }), pager());
+    const target = el("div");
+    view.append(title, target);
+    const ui = new Diff2HtmlUI(target, f.diff, {
+      outputFormat: format, drawFileList: false, matching: "lines", synchronisedScroll: true, highlight: true,
+      fileContentToggle: false, stickyFileHeaders: false,
+      colorScheme: document.documentElement.dataset.theme === "dark" ? "dark" : "light",
+    });
+    ui.draw();
+    ui.highlightCode();
+  }
+  markCurrent();
+}
+
+function step(d) {
+  // Moves within the files the filter shows.
+  const shown = [...list.querySelectorAll("a")].map(a => +a.dataset.index);
+  const at = shown.indexOf(current);
+  const next = shown[at < 0 ? 0 : at + d];
+  if (next !== undefined) show(next, true);
+}
+
+function fromHash() {
+  const m = location.hash.match(/^#file=(.*)$/);
+  const i = m ? files.findIndex(f => f.path === decodeURIComponent(m[1])) : -1;
+  show(i, false);
+}
+
+document.querySelectorAll(".seg button").forEach(b => {
+  b.setAttribute("aria-pressed", b.dataset.format === format);
+  b.onclick = () => {
+    format = localStorage.diffFormat = b.dataset.format;
+    document.querySelectorAll(".seg button").forEach(o => o.setAttribute("aria-pressed", o === b));
+    if (current !== null) show(current, false);
+  };
+});
+document.getElementById("theme").onclick = () => {
+  const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  document.documentElement.dataset.theme = localStorage.theme = t;
+  applyTheme();
+  if (current !== null) show(current, false);
+};
+filter.addEventListener("input", renderList);
+addEventListener("hashchange", fromHash);
+addEventListener("keydown", e => {
+  if (e.target.closest("input, textarea, select") || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === "j" || e.key === "ArrowDown" && e.target.closest("nav")) { e.preventDefault(); step(1); }
+  else if (e.key === "k" || e.key === "ArrowUp" && e.target.closest("nav")) { e.preventDefault(); step(-1); }
+  else if (e.key === "/") { e.preventDefault(); filter.focus(); }
+});
+applyTheme();
+
+(async () => {
+  // A proposal folder name, optionally nested (system-media-queries/foo). Nothing else, so the page only loads this site's patches.
+  if (!/^[a-z0-9-]+(\/[a-z0-9-]+)*$/.test(proposal)) {
+    view.replaceChildren(el("p", {}, "Add ", el("code", { textContent: "?patch=<proposal>" }),
+      " to the address to view that proposal's Chromium patch."));
+    list.replaceChildren();
+    return;
+  }
+  const name = proposal.split("/").pop();
+  const patchUrl = `../${proposal}/patch/${name}.patch`;
+  document.title = `${name}.patch · ${SITE}`;
+  document.getElementById("title").textContent = `${name}.patch`;
+  document.getElementById("crumbs").append(
+    el("a", { href: "../", textContent: SITE }), " / ",
+    el("a", { href: `../${proposal}/`, textContent: proposal }), " / ",
+    el("a", { href: `../${proposal}/patch/`, textContent: "patch" }), " · ",
+    el("a", { href: patchUrl, textContent: "raw .patch" }));
+  try {
+    const res = await fetch(patchUrl, { cache: "no-cache" });
+    if (!res.ok) throw new Error(`No patch found at ${patchUrl} (HTTP ${res.status}).`);
+    files = parsePatch(await res.text());
+  } catch (err) {
+    view.replaceChildren(el("p", { className: "error", textContent: err.message }));
+    return;
+  }
+  const add = files.reduce((s, f) => s + f.add, 0), del = files.reduce((s, f) => s + f.del, 0);
+  document.getElementById("totals").replaceChildren(`${files.length} files `,
+    el("span", { className: "stat-add", textContent: "+" + add }), " ",
+    el("span", { className: "stat-del", textContent: "−" + del }));
+  current = -1;
+  renderList();
+  fromHash();
+})();
+</script>
+</body>
+</html>
