@@ -5,6 +5,9 @@ implements, the patch of the day, so you can build a Chromium that runs the prop
 and run the proposal's conformance tests against it. The patches and their notes live in Project Incubator. This page
 says where to find them and how to use them.
 
+Patches for HTML proposals are on the [HTML Additions daily patches](https://arronei.github.io/HTML-Additions/daily-patch/)
+page.
+
 ## Get a patch
 
 <!-- TODO: arronei: link Project Incubator and its patch naming once it has a URL. -->
