@@ -1,0 +1,98 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>::fallback on a broken image: the box, ::before and ::after, and computed style</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/image-fallback/spec/#box">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/image-fallback/spec/#when">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/image-fallback/spec/#properties">
+<meta name="assert" content="A failed img with a size keeps it and one without is as long as its fallback content. Its contents are ::before, ::fallback, ::after in that order. ::fallback can't be positioned out of the box or floated, inherits from the img, and exists for an img with no src and an image button, but not while an image is loading or after it loads.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<link rel="stylesheet" href="/fonts/ahem.css">
+<style>
+  img, input { font: 20px/1 Ahem; }
+  .text::fallback { content: "abc"; }
+  .none::fallback { content: none; }
+  .sized { width: 200px; height: 100px; }
+  .around::before { content: "x"; }
+  .around::after { content: "yz"; }
+  .out::fallback { content: "abc"; position: absolute; float: left; display: none; }
+  .inherit { color: rgb(1, 2, 3); }
+  .styled::fallback { color: rgb(4, 5, 6); }
+</style>
+<body>
+<script>
+  // Adds an element that fails to load, and resolves once it has.
+  function broken(t, className, tag = 'img') {
+    const el = document.createElement(tag);
+    if (tag === 'input') el.type = 'image';
+    el.className = className;
+    el.alt = 'alternative';
+    t.add_cleanup(() => el.remove());
+    return new Promise((resolve) => {
+      el.onerror = () => resolve(el);
+      el.src = 'does-not-exist.png';
+      document.body.append(el);
+    });
+  }
+
+  promise_test(async (t) => {
+    const img = await broken(t, 'text');
+    assert_equals(img.getBoundingClientRect().width, 60);
+  }, 'a failed img with no size is as long as its ::fallback content');
+
+  promise_test(async (t) => {
+    const img = await broken(t, 'none');
+    assert_equals(img.getBoundingClientRect().width, 0);
+  }, 'content: none draws nothing');
+
+  promise_test(async (t) => {
+    const img = await broken(t, 'text sized');
+    const box = img.getBoundingClientRect();
+    assert_array_equals([box.width, box.height], [200, 100]);
+  }, 'a failed img with a width and height keeps them');
+
+  promise_test(async (t) => {
+    const img = await broken(t, 'text around');
+    assert_equals(img.getBoundingClientRect().width, 120, 'x + abc + yz');
+  }, '::before and ::after generate boxes on either side of ::fallback');
+
+  promise_test(async (t) => {
+    const img = await broken(t, 'out');
+    const style = getComputedStyle(img, '::fallback');
+    assert_equals(style.position, 'static', 'position');
+    assert_equals(style.float, 'none', 'float');
+    assert_equals(style.display, 'inline', 'display');
+    assert_equals(img.getBoundingClientRect().width, 60, 'still in the box');
+  }, '::fallback can\'t be positioned out of the box, floated, or given display: none');
+
+  promise_test(async (t) => {
+    const img = await broken(t, 'inherit');
+    assert_equals(getComputedStyle(img, '::fallback').color, 'rgb(1, 2, 3)');
+    assert_equals(getComputedStyle(img, '::fallback').content, 'normal');
+  }, '::fallback inherits from the img, and its content is normal by default');
+
+  promise_test(async (t) => {
+    const input = await broken(t, 'text', 'input');
+    assert_equals(getComputedStyle(input, '::fallback').content, '"abc"');
+  }, 'an image button that fails has a ::fallback');
+
+  test((t) => {
+    const img = document.createElement('img');
+    img.className = 'text';
+    img.alt = 'alternative';
+    document.body.append(img);
+    t.add_cleanup(() => img.remove());
+    assert_equals(img.getBoundingClientRect().width, 60);
+  }, 'an img with no src is showing fallback without :broken in the selector');
+
+  promise_test(async (t) => {
+    const img = document.createElement('img');
+    img.className = 'text styled';
+    img.alt = 'alternative';
+    img.src = 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"/>';
+    t.add_cleanup(() => img.remove());
+    await new Promise((resolve) => { img.onload = resolve; document.body.append(img); });
+    assert_equals(img.getBoundingClientRect().width, 4);
+    assert_not_equals(getComputedStyle(img, '::fallback').color, 'rgb(4, 5, 6)');
+  }, 'an img that loaded isn\'t showing fallback');
+</script>

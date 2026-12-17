@@ -77,18 +77,76 @@ This specification does not define '':broken'', '':loading'', or any other state
 <h2 id=pseudo>The ''::fallback'' pseudo-element</h2>
 
 <dfn selector id=selectordef-fallback>::fallback</dfn> represents the content a user agent draws in place of an
-image that can't be shown. It is generated only for an <{img}> element that matches '':broken''. It can't be
-generated for any other element, and a selector for it that isn't tied to '':broken'' matches nothing until the
-image fails.
+image that can't be shown. It is generated for an element that is [=showing fallback=], and for no other element.
 
-The ''::fallback'' box is a child of the <{img}>'s box, and an <{img}> that matches '':broken'' stops being a replaced
-element for layout: it is a flow-root box whose only content is the ''::fallback'' box. The <{img}>'s own
-`width`, `height`, `aspect-ratio`, and `object-*` properties keep applying, as they do for the image when it loads, so
-a failed image doesn't change the layout of the page.
+<h3 id=when>When it is generated</h3>
+
+An element is <dfn export>showing fallback</dfn> when it is one of the following, and HTML's rendering rules say it
+is rendered as its alternative text and not as an image [[HTML]]:
+
+* An <{img}> element. This includes an <{img}> in a <{picture}>, where the <{img}> is the element that fails.
+* An <{input}> element whose `type` attribute is in the Image Button state.
+
+The usual reason is that the image failed to load, which is when '':broken'' matches, and `img:broken::fallback` is
+the usual selector. An element is also showing fallback when the user has told the user agent not to show
+images, and when the element has no source at all. ''::fallback'' is generated in those cases too, because the
+same thing is drawn. A selector doesn't need '':broken'' for the pseudo-element to exist: `img::fallback` styles
+the fallback whatever the reason for it.
+
+An element isn't showing fallback, and has no ''::fallback'':
+
+* while its image is loading, including an image with `loading=lazy` that hasn't been fetched yet. What is drawn
+    then belongs to the loading states of [[CSSWG-7467]];
+* when its image loaded;
+* when its ''content'' property gives it an image that loaded, which replaces the element's own image.
+
+These elements are out of scope, and never have a ''::fallback'':
+
+* <{object}>, whose fallback is its child elements, which the page can already style.
+* <{video}>, for its poster image.
+* The SVG <{image}> element, which draws nothing when its image fails and has no alternative text to draw.
+
+<h3 id=box>The box</h3>
+
+An element that is [=showing fallback=] isn't a replaced element. It generates a box as HTML's rendering rules for
+an image that represents its alternative text say [[HTML]]:
+
+* Its ''display'' is the element's computed ''display'', except that a computed value of ''display/inline''
+    behaves as ''inline-block'' when the element's computed 'width', 'height', or 'aspect-ratio' isn't ''auto''.
+    So an image that was given a size keeps it when it fails and the page doesn't reflow, and one with no size is
+    an inline box that is as long as its text and wraps with the line, as today.
+* 'width', 'height', 'aspect-ratio', the `min-` and `max-` size properties, and the box model properties apply to
+    that box as they apply to any non-replaced box of its ''display'' type. On an inline box, the size properties
+    don't apply, as usual.
+* 'object-fit', 'object-position', and 'image-rendering' don't apply, because there is no replaced content.
+* 'overflow' has the user agent value ''overflow/clip'' in the user agent style sheet for an element that is
+    showing fallback and is not an inline box, so text longer than the box is clipped, as today. An author can
+    change it.
+
+The contents of the box are, in order, the element's ''::before'' pseudo-element, its ''::fallback''
+pseudo-element, and its ''::after'' pseudo-element. ''::fallback'' always generates a box while the element is
+showing fallback, unless its ''content'' is ''content/none''. ''::before'' and ''::after'' generate boxes as they do
+for any element, when their ''content'' isn't ''content/none'' or ''content/normal''.
 
 <div class=note>
-    This matches what browsers do today: a failed image with a specified size keeps it and clips the alt text, and
-    one with no size shrinks to fit the text. The change is that the box is named.
+    Chromium and Firefox already generate ''::before'' and ''::after'' for a failed image, and no specification
+    says so. Pages use it: a common trick covers the browser's icon with an absolutely positioned ''::after''. This
+    specification writes that behavior down, and puts ''::fallback'' between the two, so those pages keep working
+    and gain a way to style or remove the icon and the text instead of covering them. A user agent that doesn't
+    generate ''::before'' and ''::after'' for a failed image today needs to start.
+</div>
+
+The ''::fallback'' box is an inline box by default. Its ''display'' can be set, and 'position' and 'float' are
+limited as [[#properties]] says.
+
+<div class=example id=example-box>
+    A failed image with a size keeps it, and the fallback is centered in it:
+
+    <pre highlight=css>
+    img { inline-size: 12rem; aspect-ratio: 4 / 3; }
+    img:broken { display: inline-grid; place-items: center; background: #f4f4f4; }
+    img:broken::fallback { content: attr(alt); font-size: .875rem; }
+    </pre>
 </div>
 
 <h3 id=content>Content</h3>
@@ -99,12 +157,17 @@ the same as ''::marker'', where ''content/normal'' computes to the marker.
 
 Any other value replaces the default rendering:
 
-* ''content: none'': nothing is drawn. The <{img}> is an empty box.
+* ''content: none'': nothing is drawn, and ''::fallback'' generates no box. The element's box is empty unless
+    ''::before'' or ''::after'' has content.
 * ''content: attr(alt)'': the `alt` text without the icon.
 * ''content: url(icon.svg) attr(alt)'': the author's icon and the `alt` text.
 
-When the <{img}> has an empty `alt` attribute, ''content/normal'' draws nothing, as today. The ''::fallback''
-box still exists, so a decorative image can still have a background and a size.
+When the element has an empty `alt` attribute, ''content/normal'' draws nothing, as today. The element's own box
+still exists, so a decorative image can still have a background and a size. For an <{input}> in the Image Button
+state, ''content/normal'' is the text HTML says the button shows.
+
+The ''content'' property on the <{img}> element itself is not the same thing. It replaces the image, and if the
+image it names loads, the element isn't [=showing fallback=].
 
 <h3 id=properties>Properties</h3>
 
@@ -112,10 +175,10 @@ All properties that apply to ''::before'' apply to ''::fallback'', with these ex
 
 * ''position'' computes to ''static'' when its specified value is ''absolute'' or ''fixed'', and ''float''
     computes to ''none'', so the box can't leave the image's box.
-* ''display'' is ignored. The box is always block-level and fills the <{img}>'s content box.
-* ''overflow'' has the initial value ''clip'', so text longer than the image is clipped, as today.
+* ''display'' values that generate no box or change the box tree, ''display/none'' and ''display/contents'',
+    compute to ''display/inline''. ''content: none'' is the way to draw nothing.
 
-''::fallback'' inherits from the <{img}>, so a page that sets `color` on the image changes the alt text too.
+''::fallback'' inherits from its originating element, so a page that sets `color` on the image changes the alt text too.
 
 <h2 id=accessibility>Accessibility</h2>
 
@@ -128,8 +191,13 @@ All properties that apply to ''::before'' apply to ''::fallback'', with these ex
 
 <h2 id=privacy>Privacy</h2>
 
-''::fallback'' exists only when '':broken'' matches, and '':broken'' matches only when the `error` event fires for the
-image, so a page learns nothing from this that the `error` event doesn't already tell it. A cross-origin image
+For a failed image, ''::fallback'' exists when '':broken'' matches, and '':broken'' matches only when the `error`
+event fires for the image, so a page learns nothing from this that the `error` event doesn't already tell it.
+
+''::fallback'' is also generated when the user has turned images off. A page can already detect that, because the
+alternative text changes the size of the image's box, and ''::fallback'' doesn't add to it: the pseudo-element's
+existence isn't exposed except through the same layout. A user agent that hides this setting from pages by keeping
+the image's box at the image's size has to keep doing so whatever ''::fallback'' contains. A cross-origin image
 loaded in `no-cors` mode doesn't expose its HTTP status through '':broken'' any more than it does through `error`.
 
 <h2 id=issues>Open issues</h2>
@@ -148,8 +216,8 @@ loaded in `no-cors` mode doesn't expose its HTTP status through '':broken'' any 
 </div>
 
 <div class=issue id=issue-picture>
-    **`<picture>` and non-`<img>` elements.** For `<picture>`, the failed element is the inner `<img>`. Whether
-    `<object>` fallback content should use the same pseudo-element is open, as is a video's poster.
+    **Other elements.** [[#when]] leaves out `<object>`, a video's poster, and the SVG `image` element. Should a
+    later level give any of them the same pseudo-element?
 </div>
 
 <div class=issue id=issue-select>
@@ -159,6 +227,6 @@ loaded in `no-cors` mode doesn't expose its HTTP status through '':broken'' any 
 
 <div class=issue id=issue-ua>
     **`:broken` isn't specified yet.** Selectors 5 has a resolution but no text [[CSSWG-7467]]. Until it does, this
-    specification can't define exactly when ''::fallback'' is generated: for an `error` event only, or also for an
-    <{img}> with no `src`.
+    specification defines when ''::fallback'' is generated without it, in [[#when]], and can't say exactly which of
+    those cases '':broken'' matches: an `error` event only, or also an <{img}> with no `src`.
 </div>
