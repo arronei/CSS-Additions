@@ -23,7 +23,7 @@ alone.
 Nothing else: the polyfill works with the page's existing `text-overflow: ellipsis` and `line-clamp`. It finds the
 ellipsis from layout. In an element whose text overflows with `text-overflow: ellipsis`, or that is line-clamped, the
 truncation point is the first character laid out where the ellipsis is drawn, or past it. The hidden run goes from
-there to the end of that character's parent node.
+there to the end of the line for `text-overflow`, and to the end of the box for `line-clamp`.
 
 The command sets the selection to the extended copy range, runs the browser's own copy, and puts the selection back,
 so the page sees one ordinary `copy` event and the text is serialized as any selection is: `user-select: none` and
@@ -39,16 +39,16 @@ would copy, and `TruncatedTextCopy.copy()` runs the command on the selection.
 chrome --headless=new --virtual-time-budget=5000 --dump-dom truncated-text-copy/polyfill/test.html | grep -E "PASS|FAIL"
 ```
 
-All 10 tests pass in Chrome 158. The copy itself needs a user gesture, so try it on the demo page.
+All 12 tests pass in Chrome 158. The copy itself needs a user gesture, so try it on the demo page.
 
 ## Spec-to-code map
 
 | Spec section | Code |
 | --- | --- |
-| Terminology: truncation marker, hidden run, truncation parent | `marker` |
+| Terminology: truncation marker, hidden run, truncation point, truncation container | `marker` |
 | Copy with hidden text; More than one marker | `markersIn`, `extendedRange` |
 | Selecting only the ellipsis | `hasVisibleText`, `attachedWord` |
-| The end of the parent node | `marker`: the run ends at the end of the parent node |
+| Where the hidden run starts and ends | `marker`, `endOfLine`: the run ends at the end of the line, or of the clamped box |
 | Line clamping | `marker`: lines below the clamp, and the end of the last line |
 | User interface | The button, `refresh`, the <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd> listener |
 | Script | `copy`: one `copy` event, from `document.execCommand('copy')` |

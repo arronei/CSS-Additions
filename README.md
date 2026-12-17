@@ -75,8 +75,6 @@ cd wpt
 
 Or run them in a browser with `./wpt run <browser> css-additions/`.
 
-`truncated-text-copy/tests/index.html` is an older manual test page, and isn't in WPT format.
-
 Manual tests need no WPT server: open one from this site, or from a local copy, and follow what it says.
 
 ## License
