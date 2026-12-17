@@ -31,9 +31,12 @@
     'font-synthesis', 'font-palette', 'line-height', 'letter-spacing', 'word-spacing', 'text-transform', 'text-shadow',
     'color', 'color-scheme', 'direction', 'writing-mode', 'text-orientation', 'hyphens', 'tab-size', 'quotes',
     'text-rendering', 'accent-color', 'caret-color'];
-  // Elements a template can't render: they run code, embed, or take input.
-  const INERT = 'script, iframe, frame, object, embed, canvas, audio, video, input, button, select, textarea, output, ' +
-    'meter, progress, details, dialog, link, template';
+  // The elements a template can contain. Anything else is removed with its descendants.
+  const ALLOWED = new Set(('div span p br wbr hr pre blockquote b i u s em strong small mark sub sup code kbd samp var ' +
+    'abbr cite q dfn time data bdi bdo ruby rt rp ul ol li dl dt dd h1 h2 h3 h4 h5 h6 figure figcaption table caption ' +
+    'thead tbody tfoot tr th td a slot style img picture source svg g defs path rect circle ellipse line polyline ' +
+    'polygon text tspan lineargradient radialgradient stop clippath mask pattern filter title desc use').split(' '));
+  const allowed = (el) => ALLOWED.has(el.localName.toLowerCase()) || /^fe[a-z]+$/i.test(el.localName);
 
   // ---------------------------------------------------------------------------------------------------------------
   // The user agent style sheet
@@ -279,7 +282,12 @@
       return;
     }
     const clone = template.content.cloneNode(true);
-    clone.querySelectorAll(INERT).forEach((el) => el.remove());
+    for (const el of [...clone.querySelectorAll('*')]) if (!allowed(el)) el.remove();
+    // A template has to show the text: with no tooltip slot, it isn't used.
+    if (!clone.querySelector('slot:not([name]), slot[name=""]')) {
+      tree.replaceChildren(document.createElement('slot'));
+      return;
+    }
     for (const el of clone.querySelectorAll('*')) {
       for (const { name } of [...el.attributes]) {
         if (/^on/i.test(name) || ['tabindex', 'contenteditable', 'autofocus', 'popover', 'draggable'].includes(name) ||

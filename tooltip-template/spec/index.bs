@@ -209,9 +209,13 @@ as follows.
     its host's tree, as for an SVG reference such as ''filter: url(#blur)''. If more than one element has the id, use the
     first in tree order.
 3. If there is no such element, or it isn't an HTML `template` element, there is no [=tooltip template=].
+4. If the template wouldn't show the [=tooltip text=], there is no [=tooltip template=]. That is the case when the
+    [=tooltip tree=] that [[#instantiating]] would make from it has no [=tooltip slot=], or when the tooltip slot or
+    one of its ancestors in the tree has a computed ''display'' of ''display/none'' or a computed ''visibility'' other
+    than ''visibility/visible''. See [[#slot-required]].
 
 When there is no tooltip template the tooltip is displayed as if ''tooltip-template'' were ''tooltip-template/none''. A page that
-names a template that has gone missing gets an ordinary tooltip, not an empty one.
+names a template that has gone missing, or one that leaves the text out, gets an ordinary tooltip, not an empty one.
 
 <div class=note>
     Looking the id up in the scope of the style sheet, and not the scope of the element, lets a component keep its
@@ -256,8 +260,8 @@ there were no template. A user agent can set the limit.
 The [=tooltip text=] is rendered as the content of the [=tooltip slot=], in the way assigned nodes are rendered in a shadow
 tree: in the place of the slot, in a box that inherits from the slot.
 
-* If the tree has no [=tooltip slot=], the text isn't rendered. The accessible description of the originating element
-    is still its `title`, so nothing is lost for assistive technology. This is deliberate, and matches a shadow tree with no slot.
+* If the tree has no [=tooltip slot=], the template isn't used, and the tooltip is displayed without it. See
+    [[#slot-required]].
 * A slot that has a `name` isn't a [=tooltip slot=] and shows its fallback content, if any, as the slot of a shadow tree
     with no assigned nodes does.
 * If the tree has more than one slot, only the first is a [=tooltip slot=], and the rest show their fallback content.
@@ -292,6 +296,29 @@ tree: in the place of the slot, in a box that inherits from the slot.
     The slot is made a block box with ''display'', so the text in it is bold, and the star is next to it.
 </div>
 
+<h3 id=slot-required>A template always shows the text</h3>
+
+[[CSS-TOOLTIP]] promises that a page can change how a tooltip looks and can't change what it says: the text is the
+`title`, which is also what assistive technology reads. A template keeps that promise. It decorates the text, and
+doesn't replace it:
+
+* A template with no [=tooltip slot=], or one that hides its tooltip slot with ''display: none'' or
+    ''visibility: hidden'', isn't a [=tooltip template=], as [[#resolving]] says. The user sees the plain tooltip.
+* The user agent checks this when the tooltip is about to be displayed and while it is displayed. If a style in the
+    tree later hides the slot, for example at the end of an animation, the user agent displays the tooltip without
+    the template from then on.
+
+A template can still add words of its own, in its markup or with ''content'', such as a keyboard shortcut next to
+the text (see [[#example-data-heading]]). The user agent can't judge whether those words are fair, and neither can
+it for words on the page. What it can guarantee is that the `title` is in the tooltip every time, so a template
+adds to the text and never stands in for it.
+
+<div class=note>
+    A page can still make the text hard to read with a tiny font or a color that matches the background, as it can
+    for any text. [[CSS-TOOLTIP]] accepts the same limit. The rules here stop the cheap and complete ways to drop
+    the text, and keep sighted users and screen reader users reading the same string.
+</div>
+
 <h3 id=encapsulation>Style and encapsulation</h3>
 
 The [=tooltip tree=] is encapsulated in the way a closed shadow tree is.
@@ -309,9 +336,9 @@ The [=tooltip tree=] is encapsulated in the way a closed shadow tree is.
     document. A container query can't look out of the tree.
 * **'':host'' matches the tooltip host.** A rule in the tree's style sheets with '':host'' as its subject applies to the
     [=tooltip box=], and is limited, as every declaration on the box is, to the [=tooltip properties=]. In the
-    [=cascade=], it behaves as the ''::host'' rule of a shadow tree does: a declaration for ''::tooltip'' in the page
-    beats a normal ''tooltip-template'' declaration of the same property in the template. The template sets defaults and the page
-    wins.
+    [=cascade=], it behaves as the '':host'' rule of a shadow tree does: a normal declaration for ''::tooltip'' in the
+    page beats a normal '':host'' declaration of the same property in the template. The template sets defaults and the
+    page wins.
 
 The tree can't be reached by script: it isn't a shadow root, no property exposes it, and `getComputedStyle()`,
 `elementFromPoint()`, `getAnimations()`, and `querySelector()` don't see its nodes.
@@ -360,15 +387,55 @@ A tooltip is displayed to be read. The [=tooltip tree=] is presentation, and it 
     handler content attributes in the template have no effect, and the nodes aren't reachable to add listeners to.
 * **No script.** A `script` element in the tree isn't run, and isn't rendered. Custom elements in the tree aren't
     upgraded, and are treated as unknown elements.
-* **No embedded content that runs or navigates.** These elements are removed from the tree, and not rendered:
-    `script`, `iframe`, `frame`, `object`, `embed`, `canvas`, `audio`, `video`, `form` controls (`input`, `button`,
-    `select`, `textarea`, `output`, `meter`, `progress`), `details`, and `dialog`. A link, `a`, is rendered as a plain
-    element and isn't a link.
-* **Images are allowed.** `img`, `picture`, and `svg` (with SVG's script, animation scripting, and links disabled)
-    render, and load when the tooltip is first displayed. See [[#privacy]].
+* **Only listed elements are rendered.** An element in the tree that isn't a [=tooltip tree element=] is removed
+    from the tree with its descendants, and isn't rendered. [[#allowed]] has the list. Everything that runs,
+    embeds, navigates, or takes input is off it, and so is every element that is added to HTML or SVG later, until
+    this list says otherwise.
+* **Images are allowed.** `img`, `picture`, and `svg` render. Their resources are fetched early, not when the
+    tooltip is displayed. See [[#resources]].
 * **The accessibility tree is unchanged.** The tree isn't exposed to assistive technology. The only text it contributes
     is the [=tooltip text=], and the accessible description of the originating element is still its `title`. The
     `alt` of an image, an `aria-label`, and a `role` in the tree have no effect.
+
+<h3 id=allowed>Elements a template can contain</h3>
+
+A <dfn export>tooltip tree element</dfn> is one of these, and nothing else:
+
+: Text and grouping, from HTML
+:: `div`, `span`, `p`, `br`, `wbr`, `hr`, `pre`, `blockquote`, `b`, `i`, `u`, `s`, `em`, `strong`, `small`, `mark`,
+    `sub`, `sup`, `code`, `kbd`, `samp`, `var`, `abbr`, `cite`, `q`, `dfn`, `time`, `data`, `bdi`, `bdo`, `ruby`,
+    `rt`, `rp`, `ul`, `ol`, `li`, `dl`, `dt`, `dd`, `h1` to `h6`, `figure`, `figcaption`, `table`, `caption`,
+    `thead`, `tbody`, `tfoot`, `tr`, `th`, `td`, and `a`, which is rendered as a plain element and isn't a link.
+: Structure
+:: `slot` and `style`.
+: Images, from HTML
+:: `img`, `picture`, and a `source` child of `picture`.
+: Graphics, from SVG
+:: `svg`, `g`, `defs`, `path`, `rect`, `circle`, `ellipse`, `line`, `polyline`, `polygon`, `text`, `tspan`,
+    `linearGradient`, `radialGradient`, `stop`, `clipPath`, `mask`, `pattern`, `filter` and the filter primitive
+    elements, `title`, `desc`, and `use` when its reference is a fragment that names an element in the same tree.
+
+An element in another namespace, an unknown element, and a custom element aren't tooltip tree elements.
+
+Attributes are limited too. On a tooltip tree element, an attribute whose value is a URL has no effect, except
+`src` and `srcset` on `img` and `source`, and a same-tree fragment reference on an SVG element. Event handler
+attributes, `tabindex`, `contenteditable`, `autofocus`, `popover`, and `draggable` have no effect.
+
+<div class=note>
+    An earlier draft listed the elements that were removed. A list of what is refused goes out of date each time
+    the platform gains an element that embeds or runs something, and the failure is silent. A list of what is
+    allowed fails the other way: a new element doesn't render in a template until someone decides it is safe.
+</div>
+
+<h3 id=resources>Fetching</h3>
+
+Displaying a tooltip must not start a fetch, for the reason [[CSS-TOOLTIP]] gives for images in ''::tooltip''
+rules: the request would tell a server when the user rested on an element or focused it. The resources of a
+template are its images, the images its style sheets name, and the fonts its text needs. The user agent fetches
+them when an element that has [=tooltip text=] is being rendered and the computed ''tooltip-template'' of its
+''::tooltip'' first resolves to that template, whether or not a tooltip is ever displayed, and at most once for
+each template while the template doesn't change. A tooltip that is displayed before a resource has loaded is shown
+without it, and repainted when it loads.
 
 <h3 id=authoring>What this means for authors</h3>
 
@@ -560,13 +627,13 @@ for a whole page in one rule, which is the case that matters, and it would put p
 
 The considerations in [[CSS-TOOLTIP]] apply. The template adds two things.
 
-* **Resources in the template.** An `img`, a `background`, or another URL in a template, or in a style sheet in it, loads when the tooltip is
-    first displayed, and not before. That tells the server that the user rested on an element for about the delay, which
-    a ''hover'' rule with a background image does too. A user agent should treat the requests as it does those, and should not
-    preload resources that are only in templates.
+* **Resources in the template.** An `img`, a `background`, or another URL in a template, or in a style sheet in it,
+    would tell a server when a tooltip was displayed if it loaded then. [[#resources]] has the user agent fetch a
+    template's resources when an element that uses the template is rendered, so the request says only that the
+    page has such an element.
 * **The tree isn't observable.** Script can't read the tree, its layout, or its style, and doesn't receive events from it.
     It learns nothing about the user's pointer from it.
-* **Computed style.** `getComputedStyle(element, "::tooltip").template` returns the author's own id, which the page
+* **Computed style.** `getComputedStyle(element, "::tooltip").getPropertyValue("tooltip-template")` returns the author's own id, which the page
     already has.
 
 
@@ -585,9 +652,11 @@ The considerations in [[CSS-TOOLTIP]] apply, and the template doesn't weaken the
     style sheets are.
 * **Cost.** Making a tree each time a tooltip is displayed could be used to slow a page that hovers rapidly. A user agent
     can cache the parsed template, limit its size, and fall back to a plain tooltip.
-* **Spoofing.** The template can show different text from the `title`, but the `title` is what assistive technology gets,
-    and a sighted user sees the template. This is the same as any page that shows one thing and says another in its
-    markup.
+* **Spoofing.** A template can't replace the `title`: one that doesn't show the text isn't used. See
+    [[#slot-required]]. A template can put its own words next to the text, as a page
+    can put words next to anything, and the `title` is still there for the user to read.
+* **New elements.** The tree renders only the elements in [[#allowed]], so an element added to the platform later
+    can't run or embed anything in a tooltip by default.
 
 
 <h2 id=integration>Changes to other specifications</h2>
@@ -630,6 +699,11 @@ The considerations in [[CSS-TOOLTIP]] apply, and the template doesn't weaken the
 <div class=issue id=issue-syntax>
     **The value.** ''#id'' is the shortest. Should it also accept ''url(#id)'', for the ones who expect that from SVG's
     ''filter'' and ''mask''? If so, nothing but a fragment of the same document should be allowed.
+
+    The Working Group has lately preferred tree-scoped names to element ids for references from CSS, as in
+    ''anchor-name'' and ''view-transition-name''. The same shape here would be a property on the `template`, or an
+    attribute, that gives it a <<dashed-ident>>, and ''tooltip-template: --bubble''. It avoids the question of which
+    tree an id is looked up in, and costs a second declaration. Which should this be?
 </div>
 
 <div class=issue id=issue-host>
@@ -639,8 +713,8 @@ The considerations in [[CSS-TOOLTIP]] apply, and the template doesn't weaken the
 </div>
 
 <div class=issue id=issue-elements>
-    **Which elements are rendered.** The list in [[#inert]] is a first guess. Is `a` right as an unlinked element,
-    and `details`, `dialog`, and `meter` right as not rendered? Should `link` be allowed after all?
+    **Which elements are rendered.** The list in [[#allowed]] is a first guess. Is `a` right as an unlinked element?
+    Are `meter` and `progress`, which only display a value, safe to add?
 </div>
 
 <div class=issue id=issue-sharing>

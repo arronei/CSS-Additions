@@ -42,9 +42,12 @@ browser copies the template into the tooltip and puts the tooltip's text in the 
 - **The template styles itself.** A `<style>` inside it applies only to its own copy, like a shadow tree. The page's
   style sheets don't reach in, but inherited properties and custom properties flow through from the element, so one
   template can show a different shortcut or color for each element (see the examples in the spec).
-- **Inert.** Nothing in a template can be focused, clicked, or scripted, and elements that run code or embed other
-  pages aren't rendered. A tooltip with a link or a button is a `popover="hint"`; the spec has a comparison.
+- **The title is always shown.** A template decorates the text and can't replace it: one with no `<slot>`, or one
+  that hides its slot, isn't used, and the plain tooltip shows.
+- **Inert.** Nothing in a template can be focused, clicked, or scripted. Only a fixed list of text, image, and SVG
+  elements is rendered, so an element that runs code or embeds a page never is, including ones added to HTML later. A tooltip with a link or a button is a `popover="hint"`; the spec has a comparison.
 - **Safe fallbacks.** A missing id, or one that isn't a `<template>`, gives the ordinary tooltip.
+- **No request when a tooltip shows.** A template's images are fetched when an element that uses it is rendered.
 - **Not included:** slots filled from the element's attributes (listed as a possible next step), and any
   interactivity.
 

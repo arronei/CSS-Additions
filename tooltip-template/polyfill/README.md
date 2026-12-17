@@ -38,7 +38,7 @@ ordinary tooltip.
 chrome --headless=new --virtual-time-budget=5000 --dump-dom tooltip-template/polyfill/test.html | grep -E "PASS|FAIL"
 ```
 
-All 10 tests pass in Chrome 158.
+All 12 tests pass in Chrome 158.
 
 ## Spec-to-code map
 
@@ -48,7 +48,8 @@ All 10 tests pass in Chrome 158.
 | Finding the template; Making the tree | `buildTree` |
 | The tooltip text and the slot | `box.textContent`, slotted into the tree |
 | Style and encapsulation | The closed shadow root, `defaults`, the `:host` restriction in `buildTree` |
-| Inertness and accessibility; Rules | `INERT`, `buildTree`, the host's `aria-hidden` |
+| Inertness and accessibility; Elements a template can contain | `ALLOWED`, `buildTree`, the host's `aria-hidden` |
+| A template always shows the text | `buildTree`: a template with no slot isn't used |
 
 ## Where the polyfill differs from the spec
 
@@ -59,7 +60,9 @@ All 10 tests pass in Chrome 158.
 3. **The tree is rebuilt** each time a tooltip shows, so a change to the template applies from the next tooltip.
 4. **Custom elements** in a template are upgraded if they are defined, and their scripts can run. The spec's inert
    tree doesn't run them.
-5. The limits of the [`::tooltip` polyfill](../../tooltip-pseudo/polyfill/README.md) apply too.
+5. **Hidden slots and fetches.** A template whose slot is hidden with `display: none` is still used, and a template's
+   images load when the tooltip first shows. The spec refuses the first and fetches early for the second.
+6. The limits of the [`::tooltip` polyfill](../../tooltip-pseudo/polyfill/README.md) apply too.
 
 ## Notes for browser engines
 
