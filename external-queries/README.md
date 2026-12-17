@@ -37,7 +37,9 @@ one-line `@script` rule names a JavaScript module, and `@param` asks a named sou
   with CORS.
 - **`@script --name url(…);`** declares a JavaScript module. Each question calls its default export with the
   values; the function returns `true`, `false`, or a promise of one. An optional `watch(refresh, signal)` export
-  lets the module say when answers may have changed.
+  lets the module say when answers may have changed. The server has to send the module with the response header
+  `External-Query-Module: ?1`. Without it the module never runs, so injected CSS can't turn some other script on
+  the site into a query module.
 - **URL modifiers** go after the URL, inside `url("…")`:
   - `timeout(10s)` makes a question an error if it hasn't answered in that time.
   - `cross-origin(use-credentials)` sends cookies to a cross-origin API, which must allow credentials in CORS.

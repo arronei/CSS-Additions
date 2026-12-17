@@ -43,6 +43,12 @@ q.addEventListener('change', () => console.log(q.status, q.error));
 await document.externalQueries.ready;
 ```
 
+A query module has to be served with the response header `External-Query-Module: ?1`, as the spec requires, or its
+questions are `unavailable` and it never runs. The polyfill checks the header with a `fetch()` of the module before
+importing it. A demo on a static host that can't send headers can set `window.externalQueriesSkipModuleOptIn = true`
+before a module loads; the demo and the tests here do that. Don't do it on a real site, because the header is what
+stops injected CSS from running a script the server never meant to be a query module.
+
 After changing a style sheet's text, call `ExternalQueries.update()`. `ExternalQueries.transform(text)` and
 `ExternalQueries.parseCondition(prelude, 'param' | 'error')` are there for tests.
 
@@ -52,7 +58,7 @@ After changing a style sheet's text, call `ExternalQueries.update()`. `ExternalQ
 chrome --headless=new --virtual-time-budget=5000 --dump-dom external-queries/polyfill/test.html | grep -E "PASS|FAIL"
 ```
 
-All 16 tests pass in Chrome 158. The demo needs a server (for example `python -m http.server`), because modules don't
+All 17 tests pass in Chrome 158. The demo needs a server (for example `python -m http.server`), because modules don't
 load from `file:` URLs.
 
 ## Spec-to-code map

@@ -20,13 +20,21 @@
     'https://api.test/narrow': [200, { result: true }],
     'https://api.test/wide': [200, { result: false }],
   };
+  // Query modules the opt-in test loads, and the headers their pretend responses carry.
+  const OPTED_IN = 'data:text/javascript,globalThis.optedInRan=true;export{f/**/as/**/default};function/**/f(){return/**/true}';
+  const NOT_OPTED_IN = 'data:text/javascript,globalThis.notOptedInRan=true;export{f/**/as/**/default};function/**/f(){return/**/true}';
+  const moduleHeaders = { [OPTED_IN]: { 'External-Query-Module': '?1' }, [NOT_OPTED_IN]: {} };
   window.fetch = (url, init = {}) => new Promise((resolve, reject) => {
     requests.push({ url: String(url), init });
     const [status, body, type = JSON_TYPE, delay = 0] = routes[String(url)] ?? [599, {}];
     init.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
-    setTimeout(() => resolve(new Response(JSON.stringify(body), { status, headers: { 'Content-Type': type } })), delay);
+    const headers = { 'Content-Type': type, ...(moduleHeaders[String(url)] ?? {}) };
+    if (String(url) in moduleHeaders) return resolve(new Response('', { status: 200, headers }));
+    setTimeout(() => resolve(new Response(JSON.stringify(body), { status, headers })), delay);
   });
   globalThis.calcAnswer = 'yes';
+  // The data: modules below can't send `External-Query-Module: ?1`, so the check is off except in its own test.
+  window.externalQueriesSkipModuleOptIn = true;
 </script>
 <script src="external-queries.js"></script>
 <style>
@@ -187,6 +195,23 @@
     check(await q.get('--moon', 'full').answered === true, 'answered');
     const rejected = await q.get('--gone', 'x').answered.catch((e) => e.name);
     check(rejected === 'NetworkError', String(rejected));
+  });
+
+  test('a query module runs only if its response opts in with External-Query-Module: ?1', async () => {
+    window.externalQueriesSkipModuleOptIn = false;
+    const style = document.createElement('style');
+    style.textContent = `@script --opted url("${OPTED_IN}"); @script --not-opted url("${NOT_OPTED_IN}");
+      @param(--opted) {} @param(--not-opted) {}`;
+    document.head.append(style);
+    await sleep(100);
+    window.externalQueriesSkipModuleOptIn = true;
+    const q = document.externalQueries;
+    check(q.get('--opted').status === 'true' && globalThis.optedInRan === true, `opted in: ${q.get('--opted').status}`);
+    const refused = q.get('--not-opted');
+    check(refused.status === 'error' && refused.error === 'unavailable', `not opted in: ${refused.status} ${refused.error}`);
+    check(globalThis.notOptedInRan === undefined, 'a module that did not opt in is not evaluated');
+    style.remove();
+    await sleep(50);
   });
 
   test('a style sheet added later is read too', async () => {

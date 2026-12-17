@@ -658,6 +658,9 @@ A [=query module=] is loaded when one of its tests is first [=test/needed=]. To 
     * referrer policy from ''referrer-policy()'', or the default;
     * no cryptographic nonce; and
     * parser metadata "parser-inserted".
+1. If the [=query module=]'s own response isn't [=opted in=], sets the state of every test of the module to
+    [=test/state/error=] ''@param-error/unavailable'' and stops. The module is not evaluated, and neither are the
+    modules it imports. See [[#script-opt-in]].
 1. If the module can't be fetched or fails to evaluate, sets the state of every test of the module to
     [=test/state/error=] ''@param-error/unavailable''.
 1. If the module's default export is not a function, sets the state of every test of the module to
@@ -665,6 +668,34 @@ A [=query module=] is loaded when one of its tests is first [=test/needed=]. To 
 1. Otherwise, if the module has an export named <code>watch</code> that is a function, calls it with a new
     <var>refresh</var> function and a new <code>AbortSignal</code>. Then it asks every [=test/needed=] test of
     the module that is [=test/state/pending=].
+
+<h4 id=script-opt-in>Opting a module in</h4>
+
+A style sheet may run a module only if the module says it is a query module. The response for a [=query module=]
+is <dfn>opted in</dfn> if it has an <dfn export http-header><code>External-Query-Module</code></dfn> header whose
+value, parsed as a structured field item [[RFC8941]], is the boolean true:
+
+<pre>
+External-Query-Module: ?1
+</pre>
+
+The user agent checks the header on the response for the module that the '@script' rule names, after redirects,
+and before it evaluates anything. The modules that one imports don't need the header: an opted-in module vouches
+for its own imports, as any module does.
+
+The document's module map may already hold the module, because the page imported it. The user agent then uses the
+response that the module map entry was created from: every module map entry records whether its response was
+[=opted in=]. A module the page imported from a response without the header is not a query module, and its tests
+are ''@param-error/unavailable''.
+
+<div class=note>
+    Without this, a style sheet could run any module on the page's origin that the page's policy allows: an old
+    script, a JSONP endpoint, or a file a user uploaded. Injected CSS would then be a way to run code. With it,
+    injected CSS can run only the modules a site has marked as answering style sheets, which are written to expect
+    untrusted values ([[#security-values]]). The header is on the response, not in the module's text, so content
+    that an attacker controls but the server's configuration doesn't, such as an upload, can't opt itself in.
+    The media type of '@api' answers does the same job for APIs ([[#security-api]]).
+</div>
 
 The module is governed by the document's Content Security Policy as a module script is, through
 [=script-src=] [[CSP3]]:
@@ -999,6 +1030,8 @@ same-origin style sheets can declare one.
 
 Until now, CSS couldn't start script. '@script' can, so injected CSS could try to use it to run code. Defenses:
 
+* A module runs only if its response has the <code>External-Query-Module</code> header ([[#script-opt-in]]). A
+    module written for another purpose doesn't have it, so CSS can't start it.
 * Only style sheets with the document's origin can declare a query module, so a third-party style sheet, such
     as one from a CDN or a theme marketplace, can't.
 * The module is checked against [=script-src=] like any module script. It carries no nonce, and
@@ -1010,14 +1043,15 @@ Until now, CSS couldn't start script. '@script' can, so injected CSS could try t
     declare other modules, but they won't run.
 * Nothing runs when scripting is disabled or without a secure context.
 
-What remains: on a page whose policy allows scripts by URL, such as with <code>&#39;self&#39;</code>, CSS
-injected into a same-origin style sheet can declare and ask any module the policy allows, which runs that
-module's top-level code. A module written for other purposes may do something harmful when it runs.
+What remains: CSS injected into a same-origin style sheet can declare and ask any module that is both allowed by
+the page's policy and [=opted in=]. That runs the module's top-level code and calls its default export with values
+the attacker chose. An opted-in module is one its author wrote to be asked by style sheets, so the exposure is what
+that module does with untrusted values, which [[#security-values]] covers, and no longer every script on the origin.
 
-A query module doesn't have to opt in to being loaded from CSS, for example with a response header. This follows
-<code>&lt;script type=module></code> and <code>CSS.paintWorklet.addModule()</code>, which ask nothing of a module
-beyond being served as JavaScript and passing the page's policy. A page that wants tighter control allows its
-query modules by hash and declares them with ''integrity()''.
+An earlier draft asked nothing of a module beyond being served as JavaScript and passing the page's policy, as
+<code>&lt;script type=module></code> and <code>CSS.paintWorklet.addModule()</code> do. Those are started by script
+or markup, which a page already has to trust. A style sheet is trusted less, and is injected more easily, so a
+module has to agree.
 
 <h3 id=security-dos>Many questions</h3>
 
@@ -1035,6 +1069,16 @@ An earlier draft named the error rule <code>@error</code>. Sass already has an <
 compilation with a message, so a style sheet written in Sass could never have contained the CSS one. Sass also
 reserves <code>@debug</code> and <code>@warn</code>. '@param-error' can't clash, and reads as what it is: the error
 side of '@param'.
+
+<h3 id=alt-opt-in>Other ways for a module to opt in</h3>
+
+A module could opt in from inside its text, with an export such as <code>export const externalQuery = true</code>
+or a directive string. That works on hosts that can't set headers, but the user agent has to evaluate the module to
+read an export, which is too late, and a marker in the text can be written by whoever controls the file's content,
+including an upload. A Content Security Policy directive for modules that CSS may load, such as
+<code>script-src-css</code>, would put the list in the document's policy, and could be added beside the header for
+pages that want both. The header was chosen because it is the server's statement about one resource, like
+<code>Service-Worker-Allowed</code>.
 
 <h3 id=alt-nested>Sources wrapped around their questions</h3>
 

@@ -462,9 +462,18 @@
     const module = { controller: new AbortController(), tests: new Set(), dirty: false };
     module.promise = (async () => {
       if (!isSecureContext || !decl.sameOrigin) throw 'unavailable';
-      if (decl.integrity) {
-        const check = await fetch(decl.url, { integrity: decl.integrity, credentials: decl.credentials });
+      // The module has to opt in with `External-Query-Module: ?1`, and match integrity() if there is one. A page on
+      // a static host that can't send headers can set window.externalQueriesSkipModuleOptIn = true, for demos only.
+      const SKIP_OPT_IN = window.externalQueriesSkipModuleOptIn === true;
+      if (decl.integrity || !SKIP_OPT_IN) {
+        let check;
+        try {
+          check = await fetch(decl.url, { integrity: decl.integrity || undefined, credentials: decl.credentials });
+        } catch {
+          throw 'unavailable';
+        }
         if (!check.ok) throw 'unavailable';
+        if (!SKIP_OPT_IN && !/^\s*\?1\s*(;.*)?$/.test(check.headers.get('External-Query-Module') ?? '')) throw 'unavailable';
       }
       let exports;
       try {
