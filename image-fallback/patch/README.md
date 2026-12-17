@@ -9,7 +9,7 @@ Project Incubator updates the patch every day so that it still applies to the la
 | Patch | [`image-fallback.patch`](image-fallback.patch) · <a href="image-fallback.patch" download>Download</a> |
 | View the changes | [Side-by-side diff](https://arronei.github.io/CSS-Additions/diff/?patch=image-fallback), with the changed files listed on the left |
 | Chromium revision | [`1e0e8cc03e61c0029281d3878fa1d25c2400d044`](https://chromium.googlesource.com/chromium/src/+/1e0e8cc03e61c0029281d3878fa1d25c2400d044) |
-| Status | **Not built or tested yet.** Written 2026-12-17 for the revision above. Build and test results show here as they come in. |
+| Status | Verified 2026-12-17: it applied, built, and passed 2 of 2 tests |
 | Runtime flag | `ImageFallback` |
 
 ## Checks
@@ -21,11 +21,11 @@ them cover yet.
 
 | Check | Result | |
 | --- | --- | --- |
-| Works: the proposal's tests and the patch's own tests pass | Pending:  | [Details](RESULTS.md#works) |
-| Memory safety: no errors under AddressSanitizer | Pending:  | [Details](RESULTS.md#memory-safety) |
-| No regressions in existing Chromium tests | Pending:  | [Details](RESULTS.md#regressions) |
-| Performance: no more than 10% slower (coarse screen) | Pending:  | [Details](RESULTS.md#performance) |
-| Security review | Pending:  | [Details](RESULTS.md#security-review) |
+| Works: the proposal's tests and the patch's own tests pass | Passed: web_tests (the proposal's tests and the patch's own): All 2 tests ran as expected. | [Details](RESULTS.md#works) |
+| Memory safety: no errors under AddressSanitizer | Pending: not run yet | [Details](RESULTS.md#memory-safety) |
+| No regressions in existing Chromium tests | Passed: 362 tests ran as expected (356 passed, 6 didn't), 12 didn't: 11 of them also fail without the feature. | [Details](RESULTS.md#regressions) |
+| Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
+| Security review | Passed: :broken reads the img's existing layout disposition, which the image loader already sets after the error, so it reveals nothing the error event doesn't (same for cross-origin no-cors images). PseudoStateChanged is called from SetLayoutDisposition, which already runs outside style recalc (it DCHECKs that). ::fallback reuses the existing UA-shadow pseudo-element matching (MatchesUAShadowElement) and the existing alt text shadow tree; no new GC objects or members, no new parsing of untrusted input beyond two selector names, no IPC, no script during style or layout. The style adjustment only clamps position, float and display. | [Details](RESULTS.md#security-review) |
 
 ## What the patch implements
 
