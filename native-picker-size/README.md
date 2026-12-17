@@ -30,6 +30,11 @@ select::picker(select native) {
   that it stays usable. A page can't make it cover more of the screen than a long option already can.
 - **Long options wrap.** On a platform whose list can't wrap, they're truncated with an ellipsis and shown in full
   while highlighted. The accessible name is always the full text.
+- **Percentages and `em`.** Percentages refer to the viewport, as for a picker with base appearance, though a native
+  picker can be wider than the window. A picker that draws its text at another size scales `em` lengths to its own
+  text.
+- **A request, not a promise.** `@supports selector(::picker(select native))` says the selector parses, not that
+  the platform's picker takes a width. There is no way to find out, on purpose.
 - **Not included:** height, colors, fonts, position, and pickers for controls other than `select`. A phone's sheet or
   wheel ignores the properties.
 
