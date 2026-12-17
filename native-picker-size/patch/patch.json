@@ -1,0 +1,24 @@
+{
+  "flag": "NativePickerSize",
+  "summary": "Adds `::picker(select native)`, a pseudo-element of its own for the native drop-down list of a `<select>`. The parser accepts `native` only after `select`, serializes it as `::picker(select native)`, and gives it its own UA shadow element (`pseudo=\"picker(select native)\"`) in every drop-down select's shadow tree, so rules for `::picker(select)` and `::picker(select native)` never cross, it inherits from the select, and it matches whatever the appearance is. `getComputedStyle(select, '::picker(select native)')` reports its values. html.css gives it `display: none !important` (it is never a box) and the spec's `min-inline-size: anchor-size(self-inline)`. When the internal list picker (the page popup Chromium uses on Windows, Linux and ChromeOS) opens, Blink resolves the element's style again with an anchor evaluator that answers `anchor-size()` with the select's border box, resolves `inline-size`, `min-inline-size` and `max-inline-size` (percentages against the viewport) and passes them to `list_picker.js`, which sizes the popup with them (max, then min, then the browser's own minimum and the screen), keeping today's width when the page writes no rule. Options in a sized picker wrap, even inside a word.",
+  "gaps": "- Only the internal page-popup picker is sized. macOS and Android draw the select's list in browser/platform code (ExternalPopupMenu, the Cocoa menu, the Android dialog): the resolved sizes aren't sent over IPC there, so those pickers ignore the properties. That platform side is outside Blink.\n- Sizes are read when the picker opens. If the select's size or the rules change while it is open, the picker keeps its width until it is reopened (`InternalPopupMenu::Update()` doesn't resend them).\n- `min-content`, `fit-content`, `stretch` and `calc-size()` in the sizing properties are treated like `auto`. `max-content` and `auto` give the natural width.\n- `anchor-size()` only answers the implicit anchor (the select); a named anchor falls back. Outside the popup, `getComputedStyle()` reports the UA rule's `min-inline-size` as its initial value, because `anchor-size()` is invalid on a box that isn't positioned.\n- Percentages use the frame view's size (scrollbars included). Page zoom and device scale factor follow the select's own pixels, but pinch zoom and CSS transforms on the select aren't accounted for.\n- The browser's minimum width is a fixed guess (4em of the select's font, at least 48px), not measured from the check mark and options.\n- When an option can't wrap (a platform list), the spec's ellipsis and the full text in a tooltip aren't implemented; the internal picker always wraps.\n- DevTools shows `::picker(select native)` as `::picker`.\n- Not verified by a build or a run: written by reading the code. In particular unverified: that resolving the hidden element's style with a custom AnchorEvaluator outside style recalc has no side effects, that the listbox's natural width in the popup is its options' max-content width, and that `@supports blink-feature(NativePickerSize)` in html.css sees the feature when only CSSAdditions is on.",
+  "changes": "First patch.",
+  "proposal_commit": "f876993849a111c8572316d69f0452e1e9a86724",
+  "regression_tests": [
+    "external/wpt/css/css-forms",
+    "external/wpt/css/selectors/parsing",
+    "external/wpt/html/semantics/forms/the-select-element/customizable-select",
+    "fast/forms/select-popup"
+  ],
+  "perf_benchmarks": [
+    "blink_perf.css",
+    "blink_perf.dom"
+  ],
+  "security_review": {
+    "ok": true,
+    "notes": "No new IPC, no cross-origin data, no new parsing of untrusted bytes in C++: the selector parser takes one more fixed identifier through the existing token stream. The new UA shadow element is owned by the shadow tree like the select's other UA elements, and InternalPopupMenu only reads it while writing the popup document (no stored raw pointers). Style is resolved synchronously in WriteDocument, which already runs with a clean layout tree; no script runs during it. The resolved sizes are doubles clamped to at least 0 and written as numbers into the popup's own script, and list_picker.js clamps the window to the available screen area (adjustWindowRect), so a page can't make the picker cover more than a long option already can. The popup page is the existing trusted chooser page."
+  },
+  "chromium_revision": "1e0e8cc03e61c0029281d3878fa1d25c2400d044",
+  "written": "2026-12-17T01:18:32Z",
+  "gates": {}
+}

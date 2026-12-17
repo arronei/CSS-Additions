@@ -1,0 +1,1043 @@
+From 344069536198694f95d86d77b6e977266c6792b5 Mon Sep 17 00:00:00 2001
+From: Arron Eicholz <arronei@me.com>
+Date: Wed, 16 Dec 2026 17:17:55 -0800
+Subject: [PATCH] [Project Incubator] ::picker(select native): size the native
+ select picker
+
+Adds ::picker(select native), a pseudo-element of its own backed by a hidden
+UA shadow element of a drop-down select, and sizes the internal (page popup)
+list picker from its inline-size, min-inline-size and max-inline-size, with
+anchor-size() resolved against the select. Gated on NativePickerSize (implied
+by the Enable CSS Additions switch). Tests are in wpt_internal/native-picker-size.
+
+Not upstreamed: an experiment published by Project Incubator.
+---
+ chrome/browser/about_flags.cc                 |   3 +
+ chrome/browser/flag-metadata.json             |   7 +
+ chrome/browser/flag_descriptions.h            |   6 +
+ .../blink/renderer/core/css/css_selector.cc   |   5 +
+ .../renderer/core/css/css_test_helpers.cc     |   2 +
+ .../core/css/parser/css_selector_parser.cc    |  16 ++
+ .../blink/renderer/core/css/rule_set.cc       |  10 ++
+ .../renderer/core/css/selector_checker.cc     |   4 +
+ .../blink/renderer/core/dom/element.cc        |   3 +-
+ .../blink/renderer/core/dom/pseudo_element.cc |   3 +
+ .../core/html/forms/internal_popup_menu.cc    | 138 +++++++++++++++
+ .../core/html/forms/resources/list_picker.css |   8 +
+ .../core/html/forms/resources/list_picker.js  |  63 ++++++-
+ .../renderer/core/html/forms/select_type.cc   |  11 ++
+ .../renderer/core/html/resources/html.css     |  10 ++
+ .../html/shadow/shadow_element_names.json5    |   5 +
+ .../core/html/shadow/shadow_element_utils.cc  |   6 +
+ .../core/inspector/inspector_dom_agent.cc     |   3 +
+ .../core/style/computed_style_constants.h     |   2 +
+ .../platform/runtime_enabled_features.json5   |  14 ++
+ .../native-picker-size/edge-cases.html        | 157 ++++++++++++++++++
+ .../picker-native-computed.html               |  40 +++++
+ .../picker-native-manual.html                 | 121 ++++++++++++++
+ .../picker-native-parsing.html                |  22 +++
+ tools/metrics/histograms/enums.xml            |   2 +
+ 25 files changed, 654 insertions(+), 7 deletions(-)
+ create mode 100644 third_party/blink/web_tests/wpt_internal/native-picker-size/edge-cases.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/native-picker-size/picker-native-computed.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/native-picker-size/picker-native-manual.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/native-picker-size/picker-native-parsing.html
+
+diff --git a/chrome/browser/about_flags.cc b/chrome/browser/about_flags.cc
+index bc5abb7d696d5..97d7314d23e52 100644
+--- a/chrome/browser/about_flags.cc
++++ b/chrome/browser/about_flags.cc
+@@ -5352,6 +5352,9 @@ const FeatureEntry kFeatureEntries[] = {
+      flag_descriptions::kVariableSystemFontSupportOnWindowsDescription, kOsWin,
+      FEATURE_VALUE_TYPE(blink::features::kVariableSystemFontSupportOnWindows)},
+ #endif  // BUILDFLAG(IS_WIN)
++    {"enable-css-additions", flag_descriptions::kCSSAdditionsName,
++     flag_descriptions::kCSSAdditionsDescription, kOsAll,
++     FEATURE_VALUE_TYPE(blink::features::kCSSAdditions)},
+     {"enable-experimental-web-platform-features",
+      flag_descriptions::kExperimentalWebPlatformFeaturesName,
+      flag_descriptions::kExperimentalWebPlatformFeaturesDescription, kOsAll,
+diff --git a/chrome/browser/flag-metadata.json b/chrome/browser/flag-metadata.json
+index 2e968a27a727d..e390cb0b540ba 100644
+--- a/chrome/browser/flag-metadata.json
++++ b/chrome/browser/flag-metadata.json
+@@ -3885,6 +3885,13 @@
+     "owners": [ "bwwilliams@google.com", "hiramahmood@google.com", "jhimawan@google.com", "scottyoder@google.com", "treib@google.com" ],
+     "expiry_milestone": 180
+   },
++  {
++    "name": "enable-css-additions",
++    "owners": [ "//third_party/blink/renderer/OWNERS" ],
++    // Project Incubator: turns on the CSS Additions proposals patched into
++    // this build. Never upstreamed, so it doesn't expire.
++    "expiry_milestone": -1
++  },
+   {
+     "name": "enable-d3d12-video-encoder",
+     "owners": [ "eugene@chromium.org", "media-dev@chromium.org" ],
+diff --git a/chrome/browser/flag_descriptions.h b/chrome/browser/flag_descriptions.h
+index 9d7bff4c1477c..e159b0d28eb04 100644
+--- a/chrome/browser/flag_descriptions.h
++++ b/chrome/browser/flag_descriptions.h
+@@ -2644,6 +2644,12 @@ inline constexpr char kEnableWasmTieringDescription[] =
+     "Enables tiered compilation of WebAssembly (will tier up to TurboFan if "
+     "#enable-webassembly-baseline is enabled).";
+ 
++inline constexpr char kCSSAdditionsName[] = "Enable CSS Additions";
++inline constexpr char kCSSAdditionsDescription[] =
++    "Turns on the CSS Additions proposals patched into this build: new CSS "
++    "properties, values, selectors and at-rules being explored by Project "
++    "Incubator. See https://arronei.github.io/CSS-Additions/";
++
+ inline constexpr char kExperimentalWebPlatformFeaturesName[] =
+     "Experimental Web Platform features";
+ inline constexpr char kExperimentalWebPlatformFeaturesDescription[] =
+diff --git a/third_party/blink/renderer/core/css/css_selector.cc b/third_party/blink/renderer/core/css/css_selector.cc
+index 79f07052f9900..d2c89959d8aca 100644
+--- a/third_party/blink/renderer/core/css/css_selector.cc
++++ b/third_party/blink/renderer/core/css/css_selector.cc
+@@ -1497,6 +1497,11 @@ void CSSSelector::SerializeSimpleSelector(StringBuilder& builder,
+         if (GetPseudoType() == kPseudoHighlight &&
+             Argument() == UniversalSelectorAtom()) {
+           builder.Append('*');
++        } else if (GetPseudoType() == kPseudoPicker &&
++                   Argument() == "select native") {
++          // Project Incubator: native-picker-size. Two fixed identifiers,
++          // so the space must not be escaped.
++          builder.Append(Argument());
+         } else {
+           SerializeIdentifier(Argument(), builder);
+         }
+diff --git a/third_party/blink/renderer/core/css/css_test_helpers.cc b/third_party/blink/renderer/core/css/css_test_helpers.cc
+index 7a1d01a4e2591..b62e72682ff47 100644
+--- a/third_party/blink/renderer/core/css/css_test_helpers.cc
++++ b/third_party/blink/renderer/core/css/css_test_helpers.cc
+@@ -362,6 +362,8 @@ String ToString(PseudoId pseudo_id) {
+       return "kPseudoIdDetailsContent";
+     case kPseudoIdPickerSelect:
+       return "kPseudoIdPickerSelect";
++    case kPseudoIdPickerSelectNative:
++      return "kPseudoIdPickerSelectNative";
+     case kPseudoIdSelectListbox:
+       return "kPseudoIdSelectListbox";
+     case kPseudoIdPermissionIcon:
+diff --git a/third_party/blink/renderer/core/css/parser/css_selector_parser.cc b/third_party/blink/renderer/core/css/parser/css_selector_parser.cc
+index 360de6c415ae8..d130d76c64feb 100644
+--- a/third_party/blink/renderer/core/css/parser/css_selector_parser.cc
++++ b/third_party/blink/renderer/core/css/parser/css_selector_parser.cc
+@@ -1095,6 +1095,13 @@ PseudoId CSSSelectorParser::ParsePseudoElement(const String& selector_string,
+       return pseudo_id;
+     }
+ 
++    case kPseudoIdPickerSelect:
++      // Project Incubator: native-picker-size.
++      if (result.Argument() == "select native") {
++        return kPseudoIdPickerSelectNative;
++      }
++      return pseudo_id;
++
+     default:
+       return pseudo_id;
+   }
+@@ -1759,6 +1766,15 @@ bool CSSSelectorParser::ConsumePseudo(CSSParserTokenStream& stream,
+       }
+       selector.SetArgument(AtomicString("select"));
+       stream.ConsumeIncludingWhitespace();
++      // Project Incubator: ::picker(select native) is the native picker, a
++      // pseudo-element of its own.
++      // https://arronei.github.io/CSS-Additions/native-picker-size/spec/#native-argument
++      if (RuntimeEnabledFeatures::NativePickerSizeEnabled() &&
++          stream.Peek().GetType() == kIdentToken &&
++          EqualIgnoringAsciiCase(stream.Peek().Value(), "native")) {
++        selector.SetArgument(AtomicString("select native"));
++        stream.ConsumeIncludingWhitespace();
++      }
+       if (!stream.AtEnd()) {
+         return false;
+       }
+diff --git a/third_party/blink/renderer/core/css/rule_set.cc b/third_party/blink/renderer/core/css/rule_set.cc
+index e38820b414b23..5749d9de20525 100644
+--- a/third_party/blink/renderer/core/css/rule_set.cc
++++ b/third_party/blink/renderer/core/css/rule_set.cc
+@@ -399,6 +399,16 @@ static bool ExtractBucketingValues(const CSSSelector* selector,
+           }
+           break;
+         case CSSSelector::kPseudoPicker:
++          if (selector->Argument() == "select native") {
++            // Project Incubator: native-picker-size. ::picker(select native)
++            // has a UA shadow element of its own.
++            if (values.pseudo_type == CSSSelector::kPseudoUnknown) {
++              values.pseudo_type = selector->GetPseudoType();
++              values.ua_shadow_pseudo =
++                  shadow_element_names::kPickerSelectNative;
++            }
++            break;
++          }
+           if (selector->Argument() != "select") {
+             break;
+           }
+diff --git a/third_party/blink/renderer/core/css/selector_checker.cc b/third_party/blink/renderer/core/css/selector_checker.cc
+index 500caedb2719f..58da14faa1d3d 100644
+--- a/third_party/blink/renderer/core/css/selector_checker.cc
++++ b/third_party/blink/renderer/core/css/selector_checker.cc
+@@ -3387,6 +3387,10 @@ bool SelectorChecker::CheckPseudoElement(const SelectorCheckingContext& context,
+       if (selector.Argument() == "select") {
+         return MatchesUAShadowElement(element,
+                                       shadow_element_names::kPickerSelect);
++      } else if (selector.Argument() == "select native") {
++        // Project Incubator: native-picker-size.
++        return MatchesUAShadowElement(
++            element, shadow_element_names::kPickerSelectNative);
+       } else {
+         return false;
+       }
+diff --git a/third_party/blink/renderer/core/dom/element.cc b/third_party/blink/renderer/core/dom/element.cc
+index 491bd638917d8..2355660c8987e 100644
+--- a/third_party/blink/renderer/core/dom/element.cc
++++ b/third_party/blink/renderer/core/dom/element.cc
+@@ -10706,7 +10706,8 @@ void Element::SetShadowPseudoId(const AtomicString& id) {
+            type == CSSSelector::kPseudoDetailsContent ||
+            type == CSSSelector::kPseudoPermissionIcon ||
+            type == CSSSelector::kPseudoSelectListbox ||
+-           id == shadow_element_names::kPickerSelect)
++           id == shadow_element_names::kPickerSelect ||
++           id == shadow_element_names::kPickerSelectNative)
+         << "type: " << type << ", id: " << id;
+   }
+ #endif
+diff --git a/third_party/blink/renderer/core/dom/pseudo_element.cc b/third_party/blink/renderer/core/dom/pseudo_element.cc
+index 445008f65e6da..c53b66b328e92 100644
+--- a/third_party/blink/renderer/core/dom/pseudo_element.cc
++++ b/third_party/blink/renderer/core/dom/pseudo_element.cc
+@@ -376,6 +376,9 @@ bool PseudoElement::IsWebExposed(PseudoId pseudo_id, const Node* parent) {
+       return true;
+     case kPseudoIdOverscrollAreaParent:
+       return false;
++    case kPseudoIdPickerSelectNative:
++      // Project Incubator: native-picker-size.
++      return RuntimeEnabledFeatures::NativePickerSizeEnabled();
+     default:
+       return true;
+   }
+diff --git a/third_party/blink/renderer/core/html/forms/internal_popup_menu.cc b/third_party/blink/renderer/core/html/forms/internal_popup_menu.cc
+index 940d71dbfea9f..a1d251dd1f7b3 100644
+--- a/third_party/blink/renderer/core/html/forms/internal_popup_menu.cc
++++ b/third_party/blink/renderer/core/html/forms/internal_popup_menu.cc
+@@ -11,11 +11,15 @@
+ #include "third_party/blink/public/platform/platform.h"
+ #include "third_party/blink/public/platform/task_type.h"
+ #include "third_party/blink/renderer/core/accessibility/ax_object_cache.h"
++#include "third_party/blink/renderer/core/css/anchor_evaluator.h"
++#include "third_party/blink/renderer/core/css/anchor_query.h"
+ #include "third_party/blink/renderer/core/css/css_font_selector.h"
+ #include "third_party/blink/renderer/core/css/css_value_id_mappings.h"
+ #include "third_party/blink/renderer/core/css/properties/computed_style_utils.h"
+ #include "third_party/blink/renderer/core/css/properties/longhands.h"
++#include "third_party/blink/renderer/core/css/resolver/style_resolver.h"
+ #include "third_party/blink/renderer/core/css/style_engine.h"
++#include "third_party/blink/renderer/core/css/style_recalc_context.h"
+ #include "third_party/blink/renderer/core/css/style_request.h"
+ #include "third_party/blink/renderer/core/dom/element.h"
+ #include "third_party/blink/renderer/core/dom/element_traversal.h"
+@@ -43,8 +47,11 @@
+ #include "third_party/blink/renderer/core/page/chrome_client.h"
+ #include "third_party/blink/renderer/core/page/page_popup.h"
+ #include "third_party/blink/renderer/core/scroll/scrollable_area.h"
++#include "third_party/blink/renderer/core/style/anchor_specifier_value.h"
+ #include "third_party/blink/renderer/platform/fonts/font_selector.h"
+ #include "third_party/blink/renderer/platform/fonts/font_selector_client.h"
++#include "third_party/blink/renderer/platform/geometry/length_functions.h"
++#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
+ #include "third_party/blink/renderer/platform/text/platform_locale.h"
+ #include "third_party/blink/renderer/platform/wtf/shared_buffer.h"
+ #include "third_party/blink/renderer/platform/wtf/text/format.h"
+@@ -163,6 +170,136 @@ const ComputedStyle* StyleForHoveredScrollbarPart(HTMLSelectElement& element,
+   return part_style;
+ }
+ 
++// Project Incubator: native-picker-size. The native picker is sized by the
++// picker sizing properties of ::picker(select native), resolved as for a
++// picker whose default anchor is the select.
++// https://arronei.github.io/CSS-Additions/native-picker-size/spec/#values
++//
++// Answers anchor-size() in a sizing property with the select's border box.
++class NativePickerAnchorEvaluator : public AnchorEvaluator {
++  STACK_ALLOCATED();
++
++ public:
++  NativePickerAnchorEvaluator(PhysicalSize anchor_size, bool is_horizontal)
++      : anchor_size_(anchor_size), is_horizontal_(is_horizontal) {}
++
++  std::optional<LayoutUnit> Evaluate(
++      const AnchorQuery& query,
++      const DefaultAnchorData&,
++      const std::optional<PositionAreaOffsets>&) override {
++    const Mode mode = GetMode();
++    if (query.Type() != CSSAnchorQueryType::kAnchorSize ||
++        !query.AnchorSpecifier().IsDefault() ||
++        (mode != Mode::kWidth && mode != Mode::kHeight)) {
++      return std::nullopt;
++    }
++    switch (query.AnchorSize()) {
++      case CSSAnchorSizeValue::kImplicit:
++        return mode == Mode::kWidth ? anchor_size_.width
++                                    : anchor_size_.height;
++      case CSSAnchorSizeValue::kWidth:
++        return anchor_size_.width;
++      case CSSAnchorSizeValue::kHeight:
++        return anchor_size_.height;
++      // The picker and the select share one writing mode, so "self" and the
++      // containing block's axes are the same.
++      case CSSAnchorSizeValue::kInline:
++      case CSSAnchorSizeValue::kSelfInline:
++        return is_horizontal_ ? anchor_size_.width : anchor_size_.height;
++      case CSSAnchorSizeValue::kBlock:
++      case CSSAnchorSizeValue::kSelfBlock:
++        return is_horizontal_ ? anchor_size_.height : anchor_size_.width;
++    }
++    return std::nullopt;
++  }
++
++  std::optional<PositionAreaOffsets> ComputePositionAreaOffsetsForLayout(
++      const DefaultAnchorData&) override {
++    return std::nullopt;
++  }
++
++  std::optional<PhysicalOffset> ComputeAnchorCenterOffsets(
++      const ComputedStyleBuilder&) override {
++    return std::nullopt;
++  }
++
++  WritingDirectionMode GetContainerWritingDirection() const override {
++    return {WritingMode::kHorizontalTb, TextDirection::kLtr};
++  }
++
++ private:
++  PhysicalSize anchor_size_;
++  bool is_horizontal_;
++};
++
++// A picker sizing property in pixels of the page, or nullopt when it puts no
++// constraint on the picker (auto, none).
++// TODO: arronei: min-content, fit-content and stretch are treated like auto.
++std::optional<double> ResolveNativePickerLength(const Length& length,
++                                                LayoutUnit viewport_size) {
++  if (!length.HasOnlyFixedAndPercent()) {
++    return std::nullopt;
++  }
++  return std::max(0.0,
++                  MinimumValueForLength(length, viewport_size).ToDouble());
++}
++
++// Writes `nativePickerSize: {...}` for list_picker.js: the inline-size,
++// min-inline-size and max-inline-size of ::picker(select native), in the
++// same pixels as the select's own layout. Writes nothing when the feature is
++// off, so the popup is sized as before.
++void AddNativePickerSize(HTMLSelectElement& owner_element,
++                         SegmentedBuffer& data) {
++  if (!RuntimeEnabledFeatures::NativePickerSizeEnabled()) {
++    return;
++  }
++  Element* native_picker = owner_element.GetStyledPseudoElement(
++      kPseudoIdPickerSelectNative, g_null_atom);
++  const LayoutBox* anchor = owner_element.GetLayoutBox();
++  const ComputedStyle* owner_style = owner_element.GetComputedStyle();
++  LocalFrameView* view = owner_element.GetDocument().View();
++  if (!native_picker || !anchor || !owner_style || !view) {
++    return;
++  }
++  // Resolve the style again with anchor-size() answered by the select. The
++  // style kept on the element has none, since it is not a positioned box.
++  NativePickerAnchorEvaluator evaluator(anchor->StitchedSize(),
++                                        owner_style->IsHorizontalWritingMode());
++  Document& document = owner_element.GetDocument();
++  StyleEngine::InEnsureComputedStyleScope ensure_scope(
++      document.GetStyleEngine());
++  StyleRecalcContext recalc_context =
++      StyleRecalcContext::FromAncestors(*native_picker);
++  recalc_context.anchor_evaluator = &evaluator;
++  const ComputedStyle* style = document.GetStyleResolver().ResolveStyle(
++      native_picker, recalc_context);
++  if (!style) {
++    return;
++  }
++  // Percentages refer to the viewport's inline size.
++  // TODO: arronei: this is the frame view's size, scrollbars included.
++  const bool horizontal = style->IsHorizontalWritingMode();
++  const LayoutUnit viewport_size(horizontal ? view->Size().width()
++                                            : view->Size().height());
++  std::optional<double> inline_size =
++      ResolveNativePickerLength(style->LogicalWidth(), viewport_size);
++  std::optional<double> min_inline_size =
++      ResolveNativePickerLength(style->LogicalMinWidth(), viewport_size);
++  std::optional<double> max_inline_size =
++      ResolveNativePickerLength(style->LogicalMaxWidth(), viewport_size);
++  PagePopupClient::AddLiteral("nativePickerSize: {", data);
++  if (inline_size) {
++    PagePopupClient::AddProperty("inlineSize", *inline_size, data);
++  }
++  if (min_inline_size) {
++    PagePopupClient::AddProperty("minInlineSize", *min_inline_size, data);
++  }
++  if (max_inline_size) {
++    PagePopupClient::AddProperty("maxInlineSize", *max_inline_size, data);
++  }
++  PagePopupClient::AddLiteral("},\n", data);
++}
++
+ }  // anonymous namespace
+ 
+ class PopupMenuCSSFontSelector : public CSSFontSelector,
+@@ -460,6 +597,7 @@ void InternalPopupMenu::WriteDocument(SegmentedBuffer& data) {
+               is_rtl ? owner_element.ClientPaddingRight().ToDouble()
+                      : owner_element.ClientPaddingLeft().ToDouble(),
+               data);
++  AddNativePickerSize(owner_element, data);
+   PagePopupClient::AddLiteral("};\n", data);
+   data.Append(ChooserResourceLoader::GetPickerCommonJS());
+   data.Append(ChooserResourceLoader::GetListPickerJS());
+diff --git a/third_party/blink/renderer/core/html/forms/resources/list_picker.css b/third_party/blink/renderer/core/html/forms/resources/list_picker.css
+index fb19ba79cc5ba..b950e12327a60 100644
+--- a/third_party/blink/renderer/core/html/forms/resources/list_picker.css
++++ b/third_party/blink/renderer/core/html/forms/resources/list_picker.css
+@@ -18,3 +18,11 @@ option, optgroup {
+ .wrap option {
+     white-space: pre-wrap;
+ }
++
++/* Project Incubator: native-picker-size. Options narrower than their text
++ * wrap, even inside a word.
++ * https://arronei.github.io/CSS-Additions/native-picker-size/spec/#overflow */
++.native-picker-size option {
++    white-space: pre-wrap;
++    overflow-wrap: anywhere;
++}
+diff --git a/third_party/blink/renderer/core/html/forms/resources/list_picker.js b/third_party/blink/renderer/core/html/forms/resources/list_picker.js
+index 991e884c4b07f..5e8d57bd2a2c8 100644
+--- a/third_party/blink/renderer/core/html/forms/resources/list_picker.js
++++ b/third_party/blink/renderer/core/html/forms/resources/list_picker.js
+@@ -276,6 +276,11 @@ class ListPicker extends Picker {
+   fixWindowSize_() {
+     this.selectElement_.style.height = '';
+     const scale = this.config_.scaleFactor;
++    // Project Incubator: native-picker-size. Set the page's width first, so
++    // that the heights below are measured with long options wrapped.
++    const nativeWidth = this.nativePickerWidth_();
++    if (nativeWidth !== null)
++      this.selectElement_.style.width = nativeWidth + 'px';
+     const maxHeight = this.selectElement_.offsetHeight;
+     const noScrollHeight =
+         (this.calculateScrollHeight_() + ListPicker.LISTBOX_SELECT_BORDER * 2);
+@@ -300,15 +305,24 @@ class ListPicker extends Picker {
+       expectingScrollbar = true;
+     }
+     // Screen coordinate for anchorRectInScreen and windowRect is DIP.
+-    desiredWindowWidth = Math.max(
+-        this.config_.anchorRectInScreen.width * scale, desiredWindowWidth);
++    let minWindowWidth = elementOffsetWidth;
++    if (nativeWidth !== null) {
++      // The page's width is the whole picker, scroll bar included. Only the
++      // user agent's minimum may stop the screen from narrowing it.
++      desiredWindowWidth = nativeWidth;
++      minWindowWidth = this.nativePickerMinimumWidth_();
++    } else {
++      desiredWindowWidth = Math.max(
++          this.config_.anchorRectInScreen.width * scale, desiredWindowWidth);
++    }
+     let windowRect = adjustWindowRect(
+         desiredWindowWidth / scale, desiredWindowHeight / scale,
+-        elementOffsetWidth / scale, 0, /*allowOverlapWithAnchor=*/ false);
++        minWindowWidth / scale, 0, /*allowOverlapWithAnchor=*/ false);
+     // If the available screen space is smaller than maxHeight, we will get
+     // an unexpected scrollbar.
+     if (!expectingScrollbar && windowRect.height < noScrollHeight / scale) {
+-      desiredWindowWidth = windowRect.width * scale + scrollbarWidth;
++      desiredWindowWidth =
++          windowRect.width * scale + (nativeWidth !== null ? 0 : scrollbarWidth);
+       windowRect = adjustWindowRect(
+           desiredWindowWidth / scale, windowRect.height, windowRect.width,
+           windowRect.height);
+@@ -321,6 +335,41 @@ class ListPicker extends Picker {
+     setWindowRect(windowRect);
+   }
+ 
++  /**
++   * Project Incubator: native-picker-size. The picker's width from the
++   * inline-size, min-inline-size and max-inline-size of
++   * ::picker(select native), or null when the page has no say.
++   * https://arronei.github.io/CSS-Additions/native-picker-size/spec/#values
++   * @return {?number} in the popup's CSS pixels.
++   */
++  nativePickerWidth_() {
++    const size = this.config_.nativePickerSize;
++    if (!size)
++      return null;
++    this.selectElement_.classList.add('native-picker-size');
++    // auto is the picker's fit-content size: its natural width, measured
++    // without the width an earlier call set.
++    this.selectElement_.style.width = '';
++    let width = size.inlineSize !== undefined ? size.inlineSize :
++                                                this.selectElement_.offsetWidth;
++    if (size.maxInlineSize !== undefined)
++      width = Math.min(width, size.maxInlineSize);
++    if (size.minInlineSize !== undefined)
++      width = Math.max(width, size.minInlineSize);
++    return Math.ceil(Math.max(width, this.nativePickerMinimumWidth_()));
++  }
++
++  /**
++   * Project Incubator: native-picker-size. The user agent's minimum, which
++   * wins over the page's sizes: room for a short word and the scroll bar.
++   * TODO: arronei: a fixed guess, not measured from the options.
++   * @return {number} in the popup's CSS pixels.
++   */
++  nativePickerMinimumWidth_() {
++    return Math.max(
++        48 * this.config_.scaleFactor, 4 * this.config_.baseStyle.fontSize);
++  }
++
+   handleWindowResize_() {
+     if (window.innerHeight > 0 &&
+         this.selectElement_.offsetHeight > window.innerHeight) {
+@@ -330,8 +379,10 @@ class ListPicker extends Picker {
+           this.selectElement_.scrollHeight > this.selectElement_.clientHeight) {
+         this.expectingScrollbar_ = true;
+         const scale = this.config_.scaleFactor;
+-        const desiredWindowWidth =
+-            this.selectElement_.offsetWidth + getScrollbarWidth();
++        // Project Incubator: native-picker-size. A width the page set
++        // already includes the scroll bar.
++        const desiredWindowWidth = this.selectElement_.offsetWidth +
++            (this.config_.nativePickerSize ? 0 : getScrollbarWidth());
+         const windowRect = adjustWindowRect(
+             desiredWindowWidth / scale, window.innerHeight / scale,
+             this.selectElement_.offsetWidth / scale, window.innerHeight / scale,
+diff --git a/third_party/blink/renderer/core/html/forms/select_type.cc b/third_party/blink/renderer/core/html/forms/select_type.cc
+index 2082dfc55bb2b..002d74c6f5807 100644
+--- a/third_party/blink/renderer/core/html/forms/select_type.cc
++++ b/third_party/blink/renderer/core/html/forms/select_type.cc
+@@ -641,6 +641,17 @@ void MenuListSelectType::CreateShadowSubtree(ShadowRoot& root) {
+   }
+ 
+   CreateAutofillPopover(root);
++
++  // Project Incubator: the element that ::picker(select native) matches. It
++  // is never rendered (html.css gives it display: none !important); it only
++  // carries the computed style that InternalPopupMenu reads to size the
++  // native picker.
++  // https://arronei.github.io/CSS-Additions/native-picker-size/spec/#native-argument
++  if (RuntimeEnabledFeatures::NativePickerSizeEnabled()) {
++    auto* native_picker = MakeGarbageCollected<HTMLDivElement>(doc);
++    native_picker->SetShadowPseudoId(shadow_element_names::kPickerSelectNative);
++    root.appendChild(native_picker);
++  }
+ }
+ 
+ void MenuListSelectType::ManuallyAssignSlots() {
+diff --git a/third_party/blink/renderer/core/html/resources/html.css b/third_party/blink/renderer/core/html/resources/html.css
+index 777cfb66242b4..85f2a757e1279 100644
+--- a/third_party/blink/renderer/core/html/resources/html.css
++++ b/third_party/blink/renderer/core/html/resources/html.css
+@@ -2411,6 +2411,16 @@ select:not(:-internal-list-box)::picker(select) {
+     self-block-start span-self-inline-start;
+ }
+ 
++/* Project Incubator: native-picker-size. ::picker(select native) is never a
++ * box; the native picker reads its sizes when it opens.
++ * https://arronei.github.io/CSS-Additions/native-picker-size/spec/#values */
++@supports blink-feature(NativePickerSize) {
++  select::picker(select native) {
++    display: none !important;
++    min-inline-size: anchor-size(self-inline);
++  }
++}
++
+ select:not(:-internal-list-box) option {
+   /* min-size rules ensure that we meet accessibility guidelines for minimum target size.
+    * https://github.com/openui/open-ui/issues/1026
+diff --git a/third_party/blink/renderer/core/html/shadow/shadow_element_names.json5 b/third_party/blink/renderer/core/html/shadow/shadow_element_names.json5
+index 56c4bd5841dba..9a3e51298a988 100644
+--- a/third_party/blink/renderer/core/html/shadow/shadow_element_names.json5
++++ b/third_party/blink/renderer/core/html/shadow/shadow_element_names.json5
+@@ -98,6 +98,11 @@
+       name: "picker(select)",
+       Symbol: "kPickerSelect",
+     },
++    // Project Incubator: native-picker-size.
++    {
++      name: "picker(select native)",
++      Symbol: "kPickerSelectNative",
++    },
+     {
+       name: "-webkit-details-marker",
+       Symbol: "kPseudoWebKitDetailsMarker",
+diff --git a/third_party/blink/renderer/core/html/shadow/shadow_element_utils.cc b/third_party/blink/renderer/core/html/shadow/shadow_element_utils.cc
+index 9947cee43b56f..7393afae207ad 100644
+--- a/third_party/blink/renderer/core/html/shadow/shadow_element_utils.cc
++++ b/third_party/blink/renderer/core/html/shadow/shadow_element_utils.cc
+@@ -61,6 +61,9 @@ const AtomicString& StringForUAShadowPseudoId(PseudoId pseudo_id) {
+       return shadow_element_names::kIdPermissionIcon;
+     case kPseudoIdPickerSelect:
+       return shadow_element_names::kPickerSelect;
++    case kPseudoIdPickerSelectNative:
++      // Project Incubator: native-picker-size.
++      return shadow_element_names::kPickerSelectNative;
+     case kPseudoIdSelectListbox:
+       return shadow_element_names::kSelectListbox;
+     default:
+@@ -87,6 +90,9 @@ PseudoId PseudoIdForShadowElementName(const AtomicString& shadow_element_name) {
+   if (shadow_element_name == shadow_element_names::kPickerSelect) {
+     return kPseudoIdPickerSelect;
+   }
++  if (shadow_element_name == shadow_element_names::kPickerSelectNative) {
++    return kPseudoIdPickerSelectNative;
++  }
+   if (shadow_element_name == shadow_element_names::kSelectListbox) {
+     return kPseudoIdSelectListbox;
+   }
+diff --git a/third_party/blink/renderer/core/inspector/inspector_dom_agent.cc b/third_party/blink/renderer/core/inspector/inspector_dom_agent.cc
+index 7ac2c1b74cc27..104a5704c9bd6 100644
+--- a/third_party/blink/renderer/core/inspector/inspector_dom_agent.cc
++++ b/third_party/blink/renderer/core/inspector/inspector_dom_agent.cc
+@@ -319,6 +319,9 @@ protocol::DOM::PseudoType InspectorDOMAgent::ProtocolPseudoElementType(
+     case kPseudoIdPermissionIcon:
+       return protocol::DOM::PseudoTypeEnum::PermissionIcon;
+     case kPseudoIdPickerSelect:
++    // Project Incubator: native-picker-size.
++    // TODO: arronei: DevTools shows ::picker(select native) as ::picker.
++    case kPseudoIdPickerSelectNative:
+       return protocol::DOM::PseudoTypeEnum::Picker;
+     case kPseudoIdSelectListbox:
+       return protocol::DOM::PseudoTypeEnum::SelectListbox;
+diff --git a/third_party/blink/renderer/core/style/computed_style_constants.h b/third_party/blink/renderer/core/style/computed_style_constants.h
+index 446626defb278..7dad396ba2dc2 100644
+--- a/third_party/blink/renderer/core/style/computed_style_constants.h
++++ b/third_party/blink/renderer/core/style/computed_style_constants.h
+@@ -121,6 +121,8 @@ enum PseudoId : uint8_t {
+   kPseudoIdFileSelectorButton,
+   kPseudoIdDetailsContent,
+   kPseudoIdPickerSelect,
++  // Project Incubator: native-picker-size, ::picker(select native).
++  kPseudoIdPickerSelectNative,
+   kPseudoIdSelectListbox,
+   kPseudoIdPermissionIcon,
+ 
+diff --git a/third_party/blink/renderer/platform/runtime_enabled_features.json5 b/third_party/blink/renderer/platform/runtime_enabled_features.json5
+index 89014c92ad338..edff37ecdfff2 100644
+--- a/third_party/blink/renderer/platform/runtime_enabled_features.json5
++++ b/third_party/blink/renderer/platform/runtime_enabled_features.json5
+@@ -1778,6 +1778,13 @@
+       name: "CSSActiveCaptionMapsToCanvas",
+       status: "stable",
+     },
++    // Project Incubator: the Enable CSS Additions switch in chrome://flags.
++    // Turns on every CSS Additions proposal patched into this build.
++    // https://arronei.github.io/CSS-Additions/
++    {
++      name: "CSSAdditions",
++      status: "experimental",
++    },
+     {
+       // Ship in M152, should be removed in M154.
+       // https://drafts.csswg.org/css-color-5/#relative-alpha
+@@ -5109,6 +5116,13 @@
+       name: "NastaliqScript",
+       status: "stable",
+     },
++    // Project Incubator: Sizes the native drop-down list of a select with ::picker(select native).
++    // https://arronei.github.io/CSS-Additions/native-picker-size/
++    {
++      name: "NativePickerSize",
++      status: "experimental",
++      implied_by: ["CSSAdditions"],
++    },
+     {
+       name: "NavigateEventDeferCrossDocumentCommit",
+       status: "experimental",
+diff --git a/third_party/blink/web_tests/wpt_internal/native-picker-size/edge-cases.html b/third_party/blink/web_tests/wpt_internal/native-picker-size/edge-cases.html
+new file mode 100644
+index 0000000000000..9b6a668d3e37d
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/native-picker-size/edge-cases.html
+@@ -0,0 +1,157 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>::picker(select native): edge cases</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/native-picker-size/spec/#native-argument">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/native-picker-size/spec/#applies">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="/resources/testdriver.js"></script>
++<script src="/resources/testdriver-vendor.js"></script>
++<script src="/css/support/parsing-testcommon.js"></script>
++<style>
++  #inherit { font-size: 20px; }
++  #inherit::picker(select native) { max-inline-size: 10em; }
++  #physical::picker(select native) { width: 200px; min-width: 50%; }
++  #boxed::picker(select native) { display: block !important; max-inline-size: 120px; }
++  #nested { &::picker(select native) { max-inline-size: 140px; } }
++  #later::picker(select native) { max-inline-size: 100px; }
++  #later::picker(select native) { max-inline-size: 110px; }
++  .open::picker(select native) {
++    inline-size: calc(anchor-size(self-inline) + 10%);
++    min-inline-size: 0;
++    max-inline-size: anchor-size(--missing width, 300px);
++  }
++</style>
++<body>
++<select id="inherit"><option>One</option></select>
++<select id="physical"><option>One</option></select>
++<select id="boxed"><option>One</option></select>
++<select id="nested"><option>One</option></select>
++<select id="later"><option>One</option></select>
++<select id="dynamic"><option>One</option></select>
++<select id="type-change"><option>One</option></select>
++<select id="moved"><option>One</option></select>
++<script>
++  const native = '::picker(select native)';
++  const value = (el, prop, pseudo = native) =>
++      getComputedStyle(el, pseudo).getPropertyValue(prop);
++  const byId = id => document.getElementById(id);
++
++  // Parsing details the proposal's tests don't cover.
++  test_valid_selector('::picker(select native )', '::picker(select native)');
++  test_valid_selector('::picker( select native )', '::picker(select native)');
++  test_valid_selector('::picker(SELECT NATIVE)', '::picker(select native)');
++  test_invalid_selector('::picker(select nativ)');
++  test_invalid_selector('::picker(select "native")');
++  test_invalid_selector('::picker(select native select)');
++  test_invalid_selector('::picker(native, select)');
++  test_invalid_selector('::picker(select) native');
++
++  test(() => {
++    assert_false(CSS.supports('selector(::picker(native))'));
++    assert_false(CSS.supports('selector(::picker(select native native))'));
++  }, 'CSS.supports() rejects native in the wrong place');
++
++  test(() => {
++    const sheet = new CSSStyleSheet();
++    sheet.insertRule('select::picker(select native) { max-inline-size: 1px }');
++    assert_equals(sheet.cssRules[0].selectorText, 'select::picker(select native)');
++  }, 'selectorText round-trips');
++
++  test(() => {
++    assert_equals(value(byId('inherit'), 'max-inline-size'), '200px');
++  }, 'em in ::picker(select native) uses the select\'s font size');
++
++  test(() => {
++    assert_equals(value(byId('physical'), 'inline-size'), '200px');
++    assert_equals(value(byId('physical'), 'min-inline-size'), '50%');
++  }, 'physical sizing properties map to the logical ones');
++
++  test(() => {
++    assert_equals(value(byId('boxed'), 'display'), 'none');
++    assert_equals(value(byId('boxed'), 'max-inline-size'), '120px');
++  }, '::picker(select native) is never a box, even with display: block !important');
++
++  test(() => {
++    assert_equals(value(byId('nested'), 'max-inline-size'), '140px');
++  }, '::picker(select native) works in a nested rule');
++
++  test(() => {
++    assert_equals(value(byId('later'), 'max-inline-size'), '110px');
++  }, 'the later of two rules for ::picker(select native) wins');
++
++  test(t => {
++    const select = byId('dynamic');
++    assert_equals(value(select, 'max-inline-size'), 'none');
++    const style = document.createElement('style');
++    style.textContent = '#dynamic::picker(select native) { max-inline-size: 90px }';
++    document.head.append(style);
++    t.add_cleanup(() => style.remove());
++    assert_equals(value(select, 'max-inline-size'), '90px', 'rule added');
++    style.textContent = '#dynamic::picker(select native) { max-inline-size: 95px }';
++    assert_equals(value(select, 'max-inline-size'), '95px', 'rule changed');
++    assert_equals(value(select, 'max-inline-size', '::picker(select)'), 'none',
++                  '::picker(select) is unaffected');
++    style.remove();
++    assert_equals(value(select, 'max-inline-size'), 'none', 'rule removed');
++  }, 'adding, changing and removing a rule');
++
++  test(t => {
++    const select = byId('type-change');
++    const style = document.createElement('style');
++    style.textContent = '#type-change::picker(select native) { max-inline-size: 80px }';
++    document.head.append(style);
++    t.add_cleanup(() => style.remove());
++    select.multiple = true;
++    select.offsetWidth;
++    select.multiple = false;
++    assert_equals(value(select, 'max-inline-size'), '80px');
++  }, 'it matches again after the select becomes a list box and back');
++
++  test(t => {
++    const select = byId('moved');
++    const style = document.createElement('style');
++    style.textContent = '#moved::picker(select native) { max-inline-size: 70px }';
++    document.head.append(style);
++    t.add_cleanup(() => style.remove());
++    select.remove();
++    const div = document.createElement('div');
++    div.append(select);
++    document.body.append(div);
++    assert_equals(value(select, 'max-inline-size'), '70px');
++  }, 'it matches after the select is removed and inserted elsewhere');
++
++  const frame = () => new Promise(r => requestAnimationFrame(() => r()));
++
++  async function openPicker(select) {
++    await test_driver.bless('open the picker', () => {
++      try { select.showPicker(); } catch (e) {}
++    });
++    await frame();
++  }
++
++  promise_test(async () => {
++    const select = document.createElement('select');
++    select.className = 'open';
++    select.append(new Option('A long option that is wider than the select'),
++                  new Option('Two'));
++    document.body.append(select);
++    await openPicker(select);
++    select.remove();
++    await frame();
++    await frame();
++  }, 'opening a sized native picker, then removing the select, does not crash');
++
++  promise_test(async () => {
++    const select = document.createElement('select');
++    select.className = 'open';
++    select.append(new Option('One'));
++    document.body.append(select);
++    await openPicker(select);
++    select.style.width = '300px';
++    select.append(new Option('Two, added while open'));
++    await frame();
++    await frame();
++    select.remove();
++  }, 'changing a select while its sized native picker is open does not crash');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/native-picker-size/picker-native-computed.html b/third_party/blink/web_tests/wpt_internal/native-picker-size/picker-native-computed.html
+new file mode 100644
+index 0000000000000..1f71961cfb43d
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/native-picker-size/picker-native-computed.html
+@@ -0,0 +1,40 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>::picker(select native): a pseudo-element of its own</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/native-picker-size/spec/#native-argument">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/native-picker-size/spec/#applies">
++<meta name="assert" content="::picker(select native) is a different pseudo-element from ::picker(select): declarations for one don't apply to the other. It inherits from the select, and it matches whatever the select's appearance is.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<style>
++  select { --from-select: 5; }
++  select::picker(select) { inline-size: 300px; }
++  select::picker(select native) { max-inline-size: 240px; }
++  #base, #base::picker(select) { appearance: base-select; }
++</style>
++<body>
++<select id="native"><option>One</option></select>
++<select id="base"><option>One</option></select>
++<script>
++  const style = (id, pseudo) => getComputedStyle(document.getElementById(id), pseudo);
++
++  test(() => {
++    assert_equals(style('native', '::picker(select native)').getPropertyValue('max-inline-size'), '240px');
++  }, 'a rule for ::picker(select native) applies to it');
++
++  test(() => {
++    assert_equals(style('native', '::picker(select native)').getPropertyValue('inline-size'), 'auto');
++  }, 'a rule for ::picker(select) doesn\'t apply to ::picker(select native)');
++
++  test(() => {
++    assert_equals(style('native', '::picker(select)').getPropertyValue('max-inline-size'), 'none');
++  }, 'a rule for ::picker(select native) doesn\'t apply to ::picker(select)');
++
++  test(() => {
++    assert_equals(style('native', '::picker(select native)').getPropertyValue('--from-select').trim(), '5');
++  }, '::picker(select native) inherits from the select');
++
++  test(() => {
++    assert_equals(style('base', '::picker(select native)').getPropertyValue('max-inline-size'), '240px');
++  }, '::picker(select native) matches a select with base appearance too');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/native-picker-size/picker-native-manual.html b/third_party/blink/web_tests/wpt_internal/native-picker-size/picker-native-manual.html
+new file mode 100644
+index 0000000000000..6fea1e155a770
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/native-picker-size/picker-native-manual.html
+@@ -0,0 +1,121 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>::picker(select native): the native picker's width (manual)</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/native-picker-size/spec/#native-argument">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/native-picker-size/spec/#values">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/native-picker-size/spec/#limits">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/native-picker-size/spec/#overflow">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/native-picker-size/spec/#unchanged">
++<style>
++  body { font: 16px/1.5 system-ui, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; }
++  section { border: 1px solid #8886; border-radius: 6px; margin: 1rem 0; padding: .5rem 1rem; }
++  h2 { font-size: 1.05rem; margin: .25rem 0; }
++  select { font: 16px system-ui, sans-serif; width: 160px; }
++  .ruler { height: 6px; background: rgb(0 120 200); margin: .25rem 0; }
++
++  /* 1. Rules for ::picker(select) don't reach the native picker. */
++  #base-rule::picker(select) { inline-size: 400px; }
++  #appearance-auto::picker(select) { appearance: auto; inline-size: 400px; }
++
++  #match::picker(select native) { inline-size: anchor-size(self-inline); }
++  #cap::picker(select native) { max-inline-size: 240px; }
++  #floor::picker(select native) { min-inline-size: 400px; }
++  #shrink { width: 320px; }
++  #shrink::picker(select native) { min-inline-size: 0; }
++  #huge::picker(select native) { min-inline-size: 5000px; }
++  #tiny::picker(select native) { inline-size: 1px; min-inline-size: 0; }
++  #ignored::picker(select native) {
++    inline-size: anchor-size(self-inline);
++    background: red; color: yellow; border: 5px solid lime; padding: 3em; position-area: top; margin: 50px;
++  }
++
++  #base, #base::picker(select) { appearance: base-select; }
++  #base::picker(select) { inline-size: anchor-size(self-inline); }
++  #base::picker(select native) { inline-size: 400px; }
++</style>
++<h1>::picker(select native): the native picker's width</h1>
++<p>Run this in a desktop browser that shows a drop-down list for <code>&lt;select&gt;</code>. Each section says what to do
++  and what you should see. The test passes if every section does what it says. The blue bars are rulers: each one is
++  as wide as the size the section names. Every <code>select</code> is 160px wide unless a section says otherwise.</p>
++
++<section>
++  <h2>1. Rules for <code>::picker(select)</code> don't reach the native picker</h2>
++  <select id="reference"><option>Short</option><option>A much longer option than the select is wide</option></select>
++  <select id="base-rule"><option>Short</option><option>A much longer option than the select is wide</option></select>
++  <select id="appearance-auto"><option>Short</option><option>A much longer option than the select is wide</option></select>
++  <p>Open each list. All three are the same width: as wide as the longer option, which is wider than the
++    <code>select</code>. Neither of the last two is 400px wide, although each has a 400px rule for
++    <code>::picker(select)</code>, and the third also sets <code>appearance: auto</code> on it.</p>
++</section>
++
++<section>
++  <h2>2. Exactly as wide as the select</h2>
++  <select id="match"><option>Short</option><option>A much longer option than the select is wide, so it wraps onto more lines</option></select>
++  <p>Open the list. It is as wide as the <code>select</code>, not wider. The long option wraps onto more lines and
++    every word of it shows. A browser whose list can't wrap truncates it with an ellipsis, and shows the full text
++    while the option is highlighted.</p>
++</section>
++
++<section>
++  <h2>3. A cap</h2>
++  <select id="cap"><option>Short</option><option>An option so long that, at one line, it would make the list far wider than the cap</option></select>
++  <div class="ruler" style="width: 240px"></div>
++  <p>Open the list. It is no wider than the 240px ruler, and the long option wraps.</p>
++</section>
++
++<section>
++  <h2>4. A floor</h2>
++  <select id="floor"><option>A</option><option>B</option></select>
++  <div class="ruler" style="width: 400px"></div>
++  <p>Open the list. It is at least as wide as the 400px ruler, although its options are short.</p>
++</section>
++
++<section>
++  <h2>5. Narrower than the select</h2>
++  <select id="shrink"><option>A</option><option>B</option></select>
++  <p>This <code>select</code> is 320px wide and sets <code>min-inline-size: 0</code>. Open the list. It is narrower
++    than the <code>select</code>, only as wide as the browser needs for "A", "B", and its own check mark and
++    padding.</p>
++</section>
++
++<section>
++  <h2>6. The browser's maximum</h2>
++  <select id="huge"><option>Short</option><option>Long option</option></select>
++  <p>Open the list. It asks for 5000px. It stays on the screen and covers no more of it than a list with a very long
++    option would. It doesn't cover the browser's address bar any more than such a list would.</p>
++</section>
++
++<section>
++  <h2>7. The browser's minimum</h2>
++  <select id="tiny"><option>Short</option><option>Another option</option></select>
++  <p>Open the list. It asks for 1px. It is wide enough to use: the check mark, if the browser draws one, shows, and the
++    options are readable, wrapped if they need to be.</p>
++</section>
++
++<section>
++  <h2>8. Other properties don't apply</h2>
++  <select id="ignored"><option>Short</option><option>A much longer option than the select is wide</option></select>
++  <p>Open the list. It is as wide as the <code>select</code>, as in section 2, and otherwise looks and sits as a list
++    without author styles does: no red background, yellow text, green border, extra padding, or margin, and it opens
++    where the browser usually opens it, not above the <code>select</code> because of <code>position-area</code>.</p>
++</section>
++
++<section>
++  <h2>9. Rules for <code>::picker(select native)</code> don't reach a base appearance picker</h2>
++  <select id="base"><option>Short</option><option>A much longer option than the select is wide, so it wraps onto more lines</option></select>
++  <p>Skip this section if the browser doesn't support <code>appearance: base-select</code>. Open the list. It has base
++    appearance and is as wide as the <code>select</code>, from its <code>::picker(select)</code> rule. It is not 400px
++    wide, although its <code>::picker(select native)</code> rule asks for that.</p>
++</section>
++
++<section>
++  <h2>10. Pickers that aren't drop-down lists</h2>
++  <p>On a phone or tablet whose browser shows a sheet, a modal list, or a wheel for a <code>select</code>, open the
++    lists in sections 2 to 8. Each one looks and behaves the way the first list in section 1 does.</p>
++</section>
++
++<section>
++  <h2>11. Assistive technology</h2>
++  <p>With a screen reader on, open the list in section 2 and move to the long option. The screen reader reads its
++    whole text, the same as for the first list in section 1.</p>
++</section>
+diff --git a/third_party/blink/web_tests/wpt_internal/native-picker-size/picker-native-parsing.html b/third_party/blink/web_tests/wpt_internal/native-picker-size/picker-native-parsing.html
+new file mode 100644
+index 0000000000000..659175290e2b0
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/native-picker-size/picker-native-parsing.html
+@@ -0,0 +1,22 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>::picker(select native): parsing</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/native-picker-size/spec/#native-argument">
++<meta name="assert" content="::picker() takes native after its form control identifiers, and only there. native is not a form control identifier.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="/css/support/parsing-testcommon.js"></script>
++<body>
++<script>
++  test(() => assert_true(CSS.supports('selector(::picker(select native))')), 'CSS.supports(selector(::picker(select native)))');
++
++  test_valid_selector('::picker(select native)');
++  test_valid_selector('select::picker(select native)');
++  test_valid_selector('#country::picker(select native)');
++
++  test_invalid_selector('::picker(native)');
++  test_invalid_selector('::picker(native select)');
++  test_invalid_selector('::picker(select native native)');
++  test_invalid_selector('::picker(select, native)');
++  test_invalid_selector('::picker(select native) option');
++</script>
+diff --git a/tools/metrics/histograms/enums.xml b/tools/metrics/histograms/enums.xml
+index 97a01b03286e6..4f63ca0da09de 100644
+--- a/tools/metrics/histograms/enums.xml
++++ b/tools/metrics/histograms/enums.xml
+@@ -9324,6 +9324,7 @@ from previous Chrome versions.
+   <int value="-1689444567"
+       label="AutofillUpdateChromeSettingsLinkToGPayWeb:disabled"/>
+   <int value="-1689416978" label="AccessibilityDeprecateTypeAnnounce:enabled"/>
++  <int value="-1689213724" label="CSSAdditions:enabled"/>
+   <int value="-1689041503" label="MigrateSyncingUserToSignedIn:enabled"/>
+   <int value="-1688631209"
+       label="AutofillEnableRankingFormulaAddressProfiles:enabled"/>
+@@ -16187,6 +16188,7 @@ from previous Chrome versions.
+   <int value="313253630" label="AutofillRefreshStyleAndroid:enabled"/>
+   <int value="313303258" label="WebPaymentsModifiers:disabled"/>
+   <int value="313332551" label="PromiseIcons:disabled"/>
++  <int value="313380278" label="CSSAdditions:disabled"/>
+   <int value="314629342" label="HiddenNetworkMigration:enabled"/>
+   <int value="314727520" label="RejectNonLeafEcdsaP256ForKnownRoots:enabled"/>
+   <int value="315602034" label="LauncherQueryHighlighting:disabled"/>
+-- 
+2.54.0.windows.1
+
