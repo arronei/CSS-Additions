@@ -263,8 +263,8 @@ observable style. In particular:
     captures of the screen, window, or tab that the user starts through the user agent's own interface.
 1. Performance entries, <code>requestAnimationFrame()</code> callbacks, and other effects that the
     document can observe must not differ because the painted style differs from the observable style.
-    User agents should also avoid timing differences, for example by painting both kinds of change the
-    same way.
+1. The work the user agent does where the document can time it must not depend on a protected media
+    feature's [=actual value=]. [[#constant-work]] says what that requires.
 
 <div class=note>
     This is the same approach that user agents take to <code>:visited</code> links [[CSS-VISITED]]: a
@@ -327,14 +327,56 @@ painted style gives them.
     </pre>
 </div>
 
+<h3 id=constant-work>The same work for every value</h3>
+
+A document can time the user agent: it can measure how long a style recalculation takes, when the next
+<code>requestAnimationFrame()</code> callback runs, and how many frames are produced in a second. If the
+painted style were computed only when it differs from the observable style, a page could give ten
+thousand elements a rule that [=depends on=] a protected media feature, time a frame, and read the
+feature's value from how long the frame took. So the user agent must do the same work whichever value
+the user has:
+
+1. For each element matched by a style rule that [=depends on=] a protected media feature in a document
+    that uses [=protected evaluation=] for it, the user agent computes the [=painted style=] for the
+    [=paint-only properties=] whenever it computes the [=observable style=]. It does so for every
+    [=actual value=], including when the actual value equals the [=observable value=] and the two styles
+    come out the same.
+1. Where the document can observe the time taken, such as on the thread that runs its script and in the
+    steps that decide when its next frame is produced, that computation must not take a different code
+    path, do a different amount of work, or allocate differently because of the actual value. One way to
+    do this is to evaluate the rules both ways every time, for both of a boolean feature's values or for
+    the observable value and one other, and to choose between the results only when painting.
+1. When an [=actual value=] changes, the user agent must not recompute style, lay out, or produce a
+    frame at a time the document can observe because of the change. The new painted style is used the
+    next time the affected elements are painted for some other reason, or in a repaint that is produced
+    off the document's main thread and isn't reported to it.
+1. The paint itself may differ, because the pixels do. A user agent must not let the document measure
+    it: raster and compositing for painted-style differences happen where the document's timers,
+    performance entries, and frame callbacks aren't affected.
+
+A user agent may limit the number of elements it computes a painted style for. The limit must depend only
+on the document, never on the actual value. Past the limit, elements are painted with their observable
+style, for every user.
+
+<div class=note>
+    This costs something for every user in a document that uses such a rule, not only for the users who
+    have a value to hide. That is the price of the protection: work that only some users cause is work
+    that a page can detect. <code>:visited</code> has the same rule for the same reason [[CSS-VISITED]].
+</div>
+
 <h3 id=protected-implementation>Implementation notes</h3>
 
 *This section is non-normative.*
 
 The user agent only needs the painted style for elements matched by rules that [=depend on=] a
-protected media feature, and only while that feature's actual value differs from its observable value.
-Most documents have no such rules, and most users have the observable value, so most documents never
-compute a second style.
+protected media feature. Most documents have no such rules, so most documents never compute a second
+style. A document that has them pays for the second style for every user, whatever their value, as
+[[#constant-work]] requires. An implementation must not skip the second style when the user's actual
+value equals the observable value, because the time saved is what a page would measure.
+
+A second style that is limited to the paint-only properties is small: none of those properties takes
+part in layout, so it can be stored as a short list of overrides next to the element's style, which is
+how <code>:visited</code> colors are usually stored.
 
 <h3 id=residual-risks>What protected evaluation doesn't prevent</h3>
 
@@ -346,9 +388,10 @@ compute a second style.
 * **Captures the user shares with the page.** If the user lets a page capture its own tab, the page can
     see what was painted. The user agent's capture prompt asks the user first.
 * **People.** Anyone who can see the user's screen can see the result.
-* **Timing.** A user agent that repaints more slowly for a painted-style change could leak the result
-    through paint timing. [[#two-styles]] asks user agents to avoid this, and the problem is the one
-    <code>:visited</code> implementations already solved.
+* **Timing.** [[#constant-work]] requires the same style work for every value, and keeps the paint
+    where the document can't time it. What remains is what any paint leaks: a device that is slow enough
+    for raster work on another thread to delay the document's own thread can show a difference. This is
+    the problem <code>:visited</code> implementations already have, and the mitigations are the same.
 
 
 <h2 id=delayed-delivery>Delayed change delivery</h2>
@@ -516,9 +559,10 @@ as first-party script.
 * [=Protected evaluation=] doesn't change hit testing, so a pointer hits an element where its observable
     box is, even if the painted style has made it transparent. This lets a page hide a button from the
     user while it can still be clicked, which a page can already do with any style.
-* Computing a second style costs time. A page can't make the user agent do that work unless the user has
-    a value different from the observable value, and user agents can limit the number of elements they
-    compute it for.
+* Computing a second style costs time, and [[#constant-work]] makes every user of a document pay it,
+    because work done for only some users would reveal who they are. A page can use this to slow itself
+    down, as it can with any expensive style. User agents can limit the number of elements they compute a
+    painted style for, as long as the limit doesn't depend on the user's value.
 
 
 <h2 id=open-issues>Open issues</h2>

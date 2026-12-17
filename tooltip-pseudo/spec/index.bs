@@ -237,7 +237,8 @@ these steps:
 
 1. Let |element| be the [=originating element=] and |text| be its [=tooltip text=].
 2. If |text| is the empty string, or contains only [=ASCII whitespace=], don't show a tooltip.
-3. Compute the style of |element|'s ''::tooltip'' pseudo-element. This is the first time its style is computed.
+3. Compute the style of |element|'s ''::tooltip'' pseudo-element. Unless [[#images]] made the user agent compute
+    it earlier to start a fetch, this is the first time its style is computed.
 4. Generate the [=tooltip box=] with that style and the [=starting style=] defined by any ''@starting-style''
     rule that applies to it, as [[CSS-TRANSITIONS-2]] describes.
 5. Show the box. As it's shown, its transitions begin.
@@ -247,8 +248,9 @@ No exit transition runs. See <a href="#issue-exit">the open issue</a>.
 
 This has three consequences:
 
-* A style rule for ''::tooltip'' costs nothing for an element that never gets a tooltip. The style engine doesn't
-    keep a pseudo-element for every element in the document.
+* A style rule for ''::tooltip'' costs almost nothing for an element that never gets a tooltip. The style engine
+    doesn't keep a pseudo-element for every element in the document. The one cost is the early fetch in [[#images]],
+    and only a style sheet that gives a tooltip an image pays it.
 * A user agent that shows one tooltip at a time, as most do, creates and tears down one pseudo-element at a time.
 * A selector doesn't need to say when the tooltip appears. A rule such as `[title]:hover::tooltip` is not needed,
     and is usually wrong: it would stop matching when the tooltip is on keyboard focus.
@@ -317,6 +319,11 @@ The [=tooltip box=] must not paint outside the [=tooltip area=]. If the box woul
 moves it back inside. If it is too large to fit, the user agent clips it or reduces its size. The user agent
 can also set a maximum size, smaller than the tooltip area, and can apply it to the box's border box.
 
+An author can make a tooltip narrower with ''max-inline-size'', and can't make it wider than the user agent allows.
+The used maximum inline size of the box is the smaller of the computed ''max-inline-size'' and the user agent's
+maximum. A value of ''max-inline-size/none'' means the user agent's maximum. The other size properties aren't
+[=tooltip properties=], so a page can't set a minimum size, which could be used to cover the page.
+
 A user agent shows a native tooltip, drawn by the operating system, even when it extends past the window. A styled
 tooltip is drawn by the browser, and the rule above is what keeps it from covering browser interface, which could be
 used to fake a warning or an address bar (the "line of death"). [[CSSWG-9447]] records that the Working Group
@@ -358,6 +365,34 @@ A selector in a shadow tree that ends in ''::tooltip'' styles the tooltips of el
 scoping rules. A rule in the outer tree can reach the tooltip of an element in a shadow tree through a part:
 `x-foo::part(button)::tooltip`, in the same way as it can other pseudo-elements [[CSS-SHADOW-PARTS-1]].
 
+<h3 id=images>Images and other fetched resources</h3>
+
+Displaying a [=tooltip=] must not start a fetch. If it did, a style sheet alone could tell a server when a user
+rested on an element or moved keyboard focus to it, which is what [[#privacy]] keeps from script by not dispatching
+transition events.
+
+A resource that a [=tooltip property=] names with a URL, such as an image in ''background-image'' or
+''border-image-source'', or a font that the tooltip's text needs, is fetched early instead:
+
+1. When an element that has [=tooltip text=] is [=being rendered=], and a ''::tooltip'' rule that could apply to it
+    has a declaration with a value that needs a fetch, the user agent computes the style of the element's
+    ''::tooltip'' as if the tooltip were displayed, and starts the fetches that style needs. It does the same when
+    such an element's style changes so that a different resource is needed.
+2. The fetch has the timing of a fetch for the element's own ''background-image'': it depends on the element being
+    rendered and on its style, never on the pointer, on focus, or on whether a tooltip is ever displayed.
+3. When a tooltip is displayed and a resource it needs hasn't loaded, the box is shown without it, as an element is
+    shown without a background image that is still loading, and is repainted when it loads.
+
+A user agent doesn't need to do step 1 for a document in which no ''::tooltip'' rule has a value that needs a fetch,
+which is the usual case. Gradients and `data:` URLs need no fetch.
+
+<div class=note>
+    The same rule would close a gap that exists today for other content. An image on a `:hover` rule is fetched when
+    the rule first matches, and that tells the server the user pointed at the element. This specification doesn't
+    change `:hover`, but it doesn't add a second, quieter way to do the same thing, one that also fires on keyboard
+    focus.
+</div>
+
 <h3 id=computed>Computed values</h3>
 
 The `getComputedStyle()` function, called with ''::tooltip'' as its second argument, returns the style the
@@ -394,6 +429,11 @@ it.
             <td>''background'' and its longhands, ''color'', ''box-shadow'', ''text-shadow'', ''border-radius'',
                 ''border'' and its longhands, ''padding'' and its longhands, ''opacity''
             <td>The look of the box. This is most of what a scripted tooltip's style sheet contains.
+        <tr>
+            <td>Width
+            <td>''max-inline-size'', and ''max-width'' or ''max-height'' when it is the property that maps to it
+            <td>A long `title` makes a wide tooltip, and a page needs a measure that suits its type. The user agent's
+                own maximum still applies. See [[#bounds]].
         <tr>
             <td>Transitions
             <td>''transition'' and its longhands
@@ -432,7 +472,7 @@ them, and marks them at risk: a user agent can omit all of them, but it can't om
         <tr>
             <td>''border-image'', ''outline''
             <td>Decorative borders and focus-like rings.
-            <td>An image in ''border-image'' loads when the tooltip is first displayed. See [[#privacy]].
+            <td>An image in ''border-image'' is fetched early, not when the tooltip is displayed. See [[#images]].
         <tr>
             <td>''text-decoration'' and its longhands
             <td>Underlined terms inside a tooltip.
@@ -465,7 +505,7 @@ because most are likely requests.
 : ''position'', the inset properties, the anchor positioning properties, and ''margin''
 :: Placement is the user agent's. See [[#box]].
 
-: ''display'', ''visibility'', ''overflow'', ''float'', and the box size properties
+: ''display'', ''visibility'', ''overflow'', ''float'', and the box size properties other than ''max-inline-size''
 :: ''visibility'' is the property the delay is built on, and an author controls the delay through ''transition''
     and not by setting it. The size is limited by the user agent so a tooltip can't cover the page. See [[#bounds]].
 
@@ -569,9 +609,10 @@ doesn't look cramped. A user agent can use different values to match its platfor
   text-align: start;
   text-indent: 0;
   visibility: visible;
-  /* max-inline-size, max-block-size: user-agent defined. See [[#bounds]]. */
+  /* max-block-size: user-agent defined. See [[#bounds]]. */
 
   /* Settable by an author. */
+  /* max-inline-size: none, which is the user agent's maximum. See [[#bounds]]. */
   color: TooltipText;
   background: TooltipBackground;
   font-size: .8rem;
@@ -682,6 +723,36 @@ specify it, and this specification asks for the behavior without requiring it. S
 </div>
 
 
+<h3 id=touch>Devices without hover</h3>
+
+A `title` tooltip is mostly a hover feature. On a device whose primary pointer can't hover, most user agents never
+show one, and this specification doesn't ask them to. An author can't rely on a styled tooltip reaching a touch
+user, just as they can't rely on the native one.
+
+Some user agents do show the [=tooltip text=] without hover, for example after a long press. When a user agent shows
+that text in a box of its own near the element, the box is a [=tooltip=], ''::tooltip'' styles it, and the rules of
+this section apply with these differences:
+
+* *Hoverable* has no meaning without hover and isn't required.
+* The tooltip is *dismissible* by a tap anywhere outside the box, as well as by the means in [[#wcag]]. The tap
+    that dismisses it isn't delivered to the page.
+* It is *persistent* until it is dismissed, the page scrolls, or focus moves.
+
+When the user agent shows the text inside interface of its own, such as a context menu or a sheet, that interface
+isn't a tooltip and ''::tooltip'' doesn't style it.
+
+<div class=example id=example-touch>
+    A page that wants its styled hint to reach touch users needs content that is in the page, and can keep the
+    tooltip for pointers that hover:
+
+    <pre highlight=css>
+    @media (hover: none) {
+      abbr[title]::after { content: " (" attr(title) ")"; }
+    }
+    </pre>
+</div>
+
+
 <h2 id=interactions>Interactions with other features</h2>
 
 *This section is non-normative.*
@@ -728,10 +799,11 @@ The pseudo-element adds no new information about the user and no new way to read
     tooltip was displayed, including when it was shown for keyboard focus. The user agent must not dispatch
     transition or animation events for it. A page that wants to know a user rested on an element can already use
     pointer and focus events; this does not add to that.
-* **Images.** ''background'', ''border-image'', and the other properties that accept a URL cause a request when the
-    tooltip is first displayed. This is the same as an image on a `:hover` rule: the page learns that the user rested
-    on an element for about as long as the delay. A user agent should treat these requests as it treats those, and
-    shouldn't preload them.
+* **Images.** ''background'', ''border-image'', and the other properties that accept a URL would cause a request
+    when the tooltip is first displayed, and the request would tell a server what a transition event would have told
+    script: that the user rested on an element, or focused it with the keyboard. [[#images]] removes the signal.
+    The request is made when the originating element is rendered, whether or not its tooltip is ever displayed, so
+    its timing says nothing about what the user did.
 * **Computed style.** The computed values of ''::tooltip'' are the ones an author set, and the defaults of the user agent
     style sheet. The system colors are covered by the same protections as other system colors.
 
@@ -902,12 +974,6 @@ guarantee. The list is a short one for that reason.
     The rule that a styled tooltip in an iframe stays in the iframe's viewport means a tooltip in a small
     embedded widget is clipped much closer than a native one. Is this acceptable, or should a user agent
     allow the larger area for a same-origin frame?
-</div>
-
-<div class=issue id=issue-width>
-    An author can't limit the width of a tooltip, and a long `title` makes a wide one. A user agent has a maximum,
-    but it isn't the same in each browser. Should ''max-inline-size'' be a tooltip property, bounded by the user
-    agent's maximum?
 </div>
 
 <div class=issue id=issue-suppress>

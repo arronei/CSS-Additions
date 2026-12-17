@@ -21,7 +21,7 @@
   const TOOLTIP_PROPERTIES = new RegExp('^(--.*|' + [
     'font(-.*)?', 'line-height', 'text-transform', 'letter-spacing', 'word-spacing', 'direction', 'unicode-bidi',
     'writing-mode', 'text-orientation', 'text-combine-upright', 'background(-.*)?', 'color', 'box-shadow', 'text-shadow',
-    'border(-.*)?', 'padding(-.*)?', 'opacity', 'transition(-.*)?', 'transform', 'transform-origin', 'rotate', 'scale',
+    'border(-.*)?', 'padding(-.*)?', 'opacity', 'max-inline-size', 'transition(-.*)?', 'transform', 'transform-origin', 'rotate', 'scale',
     'translate', 'clip-path', 'filter', 'backdrop-filter', 'mix-blend-mode', 'outline(-.*)?', 'text-decoration(-.*)?',
     'fill', 'stroke', 'animation(-.*)?', 'color-scheme',
   ].join('|') + ')$');
@@ -43,7 +43,7 @@
     @property --tooltip-template { syntax: "*"; inherits: false; }
     tooltip-polyfill-host {
       position: fixed; inset: auto; margin: 0; padding: 0; border: 0; background: none; overflow: visible;
-      width: max-content; height: max-content; max-width: none; max-height: none; cursor: default;
+      width: max-content; height: max-content; max-width: calc(100vw - 16px); max-height: none; cursor: default;
     }`;
   document.head.prepend(ua);
   // The tooltip box's own defaults live in its shadow tree, in a layer, so that they lose to a template's :host

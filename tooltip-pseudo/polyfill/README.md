@@ -81,6 +81,11 @@ All 15 tests pass in Chrome 158.
    window, and kept in the window. Scrolling hides a pointer tooltip, as a native one does.
 6. **Inherited properties** come from a fixed list of properties, copied when the tooltip shows. A change to the
    element's style while the tooltip shows isn't followed.
+7. **Images.** The spec fetches an image that a `::tooltip` rule names when the originating element is rendered, so
+   the request doesn't tell a server when a tooltip was displayed. The polyfill's box doesn't exist until the tooltip
+   shows, so its images are fetched then.
+8. **Maximum width.** The default is `30em`, and `max-inline-size` on `::tooltip` replaces it, up to the window's width
+   less a margin, which is this polyfill's maximum. In the spec the default is the user agent's maximum.
 
 ## Notes for browser engines
 
