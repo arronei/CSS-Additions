@@ -142,7 +142,7 @@
     const m = /^\s*(--[\w-]+)\s+(?:url\(\s*(?:"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'|([^\s"')]+))(.*?)\)|"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)')\s*(block|swap|fallback|optional)?\s*$/is
       .exec(prelude);
     if (!m) return { invalid: true };
-    const [, name, d, s, bare, modifiers = '', d2, s2, display = 'block'] = m;
+    const [, name, d, s, bare, modifiers = '', d2, s2, display = 'swap'] = m;
     if (bare !== undefined && modifiers.trim()) return { invalid: true }; // Modifiers need url("…").
     const source = { name, url: new URL(decodeEscapes(d ?? s ?? bare ?? d2 ?? s2), base).href,
       display: display.toLowerCase(), timeout: 0, credentials: 'same-origin', referrerPolicy: '', integrity: '' };

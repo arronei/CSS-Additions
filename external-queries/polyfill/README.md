@@ -81,7 +81,9 @@ load from `file:` URLs.
    rendering, so layout and script still run during the block period.
 3. **Rendering opportunities.** Change events and refreshes wait for an animation frame, with a 100 ms timer instead
    when the page is hidden and frames don't run.
-4. **CSSOM.** The spec's rule interfaces for `@api`, `@script`, `@param`, and `@param-error` aren't provided: the CSSOM shows
+4. **Asking an API again.** The spec asks an `@api` question again when its response's `max-age` runs out. The polyfill
+   asks each question once per page load.
+5. **CSSOM.** The spec's rule interfaces for `@api`, `@script`, `@param`, and `@param-error` aren't provided: the CSSOM shows
    the rewritten `@media` rules.
 
 ## Notes for browser engines

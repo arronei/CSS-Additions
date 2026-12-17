@@ -70,6 +70,16 @@ spec: csp3; urlPrefix: https://w3c.github.io/webappsec-csp/
         "title": "CSS Values and Units Module Level 5",
         "href": "https://drafts.csswg.org/css-values-5/",
         "publisher": "W3C"
+    },
+    "CSS-CONDITIONAL-5": {
+        "title": "CSS Conditional Rules Module Level 5",
+        "href": "https://drafts.csswg.org/css-conditional-5/",
+        "publisher": "W3C"
+    },
+    "ASTRONOMY-HOLIDAY-MQ": {
+        "title": "Moon Phase, Season, and Holiday Media Queries",
+        "href": "https://arronei.github.io/CSS-Additions/astronomy-holiday-media-queries/spec/",
+        "publisher": "CSS-Additions"
     }
 }
 </pre>
@@ -410,7 +420,15 @@ Each test has two lengths of time, both starting when it is first [=test/needed=
     which an answer that arrives is still used.
 
 The <<query-display>> keyword of the test's [=source declaration=] sets them, following the values of
-'@font-face/font-display' [[CSS-FONTS-4]]. A declaration without the keyword behaves as ''<query-display>/block''.
+'@font-face/font-display' [[CSS-FONTS-4]]. A declaration without the keyword behaves as ''<query-display>/swap'':
+rendering doesn't wait for a network or a script unless the author asks it to.
+
+<div class=note>
+    ''@font-face'' defaults to a behavior like ''<query-display>/block'', because text with no font can't be shown
+    at all. A question is different. The page has styles for when the answer isn't known, and holding the first
+    paint for up to three seconds on a third-party API is a cost an author should choose, not inherit. Earlier
+    drafts made ''<query-display>/block'' the default.
+</div>
 
 <table class=data>
     <thead>
@@ -460,12 +478,12 @@ always apply, because the page has already rendered.
 
 <div class=example id=example-display>
     <pre highlight=css>
-    /* The hero image: worth holding the first paint for (block is the default) */
-    @api --moon-phase url("https://moon.example/phase");
+    /* The hero image: worth holding the first paint for, so it says block */
+    @api --moon-phase url("https://moon.example/phase") block;
     @param(--moon-phase, "full") { .hero { background-image: url(full-moon.jpg); } }
 
-    /* A small badge: never hold the page for it, show it when the answer comes */
-    @api --store-open url("/api/store/open") swap;
+    /* A small badge: never hold the page for it, show it when the answer comes (swap is the default) */
+    @api --store-open url("/api/store/open");
     @param(--store-open) { .badge { display: inline-block; } }
 
     /* A sale banner that pushes content down: show it only if it's fast,
@@ -605,6 +623,44 @@ Members other than <code>result</code> are ignored, so that later versions can a
     The answer has a media type of its own so that only endpoints built to answer style sheets do. A
     style sheet can't read a page's other APIs, even on its own origin. [[#security-api]] explains the attack this
     prevents.
+</div>
+
+
+<h3 id=api-refresh>Asking again</h3>
+
+An answer can go out of date while the document is open: a store closes, a sale ends. A query module says when
+to ask again with <var>refresh</var> ([[#script-refresh]]). A web API says it the way HTTP already does, with
+the freshness lifetime of its response [[RFC9111]].
+
+When an '@api' test gets an answer whose response has an explicit freshness lifetime, from
+<code>Cache-Control: max-age</code> or <code>Expires</code>, the user agent asks the test again once the response
+is no longer fresh, if all of these are true then:
+
+* the test is still [=test/needed=];
+* the document is [=Document/fully active=] and its visibility state is "visible"; and
+* at least the <dfn export>minimum refresh interval</dfn> has passed since the test was last asked. The minimum
+    refresh interval is user-agent-defined and must be at least one minute.
+
+If a condition isn't true when the response stops being fresh, the user agent asks when all of them become true.
+The request is made as [[#api-request]] says, and the cache can answer it with a revalidation. The new answer
+applies when it arrives, as [[#display]] says for a test asked again. While it is pending the test keeps its
+previous answer, and if the new request fails, the test keeps its previous answer too and is asked again after
+another [=minimum refresh interval=]: a store doesn't appear to close because of one dropped request.
+
+A response without an explicit freshness lifetime, and one with <code>no-store</code>, is never asked again. So
+the cost of refreshing is opt-in for the server, and a server chooses the rate.
+
+<div class=example id=example-api-refresh>
+    <pre>
+    HTTP/1.1 200 OK
+    Content-Type: application/external-query+json
+    Cache-Control: max-age=300
+
+    {"result": true}
+    </pre>
+
+    The "Open now" badge is checked again five minutes later, and every five minutes after that, while the page
+    is visible and the badge's rule is still in a style sheet.
 </div>
 
 
@@ -850,7 +906,7 @@ The <dfn attribute for=CSSAPIRule>name</dfn> and <dfn attribute for=CSSScriptRul
 the rule's [=source name=]. The <dfn attribute for=CSSAPIRule>href</dfn> and
 <dfn attribute for=CSSScriptRule>href</dfn> attributes return its URL as written. The
 <dfn attribute for=CSSAPIRule>display</dfn> and <dfn attribute for=CSSScriptRule>display</dfn> attributes
-return its <<query-display>> keyword, or <code>"block"</code> if it has none. The
+return its <<query-display>> keyword, or <code>"swap"</code> if it has none. The
 <code>conditionText</code> of a {{CSSParamRule}} is its <<param-condition>>, serialized, and that of a
 {{CSSParamErrorRule}} is its parenthesized prelude, serialized.
 
@@ -1142,12 +1198,45 @@ That would save requests when a page asks one source many questions. It wasn't c
 * Every endpoint would have to accept a second request and response format, and a question's answer would
     depend on which other questions happened to be asked with it, which also makes answers harder to cache.
 
+The cost is real, and it is the author's to see: a style sheet that asks one source about twenty values makes
+twenty requests, and with [[#api-refresh]] makes them again. [[#security-dos]] lets a user agent limit the
+number of tests, and <a href="#issue-batching">an open issue</a> asks whether that is enough.
+
 <h3 id=alt-media>Media features</h3>
 
 The questions could be media features, as in <code>@media (--moon-phase: "full")</code>, which would also work
 in <code>matchMedia()</code> and HTML <code>media</code> attributes. Media queries are answered at once, from
 the state of the device, everywhere they appear; an answer that arrives seconds later from a network or a script
 doesn't fit them.
+
+<h3 id=alt-when>Only functions for ''@when'' and ''if()''</h3>
+
+This specification adds two conditional rules, '@param' and '@param-error', and the ''param()'' test for ''if()''.
+CSS Conditional 5 [[CSS-CONDITIONAL-5]] is adding ''@when'', a rule that takes tests of several kinds through
+functions: <code>@when media(width >= 600px) and supports(display: grid)</code>. The same shape here would be two
+functions and no new rules:
+
+<pre highlight=css>
+@when param(--store-open) and media(width >= 600px) { … }
+@when param-error(--store-open, unavailable) { … }
+@else { … }
+</pre>
+
+That is the better home once ''@when'' exists. It combines an answer with a media or support test in one
+condition, it gives ''@else'' for the case the answer isn't true, and it is one concept for authors, the same
+''param()'' they write in ''if()''. A user agent that implements this specification and ''@when'' must accept
+''param()'' and <code>param-error()</code> in ''@when'' with these meanings, and <code>@param …</code> is then
+exactly <code>@when param(…)</code>. The '@param' and '@param-error' rules are kept because ''@when'' isn't
+implemented anywhere yet, and a feature that depends on it couldn't be tried.
+
+<h3 id=alt-builtin>Building the common answers into the browser</h3>
+
+The examples in this specification ask about the phase of the Moon. Moon Phase, Season, and Holiday Media
+Queries [[ASTRONOMY-HOLIDAY-MQ]] proposes that as a media feature the browser computes, with no request and no
+script, and Date and Time Media Queries does the same for dates. Where a question has one right answer that a
+browser can compute, a built-in feature is better: it is instant, it works offline and without script, and it
+reveals nothing. External queries are for what a browser can't know, such as whether this store is open. The
+Moon is used in the examples because everyone can check the answer.
 
 <h3 id=alt-worklet>Query modules in a worklet</h3>
 
@@ -1157,6 +1246,13 @@ reading the page's state is what most query modules are for.
 
 
 <h2 id=open-issues>Open issues</h2>
+
+<div class=issue id=issue-batching>
+    One request for each value of each source ([[#alt-batching]]) is simple and cacheable, and it is a lot of
+    requests for a page that asks one source many questions, in every frame of the page that has the style
+    sheet. Should a user agent be required to limit the number of tests a document can have pending, and should
+    there be a batched form after all, for sources that opt in to it?
+</div>
 
 <div class=issue id=issue-stop-loops>
     How should a test whose answer keeps flipping be handled, and does it need a way to stop? This needs more

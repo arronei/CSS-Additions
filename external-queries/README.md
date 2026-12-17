@@ -33,7 +33,8 @@ one-line `@script` rule names a JavaScript module, and `@param` asks a named sou
 
 - **`@api --name url(…);`** declares a web API. Each question is one `GET` request, with its values
   comma-separated in one `?param=` (`?param=between,10,20`), answered with `{"result": true}` served as
-  `application/external-query+json`. Each question is asked once per page load. Cross-origin APIs must allow it
+  `application/external-query+json`. Each question is asked once, and again when the response's `max-age` runs
+  out, if it has one, so a server chooses whether and how often an answer refreshes. Cross-origin APIs must allow it
   with CORS.
 - **`@script --name url(…);`** declares a JavaScript module. Each question calls its default export with the
   values; the function returns `true`, `false`, or a promise of one. An optional `watch(refresh, signal)` export
@@ -65,8 +66,8 @@ Answers load the way web fonts do, and a keyword after `url()` chooses how, with
 
 | Keyword | Rendering waits | A later answer |
 | --- | --- | --- |
-| `block` (default) | up to about 3s | applies whenever it arrives |
-| `swap` | about 100ms at most | applies whenever it arrives |
+| `block` | up to about 3s | applies whenever it arrives |
+| `swap` (default) | about 100ms at most | applies whenever it arrives |
 | `fallback` | about 100ms at most | applies if it arrives within about 3s, otherwise ignored |
 | `optional` | about 100ms at most | ignored for this page view; cached for the next |
 
