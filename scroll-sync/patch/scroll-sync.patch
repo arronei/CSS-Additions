@@ -1,0 +1,1587 @@
+From c3eb3a73fb3d8e1fda351d1e93539e0a435bfa44 Mon Sep 17 00:00:00 2001
+From: Arron Eicholz <arronei@me.com>
+Date: Thu, 17 Dec 2026 09:45:53 -0800
+Subject: [PATCH] [Project Incubator] CSS Scroll Synchronization (scroll-sync)
+
+Adds scroll-sync-name, scroll-sync-axis, scroll-sync-mode, scroll-sync-scope
+and the scroll-sync shorthand. Scrolling a scroll container (or the viewport,
+from the root element) synchronously scrolls the containers that share a group
+name on that logical axis, by offset or proportion, within the same tree scope
+and sync scope. Gated on the ScrollSync runtime feature (implied by
+CSSAdditions). Tests are in wpt_internal/scroll-sync.
+
+Not upstreamed: an experiment published by Project Incubator.
+---
+ chrome/browser/about_flags.cc                 |   3 +
+ chrome/browser/flag-metadata.json             |   7 +
+ chrome/browser/flag_descriptions.h            |   6 +
+ .../use_counter/metrics/css_property_id.mojom |   6 +
+ .../core/style/make_computed_style_base.py    |   1 +
+ .../renderer/core/css/css_properties.json5    |  66 ++++
+ .../core/css/css_property_equality.cc         |   9 +
+ .../core/css/css_value_keywords.json5         |   5 +
+ .../core/css/cssom/style_property_map.cc      |   2 +
+ .../properties/longhands/longhands_custom.cc  | 103 ++++++
+ .../shorthands/shorthands_custom.cc           |  88 +++++
+ .../css/resolver/style_builder_converter.cc   |  14 +
+ .../css/resolver/style_builder_converter.h    |   4 +
+ .../core/css/style_property_serializer.cc     |  61 ++++
+ .../core/paint/paint_layer_scrollable_area.cc |  10 +
+ .../blink/renderer/core/scroll/build.gni      |   2 +
+ .../renderer/core/scroll/css_scroll_sync.cc   | 321 ++++++++++++++++++
+ .../renderer/core/scroll/css_scroll_sync.h    |  33 ++
+ .../platform/runtime_enabled_features.json5   |  14 +
+ .../wpt_internal/scroll-sync/README.md        |  17 +
+ .../wpt_internal/scroll-sync/edge-cases.html  | 125 +++++++
+ .../scroll-sync/scroll-sync-computed.html     |  39 +++
+ .../scroll-sync/scroll-sync-groups.html       | 163 +++++++++
+ .../scroll-sync/scroll-sync-parsing.html      |  56 +++
+ .../scroll-sync/scroll-sync-viewport.html     |  28 ++
+ .../scroll-sync/support/fixture.js            |  23 ++
+ tools/metrics/histograms/enums.xml            |   2 +
+ .../histograms/metadata/blink/enums.xml       |   5 +
+ 28 files changed, 1213 insertions(+)
+ create mode 100644 third_party/blink/renderer/core/scroll/css_scroll_sync.cc
+ create mode 100644 third_party/blink/renderer/core/scroll/css_scroll_sync.h
+ create mode 100644 third_party/blink/web_tests/wpt_internal/scroll-sync/README.md
+ create mode 100644 third_party/blink/web_tests/wpt_internal/scroll-sync/edge-cases.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/scroll-sync/scroll-sync-computed.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/scroll-sync/scroll-sync-groups.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/scroll-sync/scroll-sync-parsing.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/scroll-sync/scroll-sync-viewport.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/scroll-sync/support/fixture.js
+
+diff --git a/chrome/browser/about_flags.cc b/chrome/browser/about_flags.cc
+index bc5abb7d696d5..97d7314d23e52 100644
+--- a/chrome/browser/about_flags.cc
++++ b/chrome/browser/about_flags.cc
+@@ -5352,6 +5352,9 @@ const FeatureEntry kFeatureEntries[] = {
+      flag_descriptions::kVariableSystemFontSupportOnWindowsDescription, kOsWin,
+      FEATURE_VALUE_TYPE(blink::features::kVariableSystemFontSupportOnWindows)},
+ #endif  // BUILDFLAG(IS_WIN)
++    {"enable-css-additions", flag_descriptions::kCSSAdditionsName,
++     flag_descriptions::kCSSAdditionsDescription, kOsAll,
++     FEATURE_VALUE_TYPE(blink::features::kCSSAdditions)},
+     {"enable-experimental-web-platform-features",
+      flag_descriptions::kExperimentalWebPlatformFeaturesName,
+      flag_descriptions::kExperimentalWebPlatformFeaturesDescription, kOsAll,
+diff --git a/chrome/browser/flag-metadata.json b/chrome/browser/flag-metadata.json
+index 2e968a27a727d..e390cb0b540ba 100644
+--- a/chrome/browser/flag-metadata.json
++++ b/chrome/browser/flag-metadata.json
+@@ -3885,6 +3885,13 @@
+     "owners": [ "bwwilliams@google.com", "hiramahmood@google.com", "jhimawan@google.com", "scottyoder@google.com", "treib@google.com" ],
+     "expiry_milestone": 180
+   },
++  {
++    "name": "enable-css-additions",
++    "owners": [ "//third_party/blink/renderer/OWNERS" ],
++    // Project Incubator: turns on the CSS Additions proposals patched into
++    // this build. Never upstreamed, so it doesn't expire.
++    "expiry_milestone": -1
++  },
+   {
+     "name": "enable-d3d12-video-encoder",
+     "owners": [ "eugene@chromium.org", "media-dev@chromium.org" ],
+diff --git a/chrome/browser/flag_descriptions.h b/chrome/browser/flag_descriptions.h
+index 9d7bff4c1477c..e159b0d28eb04 100644
+--- a/chrome/browser/flag_descriptions.h
++++ b/chrome/browser/flag_descriptions.h
+@@ -2644,6 +2644,12 @@ inline constexpr char kEnableWasmTieringDescription[] =
+     "Enables tiered compilation of WebAssembly (will tier up to TurboFan if "
+     "#enable-webassembly-baseline is enabled).";
+ 
++inline constexpr char kCSSAdditionsName[] = "Enable CSS Additions";
++inline constexpr char kCSSAdditionsDescription[] =
++    "Turns on the CSS Additions proposals patched into this build: new CSS "
++    "properties, values, selectors and at-rules being explored by Project "
++    "Incubator. See https://arronei.github.io/CSS-Additions/";
++
+ inline constexpr char kExperimentalWebPlatformFeaturesName[] =
+     "Experimental Web Platform features";
+ inline constexpr char kExperimentalWebPlatformFeaturesDescription[] =
+diff --git a/third_party/blink/public/mojom/use_counter/metrics/css_property_id.mojom b/third_party/blink/public/mojom/use_counter/metrics/css_property_id.mojom
+index ef5a037548fa4..27eb28fb3f60a 100644
+--- a/third_party/blink/public/mojom/use_counter/metrics/css_property_id.mojom
++++ b/third_party/blink/public/mojom/use_counter/metrics/css_property_id.mojom
+@@ -1049,6 +1049,12 @@ enum CSSSampleId {
+     kBorderRightRadius = 973,
+     kBorderTopRadius = 974,
+     kAnimationNavigationBehavior = 975,
++    // Project Incubator: https://arronei.github.io/CSS-Additions/scroll-sync/
++    kScrollSync = 996,
++    kScrollSyncAxis = 1010,
++    kScrollSyncMode = 1011,
++    kScrollSyncName = 1012,
++    kScrollSyncScope = 1013,
+     // 1. Add new features above this line (don't change the assigned numbers of
+     //    the existing items).
+     // 2. Run the src/tools/metrics/histograms/update_use_counter_css.py script
+diff --git a/third_party/blink/renderer/build/scripts/core/style/make_computed_style_base.py b/third_party/blink/renderer/build/scripts/core/style/make_computed_style_base.py
+index 03a0ed3e26c50..1ad38b95a5653 100755
+--- a/third_party/blink/renderer/build/scripts/core/style/make_computed_style_base.py
++++ b/third_party/blink/renderer/build/scripts/core/style/make_computed_style_base.py
+@@ -41,6 +41,7 @@ ALIGNMENT_ORDER = [
+     'TextOverflowData',
+     'TransformOperations',
+     'Vector<AtomicString>',
++    'Vector<CSSValueID>',
+     'Vector<String>',
+     'Vector<TimelineAxis>',
+     'Vector<TimelineInset>',
+diff --git a/third_party/blink/renderer/core/css/css_properties.json5 b/third_party/blink/renderer/core/css/css_properties.json5
+index 42f47399a9a99..ee17da71858fe 100644
+--- a/third_party/blink/renderer/core/css/css_properties.json5
++++ b/third_party/blink/renderer/core/css/css_properties.json5
+@@ -6035,6 +6035,64 @@
+       is_animation_affecting: true,
+       keywords: ["none"],
+     },
++    // Project Incubator: CSS Scroll Synchronization.
++    // https://arronei.github.io/CSS-Additions/scroll-sync/spec/
++    {
++      name: "scroll-sync-axis",
++      property_methods: ["ParseSingleValue", "CSSValueFromComputedStyleInternal", "InitialValue"],
++      runtime_flag: "ScrollSync",
++      include_paths: ["third_party/blink/renderer/core/css_value_keywords.h"],
++      field_group: "*",
++      field_template: "external",
++      default_value: "Vector<CSSValueID>()",
++      type_name: "Vector<CSSValueID>",
++      converter: "ConvertScrollSyncKeywordList",
++      separator: ",",
++      keywords: ["block", "inline", "x", "y", "both"],
++      typedom_types: ["Keyword"],
++    },
++    {
++      name: "scroll-sync-mode",
++      property_methods: ["ParseSingleValue", "CSSValueFromComputedStyleInternal", "InitialValue"],
++      runtime_flag: "ScrollSync",
++      include_paths: ["third_party/blink/renderer/core/css_value_keywords.h"],
++      field_group: "*",
++      field_template: "external",
++      default_value: "Vector<CSSValueID>()",
++      type_name: "Vector<CSSValueID>",
++      converter: "ConvertScrollSyncKeywordList",
++      separator: ",",
++      keywords: ["offset", "proportional"],
++      typedom_types: ["Keyword"],
++    },
++    {
++      name: "scroll-sync-name",
++      property_methods: ["ParseSingleValue", "CSSValueFromComputedStyleInternal"],
++      runtime_flag: "ScrollSync",
++      include_paths: ["third_party/blink/renderer/core/style/scoped_css_name.h"],
++      type_name: "ScopedCSSNameList",
++      wrapper_pointer_name: "Member",
++      default_value: "nullptr",
++      field_group: "*",
++      field_template: "external",
++      converter: "ConvertAnchorName",
++      keywords: ["none"],
++      typedom_types: ["Keyword"],
++    },
++    {
++      name: "scroll-sync-scope",
++      property_methods: ["CSSValueFromComputedStyleInternal"],
++      parse_helper: "ConsumeNameScope",
++      runtime_flag: "ScrollSync",
++      include_paths: ["third_party/blink/renderer/core/style/style_anchor_scope.h"],
++      type_name: "StyleAnchorScope",
++      default_value: "StyleAnchorScope()",
++      field_group: "*",
++      field_template: "external",
++      converter: "ConvertAnchorScope",
++      keywords: ["none", "all"],
++      typedom_types: ["Keyword"],
++    },
+     {
+       name: "shape-image-threshold",
+       property_methods: ["CSSValueFromComputedStyleInternal"],
+@@ -10336,6 +10394,14 @@
+       longhands: ["scroll-padding-inline-start", "scroll-padding-inline-end"],
+       property_methods: ["ParseShorthand", "CSSValueFromComputedStyleInternal"],
+     },
++    // Project Incubator: CSS Scroll Synchronization.
++    // https://arronei.github.io/CSS-Additions/scroll-sync/spec/
++    {
++      name: "scroll-sync",
++      longhands: ["scroll-sync-name", "scroll-sync-axis", "scroll-sync-mode"],
++      property_methods: ["ParseShorthand", "CSSValueFromComputedStyleInternal"],
++      runtime_flag: "ScrollSync",
++    },
+     {
+       name: "scroll-timeline",
+       longhands: ["scroll-timeline-name", "scroll-timeline-axis"],
+diff --git a/third_party/blink/renderer/core/css/css_property_equality.cc b/third_party/blink/renderer/core/css/css_property_equality.cc
+index 1bcbb14bda6f1..d65222eacbac9 100644
+--- a/third_party/blink/renderer/core/css/css_property_equality.cc
++++ b/third_party/blink/renderer/core/css/css_property_equality.cc
+@@ -837,6 +837,14 @@ bool CSSPropertyEquality::PropertiesEqual(const PropertyHandle& property,
+       return ValueEquals(a.ScrollSnapStop(), b.ScrollSnapStop());
+     case CSSPropertyID::kScrollSnapType:
+       return ValueEquals(a.GetScrollSnapType(), b.GetScrollSnapType());
++    case CSSPropertyID::kScrollSyncAxis:
++      return a.ScrollSyncAxis() == b.ScrollSyncAxis();
++    case CSSPropertyID::kScrollSyncMode:
++      return a.ScrollSyncMode() == b.ScrollSyncMode();
++    case CSSPropertyID::kScrollSyncName:
++      return base::ValuesEquivalent(a.ScrollSyncName(), b.ScrollSyncName());
++    case CSSPropertyID::kScrollSyncScope:
++      return a.ScrollSyncScope() == b.ScrollSyncScope();
+     case CSSPropertyID::kShapeImageThreshold:
+       return ValueEquals(a.ShapeImageThreshold(), b.ShapeImageThreshold());
+     case CSSPropertyID::kShapeMargin:
+@@ -1571,6 +1579,7 @@ bool CSSPropertyEquality::PropertiesEqual(const PropertyHandle& property,
+     case CSSPropertyID::kRuleStyle:
+     case CSSPropertyID::kScrollMargin:
+     case CSSPropertyID::kScrollPadding:
++    case CSSPropertyID::kScrollSync:
+     case CSSPropertyID::kScrollTimeline:
+     case CSSPropertyID::kTextBox:
+     case CSSPropertyID::kTextDecoration:
+diff --git a/third_party/blink/renderer/core/css/css_value_keywords.json5 b/third_party/blink/renderer/core/css/css_value_keywords.json5
+index 48c5f467d22d4..b5ed4021c94ce 100644
+--- a/third_party/blink/renderer/core/css/css_value_keywords.json5
++++ b/third_party/blink/renderer/core/css/css_value_keywords.json5
+@@ -2171,5 +2171,10 @@
+     // animation-navigation-behavior
+     // "continuous" already exists above
+     "abrupt",
++
++    // Project Incubator: scroll-sync-mode.
++    // https://arronei.github.io/CSS-Additions/scroll-sync/spec/
++    "offset",
++    "proportional",
+   ],
+ }
+diff --git a/third_party/blink/renderer/core/css/cssom/style_property_map.cc b/third_party/blink/renderer/core/css/cssom/style_property_map.cc
+index d11d206324810..b45359a961c8d 100644
+--- a/third_party/blink/renderer/core/css/cssom/style_property_map.cc
++++ b/third_party/blink/renderer/core/css/cssom/style_property_map.cc
+@@ -111,6 +111,8 @@ const CSSValue* StyleValueToCSSValue(
+   // CSSProperty when there are more of these cases.
+   switch (property_id) {
+     case CSSPropertyID::kAnchorScope:
++    // Project Incubator: CSS Scroll Synchronization.
++    case CSSPropertyID::kScrollSyncScope:
+     case CSSPropertyID::kTriggerScope: {
+       // The 'all' keyword is tree-scoped.
+       if (const auto* ident =
+diff --git a/third_party/blink/renderer/core/css/properties/longhands/longhands_custom.cc b/third_party/blink/renderer/core/css/properties/longhands/longhands_custom.cc
+index d9e80a994ea67..5bf7e95d9f8f3 100644
+--- a/third_party/blink/renderer/core/css/properties/longhands/longhands_custom.cc
++++ b/third_party/blink/renderer/core/css/properties/longhands/longhands_custom.cc
+@@ -9409,6 +9409,109 @@ const CSSValue* ScrollInitialTarget::CSSValueFromComputedStyleInternal(
+   return CSSIdentifierValue::Create(style.ScrollInitialTarget());
+ }
+ 
++// Project Incubator: CSS Scroll Synchronization.
++// https://arronei.github.io/CSS-Additions/scroll-sync/spec/
++namespace {
++
++const CSSValue* ScrollSyncKeywordListValue(const Vector<CSSValueID>& keywords,
++                                           CSSValueID initial) {
++  CSSValueList* list = CSSValueList::CreateCommaSeparated();
++  if (keywords.empty()) {
++    list->Append(*CSSIdentifierValue::Create(initial));
++    return list;
++  }
++  for (CSSValueID keyword : keywords) {
++    list->Append(*CSSIdentifierValue::Create(keyword));
++  }
++  return list;
++}
++
++}  // namespace
++
++const CSSValue* ScrollSyncAxis::ParseSingleValue(
++    CSSParserTokenStream& stream,
++    const CSSParserContext& context,
++    CSSParserLocalContext& local_context) const {
++  return css_parsing_utils::ConsumeCommaSeparatedList<CSSIdentifierValue*(
++      CSSParserTokenStream&)>(
++      css_parsing_utils::ConsumeIdent<CSSValueID::kBlock, CSSValueID::kInline,
++                                      CSSValueID::kX, CSSValueID::kY,
++                                      CSSValueID::kBoth>,
++      stream);
++}
++
++const CSSValue* ScrollSyncAxis::CSSValueFromComputedStyleInternal(
++    const ComputedStyle& style,
++    const LayoutObject*,
++    bool allow_visited_style,
++    CSSValuePhase value_phase) const {
++  return ScrollSyncKeywordListValue(style.ScrollSyncAxis(), CSSValueID::kBoth);
++}
++
++const CSSValue* ScrollSyncAxis::InitialValue() const {
++  return ScrollSyncKeywordListValue(Vector<CSSValueID>(), CSSValueID::kBoth);
++}
++
++const CSSValue* ScrollSyncMode::ParseSingleValue(
++    CSSParserTokenStream& stream,
++    const CSSParserContext& context,
++    CSSParserLocalContext& local_context) const {
++  return css_parsing_utils::ConsumeCommaSeparatedList<CSSIdentifierValue*(
++      CSSParserTokenStream&)>(
++      css_parsing_utils::ConsumeIdent<CSSValueID::kOffset,
++                                      CSSValueID::kProportional>,
++      stream);
++}
++
++const CSSValue* ScrollSyncMode::CSSValueFromComputedStyleInternal(
++    const ComputedStyle& style,
++    const LayoutObject*,
++    bool allow_visited_style,
++    CSSValuePhase value_phase) const {
++  return ScrollSyncKeywordListValue(style.ScrollSyncMode(),
++                                    CSSValueID::kOffset);
++}
++
++const CSSValue* ScrollSyncMode::InitialValue() const {
++  return ScrollSyncKeywordListValue(Vector<CSSValueID>(), CSSValueID::kOffset);
++}
++
++const CSSValue* ScrollSyncName::ParseSingleValue(
++    CSSParserTokenStream& stream,
++    const CSSParserContext& context,
++    CSSParserLocalContext& local_context) const {
++  if (CSSValue* value =
++          css_parsing_utils::ConsumeIdent<CSSValueID::kNone>(stream)) {
++    return value;
++  }
++  return css_parsing_utils::ConsumeCommaSeparatedList(
++      css_parsing_utils::ConsumeDashedIdent, stream, context, local_context);
++}
++
++const CSSValue* ScrollSyncName::CSSValueFromComputedStyleInternal(
++    const ComputedStyle& style,
++    const LayoutObject*,
++    bool allow_visited_style,
++    CSSValuePhase value_phase) const {
++  if (!style.ScrollSyncName()) {
++    return CSSIdentifierValue::Create(CSSValueID::kNone);
++  }
++  CSSValueList* list = CSSValueList::CreateCommaSeparated();
++  for (const Member<const ScopedCSSName>& name :
++       style.ScrollSyncName()->GetNames()) {
++    list->Append(*MakeGarbageCollected<CSSCustomIdentValue>(*name));
++  }
++  return list;
++}
++
++const CSSValue* ScrollSyncScope::CSSValueFromComputedStyleInternal(
++    const ComputedStyle& style,
++    const LayoutObject*,
++    bool allow_visited_style,
++    CSSValuePhase value_phase) const {
++  return ComputedStyleUtils::ValueForNameScope(style.ScrollSyncScope());
++}
++
+ const CSSValue* ScrollTimelineAxis::ParseSingleValue(
+     CSSParserTokenStream& stream,
+     const CSSParserContext& context,
+diff --git a/third_party/blink/renderer/core/css/properties/shorthands/shorthands_custom.cc b/third_party/blink/renderer/core/css/properties/shorthands/shorthands_custom.cc
+index dadfa2843072d..aef2e4236ba88 100644
+--- a/third_party/blink/renderer/core/css/properties/shorthands/shorthands_custom.cc
++++ b/third_party/blink/renderer/core/css/properties/shorthands/shorthands_custom.cc
+@@ -9,6 +9,7 @@
+ #include "third_party/blink/renderer/core/animation/timeline_offset.h"
+ #include "third_party/blink/renderer/core/css/css_color.h"
+ #include "third_party/blink/renderer/core/css/css_content_distribution_value.h"
++#include "third_party/blink/renderer/core/css/css_custom_ident_value.h"
+ #include "third_party/blink/renderer/core/css/css_gap_decoration_property_utils.h"
+ #include "third_party/blink/renderer/core/css/css_identifier_value.h"
+ #include "third_party/blink/renderer/core/css/css_identifier_value_mappings.h"
+@@ -5338,6 +5339,93 @@ static CSSValue* CSSValueForTimelineShorthand(
+ 
+ }  // namespace
+ 
++// Project Incubator: CSS Scroll Synchronization.
++// https://arronei.github.io/CSS-Additions/scroll-sync/spec/
++bool ScrollSync::ParseShorthand(
++    bool important,
++    CSSParserTokenStream& stream,
++    const CSSParserContext& context,
++    CSSParserLocalContext& local_context,
++    HeapVector<CSSPropertyValue, 64>& properties) const {
++  using css_parsing_utils::AddProperty;
++  using css_parsing_utils::ConsumeCommaIncludingWhitespace;
++  using css_parsing_utils::ConsumeDashedIdent;
++  using css_parsing_utils::ConsumeIdent;
++  using css_parsing_utils::IsImplicitProperty;
++
++  const CSSValue* name_value = nullptr;
++  CSSValueList* axis_list = CSSValueList::CreateCommaSeparated();
++  CSSValueList* mode_list = CSSValueList::CreateCommaSeparated();
++  if (CSSIdentifierValue* none = ConsumeIdent<CSSValueID::kNone>(stream)) {
++    name_value = none;
++    axis_list->Append(*CSSIdentifierValue::Create(CSSValueID::kBoth));
++    mode_list->Append(*CSSIdentifierValue::Create(CSSValueID::kOffset));
++  } else {
++    CSSValueList* name_list = CSSValueList::CreateCommaSeparated();
++    do {
++      CSSCustomIdentValue* name =
++          ConsumeDashedIdent(stream, context, local_context);
++      if (!name) {
++        return false;
++      }
++      CSSIdentifierValue* axis =
++          ConsumeIdent<CSSValueID::kBlock, CSSValueID::kInline, CSSValueID::kX,
++                       CSSValueID::kY, CSSValueID::kBoth>(stream);
++      CSSIdentifierValue* mode =
++          ConsumeIdent<CSSValueID::kOffset, CSSValueID::kProportional>(stream);
++      name_list->Append(*name);
++      axis_list->Append(
++          axis ? *axis : *CSSIdentifierValue::Create(CSSValueID::kBoth));
++      mode_list->Append(
++          mode ? *mode : *CSSIdentifierValue::Create(CSSValueID::kOffset));
++    } while (ConsumeCommaIncludingWhitespace(stream));
++    name_value = name_list;
++  }
++
++  AddProperty(CSSPropertyID::kScrollSyncName, CSSPropertyID::kScrollSync,
++              *name_value, important, IsImplicitProperty::kNotImplicit,
++              properties);
++  AddProperty(CSSPropertyID::kScrollSyncAxis, CSSPropertyID::kScrollSync,
++              *axis_list, important, IsImplicitProperty::kNotImplicit,
++              properties);
++  AddProperty(CSSPropertyID::kScrollSyncMode, CSSPropertyID::kScrollSync,
++              *mode_list, important, IsImplicitProperty::kNotImplicit,
++              properties);
++  return true;
++}
++
++const CSSValue* ScrollSync::CSSValueFromComputedStyleInternal(
++    const ComputedStyle& style,
++    const LayoutObject* layout_object,
++    bool allow_visited_style,
++    CSSValuePhase value_phase) const {
++  const ScopedCSSNameList* name_list = style.ScrollSyncName();
++  if (!name_list || name_list->GetNames().empty()) {
++    return CSSIdentifierValue::Create(CSSValueID::kNone);
++  }
++  const Vector<CSSValueID>& axes = style.ScrollSyncAxis();
++  const Vector<CSSValueID>& modes = style.ScrollSyncMode();
++  CSSValueList* list = CSSValueList::CreateCommaSeparated();
++  wtf_size_t index = 0;
++  for (const Member<const ScopedCSSName>& name : name_list->GetNames()) {
++    CSSValueList* item = CSSValueList::CreateSpaceSeparated();
++    item->Append(*MakeGarbageCollected<CSSCustomIdentValue>(*name));
++    CSSValueID axis =
++        axes.empty() ? CSSValueID::kBoth : axes[index % axes.size()];
++    if (axis != CSSValueID::kBoth) {
++      item->Append(*CSSIdentifierValue::Create(axis));
++    }
++    CSSValueID mode =
++        modes.empty() ? CSSValueID::kOffset : modes[index % modes.size()];
++    if (mode != CSSValueID::kOffset) {
++      item->Append(*CSSIdentifierValue::Create(mode));
++    }
++    list->Append(*item);
++    ++index;
++  }
++  return list;
++}
++
+ bool ScrollTimeline::ParseShorthand(
+     bool important,
+     CSSParserTokenStream& stream,
+diff --git a/third_party/blink/renderer/core/css/resolver/style_builder_converter.cc b/third_party/blink/renderer/core/css/resolver/style_builder_converter.cc
+index 9e84e58881694..14bc57707f5fc 100644
+--- a/third_party/blink/renderer/core/css/resolver/style_builder_converter.cc
++++ b/third_party/blink/renderer/core/css/resolver/style_builder_converter.cc
+@@ -3973,6 +3973,20 @@ StyleBuilderConverter::ConvertOverflowClipMargin(StyleResolverState& state,
+   return StyleOverflowClipMargin(reference_box, margin);
+ }
+ 
++// Project Incubator: scroll-sync-axis and scroll-sync-mode.
++// https://arronei.github.io/CSS-Additions/scroll-sync/spec/
++Vector<CSSValueID> StyleBuilderConverter::ConvertScrollSyncKeywordList(
++    StyleResolverState& state,
++    const CSSValue& value) {
++  Vector<CSSValueID> keywords;
++  if (const auto* list = DynamicTo<CSSValueList>(value)) {
++    for (const Member<const CSSValue>& item : *list) {
++      keywords.push_back(To<CSSIdentifierValue>(*item).GetValueID());
++    }
++  }
++  return keywords;
++}
++
+ Vector<TimelineAxis> StyleBuilderConverter::ConvertViewTimelineAxis(
+     StyleResolverState& state,
+     const CSSValue& value) {
+diff --git a/third_party/blink/renderer/core/css/resolver/style_builder_converter.h b/third_party/blink/renderer/core/css/resolver/style_builder_converter.h
+index c495371197c62..147f1dd84ff88 100644
+--- a/third_party/blink/renderer/core/css/resolver/style_builder_converter.h
++++ b/third_party/blink/renderer/core/css/resolver/style_builder_converter.h
+@@ -449,6 +449,10 @@ class StyleBuilderConverter {
+       StyleResolverState&,
+       const CSSValue&);
+ 
++  // Project Incubator: scroll-sync-axis and scroll-sync-mode.
++  // https://arronei.github.io/CSS-Additions/scroll-sync/spec/
++  static Vector<CSSValueID> ConvertScrollSyncKeywordList(StyleResolverState&,
++                                                         const CSSValue&);
+   static Vector<TimelineAxis> ConvertViewTimelineAxis(StyleResolverState&,
+                                                       const CSSValue&);
+   static Vector<TimelineInset> ConvertViewTimelineInset(StyleResolverState&,
+diff --git a/third_party/blink/renderer/core/css/style_property_serializer.cc b/third_party/blink/renderer/core/css/style_property_serializer.cc
+index 7d691820597f3..2e0d9146534e0 100644
+--- a/third_party/blink/renderer/core/css/style_property_serializer.cc
++++ b/third_party/blink/renderer/core/css/style_property_serializer.cc
+@@ -583,6 +583,58 @@ String StylePropertySerializer::CommonShorthandChecks(
+   return String();
+ }
+ 
++namespace {
++
++// Project Incubator: CSS Scroll Synchronization.
++// https://arronei.github.io/CSS-Additions/scroll-sync/spec/
++bool IsScrollSyncKeyword(const CSSValue& value, CSSValueID id) {
++  const auto* ident = DynamicTo<CSSIdentifierValue>(value);
++  return ident && ident->GetValueID() == id;
++}
++
++// Serializes the scroll-sync shorthand from its longhands' specified values,
++// leaving out an item's axis when it is both and its mode when it is offset.
++String ScrollSyncShorthandValue(const CSSValue* name,
++                                const CSSValue* axis,
++                                const CSSValue* mode) {
++  const auto* axis_list = DynamicTo<CSSValueList>(axis);
++  const auto* mode_list = DynamicTo<CSSValueList>(mode);
++  if (!name || !axis_list || !mode_list) {
++    return g_empty_string;
++  }
++  if (IsScrollSyncKeyword(*name, CSSValueID::kNone)) {
++    if (axis_list->length() == 1u && mode_list->length() == 1u &&
++        IsScrollSyncKeyword(axis_list->Item(0), CSSValueID::kBoth) &&
++        IsScrollSyncKeyword(mode_list->Item(0), CSSValueID::kOffset)) {
++      return "none";
++    }
++    return g_empty_string;
++  }
++  const auto* name_list = DynamicTo<CSSValueList>(name);
++  if (!name_list || name_list->length() != axis_list->length() ||
++      name_list->length() != mode_list->length()) {
++    return g_empty_string;
++  }
++  StringBuilder result;
++  for (wtf_size_t i = 0; i < name_list->length(); ++i) {
++    if (i) {
++      result.Append(", ");
++    }
++    result.Append(name_list->Item(i).CssText());
++    if (!IsScrollSyncKeyword(axis_list->Item(i), CSSValueID::kBoth)) {
++      result.Append(' ');
++      result.Append(axis_list->Item(i).CssText());
++    }
++    if (!IsScrollSyncKeyword(mode_list->Item(i), CSSValueID::kOffset)) {
++      result.Append(' ');
++      result.Append(mode_list->Item(i).CssText());
++    }
++  }
++  return result.ReleaseString();
++}
++
++}  // namespace
++
+ String StylePropertySerializer::SerializeShorthand(
+     CSSPropertyID property_id) const {
+   const StylePropertyShorthand& shorthand = shorthandForProperty(property_id);
+@@ -928,6 +980,15 @@ String StylePropertySerializer::SerializeShorthand(
+       return Get2Values(scrollMarginInlineShorthand());
+     case CSSPropertyID::kScrollTimeline:
+       return ScrollTimelineValue();
++    case CSSPropertyID::kScrollSync: {
++      // Project Incubator: CSS Scroll Synchronization.
++      // https://arronei.github.io/CSS-Additions/scroll-sync/spec/
++      const StylePropertyShorthand& scroll_sync = scrollSyncShorthand();
++      return ScrollSyncShorthandValue(
++          property_set_.GetPropertyCSSValue(*scroll_sync.properties()[0]),
++          property_set_.GetPropertyCSSValue(*scroll_sync.properties()[1]),
++          property_set_.GetPropertyCSSValue(*scroll_sync.properties()[2]));
++    }
+     case CSSPropertyID::kPageBreakAfter:
+       return PageBreakPropertyValue(pageBreakAfterShorthand());
+     case CSSPropertyID::kPageBreakBefore:
+diff --git a/third_party/blink/renderer/core/paint/paint_layer_scrollable_area.cc b/third_party/blink/renderer/core/paint/paint_layer_scrollable_area.cc
+index c4b8172dce8b9..d4510b67feaad 100644
+--- a/third_party/blink/renderer/core/paint/paint_layer_scrollable_area.cc
++++ b/third_party/blink/renderer/core/paint/paint_layer_scrollable_area.cc
+@@ -120,6 +120,7 @@
+ #include "third_party/blink/renderer/core/paint/paint_invalidator.h"
+ #include "third_party/blink/renderer/core/paint/paint_layer.h"
+ #include "third_party/blink/renderer/core/paint/paint_layer_fragment.h"
++#include "third_party/blink/renderer/core/scroll/css_scroll_sync.h"
+ #include "third_party/blink/renderer/core/scroll/programmatic_scroll_animator.h"
+ #include "third_party/blink/renderer/core/scroll/scroll_alignment.h"
+ #include "third_party/blink/renderer/core/scroll/scroll_animator_base.h"
+@@ -461,6 +462,7 @@ void PaintLayerScrollableArea::UpdateScrollOffset(
+   frame_view->SetIntersectionObservationState(
+       LocalFrameView::kScrollAndVisibilityOnly);
+ 
++  const ScrollOffset scroll_sync_old_offset = scroll_offset_;
+   scroll_offset_ = new_offset;
+ 
+   LocalFrame* frame = GetLayoutBox()->GetFrame();
+@@ -557,6 +559,14 @@ void PaintLayerScrollableArea::UpdateScrollOffset(
+   if (AXObjectCache* cache =
+           GetLayoutBox()->GetDocument().ExistingAXObjectCache())
+     cache->HandleScrollPositionChanged(GetLayoutBox());
++
++  // Project Incubator: CSS Scroll Synchronization.
++  // https://arronei.github.io/CSS-Additions/scroll-sync/spec/
++  // TODO: arronei: scrolls that clamp during layout don't move the group.
++  if (RuntimeEnabledFeatures::ScrollSyncEnabled() && !HasBeenDisposed() &&
++      !frame_view->IsInPerformLayout()) {
++    CSSScrollSync::DidScroll(*this, scroll_sync_old_offset);
++  }
+ }
+ 
+ void PaintLayerScrollableArea::UpdateLastScrolled(
+diff --git a/third_party/blink/renderer/core/scroll/build.gni b/third_party/blink/renderer/core/scroll/build.gni
+index f2779ad1902d3..23ec7a5ae2e92 100644
+--- a/third_party/blink/renderer/core/scroll/build.gni
++++ b/third_party/blink/renderer/core/scroll/build.gni
+@@ -5,6 +5,8 @@
+ import("//third_party/blink/renderer/core/core.gni")
+ 
+ blink_core_sources_scroll = [
++  "css_scroll_sync.cc",
++  "css_scroll_sync.h",
+   "programmatic_scroll_animator.cc",
+   "programmatic_scroll_animator.h",
+   "scroll_alignment.cc",
+diff --git a/third_party/blink/renderer/core/scroll/css_scroll_sync.cc b/third_party/blink/renderer/core/scroll/css_scroll_sync.cc
+new file mode 100644
+index 0000000000000..fa2ab49c35fc2
+--- /dev/null
++++ b/third_party/blink/renderer/core/scroll/css_scroll_sync.cc
+@@ -0,0 +1,321 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#include "third_party/blink/renderer/core/scroll/css_scroll_sync.h"
++
++#include <algorithm>
++
++#include "base/auto_reset.h"
++#include "cc/trees/scroll_source_type.h"
++#include "third_party/blink/public/mojom/scroll/scroll_enums.mojom-blink.h"
++#include "third_party/blink/renderer/core/css_value_keywords.h"
++#include "third_party/blink/renderer/core/dom/document.h"
++#include "third_party/blink/renderer/core/dom/element.h"
++#include "third_party/blink/renderer/core/frame/local_frame_view.h"
++#include "third_party/blink/renderer/core/layout/layout_box.h"
++#include "third_party/blink/renderer/core/layout/naming_scope.h"
++#include "third_party/blink/renderer/core/paint/paint_layer_scrollable_area.h"
++#include "third_party/blink/renderer/core/style/computed_style.h"
++#include "third_party/blink/renderer/core/style/scoped_css_name.h"
++#include "third_party/blink/renderer/core/style/style_name_scope.h"
++#include "third_party/blink/renderer/platform/heap/collection_support/heap_vector.h"
++#include "third_party/blink/renderer/platform/text/writing_direction_mode.h"
++
++namespace blink {
++
++namespace {
++
++// The "synchronizing scroll" flag of the spec. Every document's scrolls run on
++// the main thread, and a group never spans documents, so one flag is enough.
++bool g_css_scroll_sync_in_progress = false;
++
++// The sync entry that gives an element its group name on one logical axis.
++struct CSSScrollSyncAxisEntry {
++  STACK_ALLOCATED();
++
++ public:
++  const ScopedCSSName* name = nullptr;
++  bool proportional = false;
++};
++
++struct CSSScrollSyncEntries {
++  STACK_ALLOCATED();
++
++ public:
++  CSSScrollSyncAxisEntry block;
++  CSSScrollSyncAxisEntry inline_axis;
++};
++
++// Resolves the element's sync entries to a group name (and mode) per logical
++// axis. The axis and mode lists repeat to match the name list; a later entry
++// wins an axis that an earlier one also covers.
++CSSScrollSyncEntries ResolveEntries(const ComputedStyle& style,
++                                    bool horizontal_writing_mode) {
++  CSSScrollSyncEntries result;
++  const ScopedCSSNameList* names = style.ScrollSyncName();
++  if (!names) {
++    return result;
++  }
++  const Vector<CSSValueID>& axes = style.ScrollSyncAxis();
++  const Vector<CSSValueID>& modes = style.ScrollSyncMode();
++  wtf_size_t index = 0;
++  for (const Member<const ScopedCSSName>& name : names->GetNames()) {
++    CSSValueID axis =
++        axes.empty() ? CSSValueID::kBoth : axes[index % axes.size()];
++    CSSValueID mode =
++        modes.empty() ? CSSValueID::kOffset : modes[index % modes.size()];
++    ++index;
++    // x and y resolve to whichever logical axis is horizontal or vertical.
++    bool covers_block = axis == CSSValueID::kBoth ||
++                        axis == CSSValueID::kBlock ||
++                        (axis == CSSValueID::kX && !horizontal_writing_mode) ||
++                        (axis == CSSValueID::kY && horizontal_writing_mode);
++    bool covers_inline = axis == CSSValueID::kBoth ||
++                         axis == CSSValueID::kInline ||
++                         (axis == CSSValueID::kX && horizontal_writing_mode) ||
++                         (axis == CSSValueID::kY && !horizontal_writing_mode);
++    CSSScrollSyncAxisEntry entry;
++    entry.name = name.Get();
++    entry.proportional = mode == CSSValueID::kProportional;
++    if (covers_block) {
++      result.block = entry;
++    }
++    if (covers_inline) {
++      result.inline_axis = entry;
++    }
++  }
++  return result;
++}
++
++// The element's sync scope for `name`: the nearest flat-tree inclusive
++// ancestor whose scroll-sync-scope scopes it, or null for the document.
++const Element* SyncScope(const ScopedCSSName& name, const Element& element) {
++  return NamingScope::FindScopeElement(
++      name, element,
++      [](const ComputedStyle& style) { return style.ScrollSyncScope(); });
++}
++
++// Whether `source` and `target` are synced on an axis, given the entries that
++// give each its group name on that axis.
++bool AreSyncedOn(const Element& source,
++                 const CSSScrollSyncAxisEntry& source_entry,
++                 const Element& target,
++                 const CSSScrollSyncAxisEntry& target_entry) {
++  if (!source_entry.name || !target_entry.name ||
++      !(*source_entry.name == *target_entry.name)) {
++    return false;
++  }
++  return SyncScope(*source_entry.name, source) ==
++         SyncScope(*target_entry.name, target);
++}
++
++// The element's synced box: the viewport for the document element, or its
++// principal box if that is a scroll container.
++PaintLayerScrollableArea* SyncedBox(const Element& element) {
++  const Document& document = element.GetDocument();
++  if (&element == document.documentElement()) {
++    LocalFrameView* view = document.View();
++    return view ? view->LayoutViewport() : nullptr;
++  }
++  LayoutBox* box = element.GetLayoutBox();
++  if (!box || !box->IsScrollContainer()) {
++    return nullptr;
++  }
++  return box->GetScrollableArea();
++}
++
++// The element whose synced box `scrollable_area` is, or null.
++Element* SyncedElement(const PaintLayerScrollableArea& scrollable_area) {
++  LayoutBox* box = scrollable_area.GetLayoutBox();
++  if (!box) {
++    return nullptr;
++  }
++  Element* element = box->IsLayoutView()
++                         ? box->GetDocument().documentElement()
++                         : DynamicTo<Element>(box->GetNode());
++  if (!element || SyncedBox(*element) != &scrollable_area) {
++    return nullptr;
++  }
++  return element;
++}
++
++bool IsHorizontalWritingMode(const PaintLayerScrollableArea& box) {
++  return box.GetLayoutBox()->Style().GetWritingDirection().IsHorizontal();
++}
++
++// One logical axis of a synced box, in CSS pixels: its scroll offset from the
++// start edge, and its maximum scroll offset.
++struct CSSScrollSyncAxisState {
++  float offset = 0;
++  float max = 0;
++};
++
++// Whether the given logical axis of `box` is its physical x axis.
++bool IsPhysicalX(const PaintLayerScrollableArea& box, bool block) {
++  bool horizontal = IsHorizontalWritingMode(box);
++  return block ? !horizontal : horizontal;
++}
++
++CSSScrollSyncAxisState GetAxisState(const PaintLayerScrollableArea& box,
++                                    const ScrollOffset& physical_offset,
++                                    bool block) {
++  const ComputedStyle& style = box.GetLayoutBox()->Style();
++  bool x = IsPhysicalX(box, block);
++  WritingDirectionMode direction = style.GetWritingDirection();
++  bool flipped = x ? direction.IsFlippedX() : direction.IsFlippedY();
++  ScrollOffset min_offset = box.MinimumScrollOffset();
++  ScrollOffset max_offset = box.MaximumScrollOffset();
++  float current = x ? physical_offset.x() : physical_offset.y();
++  float low = x ? min_offset.x() : min_offset.y();
++  float high = x ? max_offset.x() : max_offset.y();
++  float zoom = style.EffectiveZoom();
++  if (zoom <= 0) {
++    zoom = 1;
++  }
++  float from_start = flipped ? high - current : current - low;
++  CSSScrollSyncAxisState state;
++  state.offset = std::max(0.f, from_start) / zoom;
++  state.max = std::max(0.f, high - low) / zoom;
++  return state;
++}
++
++// Sets `offsets` on the given logical axis of `box` to `value`, a distance in
++// CSS pixels from the start edge.
++void SetAxisOffset(const PaintLayerScrollableArea& box,
++                   bool block,
++                   float value,
++                   ScrollOffset& offsets) {
++  const ComputedStyle& style = box.GetLayoutBox()->Style();
++  bool x = IsPhysicalX(box, block);
++  WritingDirectionMode direction = style.GetWritingDirection();
++  bool flipped = x ? direction.IsFlippedX() : direction.IsFlippedY();
++  ScrollOffset min_offset = box.MinimumScrollOffset();
++  ScrollOffset max_offset = box.MaximumScrollOffset();
++  float low = x ? min_offset.x() : min_offset.y();
++  float high = x ? max_offset.x() : max_offset.y();
++  float zoom = style.EffectiveZoom();
++  if (zoom <= 0) {
++    zoom = 1;
++  }
++  float physical = flipped ? high - value * zoom : low + value * zoom;
++  physical = std::clamp(physical, std::min(low, high), std::max(low, high));
++  if (x) {
++    offsets.set_x(physical);
++  } else {
++    offsets.set_y(physical);
++  }
++}
++
++float FollowAxis(const CSSScrollSyncAxisState& source,
++                 const CSSScrollSyncAxisState& target,
++                 bool proportional) {
++  if (proportional) {
++    float proportion = source.max > 0 ? source.offset / source.max : 0;
++    return proportion * target.max;
++  }
++  return std::min(source.offset, target.max);
++}
++
++}  // namespace
++
++// static
++void CSSScrollSync::DidScroll(PaintLayerScrollableArea& scrollable_area,
++                              const ScrollOffset& old_offset) {
++  if (g_css_scroll_sync_in_progress || !scrollable_area.GetLayoutBox()) {
++    return;
++  }
++  Element* source = SyncedElement(scrollable_area);
++  if (!source) {
++    return;
++  }
++  const ComputedStyle* source_style = source->GetComputedStyle();
++  if (!source_style || !source_style->ScrollSyncName()) {
++    return;
++  }
++  LocalFrameView* view = source->GetDocument().View();
++  if (!view) {
++    return;
++  }
++
++  // The axes of the source's synced box on which its scroll offset changed,
++  // limited to those that have a group name.
++  bool source_horizontal = IsHorizontalWritingMode(scrollable_area);
++  CSSScrollSyncEntries source_entries =
++      ResolveEntries(*source_style, source_horizontal);
++  ScrollOffset new_offset = scrollable_area.GetScrollOffset();
++  bool x_moved = old_offset.x() != new_offset.x();
++  bool y_moved = old_offset.y() != new_offset.y();
++  bool block_moved = source_entries.block.name &&
++                     (source_horizontal ? y_moved : x_moved);
++  bool inline_moved = source_entries.inline_axis.name &&
++                      (source_horizontal ? x_moved : y_moved);
++  if (!block_moved && !inline_moved) {
++    return;
++  }
++
++  CSSScrollSyncAxisState source_block =
++      GetAxisState(scrollable_area, new_offset, /*block=*/true);
++  CSSScrollSyncAxisState source_inline =
++      GetAxisState(scrollable_area, new_offset, /*block=*/false);
++
++  // Every scroll container in the document is a candidate. Collected first,
++  // so that scrolling can't change the set being walked.
++  HeapVector<Member<PaintLayerScrollableArea>> candidates;
++  for (const auto& area : view->ScrollableAreas().Values()) {
++    if (area && area.Get() != &scrollable_area) {
++      candidates.push_back(area);
++    }
++  }
++  if (candidates.empty()) {
++    return;
++  }
++
++  base::AutoReset<bool> synchronizing(&g_css_scroll_sync_in_progress, true);
++  for (PaintLayerScrollableArea* box : candidates) {
++    if (!box || !box->GetLayoutBox()) {
++      continue;
++    }
++    Element* target = SyncedElement(*box);
++    if (!target || target == source) {
++      continue;
++    }
++    const ComputedStyle* target_style = target->GetComputedStyle();
++    if (!target_style || !target_style->ScrollSyncName()) {
++      continue;
++    }
++    CSSScrollSyncEntries target_entries =
++        ResolveEntries(*target_style, IsHorizontalWritingMode(*box));
++    ScrollOffset current = box->GetScrollOffset();
++    ScrollOffset offsets = current;
++    if (block_moved && AreSyncedOn(*source, source_entries.block, *target,
++                                   target_entries.block)) {
++      bool proportional = source_entries.block.proportional &&
++                          target_entries.block.proportional;
++      SetAxisOffset(
++          *box, /*block=*/true,
++          FollowAxis(source_block, GetAxisState(*box, current, /*block=*/true),
++                     proportional),
++          offsets);
++    }
++    if (inline_moved && AreSyncedOn(*source, source_entries.inline_axis,
++                                    *target, target_entries.inline_axis)) {
++      bool proportional = source_entries.inline_axis.proportional &&
++                          target_entries.inline_axis.proportional;
++      SetAxisOffset(*box, /*block=*/false,
++                    FollowAxis(source_inline,
++                               GetAxisState(*box, current, /*block=*/false),
++                               proportional),
++                    offsets);
++    }
++    if (offsets != current) {
++      // An instant scroll that isn't snapped, whatever the target's
++      // scroll-behavior.
++      box->SetScrollOffset(offsets, mojom::blink::ScrollType::kProgrammatic,
++                           cc::ScrollSourceType::kAbsoluteScroll,
++                           mojom::blink::ScrollBehavior::kInstant);
++    }
++  }
++}
++
++}  // namespace blink
+diff --git a/third_party/blink/renderer/core/scroll/css_scroll_sync.h b/third_party/blink/renderer/core/scroll/css_scroll_sync.h
+new file mode 100644
+index 0000000000000..a96ebef83913b
+--- /dev/null
++++ b/third_party/blink/renderer/core/scroll/css_scroll_sync.h
+@@ -0,0 +1,33 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef THIRD_PARTY_BLINK_RENDERER_CORE_SCROLL_CSS_SCROLL_SYNC_H_
++#define THIRD_PARTY_BLINK_RENDERER_CORE_SCROLL_CSS_SCROLL_SYNC_H_
++
++#include "third_party/blink/renderer/core/scroll/scroll_types.h"
++#include "third_party/blink/renderer/platform/wtf/allocator/allocator.h"
++
++namespace blink {
++
++class PaintLayerScrollableArea;
++
++// Project Incubator: CSS Scroll Synchronization (the scroll-sync properties).
++// https://arronei.github.io/CSS-Additions/scroll-sync/spec/
++//
++// Keeps the scroll containers that share a scroll-sync-name (per axis, within
++// the same tree scope and sync scope) in step.
++class CSSScrollSync {
++  STATIC_ONLY(CSSScrollSync);
++
++ public:
++  // Called after `scrollable_area` scrolled from `old_offset` to its current
++  // offset. Synchronizes the scroll sync groups of the element whose synced
++  // box it is, if that element has sync entries.
++  static void DidScroll(PaintLayerScrollableArea& scrollable_area,
++                        const ScrollOffset& old_offset);
++};
++
++}  // namespace blink
++
++#endif  // THIRD_PARTY_BLINK_RENDERER_CORE_SCROLL_CSS_SCROLL_SYNC_H_
+diff --git a/third_party/blink/renderer/platform/runtime_enabled_features.json5 b/third_party/blink/renderer/platform/runtime_enabled_features.json5
+index 89014c92ad338..c99d2c85d9e7c 100644
+--- a/third_party/blink/renderer/platform/runtime_enabled_features.json5
++++ b/third_party/blink/renderer/platform/runtime_enabled_features.json5
+@@ -1778,6 +1778,13 @@
+       name: "CSSActiveCaptionMapsToCanvas",
+       status: "stable",
+     },
++    // Project Incubator: the Enable CSS Additions switch in chrome://flags.
++    // Turns on every CSS Additions proposal patched into this build.
++    // https://arronei.github.io/CSS-Additions/
++    {
++      name: "CSSAdditions",
++      status: "experimental",
++    },
+     {
+       // Ship in M152, should be removed in M154.
+       // https://drafts.csswg.org/css-color-5/#relative-alpha
+@@ -6594,6 +6601,13 @@
+       name: "ScrollPerformanceTiming",
+       status: "test",
+     },
++    // Project Incubator: The scroll-sync, scroll-sync-name, scroll-sync-axis, scroll-sync-mode and scroll-sync-scope properties, which make scroll containers scroll together.
++    // https://arronei.github.io/CSS-Additions/scroll-sync/
++    {
++      name: "ScrollSync",
++      status: "experimental",
++      implied_by: ["CSSAdditions"],
++    },
+     {
+       // Separate flag for crbug.com/1426506 (getCurrentTime API change) which
+       // is expected to land after the initial launch of ScrollTimeline.
+diff --git a/third_party/blink/web_tests/wpt_internal/scroll-sync/README.md b/third_party/blink/web_tests/wpt_internal/scroll-sync/README.md
+new file mode 100644
+index 0000000000000..de650f0712b48
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/scroll-sync/README.md
+@@ -0,0 +1,17 @@
++# Scroll synchronization: tests
++
++Conformance tests for the [Scroll synchronization spec](../spec/), for browsers that implement it. They test the spec,
++not the polyfill, and load no polyfill. The polyfill has its own self-checking tests: see [the polyfill](../#polyfill).
++
++## Automated tests
++
++These use [testharness.js](https://web-platform-tests.org/writing-tests/testharness.html), so they run from a
++web-platform-tests server, not from this site. [Running the tests](../../#tests) says how. None of them needs trusted
++input. `support/fixture.js` has helpers that the group tests share.
++
++| Test | What it checks |
++| --- | --- |
++| [scroll-sync-parsing.html](https://github.com/arronei/CSS-Additions/blob/main/scroll-sync/tests/scroll-sync-parsing.html) | scroll-sync-name, scroll-sync-axis, scroll-sync-mode, scroll-sync-scope, and the scroll-sync shorthand accept their grammars and nothing else: dashed names only, no none in a list, and the shorthand's name, axis, mode order. |
++| [scroll-sync-computed.html](https://github.com/arronei/CSS-Additions/blob/main/scroll-sync/tests/scroll-sync-computed.html) | The computed values are as specified, with lists neither trimmed nor repeated. None of the properties is inherited. The shorthand sets the three longhands, filling in both and offset. |
++| [scroll-sync-groups.html](https://github.com/arronei/CSS-Additions/blob/main/scroll-sync/tests/scroll-sync-groups.html) | Members with the same name scroll together, before the scroll returns, on the axes their entries cover: one group per axis, the later entry winning, and x and y. scroll-sync-scope keeps a name in its subtree, proportional needs both members, only the axes that moved are copied, targets stop at their ends, aren't snapped, and don't scroll the source back. A media query can turn syncing off. Names are tree-scoped, and ::part() can join a pane in a shadow tree to a page group. |
++| [scroll-sync-viewport.html](https://github.com/arronei/CSS-Additions/blob/main/scroll-sync/tests/scroll-sync-viewport.html) | The properties on the root element apply to the viewport. |
+diff --git a/third_party/blink/web_tests/wpt_internal/scroll-sync/edge-cases.html b/third_party/blink/web_tests/wpt_internal/scroll-sync/edge-cases.html
+new file mode 100644
+index 0000000000000..9b169c9f54893
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/scroll-sync/edge-cases.html
+@@ -0,0 +1,125 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>CSS Scroll Synchronization: edge cases</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/scroll-sync/spec/">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="/css/support/parsing-testcommon.js"></script>
++<script src="/css/support/computed-testcommon.js"></script>
++<script src="support/fixture.js"></script>
++<body>
++<div id="target"></div>
++<script>
++  'use strict';
++
++  // Parsing that the proposal's tests don't cover.
++  test_invalid_value('scroll-sync-name', '--a,');
++  test_invalid_value('scroll-sync-name', ', --a');
++  test_invalid_value('scroll-sync-axis', 'block,');
++  test_invalid_value('scroll-sync-axis', '--a');
++  test_invalid_value('scroll-sync-mode', 'none');
++  test_invalid_value('scroll-sync-mode', 'offset,');
++  test_invalid_value('scroll-sync-scope', '--a all');
++  test_invalid_value('scroll-sync', '');
++  test_invalid_value('scroll-sync', '--a,');
++  test_invalid_value('scroll-sync', '--a block block');
++  test_invalid_value('scroll-sync', '--a offset offset');
++  test_valid_value('scroll-sync', '--a x, --b y proportional');
++  test_valid_value('scroll-sync', '--A', '--A');
++  test_computed_value('scroll-sync', 'none');
++  test_computed_value('scroll-sync', '--a inline proportional, --b');
++
++  test(() => {
++    target.style.scrollSyncAxis = 'block';
++    target.style.scrollSyncMode = 'proportional';
++    target.style.scrollSyncName = '--a, --b';
++    assert_equals(target.style.scrollSync, '', 'lists of different lengths');
++    target.style.scrollSyncName = 'none';
++    assert_equals(target.style.scrollSync, '', 'none with a non-initial axis');
++    target.style.scrollSync = 'none';
++    assert_equals(target.style.scrollSync, 'none');
++    target.style.cssText = '';
++  }, 'scroll-sync serializes only what the shorthand can represent');
++
++  test(() => {
++    target.style.cssText = 'scroll-sync-name: --a, --b, --c; scroll-sync-axis: inline, block';
++    assert_equals(getComputedStyle(target).scrollSyncAxis, 'inline, block', 'computed lists are not repeated');
++    target.style.cssText = '';
++  }, 'the computed axis list is as specified');
++
++  promise_test(async (t) => {
++    // Fewer axes than names: the list repeats, so --c gets inline too, and wins it as the later entry.
++    const $ = await fixture(t, pane('a', 'scroll-sync-name: --b, --c; scroll-sync-axis: inline') +
++      pane('b', 'scroll-sync: --b inline') + pane('c', 'scroll-sync: --c'));
++    $('a').scrollLeft = 30;
++    $('a').scrollTop = 40;
++    assert_array_equals(offsets($('b'), $('c')).flat(), [0, 0, 0, 30]);
++  }, 'a shorter scroll-sync-axis list repeats');
++
++  promise_test(async (t) => {
++    const $ = await fixture(t, pane('a', 'scroll-sync: --g') + pane('b', 'scroll-sync: --g') + pane('c', 'scroll-sync: --h'));
++    $('a').scrollTop = 50;
++    assert_array_equals([$('b').scrollTop, $('c').scrollTop], [50, 0], 'before');
++    $('b').style.scrollSync = '--h';
++    $('a').scrollTop = 70;
++    assert_array_equals([$('b').scrollTop, $('c').scrollTop], [50, 0], 'b left the group');
++    $('b').scrollTop = 90;
++    assert_equals($('c').scrollTop, 90, 'b is in its new group');
++    $('b').style.scrollSync = 'none';
++    $('b').scrollTop = 10;
++    assert_array_equals([$('a').scrollTop, $('c').scrollTop], [70, 90], 'none');
++  }, 'changing the properties moves a member between groups at the next scroll');
++
++  promise_test(async (t) => {
++    const $ = await fixture(t, pane('a', 'scroll-sync: --g') + pane('b', 'scroll-sync: --g') + pane('c', 'scroll-sync: --g'));
++    $('b').remove();
++    $('a').scrollTop = 60;
++    assert_equals($('c').scrollTop, 60);
++  }, 'a removed member leaves the group');
++
++  promise_test(async (t) => {
++    const $ = await fixture(t, pane('a', 'scroll-sync: --g') + pane('b', 'scroll-sync: --g'));
++    $('b').style.overflow = 'visible';
++    $('a').scrollTop = 60;
++    assert_equals($('b').scrollTop, 0, 'no synced box');
++    $('b').style.overflow = '';
++    $('a').scrollTop = 90;
++    assert_equals($('b').scrollTop, 90, 'a scroll container again');
++  }, 'a member takes part only while it has a synced box');
++
++  promise_test(async (t) => {
++    const $ = await fixture(t,
++      `<div id="outer" class="pane" style="scroll-sync: --g"><div style="width: 500px; height: 500px">${pane('inner', 'scroll-sync: --g')}</div></div>`);
++    $('outer').scrollTop = 30;
++    assert_equals($('inner').scrollTop, 30, 'from the outer pane');
++    $('inner').scrollTop = 70;
++    assert_equals($('outer').scrollTop, 70, 'from the inner pane');
++  }, 'nested members follow each other');
++
++  promise_test(async (t) => {
++    const $ = await fixture(t, pane('a', 'scroll-sync: --g') + pane('b', 'scroll-sync: --g; direction: rtl') +
++      pane('c', 'scroll-sync: --g; writing-mode: vertical-rl'));
++    $('a').scrollLeft = 100;
++    assert_equals($('b').scrollLeft, -100, 'rtl inline axis');
++    $('a').scrollTop = 40;
++    assert_equals($('c').scrollLeft, -40, 'vertical-rl block axis');
++  }, 'offsets are measured from the start edge and axes are matched by name');
++
++  promise_test(async (t) => {
++    const $ = await fixture(t,
++      `<div style="scroll-sync-scope: --g">${pane('a', 'scroll-sync: --g')}` +
++      `<div style="scroll-sync-scope: --h">${pane('b', 'scroll-sync: --g')}</div></div>` + pane('c', 'scroll-sync: --g'));
++    $('a').scrollTop = 25;
++    assert_array_equals([$('b').scrollTop, $('c').scrollTop], [25, 0]);
++  }, 'a scope that lists other names doesn\'t scope this one');
++
++  promise_test(async (t) => {
++    const $ = await fixture(t, pane('a', 'scroll-sync: --g') + pane('b', 'scroll-sync: --g'));
++    $('a').scrollTop = 1000;
++    assert_equals($('b').scrollTop, 400, 'clamped');
++    $('a').scrollBy(0, -350);
++    assert_equals($('b').scrollTop, 50, 'scrollBy');
++    $('a').scrollTo({ top: 0 });
++    assert_equals($('b').scrollTop, 0, 'scrollTo');
++  }, 'every kind of script scroll moves the group, after clamping');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/scroll-sync/scroll-sync-computed.html b/third_party/blink/web_tests/wpt_internal/scroll-sync/scroll-sync-computed.html
+new file mode 100644
+index 0000000000000..2e1721a984e73
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/scroll-sync/scroll-sync-computed.html
+@@ -0,0 +1,39 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>CSS Scroll Synchronization: computed values and the shorthand</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/scroll-sync/spec/#properties">
++<meta name="assert" content="The computed values are the names and keywords as specified, the lists aren't trimmed or repeated, none of the properties is inherited, and scroll-sync sets the three longhands.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="/css/support/computed-testcommon.js"></script>
++<script src="/css/support/shorthand-testcommon.js"></script>
++<div id="parent"><div id="target"></div></div>
++<script>
++  test_computed_value('scroll-sync-name', 'none');
++  test_computed_value('scroll-sync-name', '--cols, --rows');
++  test_computed_value('scroll-sync-axis', 'both');
++  test_computed_value('scroll-sync-axis', 'x, block, y');
++  test_computed_value('scroll-sync-mode', 'offset');
++  test_computed_value('scroll-sync-mode', 'proportional, offset, proportional');
++  test_computed_value('scroll-sync-scope', 'all');
++  test_computed_value('scroll-sync-scope', '--a, --b');
++
++  for (const [property, value, initial] of [['scroll-sync-name', '--a', 'none'], ['scroll-sync-axis', 'block', 'both'],
++    ['scroll-sync-mode', 'proportional', 'offset'], ['scroll-sync-scope', 'all', 'none']]) {
++    test(() => {
++      parent.style.setProperty(property, value);
++      assert_equals(getComputedStyle(target).getPropertyValue(property), initial);
++      parent.style.removeProperty(property);
++    }, `${property} is not inherited`);
++  }
++
++  test_shorthand_value('scroll-sync', 'none', {
++    'scroll-sync-name': 'none', 'scroll-sync-axis': 'both', 'scroll-sync-mode': 'offset',
++  });
++  test_shorthand_value('scroll-sync', '--doc block proportional', {
++    'scroll-sync-name': '--doc', 'scroll-sync-axis': 'block', 'scroll-sync-mode': 'proportional',
++  });
++  test_shorthand_value('scroll-sync', '--cols inline, --rows', {
++    'scroll-sync-name': '--cols, --rows', 'scroll-sync-axis': 'inline, both', 'scroll-sync-mode': 'offset, offset',
++  });
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/scroll-sync/scroll-sync-groups.html b/third_party/blink/web_tests/wpt_internal/scroll-sync/scroll-sync-groups.html
+new file mode 100644
+index 0000000000000..6f3d8ccf7c2a2
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/scroll-sync/scroll-sync-groups.html
+@@ -0,0 +1,163 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>CSS Scroll Synchronization: groups</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/scroll-sync/spec/#groups">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/scroll-sync/spec/#synchronizing">
++<meta name="assert" content="Scroll containers with the same scroll-sync-name scroll together, on the axes their entries cover, within their sync scope and tree scope.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="support/fixture.js"></script>
++<body>
++<script>
++  'use strict';
++
++  promise_test(async (t) => {
++    const $ = await fixture(t, pane('a', 'scroll-sync: --g') + pane('b', 'scroll-sync: --g') + pane('c', 'scroll-sync-name: --g'));
++    $('a').scrollTop = 120;
++    $('a').scrollLeft = 30;
++    await frame();
++    assert_array_equals(offsets($('b'), $('c')).flat(), [120, 30, 120, 30], 'from a');
++    $('c').scrollTop = 50;
++    await frame();
++    assert_array_equals(offsets($('a'), $('b')).flat(), [50, 30, 50, 30], 'from c');
++  }, 'any member scrolls the others in its group to the same offset, on both axes');
++
++  promise_test(async (t) => {
++    const $ = await fixture(t, pane('a', 'scroll-sync: --g') + pane('b', 'scroll-sync: --g'));
++    $('a').scrollTop = 120;
++    assert_equals($('b').scrollTop, 120);
++  }, 'the group has moved by the time the scroll returns');
++
++  promise_test(async (t) => {
++    const $ = await fixture(t, pane('a', 'scroll-sync: --g') + pane('other', 'scroll-sync: --h') +
++      pane('none', 'scroll-sync: none') + pane('plain'));
++    $('a').scrollTop = 100;
++    await frame();
++    assert_array_equals([$('other'), $('none'), $('plain')].map((p) => p.scrollTop), [0, 0, 0]);
++  }, 'elements with another name, or none, don\'t follow');
++
++  promise_test(async (t) => {
++    const $ = await fixture(t, pane('head', 'scroll-sync: --cols inline') + pane('side', 'scroll-sync: --rows block') +
++      pane('cells', 'scroll-sync: --cols inline, --rows block'));
++    $('cells').scrollLeft = 80;
++    await frame();
++    $('cells').scrollTop = 60;
++    await frame();
++    assert_array_equals(offsets($('head'), $('side')).flat(), [0, 80, 60, 0], 'from the cells');
++    $('side').scrollTop = 20;
++    await frame();
++    assert_array_equals(offsets($('cells'), $('head')).flat(), [20, 80, 0, 80], 'from the side');
++  }, 'one element can be in a group for each axis');
++
++  promise_test(async (t) => {
++    const $ = await fixture(t, pane('a', 'scroll-sync: --a both, --b block') + pane('b', 'scroll-sync: --b') +
++      pane('c', 'scroll-sync: --a'));
++    $('a').scrollTop = 40;
++    $('a').scrollLeft = 70;
++    await frame();
++    assert_array_equals(offsets($('b'), $('c')).flat(), [40, 0, 0, 70]);
++  }, 'a later entry wins an axis that two entries cover');
++
++  promise_test(async (t) => {
++    const $ = await fixture(t, pane('a', 'scroll-sync: --g x') + pane('b', 'scroll-sync: --g x') +
++      pane('c', 'scroll-sync: --h y') + pane('d', 'scroll-sync: --h y'));
++    $('a').scrollTop = 50;
++    $('a').scrollLeft = 50;
++    $('c').scrollTop = 60;
++    $('c').scrollLeft = 60;
++    await frame();
++    assert_array_equals(offsets($('b'), $('d')).flat(), [0, 50, 60, 0]);
++  }, 'x and y are the horizontal and vertical axes');
++
++  promise_test(async (t) => {
++    const $ = await fixture(t,
++      `<div style="scroll-sync-scope: --g">${pane('a', 'scroll-sync: --g')}${pane('b', 'scroll-sync: --g')}</div>` +
++      `<div style="scroll-sync-scope: all">${pane('c', 'scroll-sync: --g')}</div>` + pane('d', 'scroll-sync: --g'));
++    $('a').scrollTop = 90;
++    await frame();
++    assert_array_equals([$('b'), $('c'), $('d')].map((p) => p.scrollTop), [90, 0, 0], 'from inside a scope');
++    $('d').scrollTop = 30;
++    await frame();
++    assert_array_equals([$('a'), $('c')].map((p) => p.scrollTop), [90, 0], 'from outside');
++  }, 'scroll-sync-scope keeps a name inside its subtree');
++
++  promise_test(async (t) => {
++    const long = 'width: 50px; height: 1100px';
++    const $ = await fixture(t, pane('a', 'scroll-sync: --g block proportional') +
++      pane('b', 'scroll-sync: --g block proportional', long) + pane('c', 'scroll-sync: --g block', long));
++    $('a').scrollTop = 200;
++    await frame();
++    assert_array_equals([$('b').scrollTop, $('c').scrollTop], [500, 200], 'from a');
++    $('b').scrollTop = 1000;
++    await frame();
++    assert_equals($('a').scrollTop, 400, 'from b, at its end');
++  }, 'members use the same proportion only when both are proportional');
++
++  promise_test(async (t) => {
++    const $ = await fixture(t, pane('a', 'scroll-sync: --g', 'width: 50px; height: 500px') + pane('b', 'scroll-sync: --g'));
++    $('b').scrollLeft = 200;
++    await frame();
++    $('a').scrollTop = 100;
++    await frame();
++    assert_array_equals(offsets($('b')).flat(), [100, 200]);
++  }, 'only the axes that moved are copied');
++
++  promise_test(async (t) => {
++    const $ = await fixture(t, pane('a', 'scroll-sync: --g') + pane('b', 'scroll-sync: --g', 'width: 500px; height: 200px'));
++    $('a').scrollTop = 300;
++    await frame();
++    assert_equals($('b').scrollTop, 100, 'stopped at its end');
++    $('a').scrollTop = 50;
++    await frame();
++    assert_equals($('b').scrollTop, 50, 'followed again');
++  }, 'a member with less to scroll stops at its end, and follows again within its range');
++
++  promise_test(async (t) => {
++    const $ = await fixture(t, pane('a', 'scroll-sync: --g') + pane('b', 'scroll-sync: --g'));
++    $('a').scrollTop = 100;
++    await frame();
++    $('b').scrollTop = 150;
++    for (let i = 0; i < 4; i++) await frame();
++    assert_array_equals(offsets($('a'), $('b')).flat(), [150, 0, 150, 0]);
++  }, 'members don\'t scroll each other back');
++
++  promise_test(async (t) => {
++    const snapped = '<div style="height: 100px; scroll-snap-align: start"></div>'.repeat(5);
++    const $ = await fixture(t, pane('a', 'scroll-sync: --g') +
++      `<div id="b" class="pane" style="scroll-sync: --g; scroll-snap-type: y mandatory">${snapped}</div>`);
++    $('a').scrollTop = 150;
++    await frame();
++    assert_equals($('b').scrollTop, 150);
++  }, 'a member that follows isn\'t snapped');
++
++  promise_test(async (t) => {
++    const $ = await fixture(t, '<style>#b { scroll-sync: --g; } @media (min-width: 1px) { #b { scroll-sync: none; } }</style>' +
++      pane('a', 'scroll-sync: --g') + `<div id="b" class="pane"><div style="height: 500px"></div></div>`);
++    $('a').scrollTop = 100;
++    await frame();
++    assert_equals($('b').scrollTop, 0);
++  }, 'a media query can take an element out of its group');
++
++  promise_test(async (t) => {
++    const $ = await fixture(t, pane('a', 'scroll-sync: --g') + '<div id="host"></div>');
++    const shadow = $('host').attachShadow({ mode: 'open' });
++    shadow.innerHTML = `<style>.pane { overflow: hidden; width: 100px; height: 100px; scroll-sync: --g; }</style>
++      <div class="pane" id="inner"><div style="height: 500px"></div></div>`;
++    await frame();
++    $('a').scrollTop = 100;
++    await frame();
++    assert_equals(shadow.getElementById('inner').scrollTop, 0);
++  }, 'a name from a shadow tree\'s style sheet doesn\'t match the same name in the page');
++
++  promise_test(async (t) => {
++    const $ = await fixture(t, '<style>#host::part(pane) { scroll-sync: --g; }</style>' +
++      pane('a', 'scroll-sync: --g') + '<div id="host"></div>');
++    const shadow = $('host').attachShadow({ mode: 'open' });
++    shadow.innerHTML = `<div part="pane" style="overflow: hidden; width: 100px; height: 100px">
++      <div style="height: 500px"></div></div>`;
++    await frame();
++    $('a').scrollTop = 100;
++    await frame();
++    assert_equals(shadow.querySelector('[part]').scrollTop, 100);
++  }, 'a name given through ::part() joins a pane in a shadow tree to the page\'s group');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/scroll-sync/scroll-sync-parsing.html b/third_party/blink/web_tests/wpt_internal/scroll-sync/scroll-sync-parsing.html
+new file mode 100644
+index 0000000000000..30825dea5349a
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/scroll-sync/scroll-sync-parsing.html
+@@ -0,0 +1,56 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>CSS Scroll Synchronization: parsing</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/scroll-sync/spec/#properties">
++<meta name="assert" content="scroll-sync-name, scroll-sync-axis, scroll-sync-mode, scroll-sync-scope, and the scroll-sync shorthand accept their grammars, and nothing else.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="/css/support/parsing-testcommon.js"></script>
++<script>
++  test_valid_value('scroll-sync-name', 'none');
++  test_valid_value('scroll-sync-name', '--diff');
++  test_valid_value('scroll-sync-name', '--cols, --rows');
++  test_valid_value('scroll-sync-name', 'NONE', 'none');
++  test_invalid_value('scroll-sync-name', 'diff');
++  test_invalid_value('scroll-sync-name', '--a --b');
++  test_invalid_value('scroll-sync-name', 'none, --a');
++  test_invalid_value('scroll-sync-name', '--a, none');
++  test_invalid_value('scroll-sync-name', '"diff"');
++  test_invalid_value('scroll-sync-name', '1');
++
++  for (const axis of ['block', 'inline', 'x', 'y', 'both']) test_valid_value('scroll-sync-axis', axis);
++  test_valid_value('scroll-sync-axis', 'inline, block');
++  test_valid_value('scroll-sync-axis', 'X', 'x');
++  test_invalid_value('scroll-sync-axis', 'horizontal');
++  test_invalid_value('scroll-sync-axis', 'block inline');
++  test_invalid_value('scroll-sync-axis', 'none');
++  test_invalid_value('scroll-sync-axis', 'auto');
++
++  test_valid_value('scroll-sync-mode', 'offset');
++  test_valid_value('scroll-sync-mode', 'proportional');
++  test_valid_value('scroll-sync-mode', 'offset, proportional');
++  test_valid_value('scroll-sync-mode', 'Proportional', 'proportional');
++  test_invalid_value('scroll-sync-mode', 'percent');
++  test_invalid_value('scroll-sync-mode', 'offset proportional');
++
++  test_valid_value('scroll-sync-scope', 'none');
++  test_valid_value('scroll-sync-scope', 'all');
++  test_valid_value('scroll-sync-scope', '--diff');
++  test_valid_value('scroll-sync-scope', '--a, --b');
++  test_invalid_value('scroll-sync-scope', 'all, --a');
++  test_invalid_value('scroll-sync-scope', 'none, --a');
++  test_invalid_value('scroll-sync-scope', 'diff');
++
++  test_valid_value('scroll-sync', 'none');
++  test_valid_value('scroll-sync', '--diff');
++  test_valid_value('scroll-sync', '--doc block proportional');
++  test_valid_value('scroll-sync', '--doc proportional');
++  test_valid_value('scroll-sync', '--cols inline, --rows block');
++  test_valid_value('scroll-sync', '--diff both offset', '--diff');
++  test_invalid_value('scroll-sync', 'block --doc');
++  test_invalid_value('scroll-sync', '--doc proportional block');
++  test_invalid_value('scroll-sync', '--doc block inline');
++  test_invalid_value('scroll-sync', 'none, --a');
++  test_invalid_value('scroll-sync', '--a none');
++  test_invalid_value('scroll-sync', 'diff');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/scroll-sync/scroll-sync-viewport.html b/third_party/blink/web_tests/wpt_internal/scroll-sync/scroll-sync-viewport.html
+new file mode 100644
+index 0000000000000..386f5557381f2
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/scroll-sync/scroll-sync-viewport.html
+@@ -0,0 +1,28 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>CSS Scroll Synchronization: the viewport</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/scroll-sync/spec/#groups">
++<meta name="assert" content="The scroll-sync properties on the root element apply to the viewport.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="support/fixture.js"></script>
++<style>
++  :root { scroll-sync: --page; }
++  body { margin: 0; height: 3000px; }
++  #outline { position: fixed; top: 0; right: 0; width: 100px; height: 100px; overflow: hidden; scroll-sync: --page; }
++</style>
++<div id="outline"><div style="width: 50px; height: 3000px"></div></div>
++<script>
++  'use strict';
++
++  promise_test(async () => {
++    const outline = document.getElementById('outline');
++    await frame();
++    window.scrollTo(0, 200);
++    await frame();
++    assert_equals(outline.scrollTop, 200, 'from the page');
++    outline.scrollTop = 80;
++    await frame();
++    assert_equals(window.scrollY, 80, 'from the outline');
++  }, 'the values on the root element apply to the viewport');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/scroll-sync/support/fixture.js b/third_party/blink/web_tests/wpt_internal/scroll-sync/support/fixture.js
+new file mode 100644
+index 0000000000000..732d7fd1dd7fa
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/scroll-sync/support/fixture.js
+@@ -0,0 +1,23 @@
++'use strict';
++
++// Inserts markup for one test, waits a frame, and removes it afterward. Returns a lookup by id. A browser that
++// supports scroll-sync needs no wait; a polyfill reads the new styles at the next frame.
++async function fixture(t, html) {
++  const container = document.createElement('div');
++  container.innerHTML = `<style>.pane { overflow: hidden; width: 100px; height: 100px; }</style>${html}`;
++  document.body.append(container);
++  t.add_cleanup(() => container.remove());
++  await frame();
++  return (id) => container.querySelector(`#${id}`);
++}
++
++// A 100 by 100 pane with overflow: hidden, so there are no scrollbars to change its size. Its content is 500 by 500
++// unless `size` says otherwise, so it can scroll 400px each way.
++const pane = (id, style = '', size = 'width: 500px; height: 500px') =>
++  `<div id="${id}" class="pane" style="${style}"><div style="${size}"></div></div>`;
++
++// The spec moves the group while the source is scrolled. A polyfill can only move it when the scroll event fires, at
++// the next frame, so tests check after a frame, except the one that checks the timing itself.
++const frame = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
++
++const offsets = (...panes) => panes.map((p) => [p.scrollTop, p.scrollLeft]);
+diff --git a/tools/metrics/histograms/enums.xml b/tools/metrics/histograms/enums.xml
+index 97a01b03286e6..4f63ca0da09de 100644
+--- a/tools/metrics/histograms/enums.xml
++++ b/tools/metrics/histograms/enums.xml
+@@ -9324,6 +9324,7 @@ from previous Chrome versions.
+   <int value="-1689444567"
+       label="AutofillUpdateChromeSettingsLinkToGPayWeb:disabled"/>
+   <int value="-1689416978" label="AccessibilityDeprecateTypeAnnounce:enabled"/>
++  <int value="-1689213724" label="CSSAdditions:enabled"/>
+   <int value="-1689041503" label="MigrateSyncingUserToSignedIn:enabled"/>
+   <int value="-1688631209"
+       label="AutofillEnableRankingFormulaAddressProfiles:enabled"/>
+@@ -16187,6 +16188,7 @@ from previous Chrome versions.
+   <int value="313253630" label="AutofillRefreshStyleAndroid:enabled"/>
+   <int value="313303258" label="WebPaymentsModifiers:disabled"/>
+   <int value="313332551" label="PromiseIcons:disabled"/>
++  <int value="313380278" label="CSSAdditions:disabled"/>
+   <int value="314629342" label="HiddenNetworkMigration:enabled"/>
+   <int value="314727520" label="RejectNonLeafEcdsaP256ForKnownRoots:enabled"/>
+   <int value="315602034" label="LauncherQueryHighlighting:disabled"/>
+diff --git a/tools/metrics/histograms/metadata/blink/enums.xml b/tools/metrics/histograms/metadata/blink/enums.xml
+index 1000dcabb23cc..b908459d7a4ba 100644
+--- a/tools/metrics/histograms/metadata/blink/enums.xml
++++ b/tools/metrics/histograms/metadata/blink/enums.xml
+@@ -8830,6 +8830,11 @@ Called by update_use_counter_css.py.-->
+   <int value="973" label="border-right-radius"/>
+   <int value="974" label="border-top-radius"/>
+   <int value="975" label="animation-navigation-behavior"/>
++  <int value="996" label="scroll-sync"/>
++  <int value="1010" label="scroll-sync-axis"/>
++  <int value="1011" label="scroll-sync-mode"/>
++  <int value="1012" label="scroll-sync-name"/>
++  <int value="1013" label="scroll-sync-scope"/>
+ </enum>
+ 
+ <!-- LINT.ThenChange(//third_party/blink/public/mojom/use_counter/metrics/css_property_id.mojom:CSSSampleId) -->
+-- 
+2.54.0.windows.1
+
