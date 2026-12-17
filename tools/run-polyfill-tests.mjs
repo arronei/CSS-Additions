@@ -103,7 +103,11 @@ async function launch() {
   const close = async () => {
     chrome.kill();
     await exited;
-    rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
+    // Chrome's helper processes can still be writing for a moment, so removing the profile is tried a few times,
+    // and a profile that is left behind in the temporary folder is not a failure.
+    try {
+      rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    } catch {}
   };
   return { port, close };
 }
