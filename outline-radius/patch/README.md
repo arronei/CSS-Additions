@@ -21,11 +21,11 @@ them cover yet.
 
 | Check | Result | |
 | --- | --- | --- |
-| Works: the proposal's tests and the patch's own tests pass | Pending:  | [Details](RESULTS.md#works) |
-| Memory safety: no errors under AddressSanitizer | Pending:  | [Details](RESULTS.md#memory-safety) |
-| No regressions in existing Chromium tests | Pending:  | [Details](RESULTS.md#regressions) |
-| Performance: no more than 10% slower (coarse screen) | Pending:  | [Details](RESULTS.md#performance) |
-| Security review | Pending:  | [Details](RESULTS.md#security-review) |
+| Works: the proposal's tests and the patch's own tests pass | Pending: not run yet | [Details](RESULTS.md#works) |
+| Memory safety: no errors under AddressSanitizer | Pending: not run yet | [Details](RESULTS.md#memory-safety) |
+| No regressions in existing Chromium tests | Pending: not run yet | [Details](RESULTS.md#regressions) |
+| Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
+| Security review | Pending: not run yet | [Details](RESULTS.md#security-review) |
 
 ## What the patch implements
 
@@ -85,6 +85,7 @@ The patch changes these files:
 - `chrome/browser/flag_descriptions.h`
 - `third_party/blink/public/mojom/use_counter/metrics/css_property_id.mojom`
 - `third_party/blink/renderer/core/css/css_properties.json5`
+- `third_party/blink/renderer/core/css/css_property_equality.cc`
 - `third_party/blink/renderer/core/css/properties/longhands/longhands_custom.cc`
 - `third_party/blink/renderer/core/paint/box_border_painter.cc`
 - `third_party/blink/renderer/core/paint/box_border_painter.h`

@@ -1,4 +1,4 @@
-From e9cd11053c97f71dbc68edef4a1a9d29a8edb03e Mon Sep 17 00:00:00 2001
+From ea6de3e349df94339ecb29fd99208c39d1e5ce53 Mon Sep 17 00:00:00 2001
 From: Arron Eicholz <arronei@me.com>
 Date: Wed, 16 Dec 2026 17:06:53 -0800
 Subject: [PATCH] [Project Incubator] outline-radius: an outline's own corner
@@ -16,7 +16,8 @@ Not upstreamed: an experiment published by Project Incubator.
  chrome/browser/flag-metadata.json             |   7 +
  chrome/browser/flag_descriptions.h            |   6 +
  .../use_counter/metrics/css_property_id.mojom |   2 +
- .../renderer/core/css/css_properties.json5    |  13 ++
+ .../renderer/core/css/css_properties.json5    |  15 ++
+ .../core/css/css_property_equality.cc         |   6 +
  .../properties/longhands/longhands_custom.cc  | 149 ++++++++++++++
  .../renderer/core/paint/box_border_painter.cc |  43 ++--
  .../renderer/core/paint/box_border_painter.h  |  12 ++
@@ -43,7 +44,7 @@ Not upstreamed: an experiment published by Project Incubator.
  .../outline-radius/outline-radius-zero.html   |  14 ++
  tools/metrics/histograms/enums.xml            |   2 +
  .../histograms/metadata/blink/enums.xml       |   1 +
- 31 files changed, 760 insertions(+), 23 deletions(-)
+ 32 files changed, 768 insertions(+), 23 deletions(-)
  create mode 100644 third_party/blink/web_tests/wpt_internal/outline-radius/README.md
  create mode 100644 third_party/blink/web_tests/wpt_internal/outline-radius/edge-cases.html
  create mode 100644 third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-auto-ref.html
@@ -123,10 +124,10 @@ index ef5a037548fa4..194f39fbf6afb 100644
      //    the existing items).
      // 2. Run the src/tools/metrics/histograms/update_use_counter_css.py script
 diff --git a/third_party/blink/renderer/core/css/css_properties.json5 b/third_party/blink/renderer/core/css/css_properties.json5
-index 42f47399a9a99..8d142d283b2f6 100644
+index 42f47399a9a99..eb20d29d8f48a 100644
 --- a/third_party/blink/renderer/core/css/css_properties.json5
 +++ b/third_party/blink/renderer/core/css/css_properties.json5
-@@ -4967,6 +4967,19 @@
+@@ -4967,6 +4967,21 @@
        invalidate: ["outline"],
        affected_by_zoom: true,
      },
@@ -138,6 +139,8 @@ index 42f47399a9a99..8d142d283b2f6 100644
 +      property_methods: ["ParseSingleValue", "CSSValueFromComputedStyleInternal"],
 +      style_builder_custom_functions: ["initial", "inherit", "value"],
 +      runtime_flag: "OutlineRadius",
++      stored_on_extra_field: ["OutlineTopLeftRadius", "OutlineTopRightRadius",
++                              "OutlineBottomRightRadius", "OutlineBottomLeftRadius"],
 +      keywords: ["auto"],
 +      typedom_types: ["Keyword"],
 +      percentages_depend_on_used_value: true,
@@ -146,6 +149,23 @@ index 42f47399a9a99..8d142d283b2f6 100644
      {
        name: "outline-style",
        property_methods: ["CSSValueFromComputedStyleInternal"],
+diff --git a/third_party/blink/renderer/core/css/css_property_equality.cc b/third_party/blink/renderer/core/css/css_property_equality.cc
+index 1bcbb14bda6f1..a8fbc1961e83f 100644
+--- a/third_party/blink/renderer/core/css/css_property_equality.cc
++++ b/third_party/blink/renderer/core/css/css_property_equality.cc
+@@ -741,6 +741,12 @@ bool CSSPropertyEquality::PropertiesEqual(const PropertyHandle& property,
+                          b.InternalVisitedOutlineColor());
+     case CSSPropertyID::kOutlineOffset:
+       return ValueEquals(a.OutlineOffset(), b.OutlineOffset());
++    case CSSPropertyID::kOutlineRadius:
++      return ValueEquals(a.OutlineTopLeftRadius(), b.OutlineTopLeftRadius()) &&
++             ValueEquals(a.OutlineTopRightRadius(), b.OutlineTopRightRadius()) &&
++             ValueEquals(a.OutlineBottomRightRadius(),
++                         b.OutlineBottomRightRadius()) &&
++             ValueEquals(a.OutlineBottomLeftRadius(), b.OutlineBottomLeftRadius());
+     case CSSPropertyID::kOutlineStyle:
+       return ValueEquals(a.OutlineStyle(), b.OutlineStyle());
+     case CSSPropertyID::kOutlineWidth:
 diff --git a/third_party/blink/renderer/core/css/properties/longhands/longhands_custom.cc b/third_party/blink/renderer/core/css/properties/longhands/longhands_custom.cc
 index d9e80a994ea67..dfdd100a4b429 100644
 --- a/third_party/blink/renderer/core/css/properties/longhands/longhands_custom.cc
