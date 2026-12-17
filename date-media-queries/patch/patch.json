@@ -1,0 +1,30 @@
+{
+  "flag": "DateMediaQueries",
+  "summary": "Implements the date and time media queries in Blink's media query parser and evaluator. The date, time, weekday, month and day range features (with min- and max- forms) and the discrete moon-phase and season features are recognized; date and time take <string> values that are parsed as Temporal's ISO 8601 date, date-time, instant (UTC offset or bracketed time zone, with Temporal's offset check and \"compatible\" disambiguation), month-day and time strings, with annotations, critical flags and Temporal's date limits. date compares with the current instant, rounded down to a second, or with the current date and time in the system time zone; month compares month codes in code unit order, from integers or month-code idents. calendar(<ident>, <media-condition>) evaluates month and day in any calendar Intl.DateTimeFormat supports, through ICU, with Temporal's month codes (including Hebrew and Chinese leap months), and holiday([region,] name) looks up the spec's registry, region first then the regionless entry, including Gregorian and Orthodox Easter, the Hebrew and Chinese calendar holidays and Hanukkah. moon-phase and season use Meeus chapters 49 and 27 with Delta T, compared by local date, and season's hemisphere comes from the time zone. Unsupported calendars, unknown holidays and regions, and invalid strings make the query unknown. A document that evaluates a date query re-evaluates its media queries just after each whole second, so styles and MediaQueryList change events follow the clock. Everything is gated on the DateMediaQueries runtime feature, implied by the CSSAdditions switch.",
+  "gaps": "- The current instant is read for each feature, not once per evaluation of a document's queries, so queries evaluated across a second boundary can disagree for that evaluation.\n- Change detection polls: a document that uses a date query re-evaluates its media queries once a second (just after each whole second), instead of waking only at the next instant a result can change. That also re-sends the favicon and theme color to the browser each second for such documents.\n- The southern hemisphere for season is a fixed list of time zones with a negative latitude in zone.tab (plus every Australia/, Antarctica/ and America/Argentina/ zone), not the Time Zone Database's coordinates.\n- Time zone names are resolved by ICU, which is case-sensitive and also accepts some non-IANA names (such as GMT+5); Temporal matches IANA names case-insensitively.\n- Month codes for calendar() come from ICU's month numbers (mapped for Hebrew and Chinese/Dangi leap months), not from Temporal's own calendar code; a calendar where ICU and V8's Temporal disagree about a date would disagree here too.\n- Delta T uses the Espenak-Meeus polynomials; the astronomy is within a minute for dates near the present, as the spec requires, but less accurate far from it.\n- Not verified by a build: the ICU calls (icu::Calendar, icu::TimeZone, icu::Locale::setKeywordValue), the generated names from media_feature_names.json5 and css_value_keywords.json5, and that std::string_view table fields and the constinit thread_local pass Chromium's clang plugins were checked by reading only.\n- The tests need Temporal in V8 (Temporal.Now), as the proposal's tests do.",
+  "changes": "First patch.",
+  "proposal_commit": "c5898afcb711325a6033eddc6c57bdf7924ce0f4",
+  "regression_tests": [
+    "external/wpt/css/mediaqueries",
+    "fast/media"
+  ],
+  "perf_benchmarks": [
+    "blink_perf.css",
+    "blink_perf.parser"
+  ],
+  "security_review": {
+    "ok": true,
+    "notes": "Parses author strings (date and time strings, month codes, calendar and holiday names) in C++: every read goes through a bounds-checked cursor that returns 0 past the end, digit counts are fixed, years have at most 6 digits and day counts use int64, integer tokens are clamped before conversion, and the calendar index stored in the node and the thread-local only comes from a lookup in a fixed table. Author time zone names are passed to ICU's TimeZone::createTimeZone, which validates them (unknown names give Etc/Unknown and are rejected). The once-a-second timer is a HeapTaskRunnerTimer on a GC'd object that holds the document weakly and checks Document::IsActive() before calling MediaQueryAffectingValueChanged from its own task, never during style or layout; no script runs during style. No new IPC beyond the existing favicon and theme color updates that media query changes already send, and nothing cross-origin: the clock and time zone are already exposed to the page's script."
+  },
+  "chromium_revision": "1e0e8cc03e61c0029281d3878fa1d25c2400d044",
+  "written": "2026-12-17T08:04:13Z",
+  "gates": {},
+  "test_changes": [
+    {
+      "file": "date-parsing.html",
+      "change": "Loads the shared helper from support/media-queries.js (copied from the proposal repo's support/ folder into the test folder) instead of ../../support/media-queries.js.",
+      "why": "Harness path: the proposal repo keeps the helper two folders up, which doesn't exist under wpt_internal.",
+      "spec": null
+    }
+  ]
+}

@@ -1,0 +1,3399 @@
+From df546280f0dc323b43f30554c8c254587dd2cf34 Mon Sep 17 00:00:00 2001
+From: Arron Eicholz <arronei@me.com>
+Date: Thu, 17 Dec 2026 00:03:45 -0800
+Subject: [PATCH] [Project Incubator] Date and time media queries
+
+Adds the date, time, weekday, month, day, moon-phase and season media
+features (with min-/max- forms for the range ones), <string> values parsed as
+Temporal ISO 8601 strings, and the calendar() and holiday() functions. Gated on
+the DateMediaQueries runtime feature, implied by CSSAdditions. Documents that
+use them re-evaluate their media queries each second. Tests are in
+web_tests/wpt_internal/date-media-queries/.
+
+Not upstreamed: an experiment published by Project Incubator.
+---
+ chrome/browser/about_flags.cc                 |    3 +
+ chrome/browser/flag-metadata.json             |    7 +
+ chrome/browser/flag_descriptions.h            |    6 +
+ third_party/blink/renderer/core/css/DEPS      |    6 +
+ third_party/blink/renderer/core/css/build.gni |    2 +
+ .../renderer/core/css/conditional_exp_node.h  |    6 +
+ .../core/css/css_value_keywords.json5         |   25 +
+ .../renderer/core/css/date_media_query.cc     | 1918 +++++++++++++++++
+ .../renderer/core/css/date_media_query.h      |  139 ++
+ .../core/css/media_feature_names.json5        |   19 +
+ .../core/css/media_query_evaluator.cc         |   22 +-
+ .../renderer/core/css/media_query_exp.cc      |    9 +
+ .../core/css/parser/media_query_parser.cc     |   20 +-
+ .../platform/runtime_enabled_features.json5   |   14 +
+ .../date-media-queries/calendar-function.html |   53 +
+ .../date-media-queries/date-change-event.html |   31 +
+ .../date-media-queries/date-evaluation.html   |  168 ++
+ .../date-media-queries/date-parsing.html      |  139 ++
+ .../date-media-queries/edge-cases.html        |  199 ++
+ .../date-media-queries/holiday-function.html  |  106 +
+ .../moon-phase-and-season.html                |   73 +
+ .../support/media-queries.js                  |   74 +
+ .../date-media-queries/support/now.js         |   23 +
+ tools/metrics/histograms/enums.xml            |    2 +
+ 24 files changed, 3060 insertions(+), 4 deletions(-)
+ create mode 100644 third_party/blink/renderer/core/css/date_media_query.cc
+ create mode 100644 third_party/blink/renderer/core/css/date_media_query.h
+ create mode 100644 third_party/blink/web_tests/wpt_internal/date-media-queries/calendar-function.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/date-media-queries/date-change-event.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/date-media-queries/date-evaluation.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/date-media-queries/date-parsing.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/date-media-queries/edge-cases.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/date-media-queries/holiday-function.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/date-media-queries/moon-phase-and-season.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/date-media-queries/support/media-queries.js
+ create mode 100644 third_party/blink/web_tests/wpt_internal/date-media-queries/support/now.js
+
+diff --git a/chrome/browser/about_flags.cc b/chrome/browser/about_flags.cc
+index bc5abb7d696d5..97d7314d23e52 100644
+--- a/chrome/browser/about_flags.cc
++++ b/chrome/browser/about_flags.cc
+@@ -5352,6 +5352,9 @@ const FeatureEntry kFeatureEntries[] = {
+      flag_descriptions::kVariableSystemFontSupportOnWindowsDescription, kOsWin,
+      FEATURE_VALUE_TYPE(blink::features::kVariableSystemFontSupportOnWindows)},
+ #endif  // BUILDFLAG(IS_WIN)
++    {"enable-css-additions", flag_descriptions::kCSSAdditionsName,
++     flag_descriptions::kCSSAdditionsDescription, kOsAll,
++     FEATURE_VALUE_TYPE(blink::features::kCSSAdditions)},
+     {"enable-experimental-web-platform-features",
+      flag_descriptions::kExperimentalWebPlatformFeaturesName,
+      flag_descriptions::kExperimentalWebPlatformFeaturesDescription, kOsAll,
+diff --git a/chrome/browser/flag-metadata.json b/chrome/browser/flag-metadata.json
+index 2e968a27a727d..e390cb0b540ba 100644
+--- a/chrome/browser/flag-metadata.json
++++ b/chrome/browser/flag-metadata.json
+@@ -3885,6 +3885,13 @@
+     "owners": [ "bwwilliams@google.com", "hiramahmood@google.com", "jhimawan@google.com", "scottyoder@google.com", "treib@google.com" ],
+     "expiry_milestone": 180
+   },
++  {
++    "name": "enable-css-additions",
++    "owners": [ "//third_party/blink/renderer/OWNERS" ],
++    // Project Incubator: turns on the CSS Additions proposals patched into
++    // this build. Never upstreamed, so it doesn't expire.
++    "expiry_milestone": -1
++  },
+   {
+     "name": "enable-d3d12-video-encoder",
+     "owners": [ "eugene@chromium.org", "media-dev@chromium.org" ],
+diff --git a/chrome/browser/flag_descriptions.h b/chrome/browser/flag_descriptions.h
+index 9d7bff4c1477c..e159b0d28eb04 100644
+--- a/chrome/browser/flag_descriptions.h
++++ b/chrome/browser/flag_descriptions.h
+@@ -2644,6 +2644,12 @@ inline constexpr char kEnableWasmTieringDescription[] =
+     "Enables tiered compilation of WebAssembly (will tier up to TurboFan if "
+     "#enable-webassembly-baseline is enabled).";
+ 
++inline constexpr char kCSSAdditionsName[] = "Enable CSS Additions";
++inline constexpr char kCSSAdditionsDescription[] =
++    "Turns on the CSS Additions proposals patched into this build: new CSS "
++    "properties, values, selectors and at-rules being explored by Project "
++    "Incubator. See https://arronei.github.io/CSS-Additions/";
++
+ inline constexpr char kExperimentalWebPlatformFeaturesName[] =
+     "Experimental Web Platform features";
+ inline constexpr char kExperimentalWebPlatformFeaturesDescription[] =
+diff --git a/third_party/blink/renderer/core/css/DEPS b/third_party/blink/renderer/core/css/DEPS
+index 020a90b512862..301aa4c1880c4 100644
+--- a/third_party/blink/renderer/core/css/DEPS
++++ b/third_party/blink/renderer/core/css/DEPS
+@@ -8,6 +8,12 @@ specific_include_rules = {
+   "css_default_style_sheets\\.cc": [
+     "+base/command_line.h",
+   ],
++  "date_media_query\\.cc": [
++    "+third_party/icu/source/common/unicode/locid.h",
++    "+third_party/icu/source/common/unicode/unistr.h",
++    "+third_party/icu/source/i18n/unicode/calendar.h",
++    "+third_party/icu/source/i18n/unicode/timezone.h",
++  ],
+   "font_update_invalidation_test\\.cc": [
+     "+base/memory_coordinator/memory_consumer_registry.h",
+     "+base/memory_coordinator/memory_limit.h",
+diff --git a/third_party/blink/renderer/core/css/build.gni b/third_party/blink/renderer/core/css/build.gni
+index 87650322a40b3..93fe791c90c4b 100644
+--- a/third_party/blink/renderer/core/css/build.gni
++++ b/third_party/blink/renderer/core/css/build.gni
+@@ -504,6 +504,8 @@ blink_core_sources_css = [
+   "cssom/style_value_factory.h",
+   "cssom_utils.cc",
+   "cssom_utils.h",
++  "date_media_query.cc",
++  "date_media_query.h",
+   "document_style_environment_variables.cc",
+   "document_style_environment_variables.h",
+   "dom_window_css.cc",
+diff --git a/third_party/blink/renderer/core/css/conditional_exp_node.h b/third_party/blink/renderer/core/css/conditional_exp_node.h
+index fe30f772fc152..65145e01e1255 100644
+--- a/third_party/blink/renderer/core/css/conditional_exp_node.h
++++ b/third_party/blink/renderer/core/css/conditional_exp_node.h
+@@ -16,6 +16,7 @@ namespace blink {
+ 
+ class ConditionalExpNodeFunction;
+ class ConditionalExpNodeUnknown;
++class DateHolidayExpNode;
+ class MediaQueryFeatureExpNode;
+ class MediaQuerySet;
+ class NavigationExpNode;
+@@ -41,6 +42,11 @@ class ConditionalExpNodeVisitor {
+   virtual KleeneValue EvaluateUnknown(const ConditionalExpNodeUnknown&) {
+     return KleeneValue::kUnknown;
+   }
++  // Project Incubator: holiday() in a media query.
++  // https://arronei.github.io/CSS-Additions/date-media-queries/
++  virtual KleeneValue EvaluateDateHolidayExpNode(const DateHolidayExpNode&) {
++    return KleeneValue::kUnknown;
++  }
+   virtual void EnterFunction(const ConditionalExpNodeFunction&) {}
+ };
+ 
+diff --git a/third_party/blink/renderer/core/css/css_value_keywords.json5 b/third_party/blink/renderer/core/css/css_value_keywords.json5
+index 48c5f467d22d4..070e2a057c89f 100644
+--- a/third_party/blink/renderer/core/css/css_value_keywords.json5
++++ b/third_party/blink/renderer/core/css/css_value_keywords.json5
+@@ -2171,5 +2171,30 @@
+     // animation-navigation-behavior
+     // "continuous" already exists above
+     "abrupt",
++
++    // Project Incubator: date and time media queries.
++    // https://arronei.github.io/CSS-Additions/date-media-queries/
++    // weekday
++    "monday",
++    "tuesday",
++    "wednesday",
++    "thursday",
++    "friday",
++    "saturday",
++    "sunday",
++    // moon-phase
++    "new-moon",
++    "waxing-crescent",
++    "first-quarter",
++    "waxing-gibbous",
++    "full-moon",
++    "waning-gibbous",
++    "last-quarter",
++    "waning-crescent",
++    // season
++    "spring",
++    "summer",
++    "autumn",
++    "winter",
+   ],
+ }
+diff --git a/third_party/blink/renderer/core/css/date_media_query.cc b/third_party/blink/renderer/core/css/date_media_query.cc
+new file mode 100644
+index 0000000000000..5e68be7e74f5b
+--- /dev/null
++++ b/third_party/blink/renderer/core/css/date_media_query.cc
+@@ -0,0 +1,1918 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++// Project Incubator: date and time media queries.
++// https://arronei.github.io/CSS-Additions/date-media-queries/
++
++#include "third_party/blink/renderer/core/css/date_media_query.h"
++
++#include <algorithm>
++#include <array>
++#include <cmath>
++#include <cstdint>
++#include <cstring>
++#include <iterator>
++#include <memory>
++#include <optional>
++#include <string>
++#include <string_view>
++
++#include "base/no_destructor.h"
++#include "base/numerics/angle_conversions.h"
++#include "base/time/time.h"
++#include "third_party/blink/public/platform/task_type.h"
++#include "third_party/blink/renderer/core/css/css_custom_ident_value.h"
++#include "third_party/blink/renderer/core/css/css_numeric_literal_value.h"
++#include "third_party/blink/renderer/core/css/css_string_value.h"
++#include "third_party/blink/renderer/core/css/media_feature_names.h"
++#include "third_party/blink/renderer/core/css/media_value_change.h"
++#include "third_party/blink/renderer/core/css/media_values.h"
++#include "third_party/blink/renderer/core/css/parser/conditional_parser.h"
++#include "third_party/blink/renderer/core/css/parser/css_parser_token.h"
++#include "third_party/blink/renderer/core/css/parser/css_parser_token_stream.h"
++#include "third_party/blink/renderer/core/css/properties/css_parsing_utils.h"
++#include "third_party/blink/renderer/core/css_value_keywords.h"
++#include "third_party/blink/renderer/core/dom/document.h"
++#include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_map.h"
++#include "third_party/blink/renderer/platform/heap/disallow_new_wrapper.h"
++#include "third_party/blink/renderer/platform/heap/garbage_collected.h"
++#include "third_party/blink/renderer/platform/heap/member.h"
++#include "third_party/blink/renderer/platform/heap/persistent.h"
++#include "third_party/blink/renderer/platform/timer.h"
++#include "third_party/blink/renderer/platform/wtf/text/ascii_ctype.h"
++#include "third_party/blink/renderer/platform/wtf/text/string_builder.h"
++#include "third_party/blink/renderer/platform/wtf/text/unicode_string.h"
++#include "third_party/blink/renderer/platform/wtf/wtf.h"
++#include "third_party/icu/source/common/unicode/locid.h"
++#include "third_party/icu/source/common/unicode/unistr.h"
++#include "third_party/icu/source/i18n/unicode/calendar.h"
++#include "third_party/icu/source/i18n/unicode/timezone.h"
++
++namespace blink {
++
++namespace {
++
++constexpr int64_t kMsPerDay = 86400000;
++constexpr int64_t kSecondsPerDay = 86400;
++constexpr int64_t kNanosPerSecond = 1000000000;
++// Temporal's limit on instants: 10^8 days either side of the epoch.
++constexpr int64_t kMaxEpochSeconds = 8640000000000;
++
++int64_t FloorDiv(int64_t a, int64_t b) {
++  int64_t q = a / b;
++  if ((a % b != 0) && ((a < 0) != (b < 0))) {
++    --q;
++  }
++  return q;
++}
++
++int64_t FloorMod(int64_t a, int64_t b) {
++  return a - FloorDiv(a, b) * b;
++}
++
++struct IsoDate {
++  int64_t year = 1970;
++  int month = 1;
++  int day = 1;
++};
++
++struct TimeOfDay {
++  int hour = 0;
++  int minute = 0;
++  int second = 0;
++  int nanosecond = 0;
++};
++
++int CompareInts(int64_t a, int64_t b) {
++  return a < b ? -1 : (a > b ? 1 : 0);
++}
++
++int CompareTimes(const TimeOfDay& a, const TimeOfDay& b) {
++  if (int c = CompareInts(a.hour, b.hour)) {
++    return c;
++  }
++  if (int c = CompareInts(a.minute, b.minute)) {
++    return c;
++  }
++  if (int c = CompareInts(a.second, b.second)) {
++    return c;
++  }
++  return CompareInts(a.nanosecond, b.nanosecond);
++}
++
++// Days from 1970-01-01 in the proleptic Gregorian calendar.
++int64_t DaysFromCivil(int64_t y, int m, int d) {
++  y -= m <= 2 ? 1 : 0;
++  const int64_t era = FloorDiv(y, 400);
++  const int64_t yoe = y - era * 400;
++  const int64_t doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
++  const int64_t doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
++  return era * 146097 + doe - 719468;
++}
++
++IsoDate CivilFromDays(int64_t z) {
++  z += 719468;
++  const int64_t era = FloorDiv(z, 146097);
++  const int64_t doe = z - era * 146097;
++  const int64_t yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
++  const int64_t doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
++  const int64_t mp = (5 * doy + 2) / 153;
++  IsoDate date;
++  date.day = static_cast<int>(doy - (153 * mp + 2) / 5 + 1);
++  date.month = static_cast<int>(mp < 10 ? mp + 3 : mp - 9);
++  date.year = yoe + era * 400 + (date.month <= 2 ? 1 : 0);
++  return date;
++}
++
++bool IsLeapYear(int64_t year) {
++  return (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
++}
++
++int DaysInMonth(int64_t year, int month) {
++  static constexpr std::array<int, 12> kDays = {31, 28, 31, 30, 31, 30,
++                                                31, 31, 30, 31, 30, 31};
++  if (month == 2 && IsLeapYear(year)) {
++    return 29;
++  }
++  return kDays[month - 1];
++}
++
++// ISODateWithinLimits: -271821-04-19 to +275760-09-13.
++bool DaysWithinLimits(int64_t days) {
++  return days >= DaysFromCivil(-271821, 4, 19) &&
++         days <= DaysFromCivil(275760, 9, 13);
++}
++
++// ---------------------------------------------------------------------------
++// Time zones.
++
++std::unique_ptr<icu::TimeZone> DefaultTimeZone() {
++  return std::unique_ptr<icu::TimeZone>(icu::TimeZone::createDefault());
++}
++
++// The UTC offset of `tz` at an instant, in milliseconds.
++int64_t OffsetMs(const icu::TimeZone& tz, double epoch_ms) {
++  int32_t raw_offset = 0;
++  int32_t dst_offset = 0;
++  UErrorCode status = U_ZERO_ERROR;
++  tz.getOffset(epoch_ms, false, raw_offset, dst_offset, status);
++  if (U_FAILURE(status)) {
++    return 0;
++  }
++  return static_cast<int64_t>(raw_offset) + dst_offset;
++}
++
++// The offset to use for a wall-clock time in `tz`, with Temporal's
++// "compatible" disambiguation: the earlier of two instants, and for a time
++// skipped by a transition, the offset from before it (a later instant).
++int64_t OffsetMsForWallTime(const icu::TimeZone& tz, double wall_ms) {
++  const int64_t before = OffsetMs(tz, wall_ms - kMsPerDay);
++  const int64_t after = OffsetMs(tz, wall_ms + kMsPerDay);
++  if (OffsetMs(tz, wall_ms - before) == before) {
++    return before;
++  }
++  if (OffsetMs(tz, wall_ms - after) == after) {
++    return after;
++  }
++  return before;
++}
++
++// A named time zone, or null if ICU doesn't know the name.
++std::unique_ptr<icu::TimeZone> NamedTimeZone(const String& name) {
++  std::string ascii = name.Ascii();
++  std::unique_ptr<icu::TimeZone> tz(icu::TimeZone::createTimeZone(
++      icu::UnicodeString::fromUTF8(ascii.c_str())));
++  if (!tz) {
++    return nullptr;
++  }
++  icu::UnicodeString id;
++  tz->getID(id);
++  if (id == UNICODE_STRING_SIMPLE("Etc/Unknown")) {
++    return nullptr;
++  }
++  return tz;
++}
++
++// The local date (days from the epoch) of an instant in `tz`.
++int64_t LocalDays(const icu::TimeZone& tz, double epoch_seconds) {
++  const double epoch_ms = std::floor(epoch_seconds * 1000);
++  const int64_t local_ms =
++      static_cast<int64_t>(epoch_ms) + OffsetMs(tz, epoch_ms);
++  return FloorDiv(local_ms, kMsPerDay);
++}
++
++// The current instant, date and time, in the current time zone.
++// TODO: arronei: the spec asks for one current instant for every query of a
++// document's evaluation; each feature reads the clock itself, so queries
++// evaluated across a second boundary can disagree.
++struct Now {
++  int64_t epoch_seconds = 0;
++  int64_t local_days = 0;
++  IsoDate date;
++  TimeOfDay time;
++  int weekday = 1;  // 1 (Monday) to 7 (Sunday).
++};
++
++Now CurrentDateTime(const icu::TimeZone& tz) {
++  Now now;
++  now.epoch_seconds =
++      FloorDiv(base::Time::Now().InMillisecondsSinceUnixEpoch(), 1000);
++  const double epoch_ms = static_cast<double>(now.epoch_seconds) * 1000;
++  const int64_t local_ms = now.epoch_seconds * 1000 + OffsetMs(tz, epoch_ms);
++  now.local_days = FloorDiv(local_ms, kMsPerDay);
++  now.date = CivilFromDays(now.local_days);
++  const int64_t ms_of_day = local_ms - now.local_days * kMsPerDay;
++  now.time.hour = static_cast<int>(ms_of_day / 3600000);
++  now.time.minute = static_cast<int>((ms_of_day / 60000) % 60);
++  now.time.second = static_cast<int>((ms_of_day / 1000) % 60);
++  now.time.nanosecond = static_cast<int>(ms_of_day % 1000) * 1000000;
++  // 1970-01-01 was a Thursday (4).
++  now.weekday = static_cast<int>(FloorMod(now.local_days + 3, 7)) + 1;
++  return now;
++}
++
++Now CurrentDateTime() {
++  std::unique_ptr<icu::TimeZone> tz = DefaultTimeZone();
++  return CurrentDateTime(*tz);
++}
++
++// ---------------------------------------------------------------------------
++// Calendars.
++
++struct CalendarType {
++  std::string_view bcp47;
++  std::string_view icu;
++};
++
++// The calendar types of Intl.DateTimeFormat. Index 0 is the ISO calendar.
++constexpr auto kCalendars = std::to_array<CalendarType>({
++    {"iso8601", "iso8601"},
++    {"buddhist", "buddhist"},
++    {"chinese", "chinese"},
++    {"coptic", "coptic"},
++    {"dangi", "dangi"},
++    {"ethioaa", "ethiopic-amete-alem"},
++    {"ethiopic", "ethiopic"},
++    {"gregory", "gregorian"},
++    {"hebrew", "hebrew"},
++    {"indian", "indian"},
++    {"islamic", "islamic"},
++    {"islamic-civil", "islamic-civil"},
++    {"islamic-rgsa", "islamic-rgsa"},
++    {"islamic-tbla", "islamic-tbla"},
++    {"islamic-umalqura", "islamic-umalqura"},
++    {"japanese", "japanese"},
++    {"persian", "persian"},
++    {"roc", "roc"},
++});
++constexpr wtf_size_t kIsoCalendar = 0;
++
++// CanonicalizeCalendar: the index in kCalendars, or nullopt if unsupported.
++std::optional<wtf_size_t> CanonicalizeCalendar(const String& name) {
++  String lower = name.ToAsciiLower();
++  if (lower == "islamicc") {
++    lower = "islamic-civil";
++  } else if (lower == "ethiopic-amete-alem") {
++    lower = "ethioaa";
++  }
++  for (wtf_size_t i = 0; i < std::size(kCalendars); ++i) {
++    if (lower == kCalendars[i].bcp47.data()) {
++      return i;
++    }
++  }
++  return std::nullopt;
++}
++
++// The date calendar of the media condition being evaluated, as an index in
++// kCalendars. calendar() sets it while it evaluates its condition.
++constinit thread_local wtf_size_t g_date_calendar = kIsoCalendar;
++
++struct CalendarDate {
++  String month_code;
++  int day = 1;
++};
++
++String MonthCode(int month, bool leap) {
++  StringBuilder builder;
++  builder.Append('M');
++  if (month < 10) {
++    builder.Append('0');
++  }
++  builder.AppendNumber(month);
++  if (leap) {
++    builder.Append('L');
++  }
++  return builder.ReleaseString();
++}
++
++// CalendarISOToDate: the month code and day of an ISO date (days from the
++// epoch) in a calendar, or nullopt if ICU doesn't support the calendar.
++std::optional<CalendarDate> CalendarFromDays(wtf_size_t calendar,
++                                             int64_t days) {
++  if (calendar == kIsoCalendar) {
++    IsoDate date = CivilFromDays(days);
++    return CalendarDate{MonthCode(date.month, false), date.day};
++  }
++  // The table holds string literals, so data() is null-terminated.
++  const char* icu_type = kCalendars[calendar].icu.data();
++  UErrorCode status = U_ZERO_ERROR;
++  icu::Locale locale("und");
++  locale.setKeywordValue("calendar", icu_type, status);
++  if (U_FAILURE(status)) {
++    return std::nullopt;
++  }
++  std::unique_ptr<icu::Calendar> icu_calendar(icu::Calendar::createInstance(
++      icu::TimeZone::createTimeZone(UNICODE_STRING_SIMPLE("UTC")), locale,
++      status));
++  if (U_FAILURE(status) || !icu_calendar ||
++      std::strcmp(icu_calendar->getType(), icu_type) != 0) {
++    return std::nullopt;
++  }
++  // Noon UTC on that day.
++  icu_calendar->setTime(
++      static_cast<double>(days) * kMsPerDay + kMsPerDay / 2, status);
++  const int32_t month = icu_calendar->get(UCAL_MONTH, status);
++  const int32_t day = icu_calendar->get(UCAL_DATE, status);
++  const int32_t leap = icu_calendar->get(UCAL_IS_LEAP_MONTH, status);
++  if (U_FAILURE(status)) {
++    return std::nullopt;
++  }
++  if (std::strcmp(icu_type, "hebrew") == 0) {
++    // ICU numbers the Hebrew months from Tishrei (0), with Adar I (5) in
++    // every year. Temporal's codes are M01 to M05, M05L (Adar I), then M06
++    // (Adar, or Adar II) to M12.
++    if (month < 5) {
++      return CalendarDate{MonthCode(month + 1, false), day};
++    }
++    if (month == 5) {
++      return CalendarDate{MonthCode(5, true), day};
++    }
++    return CalendarDate{MonthCode(month, false), day};
++  }
++  return CalendarDate{MonthCode(month + 1, leap != 0), day};
++}
++
++// ---------------------------------------------------------------------------
++// ISO 8601 strings, as Temporal parses them.
++
++class Cursor {
++ public:
++  explicit Cursor(const String& string) : string_(string) {}
++
++  bool AtEnd() const { return pos_ >= string_.length(); }
++  UChar Peek(unsigned ahead = 0) const {
++    return pos_ + ahead < string_.length() ? string_[pos_ + ahead] : 0;
++  }
++  void Advance() { ++pos_; }
++  bool Consume(UChar c) {
++    if (Peek() != c) {
++      return false;
++    }
++    ++pos_;
++    return true;
++  }
++  bool PeekSign() const {
++    UChar c = Peek();
++    return c == '+' || c == '-' || c == 0x2212;
++  }
++  // Consumes exactly `count` ASCII digits.
++  std::optional<int64_t> Digits(unsigned count) {
++    int64_t value = 0;
++    for (unsigned i = 0; i < count; ++i) {
++      if (!IsAsciiDigit(Peek(i))) {
++        return std::nullopt;
++      }
++      value = value * 10 + (Peek(i) - '0');
++    }
++    pos_ += count;
++    return value;
++  }
++  bool PeekDigits(unsigned count) const {
++    for (unsigned i = 0; i < count; ++i) {
++      if (!IsAsciiDigit(Peek(i))) {
++        return false;
++      }
++    }
++    return true;
++  }
++  unsigned Position() const { return pos_; }
++  void SetPosition(unsigned pos) { pos_ = pos; }
++  const String& GetString() const { return string_; }
++
++ private:
++  String string_;
++  unsigned pos_ = 0;
++};
++
++// DateSpec: DateYear -? DateMonth -? DateDay, with the same separators.
++bool ParseDateSpec(Cursor& cursor, IsoDate& date) {
++  const unsigned start = cursor.Position();
++  int64_t year;
++  if (cursor.PeekSign()) {
++    const UChar sign = cursor.Peek();
++    cursor.Advance();
++    std::optional<int64_t> digits = cursor.Digits(6);
++    if (!digits || (*digits == 0 && sign != '+')) {
++      cursor.SetPosition(start);
++      return false;
++    }
++    year = sign == '+' ? *digits : -*digits;
++  } else {
++    std::optional<int64_t> digits = cursor.Digits(4);
++    if (!digits) {
++      cursor.SetPosition(start);
++      return false;
++    }
++    year = *digits;
++  }
++  const bool extended = cursor.Consume('-');
++  std::optional<int64_t> month = cursor.Digits(2);
++  if (!month || (extended && !cursor.Consume('-'))) {
++    cursor.SetPosition(start);
++    return false;
++  }
++  std::optional<int64_t> day = cursor.Digits(2);
++  if (!day || *month < 1 || *month > 12 || *day < 1 ||
++      *day > DaysInMonth(year, static_cast<int>(*month))) {
++    cursor.SetPosition(start);
++    return false;
++  }
++  date.year = year;
++  date.month = static_cast<int>(*month);
++  date.day = static_cast<int>(*day);
++  return true;
++}
++
++// TemporalDecimalFraction: [.,] followed by 1 to 9 digits, as nanoseconds.
++bool ParseFraction(Cursor& cursor, int& nanoseconds) {
++  if (cursor.Peek() != '.' && cursor.Peek() != ',') {
++    return true;
++  }
++  cursor.Advance();
++  int digits = 0;
++  int value = 0;
++  while (IsAsciiDigit(cursor.Peek()) && digits < 9) {
++    value = value * 10 + (cursor.Peek() - '0');
++    cursor.Advance();
++    ++digits;
++  }
++  if (digits == 0 || IsAsciiDigit(cursor.Peek())) {
++    return false;
++  }
++  for (; digits < 9; ++digits) {
++    value *= 10;
++  }
++  nanoseconds = value;
++  return true;
++}
++
++// TimeSpec: Hour [ :? Minute [ :? Second Fraction? ] ], with the same
++// separators.
++bool ParseTimeSpec(Cursor& cursor, TimeOfDay& time) {
++  const unsigned start = cursor.Position();
++  std::optional<int64_t> hour = cursor.Digits(2);
++  if (!hour || *hour > 23) {
++    cursor.SetPosition(start);
++    return false;
++  }
++  time = TimeOfDay();
++  time.hour = static_cast<int>(*hour);
++  bool extended = false;
++  if (cursor.Peek() == ':') {
++    extended = true;
++    cursor.Advance();
++  } else if (!cursor.PeekDigits(2)) {
++    return true;
++  }
++  std::optional<int64_t> minute = cursor.Digits(2);
++  if (!minute || *minute > 59) {
++    cursor.SetPosition(start);
++    return false;
++  }
++  time.minute = static_cast<int>(*minute);
++  if (extended) {
++    if (!cursor.Consume(':')) {
++      return true;
++    }
++  } else if (!cursor.PeekDigits(2)) {
++    return true;
++  }
++  std::optional<int64_t> second = cursor.Digits(2);
++  if (!second || *second > 60) {
++    cursor.SetPosition(start);
++    return false;
++  }
++  // A leap second is the last second of the minute.
++  time.second = static_cast<int>(*second == 60 ? 59 : *second);
++  if (!ParseFraction(cursor, time.nanosecond)) {
++    cursor.SetPosition(start);
++    return false;
++  }
++  return true;
++}
++
++// UTCOffset: Sign Hour [ :? Minute [ :? Second Fraction? ] ], in nanoseconds.
++bool ParseUtcOffset(Cursor& cursor,
++                    bool allow_sub_minute,
++                    int64_t& offset_nanos) {
++  const unsigned start = cursor.Position();
++  if (!cursor.PeekSign()) {
++    return false;
++  }
++  const int64_t sign = cursor.Peek() == '+' ? 1 : -1;
++  cursor.Advance();
++  TimeOfDay time;
++  if (!ParseTimeSpec(cursor, time) ||
++      (!allow_sub_minute && (time.second || time.nanosecond))) {
++    cursor.SetPosition(start);
++    return false;
++  }
++  offset_nanos = sign * ((time.hour * 3600 + time.minute * 60 + time.second) *
++                             kNanosPerSecond +
++                         time.nanosecond);
++  return true;
++}
++
++struct Annotations {
++  bool has_time_zone = false;
++  bool time_zone_is_offset = false;
++  String time_zone_name;
++  int64_t time_zone_offset_nanos = 0;
++  String calendar;
++};
++
++bool IsTimeZoneNameChar(UChar c) {
++  return IsAsciiAlphanumeric(c) || c == '.' || c == '_' || c == '-' ||
++         c == '+' || c == '/';
++}
++
++// [!? TimeZoneIdentifier]? [!? key=value]*
++bool ParseAnnotations(Cursor& cursor, Annotations& annotations) {
++  // A time zone annotation comes first, and has no '='.
++  if (cursor.Peek() == '[') {
++    unsigned end = cursor.Position() + 1;
++    bool has_equals = false;
++    while (end < cursor.GetString().length() &&
++           cursor.GetString()[end] != ']') {
++      has_equals |= cursor.GetString()[end] == '=';
++      ++end;
++    }
++    if (!has_equals) {
++      cursor.Advance();
++      cursor.Consume('!');
++      annotations.has_time_zone = true;
++      if (cursor.PeekSign()) {
++        annotations.time_zone_is_offset = true;
++        if (!ParseUtcOffset(cursor, /*allow_sub_minute=*/false,
++                            annotations.time_zone_offset_nanos)) {
++          return false;
++        }
++      } else {
++        const unsigned name_start = cursor.Position();
++        const UChar first = cursor.Peek();
++        if (!IsAsciiAlpha(first) && first != '.' && first != '_') {
++          return false;
++        }
++        while (IsTimeZoneNameChar(cursor.Peek())) {
++          cursor.Advance();
++        }
++        annotations.time_zone_name = cursor.GetString().substr(
++            name_start, cursor.Position() - name_start);
++      }
++      if (!cursor.Consume(']')) {
++        return false;
++      }
++    }
++  }
++  int calendars = 0;
++  bool critical_calendar = false;
++  while (cursor.Consume('[')) {
++    const bool critical = cursor.Consume('!');
++    const unsigned key_start = cursor.Position();
++    const UChar first = cursor.Peek();
++    if (!IsAsciiLower(first) && first != '_') {
++      return false;
++    }
++    while (IsAsciiLower(cursor.Peek()) || IsAsciiDigit(cursor.Peek()) ||
++           cursor.Peek() == '_' || cursor.Peek() == '-') {
++      cursor.Advance();
++    }
++    const String key = cursor.GetString().substr(
++        key_start, cursor.Position() - key_start);
++    if (!cursor.Consume('=')) {
++      return false;
++    }
++    const unsigned value_start = cursor.Position();
++    while (IsAsciiAlphanumeric(cursor.Peek()) || cursor.Peek() == '-') {
++      cursor.Advance();
++    }
++    const String value = cursor.GetString().substr(
++        value_start, cursor.Position() - value_start);
++    if (value.empty() || value.starts_with('-') || value.ends_with('-') ||
++        value.contains("--") || !cursor.Consume(']')) {
++      return false;
++    }
++    if (key == "u-ca") {
++      if (calendars++ == 0) {
++        annotations.calendar = value;
++      }
++      critical_calendar |= critical;
++    } else if (critical) {
++      return false;
++    }
++  }
++  return !(calendars > 1 && critical_calendar);
++}
++
++// A parsed <date-string>.
++struct DateValue {
++  enum class Kind { kInstant, kDateTime, kDate, kMonthDay };
++  Kind kind = Kind::kDate;
++  int64_t epoch_seconds = 0;  // kInstant
++  int nanosecond = 0;         // kInstant
++  // kDateTime and kDate; only the month and day for kMonthDay.
++  IsoDate date;
++  TimeOfDay time;             // kDateTime
++};
++
++// Subtracts a UTC offset from a wall-clock time, as seconds and nanoseconds.
++void SubtractOffset(int64_t& seconds, int& nanos, int64_t offset_nanos) {
++  const int64_t offset_seconds = FloorDiv(offset_nanos, kNanosPerSecond);
++  int64_t rest = nanos - (offset_nanos - offset_seconds * kNanosPerSecond);
++  seconds -= offset_seconds;
++  if (rest < 0) {
++    rest += kNanosPerSecond;
++    --seconds;
++  }
++  nanos = static_cast<int>(rest);
++}
++
++// AnnotatedMonthDay: --? Month -? Day, then annotations.
++std::optional<DateValue> ParseMonthDay(const String& string) {
++  Cursor cursor(string);
++  if (cursor.Peek() == '-' && cursor.Peek(1) == '-') {
++    cursor.Advance();
++    cursor.Advance();
++  }
++  std::optional<int64_t> month = cursor.Digits(2);
++  if (!month) {
++    return std::nullopt;
++  }
++  cursor.Consume('-');
++  std::optional<int64_t> day = cursor.Digits(2);
++  if (!day || *month < 1 || *month > 12 || *day < 1 ||
++      *day > DaysInMonth(1972, static_cast<int>(*month))) {
++    return std::nullopt;
++  }
++  Annotations annotations;
++  if (!ParseAnnotations(cursor, annotations) || !cursor.AtEnd()) {
++    return std::nullopt;
++  }
++  if (!annotations.calendar.IsNull()) {
++    // A month-day without a year can only be in the ISO calendar.
++    std::optional<wtf_size_t> calendar =
++        CanonicalizeCalendar(annotations.calendar);
++    if (!calendar || *calendar != kIsoCalendar) {
++      return std::nullopt;
++    }
++  }
++  if (annotations.has_time_zone && !annotations.time_zone_is_offset &&
++      !NamedTimeZone(annotations.time_zone_name)) {
++    return std::nullopt;
++  }
++  DateValue value;
++  value.kind = DateValue::Kind::kMonthDay;
++  value.date.year = 1972;
++  value.date.month = static_cast<int>(*month);
++  value.date.day = static_cast<int>(*day);
++  return value;
++}
++
++// https://arronei.github.io/CSS-Additions/date-media-queries/spec/#parse-a-date-string
++std::optional<DateValue> ParseDateString(const String& string) {
++  Cursor cursor(string);
++  IsoDate date;
++  if (!ParseDateSpec(cursor, date)) {
++    return ParseMonthDay(string);
++  }
++  bool has_time = false;
++  TimeOfDay time;
++  bool has_z = false;
++  bool has_offset = false;
++  int64_t offset_nanos = 0;
++  const UChar separator = cursor.Peek();
++  if (separator == 'T' || separator == 't' || separator == ' ') {
++    cursor.Advance();
++    if (!ParseTimeSpec(cursor, time)) {
++      return std::nullopt;
++    }
++    has_time = true;
++    if (cursor.Peek() == 'Z' || cursor.Peek() == 'z') {
++      cursor.Advance();
++      has_z = true;
++    } else if (cursor.PeekSign()) {
++      if (!ParseUtcOffset(cursor, /*allow_sub_minute=*/true, offset_nanos)) {
++        return std::nullopt;
++      }
++      has_offset = true;
++    }
++  }
++  Annotations annotations;
++  if (!ParseAnnotations(cursor, annotations) || !cursor.AtEnd()) {
++    return std::nullopt;
++  }
++  if (!annotations.calendar.IsNull() &&
++      !CanonicalizeCalendar(annotations.calendar)) {
++    return std::nullopt;
++  }
++
++  const int64_t days = DaysFromCivil(date.year, date.month, date.day);
++  if (!DaysWithinLimits(days)) {
++    return std::nullopt;
++  }
++  DateValue value;
++  value.date = date;
++
++  if (annotations.has_time_zone || has_z || has_offset) {
++    // A moment in a time zone or at a UTC offset: an instant value.
++    value.kind = DateValue::Kind::kInstant;
++    int64_t seconds = days * kSecondsPerDay + time.hour * 3600 +
++                      time.minute * 60 + time.second;
++    int nanos = time.nanosecond;
++    if (has_z) {
++      // Already UTC. A time zone annotation must still name a time zone.
++      if (annotations.has_time_zone && !annotations.time_zone_is_offset &&
++          !NamedTimeZone(annotations.time_zone_name)) {
++        return std::nullopt;
++      }
++    } else if (annotations.has_time_zone &&
++               annotations.time_zone_is_offset) {
++      if (has_offset && offset_nanos != annotations.time_zone_offset_nanos) {
++        return std::nullopt;
++      }
++      SubtractOffset(seconds, nanos, annotations.time_zone_offset_nanos);
++    } else if (annotations.has_time_zone) {
++      std::unique_ptr<icu::TimeZone> tz =
++          NamedTimeZone(annotations.time_zone_name);
++      if (!tz) {
++        return std::nullopt;
++      }
++      if (has_offset) {
++        // The offset must be one the time zone uses at that instant.
++        SubtractOffset(seconds, nanos, offset_nanos);
++        const int64_t actual_ms =
++            OffsetMs(*tz, static_cast<double>(seconds) * 1000);
++        if (actual_ms * 1000000 != offset_nanos) {
++          return std::nullopt;
++        }
++      } else {
++        // Without a time, this is the start of the day, which the
++        // disambiguation also gives when midnight is skipped.
++        const int64_t offset_ms =
++            OffsetMsForWallTime(*tz, static_cast<double>(seconds) * 1000);
++        SubtractOffset(seconds, nanos, offset_ms * 1000000);
++      }
++    } else {
++      SubtractOffset(seconds, nanos, offset_nanos);
++    }
++    if (seconds > kMaxEpochSeconds || seconds < -kMaxEpochSeconds) {
++      return std::nullopt;
++    }
++    value.epoch_seconds = seconds;
++    value.nanosecond = nanos;
++    return value;
++  }
++
++  if (!has_time) {
++    value.kind = DateValue::Kind::kDate;
++    return value;
++  }
++  // ISODateTimeWithinLimits: after -271821-04-19T00:00.
++  if (days == DaysFromCivil(-271821, 4, 19) && !time.hour && !time.minute &&
++      !time.second && !time.nanosecond) {
++    return std::nullopt;
++  }
++  value.kind = DateValue::Kind::kDateTime;
++  value.time = time;
++  return value;
++}
++
++// https://arronei.github.io/CSS-Additions/date-media-queries/spec/#parse-a-time-string
++std::optional<TimeOfDay> ParseTimeString(const String& string) {
++  Cursor cursor(string);
++  // A leading "T" is optional; it is what the spec adds when missing.
++  if (!cursor.Consume('T')) {
++    cursor.Consume('t');
++  }
++  // TimeDesignator Time: no UTC offset or annotations.
++  TimeOfDay time;
++  if (!ParseTimeSpec(cursor, time) || !cursor.AtEnd()) {
++    return std::nullopt;
++  }
++  return time;
++}
++
++// The result of comparing the current date with a parsed date string.
++int CompareCurrentDate(const Now& now, const DateValue& value) {
++  switch (value.kind) {
++    case DateValue::Kind::kInstant:
++      if (int c = CompareInts(now.epoch_seconds, value.epoch_seconds)) {
++        return c;
++      }
++      return CompareInts(0, value.nanosecond);
++    case DateValue::Kind::kDateTime: {
++      const int64_t days =
++          DaysFromCivil(value.date.year, value.date.month, value.date.day);
++      if (int c = CompareInts(now.local_days, days)) {
++        return c;
++      }
++      return CompareTimes(now.time, value.time);
++    }
++    case DateValue::Kind::kDate:
++      return CompareInts(
++          now.local_days,
++          DaysFromCivil(value.date.year, value.date.month, value.date.day));
++    case DateValue::Kind::kMonthDay:
++      if (int c = CompareInts(now.date.month, value.date.month)) {
++        return c;
++      }
++      return CompareInts(now.date.day, value.date.day);
++  }
++}
++
++bool ApplyOperator(int comparison, MediaQueryOperator op) {
++  switch (op) {
++    case MediaQueryOperator::kNone:
++    case MediaQueryOperator::kEq:
++      return comparison == 0;
++    case MediaQueryOperator::kLt:
++      return comparison < 0;
++    case MediaQueryOperator::kLe:
++      return comparison <= 0;
++    case MediaQueryOperator::kGt:
++      return comparison > 0;
++    case MediaQueryOperator::kGe:
++      return comparison >= 0;
++  }
++}
++
++// ---------------------------------------------------------------------------
++// Astronomy, from Meeus, "Astronomical Algorithms", chapters 27 and 49.
++
++double Radians(double degrees) {
++  return base::DegToRad(degrees);
++}
++
++// Delta T (TT - UT) in seconds, from the Espenak-Meeus polynomials.
++double DeltaT(double year) {
++  const double t = year - 2000;
++  if (year >= 1986 && year < 2005) {
++    return 63.86 + 0.3345 * t - 0.060374 * t * t + 0.0017275 * t * t * t +
++           0.000651814 * t * t * t * t + 0.00002373599 * t * t * t * t * t;
++  }
++  if (year >= 2005 && year < 2050) {
++    return 62.92 + 0.32217 * t + 0.005589 * t * t;
++  }
++  const double u = (year - 1820) / 100;
++  if (year >= 2050 && year < 2150) {
++    return -20 + 32 * u * u - 0.5628 * (2150 - year);
++  }
++  return -20 + 32 * u * u;
++}
++
++// Julian Ephemeris Day to seconds from the epoch, in UT.
++double JdeToEpochSeconds(double jde, double year) {
++  return (jde - 2440587.5) * 86400 - DeltaT(year);
++}
++
++// The instant of a principal phase of the Moon (chapter 49). `quarter` is 0
++// for the new moon, 1 the first quarter, 2 the full moon, 3 the last quarter.
++double MoonPhaseJde(int64_t lunation, int quarter) {
++  const double k = static_cast<double>(lunation) + quarter / 4.0;
++  const double t = k / 1236.85;
++  const double t2 = t * t;
++  const double t3 = t2 * t;
++  const double t4 = t3 * t;
++  double jde = 2451550.09766 + 29.530588861 * k + 0.00015437 * t2 -
++               0.000000150 * t3 + 0.00000000073 * t4;
++  const double e = 1 - 0.002516 * t - 0.0000074 * t2;
++  const double m =
++      Radians(2.5534 + 29.10535670 * k - 0.0000014 * t2 - 0.00000011 * t3);
++  const double mp = Radians(201.5643 + 385.81693528 * k + 0.0107582 * t2 +
++                            0.00001238 * t3 - 0.000000058 * t4);
++  const double f = Radians(160.7108 + 390.67050284 * k - 0.0016118 * t2 -
++                           0.00000227 * t3 + 0.000000011 * t4);
++  const double omega =
++      Radians(124.7746 - 1.56375588 * k + 0.0020672 * t2 + 0.00000215 * t3);
++  if (quarter == 0 || quarter == 2) {
++    const bool is_new = quarter == 0;
++    jde += (is_new ? -0.40720 : -0.40614) * std::sin(mp) +
++           (is_new ? 0.17241 : 0.17302) * e * std::sin(m) +
++           (is_new ? 0.01608 : 0.01614) * std::sin(2 * mp) +
++           (is_new ? 0.01039 : 0.01043) * std::sin(2 * f) +
++           (is_new ? 0.00739 : 0.00734) * e * std::sin(mp - m) +
++           (is_new ? -0.00514 : -0.00515) * e * std::sin(mp + m) +
++           (is_new ? 0.00208 : 0.00209) * e * e * std::sin(2 * m) -
++           0.00111 * std::sin(mp - 2 * f) - 0.00057 * std::sin(mp + 2 * f) +
++           0.00056 * e * std::sin(2 * mp + m) - 0.00042 * std::sin(3 * mp) +
++           0.00042 * e * std::sin(m + 2 * f) +
++           0.00038 * e * std::sin(m - 2 * f) -
++           0.00024 * e * std::sin(2 * mp - m) - 0.00017 * std::sin(omega) -
++           0.00007 * std::sin(mp + 2 * m) +
++           0.00004 * std::sin(2 * mp - 2 * f) + 0.00004 * std::sin(3 * m) +
++           0.00003 * std::sin(mp + m - 2 * f) +
++           0.00003 * std::sin(2 * mp + 2 * f) -
++           0.00003 * std::sin(mp + m + 2 * f) +
++           0.00003 * std::sin(mp - m + 2 * f) -
++           0.00002 * std::sin(mp - m - 2 * f) -
++           0.00002 * std::sin(3 * mp + m) + 0.00002 * std::sin(4 * mp);
++  } else {
++    jde += -0.62801 * std::sin(mp) + 0.17172 * e * std::sin(m) -
++           0.01183 * e * std::sin(mp + m) + 0.00862 * std::sin(2 * mp) +
++           0.00804 * std::sin(2 * f) + 0.00454 * e * std::sin(mp - m) +
++           0.00204 * e * e * std::sin(2 * m) - 0.00180 * std::sin(mp - 2 * f) -
++           0.00070 * std::sin(mp + 2 * f) - 0.00040 * std::sin(3 * mp) -
++           0.00034 * e * std::sin(2 * mp - m) +
++           0.00032 * e * std::sin(m + 2 * f) +
++           0.00032 * e * std::sin(m - 2 * f) -
++           0.00028 * e * e * std::sin(mp + 2 * m) +
++           0.00027 * e * std::sin(2 * mp + m) - 0.00017 * std::sin(omega) -
++           0.00005 * std::sin(mp - m - 2 * f) +
++           0.00004 * std::sin(2 * mp + 2 * f) -
++           0.00004 * std::sin(mp + m + 2 * f) +
++           0.00004 * std::sin(mp - 2 * m) +
++           0.00003 * std::sin(mp + m - 2 * f) + 0.00003 * std::sin(3 * m) +
++           0.00002 * std::sin(2 * mp - 2 * f) +
++           0.00002 * std::sin(mp - m + 2 * f) -
++           0.00002 * std::sin(3 * mp + m);
++    const double w = 0.00306 - 0.00038 * e * std::cos(m) +
++                     0.00026 * std::cos(mp) - 0.00002 * std::cos(mp - m) +
++                     0.00002 * std::cos(mp + m) + 0.00002 * std::cos(2 * f);
++    jde += quarter == 1 ? w : -w;
++  }
++  static constexpr std::array<std::array<double, 3>, 14> kPlanetary = {{
++      {299.77, 0.107408, 0.000325}, {251.88, 0.016321, 0.000165},
++      {251.83, 26.651886, 0.000164}, {349.42, 36.412478, 0.000126},
++      {84.66, 18.206239, 0.000110},  {141.74, 53.303771, 0.000062},
++      {207.14, 2.453732, 0.000060},  {154.84, 7.306860, 0.000056},
++      {34.52, 27.261239, 0.000047},  {207.19, 0.121824, 0.000042},
++      {291.34, 1.844379, 0.000040},  {161.72, 24.198154, 0.000037},
++      {239.56, 25.513099, 0.000035}, {331.55, 3.592518, 0.000023},
++  }};
++  for (int i = 0; i < 14; ++i) {
++    double angle = kPlanetary[i][0] + kPlanetary[i][1] * k;
++    if (i == 0) {
++      angle -= 0.009173 * t2;
++    }
++    jde += kPlanetary[i][2] * std::sin(Radians(angle));
++  }
++  return jde;
++}
++
++// The instant of an equinox or solstice (chapter 27). `which` is 0 for the
++// March equinox, 1 the June solstice, 2 the September equinox, 3 the December
++// solstice.
++double SeasonJde(int64_t year, int which) {
++  static constexpr std::array<std::array<double, 5>, 4> kMean = {{
++      {2451623.80984, 365242.37404, 0.05169, -0.00411, -0.00057},
++      {2451716.56767, 365241.62603, 0.00325, 0.00888, -0.00030},
++      {2451810.21715, 365242.01767, -0.11575, 0.00337, 0.00078},
++      {2451900.05952, 365242.74049, -0.06223, -0.00823, 0.00032},
++  }};
++  static constexpr std::array<std::array<double, 3>, 24> kTerms = {{
++      {485, 324.96, 1934.136}, {203, 337.23, 32964.467},
++      {199, 342.08, 20.186},   {182, 27.85, 445267.112},
++      {156, 73.14, 45036.886}, {136, 171.52, 22518.443},
++      {77, 222.54, 65928.934}, {74, 296.72, 3034.906},
++      {70, 243.58, 9037.513},  {58, 119.81, 33718.147},
++      {52, 297.17, 150.678},   {50, 21.02, 2281.226},
++      {45, 247.54, 29929.562}, {44, 325.15, 31555.956},
++      {29, 60.93, 4443.417},   {18, 155.12, 67555.328},
++      {17, 288.79, 4562.452},  {16, 198.04, 62894.029},
++      {14, 199.76, 31436.921}, {12, 95.39, 14577.848},
++      {12, 287.11, 31931.756}, {12, 320.81, 34777.259},
++      {9, 227.73, 1222.114},   {8, 15.45, 16859.074},
++  }};
++  const double y = (static_cast<double>(year) - 2000) / 1000;
++  const std::array<double, 5>& mean = kMean[which];
++  const double jde0 = mean[0] + mean[1] * y + mean[2] * y * y +
++                      mean[3] * y * y * y + mean[4] * y * y * y * y;
++  const double t = (jde0 - 2451545.0) / 36525;
++  const double w = Radians(35999.373 * t - 2.47);
++  const double delta_lambda =
++      1 + 0.0334 * std::cos(w) + 0.0007 * std::cos(2 * w);
++  double s = 0;
++  for (const auto& term : kTerms) {
++    s += term[0] * std::cos(Radians(term[1] + term[2] * t));
++  }
++  return jde0 + 0.00001 * s / delta_lambda;
++}
++
++CSSValueID CurrentMoonPhase(const Now& now, const icu::TimeZone& tz) {
++  static constexpr std::array<CSSValueID, 4> kPrincipal = {
++      CSSValueID::kNewMoon, CSSValueID::kFirstQuarter, CSSValueID::kFullMoon,
++      CSSValueID::kLastQuarter};
++  static constexpr std::array<CSSValueID, 4> kFollowing = {
++      CSSValueID::kWaxingCrescent, CSSValueID::kWaxingGibbous,
++      CSSValueID::kWaningGibbous, CSSValueID::kWaningCrescent};
++  const double year =
++      1970 + static_cast<double>(now.epoch_seconds) / (365.2425 * 86400);
++  const int64_t center =
++      static_cast<int64_t>(std::floor((year - 2000) * 12.3685));
++  double latest = -1e300;
++  int latest_quarter = 0;
++  for (int64_t lunation = center - 2; lunation <= center + 2; ++lunation) {
++    for (int quarter = 0; quarter < 4; ++quarter) {
++      const double instant =
++          JdeToEpochSeconds(MoonPhaseJde(lunation, quarter), year);
++      if (LocalDays(tz, instant) == now.local_days) {
++        return kPrincipal[quarter];
++      }
++      if (instant <= static_cast<double>(now.epoch_seconds) &&
++          instant > latest) {
++        latest = instant;
++        latest_quarter = quarter;
++      }
++    }
++  }
++  return kFollowing[latest_quarter];
++}
++
++// Time zones whose Time Zone Database location has a negative latitude.
++// TODO: arronei: a fixed list rather than zone.tab's coordinates.
++bool IsSouthernTimeZone(const String& id) {
++  static constexpr const char* kPrefixes[] = {
++      "Antarctica/", "America/Argentina/", "Australia/"};
++  static constexpr const char* kZones[] = {
++      "Africa/Blantyre",       "Africa/Brazzaville",   "Africa/Bujumbura",
++      "Africa/Dar_es_Salaam",  "Africa/Gaborone",      "Africa/Harare",
++      "Africa/Johannesburg",   "Africa/Kigali",        "Africa/Kinshasa",
++      "Africa/Luanda",         "Africa/Lubumbashi",    "Africa/Lusaka",
++      "Africa/Maputo",         "Africa/Maseru",        "Africa/Mbabane",
++      "Africa/Nairobi",        "Africa/Windhoek",      "America/Araguaina",
++      "America/Asuncion",      "America/Bahia",        "America/Belem",
++      "America/Buenos_Aires",  "America/Campo_Grande", "America/Catamarca",
++      "America/Cordoba",       "America/Cuiaba",       "America/Eirunepe",
++      "America/Fortaleza",     "America/Guayaquil",    "America/Jujuy",
++      "America/La_Paz",        "America/Lima",         "America/Maceio",
++      "America/Manaus",        "America/Mendoza",      "America/Montevideo",
++      "America/Noronha",       "America/Porto_Velho",  "America/Punta_Arenas",
++      "America/Recife",        "America/Rio_Branco",   "America/Santarem",
++      "America/Santiago",      "America/Sao_Paulo",    "Asia/Dili",
++      "Asia/Jakarta",          "Asia/Jayapura",        "Asia/Makassar",
++      "Asia/Pontianak",        "Atlantic/South_Georgia", "Atlantic/St_Helena",
++      "Atlantic/Stanley",      "Indian/Antananarivo",  "Indian/Chagos",
++      "Indian/Christmas",      "Indian/Cocos",         "Indian/Comoro",
++      "Indian/Kerguelen",      "Indian/Mahe",          "Indian/Mauritius",
++      "Indian/Mayotte",        "Indian/Reunion",       "Pacific/Apia",
++      "Pacific/Auckland",      "Pacific/Bougainville", "Pacific/Chatham",
++      "Pacific/Easter",        "Pacific/Efate",        "Pacific/Enderbury",
++      "Pacific/Fakaofo",       "Pacific/Fiji",         "Pacific/Funafuti",
++      "Pacific/Galapagos",     "Pacific/Gambier",      "Pacific/Guadalcanal",
++      "Pacific/Kanton",        "Pacific/Marquesas",    "Pacific/Nauru",
++      "Pacific/Niue",          "Pacific/Norfolk",      "Pacific/Noumea",
++      "Pacific/Pago_Pago",     "Pacific/Pitcairn",     "Pacific/Port_Moresby",
++      "Pacific/Rarotonga",     "Pacific/Tahiti",       "Pacific/Tongatapu",
++      "Pacific/Wallis",
++  };
++  for (const char* prefix : kPrefixes) {
++    if (id.starts_with(prefix)) {
++      return true;
++    }
++  }
++  for (const char* zone : kZones) {
++    if (id == zone) {
++      return true;
++    }
++  }
++  return false;
++}
++
++bool IsSouthernHemisphere(const icu::TimeZone& tz) {
++  icu::UnicodeString id;
++  tz.getID(id);
++  if (IsSouthernTimeZone(String(unicode::ToSpan(id)))) {
++    return true;
++  }
++  // Links use the location of the zone they link to.
++  icu::UnicodeString canonical;
++  UErrorCode status = U_ZERO_ERROR;
++  icu::TimeZone::getCanonicalID(id, canonical, status);
++  return U_SUCCESS(status) &&
++         IsSouthernTimeZone(String(unicode::ToSpan(canonical)));
++}
++
++CSSValueID CurrentSeason(const Now& now, const icu::TimeZone& tz) {
++  std::array<int64_t, 4> edges;
++  for (int i = 0; i < 4; ++i) {
++    edges[i] = LocalDays(
++        tz, JdeToEpochSeconds(SeasonJde(now.date.year, i),
++                              static_cast<double>(now.date.year)));
++  }
++  // Seasons from the March equinox, in the northern hemisphere.
++  static constexpr std::array<CSSValueID, 4> kNorthern = {
++      CSSValueID::kSpring, CSSValueID::kSummer, CSSValueID::kAutumn,
++      CSSValueID::kWinter};
++  static constexpr std::array<CSSValueID, 4> kSouthern = {
++      CSSValueID::kAutumn, CSSValueID::kWinter, CSSValueID::kSpring,
++      CSSValueID::kSummer};
++  int index = 3;
++  if (now.local_days >= edges[0] && now.local_days < edges[1]) {
++    index = 0;
++  } else if (now.local_days >= edges[1] && now.local_days < edges[2]) {
++    index = 1;
++  } else if (now.local_days >= edges[2] && now.local_days < edges[3]) {
++    index = 2;
++  }
++  return IsSouthernHemisphere(tz) ? kSouthern[index] : kNorthern[index];
++}
++
++// ---------------------------------------------------------------------------
++// Holidays.
++
++// https://arronei.github.io/CSS-Additions/date-media-queries/spec/#gregorian-easter
++int64_t GregorianEasterDays(int64_t y) {
++  const int64_t a = FloorMod(y, 19);
++  const int64_t b = FloorDiv(y, 100);
++  const int64_t c = FloorMod(y, 100);
++  const int64_t d = FloorDiv(b, 4);
++  const int64_t e = FloorMod(b, 4);
++  const int64_t f = FloorDiv(b + 8, 25);
++  const int64_t g = FloorDiv(b - f + 1, 3);
++  const int64_t h = FloorMod(19 * a + b - d - g + 15, 30);
++  const int64_t i = FloorDiv(c, 4);
++  const int64_t k = FloorMod(c, 4);
++  const int64_t l = FloorMod(32 + 2 * e + 2 * i - h - k, 7);
++  const int64_t m = FloorDiv(a + 11 * h + 22 * l, 451);
++  const int64_t n = h + l - 7 * m + 114;
++  return DaysFromCivil(y, static_cast<int>(FloorDiv(n, 31)),
++                       static_cast<int>(FloorMod(n, 31) + 1));
++}
++
++// https://arronei.github.io/CSS-Additions/date-media-queries/spec/#orthodox-easter
++int64_t OrthodoxEasterDays(int64_t y) {
++  const int64_t a = FloorMod(y, 4);
++  const int64_t b = FloorMod(y, 7);
++  const int64_t c = FloorMod(y, 19);
++  const int64_t d = FloorMod(19 * c + 15, 30);
++  const int64_t e = FloorMod(2 * a + 4 * b - d + 34, 7);
++  const int64_t n = d + e + 114;
++  // The Julian date's fields, read as an ISO date, then moved to the ISO
++  // calendar.
++  return DaysFromCivil(y, static_cast<int>(FloorDiv(n, 31)),
++                       static_cast<int>(FloorMod(n, 31) + 1)) +
++         FloorDiv(y, 100) - FloorDiv(y, 400) - 2;
++}
++
++enum class HolidayRule {
++  // ISO `month`, days `first` to `last`.
++  kIsoDays,
++  // ISO `month`, on `weekday`, days `first` to `last`.
++  kNthWeekday,
++  // `offset` days after Gregorian Easter.
++  kEaster,
++  kOrthodoxEaster,
++  // In calendar `calendar`, month `month_code`, days `first` to `last`.
++  kCalendar,
++  // The 8 days from 25 Kislev.
++  kHanukkah,
++};
++
++struct HolidayEntry {
++  std::string_view name;
++  std::string_view region;
++  HolidayRule rule;
++  int month;
++  int weekday;
++  int first;
++  int last;
++  int offset;
++  std::string_view calendar;
++  std::string_view month_code;
++};
++
++// https://arronei.github.io/CSS-Additions/date-media-queries/spec/#holiday-registry
++constexpr auto kHolidays = std::to_array<HolidayEntry>({
++    {"new-years-day", "", HolidayRule::kIsoDays, 1, 0, 1, 1, 0, "", ""},
++    {"valentines-day", "", HolidayRule::kIsoDays, 2, 0, 14, 14, 0, "", ""},
++    {"halloween", "", HolidayRule::kIsoDays, 10, 0, 31, 31, 0, "", ""},
++    {"christmas-eve", "", HolidayRule::kIsoDays, 12, 0, 24, 24, 0, "", ""},
++    {"christmas", "", HolidayRule::kIsoDays, 12, 0, 25, 25, 0, "", ""},
++    {"new-years-eve", "", HolidayRule::kIsoDays, 12, 0, 31, 31, 0, "", ""},
++    {"easter", "", HolidayRule::kEaster, 0, 0, 0, 0, 0, "", ""},
++    {"good-friday", "", HolidayRule::kEaster, 0, 0, 0, 0, -2, "", ""},
++    {"orthodox-easter", "", HolidayRule::kOrthodoxEaster, 0, 0, 0, 0, 0, "",
++     ""},
++    {"lunar-new-year", "", HolidayRule::kCalendar, 0, 0, 1, 1, 0, "chinese",
++     "M01"},
++    {"mid-autumn-festival", "", HolidayRule::kCalendar, 0, 0, 15, 15, 0,
++     "chinese", "M08"},
++    {"rosh-hashanah", "", HolidayRule::kCalendar, 0, 0, 1, 2, 0, "hebrew",
++     "M01"},
++    {"yom-kippur", "", HolidayRule::kCalendar, 0, 0, 10, 10, 0, "hebrew",
++     "M01"},
++    {"passover", "", HolidayRule::kCalendar, 0, 0, 15, 22, 0, "hebrew", "M07"},
++    {"passover", "il", HolidayRule::kCalendar, 0, 0, 15, 21, 0, "hebrew",
++     "M07"},
++    {"hanukkah", "", HolidayRule::kHanukkah, 0, 0, 0, 0, 0, "", ""},
++    {"thanksgiving", "us", HolidayRule::kNthWeekday, 11, 4, 22, 28, 0, "", ""},
++    {"independence-day", "us", HolidayRule::kIsoDays, 7, 0, 4, 4, 0, "", ""},
++    {"memorial-day", "us", HolidayRule::kNthWeekday, 5, 1, 25, 31, 0, "", ""},
++    {"labor-day", "us", HolidayRule::kNthWeekday, 9, 1, 1, 7, 0, "", ""},
++    {"mothers-day", "us", HolidayRule::kNthWeekday, 5, 7, 8, 14, 0, "", ""},
++    {"fathers-day", "us", HolidayRule::kNthWeekday, 6, 7, 15, 21, 0, "", ""},
++    {"thanksgiving", "ca", HolidayRule::kNthWeekday, 10, 1, 8, 14, 0, "", ""},
++    {"canada-day", "ca", HolidayRule::kIsoDays, 7, 0, 1, 1, 0, "", ""},
++    {"mothers-day", "gb", HolidayRule::kEaster, 0, 0, 0, 0, -21, "", ""},
++    {"dia-de-muertos", "mx", HolidayRule::kIsoDays, 11, 0, 1, 2, 0, "", ""},
++});
++
++std::optional<wtf_size_t> FindHoliday(const String& region,
++                                      const String& name) {
++  for (wtf_size_t i = 0; i < std::size(kHolidays); ++i) {
++    if (name == kHolidays[i].name.data() &&
++        region == kHolidays[i].region.data()) {
++      return i;
++    }
++  }
++  for (wtf_size_t i = 0; i < std::size(kHolidays); ++i) {
++    if (name == kHolidays[i].name.data() && kHolidays[i].region.empty()) {
++      return i;
++    }
++  }
++  return std::nullopt;
++}
++
++KleeneValue IsHoliday(const HolidayEntry& entry, const Now& now) {
++  auto result = [](bool value) {
++    return value ? KleeneValue::kTrue : KleeneValue::kFalse;
++  };
++  switch (entry.rule) {
++    case HolidayRule::kIsoDays:
++      return result(now.date.month == entry.month &&
++                    now.date.day >= entry.first && now.date.day <= entry.last);
++    case HolidayRule::kNthWeekday:
++      return result(now.date.month == entry.month &&
++                    now.weekday == entry.weekday &&
++                    now.date.day >= entry.first && now.date.day <= entry.last);
++    case HolidayRule::kEaster:
++      return result(now.local_days ==
++                    GregorianEasterDays(now.date.year) + entry.offset);
++    case HolidayRule::kOrthodoxEaster:
++      return result(now.local_days == OrthodoxEasterDays(now.date.year));
++    case HolidayRule::kCalendar: {
++      std::optional<wtf_size_t> calendar =
++          CanonicalizeCalendar(String(entry.calendar.data()));
++      DCHECK(calendar);
++      std::optional<CalendarDate> date =
++          CalendarFromDays(*calendar, now.local_days);
++      if (!date) {
++        return KleeneValue::kUnknown;
++      }
++      return result(date->month_code == entry.month_code.data() &&
++                    date->day >= entry.first && date->day <= entry.last);
++    }
++    case HolidayRule::kHanukkah: {
++      std::optional<wtf_size_t> hebrew = CanonicalizeCalendar("hebrew");
++      DCHECK(hebrew);
++      for (int64_t k = 0; k < 8; ++k) {
++        std::optional<CalendarDate> date =
++            CalendarFromDays(*hebrew, now.local_days - k);
++        if (!date) {
++          return KleeneValue::kUnknown;
++        }
++        if (date->month_code == "M03" && date->day == 25) {
++          return KleeneValue::kTrue;
++        }
++      }
++      return KleeneValue::kFalse;
++    }
++  }
++}
++
++// ---------------------------------------------------------------------------
++// Restyling as time passes.
++
++// Re-evaluates a document's media queries once a second while it uses a date
++// query, so that styles and MediaQueryList change events follow the clock.
++// TODO: arronei: the spec's note suggests waking only at the next instant a
++// query's result can change; this polls once a second instead.
++class DateMediaQueryClock final : public GarbageCollected<DateMediaQueryClock> {
++ public:
++  explicit DateMediaQueryClock(Document& document)
++      : document_(&document),
++        timer_(document.GetTaskRunner(TaskType::kInternalDefault),
++               this,
++               &DateMediaQueryClock::Tick) {}
++
++  void Arm() {
++    if (timer_.IsActive()) {
++      return;
++    }
++    // Wake just after the next whole second, when the current instant
++    // changes.
++    const int64_t ms = base::Time::Now().InMillisecondsSinceUnixEpoch();
++    timer_.StartOneShot(base::Milliseconds(1000 - FloorMod(ms, 1000) + 5),
++                        FROM_HERE);
++  }
++
++  void Trace(Visitor* visitor) const {
++    visitor->Trace(document_);
++    visitor->Trace(timer_);
++  }
++
++ private:
++  void Tick(TimerBase*) {
++    if (!document_ || !document_->IsActive()) {
++      return;
++    }
++    // Evaluating the queries again arms the timer again, through
++    // NoteDateQueryEvaluated(), if any date query is still in use.
++    document_->MediaQueryAffectingValueChanged(MediaValueChange::kOther);
++  }
++
++  WeakMember<Document> document_;
++  HeapTaskRunnerTimer<DateMediaQueryClock> timer_;
++};
++
++using DocumentClockMap =
++    HeapHashMap<WeakMember<Document>, Member<DateMediaQueryClock>>;
++
++DocumentClockMap& DocumentClocks() {
++  DCHECK(IsMainThread());
++  using Holder = DisallowNewWrapper<DocumentClockMap>;
++  static base::NoDestructor<Persistent<Holder>> holder(
++      MakeGarbageCollected<Holder>());
++  return (*holder)->Value();
++}
++
++void NoteDateQueryEvaluated(const MediaValues* media_values) {
++  if (!media_values || !IsMainThread()) {
++    return;
++  }
++  Document* document = media_values->GetDocument();
++  if (!document || !document->IsActive()) {
++    return;
++  }
++  DocumentClockMap& clocks = DocumentClocks();
++  auto it = clocks.find(document);
++  DateMediaQueryClock* clock = nullptr;
++  if (it == clocks.end()) {
++    clock = MakeGarbageCollected<DateMediaQueryClock>(*document);
++    clocks.insert(document, clock);
++  } else {
++    clock = it->value;
++  }
++  clock->Arm();
++}
++
++// ---------------------------------------------------------------------------
++// Parsing.
++
++enum class DateFeature {
++  kDate,
++  kTime,
++  kWeekday,
++  kMonth,
++  kDay,
++  kMoonPhase,
++  kSeason,
++};
++
++struct FeatureName {
++  DateFeature feature;
++  // Whether the name has a min- or max- prefix.
++  bool prefixed;
++};
++
++std::optional<FeatureName> LookUpFeature(const AtomicString& name) {
++  if (name == media_feature_names::kDateMediaFeature) {
++    return FeatureName{DateFeature::kDate, false};
++  }
++  if (name == media_feature_names::kMinDateMediaFeature ||
++      name == media_feature_names::kMaxDateMediaFeature) {
++    return FeatureName{DateFeature::kDate, true};
++  }
++  if (name == media_feature_names::kTimeMediaFeature) {
++    return FeatureName{DateFeature::kTime, false};
++  }
++  if (name == media_feature_names::kMinTimeMediaFeature ||
++      name == media_feature_names::kMaxTimeMediaFeature) {
++    return FeatureName{DateFeature::kTime, true};
++  }
++  if (name == media_feature_names::kWeekdayMediaFeature) {
++    return FeatureName{DateFeature::kWeekday, false};
++  }
++  if (name == media_feature_names::kMinWeekdayMediaFeature ||
++      name == media_feature_names::kMaxWeekdayMediaFeature) {
++    return FeatureName{DateFeature::kWeekday, true};
++  }
++  if (name == media_feature_names::kMonthMediaFeature) {
++    return FeatureName{DateFeature::kMonth, false};
++  }
++  if (name == media_feature_names::kMinMonthMediaFeature ||
++      name == media_feature_names::kMaxMonthMediaFeature) {
++    return FeatureName{DateFeature::kMonth, true};
++  }
++  if (name == media_feature_names::kDayMediaFeature) {
++    return FeatureName{DateFeature::kDay, false};
++  }
++  if (name == media_feature_names::kMinDayMediaFeature ||
++      name == media_feature_names::kMaxDayMediaFeature) {
++    return FeatureName{DateFeature::kDay, true};
++  }
++  if (name == media_feature_names::kMoonPhaseMediaFeature) {
++    return FeatureName{DateFeature::kMoonPhase, false};
++  }
++  if (name == media_feature_names::kSeasonMediaFeature) {
++    return FeatureName{DateFeature::kSeason, false};
++  }
++  return std::nullopt;
++}
++
++int WeekdayNumber(CSSValueID id) {
++  switch (id) {
++    case CSSValueID::kMonday:
++      return 1;
++    case CSSValueID::kTuesday:
++      return 2;
++    case CSSValueID::kWednesday:
++      return 3;
++    case CSSValueID::kThursday:
++      return 4;
++    case CSSValueID::kFriday:
++      return 5;
++    case CSSValueID::kSaturday:
++      return 6;
++    case CSSValueID::kSunday:
++      return 7;
++    default:
++      return 0;
++  }
++}
++
++bool IsMoonPhase(CSSValueID id) {
++  switch (id) {
++    case CSSValueID::kNewMoon:
++    case CSSValueID::kWaxingCrescent:
++    case CSSValueID::kFirstQuarter:
++    case CSSValueID::kWaxingGibbous:
++    case CSSValueID::kFullMoon:
++    case CSSValueID::kWaningGibbous:
++    case CSSValueID::kLastQuarter:
++    case CSSValueID::kWaningCrescent:
++      return true;
++    default:
++      return false;
++  }
++}
++
++bool IsSeason(CSSValueID id) {
++  return id == CSSValueID::kSpring || id == CSSValueID::kSummer ||
++         id == CSSValueID::kAutumn || id == CSSValueID::kWinter;
++}
++
++// <month-code>: an ident that, in ASCII uppercase, is a Temporal MonthCode:
++// M00L, or M01 to M99 with an optional L.
++String ParseMonthCode(StringView ident) {
++  String code = ident.ToString().ToAsciiUpper();
++  if (code.length() != 3 && code.length() != 4) {
++    return String();
++  }
++  if (code[0] != 'M' || !IsAsciiDigit(code[1]) || !IsAsciiDigit(code[2])) {
++    return String();
++  }
++  const bool leap = code.length() == 4;
++  if (leap && code[3] != 'L') {
++    return String();
++  }
++  if (code[1] == '0' && code[2] == '0' && !leap) {
++    return String();
++  }
++  return code;
++}
++
++std::optional<int64_t> ConsumeIntegerToken(CSSParserTokenStream& stream) {
++  const CSSParserToken& token = stream.Peek();
++  if (token.GetType() != kNumberToken ||
++      token.GetNumericValueType() != kIntegerValueType) {
++    return std::nullopt;
++  }
++  // Clamp before converting, so that huge integers stay out of range.
++  const double value = std::clamp(token.NumericValue(), -1e9, 1e9);
++  stream.ConsumeIncludingWhitespace();
++  return static_cast<int64_t>(value);
++}
++
++// ---------------------------------------------------------------------------
++// Evaluation.
++
++bool EvalDate(const MediaQueryExpValue& value,
++              MediaQueryOperator op,
++              const MediaValues& media_values) {
++  NoteDateQueryEvaluated(&media_values);
++  if (!value.IsValid()) {
++    return true;
++  }
++  const auto* string = DynamicTo<CSSStringValue>(value.GetCSSValue());
++  if (!string) {
++    return false;
++  }
++  std::optional<DateValue> date = ParseDateString(string->Value());
++  if (!date) {
++    return false;
++  }
++  return ApplyOperator(CompareCurrentDate(CurrentDateTime(), *date), op);
++}
++
++bool EvalTime(const MediaQueryExpValue& value,
++              MediaQueryOperator op,
++              const MediaValues& media_values) {
++  NoteDateQueryEvaluated(&media_values);
++  if (!value.IsValid()) {
++    return true;
++  }
++  const auto* string = DynamicTo<CSSStringValue>(value.GetCSSValue());
++  if (!string) {
++    return false;
++  }
++  std::optional<TimeOfDay> time = ParseTimeString(string->Value());
++  if (!time) {
++    return false;
++  }
++  return ApplyOperator(CompareTimes(CurrentDateTime().time, *time), op);
++}
++
++bool EvalWeekday(const MediaQueryExpValue& value,
++                 MediaQueryOperator op,
++                 const MediaValues& media_values) {
++  NoteDateQueryEvaluated(&media_values);
++  if (!value.IsValid()) {
++    return true;
++  }
++  if (!value.IsId() || !WeekdayNumber(value.Id())) {
++    return false;
++  }
++  return ApplyOperator(
++      CompareInts(CurrentDateTime().weekday, WeekdayNumber(value.Id())), op);
++}
++
++bool EvalMonth(const MediaQueryExpValue& value,
++               MediaQueryOperator op,
++               const MediaValues& media_values) {
++  NoteDateQueryEvaluated(&media_values);
++  if (!value.IsValid()) {
++    return true;
++  }
++  String query_code;
++  if (value.IsNumericLiteralValue()) {
++    query_code = MonthCode(static_cast<int>(value.GetDoubleValue()), false);
++  } else if (const auto* ident =
++                 DynamicTo<CSSCustomIdentValue>(value.GetCSSValue())) {
++    query_code = ident->Value();
++  } else {
++    return false;
++  }
++  std::optional<CalendarDate> date =
++      CalendarFromDays(g_date_calendar, CurrentDateTime().local_days);
++  if (!date) {
++    return false;
++  }
++  // Month codes compare by code unit order.
++  const int comparison = CodeUnitCompare(date->month_code, query_code);
++  return ApplyOperator(comparison < 0 ? -1 : (comparison > 0 ? 1 : 0), op);
++}
++
++bool EvalDay(const MediaQueryExpValue& value,
++             MediaQueryOperator op,
++             const MediaValues& media_values) {
++  NoteDateQueryEvaluated(&media_values);
++  if (!value.IsValid()) {
++    return true;
++  }
++  if (!value.IsNumericLiteralValue()) {
++    return false;
++  }
++  std::optional<CalendarDate> date =
++      CalendarFromDays(g_date_calendar, CurrentDateTime().local_days);
++  if (!date) {
++    return false;
++  }
++  return ApplyOperator(
++      CompareInts(date->day, static_cast<int64_t>(value.GetDoubleValue())),
++      op);
++}
++
++}  // namespace
++
++bool IsDateMediaFeature(const AtomicString& feature) {
++  return LookUpFeature(feature).has_value();
++}
++
++bool IsDateMediaFeatureAllowedWithoutValue(const AtomicString& feature) {
++  std::optional<FeatureName> name = LookUpFeature(feature);
++  return name && !name->prefixed;
++}
++
++bool IsDateRangeMediaFeature(const AtomicString& feature) {
++  std::optional<FeatureName> name = LookUpFeature(feature);
++  return name && !name->prefixed &&
++         name->feature != DateFeature::kMoonPhase &&
++         name->feature != DateFeature::kSeason;
++}
++
++std::optional<MediaQueryExpValue> ConsumeDateMediaFeatureValue(
++    const AtomicString& feature,
++    CSSParserTokenStream& stream) {
++  std::optional<FeatureName> name = LookUpFeature(feature);
++  if (!name) {
++    return std::nullopt;
++  }
++  const CSSParserToken& token = stream.Peek();
++  switch (name->feature) {
++    case DateFeature::kDate:
++    case DateFeature::kTime: {
++      if (token.GetType() != kStringToken) {
++        return std::nullopt;
++      }
++      String string = token.Value().ToString();
++      const bool valid = name->feature == DateFeature::kDate
++                             ? ParseDateString(string).has_value()
++                             : ParseTimeString(string).has_value();
++      if (!valid) {
++        return std::nullopt;
++      }
++      stream.ConsumeIncludingWhitespace();
++      return MediaQueryExpValue(*MakeGarbageCollected<CSSStringValue>(string));
++    }
++    case DateFeature::kWeekday: {
++      if (token.GetType() != kIdentToken || !WeekdayNumber(token.Id())) {
++        return std::nullopt;
++      }
++      const CSSValueID id = token.Id();
++      stream.ConsumeIncludingWhitespace();
++      return MediaQueryExpValue(id);
++    }
++    case DateFeature::kMonth: {
++      if (token.GetType() == kIdentToken) {
++        String code = ParseMonthCode(token.Value());
++        if (code.IsNull()) {
++          return std::nullopt;
++        }
++        stream.ConsumeIncludingWhitespace();
++        // Month codes match in every tree scope, as anchored(fallback)
++        // values do in MediaQueryExpValue::Consume().
++        return MediaQueryExpValue(
++            MakeGarbageCollected<CSSCustomIdentValue>(AtomicString(code))
++                ->EnsureScopedValue(nullptr));
++      }
++      std::optional<int64_t> month = ConsumeIntegerToken(stream);
++      if (!month || *month < 1 || *month > 99) {
++        return std::nullopt;
++      }
++      return MediaQueryExpValue(*CSSNumericLiteralValue::Create(
++          static_cast<double>(*month), CSSPrimitiveValue::UnitType::kInteger));
++    }
++    case DateFeature::kDay: {
++      std::optional<int64_t> day = ConsumeIntegerToken(stream);
++      if (!day || *day < 1) {
++        return std::nullopt;
++      }
++      return MediaQueryExpValue(*CSSNumericLiteralValue::Create(
++          static_cast<double>(*day), CSSPrimitiveValue::UnitType::kInteger));
++    }
++    case DateFeature::kMoonPhase:
++    case DateFeature::kSeason: {
++      if (token.GetType() != kIdentToken) {
++        return std::nullopt;
++      }
++      const CSSValueID id = token.Id();
++      if (name->feature == DateFeature::kMoonPhase ? !IsMoonPhase(id)
++                                                   : !IsSeason(id)) {
++        return std::nullopt;
++      }
++      stream.ConsumeIncludingWhitespace();
++      return MediaQueryExpValue(id);
++    }
++  }
++}
++
++const ConditionalExpNode* ConsumeDateMediaFunction(
++    CSSParserTokenStream& stream,
++    ConditionalParser& parser) {
++  DCHECK_EQ(stream.Peek().GetType(), kFunctionToken);
++  const bool is_calendar =
++      EqualIgnoringAsciiCase(stream.Peek().Value(), "calendar");
++  const bool is_holiday =
++      EqualIgnoringAsciiCase(stream.Peek().Value(), "holiday");
++  if (!is_calendar && !is_holiday) {
++    return nullptr;
++  }
++  CSSParserTokenStream::RestoringBlockGuard guard(stream);
++  stream.ConsumeWhitespace();
++  if (stream.Peek().GetType() != kIdentToken) {
++    return nullptr;
++  }
++  const String first =
++      stream.ConsumeIncludingWhitespace().Value().ToString().ToAsciiLower();
++
++  if (is_calendar) {
++    // calendar( <ident> , <media-condition> )
++    std::optional<wtf_size_t> calendar = CanonicalizeCalendar(first);
++    if (!calendar ||
++        !css_parsing_utils::ConsumeCommaIncludingWhitespace(stream)) {
++      return nullptr;
++    }
++    const ConditionalExpNode* condition = parser.ConsumeCondition(stream);
++    if (!condition || !guard.Release()) {
++      return nullptr;
++    }
++    return MakeGarbageCollected<DateCalendarExpNode>(
++        condition, AtomicString(kCalendars[*calendar].bcp47.data()), *calendar);
++  }
++
++  // holiday( [ <ident> , ]? <ident> )
++  String region = g_empty_string;
++  String name = first;
++  if (css_parsing_utils::ConsumeCommaIncludingWhitespace(stream)) {
++    if (stream.Peek().GetType() != kIdentToken) {
++      return nullptr;
++    }
++    region = first;
++    name =
++        stream.ConsumeIncludingWhitespace().Value().ToString().ToAsciiLower();
++    // An ISO 3166-1 alpha-2 region: two ASCII letters.
++    if (region.length() != 2 || !IsAsciiAlpha(region[0]) ||
++        !IsAsciiAlpha(region[1])) {
++      return nullptr;
++    }
++  }
++  std::optional<wtf_size_t> entry = FindHoliday(region, name);
++  if (!entry || !guard.Release()) {
++    return nullptr;
++  }
++  return MakeGarbageCollected<DateHolidayExpNode>(
++      region.empty() ? g_null_atom : AtomicString(region), AtomicString(name),
++      *entry);
++}
++
++KleeneValue DateCalendarExpNode::Evaluate(
++    ConditionalExpNodeVisitor& visitor) const {
++  const wtf_size_t previous = g_date_calendar;
++  g_date_calendar = calendar_;
++  KleeneValue result = operand_->Evaluate(visitor);
++  g_date_calendar = previous;
++  return result;
++}
++
++void DateCalendarExpNode::SerializeTo(StringBuilder& builder) const {
++  builder.Append("calendar(");
++  builder.Append(name_);
++  builder.Append(", ");
++  operand_->SerializeTo(builder);
++  builder.Append(")");
++}
++
++KleeneValue DateHolidayExpNode::Evaluate(
++    ConditionalExpNodeVisitor& visitor) const {
++  return visitor.EvaluateDateHolidayExpNode(*this);
++}
++
++void DateHolidayExpNode::SerializeTo(StringBuilder& builder) const {
++  builder.Append("holiday(");
++  if (!region_.IsNull()) {
++    builder.Append(region_);
++    builder.Append(", ");
++  }
++  builder.Append(name_);
++  builder.Append(")");
++}
++
++KleeneValue DateHolidayExpNode::EvaluateWith(
++    const MediaValues* media_values) const {
++  NoteDateQueryEvaluated(media_values);
++  // Holidays are dates in the ISO calendar, whatever calendar() surrounds
++  // them.
++  return IsHoliday(kHolidays[entry_], CurrentDateTime());
++}
++
++bool DateMediaFeatureEval(const MediaQueryExpValue& value,
++                          MediaQueryOperator op,
++                          const MediaValues& media_values) {
++  return EvalDate(value, op, media_values);
++}
++
++bool MinDateMediaFeatureEval(const MediaQueryExpValue& value,
++                             MediaQueryOperator,
++                             const MediaValues& media_values) {
++  return EvalDate(value, MediaQueryOperator::kGe, media_values);
++}
++
++bool MaxDateMediaFeatureEval(const MediaQueryExpValue& value,
++                             MediaQueryOperator,
++                             const MediaValues& media_values) {
++  return EvalDate(value, MediaQueryOperator::kLe, media_values);
++}
++
++bool TimeMediaFeatureEval(const MediaQueryExpValue& value,
++                          MediaQueryOperator op,
++                          const MediaValues& media_values) {
++  return EvalTime(value, op, media_values);
++}
++
++bool MinTimeMediaFeatureEval(const MediaQueryExpValue& value,
++                             MediaQueryOperator,
++                             const MediaValues& media_values) {
++  return EvalTime(value, MediaQueryOperator::kGe, media_values);
++}
++
++bool MaxTimeMediaFeatureEval(const MediaQueryExpValue& value,
++                             MediaQueryOperator,
++                             const MediaValues& media_values) {
++  return EvalTime(value, MediaQueryOperator::kLe, media_values);
++}
++
++bool WeekdayMediaFeatureEval(const MediaQueryExpValue& value,
++                             MediaQueryOperator op,
++                             const MediaValues& media_values) {
++  return EvalWeekday(value, op, media_values);
++}
++
++bool MinWeekdayMediaFeatureEval(const MediaQueryExpValue& value,
++                                MediaQueryOperator,
++                                const MediaValues& media_values) {
++  return EvalWeekday(value, MediaQueryOperator::kGe, media_values);
++}
++
++bool MaxWeekdayMediaFeatureEval(const MediaQueryExpValue& value,
++                                MediaQueryOperator,
++                                const MediaValues& media_values) {
++  return EvalWeekday(value, MediaQueryOperator::kLe, media_values);
++}
++
++bool MonthMediaFeatureEval(const MediaQueryExpValue& value,
++                           MediaQueryOperator op,
++                           const MediaValues& media_values) {
++  return EvalMonth(value, op, media_values);
++}
++
++bool MinMonthMediaFeatureEval(const MediaQueryExpValue& value,
++                              MediaQueryOperator,
++                              const MediaValues& media_values) {
++  return EvalMonth(value, MediaQueryOperator::kGe, media_values);
++}
++
++bool MaxMonthMediaFeatureEval(const MediaQueryExpValue& value,
++                              MediaQueryOperator,
++                              const MediaValues& media_values) {
++  return EvalMonth(value, MediaQueryOperator::kLe, media_values);
++}
++
++bool DayMediaFeatureEval(const MediaQueryExpValue& value,
++                         MediaQueryOperator op,
++                         const MediaValues& media_values) {
++  return EvalDay(value, op, media_values);
++}
++
++bool MinDayMediaFeatureEval(const MediaQueryExpValue& value,
++                            MediaQueryOperator,
++                            const MediaValues& media_values) {
++  return EvalDay(value, MediaQueryOperator::kGe, media_values);
++}
++
++bool MaxDayMediaFeatureEval(const MediaQueryExpValue& value,
++                            MediaQueryOperator,
++                            const MediaValues& media_values) {
++  return EvalDay(value, MediaQueryOperator::kLe, media_values);
++}
++
++bool MoonPhaseMediaFeatureEval(const MediaQueryExpValue& value,
++                               MediaQueryOperator,
++                               const MediaValues& media_values) {
++  NoteDateQueryEvaluated(&media_values);
++  if (!value.IsValid()) {
++    return true;
++  }
++  if (!value.IsId()) {
++    return false;
++  }
++  std::unique_ptr<icu::TimeZone> tz = DefaultTimeZone();
++  return CurrentMoonPhase(CurrentDateTime(*tz), *tz) == value.Id();
++}
++
++bool SeasonMediaFeatureEval(const MediaQueryExpValue& value,
++                            MediaQueryOperator,
++                            const MediaValues& media_values) {
++  NoteDateQueryEvaluated(&media_values);
++  if (!value.IsValid()) {
++    return true;
++  }
++  if (!value.IsId()) {
++    return false;
++  }
++  std::unique_ptr<icu::TimeZone> tz = DefaultTimeZone();
++  return CurrentSeason(CurrentDateTime(*tz), *tz) == value.Id();
++}
++
++}  // namespace blink
+diff --git a/third_party/blink/renderer/core/css/date_media_query.h b/third_party/blink/renderer/core/css/date_media_query.h
+new file mode 100644
+index 0000000000000..79223ce1eaf29
+--- /dev/null
++++ b/third_party/blink/renderer/core/css/date_media_query.h
+@@ -0,0 +1,139 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++// Project Incubator: date and time media queries.
++// https://arronei.github.io/CSS-Additions/date-media-queries/
++
++#ifndef THIRD_PARTY_BLINK_RENDERER_CORE_CSS_DATE_MEDIA_QUERY_H_
++#define THIRD_PARTY_BLINK_RENDERER_CORE_CSS_DATE_MEDIA_QUERY_H_
++
++#include <optional>
++
++#include "third_party/blink/renderer/core/core_export.h"
++#include "third_party/blink/renderer/core/css/conditional_exp_node.h"
++#include "third_party/blink/renderer/core/css/media_query_exp.h"
++#include "third_party/blink/renderer/platform/wtf/text/atomic_string.h"
++#include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
++
++namespace blink {
++
++class ConditionalParser;
++class CSSParserTokenStream;
++class MediaValues;
++
++// The media features of the spec, and their min-/max- forms. Callers check
++// RuntimeEnabledFeatures::DateMediaQueriesEnabled() first.
++bool IsDateMediaFeature(const AtomicString& feature);
++// date, time, weekday, month, day, moon-phase and season.
++bool IsDateMediaFeatureAllowedWithoutValue(const AtomicString& feature);
++// date, time, weekday, month and day (Type: range).
++bool IsDateRangeMediaFeature(const AtomicString& feature);
++
++// Consumes the <mf-value> of a date media feature. std::nullopt if the value
++// isn't valid for the feature, which makes the query unknown.
++std::optional<MediaQueryExpValue> ConsumeDateMediaFeatureValue(
++    const AtomicString& feature,
++    CSSParserTokenStream&);
++
++// Consumes calendar() or holiday() at a function token, or returns nullptr.
++const ConditionalExpNode* ConsumeDateMediaFunction(CSSParserTokenStream&,
++                                                   ConditionalParser&);
++
++// calendar( <ident> , <media-condition> ): evaluates the condition with
++// another date calendar, which changes what month and day mean.
++class CORE_EXPORT DateCalendarExpNode final : public ConditionalExpNodeUnary {
++ public:
++  // `calendar` indexes the table of supported calendars in
++  // date_media_query.cc.
++  DateCalendarExpNode(const ConditionalExpNode* operand,
++                      const AtomicString& name,
++                      wtf_size_t calendar)
++      : ConditionalExpNodeUnary(operand), name_(name), calendar_(calendar) {}
++
++  KleeneValue Evaluate(ConditionalExpNodeVisitor&) const override;
++  void SerializeTo(StringBuilder&) const override;
++
++ private:
++  AtomicString name_;
++  wtf_size_t calendar_;
++};
++
++// holiday( [ <ident> , ]? <ident> ), resolved to an entry of the registry
++// when parsed.
++class CORE_EXPORT DateHolidayExpNode final : public ConditionalExpNode {
++ public:
++  DateHolidayExpNode(const AtomicString& region,
++                     const AtomicString& name,
++                     wtf_size_t entry)
++      : region_(region), name_(name), entry_(entry) {}
++
++  KleeneValue Evaluate(ConditionalExpNodeVisitor&) const override;
++  void SerializeTo(StringBuilder&) const override;
++
++  // Called by the media query evaluator's visitor.
++  KleeneValue EvaluateWith(const MediaValues*) const;
++
++ private:
++  AtomicString region_;
++  AtomicString name_;
++  wtf_size_t entry_;
++};
++
++// Evaluation functions, registered by name through
++// CSS_MEDIAQUERY_NAMES_FOR_EACH_MEDIAFEATURE in media_query_evaluator.cc.
++bool DateMediaFeatureEval(const MediaQueryExpValue&,
++                          MediaQueryOperator,
++                          const MediaValues&);
++bool MinDateMediaFeatureEval(const MediaQueryExpValue&,
++                             MediaQueryOperator,
++                             const MediaValues&);
++bool MaxDateMediaFeatureEval(const MediaQueryExpValue&,
++                             MediaQueryOperator,
++                             const MediaValues&);
++bool TimeMediaFeatureEval(const MediaQueryExpValue&,
++                          MediaQueryOperator,
++                          const MediaValues&);
++bool MinTimeMediaFeatureEval(const MediaQueryExpValue&,
++                             MediaQueryOperator,
++                             const MediaValues&);
++bool MaxTimeMediaFeatureEval(const MediaQueryExpValue&,
++                             MediaQueryOperator,
++                             const MediaValues&);
++bool WeekdayMediaFeatureEval(const MediaQueryExpValue&,
++                             MediaQueryOperator,
++                             const MediaValues&);
++bool MinWeekdayMediaFeatureEval(const MediaQueryExpValue&,
++                                MediaQueryOperator,
++                                const MediaValues&);
++bool MaxWeekdayMediaFeatureEval(const MediaQueryExpValue&,
++                                MediaQueryOperator,
++                                const MediaValues&);
++bool MonthMediaFeatureEval(const MediaQueryExpValue&,
++                           MediaQueryOperator,
++                           const MediaValues&);
++bool MinMonthMediaFeatureEval(const MediaQueryExpValue&,
++                              MediaQueryOperator,
++                              const MediaValues&);
++bool MaxMonthMediaFeatureEval(const MediaQueryExpValue&,
++                              MediaQueryOperator,
++                              const MediaValues&);
++bool DayMediaFeatureEval(const MediaQueryExpValue&,
++                         MediaQueryOperator,
++                         const MediaValues&);
++bool MinDayMediaFeatureEval(const MediaQueryExpValue&,
++                            MediaQueryOperator,
++                            const MediaValues&);
++bool MaxDayMediaFeatureEval(const MediaQueryExpValue&,
++                            MediaQueryOperator,
++                            const MediaValues&);
++bool MoonPhaseMediaFeatureEval(const MediaQueryExpValue&,
++                               MediaQueryOperator,
++                               const MediaValues&);
++bool SeasonMediaFeatureEval(const MediaQueryExpValue&,
++                            MediaQueryOperator,
++                            const MediaValues&);
++
++}  // namespace blink
++
++#endif  // THIRD_PARTY_BLINK_RENDERER_CORE_CSS_DATE_MEDIA_QUERY_H_
+diff --git a/third_party/blink/renderer/core/css/media_feature_names.json5 b/third_party/blink/renderer/core/css/media_feature_names.json5
+index 8a8d33a177d8b..255e11bb14e0d 100644
+--- a/third_party/blink/renderer/core/css/media_feature_names.json5
++++ b/third_party/blink/renderer/core/css/media_feature_names.json5
+@@ -81,5 +81,24 @@
+     "resizable",
+     "scrollable",
+     "scrolled",
++    // Project Incubator: date and time media queries.
++    // https://arronei.github.io/CSS-Additions/date-media-queries/
++    "date",
++    "min-date",
++    "max-date",
++    "time",
++    "min-time",
++    "max-time",
++    "weekday",
++    "min-weekday",
++    "max-weekday",
++    "month",
++    "min-month",
++    "max-month",
++    "day",
++    "min-day",
++    "max-day",
++    "moon-phase",
++    "season",
+   ],
+ }
+diff --git a/third_party/blink/renderer/core/css/media_query_evaluator.cc b/third_party/blink/renderer/core/css/media_query_evaluator.cc
+index 248345fd5132f..13e9b41d5efbb 100644
+--- a/third_party/blink/renderer/core/css/media_query_evaluator.cc
++++ b/third_party/blink/renderer/core/css/media_query_evaluator.cc
+@@ -45,6 +45,7 @@
+ #include "third_party/blink/renderer/core/css/css_to_length_conversion_data.h"
+ #include "third_party/blink/renderer/core/css/css_unparsed_declaration_value.h"
+ #include "third_party/blink/renderer/core/css/css_variable_data.h"
++#include "third_party/blink/renderer/core/css/date_media_query.h"
+ #include "third_party/blink/renderer/core/css/media_feature_names.h"
+ #include "third_party/blink/renderer/core/css/media_features.h"
+ #include "third_party/blink/renderer/core/css/media_list.h"
+@@ -206,27 +207,42 @@ KleeneValue MediaQueryEvaluator::Eval(
+     MediaQueryResultFlags* result_flags,
+     const CustomMediaRulesMap* custom_medias) const {
+   class Handler : public ConditionalExpNodeVisitor {
++    STACK_ALLOCATED();
++
+    public:
+     using EvaluateMediaFunc =
+         base::FunctionRef<KleeneValue(const MediaQueryFeatureExpNode&)>;
+ 
+-    explicit Handler(EvaluateMediaFunc evaluate_media_func)
+-        : evaluate_media_func_(evaluate_media_func) {}
++    Handler(EvaluateMediaFunc evaluate_media_func,
++            const MediaValues* media_values)
++        : evaluate_media_func_(evaluate_media_func),
++          media_values_(media_values) {}
+ 
+     KleeneValue EvaluateMediaQueryFeatureExpNode(
+         const MediaQueryFeatureExpNode& feature) override {
+       return evaluate_media_func_(feature);
+     }
+ 
++    // Project Incubator: holiday().
++    // https://arronei.github.io/CSS-Additions/date-media-queries/
++    KleeneValue EvaluateDateHolidayExpNode(
++        const DateHolidayExpNode& holiday) override {
++      if (!media_values_) {
++        return KleeneValue::kUnknown;
++      }
++      return holiday.EvaluateWith(media_values_);
++    }
++
+    private:
+     EvaluateMediaFunc evaluate_media_func_;
++    const MediaValues* media_values_;
+   };
+ 
+   auto callback = [&](const MediaQueryFeatureExpNode& feature) {
+     return EvalFeature(feature, result_flags, custom_medias);
+   };
+ 
+-  Handler evaluation_context(callback);
++  Handler evaluation_context(callback, media_values_.Get());
+   return node.Evaluate(evaluation_context);
+ }
+ 
+diff --git a/third_party/blink/renderer/core/css/media_query_exp.cc b/third_party/blink/renderer/core/css/media_query_exp.cc
+index fff205ca1317e..667321e343cd6 100644
+--- a/third_party/blink/renderer/core/css/media_query_exp.cc
++++ b/third_party/blink/renderer/core/css/media_query_exp.cc
+@@ -34,6 +34,7 @@
+ #include "third_party/blink/renderer/core/css/css_numeric_literal_value.h"
+ #include "third_party/blink/renderer/core/css/css_primitive_value.h"
+ #include "third_party/blink/renderer/core/css/css_unparsed_declaration_value.h"
++#include "third_party/blink/renderer/core/css/date_media_query.h"
+ #include "third_party/blink/renderer/core/css/media_feature_names.h"
+ #include "third_party/blink/renderer/core/css/parser/css_parser_context.h"
+ #include "third_party/blink/renderer/core/css/parser/css_parser_impl.h"
+@@ -523,6 +524,14 @@ std::optional<MediaQueryExpValue> MediaQueryExpValue::Consume(
+       << "Under the assumption that custom properties in style() container "
+          "queries are currently the only case sensitive features";
+ 
++  // Project Incubator: date and time media queries, whose values include
++  // <string>s and month codes.
++  // https://arronei.github.io/CSS-Additions/date-media-queries/
++  if (RuntimeEnabledFeatures::DateMediaQueriesEnabled() &&
++      IsDateMediaFeature(media_feature)) {
++    return ConsumeDateMediaFeatureValue(media_feature, stream);
++  }
++
+   // TODO(crbug.com/475808971): We don't have property name for random in media
+   // query, this should probably be specified.
+   CSSParserLocalContext local_context =
+diff --git a/third_party/blink/renderer/core/css/parser/media_query_parser.cc b/third_party/blink/renderer/core/css/parser/media_query_parser.cc
+index f14a042b846e2..3e5231d9eb497 100644
+--- a/third_party/blink/renderer/core/css/parser/media_query_parser.cc
++++ b/third_party/blink/renderer/core/css/parser/media_query_parser.cc
+@@ -5,6 +5,7 @@
+ #include "third_party/blink/renderer/core/css/parser/media_query_parser.h"
+ 
+ #include "third_party/blink/renderer/core/css/css_unparsed_declaration_value.h"
++#include "third_party/blink/renderer/core/css/date_media_query.h"
+ #include "third_party/blink/renderer/core/css/media_feature_names.h"
+ #include "third_party/blink/renderer/core/css/media_list.h"
+ #include "third_party/blink/renderer/core/css/media_query_exp.h"
+@@ -50,6 +51,12 @@ bool MediaQueryParser::MediaQueryFeatureSet::IsAllowed(
+ bool MediaQueryParser::MediaQueryFeatureSet::IsAllowedWithoutValue(
+     const AtomicString& feature,
+     const ExecutionContext* execution_context) const {
++  // Project Incubator: date and time media queries.
++  // https://arronei.github.io/CSS-Additions/date-media-queries/
++  if (RuntimeEnabledFeatures::DateMediaQueriesEnabled() &&
++      IsDateMediaFeatureAllowedWithoutValue(feature)) {
++    return true;
++  }
+   // Media features that are prefixed by min/max cannot be used without a
+   // value.
+   return feature == media_feature_names::kMonochromeMediaFeature ||
+@@ -123,6 +130,12 @@ bool MediaQueryParser::MediaQueryFeatureSet::IsAllowedWithValue(
+ 
+ bool MediaQueryParser::MediaQueryFeatureSet::IsRangeTypeFeature(
+     const AtomicString& feature) const {
++  // Project Incubator: date and time media queries.
++  // https://arronei.github.io/CSS-Additions/date-media-queries/
++  if (RuntimeEnabledFeatures::DateMediaQueriesEnabled() &&
++      IsDateRangeMediaFeature(feature)) {
++    return true;
++  }
+   return feature == media_feature_names::kHeightMediaFeature ||
+          feature == media_feature_names::kWidthMediaFeature ||
+          feature == media_feature_names::kDeviceHeightMediaFeature ||
+@@ -582,7 +595,12 @@ const ConditionalExpNode* MediaQueryParser::ConsumeLeaf(
+ }
+ 
+ const ConditionalExpNode* MediaQueryParser::ConsumeFunction(
+-    CSSParserTokenStream&) {
++    CSSParserTokenStream& stream) {
++  // Project Incubator: calendar() and holiday().
++  // https://arronei.github.io/CSS-Additions/date-media-queries/
++  if (RuntimeEnabledFeatures::DateMediaQueriesEnabled()) {
++    return ConsumeDateMediaFunction(stream, *this);
++  }
+   return nullptr;
+ }
+ 
+diff --git a/third_party/blink/renderer/platform/runtime_enabled_features.json5 b/third_party/blink/renderer/platform/runtime_enabled_features.json5
+index 89014c92ad338..21173813ffbd4 100644
+--- a/third_party/blink/renderer/platform/runtime_enabled_features.json5
++++ b/third_party/blink/renderer/platform/runtime_enabled_features.json5
+@@ -1778,6 +1778,13 @@
+       name: "CSSActiveCaptionMapsToCanvas",
+       status: "stable",
+     },
++    // Project Incubator: the Enable CSS Additions switch in chrome://flags.
++    // Turns on every CSS Additions proposal patched into this build.
++    // https://arronei.github.io/CSS-Additions/
++    {
++      name: "CSSAdditions",
++      status: "experimental",
++    },
+     {
+       // Ship in M152, should be removed in M154.
+       // https://drafts.csswg.org/css-color-5/#relative-alpha
+@@ -2558,6 +2565,13 @@
+       name: "DataUrlSubframeSecureContext",
+       status: "stable",
+     },
++    // Project Incubator: Media features and functions that test the current date and time: date, time, weekday, month, day, moon-phase, season, calendar() and holiday().
++    // https://arronei.github.io/CSS-Additions/date-media-queries/
++    {
++      name: "DateMediaQueries",
++      status: "experimental",
++      implied_by: ["CSSAdditions"],
++    },
+     {
+       // Killswitch for https://crbug.com/40622827
+       name: "DateTimeFieldTypeWithoutSelection",
+diff --git a/third_party/blink/web_tests/wpt_internal/date-media-queries/calendar-function.html b/third_party/blink/web_tests/wpt_internal/date-media-queries/calendar-function.html
+new file mode 100644
+index 0000000000000..523aa2291424d
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/date-media-queries/calendar-function.html
+@@ -0,0 +1,53 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>Date and time media queries: calendar()</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/date-media-queries/spec/#calendar-function">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/date-media-queries/spec/#month-feature">
++<meta name="assert" content="calendar() evaluates month and day in another calendar, as Temporal's withCalendar() reports them, and leaves date, time, and weekday alone. An unsupported calendar makes it unknown.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="support/now.js"></script>
++<body>
++<script>
++  const CALENDARS = ['hebrew', 'chinese', 'dangi', 'islamic-umalqura', 'islamic-civil', 'persian', 'ethiopic',
++    'coptic', 'indian', 'buddhist', 'japanese', 'roc', 'gregory'];
++
++  for (const calendar of CALENDARS) {
++    test(() => {
++      assert_implements_optional(Intl.supportedValuesOf('calendar').includes(calendar), calendar);
++      on_one_date((now) => {
++        const { monthCode, day } = now.withCalendar(calendar);
++        const today = now.toPlainDate();
++        expect_matches([
++          [`calendar(${calendar}, (month: ${monthCode}) and (day: ${day}))`, true],
++          [`calendar(${calendar}, (month: ${monthCode}))`, true],
++          [`calendar(${calendar}, (day: ${day}))`, true],
++          [`calendar(${calendar}, (day > ${day}))`, false],
++          [`calendar(${calendar}, not (month: ${monthCode}))`, false],
++          [`calendar(${calendar.toUpperCase()}, (month: ${monthCode}))`, true],
++          [`calendar(${calendar}, (date = "${today}"))`, true],
++          [`calendar(${calendar}, (weekday: ${WEEKDAYS[now.dayOfWeek - 1]}))`, true],
++          [`calendar(${calendar}, (time >= "00:00"))`, true],
++        ]);
++      });
++    }, `calendar(${calendar}) uses the month code and day of the ${calendar} calendar`);
++  }
++
++  test(() => on_one_date((now) => {
++    const hebrew = now.withCalendar('hebrew');
++    const chinese = now.withCalendar('chinese');
++    expect_matches([
++      [`calendar(chinese, calendar(hebrew, (month: ${hebrew.monthCode}) and (day: ${hebrew.day})))`, true],
++      [`calendar(hebrew, calendar(chinese, (month: ${chinese.monthCode}) and (day: ${chinese.day})))`, true],
++      [`calendar(hebrew, (day: ${hebrew.day})) and (day: ${now.day})`, true],
++    ]);
++  }), 'the innermost calendar() wins, and a condition outside calendar() uses the ISO calendar');
++
++  test(() => {
++    expect_matches([
++      ['calendar(klingon, (month: 1))', false],
++      ['not calendar(klingon, (month: 1))', false],
++      ['calendar(klingon, (month: 1)) or (min-width: 0px)', true],
++    ]);
++  }, 'an unsupported calendar makes calendar() unknown');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/date-media-queries/date-change-event.html b/third_party/blink/web_tests/wpt_internal/date-media-queries/date-change-event.html
+new file mode 100644
+index 0000000000000..2c119083f0253
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/date-media-queries/date-change-event.html
+@@ -0,0 +1,31 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>Date and time media queries: change events as time passes</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/date-media-queries/spec/#now">
++<meta name="assert" content="When time passing changes the result of a query, the user agent restyles and fires a change event, not before the boundary and within about a second after it.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<style>#probe { --passed: no; }</style>
++<style id="rule"></style>
++<body>
++<p id="probe"></p>
++<script>
++  promise_test(async (t) => {
++    const boundary = Temporal.Now.instant().round({ smallestUnit: 'second', roundingMode: 'ceil' }).add({ seconds: 2 });
++    const query = `(date >= "${boundary}")`;
++    assert_true(matchMedia(`${query}, not all and ${query}`).matches, 'the query is known');
++    const list = matchMedia(query);
++    document.getElementById('rule').textContent = `@media ${query} { #probe { --passed: yes; } }`;
++    const passed = () => getComputedStyle(document.getElementById('probe')).getPropertyValue('--passed').trim();
++    assert_false(list.matches, 'before the boundary');
++    assert_equals(passed(), 'no', 'style before the boundary');
++
++    await new Promise((resolve) => list.addEventListener('change', resolve, { once: true }));
++    const late = Temporal.Now.instant().since(boundary).total('milliseconds');
++    assert_true(list.matches, 'after the change event');
++    assert_equals(passed(), 'yes', 'style after the change event');
++    assert_greater_than_equal(late, 0, 'the event came before the boundary');
++    // The spec says "should" for one second. Allow a frame or two on top.
++    assert_less_than(late, 1100, 'the event came more than a second after the boundary');
++  }, 'a change event fires when the current instant passes a boundary in a query');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/date-media-queries/date-evaluation.html b/third_party/blink/web_tests/wpt_internal/date-media-queries/date-evaluation.html
+new file mode 100644
+index 0000000000000..2207e9c57be69
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/date-media-queries/date-evaluation.html
+@@ -0,0 +1,168 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>Date and time media queries: date, time, weekday, month, and day</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/date-media-queries/spec/#now">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/date-media-queries/spec/#date-feature">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/date-media-queries/spec/#time-feature">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/date-media-queries/spec/#weekday-feature">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/date-media-queries/spec/#month-feature">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/date-media-queries/spec/#day-feature">
++<meta name="assert" content="The features agree with Temporal.Now in the system time zone: dates and date-times compare locally, strings with a zone or offset compare as instants, and month-days compare every year.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="support/now.js"></script>
++<style>
++  @media (date >= "2000-01-01") { #past { --applied: yes; } }
++  @media (date < "2000-01-01") { #before { --applied: yes; } }
++  @supports (color: red) { @media (weekday >= monday) { #nested { --applied: yes; } } }
++</style>
++<body>
++<p id="past"></p><p id="before"></p><p id="nested"></p>
++<picture>
++  <source media='(date < "2000-01-01")' srcset="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' id='before'/%3E">
++  <img id="image" alt="" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' id='after'/%3E">
++</picture>
++<script>
++  test(() => on_one_date((now) => {
++    const today = now.toPlainDate();
++    const yesterday = today.subtract({ days: 1 });
++    const tomorrow = today.add({ days: 1 });
++    expect_matches([
++      [`(date = "${today}")`, true],
++      [`(date: "${today}")`, true],
++      [`(date >= "${today}")`, true],
++      [`(date > "${today}")`, false],
++      [`(date < "${tomorrow}")`, true],
++      [`(date <= "${yesterday}")`, false],
++      [`(date = "${today.toString().replaceAll('-', '')}")`, true],
++      [`(min-date: "${today}")`, true],
++      [`(max-date: "${yesterday}")`, false],
++      [`("${yesterday}" < date < "${tomorrow}")`, true],
++      [`(date = "${today}[u-ca=hebrew]")`, true],
++    ]);
++  }), 'date compares with dates in the current time zone');
++
++  test(() => on_one_date((now) => {
++    const today = now.toPlainDate();
++    const tomorrow = today.add({ days: 1 });
++    expect_matches([
++      [`(date >= "${today}T00:00")`, true],
++      [`(date < "${today}T00:00")`, false],
++      [`(date < "${tomorrow}T00:00")`, true],
++      [`("${today}" <= date < "${tomorrow}T00:00")`, true],
++    ]);
++  }), 'date compares with date-times in the current time zone');
++
++  test(() => {
++    const instant = Temporal.Now.instant().round({ smallestUnit: 'second', roundingMode: 'floor' });
++    const hourAgo = instant.subtract({ hours: 1 });
++    const hourOn = instant.add({ hours: 1 });
++    expect_matches([
++      [`(date > "${hourAgo}")`, true],
++      [`(date < "${hourAgo}")`, false],
++      [`(date < "${hourOn}")`, true],
++      [`(date > "${hourAgo.toZonedDateTimeISO('Asia/Tokyo')}")`, true],
++      [`(date < "${hourOn.toZonedDateTimeISO('America/Los_Angeles')}")`, true],
++      [`(date > "${hourOn.toZonedDateTimeISO('Pacific/Kiritimati').toString({ timeZoneName: 'never' })}")`, false],
++    ]);
++  }, 'date compares with instants when the string has a time zone or an offset');
++
++  test(() => {
++    for (let attempt = 0; attempt < 5; attempt++) {
++      const instant = Temporal.Now.instant().round({ smallestUnit: 'second', roundingMode: 'floor' });
++      const matches = matchMedia(`(date = "${instant}")`).matches;
++      if (instant.equals(Temporal.Now.instant().round({ smallestUnit: 'second', roundingMode: 'floor' }))) {
++        assert_true(matches);
++        return;
++      }
++    }
++    assert_unreached('the second changed during every attempt');
++  }, 'the current instant is rounded down to a whole second');
++
++  test(() => on_one_date((now) => {
++    const today = now.toPlainDate();
++    const pad = (n) => String(n).padStart(2, '0');
++    const monthDay = (date) => `${pad(date.month)}-${pad(date.day)}`;
++    const in1972 = (date) => Temporal.PlainDate.from({ year: 1972, month: date.month, day: date.day });
++    const yesterday = today.subtract({ days: 1 });
++    expect_matches([
++      [`(date = "--${monthDay(today)}")`, true],
++      [`(date = "${monthDay(today)}")`, true],
++      [`(date > "--${monthDay(yesterday)}")`, Temporal.PlainDate.compare(in1972(today), in1972(yesterday)) > 0],
++      ['(date >= "--01-01")', true],
++      ['(date <= "--12-31")', true],
++      ['("--12-31" <= date <= "--01-01")', false],
++      ['(date >= "--12-31") or (date <= "--01-01")', monthDay(today) === '12-31' || monthDay(today) === '01-01'],
++      ['(date = "--02-29")', monthDay(today) === '02-29'],
++    ]);
++  }), 'date compares with month-days in every year, and a range of them doesn\'t wrap');
++
++  test(() => {
++    expect_matches([
++      ['(time >= "00:00")', true],
++      ['(time < "00:00")', false],
++      ['(time <= "23:59:59")', true],
++      ['(time > "23:59:59")', false],
++    ]);
++    const now = Temporal.Now.plainTimeISO();
++    const minutes = now.hour * 60 + now.minute;
++    if (minutes < 5 || minutes > 24 * 60 - 5) return; // Too close to midnight for the comparisons below.
++    const earlier = now.subtract({ minutes: 2 }).toString({ smallestUnit: 'minute' });
++    const later = now.add({ minutes: 2 }).toString({ smallestUnit: 'minute' });
++    expect_matches([
++      [`(time >= "${earlier}")`, true],
++      [`(time < "${earlier}")`, false],
++      [`(time < "${later}")`, true],
++      [`("${earlier}" <= time < "${later}")`, true],
++      [`(time >= "${earlier.replace(':', '')}")`, true],
++      [`(time >= "T${earlier}")`, true],
++      [`(min-time: "${earlier}")`, true],
++      [`(max-time: "${earlier}")`, false],
++    ]);
++  }, 'time compares with the current time in the current time zone');
++
++  test(() => on_one_date((now) => {
++    const today = WEEKDAYS[now.dayOfWeek - 1];
++    expect_matches([
++      ...WEEKDAYS.map((day) => [`(weekday: ${day})`, day === today]),
++      ['(weekday >= monday)', true],
++      ['(weekday > sunday)', false],
++      ['(monday <= weekday <= sunday)', true],
++      ['(min-weekday: monday)', true],
++      ['(max-weekday: sunday)', true],
++      [`(weekday: ${today.toUpperCase()})`, true],
++    ]);
++  }), 'weekday is the ISO day of the week, from monday (1) to sunday (7)');
++
++  test(() => on_one_date((now) => {
++    const code = (n) => `M${String(n).padStart(2, '0')}`;
++    const { month, day } = now;
++    expect_matches([
++      [`(month: ${month})`, true],
++      [`(month: ${code(month)})`, true],
++      [`(month: ${code(month).toLowerCase()})`, true],
++      [`(month: ${month % 12 + 1})`, false],
++      [`(month < ${code(month)}L)`, true],
++      [`(month > ${code(month - 1)}L)`, true],
++      ['(min-month: 1)', true],
++      ['(max-month: 12)', true],
++      [`(day: ${day})`, true],
++      [`(day > ${day})`, false],
++      [`(min-day: ${day})`, true],
++      [`(max-day: ${day - 1})`, false],
++      ['(day <= 31)', true],
++    ]);
++  }), 'month and day are the ISO month and day of the month');
++
++  test(() => {
++    const applied = (id) => getComputedStyle(document.getElementById(id)).getPropertyValue('--applied').trim();
++    assert_equals(applied('past'), 'yes', 'a rule for a date in the past');
++    assert_equals(applied('before'), '', 'a rule for before 2000');
++    assert_equals(applied('nested'), 'yes', 'a rule nested in @supports');
++  }, 'style rules use the features');
++
++  promise_test(async () => {
++    await new Promise((resolve) => addEventListener('load', resolve));
++    assert_true(document.getElementById('image').currentSrc.includes('after'));
++  }, '<source media> uses the features');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/date-media-queries/date-parsing.html b/third_party/blink/web_tests/wpt_internal/date-media-queries/date-parsing.html
+new file mode 100644
+index 0000000000000..15941a80d2a66
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/date-media-queries/date-parsing.html
+@@ -0,0 +1,139 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>Date and time media queries: syntax</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/date-media-queries/spec/#syntax">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/date-media-queries/spec/#strings">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/date-media-queries/spec/#media-features">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/date-media-queries/spec/#functions">
++<meta name="assert" content="Valid date and time features and functions are known; invalid strings, values, calendars, regions, and holidays make the query unknown.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="support/media-queries.js"></script>
++<body>
++<script>
++  const KNOWN = [
++    // date, with each kind of string.
++    '(date)',
++    '(date: "2026-09-09")',
++    '(date = "2026-09-09")',
++    '(date >= "20260909")',
++    '(date < "2026-09-09T10:30")',
++    '(date < "2026-09-09T10:30:00.123")',
++    '(date >= "2026-09-09T10:30[America/New_York]")',
++    '(date >= "2026-09-09T14:30Z")',
++    '(date >= "2026-09-09T15:30+01:00")',
++    '(date >= "2026-09-09[Asia/Tokyo]")',
++    '(date = "--12-25")',
++    '(date = "12-25")',
++    '(date = "1225")',
++    '(date = "--02-29")',
++    '(date = "2026-09-09[u-ca=hebrew]")',
++    '(min-date: "2026-09-09")',
++    '(max-date: "2026-09-09")',
++    '("2026-09-09" <= date < "2026-09-15T12:00")',
++    '("--12-20" <= date <= "--01-05")',
++    // time
++    '(time)',
++    '(time >= "10:30")',
++    '(time > "1030")',
++    '(time < "T10:30:01")',
++    '(time < "t10:30")',
++    '(time = "10:30:00.5")',
++    '(time <= "23:59:60")',
++    '(min-time: "06:00")',
++    '("09:00" <= time < "17:00")',
++    // weekday
++    '(weekday)',
++    ...['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'].map((d) => `(weekday: ${d})`),
++    '(weekday: MONDAY)',
++    '(weekday >= saturday)',
++    '(monday <= weekday <= friday)',
++    '(min-weekday: tuesday)',
++    // month
++    '(month)',
++    '(month: 1)', '(month: 12)', '(month: 13)', '(month: 99)',
++    '(month: M01)', '(month: m01)', '(month: M05L)', '(month: M00L)', '(month: M13)',
++    '(month > M08L)',
++    '(max-month: 6)',
++    // day
++    '(day)', '(day: 1)', '(day: 31)', '(day: 32)', '(22 <= day <= 28)', '(min-day: 15)',
++    // moon-phase and season
++    '(moon-phase)',
++    ...['new-moon', 'waxing-crescent', 'first-quarter', 'waxing-gibbous', 'full-moon', 'waning-gibbous',
++      'last-quarter', 'waning-crescent'].map((p) => `(moon-phase: ${p})`),
++    '(season)',
++    ...['spring', 'summer', 'autumn', 'winter'].map((s) => `(season: ${s})`),
++    // calendar()
++    'calendar(hebrew, (month: M07))',
++    'calendar(HEBREW, (month: M07))',
++    'calendar(islamic-umalqura, (day: 1))',
++    'calendar(gregory, (month: 1) and (day: 1))',
++    'calendar(hebrew, not (month: M07))',
++    'calendar(chinese, calendar(hebrew, (month: M07)))',
++    'calendar(hebrew, (date >= "2026-01-01"))',
++    // holiday()
++    'holiday(christmas)',
++    'holiday(us, thanksgiving)',
++    'holiday(US, Thanksgiving)',
++    'holiday(fr, christmas)',
++    'holiday(il, passover)',
++    'not holiday(christmas)',
++    'holiday(christmas) and (time >= "18:00")',
++  ];
++
++  const UNKNOWN = [
++    // Strings that aren't dates.
++    '(date = "nope")',
++    '(date = "")',
++    '(date = "2026-02-30")',
++    '(date = "2026-13-01")',
++    '(date = "+999999-01-01")',
++    '(date = "10:30")',
++    '(date = "--12-25[u-ca=hebrew]")',
++    '(date = "2026-09-09[u-ca=klingon]")',
++    '(date = 20260909)',
++    '(date = 2026-09-09)',
++    '(date: auto)',
++    // Strings that aren't times.
++    '(time = "10:3")',
++    '(time = "2026-09-15T10:30")',
++    '(time = "24:00")',
++    '(time = "25:00")',
++    '(time = "10:30Z")',
++    '(time = 1030)',
++    // Values that aren't weekdays, months, or days.
++    '(weekday: 1)', '(weekday: mon)', '(weekday: "monday")',
++    '(month: 0)', '(month: 100)', '(month: -1)', '(month: 1.5)', '(month: M1)', '(month: M001)', '(month: M09X)',
++    '(month: "M09")',
++    '(day: 0)', '(day: -1)', '(day: 1.5)', '(day: "1")',
++    // Discrete features.
++    '(moon-phase: blue-moon)', '(moon-phase: 1)', '(min-moon-phase: full-moon)',
++    '(season: fall)', '(season: monsoon)', '(max-season: winter)',
++    // calendar()
++    'calendar(klingon, (month: 1))',
++    'not calendar(klingon, (month: 1))',
++    'calendar("hebrew", (month: 1))',
++    'calendar(hebrew, month: 1)',
++    'calendar(hebrew)',
++    'calendar(hebrew, (month: 1), (day: 1))',
++    // holiday()
++    'holiday(no-such-holiday)',
++    'not holiday(no-such-holiday)',
++    'holiday(us, no-such-holiday)',
++    'holiday(usa, christmas)',
++    'holiday(u1, christmas)',
++    'holiday(fr, thanksgiving)',
++    'holiday(thanksgiving)',
++    'holiday()',
++    'holiday("christmas")',
++    'holiday(us, christmas, extra)',
++  ];
++
++  KNOWN.forEach(query_should_be_known);
++  UNKNOWN.forEach(query_should_be_unknown);
++
++  test(() => {
++    assert_true(matchMedia('(date = "nope") or (min-width: 0px)').matches, 'or');
++    assert_true(matchMedia('(date = "nope"), all').matches, 'list');
++  }, 'an unknown date query doesn\'t stop the rest of the query from matching');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/date-media-queries/edge-cases.html b/third_party/blink/web_tests/wpt_internal/date-media-queries/edge-cases.html
+new file mode 100644
+index 0000000000000..13687cb807206
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/date-media-queries/edge-cases.html
+@@ -0,0 +1,199 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>Date and time media queries: edge cases</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/date-media-queries/spec/">
++<meta name="assert" content="Edge cases the proposal's tests don't cover: more invalid strings and annotations, instants written several ways, ranges that no date satisfies, dynamic style sheet and media attribute changes, nested functions, and a frame removed while a change is pending.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="support/media-queries.js"></script>
++<body>
++<script>
++  // Strings and values the proposal's syntax test doesn't try.
++  [
++    '(date = "2026-09-09[foo=bar]")',
++    '(date = "2026-09-09[u-ca=hebrew][u-ca=gregory]")',
++    '(date = "2026-09-09T10:30-04:00[America/New_York]")',
++    '(date = "2026-09-09T10:30[+05:30]")',
++    '(date = "2026-09-09T10:30Z[Asia/Tokyo]")',
++    '(date = "2026-09-09 10:30")',
++    '(date = "+002026-09-09")',
++    '(date = "--0229")',
++    '(date = "--12-25[America/New_York]")',
++    '(date = "--12-25[u-ca=iso8601]")',
++    '(time = "10")',
++    '(time = "10:30:60")',
++    '(time = "10:30:00,5")',
++    '(time = "103000.123456789")',
++    '(month: M05l)',
++    '(month: +5)',
++    '(weekday: Sunday)',
++    'calendar(islamicc, (day >= 1))',
++    'calendar(ethiopic-amete-alem, (day >= 1))',
++    'calendar(hebrew, (month: M07) or (day: 1))',
++    'calendar(hebrew, holiday(christmas))',
++    'holiday( US , THANKSGIVING )',
++  ].forEach(query_should_be_known);
++
++  [
++    '(date = "2026-9-9")',
++    '(date = "2026-09-09T")',
++    '(date = "2026-09-09T25:00")',
++    '(date = "2026-09-09T10:30+25:00")',
++    '(date = "2026-09-09T10:30+09:00[America/New_York]")',
++    '(date = "2026-09-09T10:30[Not/A_Zone]")',
++    '(date = "2026-09-09T10:30Z[Not/A_Zone]")',
++    '(date = "2026-09-09[!foo=bar]")',
++    '(date = "2026-09-09[!u-ca=hebrew][u-ca=gregory]")',
++    '(date = "2026-0909")',
++    '(date = "-000000-01-01")',
++    '(date = "--13-01")',
++    '(date = "--02-30")',
++    '(date: "2026-09-09" "2026-09-10")',
++    '(date: )',
++    '(time = "")',
++    '(time = "10:30:00.1234567891")',
++    '(time = "10:3000")',
++    '(time = "10:30-05:00")',
++    '(time = "10:30[u-ca=hebrew]")',
++    '(time = "T")',
++    '(month: M00)',
++    '(month: M5L)',
++    '(day: 1e30)',
++    '(weekday > 3)',
++    '(moon-phase > full-moon)',
++    '(season < summer)',
++    'calendar(hebrew, (month: M07) junk)',
++    'calendar(, (month: M07))',
++    'holiday(us thanksgiving)',
++    'holiday(us,)',
++    'holiday(christmas, us)',
++  ].forEach(query_should_be_unknown);
++
++  test(() => {
++    for (const feature of ['date', 'time', 'weekday', 'month', 'day', 'moon-phase', 'season']) {
++      assert_true(matchMedia(`(${feature})`).matches, feature);
++      assert_false(matchMedia(`not all and (${feature})`).matches, `not ${feature}`);
++    }
++    assert_true(matchMedia('(day >= 1)').matches, 'day');
++    assert_true(matchMedia('calendar(hebrew, (day >= 1))').matches, 'day in hebrew');
++    assert_true(matchMedia('calendar(chinese, (month >= M01))').matches, 'month in chinese');
++  }, 'every feature is true in a boolean context');
++
++  test(() => {
++    // The same instant, written four ways.
++    const future = ['"2099-01-01T00:00Z"', '"2098-12-31T19:00-05:00"', '"2098-12-31T19:00[America/New_York]"',
++      '"2099-01-01T09:00+09:00[Asia/Tokyo]"'];
++    const past = ['"2001-01-01T00:00Z"', '"2000-12-31T19:00-05:00"', '"2000-12-31T19:00[America/New_York]"',
++      '"2001-01-01T09:00+09:00[Asia/Tokyo]"'];
++    for (const strings of [future, past]) {
++      for (const a of strings) {
++        for (const b of strings) {
++          assert_false(matchMedia(`(date >= ${a}) and (date < ${b})`).matches, `${a} and ${b}`);
++        }
++      }
++    }
++    for (const s of future) assert_true(matchMedia(`(date < ${s})`).matches, s);
++    for (const s of past) assert_true(matchMedia(`(date > ${s})`).matches, s);
++  }, 'an instant compares the same whichever way it is written');
++
++  test(() => {
++    const expect_matches = (cases) => {
++      for (const [query, expected] of cases) assert_equals(matchMedia(query).matches, expected, query);
++    };
++    expect_matches([
++      ['("2099-01-01" > date)', true],
++      ['("2000-01-01" > date)', false],
++      ['(date > "2099-01-01") or (date < "2000-01-01")', false],
++      ['("--02-29" < date < "--03-01")', false],
++      ['("--06-01" < date < "--06-01")', false],
++      ['("12:00" < time < "12:00")', false],
++      ['(time >= "00:00:00.000000001") or (time < "00:00:00.000000001")', true],
++      ['(sunday < weekday < monday)', false],
++      ['(min-month: M13)', false],
++      ['(max-month: M00L)', false],
++      ['(day > 99)', false],
++      ['calendar(gregory, (min-month: 1))', true],
++    ]);
++  }, 'ranges that every or no date satisfies');
++
++  test(() => {
++    const day = (query) => matchMedia(query).matches;
++    // A holiday is a date in the ISO calendar, whatever calendar() surrounds it.
++    assert_equals(day('calendar(hebrew, holiday(christmas))'), day('holiday(christmas)'));
++    assert_equals(day('calendar(hebrew, not holiday(christmas))'), day('not holiday(christmas)'));
++    // date, time and weekday are the same in every calendar.
++    assert_true(day('calendar(chinese, (date > "2000-01-01"))'));
++    assert_equals(day('calendar(chinese, (weekday >= saturday))'), day('(weekday >= saturday)'));
++  }, 'calendar() changes only month and day');
++
++  test(() => {
++    for (const query of ['(date >= "2026-09-09T10:30[America/New_York]")', 'calendar(hebrew, (month: M07))',
++      'holiday(US, Thanksgiving)', '(month > M05L)', '("09:00" <= time < "17:00")']) {
++      const media = matchMedia(query).media;
++      assert_true(query_is_known(media), `${query} serializes as ${media}`);
++      assert_equals(matchMedia(media).matches, matchMedia(query).matches, media);
++    }
++  }, 'serialized queries parse again to the same result');
++
++  const applied = (element) => getComputedStyle(element).getPropertyValue('--applied').trim();
++
++  test((t) => {
++    const probe = document.createElement('p');
++    probe.id = 'dynamic';
++    document.body.append(probe);
++    const style = document.createElement('style');
++    t.add_cleanup(() => { probe.remove(); style.remove(); });
++    style.textContent = '@media (date >= "2000-01-01") { #dynamic { --applied: yes; } }';
++    document.head.append(style);
++    assert_equals(applied(probe), 'yes', 'rule added');
++    style.textContent = '@media (date < "2000-01-01") { #dynamic { --applied: yes; } }';
++    assert_equals(applied(probe), '', 'rule changed');
++    style.sheet.cssRules[0].media.mediaText = 'holiday(christmas) or (date > "2000-01-01")';
++    assert_equals(applied(probe), 'yes', 'mediaText changed');
++    style.sheet.cssRules[0].media.mediaText = '(date = "not a date")';
++    assert_equals(applied(probe), '', 'mediaText made unknown');
++    style.remove();
++    assert_equals(applied(probe), '', 'rule removed');
++  }, 'style rules follow changes to the style sheet');
++
++  test((t) => {
++    const probe = document.createElement('p');
++    probe.id = 'attribute';
++    document.body.append(probe);
++    const style = document.createElement('style');
++    t.add_cleanup(() => { probe.remove(); style.remove(); });
++    style.textContent = '#attribute { --applied: yes; }';
++    style.media = '(date < "2000-01-01")';
++    document.head.append(style);
++    assert_equals(applied(probe), '', 'media false');
++    style.media = '(date >= "2000-01-01") and calendar(hebrew, (day >= 1))';
++    assert_equals(applied(probe), 'yes', 'media true');
++    style.removeAttribute('media');
++    assert_equals(applied(probe), 'yes', 'media removed');
++    style.media = 'calendar(klingon, (day >= 1))';
++    assert_equals(applied(probe), '', 'media unknown');
++  }, 'the media attribute of a style element follows changes');
++
++  promise_test(async (t) => {
++    const list = matchMedia('(date >= "2099-01-01T00:00Z")');
++    let changes = 0;
++    list.addEventListener('change', () => changes++);
++    await new Promise((resolve) => t.step_timeout(resolve, 1500));
++    assert_false(list.matches);
++    assert_equals(changes, 0);
++  }, 'no change event fires while the result stays the same');
++
++  promise_test(async (t) => {
++    const frame = await add_frame(t, {});
++    const boundary = Temporal.Now.instant().round({ smallestUnit: 'second', roundingMode: 'ceil' }).add({ seconds: 1 });
++    const list = frame.contentWindow.matchMedia(`(date >= "${boundary}")`);
++    list.addEventListener('change', () => {});
++    frame.contentDocument.head.append(Object.assign(frame.contentDocument.createElement('style'), {
++      textContent: `@media (date >= "${boundary}") { #probe { color: green; } }`,
++    }));
++    frame.remove();
++    // Wait past the boundary: the removed frame's clock must not touch its document.
++    await new Promise((resolve) => t.step_timeout(resolve, 2500));
++    assert_true(matchMedia(`(date >= "${boundary}")`).matches);
++  }, 'removing a frame while a date query is pending is safe');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/date-media-queries/holiday-function.html b/third_party/blink/web_tests/wpt_internal/date-media-queries/holiday-function.html
+new file mode 100644
+index 0000000000000..d8d834185777b
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/date-media-queries/holiday-function.html
+@@ -0,0 +1,106 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>Date and time media queries: holiday()</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/date-media-queries/spec/#holiday-function">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/date-media-queries/spec/#holiday-registry">
++<meta name="assert" content="Each holiday in the registry matches today exactly when its rule does, the region is looked up before the regionless entry, and names and regions ignore ASCII case.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="support/now.js"></script>
++<body>
++<script>
++  // The algorithms in the spec, with integer division and non-negative remainders.
++  const div = (a, b) => Math.floor(a / b);
++  const mod = (a, b) => ((a % b) + b) % b;
++
++  function gregorianEaster(Y) {
++    const a = mod(Y, 19), b = div(Y, 100), c = mod(Y, 100);
++    const d = div(b, 4), e = mod(b, 4), f = div(b + 8, 25), g = div(b - f + 1, 3);
++    const h = mod(19 * a + b - d - g + 15, 30);
++    const i = div(c, 4), k = mod(c, 4);
++    const l = mod(32 + 2 * e + 2 * i - h - k, 7);
++    const m = div(a + 11 * h + 22 * l, 451);
++    const n = h + l - 7 * m + 114;
++    return Temporal.PlainDate.from({ year: Y, month: div(n, 31), day: mod(n, 31) + 1 });
++  }
++
++  function orthodoxEaster(Y) {
++    const a = mod(Y, 4), b = mod(Y, 7), c = mod(Y, 19);
++    const d = mod(19 * c + 15, 30);
++    const e = mod(2 * a + 4 * b - d + 34, 7);
++    const n = d + e + 114;
++    const julian = Temporal.PlainDate.from({ year: Y, month: div(n, 31), day: mod(n, 31) + 1 });
++    return julian.add({ days: div(Y, 100) - div(Y, 400) - 2 });
++  }
++
++  const on = (month, day) => (date) => date.month === month && date.day === day;
++  const inCalendar = (calendar, rule) => (date) => rule(date.withCalendar(calendar));
++  const nthWeekday = (month, weekday, first, last) => (date) =>
++    date.month === month && date.dayOfWeek === weekday && date.day >= first && date.day <= last;
++  const easterPlus = (days) => (date) => date.equals(gregorianEaster(date.year).add({ days }));
++
++  // [name, region, rule]. The rule is true for the dates of the holiday.
++  const REGISTRY = [
++    ['new-years-day', '', on(1, 1)],
++    ['valentines-day', '', on(2, 14)],
++    ['halloween', '', on(10, 31)],
++    ['christmas-eve', '', on(12, 24)],
++    ['christmas', '', on(12, 25)],
++    ['new-years-eve', '', on(12, 31)],
++    ['easter', '', easterPlus(0)],
++    ['good-friday', '', easterPlus(-2)],
++    ['orthodox-easter', '', (date) => date.equals(orthodoxEaster(date.year))],
++    ['lunar-new-year', '', inCalendar('chinese', (c) => c.monthCode === 'M01' && c.day === 1)],
++    ['mid-autumn-festival', '', inCalendar('chinese', (c) => c.monthCode === 'M08' && c.day === 15)],
++    ['rosh-hashanah', '', inCalendar('hebrew', (c) => c.monthCode === 'M01' && c.day <= 2)],
++    ['yom-kippur', '', inCalendar('hebrew', (c) => c.monthCode === 'M01' && c.day === 10)],
++    ['passover', '', inCalendar('hebrew', (c) => c.monthCode === 'M07' && c.day >= 15 && c.day <= 22)],
++    ['passover', 'il', inCalendar('hebrew', (c) => c.monthCode === 'M07' && c.day >= 15 && c.day <= 21)],
++    ['hanukkah', '', (date) => [0, 1, 2, 3, 4, 5, 6, 7].some((k) => {
++      const c = date.subtract({ days: k }).withCalendar('hebrew');
++      return c.monthCode === 'M03' && c.day === 25;
++    })],
++    ['thanksgiving', 'us', nthWeekday(11, 4, 22, 28)],
++    ['independence-day', 'us', on(7, 4)],
++    ['memorial-day', 'us', nthWeekday(5, 1, 25, 31)],
++    ['labor-day', 'us', nthWeekday(9, 1, 1, 7)],
++    ['mothers-day', 'us', nthWeekday(5, 7, 8, 14)],
++    ['fathers-day', 'us', nthWeekday(6, 7, 15, 21)],
++    ['thanksgiving', 'ca', nthWeekday(10, 1, 8, 14)],
++    ['canada-day', 'ca', on(7, 1)],
++    ['mothers-day', 'gb', easterPlus(-21)],
++    ['dia-de-muertos', 'mx', (date) => date.month === 11 && (date.day === 1 || date.day === 2)],
++  ];
++
++  const call = (region, name) => `holiday(${region ? `${region}, ` : ''}${name})`;
++  const rule = (name, region) => REGISTRY.find(([n, r]) => n === name && r === region)[2];
++
++  for (const [name, region, holds] of REGISTRY) {
++    test(() => on_one_date((now) => {
++      const today = now.toPlainDate();
++      expect_matches([
++        [call(region, name), holds(today)],
++        [`not ${call(region, name)}`, !holds(today)],
++        [call(region.toUpperCase(), name.toUpperCase()), holds(today)],
++      ]);
++    }), `${call(region, name)} matches today exactly when its rule does`);
++  }
++
++  test(() => on_one_date((now) => {
++    const today = now.toPlainDate();
++    expect_matches([
++      ['holiday(fr, christmas)', rule('christmas', '')(today)],
++      ['holiday(us, passover)', rule('passover', '')(today)],
++      ['holiday(il, passover)', rule('passover', 'il')(today)],
++      ['holiday(gb, thanksgiving)', false],
++      ['not holiday(gb, thanksgiving)', false],
++    ]);
++  }), 'a region with no entry of its own uses the regionless entry, and is unknown if there is none');
++
++  test(() => {
++    // Known dates, to check the algorithms in this test against published tables.
++    const dates = [2025, 2026, 2027, 2028].map((y) => [`${gregorianEaster(y)}`, `${orthodoxEaster(y)}`]);
++    assert_array_equals(dates.flat(), ['2025-04-20', '2025-04-20', '2026-04-05', '2026-04-12',
++      '2027-03-28', '2027-05-02', '2028-04-16', '2028-04-16']);
++  }, 'the test\'s own Easter algorithms give the published dates');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/date-media-queries/moon-phase-and-season.html b/third_party/blink/web_tests/wpt_internal/date-media-queries/moon-phase-and-season.html
+new file mode 100644
+index 0000000000000..faaa6117a8d99
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/date-media-queries/moon-phase-and-season.html
+@@ -0,0 +1,73 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>Date and time media queries: moon-phase and season</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/date-media-queries/spec/#moon-phase-feature">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/date-media-queries/spec/#season-feature">
++<meta name="assert" content="Exactly one moon phase and one season match. Away from the dates where they change, they are the ones a mean lunar cycle and the usual equinox and solstice dates give, and the season follows the hemisphere of the time zone.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="support/now.js"></script>
++<body>
++<script>
++  const PHASES = ['new-moon', 'waxing-crescent', 'first-quarter', 'waxing-gibbous', 'full-moon', 'waning-gibbous',
++    'last-quarter', 'waning-crescent'];
++  const SEASONS = ['spring', 'summer', 'autumn', 'winter'];
++  const matching = (feature, values) => values.filter((value) => matchMedia(`(${feature}: ${value})`).matches);
++
++  test(() => {
++    const phases = matching('moon-phase', PHASES);
++    assert_equals(phases.length, 1, `matching: ${phases}`);
++    assert_true(matchMedia('(moon-phase)').matches, 'boolean context');
++  }, 'exactly one moon phase matches');
++
++  test(() => on_one_date(() => {
++    // A mean synodic month from the new moon of 2000-01-06 18:14 UTC. True phases differ from mean ones by up to
++    // about 15 hours, so within 1.5 days of a mean principal phase either neighbor is accepted.
++    const SYNODIC = 29.530588853;
++    const QUARTER = SYNODIC / 4;
++    const days = (Date.now() - Date.UTC(2000, 0, 6, 18, 14)) / 86_400_000;
++    const age = ((days % SYNODIC) + SYNODIC) % SYNODIC;
++    const k = Math.floor(age / QUARTER); // The most recent mean principal phase: 0 new, 1 first quarter, ...
++    const sinceLast = age - k * QUARTER;
++    const untilNext = QUARTER - sinceLast;
++    const accepted = [PHASES[2 * k + 1]];
++    if (sinceLast < 1.5) accepted.push(PHASES[2 * k]);
++    if (untilNext < 1.5) accepted.push(PHASES[(2 * k + 2) % 8]);
++    const [phase] = matching('moon-phase', PHASES);
++    assert_in_array(phase, accepted, `moon age ${age.toFixed(2)} days`);
++  }), 'moon-phase follows the lunar cycle');
++
++  // Time zones whose Time Zone Database location is south of the equator, and some that are north. Others are
++  // left unchecked.
++  const SOUTH = /^(Australia|Antarctica)\/|^America\/(Argentina\/|Sao_Paulo|Santiago|Montevideo|Asuncion|Lima|La_Paz)|^Africa\/(Johannesburg|Maputo|Harare|Windhoek)|^Pacific\/(Auckland|Fiji|Tahiti)|^Asia\/Jakarta$/;
++  const NORTH = /^(Europe|Etc)\/|^UTC$|^America\/(New_York|Chicago|Denver|Los_Angeles|Phoenix|Anchorage|Toronto|Vancouver|Mexico_City)$|^Asia\/(Tokyo|Shanghai|Seoul|Kolkata|Calcutta|Dubai|Hong_Kong)$/;
++
++  test(() => {
++    const seasons = matching('season', SEASONS);
++    assert_equals(seasons.length, 1, `matching: ${seasons}`);
++    assert_true(matchMedia('(season)').matches, 'boolean context');
++  }, 'exactly one season matches');
++
++  test(() => on_one_date((now) => {
++    const zone = now.timeZoneId;
++    const south = SOUTH.test(zone) ? true : NORTH.test(zone) ? false : null;
++    // The earliest and latest local dates of each equinox and solstice in this century, as [month, first, last].
++    const EDGES = [[3, 19, 21], [6, 20, 22], [9, 21, 24], [12, 20, 23]];
++    const northern = ['winter', 'spring', 'summer', 'autumn'];
++    const southern = ['summer', 'autumn', 'winter', 'spring'];
++    let index = 0; // Seasons, from the December solstice: 0 before the March equinox, 1 before the June solstice, ...
++    let edge = false;
++    for (const [i, [month, first, last]] of EDGES.entries()) {
++      if (now.month > month || (now.month === month && now.day > last)) index = i + 1;
++      if (now.month === month && now.day >= first && now.day <= last) edge = true;
++    }
++    index %= 4;
++    const [season] = matching('season', SEASONS);
++    const accepted = [];
++    for (const table of south === null ? [northern, southern] : [south ? southern : northern]) {
++      accepted.push(table[index]);
++      if (edge) accepted.push(table[(index + 1) % 4]);
++    }
++    assert_in_array(season, accepted, `${zone}, ${now.toPlainDate()}`);
++  }), 'season follows the equinoxes and solstices, and the hemisphere of the time zone');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/date-media-queries/support/media-queries.js b/third_party/blink/web_tests/wpt_internal/date-media-queries/support/media-queries.js
+new file mode 100644
+index 0000000000000..2490263fe8d26
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/date-media-queries/support/media-queries.js
+@@ -0,0 +1,74 @@
++// Helpers for the media query tests in this repository. Load after /resources/testharness.js.
++'use strict';
++
++// Whether the user agent knows a media condition: true when the condition or its negation matches, and false when
++// the condition is unknown, because of an unknown feature or value or a syntax the user agent doesn't parse.
++function query_is_known(condition, win = window) {
++  return win.matchMedia(`(${condition}), not all and (${condition})`).matches;
++}
++
++function query_should_be_known(condition) {
++  test(() => assert_true(query_is_known(condition)), `${condition} is known`);
++}
++
++function query_should_be_unknown(condition) {
++  test(() => assert_false(query_is_known(condition)), `${condition} is unknown`);
++}
++
++// Whether a style rule under the condition applies in a document, as getComputedStyle() reports it.
++function rule_matches(condition, doc = document) {
++  const style = doc.createElement('style');
++  style.textContent = `@media ${condition} { :root { --rule-matches: yes; } }`;
++  doc.head.append(style);
++  try {
++    return doc.defaultView.getComputedStyle(doc.documentElement).getPropertyValue('--rule-matches').trim() === 'yes';
++  } finally {
++    style.remove();
++  }
++}
++
++// Tests the syntax and the basic evaluation of a discrete media feature. `falsy` is the value that is false in a
++// boolean context, or null if the feature is always true there. `several` is true if more than one value can match.
++function test_discrete_feature(name, values, { falsy = null, several = false } = {}) {
++  for (const value of values) query_should_be_known(`(${name}: ${value})`);
++  query_should_be_known(`(${name})`);
++  query_should_be_known(`(${name}: ${values[0].toUpperCase()})`);
++
++  query_should_be_unknown(`(${name}: no-such-value)`);
++  query_should_be_unknown(`(${name}: 0)`);
++  query_should_be_unknown(`(${name}: "${values[0]}")`);
++  query_should_be_unknown(`(${name}: ${values[0]} ${values[0]})`);
++  query_should_be_unknown(`(min-${name}: ${values[0]})`);
++  query_should_be_unknown(`(max-${name}: ${values[0]})`);
++  query_should_be_unknown(`not (${name}: no-such-value)`);
++
++  test(() => {
++    const matching = values.filter((value) => matchMedia(`(${name}: ${value})`).matches);
++    if (several) assert_greater_than_equal(matching.length, 1, 'no value matches');
++    else assert_equals(matching.length, 1, `matching: ${matching}`);
++  }, several ? `at least one value of ${name} matches` : `exactly one value of ${name} matches`);
++
++  test(() => {
++    const expected = falsy === null || !matchMedia(`(${name}: ${falsy})`).matches;
++    assert_equals(matchMedia(`(${name})`).matches, expected);
++  }, falsy === null ? `(${name}) is always true` : `(${name}) is false only when the value is ${falsy}`);
++
++  test(() => {
++    for (const value of values) {
++      assert_equals(rule_matches(`(${name}: ${value})`), matchMedia(`(${name}: ${value})`).matches, value);
++    }
++    assert_equals(rule_matches(`(${name})`), matchMedia(`(${name})`).matches, 'boolean context');
++  }, `style rules and matchMedia() agree about ${name}`);
++}
++
++// Adds an iframe with the given attributes and srcdoc, and resolves with it once it has loaded.
++function add_frame(t, attributes, srcdoc = '<!doctype html><title>frame</title><p id=probe>probe</p>') {
++  return new Promise((resolve) => {
++    const frame = document.createElement('iframe');
++    for (const [key, value] of Object.entries(attributes)) frame.setAttribute(key, value);
++    frame.srcdoc = srcdoc;
++    frame.onload = () => resolve(frame);
++    document.body.append(frame);
++    t.add_cleanup(() => frame.remove());
++  });
++}
+diff --git a/third_party/blink/web_tests/wpt_internal/date-media-queries/support/now.js b/third_party/blink/web_tests/wpt_internal/date-media-queries/support/now.js
+new file mode 100644
+index 0000000000000..54db2ab16b55e
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/date-media-queries/support/now.js
+@@ -0,0 +1,23 @@
++// Helpers for the date and time media query tests. Load after /resources/testharness.js. They need Temporal, on which
++// the spec is built.
++'use strict';
++
++const WEEKDAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
++
++// Runs a check about the current date. If it fails and the date changed while it ran, runs it again, so that a test
++// that runs across midnight doesn't fail.
++function on_one_date(check) {
++  for (let attempt = 0; ; attempt++) {
++    const before = Temporal.Now.plainDateISO();
++    try {
++      return check(Temporal.Now.zonedDateTimeISO());
++    } catch (e) {
++      if (attempt > 0 || before.equals(Temporal.Now.plainDateISO())) throw e;
++    }
++  }
++}
++
++// Asserts that each [query, expected] pair matches, or doesn't, as expected.
++function expect_matches(cases) {
++  for (const [query, expected] of cases) assert_equals(matchMedia(query).matches, expected, query);
++}
+diff --git a/tools/metrics/histograms/enums.xml b/tools/metrics/histograms/enums.xml
+index 97a01b03286e6..4f63ca0da09de 100644
+--- a/tools/metrics/histograms/enums.xml
++++ b/tools/metrics/histograms/enums.xml
+@@ -9324,6 +9324,7 @@ from previous Chrome versions.
+   <int value="-1689444567"
+       label="AutofillUpdateChromeSettingsLinkToGPayWeb:disabled"/>
+   <int value="-1689416978" label="AccessibilityDeprecateTypeAnnounce:enabled"/>
++  <int value="-1689213724" label="CSSAdditions:enabled"/>
+   <int value="-1689041503" label="MigrateSyncingUserToSignedIn:enabled"/>
+   <int value="-1688631209"
+       label="AutofillEnableRankingFormulaAddressProfiles:enabled"/>
+@@ -16187,6 +16188,7 @@ from previous Chrome versions.
+   <int value="313253630" label="AutofillRefreshStyleAndroid:enabled"/>
+   <int value="313303258" label="WebPaymentsModifiers:disabled"/>
+   <int value="313332551" label="PromiseIcons:disabled"/>
++  <int value="313380278" label="CSSAdditions:disabled"/>
+   <int value="314629342" label="HiddenNetworkMigration:enabled"/>
+   <int value="314727520" label="RejectNonLeafEcdsaP256ForKnownRoots:enabled"/>
+   <int value="315602034" label="LauncherQueryHighlighting:disabled"/>
+-- 
+2.54.0.windows.1
+
