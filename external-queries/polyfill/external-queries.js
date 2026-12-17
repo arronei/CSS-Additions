@@ -1,9 +1,9 @@
 // Polyfill for External Queries: https://arronei.github.io/CSS-Additions/external-queries/spec/
 //
-// Browsers drop @api, @script, @param, and @error, so this script reads the text of the page's <style> elements and
+// Browsers drop @api, @script, @param, and @param-error, so this script reads the text of the page's <style> elements and
 // same-origin or CORS <link> style sheets, and rewrites it:
 //   @api and @script rules     -> removed; their names, URLs, and modifiers are kept here.
-//   @param and @error preludes -> @media rules this script turns on ('all') and off ('not all') as answers arrive.
+//   @param and @param-error preludes -> @media rules this script turns on ('all') and off ('not all') as answers arrive.
 //   param(--name, …) in if()   -> style(--xq-N: true), with --xq-N set on :root while the answer is true.
 // Load it in <head>, before the style sheets, so it can hold the first paint for `block` sources.
 (() => {
@@ -111,9 +111,10 @@
           }
           out.push(text.slice(copied, i));
           copied = i = end + 1;
-        } else if ((name === 'param' || name === 'error') && text[end] === '{') {
+        } else if ((name === 'param' || name === 'param-error') && text[end] === '{') {
           const id = nextId++;
-          blocks.push({ id, kind: name, condition: parseCondition(prelude, name) });
+          const kind = name === 'param' ? 'param' : 'error';
+          blocks.push({ id, kind, condition: parseCondition(prelude, kind) });
           out.push(text.slice(copied, i), `@media (max-width: -${id}px) `);
           copied = i = end;
           opener = { at: name };
@@ -275,7 +276,7 @@
       this.state = 'pending';
       this.error = null;
       this.abandoned = false;
-      this.asked = false; // Ever asked: asked once per document, and what @error looks at.
+      this.asked = false; // Ever asked: asked once per document, and what @param-error looks at.
       this.needed = false; // A rule in a connected style sheet asks it now. Recomputed by apply().
       this.reported = 'unasked';
       this.views = new Map(); // name -> the ExternalQuery that get() returns for that name

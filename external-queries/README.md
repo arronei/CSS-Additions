@@ -23,7 +23,7 @@ one-line `@script` rule names a JavaScript module, and `@param` asks a named sou
 @param(--moon-phase, "full") { .moon { background-image: url(full-moon.svg); } }
 @param(--moon-phase, "first-quarter") or (--moon-phase, "last-quarter") { … }
 @param(--moon-phase, "full") and (--solar-eclipse, "partial") { .sky { filter: brightness(0.6); } }
-@error(--moon-phase, 404) { .moon { display: none; } }
+@param-error(--moon-phase, 404) { .moon { display: none; } }
 
 /* Calls the default export of /queries/moon.js with "new" */
 @param(--moon-calc, "new") { .moon { opacity: 0.2; } }
@@ -52,10 +52,10 @@ one-line `@script` rule names a JavaScript module, and `@param` asks a named sou
   written, and the source decides what they mean: `@param(--moon, "between", 10, 20)`. They can be left out:
   `@param(--store-open)`. `and`, `or`, and `not` combine questions, including questions to different sources.
   A name that isn't declared never matches.
-- **`@error(--name, kinds…)`** applies when the source can't answer: an HTTP status such as `404`,
+- **`@param-error(--name, kinds…)`** applies when the source can't answer: an HTTP status such as `404`,
   `unavailable` when the question couldn't be asked, `invalid` when the answer wasn't true or false, or
   `timeout`. With no kinds, it matches any error. `and`, `or`, and `not` work here too:
-  `@error(--store) or (--hours)`.
+  `@param-error(--store) or (--hours)`.
 - **`param(--name, values…)`** asks the same questions inside `if()`.
 
 Answers load the way web fonts do, and a keyword after `url()` chooses how, with the same names as
@@ -76,10 +76,10 @@ Answers load the way web fonts do, and a keyword after `url()` chooses how, with
 @script --flags url("/queries/flags.js" integrity("sha384-…")) swap;
 ```
 
-Until a source answers, none of its `@param` or `@error` rules apply, including `@param not (…)`. An ignored
+Until a source answers, none of its `@param` or `@param-error` rules apply, including `@param not (…)`. An ignored
 late answer, or a late error, never applies, so the page keeps the styles written outside them.
 
-Browsers without support ignore `@api` and `@script`, and drop `@param` and `@error` rules with everything in
+Browsers without support ignore `@api` and `@script`, and drop `@param` and `@param-error` rules with everything in
 them, so styles a page needs without an answer go outside them.
 
 | Folder | Contents |
