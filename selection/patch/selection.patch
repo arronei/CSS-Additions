@@ -1,0 +1,1731 @@
+From 8d55d9ba20e8b20d27986648169cdf0e915f12b7 Mon Sep 17 00:00:00 2001
+From: Arron Eicholz <arronei@me.com>
+Date: Thu, 17 Dec 2026 00:04:19 -0800
+Subject: [PATCH] [Project Incubator] selection: what a selection holds
+
+Adds the selection property (individual | atomic | skip). An atomic unit is
+selected whole or not at all: pointer ends go to its nearer edge, a double-click
+selects it, the keyboard and Backspace move over it in one step. A skipped
+element is left out of a selection that started outside it: toString(), copied
+text and the highlight. Gated on the SelectionProperty runtime feature (implied
+by CSSAdditions). Tests are in wpt_internal/selection.
+
+Not upstreamed: an experiment published by Project Incubator.
+---
+ chrome/browser/about_flags.cc                 |   3 +
+ chrome/browser/flag-metadata.json             |   7 +
+ chrome/browser/flag_descriptions.h            |   6 +
+ .../use_counter/metrics/css_property_id.mojom |   2 +
+ .../renderer/core/css/css_properties.json5    |  14 +
+ .../core/css/css_property_equality.cc         |   3 +
+ .../core/css/css_value_keywords.json5         |   8 +
+ .../properties/longhands/longhands_custom.cc  |  10 +
+ .../blink/renderer/core/editing/build.gni     |   2 +
+ .../core/editing/commands/typing_command.cc   |  11 +-
+ .../renderer/core/editing/dom_selection.cc    |  10 +
+ .../renderer/core/editing/frame_selection.cc  |  20 ++
+ .../renderer/core/editing/layout_selection.cc |  21 +-
+ .../core/editing/selection_controller.cc      |  52 ++-
+ .../core/editing/selection_modifier.cc        |  28 ++
+ .../core/editing/selection_property.cc        | 307 ++++++++++++++++++
+ .../core/editing/selection_property.h         |  79 +++++
+ .../platform/runtime_enabled_features.json5   |  14 +
+ .../wpt_internal/selection/README.md          |  29 ++
+ .../wpt_internal/selection/edge-cases.html    | 124 +++++++
+ .../selection/selection-atomic-keyboard.html  |  62 ++++
+ .../selection/selection-atomic-pointer.html   |  83 +++++
+ .../selection/selection-atomic-script.html    |  56 ++++
+ .../selection/selection-copy-manual.html      |  73 +++++
+ .../selection/selection-parsing.html          |  38 +++
+ .../selection/selection-skip-pointer.html     |  67 ++++
+ .../selection/selection-skip-script.html      |  84 +++++
+ .../selection/support/selection.js            |  68 ++++
+ tools/metrics/histograms/enums.xml            |   2 +
+ .../histograms/metadata/blink/enums.xml       |   1 +
+ 30 files changed, 1278 insertions(+), 6 deletions(-)
+ create mode 100644 third_party/blink/renderer/core/editing/selection_property.cc
+ create mode 100644 third_party/blink/renderer/core/editing/selection_property.h
+ create mode 100644 third_party/blink/web_tests/wpt_internal/selection/README.md
+ create mode 100644 third_party/blink/web_tests/wpt_internal/selection/edge-cases.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/selection/selection-atomic-keyboard.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/selection/selection-atomic-pointer.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/selection/selection-atomic-script.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/selection/selection-copy-manual.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/selection/selection-parsing.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/selection/selection-skip-pointer.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/selection/selection-skip-script.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/selection/support/selection.js
+
+diff --git a/chrome/browser/about_flags.cc b/chrome/browser/about_flags.cc
+index bc5abb7d696d5..97d7314d23e52 100644
+--- a/chrome/browser/about_flags.cc
++++ b/chrome/browser/about_flags.cc
+@@ -5352,6 +5352,9 @@ const FeatureEntry kFeatureEntries[] = {
+      flag_descriptions::kVariableSystemFontSupportOnWindowsDescription, kOsWin,
+      FEATURE_VALUE_TYPE(blink::features::kVariableSystemFontSupportOnWindows)},
+ #endif  // BUILDFLAG(IS_WIN)
++    {"enable-css-additions", flag_descriptions::kCSSAdditionsName,
++     flag_descriptions::kCSSAdditionsDescription, kOsAll,
++     FEATURE_VALUE_TYPE(blink::features::kCSSAdditions)},
+     {"enable-experimental-web-platform-features",
+      flag_descriptions::kExperimentalWebPlatformFeaturesName,
+      flag_descriptions::kExperimentalWebPlatformFeaturesDescription, kOsAll,
+diff --git a/chrome/browser/flag-metadata.json b/chrome/browser/flag-metadata.json
+index 2e968a27a727d..e390cb0b540ba 100644
+--- a/chrome/browser/flag-metadata.json
++++ b/chrome/browser/flag-metadata.json
+@@ -3885,6 +3885,13 @@
+     "owners": [ "bwwilliams@google.com", "hiramahmood@google.com", "jhimawan@google.com", "scottyoder@google.com", "treib@google.com" ],
+     "expiry_milestone": 180
+   },
++  {
++    "name": "enable-css-additions",
++    "owners": [ "//third_party/blink/renderer/OWNERS" ],
++    // Project Incubator: turns on the CSS Additions proposals patched into
++    // this build. Never upstreamed, so it doesn't expire.
++    "expiry_milestone": -1
++  },
+   {
+     "name": "enable-d3d12-video-encoder",
+     "owners": [ "eugene@chromium.org", "media-dev@chromium.org" ],
+diff --git a/chrome/browser/flag_descriptions.h b/chrome/browser/flag_descriptions.h
+index 9d7bff4c1477c..e159b0d28eb04 100644
+--- a/chrome/browser/flag_descriptions.h
++++ b/chrome/browser/flag_descriptions.h
+@@ -2644,6 +2644,12 @@ inline constexpr char kEnableWasmTieringDescription[] =
+     "Enables tiered compilation of WebAssembly (will tier up to TurboFan if "
+     "#enable-webassembly-baseline is enabled).";
+ 
++inline constexpr char kCSSAdditionsName[] = "Enable CSS Additions";
++inline constexpr char kCSSAdditionsDescription[] =
++    "Turns on the CSS Additions proposals patched into this build: new CSS "
++    "properties, values, selectors and at-rules being explored by Project "
++    "Incubator. See https://arronei.github.io/CSS-Additions/";
++
+ inline constexpr char kExperimentalWebPlatformFeaturesName[] =
+     "Experimental Web Platform features";
+ inline constexpr char kExperimentalWebPlatformFeaturesDescription[] =
+diff --git a/third_party/blink/public/mojom/use_counter/metrics/css_property_id.mojom b/third_party/blink/public/mojom/use_counter/metrics/css_property_id.mojom
+index ef5a037548fa4..52b8ebc24ef48 100644
+--- a/third_party/blink/public/mojom/use_counter/metrics/css_property_id.mojom
++++ b/third_party/blink/public/mojom/use_counter/metrics/css_property_id.mojom
+@@ -1049,6 +1049,8 @@ enum CSSSampleId {
+     kBorderRightRadius = 973,
+     kBorderTopRadius = 974,
+     kAnimationNavigationBehavior = 975,
++    // Project Incubator: https://arronei.github.io/CSS-Additions/selection/
++    kSelection = 980,
+     // 1. Add new features above this line (don't change the assigned numbers of
+     //    the existing items).
+     // 2. Run the src/tools/metrics/histograms/update_use_counter_css.py script
+diff --git a/third_party/blink/renderer/core/css/css_properties.json5 b/third_party/blink/renderer/core/css/css_properties.json5
+index 42f47399a9a99..aa61e9ddcdb47 100644
+--- a/third_party/blink/renderer/core/css/css_properties.json5
++++ b/third_party/blink/renderer/core/css/css_properties.json5
+@@ -8270,6 +8270,20 @@
+       affected_by_all: false,
+       invalidate: ["paint"],
+     },
++    // Project Incubator: what a selection holds.
++    // https://arronei.github.io/CSS-Additions/selection/spec/#property
++    {
++      name: "selection",
++      property_methods: ["CSSValueFromComputedStyleInternal"],
++      runtime_flag: "SelectionProperty",
++      field_group: "*",
++      field_template: "keyword",
++      keywords: ["individual", "atomic", "skip"],
++      typedom_types: ["Keyword"],
++      default_value: "individual",
++      name_for_methods: "SelectionBehavior",
++      invalidate: ["paint"],
++    },
+     {
+       name: "user-select",
+       property_methods: ["CSSValueFromComputedStyleInternal"],
+diff --git a/third_party/blink/renderer/core/css/css_property_equality.cc b/third_party/blink/renderer/core/css/css_property_equality.cc
+index 1bcbb14bda6f1..855a51bd11cf9 100644
+--- a/third_party/blink/renderer/core/css/css_property_equality.cc
++++ b/third_party/blink/renderer/core/css/css_property_equality.cc
+@@ -959,6 +959,9 @@ bool CSSPropertyEquality::PropertiesEqual(const PropertyHandle& property,
+       return ValueEquals(a.TriggerScope(), b.TriggerScope());
+     case CSSPropertyID::kUserSelect:
+       return ValueEquals(a.UserSelect(), b.UserSelect());
++    // Project Incubator: https://arronei.github.io/CSS-Additions/selection/
++    case CSSPropertyID::kSelection:
++      return ValueEquals(a.SelectionBehavior(), b.SelectionBehavior());
+     case CSSPropertyID::kVectorEffect:
+       return ValueEquals(a.VectorEffect(), b.VectorEffect());
+     case CSSPropertyID::kVerticalAlign:
+diff --git a/third_party/blink/renderer/core/css/css_value_keywords.json5 b/third_party/blink/renderer/core/css/css_value_keywords.json5
+index 48c5f467d22d4..0236a1ed9acd7 100644
+--- a/third_party/blink/renderer/core/css/css_value_keywords.json5
++++ b/third_party/blink/renderer/core/css/css_value_keywords.json5
+@@ -779,6 +779,14 @@
+     //
+     "element",
+ 
++    //
++    // selection (Project Incubator)
++    // https://arronei.github.io/CSS-Additions/selection/
++    //
++    "individual",
++    "atomic",
++    "skip",
++
+     //
+     // CSS3 intrinsic dimension keywords
+     //
+diff --git a/third_party/blink/renderer/core/css/properties/longhands/longhands_custom.cc b/third_party/blink/renderer/core/css/properties/longhands/longhands_custom.cc
+index d9e80a994ea67..d8a4b2daa119e 100644
+--- a/third_party/blink/renderer/core/css/properties/longhands/longhands_custom.cc
++++ b/third_party/blink/renderer/core/css/properties/longhands/longhands_custom.cc
+@@ -10985,6 +10985,16 @@ const CSSValue* UserSelect::CSSValueFromComputedStyleInternal(
+   return CSSIdentifierValue::Create(style.UserSelect());
+ }
+ 
++// Project Incubator: what a selection holds.
++// https://arronei.github.io/CSS-Additions/selection/spec/#property
++const CSSValue* Selection::CSSValueFromComputedStyleInternal(
++    const ComputedStyle& style,
++    const LayoutObject*,
++    bool allow_visited_style,
++    CSSValuePhase value_phase) const {
++  return CSSIdentifierValue::Create(style.SelectionBehavior());
++}
++
+ const CSSValue* VectorEffect::CSSValueFromComputedStyleInternal(
+     const ComputedStyle& style,
+     const LayoutObject*,
+diff --git a/third_party/blink/renderer/core/editing/build.gni b/third_party/blink/renderer/core/editing/build.gni
+index 53401d57750f3..0718dc6da9b19 100644
+--- a/third_party/blink/renderer/core/editing/build.gni
++++ b/third_party/blink/renderer/core/editing/build.gni
+@@ -300,6 +300,8 @@ blink_core_sources_editing = [
+   "selection_modifier.cc",
+   "selection_modifier.h",
+   "selection_modifier_line.cc",
++  "selection_property.cc",
++  "selection_property.h",
+   "selection_strategy.h",
+   "selection_template.cc",
+   "selection_template.h",
+diff --git a/third_party/blink/renderer/core/editing/commands/typing_command.cc b/third_party/blink/renderer/core/editing/commands/typing_command.cc
+index e70ebf9854e9d..1902e1f9a30d9 100644
+--- a/third_party/blink/renderer/core/editing/commands/typing_command.cc
++++ b/third_party/blink/renderer/core/editing/commands/typing_command.cc
+@@ -46,6 +46,7 @@
+ #include "third_party/blink/renderer/core/editing/ime/input_method_controller.h"
+ #include "third_party/blink/renderer/core/editing/plain_text_range.h"
+ #include "third_party/blink/renderer/core/editing/selection_modifier.h"
++#include "third_party/blink/renderer/core/editing/selection_property.h"
+ #include "third_party/blink/renderer/core/editing/selection_template.h"
+ #include "third_party/blink/renderer/core/editing/visible_position.h"
+ #include "third_party/blink/renderer/core/editing/visible_selection.h"
+@@ -1129,8 +1130,16 @@ void TypingCommand::DeleteKeyPressed(TextGranularity granularity,
+     return;
+   }
+ 
++  // Project Incubator: Backspace just after an atomic unit deletes the whole
++  // unit, so the deletion isn't narrowed to one character.
++  // https://arronei.github.io/CSS-Additions/selection/spec/#atomic-editing
++  const Position& start_to_delete = selection_modifier.Selection().Start();
++  const bool deletes_atomic_unit =
++      RuntimeEnabledFeatures::SelectionPropertyEnabled() &&
++      start_to_delete.ComputeContainerNode() &&
++      AtomicSelectionUnitOf(*start_to_delete.ComputeContainerNode());
+   const SelectionForUndoStep& selection_to_delete =
+-      granularity == TextGranularity::kCharacter
++      granularity == TextGranularity::kCharacter && !deletes_atomic_unit
+           ? AdjustSelectionForBackwardDelete(
+                 selection_modifier.Selection().AsSelection())
+           : SelectionForUndoStep::From(
+diff --git a/third_party/blink/renderer/core/editing/dom_selection.cc b/third_party/blink/renderer/core/editing/dom_selection.cc
+index 4e163f758117e..a2398139f9994 100644
+--- a/third_party/blink/renderer/core/editing/dom_selection.cc
++++ b/third_party/blink/renderer/core/editing/dom_selection.cc
+@@ -40,6 +40,7 @@
+ #include "third_party/blink/renderer/core/editing/iterators/text_iterator.h"
+ #include "third_party/blink/renderer/core/editing/position.h"
+ #include "third_party/blink/renderer/core/editing/selection_modifier.h"
++#include "third_party/blink/renderer/core/editing/selection_property.h"
+ #include "third_party/blink/renderer/core/editing/selection_template.h"
+ #include "third_party/blink/renderer/core/editing/set_selection_options.h"
+ #include "third_party/blink/renderer/core/editing/visible_selection.h"
+@@ -889,6 +890,15 @@ String DomSelection::toString() {
+   behavior_builder.SetForSelectionToString(true);
+   behavior_builder.SetSkipsUnselectableContent(true);
+ 
++  // Project Incubator: the stringifier returns what the selection holds.
++  // https://arronei.github.io/CSS-Additions/selection/spec/#holds
++  if (RuntimeEnabledFeatures::SelectionPropertyEnabled()) {
++    return PlainTextOfSelectedContent(
++        range,
++        Selection().GetSelectionInDomTree().Anchor().ComputeContainerNode(),
++        behavior_builder.Build());
++  }
++
+   return PlainText(range, behavior_builder.Build());
+ }
+ 
+diff --git a/third_party/blink/renderer/core/editing/frame_selection.cc b/third_party/blink/renderer/core/editing/frame_selection.cc
+index 805758cdc3c2b..66a4abedcea02 100644
+--- a/third_party/blink/renderer/core/editing/frame_selection.cc
++++ b/third_party/blink/renderer/core/editing/frame_selection.cc
+@@ -62,6 +62,7 @@
+ #include "third_party/blink/renderer/core/editing/selection_controller.h"
+ #include "third_party/blink/renderer/core/editing/selection_editor.h"
+ #include "third_party/blink/renderer/core/editing/selection_modifier.h"
++#include "third_party/blink/renderer/core/editing/selection_property.h"
+ #include "third_party/blink/renderer/core/editing/selection_template.h"
+ #include "third_party/blink/renderer/core/editing/serializers/serialization.h"
+ #include "third_party/blink/renderer/core/editing/spellcheck/spell_checker.h"
+@@ -993,6 +994,15 @@ bool FrameSelection::Contains(const PhysicalOffset& point) {
+   HitTestLocation location(point);
+   HitTestResult result(request, location);
+   GetDocument().GetLayoutView()->HitTest(location, result);
++  // Project Incubator: content that the selection skips isn't selected, so a
++  // press on it doesn't drag the selection.
++  // https://arronei.github.io/CSS-Additions/selection/spec/#skip
++  if (RuntimeEnabledFeatures::SelectionPropertyEnabled() && result.InnerNode() &&
++      SkippedSelectionAncestorOf(
++          *result.InnerNode(),
++          GetSelectionInDomTree().Anchor().ComputeContainerNode())) {
++    return false;
++  }
+   const PositionInFlatTreeWithAffinity pos_with_affinity =
+       FromPositionInDomTree<EditingInFlatTreeStrategy>(result.GetPosition());
+   if (pos_with_affinity.IsNull())
+@@ -1392,6 +1402,16 @@ static String ExtractSelectedText(const FrameSelection& selection,
+                                   TextIteratorBehavior behavior) {
+   const EphemeralRangeInFlatTree& range =
+       ComputeRangeForSerialization(selection.GetSelectionInDomTree());
++  // Project Incubator: copying, dragging and other uses of the selected text
++  // use what the selection holds.
++  // https://arronei.github.io/CSS-Additions/selection/spec/#holds
++  if (RuntimeEnabledFeatures::SelectionPropertyEnabled()) {
++    return PlainTextOfSelectedContent(
++               range,
++               selection.GetSelectionInDomTree().Anchor().ComputeContainerNode(),
++               behavior)
++        .Replace(0, "");
++  }
+   // We remove '\0' characters because they are not visibly rendered to the
+   // user.
+   return PlainText(range, behavior).Replace(0, "");
+diff --git a/third_party/blink/renderer/core/editing/layout_selection.cc b/third_party/blink/renderer/core/editing/layout_selection.cc
+index dedc67767ec71..9e5fb2bca50eb 100644
+--- a/third_party/blink/renderer/core/editing/layout_selection.cc
++++ b/third_party/blink/renderer/core/editing/layout_selection.cc
+@@ -27,6 +27,7 @@
+ #include "third_party/blink/renderer/core/editing/editing_utilities.h"
+ #include "third_party/blink/renderer/core/editing/ephemeral_range.h"
+ #include "third_party/blink/renderer/core/editing/frame_selection.h"
++#include "third_party/blink/renderer/core/editing/selection_property.h"
+ #include "third_party/blink/renderer/core/editing/selection_template.h"
+ #include "third_party/blink/renderer/core/editing/visible_position.h"
+ #include "third_party/blink/renderer/core/editing/visible_units.h"
+@@ -832,14 +833,26 @@ SelectionState LayoutSelection::ComputePaintingSelectionStateForCursor(
+   return ComputeSelectionStateFromOffsets(state, start_offset, end_offset);
+ }
+ 
++// Project Incubator: content that the selection skips isn't painted as
++// selected. `anchor` is the selection's anchor node.
++// https://arronei.github.io/CSS-Additions/selection/spec/#holds
++static bool IsSkippedForPaint(const Node& node, const Node* anchor) {
++  return RuntimeEnabledFeatures::SelectionPropertyEnabled() &&
++         SkippedSelectionAncestorOf(node, anchor);
++}
++
+ static void SetSelectionStateForPaint(
+-    const EphemeralRangeInFlatTree& selection) {
++    const EphemeralRangeInFlatTree& selection,
++    const Node* anchor) {
+   const Node* start_node = nullptr;
+   const Node* end_node = nullptr;
+   for (Node& node : selection.Nodes()) {
+     LayoutObject* const layout_object = node.GetLayoutObject();
+     if (!layout_object || !layout_object->CanBeSelectionLeaf())
+       continue;
++    if (IsSkippedForPaint(node, anchor)) {
++      continue;
++    }
+ 
+     // If there's a LayoutText without a FragmentItem, it won't be painted, so
+     // we skip the object for the purposes of determining the selection state
+@@ -897,10 +910,14 @@ static NewPaintRangeAndSelectedNodes CalcSelectionRangeAndSetSelectionState(
+   const Node* start_node = nullptr;
+   const Node* end_node = nullptr;
+   HeapHashSet<Member<const Node>> selected_objects;
++  const Node* const anchor = selection_in_dom.Anchor().ComputeContainerNode();
+   for (Node& node : selection.Nodes()) {
+     LayoutObject* const layout_object = node.GetLayoutObject();
+     if (!layout_object || !layout_object->CanBeSelectionLeaf())
+       continue;
++    if (IsSkippedForPaint(node, anchor)) {
++      continue;
++    }
+ 
+     if (!start_node) {
+       DCHECK(!end_node);
+@@ -924,7 +941,7 @@ static NewPaintRangeAndSelectedNodes CalcSelectionRangeAndSetSelectionState(
+     return {};
+   }
+ 
+-  SetSelectionStateForPaint(selection);
++  SetSelectionStateForPaint(selection, anchor);
+ 
+   // Compute offset. It has value iff start/end is text.
+   const std::optional<wtf_size_t> start_offset = ComputeStartOffset(
+diff --git a/third_party/blink/renderer/core/editing/selection_controller.cc b/third_party/blink/renderer/core/editing/selection_controller.cc
+index 25f82571eaedb..024c53e915bda 100644
+--- a/third_party/blink/renderer/core/editing/selection_controller.cc
++++ b/third_party/blink/renderer/core/editing/selection_controller.cc
+@@ -46,6 +46,7 @@
+ #include "third_party/blink/renderer/core/editing/iterators/text_iterator.h"
+ #include "third_party/blink/renderer/core/editing/markers/document_marker_controller.h"
+ #include "third_party/blink/renderer/core/editing/position_iterator.h"
++#include "third_party/blink/renderer/core/editing/selection_property.h"
+ #include "third_party/blink/renderer/core/editing/selection_template.h"
+ #include "third_party/blink/renderer/core/editing/set_selection_options.h"
+ #include "third_party/blink/renderer/core/editing/spellcheck/spell_checker.h"
+@@ -461,7 +462,7 @@ bool SelectionController::HandleSingleClick(
+       CreateVisiblePosition(
+           PositionWithAffinityOfHitTestResult(event.GetHitTestResult()))
+           .ToPositionWithAffinity();
+-  const PositionInFlatTreeWithAffinity& position_to_use =
++  PositionInFlatTreeWithAffinity position_to_use =
+       visible_hit_position.IsNull()
+           ? CreateVisiblePosition(
+                 PositionInFlatTree::FirstPositionInOrBeforeNode(*inner_node))
+@@ -469,6 +470,25 @@ bool SelectionController::HandleSingleClick(
+           : visible_hit_position;
+   const VisibleSelectionInFlatTree& selection =
+       Selection().ComputeVisibleSelectionInFlatTree();
++  // Project Incubator: an end of a selection that the user puts inside an
++  // atomic unit, or puts the focus inside a skipped element, goes to its
++  // nearer edge.
++  // https://arronei.github.io/CSS-Additions/selection/spec/#atomic
++  if (RuntimeEnabledFeatures::SelectionPropertyEnabled() &&
++      position_to_use.IsNotNull()) {
++    const PositionInFlatTreeWithAffinity adjusted =
++        AdjustPointerPositionForSelectionProperty(
++            position_to_use, selection.Anchor().ComputeContainerNode(),
++            event.GetHitTestResult().PointInInnerNodeFrame(),
++            /*is_anchor=*/!extend_selection || selection.IsNone());
++    if (adjusted != position_to_use) {
++      const PositionInFlatTreeWithAffinity visible_adjusted =
++          CreateVisiblePosition(adjusted).ToPositionWithAffinity();
++      if (visible_adjusted.IsNotNull()) {
++        position_to_use = visible_adjusted;
++      }
++    }
++  }
+   const bool is_editable = IsEditable(*inner_node);
+ 
+   // `IsEquivalent` accounts for sub-pixel layout offsets in high-DPI
+@@ -712,10 +732,29 @@ WebInputEventResult SelectionController::UpdateSelectionForMouseDrag(
+     return WebInputEventResult::kNotHandled;
+   }
+ 
+-  const PositionInFlatTreeWithAffinity adjusted_position =
++  PositionInFlatTreeWithAffinity adjusted_position =
+       AdjustPositionRespectUserSelectAll(target, visible_selection.Start(),
+                                          visible_selection.End(),
+                                          target_position);
++  // Project Incubator: the focus can't be inside an atomic unit or an element
++  // that the selection skips. It goes to the nearer edge.
++  // https://arronei.github.io/CSS-Additions/selection/spec/#skip
++  if (RuntimeEnabledFeatures::SelectionPropertyEnabled() &&
++      adjusted_position.IsNotNull()) {
++    const PositionInFlatTreeWithAffinity adjusted =
++        AdjustPointerPositionForSelectionProperty(
++            adjusted_position,
++            visible_selection.Anchor().ComputeContainerNode(),
++            hit_test_result.PointInInnerNodeFrame(),
++            /*is_anchor=*/!should_extend_selection);
++    if (adjusted != adjusted_position) {
++      const PositionInFlatTreeWithAffinity visible_adjusted =
++          CreateVisiblePosition(adjusted).ToPositionWithAffinity();
++      if (visible_adjusted.IsNotNull()) {
++        adjusted_position = visible_adjusted;
++      }
++    }
++  }
+   const SelectionInFlatTree& adjusted_selection =
+       should_extend_selection
+           ? ExtendSelectionAsDirectional(adjusted_position,
+@@ -867,10 +906,17 @@ SelectionController::SelectClosestWordFromHitTestResult(
+     }
+   }
+ 
+-  const SelectionInFlatTree& adjusted_selection =
++  SelectionInFlatTree adjusted_selection =
+       append_trailing_whitespace == AppendTrailingWhitespace::kShouldAppend
+           ? AdjustSelectionWithTrailingWhitespace(new_selection)
+           : new_selection;
++  // Project Incubator: a double-click in an atomic unit selects the unit, and
++  // there is a word boundary before and after each unit.
++  // https://arronei.github.io/CSS-Additions/selection/spec/#atomic
++  if (RuntimeEnabledFeatures::SelectionPropertyEnabled()) {
++    adjusted_selection =
++        AdjustWordSelectionForSelectionProperty(adjusted_selection, *inner_node);
++  }
+ 
+   return UpdateSelectionForMouseDownDispatchingSelectStart(
+              inner_node,
+diff --git a/third_party/blink/renderer/core/editing/selection_modifier.cc b/third_party/blink/renderer/core/editing/selection_modifier.cc
+index 93c4ff1556b52..78023856cb6a3 100644
+--- a/third_party/blink/renderer/core/editing/selection_modifier.cc
++++ b/third_party/blink/renderer/core/editing/selection_modifier.cc
+@@ -35,6 +35,7 @@
+ #include "third_party/blink/renderer/core/editing/local_caret_rect.h"
+ #include "third_party/blink/renderer/core/editing/ng_flat_tree_shorthands.h"
+ #include "third_party/blink/renderer/core/editing/position_units.h"
++#include "third_party/blink/renderer/core/editing/selection_property.h"
+ #include "third_party/blink/renderer/core/editing/selection_template.h"
+ #include "third_party/blink/renderer/core/editing/visible_position.h"
+ #include "third_party/blink/renderer/core/editing/visible_units.h"
+@@ -941,6 +942,33 @@ bool SelectionModifier::Modify(SelectionModifyAlteration alter,
+   if (position.IsNull())
+     return false;
+ 
++  // Project Incubator: moving or extending by character or by word moves over
++  // an atomic unit, and extending moves over an element that the selection
++  // skips, in one step.
++  // https://arronei.github.io/CSS-Additions/selection/spec/#atomic
++  if (RuntimeEnabledFeatures::SelectionPropertyEnabled() &&
++      (granularity == TextGranularity::kCharacter ||
++       granularity == TextGranularity::kWord)) {
++    const bool is_ltr = DirectionOfEnclosingBlock() == TextDirection::kLtr;
++    const bool forward =
++        direction == SelectionModifyDirection::kForward ||
++        (direction == SelectionModifyDirection::kRight && is_ltr) ||
++        (direction == SelectionModifyDirection::kLeft && !is_ltr);
++    const Node* anchor = alter == SelectionModifyAlteration::kExtend
++                             ? selection_.Anchor().ComputeContainerNode()
++                             : nullptr;
++    const PositionInFlatTree adjusted = AdjustMovedPositionForSelectionProperty(
++        position.DeepEquivalent(), anchor, forward);
++    if (adjusted != position.DeepEquivalent()) {
++      const VisiblePositionInFlatTree visible_adjusted =
++          CreateVisiblePosition(adjusted);
++      if (visible_adjusted.IsNotNull()) {
++        position = visible_adjusted;
++        raw_visual_position_ = PositionInFlatTreeWithAffinity();
++      }
++    }
++  }
++
+   if (IsSpatialNavigationEnabled(&GetFrame())) {
+     if (!was_range && alter == SelectionModifyAlteration::kMove &&
+         position.DeepEquivalent() == original_start_position.DeepEquivalent())
+diff --git a/third_party/blink/renderer/core/editing/selection_property.cc b/third_party/blink/renderer/core/editing/selection_property.cc
+new file mode 100644
+index 0000000000000..3f0ab5f82d5f8
+--- /dev/null
++++ b/third_party/blink/renderer/core/editing/selection_property.cc
+@@ -0,0 +1,307 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#include "third_party/blink/renderer/core/editing/selection_property.h"
++
++#include "third_party/blink/renderer/core/dom/document.h"
++#include "third_party/blink/renderer/core/dom/element.h"
++#include "third_party/blink/renderer/core/dom/node.h"
++#include "third_party/blink/renderer/core/editing/editing_strategy.h"
++#include "third_party/blink/renderer/core/editing/editing_utilities.h"
++#include "third_party/blink/renderer/core/editing/ephemeral_range.h"
++#include "third_party/blink/renderer/core/editing/iterators/text_iterator.h"
++#include "third_party/blink/renderer/core/editing/iterators/text_iterator_behavior.h"
++#include "third_party/blink/renderer/core/editing/position.h"
++#include "third_party/blink/renderer/core/editing/position_with_affinity.h"
++#include "third_party/blink/renderer/core/editing/selection_template.h"
++#include "third_party/blink/renderer/core/frame/local_frame_view.h"
++#include "third_party/blink/renderer/core/layout/layout_object.h"
++#include "third_party/blink/renderer/core/style/computed_style.h"
++#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
++#include "third_party/blink/renderer/platform/wtf/text/string_builder.h"
++#include "ui/gfx/geometry/rect_f.h"
++
++namespace blink {
++
++namespace {
++
++ESelectionBehavior SelectionBehaviorOf(const Element& element) {
++  const ComputedStyle* style = element.GetComputedStyle();
++  return style ? style->SelectionBehavior() : ESelectionBehavior::kIndividual;
++}
++
++// True if `element` is skipped by a selection whose anchor node is `anchor`.
++// https://arronei.github.io/CSS-Additions/selection/spec/#skip
++bool IsSkippedBySelection(const Element& element, const Node* anchor) {
++  if (SelectionBehaviorOf(element) != ESelectionBehavior::kSkip) {
++    return false;
++  }
++  // skip has no effect in an editing host or inside one.
++  if (IsEditable(element)) {
++    return false;
++  }
++  return !anchor || !element.IsShadowIncludingInclusiveAncestorOf(*anchor);
++}
++
++// The element that an end of a selection at `node` can't be inside: the
++// outermost of its atomic unit and, unless `is_anchor`, the element skipped by
++// a selection anchored at `anchor`.
++const Element* ElementToMoveOutOf(const Node& node,
++                                  const Node* anchor,
++                                  bool is_anchor) {
++  const Element* target =
++      is_anchor ? nullptr : SkippedSelectionAncestorOf(node, anchor);
++  const Element* unit = AtomicSelectionUnitOf(node);
++  if (unit && (!target || unit->IsShadowIncludingInclusiveAncestorOf(*target))) {
++    target = unit;
++  }
++  return target;
++}
++
++template <typename Strategy>
++bool HasTextBetween(const PositionTemplate<Strategy>& start,
++                    const PositionTemplate<Strategy>& end) {
++  if (start.IsNull() || end.IsNull() || !(start < end)) {
++    return false;
++  }
++  return !PlainText(EphemeralRangeTemplate<Strategy>(start, end)).empty();
++}
++
++template <typename Strategy>
++String PlainTextOfSelectedContentAlgorithm(
++    const EphemeralRangeTemplate<Strategy>& range,
++    const Node* anchor,
++    const TextIteratorBehavior& behavior) {
++  using PositionType = PositionTemplate<Strategy>;
++  if (!RuntimeEnabledFeatures::SelectionPropertyEnabled() || range.IsNull() ||
++      range.IsCollapsed()) {
++    return PlainText(range, behavior);
++  }
++
++  PositionType start = range.StartPosition();
++  PositionType end = range.EndPosition();
++
++  // The selection holds the whole of each atomic unit that the range holds
++  // part of. A range that ends at the very edge of a unit holds none of it.
++  if (const Node* start_container = start.ComputeContainerNode()) {
++    if (const Element* unit = AtomicSelectionUnitOf(*start_container)) {
++      start = HasTextBetween(start, PositionType::LastPositionInNode(*unit))
++                  ? PositionType::BeforeNode(*unit)
++                  : PositionType::AfterNode(*unit);
++    }
++  }
++  if (const Node* end_container = end.ComputeContainerNode()) {
++    if (const Element* unit = AtomicSelectionUnitOf(*end_container)) {
++      end = HasTextBetween(PositionType::FirstPositionInNode(*unit), end)
++                ? PositionType::AfterNode(*unit)
++                : PositionType::BeforeNode(*unit);
++    }
++  }
++
++  // An end inside a skipped element moves out of it.
++  if (const Node* start_container = start.ComputeContainerNode()) {
++    if (const Element* skipped =
++            SkippedSelectionAncestorOf(*start_container, anchor)) {
++      start = PositionType::AfterNode(*skipped);
++    }
++  }
++  if (const Node* end_container = end.ComputeContainerNode()) {
++    if (const Element* skipped =
++            SkippedSelectionAncestorOf(*end_container, anchor)) {
++      end = PositionType::BeforeNode(*skipped);
++    }
++  }
++  if (!(start < end)) {
++    return String();
++  }
++
++  // Leave out each skipped element in the range, with everything in it.
++  StringBuilder builder;
++  PositionType segment_start = start;
++  Node* const past_last = end.NodeAsRangePastLastNode();
++  for (Node* node = start.NodeAsRangeFirstNode(); node && node != past_last;) {
++    const auto* element = DynamicTo<Element>(node);
++    if (!element || !IsSkippedBySelection(*element, anchor)) {
++      node = Strategy::Next(*node);
++      continue;
++    }
++    const PositionType before = PositionType::BeforeNode(*node);
++    if (segment_start < before) {
++      builder.Append(
++          PlainText(EphemeralRangeTemplate<Strategy>(segment_start, before),
++                    behavior));
++    }
++    segment_start = PositionType::AfterNode(*node);
++    node = Strategy::NextSkippingChildren(*node);
++  }
++  if (segment_start < end) {
++    builder.Append(PlainText(
++        EphemeralRangeTemplate<Strategy>(segment_start, end), behavior));
++  }
++  return builder.ToString();
++}
++
++}  // namespace
++
++const Element* AtomicSelectionUnitOf(const Node& node) {
++  if (!RuntimeEnabledFeatures::SelectionPropertyEnabled()) {
++    return nullptr;
++  }
++  const Element* unit = nullptr;
++  for (const Node* current = &node; current;
++       current = current->ParentOrShadowHostNode()) {
++    const auto* element = DynamicTo<Element>(current);
++    if (!element ||
++        SelectionBehaviorOf(*element) != ESelectionBehavior::kAtomic) {
++      continue;
++    }
++    // atomic has no effect on an editing host or a form control, because the
++    // caret has to be able to go inside them.
++    if (IsRootEditableElement(*element) || element->IsFormControlElement()) {
++      continue;
++    }
++    unit = element;
++  }
++  return unit;
++}
++
++const Element* SkippedSelectionAncestorOf(const Node& node,
++                                          const Node* anchor) {
++  if (!RuntimeEnabledFeatures::SelectionPropertyEnabled()) {
++    return nullptr;
++  }
++  const Element* skipped = nullptr;
++  for (const Node* current = &node; current;
++       current = current->ParentOrShadowHostNode()) {
++    const auto* element = DynamicTo<Element>(current);
++    if (element && IsSkippedBySelection(*element, anchor)) {
++      skipped = element;
++    }
++  }
++  return skipped;
++}
++
++String PlainTextOfSelectedContent(const EphemeralRange& range,
++                                  const Node* anchor,
++                                  const TextIteratorBehavior& behavior) {
++  return PlainTextOfSelectedContentAlgorithm<EditingStrategy>(range, anchor,
++                                                              behavior);
++}
++
++String PlainTextOfSelectedContent(const EphemeralRangeInFlatTree& range,
++                                  const Node* anchor,
++                                  const TextIteratorBehavior& behavior) {
++  return PlainTextOfSelectedContentAlgorithm<EditingInFlatTreeStrategy>(
++      range, anchor, behavior);
++}
++
++PositionInFlatTreeWithAffinity AdjustPointerPositionForSelectionProperty(
++    const PositionInFlatTreeWithAffinity& position,
++    const Node* anchor,
++    const PhysicalOffset& point,
++    bool is_anchor) {
++  if (!RuntimeEnabledFeatures::SelectionPropertyEnabled() ||
++      position.IsNull()) {
++    return position;
++  }
++  const Node* container = position.GetPosition().ComputeContainerNode();
++  if (!container) {
++    return position;
++  }
++  const Element* target = ElementToMoveOutOf(*container, anchor, is_anchor);
++  if (!target) {
++    return position;
++  }
++  const LayoutObject* layout_object = target->GetLayoutObject();
++  if (!layout_object) {
++    return position;
++  }
++  // The nearer edge, by which half of the element's box the point is in, in
++  // the inline direction.
++  // TODO: arronei: Uses the bounding box, not the first box, for an element
++  // that spans more than one line.
++  const gfx::RectF box = layout_object->AbsoluteBoundingBoxRectF();
++  PhysicalOffset point_in_document = point;
++  if (const LocalFrameView* view = target->GetDocument().View()) {
++    point_in_document = view->FrameToDocument(point);
++  }
++  const ComputedStyle& style = layout_object->StyleRef();
++  bool before;
++  if (style.IsHorizontalWritingMode()) {
++    before = point_in_document.left.ToFloat() < box.CenterPoint().x();
++    if (!style.IsLeftToRightDirection()) {
++      before = !before;
++    }
++  } else {
++    before = point_in_document.top.ToFloat() < box.CenterPoint().y();
++  }
++  return PositionInFlatTreeWithAffinity(
++      before ? PositionInFlatTree::BeforeNode(*target)
++             : PositionInFlatTree::AfterNode(*target));
++}
++
++PositionInFlatTree AdjustMovedPositionForSelectionProperty(
++    const PositionInFlatTree& position,
++    const Node* anchor,
++    bool forward) {
++  if (!RuntimeEnabledFeatures::SelectionPropertyEnabled() ||
++      position.IsNull()) {
++    return position;
++  }
++  const Node* container = position.ComputeContainerNode();
++  if (!container) {
++    return position;
++  }
++  const Element* target =
++      ElementToMoveOutOf(*container, anchor, /*is_anchor=*/!anchor);
++  if (!target) {
++    return position;
++  }
++  // A position with none of the element's text on one side is already at its
++  // edge.
++  if (!HasTextBetween(PositionInFlatTree::FirstPositionInNode(*target),
++                      position) ||
++      !HasTextBetween(position,
++                      PositionInFlatTree::LastPositionInNode(*target))) {
++    return position;
++  }
++  return forward ? PositionInFlatTree::AfterNode(*target)
++                 : PositionInFlatTree::BeforeNode(*target);
++}
++
++SelectionInFlatTree AdjustWordSelectionForSelectionProperty(
++    const SelectionInFlatTree& word,
++    const Node& hit_node) {
++  if (!RuntimeEnabledFeatures::SelectionPropertyEnabled() || word.IsNone()) {
++    return word;
++  }
++  if (const Element* unit = AtomicSelectionUnitOf(hit_node)) {
++    return SelectionInFlatTree::Builder()
++        .SetBaseAndExtent(PositionInFlatTree::BeforeNode(*unit),
++                          PositionInFlatTree::AfterNode(*unit))
++        .Build();
++  }
++  PositionInFlatTree start = word.ComputeStartPosition();
++  PositionInFlatTree end = word.ComputeEndPosition();
++  if (const Node* start_container = start.ComputeContainerNode()) {
++    if (const Element* unit = AtomicSelectionUnitOf(*start_container)) {
++      start = PositionInFlatTree::AfterNode(*unit);
++    }
++  }
++  if (const Node* end_container = end.ComputeContainerNode()) {
++    if (const Element* unit = AtomicSelectionUnitOf(*end_container)) {
++      end = PositionInFlatTree::BeforeNode(*unit);
++    }
++  }
++  if (start == word.ComputeStartPosition() &&
++      end == word.ComputeEndPosition()) {
++    return word;
++  }
++  if (!(start < end)) {
++    return word;
++  }
++  return SelectionInFlatTree::Builder().SetBaseAndExtent(start, end).Build();
++}
++
++}  // namespace blink
+diff --git a/third_party/blink/renderer/core/editing/selection_property.h b/third_party/blink/renderer/core/editing/selection_property.h
+new file mode 100644
+index 0000000000000..3dbef8abf3ff1
+--- /dev/null
++++ b/third_party/blink/renderer/core/editing/selection_property.h
+@@ -0,0 +1,79 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef THIRD_PARTY_BLINK_RENDERER_CORE_EDITING_SELECTION_PROPERTY_H_
++#define THIRD_PARTY_BLINK_RENDERER_CORE_EDITING_SELECTION_PROPERTY_H_
++
++#include "third_party/blink/renderer/core/core_export.h"
++#include "third_party/blink/renderer/core/editing/forward.h"
++#include "third_party/blink/renderer/platform/geometry/physical_offset.h"
++#include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
++
++namespace blink {
++
++class Element;
++class Node;
++class TextIteratorBehavior;
++
++// Project Incubator: the CSS `selection` property, which says what a selection
++// holds. Every function here does nothing unless the SelectionProperty runtime
++// feature is enabled.
++// https://arronei.github.io/CSS-Additions/selection/spec/
++
++// The atomic unit that `node` is in: its outermost shadow-including inclusive
++// ancestor whose `selection` is atomic, leaving out editing hosts and form
++// controls, on which atomic has no effect. nullptr if there is none.
++// https://arronei.github.io/CSS-Additions/selection/spec/#atomic
++CORE_EXPORT const Element* AtomicSelectionUnitOf(const Node& node);
++
++// The outermost shadow-including inclusive ancestor of `node` that a selection
++// whose anchor node is `anchor` skips, or nullptr.
++// https://arronei.github.io/CSS-Additions/selection/spec/#skip
++CORE_EXPORT const Element* SkippedSelectionAncestorOf(const Node& node,
++                                                      const Node* anchor);
++
++// The text of what a selection holds: `range`, plus the whole of each atomic
++// unit it holds part of, less each element that a selection whose anchor node
++// is `anchor` skips.
++// https://arronei.github.io/CSS-Additions/selection/spec/#holds
++CORE_EXPORT String PlainTextOfSelectedContent(const EphemeralRange& range,
++                                              const Node* anchor,
++                                              const TextIteratorBehavior&);
++CORE_EXPORT String
++PlainTextOfSelectedContent(const EphemeralRangeInFlatTree& range,
++                           const Node* anchor,
++                           const TextIteratorBehavior&);
++
++// For an end of a selection that the user puts with a pointer at `point`, in
++// the frame's coordinates (as a hit test location is): if it is inside an
++// atomic unit, or, for the focus (`is_anchor` false), inside an element
++// skipped by a selection whose anchor node is `anchor`, returns the position
++// just before or just after that element, by which half of its box `point` is
++// in. Otherwise returns `position`.
++CORE_EXPORT PositionInFlatTreeWithAffinity
++AdjustPointerPositionForSelectionProperty(
++    const PositionInFlatTreeWithAffinity& position,
++    const Node* anchor,
++    const PhysicalOffset& point,
++    bool is_anchor);
++
++// For a position reached by moving or extending a selection by character or
++// by word: if it is inside an atomic unit, or, when extending (`anchor` isn't
++// null), inside an element skipped by the selection, returns the edge of that
++// element in the direction of the movement. Otherwise returns `position`.
++CORE_EXPORT PositionInFlatTree
++AdjustMovedPositionForSelectionProperty(const PositionInFlatTree& position,
++                                        const Node* anchor,
++                                        bool forward);
++
++// The word that a double-click on `hit_node` selects: the whole atomic unit if
++// `hit_node` is in one, and otherwise `word` with its ends moved out of any
++// atomic unit, since there is a word boundary before and after each unit.
++CORE_EXPORT SelectionInFlatTree
++AdjustWordSelectionForSelectionProperty(const SelectionInFlatTree& word,
++                                        const Node& hit_node);
++
++}  // namespace blink
++
++#endif  // THIRD_PARTY_BLINK_RENDERER_CORE_EDITING_SELECTION_PROPERTY_H_
+diff --git a/third_party/blink/renderer/platform/runtime_enabled_features.json5 b/third_party/blink/renderer/platform/runtime_enabled_features.json5
+index 89014c92ad338..f7d140fef786f 100644
+--- a/third_party/blink/renderer/platform/runtime_enabled_features.json5
++++ b/third_party/blink/renderer/platform/runtime_enabled_features.json5
+@@ -1778,6 +1778,13 @@
+       name: "CSSActiveCaptionMapsToCanvas",
+       status: "stable",
+     },
++    // Project Incubator: the Enable CSS Additions switch in chrome://flags.
++    // Turns on every CSS Additions proposal patched into this build.
++    // https://arronei.github.io/CSS-Additions/
++    {
++      name: "CSSAdditions",
++      status: "experimental",
++    },
+     {
+       // Ship in M152, should be removed in M154.
+       // https://drafts.csswg.org/css-color-5/#relative-alpha
+@@ -6787,6 +6794,13 @@
+       name: "SelectionLineSkipPseudoElement",
+       status: "stable",
+     },
++    // Project Incubator: The selection property, which says what a selection holds: individual, atomic or skip.
++    // https://arronei.github.io/CSS-Additions/selection/
++    {
++      name: "SelectionProperty",
++      status: "experimental",
++      implied_by: ["CSSAdditions"],
++    },
+     {
+       // https://issues.chromium.org/issues/40502558
+       name: "SelectionRemoveRangeNotFoundError",
+diff --git a/third_party/blink/web_tests/wpt_internal/selection/README.md b/third_party/blink/web_tests/wpt_internal/selection/README.md
+new file mode 100644
+index 0000000000000..3cf522a249cf1
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/selection/README.md
+@@ -0,0 +1,29 @@
++# Selection behavior: tests
++
++Conformance tests for the [Selection behavior spec](../spec/), for browsers that implement it. They test the spec, not
++the polyfill, and load no polyfill. The polyfill has its own self-checking tests: see [the polyfill](../#polyfill).
++
++## Manual tests
++
++Run these in any browser, from this site or a local copy: open one and follow what the page says. Each page says what
++should happen.
++
++- [selection-copy-manual.html](selection-copy-manual.html): what is highlighted and copied. Paste what you copied into
++  the page, and it checks it.
++
++## Automated tests
++
++These use [testharness.js](https://web-platform-tests.org/writing-tests/testharness.html), so they run from a
++web-platform-tests server, not from this site. [Running the tests](../../#tests) says how. Select a test to read it.
++
++| Test | What it checks |
++| --- | --- |
++| [selection-parsing.html](https://github.com/arronei/CSS-Additions/blob/main/selection/tests/selection-parsing.html) | selection accepts individual, atomic, and skip, computes to the keyword, has the initial value individual, and isn't inherited. `off` and `user-select`'s values aren't accepted. |
++| [selection-skip-script.html](https://github.com/arronei/CSS-Additions/blob/main/selection/tests/selection-skip-script.html) | A selection made by script leaves out a skipped element when its anchor isn't in it, and `toString()` shows it, while the range still holds the element. A selection anchored in the element holds it, but not a skipped element inside it. Selecting all the contents of an ancestor leaves out every skipped element, and skip has no effect in an editing host. |
++| [selection-atomic-script.html](https://github.com/arronei/CSS-Additions/blob/main/selection/tests/selection-atomic-script.html) | Script can put the ends of a selection inside an atomic unit, and the range stays there, but the selection holds the whole unit. A nested atomic element is part of the outermost unit, a skipped element inside a unit is left out, and atomic has no effect on an editing host. |
++| [selection-atomic-pointer.html](https://github.com/arronei/CSS-Additions/blob/main/selection/tests/selection-atomic-pointer.html) | A click in a unit collapses the selection at its nearer edge. A drag that starts or ends in a unit takes it whole or not at all, by the nearer edge. A double-click in a unit selects it, and a double-click on a word that touches a unit doesn't. Sends trusted input with `testdriver.js`, so run it with `./wpt run`. |
++| [selection-atomic-keyboard.html](https://github.com/arronei/CSS-Additions/blob/main/selection/tests/selection-atomic-keyboard.html) | <kbd>Shift</kbd>+<kbd>→</kbd> and <kbd>Shift</kbd>+<kbd>←</kbd> move over a unit in one step. In an editing host, the arrow keys move the caret over a unit in one step, and <kbd>Backspace</kbd> just after a unit deletes all of it. Sends trusted input with `testdriver.js`, so run it with `./wpt run`. |
++| [selection-skip-pointer.html](https://github.com/arronei/CSS-Additions/blob/main/selection/tests/selection-skip-pointer.html) | A drag over a skipped element leaves it out, and a drag that ends in one puts the focus at its nearer edge. A drag inside a skipped element selects it, also while another selection holds it in its range. Sends trusted input with `testdriver.js`, so run it with `./wpt run`. |
++
++`support/selection.js` has the helpers these share: trusted clicks, drags, and keys, and a check that a selection's end
++is at the edge of an element. Gestures are spaced out, so two presses at the same spot don't count as a double-click.
+diff --git a/third_party/blink/web_tests/wpt_internal/selection/edge-cases.html b/third_party/blink/web_tests/wpt_internal/selection/edge-cases.html
+new file mode 100644
+index 0000000000000..77fea3a18af02
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/selection/edge-cases.html
+@@ -0,0 +1,124 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>selection: edge cases</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/selection/spec/">
++<meta name="assert" content="Changing, removing, and nesting selection values; removing a unit while a selection ends in it; collapsed selections; user-select together with skip; the range is unchanged; extending by character over a skipped element.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="/resources/testdriver.js"></script>
++<script src="/resources/testdriver-vendor.js"></script>
++<script src="/resources/testdriver-actions.js"></script>
++<script src="support/selection.js"></script>
++<style>
++  body { font: 20px/1.5 monospace; }
++  .unit { selection: atomic; }
++  .skip { selection: skip; }
++  .none { user-select: none; }
++</style>
++<body>
++<p id="dynamic">Code <span id="code">AB-12</span> end.</p>
++<p id="aside-line">Before <span id="note">note</span> after.</p>
++<div id="parent" class="unit"><span id="child">child</span></div>
++<p id="removable">Ref <span id="ref" class="unit">XY-99</span> done.</p>
++<p id="both">One <span class="skip none">hidden</span> two.</p>
++<p id="nested">Start <span id="outer-skip" class="skip">skipped <span class="unit">unit</span></span> stop.</p>
++<p id="keys">ab<span id="inline-skip" class="skip">XYZ</span>cd</p>
++<script>
++  const sel = getSelection();
++  const $ = (id) => document.getElementById(id);
++
++  test(() => {
++    assert_equals(getComputedStyle($('parent')).selection, 'atomic');
++    assert_equals(getComputedStyle($('child')).selection, 'individual', 'not inherited');
++    assert_true(CSS.supports('selection: atomic'));
++    assert_false(CSS.supports('selection: contain'));
++  }, 'computed values and CSS.supports()');
++
++  test((t) => {
++    clear_selection(t);
++    const code = $('code');
++    t.add_cleanup(() => code.style.removeProperty('selection'));
++    sel.setBaseAndExtent($('dynamic').firstChild, 0, code.firstChild, 2);
++    assert_equals(sel.toString(), 'Code AB', 'individual');
++    code.style.selection = 'atomic';
++    assert_equals(sel.toString(), 'Code AB-12', 'changed to atomic');
++    code.style.selection = 'individual';
++    assert_equals(sel.toString(), 'Code AB', 'changed back to individual');
++    code.style.selection = 'atomic';
++    code.style.removeProperty('selection');
++    assert_equals(sel.toString(), 'Code AB', 'removed');
++  }, 'changing selection between individual and atomic');
++
++  test((t) => {
++    clear_selection(t);
++    const note = $('note');
++    t.add_cleanup(() => note.style.removeProperty('selection'));
++    const line = $('aside-line');
++    sel.setBaseAndExtent(line.firstChild, 0, line.lastChild, 6);
++    assert_equals(sel.toString(), 'Before note after');
++    note.style.selection = 'skip';
++    const skipped = sel.toString();
++    assert_true(skipped.startsWith('Before') && skipped.endsWith('after'), `skip: ${skipped}`);
++    assert_false(skipped.includes('note'), `skip: ${skipped}`);
++    note.style.selection = 'atomic';
++    assert_equals(sel.toString(), 'Before note after', 'atomic');
++  }, 'changing selection to skip and away from it');
++
++  test((t) => {
++    clear_selection(t);
++    const ref = $('ref');
++    const parent = ref.parentNode;
++    const next = ref.nextSibling;
++    t.add_cleanup(() => { if (!ref.isConnected) parent.insertBefore(ref, next); });
++    sel.setBaseAndExtent($('removable').firstChild, 0, ref.firstChild, 2);
++    assert_equals(sel.toString(), 'Ref XY-99');
++    ref.remove();
++    const held = sel.toString();
++    assert_true(held.startsWith('Ref'), held);
++    assert_false(held.includes('XY'), `after the unit is removed: ${held}`);
++  }, 'removing a unit that a selection ends in');
++
++  test((t) => {
++    clear_selection(t);
++    sel.collapse($('ref').firstChild, 2);
++    assert_true(sel.isCollapsed);
++    assert_equals(sel.toString(), '');
++  }, 'a collapsed selection inside a unit holds nothing');
++
++  test((t) => {
++    clear_selection(t);
++    const both = $('both');
++    sel.setBaseAndExtent(both.firstChild, 0, both.lastChild, 4);
++    assert_false(sel.toString().includes('hidden'), sel.toString());
++  }, 'user-select: none with selection: skip is left out');
++
++  test((t) => {
++    clear_selection(t);
++    const nested = $('nested');
++    sel.setBaseAndExtent(nested.firstChild, 0, nested.lastChild, 5);
++    const held = sel.toString();
++    assert_true(held.includes('Start') && held.includes('stop'), held);
++    assert_false(held.includes('unit'), 'a unit inside a skipped element is skipped with it');
++    assert_true(sel.getRangeAt(0).toString().includes('skipped unit'), 'the range still holds everything');
++    assert_true(sel.containsNode($('outer-skip')), 'containsNode() is unchanged');
++  }, 'a unit inside a skipped element, and the range is unchanged');
++
++  test((t) => {
++    clear_selection(t);
++    const outer = $('outer-skip');
++    sel.setBaseAndExtent(outer.firstChild, 0, $('nested').lastChild, 5);
++    assert_true(sel.toString().includes('skipped unit'), sel.toString());
++  }, 'a selection anchored in a skipped element holds the unit inside it');
++
++  promise_test(async (t) => {
++    clear_selection(t);
++    const keys = $('keys');
++    sel.setBaseAndExtent(keys.firstChild, 0, keys.firstChild, 2);
++    await press(SHIFT, ARROW_RIGHT);
++    await frames();
++    assert_equals(sel.toString(), 'ab', 'one step over the skipped element');
++    await press(SHIFT, ARROW_RIGHT);
++    await frames();
++    assert_equals(sel.toString(), 'abc', 'then into the text after it');
++  }, 'extending by character moves over a skipped element in one step');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/selection/selection-atomic-keyboard.html b/third_party/blink/web_tests/wpt_internal/selection/selection-atomic-keyboard.html
+new file mode 100644
+index 0000000000000..b2817e4d16669
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/selection/selection-atomic-keyboard.html
+@@ -0,0 +1,62 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>selection: atomic with keyboard input and editing</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/selection/spec/#atomic">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/selection/spec/#atomic-editing">
++<meta name="assert" content="Extending a selection by character moves over an atomic unit in one step. In an editing host, the caret moves over a unit in one step, and Backspace just after a unit deletes the whole unit.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="/resources/testdriver.js"></script>
++<script src="/resources/testdriver-vendor.js"></script>
++<script src="/resources/testdriver-actions.js"></script>
++<script src="support/selection.js"></script>
++<style>
++  body { font: 20px/1.5 monospace; }
++  .unit { selection: atomic; }
++</style>
++<body>
++<p id="line">Order <span id="order" class="unit">4417-XK-0093</span> shipped.</p>
++<div id="editor" contenteditable>Thanks <span id="mention" class="unit">@Dana Ruiz</span>, bye</div>
++<script>
++  const sel = getSelection();
++  const $ = (id) => document.getElementById(id);
++  const order = $('order');
++  const editor = $('editor');
++  const original = editor.innerHTML;
++
++  promise_test(async (t) => {
++    clear_selection(t);
++    sel.setBaseAndExtent($('line').firstChild, 0, order.parentNode, index_of(order));
++    await press(SHIFT, ARROW_RIGHT);
++    await frames();
++    assert_equals(sel.toString(), 'Order 4417-XK-0093', 'one step forwards takes the whole unit');
++    await press(SHIFT, ARROW_LEFT);
++    await frames();
++    assert_equals(sel.toString(), 'Order ', 'one step backwards leaves it out again');
++  }, 'extending a selection by character moves over a unit in one step');
++
++  promise_test(async (t) => {
++    clear_selection(t);
++    t.add_cleanup(() => { editor.innerHTML = original; });
++    editor.focus();
++    const mention = $('mention');
++    sel.collapse(editor, index_of(mention));
++    await press(ARROW_RIGHT);
++    await frames();
++    assert_at_edge(sel.focusNode, sel.focusOffset, mention, 'end', 'ArrowRight from before the unit puts the caret');
++    await press(ARROW_LEFT);
++    await frames();
++    assert_at_edge(sel.focusNode, sel.focusOffset, mention, 'start', 'ArrowLeft from after the unit puts the caret');
++  }, 'in an editing host, the caret moves over a unit in one step');
++
++  promise_test(async (t) => {
++    clear_selection(t);
++    t.add_cleanup(() => { editor.innerHTML = original; });
++    editor.focus();
++    const mention = $('mention');
++    sel.collapse(editor, index_of(mention) + 1);
++    await press(BACKSPACE);
++    await frames();
++    assert_equals(editor.textContent, 'Thanks , bye');
++  }, 'in an editing host, Backspace just after a unit deletes the whole unit');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/selection/selection-atomic-pointer.html b/third_party/blink/web_tests/wpt_internal/selection/selection-atomic-pointer.html
+new file mode 100644
+index 0000000000000..3403176ed6ad5
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/selection/selection-atomic-pointer.html
+@@ -0,0 +1,83 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>selection: atomic with pointer input</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/selection/spec/#atomic">
++<meta name="assert" content="With a pointer, an end of a selection that would be inside an atomic unit goes to the edge of the unit nearer the point, so a selection holds a unit whole or not at all. A click in a unit collapses the selection at its nearer edge. A double-click in a unit selects the unit, and only the unit, and a double-click on a word that touches a unit doesn't select the unit.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="/resources/testdriver.js"></script>
++<script src="/resources/testdriver-vendor.js"></script>
++<script src="/resources/testdriver-actions.js"></script>
++<script src="support/selection.js"></script>
++<style>
++  body { margin: 20px; font: 20px/1.5 monospace; }
++  .unit { selection: atomic; }
++</style>
++<body>
++<p id="line">Order <span id="order" class="unit">4417-XK-0093</span> shipped.</p>
++<p id="mentions"><span id="mention" class="unit">@Dana</span>'s team</p>
++<script>
++  const sel = getSelection();
++  const $ = (id) => document.getElementById(id);
++  const order = $('order');
++
++  promise_test(async (t) => {
++    clear_selection(t);
++    await click_at(point_in(order, 0.2));
++    await frames();
++    assert_true(sel.isCollapsed, 'collapsed');
++    assert_at_edge(sel.focusNode, sel.focusOffset, order, 'start', 'a click in the first half:');
++
++    await click_at(point_in(order, 0.8));
++    await frames();
++    assert_true(sel.isCollapsed, 'collapsed');
++    assert_at_edge(sel.focusNode, sel.focusOffset, order, 'end', 'a click in the second half:');
++  }, 'a click in a unit collapses the selection at its nearer edge');
++
++  promise_test(async (t) => {
++    clear_selection(t);
++    await drag(point_in($('line'), 0), point_in(order, 0.3));
++    await frames();
++    assert_equals(sel.toString(), 'Order ', 'ending in the first half');
++    assert_at_edge(sel.focusNode, sel.focusOffset, order, 'start', 'the focus is');
++
++    sel.removeAllRanges(); // A press on selected text would drag the text.
++    await drag(point_in($('line'), 0), point_in(order, 0.7));
++    await frames();
++    assert_equals(sel.toString(), 'Order 4417-XK-0093', 'ending in the second half');
++    assert_at_edge(sel.focusNode, sel.focusOffset, order, 'end', 'the focus is');
++  }, 'a drag that ends in a unit holds it whole or not at all, by the nearer edge');
++
++  promise_test(async (t) => {
++    clear_selection(t);
++    await drag(point_in(order, 0.3), point_in($('line'), 0.99));
++    await frames();
++    assert_true(sel.toString().startsWith('4417-XK-0093'), `starting in the first half: ${sel.toString()}`);
++    assert_at_edge(sel.anchorNode, sel.anchorOffset, order, 'start', 'the anchor is');
++
++    sel.removeAllRanges();
++    await drag(point_in(order, 0.7), point_in($('line'), 0.99));
++    await frames();
++    assert_false(sel.toString().includes('0093'), `starting in the second half: ${sel.toString()}`);
++    assert_at_edge(sel.anchorNode, sel.anchorOffset, order, 'end', 'the anchor is');
++  }, 'a drag that starts in a unit starts at its nearer edge');
++
++  promise_test(async (t) => {
++    clear_selection(t);
++    await double_click_at(point_in(order, 0.5)); // On "XK".
++    await frames();
++    assert_equals(sel.toString(), '4417-XK-0093');
++  }, 'a double-click in a unit selects the unit');
++
++  promise_test(async (t) => {
++    clear_selection(t);
++    const after = $('mention').nextSibling; // "'s team"
++    const range = new Range();
++    range.setStart(after, 1);
++    range.setEnd(after, 2);
++    const box = range.getBoundingClientRect();
++    await double_click_at([Math.round(box.left + box.width / 2), Math.round(box.top + box.height / 2)]);
++    await frames();
++    assert_false(sel.toString().includes('Dana'), sel.toString());
++  }, 'a double-click on a word that touches a unit doesn\'t select the unit');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/selection/selection-atomic-script.html b/third_party/blink/web_tests/wpt_internal/selection/selection-atomic-script.html
+new file mode 100644
+index 0000000000000..d44e22d0067fd
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/selection/selection-atomic-script.html
+@@ -0,0 +1,56 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>selection: atomic with selections made by script</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/selection/spec/#atomic">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/selection/spec/#holds">
++<meta name="assert" content="Script can put the ends of a selection inside an atomic unit, and the range stays where script put it, but the selection holds the whole unit. A nested atomic element is part of the outermost unit. A skipped element inside a unit is left out of it. atomic has no effect on an editing host.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="support/selection.js"></script>
++<style>
++  .unit { selection: atomic; }
++  .unit button { selection: skip; }
++</style>
++<body>
++<p id="line">Order <span id="order" class="unit">4417-XK-0093</span> shipped.</p>
++<p id="nested">See <span id="outer" class="unit">outer <span id="inner" class="unit">inner</span> end</span> now.</p>
++<p id="tags">Tag: <span id="tag" class="unit">urgent<button>remove</button></span>.</p>
++<div id="editor" class="unit" contenteditable>Editable host</div>
++<script>
++  const sel = getSelection();
++  const $ = (id) => document.getElementById(id);
++
++  test((t) => {
++    clear_selection(t);
++    sel.setBaseAndExtent($('line').firstChild, 0, $('order').firstChild, 4);
++    assert_equals(sel.toString(), 'Order 4417-XK-0093', 'what the selection holds');
++    assert_equals(sel.focusNode, $('order').firstChild, 'focusNode');
++    assert_equals(sel.focusOffset, 4, 'focusOffset');
++  }, 'a selection that script ends inside a unit holds the whole unit, and keeps its range');
++
++  test((t) => {
++    clear_selection(t);
++    sel.setBaseAndExtent($('order').firstChild, 5, $('order').firstChild, 7);
++    assert_equals(sel.toString(), '4417-XK-0093');
++    assert_equals(sel.anchorOffset, 5, 'anchorOffset');
++    assert_equals(sel.focusOffset, 7, 'focusOffset');
++  }, 'a selection that script puts entirely inside a unit holds the whole unit');
++
++  test((t) => {
++    clear_selection(t);
++    sel.setBaseAndExtent($('inner').firstChild, 1, $('inner').firstChild, 3);
++    assert_equals(sel.toString(), 'outer inner end');
++  }, 'a nested atomic element is part of the outermost unit');
++
++  test((t) => {
++    clear_selection(t);
++    sel.setBaseAndExtent($('tags').firstChild, 0, $('tags').lastChild, 1);
++    assert_equals(sel.toString(), 'Tag: urgent.');
++  }, 'a skipped element inside a unit is left out of it');
++
++  test((t) => {
++    clear_selection(t);
++    sel.setBaseAndExtent($('editor').firstChild, 2, $('editor').firstChild, 6);
++    assert_equals(sel.toString(), 'itab');
++  }, 'atomic has no effect on an editing host');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/selection/selection-copy-manual.html b/third_party/blink/web_tests/wpt_internal/selection/selection-copy-manual.html
+new file mode 100644
+index 0000000000000..5cf75fc0a5837
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/selection/selection-copy-manual.html
+@@ -0,0 +1,73 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>selection: what is highlighted and copied (manual)</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/selection/spec/#holds">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/selection/spec/#skip">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/selection/spec/#atomic">
++<style>
++  body { font: 16px/1.5 system-ui, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; }
++  section { border: 1px solid #8886; border-radius: 6px; margin: 1rem 0; padding: .5rem 1rem; }
++  h2 { font-size: 1.05rem; margin: .25rem 0; }
++  textarea { width: 100%; height: 4.5em; font: 13px ui-monospace, monospace; box-sizing: border-box; }
++  .result { font: 13px ui-monospace, monospace; white-space: pre-wrap; }
++  .result.pass { color: green; }
++  .result.fail { color: crimson; }
++
++  .skip { selection: skip; }
++  .unit { selection: atomic; }
++  aside { background: #f5c51833; padding: .25rem .5rem; }
++  .photo { display: inline-block; width: 4rem; height: 2.5rem; background: linear-gradient(135deg, #f6a85b, #6a5acd); vertical-align: middle; }
++  .ln { opacity: .5; }
++</style>
++<h1>selection: what is highlighted and copied</h1>
++<p>Each section says what to select and copy. Paste into the box below it: the page compares what you pasted with what
++  it should be. The test passes if every section says PASS and looks as it describes.</p>
++
++<section>
++  <h2>1. A skipped aside and image</h2>
++  <div id="article">
++    <p>Start here: the bridge opened in 1932.</p>
++    <aside class="skip">Get stories like this every week.</aside>
++    <p><img class="skip photo" alt="The bridge at dusk" src="data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACwAAAAAAQABAAACAkQBADs=">
++      It was rebuilt in 1987. End here.</p>
++  </div>
++  <p>Drag from "Start" to "End here." While you drag and after, the aside and the image aren't highlighted. Copy, and
++    paste below.</p>
++  <textarea data-expect="Start here: the bridge opened in 1932.|It was rebuilt in 1987. End here."
++    data-forbid="Get stories|The bridge at dusk"></textarea>
++  <div class="result"></div>
++</section>
++
++<section>
++  <h2>2. Line numbers</h2>
++  <pre id="code"><span class="ln skip">1 </span>npm install
++<span class="ln skip">2 </span>npm test</pre>
++  <p>Select both lines and copy. The line numbers aren't highlighted. Then drag across a line number on its own: it
++    highlights.</p>
++  <textarea data-expect="npm install|npm test" data-forbid="1 |2 "></textarea>
++  <div class="result"></div>
++</section>
++
++<section>
++  <h2>3. A unit</h2>
++  <p>Your order <span class="unit">4417-XK-0093</span> shipped on Tuesday.</p>
++  <p>Drag from "Your" and stop over the "XK" in the middle of the order number, a little to its right. The whole order
++    number is highlighted, never part of it. Copy.</p>
++  <textarea data-expect="Your order 4417-XK-0093"></textarea>
++  <div class="result"></div>
++</section>
++
++<script>
++  for (const box of document.querySelectorAll('textarea')) {
++    box.addEventListener('input', () => {
++      const text = box.value;
++      const missing = box.dataset.expect.split('|').filter((s) => !text.includes(s));
++      const extra = (box.dataset.forbid || '').split('|').filter(Boolean).filter((s) => text.includes(s));
++      const result = box.nextElementSibling;
++      const pass = !missing.length && !extra.length;
++      result.className = `result ${pass ? 'pass' : 'fail'}`;
++      result.textContent = pass ? 'PASS' :
++        `FAIL${missing.length ? `\nmissing: ${missing.join(', ')}` : ''}${extra.length ? `\nshouldn't be there: ${extra.join(', ')}` : ''}`;
++    });
++  }
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/selection/selection-parsing.html b/third_party/blink/web_tests/wpt_internal/selection/selection-parsing.html
+new file mode 100644
+index 0000000000000..19ed92cad9644
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/selection/selection-parsing.html
+@@ -0,0 +1,38 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>selection: parsing, computed value, and inheritance</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/selection/spec/#property">
++<meta name="assert" content="selection accepts individual, atomic, and skip, computes to the keyword, has the initial value individual, and isn't inherited.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="/css/support/parsing-testcommon.js"></script>
++<script src="/css/support/computed-testcommon.js"></script>
++<script src="/css/support/inheritance-testcommon.js"></script>
++<body>
++<div id="container"><div id="target"></div></div>
++<script>
++  test_valid_value('selection', 'individual');
++  test_valid_value('selection', 'atomic');
++  test_valid_value('selection', 'skip');
++  test_valid_value('selection', 'ATOMIC', 'atomic');
++
++  test_invalid_value('selection', 'off');
++  test_invalid_value('selection', 'none');
++  test_invalid_value('selection', 'auto');
++  test_invalid_value('selection', 'all');
++  test_invalid_value('selection', 'atomic skip');
++  test_invalid_value('selection', 'skip()');
++  test_invalid_value('selection', '0');
++
++  test_computed_value('selection', 'individual');
++  test_computed_value('selection', 'atomic');
++  test_computed_value('selection', 'skip');
++
++  assert_not_inherited('selection', 'individual', 'skip');
++
++  test(() => {
++    assert_true(CSS.supports('selection', 'skip'), 'selection: skip');
++    assert_false(CSS.supports('user-select', 'skip'), 'skip isn\'t a value of user-select');
++    assert_false(CSS.supports('user-select', 'atomic'), 'atomic isn\'t a value of user-select');
++  }, 'the values belong to selection, not to user-select');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/selection/selection-skip-pointer.html b/third_party/blink/web_tests/wpt_internal/selection/selection-skip-pointer.html
+new file mode 100644
+index 0000000000000..5fba6d0393481
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/selection/selection-skip-pointer.html
+@@ -0,0 +1,67 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>selection: skip with pointer input</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/selection/spec/#skip">
++<meta name="assert" content="A drag that passes over an element with selection: skip leaves it out. A drag from outside that ends inside it puts the focus at its edge. A drag that starts inside it selects its content, including while another selection holds it in its range.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="/resources/testdriver.js"></script>
++<script src="/resources/testdriver-vendor.js"></script>
++<script src="/resources/testdriver-actions.js"></script>
++<script src="support/selection.js"></script>
++<style>
++  body { margin: 20px; font: 20px/1.5 monospace; width: 40ch; }
++  .skip { selection: skip; }
++</style>
++<body>
++<p id="first">First paragraph.</p>
++<p id="caption" class="skip">The bridge at dusk.</p>
++<p id="last">Last paragraph.</p>
++<script>
++  const sel = getSelection();
++  const $ = (id) => document.getElementById(id);
++  const caption = $('caption');
++  // A point just inside the left edge of the character at `offset` in an element's text, so before that character.
++  const at = (el, offset) => {
++    const range = new Range();
++    range.setStart(el.firstChild, offset);
++    range.setEnd(el.firstChild, offset + 1);
++    const box = range.getBoundingClientRect();
++    return [Math.round(box.left + 1), Math.round(box.top + box.height / 2)];
++  };
++
++  promise_test(async (t) => {
++    clear_selection(t);
++    await drag(at($('first'), 0), at($('last'), 3));
++    await frames();
++    const held = sel.toString();
++    assert_true(held.startsWith('First paragraph.'), held);
++    assert_true(held.includes('Las'), held);
++    assert_false(held.includes('bridge'), held);
++  }, 'a drag over a skipped element leaves it out');
++
++  promise_test(async (t) => {
++    clear_selection(t);
++    await drag(at($('first'), 0), at(caption, 8));
++    await frames();
++    assert_false(sel.toString().includes('bridge'), sel.toString());
++    assert_at_edge(sel.focusNode, sel.focusOffset, caption, 'start', 'the focus is');
++  }, 'a drag from outside that ends in a skipped element puts the focus at its edge');
++
++  promise_test(async (t) => {
++    clear_selection(t);
++    await drag(at(caption, 0), at(caption, 18));
++    await frames();
++    assert_equals(sel.toString(), 'The bridge at dusk');
++  }, 'a drag inside a skipped element selects it');
++
++  promise_test(async (t) => {
++    clear_selection(t);
++    await drag(at($('first'), 0), at($('last'), 3));
++    await frames();
++    assert_true(sel.containsNode(caption), 'the first selection\'s range holds the caption');
++    await drag(at(caption, 0), at(caption, 10));
++    await frames();
++    assert_equals(sel.toString(), 'The bridge');
++  }, 'a drag inside a skipped element selects it while another selection holds it in its range');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/selection/selection-skip-script.html b/third_party/blink/web_tests/wpt_internal/selection/selection-skip-script.html
+new file mode 100644
+index 0000000000000..73f30ccf67bb5
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/selection/selection-skip-script.html
+@@ -0,0 +1,84 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>selection: skip with selections made by script</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/selection/spec/#skip">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/selection/spec/#skip-editing">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/selection/spec/#holds">
++<meta name="assert" content="An element with selection: skip is left out of a selection whose anchor isn't in it, and toString() leaves it out, while the range still holds it. A selection anchored in the element holds it, and still leaves out a skipped element inside it that it didn't start in. Selecting all the contents of an ancestor leaves out every skipped element. skip has no effect in an editing host.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="support/selection.js"></script>
++<style>
++  .skip { selection: skip; }
++</style>
++<body>
++<article id="article">
++  <p id="first">First paragraph.</p>
++  <aside id="aside" class="skip"><p id="aside-text">Aside text.</p><figure id="figure" class="skip">Figure text.</figure></aside>
++  <p id="last">Last paragraph.</p>
++</article>
++<div id="editor" contenteditable>Edit <span id="editable-skip" class="skip">kept</span> here.</div>
++<script>
++  const sel = getSelection();
++  const text = (id) => document.getElementById(id).firstChild;
++
++  test((t) => {
++    clear_selection(t);
++    sel.setBaseAndExtent(text('first'), 0, text('last'), 4);
++    const held = sel.toString();
++    assert_true(held.includes('First paragraph.'), held);
++    assert_true(held.includes('Last'), held);
++    assert_false(held.includes('Aside'), held);
++    assert_false(held.includes('Figure'), held);
++  }, 'a selection anchored before a skipped element leaves it out');
++
++  test((t) => {
++    clear_selection(t);
++    sel.setBaseAndExtent(text('last'), 4, text('first'), 0);
++    const held = sel.toString();
++    assert_true(held.includes('First') && held.includes('Last'), held);
++    assert_false(held.includes('Aside'), held);
++  }, 'a selection anchored after a skipped element leaves it out');
++
++  test((t) => {
++    clear_selection(t);
++    sel.setBaseAndExtent(text('first'), 0, text('last'), 4);
++    const aside = document.getElementById('aside');
++    assert_true(sel.containsNode(aside), 'containsNode');
++    const range = sel.getRangeAt(0);
++    assert_equals(range.startContainer, text('first'), 'startContainer');
++    assert_equals(range.endContainer, text('last'), 'endContainer');
++    assert_true(range.toString().includes('Aside text.'), 'the range\'s own toString() holds everything in it');
++  }, 'the range is unchanged: only what the selection holds leaves the element out');
++
++  test((t) => {
++    clear_selection(t);
++    sel.setBaseAndExtent(text('aside-text'), 0, text('last'), 4);
++    const held = sel.toString();
++    assert_true(held.includes('Aside text.'), held);
++    assert_true(held.includes('Last'), held);
++    assert_false(held.includes('Figure'), 'the figure, which the selection didn\'t start in, is still skipped');
++  }, 'a selection anchored in a skipped element holds it');
++
++  test((t) => {
++    clear_selection(t);
++    sel.setBaseAndExtent(text('figure'), 12, text('first'), 0); // Backwards, from the end of "Figure text."
++    const held = sel.toString();
++    assert_true(held.includes('Figure') && held.includes('Aside') && held.includes('First'), held);
++  }, 'a selection anchored in a nested skipped element holds both skipped elements');
++
++  test((t) => {
++    clear_selection(t);
++    sel.selectAllChildren(document.getElementById('article'));
++    const held = sel.toString();
++    assert_true(held.includes('First') && held.includes('Last'), held);
++    assert_false(held.includes('Aside') || held.includes('Figure'), held);
++  }, 'selecting all the contents of an ancestor leaves out every skipped element');
++
++  test((t) => {
++    clear_selection(t);
++    const editor = document.getElementById('editor');
++    sel.setBaseAndExtent(editor.firstChild, 0, editor.lastChild, 5);
++    assert_true(sel.toString().includes('kept'), sel.toString());
++  }, 'skip has no effect in an editing host');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/selection/support/selection.js b/third_party/blink/web_tests/wpt_internal/selection/support/selection.js
+new file mode 100644
+index 0000000000000..72b88f68a18c7
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/selection/support/selection.js
+@@ -0,0 +1,68 @@
++// Helpers for the selection property tests. Load after testharness.js, and for trusted input after testdriver.js,
++// testdriver-vendor.js, and testdriver-actions.js.
++'use strict';
++
++const SHIFT = '';
++const ARROW_LEFT = '';
++const ARROW_RIGHT = '';
++const BACKSPACE = '';
++
++const index_of = (node) => Array.prototype.indexOf.call(node.parentNode.childNodes, node);
++
++// A point in the viewport a fraction of the way across an element's first box, halfway down it.
++function point_in(element, fraction) {
++  const box = element.getClientRects()[0];
++  return [Math.round(box.left + box.width * fraction), Math.round(box.top + box.height / 2)];
++}
++
++// Trusted pointer input. Presses at one spot in quick succession count as a double-click, so each gesture waits
++// until the last one is out of the double-click time.
++let last_gesture = 0;
++async function gesture(actions) {
++  const wait = last_gesture + 700 - performance.now();
++  if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
++  await actions.send();
++  last_gesture = performance.now();
++}
++const click_at = ([x, y]) => gesture(new test_driver.Actions().pointerMove(x, y).pointerDown().pointerUp());
++const double_click_at = ([x, y]) => gesture(new test_driver.Actions()
++  .pointerMove(x, y).pointerDown().pointerUp().pointerDown().pointerUp());
++const drag = ([x1, y1], [x2, y2]) => gesture(new test_driver.Actions()
++  .pointerMove(x1, y1).pointerDown()
++  .pointerMove(Math.round((x1 + x2) / 2), Math.round((y1 + y2) / 2))
++  .pointerMove(x2, y2).pointerUp());
++
++// Trusted keys pressed together, such as press(SHIFT, ARROW_RIGHT).
++function press(...keys) {
++  let actions = new test_driver.Actions();
++  for (const key of keys) actions = actions.keyDown(key);
++  for (const key of [...keys].reverse()) actions = actions.keyUp(key);
++  return actions.send();
++}
++
++// Lets queued selectionchange events and rendering happen.
++const frames = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
++
++// The number of characters of text between two boundary points, in either order.
++function chars_between(a, aOffset, b, bOffset) {
++  const range = new Range();
++  range.setStart(a, aOffset);
++  if (range.comparePoint(b, bOffset) < 0) {
++    range.setStart(b, bOffset);
++    range.setEnd(a, aOffset);
++  } else {
++    range.setEnd(b, bOffset);
++  }
++  return range.toString().length;
++}
++
++// Asserts that a boundary point is at the start or the end of an element: no text lies between them.
++function assert_at_edge(node, offset, element, edge, description = '') {
++  const at = edge === 'start' ? index_of(element) : index_of(element) + 1;
++  assert_equals(chars_between(node, offset, element.parentNode, at), 0, `${description} at the ${edge} of the element`);
++}
++
++// Clears the selection when a test ends.
++function clear_selection(t) {
++  t.add_cleanup(() => getSelection().removeAllRanges());
++}
+diff --git a/tools/metrics/histograms/enums.xml b/tools/metrics/histograms/enums.xml
+index 97a01b03286e6..4f63ca0da09de 100644
+--- a/tools/metrics/histograms/enums.xml
++++ b/tools/metrics/histograms/enums.xml
+@@ -9324,6 +9324,7 @@ from previous Chrome versions.
+   <int value="-1689444567"
+       label="AutofillUpdateChromeSettingsLinkToGPayWeb:disabled"/>
+   <int value="-1689416978" label="AccessibilityDeprecateTypeAnnounce:enabled"/>
++  <int value="-1689213724" label="CSSAdditions:enabled"/>
+   <int value="-1689041503" label="MigrateSyncingUserToSignedIn:enabled"/>
+   <int value="-1688631209"
+       label="AutofillEnableRankingFormulaAddressProfiles:enabled"/>
+@@ -16187,6 +16188,7 @@ from previous Chrome versions.
+   <int value="313253630" label="AutofillRefreshStyleAndroid:enabled"/>
+   <int value="313303258" label="WebPaymentsModifiers:disabled"/>
+   <int value="313332551" label="PromiseIcons:disabled"/>
++  <int value="313380278" label="CSSAdditions:disabled"/>
+   <int value="314629342" label="HiddenNetworkMigration:enabled"/>
+   <int value="314727520" label="RejectNonLeafEcdsaP256ForKnownRoots:enabled"/>
+   <int value="315602034" label="LauncherQueryHighlighting:disabled"/>
+diff --git a/tools/metrics/histograms/metadata/blink/enums.xml b/tools/metrics/histograms/metadata/blink/enums.xml
+index 1000dcabb23cc..340e84bc05ebe 100644
+--- a/tools/metrics/histograms/metadata/blink/enums.xml
++++ b/tools/metrics/histograms/metadata/blink/enums.xml
+@@ -8830,6 +8830,7 @@ Called by update_use_counter_css.py.-->
+   <int value="973" label="border-right-radius"/>
+   <int value="974" label="border-top-radius"/>
+   <int value="975" label="animation-navigation-behavior"/>
++  <int value="980" label="selection"/>
+ </enum>
+ 
+ <!-- LINT.ThenChange(//third_party/blink/public/mojom/use_counter/metrics/css_property_id.mojom:CSSSampleId) -->
+-- 
+2.54.0.windows.1
+

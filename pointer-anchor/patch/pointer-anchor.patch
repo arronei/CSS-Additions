@@ -1,0 +1,1384 @@
+From 7eec34f234417977360f39d2e9fc1d6ff4422808 Mon Sep 17 00:00:00 2001
+From: Arron Eicholz <arronei@me.com>
+Date: Wed, 16 Dec 2026 23:52:24 -0800
+Subject: [PATCH] [Project Incubator] position-anchor: pointer
+
+Adds the pointer keyword to position-anchor: a box is anchored to a zero-size
+box at the point where the pointer was when it started being displayed, mapped
+into its containing block, or to its implicit anchor element when it wasn't
+opened with the pointer. Gated on the PointerAnchor runtime feature (implied by
+CSSAdditions). Tests are in wpt_internal/pointer-anchor.
+
+Not upstreamed: an experiment published by Project Incubator.
+---
+ chrome/browser/about_flags.cc                 |   3 +
+ chrome/browser/flag-metadata.json             |   7 +
+ chrome/browser/flag_descriptions.h            |   6 +
+ .../renderer/core/css/css_properties.json5    |   5 +
+ .../renderer/core/css/out_of_flow_data.cc     |   1 +
+ .../renderer/core/css/out_of_flow_data.h      |  37 +++++
+ .../properties/longhands/longhands_custom.cc  |  10 ++
+ .../css/resolver/style_builder_converter.cc   |   3 +
+ .../blink/renderer/core/dom/document.h        |  23 +++
+ .../blink/renderer/core/dom/element.cc        |  35 ++++
+ third_party/blink/renderer/core/dom/element.h |   3 +
+ .../core/dom/events/event_dispatcher.cc       |   9 ++
+ .../core/input/keyboard_event_manager.cc      |   9 ++
+ .../core/input/pointer_event_manager.cc       |  15 ++
+ .../core/layout/anchor_evaluator_impl.cc      |  57 ++++++-
+ .../core/layout/anchor_evaluator_impl.h       |  17 ++
+ .../blink/renderer/core/layout/layout_box.cc  |  12 ++
+ .../core/layout/layout_box_model_object.cc    |  11 ++
+ .../core/layout/out_of_flow_layout_part.cc    |  89 ++++++++++-
+ .../renderer/core/style/computed_style.h      |   7 +-
+ .../core/style/style_position_anchor.h        |   4 +-
+ .../platform/runtime_enabled_features.json5   |  14 ++
+ .../wpt_internal/pointer-anchor/README.md     |  17 ++
+ .../pointer-anchor/edge-cases.html            | 150 ++++++++++++++++++
+ .../position-anchor-pointer-anchor-box.html   |  89 +++++++++++
+ ...osition-anchor-pointer-no-interaction.html |  43 +++++
+ .../position-anchor-pointer-parsing.html      |  32 ++++
+ .../position-anchor-pointer-popover.html      |  86 ++++++++++
+ .../position-anchor-pointer-scroll.html       |  48 ++++++
+ .../pointer-anchor/support/pointer.js         |  21 +++
+ tools/metrics/histograms/enums.xml            |   2 +
+ 31 files changed, 851 insertions(+), 14 deletions(-)
+ create mode 100644 third_party/blink/web_tests/wpt_internal/pointer-anchor/README.md
+ create mode 100644 third_party/blink/web_tests/wpt_internal/pointer-anchor/edge-cases.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/pointer-anchor/position-anchor-pointer-anchor-box.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/pointer-anchor/position-anchor-pointer-no-interaction.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/pointer-anchor/position-anchor-pointer-parsing.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/pointer-anchor/position-anchor-pointer-popover.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/pointer-anchor/position-anchor-pointer-scroll.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/pointer-anchor/support/pointer.js
+
+diff --git a/chrome/browser/about_flags.cc b/chrome/browser/about_flags.cc
+index bc5abb7d696d5..97d7314d23e52 100644
+--- a/chrome/browser/about_flags.cc
++++ b/chrome/browser/about_flags.cc
+@@ -5352,6 +5352,9 @@ const FeatureEntry kFeatureEntries[] = {
+      flag_descriptions::kVariableSystemFontSupportOnWindowsDescription, kOsWin,
+      FEATURE_VALUE_TYPE(blink::features::kVariableSystemFontSupportOnWindows)},
+ #endif  // BUILDFLAG(IS_WIN)
++    {"enable-css-additions", flag_descriptions::kCSSAdditionsName,
++     flag_descriptions::kCSSAdditionsDescription, kOsAll,
++     FEATURE_VALUE_TYPE(blink::features::kCSSAdditions)},
+     {"enable-experimental-web-platform-features",
+      flag_descriptions::kExperimentalWebPlatformFeaturesName,
+      flag_descriptions::kExperimentalWebPlatformFeaturesDescription, kOsAll,
+diff --git a/chrome/browser/flag-metadata.json b/chrome/browser/flag-metadata.json
+index 2e968a27a727d..e390cb0b540ba 100644
+--- a/chrome/browser/flag-metadata.json
++++ b/chrome/browser/flag-metadata.json
+@@ -3885,6 +3885,13 @@
+     "owners": [ "bwwilliams@google.com", "hiramahmood@google.com", "jhimawan@google.com", "scottyoder@google.com", "treib@google.com" ],
+     "expiry_milestone": 180
+   },
++  {
++    "name": "enable-css-additions",
++    "owners": [ "//third_party/blink/renderer/OWNERS" ],
++    // Project Incubator: turns on the CSS Additions proposals patched into
++    // this build. Never upstreamed, so it doesn't expire.
++    "expiry_milestone": -1
++  },
+   {
+     "name": "enable-d3d12-video-encoder",
+     "owners": [ "eugene@chromium.org", "media-dev@chromium.org" ],
+diff --git a/chrome/browser/flag_descriptions.h b/chrome/browser/flag_descriptions.h
+index 9d7bff4c1477c..e159b0d28eb04 100644
+--- a/chrome/browser/flag_descriptions.h
++++ b/chrome/browser/flag_descriptions.h
+@@ -2644,6 +2644,12 @@ inline constexpr char kEnableWasmTieringDescription[] =
+     "Enables tiered compilation of WebAssembly (will tier up to TurboFan if "
+     "#enable-webassembly-baseline is enabled).";
+ 
++inline constexpr char kCSSAdditionsName[] = "Enable CSS Additions";
++inline constexpr char kCSSAdditionsDescription[] =
++    "Turns on the CSS Additions proposals patched into this build: new CSS "
++    "properties, values, selectors and at-rules being explored by Project "
++    "Incubator. See https://arronei.github.io/CSS-Additions/";
++
+ inline constexpr char kExperimentalWebPlatformFeaturesName[] =
+     "Experimental Web Platform features";
+ inline constexpr char kExperimentalWebPlatformFeaturesDescription[] =
+diff --git a/third_party/blink/renderer/core/css/css_properties.json5 b/third_party/blink/renderer/core/css/css_properties.json5
+index 42f47399a9a99..290462cec08c7 100644
+--- a/third_party/blink/renderer/core/css/css_properties.json5
++++ b/third_party/blink/renderer/core/css/css_properties.json5
+@@ -5433,6 +5433,11 @@
+       field_template: "external",
+       converter: "ConvertPositionAnchor",
+       keywords: ["auto", "none", "normal"],
++      // Project Incubator: position-anchor: pointer.
++      // https://arronei.github.io/CSS-Additions/pointer-anchor/
++      runtime_enabled_keywords: {
++        PointerAnchor: ["pointer"],
++      },
+       typedom_types: ["Keyword"],
+       valid_for_permission_element: true,
+       valid_for_position_try: true,
+diff --git a/third_party/blink/renderer/core/css/out_of_flow_data.cc b/third_party/blink/renderer/core/css/out_of_flow_data.cc
+index ee852ed14564e..4b0d50baa87b4 100644
+--- a/third_party/blink/renderer/core/css/out_of_flow_data.cc
++++ b/third_party/blink/renderer/core/css/out_of_flow_data.cc
+@@ -17,6 +17,7 @@ void OutOfFlowData::Trace(Visitor* visitor) const {
+   visitor->Trace(new_successful_position_fallback_);
+   visitor->Trace(remembered_scroll_offsets_);
+   visitor->Trace(pending_remembered_scroll_offsets_);
++  visitor->Trace(pointer_anchor_containing_block_);
+ }
+ 
+ bool OutOfFlowData::SetPendingSuccessfulPositionFallback(
+diff --git a/third_party/blink/renderer/core/css/out_of_flow_data.h b/third_party/blink/renderer/core/css/out_of_flow_data.h
+index b5789b9eced83..f15e7918ad96d 100644
+--- a/third_party/blink/renderer/core/css/out_of_flow_data.h
++++ b/third_party/blink/renderer/core/css/out_of_flow_data.h
+@@ -15,6 +15,7 @@
+ #include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_map.h"
+ #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
+ #include "third_party/blink/renderer/platform/heap/member.h"
++#include "ui/gfx/geometry/point_f.h"
+ 
+ namespace blink {
+ 
+@@ -152,6 +153,37 @@ class CORE_EXPORT OutOfFlowData final : public GarbageCollected<OutOfFlowData>,
+ 
+   void ClearLastSuccessfulPositionFallback() { ResetAnchorData(); }
+ 
++  // Project Incubator: position-anchor: pointer.
++  // https://arronei.github.io/CSS-Additions/pointer-anchor/spec/#record
++  // Records the box's pointer anchor point as a point in the viewport, in CSS
++  // pixels, or removes it (nullopt). Layout maps it into the containing block
++  // once, the first time it positions the box, and keeps the mapped point.
++  void RecordPointerAnchor(std::optional<gfx::PointF> client_point) {
++    pointer_anchor_client_point_ = client_point;
++    pointer_anchor_point_.reset();
++    pointer_anchor_containing_block_ = nullptr;
++  }
++  bool HasPointerAnchor() const {
++    return pointer_anchor_client_point_.has_value();
++  }
++  const std::optional<gfx::PointF>& PointerAnchorClientPoint() const {
++    return pointer_anchor_client_point_;
++  }
++  // The mapped point, if it was mapped into `containing_block`.
++  std::optional<PhysicalOffset> PointerAnchorPoint(
++      const LayoutObject* containing_block) const {
++    if (!pointer_anchor_containing_block_ ||
++        pointer_anchor_containing_block_ != containing_block) {
++      return std::nullopt;
++    }
++    return pointer_anchor_point_;
++  }
++  void SetPointerAnchorPoint(const LayoutObject* containing_block,
++                             const PhysicalOffset& point) {
++    pointer_anchor_containing_block_ = containing_block;
++    pointer_anchor_point_ = point;
++  }
++
+   void Trace(Visitor*) const override;
+ 
+  private:
+@@ -165,6 +197,11 @@ class CORE_EXPORT OutOfFlowData final : public GarbageCollected<OutOfFlowData>,
+ 
+   Member<const RememberedScrollOffsets> remembered_scroll_offsets_;
+   Member<const RememberedScrollOffsets> pending_remembered_scroll_offsets_;
++
++  // Project Incubator: position-anchor: pointer.
++  std::optional<gfx::PointF> pointer_anchor_client_point_;
++  std::optional<PhysicalOffset> pointer_anchor_point_;
++  WeakMember<const LayoutObject> pointer_anchor_containing_block_;
+ };
+ 
+ }  // namespace blink
+diff --git a/third_party/blink/renderer/core/css/properties/longhands/longhands_custom.cc b/third_party/blink/renderer/core/css/properties/longhands/longhands_custom.cc
+index d9e80a994ea67..e2d9740cfe12b 100644
+--- a/third_party/blink/renderer/core/css/properties/longhands/longhands_custom.cc
++++ b/third_party/blink/renderer/core/css/properties/longhands/longhands_custom.cc
+@@ -235,6 +235,14 @@ const CSSValue* PositionAnchor::ParseSingleValue(
+                                           CSSValueID::kNormal>(stream)) {
+     return value;
+   }
++  // Project Incubator: position-anchor: pointer.
++  // https://arronei.github.io/CSS-Additions/pointer-anchor/spec/#value
++  if (RuntimeEnabledFeatures::PointerAnchorEnabled()) {
++    if (CSSValue* value =
++            css_parsing_utils::ConsumeIdent<CSSValueID::kPointer>(stream)) {
++      return value;
++    }
++  }
+   return css_parsing_utils::ConsumeDashedIdent(stream, context, local_context);
+ }
+ const CSSValue* PositionAnchor::CSSValueFromComputedStyleInternal(
+@@ -255,6 +263,8 @@ const CSSValue* PositionAnchor::CSSValueFromComputedStyleInternal(
+           position_anchor.GetName());
+     case Type::kNormal:
+       return CSSIdentifierValue::Create(CSSValueID::kNormal);
++    case Type::kPointer:
++      return CSSIdentifierValue::Create(CSSValueID::kPointer);
+   }
+ }
+ 
+diff --git a/third_party/blink/renderer/core/css/resolver/style_builder_converter.cc b/third_party/blink/renderer/core/css/resolver/style_builder_converter.cc
+index 9e84e58881694..3fe5171229548 100644
+--- a/third_party/blink/renderer/core/css/resolver/style_builder_converter.cc
++++ b/third_party/blink/renderer/core/css/resolver/style_builder_converter.cc
+@@ -2336,6 +2336,9 @@ StylePositionAnchor StyleBuilderConverter::ConvertPositionAnchor(
+         return StylePositionAnchor(StylePositionAnchor::Type::kNone);
+       case CSSValueID::kNormal:
+         return StylePositionAnchor(StylePositionAnchor::Type::kNormal);
++      case CSSValueID::kPointer:
++        // Project Incubator: position-anchor: pointer.
++        return StylePositionAnchor(StylePositionAnchor::Type::kPointer);
+       default:
+         NOTREACHED();
+     }
+diff --git a/third_party/blink/renderer/core/dom/document.h b/third_party/blink/renderer/core/dom/document.h
+index 2233522a40e72..9332d292a67a5 100644
+--- a/third_party/blink/renderer/core/dom/document.h
++++ b/third_party/blink/renderer/core/dom/document.h
+@@ -107,6 +107,7 @@
+ #include "third_party/blink/renderer/platform/wtf/hash_counted_set.h"
+ #include "third_party/blink/renderer/platform/wtf/hash_set.h"
+ #include "third_party/perfetto/include/perfetto/tracing/traced_value_forward.h"
++#include "ui/gfx/geometry/point_f.h"
+ 
+ #if BUILDFLAG(IS_ANDROID)
+ #include "third_party/blink/public/mojom/facilitated_payments/payment_link_handler.mojom-blink.h"
+@@ -1250,6 +1251,25 @@ class CORE_EXPORT Document : public ContainerNode,
+     had_keyboard_event_ = had_keyboard_event;
+   }
+   bool HadKeyboardEvent() const { return had_keyboard_event_; }
++
++  // Project Incubator: position-anchor: pointer.
++  // https://arronei.github.io/CSS-Additions/pointer-anchor/spec/#last-position
++  // The last pointer position, in the viewport, in CSS pixels, and whether
++  // pointer input is the most recent user interaction with this document.
++  void SetLastPointerPosition(std::optional<gfx::PointF> position) {
++    last_pointer_position_ = position;
++  }
++  void SetLastInteractionWasPointer(bool was_pointer) {
++    last_interaction_was_pointer_ = was_pointer;
++  }
++  // The point a box with position-anchor: pointer records now, or nullopt if
++  // it isn't pointer-initiated or there is no last pointer position.
++  std::optional<gfx::PointF> PointerAnchorClientPoint() const {
++    if (!last_interaction_was_pointer_) {
++      return std::nullopt;
++    }
++    return last_pointer_position_;
++  }
+   void SetLastFocusType(mojom::blink::FocusType last_focus_type);
+   mojom::blink::FocusType LastFocusType() const { return last_focus_type_; }
+   bool SetFocusedElement(Element*, const FocusParams&);
+@@ -2974,6 +2994,9 @@ class CORE_EXPORT Document : public ContainerNode,
+   bool autofocus_processed_flag_ = false;
+   mojom::blink::FocusType last_focus_type_;
+   bool had_keyboard_event_ = false;
++  // Project Incubator: position-anchor: pointer.
++  std::optional<gfx::PointF> last_pointer_position_;
++  bool last_interaction_was_pointer_ = false;
+   // https://html.spec.whatwg.org/C/#has-pending-focus-reset
+   bool has_pending_focus_reset_ = false;
+   HeapTaskRunnerTimer<Document> clear_focused_element_timer_;
+diff --git a/third_party/blink/renderer/core/dom/element.cc b/third_party/blink/renderer/core/dom/element.cc
+index 491bd638917d8..1c78ca1beae6c 100644
+--- a/third_party/blink/renderer/core/dom/element.cc
++++ b/third_party/blink/renderer/core/dom/element.cc
+@@ -5916,6 +5916,36 @@ void Element::NotifyAXOfAttachedSubtree() {
+   }
+ }
+ 
++// Project Incubator: position-anchor: pointer.
++// https://arronei.github.io/CSS-Additions/pointer-anchor/spec/#record
++// Records the pointer anchor point when the element begins generating boxes
++// with position-anchor: pointer, or when position-anchor changes to pointer
++// while it generates boxes. Removes it when either stops.
++void Element::RecordPointerAnchorIfNeeded(const ComputedStyle* old_style,
++                                          const ComputedStyle* new_style) {
++  using Type = StylePositionAnchor::Type;
++  auto uses_pointer = [](const ComputedStyle* style) {
++    return style && style->Display() != EDisplay::kNone &&
++           style->Display() != EDisplay::kContents &&
++           style->PositionAnchor().GetType() == Type::kPointer;
++  };
++  if (!uses_pointer(new_style)) {
++    if (OutOfFlowData* data = GetOutOfFlowData()) {
++      data->RecordPointerAnchor(std::nullopt);
++    }
++    return;
++  }
++  if (uses_pointer(old_style)) {
++    // Still displayed with pointer: keep the point.
++    return;
++  }
++  std::optional<gfx::PointF> point = GetDocument().PointerAnchorClientPoint();
++  if (!point && !GetOutOfFlowData()) {
++    return;
++  }
++  EnsureOutOfFlowData().RecordPointerAnchor(point);
++}
++
+ // This function performs two important tasks:
+ //
+ //  1. It computes the correct style for the element itself.
+@@ -6043,6 +6073,11 @@ StyleRecalcChange Element::RecalcOwnStyle(
+     old_style = nullptr;
+   }
+ 
++  if (RuntimeEnabledFeatures::PointerAnchorEnabled() &&
++      !style_recalc_context.anchor_evaluator) {
++    RecordPointerAnchorIfNeeded(old_style, new_style);
++  }
++
+   if (old_style && new_style) {
+     if (GetOverscrollAreaTracker() &&
+         old_style->IsInert() != new_style->IsInert()) {
+diff --git a/third_party/blink/renderer/core/dom/element.h b/third_party/blink/renderer/core/dom/element.h
+index 456be7e0d8087..7b4a2cd60cfa0 100644
+--- a/third_party/blink/renderer/core/dom/element.h
++++ b/third_party/blink/renderer/core/dom/element.h
+@@ -2532,6 +2532,9 @@ class CORE_EXPORT Element : public ContainerNode {
+   // StyleRecalcChange for propagation/traversal into child nodes.
+   StyleRecalcChange RecalcOwnStyle(const StyleRecalcChange,
+                                    const StyleRecalcContext&);
++  // Project Incubator: position-anchor: pointer.
++  void RecordPointerAnchorIfNeeded(const ComputedStyle* old_style,
++                                   const ComputedStyle* new_style);
+ 
+   // Returns true if we should skip style recalc for the subtree because this
+   // element is a container for size container queries and we are guaranteed to
+diff --git a/third_party/blink/renderer/core/dom/events/event_dispatcher.cc b/third_party/blink/renderer/core/dom/events/event_dispatcher.cc
+index 0dbf4f9507baf..9125cc8ce5d00 100644
+--- a/third_party/blink/renderer/core/dom/events/event_dispatcher.cc
++++ b/third_party/blink/renderer/core/dom/events/event_dispatcher.cc
+@@ -39,6 +39,7 @@
+ #include "third_party/blink/renderer/core/accessibility/ax_object_cache.h"
+ #include "third_party/blink/renderer/core/ad_tracker/ad_tracker.h"
+ #include "third_party/blink/renderer/core/dom/active_template_mutation_scope.h"
++#include "third_party/blink/renderer/core/dom/document.h"
+ #include "third_party/blink/renderer/core/dom/element.h"
+ #include "third_party/blink/renderer/core/dom/events/event_dispatch_forbidden_scope.h"
+ #include "third_party/blink/renderer/core/dom/events/event_dispatch_result.h"
+@@ -187,6 +188,14 @@ void EventDispatcher::DispatchSimulatedClick(
+ 
+   (*nodes_dispatching_simulated_clicks)->insert(&node);
+ 
++  // Project Incubator: position-anchor: pointer. A click from assistive
++  // technology has no pointer, so a box it displays isn't pointer-initiated.
++  // https://arronei.github.io/CSS-Additions/pointer-anchor/spec/#input
++  if (RuntimeEnabledFeatures::PointerAnchorEnabled() &&
++      creation_scope == SimulatedClickCreationScope::kFromAccessibility) {
++    node.GetDocument().SetLastInteractionWasPointer(false);
++  }
++
+   Element* element = DynamicTo<Element>(node);
+   bool prevent_mouse_events = false;
+ 
+diff --git a/third_party/blink/renderer/core/input/keyboard_event_manager.cc b/third_party/blink/renderer/core/input/keyboard_event_manager.cc
+index f81137f173c9d..e26e3da7b3bf7 100644
+--- a/third_party/blink/renderer/core/input/keyboard_event_manager.cc
++++ b/third_party/blink/renderer/core/input/keyboard_event_manager.cc
+@@ -15,6 +15,7 @@
+ #include "third_party/blink/public/mojom/input/focus_type.mojom-blink.h"
+ #include "third_party/blink/public/mojom/manifest/display_mode.mojom-blink.h"
+ #include "third_party/blink/public/platform/platform.h"
++#include "third_party/blink/renderer/core/dom/document.h"
+ #include "third_party/blink/renderer/core/dom/element.h"
+ #include "third_party/blink/renderer/core/dom/events/simulated_click_options.h"
+ #include "third_party/blink/renderer/core/dom/focus_params.h"
+@@ -37,6 +38,7 @@
+ #include "third_party/blink/renderer/core/page/spatial_navigation.h"
+ #include "third_party/blink/renderer/core/page/spatial_navigation_controller.h"
+ #include "third_party/blink/renderer/platform/keyboard_codes.h"
++#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
+ #include "third_party/blink/renderer/platform/widget/frame_widget.h"
+ #include "third_party/blink/renderer/platform/windows_keyboard_codes.h"
+ #include "ui/events/keycodes/dom/dom_code.h"
+@@ -275,6 +277,13 @@ WebInputEventResult KeyboardEventManager::KeyEvent(
+   if (!node)
+     return WebInputEventResult::kNotHandled;
+ 
++  // Project Incubator: position-anchor: pointer. After a key event, a box
++  // that is displayed isn't pointer-initiated.
++  // https://arronei.github.io/CSS-Additions/pointer-anchor/spec/#input
++  if (RuntimeEnabledFeatures::PointerAnchorEnabled()) {
++    node->GetDocument().SetLastInteractionWasPointer(false);
++  }
++
+   // To be meaningful enough to indicate user intention, a keyboard event needs
+   // - not to be a modifier event
+   // https://crbug.com/709765
+diff --git a/third_party/blink/renderer/core/input/pointer_event_manager.cc b/third_party/blink/renderer/core/input/pointer_event_manager.cc
+index b86013cf22004..83595e969379a 100644
+--- a/third_party/blink/renderer/core/input/pointer_event_manager.cc
++++ b/third_party/blink/renderer/core/input/pointer_event_manager.cc
+@@ -213,6 +213,21 @@ WebInputEventResult PointerEventManager::DispatchPointerEvent(
+     }
+   }
+ 
++  // Project Incubator: position-anchor: pointer records the last pointer
++  // position from trusted pointer input for a primary pointer.
++  // https://arronei.github.io/CSS-Additions/pointer-anchor/spec/#last-position
++  if (target_node && RuntimeEnabledFeatures::PointerAnchorEnabled() &&
++      pointer_event->isPrimary() && !pointer_event->pointerType().empty() &&
++      (event_type == event_type_names::kPointermove ||
++       event_type == event_type_names::kPointerdown ||
++       event_type == event_type_names::kPointerup)) {
++    Document& document = target_node->GetDocument();
++    document.SetLastPointerPosition(gfx::PointF(
++        static_cast<float>(pointer_event->clientX()),
++        static_cast<float>(pointer_event->clientY())));
++    document.SetLastInteractionWasPointer(true);
++  }
++
+   if (target_node) {
+     if (RuntimeEnabledFeatures::LightDismissFromClickEnabled()) {
+       if (event_type == event_type_names::kPointerdown) {
+diff --git a/third_party/blink/renderer/core/layout/anchor_evaluator_impl.cc b/third_party/blink/renderer/core/layout/anchor_evaluator_impl.cc
+index 6dbf372e80e2d..544cc99b6d3e4 100644
+--- a/third_party/blink/renderer/core/layout/anchor_evaluator_impl.cc
++++ b/third_party/blink/renderer/core/layout/anchor_evaluator_impl.cc
+@@ -268,9 +268,32 @@ const PhysicalAnchorReference* AnchorEvaluatorImpl::ResolveAnchorReference(
+           ToAnchorScopedName(default_anchor_data.GetName(), *query_box_));
+     case Type::kNormal:
+       NOTREACHED();
++    case Type::kPointer:
++      // Project Incubator: with a pointer anchor point, the default anchor box
++      // is the pointer anchor box, which isn't an element. Without one,
++      // pointer behaves as auto.
++      // https://arronei.github.io/CSS-Additions/pointer-anchor/spec/#value
++      if (pointer_anchor_point_ || !implicit_anchor_) {
++        return nullptr;
++      }
++      return anchor_map_->AnchorReference(
++          *query_box_, query_box_actual_containing_block_,
++          To<Element>(implicit_anchor_->GetNode()));
+   }
+ }
+ 
++bool AnchorEvaluatorImpl::UsesPointerAnchor(
++    const DefaultAnchorData& default_anchor_data) const {
++  return pointer_anchor_point_.has_value() &&
++         default_anchor_data.GetType() == StylePositionAnchor::Type::kPointer;
++}
++
++bool AnchorEvaluatorImpl::HasDefaultAnchor(
++    const DefaultAnchorData& default_anchor_data) const {
++  return UsesPointerAnchor(default_anchor_data) ||
++         DefaultAnchor(default_anchor_data);
++}
++
+ const LayoutObject* AnchorEvaluatorImpl::DefaultAnchor(
+     const DefaultAnchorData& default_anchor_data) const {
+   return cached_default_anchor_.Get(default_anchor_data, [&]() {
+@@ -356,13 +379,22 @@ std::optional<LayoutUnit> AnchorEvaluatorImpl::EvaluateAnchor(
+     return std::nullopt;
+   }
+ 
++  // Project Incubator: anchor() without a name refers to the pointer anchor
++  // box, which has no size and no scroll container between it and the
++  // containing block.
++  // https://arronei.github.io/CSS-Additions/pointer-anchor/spec/#anchor-box
++  const bool use_pointer_anchor =
++      anchor_specifier.IsDefault() && UsesPointerAnchor(default_anchor_data);
++
+   const PhysicalAnchorReference* anchor_reference =
+-      ResolveAnchorForEvaluation(anchor_specifier, default_anchor_data);
+-  if (!anchor_reference) {
++      use_pointer_anchor
++          ? nullptr
++          : ResolveAnchorForEvaluation(anchor_specifier, default_anchor_data);
++  if (!use_pointer_anchor && !anchor_reference) {
+     return std::nullopt;
+   }
+ 
+-  const bool has_default_anchor = DefaultAnchor(default_anchor_data);
++  const bool has_default_anchor = HasDefaultAnchor(default_anchor_data);
+   const PhysicalRect containing_block_rect =
+       WritingModeConverter(container_writing_direction_, container_size_)
+           .ToPhysical(AdjustedContainingBlockRect(position_area_offsets,
+@@ -372,13 +404,19 @@ std::optional<LayoutUnit> AnchorEvaluatorImpl::EvaluateAnchor(
+   const LayoutUnit axis_size = is_y_axis ? containing_block_rect.Height()
+                                          : containing_block_rect.Width();
+ 
+-  const PhysicalRect anchor_rect = CalculateAnchorRectWithScrollOffset(
+-      *anchor_reference, default_anchor_data);
++  const PhysicalRect anchor_rect =
++      use_pointer_anchor
++          ? PhysicalRect(*pointer_anchor_point_, PhysicalSize())
++          : CalculateAnchorRectWithScrollOffset(*anchor_reference,
++                                                default_anchor_data);
+   if (std::optional<LayoutUnit> result = ResolveAnchorValue(
+           anchor_rect, anchor_value, percentage, axis_size,
+           container_writing_direction_,
+           query_box_->Style().GetWritingDirection(),
+           containing_block_rect.offset, is_y_axis, IsRightOrBottom())) {
++    if (use_pointer_anchor) {
++      return result;
++    }
+     bool& needs_scroll_adjustment = is_y_axis ? needs_scroll_adjustment_in_y_
+                                               : needs_scroll_adjustment_in_x_;
+     if (!needs_scroll_adjustment &&
+@@ -401,6 +439,13 @@ std::optional<LayoutUnit> AnchorEvaluatorImpl::EvaluateAnchorSize(
+     return std::nullopt;
+   }
+ 
++  // Project Incubator: the pointer anchor box has no size, so anchor-size()
++  // that refers to it uses its fallback.
++  // https://arronei.github.io/CSS-Additions/pointer-anchor/spec/#anchor-box
++  if (anchor_specifier.IsDefault() && UsesPointerAnchor(default_anchor_data)) {
++    return std::nullopt;
++  }
++
+   if (anchor_size_value == CSSAnchorSizeValue::kImplicit) {
+     if (IsYAxis()) {
+       anchor_size_value = CSSAnchorSizeValue::kHeight;
+@@ -580,7 +625,7 @@ AnchorEvaluatorImpl::ComputePositionAreaOffsetsForLayout(
+   const PositionArea& position_area = default_anchor_data.GetPositionArea();
+   CHECK(!position_area.IsNone());
+ 
+-  if (!DefaultAnchor(default_anchor_data)) {
++  if (!HasDefaultAnchor(default_anchor_data)) {
+     return std::nullopt;
+   }
+   const PositionArea physical_position_area = position_area.ToPhysical(
+diff --git a/third_party/blink/renderer/core/layout/anchor_evaluator_impl.h b/third_party/blink/renderer/core/layout/anchor_evaluator_impl.h
+index 80a6a64cb06a1..e92a93e868af4 100644
+--- a/third_party/blink/renderer/core/layout/anchor_evaluator_impl.h
++++ b/third_party/blink/renderer/core/layout/anchor_evaluator_impl.h
+@@ -88,8 +88,22 @@ class CORE_EXPORT AnchorEvaluatorImpl : public AnchorEvaluator {
+   const AnchorMap* GetAnchorMap() const { return anchor_map_; }
+ 
+   // Given the computed value of `position-anchor`, returns the default anchor.
++  // Returns nullptr when the default anchor box is the pointer anchor box.
+   const LayoutObject* DefaultAnchor(const DefaultAnchorData&) const;
+ 
++  // Project Incubator: position-anchor: pointer.
++  // https://arronei.github.io/CSS-Additions/pointer-anchor/spec/#anchor-box
++  // The pointer anchor point, relative to the containing block's border box,
++  // in the same coordinate space as the anchor rects in the anchor map.
++  void SetPointerAnchorPoint(const std::optional<PhysicalOffset>& point) {
++    pointer_anchor_point_ = point;
++  }
++  // True if the default anchor box is the pointer anchor box.
++  bool UsesPointerAnchor(const DefaultAnchorData&) const;
++  // True if there is a default anchor box: an element or the pointer anchor
++  // box.
++  bool HasDefaultAnchor(const DefaultAnchorData&) const;
++
+   // Returns the containing-block rect, adjusted by any grid/grid-lanes area
+   // and position-area insets.
+   // See: https://drafts.csswg.org/css-position/#original-cb
+@@ -183,6 +197,9 @@ class CORE_EXPORT AnchorEvaluatorImpl : public AnchorEvaluator {
+   const LogicalRect container_rect_;
+   const std::optional<LogicalRect> scroll_rect_;
+ 
++  // Project Incubator: position-anchor: pointer.
++  std::optional<PhysicalOffset> pointer_anchor_point_;
++
+   // A single-value cache. If a call to Get has the same key as the last call,
+   // then the cached result it returned. Otherwise, the value is created using
+   // CreationFunc, then returned.
+diff --git a/third_party/blink/renderer/core/layout/layout_box.cc b/third_party/blink/renderer/core/layout/layout_box.cc
+index deefd985bba2d..4a200fc79b45c 100644
+--- a/third_party/blink/renderer/core/layout/layout_box.cc
++++ b/third_party/blink/renderer/core/layout/layout_box.cc
+@@ -4315,6 +4315,18 @@ const LayoutObject* LayoutBox::FindDefaultAnchor() const {
+       return FindTargetAnchor(default_anchor_data.GetName());
+     case Type::kNormal:
+       NOTREACHED();
++    case Type::kPointer: {
++      // Project Incubator: the pointer anchor box isn't an element. Without a
++      // pointer anchor point, pointer behaves as auto.
++      // https://arronei.github.io/CSS-Additions/pointer-anchor/spec/#value
++      const auto* element = DynamicTo<Element>(GetNode());
++      const OutOfFlowData* data =
++          element ? element->GetOutOfFlowData() : nullptr;
++      if (data && data->HasPointerAnchor()) {
++        return nullptr;
++      }
++      return AcceptableImplicitAnchor();
++    }
+   }
+ }
+ 
+diff --git a/third_party/blink/renderer/core/layout/layout_box_model_object.cc b/third_party/blink/renderer/core/layout/layout_box_model_object.cc
+index 3dc2bf2bf4bdc..a7e734751fd00 100644
+--- a/third_party/blink/renderer/core/layout/layout_box_model_object.cc
++++ b/third_party/blink/renderer/core/layout/layout_box_model_object.cc
+@@ -97,6 +97,17 @@ bool NeedsAnchorPositionScrollData(Element& element,
+       return true;
+     case Type::kNormal:
+       NOTREACHED();
++    case Type::kPointer: {
++      // Project Incubator: position-anchor: pointer. The pointer anchor box
++      // doesn't scroll with anything between it and the containing block.
++      // Without a pointer anchor point, pointer behaves as auto.
++      // https://arronei.github.io/CSS-Additions/pointer-anchor/spec/#scrolling
++      const OutOfFlowData* data = element.GetOutOfFlowData();
++      if (data && data->HasPointerAnchor()) {
++        return false;
++      }
++      return static_cast<bool>(element.ImplicitAnchorElement());
++    }
+   }
+ }
+ 
+diff --git a/third_party/blink/renderer/core/layout/out_of_flow_layout_part.cc b/third_party/blink/renderer/core/layout/out_of_flow_layout_part.cc
+index 8bbf839af0a50..1650d120d0aec 100644
+--- a/third_party/blink/renderer/core/layout/out_of_flow_layout_part.cc
++++ b/third_party/blink/renderer/core/layout/out_of_flow_layout_part.cc
+@@ -16,6 +16,8 @@
+ #include "third_party/blink/renderer/core/css/style_engine.h"
+ #include "third_party/blink/renderer/core/display_lock/display_lock_document_state.h"
+ #include "third_party/blink/renderer/core/dom/flat_tree_traversal.h"
++#include "third_party/blink/renderer/core/frame/local_frame.h"
++#include "third_party/blink/renderer/core/frame/local_frame_view.h"
+ #include "third_party/blink/renderer/core/frame/web_feature.h"
+ #include "third_party/blink/renderer/core/layout/absolute_utils.h"
+ #include "third_party/blink/renderer/core/layout/anchor_evaluator_impl.h"
+@@ -359,6 +361,10 @@ class OOFCandidateStyleIterator {
+         return true;
+       case Type::kNormal:
+         NOTREACHED();
++      case Type::kPointer:
++        // Project Incubator: position-anchor: pointer. The default anchor box
++        // is the pointer anchor box or the implicit anchor element.
++        return true;
+     }
+   }
+ 
+@@ -448,6 +454,53 @@ class OOFCandidateStyleIterator {
+   WritingDirectionMode container_writing_direction_;
+ };
+ 
++// Project Incubator: position-anchor: pointer.
++// https://arronei.github.io/CSS-Additions/pointer-anchor/spec/#record
++// Returns the box's pointer anchor point in `containing_block`, relative to
++// its border box. The point is recorded in the viewport. It is mapped into the
++// containing block the first time the box is laid out in it, and then kept, so
++// that the box stays with its containing block when anything scrolls.
++std::optional<PhysicalOffset> PointerAnchorPoint(
++    const LayoutBox& box,
++    const LayoutObject& containing_block) {
++  const auto* element = DynamicTo<Element>(box.GetNode());
++  OutOfFlowData* data = element ? element->GetOutOfFlowData() : nullptr;
++  if (!data || !data->HasPointerAnchor()) {
++    return std::nullopt;
++  }
++  if (std::optional<PhysicalOffset> point =
++          data->PointerAnchorPoint(&containing_block)) {
++    return point;
++  }
++  const LocalFrame* frame = box.GetDocument().GetFrame();
++  const LocalFrameView* frame_view = box.GetDocument().View();
++  if (!frame || !frame_view) {
++    return std::nullopt;
++  }
++  gfx::PointF client_point = *data->PointerAnchorClientPoint();
++  client_point.Scale(frame->LayoutZoomFactor());
++  const PhysicalOffset point_in_frame =
++      PhysicalOffset::FromPointFRound(client_point);
++  PhysicalOffset point;
++  if (containing_block.IsLayoutView() && box.IsFixedPositioned()) {
++    // The viewport is the containing block.
++    point = point_in_frame;
++  } else {
++    // TODO: arronei: This uses the containing block's position from its last
++    // layout, and doesn't check that its transforms can be inverted.
++    point = containing_block.AbsoluteToLocalPoint(
++        frame_view->FrameToDocument(point_in_frame));
++    const auto* containing_box = DynamicTo<LayoutBox>(containing_block);
++    if (containing_box && !containing_box->IsLayoutView() &&
++        containing_box->IsScrollContainer()) {
++      // Out-of-flow boxes are placed in the scrolled content.
++      point += containing_box->ScrolledContentOffset();
++    }
++  }
++  data->SetPointerAnchorPoint(&containing_block, point);
++  return point;
++}
++
+ const Element* GetPositionAnchorElement(const BlockNode& node,
+                                         const ComputedStyle& style,
+                                         const AnchorMap* anchor_map) {
+@@ -477,6 +530,26 @@ const Element* GetPositionAnchorElement(const BlockNode& node,
+       break;
+     case Type::kNormal:
+       NOTREACHED();
++    case Type::kPointer: {
++      // Project Incubator: position-anchor: pointer. The pointer anchor box
++      // isn't an element. Without a pointer anchor point, pointer behaves as
++      // auto.
++      // https://arronei.github.io/CSS-Additions/pointer-anchor/spec/#value
++      const auto* element = DynamicTo<Element>(node.GetDOMNode());
++      if (!element) {
++        return nullptr;
++      }
++      if (const OutOfFlowData* data = element->GetOutOfFlowData();
++          data && data->HasPointerAnchor()) {
++        return nullptr;
++      }
++      const Element* implicit_anchor = element->ImplicitAnchorElement();
++      if (!implicit_anchor) {
++        return nullptr;
++      }
++      key = implicit_anchor;
++      break;
++    }
+   }
+ 
+   // OOFs in fragmentation do not follow the actual containing block
+@@ -2049,10 +2122,16 @@ AnchorEvaluatorImpl OutOfFlowLayoutPart::CreateAnchorEvaluator(
+     grid_layout_data = container_builder_.GetGridLayoutData();
+   }
+ 
+-  return AnchorEvaluatorImpl(candidate_layout_box, anchor_map, implicit_anchor,
+-                             containing_block, actual_containing_block,
+-                             grid_layout_data, container_info.writing_direction,
+-                             container_size, container_rect, scroll_rect);
++  AnchorEvaluatorImpl anchor_evaluator(
++      candidate_layout_box, anchor_map, implicit_anchor, containing_block,
++      actual_containing_block, grid_layout_data,
++      container_info.writing_direction, container_size, container_rect,
++      scroll_rect);
++  if (RuntimeEnabledFeatures::PointerAnchorEnabled() && containing_block) {
++    anchor_evaluator.SetPointerAnchorPoint(
++        PointerAnchorPoint(candidate_layout_box, *containing_block));
++  }
++  return anchor_evaluator;
+ }
+ 
+ OutOfFlowLayoutPart::NodeInfo OutOfFlowLayoutPart::SetupNodeInfo(
+@@ -2549,7 +2628,7 @@ OutOfFlowLayoutPart::TryCalculateOffset(
+   // If we have a valid default anchor, we use the scrollable containing-block:
+   // https://drafts.csswg.org/css-position-4/#scrollable-containing-block
+   const bool has_default_anchor =
+-      anchor_evaluator.DefaultAnchor(candidate_style.GetDefaultAnchorData());
++      anchor_evaluator.HasDefaultAnchor(candidate_style.GetDefaultAnchorData());
+ 
+   const ContainingBlockInfo& container_info = node_info.base_container_info;
+   const LogicalRect base_rect = has_default_anchor && container_info.scroll_rect
+diff --git a/third_party/blink/renderer/core/style/computed_style.h b/third_party/blink/renderer/core/style/computed_style.h
+index 3adc84a9a8927..63dfb7e97daff 100644
+--- a/third_party/blink/renderer/core/style/computed_style.h
++++ b/third_party/blink/renderer/core/style/computed_style.h
+@@ -533,8 +533,11 @@ class ComputedStyle final : public ComputedStyleBase {
+   }
+ 
+   bool MayUseImplicitAnchor() const {
+-    return GetDefaultAnchorData().GetType() ==
+-               StylePositionAnchor::Type::kAuto &&
++    // Project Incubator: position-anchor: pointer uses the implicit anchor
++    // element when it has no pointer anchor point.
++    const StylePositionAnchor::Type type = GetDefaultAnchorData().GetType();
++    return (type == StylePositionAnchor::Type::kAuto ||
++            type == StylePositionAnchor::Type::kPointer) &&
+            HasOutOfFlowPosition() &&
+            (HasAnchorFunctions() ||
+             AlignSelf().GetComputedPosition() == ItemPosition::kAnchorCenter ||
+diff --git a/third_party/blink/renderer/core/style/style_position_anchor.h b/third_party/blink/renderer/core/style/style_position_anchor.h
+index 4c507312c9fc4..9383bee30dca8 100644
+--- a/third_party/blink/renderer/core/style/style_position_anchor.h
++++ b/third_party/blink/renderer/core/style/style_position_anchor.h
+@@ -19,7 +19,9 @@ class CORE_EXPORT StylePositionAnchor {
+   DISALLOW_NEW();
+ 
+  public:
+-  enum class Type { kNone, kAuto, kName, kNormal };
++  // Project Incubator: kPointer is position-anchor: pointer.
++  // https://arronei.github.io/CSS-Additions/pointer-anchor/spec/#value
++  enum class Type { kNone, kAuto, kName, kNormal, kPointer };
+ 
+   explicit StylePositionAnchor(Type type) : type_(type) {}
+   explicit StylePositionAnchor(const ScopedCSSName* name)
+diff --git a/third_party/blink/renderer/platform/runtime_enabled_features.json5 b/third_party/blink/renderer/platform/runtime_enabled_features.json5
+index 89014c92ad338..cc6b91c588552 100644
+--- a/third_party/blink/renderer/platform/runtime_enabled_features.json5
++++ b/third_party/blink/renderer/platform/runtime_enabled_features.json5
+@@ -1778,6 +1778,13 @@
+       name: "CSSActiveCaptionMapsToCanvas",
+       status: "stable",
+     },
++    // Project Incubator: the Enable CSS Additions switch in chrome://flags.
++    // Turns on every CSS Additions proposal patched into this build.
++    // https://arronei.github.io/CSS-Additions/
++    {
++      name: "CSSAdditions",
++      status: "experimental",
++    },
+     {
+       // Ship in M152, should be removed in M154.
+       // https://drafts.csswg.org/css-color-5/#relative-alpha
+@@ -5709,6 +5716,13 @@
+       origin_trial_feature_name: "PNaCl",
+       public: true,
+     },
++    // Project Incubator: position-anchor: pointer, anchoring a box to where the pointer was when it was displayed.
++    // https://arronei.github.io/CSS-Additions/pointer-anchor/
++    {
++      name: "PointerAnchor",
++      status: "experimental",
++      implied_by: ["CSSAdditions"],
++    },
+     {
+       // Flag for enabling the pointer lock API on Android
+       name: "PointerLockOnAndroid",
+diff --git a/third_party/blink/web_tests/wpt_internal/pointer-anchor/README.md b/third_party/blink/web_tests/wpt_internal/pointer-anchor/README.md
+new file mode 100644
+index 0000000000000..20c47eb9360a5
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/pointer-anchor/README.md
+@@ -0,0 +1,17 @@
++# Anchoring to the pointer: tests
++
++Conformance tests for the [Anchoring to the pointer spec](../spec/), for browsers that implement it. They test the spec,
++not the polyfill, and load no polyfill. The polyfill has its own self-checking tests: see [the polyfill](../#polyfill).
++
++## Automated tests
++
++These use [testharness.js](https://web-platform-tests.org/writing-tests/testharness.html), so they run from a
++web-platform-tests server, not from this site. [Running the tests](../../#tests) says how. Select a test to read it.
++
++| Test | What it checks |
++| --- | --- |
++| [position-anchor-pointer-anchor-box.html](https://github.com/arronei/CSS-Additions/blob/main/pointer-anchor/tests/position-anchor-pointer-anchor-box.html) | The pointer anchor box has no size: anchor() resolves every side to the point, anchor-size() uses its fallback, and a named anchor() still refers to its element. match-parent uses the parent's point, and changing position-anchor to pointer records the point then. Sends trusted input with `testdriver.js`, so run it with `./wpt run`. |
++| [position-anchor-pointer-no-interaction.html](https://github.com/arronei/CSS-Additions/blob/main/pointer-anchor/tests/position-anchor-pointer-no-interaction.html) | A box that isn't pointer-initiated has no pointer anchor point, so pointer behaves as auto: the box uses its implicit anchor element, or has no default anchor box. Nothing in this test sends pointer input. |
++| [position-anchor-pointer-parsing.html](https://github.com/arronei/CSS-Additions/blob/main/pointer-anchor/tests/position-anchor-pointer-parsing.html) | position-anchor accepts the keyword pointer, which computes to itself and isn't an anchor name. |
++| [position-anchor-pointer-popover.html](https://github.com/arronei/CSS-Additions/blob/main/pointer-anchor/tests/position-anchor-pointer-popover.html) | A popover opened with the pointer is anchored to where the pointer was when it opened, and stays there. Opening it again records a new point. Opened from the keyboard, it uses its implicit anchor element. Events that script dispatches don't move the point. Sends trusted input with `testdriver.js`, so run it with `./wpt run`. |
++| [position-anchor-pointer-scroll.html](https://github.com/arronei/CSS-Additions/blob/main/pointer-anchor/tests/position-anchor-pointer-scroll.html) | The point is fixed in the box's containing block: a popover stays in place in the window when the page scrolls, and an absolutely positioned box in scrolled content scrolls with it. Sends trusted input with `testdriver.js`, so run it with `./wpt run`. |
+diff --git a/third_party/blink/web_tests/wpt_internal/pointer-anchor/edge-cases.html b/third_party/blink/web_tests/wpt_internal/pointer-anchor/edge-cases.html
+new file mode 100644
+index 0000000000000..663b6436f9be0
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/pointer-anchor/edge-cases.html
+@@ -0,0 +1,150 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>position-anchor: pointer, edge cases</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/pointer-anchor/spec/">
++<meta name="assert" content="Parsing and computed values the proposal's tests don't cover, changing position-anchor to and from pointer, removing a box while it is displayed, keyboard input after pointer input, nested popovers, anchor-center, and position fallbacks that keep the point.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="/resources/testdriver.js"></script>
++<script src="/resources/testdriver-vendor.js"></script>
++<script src="/resources/testdriver-actions.js"></script>
++<script src="/css/support/parsing-testcommon.js"></script>
++<script src="support/pointer.js"></script>
++<style>
++  body { margin: 0; }
++  #field { position: absolute; left: 500px; top: 500px; width: 60px; height: 20px; }
++  #named { position: absolute; left: 300px; top: 50px; width: 10px; height: 10px; anchor-name: --named; }
++  [popover] {
++    position-anchor: pointer;
++    inset: auto;
++    margin: 0;
++    border: 0;
++    padding: 0;
++    width: 40px;
++    height: 20px;
++    top: anchor(top, 11px);
++    left: anchor(left, 22px);
++  }
++  #centered { top: auto; left: auto; position-area: bottom span-all; }
++  #flipping {
++    top: auto;
++    left: auto;
++    position-area: bottom span-right;
++    position-try-fallbacks: flip-block flip-inline;
++  }
++  #parent { position-anchor: pointer; }
++  #inherits { position-anchor: inherit; }
++</style>
++<body>
++<input id="field">
++<div id="named"></div>
++<div id="box" popover="manual"></div>
++<div id="outer" popover="manual"><div id="inner" popover="manual"></div></div>
++<div id="centered" popover="manual"></div>
++<div id="flipping" popover="manual"></div>
++<div id="parent"><div id="inherits"></div><div id="initial"></div></div>
++<script>
++  const element = (id) => document.getElementById(id);
++
++  test_valid_value('position-anchor', 'Pointer', 'pointer');
++  test_invalid_value('position-anchor', 'pointer, pointer');
++  test_invalid_value('position-anchor', '"pointer"');
++  test_invalid_value('position-anchor', 'pointer none');
++  test_invalid_value('position-anchor', 'normal pointer');
++
++  test(() => {
++    assert_true(CSS.supports('position-anchor', 'pointer'));
++    assert_true(CSS.supports('position-anchor: pointer'));
++    assert_false(CSS.supports('position-area', 'pointer'), 'pointer is only a keyword of position-anchor');
++  }, 'CSS.supports() accepts pointer for position-anchor only');
++
++  test(() => {
++    assert_equals(getComputedStyle(element('inherits')).positionAnchor, 'pointer', 'inherit');
++    assert_equals(getComputedStyle(element('initial')).positionAnchor, 'normal', 'position-anchor isn\'t inherited');
++  }, 'pointer inherits explicitly and isn\'t inherited by default');
++
++  promise_test(async (t) => {
++    close_popovers(t);
++    const box = element('box');
++    t.add_cleanup(() => box.style.removeProperty('position-anchor'));
++    await move_to(100, 110);
++    box.showPopover();
++    assert_corner_at(box, 100, 110, 'pointer:');
++
++    box.style.positionAnchor = '--named';
++    assert_corner_at(box, 300, 50, 'changed to a named anchor:');
++
++    box.style.positionAnchor = 'auto';
++    assert_corner_at(box, 22, 11, 'changed to auto with no implicit anchor element:');
++
++    await move_to(140, 150);
++    box.style.removeProperty('position-anchor');
++    assert_corner_at(box, 140, 150, 'changed back to pointer records the point again:');
++  }, 'changing position-anchor to and from pointer while the box is displayed');
++
++  promise_test(async (t) => {
++    close_popovers(t);
++    const box = element('box');
++    const parent = box.parentNode;
++    const next = box.nextSibling;
++    t.add_cleanup(() => { if (!box.isConnected) parent.insertBefore(box, next); });
++    await move_to(60, 70);
++    box.showPopover();
++    assert_corner_at(box, 60, 70, 'before removal:');
++    box.remove();
++    assert_false(box.matches(':popover-open'), 'removing the popover hides it');
++    await move_to(160, 170);
++    parent.insertBefore(box, next);
++    box.showPopover();
++    assert_corner_at(box, 160, 170, 'shown again after reinsertion:');
++  }, 'removing a box while it is displayed removes its point, and showing it again records a new one');
++
++  promise_test(async (t) => {
++    close_popovers(t);
++    const box = element('box');
++    await move_to(120, 130);
++    await test_driver.send_keys(element('field'), 'a');
++    box.showPopover();
++    assert_corner_at(box, 22, 11, 'after keyboard input, the anchor() fallbacks apply:');
++    box.hidePopover();
++
++    await move_to(180, 190);
++    box.showPopover();
++    assert_corner_at(box, 180, 190, 'after pointer input again:');
++  }, 'keyboard input after pointer input makes the box not pointer-initiated');
++
++  promise_test(async (t) => {
++    close_popovers(t);
++    t.add_cleanup(() => { element('inner').hidePopover(); });
++    await move_to(210, 220);
++    element('outer').showPopover();
++    element('inner').showPopover();
++    assert_corner_at(element('outer'), 210, 220, 'outer:');
++    assert_corner_at(element('inner'), 210, 220, 'inner, in the top layer, has the viewport as its containing block:');
++  }, 'nested popovers both record the point');
++
++  promise_test(async (t) => {
++    close_popovers(t);
++    await move_to(200, 100);
++    element('centered').showPopover();
++    assert_corner_at(element('centered'), 180, 100);
++  }, 'position-area: bottom span-all centers the box under the point');
++
++  promise_test(async (t) => {
++    close_popovers(t);
++    const flipping = element('flipping');
++    const x = innerWidth - 10;
++    const y = innerHeight - 10;
++    await move_to(x, y);
++    flipping.showPopover();
++    assert_corner_at(flipping, x - 40, y - 20, 'flipped to the other side of the point:');
++
++    await move_to(50, 50);
++    flipping.style.paddingTop = '1px';
++    t.add_cleanup(() => flipping.style.removeProperty('padding-top'));
++    await frames();
++    const rect = flipping.getBoundingClientRect();
++    assert_approx_equals(rect.right, x, 1, 'right edge still at the point');
++    assert_approx_equals(rect.bottom, y, 1, 'bottom edge still at the point');
++  }, 'position fallbacks use the pointer anchor box and keep the point');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/pointer-anchor/position-anchor-pointer-anchor-box.html b/third_party/blink/web_tests/wpt_internal/pointer-anchor/position-anchor-pointer-anchor-box.html
+new file mode 100644
+index 0000000000000..262fd08a0a1f5
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/pointer-anchor/position-anchor-pointer-anchor-box.html
+@@ -0,0 +1,89 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>position-anchor: pointer, the pointer anchor box</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/pointer-anchor/spec/#anchor-box">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/pointer-anchor/spec/#match-parent">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/pointer-anchor/spec/#record">
++<meta name="assert" content="The pointer anchor box has no size: anchor() resolves every side to the point, anchor-size() uses its fallback, and a named anchor() still refers to its element. match-parent uses the parent's point, and changing position-anchor to pointer records the point then.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="/resources/testdriver.js"></script>
++<script src="/resources/testdriver-vendor.js"></script>
++<script src="/resources/testdriver-actions.js"></script>
++<script src="support/pointer.js"></script>
++<style>
++  body { margin: 0; }
++  [popover] { position-anchor: pointer; inset: auto; margin: 0; border: 0; padding: 0; width: 40px; height: 20px; }
++  #ends { top: anchor(bottom); left: anchor(right); }
++  #middles { top: anchor(center); left: anchor(37%); }
++  #sizes { top: anchor(top); left: anchor(left); width: anchor-size(width, 123px); height: anchor-size(height); }
++  #plot { position: absolute; left: 100px; top: 400px; width: 300px; height: 100px; anchor-name: --plot; }
++  #mixed { left: anchor(--plot left); top: anchor(top); }
++  #parent { top: anchor(top); left: anchor(left); position-area: none; }
++  #child {
++    position: absolute;
++    position-anchor: match-parent;
++    top: anchor(top);
++    left: anchor(left);
++    width: 10px;
++    height: 10px;
++  }
++  #late { position-anchor: auto; top: 0; left: 0; }
++  #late.pointer { position-anchor: pointer; top: anchor(top); left: anchor(left); }
++</style>
++<body>
++<div id="plot"></div>
++<div id="ends" popover="manual"></div>
++<div id="middles" popover="manual"></div>
++<div id="sizes" popover="manual">some text</div>
++<div id="mixed" popover="manual"></div>
++<div id="parent" popover="manual"><div id="child"></div></div>
++<div id="late" popover="manual"></div>
++<script>
++  const element = (id) => document.getElementById(id);
++
++  promise_test(async (t) => {
++    close_popovers(t);
++    await move_to(200, 150);
++    element('ends').showPopover();
++    element('middles').showPopover();
++    assert_corner_at(element('ends'), 200, 150, 'anchor(bottom), anchor(right):');
++    assert_corner_at(element('middles'), 200, 150, 'anchor(center), anchor(37%):');
++  }, 'anchor() resolves every side to the point');
++
++  promise_test(async (t) => {
++    close_popovers(t);
++    await move_to(200, 150);
++    element('sizes').showPopover();
++    const style = getComputedStyle(element('sizes'));
++    assert_equals(style.width, '123px', 'anchor-size() with a fallback');
++    assert_not_equals(style.height, '0px', 'anchor-size() without a fallback is invalid, so height is auto');
++  }, 'anchor-size() of the pointer anchor box uses its fallback');
++
++  promise_test(async (t) => {
++    close_popovers(t);
++    await move_to(250, 180);
++    element('mixed').showPopover();
++    assert_corner_at(element('mixed'), 100, 180, 'left from --plot, top from the pointer:');
++  }, 'a named anchor() still refers to its element');
++
++  promise_test(async (t) => {
++    close_popovers(t);
++    await move_to(220, 170);
++    element('parent').showPopover();
++    assert_corner_at(element('parent'), 220, 170, 'parent:');
++    assert_corner_at(element('child'), 220, 170, 'child with match-parent:');
++  }, 'position-anchor: match-parent uses the parent\'s pointer anchor box');
++
++  promise_test(async (t) => {
++    close_popovers(t);
++    const late = element('late');
++    await move_to(50, 60);
++    late.showPopover();
++    assert_corner_at(late, 0, 0, 'before the change:');
++    await move_to(230, 240);
++    late.classList.add('pointer');
++    t.add_cleanup(() => late.classList.remove('pointer'));
++    assert_corner_at(late, 230, 240, 'after position-anchor changed to pointer:');
++  }, 'changing position-anchor to pointer while the box is displayed records the point then');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/pointer-anchor/position-anchor-pointer-no-interaction.html b/third_party/blink/web_tests/wpt_internal/pointer-anchor/position-anchor-pointer-no-interaction.html
+new file mode 100644
+index 0000000000000..b5495f4e79a81
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/pointer-anchor/position-anchor-pointer-no-interaction.html
+@@ -0,0 +1,43 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>position-anchor: pointer with no pointer input</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/pointer-anchor/spec/#value">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/pointer-anchor/spec/#input">
++<meta name="assert" content="A box that isn't pointer-initiated has no pointer anchor point, so pointer behaves as auto: the box uses its implicit anchor element, or has no default anchor box. Nothing in this test sends pointer input.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<style>
++  body { margin: 0; }
++  #source { position: absolute; left: 200px; top: 100px; width: 80px; height: 30px; }
++  [popover] { position-anchor: pointer; inset: auto; margin: 0; border: 0; padding: 0; width: 40px; height: 20px; }
++  #anchored { position-area: bottom span-right; }
++  #alone { top: anchor(bottom, 77px); left: anchor(left, 33px); }
++</style>
++<body>
++<div id="source"></div>
++<div id="anchored" popover="manual"></div>
++<div id="alone" popover="manual"></div>
++<script>
++  // Without support for pointer, the declarations are dropped and the boxes would pass for the wrong reason.
++  const supported = () => assert_implements(CSS.supports('position-anchor', 'pointer'), 'position-anchor: pointer');
++  const corner = (element) => {
++    const rect = element.getBoundingClientRect();
++    return [Math.round(rect.left), Math.round(rect.top)];
++  };
++
++  test(() => {
++    supported();
++    const anchored = document.getElementById('anchored');
++    anchored.showPopover({ source: document.getElementById('source') });
++    assert_array_equals(corner(anchored), [200, 130]);
++    anchored.hidePopover();
++  }, 'with no pointer input, the box uses its implicit anchor element');
++
++  test(() => {
++    supported();
++    const alone = document.getElementById('alone');
++    alone.showPopover();
++    assert_array_equals(corner(alone), [33, 77], 'anchor() uses its fallback');
++    alone.hidePopover();
++  }, 'with no pointer input and no implicit anchor element, the box has no default anchor box');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/pointer-anchor/position-anchor-pointer-parsing.html b/third_party/blink/web_tests/wpt_internal/pointer-anchor/position-anchor-pointer-parsing.html
+new file mode 100644
+index 0000000000000..541ad9db5459e
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/pointer-anchor/position-anchor-pointer-parsing.html
+@@ -0,0 +1,32 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>position-anchor: pointer, parsing and computed value</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/pointer-anchor/spec/#value">
++<meta name="assert" content="position-anchor accepts the keyword pointer, which computes to itself and isn't an anchor name.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="/css/support/parsing-testcommon.js"></script>
++<script src="/css/support/computed-testcommon.js"></script>
++<body>
++<div id="target"></div>
++<script>
++  test_valid_value('position-anchor', 'pointer');
++  test_valid_value('position-anchor', 'POINTER', 'pointer');
++  test_valid_value('position-anchor', '--pointer');
++
++  test_invalid_value('position-anchor', 'pointer --row');
++  test_invalid_value('position-anchor', '--row pointer');
++  test_invalid_value('position-anchor', 'pointer pointer');
++  test_invalid_value('position-anchor', 'pointer()');
++  test_invalid_value('position-anchor', 'pointer auto');
++
++  test_computed_value('position-anchor', 'pointer');
++  test_computed_value('position-anchor', '--pointer');
++
++  test(() => {
++    const target = document.getElementById('target');
++    target.style.positionAnchor = 'pointer';
++    assert_equals(getComputedStyle(target).positionAnchor, 'pointer');
++    assert_false(CSS.supports('anchor-name', 'pointer'), 'pointer isn\'t an anchor name');
++  }, 'pointer is a keyword of position-anchor only');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/pointer-anchor/position-anchor-pointer-popover.html b/third_party/blink/web_tests/wpt_internal/pointer-anchor/position-anchor-pointer-popover.html
+new file mode 100644
+index 0000000000000..7cd619659b441
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/pointer-anchor/position-anchor-pointer-popover.html
+@@ -0,0 +1,86 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>position-anchor: pointer on a popover</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/pointer-anchor/spec/#value">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/pointer-anchor/spec/#record">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/pointer-anchor/spec/#input">
++<meta name="assert" content="A popover opened with the pointer is anchored to where the pointer was when it opened, and stays there. Opening it again records a new point. Opened from the keyboard, it uses its implicit anchor element. Events that script dispatches don't move the point.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="/resources/testdriver.js"></script>
++<script src="/resources/testdriver-vendor.js"></script>
++<script src="/resources/testdriver-actions.js"></script>
++<script src="support/pointer.js"></script>
++<style>
++  body { margin: 0; }
++  #button { position: absolute; left: 300px; top: 300px; width: 100px; height: 40px; margin: 0; }
++  #menu {
++    position-anchor: pointer;
++    position-area: bottom span-right;
++    inset: auto;
++    margin: 0;
++    border: 0;
++    padding: 0;
++    width: 50px;
++    height: 20px;
++  }
++</style>
++<body>
++<button id="button" popovertarget="menu">Open</button>
++<div id="menu" popover>menu</div>
++<script>
++  const button = document.getElementById('button');
++  const menu = document.getElementById('menu');
++
++  promise_test(async (t) => {
++    close_popovers(t);
++    await click_at(310, 310);
++    assert_true(menu.matches(':popover-open'), 'the click opened the popover');
++    assert_corner_at(menu, 310, 310, 'after the click:');
++
++    await move_to(500, 500);
++    await frames();
++    assert_corner_at(menu, 310, 310, 'after the pointer moved:');
++
++    menu.style.paddingLeft = '1px';
++    t.add_cleanup(() => menu.style.removeProperty('padding-left'));
++    await frames();
++    assert_corner_at(menu, 310, 310, 'after another property changed:');
++  }, 'a popover opened by a click is anchored where the click was, and stays there');
++
++  promise_test(async (t) => {
++    close_popovers(t);
++    await click_at(310, 310);
++    menu.hidePopover();
++    await click_at(380, 330);
++    assert_true(menu.matches(':popover-open'));
++    assert_corner_at(menu, 380, 330);
++  }, 'showing the popover again records a new point');
++
++  promise_test(async (t) => {
++    close_popovers(t);
++    await move_to(10, 10);
++    await test_driver.send_keys(button, ''); // Enter
++    assert_true(menu.matches(':popover-open'), 'Enter opened the popover');
++    // The implicit anchor element is the invoker; bottom span-right puts the menu below it, at its left edge.
++    assert_corner_at(menu, 300, 340);
++  }, 'a popover opened from the keyboard uses its implicit anchor element');
++
++  promise_test(async (t) => {
++    close_popovers(t);
++    await move_to(320, 200);
++    for (const type of ['pointermove', 'pointerdown', 'pointerup']) {
++      document.body.dispatchEvent(new PointerEvent(type, { clientX: 600, clientY: 600, pointerType: 'mouse',
++        isPrimary: true, bubbles: true }));
++    }
++    menu.showPopover();
++    assert_corner_at(menu, 320, 200);
++  }, 'events that script dispatches don\'t change the last pointer position');
++
++  promise_test(async (t) => {
++    close_popovers(t);
++    await move_to(250, 120);
++    menu.showPopover({ source: button });
++    assert_corner_at(menu, 250, 120);
++  }, 'a popover that script shows after pointer input is pointer-initiated');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/pointer-anchor/position-anchor-pointer-scroll.html b/third_party/blink/web_tests/wpt_internal/pointer-anchor/position-anchor-pointer-scroll.html
+new file mode 100644
+index 0000000000000..1f73fc0fe7bcc
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/pointer-anchor/position-anchor-pointer-scroll.html
+@@ -0,0 +1,48 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>position-anchor: pointer and scrolling</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/pointer-anchor/spec/#scrolling">
++<meta name="assert" content="The point is fixed in the box's containing block: a popover stays in place in the window when the page scrolls, and an absolutely positioned box in scrolled content scrolls with it.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="/resources/testdriver.js"></script>
++<script src="/resources/testdriver-vendor.js"></script>
++<script src="/resources/testdriver-actions.js"></script>
++<script src="support/pointer.js"></script>
++<style>
++  body { margin: 0; height: 3000px; }
++  #popover { position-anchor: pointer; position-area: bottom span-right; inset: auto; margin: 0; border: 0;
++    padding: 0; width: 40px; height: 20px; }
++  #map { position: absolute; left: 0; top: 0; width: 400px; height: 300px; overflow: auto; }
++  #content { position: relative; width: 1000px; height: 1000px; }
++  #card { position: absolute; position-anchor: pointer; position-area: bottom span-right; width: 40px; height: 20px; }
++</style>
++<body>
++<div id="map"><div id="content"><div id="card" hidden></div></div></div>
++<div id="popover" popover="manual"></div>
++<script>
++  const map = document.getElementById('map');
++  const card = document.getElementById('card');
++  const popover = document.getElementById('popover');
++
++  promise_test(async (t) => {
++    close_popovers(t);
++    t.add_cleanup(() => scrollTo(0, 0));
++    await move_to(150, 120);
++    popover.showPopover();
++    scrollTo(0, 200);
++    await frames();
++    assert_corner_at(popover, 150, 120);
++  }, 'a popover stays in the same place in the window when the page scrolls');
++
++  promise_test(async (t) => {
++    t.add_cleanup(() => { card.hidden = true; map.scrollTo(0, 0); });
++    map.addEventListener('click', () => { card.hidden = false; }, { once: true });
++    await click_at(160, 130);
++    assert_false(card.hidden, 'the click showed the card');
++    assert_corner_at(card, 160, 130, 'before scrolling:');
++    map.scrollTo(30, 50);
++    await frames();
++    assert_corner_at(card, 130, 80, 'after scrolling the map:');
++  }, 'an absolutely positioned box in scrolled content scrolls with the place that was clicked');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/pointer-anchor/support/pointer.js b/third_party/blink/web_tests/wpt_internal/pointer-anchor/support/pointer.js
+new file mode 100644
+index 0000000000000..3d9fb4a78c873
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/pointer-anchor/support/pointer.js
+@@ -0,0 +1,21 @@
++// Helpers for the position-anchor: pointer tests. Load after testharness.js, testdriver.js, testdriver-vendor.js, and
++// testdriver-actions.js.
++'use strict';
++
++// Trusted pointer input at a point in the viewport.
++const move_to = (x, y) => new test_driver.Actions().pointerMove(x, y).send();
++const click_at = (x, y) => new test_driver.Actions().pointerMove(x, y).pointerDown().pointerUp().send();
++
++const frames = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
++
++// Asserts that an element's border box has its top-left corner at a point in the viewport.
++function assert_corner_at(element, x, y, description = '') {
++  const rect = element.getBoundingClientRect();
++  assert_approx_equals(rect.left, x, 1, `${description} left`);
++  assert_approx_equals(rect.top, y, 1, `${description} top`);
++}
++
++// Hides every open popover when the test ends.
++function close_popovers(t) {
++  t.add_cleanup(() => document.querySelectorAll(':popover-open').forEach((popover) => popover.hidePopover()));
++}
+diff --git a/tools/metrics/histograms/enums.xml b/tools/metrics/histograms/enums.xml
+index 97a01b03286e6..4f63ca0da09de 100644
+--- a/tools/metrics/histograms/enums.xml
++++ b/tools/metrics/histograms/enums.xml
+@@ -9324,6 +9324,7 @@ from previous Chrome versions.
+   <int value="-1689444567"
+       label="AutofillUpdateChromeSettingsLinkToGPayWeb:disabled"/>
+   <int value="-1689416978" label="AccessibilityDeprecateTypeAnnounce:enabled"/>
++  <int value="-1689213724" label="CSSAdditions:enabled"/>
+   <int value="-1689041503" label="MigrateSyncingUserToSignedIn:enabled"/>
+   <int value="-1688631209"
+       label="AutofillEnableRankingFormulaAddressProfiles:enabled"/>
+@@ -16187,6 +16188,7 @@ from previous Chrome versions.
+   <int value="313253630" label="AutofillRefreshStyleAndroid:enabled"/>
+   <int value="313303258" label="WebPaymentsModifiers:disabled"/>
+   <int value="313332551" label="PromiseIcons:disabled"/>
++  <int value="313380278" label="CSSAdditions:disabled"/>
+   <int value="314629342" label="HiddenNetworkMigration:enabled"/>
+   <int value="314727520" label="RejectNonLeafEcdsaP256ForKnownRoots:enabled"/>
+   <int value="315602034" label="LauncherQueryHighlighting:disabled"/>
+-- 
+2.54.0.windows.1
+
