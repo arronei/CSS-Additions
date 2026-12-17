@@ -1,7 +1,7 @@
 // Loads a demo's polyfill and shows, in a badge in the corner, whether the browser's own implementation or the
 // polyfill is running. Add ?polyfill=off to the demo's address to skip the polyfill, so a browser build with the
 // feature shows its own behavior, and a browser without it shows that it doesn't work. Use it in place of the
-// polyfill's <script> (the same file is in HTML-Additions and CSS-Additions; keep them identical):
+// polyfill's <script>:
 //
 //   <script src="../../resources/demo-polyfill.js" data-polyfill="x.js"
 //           data-native="'x' in HTMLElement.prototype"></script>
