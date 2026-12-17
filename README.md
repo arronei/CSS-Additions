@@ -78,6 +78,17 @@ Or run them in a browser with `./wpt run <browser> css-additions/`.
 
 Manual tests need no WPT server: open one from this site, or from a local copy, and follow what it says.
 
+### Polyfill tests
+
+Each polyfill has its own page of self-checking tests, `polyfill/test.html`. Open one in a browser, or run them all
+in headless Chrome:
+
+```sh
+node tools/run-polyfill-tests.mjs
+```
+
+[tools/](tools/) says more. These tests, and a build of every spec, run on each push.
+
 ## License
 
 This document and all associated files in the github project are licensed under [CC0](https://creativecommons.org/publicdomain/zero/1.0/) ![](https://licensebuttons.net/p/zero/1.0/80x15.png).
