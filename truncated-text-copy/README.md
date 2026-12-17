@@ -31,9 +31,9 @@ The user selects from "report" through the ellipsis and opens the context menu:
   `::selection` style. A select-all or triple click that already covers the whole block is unchanged.
 - **Copy is unchanged.** An endpoint that lands on the ellipsis stops where the visible text stops. Nobody who
   doesn't use the new command gets a different result.
-- **Copy with hidden text** extends the selection over the hidden run of every ellipsis it includes: to the end
-  of the ellipsis's parent node for an ellipsis at the end of a line, to the start of the parent node for one at
-  the start, and over just the hidden part for one in the middle. It is offered only when the selection includes
+- **Copy with hidden text** extends the selection over the hidden run of every ellipsis it includes, which is
+  exactly the text that ellipsis hides: the rest of the line for `text-overflow`, and the rest of the box for
+  `line-clamp`. It is offered only when the selection includes
   an ellipsis.
 - **Selecting only the ellipsis:** plain Copy copies nothing. Copy with hidden text copies the word the ellipsis
   is attached to plus the hidden text, so `the thi…` gives `third quarter of the year.`

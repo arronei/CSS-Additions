@@ -54,21 +54,9 @@
     return value;
   }
 
-  // The radii as a border-radius on the ring, whose box is the inner edge, not the element's border box. Percentages
-  // refer to the border box, so they become lengths: of its width before the slash, and of its height after it.
-  function radiiFor(value, width, height) {
-    let depth = 0;
-    let slash = -1;
-    for (let i = 0; i < value.length; i++) {
-      if (value[i] === '(') depth++;
-      else if (value[i] === ')') depth--;
-      else if (value[i] === '/' && !depth) slash = i;
-    }
-    const across = slash < 0 ? value : value.slice(0, slash);
-    const down = slash < 0 ? value : value.slice(slash + 1);
-    const lengths = (radii, size) => radii.replace(/([+-]?[\d.]+(?:e[+-]?\d+)?)%/gi, `calc($1 * ${size}px / 100)`);
-    return `${lengths(across, width)} / ${lengths(down, height)}`;
-  }
+  // The radii as a border-radius on the ring. The ring's box is the outline's inner edge, which is what percentages
+  // refer to, so the value is used as it is.
+  const radiiFor = (value) => value;
 
   function start(el) {
     target = el;
@@ -103,7 +91,7 @@
       display: block; position: fixed; left: ${x}px; top: ${y}px; z-index: 2147483647;
       width: ${Math.max(0, box.width + 2 * offset)}px; height: ${Math.max(0, box.height + 2 * offset)}px;
       margin: 0; padding: 0; border: 0; box-sizing: border-box; background: none; pointer-events: none;
-      font-size: ${style.fontSize}; border-radius: ${radiiFor(value, box.width, box.height)};
+      font-size: ${style.fontSize}; border-radius: ${radiiFor(value)};
       outline: ${style.outlineWidth} ${style.outlineStyle} ${color}; outline-offset: 0;`;
   }
 

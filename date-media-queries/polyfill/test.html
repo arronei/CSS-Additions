@@ -77,9 +77,30 @@
     ]);
     expectAll('2027-12-31T23:59', [
       ['(date >= "--12-20") or (date <= "--01-05")', true],
-      ['("--12-20" <= date <= "--01-05")', false],
     ]);
     expectAll('2027-03-01T00:00', [['(date > "--02-29")', true]]);
+  });
+
+  test('a range of month-days or times whose lower bound is after its upper bound wraps', () => {
+    expectAll('2027-12-31T23:59', [
+      ['("--12-20" <= date <= "--01-05")', true],
+      ['("--01-05" >= date >= "--12-20")', true],
+      ['("--12-20" <= date < "--12-31")', false],
+      ['("22:00" <= time < "06:00")', true],
+      ['("06:00" <= time < "22:00")', false],
+      ['("2027-12-20" <= date <= "2027-01-05")', false],
+      ['("--12-20" <= date <= "2028-01-05")', true],
+    ]);
+    expectAll('2027-01-05T03:00', [
+      ['("--12-20" <= date <= "--01-05")', true],
+      ['("--12-20" <= date < "--01-05")', false],
+      ['("22:00" <= time < "06:00")', true],
+    ]);
+    expectAll('2027-06-01T12:00', [
+      ['("--12-20" <= date <= "--01-05")', false],
+      ['("22:00" <= time < "06:00")', false],
+      ['("--12-20" <= date <= "2028-01-05")', false], // A month-day and a date: no wrapping.
+    ]);
   });
 
   test('an invalid date string makes the feature unknown', () => expectAll('2026-09-15T10:30', [
@@ -130,55 +151,17 @@
     ['calendar(hebrew, month: 4) or (min-width: 0px)', true],
   ]));
 
-  test('holiday() looks up the region, then the regionless entry', () => {
-    expectAll('2026-11-26T12:00', [['holiday(us, thanksgiving)', true], ['holiday(ca, thanksgiving)', false]]);
-    expectAll('2026-10-12T12:00', [['holiday(CA, Thanksgiving)', true]]);
-    expectAll('2026-12-25T12:00', [['holiday(us, christmas)', true], ['holiday(christmas)', true]]);
-    expectAll('2026-04-09T12:00', [['holiday(passover)', true], ['holiday(il, passover)', false]]);
+  test('extend() adds a feature and a function', () => {
+    DateMediaQueries.extend(({ TRUE, FALSE }) => ({
+      features: { parity: (ident, now) => (['odd', 'even'].includes(ident) ? (now.day % 2 ? 'odd' : 'even') === ident : undefined) },
+      functions: { always: () => TRUE, never: () => FALSE },
+    }));
     expectAll('2026-09-15T10:30', [
-      ['holiday(thanksgiving)', false],
-      ['not holiday(thanksgiving)', false],
-      ['not holiday(usa, christmas)', false],
+      ['(parity: odd)', true],
+      ['(parity: even)', false],
+      ['not (parity: prime)', false],
+      ['always() and (not never())', true],
     ]);
-  });
-
-  test('holiday() computes Easter, calendar holidays, and Hanukkah', () => {
-    expectAll('2026-04-05T12:00', [['holiday(easter)', true], ['holiday(orthodox-easter)', false]]);
-    expectAll('2026-04-03T12:00', [['holiday(good-friday)', true]]);
-    expectAll('2026-04-12T12:00', [['holiday(orthodox-easter)', true]]);
-    expectAll('2024-05-05T12:00', [['holiday(orthodox-easter)', true]]);
-    expectAll('2026-03-15T12:00', [['holiday(gb, mothers-day)', true], ['holiday(us, mothers-day)', false]]);
-    expectAll('2026-02-17T12:00', [['holiday(lunar-new-year)', true]]);
-    expectAll('2026-09-12T12:00', [['holiday(rosh-hashanah)', true]]);
-    expectAll('2026-12-05T12:00', [['holiday(hanukkah)', true]]);
-    expectAll('2026-12-12T12:00', [['holiday(hanukkah)', true]]);
-    expectAll('2026-12-13T12:00', [['holiday(hanukkah)', false]]);
-    expectAll('2026-11-02T12:00', [['holiday(mx, dia-de-muertos)', true]]);
-  });
-
-  test('the Meeus worked examples', () => {
-    const near = (a, b, label) => { if (Math.abs(a - b) > 0.0001) throw new Error(`${label}: ${a} vs ${b}`); };
-    near(DateMediaQueries.meeus.phaseJDE(-283), 2443192.65118, 'example 49.a, new moon');
-    near(DateMediaQueries.meeus.phaseJDE(544.75), 2467636.49186, 'example 49.b, last quarter');
-    near(DateMediaQueries.meeus.seasonJDE(1962, 1), 2437837.39245, 'example 27.a, June solstice');
-  });
-
-  test('moon-phase names the principal phase on its local date', () => {
-    expectAll('2026-03-03T12:00[UTC]', [['(moon-phase: full-moon)', true]]); // total lunar eclipse
-    expectAll('2026-03-05T12:00[UTC]', [['(moon-phase: waning-gibbous)', true]]);
-    expectAll('2026-08-12T12:00[UTC]', [['(moon-phase: new-moon)', true]]); // total solar eclipse
-    expectAll('2026-08-14T12:00[UTC]', [['(moon-phase: waxing-crescent)', true]]);
-    expectAll('2026-08-14T12:00[UTC]', [['not (moon-phase >= new-moon)', false], ['not (moon-phase: blue)', false]]);
-  });
-
-  test('season follows the local date of the equinox, and the hemisphere of the time zone', () => {
-    expectAll('2026-09-15T10:30', [['(season: summer)', true]]);
-    expectAll('2026-09-15T10:30[Australia/Sydney]', [['(season: winter)', true]]);
-    expectAll('2026-09-15T10:30[Australia/NSW]', [['(season: winter)', true]]);
-    // The September equinox is at about 00:05 UTC on the 23rd, which is still the 22nd in New York.
-    expectAll('2026-09-22T12:00', [['(season: autumn)', true]]);
-    expectAll('2026-09-22T12:00[Europe/London]', [['(season: summer)', true]]);
-    expectAll('2026-01-10T12:00[UTC]', [['(season: winter)', true]]);
   });
 
   test('style sheets are rewritten, including nested rules', () => {
@@ -190,7 +173,7 @@
 
   test('pretend() moves the page to another date', () => {
     const style = document.createElement('style');
-    style.textContent = '@media holiday(christmas) { #probe-on { outline: 1px solid rgb(255, 0, 0); } }';
+    style.textContent = '@media (date = "--12-25") { #probe-on { outline: 1px solid rgb(255, 0, 0); } }';
     document.head.append(style);
     DateMediaQueries.pretend(at('2026-12-25T08:00'));
     const on = getComputedStyle(document.getElementById('probe-on')).outlineStyle;

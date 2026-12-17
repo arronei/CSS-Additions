@@ -21,7 +21,7 @@
   const TOOLTIP_PROPERTIES = new RegExp('^(--.*|' + [
     'font(-.*)?', 'line-height', 'text-transform', 'letter-spacing', 'word-spacing', 'direction', 'unicode-bidi',
     'writing-mode', 'text-orientation', 'text-combine-upright', 'background(-.*)?', 'color', 'box-shadow', 'text-shadow',
-    'border(-.*)?', 'padding(-.*)?', 'opacity', 'transition(-.*)?', 'transform', 'transform-origin', 'rotate', 'scale',
+    'border(-.*)?', 'padding(-.*)?', 'opacity', 'max-inline-size', 'transition(-.*)?', 'transform', 'transform-origin', 'rotate', 'scale',
     'translate', 'clip-path', 'filter', 'backdrop-filter', 'mix-blend-mode', 'outline(-.*)?', 'text-decoration(-.*)?',
     'fill', 'stroke', 'animation(-.*)?', 'color-scheme',
   ].join('|') + ')$');
@@ -31,9 +31,14 @@
     'font-synthesis', 'font-palette', 'line-height', 'letter-spacing', 'word-spacing', 'text-transform', 'text-shadow',
     'color', 'color-scheme', 'direction', 'writing-mode', 'text-orientation', 'hyphens', 'tab-size', 'quotes',
     'text-rendering', 'accent-color', 'caret-color'];
-  // Elements a template can't render: they run code, embed, or take input.
-  const INERT = 'script, iframe, frame, object, embed, canvas, audio, video, input, button, select, textarea, output, ' +
-    'meter, progress, details, dialog, link, template';
+  // The elements a template can contain. Anything else is removed with its descendants.
+  const ALLOWED = new Set(('div span p br wbr hr pre blockquote b i u s em strong small mark sub sup code kbd samp var ' +
+    'abbr cite q dfn time data bdi bdo ruby rt rp ul ol li dl dt dd h1 h2 h3 h4 h5 h6 figure figcaption table caption ' +
+    'thead tbody tfoot tr th td a slot style img picture source svg g defs path rect circle ellipse line polyline ' +
+    'polygon text tspan lineargradient radialgradient stop clippath mask pattern filter title desc use').split(' '));
+  // SVG's filter primitives are feBlend, feFlood, and so on.
+  const allowed = (el) => ALLOWED.has(el.localName.toLowerCase()) ||
+    (el.namespaceURI === 'http://www.w3.org/2000/svg' && /^fe[A-Z]/.test(el.localName));
 
   // ---------------------------------------------------------------------------------------------------------------
   // The user agent style sheet
@@ -43,7 +48,7 @@
     @property --tooltip-template { syntax: "*"; inherits: false; }
     tooltip-polyfill-host {
       position: fixed; inset: auto; margin: 0; padding: 0; border: 0; background: none; overflow: visible;
-      width: max-content; height: max-content; max-width: none; max-height: none; cursor: default;
+      width: max-content; height: max-content; max-width: calc(100vw - 16px); max-height: none; cursor: default;
     }`;
   document.head.prepend(ua);
   // The tooltip box's own defaults live in its shadow tree, in a layer, so that they lose to a template's :host
@@ -61,8 +66,6 @@
         visibility: visible; max-inline-size: min(30em, calc(100vw - 16px)); max-block-size: calc(100vh - 16px);
         color: ButtonText; background: ButtonFace; font-size: .8rem; padding: .25em .5em;
         box-shadow: .1rem .1rem .2rem rgb(0 0 0 / .2);
-        transition: visibility 0s 2s;
-        @starting-style { visibility: hidden; }
       }
     }
     @media (forced-colors: active) {
@@ -229,6 +232,7 @@
   let shown = null; // { origin, text, viaPointer, restore }
   let dismissed = null; // The element whose tooltip was dismissed, until the pointer or the focus leaves it.
   let hideTimer;
+  let showTimer;
 
   // The element whose title the tooltip shows: the nearest with a title attribute, or an SVG element with a <title>.
   function originOf(node) {
@@ -280,7 +284,12 @@
       return;
     }
     const clone = template.content.cloneNode(true);
-    clone.querySelectorAll(INERT).forEach((el) => el.remove());
+    for (const el of [...clone.querySelectorAll('*')]) if (!allowed(el)) el.remove();
+    // A template has to show the text: with no tooltip slot, it isn't used.
+    if (!clone.querySelector('slot:not([name]), slot[name=""]')) {
+      tree.replaceChildren(document.createElement('slot'));
+      return;
+    }
     for (const el of clone.querySelectorAll('*')) {
       for (const { name } of [...el.attributes]) {
         if (/^on/i.test(name) || ['tabindex', 'contenteditable', 'autofocus', 'popover', 'draggable'].includes(name) ||
@@ -308,7 +317,18 @@
     host.style.cssText = declarations.join(' ');
   }
 
-  function show(origin, point) {
+  // interest-delay-start or interest-delay-end of an element, in milliseconds. `normal`, or a browser without the
+  // property, gives the fallback, which stands for the platform's own delay.
+  function delayOf(origin, property, fallback) {
+    // The property is inherited in CSS UI 4. Chrome 158 doesn't inherit it, so the nearest ancestor's value is used.
+    let value = 'normal';
+    for (let el = origin; el && value === 'normal'; el = el.parentElement) value = getComputedStyle(el)[property] ?? 'normal';
+    const time = /^(-?[\d.]+)(m?s)$/.exec(value);
+    return time ? Math.max(0, parseFloat(time[1]) * (time[2] === 's' ? 1000 : 1)) : fallback;
+  }
+
+  // The box is built at once, so the native tooltip is held back, and is displayed when the delay has passed.
+  function show(origin, point, delay = 0) {
     hide();
     const text = titleOf(origin);
     if (!text?.trim()) return; // An empty title means no tooltip, even when an ancestor has one.
@@ -319,12 +339,17 @@
     box.textContent = text;
     if (!host.isConnected) document.body.append(host);
     buildTree();
-    host.showPopover();
-    place();
+    const display = () => {
+      host.showPopover();
+      place();
+    };
+    if (delay > 0) showTimer = setTimeout(display, delay);
+    else display();
   }
 
   function hide() {
     clearTimeout(hideTimer);
+    clearTimeout(showTimer);
     if (!shown) return;
     if (host.matches(':popover-open')) host.hidePopover(); // At once: no exit transition.
     shown.origin.removeAttribute(ORIGIN);
@@ -361,10 +386,14 @@
     if (origin && origin === shown?.origin) return clearTimeout(hideTimer);
     if (!origin || origin === dismissed) {
       clearTimeout(hideTimer);
-      hideTimer = setTimeout(hide, 300); // Time to move the pointer onto the tooltip.
+      // A tooltip that is still waiting to show is dropped at once. One that is showing gets time for the pointer
+      // to move onto it: interest-delay-end, and never too short to do it.
+      const showing = shown && host.matches(':popover-open');
+      if (showing) hideTimer = setTimeout(hide, Math.max(300, delayOf(shown.origin, 'interestDelayEnd', 300)));
+      else hide();
       return;
     }
-    show(origin, { x: event.clientX, y: event.clientY });
+    show(origin, { x: event.clientX, y: event.clientY }, delayOf(origin, 'interestDelayStart', 500));
   }, true);
 
   document.addEventListener('pointerout', (event) => {
@@ -374,9 +403,8 @@
   // Until the delay ends, the tooltip follows the pointer, so it appears where the pointer rests.
   document.addEventListener('pointermove', (event) => {
     if (!shown?.point || !shown.origin.contains(event.target)) return;
-    if (getComputedStyle(box).visibility !== 'hidden') return;
+    if (host.matches(':popover-open')) return;
     shown.point = { x: event.clientX, y: event.clientY };
-    place();
   }, true);
 
   document.addEventListener('pointerdown', (event) => {

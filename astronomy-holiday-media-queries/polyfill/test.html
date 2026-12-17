@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Moon Phase, Season, and Holiday Media Queries polyfill: tests</title>
+<script src="../../date-media-queries/polyfill/date-media-queries.js"></script>
+<script src="astronomy-holiday-media-queries.js"></script>
+<style>
+  @media (moon-phase) and (season) { #probe-on { color: rgb(0, 128, 0); } }
+  @media holiday(no-such-holiday) { #probe-off { color: rgb(0, 128, 0); } }
+</style>
+<p id="probe-on"></p><p id="probe-off"></p>
+<pre id="log"></pre>
+<script>
+  'use strict';
+  const log = document.getElementById('log');
+  let failed = 0;
+  let count = 0;
+
+  // The current date and time for a test, as "2026-09-15T10:30" in New York unless a zone is given.
+  const at = (s) => Temporal.ZonedDateTime.from(s.includes('[') ? s : `${s}[America/New_York]`);
+  const matches = (query, now) => matchMedia(DateMediaQueries.evaluate(query, now)).matches;
+
+  // The polyfill rewrites style sheets parsed after its script at DOMContentLoaded, so the tests wait for it too.
+  const tests = [];
+  const test = (name, body) => tests.push([name, body]);
+
+  function run(name, body) {
+    count++;
+    try {
+      body();
+      log.textContent += `PASS ${name}\n`;
+    } catch (e) {
+      failed++;
+      log.textContent += `FAIL ${name}: ${e.message}\n`;
+    }
+  }
+
+  // Each case is [query, expected]. All are evaluated at `now`.
+  function expectAll(now, cases) {
+    const wrong = cases.filter(([query, expected]) => matches(query, at(now)) !== expected);
+    if (wrong.length) throw new Error(wrong.map(([q, e]) => `${q} should be ${e}`).join('; '));
+  }
+
+  test('holiday() looks up the region, then the regionless entry', () => {
+    expectAll('2026-11-26T12:00', [['holiday(us, thanksgiving)', true], ['holiday(ca, thanksgiving)', false]]);
+    expectAll('2026-10-12T12:00', [['holiday(CA, Thanksgiving)', true]]);
+    expectAll('2026-12-25T12:00', [['holiday(us, christmas)', true], ['holiday(christmas)', true]]);
+    expectAll('2026-04-09T12:00', [['holiday(passover)', true], ['holiday(il, passover)', false]]);
+    expectAll('2026-09-15T10:30', [
+      ['holiday(thanksgiving)', false],
+      ['not holiday(thanksgiving)', false],
+      ['not holiday(usa, christmas)', false],
+    ]);
+  });
+
+  test('holiday() computes Easter, calendar holidays, and Hanukkah', () => {
+    expectAll('2026-04-05T12:00', [['holiday(easter)', true], ['holiday(orthodox-easter)', false]]);
+    expectAll('2026-04-03T12:00', [['holiday(good-friday)', true]]);
+    expectAll('2026-04-12T12:00', [['holiday(orthodox-easter)', true]]);
+    expectAll('2024-05-05T12:00', [['holiday(orthodox-easter)', true]]);
+    expectAll('2026-03-15T12:00', [['holiday(gb, mothers-day)', true], ['holiday(us, mothers-day)', false]]);
+    expectAll('2026-02-17T12:00', [['holiday(lunar-new-year)', true]]);
+    expectAll('2026-09-12T12:00', [['holiday(rosh-hashanah)', true]]);
+    expectAll('2026-12-05T12:00', [['holiday(hanukkah)', true]]);
+    expectAll('2026-12-12T12:00', [['holiday(hanukkah)', true]]);
+    expectAll('2026-12-13T12:00', [['holiday(hanukkah)', false]]);
+    expectAll('2026-11-02T12:00', [['holiday(mx, dia-de-muertos)', true]]);
+  });
+
+  test('the Meeus worked examples', () => {
+    const near = (a, b, label) => { if (Math.abs(a - b) > 0.0001) throw new Error(`${label}: ${a} vs ${b}`); };
+    near(AstronomyHolidayMediaQueries.meeus.phaseJDE(-283), 2443192.65118, 'example 49.a, new moon');
+    near(AstronomyHolidayMediaQueries.meeus.phaseJDE(544.75), 2467636.49186, 'example 49.b, last quarter');
+    near(AstronomyHolidayMediaQueries.meeus.seasonJDE(1962, 1), 2437837.39245, 'example 27.a, June solstice');
+  });
+
+  test('moon-phase names the principal phase on its local date', () => {
+    expectAll('2026-03-03T12:00[UTC]', [['(moon-phase: full-moon)', true]]); // total lunar eclipse
+    expectAll('2026-03-05T12:00[UTC]', [['(moon-phase: waning-gibbous)', true]]);
+    expectAll('2026-08-12T12:00[UTC]', [['(moon-phase: new-moon)', true]]); // total solar eclipse
+    expectAll('2026-08-14T12:00[UTC]', [['(moon-phase: waxing-crescent)', true]]);
+    expectAll('2026-08-14T12:00[UTC]', [['not (moon-phase >= new-moon)', false], ['not (moon-phase: blue)', false]]);
+  });
+
+  test('season follows the local date of the equinox, and the hemisphere of the time zone', () => {
+    expectAll('2026-09-15T10:30', [['(season: summer)', true]]);
+    expectAll('2026-09-15T10:30[Australia/Sydney]', [['(season: winter)', true]]);
+    expectAll('2026-09-15T10:30[Australia/NSW]', [['(season: winter)', true]]);
+    // The September equinox is at about 00:05 UTC on the 23rd, which is still the 22nd in New York.
+    expectAll('2026-09-22T12:00', [['(season: autumn)', true]]);
+    expectAll('2026-09-22T12:00[Europe/London]', [['(season: summer)', true]]);
+    expectAll('2026-01-10T12:00[UTC]', [['(season: winter)', true]]);
+  });
+
+  test('style sheets that use the features are rewritten', () => {
+    const color = (id) => getComputedStyle(document.getElementById(id)).color;
+    if (color('probe-on') !== 'rgb(0, 128, 0)') throw new Error('(moon-phase) and (season) not applied');
+    if (color('probe-off') === 'rgb(0, 128, 0)') throw new Error('an unknown holiday applied');
+  });
+
+  test('pretend() moves the page to another date', () => {
+    const style = document.createElement('style');
+    style.textContent = '@media holiday(christmas) { #probe-on { outline: 1px solid rgb(255, 0, 0); } }';
+    document.head.append(style);
+    DateMediaQueries.pretend(at('2026-12-25T08:00'));
+    const on = getComputedStyle(document.getElementById('probe-on')).outlineStyle;
+    DateMediaQueries.pretend(at('2026-12-26T08:00'));
+    const off = getComputedStyle(document.getElementById('probe-on')).outlineStyle;
+    DateMediaQueries.pretend(null);
+    style.remove();
+    if (on !== 'solid' || off !== 'none') throw new Error(`expected solid then none, got ${on} then ${off}`);
+  });
+
+  addEventListener('DOMContentLoaded', () => {
+    for (const [name, body] of tests) run(name, body);
+    log.textContent += `${count - failed} of ${count} passed\n`;
+  });
+</script>

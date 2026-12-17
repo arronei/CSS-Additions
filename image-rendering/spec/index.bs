@@ -19,6 +19,7 @@ Assume Explicit For: yes
 
 <pre class=link-defaults>
 spec:css-images-3; type:property; text:image-rendering
+spec:css-backgrounds-3; type:property; text:border-image-source
 spec:css-images-3; type:property; text:image-orientation
 spec:css-images-3; type:property; text:object-fit
 spec:css-images-3; type:value; for:image-rendering; text:auto
@@ -163,7 +164,9 @@ The filter keywords are:
 
 : <dfn value for=image-rendering>box</dfn>
 :: When shrinking, each device pixel is the average of the image pixels whose centers it covers. When enlarging, it is
-    the same as ''nearest-neighbor''.
+    the same as ''nearest-neighbor''. It is exact when an image is shrunk by a whole number. At other sizes it
+    counts each image pixel wholly or not at all, so some device pixels average more image pixels than others: see
+    <a href="#example-box-uneven">the example</a>.
 
 : <dfn value for=image-rendering>bilinear</dfn>
 :: A triangle filter. When enlarging, it is bilinear interpolation. When shrinking, it widens with the
@@ -203,11 +206,34 @@ The `in` clause works with both kinds:
 </div>
 
 
+<h2 id=images>Which images</h2>
+
+The [=filter keywords=] and the `in` clause apply wherever 'image-rendering' applies in [[CSS-IMAGES-3]]: to an
+element's replaced content, and to the images that the element's other properties draw.
+
+: Raster images
+:: The content of `img`, `input type=image`, `object`, and `embed` elements, a `video` element's frames and poster,
+    the bitmap of a `canvas` element when it is drawn at a size other than its own, the SVG `image` element, and
+    every CSS <<image>> that is a raster image: in 'background-image', 'border-image-source', 'mask-image',
+    'list-style-image', 'content', and 'cursor'.
+: Border images and masks
+:: Each slice of a border image is resampled on its own, as a tile of a repeated background is, with neighbors only
+    from that slice. A mask image is resampled like any other image, before it is used as a mask.
+: Vector images
+:: An SVG image, and any other image with no pixels of its own, is drawn at the size it is shown, so it is never
+    [=scaled=], and the property has no effect on it. A raster image inside it is scaled with the value that applies
+    inside that document, which the page's value doesn't reach.
+: Generated images
+:: Gradients and other images that CSS draws have no pixels to resample, and the property has no effect on them.
+: Video
+:: The filter applies to the frame after the user agent has converted it to RGB. How chroma that was stored at a lower
+    resolution is brought up to the frame's size is part of decoding, and this specification doesn't define it.
+
 <h2 id=resampling>Resampling</h2>
 
 When an image is [=scaled=] and 'image-rendering' is a [=filter keyword=], each device pixel the image covers is
 computed by these steps. Only the result is defined. A user agent can compute it any way it likes, on a CPU or a GPU,
-as long as the result is the same.
+as long as the result is the same to the precision that [[#precision]] gives.
 
 1. Convert each [=image pixel=] to the [=interpolation color space=], without clamping, and premultiply its color
     by its alpha.
@@ -224,7 +250,12 @@ selects part of it, or it is clipped, are still used as neighbors of the parts t
 background is resampled on its own, so a tile's neighbors come only from that tile.
 
 A user agent that decodes an image at a smaller size than its data, to save memory, must still give the result above,
-as if it had decoded the whole image.
+as if it had decoded the whole image. A shortcut in the decoder, such as scaling a JPEG while decoding it, uses a
+filter of its own, and can only be used when its result is the same.
+
+A user agent has limits on the memory and time it gives one image. When an image is too large to resample this way
+within them, the user agent may draw it with ''bilinear'' instead, as [[#motion]] allows for a frame that isn't ready.
+It should do so only for images it would otherwise fail to draw.
 
 Note: Python's Pillow library gives the same results for ''box'', ''bilinear'', ''bicubic'', and ''lanczos'' with
 `Image.resize()` on a 32-bit float image (mode `"F"`) [[PILLOW-RESIZE]], which makes it a convenient source of test
@@ -277,12 +308,39 @@ The <dfn>kernel</dfn> of each filter is a function of the distance *x*, in pixel
 </div>
 
 
+<div class=example id=example-box-uneven>
+    An image 3 pixels wide is drawn 2 device pixels wide. With ''box'', the first device pixel is the average of
+    pixels 0 and 1, and the second is pixel 2 alone. An area average would give pixel 1 half its weight in each. For
+    sizes like this, ''bilinear'' weights every pixel by how near it is, and gives an even result.
+</div>
+
+
+<h3 id=precision>Precision</h3>
+
+The steps are written in real numbers. A user agent computes them in floating point, often on a GPU, and stores the
+result in a buffer of some depth, so two conforming results can differ in the last place. The result conforms if:
+
+* every channel of every pixel is within 1 of the exact result when both are expressed in the 8-bit range 0 to 255,
+    or within the same fraction of the range of a deeper buffer; and
+* for ''nearest-neighbor'', and ''box'' when enlarging, each device pixel shows the [=image pixel=] that
+    [[#one-axis]] gives, except that a center that is within 1/256 of an image pixel of an edge between two image
+    pixels, but not on it, may show either of them. A center that is on the edge shows the second, as the steps say.
+
+Note: The tests for this specification allow a difference of 1 per channel for this reason. An author who needs the
+same bytes everywhere, not just the same picture, has to resample in script.
+
 <h3 id=transforms>Transforms</h3>
 
-The steps above are exact when the mapping from image pixels to device pixels is a scale and a translation. When it
-also rotates, skews, or has perspective, the user agent applies the filter as closely as it can. For example, it can
-resample the image with the named filter to the size it will be drawn at, then draw that with bilinear interpolation
-through the rest of the transform.
+The steps above apply as written when the mapping from image pixels to device pixels is a scale and a translation.
+When it also rotates, skews, or has perspective, the user agent must:
+
+1. Find the [=scale factor=] on each axis of the image: the length, in device pixels, that the mapping gives to one
+    [=image pixel=] along that axis, measured at the center of the image.
+2. Resample the image with the named filter, as above, to the size those two factors give.
+3. Draw that result through the rest of the mapping with ''bilinear''.
+
+Note: The second step does all of the enlarging or shrinking with the named filter, so the third only turns the
+image. A ''nearest-neighbor'' image that is rotated keeps its hard pixels, with edges smoothed by one device pixel.
 
 
 <h3 id=motion>Moving images and video</h3>
@@ -364,6 +422,13 @@ With a [=hint keyword=], this specification doesn't restrict what the user agent
     touch, would hide the seams that ''bicubic'' and ''lanczos'' can leave between tiles.
 - **Canvas.** `CanvasRenderingContext2D` has `imageSmoothingQuality` for `drawImage()`. A matching attribute that
     takes these filter names would let a canvas draw the same pixels.
+- **An area average.** ''box'' matches the box filter of image libraries, which counts a pixel by its center. A
+    filter that weights each image pixel by the part of it that a device pixel covers would be even at every size.
+    Should ''box'' be that filter, or should there be an `area` keyword?
+- **Lanczos lobes.** ''lanczos'' has three lobes. Two is a common choice for video. A functional form,
+    `lanczos(2)`, could be added without changing what ''lanczos'' means.
+- **Video before RGB.** Resampling a video's luma and chroma planes before they are combined is cheaper and is what
+    players do. This draft resamples after conversion, and leaves chroma upsampling to the decoder.
 - **Asking for no invented detail without choosing a filter.** A page that wants the browser's own filter but no
     super resolution has to name a filter. A hint keyword could say only that.
 
@@ -385,8 +450,11 @@ changes an image's alternative text or accessible name.
 *This section is non-normative.*
 
 The property chooses how an image is drawn. It exposes nothing about the user, their device, or their settings.
-Script can't read the pixels a browser draws for an element, so the result of a filter isn't observable, and exact
-filters make browsers more alike, not less.
+Script can't usually read the pixels a browser draws for an element. Where it can, with the user's permission through
+screen capture, or through a feature that draws elements into a canvas, a filter keyword gives the same pixels in every
+browser and on every device, where the filter a browser chooses for itself can differ by device and by load. So
+exact filters expose less than the hint keywords do, not more.
 
 ''lanczos'' costs more to compute than ''bilinear'', and a page that uses it on many large images can slow itself
-down. It can't slow other pages, and [[#motion]] lets a user agent use a faster filter while images move.
+down. It can't slow other pages, [[#motion]] lets a user agent use a faster filter while images move, and [[#resampling]]
+lets it fall back for an image that is too large.

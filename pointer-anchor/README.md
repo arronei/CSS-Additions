@@ -38,6 +38,9 @@ files.addEventListener("contextmenu", event => {
   where the pointer is now.
 - **The box stays with its containing block.** A popover stays in place in the window, like a native context menu.
   An absolutely positioned box in scrolled content scrolls with that content.
+- **The point belongs to the action that opened the box.** A menu opened by a click appears where the click was, even
+  if the page waited a moment and the pointer drifted. A tap gives its point too, though a finger rests nowhere
+  afterwards. With no action to go by, such as a card shown by a timer, the point is where the mouse or pen rests.
 - **No pointer, no point.** If the box wasn't opened with the pointer (from the keyboard, by assistive technology,
   or by voice control), it uses its implicit anchor element, as `auto` does. In the example above, a menu opened with
   the Menu key appears below the list item.
@@ -65,7 +68,7 @@ files.addEventListener("contextmenu", event => {
 Browsers drop `position-anchor: pointer` as an unknown value, so the polyfill rewrites it in the page's `<style>`
 elements, same-origin or CORS `<link>` style sheets, and `style` attributes, to an anchor name the cascade keeps.
 When a box with that name starts being displayed, the polyfill records the point: it puts an anchor element with no
-size at the last pointer position, just before the box, so it has the box's containing block, and sets the box's
+size at the point of the click or tap that opened the box (or, with no such action, where the mouse or pen rests), just before the box, so it has the box's containing block, and sets the box's
 `position-anchor` to it, inline. Popovers and dialogs get their point when they are shown, from the `beforetoggle`
 event. Other boxes get it when a change to the DOM displays them, from a `MutationObserver`. A box that wasn't opened
 with the pointer gets `position-anchor: auto`, so it uses its implicit anchor element. Everything else, such as
@@ -73,8 +76,9 @@ with the pointer gets `position-anchor: auto`, so it uses its implicit anchor el
 nothing in a browser that supports `position-anchor: pointer`, or one without anchor positioning.
 
 `PointerAnchor.update()` re-reads the style sheets and checks every element, for a box shown without a change to the
-DOM. `PointerAnchor.record(box)` records the point for one box now, and `PointerAnchor.pretend({ x, y })` stands in for
-pointer input in tests, which can't fire trusted events.
+DOM. `PointerAnchor.record(box, at)` records the point for one box now; `at` is optional, and is an event or a point
+`{ x, y }`, as the spec's suggested `showPopover({ at })` would take. `PointerAnchor.pretend({ x, y })` and
+`PointerAnchor.pretendLater(point, now)` stand in for pointer input in tests, which can't fire trusted events.
 
 To try the demos, serve this folder over HTTP (for example `python -m http.server`) and open `polyfill/demo.html` or
 `polyfill/index.html`. To run the tests, from the repository's root:
@@ -83,11 +87,14 @@ To try the demos, serve this folder over HTTP (for example `python -m http.serve
 chrome --headless=new --virtual-time-budget=5000 --dump-dom pointer-anchor/polyfill/test.html | grep -E "PASS|FAIL"
 ```
 
-All 9 tests pass in Chrome 158.
+All 13 tests pass in Chrome 158.
 
 Limits:
 
 - It needs native anchor positioning.
+- Whether an action is still current is a guess: the same 50 milliseconds, or while the window has transient
+  activation. The spec ties it to the event being dispatched.
+- A box that is shown again by a `display` transition, with no change to the DOM, keeps its old point.
 - A box shown by a selector such as `:hover`, with no change to the DOM, isn't noticed until `PointerAnchor.update()`.
 - Style sheets in shadow roots, `@import`ed sheets, and constructed style sheets aren't read.
 - The anchor element is a sibling just before the box, so a selector such as `+` or `:nth-child()` can see it.

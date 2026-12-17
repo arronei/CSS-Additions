@@ -42,11 +42,16 @@ image-rendering: [ auto | smooth | high-quality | pixelated | crisp-edges | <sca
 
 - **The old values are hints, the new ones are exact.** `auto`, `smooth`, `high-quality`, `pixelated`, and
   `crisp-edges` still let the browser choose. A filter keyword names one filter, and the spec defines its result to
-  the pixel, so it can be tested.
+  the pixel, so it can be tested. "To the pixel" allows a difference of 1 in 255 per channel, since browsers compute
+  in floating point, often on a GPU.
+- **Which images.** Raster images everywhere `image-rendering` applies: `img`, `video`, a scaled `canvas`, SVG
+  `image`, backgrounds, border images, masks, list markers, and cursors. SVG images and gradients have no pixels to
+  resample, so nothing changes for them.
 - **`nearest-neighbor`** takes the pixel each device pixel's center falls in. Nothing is blended, ever, so when an
   image shrinks some pixels are skipped.
 - **`box`** averages when shrinking and is the same as `nearest-neighbor` when enlarging. That is what pixel art
-  wants in a layout that resizes.
+  wants in a layout that resizes. It counts a pixel by its center, so it is even only when shrinking by a whole
+  number. An area average is an open question.
 - **`bilinear`**, **`bicubic`**, and **`lanczos`** are a triangle, the Catmull-Rom cubic, and a 3-lobe Lanczos. Each
   widens when shrinking, so every source pixel counts and the result doesn't alias.
 - **`in <color-space>`** says where colors are blended. `srgb-linear` is linear light. Without `in`, a filter keyword
@@ -55,7 +60,9 @@ image-rendering: [ auto | smooth | high-quality | pixelated | crisp-edges | <sca
   removal. Today a page has no way to ask for that.
 - **Moving images may be cheaper.** During a transition, a scroll, or a pinch-zoom, a browser can use a faster
   filter, but once the image stops moving it must draw the exact result. A video frame that can't be resampled in
-  time may use `bilinear`.
+  time may use `bilinear`, and so may an image too large to resample within the browser's limits.
+- **Rotated and skewed images** are resampled with the named filter to the size they are drawn at, then turned with
+  `bilinear`.
 - **Same results as Pillow.** Python's `Image.resize()` on a 32-bit float image gives the spec's result for `box`,
   `bilinear`, `bicubic`, and `lanczos`, so it can make test references. Its `NEAREST` can pick the other pixel when a
   center falls exactly on a pixel edge, so the tests compute `nearest-neighbor` directly.

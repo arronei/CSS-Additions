@@ -1,0 +1,55 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>position-anchor: pointer uses the point of the triggering interaction</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/pointer-anchor/spec/#input">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/pointer-anchor/spec/#record">
+<meta name="assert" content="A box shown while the user's click is still the current triggering interaction is anchored to where the click was, even if the pointer has moved since. A key press after pointer input means the box isn't pointer-initiated, even though the mouse still rests over the page.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="support/pointer.js"></script>
+<style>
+  body { margin: 0; }
+  #button { position: absolute; left: 300px; top: 300px; width: 100px; height: 40px; margin: 0; }
+  #menu {
+    position-anchor: pointer;
+    position-area: bottom span-right;
+    inset: auto;
+    margin: 0;
+    border: 0;
+    padding: 0;
+    width: 50px;
+    height: 20px;
+  }
+</style>
+<body>
+<button id="button">Open</button>
+<div id="menu" popover>menu</div>
+<script>
+  const button = document.getElementById('button');
+  const menu = document.getElementById('menu');
+
+  promise_test(async (t) => {
+    close_popovers(t);
+    // The page shows the menu a moment after the click, as it would after a short fetch. The pointer moves meanwhile.
+    const clicked = new Promise((resolve) => button.addEventListener('click', resolve, { once: true }));
+    await click_at(310, 310);
+    await clicked;
+    await move_to(500, 500);
+    assert_true(navigator.userActivation.isActive, 'the click is still the current triggering interaction');
+    menu.showPopover({ source: button });
+    assert_corner_at(menu, 310, 310);
+  }, 'a popover shown after the pointer drifted is anchored where the click was');
+
+  promise_test(async (t) => {
+    close_popovers(t);
+    await move_to(250, 120);
+    button.addEventListener('keydown', () => menu.showPopover({ source: button }), { once: true });
+    await test_driver.send_keys(button, 'a');
+    assert_true(menu.matches(':popover-open'), 'the key press opened the popover');
+    // Not pointer-initiated: the implicit anchor element is the button.
+    assert_corner_at(menu, 300, 340);
+  }, 'a popover shown by a key press isn\'t pointer-initiated, though the mouse rests over the page');
+</script>

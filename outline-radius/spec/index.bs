@@ -46,7 +46,7 @@ spec:css-values-4; type:type; text:<length-percentage>
     },
     "CSSWG-12194": {
         "title": "[css-borders-4] Specify how `corner-shape` affects `outline`",
-        "href": "https://lists.w3.org/Archives/Public/public-css-archive/2025May/0812.html",
+        "href": "https://github.com/w3c/csswg-drafts/issues/12194",
         "publisher": "W3C CSS Working Group"
     }
 }
@@ -112,8 +112,8 @@ Value: auto | <<length-percentage [0,∞]>>{1,4} [ / <<length-percentage [0,∞]
 Initial: auto
 Applies to: all elements
 Inherited: no
-Percentages: refer to the corresponding dimension of the border box
-Computed value: ''outline-radius/auto'', or four pairs of absolute <<length-percentage>> values, one pair for each corner
+Percentages: refer to the corresponding dimension of the outline's inner edge
+Computed value: ''outline-radius/auto'', or four pairs of computed <<length-percentage>> values, one pair for each corner
 Animation type: by computed value type, if both values are not ''outline-radius/auto''; otherwise discrete
 </pre>
 
@@ -124,9 +124,16 @@ Animation type: by computed value type, if both values are not ''outline-radius/
 : <dfn export for=outline-radius><<length-percentage [0,∞]>>{1,4} [ / <<length-percentage [0,∞]>>{1,4} ]?</dfn>
 :: The [=outline radii=] are the given values. The syntax and the way values are assigned to corners are those of
     ''border-radius'': one to four values for the horizontal radii, and optionally a `/` and one to four values for the
-    vertical radii, with the same rules for omitted values. Percentages refer to the width of the element's border box
-    for horizontal radii and to its height for vertical radii, as they do for ''border-radius''. Negative values are
-    invalid.
+    vertical radii, with the same rules for omitted values. Percentages refer to the width of the outline's
+    [=inner edge=] for horizontal radii and to its height for vertical radii. That is the rectangle the radii round,
+    so ''outline-radius: 50%'' is an ellipse, and a pill on a wide box, whatever the ''outline-offset'' is. Negative
+    values are invalid.
+
+    <div class=note>
+        ''border-radius'' percentages refer to the border box because that is the box ''border-radius'' rounds. If
+        ''outline-radius'' percentages referred to the border box too, a ring 8px outside a 40px square would get
+        20px radii on a 56px edge, which isn't a circle, and the author would have no percentage that is.
+    </div>
 
 <div class=example id=example-forms>
     <pre highlight=css>
@@ -145,13 +152,20 @@ background, its clipping, or its hit testing.
 
 When ''outline-radius'' isn't ''outline-radius/auto'', the outline is drawn as follows.
 
-1. The [=inner edge=] is a rectangle. Its corners are rounded by the [=outline radii=].
+1. The [=inner edge=] is a rectangle, for an outline around one box. Its corners are rounded by the
+    [=outline radii=]. [[#fragments]] covers an outline that isn't one rectangle.
 2. If the sum of two adjacent radii on a side is more than the length of that side of the [=inner edge=], every radius
     is scaled down by the same factor, the smallest one that makes every side fit. This is the rule ''border-radius''
     uses, applied to the [=inner edge=] and not to the border box. [[CSS-BACKGROUNDS-3]]
-3. The [=outer edge=] has the same corners moved outward by ''outline-width'': each horizontal and vertical radius
-    grows by the outline's width, so the ring keeps an even thickness around a curve. A corner whose radius is zero in
-    either direction stays square, so a square inner corner has a square outer corner.
+3. The [=outer edge=] has the same corners moved outward by ''outline-width'', by the rule for the spread distance
+    of ''box-shadow'' [[CSS-BACKGROUNDS-3]]. For each corner, and separately for its horizontal and its vertical
+    radius, let |r| be the radius after step 2 and |w| the used ''outline-width'':
+    * If |r| is at least |w|, the outer radius is |r| + |w|.
+    * Otherwise the outer radius is |r| + |w| × (1 + (|r| / |w| − 1)<sup>3</sup>).
+
+    The second case makes the outer corner sharpen smoothly as the inner radius goes to zero. A radius of zero gives
+    an outer radius of zero, so a square inner corner has a square outer corner, and an animation of the radius
+    from zero doesn't jump.
 4. The outline is the area between the two edges, painted with the outline's style and color.
 
 <div class=example id=example-shape>
@@ -161,10 +175,46 @@ When ''outline-radius'' isn't ''outline-radius/auto'', the outline is drawn as f
 
     The inner edge is 2px outside the button's border edge and has 8px corners. The outer edge is 3px farther out and
     has 11px corners.
+
+    With ''outline-radius: 1px'' and the same 3px width, the radius is smaller than the width, so the outer radius is
+    1 + 3 × (1 + (1/3 − 1)<sup>3</sup>), about 3.1px, and not 4px.
 </div>
 
-Step 3 is the rule the ''box-shadow'' spread uses [[CSS-BACKGROUNDS-3]]. This specification applies it to the value
-the author set, and doesn't say how to do it for ''outline-radius/auto''. See [[#open]].
+Step 3 is the whole rule the ''box-shadow'' spread uses, including its case for a radius smaller than the spread.
+This specification applies it to the value the author set, and doesn't say how to do it for
+''outline-radius/auto''. See [[#open]].
+
+<h3 id=negative-offset>A negative offset</h3>
+
+A negative ''outline-offset'' moves the [=inner edge=] inside the border box, and a large one would give it a
+negative size. [[CSS-UI-4]] limits how far an outline can shrink, and that limit applies first. The radii are then
+resolved and scaled, in steps 1 and 2, against the [=inner edge=] that results, so percentages stay in proportion to
+the ring that is drawn. If the inner edge has no width or no height, every [=outline radii|outline radius=] in that
+direction is zero, and step 3 gives the outer edge.
+
+<h3 id=fragments>Outlines that aren't one rectangle</h3>
+
+An outline isn't always a rectangle. An inline box that runs over several lines, and a box broken across columns
+or pages, has one outline that goes around all of its pieces or a separate one for each, and [[CSS-UI-4]] lets the
+user agent choose.
+
+* When the user agent draws a separate outline around each fragment, each one is drawn as [[#shape]] says, with
+    that fragment's own [=inner edge=].
+* When the user agent draws one outline around several boxes, its [=inner edge=] is a polygon with right angles.
+    Percentages resolve against the polygon's bounding rectangle. Each corner of the polygon that turns outward
+    (a convex corner) is rounded with the radii of the bounding rectangle's nearest corner. Each corner that turns
+    inward is left to the user agent, which should round it so the ring keeps its width. No radius may be more
+    than half the length of the shorter of the two edges that meet at its corner, and a radius that is, is reduced
+    to that.
+
+<div class=example id=example-inline>
+    <pre highlight=css>
+    a:focus-visible { outline: 2px solid; outline-radius: 4px; }
+    </pre>
+
+    A link that wraps onto a second line gets 4px corners at each outward corner of its outline, whether the
+    browser draws one ring around both lines or one around each.
+</div>
 
 : ''outline-style/auto''
 :: A user agent that draws its own focus ring for `outline-style: auto` may ignore ''outline-radius'' for that ring.

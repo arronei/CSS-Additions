@@ -2,7 +2,7 @@
 <meta charset="utf-8">
 <title>z-index: top-most and bottom-most</title>
 <link rel="help" href="https://arronei.github.io/CSS-Additions/z-index/spec/#extremes">
-<meta name="assert" content="top-most paints above every other box in its stacking context, bottom-most below every other box, and neither leaves its stacking context.">
+<meta name="assert" content="top-most paints above every other box in its stacking context, bottom-most below every other box, and neither leaves its stacking context. A box placed relative to an extreme is not counted by it. Levels are clamped, and top-most wins a tie.">
 <script src="/resources/testharness.js"></script>
 <script src="/resources/testharnessreport.js"></script>
 <style>
@@ -21,6 +21,18 @@
   #s3 .a, #s3 .b { z-index: top-most; }
   #s3 .c, #s3 .d { z-index: bottom-most; }
   #s3 .e { z-index: 3; }
+
+  /* A box placed relative to an extreme isn't counted by it, and there is no cycle. */
+  #s4 { left: 300px; }
+  #t4 { z-index: top-most; anchor-name: --t4; }
+  #close4 { z-index: stack(--t4, 1); }
+  #menu4 { z-index: 10; anchor-name: --menu4; }
+  #badge4 { z-index: stack(--menu4, 5); }
+
+  /* A level past the largest integer is clamped, and top-most stays on top of the box it ties with. */
+  #s5 { left: 500px; }
+  #t5 { z-index: top-most; }
+  #max5 { z-index: 2147483647; }
 </style>
 <div class="stage" id="s1">
   <div class="box" id="low"></div><div class="box" id="mid"></div><div class="box" id="high"></div>
@@ -29,6 +41,10 @@
 <div class="stage" id="s2" style="left: 100px"><div class="box" id="inner"></div></div>
 <div id="over"></div>
 <div class="stage" id="s3"><div class="box a"></div><div class="box b"></div><div class="box c"></div><div class="box d"></div><div class="box e"></div></div>
+<div class="stage" id="s4">
+  <div class="box" id="close4"></div><div class="box" id="t4"></div><div class="box" id="badge4"></div><div class="box" id="menu4"></div>
+</div>
+<div class="stage" id="s5"><div class="box" id="t5"></div><div class="box" id="max5"></div></div>
 <script>
   const order = (x, y) => document.elementsFromPoint(x, y).map((el) => el.id || el.className.replace('box ', ''));
 
@@ -51,6 +67,16 @@
     assert_true(o.indexOf('e') < o.indexOf('d'), 'a bottom-most box is below the box at 3');
     assert_true(o.indexOf('d') < o.indexOf('c'), 'of two bottom-most boxes the later is on top');
   }, 'boxes that share top-most or bottom-most paint in tree order');
+
+  test(() => {
+    const o = order(350, 50).filter((n) => n.endsWith('4') && n !== 's4');
+    assert_array_equals(o, ['close4', 't4', 'badge4', 'menu4']);
+  }, 'a box placed relative to a top-most box is above it, and top-most is above every ordinary box');
+
+  test(() => {
+    const o = order(550, 50);
+    assert_true(o.indexOf('t5') < o.indexOf('max5'), `top-most is above an earlier-clamped tie: ${o}`);
+  }, 'top-most stays above a later box at the largest integer');
 
   test(() => {
     const s = document.createElement('div');

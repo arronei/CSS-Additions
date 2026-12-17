@@ -16,6 +16,9 @@
   .card .pane { scroll-sync-name: --card; }
   .doc { scroll-sync: --doc block proportional; }
   .flat { scroll-sync: --doc block; }
+  .hold { scroll-sync: --hold block; }
+  .joined { scroll-sync: --join block; }
+  .grow { scroll-sync: --grow block proportional; }
   .later { scroll-sync: --a both, --b block; }
   .bad { scroll-sync: --bad; scroll-sync: diagonal; scroll-sync-axis: sideways; }
   @media (min-width: 1px) { .off { scroll-sync: none; } }
@@ -35,6 +38,10 @@
 
   <div class="pane later" id="l1"><div></div></div><div class="pane" style="scroll-sync: --b" id="l2"><div></div></div>
   <div class="pane" style="scroll-sync: --a" id="l3"><div></div></div>
+
+  <div class="pane hold" id="h1"><div></div></div><div class="pane hold" id="h2"><div class="long"></div></div>
+  <div class="pane" id="j1"><div></div></div><div class="pane" id="j2"><div></div></div>
+  <div class="pane grow" id="g1"><div></div></div><div class="pane grow" id="g2"><div class="long"></div></div>
 
   <div class="pane bad" id="b1"><div></div></div><div class="pane bad" id="b2"><div></div></div>
   <div class="pane diff off" id="o1"><div></div></div><div class="pane diff off" id="o2"><div></div></div>
@@ -96,6 +103,54 @@
     $('o1').scrollTop = 50;
     await frame();
     assertEqual([$('b2').scrollTop, $('o2').scrollTop], [50, 0], 'offsets');
+  });
+
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  test('a pane stopped at its end moves the group by the distance scrolled, without a jump', async () => {
+    $('h2').scrollTop = 800;
+    await frame();
+    assertEqual([$('h1').scrollTop, $('h2').scrollTop], [400, 800], 'the short pane stops at its end');
+    $('h1').dispatchEvent(new WheelEvent('wheel', { deltaY: -40, bubbles: true }));
+    $('h1').scrollTop = 360;
+    await frame();
+    await frame();
+    assertEqual([$('h1').scrollTop, $('h2').scrollTop], [400, 760], 'after scrolling the short pane back 40px');
+    $('h1').dispatchEvent(new WheelEvent('wheel', { deltaY: -400, bubbles: true }));
+    $('h1').scrollTop = 0; // 0 is the start of the group, whatever was held.
+    await frame();
+    await frame();
+    assertEqual([$('h1').scrollTop, $('h2').scrollTop], [0, 0], 'at the start');
+  });
+
+  test('a scroll to a position on a held pane puts the group there', async () => {
+    $('h2').scrollTop = 800;
+    await frame();
+    await sleep(250); // Past the earlier wheel events.
+    $('h1').scrollTop = 100;
+    await frame();
+    assertEqual([$('h1').scrollTop, $('h2').scrollTop], [100, 100], 'offsets');
+  });
+
+  test('a pane that joins a group is moved to the group\'s position', async () => {
+    $('j1').scrollTop = 70;
+    await frame();
+    $('j1').classList.add('joined');
+    await sleep(100);
+    $('j1').scrollTop = 90;
+    await frame();
+    $('j2').classList.add('joined');
+    await sleep(100);
+    assertEqual($('j2').scrollTop, 90, 'the joining pane');
+  });
+
+  test('when a proportional pane grows, the others keep their place and it lines up again', async () => {
+    $('g1').scrollTop = 200;
+    await frame();
+    assertEqual($('g2').scrollTop, 500, 'before');
+    $('g2').firstElementChild.style.height = '2100px';
+    await sleep(100);
+    assertEqual([$('g1').scrollTop, $('g2').scrollTop], [200, 1000], 'after');
   });
 
   (async () => {

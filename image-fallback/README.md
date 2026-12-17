@@ -23,8 +23,13 @@ img:broken::fallback { content: "Photo unavailable: " attr(alt); color: #c0392b;
   the way `:stalled` does for a video. `::fallback` is what is drawn inside it, the way `::marker` is for a list item.
 - **The browser's default is `content: normal`.** It computes to today's icon and alt text, so nothing changes until
   a page sets `content`. `content: none` draws nothing, and `content: attr(alt)` drops the icon.
-- **A failed image keeps its size.** The box is named, but the `<img>`'s `width`, `height`, and `aspect-ratio` still
-  apply, so a failure doesn't reflow the page.
+- **A failed image keeps its size.** A failed `<img>` is an ordinary box, as HTML already renders it: with a
+  `width`, `height`, or `aspect-ratio` it keeps that size, so a failure doesn't reflow the page, and without one it is
+  as long as its text.
+- **`::before` and `::after` work too.** Chromium and Firefox already draw them on a failed image, and pages rely on
+  it. The spec writes that down and puts `::fallback` between them.
+- **Also for image buttons, images with no `src`, and images the user turned off.** Not for `<object>`, a video's
+  poster, or SVG `image`.
 - **The alt text is announced once.** Generated content is presentation, and `alt` stays the accessible name.
 - **Not included:** a loading state, a loaded state, or placeholders shown before an image arrives. Those belong to
   [#7467](https://github.com/w3c/csswg-drafts/issues/7467) and Microsoft Edge's

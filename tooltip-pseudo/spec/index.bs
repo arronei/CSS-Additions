@@ -229,7 +229,8 @@ A user agent can style such boxes with this pseudo-element in a later level, or 
 <h3 id=lifecycle>When the pseudo-element exists</h3>
 
 The user agent decides when to show a [=tooltip=], by the rules of the platform and of the HTML specification.
-Authors can't change when. This specification doesn't define the triggers, and it doesn't add pseudo-classes for them.
+Authors can't change what causes one, only how long the user agent waits (see [[#delay]]). This specification
+doesn't define the triggers, and it doesn't add pseudo-classes for them.
 
 A ''::tooltip'' pseudo-element doesn't exist on every element all the time. It exists for an [=originating element=]
 only while the user agent is displaying a [=tooltip=] for it, and each time that happens, the user agent follows
@@ -237,7 +238,8 @@ these steps:
 
 1. Let |element| be the [=originating element=] and |text| be its [=tooltip text=].
 2. If |text| is the empty string, or contains only [=ASCII whitespace=], don't show a tooltip.
-3. Compute the style of |element|'s ''::tooltip'' pseudo-element. This is the first time its style is computed.
+3. Compute the style of |element|'s ''::tooltip'' pseudo-element. Unless [[#images]] made the user agent compute
+    it earlier to start a fetch, this is the first time its style is computed.
 4. Generate the [=tooltip box=] with that style and the [=starting style=] defined by any ''@starting-style''
     rule that applies to it, as [[CSS-TRANSITIONS-2]] describes.
 5. Show the box. As it's shown, its transitions begin.
@@ -247,8 +249,9 @@ No exit transition runs. See <a href="#issue-exit">the open issue</a>.
 
 This has three consequences:
 
-* A style rule for ''::tooltip'' costs nothing for an element that never gets a tooltip. The style engine doesn't
-    keep a pseudo-element for every element in the document.
+* A style rule for ''::tooltip'' costs almost nothing for an element that never gets a tooltip. The style engine
+    doesn't keep a pseudo-element for every element in the document. The one cost is the early fetch in [[#images]],
+    and only a style sheet that gives a tooltip an image pays it.
 * A user agent that shows one tooltip at a time, as most do, creates and tears down one pseudo-element at a time.
 * A selector doesn't need to say when the tooltip appears. A rule such as `[title]:hover::tooltip` is not needed,
     and is usually wrong: it would stop matching when the tooltip is on keyboard focus.
@@ -317,6 +320,11 @@ The [=tooltip box=] must not paint outside the [=tooltip area=]. If the box woul
 moves it back inside. If it is too large to fit, the user agent clips it or reduces its size. The user agent
 can also set a maximum size, smaller than the tooltip area, and can apply it to the box's border box.
 
+An author can make a tooltip narrower with ''max-inline-size'', and can't make it wider than the user agent allows.
+The used maximum inline size of the box is the smaller of the computed ''max-inline-size'' and the user agent's
+maximum. A value of ''max-inline-size/none'' means the user agent's maximum. The other size properties aren't
+[=tooltip properties=], so a page can't set a minimum size, which could be used to cover the page.
+
 A user agent shows a native tooltip, drawn by the operating system, even when it extends past the window. A styled
 tooltip is drawn by the browser, and the rule above is what keeps it from covering browser interface, which could be
 used to fake a warning or an address bar (the "line of death"). [[CSSWG-9447]] records that the Working Group
@@ -358,6 +366,34 @@ A selector in a shadow tree that ends in ''::tooltip'' styles the tooltips of el
 scoping rules. A rule in the outer tree can reach the tooltip of an element in a shadow tree through a part:
 `x-foo::part(button)::tooltip`, in the same way as it can other pseudo-elements [[CSS-SHADOW-PARTS-1]].
 
+<h3 id=images>Images and other fetched resources</h3>
+
+Displaying a [=tooltip=] must not start a fetch. If it did, a style sheet alone could tell a server when a user
+rested on an element or moved keyboard focus to it, which is what [[#privacy]] keeps from script by not dispatching
+transition events.
+
+A resource that a [=tooltip property=] names with a URL, such as an image in ''background-image'' or
+''border-image-source'', or a font that the tooltip's text needs, is fetched early instead:
+
+1. When an element that has [=tooltip text=] is [=being rendered=], and a ''::tooltip'' rule that could apply to it
+    has a declaration with a value that needs a fetch, the user agent computes the style of the element's
+    ''::tooltip'' as if the tooltip were displayed, and starts the fetches that style needs. It does the same when
+    such an element's style changes so that a different resource is needed.
+2. The fetch has the timing of a fetch for the element's own ''background-image'': it depends on the element being
+    rendered and on its style, never on the pointer, on focus, or on whether a tooltip is ever displayed.
+3. When a tooltip is displayed and a resource it needs hasn't loaded, the box is shown without it, as an element is
+    shown without a background image that is still loading, and is repainted when it loads.
+
+A user agent doesn't need to do step 1 for a document in which no ''::tooltip'' rule has a value that needs a fetch,
+which is the usual case. Gradients and `data:` URLs need no fetch.
+
+<div class=note>
+    The same rule would close a gap that exists today for other content. An image on a `:hover` rule is fetched when
+    the rule first matches, and that tells the server the user pointed at the element. This specification doesn't
+    change `:hover`, but it doesn't add a second, quieter way to do the same thing, one that also fires on keyboard
+    focus.
+</div>
+
 <h3 id=computed>Computed values</h3>
 
 The `getComputedStyle()` function, called with ''::tooltip'' as its second argument, returns the style the
@@ -395,9 +431,14 @@ it.
                 ''border'' and its longhands, ''padding'' and its longhands, ''opacity''
             <td>The look of the box. This is most of what a scripted tooltip's style sheet contains.
         <tr>
+            <td>Width
+            <td>''max-inline-size'', and ''max-width'' or ''max-height'' when it is the property that maps to it
+            <td>A long `title` makes a wide tooltip, and a page needs a measure that suits its type. The user agent's
+                own maximum still applies. See [[#bounds]].
+        <tr>
             <td>Transitions
             <td>''transition'' and its longhands
-            <td>The delay and the fade. See [[#appearance]].
+            <td>The fade or slide as the tooltip appears. The delay isn't a transition. See [[#appearance]].
         <tr>
             <td>Transforms
             <td>''transform'', ''transform-origin'', ''rotate'', ''scale'', ''translate''
@@ -432,7 +473,7 @@ them, and marks them at risk: a user agent can omit all of them, but it can't om
         <tr>
             <td>''border-image'', ''outline''
             <td>Decorative borders and focus-like rings.
-            <td>An image in ''border-image'' loads when the tooltip is first displayed. See [[#privacy]].
+            <td>An image in ''border-image'' is fetched early, not when the tooltip is displayed. See [[#images]].
         <tr>
             <td>''text-decoration'' and its longhands
             <td>Underlined terms inside a tooltip.
@@ -465,9 +506,9 @@ because most are likely requests.
 : ''position'', the inset properties, the anchor positioning properties, and ''margin''
 :: Placement is the user agent's. See [[#box]].
 
-: ''display'', ''visibility'', ''overflow'', ''float'', and the box size properties
-:: ''visibility'' is the property the delay is built on, and an author controls the delay through ''transition''
-    and not by setting it. The size is limited by the user agent so a tooltip can't cover the page. See [[#bounds]].
+: ''display'', ''visibility'', ''overflow'', ''float'', and the box size properties other than ''max-inline-size''
+:: The user agent shows and hides the box, and an author sets how long it waits with ''interest-delay-start'' on
+    the element. See [[#delay]]. The size is limited by the user agent so a tooltip can't cover the page. See [[#bounds]].
 
 : ''pointer-events'' and ''user-select''
 :: [[CSSWG-9447]] leaves interactivity open. At this level the tooltip isn't interactive: input over it is never
@@ -492,40 +533,78 @@ because most are likely requests.
 
 <h2 id=appearance>How a tooltip appears</h2>
 
-A native tooltip appears after a delay and disappears the moment the pointer leaves. Authors who style a tooltip need
-to be able to shorten the delay and to fade the box in, and the Working Group chose to do both with
-''transition'' and ''@starting-style'' and not with animations [[CSSWG-9447]], because transitions need no reserved
-animation name.
+A native tooltip appears after a delay and disappears when the pointer leaves. Authors who style a tooltip need to
+be able to shorten the delay and to fade the box in. These are two controls, and they are separate:
 
-The user agent style sheet in [[#ua-style]] does two things:
+* The **delay** is a property of the [=originating element=]: ''interest-delay-start'' [[CSS-UI-4]].
+* The **effect** is a ''transition'' on ''::tooltip'' with ''@starting-style'', as the Working Group chose in
+    [[CSSWG-9447]].
 
-1. It sets a ''transition'' on ''visibility'' with a duration of zero and a delay. The delay is the tooltip's
-    delay.
-2. It sets ''visibility: hidden'' in an ''@starting-style'' rule, so the box starts hidden and the transition takes it
-    to visible once the delay has passed.
+<h3 id=delay>The delay</h3>
 
-An author changes the delay with ''transition-delay'', or removes it with a delay of zero. A transition on
-''opacity'' or ''transform'' with a ''@starting-style'' value is a fade or a slide.
+The <dfn export>tooltip delay</dfn> of an element is how long the user agent waits, after the pointer comes to rest
+on it, before it displays the element's [=tooltip=]. It is the computed value of ''interest-delay-start'' on the
+[=originating element=]:
+
+* ''interest-delay-start/normal'', the initial value, is the delay the platform's native tooltips use. A page that
+    styles ''::tooltip'' and says nothing about the delay gets the delay the user is used to, including one the
+    user changed in the operating system.
+* A <<time>> is that time. Zero shows the tooltip as soon as the pointer is on the element.
+
+In the same way, ''interest-delay-end'' on the [=originating element=] is how long the tooltip stays after the
+pointer leaves the element and the [=tooltip box=], which is the time the user has to move from one to the other.
+''interest-delay-end/normal'' is a user-agent-defined time, and must be long enough to make the tooltip hoverable
+(see [[#wcag]]). A user agent must not use a time shorter than that for a smaller <<time>>.
+
+The delay applies to a tooltip that the pointer causes. A tooltip shown for keyboard focus has no delay that this
+specification defines.
+
+The ''::tooltip'' pseudo-element doesn't exist during the delay. Its style is computed, and its transitions start,
+when the delay has passed and the box is shown.
+
+<div class=note>
+    These are the properties that set the delays of an interest invoker, and they mean the same thing here: how
+    long before the user is taken to be interested in the element. They are inherited, so one declaration on a
+    toolbar sets the delay for every tooltip in it, and the same declaration covers an element's `title` tooltip
+    and a `popover=hint` that the page opens with `interestfor`.
+
+    [[CSSWG-9447]] built the delay from a ''transition'' on ''visibility'', before these properties existed.
+    [[#alt-visibility]] says why this specification doesn't.
+</div>
+
+<div class=example id=example-delay>
+    Tooltips in a toolbar appear quickly, and the rest of the page keeps the platform's delay:
+
+    <pre highlight=css>
+    .toolbar { interest-delay-start: .2s; }
+    </pre>
+</div>
+
+<h3 id=effect>The effect</h3>
+
+A transition on ''opacity'', ''transform'', or another [=tooltip property=], with a ''@starting-style'' value, is a
+fade or a slide. It begins when the box is shown, after the [=tooltip delay=]. The user agent style sheet sets no
+transition, so a tooltip without one appears at once when its delay has passed, as a native tooltip does.
 
 <div class=example id=example-fade-instant>
-    Appear at once, fading in over 300 milliseconds. Setting ''transition'' replaces the user agent's, and with it the
-    delay, so there is none:
+    Fade in over 300 milliseconds. The delay isn't mentioned, so it stays the platform's:
 
     <pre highlight=css>
     ::tooltip {
-      transition: 300ms;
+      transition: opacity 300ms;
       @starting-style { opacity: 0; }
     }
     </pre>
 </div>
 
 <div class=example id=example-fade-delay>
-    Keep a delay, and fade in after it. Each property that has a transition needs the delay, or it runs, unseen,
-    while the box is still hidden:
+    A shorter delay and a fade. The delay is on the element and the fade is on its tooltip, and neither
+    declaration can undo the other:
 
     <pre highlight=css>
+    [title] { interest-delay-start: .8s; }
     ::tooltip {
-      transition: opacity .3s .8s, visibility 0s .8s;
+      transition: opacity .3s;
       @starting-style { opacity: 0; }
     }
     </pre>
@@ -546,9 +625,8 @@ An author changes the delay with ''transition-delay'', or removes it with a dela
     </pre>
 </div>
 
-The pointer is over a tooltip only if the box is visible and its used ''opacity'' isn't zero. A box that is still
-in its delay, or fully faded out, doesn't count as under the pointer and doesn't stop the user from reaching content
-under it.
+The pointer is over a tooltip only if its used ''opacity'' isn't zero. A box that is fully transparent doesn't count
+as under the pointer and doesn't stop the user from reaching content under it.
 
 Transition and animation events aren't dispatched for ''::tooltip''. See [[#privacy]].
 
@@ -569,30 +647,20 @@ doesn't look cramped. A user agent can use different values to match its platfor
   text-align: start;
   text-indent: 0;
   visibility: visible;
-  /* max-inline-size, max-block-size: user-agent defined. See [[#bounds]]. */
+  /* max-block-size: user-agent defined. See [[#bounds]]. */
 
   /* Settable by an author. */
+  /* max-inline-size: none, which is the user agent's maximum. See [[#bounds]]. */
   color: TooltipText;
   background: TooltipBackground;
   font-size: .8rem;
   padding: .25em .5em;
   box-shadow: .1rem .1rem .2rem rgb(0 0 0 / .2);
-
-  /* The delay. Matches the platform's native delay. */
-  transition: visibility 0s 2s;
-
-  @starting-style {
-    visibility: hidden;
-  }
 }
 </pre>
 
-<div class=note>
-    [[CSSWG-8930]] used a delay of three seconds and [[CSSWG-9447]] used two. Neither is a native tooltip's actual
-    delay, which differs between platforms and is often shorter. The number here is a placeholder. A user agent
-    should use the delay that its own native tooltips use, so turning on ''::tooltip'' for a page doesn't make
-    the tooltip slower. See <a href="#issue-delay">the open issue</a>.
-</div>
+The style sheet has no delay in it. The delay is ''interest-delay-start'' on the [=originating element=], whose
+initial value means the platform's native delay. See [[#delay]].
 
 <h3 id=system-colors>Tooltip system colors</h3>
 
@@ -682,6 +750,36 @@ specify it, and this specification asks for the behavior without requiring it. S
 </div>
 
 
+<h3 id=touch>Devices without hover</h3>
+
+A `title` tooltip is mostly a hover feature. On a device whose primary pointer can't hover, most user agents never
+show one, and this specification doesn't ask them to. An author can't rely on a styled tooltip reaching a touch
+user, just as they can't rely on the native one.
+
+Some user agents do show the [=tooltip text=] without hover, for example after a long press. When a user agent shows
+that text in a box of its own near the element, the box is a [=tooltip=], ''::tooltip'' styles it, and the rules of
+this section apply with these differences:
+
+* *Hoverable* has no meaning without hover and isn't required.
+* The tooltip is *dismissible* by a tap anywhere outside the box, as well as by the means in [[#wcag]]. The tap
+    that dismisses it isn't delivered to the page.
+* It is *persistent* until it is dismissed, the page scrolls, or focus moves.
+
+When the user agent shows the text inside interface of its own, such as a context menu or a sheet, that interface
+isn't a tooltip and ''::tooltip'' doesn't style it.
+
+<div class=example id=example-touch>
+    A page that wants its styled hint to reach touch users needs content that is in the page, and can keep the
+    tooltip for pointers that hover:
+
+    <pre highlight=css>
+    @media (hover: none) {
+      abbr[title]::after { content: " (" attr(title) ")"; }
+    }
+    </pre>
+</div>
+
+
 <h2 id=interactions>Interactions with other features</h2>
 
 *This section is non-normative.*
@@ -728,10 +826,11 @@ The pseudo-element adds no new information about the user and no new way to read
     tooltip was displayed, including when it was shown for keyboard focus. The user agent must not dispatch
     transition or animation events for it. A page that wants to know a user rested on an element can already use
     pointer and focus events; this does not add to that.
-* **Images.** ''background'', ''border-image'', and the other properties that accept a URL cause a request when the
-    tooltip is first displayed. This is the same as an image on a `:hover` rule: the page learns that the user rested
-    on an element for about as long as the delay. A user agent should treat these requests as it treats those, and
-    shouldn't preload them.
+* **Images.** ''background'', ''border-image'', and the other properties that accept a URL would cause a request
+    when the tooltip is first displayed, and the request would tell a server what a transition event would have told
+    script: that the user rested on an element, or focused it with the keyboard. [[#images]] removes the signal.
+    The request is made when the originating element is rendered, whether or not its tooltip is ever displayed, so
+    its timing says nothing about what the user did.
 * **Computed style.** The computed values of ''::tooltip'' are the ones an author set, and the defaults of the user agent
     style sheet. The system colors are covered by the same protections as other system colors.
 
@@ -788,6 +887,24 @@ keyboard shortcut to the text. It also lets a page show something other than the
 technology reads. The Working Group left it for later. [[CSS-TOOLTIP-TEMPLATE]] adds a way to put extra
 presentation around the text without changing the text.
 
+<h3 id=alt-visibility>The delay as a transition on visibility</h3>
+
+[[CSSWG-8930]] and [[CSSWG-9447]] made the delay part of the user agent style sheet: `transition: visibility 0s 2s`,
+with `visibility: hidden` in ''@starting-style''. An author changed the delay with ''transition-delay''. Earlier
+drafts of this specification did the same. It has three problems:
+
+* Any ''transition'' shorthand on ''::tooltip'' replaces the user agent's, so `transition: opacity .3s` removes the
+    delay without saying so, and each property with a transition needs the delay repeated or its effect runs
+    unseen while the box is hidden.
+* The style sheet needs a number. [[CSSWG-8930]] used three seconds and [[CSSWG-9447]] two, neither is any
+    platform's delay, and a number in a style sheet can't follow a delay the user set in the operating system.
+* The box exists, hidden, for the whole delay, which is what makes [[#images]] and the pointer rules harder.
+
+''interest-delay-start'' didn't exist when the Working Group resolved. It is inherited from the element, has an
+initial value that can mean "the platform's delay", and leaves ''transition'' for the effect alone. The cost is
+that the delay is set on the element and not on ''::tooltip'', so a rule can't give two tooltips of the same
+element different delays, which nothing needs.
+
 <h3 id=alt-title>A pseudo-element called ::title</h3>
 
 Mason Freed suggested a simple ''::title'' pseudo-element for the `title` attribute, and `popover=hint` for everything
@@ -823,6 +940,8 @@ guarantee. The list is a short one for that reason.
     default style of [[#ua-style]].
 * **HTML** would say when a tooltip for `title` is displayed, say that the user agent generates a ''::tooltip'' for it,
     and say that a tooltip is shown on keyboard focus.
+* **CSS Basic User Interface 4** would say that ''interest-delay-start'' and ''interest-delay-end'' also set the
+    delays of an element's `title` tooltip.
 * **CSS Transitions 2** would note that ''@starting-style'' applies to a pseudo-element generated this way.
 
 
@@ -855,18 +974,6 @@ guarantee. The list is a short one for that reason.
     The *should* for keyboard focus changes behavior that HTML doesn't specify. Who does that: HTML, this
     specification, or a separate HTML change this one refers to? The Edge explainer also discusses forcing focusability
     on elements that have a `title`, and a user setting, and this specification doesn't.
-</div>
-
-<div class=issue id=issue-delay>
-    What should the delay be? [[CSSWG-8930]] used three seconds, [[CSSWG-9447]] two, and the platforms' native delays are
-    different. A user agent style sheet that sets a number will be a slower tooltip for some users than the one they
-    have. Should the specification say "the platform's native delay" instead of a number, as the note does?
-
-    A related question: CSS Basic User Interface 4 now has ''interest-delay-start'' and ''interest-delay-end'', inherited
-    properties for how long before interest is gained or lost, which is the same idea. Should the tooltip's delay, and
-    the grace period that lets the pointer cross from the element to the tooltip, be those properties and not a
-    transition on ''visibility''? The Working Group chose the transition in [[CSSWG-9447]], before those properties
-    existed.
 </div>
 
 <div class=issue id=issue-i18n>
@@ -902,12 +1009,6 @@ guarantee. The list is a short one for that reason.
     The rule that a styled tooltip in an iframe stays in the iframe's viewport means a tooltip in a small
     embedded widget is clipped much closer than a native one. Is this acceptable, or should a user agent
     allow the larger area for a same-origin frame?
-</div>
-
-<div class=issue id=issue-width>
-    An author can't limit the width of a tooltip, and a long `title` makes a wide one. A user agent has a maximum,
-    but it isn't the same in each browser. Should ''max-inline-size'' be a tooltip property, bounded by the user
-    agent's maximum?
 </div>
 
 <div class=issue id=issue-suppress>

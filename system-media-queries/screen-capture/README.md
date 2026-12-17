@@ -21,7 +21,8 @@ ever finding out that a capture is happening.
 ## Privacy and security
 
 The feature is always a **protected media feature**. Rules under it can change only paint-only properties, like
-`color`, `background-color`, `box-shadow`, and `outline`. `display: none` is ignored, and `matchMedia()` always reports
+`color`, `background-color`, `box-shadow`, and `outline`, and `filter: blur()` on an element with
+`will-change: filter`. `display: none` is ignored, and `matchMedia()` always reports
 `none`. So:
 
 | Risk | Protection |

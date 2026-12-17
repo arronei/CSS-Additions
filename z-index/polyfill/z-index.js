@@ -99,6 +99,30 @@
       return hasLevel(el, s) ? parseInt(s.zIndex, 10) : null;
     }
 
+    // The peer of a stack() box: the reference, or its nearest ancestor, that is a child of the box's stacking
+    // context. Null if there is none.
+    function peerOf(el, spec) {
+      const ctx = contextOf(el);
+      let peer = referenced(el, spec.name);
+      while (peer && peer !== root && contextOf(peer) !== ctx) peer = peer.parentElement;
+      return peer && peer !== root && peer !== el && !el.contains(peer) && contextOf(peer) === ctx ? peer : null;
+    }
+
+    // Whether a box is top-most or bottom-most, or is stack() on a peer that is, through any number of references.
+    function dependsOnExtreme(el, seen = new Set()) {
+      const spec = specs.get(el);
+      if (!spec || seen.has(el)) return false;
+      if (spec.kind === 'top-most' || spec.kind === 'bottom-most') return true;
+      seen.add(el);
+      const peer = peerOf(el, spec);
+      return !!peer && dependsOnExtreme(peer, seen);
+    }
+
+    // Levels past the largest integer are clamped. (The spec also keeps top-most on top of a box that shares the
+    // clamped level; this script can't change painting order within a level.)
+    const MAX_LEVEL = 2147483647;
+    const clamp = (n) => Math.max(-MAX_LEVEL, Math.min(MAX_LEVEL, n));
+
     function find(el) {
       if (levels.has(el)) return levels.get(el);
       if (working.has(el)) return null; // A cycle.
@@ -111,19 +135,16 @@
         let best = null;
         for (const other of ctx.querySelectorAll('*')) {
           if (other === el || contextOf(other) !== ctx) continue;
-          if (specs.has(other) && ['top-most', 'bottom-most'].includes(specs.get(other).kind)) continue;
+          if (dependsOnExtreme(other)) continue; // Only ordinary boxes count, so an extreme can't be in a cycle.
           const l = levelOf(other);
           if (l !== null) best = best === null ? l : top ? Math.max(best, l) : Math.min(best, l);
         }
-        level = best === null ? 0 : top ? best + 1 : best - 1;
+        level = clamp(best === null ? 0 : top ? best + 1 : best - 1);
       } else {
-        const ref = referenced(el, spec.name);
-        // The peer: the reference, or its nearest ancestor, that is a child of this box's stacking context.
-        let peer = ref;
-        while (peer && peer !== root && contextOf(peer) !== ctx) peer = peer.parentElement;
-        if (peer && peer !== root && peer !== el && !el.contains(peer) && contextOf(peer) === ctx) {
+        const peer = peerOf(el, spec);
+        if (peer) {
           const base = levelOf(peer) ?? 0; // auto counts as 0
-          level = base + spec.n; // A negative n is below.
+          level = clamp(base + spec.n); // A negative n is below.
         }
       }
       working.delete(el);

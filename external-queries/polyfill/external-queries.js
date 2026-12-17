@@ -1,9 +1,9 @@
 // Polyfill for External Queries: https://arronei.github.io/CSS-Additions/external-queries/spec/
 //
-// Browsers drop @api, @script, @param, and @error, so this script reads the text of the page's <style> elements and
+// Browsers drop @api, @script, @param, and @param-error, so this script reads the text of the page's <style> elements and
 // same-origin or CORS <link> style sheets, and rewrites it:
 //   @api and @script rules     -> removed; their names, URLs, and modifiers are kept here.
-//   @param and @error preludes -> @media rules this script turns on ('all') and off ('not all') as answers arrive.
+//   @param and @param-error preludes -> @media rules this script turns on ('all') and off ('not all') as answers arrive.
 //   param(--name, …) in if()   -> style(--xq-N: true), with --xq-N set on :root while the answer is true.
 // Load it in <head>, before the style sheets, so it can hold the first paint for `block` sources.
 (() => {
@@ -111,9 +111,10 @@
           }
           out.push(text.slice(copied, i));
           copied = i = end + 1;
-        } else if ((name === 'param' || name === 'error') && text[end] === '{') {
+        } else if ((name === 'param' || name === 'param-error') && text[end] === '{') {
           const id = nextId++;
-          blocks.push({ id, kind: name, condition: parseCondition(prelude, name) });
+          const kind = name === 'param' ? 'param' : 'error';
+          blocks.push({ id, kind, condition: parseCondition(prelude, kind) });
           out.push(text.slice(copied, i), `@media (max-width: -${id}px) `);
           copied = i = end;
           opener = { at: name };
@@ -141,7 +142,7 @@
     const m = /^\s*(--[\w-]+)\s+(?:url\(\s*(?:"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'|([^\s"')]+))(.*?)\)|"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)')\s*(block|swap|fallback|optional)?\s*$/is
       .exec(prelude);
     if (!m) return { invalid: true };
-    const [, name, d, s, bare, modifiers = '', d2, s2, display = 'block'] = m;
+    const [, name, d, s, bare, modifiers = '', d2, s2, display = 'swap'] = m;
     if (bare !== undefined && modifiers.trim()) return { invalid: true }; // Modifiers need url("…").
     const source = { name, url: new URL(decodeEscapes(d ?? s ?? bare ?? d2 ?? s2), base).href,
       display: display.toLowerCase(), timeout: 0, credentials: 'same-origin', referrerPolicy: '', integrity: '' };
@@ -275,7 +276,7 @@
       this.state = 'pending';
       this.error = null;
       this.abandoned = false;
-      this.asked = false; // Ever asked: asked once per document, and what @error looks at.
+      this.asked = false; // Ever asked: asked once per document, and what @param-error looks at.
       this.needed = false; // A rule in a connected style sheet asks it now. Recomputed by apply().
       this.reported = 'unasked';
       this.views = new Map(); // name -> the ExternalQuery that get() returns for that name
@@ -456,14 +457,32 @@
     settle(test, String(body.result));
   }
 
+  // A structured field item (RFC 9651) that is the boolean true, with any parameters well-formed. Anything else,
+  // such as a list, another type, or text that doesn't parse, isn't an opt-in.
+  const SF_KEY = '[a-z*][a-z0-9_.*-]*';
+  const SF_VALUE = '(?:"(?:[\\x20-\\x21\\x23-\\x5b\\x5d-\\x7e]|\\\\["\\\\])*"|\\?[01]|-?\\d{1,15}(?:\\.\\d{1,3})?|[A-Za-z*][!#$%&\'*+.^_`|~0-9A-Za-z:/-]*)';
+  const OPTED_IN = new RegExp(`^ *\\?1(?:; *${SF_KEY}(?:=${SF_VALUE})?)* *$`);
+
   function loadModule(decl) {
     if (modules.has(decl.url)) return modules.get(decl.url);
     const module = { controller: new AbortController(), tests: new Set(), dirty: false };
     module.promise = (async () => {
       if (!isSecureContext || !decl.sameOrigin) throw 'unavailable';
-      if (decl.integrity) {
-        const check = await fetch(decl.url, { integrity: decl.integrity, credentials: decl.credentials });
+      // The module has to opt in with `External-Query-Module: ?1`, and match integrity() if there is one. A page on
+      // a static host that can't send headers can set window.externalQueriesSkipModuleOptIn = true, for demos only.
+      // TODO: arronei: the check is a fetch of its own, and import() fetches the module again, so a server that
+      // answers the two differently gets past it. The spec makes them one fetch; script can't read the headers or
+      // the bytes of the response that import() uses.
+      const SKIP_OPT_IN = window.externalQueriesSkipModuleOptIn === true;
+      if (decl.integrity || !SKIP_OPT_IN) {
+        let check;
+        try {
+          check = await fetch(decl.url, { integrity: decl.integrity || undefined, credentials: decl.credentials });
+        } catch {
+          throw 'unavailable';
+        }
         if (!check.ok) throw 'unavailable';
+        if (!SKIP_OPT_IN && !OPTED_IN.test(check.headers.get('External-Query-Module') ?? '')) throw 'unavailable';
       }
       let exports;
       try {

@@ -1,0 +1,67 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Copying truncated text: the Selection API and plain copy are unchanged</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#plain-copy-cmd">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#endpoint">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#script">
+<meta name="assert" content="A selection that ends where an ellipsis begins has the same range and text as before. Plain copy copies only the visible text and fires one copy event. A selection that covers the whole line still copies the hidden text.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<style>
+  #line { font: 16px/1.25 monospace; width: 25ch; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+</style>
+<div id="line">quarterly-report-final-v3-reviewed-by-legal.pdf</div>
+<script>
+  const text = document.getElementById('line').firstChild;
+  const selection = getSelection();
+
+  // The first character that isn't painted in full: the truncation point.
+  function truncation_point() {
+    const edge = document.getElementById('line').getBoundingClientRect().right;
+    const range = document.createRange();
+    for (let i = 0; i < text.length; i++) {
+      range.setStart(text, i);
+      range.setEnd(text, i + 1);
+      if (range.getBoundingClientRect().right > edge) return i - 1; // The ellipsis takes the last cell that fits.
+    }
+    return text.length;
+  }
+
+  async function copied() {
+    await test_driver.set_permission({ name: 'clipboard-read' }, 'granted');
+    await test_driver.set_permission({ name: 'clipboard-write' }, 'granted');
+    let events = 0;
+    const count = () => events++;
+    document.addEventListener('copy', count);
+    await test_driver.bless('copy');
+    document.execCommand('copy');
+    document.removeEventListener('copy', count);
+    return { events, text: await navigator.clipboard.readText() };
+  }
+
+  test(() => {
+    const point = truncation_point();
+    assert_between_exclusive(point, 10, text.length, 'the line is truncated');
+    selection.setBaseAndExtent(text, 10, text, point);
+    assert_equals(selection.toString(), text.data.slice(10, point), 'toString()');
+    assert_equals(selection.rangeCount, 1, 'rangeCount');
+    assert_equals(selection.focusNode, text, 'focusNode');
+    assert_equals(selection.focusOffset, point, 'focusOffset');
+  }, 'a selection that ends where the ellipsis begins reports the same range and text');
+
+  promise_test(async () => {
+    const point = truncation_point();
+    selection.setBaseAndExtent(text, 10, text, point);
+    const result = await copied();
+    assert_equals(result.events, 1, 'copy events');
+    assert_equals(result.text, text.data.slice(10, point));
+  }, 'plain copy of a selection that ends at the ellipsis copies the visible text, with one copy event');
+
+  promise_test(async () => {
+    selection.selectAllChildren(document.getElementById('line'));
+    const result = await copied();
+    assert_equals(result.text.trim(), text.data);
+  }, 'plain copy of a selection that covers the whole line still copies the hidden text');
+</script>

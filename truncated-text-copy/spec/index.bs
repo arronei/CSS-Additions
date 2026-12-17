@@ -126,15 +126,19 @@ an ellipsis at the start of a line, and an ellipsis in the middle of a line, if 
     text. In this specification the marker is usually called "the ellipsis".
 
 : <dfn>hidden run</dfn>
-:: The text, in document order, that a [=truncation marker=] stands for. It is the text that was laid out but not
-    painted because it was clipped. For a marker at the end of the text, the run is limited to the end of the
-    [=truncation parent=]; for a marker at the start, to the start of the [=truncation parent=]. A hidden run is a
-    [=range=] with a start and an end [=boundary point=]. A marker has exactly one hidden run.
+:: The text, in document order, that a [=truncation marker=] stands for: the text that was laid out and then not
+    painted because this marker's truncation clipped it. Where the run starts and ends depends on the kind of
+    truncation, and [[#run-bounds]] defines it. A hidden run is a [=range=] with a start and an end
+    [=boundary point=]. A marker has exactly one hidden run.
 
-: <dfn>truncation parent</dfn>
-:: The parent node of the text node that holds the truncation point. For a marker at the end of the text, the
-    truncation point is the first hidden character; for a marker at the start, it is the last hidden character.
-    See [[#parent]].
+: <dfn>truncation point</dfn>
+:: The boundary point between the text a [=truncation marker=] leaves visible and its [=hidden run=]. For a marker
+    at the end of the text it is just before the first hidden character, and for a marker at the start it is just
+    after the last hidden character.
+
+: <dfn>truncation container</dfn>
+:: The box whose truncation drew the marker: the block container with ''text-overflow'' whose line the marker is
+    on, or the box that ''line-clamp'' applies to.
 
 : <dfn>attached word</dfn>
 :: The visible part of the word that touches a [=truncation marker=], where words are the ones the user agent
@@ -163,6 +167,28 @@ A [=truncation marker=] is selectable. It behaves as one atomic character:
     selection purposes the marker occupies one position, the position of its [=hidden run=].
 * Moving the selection with the arrow keys steps over the marker in one key press.
 
+<h3 id=endpoint>Where a selection that ends on the ellipsis ends</h3>
+
+A marker isn't a node, so a selection can't have a [=boundary point=] "on" it. A selection whose start or end the
+user put on a marker is represented in two parts:
+
+1. The endpoint's [=boundary point=] is the marker's [=truncation point=]. This is the same boundary point a
+    selection has today when the user drags to the last visible character, so the selection's range doesn't
+    change, and neither does anything that reads it.
+2. The selection has a <dfn>marker flag</dfn> for each of its two endpoints, which is internal state of the user
+    agent. The flag is set when a gesture of the user's puts that endpoint on a marker. It is cleared when the
+    endpoint moves for any reason, including a change made by script, and when the marker stops being drawn, for
+    example because the box became wide enough to show its text.
+
+A selection <dfn>includes</dfn> a marker if the marker's [=truncation point=] is strictly inside the selection's
+range, or if it is at an endpoint whose [=marker flag=] is set. The first case needs no flag: a selection that runs
+from one list item to another includes the marker of every truncated line between its ends.
+
+The [=marker flag=] isn't exposed to script. It affects three things only: whether the marker is highlighted,
+whether the user agent offers [=extended copy=], and what [=extended copy=] copies. A selection that script makes
+never has the flag set, so script can't make the user agent offer the command for a selection that only touches a
+[=truncation point=].
+
 Marker selection exists for the copy commands in this specification. It doesn't make the hidden text appear on
 the page, and it doesn't move or scroll anything.
 
@@ -172,7 +198,7 @@ the page, and it doesn't move or scroll anything.
     is.
 </div>
 
-A select-all, a triple click, or any other selection that already covers the whole [=truncation parent=] is
+A select-all, a triple click, or any other selection that already covers the whole [=hidden run=] is
 unchanged: its range already includes the hidden text, and a [=plain copy=] already copies it. The marker is
 highlighted in these selections.
 
@@ -213,7 +239,7 @@ the same as the current command in every case a user can already reach.
 
     1. Let |range| be the selection's range, with each endpoint on a [=truncation marker=] resolved the way
         [=plain copy=] resolves it.
-    1. Let |markers| be the [=truncation markers=] that the selection includes, in document order.
+    1. Let |markers| be the [=truncation markers=] that the selection [=includes=], in document order.
     1. If the selection includes no [=visible text=], then for each marker in |markers|, extend |range| over the
         marker's [=attached word=] on each side that has one.
     1. For each marker in |markers|, let |run| be its [=hidden run=]:
@@ -237,8 +263,8 @@ See [[#interactions]].
     extended copy:   report-final-v3-reviewed-by-legal.pdf
     </pre>
 
-    The hidden run is everything after the "v", through the end of the [=truncation parent=], so extended copy
-    runs from the start of the selection to the end of that parent.
+    The hidden run is everything after the "v", through the end of the line, so extended copy runs from the start
+    of the selection to the end of the line's text.
 </div>
 
 <div class=example id=example-start-marker>
@@ -251,7 +277,7 @@ See [[#interactions]].
     extended copy:   quarterly-report-final
     </pre>
 
-    The hidden run is before the visible text, so extended copy runs from the start of the [=truncation parent=] to
+    The hidden run is before the visible text, so extended copy runs from the start of the line's text to
     the end of the selection.
 </div>
 
@@ -266,7 +292,7 @@ See [[#interactions]].
     </pre>
 
     The hidden run is between the two visible parts, so extended copy adds exactly that run and no more. It
-    doesn't reach to the end of the [=truncation parent=].
+    doesn't reach to the end of the line.
 </div>
 
 <h3 id=multiple>More than one marker</h3>
@@ -317,34 +343,76 @@ If the character next to the marker is whitespace or the edge of the line, there
 and extended copy adds only the hidden run. A middle marker can have an attached word on both sides, and extended
 copy takes both.
 
-<h3 id=parent>The end of the parent node</h3>
+<h3 id=run-bounds>Where the hidden run starts and ends</h3>
 
-The end of a hidden run that reaches the end of the text is the end of the [=truncation parent=], the parent node of
-the text node holding the first hidden character. For a marker at the start of the text, the run starts at the
-start of the parent node of the text node holding the last hidden character.
+A [=hidden run=] is exactly the text its marker hides. It never includes text that is visible somewhere else in the
+[=truncation container=], and it doesn't stop short of text the same marker hides.
+
+<h4 id=text-overflow-run>''text-overflow''</h4>
+
+''text-overflow'' truncates one line at a time, and each line that overflows draws its own marker. The hidden run
+of a marker is on that marker's line only:
+
+* For a marker at the end of a line, the run goes from the [=truncation point=] to the end of the content laid out
+    on that line: the boundary point after the line's last character, or before the forced line break that ends
+    it.
+* For a marker at the start of a line, the run goes from the start of the content laid out on that line to the
+    [=truncation point=].
+* A line with a marker at each end has two markers and two runs.
+
+Content of the line includes everything on it, whatever element it is in. An inline element that the truncation
+point is inside doesn't end the run.
+
+<div class=example id=example-lines>
+    A block with ''white-space: pre'' and ''text-overflow: ellipsis'' has three lines, and two are too long:
+
+    <pre>
+    page shows:      GET /api/v2/orders?cust…
+                     200 OK
+                     Content-Type: applicati…
+    </pre>
+
+    The first marker's hidden run is the rest of the first line. It doesn't include the second and third lines,
+    which the user can see and select for themselves. Selecting the first line through its ellipsis and choosing
+    extended copy gives the whole first line and nothing else.
+</div>
 
 <div class=example id=example-inline>
-    The truncation point is inside a link, so the parent node is the link:
+    The truncation point is inside a link, and the sentence goes on after the link:
 
     <pre highlight=html>
-    &lt;p class=clamp>
+    &lt;p class=truncate>
       See &lt;a href=/spec>the full specification for details&lt;/a> on how every browser handles it.
     &lt;/p>
     </pre>
 
-    If the marker hides everything in the link after "full", extended copy stops at the end of the link text: it
-    copies "specification for details" and not the rest of the sentence, even though that text is clipped too.
-    If the truncation point were in the text after the link, the parent would be the paragraph, and the run would
-    reach the end of the paragraph.
+    If the marker hides everything after "full", the hidden run is "specification for details on how every browser
+    handles it.": the rest of the line, across the end of the link. The user sees one ellipsis standing for one
+    piece of missing text, and gets all of it.
 </div>
 
-A user who wants the rest of the sentence in this case selects the visible text that follows, or uses select-all.
+<h4 id=line-clamp>Line clamping</h4>
 
-<h3 id=line-clamp>Line clamping</h3>
+''line-clamp'' [[CSS-OVERFLOW-4]] truncates a box once, and draws one marker at the end of the last visible line.
+Everything after that point in the box is hidden, including later lines, later paragraphs, and any other
+descendant boxes. The marker's [=hidden run=] goes from the [=truncation point=] to the end of the contents of the
+[=truncation container=], the box that ''line-clamp'' applies to.
 
-For ''line-clamp'' [[CSS-OVERFLOW-4]], the marker is at the end of the last visible line, and its hidden run is the
-rest of the [=truncation parent=]'s text. Extended copy of a selection that includes the marker adds that rest. A line that
-simply ends before the clamp has no marker and no hidden run.
+<div class=example id=example-clamp-blocks>
+    A card is clamped to three lines and contains two paragraphs. The clamp falls in the first one:
+
+    <pre highlight=html>
+    &lt;div class=card style="line-clamp: 3">
+      &lt;p>First paragraph, long enough to fill four lines …&lt;/p>
+      &lt;p>Second paragraph.&lt;/p>
+    &lt;/div>
+    </pre>
+
+    The hidden run is the rest of the first paragraph and all of the second, because the one ellipsis stands for
+    both. Extended copy of a selection that includes the marker copies to the end of the card.
+</div>
+
+A line that simply ends before the clamp has no marker and no hidden run.
 
 <h3 id=other-markers>Other truncation</h3>
 
@@ -394,7 +462,8 @@ browser commands, not page features, and how a user agent offers them is its own
 handles the event and calls <code>preventDefault()</code> sets the clipboard itself, as it can for any copy.
 
 The Selection API [[SELECTION-API]] is unchanged. <code>getSelection().toString()</code> and the selection's ranges
-describe the same selection as before, and a marker in a selection doesn't add a range. The extended range is
+describe the same selection as before, and a marker in a selection doesn't add a range. An endpoint on a marker is
+reported as the marker's [=truncation point=], and the [=marker flag=] of [[#endpoint]] isn't exposed. The extended range is
 computed when the user chooses the command, and isn't exposed to script.
 
 
@@ -503,12 +572,30 @@ pages more control than they have now, and is a larger change than this one. Thi
 marker unstyled except for ''::selection'', and a pseudo-element can be added on top of it.
 
 
+<h3 id=alt-parent>Ending the hidden run at the parent node</h3>
+
+An earlier draft ended a hidden run at the end of the parent node of the text node that holds the truncation
+point. It was simple to state, and in a list item such as a file name in a `span` followed by a size, it copied
+only the name. It was dropped for three reasons. A block with several truncated lines had its first marker's run
+reach over later lines that are visible. A clamped box that hides whole paragraphs copied only to the end of the
+first. And when the truncation point was in a link or in emphasized text, the command copied part of a sentence
+and stopped, which looks like a bug to a user who can't see where an element ends. The rule now is that a marker
+stands for all the text it hides, which a user can predict without knowing the markup.
+
+
 <h2 id=open-issues>Open issues</h2>
 
 <div class=issue id=issue-today>
     Verify how current engines treat a selection that ends on or near an ellipsis. This specification defines the
     marker as selectable and the plain copy as unchanged, so engines that already select differently need a
     migration note.
+</div>
+
+<div class=issue id=issue-run-unit>
+    A [=hidden run=] is everything the marker hides ([[#run-bounds]]). In a row such as a truncated file name
+    followed by a size and a date that are clipped too, extended copy takes the name, the size, and the date.
+    Should a hidden run stop at something smaller when the author's markup shows a unit, such as the end of the
+    nearest ancestor that is an inline-block or a table cell? See [[#alt-parent]] for the rule this replaced.
 </div>
 
 

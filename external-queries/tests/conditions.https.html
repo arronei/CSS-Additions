@@ -5,7 +5,8 @@
 <link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#evaluating-error">
 <link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#declaring">
 <link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#asking">
-<meta name="assert" content="not, and, and or combine true, false, and unknown as media queries do. Pending, errors, undeclared names, and general-enclosed are unknown. The last declaration of a name wins; declarations count only while their conditions are true, are invalid in style rules, and are tree-scoped.">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#param-literal">
+<meta name="assert" content="not, and, and or combine true, false, and unknown as media queries do. Pending, errors, undeclared names, and general-enclosed are unknown. The last declaration of a name wins; declarations count only while their conditions are true, are invalid in style rules, and are tree-scoped. param() is false when its name or values come from var() or attr().">
 <script src="/resources/testharness.js"></script>
 <script src="/resources/testharnessreport.js"></script>
 <script src="support/helpers.js"></script>
@@ -31,11 +32,11 @@
       @param (--yes) and (whatever) { #probe { --and-general: yes; } }
       @param (--yes) or (whatever) { #probe { --or-general: yes; } }
       @param (--yes, value) { #probe { --ident-value: yes; } }
-      @error (--slow) { #probe { --error-pending: yes; } }
-      @error not (--slow) { #probe { --not-error-pending: yes; } }
-      @error not (--yes) { #probe { --not-error: yes; } }
-      @error (--none) { #probe { --error-undeclared: yes; } }
-      @error not (--none) { #probe { --not-error-undeclared: yes; } }
+      @param-error (--slow) { #probe { --error-pending: yes; } }
+      @param-error not (--slow) { #probe { --not-error-pending: yes; } }
+      @param-error not (--yes) { #probe { --not-error: yes; } }
+      @param-error (--none) { #probe { --error-undeclared: yes; } }
+      @param-error not (--none) { #probe { --not-error-undeclared: yes; } }
     `);
     await Promise.all([settled('--yes'), settled('--no')]);
     assert_equals(document.externalQueries.get('--slow').status, 'pending', 'the slow question is pending');
@@ -54,15 +55,15 @@
     add_style(t, `
       @api --broken url("${answer_url({ status: 503 })}");
       @param(--broken, "a") {}
-      @error(--broken, 99) { #probe { --out-of-range: yes; } }
-      @error(--broken, 503) { #probe { --in-range: yes; } }
-      @error(--broken, 404) or (--broken, 503) { #probe { --or: yes; } }
+      @param-error(--broken, 99) { #probe { --out-of-range: yes; } }
+      @param-error(--broken, 503) { #probe { --in-range: yes; } }
+      @param-error(--broken, 404) or (--broken, 503) { #probe { --or: yes; } }
     `);
     await settled('--broken', 'a');
     assert_equals(probe('--in-range'), 'yes', '503');
     assert_equals(probe('--or'), 'yes', 'or');
     assert_equals(probe('--out-of-range'), '', 'a status outside 100 to 599 isn\'t an <error-test>, so it\'s unknown');
-  }, '@error with HTTP statuses');
+  }, '@param-error with HTTP statuses');
 
   promise_test(async (t) => {
     const first = answer_url({ yes: 'never' });
@@ -93,6 +94,32 @@
     assert_equals(probe('--hidden'), '');
     assert_equals(probe('--in-rule'), '');
   }, 'declarations count only at the top level and in true conditional group rules');
+
+  promise_test(async (t) => {
+    const url = answer_url();
+    add_style(t, `
+      @api --literal url("${url}");
+      #probe {
+        --which: "from-var";
+        --literal: if(param(--literal, "written"): yes; else: no);
+        --from-var: if(param(--literal, var(--which)): yes; else: no);
+        --from-attr: if(param(--literal, attr(data-which)): yes; else: no);
+        --name-from-var: if(param(var(--name)): yes; else: no);
+        --name: --literal;
+      }
+    `);
+    document.getElementById('probe').dataset.which = 'from-attr';
+    t.add_cleanup(() => delete document.getElementById('probe').dataset.which);
+    await settled('--literal', 'written');
+    await wait(t, 200);
+    assert_equals(probe('--literal'), 'yes', 'literal values ask');
+    assert_equals(probe('--from-var'), 'no', 'a value from var() is false');
+    assert_equals(probe('--from-attr'), 'no', 'a value from attr() is false');
+    assert_equals(probe('--name-from-var'), 'no', 'a name from var() is false');
+    const asked = (await requests_for(url)).map((r) => JSON.stringify(r)).join(' ');
+    assert_false(asked.includes('from-var'), 'no request carries the var() value');
+    assert_false(asked.includes('from-attr'), 'no request carries the attr() value');
+  }, 'param() asks only with values written literally in the style sheet');
 
   promise_test(async (t) => {
     add_style(t, `

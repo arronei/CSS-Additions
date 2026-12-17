@@ -1,0 +1,84 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>CSS Scroll Synchronization: the group position, joining, and layout changes</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/scroll-sync/spec/#held">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/scroll-sync/spec/#joining">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/scroll-sync/spec/#snap-and-anchor">
+<meta name="assert" content="A member stopped at its end moves the group by the distance the user scrolls it, and a scroll to a position on it puts the group there. An element that joins a group is moved to the group's position at the next frame. When a member's content changes size, the group lines up again with the member that was scrolled last. Scroll anchoring doesn't run in synced panes.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="support/fixture.js"></script>
+<body>
+<script>
+  'use strict';
+  const LONG = 'width: 50px; height: 1100px';
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, pane('short', 'scroll-sync: --g block; overflow: auto') + pane('long', 'scroll-sync: --g block', LONG));
+    $('long').scrollTop = 800;
+    await frame();
+    assert_array_equals([$('short').scrollTop, $('long').scrollTop], [400, 800], 'the short pane stops at its end');
+
+    const scrolled = new Promise((resolve) => $('long').addEventListener('scroll', resolve, { once: true }));
+    const rect = $('short').getBoundingClientRect();
+    await new test_driver.Actions().scroll(Math.round(rect.left + 20), Math.round(rect.top + 20), 0, -40).send();
+    await scrolled;
+    await frame();
+    assert_equals($('short').scrollTop, 400, 'the short pane is still at its end');
+    assert_less_than($('long').scrollTop, 800, 'the long pane moved back');
+    assert_greater_than($('long').scrollTop, 700, 'by the distance scrolled, not to the short pane\'s offset');
+  }, 'a wheel scroll on a member stopped at its end moves the group by that distance');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, pane('short', 'scroll-sync: --g block') + pane('long', 'scroll-sync: --g block', LONG));
+    $('long').scrollTop = 800;
+    await frame();
+    $('short').scrollTop = 100;
+    await frame();
+    assert_array_equals([$('short').scrollTop, $('long').scrollTop], [100, 100]);
+  }, 'a scroll to a position on a member stopped at its end puts the group there');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, pane('a', 'scroll-sync: --g block') + pane('b') + pane('c', 'scroll-sync: --g block'));
+    $('a').scrollTop = 90;
+    await frame();
+    $('b').scrollTop = 20;
+    $('b').style.setProperty('scroll-sync', '--g block');
+    await frame();
+    assert_array_equals([$('a').scrollTop, $('b').scrollTop, $('c').scrollTop], [90, 90, 90]);
+  }, 'an element that joins a group is moved to the group\'s position');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, pane('a') + pane('b'));
+    $('a').scrollTop = 30;
+    $('b').scrollTop = 70;
+    for (const id of ['a', 'b']) $(id).style.setProperty('scroll-sync', '--g block');
+    await frame();
+    assert_array_equals([$('a').scrollTop, $('b').scrollTop], [30, 30]);
+  }, 'when a whole group forms at once, the others move to its first member in tree order');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, pane('a', 'scroll-sync: --g block proportional') +
+      pane('b', 'scroll-sync: --g block proportional', LONG));
+    $('a').scrollTop = 200;
+    await frame();
+    assert_equals($('b').scrollTop, 500, 'before');
+    $('b').firstElementChild.style.height = '2100px';
+    await frame();
+    assert_array_equals([$('a').scrollTop, $('b').scrollTop], [200, 1000], 'after');
+  }, 'when a member\'s content grows, the group lines up again with the member that was scrolled last');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, pane('a', 'scroll-sync: --g block', LONG) + pane('b', 'scroll-sync: --g block', LONG));
+    $('a').scrollTop = 300;
+    await frame();
+    const above = document.createElement('div');
+    above.style.height = '50px';
+    $('a').prepend(above);
+    await frame();
+    assert_array_equals([$('a').scrollTop, $('b').scrollTop], [300, 300]);
+  }, 'scroll anchoring doesn\'t move a synced pane');
+</script>

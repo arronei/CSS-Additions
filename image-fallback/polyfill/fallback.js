@@ -9,6 +9,8 @@
  *
  * TODO: arronei: only <style> elements and same-origin <link rel=stylesheet> are rewritten, not
  * constructed style sheets or @import. Add them if a page needs it.
+ * The spec keeps ::before and ::after on a failed image and puts ::fallback between them. This polyfill uses up
+ * ::before for ::fallback, so a page's own img::before rule and its ::fallback rule land on the same box.
  * TODO: arronei: the browser's own icon and alt text still draw next to the ::before content. Hiding
  * them without a spec'd hook isn't possible, so `content: normal` and the author's content show together.
  */

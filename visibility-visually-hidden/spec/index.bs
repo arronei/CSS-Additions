@@ -17,6 +17,9 @@ Assume Explicit For: yes
 </pre>
 
 <pre class=link-defaults>
+spec:css-sizing-3; type:property; text:min-inline-size
+spec:css-sizing-3; type:property; text:max-inline-size
+spec:css-display-4; type:value; for:display; text:ruby-text
 spec:css-display-4; type:property; text:visibility
 spec:css-display-4; type:value; for:visibility; text:visible
 spec:css-display-4; type:value; for:visibility; text:hidden
@@ -170,22 +173,67 @@ A [=visually hidden box=]:
     to the accessible name and description of its ancestors, and can be the target of <code>aria-labelledby</code>
     and <code>aria-describedby</code>. Accessible name computation doesn't treat it as hidden [[ACCNAME-1.2]].
 
-Note: Painting nothing includes the focus ring. An author who visually hides focusable content needs to show focus
-somewhere else, or reveal the content while it has focus, as in <a href="#example-focus">the skip link example</a>.
+<h4 id=focus-indicator>Focus</h4>
+
+Painting nothing includes the element's own outline and focus ring. So that keyboard focus never disappears, when the
+focused element generates a [=visually hidden box=] and matches '':focus-visible'', the user agent should draw a
+focus indicator of its own at that box's position and size, above the page's content. The indicator isn't the
+element's 'outline', the page can't style it, and it shows nothing of the element's content.
+
+Note: The box keeps its natural size (see [[#layout]]), so the indicator is the size the content would be. Authors
+do better to reveal the content while it has focus, as in <a href="#example-focus">the skip link example</a>, and
+then no indicator is needed, because the box isn't visually hidden any more.
 
 <h3 id=layout>Layout</h3>
 
-A [=visually hidden root=] takes up no space:
+A [=visually hidden root=] takes up no space. Unless it is a [=structural root=], defined below:
 
 * If its specified 'position' is ''position/static'', ''position/relative'', or ''position/sticky'', its 'position'
     computes to ''position/absolute''. Its 'display' is then blockified, as for any absolutely positioned box. A root
     that is already ''position/absolute'' or ''position/fixed'' is unchanged.
 * Its insets are used as specified, so with the usual ''top/left: auto'' the box sits at its static position: where it
     would have been in the flow.
+* If its inline size computes to ''width/auto'' and its inline insets are both ''top/auto'', its used inline size is
+    its [=max-content size=], within its 'min-inline-size' and 'max-inline-size'. The space that happens to be left
+    at its static position doesn't make it narrower.
 * [=Visually hidden boxes=] don't contribute to the [=scrollable overflow=] of any box, so they can't cause
     scrollbars.
 
 Descendants of the root are laid out as usual inside it. Only the root is taken out of the flow.
+
+Note: Without the rule for the inline size, a root whose static position is near the end of a line would be shrunk
+to fit the little space left there, with one word on each line. Some assistive technologies read each line of a box
+as a separate item, which is why the class this value replaces sets <code>white-space: nowrap</code>.
+
+A [=visually hidden root=] is a <dfn>structural root</dfn> if its computed 'display' is ''display/table-caption'',
+one of the <a spec=css-display-3 lt="layout-internal">layout-internal</a> table or ruby values (such as
+''display/table-row'', ''display/table-cell'', or ''display/ruby-text''), or ''display/contents''. Taking such a box
+out of the flow would change the structure it is part of: a header cell that became a block would no longer be a
+cell of its table, for layout or for assistive technology. For a structural root:
+
+* Its 'position' and 'display' are not changed, and it keeps its place in the table or ruby structure.
+* Its contents are laid out in an anonymous block box that is absolutely positioned at its static position, as a
+    root's own box would be, so they take up no space in it.
+* Its used padding and border are 0, and it is treated as having no minimum size, so it adds nothing to the size of
+    its row, its column, or its table beyond what the other boxes there need.
+* With ''display/contents'' it generates no box, and each box that its children generate is treated as a visually
+    hidden root of its own for layout.
+
+<div class=example id=example-table>
+    A column of buttons needs a header for screen reader users, and looks better without one:
+
+    <pre highlight=html>
+    &lt;th style="visibility: visually-hidden">Actions&lt;/th>
+    </pre>
+
+    The cell stays a column header in the table's structure, and assistive technology announces "Actions" for each
+    button under it. The column is as wide as its buttons need, and the header row as tall as its other cells need.
+</div>
+
+A [=visually hidden root=] that is a child of a flex or grid container is absolutely positioned, so it isn't a flex
+or grid item [[CSS-FLEXBOX-1]] [[CSS-GRID-1]]: it takes no track, adds no gap, and 'order' doesn't move it. Its
+static position is the one those specifications give an absolutely positioned child. Its role and its place in the
+accessibility tree come from the document, and don't change.
 
 The box keeps its natural size, rather than the 1px of the class it replaces. Nothing of it is painted, so its size
 can't show, and assistive technologies that outline the current item, such as screen magnifiers and screen readers
@@ -228,7 +276,16 @@ An author can still show visually hidden content on purpose:
 
 : Text and selection
 :: Visually hidden text is part of the page's text. Selecting across it includes it, and copying the selection copies
-    it, so the copied text matches what assistive technology read.
+    it, so the copied text matches what assistive technology read. The class this value replaces behaves the same
+    way. Nothing of the selection is painted in a visually hidden box. See <a href="#issue-selection">the open
+    issue</a>.
+: Spacing between words
+:: A [=visually hidden root=] is blockified, so text inside it is separate from the text around it:
+    {{HTMLElement/innerText}} puts line breaks around it, and accessible name computation puts spaces around the text
+    of a block [[ACCNAME-1.2]]. So <code>Read more&lt;span class="visually-hidden">about pricing&lt;/span></code> is
+    exposed as "Read more about pricing", not "Read moreabout pricing". User agents must expose the text to
+    assistive technology this way wherever they join the text of adjacent boxes. Authors should still write the
+    space, for user agents that don't support the value.
 : {{HTMLElement/innerText}}
 :: The [=rendered text collection steps=] of {{HTMLElement/innerText}} leave out text whose 'visibility' is not
     ''visibility/visible''. They must treat ''visibility/visually-hidden'' as ''visibility/visible'', and treat a
@@ -240,11 +297,24 @@ An author can still show visually hidden content on purpose:
 : Scrolling into view
 :: Scrolling a visually hidden element into view, for example by fragment navigation or by focusing it, scrolls to
     where its box is, and doesn't reveal it.
+: {{Element/checkVisibility()}}
+:: Returns true for an element whose boxes are visually hidden, since it is rendered, unless the
+    <code>visibilityProperty</code> or <code>checkVisibilityCSS</code> option is true. Those options ask whether
+    'visibility' hides the element from sight, and it does, so the method then returns false.
+: Intersection Observer
+:: A visually hidden box has a position and a size, so it intersects like any other box, as an [=invisible=] box
+    does. Where visibility is tracked [[INTERSECTION-OBSERVER-2]], it is never visible.
+: Replaced elements, frames, and media
+:: A visually hidden `img`, `canvas`, or `video` paints nothing, and keeps its text alternative. Audio keeps playing.
+    A visually hidden `iframe` paints nothing and can't be hit, but its document still runs, can still take focus,
+    and is still exposed to assistive technology, with all of its content treated as visually hidden. The user agent
+    may throttle its rendering as it does for a frame that is scrolled out of view.
 : ''display: none''
 :: An element with ''display: none'' generates no boxes, so it is hidden from everyone, whatever its 'visibility'.
 : 'content-visibility'
 :: Content skipped by 'content-visibility' is skipped for assistive technology too, so a visually hidden element inside
-    it isn't exposed.
+    it isn't exposed. For ''content-visibility: auto'', a visually hidden box counts like any other: an element is
+    relevant to the user while its box is near the viewport, or while focus or the selection is inside it.
 : Animations and transitions
 :: 'visibility' animates as specified in [[CSS-VALUES-4]]: between ''visibility/visible'' and
     ''visibility/visually-hidden'', the value is ''visibility/visible'' for the whole of the animation except its end
@@ -313,8 +383,12 @@ This value exists for accessibility, and it can be misused like the class it rep
     that the class is often used to make up for a design that leaves things out [[CSSWG-560]].
 * Speech recognition users speak what they see. If a control's accessible name comes mostly from visually hidden text,
     its visible label should still be at the start of the name.
-* Focusable content must be visible while it has focus, or something visible must show where the focus is. Authors
-    should reveal it with '':focus-within'', as in <a href="#example-focus">the skip link example</a>.
+* Focusable content must be visible while it has focus, or something visible must show where the focus is
+    [[WCAG22]]. Authors should reveal it with '':focus-within'', as in
+    <a href="#example-focus">the skip link example</a>. Where they don't, the user agent's own indicator
+    ([[#focus-indicator]]) shows where the focus is, but not what has it.
+* A visually hidden table cell, row, or caption keeps its place in the table ([[#layout]]), so a hidden header or
+    caption still names its column or its table.
 * Visually hidden live regions are a common way to announce changes, but live regions are unreliable across screen
     readers. For a message that doesn't need to stay on the page, <code>ariaNotify()</code> [[ARIA-NOTIFY]] is the
     better tool: it needs no element. A visually hidden live region remains the fallback where <code>ariaNotify()</code>
@@ -371,8 +445,22 @@ hidden content. ''visibility/force-hidden'' doesn't let them either.
 <div class=issue id=issue-size>
     **The size of the box.** This specification keeps the box's natural size, so assistive technology can outline it.
     The class uses 1px because some assistive technologies skipped content with no size, and
-    <code>white-space: nowrap</code> because some read each wrapped line separately. A user agent that implements this
-    value can expose the text whole, whatever its layout, but that is worth checking with assistive technology vendors.
+    <code>white-space: nowrap</code> because some read each wrapped line separately. This specification gives the box
+    its max-content inline size, so it wraps only where the author forces a break, but whether assistive technology
+    handles a box that is hidden and full-size is worth checking with its vendors.
+</div>
+
+<div class=issue id=issue-selection>
+    **Selection and find-in-page.** Find-in-page skips visually hidden text, because there would be nothing to show
+    the match, but a selection across it includes it, so a sighted user can copy text they never saw. The class
+    behaves this way today, and leaving the text out would give screen reader users a copy that is missing what they
+    heard. Should the text be left out of a selection made with the pointer?
+</div>
+
+<div class=issue id=issue-focus-indicator>
+    **The focus indicator.** [[#focus-indicator]] has the user agent draw an indicator at the hidden box. Is an empty
+    outline useful enough, and should it be a requirement? It can cover visible content, since the box takes up no
+    space in the layout.
 </div>
 
 <div class=issue id=issue-exist>

@@ -343,6 +343,37 @@ use the selected content instead of the range:
 A selection that holds an [=atomic unit=] only because script put its ends inside the unit holds the whole unit, but
 its range still ends where script put it.
 
+<h3 id=holds-compat>Compatibility of `toString()`</h3>
+
+Today `getSelection().toString()` and `getSelection().getRangeAt(0).toString()` return nearly the same text, and
+some pages treat them as the same. With this specification they differ whenever the range holds a skipped element
+or part of an atomic unit: the first is the [=selected content=], and the second is everything in the range.
+
+This only happens in a document that uses 'selection', so no existing page changes. A page that adopts the
+property, or a library that runs in such a page, has to know which one it wants:
+
+* For what the user copied or sees highlighted, use the `Selection` stringifier.
+* For the range's raw text, use the `Range` stringifier, as before.
+
+Script that needs the selected content as nodes, and not only as text, has no way to get it from this
+specification alone. See <a href="#issue-api">the open issue</a>.
+
+<h3 id=holds-ua>Selections the user agent makes</h3>
+
+A user agent makes selections of its own: for a find-in-page match, a text fragment or other scroll-to-text target,
+a spelling or grammar suggestion, or a "select all". These are ranges the user didn't draw, and they can start or end
+anywhere.
+
+* **Find-in-page and text fragments** are not changed by this property: text in an atomic unit or a skipped element
+    is found and highlighted as it is today, including a match for part of an atomic unit. The highlight of a match
+    is not a selection's highlight. If the user agent then turns the match into the selection, for example when
+    find-in-page closes, that selection follows [[#holds]]: it holds a whole atomic unit that the match was part
+    of, and its [=anchor=] is where the match starts, so a match that starts in a skipped element holds that element,
+    and one that starts outside skips it.
+* **Spelling and grammar** selections in editable content can be inside an atomic unit. The user agent should
+    not offer to replace part of an atomic unit, since the unit is edited whole.
+* **Select All** is covered in [[#skip]].
+
 
 <h2 id=user-select>Interaction with 'user-select'</h2>
 
@@ -377,6 +408,12 @@ element, and neither changes the other's value.
             <td>No selection starts or ends inside, and every selection leaves it out, in every user agent: a toolbar, a
                 line number the user never needs.
         <tr>
+            <td>''user-select/none''
+            <td>''selection/atomic''
+            <td>No selection starts or ends inside. ''selection/atomic'' adds one thing: a selection across the
+                element that does hold it, in a user agent with one range per selection, holds all of it, never a
+                part.
+        <tr>
             <td>''user-select/contain''
             <td>''selection/skip''
             <td>An island: a selection started inside stays inside, and a selection from outside passes over it.
@@ -388,8 +425,13 @@ element, and neither changes the other's value.
     </tbody>
 </table>
 
-[[CSS-UI-4]] makes the used value of 'user-select' ''user-select/contain'' on editable elements. An editing host also
-ignores ''selection/skip'' and ''selection/atomic'', so its content can always be selected and edited.
+[[CSS-UI-4]] makes the used value of 'user-select' ''user-select/contain'' on editable elements. 'selection' in
+editable content works like this:
+
+* **On an [=editing host=] itself, or a form control,** neither ''selection/atomic'' nor ''selection/skip'' has an
+    effect, so the caret can always go inside and the content can always be selected and edited.
+* **Inside an editing host,** ''selection/atomic'' works, as [[#atomic-editing]] describes: that is where mentions
+    and tags are edited. ''selection/skip'' has no effect there, as [[#skip-editing]] describes.
 
 
 <h2 id=a11y>Accessibility</h2>
@@ -485,6 +527,12 @@ it holds works in every user agent and with every page.
 <div class=issue id=issue-name>
     **The name.** `selection` on its own reads like ''::selection'' and like the Selection API. Would
     `selection-behavior` or `select-as` be clearer?
+</div>
+
+<div class=issue id=issue-api>
+    **Reading the selected content from script.** `toString()` gives its text. Should `Selection` also expose the
+    selected content as ranges, such as a `getComposedRanges()`-like method that returns the range with the skipped
+    parts cut out, so that script that builds its own clipboard data can match the user agent's?
 </div>
 
 <div class=issue id=issue-editing>

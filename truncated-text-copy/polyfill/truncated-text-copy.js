@@ -5,7 +5,7 @@
 //
 // The ellipsis is found from layout. In an element whose text overflows with text-overflow: ellipsis, or that is
 // line-clamped, the truncation point is the first character laid out where the ellipsis is, or past it.
-// The hidden run goes from there to the end of that character's parent node. The ellipsis can't be selected (the
+// The hidden run goes from there to the end of the line for text-overflow, and to the end of the box for line-clamp. The ellipsis can't be selected (the
 // browser draws it), so a selection includes it when it reaches the truncation point.
 (() => {
   'use strict';
@@ -18,6 +18,27 @@
     const r = document.createRange();
     r.setStart(n1, o1);
     return r.comparePoint(n2, o2);
+  }
+
+  // The boundary point after the last character of el that is laid out on the same line as the character at
+  // (node, offset), whose rect is given. Clipped characters still have rects, so the line is found from them.
+  function endOfLine(el, node, offset, first) {
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    const range = document.createRange();
+    walker.currentNode = node;
+    let end = [node, offset + 1];
+    for (let n = node, i = offset + 1; n; n = walker.nextNode(), i = 0) {
+      for (; i < n.length; i++) {
+        range.setStart(n, i);
+        range.setEnd(n, i + 1);
+        const rect = range.getClientRects()[0];
+        if (!rect) continue; // Not rendered, or a collapsed space or line feed.
+        if (n.data[i] === '\n') return end; // A preserved line feed ends the line, and isn't in the run.
+        if (Math.abs(rect.top - first.top) > first.height / 2) return end; // The next line.
+        end = [n, i + 1];
+      }
+    }
+    return [el, el.childNodes.length];
   }
 
   // The truncation marker an element draws: { element, node, offset, run }, or null.
@@ -50,7 +71,8 @@
         if ((clamped && rect.bottom > bottom + 1) || (lastLine && past)) {
           const run = document.createRange();
           run.setStart(node, i);
-          run.setEnd(node.parentNode, node.parentNode.childNodes.length);
+          if (clamped) run.setEnd(el, el.childNodes.length); // Everything after the clamp is hidden.
+          else run.setEnd(...endOfLine(el, node, i, rect)); // text-overflow hides the rest of this line only.
           return { element: el, node, offset: i, run };
         }
       }

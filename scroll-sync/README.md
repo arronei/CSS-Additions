@@ -61,9 +61,16 @@ in the same frame.
 - **Same frame.** The browser moves the group while the source is scrolled, so no frame shows them out of step, and
   script never sees them out of step.
 - **Only the axes that moved** are copied. A pane that follows stops at its own end.
+- **One position for the group.** A pane that is stopped at its end remembers how far the group has gone. Turning the
+  wheel over it moves the group by that distance, so the longer pane doesn't jump back to meet it.
 - **Targets** fire `scroll` events, ignore their own `scroll-behavior`, and aren't snapped. Snapping the source works,
   and the targets follow it.
-- **Style changes**, such as a media query, take effect at the next scroll.
+- **Style changes**, such as a media query, take effect at the next frame. A pane that joins a group is moved to the
+  group's position.
+- **Layout changes.** When a pane's content grows, the group lines up again with the pane that was scrolled last.
+- **Scroll anchoring** is off in synced panes, and only the pane that was scrolled last snaps.
+- **Sticky first.** Inside one scroll container, `position: sticky` already freezes a header. This is for content that
+  has to be in separate scroll containers.
 - **Accessibility:** each pane is its own scroll container, so each needs an accessible name. A group adds no motion
   of its own.
 - **Privacy:** nothing new is exposed.
@@ -71,8 +78,9 @@ in the same frame.
 ## Compared with the HTML attribute
 
 The [`scrollsync` attribute spec](https://arronei.github.io/HTML-Additions/scrollsync-attribute/spec/) is the same
-idea written in HTML: `<pre scrollsync="diff">`. The two specs share their behavior text, so the differences are all in
-how a group is written. The [spec's comparison](https://arronei.github.io/CSS-Additions/scroll-sync/spec/#comparison)
+idea written in HTML: `<pre scrollsync="diff">`. The two specs share their behavior, so the differences are all in
+how a group is written. (The group position, joining, layout, and scroll anchoring rules were added here first, and
+the attribute's spec still needs them.) The [spec's comparison](https://arronei.github.io/CSS-Additions/scroll-sync/spec/#comparison)
 has the full table. In short, CSS can:
 
 - turn syncing off in a media or container query, for example when the panes stack;
@@ -107,7 +115,12 @@ again when the DOM, a class, or a style attribute changes, and when the window i
 does nothing in a browser that supports `scroll-sync-name`. `ScrollSync.update()` runs it by hand.
 
 To try the demo or run the tests, open `polyfill/demo.html` or `polyfill/test.html`. They don't fetch anything, so a
-file URL works. All 6 tests pass in Chrome.
+file URL works. All 10 tests pass in Chrome.
+
+Limits: the polyfill lines a group up again after a join or a layout change when it next looks at the page (a DOM
+change, a resize, or `ScrollSync.update()`), not at every frame. It can't tell what caused a scroll, so it treats a
+scroll within 200 milliseconds of a wheel, touch, or key event as a scroll by a distance. It doesn't turn scroll
+anchoring off, and a pane that follows still snaps.
 
 Limits:
 
