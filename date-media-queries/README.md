@@ -11,11 +11,10 @@ Media queries that test the current date and time, written with the ISO 8601 str
 @media (time >= "18:00") { :root { --accent: orange; } }
 @media (date >= "2026-11-27T09:00[America/New_York]") { .buy-now { display: inline-block; } }
 
-@media holiday(us, thanksgiving) { … }
+@media (month: 11) and (weekday: thursday) and (22 <= day <= 28) { … }
 @media calendar(hebrew, (month: M07) and (15 <= day <= 22)) { … }
 @media (weekday >= saturday) { … }
-@media (moon-phase: full-moon) { … }
-@media (season: winter) { … }
+@media ("--12-20" <= date <= "--01-05") { … }
 ```
 
 - **`date`** compares with a date (`"2026-09-09"`), a date and time (`"2026-11-27T09:00"`), a moment in a time
@@ -23,11 +22,17 @@ Media queries that test the current date and time, written with the ISO 8601 str
 - **`time`** compares with a local time of day (`"18:00"`).
 - **`weekday`**, **`month`**, and **`day`** describe rules such as "the fourth Thursday of November".
 - **`calendar()`** makes `month` and `day` follow another calendar, such as `hebrew` or `chinese`.
-- **`holiday()`** names a holiday from the spec's registry, optionally for a region.
-- **`moon-phase`** and **`season`** follow astronomy. The hemisphere comes from the time zone.
+- **Ranges wrap.** A range of month-days or of times whose lower bound is after its upper bound goes around the end
+  of the year or midnight, so `("--12-20" <= date <= "--01-05")` and `("22:00" <= time < "06:00")` mean what they say.
+- **Documents without script learn less.** Where script is off, or the browser hides the time zone from script, the
+  queries are evaluated in UTC to the minute, so a style sheet can't report the user's time zone.
+- **Testable.** A WebDriver BiDi command sets the instant the queries see.
+- **Moon phases, seasons, and holidays** were part of this proposal and are now
+  [a proposal of their own](../astronomy-holiday-media-queries/), built on this one. This one is clock and calendar
+  arithmetic only.
 
 The proposal changes the media query grammar in two places: `<mf-value>` accepts `<string>`, and `<media-in-parens>`
-accepts `holiday()` and `calendar()`. Browsers without support treat these queries as unknown, so they never match.
+accepts `calendar()`. Browsers without support treat these queries as unknown, so they never match.
 
 | Folder | Contents |
 | --- | --- |

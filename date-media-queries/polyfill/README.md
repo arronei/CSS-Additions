@@ -20,9 +20,13 @@ spec's behavior can be built and is useful. It isn't meant as a production libra
 
 The polyfill needs `Temporal`. In a browser without it, load a Temporal polyfill first.
 
-It rewrites each `@media` rule that uses these features: every date feature, `holiday()`, and `calendar()` is
+It rewrites each `@media` rule that uses these features: every date feature and `calendar()` is
 evaluated in script and replaced with a condition the browser already understands, and the browser does the rest. It
 re-checks every second, when the page finishes parsing, and when it loads.
+
+Another polyfill can add discrete features and functions with `DateMediaQueries.extend()`. The polyfill for
+[Moon Phase, Season, and Holiday Media Queries](../../astronomy-holiday-media-queries/polyfill/) adds `moon-phase`,
+`season`, and `holiday()` that way.
 
 To try another date, call `DateMediaQueries.pretend(Temporal.ZonedDateTime.from("2026-12-25T08:00[Europe/London]"))`,
 and `DateMediaQueries.pretend(null)` to go back to the clock.
@@ -35,7 +39,7 @@ Open `test.html` in a browser, or run it headless:
 chrome --headless=new --virtual-time-budget=3000 --dump-dom date-media-queries/polyfill/test.html | grep -E "PASS|FAIL"
 ```
 
-All 16 tests pass in Chrome 152.
+All 13 tests pass in Chrome 158.
 
 ## Spec-to-code map
 
@@ -46,11 +50,8 @@ All 16 tests pass in Chrome 152.
 | 4.1 Date strings | `parseDate`, `compareDate` |
 | 4.2 Time strings | `compareTime` |
 | 5.1–5.5 `date`, `time`, `weekday`, `month`, `day` | `compare`, `compareMonth` |
-| 5.6 `moon-phase` | `moonPhase`, `phaseJDE` |
-| 5.7 `season` | `season`, `seasonJDE`, `SOUTH` |
+| 5.1.1 Ranges that wrap | `after`, and the two-comparison branch of `feature` |
 | 6.1 `calendar()` | `calendarFunction` |
-| 6.2 `holiday()` | `holidayFunction` |
-| 6.3 Holiday registry | `HOLIDAYS`, `easter`, `orthodoxEaster` |
 
 ## Where the polyfill differs from the spec
 
@@ -59,9 +60,10 @@ All 16 tests pass in Chrome 152.
 2. **Timing.** Style sheets that come after the script are rewritten when the page finishes parsing, so their date
    rules apply a moment late. They never apply early.
 3. **Strings.** CSS escapes inside date strings aren't decoded.
-4. **Hemisphere.** The list of southern time zones was generated from tzdb 2026d. A zone added later counts as
-   northern until the list is regenerated.
-5. **Delta T.** Astronomical times use a fixed 69-second Delta T, which is accurate enough for the 2020s and 2030s.
+4. **Documents without script.** The spec evaluates in UTC, to the minute, where script is off or the time zone is
+   hidden. A polyfill is script, so it can't run there, and it doesn't detect a hidden time zone: it uses the time zone
+   `Temporal` reports.
+5. **Automation.** The spec's WebDriver command isn't implemented. Tests use `DateMediaQueries.pretend()`.
 
 ## Notes for browser engines
 
@@ -70,4 +72,4 @@ All 16 tests pass in Chrome 152.
   rather than polling.
 - **Parsing.** Reuse the engine's Temporal parser for strings. The spec's parsing steps are Temporal's own abstract
   operations, so a string means the same thing in CSS as in `Temporal.PlainDate.from()`.
-- **Calendars.** `calendar()` and the registry use the same ICU calendars as `Intl.DateTimeFormat`.
+- **Calendars.** `calendar()` uses the same ICU calendars as `Intl.DateTimeFormat`.
