@@ -1,0 +1,1293 @@
+From b574cc3aad0f209832a2a9855ee0fe05b3e1f404 Mon Sep 17 00:00:00 2001
+From: Arron Eicholz <arronei@me.com>
+Date: Thu, 17 Dec 2026 09:46:43 -0800
+Subject: [PATCH] [Project Incubator] ::tooltip pseudo-element
+
+Adds the ::tooltip pseudo-element (parsing, ::part()::tooltip, cascade
+with a tooltip-property filter, a user agent style sheet and
+getComputedStyle()) and the TooltipText/TooltipBackground system colors,
+gated on the TooltipPseudo runtime feature (implied by CSSAdditions).
+Tests are in web_tests/wpt_internal/tooltip-pseudo/.
+
+Not upstreamed: an experiment published by Project Incubator.
+---
+ chrome/browser/about_flags.cc                 |   3 +
+ chrome/browser/flag-metadata.json             |   7 +
+ chrome/browser/flag_descriptions.h            |   6 +
+ third_party/blink/public/BUILD.gn             |   1 +
+ third_party/blink/public/blink_resources.grd  |   1 +
+ .../public/devtools_protocol/domains/DOM.pdl  |   1 +
+ .../build/scripts/core/css/css_properties.py  |  96 +++++++++
+ .../templates/css_properties.h.tmpl           |   1 +
+ .../core/css/css_default_style_sheets.cc      |  21 ++
+ .../core/css/css_default_style_sheets.h       |   5 +
+ .../blink/renderer/core/css/css_selector.cc   |  16 ++
+ .../blink/renderer/core/css/css_selector.h    |   4 +
+ .../renderer/core/css/css_test_helpers.cc     |   2 +
+ .../core/css/css_value_keywords.json5         |   5 +
+ .../rule_invalidation_data_visitor.cc         |   1 +
+ .../core/css/parser/css_parser_fast_paths.cc  |   6 +
+ .../core/css/properties/css_parsing_utils.cc  |   7 +
+ .../core/css/properties/css_property.h        |   4 +
+ .../core/css/properties/longhands/variable.h  |   1 +
+ .../core/css/resolver/cascade_expansion.cc    |   2 +
+ .../core/css/resolver/style_adjuster.cc       |   5 +
+ .../core/css/resolver/style_resolver.cc       |   1 +
+ .../blink/renderer/core/css/rule_set.cc       |   5 +
+ .../renderer/core/css/selector_checker.cc     |   1 +
+ .../blink/renderer/core/css/style_color.cc    |   2 +
+ .../blink/renderer/core/css/tooltip.css       |  29 +++
+ .../renderer/core/css/valid_property_filter.h |   5 +
+ .../core/inspector/inspector_dom_agent.cc     |   5 +
+ .../renderer/core/layout/layout_theme.cc      |   8 +
+ .../core/style/computed_style_constants.h     |   3 +
+ .../platform/runtime_enabled_features.json5   |  14 ++
+ .../tooltip-pseudo/edge-cases.html            | 135 +++++++++++++
+ .../tooltip-computed-style.html               | 184 ++++++++++++++++++
+ .../tooltip-pseudo/tooltip-manual.html        | 129 ++++++++++++
+ .../tooltip-pseudo/tooltip-parsing.html       |  39 ++++
+ tools/metrics/histograms/enums.xml            |   2 +
+ 36 files changed, 757 insertions(+)
+ create mode 100644 third_party/blink/renderer/core/css/tooltip.css
+ create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-pseudo/edge-cases.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-pseudo/tooltip-computed-style.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-pseudo/tooltip-manual.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-pseudo/tooltip-parsing.html
+
+diff --git a/chrome/browser/about_flags.cc b/chrome/browser/about_flags.cc
+index bc5abb7d696d5..97d7314d23e52 100644
+--- a/chrome/browser/about_flags.cc
++++ b/chrome/browser/about_flags.cc
+@@ -5352,6 +5352,9 @@ const FeatureEntry kFeatureEntries[] = {
+      flag_descriptions::kVariableSystemFontSupportOnWindowsDescription, kOsWin,
+      FEATURE_VALUE_TYPE(blink::features::kVariableSystemFontSupportOnWindows)},
+ #endif  // BUILDFLAG(IS_WIN)
++    {"enable-css-additions", flag_descriptions::kCSSAdditionsName,
++     flag_descriptions::kCSSAdditionsDescription, kOsAll,
++     FEATURE_VALUE_TYPE(blink::features::kCSSAdditions)},
+     {"enable-experimental-web-platform-features",
+      flag_descriptions::kExperimentalWebPlatformFeaturesName,
+      flag_descriptions::kExperimentalWebPlatformFeaturesDescription, kOsAll,
+diff --git a/chrome/browser/flag-metadata.json b/chrome/browser/flag-metadata.json
+index 2e968a27a727d..e390cb0b540ba 100644
+--- a/chrome/browser/flag-metadata.json
++++ b/chrome/browser/flag-metadata.json
+@@ -3885,6 +3885,13 @@
+     "owners": [ "bwwilliams@google.com", "hiramahmood@google.com", "jhimawan@google.com", "scottyoder@google.com", "treib@google.com" ],
+     "expiry_milestone": 180
+   },
++  {
++    "name": "enable-css-additions",
++    "owners": [ "//third_party/blink/renderer/OWNERS" ],
++    // Project Incubator: turns on the CSS Additions proposals patched into
++    // this build. Never upstreamed, so it doesn't expire.
++    "expiry_milestone": -1
++  },
+   {
+     "name": "enable-d3d12-video-encoder",
+     "owners": [ "eugene@chromium.org", "media-dev@chromium.org" ],
+diff --git a/chrome/browser/flag_descriptions.h b/chrome/browser/flag_descriptions.h
+index 9d7bff4c1477c..e159b0d28eb04 100644
+--- a/chrome/browser/flag_descriptions.h
++++ b/chrome/browser/flag_descriptions.h
+@@ -2644,6 +2644,12 @@ inline constexpr char kEnableWasmTieringDescription[] =
+     "Enables tiered compilation of WebAssembly (will tier up to TurboFan if "
+     "#enable-webassembly-baseline is enabled).";
+ 
++inline constexpr char kCSSAdditionsName[] = "Enable CSS Additions";
++inline constexpr char kCSSAdditionsDescription[] =
++    "Turns on the CSS Additions proposals patched into this build: new CSS "
++    "properties, values, selectors and at-rules being explored by Project "
++    "Incubator. See https://arronei.github.io/CSS-Additions/";
++
+ inline constexpr char kExperimentalWebPlatformFeaturesName[] =
+     "Experimental Web Platform features";
+ inline constexpr char kExperimentalWebPlatformFeaturesDescription[] =
+diff --git a/third_party/blink/public/BUILD.gn b/third_party/blink/public/BUILD.gn
+index 50cc86c0637ed..d989e9415ff93 100644
+--- a/third_party/blink/public/BUILD.gn
++++ b/third_party/blink/public/BUILD.gn
+@@ -551,6 +551,7 @@ grit("resources") {
+     "//third_party/blink/renderer/core/css/scroll_button.css",
+     "//third_party/blink/renderer/core/css/scroll_marker.css",
+     "//third_party/blink/renderer/core/css/svg.css",
++    "//third_party/blink/renderer/core/css/tooltip.css",
+     "//third_party/blink/renderer/core/css/transition.css",
+     "//third_party/blink/renderer/core/css/view-source.css",
+     "//third_party/blink/renderer/core/skeleton/skeleton.css",
+diff --git a/third_party/blink/public/blink_resources.grd b/third_party/blink/public/blink_resources.grd
+index 9548e11b4be23..2c5bc071fad4d 100644
+--- a/third_party/blink/public/blink_resources.grd
++++ b/third_party/blink/public/blink_resources.grd
+@@ -27,6 +27,7 @@
+       <include name="IDR_UASTYLE_TRANSITION_CSS" file="../renderer/core/css/transition.css" type="BINDATA" compress="brotli"/>
+       <include name="IDR_UASTYLE_OVERSCROLL_CSS" file="../renderer/core/css/overscroll.css" type="BINDATA" compress="brotli"/>
+       <include name="IDR_UASTYLE_SKELETON_CSS" file="../renderer/core/skeleton/skeleton.css" type="BINDATA" compress="brotli"/>
++      <include name="IDR_UASTYLE_TOOLTIP_CSS" file="../renderer/core/css/tooltip.css" type="BINDATA" compress="brotli"/>
+       <include name="IDR_DOCUMENTXMLTREEVIEWER_CSS" file="../renderer/core/xml/DocumentXMLTreeViewer.css" type="BINDATA" compress="brotli"/>
+       <include name="IDR_DOCUMENTXMLTREEVIEWER_JS" file="../renderer/core/xml/DocumentXMLTreeViewer.js" type="BINDATA" compress="brotli"/>
+       <include name="IDR_VALIDATION_BUBBLE_ICON" file="../renderer/core/html/forms/resources/input_alert.svg" type="BINDATA" compress="brotli"/>
+diff --git a/third_party/blink/public/devtools_protocol/domains/DOM.pdl b/third_party/blink/public/devtools_protocol/domains/DOM.pdl
+index 90e370172ce08..6af2c09021c6a 100644
+--- a/third_party/blink/public/devtools_protocol/domains/DOM.pdl
++++ b/third_party/blink/public/devtools_protocol/domains/DOM.pdl
+@@ -80,6 +80,7 @@ domain DOM
+       permission-icon
+       overscroll-area-parent
+       skeleton
++      tooltip
+ 
+   # Shadow root type.
+   type ShadowRootType extends string
+diff --git a/third_party/blink/renderer/build/scripts/core/css/css_properties.py b/third_party/blink/renderer/build/scripts/core/css/css_properties.py
+index 35bff9294ebb2..3a8d45c02b89a 100755
+--- a/third_party/blink/renderer/build/scripts/core/css/css_properties.py
++++ b/third_party/blink/renderer/build/scripts/core/css/css_properties.py
+@@ -29,6 +29,88 @@ PRIMITIVE_TYPES = [
+     'uint16_t',
+ ]
+ 
++# Project Incubator: the tooltip properties, the longhands an author can set on
++# ::tooltip. The core set of
++# https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#core-set
++# Font longhands (font-*) and properties named tooltip-* are added by rule in
++# PropertyBase.valid_for_tooltip.
++# TODO: arronei: the extended set (clip-path, filter, outline, ...) is left out.
++TOOLTIP_PROPERTIES = frozenset([
++    'line-height',
++    'text-transform',
++    'letter-spacing',
++    'word-spacing',
++    'direction',
++    'unicode-bidi',
++    'writing-mode',
++    'text-orientation',
++    'text-combine-upright',
++    'background-attachment',
++    'background-blend-mode',
++    'background-clip',
++    'background-color',
++    'background-image',
++    'background-origin',
++    'background-position-x',
++    'background-position-y',
++    'background-repeat',
++    'background-size',
++    'color',
++    'box-shadow',
++    'text-shadow',
++    'border-top-left-radius',
++    'border-top-right-radius',
++    'border-bottom-left-radius',
++    'border-bottom-right-radius',
++    'border-start-start-radius',
++    'border-start-end-radius',
++    'border-end-start-radius',
++    'border-end-end-radius',
++    'border-top-color',
++    'border-top-style',
++    'border-top-width',
++    'border-right-color',
++    'border-right-style',
++    'border-right-width',
++    'border-bottom-color',
++    'border-bottom-style',
++    'border-bottom-width',
++    'border-left-color',
++    'border-left-style',
++    'border-left-width',
++    'border-block-start-color',
++    'border-block-start-style',
++    'border-block-start-width',
++    'border-block-end-color',
++    'border-block-end-style',
++    'border-block-end-width',
++    'border-inline-start-color',
++    'border-inline-start-style',
++    'border-inline-start-width',
++    'border-inline-end-color',
++    'border-inline-end-style',
++    'border-inline-end-width',
++    'padding-top',
++    'padding-right',
++    'padding-bottom',
++    'padding-left',
++    'padding-block-start',
++    'padding-block-end',
++    'padding-inline-start',
++    'padding-inline-end',
++    'opacity',
++    'transition-behavior',
++    'transition-delay',
++    'transition-duration',
++    'transition-property',
++    'transition-timing-function',
++    'transform',
++    'transform-origin',
++    'rotate',
++    'scale',
++    'translate',
++])
++
+ 
+ def validate_property(prop, props_by_name):
+     """Perform sanity-checks on a property entry.
+@@ -213,6 +295,20 @@ class PropertyBase(object):
+     def is_internal(self):
+         return self.name.original.startswith('-internal-')
+ 
++    @property
++    def valid_for_tooltip(self):
++        """True if the property applies to ::tooltip (Project Incubator).
++
++        A -internal-visited-* property follows its unvisited property."""
++        if not self.is_longhand:
++            return False
++        unvisited = getattr(self, 'unvisited_property', None)
++        if unvisited:
++            return unvisited.valid_for_tooltip
++        name = self.name.original
++        return (name in TOOLTIP_PROPERTIES or name.startswith('font-')
++                or name.startswith('tooltip-'))
++
+     @property
+     def known_exposed(self):
+         """True if the property is unconditionally web-exposed."""
+diff --git a/third_party/blink/renderer/build/scripts/core/css/properties/templates/css_properties.h.tmpl b/third_party/blink/renderer/build/scripts/core/css/properties/templates/css_properties.h.tmpl
+index e6efe26eca80f..66931d0c4e3a5 100644
+--- a/third_party/blink/renderer/build/scripts/core/css/properties/templates/css_properties.h.tmpl
++++ b/third_party/blink/renderer/build/scripts/core/css/properties/templates/css_properties.h.tmpl
+@@ -56,6 +56,7 @@ namespace {{namespace}} {
+   (property.valid_for_page_context and 'kValidForPageContext' or ''),
+   (property.valid_for_permission_element and 'kValidForPermissionElement' or ''),
+   (property.valid_for_permission_icon and 'kValidForPermissionIcon' or ''),
++  (property.valid_for_tooltip and 'kValidForTooltip' or ''),
+   (property.valid_for_visited and 'kValidForVisited' or ''),
+   (is_surrogate and 'kSurrogate' or ''),
+   (property.font and 'kAffectsFont' or ''),
+diff --git a/third_party/blink/renderer/core/css/css_default_style_sheets.cc b/third_party/blink/renderer/core/css/css_default_style_sheets.cc
+index 86907c9a88a9b..f94a70e994cf0 100644
+--- a/third_party/blink/renderer/core/css/css_default_style_sheets.cc
++++ b/third_party/blink/renderer/core/css/css_default_style_sheets.cc
+@@ -190,6 +190,7 @@ void CSSDefaultStyleSheets::Reset() {
+   json_style_sheet_.Clear();
+   default_view_transition_style_sheet_.Clear();
+   skeleton_style_sheet_.Clear();
++  tooltip_style_sheet_.Clear();
+   // Recreate the default style sheet to clean up possible SVG resources.
+   String default_rules =
+       StrCat({UncompressResourceAsASCIIString(IDR_UASTYLE_HTML_CSS),
+@@ -260,6 +261,9 @@ void CSSDefaultStyleSheets::VerifyUniversalRuleCount() {
+     if (skeleton_style_sheet_) {
+       expected_rule_count += 2u;
+     }
++    if (tooltip_style_sheet_) {
++      expected_rule_count += 1u;
++    }
+     DCHECK_EQ(default_pseudo_element_style_->UniversalRules().size(),
+               expected_rule_count);
+   }
+@@ -585,6 +589,22 @@ bool CSSDefaultStyleSheets::EnsureDefaultStyleSheetsForPseudoElement(
+       default_pseudo_element_style_->CompactRulesIfNeeded();
+       return true;
+     }
++    // Project Incubator: ::tooltip.
++    // https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#ua-sheet
++    case kPseudoIdTooltip: {
++      if (tooltip_style_sheet_) {
++        return false;
++      }
++      tooltip_style_sheet_ = ParseUASheet(
++          UncompressResourceAsASCIIString(IDR_UASTYLE_TOOLTIP_CSS));
++      if (!default_pseudo_element_style_) {
++        default_pseudo_element_style_ = MakeGarbageCollected<RuleSet>();
++      }
++      default_pseudo_element_style_->AddRulesFromSheet(
++          TooltipStyleSheet(), ScreenEval(), /*mixins=*/{});
++      default_pseudo_element_style_->CompactRulesIfNeeded();
++      return true;
++    }
+     default:
+       return false;
+   }
+@@ -752,6 +772,7 @@ void CSSDefaultStyleSheets::Trace(Visitor* visitor) const {
+   visitor->Trace(json_style_sheet_);
+   visitor->Trace(default_view_transition_style_sheet_);
+   visitor->Trace(skeleton_style_sheet_);
++  visitor->Trace(tooltip_style_sheet_);
+ 
+   visitor->Trace(rule_set_group_cache_);
+ }
+diff --git a/third_party/blink/renderer/core/css/css_default_style_sheets.h b/third_party/blink/renderer/core/css/css_default_style_sheets.h
+index 43a09db6bec47..004634207a85e 100644
+--- a/third_party/blink/renderer/core/css/css_default_style_sheets.h
++++ b/third_party/blink/renderer/core/css/css_default_style_sheets.h
+@@ -111,6 +111,10 @@ class CSSDefaultStyleSheets final
+   StyleSheetContents* SkeletonStyleSheet() {
+     return skeleton_style_sheet_.Get();
+   }
++  // Project Incubator: ::tooltip.
++  StyleSheetContents* TooltipStyleSheet() {
++    return tooltip_style_sheet_.Get();
++  }
+ 
+   CORE_EXPORT void ResetTextTrackStyleSheet();
+ 
+@@ -204,6 +208,7 @@ class CSSDefaultStyleSheets final
+   Member<StyleSheetContents> json_style_sheet_;
+   Member<StyleSheetContents> default_view_transition_style_sheet_;
+   Member<StyleSheetContents> skeleton_style_sheet_;
++  Member<StyleSheetContents> tooltip_style_sheet_;
+   std::unique_ptr<UAStyleSheetLoader> media_controls_style_sheet_loader_;
+ 
+   // This is used by StyleResolver to avoid building up MatchRequests
+diff --git a/third_party/blink/renderer/core/css/css_selector.cc b/third_party/blink/renderer/core/css/css_selector.cc
+index 79f07052f9900..181a06dcd6bd5 100644
+--- a/third_party/blink/renderer/core/css/css_selector.cc
++++ b/third_party/blink/renderer/core/css/css_selector.cc
+@@ -480,6 +480,8 @@ PseudoId CSSSelector::GetPseudoId(PseudoType type) {
+       return kPseudoIdOverscrollAreaParent;
+     case kPseudoSkeleton:
+       return kPseudoIdSkeleton;
++    case kPseudoTooltip:
++      return kPseudoIdTooltip;
+     case kPseudoAnimatedImage:
+     case kPseudoActive:
+     case kPseudoActiveOption:
+@@ -799,6 +801,7 @@ constexpr static NameToPseudoStruct kPseudoTypeWithoutArgumentsMap[] = {
+     {"target-text", CSSSelector::kPseudoTargetText},
+     {"tool-form-active", CSSSelector::kPseudoToolFormActive},
+     {"tool-submit-active", CSSSelector::kPseudoToolSubmitActive},
++    {"tooltip", CSSSelector::kPseudoTooltip},
+     {"unbounded", CSSSelector::kPseudoUnbounded},
+     {"user-invalid", CSSSelector::kPseudoUserInvalid},
+     {"user-valid", CSSSelector::kPseudoUserValid},
+@@ -970,6 +973,13 @@ CSSSelector::PseudoType CSSSelector::NameToPseudoType(
+     return CSSSelector::kPseudoUnknown;
+   }
+ 
++  // Project Incubator: ::tooltip.
++  // https://arronei.github.io/CSS-Additions/tooltip-pseudo/
++  if (match->type == CSSSelector::kPseudoTooltip &&
++      !RuntimeEnabledFeatures::TooltipPseudoEnabled()) {
++    return CSSSelector::kPseudoUnknown;
++  }
++
+   return static_cast<CSSSelector::PseudoType>(match->type);
+ }
+ 
+@@ -1104,6 +1114,11 @@ void CSSSelector::UpdatePseudoType(AtomicString value,
+         bits_.set<PseudoTypeField>(kPseudoUnknown);
+       }
+       break;
++    case kPseudoTooltip:
++      if (Match() != kPseudoElement) {
++        bits_.set<PseudoTypeField>(kPseudoUnknown);
++      }
++      break;
+     case kPseudoHasDatalist:
+     case kPseudoHasOpenMenuitem:
+     case kPseudoHostHasNonAutoAppearance:
+@@ -1942,6 +1957,7 @@ bool CSSSelector::IsAllowedAfterPart() const {
+     case kPseudoViewTransitionOld:
+     case kPseudoOverscrollAreaParent:
+     case kPseudoSkeleton:
++    case kPseudoTooltip:
+       return true;
+ 
+     // It's possible that we should support ::slotted() after ::part().
+diff --git a/third_party/blink/renderer/core/css/css_selector.h b/third_party/blink/renderer/core/css/css_selector.h
+index 3390bef3e9234..70d91b65efc53 100644
+--- a/third_party/blink/renderer/core/css/css_selector.h
++++ b/third_party/blink/renderer/core/css/css_selector.h
+@@ -439,6 +439,10 @@ class CORE_EXPORT CSSSelector {
+     kPseudoMuted,
+     kPseudoVolumeLocked,
+ 
++    // Project Incubator: ::tooltip.
++    // https://arronei.github.io/CSS-Additions/tooltip-pseudo/
++    kPseudoTooltip,
++
+     // ::skeleton for preview rendering
+     kPseudoSkeleton,
+ 
+diff --git a/third_party/blink/renderer/core/css/css_test_helpers.cc b/third_party/blink/renderer/core/css/css_test_helpers.cc
+index 7a1d01a4e2591..d98f7c226d00a 100644
+--- a/third_party/blink/renderer/core/css/css_test_helpers.cc
++++ b/third_party/blink/renderer/core/css/css_test_helpers.cc
+@@ -372,6 +372,8 @@ String ToString(PseudoId pseudo_id) {
+       return "kPseudoIdOverscrollAreaParent";
+     case kPseudoIdSkeleton:
+       return "kPseudoIdSkeleton";
++    case kPseudoIdTooltip:
++      return "kPseudoIdTooltip";
+     case kPseudoIdInvalid:
+       return "kPseudoIdInvalid";
+   }
+diff --git a/third_party/blink/renderer/core/css/css_value_keywords.json5 b/third_party/blink/renderer/core/css/css_value_keywords.json5
+index 48c5f467d22d4..2851a136150d9 100644
+--- a/third_party/blink/renderer/core/css/css_value_keywords.json5
++++ b/third_party/blink/renderer/core/css/css_value_keywords.json5
+@@ -264,6 +264,11 @@
+     "threedhighlight",
+     "threedlightshadow",
+     "threedshadow",
++    // Project Incubator: tooltip system colors. Inside the accentcolor ..
++    // windowtext range that StyleColor::IsSystemColorIncludingDeprecated()
++    // checks. https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#system-colors
++    "tooltipbackground",
++    "tooltiptext",
+     "visitedtext",
+     "window",
+     "windowframe",
+diff --git a/third_party/blink/renderer/core/css/invalidation/rule_invalidation_data_visitor.cc b/third_party/blink/renderer/core/css/invalidation/rule_invalidation_data_visitor.cc
+index e363eba9e8107..8d15dd25bdb80 100644
+--- a/third_party/blink/renderer/core/css/invalidation/rule_invalidation_data_visitor.cc
++++ b/third_party/blink/renderer/core/css/invalidation/rule_invalidation_data_visitor.cc
+@@ -206,6 +206,7 @@ bool SupportsInvalidation(CSSSelector::PseudoType type) {
+     case CSSSelector::kPseudoToolFormActive:
+     case CSSSelector::kPseudoToolSubmitActive:
+     case CSSSelector::kPseudoSkeleton:
++    case CSSSelector::kPseudoTooltip:
+       return true;
+     case CSSSelector::kPseudoUnknown:
+     case CSSSelector::kPseudoLeftPage:
+diff --git a/third_party/blink/renderer/core/css/parser/css_parser_fast_paths.cc b/third_party/blink/renderer/core/css/parser/css_parser_fast_paths.cc
+index ab705f8d7d581..e116d3a5f914c 100644
+--- a/third_party/blink/renderer/core/css/parser/css_parser_fast_paths.cc
++++ b/third_party/blink/renderer/core/css/parser/css_parser_fast_paths.cc
+@@ -1090,6 +1090,12 @@ static ParseColorResult ParseColor(CSSPropertyID property_id,
+       !RuntimeEnabledFeatures::CSSAccentColorKeywordEnabled()) {
+     return ParseColorResult::kFailure;
+   }
++  // Project Incubator: the tooltip system colors.
++  if ((value_id == CSSValueID::kTooltiptext ||
++       value_id == CSSValueID::kTooltipbackground) &&
++      !RuntimeEnabledFeatures::TooltipPseudoEnabled()) {
++    return ParseColorResult::kFailure;
++  }
+   if (StyleColor::IsColorKeyword(value_id)) {
+     if (!IsValueAllowedInMode(value_id, parser_mode)) {
+       return ParseColorResult::kFailure;
+diff --git a/third_party/blink/renderer/core/css/properties/css_parsing_utils.cc b/third_party/blink/renderer/core/css/properties/css_parsing_utils.cc
+index 21eec9d87faf0..5355576a37742 100644
+--- a/third_party/blink/renderer/core/css/properties/css_parsing_utils.cc
++++ b/third_party/blink/renderer/core/css/properties/css_parsing_utils.cc
+@@ -2369,6 +2369,13 @@ CSSValue* ConsumeColor(CSSParserTokenStream& stream,
+       !SystemAccentColorAllowed(context)) {
+     return nullptr;
+   }
++  // Project Incubator: the tooltip system colors.
++  // https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#system-colors
++  if ((id == CSSValueID::kTooltiptext ||
++       id == CSSValueID::kTooltipbackground) &&
++      !RuntimeEnabledFeatures::TooltipPseudoEnabled()) {
++    return nullptr;
++  }
+   if (StyleColor::IsColorKeyword(id)) {
+     if (!IsValueAllowedInMode(id, context.Mode())) {
+       return nullptr;
+diff --git a/third_party/blink/renderer/core/css/properties/css_property.h b/third_party/blink/renderer/core/css/properties/css_property.h
+index 5790ee4b79e0f..788e7a77dca8e 100644
+--- a/third_party/blink/renderer/core/css/properties/css_property.h
++++ b/third_party/blink/renderer/core/css/properties/css_property.h
+@@ -302,6 +302,10 @@ class CORE_EXPORT CSSProperty : public CSSUnresolvedProperty {
+     // Properties valid for highlights with CSSCustomHighlightExtensions
+     // enabled.
+     kValidForHighlightWithExtensions = 1ull << 41,
++    // Project Incubator: valid on ::tooltip. Computed by valid_for_tooltip in
++    // css_properties.py. A high bit, so it can't clash with flags added
++    // above. https://arronei.github.io/CSS-Additions/tooltip-pseudo/
++    kValidForTooltip = 1ull << 50,
+   };
+ 
+   constexpr CSSProperty(CSSPropertyID property_id,
+diff --git a/third_party/blink/renderer/core/css/properties/longhands/variable.h b/third_party/blink/renderer/core/css/properties/longhands/variable.h
+index b97982e468801..4d95e1be9851d 100644
+--- a/third_party/blink/renderer/core/css/properties/longhands/variable.h
++++ b/third_party/blink/renderer/core/css/properties/longhands/variable.h
+@@ -39,6 +39,7 @@ class CORE_EXPORT Variable : public Longhand {
+                  kProperty | kValidForFirstLetter | kValidForFirstLine |
+                      kValidForMarker | kValidForHighlightLegacy |
+                      kValidForHighlight | kValidForHighlightWithExtensions |
++                     kValidForTooltip |
+                      kNotVisited | kNotAnimation | kNotLegacyOverlapping |
+                      flags,
+                  '\0') {}
+diff --git a/third_party/blink/renderer/core/css/resolver/cascade_expansion.cc b/third_party/blink/renderer/core/css/resolver/cascade_expansion.cc
+index eb5d1fe0f2e15..09dc98f152a97 100644
+--- a/third_party/blink/renderer/core/css/resolver/cascade_expansion.cc
++++ b/third_party/blink/renderer/core/css/resolver/cascade_expansion.cc
+@@ -42,6 +42,8 @@ CascadeFilter AddValidPropertiesFilter(
+       return filter.Add(CSSProperty::kValidForPositionTry);
+     case ValidPropertyFilter::kPageContext:
+       return filter.Add(CSSProperty::kValidForPageContext);
++    case ValidPropertyFilter::kTooltip:
++      return filter.Add(CSSProperty::kValidForTooltip);
+   }
+ }
+ 
+diff --git a/third_party/blink/renderer/core/css/resolver/style_adjuster.cc b/third_party/blink/renderer/core/css/resolver/style_adjuster.cc
+index 2f5e232ab8214..d3c02e83893a7 100644
+--- a/third_party/blink/renderer/core/css/resolver/style_adjuster.cc
++++ b/third_party/blink/renderer/core/css/resolver/style_adjuster.cc
+@@ -165,6 +165,11 @@ CSSValueID GetPairedSystemColor(CSSValueID color) {
+     case CSSValueID::kSelecteditemtext:
+       return CSSValueID::kSelecteditem;
+ 
++    case CSSValueID::kTooltipbackground:
++      return CSSValueID::kTooltiptext;
++    case CSSValueID::kTooltiptext:
++      return CSSValueID::kTooltipbackground;
++
+     case CSSValueID::kGraytext:
+     case CSSValueID::kInternalGrammarErrorColor:
+     case CSSValueID::kInternalSpellingErrorColor:
+diff --git a/third_party/blink/renderer/core/css/resolver/style_resolver.cc b/third_party/blink/renderer/core/css/resolver/style_resolver.cc
+index c7644e57904c7..94000e13b69af 100644
+--- a/third_party/blink/renderer/core/css/resolver/style_resolver.cc
++++ b/third_party/blink/renderer/core/css/resolver/style_resolver.cc
+@@ -172,6 +172,7 @@ bool IsPseudoElementWithUAStyle(PseudoId pseudo_id) {
+     case kPseudoIdViewTransitionOld:
+     case kPseudoIdViewTransitionNew:
+     case kPseudoIdSkeleton:
++    case kPseudoIdTooltip:
+       return true;
+     default:
+       return false;
+diff --git a/third_party/blink/renderer/core/css/rule_set.cc b/third_party/blink/renderer/core/css/rule_set.cc
+index e38820b414b23..84be5ab11ef1b 100644
+--- a/third_party/blink/renderer/core/css/rule_set.cc
++++ b/third_party/blink/renderer/core/css/rule_set.cc
+@@ -104,6 +104,10 @@ static inline ValidPropertyFilter DetermineValidPropertyFilter(
+         return ValidPropertyFilter::kFirstLine;
+       case CSSSelector::kPseudoMarker:
+         return ValidPropertyFilter::kMarker;
++      // Project Incubator: only the tooltip properties apply to ::tooltip.
++      // https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#properties
++      case CSSSelector::kPseudoTooltip:
++        return ValidPropertyFilter::kTooltip;
+       case CSSSelector::kPseudoSelection:
+       case CSSSelector::kPseudoSearchText:
+       case CSSSelector::kPseudoTargetText:
+@@ -321,6 +325,7 @@ bool ShouldStopExtractingAtPseudoElement(
+     case CSSSelector::kPseudoSelectListbox:
+     case CSSSelector::kPseudoWebKitCustomElement:
+     case CSSSelector::kPseudoBlinkInternalElement:
++    case CSSSelector::kPseudoTooltip:
+       return false;
+     default:
+       NOTREACHED()
+diff --git a/third_party/blink/renderer/core/css/selector_checker.cc b/third_party/blink/renderer/core/css/selector_checker.cc
+index 500caedb2719f..0e30dbed13953 100644
+--- a/third_party/blink/renderer/core/css/selector_checker.cc
++++ b/third_party/blink/renderer/core/css/selector_checker.cc
+@@ -847,6 +847,7 @@ SelectorChecker::FeaturelessMatch SelectorChecker::MatchShadowHost(
+     case CSSSelector::kPseudoSelectContainsInput:
+     case CSSSelector::kPseudoSelectHasSlottedButton:
+     case CSSSelector::kPseudoSkeleton:
++    case CSSSelector::kPseudoTooltip:
+       // These pseudos are not allowed to match featureless elements. When
+       // adding new pseudos here, they would typically be allowed if they are
+       // logical pseudos which take selector arguments.
+diff --git a/third_party/blink/renderer/core/css/style_color.cc b/third_party/blink/renderer/core/css/style_color.cc
+index c1e34b6c886fe..a22444f9186bb 100644
+--- a/third_party/blink/renderer/core/css/style_color.cc
++++ b/third_party/blink/renderer/core/css/style_color.cc
+@@ -642,6 +642,8 @@ bool StyleColor::IsSystemColor(CSSValueID id) {
+     case CSSValueID::kMarktext:
+     case CSSValueID::kSelecteditem:
+     case CSSValueID::kSelecteditemtext:
++    case CSSValueID::kTooltipbackground:
++    case CSSValueID::kTooltiptext:
+     case CSSValueID::kVisitedtext:
+       return true;
+     default:
+diff --git a/third_party/blink/renderer/core/css/tooltip.css b/third_party/blink/renderer/core/css/tooltip.css
+new file mode 100644
+index 0000000000000..d856930e2d4b4
+--- /dev/null
++++ b/third_party/blink/renderer/core/css/tooltip.css
+@@ -0,0 +1,29 @@
++/*
++ * Copyright 2026 The Chromium Authors
++ * Use of this source code is governed by a BSD-style license that can be
++ * found in the LICENSE file.
++ */
++
++/*
++ * Project Incubator: the user agent style of ::tooltip.
++ * https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#ua-sheet
++ *
++ * Author rules can't change the first group: only the tooltip properties
++ * apply to ::tooltip (ValidPropertyFilter::kTooltip), and the user agent
++ * origin isn't filtered.
++ */
++
++::tooltip {
++  display: block;
++  white-space: pre-line;
++  text-align: start;
++  text-indent: 0;
++  visibility: visible;
++
++  color: TooltipText;
++  background-color: TooltipBackground;
++  font-size: .8rem;
++  padding: .25em .5em;
++  box-shadow: .1rem .1rem .2rem rgb(0 0 0 / .2);
++  transition: visibility 0s 2s;
++}
+diff --git a/third_party/blink/renderer/core/css/valid_property_filter.h b/third_party/blink/renderer/core/css/valid_property_filter.h
+index 288e79cd29206..5f823963da99c 100644
+--- a/third_party/blink/renderer/core/css/valid_property_filter.h
++++ b/third_party/blink/renderer/core/css/valid_property_filter.h
+@@ -46,6 +46,11 @@ enum class ValidPropertyFilter : unsigned {
+   // Defined in a @position-try rule. Only properties listed in
+   // https://drafts.csswg.org/css-anchor-position-1/#fallback-rule are valid.
+   kPositionTry,
++  // Project Incubator: defined in a ::tooltip pseudo-element scope. Only the
++  // tooltip properties are valid. Kept before kPageContext so kLast stays the
++  // largest value.
++  // https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#properties
++  kTooltip,
+   // Defined in an @page rule.
+   // See https://drafts.csswg.org/css-page-3/#page-property-list
+   kPageContext,
+diff --git a/third_party/blink/renderer/core/inspector/inspector_dom_agent.cc b/third_party/blink/renderer/core/inspector/inspector_dom_agent.cc
+index 7ac2c1b74cc27..15b8306b20370 100644
+--- a/third_party/blink/renderer/core/inspector/inspector_dom_agent.cc
++++ b/third_party/blink/renderer/core/inspector/inspector_dom_agent.cc
+@@ -338,6 +338,8 @@ protocol::DOM::PseudoType InspectorDOMAgent::ProtocolPseudoElementType(
+       return protocol::DOM::PseudoTypeEnum::OverscrollAreaParent;
+     case kPseudoIdSkeleton:
+       return protocol::DOM::PseudoTypeEnum::Skeleton;
++    case kPseudoIdTooltip:
++      return protocol::DOM::PseudoTypeEnum::Tooltip;
+     case kAfterLastInternalPseudoId:
+     case kPseudoIdNone:
+     case kPseudoIdInvalid:
+@@ -477,6 +479,9 @@ PseudoId InspectorDOMAgent::ProtocolPseudoTypeToPseudoId(
+   if (type == protocol::DOM::PseudoTypeEnum::Skeleton) {
+     return kPseudoIdSkeleton;
+   }
++  if (type == protocol::DOM::PseudoTypeEnum::Tooltip) {
++    return kPseudoIdTooltip;
++  }
+   // The protocol layer does not validate enum strings, so `type` can be any
+   // string sent by the client.
+   return kPseudoIdInvalid;
+diff --git a/third_party/blink/renderer/core/layout/layout_theme.cc b/third_party/blink/renderer/core/layout/layout_theme.cc
+index d04aed6266d73..d3032e84c1530 100644
+--- a/third_party/blink/renderer/core/layout/layout_theme.cc
++++ b/third_party/blink/renderer/core/layout/layout_theme.cc
+@@ -682,10 +682,15 @@ Color LayoutTheme::DefaultSystemColor(CSSValueID css_value_id,
+     case CSSValueID::kButtonhighlight:
+     case CSSValueID::kButtonshadow:
+     case CSSValueID::kThreedface:
++    // Project Incubator: TooltipBackground falls back to ButtonFace.
++    // https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#system-colors
++    case CSSValueID::kTooltipbackground:
+       return color_scheme == mojom::blink::ColorScheme::kDark
+                  ? Color::FromRGBA32(0xFF6B6B6B)
+                  : Color::FromRGBA32(0xFFEFEFEF);
+     case CSSValueID::kButtontext:
++    // Project Incubator: TooltipText falls back to ButtonText.
++    case CSSValueID::kTooltiptext:
+       return color_scheme == mojom::blink::ColorScheme::kDark
+                  ? Color::FromRGBA32(0xFFFFFFFF)
+                  : Color::FromRGBA32(0xFF000000);
+@@ -805,10 +810,13 @@ Color LayoutTheme::SystemColorFromColorProvider(
+     case CSSValueID::kButtonhighlight:
+     case CSSValueID::kButtonshadow:
+     case CSSValueID::kThreedface:
++    // Project Incubator: tooltip system colors use the button colors.
++    case CSSValueID::kTooltipbackground:
+       system_theme_color = color_provider->GetColor(ui::kColorCssSystemBtnFace);
+       break;
+     case CSSValueID::kButtonborder:
+     case CSSValueID::kButtontext:
++    case CSSValueID::kTooltiptext:
+     // Deprecated colors, see DefaultSystemColor().
+     case CSSValueID::kActiveborder:
+     case CSSValueID::kInactiveborder:
+diff --git a/third_party/blink/renderer/core/style/computed_style_constants.h b/third_party/blink/renderer/core/style/computed_style_constants.h
+index 446626defb278..0be3ba00de957 100644
+--- a/third_party/blink/renderer/core/style/computed_style_constants.h
++++ b/third_party/blink/renderer/core/style/computed_style_constants.h
+@@ -123,6 +123,9 @@ enum PseudoId : uint8_t {
+   kPseudoIdPickerSelect,
+   kPseudoIdSelectListbox,
+   kPseudoIdPermissionIcon,
++  // Project Incubator: ::tooltip has no PseudoElement and is only computed on
++  // request (getComputedStyle). https://arronei.github.io/CSS-Additions/tooltip-pseudo/
++  kPseudoIdTooltip,
+ 
+   // Special values follow:
+   kAfterLastInternalPseudoId,
+diff --git a/third_party/blink/renderer/platform/runtime_enabled_features.json5 b/third_party/blink/renderer/platform/runtime_enabled_features.json5
+index 89014c92ad338..b31db877b2423 100644
+--- a/third_party/blink/renderer/platform/runtime_enabled_features.json5
++++ b/third_party/blink/renderer/platform/runtime_enabled_features.json5
+@@ -1778,6 +1778,13 @@
+       name: "CSSActiveCaptionMapsToCanvas",
+       status: "stable",
+     },
++    // Project Incubator: the Enable CSS Additions switch in chrome://flags.
++    // Turns on every CSS Additions proposal patched into this build.
++    // https://arronei.github.io/CSS-Additions/
++    {
++      name: "CSSAdditions",
++      status: "experimental",
++    },
+     {
+       // Ship in M152, should be removed in M154.
+       // https://drafts.csswg.org/css-color-5/#relative-alpha
+@@ -7802,6 +7809,13 @@
+       name: "TimeZoneChangeEvent",
+       status: "experimental",
+     },
++    // Project Incubator: The ::tooltip pseudo-element, which styles the tooltip of a title attribute.
++    // https://arronei.github.io/CSS-Additions/tooltip-pseudo/
++    {
++      name: "TooltipPseudo",
++      status: "experimental",
++      implied_by: ["CSSAdditions"],
++    },
+     {
+       name: "TopicsAPI",
+       base_feature: "none",
+diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/edge-cases.html b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/edge-cases.html
+new file mode 100644
+index 0000000000000..bc06d935e8f33
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/edge-cases.html
+@@ -0,0 +1,135 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>::tooltip: edge cases</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/">
++<meta name="assert" content="Selector edge cases, dynamic rule changes, nesting, var(), shorthands, display: none and disconnected originating elements, and the tooltip system colors in other contexts.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="/css/support/parsing-testcommon.js"></script>
++<style>
++  #outer { color: rgb(10, 10, 10); }
++</style>
++<style id="rules"></style>
++<body>
++<div id="outer" title="Outer"><span id="inner" title="Inner">inner</span></div>
++<div id="hidden" style="display: none"><b id="in-hidden" title="Hidden">hidden</b></div>
++<p id="plain" title="Plain">plain</p>
++<script>
++  const rules = document.getElementById('rules');
++  const tooltip = (id) => getComputedStyle(document.getElementById(id), '::tooltip');
++  function with_rules(t, css) {
++    rules.textContent = css;
++    t.add_cleanup(() => { rules.textContent = ''; });
++  }
++
++  // Pseudo-classes and arguments aren't allowed after ::tooltip.
++  test_invalid_selector('::tooltip:hover');
++  test_invalid_selector('::tooltip:focus');
++  test_invalid_selector('::tooltip(title)');
++  test_invalid_selector('::tooltip::marker');
++  test_invalid_selector('::tooltip::after');
++  test_invalid_selector('::tooltip.x');
++  test_valid_selector('[title]::tooltip');
++  test_valid_selector('::TOOLTIP', '::tooltip');
++
++  test((t) => {
++    with_rules(t, '::tooltip { color: rgb(1, 1, 1); } #plain::tooltip { color: rgb(2, 2, 2); }');
++    assert_equals(tooltip('plain').color, 'rgb(2, 2, 2)');
++  }, 'specificity: an id selector before ::tooltip wins over a bare ::tooltip');
++
++  test((t) => {
++    const before = tooltip('plain').paddingTop;
++    with_rules(t, '#plain::tooltip { padding-top: 13px; }');
++    assert_equals(tooltip('plain').paddingTop, '13px', 'after adding the rule');
++    rules.textContent = '';
++    assert_equals(tooltip('plain').paddingTop, before, 'after removing the rule');
++  }, 'adding and removing a rule updates the computed style');
++
++  test((t) => {
++    const plain = document.getElementById('plain');
++    with_rules(t, '[title="Plain"]::tooltip { padding-top: 11px; }');
++    assert_equals(tooltip('plain').paddingTop, '11px', 'matches');
++    plain.title = 'Changed';
++    t.add_cleanup(() => { plain.title = 'Plain'; });
++    assert_not_equals(tooltip('plain').paddingTop, '11px', 'no longer matches');
++  }, 'changing the title attribute re-evaluates the selector');
++
++  test((t) => {
++    with_rules(t, '#outer::tooltip { color: rgb(3, 3, 3); }');
++    assert_equals(tooltip('outer').color, 'rgb(3, 3, 3)', 'outer tooltip');
++    assert_equals(tooltip('inner').color, 'rgb(10, 10, 10)',
++                  'inner tooltip inherits from its own originating element, not from #outer::tooltip');
++  }, 'a nested element\'s tooltip doesn\'t inherit from an ancestor\'s tooltip');
++
++  test((t) => {
++    with_rules(t, '#plain::tooltip { --pad: 7px; padding-top: var(--pad); margin-top: var(--pad); }');
++    const style = tooltip('plain');
++    assert_equals(style.getPropertyValue('--pad').trim(), '7px', 'custom property');
++    assert_equals(style.paddingTop, '7px', 'a tooltip property through var()');
++    assert_equals(style.marginTop, '0px', 'a filtered property through var()');
++  }, 'custom properties and var()');
++
++  test((t) => {
++    with_rules(t, '#plain::tooltip { font: italic 700 23px/29px monospace; border: 3px solid rgb(4, 4, 4); margin: 5px; }');
++    const style = tooltip('plain');
++    assert_equals(style.fontSize, '23px', 'font-size');
++    assert_equals(style.fontStyle, 'italic', 'font-style');
++    assert_equals(style.lineHeight, '29px', 'line-height');
++    assert_equals(style.borderTopWidth, '3px', 'border-top-width');
++    assert_equals(style.borderLeftColor, 'rgb(4, 4, 4)', 'border-left-color');
++    assert_equals(style.marginLeft, '0px', 'margin-left');
++  }, 'the font and border shorthands apply, margin doesn\'t');
++
++  test((t) => {
++    with_rules(t, '#in-hidden::tooltip { padding-top: 6px; }');
++    const style = tooltip('in-hidden');
++    assert_equals(style.display, 'block', 'display');
++    assert_equals(style.paddingTop, '6px', 'padding-top');
++  }, 'an originating element in a display: none subtree still has a tooltip style');
++
++  test(() => {
++    const detached = document.createElement('span');
++    detached.title = 'Detached';
++    const style = getComputedStyle(detached, '::tooltip');
++    assert_equals(style.color, '', 'color');
++    assert_equals(style.display, '', 'display');
++  }, 'a disconnected originating element has no computed style');
++
++  test((t) => {
++    const element = document.createElement('i');
++    element.title = 'Removed';
++    document.body.append(element);
++    with_rules(t, 'i::tooltip { padding-top: 8px; }');
++    assert_equals(getComputedStyle(element, '::tooltip').paddingTop, '8px', 'connected');
++    element.remove();
++    assert_equals(getComputedStyle(element, '::tooltip').paddingTop, '', 'removed');
++  }, 'removing the originating element');
++
++  test((t) => {
++    with_rules(t, '#plain::tooltip { opacity: 0.25; transition: opacity 1s; }');
++    const style = tooltip('plain');
++    assert_equals(style.opacity, '0.25', 'opacity');
++    assert_equals(style.transitionDuration, '1s', 'transition-duration');
++    assert_equals(style.transitionProperty, 'opacity', 'transition-property');
++  }, 'the transition shorthand applies');
++
++  test(() => {
++    assert_true(CSS.supports('color', 'TooltipText'), 'TooltipText');
++    assert_true(CSS.supports('color', 'tooltipbackground'), 'tooltipbackground');
++    assert_true(CSS.supports('color', 'color-mix(in srgb, TooltipText, red)'), 'in color-mix()');
++    assert_true(CSS.supports('outline-color', 'TooltipBackground'), 'outline-color');
++    assert_false(CSS.supports('color', 'tooltip'), 'tooltip');
++    assert_false(CSS.supports('color', 'TooltipForeground'), 'TooltipForeground');
++  }, 'the tooltip system colors in other contexts');
++
++  test((t) => {
++    const plain = document.getElementById('plain');
++    plain.style.colorScheme = 'dark';
++    plain.style.color = 'TooltipText';
++    t.add_cleanup(() => { plain.style.colorScheme = ''; plain.style.color = ''; });
++    const dark = getComputedStyle(plain).color;
++    plain.style.colorScheme = 'light';
++    const light = getComputedStyle(plain).color;
++    assert_not_equals(dark, light);
++  }, 'TooltipText depends on the used color-scheme');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/tooltip-computed-style.html b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/tooltip-computed-style.html
+new file mode 100644
+index 0000000000000..97b29365d2d46
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/tooltip-computed-style.html
+@@ -0,0 +1,184 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>::tooltip: computed style, inheritance, and the tooltip properties</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#cascade">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#computed">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#properties">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#ua-sheet">
++<meta name="assert" content="getComputedStyle(element, '::tooltip') returns the tooltip's style when none is displayed. It inherits from the originating element. Author declarations apply only for the tooltip properties, the extended set applies entirely or not at all, and the user agent's fixed values can't be changed.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<style>
++  #parent { font-family: serif; letter-spacing: 3px; color: rgb(1, 2, 3); --accent: rgb(4, 5, 6); }
++</style>
++<style id="rules"></style>
++<body>
++<div id="parent"><span id="subject" title="A tooltip">subject</span></div>
++<p id="untitled">no title</p>
++<div id="host"></div>
++<script>
++  const subject = document.getElementById('subject');
++  const rules = document.getElementById('rules');
++  const tooltip = (element = subject) => getComputedStyle(element, '::tooltip');
++
++  // The computed value of a property on #subject::tooltip, with a declaration and without it.
++  function with_declaration(property, value) {
++    const before = tooltip().getPropertyValue(property);
++    rules.textContent = `#subject::tooltip { ${property}: ${value}; }`;
++    const after = tooltip().getPropertyValue(property);
++    rules.textContent = '';
++    return { before, after };
++  }
++
++  test(() => {
++    for (const element of [subject, document.getElementById('untitled')]) {
++      const style = tooltip(element);
++      assert_equals(style.display, 'block', 'display');
++      assert_equals(style.whiteSpace, 'pre-line', 'white-space');
++      assert_equals(style.textAlign, 'start', 'text-align');
++      assert_equals(style.textIndent, '0px', 'text-indent');
++      assert_equals(style.visibility, 'visible', 'visibility');
++    }
++  }, 'the user agent style, with or without a title');
++
++  test(() => {
++    const style = tooltip();
++    assert_equals(style.fontFamily, 'serif', 'font-family');
++    assert_equals(style.letterSpacing, '3px', 'letter-spacing');
++    assert_equals(style.getPropertyValue('--accent').trim(), 'rgb(4, 5, 6)', 'a custom property');
++  }, '::tooltip inherits from its originating element');
++
++  // [property, value, computed value]
++  const CORE = [
++    ['font-size', '21px', '21px'],
++    ['font-weight', '700', '700'],
++    ['font-style', 'italic', 'italic'],
++    ['font-family', 'monospace', 'monospace'],
++    ['line-height', '31px', '31px'],
++    ['text-transform', 'uppercase', 'uppercase'],
++    ['letter-spacing', '2px', '2px'],
++    ['word-spacing', '4px', '4px'],
++    ['direction', 'rtl', 'rtl'],
++    ['unicode-bidi', 'isolate', 'isolate'],
++    ['writing-mode', 'vertical-rl', 'vertical-rl'],
++    ['text-orientation', 'upright', 'upright'],
++    ['text-combine-upright', 'all', 'all'],
++    ['background-color', 'rgb(10, 20, 30)', 'rgb(10, 20, 30)'],
++    ['background-image', 'linear-gradient(rgb(255, 0, 0), rgb(0, 0, 255))',
++      'linear-gradient(rgb(255, 0, 0), rgb(0, 0, 255))'],
++    ['color', 'rgb(40, 50, 60)', 'rgb(40, 50, 60)'],
++    ['box-shadow', 'rgb(0, 0, 0) 1px 2px 3px 0px', 'rgb(0, 0, 0) 1px 2px 3px 0px'],
++    ['text-shadow', 'rgb(0, 0, 0) 1px 2px 3px', 'rgb(0, 0, 0) 1px 2px 3px'],
++    ['border-top-left-radius', '5px', '5px'],
++    ['border-top-style', 'dashed', 'dashed'],
++    ['border-top-color', 'rgb(7, 8, 9)', 'rgb(7, 8, 9)'],
++    ['padding-top', '7px', '7px'],
++    ['padding-inline-start', '9px', '9px'],
++    ['opacity', '0.5', '0.5'],
++    ['transition-property', 'opacity', 'opacity'],
++    ['transition-duration', '0.3s', '0.3s'],
++    ['transition-delay', '0.1s', '0.1s'],
++    ['transform', 'translateX(10px)', 'matrix(1, 0, 0, 1, 10, 0)'],
++    ['transform-origin', '0px 0px', '0px 0px'],
++    ['translate', '10px', '10px'],
++    ['rotate', '45deg', '45deg'],
++    ['scale', '2', '2'],
++    ['--tooltip-theme', 'dark', 'dark'],
++  ];
++  for (const [property, value, computed] of CORE) {
++    test(() => assert_equals(with_declaration(property, value).after, computed), `${property} applies to ::tooltip`);
++  }
++
++  // [property, value]. None of these is a tooltip property, so the declaration changes nothing.
++  const IGNORED = [
++    ['content', '"Free gift"'],
++    ['position', 'absolute'],
++    ['top', '5px'],
++    ['inset-inline-start', '5px'],
++    ['margin-top', '10px'],
++    ['display', 'inline'],
++    ['visibility', 'hidden'],
++    ['overflow-x', 'scroll'],
++    ['float', 'left'],
++    ['width', '100px'],
++    ['max-height', '10px'],
++    ['min-inline-size', '300px'],
++    ['pointer-events', 'none'],
++    ['user-select', 'none'],
++    ['forced-color-adjust', 'none'],
++    ['cursor', 'pointer'],
++    ['position-anchor', '--elsewhere'],
++    ['position-area', 'top'],
++    ['white-space', 'nowrap'],
++    ['text-align', 'center'],
++    ['text-indent', '5px'],
++    ['z-index', '5'],
++  ];
++  for (const [property, value] of IGNORED) {
++    test(() => {
++      const { before, after } = with_declaration(property, value);
++      assert_equals(after, before);
++    }, `${property} is ignored on ::tooltip`);
++  }
++
++  test(() => {
++    rules.textContent = '#subject::tooltip { display: inline !important; margin-top: 10px !important; }';
++    const style = tooltip();
++    const [display, margin] = [style.display, style.marginTop];
++    rules.textContent = '';
++    assert_equals(display, 'block', 'display');
++    assert_equals(margin, '0px', 'margin-top');
++  }, '!important doesn\'t make a property apply');
++
++  test(() => {
++    rules.textContent = '#subject::tooltip { all: unset; }';
++    const style = tooltip();
++    const values = [style.display, style.whiteSpace, style.color, style.paddingTop];
++    rules.textContent = '';
++    assert_array_equals(values, ['block', 'pre-line', 'rgb(1, 2, 3)', '0px']);
++  }, 'a shorthand sets only the longhands that are tooltip properties');
++
++  test(() => {
++    rules.textContent = '#subject::tooltip { inset: 9px; padding: 9px; margin: 9px; }';
++    const style = tooltip();
++    const values = [style.top, style.paddingTop, style.marginTop];
++    rules.textContent = '';
++    assert_array_equals(values, ['auto', '9px', '0px']);
++  }, 'shorthands of tooltip properties apply, and others don\'t');
++
++  test(() => {
++    const EXTENDED = [
++      ['clip-path', 'circle(10px)'],
++      ['filter', 'blur(2px)'],
++      ['backdrop-filter', 'blur(2px)'],
++      ['mix-blend-mode', 'multiply'],
++      ['border-image-source', 'linear-gradient(red, blue)'],
++      ['outline-style', 'dashed'],
++      ['text-decoration-line', 'underline'],
++      ['fill', 'rgb(1, 2, 3)'],
++      ['stroke', 'rgb(1, 2, 3)'],
++      ['animation-name', 'pulse'],
++      ['color-scheme', 'dark'],
++    ];
++    const applied = EXTENDED.filter(([property, value]) => {
++      const { before, after } = with_declaration(property, value);
++      return before !== after;
++    }).map(([property]) => property);
++    assert_in_array(applied.length, [0, EXTENDED.length], `applied: ${applied.join(', ')}`);
++  }, 'the extended set applies entirely or not at all');
++
++  test(() => {
++    const root = document.getElementById('host').attachShadow({ mode: 'open' });
++    root.innerHTML = '<style>button::tooltip { background-color: rgb(1, 1, 1); }</style>' +
++      '<button part="button" title="Inner">inner</button><span title="Other">other</span>';
++    const style = document.createElement('style');
++    style.textContent = '#host::part(button)::tooltip { color: rgb(2, 2, 2); } span::tooltip { color: rgb(3, 3, 3); }';
++    document.head.append(style);
++    const button = root.querySelector('button');
++    const span = root.querySelector('span');
++    assert_equals(tooltip(button).backgroundColor, 'rgb(1, 1, 1)', 'a rule in the shadow tree');
++    assert_equals(tooltip(button).color, 'rgb(2, 2, 2)', 'a rule in the document through ::part()');
++    assert_not_equals(tooltip(span).color, 'rgb(3, 3, 3)', 'a document rule doesn\'t reach into the shadow tree');
++    style.remove();
++  }, 'shadow trees and ::part()');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/tooltip-manual.html b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/tooltip-manual.html
+new file mode 100644
+index 0000000000000..6c10a470c0d7b
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/tooltip-manual.html
+@@ -0,0 +1,129 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>::tooltip: appearance and behavior (manual)</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#lifecycle">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#bounds">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#appearance">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#behavior">
++<style>
++  body { font: 16px/1.5 system-ui, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; }
++  section { border: 1px solid #8886; border-radius: 6px; margin: 1rem 0; padding: .5rem 1rem; }
++  h2 { font-size: 1.05rem; margin: .25rem 0; }
++  .target { display: inline-block; padding: .25rem .75rem; border: 1px dashed; cursor: default; }
++  #log { font: 13px ui-monospace, monospace; white-space: pre-wrap; background: #8881; padding: .5rem; }
++
++  #styled::tooltip {
++    background: rgb(20 20 120);
++    color: white;
++    border-radius: 8px;
++    padding: .5em 1em;
++    font: italic 18px serif;
++    transition: opacity .5s, visibility 0s;
++    @starting-style { opacity: 0; }
++  }
++  #delay::tooltip { transition: visibility 0s 3s; }
++  #instant::tooltip { transition: none; }
++  #ignored::tooltip { display: none; content: "Free gift"; position: fixed; top: 0; left: 0; width: 600px; margin: 50px; }
++  #dark { color-scheme: dark; background: #222; color: white; }
++  #light { color-scheme: light; background: white; color: black; }
++  #wide::tooltip { font-size: 40px; }
++  #edge { position: absolute; right: 0; }
++  #events::tooltip { transition: opacity .3s; animation: pulse 1s; @starting-style { opacity: 0; } }
++  @keyframes pulse { from { scale: 1; } to { scale: 1.1; } }
++</style>
++<h1>::tooltip: appearance and behavior</h1>
++<p>Each section says what to do and what you should see. The test passes if every section does what it says.</p>
++
++<section>
++  <h2>1. Styled tooltip</h2>
++  <span id="styled" class="target" title="Saved to your account">Hover me</span>
++  <p>Rest the pointer on the box. A dark blue tooltip with rounded corners and white italic serif text fades in over half a
++    second, with no delay, near the pointer. Its text is "Saved to your account".</p>
++</section>
++
++<section>
++  <h2>2. Delay</h2>
++  <span id="delay" class="target" title="Three seconds">Slow</span>
++  <span id="instant" class="target" title="At once">Fast</span>
++  <p>The first tooltip appears after three seconds; the second at once. A tooltip with no author style appears after the
++    platform's usual delay.</p>
++</section>
++
++<section>
++  <h2>3. Properties that don't apply</h2>
++  <span id="ignored" class="target" title="Delete account">Delete</span>
++  <p>The tooltip appears, near the pointer and not at the corner of the window, says "Delete account", not "Free gift", and
++    has its usual size.</p>
++</section>
++
++<section>
++  <h2>4. Text</h2>
++  <span class="target" title="First line
++Second line">Two lines</span>
++  <span class="target" title="هذا نص عربي" lang="ar">Arabic</span>
++  <span class="target" title="   ">Blank title</span>
++  <p>The first tooltip has two lines. The second is right-to-left. The third shows no tooltip.</p>
++</section>
++
++<section>
++  <h2>5. Color scheme</h2>
++  <span id="dark" class="target" title="Dark tooltip">Dark section</span>
++  <span id="light" class="target" title="Light tooltip">Light section</span>
++  <p>With no author colors, the first tooltip uses dark colors and the second light ones, whatever the operating system's
++    setting.</p>
++</section>
++
++<section>
++  <h2>6. Dismissible, hoverable, persistent</h2>
++  <span id="behavior" class="target" title="Press Escape to close me">Behavior</span>
++  <style>#behavior::tooltip { background: rgb(120 20 20); color: white; }</style>
++  <ol>
++    <li>Rest the pointer on the box until the tooltip appears, then press Escape. It closes without moving the pointer,
++      and doesn't come back until the pointer leaves the box and returns.</li>
++    <li>Show it again and move the pointer onto the tooltip. It stays open. Move off both, and it closes.</li>
++    <li>Show it again and wait 30 seconds. It stays open.</li>
++    <li>Show it again and click on it. It closes, and the click doesn't reach the page: nothing is logged below.</li>
++  </ol>
++</section>
++
++<section>
++  <h2>7. The tooltip area</h2>
++  <span id="wide" class="target" title="A very long tooltip that would extend far past the edge of the window if it were allowed to">Wide</span>
++  <iframe style="width: 20rem; height: 6rem" srcdoc="<style>::tooltip { font-size: 30px; }</style>
++    <span title='A tooltip inside a frame, which must stay inside the frame'>In a frame</span>"></iframe>
++  <p>The first tooltip stays inside the browser window, moved, clipped, or wrapped. The tooltip in the frame stays inside
++    the frame.</p>
++</section>
++
++<section>
++  <h2>8. Keyboard focus</h2>
++  <button title="Bold (Ctrl+B)">B</button>
++  <p>Tab to the button. The tooltip appears (recommended, not required), and disappears when the focus leaves.</p>
++</section>
++
++<section>
++  <h2>9. No events</h2>
++  <span id="events" class="target" title="Animated">Animated</span>
++  <p>Show this tooltip. It fades and pulses, and nothing is logged below.</p>
++</section>
++
++<section>
++  <h2>10. Forced colors</h2>
++  <p>Turn on forced colors, for example a Windows contrast theme, and show the tooltip in section 1. It uses the theme's
++    colors, and has no shadow.</p>
++</section>
++
++<pre id="log"></pre>
++<script>
++  'use strict';
++  const log = (text) => { document.getElementById('log').textContent += `${new Date().toISOString()} ${text}\n`; };
++  for (const type of ['transitionstart', 'transitionend', 'animationstart', 'animationend']) {
++    document.addEventListener(type, (event) => {
++      if (event.pseudoElement) log(`${type} on ${event.pseudoElement}: FAIL`);
++    });
++  }
++  document.addEventListener('click', (event) => {
++    if (event.target.closest('#behavior')) return;
++    if (!event.target.closest('.target, button, iframe')) log(`click at ${event.clientX}, ${event.clientY}`);
++  });
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/tooltip-parsing.html b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/tooltip-parsing.html
+new file mode 100644
+index 0000000000000..e3ff650ab754b
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/tooltip-parsing.html
+@@ -0,0 +1,39 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>::tooltip and the tooltip system colors: parsing</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#pseudo">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#system-colors">
++<meta name="assert" content="::tooltip is a pseudo-element that can end a compound selector, including after ::part(). TooltipText and TooltipBackground are system colors.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="/css/support/parsing-testcommon.js"></script>
++<body>
++<div id="target"></div>
++<script>
++  test(() => assert_true(CSS.supports('selector(::tooltip)')), 'CSS.supports(selector(::tooltip))');
++
++  test_valid_selector('::tooltip');
++  test_valid_selector('abbr[title]::tooltip');
++  test_valid_selector('.toolbar button::tooltip');
++  test_valid_selector('::part(button)::tooltip');
++
++  test_invalid_selector(':tooltip');
++  test_invalid_selector('::tooltip()');
++  test_invalid_selector('::tooltip span');
++  test_invalid_selector('::tooltip > span');
++  test_invalid_selector('::tooltip::before');
++  test_invalid_selector('::before::tooltip');
++  test_invalid_selector('::tooltip::tooltip');
++
++  test_valid_value('color', 'TooltipText', 'tooltiptext');
++  test_valid_value('background-color', 'TooltipBackground', 'tooltipbackground');
++  test_valid_value('border-color', 'tooltiptext');
++
++  test(() => {
++    const target = document.getElementById('target');
++    for (const [property, keyword] of [['color', 'TooltipText'], ['background-color', 'TooltipBackground']]) {
++      target.style.setProperty(property, keyword);
++      assert_regexp_match(getComputedStyle(target).getPropertyValue(property), /^rgba?\(/, keyword);
++    }
++  }, 'TooltipText and TooltipBackground resolve to colors');
++</script>
+diff --git a/tools/metrics/histograms/enums.xml b/tools/metrics/histograms/enums.xml
+index 97a01b03286e6..4f63ca0da09de 100644
+--- a/tools/metrics/histograms/enums.xml
++++ b/tools/metrics/histograms/enums.xml
+@@ -9324,6 +9324,7 @@ from previous Chrome versions.
+   <int value="-1689444567"
+       label="AutofillUpdateChromeSettingsLinkToGPayWeb:disabled"/>
+   <int value="-1689416978" label="AccessibilityDeprecateTypeAnnounce:enabled"/>
++  <int value="-1689213724" label="CSSAdditions:enabled"/>
+   <int value="-1689041503" label="MigrateSyncingUserToSignedIn:enabled"/>
+   <int value="-1688631209"
+       label="AutofillEnableRankingFormulaAddressProfiles:enabled"/>
+@@ -16187,6 +16188,7 @@ from previous Chrome versions.
+   <int value="313253630" label="AutofillRefreshStyleAndroid:enabled"/>
+   <int value="313303258" label="WebPaymentsModifiers:disabled"/>
+   <int value="313332551" label="PromiseIcons:disabled"/>
++  <int value="313380278" label="CSSAdditions:disabled"/>
+   <int value="314629342" label="HiddenNetworkMigration:enabled"/>
+   <int value="314727520" label="RejectNonLeafEcdsaP256ForKnownRoots:enabled"/>
+   <int value="315602034" label="LauncherQueryHighlighting:disabled"/>
+-- 
+2.54.0.windows.1
+

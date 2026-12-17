@@ -1,0 +1,877 @@
+From 71e2dcc48a639a533bd3cb97cf6de18d1b087081 Mon Sep 17 00:00:00 2001
+From: Arron Eicholz <arronei@me.com>
+Date: Thu, 17 Dec 2026 09:56:40 -0800
+Subject: [PATCH] [Project Incubator] tooltip-template property
+
+Adds the tooltip-template property (none | <id-selector>, not inherited)
+and, on a ::tooltip whose value names a <template>, the tooltip box's
+white-space: normal. Gated on the TooltipTemplate runtime feature (implied
+by CSSAdditions); ::tooltip itself comes from the tooltip-pseudo patch.
+Tests are in web_tests/wpt_internal/tooltip-template/.
+
+Not upstreamed: an experiment published by Project Incubator.
+---
+ chrome/browser/about_flags.cc                 |   3 +
+ chrome/browser/flag-metadata.json             |   7 +
+ chrome/browser/flag_descriptions.h            |   6 +
+ .../use_counter/metrics/css_property_id.mojom |   1 +
+ .../core/css/css_custom_ident_value.cc        |  14 +-
+ .../core/css/css_custom_ident_value.h         |   7 +
+ .../renderer/core/css/css_properties.json5    |  14 ++
+ .../core/css/css_property_equality.cc         |   2 +
+ .../properties/longhands/longhands_custom.cc  |  32 ++++
+ .../core/css/resolver/style_adjuster.cc       |  27 +++
+ .../css/resolver/style_builder_converter.cc   |  14 ++
+ .../css/resolver/style_builder_converter.h    |   3 +
+ .../core/html/html_template_element.cc        |  38 ++++
+ .../core/html/html_template_element.h         |   1 +
+ .../platform/runtime_enabled_features.json5   |  14 ++
+ .../tooltip-template/edge-cases.html          | 105 +++++++++++
+ .../tooltip-template-manual.html              | 163 ++++++++++++++++++
+ .../tooltip-template-parsing.html             |  47 +++++
+ .../tooltip-template-white-space.html         |  71 ++++++++
+ tools/metrics/histograms/enums.xml            |   2 +
+ 20 files changed, 570 insertions(+), 1 deletion(-)
+ create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-template/edge-cases.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-template/tooltip-template-manual.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-template/tooltip-template-parsing.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-template/tooltip-template-white-space.html
+
+diff --git a/chrome/browser/about_flags.cc b/chrome/browser/about_flags.cc
+index bc5abb7d696d5..97d7314d23e52 100644
+--- a/chrome/browser/about_flags.cc
++++ b/chrome/browser/about_flags.cc
+@@ -5352,6 +5352,9 @@ const FeatureEntry kFeatureEntries[] = {
+      flag_descriptions::kVariableSystemFontSupportOnWindowsDescription, kOsWin,
+      FEATURE_VALUE_TYPE(blink::features::kVariableSystemFontSupportOnWindows)},
+ #endif  // BUILDFLAG(IS_WIN)
++    {"enable-css-additions", flag_descriptions::kCSSAdditionsName,
++     flag_descriptions::kCSSAdditionsDescription, kOsAll,
++     FEATURE_VALUE_TYPE(blink::features::kCSSAdditions)},
+     {"enable-experimental-web-platform-features",
+      flag_descriptions::kExperimentalWebPlatformFeaturesName,
+      flag_descriptions::kExperimentalWebPlatformFeaturesDescription, kOsAll,
+diff --git a/chrome/browser/flag-metadata.json b/chrome/browser/flag-metadata.json
+index 2e968a27a727d..e390cb0b540ba 100644
+--- a/chrome/browser/flag-metadata.json
++++ b/chrome/browser/flag-metadata.json
+@@ -3885,6 +3885,13 @@
+     "owners": [ "bwwilliams@google.com", "hiramahmood@google.com", "jhimawan@google.com", "scottyoder@google.com", "treib@google.com" ],
+     "expiry_milestone": 180
+   },
++  {
++    "name": "enable-css-additions",
++    "owners": [ "//third_party/blink/renderer/OWNERS" ],
++    // Project Incubator: turns on the CSS Additions proposals patched into
++    // this build. Never upstreamed, so it doesn't expire.
++    "expiry_milestone": -1
++  },
+   {
+     "name": "enable-d3d12-video-encoder",
+     "owners": [ "eugene@chromium.org", "media-dev@chromium.org" ],
+diff --git a/chrome/browser/flag_descriptions.h b/chrome/browser/flag_descriptions.h
+index 9d7bff4c1477c..e159b0d28eb04 100644
+--- a/chrome/browser/flag_descriptions.h
++++ b/chrome/browser/flag_descriptions.h
+@@ -2644,6 +2644,12 @@ inline constexpr char kEnableWasmTieringDescription[] =
+     "Enables tiered compilation of WebAssembly (will tier up to TurboFan if "
+     "#enable-webassembly-baseline is enabled).";
+ 
++inline constexpr char kCSSAdditionsName[] = "Enable CSS Additions";
++inline constexpr char kCSSAdditionsDescription[] =
++    "Turns on the CSS Additions proposals patched into this build: new CSS "
++    "properties, values, selectors and at-rules being explored by Project "
++    "Incubator. See https://arronei.github.io/CSS-Additions/";
++
+ inline constexpr char kExperimentalWebPlatformFeaturesName[] =
+     "Experimental Web Platform features";
+ inline constexpr char kExperimentalWebPlatformFeaturesDescription[] =
+diff --git a/third_party/blink/public/mojom/use_counter/metrics/css_property_id.mojom b/third_party/blink/public/mojom/use_counter/metrics/css_property_id.mojom
+index ef5a037548fa4..6bce76e93f7cd 100644
+--- a/third_party/blink/public/mojom/use_counter/metrics/css_property_id.mojom
++++ b/third_party/blink/public/mojom/use_counter/metrics/css_property_id.mojom
+@@ -1049,6 +1049,7 @@ enum CSSSampleId {
+     kBorderRightRadius = 973,
+     kBorderTopRadius = 974,
+     kAnimationNavigationBehavior = 975,
++    kTooltipTemplate = 994,
+     // 1. Add new features above this line (don't change the assigned numbers of
+     //    the existing items).
+     // 2. Run the src/tools/metrics/histograms/update_use_counter_css.py script
+diff --git a/third_party/blink/renderer/core/css/css_custom_ident_value.cc b/third_party/blink/renderer/core/css/css_custom_ident_value.cc
+index 8790bc89e47a2..3b78ee45227de 100644
+--- a/third_party/blink/renderer/core/css/css_custom_ident_value.cc
++++ b/third_party/blink/renderer/core/css/css_custom_ident_value.cc
+@@ -31,12 +31,23 @@ CSSCustomIdentValue::CSSCustomIdentValue(const ScopedCSSName& name)
+   needs_tree_scope_population_ = false;
+ }
+ 
++// static
++CSSCustomIdentValue* CSSCustomIdentValue::CreateIdSelector(
++    const AtomicString& id) {
++  CSSCustomIdentValue* value = MakeGarbageCollected<CSSCustomIdentValue>(id);
++  value->is_id_selector_ = true;
++  return value;
++}
++
+ String CSSCustomIdentValue::CustomCSSText() const {
+   if (IsKnownPropertyID()) {
+     return CSSUnresolvedProperty::Get(property_id_)
+         .GetPropertyNameAtomicString();
+   }
+   StringBuilder builder;
++  if (is_id_selector_) {
++    builder.Append('#');
++  }
+   SerializeIdentifier(string_, builder);
+   return builder.ReleaseString();
+ }
+@@ -64,7 +75,8 @@ bool CSSCustomIdentValue::Equals(const CSSCustomIdentValue& other) const {
+     return property_id_ == other.property_id_;
+   }
+   return IsScopedValue() == other.IsScopedValue() &&
+-         tree_scope_ == other.tree_scope_ && string_ == other.string_;
++         tree_scope_ == other.tree_scope_ && string_ == other.string_ &&
++         is_id_selector_ == other.is_id_selector_;
+ }
+ 
+ void CSSCustomIdentValue::TraceAfterDispatch(blink::Visitor* visitor) const {
+diff --git a/third_party/blink/renderer/core/css/css_custom_ident_value.h b/third_party/blink/renderer/core/css/css_custom_ident_value.h
+index abbfa2ded231f..71177024e95b7 100644
+--- a/third_party/blink/renderer/core/css/css_custom_ident_value.h
++++ b/third_party/blink/renderer/core/css/css_custom_ident_value.h
+@@ -22,6 +22,12 @@ class CORE_EXPORT CSSCustomIdentValue : public CSSValue {
+   explicit CSSCustomIdentValue(CSSPropertyID);
+   explicit CSSCustomIdentValue(const ScopedCSSName&);
+ 
++  // Project Incubator: an <id-selector> (tooltip-template). The value is the
++  // id; it serializes with a leading '#'.
++  // https://arronei.github.io/CSS-Additions/tooltip-template/spec/#property
++  static CSSCustomIdentValue* CreateIdSelector(const AtomicString& id);
++  bool IsIdSelector() const { return is_id_selector_; }
++
+   const TreeScope* GetTreeScope() const { return tree_scope_.Get(); }
+   const TreeScope* GetPopulatedTreeScope() const {
+     CHECK(IsScopedValue());
+@@ -52,6 +58,7 @@ class CORE_EXPORT CSSCustomIdentValue : public CSSValue {
+   WeakMember<const TreeScope> tree_scope_;
+   CSSPropertyID property_id_;
+   AtomicString string_;
++  bool is_id_selector_ = false;
+ };
+ 
+ template <>
+diff --git a/third_party/blink/renderer/core/css/css_properties.json5 b/third_party/blink/renderer/core/css/css_properties.json5
+index 42f47399a9a99..8f94ef810bf6a 100644
+--- a/third_party/blink/renderer/core/css/css_properties.json5
++++ b/third_party/blink/renderer/core/css/css_properties.json5
+@@ -6792,6 +6792,20 @@
+       typedom_types: ["Keyword"],
+       runtime_flag: "OverlayProperty",
+     },
++    // Project Incubator: tooltip-template, none | <id-selector>. It applies to
++    // ::tooltip. https://arronei.github.io/CSS-Additions/tooltip-template/spec/#property
++    {
++      name: "tooltip-template",
++      field_group: "*",
++      property_methods: ["ParseSingleValue", "CSSValueFromComputedStyleInternal"],
++      converter: "ConvertTooltipTemplate",
++      type_name: "AtomicString",
++      default_value: "AtomicString()",
++      field_template: "external",
++      keywords: ["none"],
++      typedom_types: ["Keyword"],
++      runtime_flag: "TooltipTemplate",
++    },
+     {
+       name: "touch-action",
+       property_methods: ["ParseSingleValue", "CSSValueFromComputedStyleInternal"],
+diff --git a/third_party/blink/renderer/core/css/css_property_equality.cc b/third_party/blink/renderer/core/css/css_property_equality.cc
+index 1bcbb14bda6f1..f969f666d6bc5 100644
+--- a/third_party/blink/renderer/core/css/css_property_equality.cc
++++ b/third_party/blink/renderer/core/css/css_property_equality.cc
+@@ -951,6 +951,8 @@ bool CSSPropertyEquality::PropertiesEqual(const PropertyHandle& property,
+       return ValueEquals(a.Overlay(), b.Overlay());
+     case CSSPropertyID::kTouchAction:
+       return ValueEquals(a.GetTouchAction(), b.GetTouchAction());
++    case CSSPropertyID::kTooltipTemplate:
++      return ValueEquals(a.TooltipTemplate(), b.TooltipTemplate());
+     case CSSPropertyID::kTransformBox:
+       return ValueEquals(a.TransformBox(), b.TransformBox());
+     case CSSPropertyID::kTransformStyle:
+diff --git a/third_party/blink/renderer/core/css/properties/longhands/longhands_custom.cc b/third_party/blink/renderer/core/css/properties/longhands/longhands_custom.cc
+index d9e80a994ea67..ee436673e330c 100644
+--- a/third_party/blink/renderer/core/css/properties/longhands/longhands_custom.cc
++++ b/third_party/blink/renderer/core/css/properties/longhands/longhands_custom.cc
+@@ -8290,6 +8290,38 @@ const CSSValue* Page::CSSValueFromComputedStyleInternal(
+   return MakeGarbageCollected<CSSCustomIdentValue>(style.Page());
+ }
+ 
++// Project Incubator: tooltip-template, none | <id-selector>.
++// https://arronei.github.io/CSS-Additions/tooltip-template/spec/#property
++const CSSValue* TooltipTemplate::ParseSingleValue(
++    CSSParserTokenStream& stream,
++    const CSSParserContext& context,
++    CSSParserLocalContext& local_context) const {
++  if (stream.Peek().Id() == CSSValueID::kNone) {
++    return css_parsing_utils::ConsumeIdent(stream);
++  }
++  // An <id-selector> is a hash token whose value is an identifier, so #123
++  // (an unrestricted hash) is invalid.
++  const CSSParserToken& token = stream.Peek();
++  if (token.GetType() != kHashToken ||
++      token.GetHashTokenType() != kHashTokenId) {
++    return nullptr;
++  }
++  AtomicString id = token.Value().ToAtomicString();
++  stream.ConsumeIncludingWhitespace();
++  return CSSCustomIdentValue::CreateIdSelector(id);
++}
++
++const CSSValue* TooltipTemplate::CSSValueFromComputedStyleInternal(
++    const ComputedStyle& style,
++    const LayoutObject*,
++    bool allow_visited_style,
++    CSSValuePhase value_phase) const {
++  if (style.TooltipTemplate().IsNull()) {
++    return CSSIdentifierValue::Create(CSSValueID::kNone);
++  }
++  return CSSCustomIdentValue::CreateIdSelector(style.TooltipTemplate());
++}
++
+ const CSSValue* ViewTransitionName::ParseSingleValue(
+     CSSParserTokenStream& stream,
+     const CSSParserContext& context,
+diff --git a/third_party/blink/renderer/core/css/resolver/style_adjuster.cc b/third_party/blink/renderer/core/css/resolver/style_adjuster.cc
+index 2f5e232ab8214..f217fd95f6248 100644
+--- a/third_party/blink/renderer/core/css/resolver/style_adjuster.cc
++++ b/third_party/blink/renderer/core/css/resolver/style_adjuster.cc
+@@ -31,6 +31,8 @@
+ #include "third_party/blink/renderer/core/css/resolver/style_adjuster.h"
+ 
+ #include "third_party/blink/public/common/features.h"
++#include "third_party/blink/renderer/core/css/css_selector.h"
++#include "third_party/blink/renderer/core/css/parser/css_selector_parser.h"
+ #include "third_party/blink/renderer/core/css/properties/longhands.h"
+ #include "third_party/blink/renderer/core/css/resolver/style_resolver.h"
+ #include "third_party/blink/renderer/core/css/resolver/style_resolver_state.h"
+@@ -44,6 +46,7 @@
+ #include "third_party/blink/renderer/core/dom/layout_tree_builder_traversal.h"
+ #include "third_party/blink/renderer/core/dom/pseudo_element.h"
+ #include "third_party/blink/renderer/core/dom/shadow_root.h"
++#include "third_party/blink/renderer/core/dom/tree_scope.h"
+ #include "third_party/blink/renderer/core/frame/event_handler_registry.h"
+ #include "third_party/blink/renderer/core/frame/local_frame.h"
+ #include "third_party/blink/renderer/core/frame/local_frame_view.h"
+@@ -75,6 +78,7 @@
+ #include "third_party/blink/renderer/core/html/html_style_element.h"
+ #include "third_party/blink/renderer/core/html/html_table_cell_element.h"
+ #include "third_party/blink/renderer/core/html/html_table_element.h"
++#include "third_party/blink/renderer/core/html/html_template_element.h"
+ #include "third_party/blink/renderer/core/html/html_ulist_element.h"
+ #include "third_party/blink/renderer/core/html/html_wbr_element.h"
+ #include "third_party/blink/renderer/core/html/media/html_media_element.h"
+@@ -1706,6 +1710,29 @@ void StyleAdjuster::RunUncacheableStyleAdjustment(
+     }
+   }
+ 
++  // Project Incubator: tooltip-template. When a ::tooltip has a tooltip tree,
++  // the tooltip box gets white-space: normal, and the slot gets pre-line.
++  // This depends on the DOM (whether the id names a <template>), so it can't
++  // be cached in the MPC.
++  // https://arronei.github.io/CSS-Additions/tooltip-template/spec/#slotting
++  if (RuntimeEnabledFeatures::TooltipTemplateEnabled() &&
++      !builder.TooltipTemplate().IsNull()) {
++    // ::tooltip is added by the tooltip-pseudo patch. Look its PseudoId up by
++    // name, so this patch also builds without it; then there is no ::tooltip
++    // and nothing to adjust.
++    // TODO: arronei: use kPseudoIdTooltip once both patches land together.
++    const PseudoId tooltip_pseudo_id =
++        CSSSelector::GetPseudoId(CSSSelectorParser::ParsePseudoType(
++            AtomicString("tooltip"), /*has_arguments=*/false,
++            &element.GetDocument()));
++    if (tooltip_pseudo_id != kPseudoIdNone &&
++        builder.StyleType() == tooltip_pseudo_id &&
++        IsA<HTMLTemplateElement>(
++            element.GetTreeScope().getElementById(builder.TooltipTemplate()))) {
++      builder.SetWhiteSpace(EWhiteSpace::kNormal);
++    }
++  }
++
+   if (element.HasCustomStyleCallbacks()) {
+     element.AdjustStyle(base::PassKey<StyleAdjuster>(), builder);
+   }
+diff --git a/third_party/blink/renderer/core/css/resolver/style_builder_converter.cc b/third_party/blink/renderer/core/css/resolver/style_builder_converter.cc
+index 9e84e58881694..482642be75777 100644
+--- a/third_party/blink/renderer/core/css/resolver/style_builder_converter.cc
++++ b/third_party/blink/renderer/core/css/resolver/style_builder_converter.cc
+@@ -3806,6 +3806,20 @@ AtomicString StyleBuilderConverter::ConvertPage(StyleResolverState& state,
+   return AtomicString();
+ }
+ 
++// Project Incubator: tooltip-template, none | <id-selector>. The computed
++// value is the id, without '#', or a null AtomicString for none.
++// https://arronei.github.io/CSS-Additions/tooltip-template/spec/#property
++AtomicString StyleBuilderConverter::ConvertTooltipTemplate(
++    StyleResolverState& state,
++    const CSSValue& value) {
++  if (auto* custom_ident_value = DynamicTo<CSSCustomIdentValue>(value)) {
++    return AtomicString(custom_ident_value->Value());
++  }
++  DCHECK(IsA<CSSIdentifierValue>(value));
++  DCHECK_EQ(To<CSSIdentifierValue>(value).GetValueID(), CSSValueID::kNone);
++  return AtomicString();
++}
++
+ RubyPosition StyleBuilderConverter::ConvertRubyPosition(
+     StyleResolverState& state,
+     const CSSValue& value) {
+diff --git a/third_party/blink/renderer/core/css/resolver/style_builder_converter.h b/third_party/blink/renderer/core/css/resolver/style_builder_converter.h
+index c495371197c62..1ebe307265aaa 100644
+--- a/third_party/blink/renderer/core/css/resolver/style_builder_converter.h
++++ b/third_party/blink/renderer/core/css/resolver/style_builder_converter.h
+@@ -407,6 +407,9 @@ class StyleBuilderConverter {
+                                              const CSSValue& value);
+ 
+   static AtomicString ConvertPage(StyleResolverState&, const CSSValue&);
++  // Project Incubator: tooltip-template.
++  static AtomicString ConvertTooltipTemplate(StyleResolverState&,
++                                             const CSSValue&);
+ 
+   static RubyPosition ConvertRubyPosition(StyleResolverState& state,
+                                           const CSSValue& value);
+diff --git a/third_party/blink/renderer/core/html/html_template_element.cc b/third_party/blink/renderer/core/html/html_template_element.cc
+index b091436da03ec..6cc9ff8277cd5 100644
+--- a/third_party/blink/renderer/core/html/html_template_element.cc
++++ b/third_party/blink/renderer/core/html/html_template_element.cc
+@@ -33,6 +33,8 @@
+ #include <cstddef>
+ 
+ #include "base/memory/stack_allocated.h"
++#include "third_party/blink/renderer/core/css/style_change_reason.h"
++#include "third_party/blink/renderer/core/css/style_engine.h"
+ #include "third_party/blink/renderer/core/dom/container_node.h"
+ #include "third_party/blink/renderer/core/dom/document.h"
+ #include "third_party/blink/renderer/core/dom/document_fragment.h"
+@@ -140,8 +142,44 @@ void HTMLTemplateElement::SetTemplateContentNamespace(const AtomicString& ns) {
+   template_content_namespace_ = ns;
+ }
+ 
++namespace {
++
++// Project Incubator: tooltip-template. Whether a ::tooltip has a tooltip tree
++// depends on whether its id names a <template>, so adding or removing a
++// template with an id restyles the document (which also drops the cached
++// ::tooltip styles getComputedStyle() returns).
++// https://arronei.github.io/CSS-Additions/tooltip-template/spec/#resolving
++// TODO: arronei: restyle only elements whose ::tooltip names this id, and
++// also when a connected template's id changes.
++void InvalidateStyleForTooltipTemplate(HTMLTemplateElement& element) {
++  if (!RuntimeEnabledFeatures::TooltipTemplateEnabled() || !element.HasID()) {
++    return;
++  }
++  Document& document = element.GetDocument();
++  if (!document.IsActive()) {
++    return;
++  }
++  document.GetStyleEngine().MarkAllElementsForStyleRecalc(
++      StyleChangeReasonForTracing::Create(style_change_reason::kNodeInserted));
++}
++
++}  // namespace
++
++Node::InsertionNotificationRequest HTMLTemplateElement::InsertedInto(
++    ContainerNode& insertion_point) {
++  InsertionNotificationRequest request =
++      HTMLElement::InsertedInto(insertion_point);
++  if (insertion_point.isConnected()) {
++    InvalidateStyleForTooltipTemplate(*this);
++  }
++  return request;
++}
++
+ void HTMLTemplateElement::RemovedFrom(ContainerNode& insertion_point) {
+   HTMLElement::RemovedFrom(insertion_point);
++  if (insertion_point.isConnected()) {
++    InvalidateStyleForTooltipTemplate(*this);
++  }
+   if (patch_) {
+     patch_->DidRemoveTemplateElement();
+     patch_ = nullptr;
+diff --git a/third_party/blink/renderer/core/html/html_template_element.h b/third_party/blink/renderer/core/html/html_template_element.h
+index 0e562d39405ed..b30a15406f32c 100644
+--- a/third_party/blink/renderer/core/html/html_template_element.h
++++ b/third_party/blink/renderer/core/html/html_template_element.h
+@@ -94,6 +94,7 @@ class CORE_EXPORT HTMLTemplateElement final : public HTMLElement {
+   void CloneNonAttributePropertiesFrom(const Element&,
+                                        NodeCloningData&) override;
+   void DidMoveToNewDocument(Document& old_document) override;
++  InsertionNotificationRequest InsertedInto(ContainerNode&) override;
+   void RemovedFrom(ContainerNode&) override;
+   void FinishParsingChildren() override;
+   mutable Member<TemplateContentDocumentFragment> content_;
+diff --git a/third_party/blink/renderer/platform/runtime_enabled_features.json5 b/third_party/blink/renderer/platform/runtime_enabled_features.json5
+index 89014c92ad338..78818e248da52 100644
+--- a/third_party/blink/renderer/platform/runtime_enabled_features.json5
++++ b/third_party/blink/renderer/platform/runtime_enabled_features.json5
+@@ -1778,6 +1778,13 @@
+       name: "CSSActiveCaptionMapsToCanvas",
+       status: "stable",
+     },
++    // Project Incubator: the Enable CSS Additions switch in chrome://flags.
++    // Turns on every CSS Additions proposal patched into this build.
++    // https://arronei.github.io/CSS-Additions/
++    {
++      name: "CSSAdditions",
++      status: "experimental",
++    },
+     {
+       // Ship in M152, should be removed in M154.
+       // https://drafts.csswg.org/css-color-5/#relative-alpha
+@@ -7802,6 +7809,13 @@
+       name: "TimeZoneChangeEvent",
+       status: "experimental",
+     },
++    // Project Incubator: The tooltip-template property, which builds a tooltip from a template element.
++    // https://arronei.github.io/CSS-Additions/tooltip-template/
++    {
++      name: "TooltipTemplate",
++      status: "experimental",
++      implied_by: ["CSSAdditions"],
++    },
+     {
+       name: "TopicsAPI",
+       base_feature: "none",
+diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-template/edge-cases.html b/third_party/blink/web_tests/wpt_internal/tooltip-template/edge-cases.html
+new file mode 100644
+index 0000000000000..548c5d68af02e
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/tooltip-template/edge-cases.html
+@@ -0,0 +1,105 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>tooltip-template: edge cases</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-template/spec/#property">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-template/spec/#resolving">
++<meta name="assert" content="CSS-wide keywords, escaped ids, duplicate ids, templates added and removed, templates in shadow trees, and tooltip-template on an element that isn't a ::tooltip.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="/css/support/parsing-testcommon.js"></script>
++<script src="/css/support/computed-testcommon.js"></script>
++<style id="rules"></style>
++<body>
++<template id="tip"><slot></slot></template>
++<template id="a.b"><slot></slot></template>
++<div id="dup"></div>
++<template id="dup"><slot></slot></template>
++<div id="host"></div>
++<p id="target" title="A tooltip">target</p>
++<script>
++  const rules = document.getElementById('rules');
++  const target = document.getElementById('target');
++  const tooltip = (element = target) => getComputedStyle(element, '::tooltip');
++  function with_rules(t, css) {
++    rules.textContent = css;
++    t.add_cleanup(() => { rules.textContent = ''; });
++  }
++
++  test_valid_value('tooltip-template', '#a\\.b');
++  test_valid_value('tooltip-template', '#-tip');
++  test_valid_value('tooltip-template', '#_');
++  test_valid_value('tooltip-template', 'inherit');
++  test_valid_value('tooltip-template', 'initial');
++  test_valid_value('tooltip-template', 'unset');
++  test_invalid_value('tooltip-template', 'none #tip');
++  test_invalid_value('tooltip-template', '#tip none');
++  test_invalid_value('tooltip-template', '#1a');
++  test_invalid_value('tooltip-template', 'none none');
++
++  test(() => {
++    assert_true(CSS.supports('tooltip-template', '#tip'), '#tip');
++    assert_true(CSS.supports('tooltip-template: none'), 'none');
++    assert_false(CSS.supports('tooltip-template', 'tip'), 'tip');
++  }, 'CSS.supports');
++
++  test((t) => {
++    with_rules(t, '#target { white-space: pre-line; tooltip-template: #tip; }');
++    assert_equals(getComputedStyle(target).whiteSpace, 'pre-line');
++    assert_equals(getComputedStyle(target).getPropertyValue('tooltip-template'), '#tip');
++  }, 'tooltip-template doesn\'t change white-space on an element that isn\'t a ::tooltip');
++
++  test((t) => {
++    with_rules(t, '#target { tooltip-template: #tip; } #target::tooltip { tooltip-template: inherit; }');
++    assert_equals(tooltip().getPropertyValue('tooltip-template'), '#tip', 'computed value');
++    assert_equals(tooltip().whiteSpace, 'normal', 'white-space');
++  }, 'inherit takes the originating element\'s value');
++
++  test((t) => {
++    with_rules(t, '#target::tooltip { tooltip-template: #tip; } #target::tooltip { tooltip-template: initial; }');
++    assert_equals(tooltip().getPropertyValue('tooltip-template'), 'none', 'computed value');
++    assert_equals(tooltip().whiteSpace, 'pre-line', 'white-space');
++  }, 'initial is none');
++
++  test((t) => {
++    with_rules(t, '#target::tooltip { tooltip-template: #a\\.b; }');
++    assert_equals(tooltip().whiteSpace, 'normal');
++  }, 'an escaped id finds the template');
++
++  test((t) => {
++    with_rules(t, '#target::tooltip { tooltip-template: #dup; }');
++    assert_equals(tooltip().whiteSpace, 'pre-line');
++  }, 'with duplicate ids, the first element in tree order is used, and it isn\'t a template');
++
++  test((t) => {
++    with_rules(t, '#target::tooltip { tooltip-template: #later; }');
++    assert_equals(tooltip().whiteSpace, 'pre-line', 'before the template exists');
++    const template = document.createElement('template');
++    template.id = 'later';
++    document.body.append(template);
++    t.add_cleanup(() => template.remove());
++    assert_equals(tooltip().whiteSpace, 'normal', 'after it is added');
++  }, 'adding the template later');
++
++  test((t) => {
++    with_rules(t, '#target::tooltip { tooltip-template: #tip; }');
++    assert_equals(tooltip().whiteSpace, 'normal', 'with a template');
++    rules.textContent = '#target::tooltip { tooltip-template: #missing; }';
++    assert_equals(tooltip().whiteSpace, 'pre-line', 'with a missing id');
++    rules.textContent = '#target::tooltip { tooltip-template: none; }';
++    assert_equals(tooltip().whiteSpace, 'pre-line', 'with none');
++  }, 'changing the value');
++
++  test((t) => {
++    const root = document.getElementById('host').attachShadow({ mode: 'open' });
++    root.innerHTML = '<style>span::tooltip { tooltip-template: #inside; }</style>' +
++      '<template id="inside"><slot></slot></template><span title="Inner">inner</span>';
++    const span = root.querySelector('span');
++    assert_equals(tooltip(span).whiteSpace, 'normal');
++  }, 'a rule in a shadow tree finds a template in the same shadow tree');
++
++  test((t) => {
++    const p = document.createElement('p');
++    p.title = 'Detached';
++    assert_equals(getComputedStyle(p, '::tooltip').getPropertyValue('tooltip-template'), '');
++  }, 'a disconnected element has no computed value');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-template/tooltip-template-manual.html b/third_party/blink/web_tests/wpt_internal/tooltip-template/tooltip-template-manual.html
+new file mode 100644
+index 0000000000000..b9889290d3885
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/tooltip-template/tooltip-template-manual.html
+@@ -0,0 +1,163 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>tooltip-template: rendering, encapsulation, and inertness (manual)</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-template/spec/#resolving">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-template/spec/#tree">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-template/spec/#inert">
++<style>
++  body { font: 16px/1.5 system-ui, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; }
++  section { border: 1px solid #8886; border-radius: 6px; margin: 1rem 0; padding: .5rem 1rem; }
++  h2 { font-size: 1.05rem; margin: .25rem 0; }
++  .target { display: inline-block; padding: .25rem .75rem; border: 1px dashed; cursor: default; }
++  #log { font: 13px ui-monospace, monospace; white-space: pre-wrap; background: #8881; padding: .5rem; }
++
++  /* The page's own rules must not reach into a template. */
++  .icon { color: red !important; }
++  slot { display: none !important; }
++
++  #basic::tooltip { tooltip-template: #labelled; background: none; padding: 0; box-shadow: none; }
++  #missing::tooltip { tooltip-template: #no-such-template; background: rgb(20 100 20); color: white; }
++  #not-template::tooltip { tooltip-template: #a-div; }
++  #themed { --tip-accent: rgb(200 120 0); font-family: serif; }
++  #themed::tooltip { tooltip-template: #themed-template; }
++  #no-slot::tooltip { tooltip-template: #no-slot-template; }
++  #inert::tooltip { tooltip-template: #inert-template; }
++  #arrow::tooltip { tooltip-template: #arrow-template; background: rgb(30 30 30); color: white; }
++  #host-rule::tooltip { tooltip-template: #host-template; background-color: rgb(0 0 160); }
++  #lines::tooltip { tooltip-template: #indented; }
++  #one-line::tooltip { tooltip-template: #nowrap-template; }
++</style>
++
++<template id="labelled">
++  <style>
++    .tip { display: flex; gap: .5em; align-items: baseline; padding: .4em .8em; background: rgb(255 250 200); border: 2px solid gold; }
++    .icon { color: goldenrod; }
++    slot { display: block; font-weight: 600; }
++  </style>
++  <div class="tip"><span class="icon">★</span><slot></slot></div>
++</template>
++<div id="a-div">not a template</div>
++<template id="themed-template">
++  <style>.bar { border-inline-start: .4em solid var(--tip-accent); padding-inline-start: .5em; }</style>
++  <div class="bar"><slot></slot></div>
++</template>
++<template id="no-slot-template"><b>Only this text</b><slot name="named">named fallback</slot></template>
++<template id="inert-template">
++  <div><slot></slot></div>
++  <a href="https://example.com/">a link</a>
++  <button onclick="parent.log('FAIL: button')">a button</button>
++  <input value="an input">
++  <iframe srcdoc="<p>a frame</p>"></iframe>
++  <video controls></video>
++  <script>window.log?.('FAIL: script ran');</script>
++  <img alt="" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Ccircle cx='8' cy='8' r='8' fill='green'/%3E%3C/svg%3E">
++  <link rel="stylesheet" href="never-fetched.css">
++  <style>@import url("never-imported.css");</style>
++</template>
++<template id="arrow-template">
++  <style>
++    .wrap { position: relative; }
++    .wrap::after { content: ""; position: absolute; top: -10px; left: 12px; border: 6px solid transparent; border-bottom-color: rgb(30 30 30); }
++  </style>
++  <div class="wrap"><slot></slot></div>
++</template>
++<template id="host-template">
++  <style>:host { background-color: rgb(160 0 0); border-radius: 12px; color: white; }</style>
++  <slot></slot>
++</template>
++<template id="indented">
++  <div class="card">
++    <strong>
++      Note
++    </strong>
++    <div>
++      <slot></slot>
++    </div>
++  </div>
++</template>
++<template id="nowrap-template">
++  <style>slot { white-space: nowrap; }</style>
++  <slot></slot>
++</template>
++
++<h1>tooltip-template</h1>
++<p>Each section says what to do and what you should see. The test passes if every section does what it says, and nothing
++  is logged at the bottom.</p>
++
++<section>
++  <h2>1. A template</h2>
++  <span id="basic" class="target" title="Saved">Hover me</span>
++  <p>The tooltip is a pale yellow box with a gold border, a goldenrod star, and "Saved" in bold, all on one line. The page's
++    rules that make <code>.icon</code> red and hide <code>slot</code> don't apply.</p>
++</section>
++
++<section>
++  <h2>2. A missing template, or an element that isn't one</h2>
++  <span id="missing" class="target" title="Ordinary tooltip">Missing</span>
++  <span id="not-template" class="target" title="Also ordinary">Not a template</span>
++  <p>Both show an ordinary tooltip with their text. The first is green, from the page's other rule.</p>
++</section>
++
++<section>
++  <h2>3. Inheritance</h2>
++  <span id="themed" class="target" title="Themed">Themed</span>
++  <p>The tooltip text is serif, with an orange bar at its start, from the element's custom property.</p>
++</section>
++
++<section>
++  <h2>4. No slot</h2>
++  <span id="no-slot" class="target" title="The title">No slot</span>
++  <p>The tooltip shows "Only this text" and "named fallback", and not "The title". A screen reader still reads "The
++    title" as the description of the box.</p>
++</section>
++
++<section>
++  <h2>5. Inert content</h2>
++  <span id="inert" class="target" title="Inert">Inert</span>
++  <p>The tooltip shows "Inert", the text "a link" not styled or working as a link, and a green circle. It shows no button,
++    input, frame, or video. Move the pointer onto it and click: nothing happens, and the tooltip closes. The developer tools'
++    network panel shows no request for <code>never-fetched.css</code> or <code>never-imported.css</code>.</p>
++</section>
++
++<section>
++  <h2>6. Parts outside the box</h2>
++  <span id="arrow" class="target" title="With an arrow">Arrow</span>
++  <p>The tooltip has an arrow above it, pointing up. Moving the pointer onto the arrow keeps the tooltip open.</p>
++</section>
++
++<section>
++  <h2>7. :host and the page</h2>
++  <span id="host-rule" class="target" title="Host">Host</span>
++  <p>The tooltip is blue, not red: the page's rule for <code>::tooltip</code> beats the template's <code>:host</code> rule.
++    Its corners are rounded and its text white, from <code>:host</code>.</p>
++</section>
++
++<section>
++  <h2>8. Line feeds and indentation</h2>
++  <span id="lines" class="target" title="First line
++Second line">Lines</span>
++  <span id="one-line" class="target" title="First line
++Second line">One line</span>
++  <p>The first tooltip shows "Note" on one line, then "First line" and "Second line" on two lines, with no blank lines:
++    the line feed in the title ends a line, and the template's line breaks and indentation don't. The second tooltip,
++    whose template sets <code>white-space: nowrap</code> on its slot, shows "First line Second line" on one line.</p>
++</section>
++
++<section>
++  <h2>9. Changing the template</h2>
++  <button id="change">Change the template in section 1</button>
++  <p>While the tooltip in section 1 is shown, use the keyboard to press this button (Tab, then Enter). The tooltip doesn't
++    change. Show it again: its star is now a heart.</p>
++</section>
++
++<pre id="log"></pre>
++<script>
++  'use strict';
++  window.log = (text) => { document.getElementById('log').textContent += `${new Date().toISOString()} ${text}\n`; };
++  document.getElementById('change').onclick = () => {
++    document.getElementById('labelled').content.querySelector('.icon').textContent = '♥';
++  };
++  document.addEventListener('click', (event) => {
++    if (!event.target.closest('.target, button')) log(`click reached the page at ${event.clientX}, ${event.clientY}`);
++  });
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-template/tooltip-template-parsing.html b/third_party/blink/web_tests/wpt_internal/tooltip-template/tooltip-template-parsing.html
+new file mode 100644
+index 0000000000000..fb40a37e7ad88
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/tooltip-template/tooltip-template-parsing.html
+@@ -0,0 +1,47 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>tooltip-template: parsing and computed value</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-template/spec/#property">
++<meta name="assert" content="tooltip-template accepts none or an ID selector, computes as specified, isn't inherited, and is a tooltip property.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="/css/support/parsing-testcommon.js"></script>
++<script src="/css/support/computed-testcommon.js"></script>
++<style id="rules"></style>
++<body>
++<div id="target" title="A tooltip"><span id="child" title="Another tooltip">child</span></div>
++<script>
++  test_valid_value('tooltip-template', 'none');
++  test_valid_value('tooltip-template', 'NONE', 'none');
++  test_valid_value('tooltip-template', '#bubble');
++  test_valid_value('tooltip-template', '#a-b_c');
++  test_valid_value('tooltip-template', '#\\31 23', '#\\31 23');
++
++  test_invalid_value('tooltip-template', 'bubble');
++  test_invalid_value('tooltip-template', '#');
++  test_invalid_value('tooltip-template', '#123');
++  test_invalid_value('tooltip-template', '"#bubble"');
++  test_invalid_value('tooltip-template', 'url(#bubble)');
++  test_invalid_value('tooltip-template', '#a #b');
++  test_invalid_value('tooltip-template', '#a, #b');
++  test_invalid_value('tooltip-template', '.bubble');
++  test_invalid_value('tooltip-template', 'auto');
++
++  test_computed_value('tooltip-template', 'none');
++  test_computed_value('tooltip-template', '#bubble');
++
++  test(() => {
++    const rules = document.getElementById('rules');
++    const tooltip = (id) => getComputedStyle(document.getElementById(id), '::tooltip').getPropertyValue('tooltip-template');
++    assert_equals(tooltip('target'), 'none', 'initial value');
++    rules.textContent = '#target::tooltip { tooltip-template: #bubble; }';
++    assert_equals(tooltip('target'), '#bubble', 'on ::tooltip');
++    rules.textContent = '#target { tooltip-template: #bubble; }';
++    assert_equals(tooltip('target'), 'none', 'not inherited from the originating element');
++    rules.textContent = '#target::tooltip { tooltip-template: #bubble; }';
++    assert_equals(tooltip('child'), 'none', 'not inherited by another element\'s tooltip');
++    rules.textContent = '#target::tooltip { tooltip-template: #missing; }';
++    assert_equals(tooltip('target'), '#missing', 'a missing template still computes to the reference');
++    rules.textContent = '';
++  }, 'tooltip-template on ::tooltip');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-template/tooltip-template-white-space.html b/third_party/blink/web_tests/wpt_internal/tooltip-template/tooltip-template-white-space.html
+new file mode 100644
+index 0000000000000..4a8f399120495
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/tooltip-template/tooltip-template-white-space.html
+@@ -0,0 +1,71 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>tooltip-template: white-space on the tooltip box</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-template/spec/#slotting">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-template/spec/#resolving">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#computed">
++<meta name="assert" content="When a tooltip has a tooltip tree, the user agent style sheet gives the tooltip box white-space: normal instead of pre-line. getComputedStyle() reports the style the tooltip would have if displayed, so it reports normal when tooltip-template finds a template element, and pre-line when it finds none.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<style id="rules"></style>
++<body>
++<template id="tip"><div class="bubble">
++  <slot></slot>
++</div></template>
++<template id="no-slot"><b>No slot</b></template>
++<div id="not-a-template"></div>
++<div id="host"></div>
++<p id="target" title="First line
++Second line">target</p>
++<script>
++  const rules = document.getElementById('rules');
++  const target = document.getElementById('target');
++  const whiteSpace = (css) => {
++    rules.textContent = css;
++    const value = getComputedStyle(target, '::tooltip').whiteSpace;
++    rules.textContent = '';
++    return value;
++  };
++
++  test(() => {
++    assert_equals(whiteSpace(''), 'pre-line');
++  }, 'without tooltip-template, the box is pre-line');
++
++  test(() => {
++    assert_equals(whiteSpace('#target::tooltip { tooltip-template: #tip; }'), 'normal');
++  }, 'with a template, the box is normal');
++
++  test(() => {
++    assert_equals(whiteSpace('#target::tooltip { tooltip-template: #no-slot; }'), 'normal');
++  }, 'with a template that has no slot, the box is still normal');
++
++  test(() => {
++    assert_equals(whiteSpace('#target::tooltip { tooltip-template: #missing; }'), 'pre-line');
++  }, 'with an id that no element has, there is no tree, and the box is pre-line');
++
++  test(() => {
++    assert_equals(whiteSpace('#target::tooltip { tooltip-template: #not-a-template; }'), 'pre-line');
++  }, 'with the id of an element that isn\'t a template, the box is pre-line');
++
++  test(() => {
++    const root = document.getElementById('host').attachShadow({ mode: 'open' });
++    root.innerHTML = '<template id="inside"><slot></slot></template>';
++    assert_equals(whiteSpace('#target::tooltip { tooltip-template: #inside; }'), 'pre-line');
++  }, 'a document rule doesn\'t find a template in a shadow tree, so the box is pre-line');
++
++  test(() => {
++    assert_equals(whiteSpace('#target::tooltip { tooltip-template: #tip; white-space: pre; }'), 'normal',
++      'with a template');
++    assert_equals(whiteSpace('#target::tooltip { white-space: nowrap !important; }'), 'pre-line', 'without one');
++  }, 'white-space isn\'t a tooltip property, so an author\'s value doesn\'t apply to the box');
++
++  test((t) => {
++    const template = document.getElementById('tip');
++    t.add_cleanup(() => document.body.prepend(template));
++    rules.textContent = '#target::tooltip { tooltip-template: #tip; }';
++    t.add_cleanup(() => { rules.textContent = ''; });
++    assert_equals(getComputedStyle(target, '::tooltip').whiteSpace, 'normal', 'with the template');
++    template.remove();
++    assert_equals(getComputedStyle(target, '::tooltip').whiteSpace, 'pre-line', 'after it is removed');
++  }, 'removing the template makes the box pre-line again');
++</script>
+diff --git a/tools/metrics/histograms/enums.xml b/tools/metrics/histograms/enums.xml
+index 97a01b03286e6..4f63ca0da09de 100644
+--- a/tools/metrics/histograms/enums.xml
++++ b/tools/metrics/histograms/enums.xml
+@@ -9324,6 +9324,7 @@ from previous Chrome versions.
+   <int value="-1689444567"
+       label="AutofillUpdateChromeSettingsLinkToGPayWeb:disabled"/>
+   <int value="-1689416978" label="AccessibilityDeprecateTypeAnnounce:enabled"/>
++  <int value="-1689213724" label="CSSAdditions:enabled"/>
+   <int value="-1689041503" label="MigrateSyncingUserToSignedIn:enabled"/>
+   <int value="-1688631209"
+       label="AutofillEnableRankingFormulaAddressProfiles:enabled"/>
+@@ -16187,6 +16188,7 @@ from previous Chrome versions.
+   <int value="313253630" label="AutofillRefreshStyleAndroid:enabled"/>
+   <int value="313303258" label="WebPaymentsModifiers:disabled"/>
+   <int value="313332551" label="PromiseIcons:disabled"/>
++  <int value="313380278" label="CSSAdditions:disabled"/>
+   <int value="314629342" label="HiddenNetworkMigration:enabled"/>
+   <int value="314727520" label="RejectNonLeafEcdsaP256ForKnownRoots:enabled"/>
+   <int value="315602034" label="LauncherQueryHighlighting:disabled"/>
+-- 
+2.54.0.windows.1
+
