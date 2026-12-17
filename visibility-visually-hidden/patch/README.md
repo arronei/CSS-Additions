@@ -1,0 +1,153 @@
+# Try `visibility: visually-hidden` in Chromium
+
+This folder holds a Chromium patch that implements [`visibility: visually-hidden`](../) natively, behind a runtime flag. Build Chromium
+with it to try the proposal without its polyfill and to run its conformance tests against a real implementation.
+Project Incubator updates the patch every day so that it still applies to the latest Chromium.
+
+| | |
+| --- | --- |
+| Patch | [`visibility-visually-hidden.patch`](visibility-visually-hidden.patch) · <a href="visibility-visually-hidden.patch" download>Download</a> |
+| View the changes | [Side-by-side diff](https://arronei.github.io/CSS-Additions/diff/?patch=visibility-visually-hidden), with the changed files listed on the left |
+| Chromium revision | [`1e0e8cc03e61c0029281d3878fa1d25c2400d044`](https://chromium.googlesource.com/chromium/src/+/1e0e8cc03e61c0029281d3878fa1d25c2400d044) |
+| Status | Verified 2026-12-17: it applied, built, and passed 6 of 6 tests |
+| Runtime flag | `VisibilityVisuallyHidden` |
+
+## Checks
+
+Project Incubator publishes a patch as soon as it's written, marked as not built or tested yet, and fills in these
+results as they come in, on the revision above. Its
+[quality gates](https://github.com/arronei/project-incubator#quality-gates) say what each check covers and what none of
+them cover yet.
+
+| Check | Result | |
+| --- | --- | --- |
+| Works: the proposal's tests and the patch's own tests pass | Passed: web_tests (the proposal's tests and the patch's own): All 6 tests ran as expected. | [Details](RESULTS.md#works) |
+| Memory safety: no errors under AddressSanitizer | Pending:  | [Details](RESULTS.md#memory-safety) |
+| No regressions in existing Chromium tests | Passed: 612 tests ran as expected (603 passed, 9 didn't); 2 more passed that Chromium expects to fail. | [Details](RESULTS.md#regressions) |
+| Performance: no more than 10% slower (coarse screen) | Pending:  | [Details](RESULTS.md#performance) |
+| Security review | Passed: No new parsing beyond one keyword in the existing keyword table, gated on the runtime feature. No new allocations, pointers, IPC or cross-origin behavior. The style adjuster reads the parent's computed visibility and may set position to absolute and visibility to visually-hidden on the style being built, the same kinds of adjustment it already makes for the top layer. Paint and hit testing already skip any box whose visibility isn't visible. Focus, accessibility, innerText and the text iterator treat the new value like visible through one helper, ComputedStyle::IsVisibleOrVisuallyHidden(). Scrollable overflow skips visually hidden boxes. No script runs during style or layout. | [Details](RESULTS.md#security-review) |
+
+## What the patch implements
+
+Adds the `visually-hidden` value to `visibility`. A visually hidden box is not painted and can't be hit, but stays focusable and in the tab order, stays in the accessibility tree with its role and name, and stays in `innerText`, selection and copy. Find-in-page doesn't match it. A visually hidden root, one whose parent isn't visually hidden, computes `position: static`, `relative` or `sticky` to `absolute`, so it takes up no space, sits at its static position at its natural size, and is blockified; visually hidden boxes add no scrollable overflow. Inside a root, a descendant's `visibility: visible` stays visually hidden, while `hidden` and `collapse` still hide it from everyone.
+
+### Not implemented yet
+
+- A descendant that sets `visibility: visible` inside a visually hidden root reports `visually-hidden` from `getComputedStyle()`; the spec keeps `visible` as its computed value and only hides its box.
+- `visibility: force-hidden` isn't in Chromium, so its interaction isn't implemented.
+- A root with `display: contents` generates no box to take out of the flow, so its children stay in the flow, hidden.
+
+## Before you start
+
+You need a Chromium checkout that builds. Follow Chromium's
+[Get the code](https://www.chromium.org/developers/how-tos/get-the-code/) guide for your platform. A first build
+takes hours and needs about 100 GB of disk. These GN args keep the build smaller and faster:
+
+```
+is_debug = false
+dcheck_always_on = true
+is_component_build = true
+symbol_level = 1
+blink_symbol_level = 0
+v8_symbol_level = 0
+```
+
+## Apply the patch
+
+In your Chromium `src` folder, start a branch at the revision the patch was made against, then apply it with `git am`,
+which keeps the patch's commit message and author:
+
+```sh
+git fetch origin 1e0e8cc03e61c0029281d3878fa1d25c2400d044
+git checkout -b incubator/visibility-visually-hidden 1e0e8cc03e61c0029281d3878fa1d25c2400d044
+gclient sync
+python3 path/to/apply-patches.py path/to/visibility-visually-hidden.patch
+```
+
+[`apply-patches.py`](../../tools/apply-patches.py) runs `git am` for you. The patch stands alone, and you can stack it
+with other CSS Additions patches made on the same day: list them all in one command, or run it again for each. Every patch
+carries the same **Enable CSS Additions** switch for `chrome://flags`, and where two patches add entries to the same spot in
+one of Chromium's lists, the script keeps both. It stops only on a conflict that needs a person.
+
+The patch may also apply to a newer Chromium. If the script stops on a conflict, run `git am --abort` and use the
+revision above.
+
+The patch changes these files:
+
+- `chrome/browser/about_flags.cc`
+- `chrome/browser/flag-metadata.json`
+- `chrome/browser/flag_descriptions.h`
+- `third_party/blink/renderer/core/css/css_properties.json5`
+- `third_party/blink/renderer/core/css/css_value_keywords.json5`
+- `third_party/blink/renderer/core/css/resolver/style_adjuster.cc`
+- `third_party/blink/renderer/core/editing/element_inner_text.cc`
+- `third_party/blink/renderer/core/editing/iterators/text_iterator.cc`
+- `third_party/blink/renderer/core/editing/iterators/text_iterator_text_node_handler.cc`
+- `third_party/blink/renderer/core/layout/scrollable_overflow_calculator.cc`
+- `third_party/blink/renderer/core/style/computed_style.h`
+- `third_party/blink/renderer/modules/accessibility/ax_node_object.cc`
+- `third_party/blink/renderer/modules/accessibility/ax_object.cc`
+- `third_party/blink/renderer/platform/runtime_enabled_features.json5`
+- `third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/edge-cases.html`
+- `third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/visibility-visually-hidden-accessibility.html`
+- `third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/visibility-visually-hidden-interaction.html`
+- `third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/visibility-visually-hidden-layout.html`
+- `third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/visibility-visually-hidden-paint-ref.html`
+- `third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/visibility-visually-hidden-paint.html`
+- `third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/visibility-visually-hidden-parsing.html`
+- `tools/metrics/histograms/enums.xml`
+
+## Build
+
+```sh
+autoninja -C out/Default chrome
+```
+
+To run the tests with Chromium's own runner, also build `blink_tests`.
+
+## Turn on the feature
+
+The feature is off until you turn it on. In your build of Chrome, open `chrome://flags`, search for
+**Enable CSS Additions**, set it to Enabled, and restart. That one switch turns on every CSS Additions proposal whose patch
+you applied.
+
+To turn on only this proposal, or in `content_shell`, which has no flags page, use its Blink feature from the command
+line:
+
+```sh
+out/Default/chrome --enable-blink-features=VisibilityVisuallyHidden
+```
+
+On Windows the browser is `out\Default\chrome.exe`, and on macOS it is
+`out/Default/Chromium.app/Contents/MacOS/Chromium`.
+
+## Try it
+
+- [Demo](../polyfill/demo.html?polyfill=off): open it in your build with the flag on. This link turns the polyfill off,
+  so what you see comes from the patch, and the badge in the corner says whether your build implements the feature.
+- [Spec](../spec/): what the feature should do.
+- [Polyfill](../polyfill/): compare your build against it in another browser.
+
+## Run the tests
+
+Run the proposal's [tests](../tests/) against your build:
+
+```sh
+CHROME=/path/to/chromium/src/out/Default/chrome CHROME_ARGS=--enable-blink-features=VisibilityVisuallyHidden node tools/run-tests.mjs visibility-visually-hidden
+```
+
+To run them with Chromium's own runner, copy them into `third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/` and run:
+
+```sh
+vpython3 third_party/blink/tools/run_web_tests.py -t Default --additional-driver-flag=--enable-blink-features=VisibilityVisuallyHidden wpt_internal/visibility-visually-hidden
+```
+
+## Changes since the last patch
+
+First patch.
+
+## Feedback
+
+Report problems with the patch, such as a crash or a difference from the spec, in this repository's
+[issues](https://github.com/arronei/CSS-Additions/issues) with "visibility-visually-hidden patch" in the title. Say which patch and revision you used. Feedback on
+the design goes in the proposal's issues too, without "patch" in the title.

@@ -1,0 +1,724 @@
+From c01ff7e8e011ff74a9ed701db03f4c5724b39c7d Mon Sep 17 00:00:00 2001
+From: Arron Eicholz <arronei@me.com>
+Date: Wed, 16 Dec 2026 17:34:29 -0800
+Subject: [PATCH] [Project Incubator] visibility: visually-hidden
+
+Adds the visually-hidden value of visibility from the CSS Additions
+proposal: https://arronei.github.io/CSS-Additions/visibility-visually-hidden/
+
+- VisibilityVisuallyHidden runtime feature, implied by CSSAdditions, which
+  the new Enable CSS Additions switch in chrome://flags turns on.
+- A visually hidden box isn't painted or hit, but stays focusable, in the
+  accessibility tree and in innerText, selection and copy. Find doesn't
+  match it.
+- A visually hidden root computes position to absolute and adds no
+  scrollable overflow; descendants can't show themselves with visible.
+- Tests in wpt_internal/visibility-visually-hidden.
+
+Not upstreamed: an experiment published by Project Incubator.
+---
+ chrome/browser/about_flags.cc                 |   3 +
+ chrome/browser/flag-metadata.json             |   7 ++
+ chrome/browser/flag_descriptions.h            |   6 +
+ .../renderer/core/css/css_properties.json5    |   4 +
+ .../core/css/css_value_keywords.json5         |   1 +
+ .../core/css/resolver/style_adjuster.cc       |  22 ++++
+ .../core/editing/element_inner_text.cc        |   4 +-
+ .../core/editing/iterators/text_iterator.cc   |   2 +-
+ .../text_iterator_text_node_handler.cc        |   2 +-
+ .../layout/scrollable_overflow_calculator.cc  |   7 ++
+ .../renderer/core/style/computed_style.h      |  13 ++-
+ .../modules/accessibility/ax_node_object.cc   |   2 +-
+ .../modules/accessibility/ax_object.cc        |   6 +-
+ .../platform/runtime_enabled_features.json5   |  14 +++
+ .../edge-cases.html                           | 104 ++++++++++++++++++
+ ...ibility-visually-hidden-accessibility.html |  44 ++++++++
+ ...isibility-visually-hidden-interaction.html |  67 +++++++++++
+ .../visibility-visually-hidden-layout.html    |  62 +++++++++++
+ .../visibility-visually-hidden-paint-ref.html |   8 ++
+ .../visibility-visually-hidden-paint.html     |  13 +++
+ .../visibility-visually-hidden-parsing.html   |  29 +++++
+ tools/metrics/histograms/enums.xml            |   2 +
+ 22 files changed, 413 insertions(+), 9 deletions(-)
+ create mode 100644 third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/edge-cases.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/visibility-visually-hidden-accessibility.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/visibility-visually-hidden-interaction.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/visibility-visually-hidden-layout.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/visibility-visually-hidden-paint-ref.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/visibility-visually-hidden-paint.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/visibility-visually-hidden-parsing.html
+
+diff --git a/chrome/browser/about_flags.cc b/chrome/browser/about_flags.cc
+index bc5abb7d696d5..97d7314d23e52 100644
+--- a/chrome/browser/about_flags.cc
++++ b/chrome/browser/about_flags.cc
+@@ -5352,6 +5352,9 @@ const FeatureEntry kFeatureEntries[] = {
+      flag_descriptions::kVariableSystemFontSupportOnWindowsDescription, kOsWin,
+      FEATURE_VALUE_TYPE(blink::features::kVariableSystemFontSupportOnWindows)},
+ #endif  // BUILDFLAG(IS_WIN)
++    {"enable-css-additions", flag_descriptions::kCSSAdditionsName,
++     flag_descriptions::kCSSAdditionsDescription, kOsAll,
++     FEATURE_VALUE_TYPE(blink::features::kCSSAdditions)},
+     {"enable-experimental-web-platform-features",
+      flag_descriptions::kExperimentalWebPlatformFeaturesName,
+      flag_descriptions::kExperimentalWebPlatformFeaturesDescription, kOsAll,
+diff --git a/chrome/browser/flag-metadata.json b/chrome/browser/flag-metadata.json
+index 2e968a27a727d..e390cb0b540ba 100644
+--- a/chrome/browser/flag-metadata.json
++++ b/chrome/browser/flag-metadata.json
+@@ -3885,6 +3885,13 @@
+     "owners": [ "bwwilliams@google.com", "hiramahmood@google.com", "jhimawan@google.com", "scottyoder@google.com", "treib@google.com" ],
+     "expiry_milestone": 180
+   },
++  {
++    "name": "enable-css-additions",
++    "owners": [ "//third_party/blink/renderer/OWNERS" ],
++    // Project Incubator: turns on the CSS Additions proposals patched into
++    // this build. Never upstreamed, so it doesn't expire.
++    "expiry_milestone": -1
++  },
+   {
+     "name": "enable-d3d12-video-encoder",
+     "owners": [ "eugene@chromium.org", "media-dev@chromium.org" ],
+diff --git a/chrome/browser/flag_descriptions.h b/chrome/browser/flag_descriptions.h
+index 9d7bff4c1477c..e159b0d28eb04 100644
+--- a/chrome/browser/flag_descriptions.h
++++ b/chrome/browser/flag_descriptions.h
+@@ -2644,6 +2644,12 @@ inline constexpr char kEnableWasmTieringDescription[] =
+     "Enables tiered compilation of WebAssembly (will tier up to TurboFan if "
+     "#enable-webassembly-baseline is enabled).";
+ 
++inline constexpr char kCSSAdditionsName[] = "Enable CSS Additions";
++inline constexpr char kCSSAdditionsDescription[] =
++    "Turns on the CSS Additions proposals patched into this build: new CSS "
++    "properties, values, selectors and at-rules being explored by Project "
++    "Incubator. See https://arronei.github.io/CSS-Additions/";
++
+ inline constexpr char kExperimentalWebPlatformFeaturesName[] =
+     "Experimental Web Platform features";
+ inline constexpr char kExperimentalWebPlatformFeaturesDescription[] =
+diff --git a/third_party/blink/renderer/core/css/css_properties.json5 b/third_party/blink/renderer/core/css/css_properties.json5
+index 42f47399a9a99..17e1fb104d85f 100644
+--- a/third_party/blink/renderer/core/css/css_properties.json5
++++ b/third_party/blink/renderer/core/css/css_properties.json5
+@@ -7061,6 +7061,10 @@
+       inherited: true,
+       field_template: "keyword",
+       keywords: ["visible", "hidden", "collapse"],
++      runtime_enabled_keywords: {
++        // https://arronei.github.io/CSS-Additions/visibility-visually-hidden/
++        VisibilityVisuallyHidden: ["visually-hidden"],
++      },
+       typedom_types: ["Keyword"],
+       default_value: "visible",
+       valid_for_first_letter: true,
+diff --git a/third_party/blink/renderer/core/css/css_value_keywords.json5 b/third_party/blink/renderer/core/css/css_value_keywords.json5
+index 48c5f467d22d4..971f518e4ded8 100644
+--- a/third_party/blink/renderer/core/css/css_value_keywords.json5
++++ b/third_party/blink/renderer/core/css/css_value_keywords.json5
+@@ -615,6 +615,7 @@
+     "visible",
+     //hidden
+     "collapse",
++    "visually-hidden",
+     //
+     // white-space and its longhands (white-space-collapse and text-wrap)
+     // https://w3c.github.io/csswg-drafts/css-text-4/#white-space-property
+diff --git a/third_party/blink/renderer/core/css/resolver/style_adjuster.cc b/third_party/blink/renderer/core/css/resolver/style_adjuster.cc
+index 2f5e232ab8214..a81633888be7d 100644
+--- a/third_party/blink/renderer/core/css/resolver/style_adjuster.cc
++++ b/third_party/blink/renderer/core/css/resolver/style_adjuster.cc
+@@ -1322,6 +1322,28 @@ void StyleAdjuster::AdjustComputedStyle(StyleResolverState& state,
+     }
+   }
+ 
++  // Project Incubator: `visibility: visually-hidden`.
++  // https://arronei.github.io/CSS-Additions/visibility-visually-hidden/#layout
++  if (builder.Display() != EDisplay::kNone &&
++      RuntimeEnabledFeatures::VisibilityVisuallyHiddenEnabled()) {
++    if (parent_style.Visibility() == EVisibility::kVisuallyHidden) {
++      // Inside a visually hidden root, `visibility: visible` can't show a box.
++      // `hidden` and `collapse` still hide it from everyone.
++      // TODO: arronei: this changes the computed value too, so getComputedStyle
++      // reports visually-hidden for a descendant that set visible; the spec
++      // keeps the computed value and only hides the box.
++      if (builder.Visibility() == EVisibility::kVisible) {
++        builder.SetVisibility(EVisibility::kVisuallyHidden);
++      }
++    } else if (builder.Visibility() == EVisibility::kVisuallyHidden &&
++               !is_document_element && !builder.HasOutOfFlowPosition()) {
++      // A visually hidden root takes up no space: static, relative and sticky
++      // compute to absolute, so it sits at its static position, at its natural
++      // size, and is blockified below.
++      builder.SetPosition(EPosition::kAbsolute);
++    }
++  }
++
+   // Top-layer positioning must precede the SVG override, which in turn must
+   // precede blockification and the other position-dependent adjustments.
+   if (styled_svg_element && !styled_svg_element->IsOutermostSVGSVGElement()) {
+diff --git a/third_party/blink/renderer/core/editing/element_inner_text.cc b/third_party/blink/renderer/core/editing/element_inner_text.cc
+index 85ca1abc6a309..587f33c625f74 100644
+--- a/third_party/blink/renderer/core/editing/element_inner_text.cc
++++ b/third_party/blink/renderer/core/editing/element_inner_text.cc
+@@ -226,7 +226,7 @@ void ElementInnerTextCollector::ProcessLayoutText(
+   if (layout_text.HasEmptyText()) {
+     return;
+   }
+-  if (layout_text.Style().Visibility() != EVisibility::kVisible) {
++  if (!layout_text.Style().IsVisibleOrVisuallyHidden()) {
+     // TODO(editing-dev): Once we make ::first-letter don't apply "visibility",
+     // we should get rid of this if-statement. http://crbug.com/866744
+     return;
+@@ -288,7 +288,7 @@ void ElementInnerTextCollector::ProcessNode(const Node& node) {
+   // 3. If node's computed value of 'visibility' is not 'visible', then return
+   // items.
+   const ComputedStyle* style = GetComputedStyleForElementOrLayoutObject(node);
+-  if (style && style->Visibility() != EVisibility::kVisible) {
++  if (style && !style->IsVisibleOrVisuallyHidden()) {
+     return ProcessChildren(node);
+   }
+ 
+diff --git a/third_party/blink/renderer/core/editing/iterators/text_iterator.cc b/third_party/blink/renderer/core/editing/iterators/text_iterator.cc
+index d8e34aaaabf41..4505d71ba6af4 100644
+--- a/third_party/blink/renderer/core/editing/iterators/text_iterator.cc
++++ b/third_party/blink/renderer/core/editing/iterators/text_iterator.cc
+@@ -604,7 +604,7 @@ void TextIteratorAlgorithm<Strategy>::HandleReplacedElement() {
+     return;
+ 
+   LayoutObject* layout_object = node_->GetLayoutObject();
+-  if (layout_object->Style().Visibility() != EVisibility::kVisible &&
++  if (!layout_object->Style().IsVisibleOrVisuallyHidden() &&
+       !IgnoresStyleVisibility()) {
+     return;
+   }
+diff --git a/third_party/blink/renderer/core/editing/iterators/text_iterator_text_node_handler.cc b/third_party/blink/renderer/core/editing/iterators/text_iterator_text_node_handler.cc
+index b571f3ee9d4e8..190070e4ff557 100644
+--- a/third_party/blink/renderer/core/editing/iterators/text_iterator_text_node_handler.cc
++++ b/third_party/blink/renderer/core/editing/iterators/text_iterator_text_node_handler.cc
+@@ -26,7 +26,7 @@ bool ShouldSkipInvisibleTextAt(const Text& text,
+   }
+   if (ignores_visibility)
+     return false;
+-  return layout_object->Style().Visibility() != EVisibility::kVisible;
++  return !layout_object->Style().IsVisibleOrVisuallyHidden();
+ }
+ 
+ String TextIgnoringCssTextTransforms(const LayoutText& layout_text,
+diff --git a/third_party/blink/renderer/core/layout/scrollable_overflow_calculator.cc b/third_party/blink/renderer/core/layout/scrollable_overflow_calculator.cc
+index 28e6167f33322..96384133e8baa 100644
+--- a/third_party/blink/renderer/core/layout/scrollable_overflow_calculator.cc
++++ b/third_party/blink/renderer/core/layout/scrollable_overflow_calculator.cc
+@@ -277,6 +277,13 @@ PhysicalRect ScrollableOverflowCalculator::ScrollableOverflowForPropagation(
+     return {};
+   }
+ 
++  // Project Incubator: visually hidden boxes (`visibility: visually-hidden`)
++  // can't cause scrollbars.
++  // https://arronei.github.io/CSS-Additions/visibility-visually-hidden/#layout
++  if (child_fragment.Style().Visibility() == EVisibility::kVisuallyHidden) {
++    return {};
++  }
++
+   // If the fragment is anonymous, just return its scrollable-overflow (don't
+   // apply any incorrect transforms, etc).
+   if (!child_fragment.IsCSSBox())
+diff --git a/third_party/blink/renderer/core/style/computed_style.h b/third_party/blink/renderer/core/style/computed_style.h
+index 3adc84a9a8927..cb1550f7c5e58 100644
+--- a/third_party/blink/renderer/core/style/computed_style.h
++++ b/third_party/blink/renderer/core/style/computed_style.h
+@@ -1919,7 +1919,7 @@ class ComputedStyle final : public ComputedStyleBase {
+     // TODO: `visibility: hidden` shouldn't prevent focusability, see
+     // https://html.spec.whatwg.org/multipage/interaction.html#focusable-area
+     return !IsEnsuredInDisplayNone() && !IsInert() &&
+-           Visibility() == EVisibility::kVisible &&
++           IsVisibleOrVisuallyHidden() &&
+            (Display() != EDisplay::kContents ||
+             RuntimeEnabledFeatures::DisplayContentsFocusableEnabled());
+   }
+@@ -2097,6 +2097,17 @@ class ComputedStyle final : public ComputedStyleBase {
+   bool IsInert() const { return IsHTMLInert() || IsCSSInert(); }
+ 
+   // Visibility utility functions.
++
++  // `visibility: visually-hidden` (Project Incubator) hides a box from sight
++  // only: it isn't painted or hit, but it stays focusable, in the accessibility
++  // tree and in innerText. Checks that are about sight keep comparing with
++  // EVisibility::kVisible; the others use this.
++  // https://arronei.github.io/CSS-Additions/visibility-visually-hidden/
++  bool IsVisibleOrVisuallyHidden() const {
++    return Visibility() == EVisibility::kVisible ||
++           Visibility() == EVisibility::kVisuallyHidden;
++  }
++
+   bool VisibleToHitTesting() const {
+     return Visibility() == EVisibility::kVisible &&
+            UsedPointerEvents() != EPointerEvents::kNone;
+diff --git a/third_party/blink/renderer/modules/accessibility/ax_node_object.cc b/third_party/blink/renderer/modules/accessibility/ax_node_object.cc
+index 970236cdaa320..cd9f108f15d31 100644
+--- a/third_party/blink/renderer/modules/accessibility/ax_node_object.cc
++++ b/third_party/blink/renderer/modules/accessibility/ax_node_object.cc
+@@ -6005,7 +6005,7 @@ bool AXNodeObject::IsRedundantLabel(HTMLLabelElement* label) {
+     return false;
+ 
+   if (!input->GetLayoutObject() ||
+-      input->GetLayoutObject()->Style().Visibility() != EVisibility::kVisible) {
++      !input->GetLayoutObject()->Style().IsVisibleOrVisuallyHidden()) {
+     return false;
+   }
+ 
+diff --git a/third_party/blink/renderer/modules/accessibility/ax_object.cc b/third_party/blink/renderer/modules/accessibility/ax_object.cc
+index c36c7f95ba53c..b0fab50018a4c 100644
+--- a/third_party/blink/renderer/modules/accessibility/ax_object.cc
++++ b/third_party/blink/renderer/modules/accessibility/ax_object.cc
+@@ -5253,7 +5253,7 @@ bool AXObject::ComputeIsHiddenViaStyle(const ComputedStyle* style) {
+ 
+   if (style) {
+     if (GetLayoutObject()) {
+-      return style->Visibility() != EVisibility::kVisible;
++      return !style->IsVisibleOrVisuallyHidden();
+     }
+ 
+     // <area> is display:none by default, in which case it has no box of its
+@@ -5264,7 +5264,7 @@ bool AXObject::ComputeIsHiddenViaStyle(const ComputedStyle* style) {
+       const LayoutObject* image_layout_object =
+           image ? image->GetLayoutObject() : nullptr;
+       return !image_layout_object ||
+-             image_layout_object->Style().Visibility() != EVisibility::kVisible;
++             !image_layout_object->Style().IsVisibleOrVisuallyHidden();
+     }
+ 
+     // A style without a LayoutObject only comes from an element, e.g. one in a
+@@ -5273,7 +5273,7 @@ bool AXObject::ComputeIsHiddenViaStyle(const ComputedStyle* style) {
+     // text boxes reuse their parent's style but have no node, and are never
+     // hidden via style.
+     return GetElement() && (style->IsEnsuredInDisplayNone() ||
+-                            style->Visibility() != EVisibility::kVisible);
++                            !style->IsVisibleOrVisuallyHidden());
+   }
+ 
+   // ---- Rules for AXObjectswith no style ------
+diff --git a/third_party/blink/renderer/platform/runtime_enabled_features.json5 b/third_party/blink/renderer/platform/runtime_enabled_features.json5
+index 89014c92ad338..6889c32be54a2 100644
+--- a/third_party/blink/renderer/platform/runtime_enabled_features.json5
++++ b/third_party/blink/renderer/platform/runtime_enabled_features.json5
+@@ -1778,6 +1778,13 @@
+       name: "CSSActiveCaptionMapsToCanvas",
+       status: "stable",
+     },
++    // Project Incubator: the Enable CSS Additions switch in chrome://flags.
++    // Turns on every CSS Additions proposal patched into this build.
++    // https://arronei.github.io/CSS-Additions/
++    {
++      name: "CSSAdditions",
++      status: "experimental",
++    },
+     {
+       // Ship in M152, should be removed in M154.
+       // https://drafts.csswg.org/css-color-5/#relative-alpha
+@@ -8199,6 +8206,13 @@
+     {
+       name: "VisibilityCollapseColumn",
+     },
++    // Project Incubator: visibility: visually-hidden.
++    // https://arronei.github.io/CSS-Additions/visibility-visually-hidden/
++    {
++      name: "VisibilityVisuallyHidden",
++      status: "experimental",
++      implied_by: ["CSSAdditions"],
++    },
+     {
+       // Kill switch for https://crbug.com/569257985. Allows animation-tainted
+       // var() data to be substituted into -internal-visited-* properties
+diff --git a/third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/edge-cases.html b/third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/edge-cases.html
+new file mode 100644
+index 0000000000000..f053e8dc6f512
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/edge-cases.html
+@@ -0,0 +1,104 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>visibility: visually-hidden: edge cases</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/visibility-visually-hidden/spec/">
++<meta name="assert" content="Dynamic changes, nesting, already positioned roots, reparenting, find, scrolling into view, and unusual elements.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<style>
++  body { font: 20px/1 monospace; margin: 0; }
++  .vh { visibility: visually-hidden; }
++</style>
++<body>
++<script>
++  'use strict';
++
++  function fixture(t, html) {
++    const container = document.createElement('div');
++    container.innerHTML = html;
++    document.body.append(container);
++    t.add_cleanup(() => container.remove());
++    return (id) => container.querySelector(`#${id}`);
++  }
++  const position = (el) => getComputedStyle(el).position;
++  const visibility = (el) => getComputedStyle(el).visibility;
++
++  test((t) => {
++    const $ = fixture(t, '<p><span id="before">ab</span><span id="x">hidden</span><span id="after">cd</span></p>');
++    const width = $('x').getBoundingClientRect().width;
++    $('x').classList.add('vh');
++    assert_equals(position($('x')), 'absolute', 'added');
++    assert_equals($('after').getBoundingClientRect().left, $('before').getBoundingClientRect().right, 'no gap once hidden');
++    $('x').classList.remove('vh');
++    assert_equals(position($('x')), 'static', 'removed');
++    assert_equals(visibility($('x')), 'visible');
++    assert_equals($('after').getBoundingClientRect().left - $('before').getBoundingClientRect().right, width, 'back in flow');
++  }, 'adding and removing the value updates position and layout');
++
++  test((t) => {
++    const $ = fixture(t, `
++      <span id="abs" class="vh" style="position: absolute; top: 7px">a</span>
++      <span id="outer" class="vh"><span id="inner" class="vh">b</span></span>`);
++    assert_equals(position($('abs')), 'absolute');
++    assert_equals($('abs').getBoundingClientRect().top - $('abs').parentElement.getBoundingClientRect().top, 7, 'insets used as specified');
++    assert_equals(position($('outer')), 'absolute', 'outer root');
++    assert_equals(position($('inner')), 'static', 'a nested visually hidden element is not a root');
++  }, 'already positioned roots and nested values');
++
++  test((t) => {
++    const $ = fixture(t, '<span id="root" class="vh"><span id="child">x</span></span><span id="elsewhere"></span>');
++    assert_equals(visibility($('child')), 'visually-hidden', 'inherited');
++    $('elsewhere').append($('child'));
++    assert_equals(visibility($('child')), 'visible', 'moved out of the root');
++    assert_equals(position($('child')), 'static');
++    $('root').append($('child'));
++    assert_equals(visibility($('child')), 'visually-hidden', 'moved back');
++  }, 'reparenting into and out of a visually hidden root');
++
++  test((t) => {
++    const $ = fixture(t, '<span id="vh" class="vh">c</span><span id="none" class="vh" style="display: none">d</span>');
++    assert_equals($('none').getBoundingClientRect().width, 0, 'display: none generates no box');
++    assert_equals($('vh').getBoundingClientRect().width > 0, true, 'a visually hidden box has a size');
++  }, 'display: none still wins');
++
++  test((t) => {
++    const $ = fixture(t, '<p id="p">Report <span class="vh">zqxjvisuallyhiddenword</span> and <span>zqxjvisibleword</span></p>');
++    getSelection().removeAllRanges();
++    assert_true(window.find('zqxjvisibleword'), 'visible text is found');
++    getSelection().removeAllRanges();
++    assert_false(window.find('zqxjvisuallyhiddenword'), 'visually hidden text is not found');
++    getSelection().removeAllRanges();
++  }, 'find does not match visually hidden text');
++
++  test((t) => {
++    const $ = fixture(t, '<div style="height: 3000px"></div><a id="link" class="vh" href="#">skip</a>');
++    $('link').scrollIntoView();
++    $('link').focus();
++    assert_equals(document.activeElement, $('link'), 'focused');
++    assert_equals(visibility($('link')), 'visually-hidden', 'scrolling and focusing do not reveal it');
++    window.scrollTo(0, 0);
++  }, 'scrolling into view and focusing keep it hidden');
++
++  test((t) => {
++    const $ = fixture(t, `
++      <table><tr><td id="td" class="vh">cell</td></tr></table>
++      <ul><li id="li" class="vh">item</li></ul>
++      <img id="img" class="vh" alt="alt" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">
++      <input id="input" class="vh" value="v">
++      <svg id="svg" class="vh" width="10" height="10"><rect width="10" height="10"/></svg>
++      <iframe id="iframe" class="vh" srcdoc="x"></iframe>
++      <br id="br" class="vh">
++      <span id="contents" class="vh" style="display: contents"><b id="in-contents">e</b></span>`);
++    document.body.offsetHeight;
++    for (const id of ['td', 'li', 'img', 'input', 'svg', 'iframe']) assert_equals(position($(id)), 'absolute', id);
++    assert_equals(visibility($('in-contents')), 'visually-hidden', 'children of a display: contents root inherit it');
++  }, 'unusual elements lay out without crashing');
++
++  test((t) => {
++    const $ = fixture(t, '<button id="b" class="vh">Close</button>');
++    $('b').focus();
++    assert_equals(document.activeElement, $('b'));
++    $('b').remove();
++    assert_not_equals(document.activeElement, $('b'), 'removing the focused visually hidden element moves focus away');
++  }, 'removing a focused visually hidden element');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/visibility-visually-hidden-accessibility.html b/third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/visibility-visually-hidden-accessibility.html
+new file mode 100644
+index 0000000000000..bc33781b47b69
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/visibility-visually-hidden-accessibility.html
+@@ -0,0 +1,44 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>visibility: visually-hidden: accessibility tree</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/visibility-visually-hidden/spec/#visually-hidden-boxes">
++<meta name="assert" content="Visually hidden content is in the accessibility tree: it names its ancestors, keeps its role, and works with aria-labelledby. Invisible descendants are not exposed.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="/resources/testdriver.js"></script>
++<script src="/resources/testdriver-vendor.js"></script>
++<style>.vh { visibility: visually-hidden; }</style>
++<body>
++<script>
++  'use strict';
++
++  function fixture(t, html) {
++    const container = document.createElement('div');
++    container.innerHTML = html;
++    document.body.append(container);
++    t.add_cleanup(() => container.remove());
++    return (id) => container.querySelector(`#${id}`);
++  }
++
++  promise_test(async (t) => {
++    const $ = fixture(t, `
++      <a id="link" href="#">Annual report <span class="vh">(opens in a new tab)</span></a>
++      <button id="icon"><svg aria-hidden="true" width="16" height="16"></svg><span class="vh">Close</span></button>
++      <a id="hidden" href="#">Annual report <span class="vh"><span style="visibility: hidden">(secret)</span></span></a>`);
++    assert_equals(await test_driver.get_computed_label($('link')), 'Annual report (opens in a new tab)', 'link');
++    assert_equals(await test_driver.get_computed_label($('icon')), 'Close', 'icon button');
++    assert_equals((await test_driver.get_computed_label($('hidden'))).trim(), 'Annual report', 'hidden descendant');
++  }, 'visually hidden text contributes to its ancestor\'s accessible name');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, `
++      <button id="button" class="vh">Close</button>
++      <input id="box" type="checkbox" class="vh" aria-label="Agree">
++      <span id="name" class="vh">Settings</span>
++      <button id="labelled" aria-labelledby="name"></button>`);
++    assert_equals(await test_driver.get_computed_role($('button')), 'button', 'button role');
++    assert_equals(await test_driver.get_computed_label($('button')), 'Close', 'button label');
++    assert_equals(await test_driver.get_computed_role($('box')), 'checkbox', 'checkbox role');
++    assert_equals(await test_driver.get_computed_label($('labelled')), 'Settings', 'aria-labelledby');
++  }, 'visually hidden elements keep their role and name, and can label others');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/visibility-visually-hidden-interaction.html b/third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/visibility-visually-hidden-interaction.html
+new file mode 100644
+index 0000000000000..ddebb2d7ea7a4
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/visibility-visually-hidden-interaction.html
+@@ -0,0 +1,67 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>visibility: visually-hidden: hit testing, focus, and text</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/visibility-visually-hidden/spec/#visually-hidden-boxes">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/visibility-visually-hidden/spec/#other-features">
++<meta name="assert" content="Visually hidden boxes can't be hit, even when a descendant sets visibility: visible, stay focusable and in the tab order, and stay in innerText. A descendant with visibility: hidden is hidden from innerText.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="/resources/testdriver.js"></script>
++<script src="/resources/testdriver-vendor.js"></script>
++<style>
++  body { font: 20px/1 monospace; margin: 0; }
++  .vh { visibility: visually-hidden; }
++</style>
++<body>
++<script>
++  'use strict';
++
++  function fixture(t, html) {
++    const container = document.createElement('div');
++    container.innerHTML = html;
++    document.body.append(container);
++    t.add_cleanup(() => container.remove());
++    return (id) => container.querySelector(`#${id}`);
++  }
++
++  const center = (el) => {
++    const r = el.getBoundingClientRect();
++    return [r.left + r.width / 2, r.top + r.height / 2];
++  };
++
++  test((t) => {
++    const $ = fixture(t, `
++      <div id="under" style="position: absolute; top: 0; left: 0; width: 300px; height: 100px">
++        <span id="vh" class="vh">hidden text</span>
++        <span id="root" class="vh" style="top: 40px"><b id="child" style="visibility: visible">visible child</b></span>
++      </div>`);
++    assert_equals(document.elementFromPoint(...center($('vh'))), $('under'), 'root');
++    assert_equals(document.elementFromPoint(...center($('child'))), $('under'), 'descendant with visibility: visible');
++  }, 'visually hidden boxes can\'t be hit, and descendants can\'t show themselves');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, '<button id="first">First</button><button id="vh" class="vh">Close</button>');
++    $('first').focus();
++    await test_driver.send_keys(document.body, '');
++    assert_equals(document.activeElement, $('vh'), 'reached with Tab');
++    $('vh').blur();
++    $('vh').focus();
++    assert_equals(document.activeElement, $('vh'), 'focus()');
++  }, 'a visually hidden element stays focusable and in the tab order');
++
++  test((t) => {
++    const $ = fixture(t, `
++      <p id="p">Report <span class="vh">(opens in a new tab)</span></p>
++      <p id="q">Report <span class="vh"><span style="visibility: visible">kept</span><span style="visibility: hidden">dropped</span></span></p>`);
++    assert_true($('p').innerText.includes('(opens in a new tab)'), 'visually hidden text');
++    assert_true($('q').innerText.includes('kept'), 'visible descendant');
++    assert_false($('q').innerText.includes('dropped'), 'hidden descendant');
++  }, 'innerText includes visually hidden text but not hidden descendants');
++
++  test((t) => {
++    const $ = fixture(t, '<p id="p">Report <span class="vh">(opens in a new tab)</span>.</p>');
++    getSelection().selectAllChildren($('p'));
++    t.add_cleanup(() => getSelection().removeAllRanges());
++    assert_true(getSelection().toString().includes('(opens in a new tab)'));
++  }, 'the selection includes visually hidden text');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/visibility-visually-hidden-layout.html b/third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/visibility-visually-hidden-layout.html
+new file mode 100644
+index 0000000000000..6addfd9be7d43
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/visibility-visually-hidden-layout.html
+@@ -0,0 +1,62 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>visibility: visually-hidden: layout</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/visibility-visually-hidden/spec/#layout">
++<meta name="assert" content="A visually hidden root computes to position: absolute, is blockified, sits at its static position, keeps its natural size, takes up no space, and adds no scrollable overflow. Its descendants stay in its flow.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<style>
++  body { font: 20px/1 monospace; margin: 0; }
++  .vh { visibility: visually-hidden; }
++</style>
++<body>
++<script>
++  'use strict';
++
++  function fixture(t, html) {
++    const container = document.createElement('div');
++    container.innerHTML = html;
++    document.body.append(container);
++    t.add_cleanup(() => container.remove());
++    return (id) => container.querySelector(`#${id}`);
++  }
++
++  test((t) => {
++    const $ = fixture(t, `
++      <span id="static" class="vh">a</span>
++      <span id="relative" class="vh" style="position: relative">b</span>
++      <span id="sticky" class="vh" style="position: sticky">c</span>
++      <span id="fixed" class="vh" style="position: fixed">d</span>`);
++    for (const id of ['static', 'relative', 'sticky']) assert_equals(getComputedStyle($(id)).position, 'absolute', id);
++    assert_equals(getComputedStyle($('fixed')).position, 'fixed', 'fixed is unchanged');
++    assert_equals(getComputedStyle($('static')).display, 'block', 'blockified');
++  }, 'a visually hidden root computes to position: absolute and is blockified');
++
++  test((t) => {
++    const $ = fixture(t, '<p><span id="before">Report</span><span id="vh" class="vh">(opens in a new tab)</span><span id="after">.</span></p>');
++    assert_equals($('after').getBoundingClientRect().left, $('before').getBoundingClientRect().right, 'no gap');
++    assert_equals($('vh').getBoundingClientRect().left, $('before').getBoundingClientRect().right, 'static position');
++    assert_greater_than($('vh').getBoundingClientRect().width, 100, 'natural width');
++  }, 'a visually hidden root takes up no space, sits at its static position, and keeps its natural size');
++
++  test((t) => {
++    const $ = fixture(t, '<span id="root" class="vh"><span id="inner">x</span><span id="inner2" style="position: relative">y</span></span>');
++    assert_equals(getComputedStyle($('inner')).visibility, 'visually-hidden', 'inherited');
++    assert_equals(getComputedStyle($('inner')).position, 'static', 'descendant not taken out of flow');
++    assert_equals(getComputedStyle($('inner2')).position, 'relative', 'descendant keeps its position');
++  }, 'only the root is taken out of the flow');
++
++  test((t) => {
++    const $ = fixture(t, `
++      <div id="scroller" style="width: 100px; height: 100px; overflow: auto; position: relative">
++        <div class="vh" style="width: 1000px; height: 1000px"></div>
++      </div>`);
++    assert_equals($('scroller').scrollWidth, 100, 'scrollWidth');
++    assert_equals($('scroller').scrollHeight, 100, 'scrollHeight');
++  }, 'visually hidden boxes add no scrollable overflow');
++
++  test((t) => {
++    const $ = fixture(t, '<span id="vh" class="vh" style="visibility: visible">x</span>');
++    assert_equals(getComputedStyle($('vh')).position, 'static');
++  }, 'an author rule that sets visibility undoes it');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/visibility-visually-hidden-paint-ref.html b/third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/visibility-visually-hidden-paint-ref.html
+new file mode 100644
+index 0000000000000..a9f435a5f8d0d
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/visibility-visually-hidden-paint-ref.html
+@@ -0,0 +1,8 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>visibility: visually-hidden: nothing is painted, reference</title>
++<style>
++  body { margin: 0; background: white; font: 20px/1 monospace; }
++</style>
++<body>
++<p>ABCD</p>
+diff --git a/third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/visibility-visually-hidden-paint.html b/third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/visibility-visually-hidden-paint.html
+new file mode 100644
+index 0000000000000..6605a940d8b2a
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/visibility-visually-hidden-paint.html
+@@ -0,0 +1,13 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>visibility: visually-hidden: nothing is painted</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/visibility-visually-hidden/spec/#visually-hidden-boxes">
++<link rel="match" href="visibility-visually-hidden-paint-ref.html">
++<meta name="assert" content="Nothing of a visually hidden box is painted: not its background, border, outline, or text, nor a descendant with visibility: visible. It leaves no gap in the line.">
++<style>
++  body { margin: 0; background: white; font: 20px/1 monospace; }
++  .vh { visibility: visually-hidden; background: red; border: 5px solid red; outline: 5px solid red; color: red; }
++  .child { visibility: visible; background: red; color: red; }
++</style>
++<body>
++<p>AB<span class="vh">hidden <span class="child">visible child</span></span>CD</p>
+diff --git a/third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/visibility-visually-hidden-parsing.html b/third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/visibility-visually-hidden-parsing.html
+new file mode 100644
+index 0000000000000..9009c570e195d
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/visibility-visually-hidden-parsing.html
+@@ -0,0 +1,29 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>visibility: visually-hidden: parsing and computed value</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/visibility-visually-hidden/spec/#the-value">
++<meta name="assert" content="visually-hidden is a value of visibility, computes to itself, and is inherited.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="/css/support/parsing-testcommon.js"></script>
++<script src="/css/support/computed-testcommon.js"></script>
++<body>
++<div id="target"></div>
++<div id="parent" style="visibility: visually-hidden"><span id="child"></span></div>
++<script>
++  test_valid_value('visibility', 'visually-hidden');
++  test_invalid_value('visibility', 'visually');
++  test_invalid_value('visibility', 'visually-hidden hidden');
++  test_invalid_value('visibility', 'visually_hidden');
++
++  test_computed_value('visibility', 'visually-hidden');
++
++  test(() => {
++    assert_equals(getComputedStyle(document.getElementById('child')).visibility, 'visually-hidden');
++  }, 'visually-hidden is inherited');
++
++  test(() => {
++    assert_true(CSS.supports('visibility', 'visually-hidden'));
++    assert_true(CSS.supports('(visibility: visually-hidden)'));
++  }, 'CSS.supports agrees with parsing');
++</script>
+diff --git a/tools/metrics/histograms/enums.xml b/tools/metrics/histograms/enums.xml
+index 97a01b03286e6..4f63ca0da09de 100644
+--- a/tools/metrics/histograms/enums.xml
++++ b/tools/metrics/histograms/enums.xml
+@@ -9324,6 +9324,7 @@ from previous Chrome versions.
+   <int value="-1689444567"
+       label="AutofillUpdateChromeSettingsLinkToGPayWeb:disabled"/>
+   <int value="-1689416978" label="AccessibilityDeprecateTypeAnnounce:enabled"/>
++  <int value="-1689213724" label="CSSAdditions:enabled"/>
+   <int value="-1689041503" label="MigrateSyncingUserToSignedIn:enabled"/>
+   <int value="-1688631209"
+       label="AutofillEnableRankingFormulaAddressProfiles:enabled"/>
+@@ -16187,6 +16188,7 @@ from previous Chrome versions.
+   <int value="313253630" label="AutofillRefreshStyleAndroid:enabled"/>
+   <int value="313303258" label="WebPaymentsModifiers:disabled"/>
+   <int value="313332551" label="PromiseIcons:disabled"/>
++  <int value="313380278" label="CSSAdditions:disabled"/>
+   <int value="314629342" label="HiddenNetworkMigration:enabled"/>
+   <int value="314727520" label="RejectNonLeafEcdsaP256ForKnownRoots:enabled"/>
+   <int value="315602034" label="LauncherQueryHighlighting:disabled"/>
+-- 
+2.54.0.windows.1
+
