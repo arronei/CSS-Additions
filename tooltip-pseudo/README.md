@@ -24,10 +24,13 @@ it takes to appear. Most sites replace it with a script. This proposal lets a pa
   border-radius: .4em;
   padding: .35em .7em;
 
-  /* Fade in over .3s, after a short delay. */
-  transition: opacity .3s 1s, visibility 0s 1s;
+  /* Fade in over .3s. */
+  transition: opacity .3s;
   @starting-style { opacity: 0; }
 }
+
+/* How long the pointer rests before a tooltip appears. Without this, it is the platform's own delay. */
+.toolbar { interest-delay-start: .5s; }
 ```
 
 ```html
@@ -36,6 +39,9 @@ it takes to appear. Most sites replace it with a script. This proposal lets a pa
 
 - **The user agent keeps the tooltip's behavior.** It decides when the tooltip shows, where it goes, and what it
   says (always the `title`). The page styles it. It can't change the text, the trigger, or the position.
+- **The delay is the element's, the fade is the tooltip's.** `interest-delay-start` on the element sets how long the
+  browser waits, and defaults to the platform's own tooltip delay. A `transition` on `::tooltip` is only the effect,
+  so adding a fade can't remove the delay.
 - **A short list of properties.** Fonts, text, colors, border, padding, shadows, `opacity`, transitions, transforms,
   and custom properties, plus an at-risk extended set (`clip-path`, filters, `outline`, `color-scheme`, and a few more).
   Everything else is ignored, and the spec says why for each likely request.

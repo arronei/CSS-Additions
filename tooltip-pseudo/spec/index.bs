@@ -229,7 +229,8 @@ A user agent can style such boxes with this pseudo-element in a later level, or 
 <h3 id=lifecycle>When the pseudo-element exists</h3>
 
 The user agent decides when to show a [=tooltip=], by the rules of the platform and of the HTML specification.
-Authors can't change when. This specification doesn't define the triggers, and it doesn't add pseudo-classes for them.
+Authors can't change what causes one, only how long the user agent waits (see [[#delay]]). This specification
+doesn't define the triggers, and it doesn't add pseudo-classes for them.
 
 A ''::tooltip'' pseudo-element doesn't exist on every element all the time. It exists for an [=originating element=]
 only while the user agent is displaying a [=tooltip=] for it, and each time that happens, the user agent follows
@@ -437,7 +438,7 @@ it.
         <tr>
             <td>Transitions
             <td>''transition'' and its longhands
-            <td>The delay and the fade. See [[#appearance]].
+            <td>The fade or slide as the tooltip appears. The delay isn't a transition. See [[#appearance]].
         <tr>
             <td>Transforms
             <td>''transform'', ''transform-origin'', ''rotate'', ''scale'', ''translate''
@@ -506,8 +507,8 @@ because most are likely requests.
 :: Placement is the user agent's. See [[#box]].
 
 : ''display'', ''visibility'', ''overflow'', ''float'', and the box size properties other than ''max-inline-size''
-:: ''visibility'' is the property the delay is built on, and an author controls the delay through ''transition''
-    and not by setting it. The size is limited by the user agent so a tooltip can't cover the page. See [[#bounds]].
+:: The user agent shows and hides the box, and an author sets how long it waits with ''interest-delay-start'' on
+    the element. See [[#delay]]. The size is limited by the user agent so a tooltip can't cover the page. See [[#bounds]].
 
 : ''pointer-events'' and ''user-select''
 :: [[CSSWG-9447]] leaves interactivity open. At this level the tooltip isn't interactive: input over it is never
@@ -532,40 +533,78 @@ because most are likely requests.
 
 <h2 id=appearance>How a tooltip appears</h2>
 
-A native tooltip appears after a delay and disappears the moment the pointer leaves. Authors who style a tooltip need
-to be able to shorten the delay and to fade the box in, and the Working Group chose to do both with
-''transition'' and ''@starting-style'' and not with animations [[CSSWG-9447]], because transitions need no reserved
-animation name.
+A native tooltip appears after a delay and disappears when the pointer leaves. Authors who style a tooltip need to
+be able to shorten the delay and to fade the box in. These are two controls, and they are separate:
 
-The user agent style sheet in [[#ua-style]] does two things:
+* The **delay** is a property of the [=originating element=]: ''interest-delay-start'' [[CSS-UI-4]].
+* The **effect** is a ''transition'' on ''::tooltip'' with ''@starting-style'', as the Working Group chose in
+    [[CSSWG-9447]].
 
-1. It sets a ''transition'' on ''visibility'' with a duration of zero and a delay. The delay is the tooltip's
-    delay.
-2. It sets ''visibility: hidden'' in an ''@starting-style'' rule, so the box starts hidden and the transition takes it
-    to visible once the delay has passed.
+<h3 id=delay>The delay</h3>
 
-An author changes the delay with ''transition-delay'', or removes it with a delay of zero. A transition on
-''opacity'' or ''transform'' with a ''@starting-style'' value is a fade or a slide.
+The <dfn export>tooltip delay</dfn> of an element is how long the user agent waits, after the pointer comes to rest
+on it, before it displays the element's [=tooltip=]. It is the computed value of ''interest-delay-start'' on the
+[=originating element=]:
+
+* ''interest-delay-start/normal'', the initial value, is the delay the platform's native tooltips use. A page that
+    styles ''::tooltip'' and says nothing about the delay gets the delay the user is used to, including one the
+    user changed in the operating system.
+* A <<time>> is that time. Zero shows the tooltip as soon as the pointer is on the element.
+
+In the same way, ''interest-delay-end'' on the [=originating element=] is how long the tooltip stays after the
+pointer leaves the element and the [=tooltip box=], which is the time the user has to move from one to the other.
+''interest-delay-end/normal'' is a user-agent-defined time, and must be long enough to make the tooltip hoverable
+(see [[#wcag]]). A user agent must not use a time shorter than that for a smaller <<time>>.
+
+The delay applies to a tooltip that the pointer causes. A tooltip shown for keyboard focus has no delay that this
+specification defines.
+
+The ''::tooltip'' pseudo-element doesn't exist during the delay. Its style is computed, and its transitions start,
+when the delay has passed and the box is shown.
+
+<div class=note>
+    These are the properties that set the delays of an interest invoker, and they mean the same thing here: how
+    long before the user is taken to be interested in the element. They are inherited, so one declaration on a
+    toolbar sets the delay for every tooltip in it, and the same declaration covers an element's `title` tooltip
+    and a `popover=hint` that the page opens with `interestfor`.
+
+    [[CSSWG-9447]] built the delay from a ''transition'' on ''visibility'', before these properties existed.
+    [[#alt-visibility]] says why this specification doesn't.
+</div>
+
+<div class=example id=example-delay>
+    Tooltips in a toolbar appear quickly, and the rest of the page keeps the platform's delay:
+
+    <pre highlight=css>
+    .toolbar { interest-delay-start: .2s; }
+    </pre>
+</div>
+
+<h3 id=effect>The effect</h3>
+
+A transition on ''opacity'', ''transform'', or another [=tooltip property=], with a ''@starting-style'' value, is a
+fade or a slide. It begins when the box is shown, after the [=tooltip delay=]. The user agent style sheet sets no
+transition, so a tooltip without one appears at once when its delay has passed, as a native tooltip does.
 
 <div class=example id=example-fade-instant>
-    Appear at once, fading in over 300 milliseconds. Setting ''transition'' replaces the user agent's, and with it the
-    delay, so there is none:
+    Fade in over 300 milliseconds. The delay isn't mentioned, so it stays the platform's:
 
     <pre highlight=css>
     ::tooltip {
-      transition: 300ms;
+      transition: opacity 300ms;
       @starting-style { opacity: 0; }
     }
     </pre>
 </div>
 
 <div class=example id=example-fade-delay>
-    Keep a delay, and fade in after it. Each property that has a transition needs the delay, or it runs, unseen,
-    while the box is still hidden:
+    A shorter delay and a fade. The delay is on the element and the fade is on its tooltip, and neither
+    declaration can undo the other:
 
     <pre highlight=css>
+    [title] { interest-delay-start: .8s; }
     ::tooltip {
-      transition: opacity .3s .8s, visibility 0s .8s;
+      transition: opacity .3s;
       @starting-style { opacity: 0; }
     }
     </pre>
@@ -586,9 +625,8 @@ An author changes the delay with ''transition-delay'', or removes it with a dela
     </pre>
 </div>
 
-The pointer is over a tooltip only if the box is visible and its used ''opacity'' isn't zero. A box that is still
-in its delay, or fully faded out, doesn't count as under the pointer and doesn't stop the user from reaching content
-under it.
+The pointer is over a tooltip only if its used ''opacity'' isn't zero. A box that is fully transparent doesn't count
+as under the pointer and doesn't stop the user from reaching content under it.
 
 Transition and animation events aren't dispatched for ''::tooltip''. See [[#privacy]].
 
@@ -618,22 +656,11 @@ doesn't look cramped. A user agent can use different values to match its platfor
   font-size: .8rem;
   padding: .25em .5em;
   box-shadow: .1rem .1rem .2rem rgb(0 0 0 / .2);
-
-  /* The delay. Matches the platform's native delay. */
-  transition: visibility 0s 2s;
-
-  @starting-style {
-    visibility: hidden;
-  }
 }
 </pre>
 
-<div class=note>
-    [[CSSWG-8930]] used a delay of three seconds and [[CSSWG-9447]] used two. Neither is a native tooltip's actual
-    delay, which differs between platforms and is often shorter. The number here is a placeholder. A user agent
-    should use the delay that its own native tooltips use, so turning on ''::tooltip'' for a page doesn't make
-    the tooltip slower. See <a href="#issue-delay">the open issue</a>.
-</div>
+The style sheet has no delay in it. The delay is ''interest-delay-start'' on the [=originating element=], whose
+initial value means the platform's native delay. See [[#delay]].
 
 <h3 id=system-colors>Tooltip system colors</h3>
 
@@ -860,6 +887,24 @@ keyboard shortcut to the text. It also lets a page show something other than the
 technology reads. The Working Group left it for later. [[CSS-TOOLTIP-TEMPLATE]] adds a way to put extra
 presentation around the text without changing the text.
 
+<h3 id=alt-visibility>The delay as a transition on visibility</h3>
+
+[[CSSWG-8930]] and [[CSSWG-9447]] made the delay part of the user agent style sheet: `transition: visibility 0s 2s`,
+with `visibility: hidden` in ''@starting-style''. An author changed the delay with ''transition-delay''. Earlier
+drafts of this specification did the same. It has three problems:
+
+* Any ''transition'' shorthand on ''::tooltip'' replaces the user agent's, so `transition: opacity .3s` removes the
+    delay without saying so, and each property with a transition needs the delay repeated or its effect runs
+    unseen while the box is hidden.
+* The style sheet needs a number. [[CSSWG-8930]] used three seconds and [[CSSWG-9447]] two, neither is any
+    platform's delay, and a number in a style sheet can't follow a delay the user set in the operating system.
+* The box exists, hidden, for the whole delay, which is what makes [[#images]] and the pointer rules harder.
+
+''interest-delay-start'' didn't exist when the Working Group resolved. It is inherited from the element, has an
+initial value that can mean "the platform's delay", and leaves ''transition'' for the effect alone. The cost is
+that the delay is set on the element and not on ''::tooltip'', so a rule can't give two tooltips of the same
+element different delays, which nothing needs.
+
 <h3 id=alt-title>A pseudo-element called ::title</h3>
 
 Mason Freed suggested a simple ''::title'' pseudo-element for the `title` attribute, and `popover=hint` for everything
@@ -895,6 +940,8 @@ guarantee. The list is a short one for that reason.
     default style of [[#ua-style]].
 * **HTML** would say when a tooltip for `title` is displayed, say that the user agent generates a ''::tooltip'' for it,
     and say that a tooltip is shown on keyboard focus.
+* **CSS Basic User Interface 4** would say that ''interest-delay-start'' and ''interest-delay-end'' also set the
+    delays of an element's `title` tooltip.
 * **CSS Transitions 2** would note that ''@starting-style'' applies to a pseudo-element generated this way.
 
 
@@ -927,18 +974,6 @@ guarantee. The list is a short one for that reason.
     The *should* for keyboard focus changes behavior that HTML doesn't specify. Who does that: HTML, this
     specification, or a separate HTML change this one refers to? The Edge explainer also discusses forcing focusability
     on elements that have a `title`, and a user setting, and this specification doesn't.
-</div>
-
-<div class=issue id=issue-delay>
-    What should the delay be? [[CSSWG-8930]] used three seconds, [[CSSWG-9447]] two, and the platforms' native delays are
-    different. A user agent style sheet that sets a number will be a slower tooltip for some users than the one they
-    have. Should the specification say "the platform's native delay" instead of a number, as the note does?
-
-    A related question: CSS Basic User Interface 4 now has ''interest-delay-start'' and ''interest-delay-end'', inherited
-    properties for how long before interest is gained or lost, which is the same idea. Should the tooltip's delay, and
-    the grace period that lets the pointer cross from the element to the tooltip, be those properties and not a
-    transition on ''visibility''? The Working Group chose the transition in [[CSSWG-9447]], before those properties
-    existed.
 </div>
 
 <div class=issue id=issue-i18n>

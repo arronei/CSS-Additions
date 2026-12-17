@@ -24,9 +24,10 @@ The template feature's demo and tests are in [tooltip-template/polyfill/](../../
     color: white;
     background: #1d1d1f;
     border-radius: .4em;
-    transition: opacity .3s 1s, visibility 0s 1s;
+    transition: opacity .3s;
     @starting-style { opacity: 0; }
   }
+  .toolbar { interest-delay-start: .5s; }
 </style>
 <button title="Save the document">💾</button>
 ```
@@ -37,8 +38,9 @@ is shown, with the specificity of `X::tooltip`. Declarations that aren't tooltip
 and `TooltipBackground` become `ButtonText` and `ButtonFace`, the spec's fallbacks.
 
 The tooltip box is a `<tooltip-polyfill>` element in a popover, so it is above the top layer. It appears when the
-pointer rests on an element with a title, or when the element gets keyboard focus, after the delay that
-`transition-delay` on `visibility` sets (2s by default). It can be hovered, and Escape dismisses it.
+pointer rests on an element with a title, or when the element gets keyboard focus, after the element's
+`interest-delay-start` (half a second for `normal`, standing in for the platform's delay). Chrome 158 doesn't inherit
+that property, though CSS UI 4 says it is inherited, so the polyfill uses the nearest ancestor's value. It can be hovered, and Escape dismisses it.
 
 `TooltipPolyfill.show(element, { x, y })` shows an element's tooltip as if the pointer rested at that point, and
 `show(element)` as for keyboard focus. `TooltipPolyfill.hide()` hides it. After adding a style sheet, call
@@ -50,7 +52,7 @@ pointer rests on an element with a title, or when the element gets keyboard focu
 chrome --headless=new --virtual-time-budget=5000 --dump-dom tooltip-pseudo/polyfill/test.html | grep -E "PASS|FAIL"
 ```
 
-All 15 tests pass in Chrome 158.
+All 16 tests pass in Chrome 158.
 
 ## Spec-to-code map
 
@@ -61,7 +63,8 @@ All 15 tests pass in Chrome 158.
 | Cascade and inheritance | `selector`, `rewrite`, `copyInherited` |
 | The tooltip properties | `TOOLTIP_PROPERTIES`, `restrict`, `restrictTooltipRules` |
 | The box and its placement | `place` |
-| How a tooltip appears; Default style | `defaults` (the `visibility` transition and `@starting-style`) |
+| How a tooltip appears: the delay | `delayOf`, and the timer in `show` |
+| Default style | `defaults` |
 | Tooltip system colors; Forced colors | `rewrite`, `defaults` |
 | Dismissible, hoverable, persistent; Input and focus; Keyboard focus | The `pointerover`, `pointerdown`, `keydown`, `focusin`, and `focusout` listeners |
 

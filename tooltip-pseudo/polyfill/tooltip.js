@@ -61,8 +61,6 @@
         visibility: visible; max-inline-size: min(30em, calc(100vw - 16px)); max-block-size: calc(100vh - 16px);
         color: ButtonText; background: ButtonFace; font-size: .8rem; padding: .25em .5em;
         box-shadow: .1rem .1rem .2rem rgb(0 0 0 / .2);
-        transition: visibility 0s 2s;
-        @starting-style { visibility: hidden; }
       }
     }
     @media (forced-colors: active) {
@@ -229,6 +227,7 @@
   let shown = null; // { origin, text, viaPointer, restore }
   let dismissed = null; // The element whose tooltip was dismissed, until the pointer or the focus leaves it.
   let hideTimer;
+  let showTimer;
 
   // The element whose title the tooltip shows: the nearest with a title attribute, or an SVG element with a <title>.
   function originOf(node) {
@@ -308,7 +307,18 @@
     host.style.cssText = declarations.join(' ');
   }
 
-  function show(origin, point) {
+  // interest-delay-start or interest-delay-end of an element, in milliseconds. `normal`, or a browser without the
+  // property, gives the fallback, which stands for the platform's own delay.
+  function delayOf(origin, property, fallback) {
+    // The property is inherited in CSS UI 4. Chrome 158 doesn't inherit it, so the nearest ancestor's value is used.
+    let value = 'normal';
+    for (let el = origin; el && value === 'normal'; el = el.parentElement) value = getComputedStyle(el)[property] ?? 'normal';
+    const time = /^(-?[\d.]+)(m?s)$/.exec(value);
+    return time ? Math.max(0, parseFloat(time[1]) * (time[2] === 's' ? 1000 : 1)) : fallback;
+  }
+
+  // The box is built at once, so the native tooltip is held back, and is displayed when the delay has passed.
+  function show(origin, point, delay = 0) {
     hide();
     const text = titleOf(origin);
     if (!text?.trim()) return; // An empty title means no tooltip, even when an ancestor has one.
@@ -319,12 +329,17 @@
     box.textContent = text;
     if (!host.isConnected) document.body.append(host);
     buildTree();
-    host.showPopover();
-    place();
+    const display = () => {
+      host.showPopover();
+      place();
+    };
+    if (delay > 0) showTimer = setTimeout(display, delay);
+    else display();
   }
 
   function hide() {
     clearTimeout(hideTimer);
+    clearTimeout(showTimer);
     if (!shown) return;
     if (host.matches(':popover-open')) host.hidePopover(); // At once: no exit transition.
     shown.origin.removeAttribute(ORIGIN);
@@ -361,10 +376,11 @@
     if (origin && origin === shown?.origin) return clearTimeout(hideTimer);
     if (!origin || origin === dismissed) {
       clearTimeout(hideTimer);
-      hideTimer = setTimeout(hide, 300); // Time to move the pointer onto the tooltip.
+      // Time to move the pointer onto the tooltip: interest-delay-end, and never too short to do it.
+      hideTimer = setTimeout(hide, shown ? Math.max(300, delayOf(shown.origin, 'interestDelayEnd', 300)) : 0);
       return;
     }
-    show(origin, { x: event.clientX, y: event.clientY });
+    show(origin, { x: event.clientX, y: event.clientY }, delayOf(origin, 'interestDelayStart', 500));
   }, true);
 
   document.addEventListener('pointerout', (event) => {
@@ -374,9 +390,8 @@
   // Until the delay ends, the tooltip follows the pointer, so it appears where the pointer rests.
   document.addEventListener('pointermove', (event) => {
     if (!shown?.point || !shown.origin.contains(event.target)) return;
-    if (getComputedStyle(box).visibility !== 'hidden') return;
+    if (host.matches(':popover-open')) return;
     shown.point = { x: event.clientX, y: event.clientY };
-    place();
   }, true);
 
   document.addEventListener('pointerdown', (event) => {

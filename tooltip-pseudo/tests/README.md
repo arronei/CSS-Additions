@@ -17,5 +17,5 @@ web-platform-tests server, not from this site. [Running the tests](../../#tests)
 
 | Test | What it checks |
 | --- | --- |
-| [tooltip-computed-style.html](https://github.com/arronei/CSS-Additions/blob/main/tooltip-pseudo/tests/tooltip-computed-style.html) | getComputedStyle(element, '::tooltip') returns the tooltip's style when none is displayed. It inherits from the originating element. Author declarations apply only for the tooltip properties, the extended set applies entirely or not at all, and the user agent's fixed values can't be changed. |
+| [tooltip-computed-style.html](https://github.com/arronei/CSS-Additions/blob/main/tooltip-pseudo/tests/tooltip-computed-style.html) | getComputedStyle(element, '::tooltip') returns the tooltip's style when none is displayed. It inherits from the originating element. Author declarations apply only for the tooltip properties, the extended set applies entirely or not at all, and the user agent's fixed values can't be changed. The user agent style has no transition, because the delay is `interest-delay-start` on the element. |
 | [tooltip-parsing.html](https://github.com/arronei/CSS-Additions/blob/main/tooltip-pseudo/tests/tooltip-parsing.html) | ::tooltip is a pseudo-element that can end a compound selector, including after ::part(). TooltipText and TooltipBackground are system colors. |
