@@ -22,9 +22,9 @@ them cover yet.
 | Check | Result | |
 | --- | --- | --- |
 | Works: the proposal's tests and the patch's own tests pass | Passed: web_tests (the proposal's tests and the patch's own): All 6 tests ran as expected. | [Details](RESULTS.md#works) |
-| Memory safety: no errors under AddressSanitizer | Pending:  | [Details](RESULTS.md#memory-safety) |
+| Memory safety: no errors under AddressSanitizer | Pending: not run yet | [Details](RESULTS.md#memory-safety) |
 | No regressions in existing Chromium tests | Passed: 612 tests ran as expected (603 passed, 9 didn't); 2 more passed that Chromium expects to fail. | [Details](RESULTS.md#regressions) |
-| Performance: no more than 10% slower (coarse screen) | Pending:  | [Details](RESULTS.md#performance) |
+| Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
 | Security review | Passed: No new parsing beyond one keyword in the existing keyword table, gated on the runtime feature. No new allocations, pointers, IPC or cross-origin behavior. The style adjuster reads the parent's computed visibility and may set position to absolute and visibility to visually-hidden on the style being built, the same kinds of adjustment it already makes for the top layer. Paint and hit testing already skip any box whose visibility isn't visible. Focus, accessibility, innerText and the text iterator treat the new value like visible through one helper, ComputedStyle::IsVisibleOrVisuallyHidden(). Scrollable overflow skips visually hidden boxes. No script runs during style or layout. | [Details](RESULTS.md#security-review) |
 
 ## What the patch implements
