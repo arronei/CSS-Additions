@@ -47,6 +47,10 @@ feature is a **protected media feature**, with a sharing choice in the browser:
 | Private browsing, documents without script | Protected | Protected |
 | Changes to the setting | Painted immediately; not observable | Delayed change delivery |
 
+The features that already exist, such as `prefers-reduced-motion` and `prefers-contrast`, stay as they are: every
+page can read them, pages depend on that, and their adaptations aren't paint-only. The spec says why the new ones
+start protected, and suggests protected evaluation for the old ones where a browser hides them today.
+
 Pages still adapt in private browsing, unlike existing accessibility features, which some browsers turn off there to
 avoid fingerprinting. None of the features may be derived from whether assistive technology is running.
 

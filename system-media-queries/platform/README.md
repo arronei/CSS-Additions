@@ -33,7 +33,8 @@ header and in `navigator.userAgentData.platform`, even when that isn't the platf
 
 OS version (where nearly all the entropy is, and which Safari and Chrome both froze), device model, CPU architecture
 and bitness, and the browser or engine. Each rejection is argued in the spec, along with the strongest alternative:
-features for the conventions themselves, such as how the modifier key is written.
+features for the conventions themselves, such as how the modifier key is written. The spec sketches them, for
+example `(modifier-key: command)`, and asks as an open issue whether they should come first.
 
 | Folder | Contents |
 | --- | --- |
