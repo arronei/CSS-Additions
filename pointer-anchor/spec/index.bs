@@ -148,8 +148,8 @@ The design has three parts:
 :: A mouse, a pen, or a touch contact, as in Pointer Events [[POINTEREVENTS]].
 
 : <dfn>last pointer position</dfn>
-:: A point in a document's [=viewport=] where the user agent last fired [=pointer input=] at the document, or nothing.
-    See [[#last-position]].
+:: A point in a document's [=viewport=] where a mouse or a pen is resting, or nothing. See [[#last-position]]. A
+    box that an action of the user's caused doesn't use it: it uses the point of that action. See [[#input]].
 
 : <dfn>pointer anchor point</dfn>
 :: The point that a box with ''position-anchor/pointer'' is anchored to, recorded in the coordinate space of its
@@ -214,6 +214,14 @@ isn't hit tested, and doesn't affect layout. It exists only to be anchored to.
     with ''anchor-center'', shifting it to stay in the containing block. A box with only the center column or row
     selected, such as ''position-area: bottom'', has no room in that axis and shrinks to its min-content size.
 
+    <div class=note>
+        This is easy to get wrong. ''position-area: bottom'' is the usual way to put a box under an element, and
+        under a point it gives a column one word wide. Use a spanning value, such as ''position-area: bottom
+        span-all'' to center the box under the point or ''position-area: bottom span-right'' to start it there.
+        A user agent's developer tools should warn when a box anchored to the pointer has a ''position-area'' with
+        an unspanned center track.
+    </div>
+
 : Visibility
 :: The pointer anchor box is in the [=containing block=] itself, so no box lies between it and the positioned box. It
     is never clipped by intervening boxes, and ''position-visibility: anchor-visible'', the initial value, never hides
@@ -264,44 +272,94 @@ before the box. The box doesn't record a point of its own.
 Each document has a [=last pointer position=], which is a point in the document's [=viewport=] or nothing. It is
 nothing to begin with.
 
-* When the user agent fires [=pointer input=] at a node in the document for a primary pointer (one whose `isPrimary`
-    is true), it sets the document's last pointer position to the event's `clientX` and `clientY`.
+* When the user agent fires [=pointer input=] at a node in the document for a mouse or a pen, it sets the document's
+    last pointer position to the event's `clientX` and `clientY`.
 * When a mouse or a pen moves to where the user agent no longer fires pointer events at the document, it sets the
     document's last pointer position to nothing. That is when the pointer leaves the viewport, and when it moves over
     a [=child navigable=], whose document keeps its own last pointer position.
-* When a touch contact ends, the last pointer position is kept. The point where the finger lifted is where a box
-    opened by the tap belongs.
+* While the document's pointer is locked [[POINTERLOCK]], the last pointer position is nothing. A locked pointer
+    has no position on the page.
+* Touch contacts don't set it. A finger isn't anywhere once it lifts, so a touch gives a point only through the
+    [=triggering interaction=] below, which expires.
 
 Events that script dispatches aren't trusted, and don't change the last pointer position.
 
+The last pointer position is where the pointer is resting now. It is the right point for a box that appears
+because the pointer is resting, such as one a `:hover` rule shows. It is the wrong point for a box that an action
+caused, because the pointer may have moved since. Those boxes use the point of the action itself.
 
-<h3 id=input>Pointer input</h3>
+
+<h3 id=input>Pointer input and the triggering interaction</h3>
 
 A trusted `PointerEvent` whose `pointerType` is not the empty string is <dfn>pointer input</dfn>. This
 includes `pointerdown`, `pointermove`, and `pointerup`, and also `click`, `auxclick`, and `contextmenu` when a pointer
 caused them [[POINTEREVENTS]]. A `click` or `contextmenu` that the keyboard or assistive technology caused has an
 empty `pointerType`, and isn't pointer input.
 
-A box is <dfn>pointer-initiated</dfn> if, of the following events that the user agent has fired at the box's document
-as a result of user interaction, the most recent is [=pointer input=]:
+Each document has a <dfn>triggering interaction</dfn>, which is nothing or a record of the user's most recent
+action in the document. It has a <dfn for="triggering interaction">point</dfn>, which is a point in the viewport or
+nothing, and a <dfn for="triggering interaction">time</dfn>. The user agent sets it when it fires one of these
+trusted events at a node in the document as a result of user interaction:
 
-* [=pointer input=];
-* keyboard events;
-* events with an empty `pointerType`, such as a `click` from the keyboard or from assistive technology;
-* focus events, except those fired while the user agent handles pointer input (such as the focus that a `pointerdown`
-    moves to a button).
+* `pointerdown`, `pointerup`, `click`, `auxclick`, or `contextmenu` that is [=pointer input=], from any pointer,
+    primary or not: the point is the event's `clientX` and `clientY`.
+* `click`, `auxclick`, or `contextmenu` with an empty `pointerType`, and any keyboard event: the point is nothing.
+* The event with which an element gains interest, for an interest invoker [[HTML]]: the point is where the pointer
+    was when the user agent started waiting for the interest delay, or nothing if the keyboard gave the interest.
+
+A `pointermove` doesn't set it. Moving the pointer is not an action.
+
+The triggering interaction is <dfn for="triggering interaction">current</dfn> while the event that set it is being
+dispatched, and afterwards for as long as the window has [=transient activation=] that began at or after the
+interaction's [=triggering interaction/time=]. When it stops being current, the document has no triggering
+interaction.
+
+A box is <dfn>pointer-initiated</dfn>, and has an <dfn>initiating point</dfn>, as follows:
+
+1. If the host language gave an event or a point when it asked for the point to be recorded (see
+    [[#integration]]), the box is pointer-initiated if that event is [=pointer input=] or a point was given, and
+    the initiating point is the event's `clientX` and `clientY`, or the given point.
+2. Otherwise, if the document has a [=triggering interaction/current=] [=triggering interaction=], the box is
+    pointer-initiated if its [=triggering interaction/point=] isn't nothing, and that point is the initiating
+    point.
+3. Otherwise, no action of the user's caused the box, or the action is too old to count. The box is
+    pointer-initiated if the document's [=last pointer position=] isn't nothing and the [=resting pointer=]
+    condition holds, and the initiating point is the last pointer position.
+
+The <dfn>resting pointer</dfn> condition holds when the user's most recent interaction with the document was
+moving or pressing a mouse or a pen, and not a keyboard event, an event with an empty `pointerType`, or a touch.
+Pointer movement counts as the most recent interaction only once the pointer has moved a user-agent-defined
+distance since the last interaction that wasn't [=pointer input=]. The distance should be large enough that a
+mouse that is bumped, or a trackpad that is brushed while typing, doesn't count, as when user agents decide to
+show a cursor they hid during typing.
+
+<div class=example id=example-drift>
+    A click on a row loads the row's details, and then shows a card:
+
+    <pre highlight=js>
+    row.addEventListener('click', async () => {
+      card.textContent = await (await fetch(row.dataset.details)).text();
+      card.showPopover();
+    });
+    </pre>
+
+    The user has moved the pointer on by the time the response arrives. The card opens where the click was, because
+    the click is still the document's triggering interaction, and not where the pointer drifted to. If the response
+    takes longer than transient activation lasts, the click is no longer current, and the third case applies: the
+    card opens at the pointer if the pointer is resting on the page, and at its implicit anchor element if the user
+    has gone back to the keyboard. A page that wants the click's point whatever the delay passes it to
+    `showPopover()`: see [[#alt-script]].
+</div>
 
 A screen reader that activates a button through an accessibility API usually fires a `click` with no pointer events
 before it. The mouse may be anywhere on the screen when that happens, far from the button and from what the user is
-listening to. That `click` has an empty `pointerType`, so a box it opens isn't pointer-initiated and uses its implicit
-anchor element.
+listening to. That `click` has an empty `pointerType`, so it is a triggering interaction with no point, and a box
+it opens isn't pointer-initiated and uses its implicit anchor element.
 
 <div class=note>
-    The decision uses only events that were fired at the document, so it tells the page nothing that it couldn't learn
-    by listening to the same events. See [[#privacy]].
-
-    A box that script opens with no user interaction, such as after a timer or a network response, is
-    pointer-initiated if the user's most recent interaction was with a pointer.
+    Each of these decisions uses only events that were fired at the document, and whether the window has transient
+    activation, which script can read. It tells the page nothing that it couldn't learn by listening to the same
+    events. See [[#privacy]].
 </div>
 
 
@@ -311,11 +369,10 @@ To <dfn>record a pointer anchor</dfn> for a box |box|:
 
 1. If the computed value of ''position-anchor'' on |box| is not ''position-anchor/pointer'', end these steps.
 2. Remove |box|'s [=pointer anchor point=], if it has one.
-3. If |box| is not [=pointer-initiated=], or its document's [=last pointer position=] is nothing, end these steps.
-    |box| has no pointer anchor point.
-4. Let |point| be the document's last pointer position, mapped from the viewport into the coordinate space of
-    |box|'s [=containing block=], through the scroll offsets and transforms between them, so that |point| is the place
-    on the containing block that is under the pointer now. If the mapping isn't possible, for example because a
+3. If |box| is not [=pointer-initiated=], end these steps. |box| has no pointer anchor point.
+4. Let |point| be |box|'s [=initiating point=], mapped from the viewport into the coordinate space of
+    |box|'s [=containing block=], through the scroll offsets and transforms between them as they are now, so that
+    |point| is the place on the containing block that is at that point of the viewport. If the mapping isn't possible, for example because a
     transform can't be inverted, end these steps.
 5. Set |box|'s pointer anchor point to |point|.
 
@@ -324,6 +381,9 @@ The user agent must [=record a pointer anchor=] for a box:
 * At the [=anchor recalculation point=] that occurs when its element begins generating boxes [[CSS-ANCHOR-POSITION-1]].
 * When the computed value of ''position-anchor'' on it changes to ''position-anchor/pointer'' while it generates boxes.
 * When its [=containing block=] changes to a different box.
+* When its computed ''display'' changes back to a value that generates boxes while a transition of ''display'' to
+    ''display/none'' is still running on it. Such a box never stopped generating boxes, so without this rule a box
+    that a style rule hides with a fade and shows again would open where it was last time.
 * When the host language says to. See [[#integration]].
 
 It must not record one at any other time. In particular:
@@ -453,9 +513,8 @@ So the author decides what the box stays with by choosing its containing block:
 
 : ''display'' transitions
 :: A box with a transition on ''display'' that uses `allow-discrete` keeps generating boxes while it fades out. If it
-    is shown again before the transition ends, it never stopped generating boxes, so it doesn't record a new point. The
-    HTML steps in [[#integration]] cover popovers and dialogs. Other boxes are
-    <a href="#issue-transitions">an open issue</a>.
+    is shown again before the transition ends, it never stopped generating boxes. [[#record]] records a new point for
+    it all the same, and the HTML steps in [[#integration]] do so for popovers and dialogs.
 
 : Containment and skipped content
 :: The [=pointer anchor box=] isn't an element, so ''anchor-scope'' and the rules about skipped contents don't apply
@@ -465,9 +524,10 @@ So the author decides what the box stays with by choosing its containing block:
 <h2 id=privacy>Privacy considerations</h2>
 
 * **The point.** The position of a box with ''position-anchor/pointer'' tells the page where the pointer was when the
-    box was displayed, through `getBoundingClientRect()` and similar. The [=last pointer position=] comes only from
-    pointer events that the user agent fired at the same document, with the same coordinates, so the page learns
-    nothing that a `pointermove` listener wouldn't tell it.
+    box was displayed, or where the action that opened it happened, through `getBoundingClientRect()` and similar.
+    The [=last pointer position=] and the [=triggering interaction=] come only from pointer events that the user
+    agent fired at the same document, with the same coordinates, so the page learns nothing that listeners for
+    those events wouldn't tell it.
 * **Other documents.** A document only gets the position of a pointer over its own viewport. A pointer over a
     [=child navigable=], or outside the window, leaves it as nothing. A frame can't learn where the pointer is in the
     document that embeds it, or the other way round.
@@ -510,9 +570,13 @@ point.
 
 <h3 id=alt-script>A script argument</h3>
 
-`showPopover()` could take a point, such as `showPopover({ at: event })`. That needs script, and doesn't help a box
-that interest invokers or a style rule display. It is a reasonable addition, but it would use the same anchor box
-underneath, so CSS needs the concept either way.
+`showPopover()` and `showModal()` could take a point or an event, such as `showPopover({ at: event })`. Alone, that
+needs script, and doesn't help a box that interest invokers or a style rule display, so it isn't a replacement for
+the value. It is the right companion to it. The [=triggering interaction=] covers a box shown while the user's
+action still counts as recent, and a page that shows a box later than that, after a slow response, has no other
+way to say which action the box belongs to. [[#integration]] asks HTML to add the argument, and
+[[#input]] already says what a box does with it: the event or point that the host language passes takes
+precedence over everything else.
 
 <h3 id=alt-hit>A pseudo-element at the click</h3>
 
@@ -548,9 +612,14 @@ the pointer, and expose its position continuously.
     recalculation point for position fallback keeps the recorded point.
 * **HTML** would [=record a pointer anchor=] for an element in the steps that show a popover and the steps that show a
     dialog, after the element is added to the top layer. That records a new point when a popover is shown again while
-    its exit transition is still running.
-* **Pointer Events** or **HTML** would define a document's [=last pointer position=] and [=pointer-initiated=], next
-    to the other state that the user agent keeps about user interaction.
+    its exit transition is still running. Where HTML knows the event that caused the element to be shown, it passes
+    it: the activation of an invoker button (`popovertarget`, `commandfor`), the event with which an interest
+    invoker gained interest, and the `contextmenu` event for a context menu.
+* **HTML** would add an `at` member to the options of `showPopover()` and `togglePopover()`, and an argument to
+    `showModal()`, that takes a trusted event or a point in the viewport and passes it the same way. An untrusted
+    event is ignored.
+* **Pointer Events** or **HTML** would define a document's [=last pointer position=] and [=triggering interaction=],
+    next to the other state that the user agent keeps about user interaction.
 
 
 <h2 id=open-issues>Open issues</h2>
@@ -569,16 +638,10 @@ the pointer, and expose its position continuously.
 </div>
 
 <div class=issue id=issue-touch>
-    **Touch.** The point where a finger lifted is kept until the next interaction, so a box opened much later by script
-    could open where the user last tapped. Should a touch point expire? A finger covers the point it touches: should
-    the user agent prefer placing the box above it, or leave that to ''position-area'' and ''position-try-fallbacks''?
-</div>
-
-<div class=issue id=issue-transitions>
-    **Showing a box again while it fades out.** HTML records a new point when a popover or dialog is shown again. A box
-    shown by a style rule, with a `display` transition that uses `allow-discrete`, doesn't stop generating boxes while
-    it fades out, and keeps its old point if it is shown again. Is that acceptable, or should the end of a transition
-    to ''display: none'' also be treated as a point where the box starts again?
+    **Touch.** A finger covers the point it touches. Should the user agent prefer placing the box above it, or
+    leave that to ''position-area'' and ''position-try-fallbacks''? (An earlier question, whether a touch point
+    should expire, is answered in [[#input]]: a touch gives a point only while it is the current
+    [=triggering interaction=].)
 </div>
 
 <div class=issue id=issue-hotspot>
@@ -588,8 +651,15 @@ the pointer, and expose its position continuously.
 </div>
 
 <div class=issue id=issue-pointers>
-    **More than one pointer.** The last pointer position comes from the most recent event for a primary pointer. With a
-    mouse and a pen, or several touch contacts, is that the right one?
+    **More than one pointer.** A box that an action caused uses the point of that action, whichever pointer it came
+    from. A box that nothing caused uses the [=last pointer position=], which only a mouse or a pen sets. With a
+    mouse and a pen both in use, the last one to move wins. Is that right?
+</div>
+
+<div class=issue id=issue-activation>
+    **How long an action counts.** [[#input]] ties the [=triggering interaction=] to transient activation, which
+    lasts a few seconds and which other features already use to mean "the user just did something". Is that the
+    right length, or should the point live until the next interaction, as long as script passes nothing else?
 </div>
 
 
@@ -633,7 +703,8 @@ the pointer, and expose its position continuously.
 : Do features enable origins to downgrade default security protections?
 :: No.
 : What happens when a document that uses your feature is kept alive in BFCache?
-:: Nothing is kept beyond the last pointer position, which the next pointer event replaces.
+:: Nothing is kept beyond the last pointer position, which the next pointer event replaces. A triggering
+    interaction doesn't survive, because transient activation doesn't.
 : What happens when a document that uses your feature gets disconnected?
 :: Its boxes stop being displayed, and their points are removed.
 : Does your spec define when and how new kinds of errors should be raised?

@@ -16,31 +16,65 @@
   const PATTERN = new RegExp(USES, 'gi');
 
   // ---------------------------------------------------------------------------------------------------------------
-  // The last pointer position, and whether the user's last interaction was with a pointer.
+  // The last pointer position (where a mouse or pen is resting), and the triggering interaction (the user's most
+  // recent action, with its point if a pointer made it).
 
+  const MOVE = 8; // How far a mouse has to move after typing before it counts as the user's latest interaction.
   let last = null; // { x, y } in the viewport, or null.
-  let pointerInitiated = false;
+  let resting = false; // Whether the latest interaction was a mouse or pen moving or pressing.
+  let movedFrom = null; // Where the pointer was at the last interaction that wasn't pointer input.
+  let trigger = null; // { point: { x, y } or null, time, pinned }
+
+  function notPointer(action) {
+    if (action) trigger = { point: null, time: performance.now() };
+    resting = false;
+    movedFrom = last;
+  }
 
   function pointerInput(event) {
     if (!event.isTrusted) return; // Events that script dispatches don't count.
-    if (!event.pointerType) {
-      pointerInitiated = false; // A click or contextmenu from the keyboard or assistive technology.
+    const action = event.type !== 'pointermove';
+    if (!event.pointerType) return notPointer(action); // A click or contextmenu from the keyboard or assistive technology.
+    const point = { x: event.clientX, y: event.clientY };
+    if (action) trigger = { point, time: performance.now() }; // From any pointer, primary or not.
+    if (event.pointerType === 'touch') {
+      resting = false; // A finger isn't anywhere once it lifts.
       return;
     }
-    if (event.isPrimary === false) return;
-    last = { x: event.clientX, y: event.clientY };
-    pointerInitiated = true;
+    if (document.pointerLockElement) {
+      last = null; // A locked pointer has no position on the page.
+      return;
+    }
+    const bumped = !action && !resting && movedFrom && Math.hypot(point.x - movedFrom.x, point.y - movedFrom.y) < MOVE;
+    last = point;
+    if (bumped) return;
+    resting = true;
+    movedFrom = null;
   }
   for (const type of ['pointerdown', 'pointermove', 'pointerup', 'click', 'auxclick', 'contextmenu']) {
     addEventListener(type, pointerInput, { capture: true, passive: true });
   }
   for (const type of ['keydown', 'keyup']) {
-    addEventListener(type, (event) => event.isTrusted && (pointerInitiated = false), { capture: true });
+    addEventListener(type, (event) => event.isTrusted && notPointer(true), { capture: true });
   }
-  // A mouse or pen that leaves the window, or moves over a frame, gives no point. A finger that lifts keeps its point.
+  // A mouse or pen that leaves the window, or moves over a frame, gives no point.
   addEventListener('pointerout', (event) => {
     if (event.isTrusted && !event.relatedTarget && event.pointerType !== 'touch') last = null;
   }, { capture: true });
+
+  // The initiating point of a box that is about to be recorded, or null if it isn't pointer-initiated. `at` is the
+  // event or point that the host language passed, if any.
+  function initiatingPoint(at) {
+    if (at instanceof Event) return at.isTrusted && at.pointerType ? { x: at.clientX, y: at.clientY } : null;
+    if (at) return { x: at.x, y: at.y };
+    // The triggering interaction is current while its event is dispatched (approximated as the same 50 ms) and
+    // while the window still has transient activation.
+    if (trigger && (trigger.pinned || performance.now() - trigger.time < 50 || navigator.userActivation?.isActive)) {
+      return trigger.point;
+    }
+    trigger = null;
+    return resting ? last : null;
+  }
 
   // ---------------------------------------------------------------------------------------------------------------
   // Recording the point
@@ -59,11 +93,12 @@
   }
 
   // The record steps of the spec.
-  function record(box) {
+  function record(box, at) {
     release(box);
     if (getComputedStyle(box).positionAnchor !== NAME) return;
     const inline = box.style.getPropertyValue('position-anchor');
-    if (!pointerInitiated || !last) {
+    const point = initiatingPoint(at);
+    if (!point) {
       // No pointer, no point: behave as `auto`, which uses the implicit anchor element.
       recorded.set(box, { anchor: null, inline });
       box.style.setProperty('position-anchor', 'auto');
@@ -80,8 +115,8 @@
       margin: 0; padding: 0; border: 0; pointer-events: none; anchor-name: ${name};`;
     box.before(anchor);
     const origin = anchor.getBoundingClientRect();
-    anchor.style.left = `${last.x - origin.left}px`;
-    anchor.style.top = `${last.y - origin.top}px`;
+    anchor.style.left = `${point.x - origin.left}px`;
+    anchor.style.top = `${point.y - origin.top}px`;
     recorded.set(box, { anchor, inline });
     box.style.setProperty('position-anchor', name);
   }
@@ -171,7 +206,8 @@
   window.PointerAnchor = {
     // Re-read the style sheets and check every element, for example after showing a box without changing the DOM.
     update: () => update(),
-    // Record the point for one box now, as the spec's host-language hook would.
+    // Record the point for one box now, as the spec's host-language hook would. `at` is optional: a trusted event
+    // or a point { x, y } in the viewport, as the spec's showPopover({ at }) would pass.
     record,
     // The last pointer position, or null.
     get lastPointerPosition() {
@@ -181,7 +217,15 @@
     // null, the keyboard.
     pretend(point) {
       if (point) last = { ...point };
-      pointerInitiated = Boolean(point);
+      resting = Boolean(point);
+      trigger = { point: point ? { ...point } : null, time: performance.now(), pinned: true };
+    },
+    // For tests: what pretend() can't reach. The action at `point` (or from the keyboard, with null) is no longer
+    // current, and the mouse now rests at `now` (or, with null, the user has typed since it moved).
+    pretendLater(point, now) {
+      trigger = { point: point ? { ...point } : null, time: -Infinity };
+      last = now ? { ...now } : null;
+      resting = Boolean(now);
     },
   };
 
