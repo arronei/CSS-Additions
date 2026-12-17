@@ -386,8 +386,11 @@
     if (origin && origin === shown?.origin) return clearTimeout(hideTimer);
     if (!origin || origin === dismissed) {
       clearTimeout(hideTimer);
-      // Time to move the pointer onto the tooltip: interest-delay-end, and never too short to do it.
-      hideTimer = setTimeout(hide, shown ? Math.max(300, delayOf(shown.origin, 'interestDelayEnd', 300)) : 0);
+      // A tooltip that is still waiting to show is dropped at once. One that is showing gets time for the pointer
+      // to move onto it: interest-delay-end, and never too short to do it.
+      const showing = shown && host.matches(':popover-open');
+      if (showing) hideTimer = setTimeout(hide, Math.max(300, delayOf(shown.origin, 'interestDelayEnd', 300)));
+      else hide();
       return;
     }
     show(origin, { x: event.clientX, y: event.clientY }, delayOf(origin, 'interestDelayStart', 500));

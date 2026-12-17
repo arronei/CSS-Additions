@@ -457,6 +457,12 @@
     settle(test, String(body.result));
   }
 
+  // A structured field item (RFC 9651) that is the boolean true, with any parameters well-formed. Anything else,
+  // such as a list, another type, or text that doesn't parse, isn't an opt-in.
+  const SF_KEY = '[a-z*][a-z0-9_.*-]*';
+  const SF_VALUE = '(?:"(?:[\\x20-\\x21\\x23-\\x5b\\x5d-\\x7e]|\\\\["\\\\])*"|\\?[01]|-?\\d{1,15}(?:\\.\\d{1,3})?|[A-Za-z*][!#$%&\'*+.^_`|~0-9A-Za-z:/-]*)';
+  const OPTED_IN = new RegExp(`^ *\\?1(?:; *${SF_KEY}(?:=${SF_VALUE})?)* *$`);
+
   function loadModule(decl) {
     if (modules.has(decl.url)) return modules.get(decl.url);
     const module = { controller: new AbortController(), tests: new Set(), dirty: false };
@@ -464,6 +470,9 @@
       if (!isSecureContext || !decl.sameOrigin) throw 'unavailable';
       // The module has to opt in with `External-Query-Module: ?1`, and match integrity() if there is one. A page on
       // a static host that can't send headers can set window.externalQueriesSkipModuleOptIn = true, for demos only.
+      // TODO: arronei: the check is a fetch of its own, and import() fetches the module again, so a server that
+      // answers the two differently gets past it. The spec makes them one fetch; script can't read the headers or
+      // the bytes of the response that import() uses.
       const SKIP_OPT_IN = window.externalQueriesSkipModuleOptIn === true;
       if (decl.integrity || !SKIP_OPT_IN) {
         let check;
@@ -473,7 +482,7 @@
           throw 'unavailable';
         }
         if (!check.ok) throw 'unavailable';
-        if (!SKIP_OPT_IN && !/^\s*\?1\s*(;.*)?$/.test(check.headers.get('External-Query-Module') ?? '')) throw 'unavailable';
+        if (!SKIP_OPT_IN && !OPTED_IN.test(check.headers.get('External-Query-Module') ?? '')) throw 'unavailable';
       }
       let exports;
       try {

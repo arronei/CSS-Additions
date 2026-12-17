@@ -45,7 +45,9 @@ await document.externalQueries.ready;
 
 A query module has to be served with the response header `External-Query-Module: ?1`, as the spec requires, or its
 questions are `unavailable` and it never runs. The polyfill checks the header with a `fetch()` of the module before
-importing it. A demo on a static host that can't send headers can set `window.externalQueriesSkipModuleOptIn = true`
+importing it. That check and the import are two requests, which a native implementation would make as one, so a
+server that answers them differently can get past the header and `integrity()`. The check also goes through
+`connect-src`, not `script-src`. A demo on a static host that can't send headers can set `window.externalQueriesSkipModuleOptIn = true`
 before a module loads; the demo and the tests here do that. Don't do it on a real site, because the header is what
 stops injected CSS from running a script the server never meant to be a query module.
 

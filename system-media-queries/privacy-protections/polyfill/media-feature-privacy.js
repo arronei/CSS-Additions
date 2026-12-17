@@ -31,10 +31,10 @@
     '-webkit-text-stroke-(color|width)', 'column-rule-color', 'caret-(color|animation|shape)',
     'accent-color', 'scrollbar-color',
     'fill', 'fill-opacity', 'stroke', 'stroke-opacity', 'stroke-width', 'stroke-dasharray', 'stroke-dashoffset',
-    // TODO: arronei: the spec allows these two only on a stable paint group (an element that is already a stacking
-    // context, and for filter a containing block, in the observable style). A rule can't be checked for that, so
-    // they always count here.
-    'opacity', 'filter',
+    // TODO: arronei: the spec also allows opacity and filter, but only on a stable paint group (an element that is
+    // already a stacking context, and for filter a containing block, in the observable style). A rule can't be
+    // checked for that, and painting them on any other element would let a page detect the value, so they never
+    // count here.
   ].join('|') + ')$');
 
   // A background image counts only when every layer is none or a gradient, and a paint server only when it points into
@@ -43,7 +43,6 @@
     if (property.startsWith('--')) return true; // Custom properties take part in the painted style.
     if (!PAINT_ONLY.test(property)) return false;
     if (property === 'background-image') return !/\b(url|image|image-set|cross-fade|element|paint|var)\(/i.test(value);
-    if (property === 'filter') return !/\b(url|var)\(/i.test(value);
     if (/^(fill|stroke)$/.test(property)) return !/\burl\(\s*['"]?(?!#)/i.test(value) && !/\bvar\(/i.test(value);
     return true;
   }

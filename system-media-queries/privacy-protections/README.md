@@ -15,7 +15,8 @@ APIs don't. This spec defines them once, and each system media query spec says w
   `outline`, and `box-shadow`. Script, layout, resource loading, hit testing, and the accessibility tree all see the
   feature's observable value. The page's appearance adapts, and the page can't find out why. This is the model user
   agents already use for `:visited`. `opacity` and `filter` count too, on an element that is already a stacking
-  context in every state (`isolation: isolate`, or `will-change: filter` for a filter).
+  context in every state (`isolation: isolate`, or `will-change: filter` for a filter). The polyfill can't check
+  that for a rule, so it never paints these two.
 - **The same work for every value.** The browser does the painted style's work whatever the user's value is, so a
   page can't time it.
 - **Delayed change delivery.** A hidden document learns of a change when it becomes visible, which reveals nothing

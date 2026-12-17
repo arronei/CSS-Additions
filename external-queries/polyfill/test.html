@@ -23,7 +23,12 @@
   // Query modules the opt-in test loads, and the headers their pretend responses carry.
   const OPTED_IN = 'data:text/javascript,globalThis.optedInRan=true;export{f/**/as/**/default};function/**/f(){return/**/true}';
   const NOT_OPTED_IN = 'data:text/javascript,globalThis.notOptedInRan=true;export{f/**/as/**/default};function/**/f(){return/**/true}';
-  const moduleHeaders = { [OPTED_IN]: { 'External-Query-Module': '?1' }, [NOT_OPTED_IN]: {} };
+  const MALFORMED = 'data:text/javascript,globalThis.malformedRan=true;export{f/**/as/**/default};function/**/f(){return/**/true}';
+  const moduleHeaders = {
+    [OPTED_IN]: { 'External-Query-Module': '?1' },
+    [NOT_OPTED_IN]: {},
+    [MALFORMED]: { 'External-Query-Module': '?1;not a valid structured field' },
+  };
   window.fetch = (url, init = {}) => new Promise((resolve, reject) => {
     requests.push({ url: String(url), init });
     const [status, body, type = JSON_TYPE, delay = 0] = routes[String(url)] ?? [599, {}];
@@ -201,7 +206,8 @@
     window.externalQueriesSkipModuleOptIn = false;
     const style = document.createElement('style');
     style.textContent = `@script --opted url("${OPTED_IN}"); @script --not-opted url("${NOT_OPTED_IN}");
-      @param(--opted) {} @param(--not-opted) {}`;
+      @script --malformed url("${MALFORMED}");
+      @param(--opted) {} @param(--not-opted) {} @param(--malformed) {}`;
     document.head.append(style);
     await sleep(100);
     window.externalQueriesSkipModuleOptIn = true;
@@ -210,6 +216,8 @@
     const refused = q.get('--not-opted');
     check(refused.status === 'error' && refused.error === 'unavailable', `not opted in: ${refused.status} ${refused.error}`);
     check(globalThis.notOptedInRan === undefined, 'a module that did not opt in is not evaluated');
+    check(q.get('--malformed').error === 'unavailable' && globalThis.malformedRan === undefined,
+      `a header that isn't a well-formed structured field is not an opt-in: ${q.get('--malformed').status}`);
     style.remove();
     await sleep(50);
   });
