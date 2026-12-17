@@ -1,0 +1,868 @@
+From c9331030e6c9139fc44e7d82523d2056bbcdc3fc Mon Sep 17 00:00:00 2001
+From: Arron Eicholz <arronei@me.com>
+Date: Wed, 16 Dec 2026 17:33:10 -0800
+Subject: [PATCH] [Project Incubator] image-fallback: :broken and ::fallback
+ for failed images
+
+Adds the :broken pseudo-class (an img whose current request is broken) and
+the ::fallback pseudo-element, which selects the alt text container in a
+broken img's UA shadow tree. ::fallback inherits from the img, takes author
+style, can't be positioned out of the image's box, and content: none hides
+it. Gated on the ImageFallback runtime feature (implied by CSSAdditions).
+Tests in wpt_internal/image-fallback/.
+
+Not upstreamed: an experiment published by Project Incubator.
+---
+ chrome/browser/about_flags.cc                 |   3 +
+ chrome/browser/flag-metadata.json             |   7 +
+ chrome/browser/flag_descriptions.h            |   6 +
+ .../public/devtools_protocol/domains/DOM.pdl  |   1 +
+ .../blink/renderer/core/css/css_selector.cc   |  19 ++
+ .../blink/renderer/core/css/css_selector.h    |   6 +
+ .../renderer/core/css/css_test_helpers.cc     |   2 +
+ .../rule_invalidation_data_visitor.cc         |   2 +
+ .../core/css/parser/css_selector_parser.cc    |   2 +
+ .../blink/renderer/core/css/rule_set.cc       |   2 +
+ .../renderer/core/css/selector_checker.cc     |  13 ++
+ .../blink/renderer/core/dom/element.cc        |   1 +
+ .../renderer/core/html/html_image_element.cc  |  12 ++
+ .../renderer/core/html/html_image_element.h   |   5 +
+ .../core/html/html_image_fallback_helper.cc   |  40 +++-
+ .../html/shadow/shadow_element_names.json5    |   6 +
+ .../core/html/shadow/shadow_element_utils.cc  |   5 +
+ .../core/inspector/inspector_dom_agent.cc     |   5 +
+ .../core/style/computed_style_constants.h     |   3 +
+ .../platform/runtime_enabled_features.json5   |  14 ++
+ .../wpt_internal/image-fallback/README.md     |  11 ++
+ .../image-fallback/edge-cases.html            | 177 ++++++++++++++++++
+ .../image-fallback/fallback-parsing.html      |  44 +++++
+ tools/metrics/histograms/enums.xml            |   2 +
+ 24 files changed, 387 insertions(+), 1 deletion(-)
+ create mode 100644 third_party/blink/web_tests/wpt_internal/image-fallback/README.md
+ create mode 100644 third_party/blink/web_tests/wpt_internal/image-fallback/edge-cases.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/image-fallback/fallback-parsing.html
+
+diff --git a/chrome/browser/about_flags.cc b/chrome/browser/about_flags.cc
+index bc5abb7d696d5..97d7314d23e52 100644
+--- a/chrome/browser/about_flags.cc
++++ b/chrome/browser/about_flags.cc
+@@ -5352,6 +5352,9 @@ const FeatureEntry kFeatureEntries[] = {
+      flag_descriptions::kVariableSystemFontSupportOnWindowsDescription, kOsWin,
+      FEATURE_VALUE_TYPE(blink::features::kVariableSystemFontSupportOnWindows)},
+ #endif  // BUILDFLAG(IS_WIN)
++    {"enable-css-additions", flag_descriptions::kCSSAdditionsName,
++     flag_descriptions::kCSSAdditionsDescription, kOsAll,
++     FEATURE_VALUE_TYPE(blink::features::kCSSAdditions)},
+     {"enable-experimental-web-platform-features",
+      flag_descriptions::kExperimentalWebPlatformFeaturesName,
+      flag_descriptions::kExperimentalWebPlatformFeaturesDescription, kOsAll,
+diff --git a/chrome/browser/flag-metadata.json b/chrome/browser/flag-metadata.json
+index 2e968a27a727d..e390cb0b540ba 100644
+--- a/chrome/browser/flag-metadata.json
++++ b/chrome/browser/flag-metadata.json
+@@ -3885,6 +3885,13 @@
+     "owners": [ "bwwilliams@google.com", "hiramahmood@google.com", "jhimawan@google.com", "scottyoder@google.com", "treib@google.com" ],
+     "expiry_milestone": 180
+   },
++  {
++    "name": "enable-css-additions",
++    "owners": [ "//third_party/blink/renderer/OWNERS" ],
++    // Project Incubator: turns on the CSS Additions proposals patched into
++    // this build. Never upstreamed, so it doesn't expire.
++    "expiry_milestone": -1
++  },
+   {
+     "name": "enable-d3d12-video-encoder",
+     "owners": [ "eugene@chromium.org", "media-dev@chromium.org" ],
+diff --git a/chrome/browser/flag_descriptions.h b/chrome/browser/flag_descriptions.h
+index 9d7bff4c1477c..e159b0d28eb04 100644
+--- a/chrome/browser/flag_descriptions.h
++++ b/chrome/browser/flag_descriptions.h
+@@ -2644,6 +2644,12 @@ inline constexpr char kEnableWasmTieringDescription[] =
+     "Enables tiered compilation of WebAssembly (will tier up to TurboFan if "
+     "#enable-webassembly-baseline is enabled).";
+ 
++inline constexpr char kCSSAdditionsName[] = "Enable CSS Additions";
++inline constexpr char kCSSAdditionsDescription[] =
++    "Turns on the CSS Additions proposals patched into this build: new CSS "
++    "properties, values, selectors and at-rules being explored by Project "
++    "Incubator. See https://arronei.github.io/CSS-Additions/";
++
+ inline constexpr char kExperimentalWebPlatformFeaturesName[] =
+     "Experimental Web Platform features";
+ inline constexpr char kExperimentalWebPlatformFeaturesDescription[] =
+diff --git a/third_party/blink/public/devtools_protocol/domains/DOM.pdl b/third_party/blink/public/devtools_protocol/domains/DOM.pdl
+index 90e370172ce08..40af82dddc0f5 100644
+--- a/third_party/blink/public/devtools_protocol/domains/DOM.pdl
++++ b/third_party/blink/public/devtools_protocol/domains/DOM.pdl
+@@ -80,6 +80,7 @@ domain DOM
+       permission-icon
+       overscroll-area-parent
+       skeleton
++      fallback
+ 
+   # Shadow root type.
+   type ShadowRootType extends string
+diff --git a/third_party/blink/renderer/core/css/css_selector.cc b/third_party/blink/renderer/core/css/css_selector.cc
+index 79f07052f9900..2033edf720d58 100644
+--- a/third_party/blink/renderer/core/css/css_selector.cc
++++ b/third_party/blink/renderer/core/css/css_selector.cc
+@@ -451,6 +451,8 @@ PseudoId CSSSelector::GetPseudoId(PseudoType type) {
+       return kPseudoIdGrammarError;
+     case kPseudoPlaceholder:
+       return kPseudoIdPlaceholder;
++    case kPseudoFallback:
++      return kPseudoIdFallback;
+     case kPseudoFileSelectorButton:
+       return kPseudoIdFileSelectorButton;
+     case kPseudoDetailsContent:
+@@ -491,6 +493,7 @@ PseudoId CSSSelector::GetPseudoId(PseudoType type) {
+     case kPseudoAutofillPreviewed:
+     case kPseudoAutofillSelected:
+     case kPseudoBlinkInternalElement:
++    case kPseudoBroken:
+     case kPseudoBuffering:
+     case kPseudoChecked:
+     case kPseudoCornerPresent:
+@@ -708,6 +711,7 @@ constexpr static NameToPseudoStruct kPseudoTypeWithoutArgumentsMap[] = {
+     {"autofill", CSSSelector::kPseudoAutofill},
+     {"backdrop", CSSSelector::kPseudoBackdrop},
+     {"before", CSSSelector::kPseudoBefore},
++    {"broken", CSSSelector::kPseudoBroken},
+     {"buffering", CSSSelector::kPseudoBuffering},
+     {"checked", CSSSelector::kPseudoChecked},
+     {"checkmark", CSSSelector::kPseudoCheckMark},
+@@ -725,6 +729,7 @@ constexpr static NameToPseudoStruct kPseudoTypeWithoutArgumentsMap[] = {
+     {"enabled", CSSSelector::kPseudoEnabled},
+     {"end", CSSSelector::kPseudoEnd},
+     {"expand-icon", CSSSelector::kPseudoExpandIcon},
++    {"fallback", CSSSelector::kPseudoFallback},
+     {"file-selector-button", CSSSelector::kPseudoFileSelectorButton},
+     {"filtered", CSSSelector::kPseudoFiltered},
+     {"first", CSSSelector::kPseudoFirstPage},
+@@ -970,6 +975,14 @@ CSSSelector::PseudoType CSSSelector::NameToPseudoType(
+     return CSSSelector::kPseudoUnknown;
+   }
+ 
++  // Project Incubator: :broken and ::fallback.
++  // https://arronei.github.io/CSS-Additions/image-fallback/spec/
++  if ((match->type == CSSSelector::kPseudoBroken ||
++       match->type == CSSSelector::kPseudoFallback) &&
++      !RuntimeEnabledFeatures::ImageFallbackEnabled()) {
++    return CSSSelector::kPseudoUnknown;
++  }
++
+   return static_cast<CSSSelector::PseudoType>(match->type);
+ }
+ 
+@@ -1055,6 +1068,7 @@ void CSSSelector::UpdatePseudoType(AtomicString value,
+     case kPseudoMarker:
+     case kPseudoPart:
+     case kPseudoPlaceholder:
++    case kPseudoFallback:
+     case kPseudoFileSelectorButton:
+     case kPseudoResizer:
+     case kPseudoScrollbar:
+@@ -1130,6 +1144,7 @@ void CSSSelector::UpdatePseudoType(AtomicString value,
+     case kPseudoAutofill:
+     case kPseudoAutofillPreviewed:
+     case kPseudoAutofillSelected:
++    case kPseudoBroken:
+     case kPseudoBuffering:
+     case kPseudoChecked:
+     case kPseudoCornerPresent:
+@@ -1862,6 +1877,7 @@ bool CSSSelector::IsTreeAbidingPseudoElement() const {
+           GetPseudoType() == kPseudoMarker ||
+           GetPseudoType() == kPseudoPlaceholder ||
+           GetPseudoType() == kPseudoFileSelectorButton ||
++          GetPseudoType() == kPseudoFallback ||
+           GetPseudoType() == kPseudoBackdrop ||
+           GetPseudoType() == kPseudoViewTransition ||
+           GetPseudoType() == kPseudoViewTransitionGroup ||
+@@ -1905,6 +1921,7 @@ bool CSSSelector::IsAllowedAfterPart() const {
+     case kPseudoPickerIcon:
+     case kPseudoInterestButton:
+     case kPseudoPlaceholder:
++    case kPseudoFallback:
+     case kPseudoFileSelectorButton:
+     case kPseudoFirstLine:
+     case kPseudoFirstLetter:
+@@ -1968,6 +1985,7 @@ bool CSSSelector::IsAllowedAfterPart() const {
+     case kPseudoActiveViewTransition:
+     case kPseudoActiveViewTransitionType:
+     case kPseudoAnyLink:
++    case kPseudoBroken:
+     case kPseudoBuffering:
+     case kPseudoChecked:
+     case kPseudoDefault:
+@@ -2311,6 +2329,7 @@ bool CSSSelector::SupportsPseudoStateChange(PseudoType type) {
+     case CSSSelector::kPseudoAutofill:
+     case CSSSelector::kPseudoAutofillPreviewed:
+     case CSSSelector::kPseudoAutofillSelected:
++    case CSSSelector::kPseudoBroken:
+     case CSSSelector::kPseudoBuffering:
+     case CSSSelector::kPseudoChecked:
+     case CSSSelector::kPseudoDefault:
+diff --git a/third_party/blink/renderer/core/css/css_selector.h b/third_party/blink/renderer/core/css/css_selector.h
+index 3390bef3e9234..25211a8bec1ec 100644
+--- a/third_party/blink/renderer/core/css/css_selector.h
++++ b/third_party/blink/renderer/core/css/css_selector.h
+@@ -252,6 +252,9 @@ class CORE_EXPORT CSSSelector {
+     kPseudoAutofillSelected,
+     kPseudoBackdrop,
+     kPseudoBefore,
++    // Project Incubator: :broken, for an image that fails to load.
++    // https://arronei.github.io/CSS-Additions/image-fallback/spec/
++    kPseudoBroken,
+     kPseudoCheckMark,
+     kPseudoChecked,
+     kPseudoCornerPresent,
+@@ -267,6 +270,9 @@ class CORE_EXPORT CSSSelector {
+     kPseudoEnabled,
+     kPseudoEnd,
+     kPseudoExpandIcon,
++    // Project Incubator: ::fallback, what is drawn in place of a broken image.
++    // https://arronei.github.io/CSS-Additions/image-fallback/spec/
++    kPseudoFallback,
+     kPseudoFileSelectorButton,
+     kPseudoFiltered,
+     kPseudoFirstChild,
+diff --git a/third_party/blink/renderer/core/css/css_test_helpers.cc b/third_party/blink/renderer/core/css/css_test_helpers.cc
+index 7a1d01a4e2591..2c45a310c9040 100644
+--- a/third_party/blink/renderer/core/css/css_test_helpers.cc
++++ b/third_party/blink/renderer/core/css/css_test_helpers.cc
+@@ -366,6 +366,8 @@ String ToString(PseudoId pseudo_id) {
+       return "kPseudoIdSelectListbox";
+     case kPseudoIdPermissionIcon:
+       return "kPseudoIdPermissionIcon";
++    case kPseudoIdFallback:
++      return "kPseudoIdFallback";
+     case kAfterLastInternalPseudoId:
+       return "kAfterLastInternalPseudoId";
+     case kPseudoIdOverscrollAreaParent:
+diff --git a/third_party/blink/renderer/core/css/invalidation/rule_invalidation_data_visitor.cc b/third_party/blink/renderer/core/css/invalidation/rule_invalidation_data_visitor.cc
+index e363eba9e8107..f48831d1da19b 100644
+--- a/third_party/blink/renderer/core/css/invalidation/rule_invalidation_data_visitor.cc
++++ b/third_party/blink/renderer/core/css/invalidation/rule_invalidation_data_visitor.cc
+@@ -112,6 +112,7 @@ bool SupportsInvalidation(CSSSelector::PseudoType type) {
+     case CSSSelector::kPseudoPlaceholder:
+     case CSSSelector::kPseudoDetailsContent:
+     case CSSSelector::kPseudoPermissionIcon:
++    case CSSSelector::kPseudoFallback:
+     case CSSSelector::kPseudoFileSelectorButton:
+     case CSSSelector::kPseudoResizer:
+     case CSSSelector::kPseudoRoot:
+@@ -199,6 +200,7 @@ bool SupportsInvalidation(CSSSelector::PseudoType type) {
+     case CSSSelector::kPseudoPlaying:
+     case CSSSelector::kPseudoPaused:
+     case CSSSelector::kPseudoSeeking:
++    case CSSSelector::kPseudoBroken:
+     case CSSSelector::kPseudoBuffering:
+     case CSSSelector::kPseudoStalled:
+     case CSSSelector::kPseudoMuted:
+diff --git a/third_party/blink/renderer/core/css/parser/css_selector_parser.cc b/third_party/blink/renderer/core/css/parser/css_selector_parser.cc
+index 360de6c415ae8..1d78ba72d3567 100644
+--- a/third_party/blink/renderer/core/css/parser/css_selector_parser.cc
++++ b/third_party/blink/renderer/core/css/parser/css_selector_parser.cc
+@@ -72,6 +72,7 @@ CSSSelector::RelationType GetImplicitCombinatorForMatching(
+     case CSSSelector::PseudoType::kPseudoCue:
+     case CSSSelector::PseudoType::kPseudoDetailsContent:
+     case CSSSelector::PseudoType::kPseudoPlaceholder:
++    case CSSSelector::PseudoType::kPseudoFallback:
+     case CSSSelector::PseudoType::kPseudoFileSelectorButton:
+     case CSSSelector::PseudoType::kPseudoPicker:
+     case CSSSelector::PseudoType::kPseudoPermissionIcon:
+@@ -1179,6 +1180,7 @@ bool IsPseudoClassValidAfterPseudoElement(
+       return pseudo_class == CSSSelector::kPseudoWindowInactive;
+     case CSSSelector::kPseudoWebKitCustomElement:
+     case CSSSelector::kPseudoBlinkInternalElement:
++    case CSSSelector::kPseudoFallback:
+     case CSSSelector::kPseudoFileSelectorButton:
+       return IsUserActionPseudoClass(pseudo_class);
+     case CSSSelector::kPseudoViewTransitionGroup:
+diff --git a/third_party/blink/renderer/core/css/rule_set.cc b/third_party/blink/renderer/core/css/rule_set.cc
+index e38820b414b23..e85ae9391cc51 100644
+--- a/third_party/blink/renderer/core/css/rule_set.cc
++++ b/third_party/blink/renderer/core/css/rule_set.cc
+@@ -314,6 +314,7 @@ bool ShouldStopExtractingAtPseudoElement(
+     case CSSSelector::kPseudoSpellingError:
+     case CSSSelector::kPseudoGrammarError:
+     case CSSSelector::kPseudoPlaceholder:
++    case CSSSelector::kPseudoFallback:
+     case CSSSelector::kPseudoFileSelectorButton:
+     case CSSSelector::kPseudoDetailsContent:
+     case CSSSelector::kPseudoPermissionIcon:
+@@ -406,6 +407,7 @@ static bool ExtractBucketingValues(const CSSSelector* selector,
+         case CSSSelector::kPseudoPlaceholder:
+         case CSSSelector::kPseudoDetailsContent:
+         case CSSSelector::kPseudoPermissionIcon:
++        case CSSSelector::kPseudoFallback:
+         case CSSSelector::kPseudoFileSelectorButton:
+         case CSSSelector::kPseudoSelectListbox:
+         case CSSSelector::kPseudoScrollbarButton:
+diff --git a/third_party/blink/renderer/core/css/selector_checker.cc b/third_party/blink/renderer/core/css/selector_checker.cc
+index 500caedb2719f..1716c5bb47305 100644
+--- a/third_party/blink/renderer/core/css/selector_checker.cc
++++ b/third_party/blink/renderer/core/css/selector_checker.cc
+@@ -696,6 +696,7 @@ SelectorChecker::FeaturelessMatch SelectorChecker::MatchShadowHost(
+     case CSSSelector::kPseudoAutofillSelected:
+     case CSSSelector::kPseudoBackdrop:
+     case CSSSelector::kPseudoBefore:
++    case CSSSelector::kPseudoBroken:
+     case CSSSelector::kPseudoBuffering:
+     case CSSSelector::kPseudoCheckMark:
+     case CSSSelector::kPseudoChecked:
+@@ -712,6 +713,7 @@ SelectorChecker::FeaturelessMatch SelectorChecker::MatchShadowHost(
+     case CSSSelector::kPseudoEnabled:
+     case CSSSelector::kPseudoEnd:
+     case CSSSelector::kPseudoExpandIcon:
++    case CSSSelector::kPseudoFallback:
+     case CSSSelector::kPseudoFileSelectorButton:
+     case CSSSelector::kPseudoFiltered:
+     case CSSSelector::kPseudoFirstChild:
+@@ -3085,6 +3087,12 @@ bool SelectorChecker::CheckPseudoClass(const SelectorCheckingContext& context,
+       auto* media_element = DynamicTo<HTMLMediaElement>(element);
+       return media_element && media_element->seeking();
+     }
++    case CSSSelector::kPseudoBroken: {
++      // Project Incubator: an img whose current request is broken.
++      // https://arronei.github.io/CSS-Additions/image-fallback/spec/
++      auto* image_element = DynamicTo<HTMLImageElement>(element);
++      return image_element && image_element->IsBroken();
++    }
+     case CSSSelector::kPseudoBuffering: {
+       probe::ForcePseudoState(&element, CSSSelector::kPseudoBuffering,
+                               &force_pseudo_state);
+@@ -3380,6 +3388,11 @@ bool SelectorChecker::CheckPseudoElement(const SelectorCheckingContext& context,
+         }
+       }
+       return true;
++    case CSSSelector::kPseudoFallback:
++      // Project Incubator: the alt text container in a broken image's UA
++      // shadow tree. https://arronei.github.io/CSS-Additions/image-fallback/
++      return MatchesUAShadowElement(element,
++                                    shadow_element_names::kPseudoImageFallback);
+     case CSSSelector::kPseudoFileSelectorButton:
+       return MatchesUAShadowElement(
+           element, shadow_element_names::kPseudoFileUploadButton);
+diff --git a/third_party/blink/renderer/core/dom/element.cc b/third_party/blink/renderer/core/dom/element.cc
+index 491bd638917d8..a8aa83a993cda 100644
+--- a/third_party/blink/renderer/core/dom/element.cc
++++ b/third_party/blink/renderer/core/dom/element.cc
+@@ -10705,6 +10705,7 @@ void Element::SetShadowPseudoId(const AtomicString& id) {
+            type == CSSSelector::kPseudoBlinkInternalElement ||
+            type == CSSSelector::kPseudoDetailsContent ||
+            type == CSSSelector::kPseudoPermissionIcon ||
++           type == CSSSelector::kPseudoFallback ||
+            type == CSSSelector::kPseudoSelectListbox ||
+            id == shadow_element_names::kPickerSelect)
+         << "type: " << type << ", id: " << id;
+diff --git a/third_party/blink/renderer/core/html/html_image_element.cc b/third_party/blink/renderer/core/html/html_image_element.cc
+index ebd6fd18f3a79..30c2339c8bb92 100644
+--- a/third_party/blink/renderer/core/html/html_image_element.cc
++++ b/third_party/blink/renderer/core/html/html_image_element.cc
+@@ -1331,6 +1331,11 @@ bool HTMLImageElement::IsPrimaryContent() const {
+   return layout_disposition_ == LayoutDisposition::kPrimaryContent;
+ }
+ 
++bool HTMLImageElement::IsBroken() const {
++  return layout_disposition_ == LayoutDisposition::kFallbackContent ||
++         layout_disposition_ == LayoutDisposition::kCollapsed;
++}
++
+ void HTMLImageElement::SetLayoutDisposition(
+     LayoutDisposition layout_disposition,
+     bool force_reattach) {
+@@ -1355,12 +1360,19 @@ void HTMLImageElement::SetLayoutDisposition(
+     shadow_root->RemoveChildren();
+   }
+ 
++  const bool was_broken = IsBroken();
+   layout_disposition_ = layout_disposition;
+   if (layout_disposition == LayoutDisposition::kFallbackContent) {
+     SetHasCustomStyleCallbacks();
+   } else {
+     UnsetHasCustomStyleCallbacks();
+   }
++  // Project Incubator: :broken matches from now on, or stops matching.
++  // https://arronei.github.io/CSS-Additions/image-fallback/spec/
++  if (was_broken != IsBroken() &&
++      RuntimeEnabledFeatures::ImageFallbackEnabled()) {
++    PseudoStateChanged(CSSSelector::kPseudoBroken);
++  }
+ 
+   if (layout_disposition_ == LayoutDisposition::kFallbackContent ||
+       layout_disposition_ == LayoutDisposition::kImageReplacement) {
+diff --git a/third_party/blink/renderer/core/html/html_image_element.h b/third_party/blink/renderer/core/html/html_image_element.h
+index 732348339cfa5..62a67f221a236 100644
+--- a/third_party/blink/renderer/core/html/html_image_element.h
++++ b/third_party/blink/renderer/core/html/html_image_element.h
+@@ -155,6 +155,11 @@ class CORE_EXPORT HTMLImageElement
+   void OnImageLoadComplete();
+   bool IsCollapsed() const;
+   bool IsPrimaryContent() const;
++  // Project Incubator: whether the image's current request is broken, so it
++  // shows its fallback content (or, if collapsed, nothing). This is what the
++  // :broken pseudo-class matches.
++  // https://arronei.github.io/CSS-Additions/image-fallback/spec/
++  bool IsBroken() const;
+ 
+   // CanvasImageSource interface implementation.
+   gfx::SizeF DefaultDestinationSize(
+diff --git a/third_party/blink/renderer/core/html/html_image_fallback_helper.cc b/third_party/blink/renderer/core/html/html_image_fallback_helper.cc
+index 66bd9c0ddafa5..68ea9eb4a9b34 100644
+--- a/third_party/blink/renderer/core/html/html_image_fallback_helper.cc
++++ b/third_party/blink/renderer/core/html/html_image_fallback_helper.cc
+@@ -13,9 +13,12 @@
+ #include "third_party/blink/renderer/core/html/html_element.h"
+ #include "third_party/blink/renderer/core/html/html_image_element.h"
+ #include "third_party/blink/renderer/core/html/html_span_element.h"
++#include "third_party/blink/renderer/core/html/shadow/shadow_element_names.h"
+ #include "third_party/blink/renderer/core/html_names.h"
+ #include "third_party/blink/renderer/core/input_type_names.h"
+ #include "third_party/blink/renderer/core/style/computed_style.h"
++#include "third_party/blink/renderer/core/style/content_data.h"
++#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
+ 
+ namespace blink {
+ 
+@@ -72,6 +75,14 @@ class HTMLAltTextContainerElement : public HTMLSpanElement {
+   }
+ 
+   void AdjustStyle(ComputedStyleBuilder& builder) override {
++    AdjustAltTextStyle(builder);
++    if (ShadowPseudoId() == shadow_element_names::kPseudoImageFallback) {
++      AdjustFallbackStyle(builder);
++    }
++  }
++
++ private:
++  void AdjustAltTextStyle(ComputedStyleBuilder& builder) {
+     if (!builder.UAShadowHostData()) {
+       return;
+     }
+@@ -100,7 +111,28 @@ class HTMLAltTextContainerElement : public HTMLSpanElement {
+     }
+   }
+ 
+- private:
++  // Project Incubator: this element is the img's ::fallback box. Runs after
++  // AdjustAltTextStyle(), so it wins over the UA's own adjustments.
++  // https://arronei.github.io/CSS-Additions/image-fallback/spec/#properties
++  void AdjustFallbackStyle(ComputedStyleBuilder& builder) {
++    // The box can't leave the image's box.
++    if (builder.HasOutOfFlowPosition()) {
++      builder.SetPosition(EPosition::kStatic);
++    }
++    if (builder.IsFloating()) {
++      builder.SetFloating(EFloat::kNone);
++    }
++    // content: none draws nothing; the img stays an empty box.
++    // TODO: arronei: other values of content (strings, attr(), url() with
++    // text) should replace the icon and alt text. They are ignored, except
++    // that a lone url() replaces the box with that image, as content does on
++    // any element.
++    if (const ContentData* content = builder.GetContentData();
++        content && content->IsNone()) {
++      builder.SetDisplay(EDisplay::kNone);
++    }
++  }
++
+   void ShowAsReplaced(ComputedStyleBuilder& builder,
+                       const StyleUAShadowHostData& host_data) {
+     builder.SetOverflowX(EOverflow::kHidden);
+@@ -220,6 +252,12 @@ void HTMLImageFallbackHelper::CreateAltTextShadowTree(Element& element) {
+   auto* container = MakeGarbageCollected<HTMLAltTextContainerElement>(document);
+   container->setAttribute(html_names::kIdAttr,
+                           AtomicString("alttext-container"));
++  // Project Incubator: the container is the img's ::fallback pseudo-element.
++  // https://arronei.github.io/CSS-Additions/image-fallback/spec/#pseudo
++  if (RuntimeEnabledFeatures::ImageFallbackEnabled() &&
++      IsA<HTMLImageElement>(element)) {
++    container->SetShadowPseudoId(shadow_element_names::kPseudoImageFallback);
++  }
+ 
+   auto* broken_image = MakeGarbageCollected<HTMLAltTextImageElement>(document);
+   broken_image->SetIsFallbackImage();
+diff --git a/third_party/blink/renderer/core/html/shadow/shadow_element_names.json5 b/third_party/blink/renderer/core/html/shadow/shadow_element_names.json5
+index 56c4bd5841dba..906f6a6a11078 100644
+--- a/third_party/blink/renderer/core/html/shadow/shadow_element_names.json5
++++ b/third_party/blink/renderer/core/html/shadow/shadow_element_names.json5
+@@ -21,6 +21,12 @@
+       name: "permission-icon",
+       Symbol: "kIdPermissionIcon",
+     },
++    {
++      // Project Incubator: the ::fallback pseudo-element of a broken image.
++      // https://arronei.github.io/CSS-Additions/image-fallback/spec/
++      name: "fallback",
++      Symbol: "kPseudoImageFallback",
++    },
+     {
+       name: "details-summary",
+       Symbol: "kIdDetailsSummary",
+diff --git a/third_party/blink/renderer/core/html/shadow/shadow_element_utils.cc b/third_party/blink/renderer/core/html/shadow/shadow_element_utils.cc
+index 9947cee43b56f..ee302dfd2c10f 100644
+--- a/third_party/blink/renderer/core/html/shadow/shadow_element_utils.cc
++++ b/third_party/blink/renderer/core/html/shadow/shadow_element_utils.cc
+@@ -59,6 +59,8 @@ const AtomicString& StringForUAShadowPseudoId(PseudoId pseudo_id) {
+       return shadow_element_names::kIdDetailsContent;
+     case kPseudoIdPermissionIcon:
+       return shadow_element_names::kIdPermissionIcon;
++    case kPseudoIdFallback:
++      return shadow_element_names::kPseudoImageFallback;
+     case kPseudoIdPickerSelect:
+       return shadow_element_names::kPickerSelect;
+     case kPseudoIdSelectListbox:
+@@ -84,6 +86,9 @@ PseudoId PseudoIdForShadowElementName(const AtomicString& shadow_element_name) {
+   if (shadow_element_name == shadow_element_names::kIdPermissionIcon) {
+     return kPseudoIdPermissionIcon;
+   }
++  if (shadow_element_name == shadow_element_names::kPseudoImageFallback) {
++    return kPseudoIdFallback;
++  }
+   if (shadow_element_name == shadow_element_names::kPickerSelect) {
+     return kPseudoIdPickerSelect;
+   }
+diff --git a/third_party/blink/renderer/core/inspector/inspector_dom_agent.cc b/third_party/blink/renderer/core/inspector/inspector_dom_agent.cc
+index 7ac2c1b74cc27..e6aa2d786e278 100644
+--- a/third_party/blink/renderer/core/inspector/inspector_dom_agent.cc
++++ b/third_party/blink/renderer/core/inspector/inspector_dom_agent.cc
+@@ -318,6 +318,8 @@ protocol::DOM::PseudoType InspectorDOMAgent::ProtocolPseudoElementType(
+       return protocol::DOM::PseudoTypeEnum::DetailsContent;
+     case kPseudoIdPermissionIcon:
+       return protocol::DOM::PseudoTypeEnum::PermissionIcon;
++    case kPseudoIdFallback:
++      return protocol::DOM::PseudoTypeEnum::Fallback;
+     case kPseudoIdPickerSelect:
+       return protocol::DOM::PseudoTypeEnum::Picker;
+     case kPseudoIdSelectListbox:
+@@ -456,6 +458,9 @@ PseudoId InspectorDOMAgent::ProtocolPseudoTypeToPseudoId(
+   if (type == protocol::DOM::PseudoTypeEnum::PermissionIcon) {
+     return kPseudoIdPermissionIcon;
+   }
++  if (type == protocol::DOM::PseudoTypeEnum::Fallback) {
++    return kPseudoIdFallback;
++  }
+   if (type == protocol::DOM::PseudoTypeEnum::Picker) {
+     return kPseudoIdPickerSelect;
+   }
+diff --git a/third_party/blink/renderer/core/style/computed_style_constants.h b/third_party/blink/renderer/core/style/computed_style_constants.h
+index 446626defb278..1f1189efcfd7b 100644
+--- a/third_party/blink/renderer/core/style/computed_style_constants.h
++++ b/third_party/blink/renderer/core/style/computed_style_constants.h
+@@ -123,6 +123,9 @@ enum PseudoId : uint8_t {
+   kPseudoIdPickerSelect,
+   kPseudoIdSelectListbox,
+   kPseudoIdPermissionIcon,
++  // Project Incubator: ::fallback, the alt text container of a broken image.
++  // https://arronei.github.io/CSS-Additions/image-fallback/spec/
++  kPseudoIdFallback,
+ 
+   // Special values follow:
+   kAfterLastInternalPseudoId,
+diff --git a/third_party/blink/renderer/platform/runtime_enabled_features.json5 b/third_party/blink/renderer/platform/runtime_enabled_features.json5
+index 89014c92ad338..cf8d0d571f9bf 100644
+--- a/third_party/blink/renderer/platform/runtime_enabled_features.json5
++++ b/third_party/blink/renderer/platform/runtime_enabled_features.json5
+@@ -1778,6 +1778,13 @@
+       name: "CSSActiveCaptionMapsToCanvas",
+       status: "stable",
+     },
++    // Project Incubator: the Enable CSS Additions switch in chrome://flags.
++    // Turns on every CSS Additions proposal patched into this build.
++    // https://arronei.github.io/CSS-Additions/
++    {
++      name: "CSSAdditions",
++      status: "experimental",
++    },
+     {
+       // Ship in M152, should be removed in M154.
+       // https://drafts.csswg.org/css-color-5/#relative-alpha
+@@ -4262,6 +4269,13 @@
+       name: "ImageDocumentUseLayoutWidth",
+       status: "stable",
+     },
++    // Project Incubator: The ::fallback pseudo-element and the :broken pseudo-class for images that fail to load.
++    // https://arronei.github.io/CSS-Additions/image-fallback/
++    {
++      name: "ImageFallback",
++      status: "experimental",
++      implied_by: ["CSSAdditions"],
++    },
+     {
+       // Srcset images respond to viewport/zoom changes by
+       // re-selecting the best candidate, including for
+diff --git a/third_party/blink/web_tests/wpt_internal/image-fallback/README.md b/third_party/blink/web_tests/wpt_internal/image-fallback/README.md
+new file mode 100644
+index 0000000000000..b491e5aeaaa62
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/image-fallback/README.md
+@@ -0,0 +1,11 @@
++# The `::fallback` pseudo-element: tests
++
++Conformance tests for the [image fallback spec](../spec/), for browsers that implement it. They test the spec, not the
++polyfill, and load no polyfill.
++
++These use [testharness.js](https://web-platform-tests.org/writing-tests/testharness.html), so they run from a
++web-platform-tests server, not from this site. [Running the tests](../../#tests) says how.
++
++| Test | What it checks |
++| --- | --- |
++| [fallback-parsing.html](fallback-parsing.html) | `::fallback` is a pseudo-element that can end a compound selector. A failed `img` matches `:broken` and takes author style on `::fallback`. An `img` that loads doesn't. |
+diff --git a/third_party/blink/web_tests/wpt_internal/image-fallback/edge-cases.html b/third_party/blink/web_tests/wpt_internal/image-fallback/edge-cases.html
+new file mode 100644
+index 0000000000000..913db128ea45a
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/image-fallback/edge-cases.html
+@@ -0,0 +1,177 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>:broken and ::fallback: edge cases</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/image-fallback/spec/">
++<meta name="assert" content=":broken follows the image's state as it fails, loads and fails again, invalidates siblings and :has(), and ::fallback inherits from the img, takes author style, hides with content: none, and can't leave the image's box.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="/css/support/parsing-testcommon.js"></script>
++<style>
++  #area img { color: rgb(0, 0, 0); }
++  #area img:broken + span { color: rgb(200, 0, 0); }
++  #area div:has(> img:broken) { background-color: rgb(0, 0, 200); }
++  #area img.colored { color: rgb(0, 128, 0); }
++  #area img.styled:broken::fallback {
++    background-color: rgb(10, 20, 30);
++    position: absolute;
++    float: left;
++  }
++  #area img.none:broken::fallback { content: none; }
++  #area img:broken::fallback:hover { outline-color: rgb(1, 1, 1); }
++  #area input:broken { color: rgb(9, 9, 9); }
++  #area input::fallback { color: rgb(9, 9, 9); }
++</style>
++<body>
++<div id="area"></div>
++<script>
++  const area = document.getElementById('area');
++  const LOADS = 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"/>';
++  const FAILS = 'does-not-exist.png';
++
++  test_valid_selector(':broken');
++  test_valid_selector('img:broken');
++  test_valid_selector('img:not(:broken)');
++  test_valid_selector('div:has(img:broken)');
++  test_valid_selector('img::fallback:hover');
++  test_valid_selector('::fallback');
++
++  test_invalid_selector(':broken()');
++  test_invalid_selector('::broken');
++  test_invalid_selector('img::fallback:broken');
++  test_invalid_selector('img::fallback::after');
++  test_invalid_selector('img::fallback > span');
++  test_invalid_selector('img::fallback.class');
++
++  test(() => {
++    assert_true(CSS.supports('selector(:broken)'));
++    assert_true(CSS.supports('selector(img:broken::fallback)'));
++  }, 'CSS.supports() knows :broken and ::fallback');
++
++  function load(img, src) {
++    return new Promise((resolve, reject) => {
++      img.onload = () => resolve('load');
++      img.onerror = () => resolve('error');
++      img.src = src;
++    });
++  }
++
++  function brokenImage(t, {alt = 'missing', className = '', parent = area} = {}) {
++    const img = document.createElement('img');
++    img.alt = alt;
++    img.className = className;
++    t.add_cleanup(() => img.remove());
++    parent.append(img);
++    return load(img, FAILS).then(result => {
++      assert_equals(result, 'error', 'the image fails');
++      return img;
++    });
++  }
++
++  promise_test(async t => {
++    const img = document.createElement('img');
++    img.alt = 'state';
++    t.add_cleanup(() => img.remove());
++    area.append(img);
++    assert_equals(await load(img, FAILS), 'error');
++    assert_true(img.matches(':broken'), 'fails: matches');
++    assert_equals(await load(img, LOADS), 'load');
++    assert_false(img.matches(':broken'), 'loads: no longer matches');
++    assert_equals(await load(img, FAILS), 'error');
++    assert_true(img.matches(':broken'), 'fails again: matches again');
++  }, ':broken follows the image as it fails, loads and fails again');
++
++  promise_test(async t => {
++    const img = await brokenImage(t);
++    const span = document.createElement('span');
++    t.add_cleanup(() => span.remove());
++    img.after(span);
++    assert_equals(getComputedStyle(span).color, 'rgb(200, 0, 0)', 'sibling styled while broken');
++    assert_equals(await load(img, LOADS), 'load');
++    assert_not_equals(getComputedStyle(span).color, 'rgb(200, 0, 0)', 'sibling unstyled once loaded');
++  }, 'A change of :broken invalidates a sibling selector');
++
++  promise_test(async t => {
++    const div = document.createElement('div');
++    t.add_cleanup(() => div.remove());
++    area.append(div);
++    const img = document.createElement('img');
++    img.alt = 'x';
++    div.append(img);
++    assert_equals(await load(img, LOADS), 'load');
++    assert_not_equals(getComputedStyle(div).backgroundColor, 'rgb(0, 0, 200)');
++    assert_equals(await load(img, FAILS), 'error');
++    assert_equals(getComputedStyle(div).backgroundColor, 'rgb(0, 0, 200)');
++  }, 'A change of :broken invalidates :has()');
++
++  promise_test(async t => {
++    const img = await brokenImage(t, {className: 'colored'});
++    assert_equals(getComputedStyle(img, '::fallback').color, 'rgb(0, 128, 0)');
++  }, '::fallback inherits from the img');
++
++  promise_test(async t => {
++    const img = await brokenImage(t, {className: 'styled'});
++    const style = getComputedStyle(img, '::fallback');
++    assert_equals(style.backgroundColor, 'rgb(10, 20, 30)', 'author style applies');
++    assert_equals(style.position, 'static', 'position: absolute computes to static');
++    assert_equals(style.float, 'none', 'float computes to none');
++  }, '::fallback takes author style and can\'t leave the image\'s box');
++
++  promise_test(async t => {
++    const img = await brokenImage(t, {className: 'none'});
++    assert_equals(getComputedStyle(img, '::fallback').display, 'none');
++  }, 'content: none on ::fallback draws nothing');
++
++  promise_test(async t => {
++    const img = await brokenImage(t, {alt: '', className: 'styled'});
++    assert_true(img.matches(':broken'));
++    assert_equals(getComputedStyle(img, '::fallback').backgroundColor, 'rgb(10, 20, 30)');
++  }, 'An image with empty alt text still has a ::fallback box');
++
++  promise_test(async t => {
++    const picture = document.createElement('picture');
++    t.add_cleanup(() => picture.remove());
++    area.append(picture);
++    const img = await brokenImage(t, {className: 'styled', parent: picture});
++    assert_true(img.matches(':broken'));
++    assert_equals(getComputedStyle(img, '::fallback').backgroundColor, 'rgb(10, 20, 30)');
++  }, 'An img inside picture');
++
++  promise_test(async t => {
++    const input = document.createElement('input');
++    input.type = 'image';
++    input.alt = 'submit';
++    t.add_cleanup(() => input.remove());
++    area.append(input);
++    await new Promise(resolve => {
++      input.onerror = input.onload = resolve;
++      input.src = FAILS;
++    });
++    assert_false(input.matches(':broken'), 'only img matches :broken');
++    assert_not_equals(getComputedStyle(input, '::fallback').color, 'rgb(9, 9, 9)');
++  }, 'A failed input type=image has no :broken and no ::fallback');
++
++  promise_test(async t => {
++    const img = document.createElement('img');
++    img.alt = 'removed';
++    img.className = 'styled';
++    area.append(img);
++    const done = new Promise(resolve => { img.onerror = img.onload = resolve; });
++    img.src = FAILS + '?removed';
++    img.remove();
++    await done;
++    assert_true(img.matches(':broken'), 'a detached img still matches');
++    area.append(img);
++    t.add_cleanup(() => img.remove());
++    assert_equals(getComputedStyle(img, '::fallback').backgroundColor, 'rgb(10, 20, 30)');
++    img.remove();
++  }, 'An img removed while it loads, then put back');
++
++  promise_test(async t => {
++    const img = await brokenImage(t, {className: 'styled'});
++    img.className = '';
++    assert_not_equals(getComputedStyle(img, '::fallback').backgroundColor, 'rgb(10, 20, 30)');
++    img.className = 'styled';
++    assert_equals(getComputedStyle(img, '::fallback').backgroundColor, 'rgb(10, 20, 30)');
++    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
++  }, 'Changing which rules apply to ::fallback restyles it');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/image-fallback/fallback-parsing.html b/third_party/blink/web_tests/wpt_internal/image-fallback/fallback-parsing.html
+new file mode 100644
+index 0000000000000..4e97e6571b6a0
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/image-fallback/fallback-parsing.html
+@@ -0,0 +1,44 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>::fallback on a broken image: parsing and generation</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/image-fallback/spec/#pseudo">
++<meta name="assert" content="::fallback is a pseudo-element that can end a compound selector, and is generated for an img that has failed to load.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="/css/support/parsing-testcommon.js"></script>
++<style>
++  img:broken::fallback { content: "failed"; color: rgb(1, 2, 3); }
++</style>
++<body>
++<script>
++  test(() => assert_true(CSS.supports('selector(::fallback)')), 'CSS.supports(selector(::fallback))');
++
++  test_valid_selector('img::fallback');
++  test_valid_selector('img:broken::fallback');
++  test_valid_selector('.card img::fallback');
++
++  test_invalid_selector(':fallback');
++  test_invalid_selector('::fallback()');
++  test_invalid_selector('::fallback span');
++  test_invalid_selector('::fallback::before');
++
++  promise_test(async t => {
++    const img = document.createElement('img');
++    img.alt = 'missing';
++    img.src = 'does-not-exist.png';
++    t.add_cleanup(() => img.remove());
++    await new Promise(resolve => { img.onerror = resolve; document.body.append(img); });
++    assert_true(img.matches(':broken'), 'matches :broken');
++    assert_equals(getComputedStyle(img, '::fallback').color, 'rgb(1, 2, 3)');
++  }, 'A failed img generates ::fallback and takes author style');
++
++  promise_test(async t => {
++    const img = document.createElement('img');
++    img.alt = 'ok';
++    img.src = 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"/>';
++    t.add_cleanup(() => img.remove());
++    await new Promise(resolve => { img.onload = resolve; document.body.append(img); });
++    assert_false(img.matches(':broken'), 'does not match :broken');
++    assert_not_equals(getComputedStyle(img, '::fallback').color, 'rgb(1, 2, 3)');
++  }, 'An img that loads has no ::fallback');
++</script>
+diff --git a/tools/metrics/histograms/enums.xml b/tools/metrics/histograms/enums.xml
+index 97a01b03286e6..4f63ca0da09de 100644
+--- a/tools/metrics/histograms/enums.xml
++++ b/tools/metrics/histograms/enums.xml
+@@ -9324,6 +9324,7 @@ from previous Chrome versions.
+   <int value="-1689444567"
+       label="AutofillUpdateChromeSettingsLinkToGPayWeb:disabled"/>
+   <int value="-1689416978" label="AccessibilityDeprecateTypeAnnounce:enabled"/>
++  <int value="-1689213724" label="CSSAdditions:enabled"/>
+   <int value="-1689041503" label="MigrateSyncingUserToSignedIn:enabled"/>
+   <int value="-1688631209"
+       label="AutofillEnableRankingFormulaAddressProfiles:enabled"/>
+@@ -16187,6 +16188,7 @@ from previous Chrome versions.
+   <int value="313253630" label="AutofillRefreshStyleAndroid:enabled"/>
+   <int value="313303258" label="WebPaymentsModifiers:disabled"/>
+   <int value="313332551" label="PromiseIcons:disabled"/>
++  <int value="313380278" label="CSSAdditions:disabled"/>
+   <int value="314629342" label="HiddenNetworkMigration:enabled"/>
+   <int value="314727520" label="RejectNonLeafEcdsaP256ForKnownRoots:enabled"/>
+   <int value="315602034" label="LauncherQueryHighlighting:disabled"/>
+-- 
+2.54.0.windows.1
+

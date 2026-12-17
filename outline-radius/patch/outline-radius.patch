@@ -1,0 +1,1226 @@
+From e9cd11053c97f71dbc68edef4a1a9d29a8edb03e Mon Sep 17 00:00:00 2001
+From: Arron Eicholz <arronei@me.com>
+Date: Wed, 16 Dec 2026 17:06:53 -0800
+Subject: [PATCH] [Project Incubator] outline-radius: an outline's own corner
+ radii
+
+Adds the outline-radius property (auto | <length-percentage [0,inf]>{1,4}
+[ / <length-percentage [0,inf]>{1,4} ]?). Explicit radii shape the outline's
+inner edge, scale down to fit it, and grow by the outline width at the outer
+edge; auto keeps following border-radius. Gated on the OutlineRadius runtime
+feature (implied by CSSAdditions). Tests in wpt_internal/outline-radius/.
+
+Not upstreamed: an experiment published by Project Incubator.
+---
+ chrome/browser/about_flags.cc                 |   3 +
+ chrome/browser/flag-metadata.json             |   7 +
+ chrome/browser/flag_descriptions.h            |   6 +
+ .../use_counter/metrics/css_property_id.mojom |   2 +
+ .../renderer/core/css/css_properties.json5    |  13 ++
+ .../properties/longhands/longhands_custom.cc  | 149 ++++++++++++++
+ .../renderer/core/paint/box_border_painter.cc |  43 ++--
+ .../renderer/core/paint/box_border_painter.h  |  12 ++
+ .../core/paint/contoured_border_geometry.cc   |  36 ++++
+ .../core/paint/contoured_border_geometry.h    |  14 ++
+ .../renderer/core/paint/outline_painter.cc    |  26 ++-
+ .../renderer/core/style/computed_style.h      |  12 +-
+ .../style/computed_style_extra_fields.json5   |  39 ++++
+ .../platform/runtime_enabled_features.json5   |  14 ++
+ .../wpt_internal/outline-radius/README.md     |  19 ++
+ .../outline-radius/edge-cases.html            | 186 ++++++++++++++++++
+ .../outline-radius-auto-ref.html              |  10 +
+ .../outline-radius/outline-radius-auto.html   |  14 ++
+ .../outline-radius-explicit-ref.html          |  10 +
+ .../outline-radius-explicit.html              |  14 ++
+ .../outline-radius-not-border-ref.html        |  10 +
+ .../outline-radius-not-border.html            |  14 ++
+ .../outline-radius-overlap-ref.html           |  10 +
+ .../outline-radius-overlap.html               |  14 ++
+ .../outline-radius-parsing.html               |  55 ++++++
+ .../outline-radius-replaced-ref.html          |  10 +
+ .../outline-radius-replaced.html              |  14 ++
+ .../outline-radius-zero-ref.html              |  10 +
+ .../outline-radius/outline-radius-zero.html   |  14 ++
+ tools/metrics/histograms/enums.xml            |   2 +
+ .../histograms/metadata/blink/enums.xml       |   1 +
+ 31 files changed, 760 insertions(+), 23 deletions(-)
+ create mode 100644 third_party/blink/web_tests/wpt_internal/outline-radius/README.md
+ create mode 100644 third_party/blink/web_tests/wpt_internal/outline-radius/edge-cases.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-auto-ref.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-auto.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-explicit-ref.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-explicit.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-not-border-ref.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-not-border.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-overlap-ref.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-overlap.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-parsing.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-replaced-ref.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-replaced.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-zero-ref.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-zero.html
+
+diff --git a/chrome/browser/about_flags.cc b/chrome/browser/about_flags.cc
+index bc5abb7d696d5..97d7314d23e52 100644
+--- a/chrome/browser/about_flags.cc
++++ b/chrome/browser/about_flags.cc
+@@ -5352,6 +5352,9 @@ const FeatureEntry kFeatureEntries[] = {
+      flag_descriptions::kVariableSystemFontSupportOnWindowsDescription, kOsWin,
+      FEATURE_VALUE_TYPE(blink::features::kVariableSystemFontSupportOnWindows)},
+ #endif  // BUILDFLAG(IS_WIN)
++    {"enable-css-additions", flag_descriptions::kCSSAdditionsName,
++     flag_descriptions::kCSSAdditionsDescription, kOsAll,
++     FEATURE_VALUE_TYPE(blink::features::kCSSAdditions)},
+     {"enable-experimental-web-platform-features",
+      flag_descriptions::kExperimentalWebPlatformFeaturesName,
+      flag_descriptions::kExperimentalWebPlatformFeaturesDescription, kOsAll,
+diff --git a/chrome/browser/flag-metadata.json b/chrome/browser/flag-metadata.json
+index 2e968a27a727d..e390cb0b540ba 100644
+--- a/chrome/browser/flag-metadata.json
++++ b/chrome/browser/flag-metadata.json
+@@ -3885,6 +3885,13 @@
+     "owners": [ "bwwilliams@google.com", "hiramahmood@google.com", "jhimawan@google.com", "scottyoder@google.com", "treib@google.com" ],
+     "expiry_milestone": 180
+   },
++  {
++    "name": "enable-css-additions",
++    "owners": [ "//third_party/blink/renderer/OWNERS" ],
++    // Project Incubator: turns on the CSS Additions proposals patched into
++    // this build. Never upstreamed, so it doesn't expire.
++    "expiry_milestone": -1
++  },
+   {
+     "name": "enable-d3d12-video-encoder",
+     "owners": [ "eugene@chromium.org", "media-dev@chromium.org" ],
+diff --git a/chrome/browser/flag_descriptions.h b/chrome/browser/flag_descriptions.h
+index 9d7bff4c1477c..e159b0d28eb04 100644
+--- a/chrome/browser/flag_descriptions.h
++++ b/chrome/browser/flag_descriptions.h
+@@ -2644,6 +2644,12 @@ inline constexpr char kEnableWasmTieringDescription[] =
+     "Enables tiered compilation of WebAssembly (will tier up to TurboFan if "
+     "#enable-webassembly-baseline is enabled).";
+ 
++inline constexpr char kCSSAdditionsName[] = "Enable CSS Additions";
++inline constexpr char kCSSAdditionsDescription[] =
++    "Turns on the CSS Additions proposals patched into this build: new CSS "
++    "properties, values, selectors and at-rules being explored by Project "
++    "Incubator. See https://arronei.github.io/CSS-Additions/";
++
+ inline constexpr char kExperimentalWebPlatformFeaturesName[] =
+     "Experimental Web Platform features";
+ inline constexpr char kExperimentalWebPlatformFeaturesDescription[] =
+diff --git a/third_party/blink/public/mojom/use_counter/metrics/css_property_id.mojom b/third_party/blink/public/mojom/use_counter/metrics/css_property_id.mojom
+index ef5a037548fa4..194f39fbf6afb 100644
+--- a/third_party/blink/public/mojom/use_counter/metrics/css_property_id.mojom
++++ b/third_party/blink/public/mojom/use_counter/metrics/css_property_id.mojom
+@@ -1049,6 +1049,8 @@ enum CSSSampleId {
+     kBorderRightRadius = 973,
+     kBorderTopRadius = 974,
+     kAnimationNavigationBehavior = 975,
++    // Project Incubator: https://arronei.github.io/CSS-Additions/outline-radius/
++    kOutlineRadius = 976,
+     // 1. Add new features above this line (don't change the assigned numbers of
+     //    the existing items).
+     // 2. Run the src/tools/metrics/histograms/update_use_counter_css.py script
+diff --git a/third_party/blink/renderer/core/css/css_properties.json5 b/third_party/blink/renderer/core/css/css_properties.json5
+index 42f47399a9a99..8d142d283b2f6 100644
+--- a/third_party/blink/renderer/core/css/css_properties.json5
++++ b/third_party/blink/renderer/core/css/css_properties.json5
+@@ -4967,6 +4967,19 @@
+       invalidate: ["outline"],
+       affected_by_zoom: true,
+     },
++    // Project Incubator: the outline's own corner radii. The computed value is
++    // in the Outline*Radius fields of computed_style_extra_fields.json5.
++    // https://arronei.github.io/CSS-Additions/outline-radius/spec/
++    {
++      name: "outline-radius",
++      property_methods: ["ParseSingleValue", "CSSValueFromComputedStyleInternal"],
++      style_builder_custom_functions: ["initial", "inherit", "value"],
++      runtime_flag: "OutlineRadius",
++      keywords: ["auto"],
++      typedom_types: ["Keyword"],
++      percentages_depend_on_used_value: true,
++      affected_by_zoom: true,
++    },
+     {
+       name: "outline-style",
+       property_methods: ["CSSValueFromComputedStyleInternal"],
+diff --git a/third_party/blink/renderer/core/css/properties/longhands/longhands_custom.cc b/third_party/blink/renderer/core/css/properties/longhands/longhands_custom.cc
+index d9e80a994ea67..dfdd100a4b429 100644
+--- a/third_party/blink/renderer/core/css/properties/longhands/longhands_custom.cc
++++ b/third_party/blink/renderer/core/css/properties/longhands/longhands_custom.cc
+@@ -2,6 +2,7 @@
+ // Use of this source code is governed by a BSD-style license that can be
+ // found in the LICENSE file.
+ 
++#include <array>
+ #include <optional>
+ 
+ #include "base/memory/values_equivalent.h"
+@@ -7792,6 +7793,154 @@ const CSSValue* OutlineOffset::CSSValueFromComputedStyleInternal(
+   return ZoomAdjustedPixelValue(style.OutlineOffset(), style);
+ }
+ 
++// Project Incubator: outline-radius, which gives the outline its own corner
++// radii. https://arronei.github.io/CSS-Additions/outline-radius/spec/
++namespace {
++
++// Returns the value of outline-radius for the radii of the four corners, in
++// the order top-left, top-right, bottom-right, bottom-left. Like border-radius,
++// it leaves out the values that can be omitted, and the vertical radii if they
++// are the same as the horizontal ones. The result is always a slash-separated
++// list of one or two space-separated lists.
++CSSValueList* OutlineRadiusValue(const std::array<CSSValue*, 4>& horizontal,
++                                 const std::array<CSSValue*, 4>& vertical) {
++  auto shortest_list = [](const std::array<CSSValue*, 4>& radii) {
++    const bool show_bottom_left = !base::ValuesEquivalent(radii[1], radii[3]);
++    const bool show_bottom_right =
++        show_bottom_left || !base::ValuesEquivalent(radii[2], radii[0]);
++    const bool show_top_right =
++        show_bottom_right || !base::ValuesEquivalent(radii[1], radii[0]);
++    CSSValueList* list = CSSValueList::CreateSpaceSeparated();
++    list->Append(*radii[0]);
++    if (show_top_right) {
++      list->Append(*radii[1]);
++    }
++    if (show_bottom_right) {
++      list->Append(*radii[2]);
++    }
++    if (show_bottom_left) {
++      list->Append(*radii[3]);
++    }
++    return list;
++  };
++  CSSValueList* horizontal_list = shortest_list(horizontal);
++  CSSValueList* vertical_list = shortest_list(vertical);
++  CSSValueList* list = CSSValueList::CreateSlashSeparated();
++  list->Append(*horizontal_list);
++  if (!vertical_list->Equals(*horizontal_list)) {
++    list->Append(*vertical_list);
++  }
++  return list;
++}
++
++// The inverse of OutlineRadiusValue() for one of its lists: the radius of each
++// corner from one to four values, as for border-radius.
++std::array<const CSSValue*, 4> OutlineRadiusCorners(const CSSValueList& list) {
++  CHECK_GE(list.length(), 1u);
++  CHECK_LE(list.length(), 4u);
++  const CSSValue* top_left = &list.Item(0);
++  const CSSValue* top_right = list.length() > 1 ? &list.Item(1) : top_left;
++  const CSSValue* bottom_right = list.length() > 2 ? &list.Item(2) : top_left;
++  const CSSValue* bottom_left = list.length() > 3 ? &list.Item(3) : top_right;
++  return {top_left, top_right, bottom_right, bottom_left};
++}
++
++}  // namespace
++
++const CSSValue* OutlineRadius::ParseSingleValue(
++    CSSParserTokenStream& stream,
++    const CSSParserContext& context,
++    CSSParserLocalContext& local_context) const {
++  if (stream.Peek().Id() == CSSValueID::kAuto) {
++    return css_parsing_utils::ConsumeIdent(stream);
++  }
++  std::array<CSSValue*, 4> horizontal_radii = {nullptr};
++  std::array<CSSValue*, 4> vertical_radii = {nullptr};
++  if (!css_parsing_utils::ConsumeRadii(horizontal_radii, vertical_radii, stream,
++                                       context, local_context)) {
++    return nullptr;
++  }
++  return OutlineRadiusValue(horizontal_radii, vertical_radii);
++}
++
++const CSSValue* OutlineRadius::CSSValueFromComputedStyleInternal(
++    const ComputedStyle& style,
++    const LayoutObject*,
++    bool allow_visited_style,
++    CSSValuePhase value_phase) const {
++  if (!style.HasOutlineRadius()) {
++    return CSSIdentifierValue::Create(CSSValueID::kAuto);
++  }
++  const std::array<const LengthSize*, 4> corners = {
++      &style.OutlineTopLeftRadius(), &style.OutlineTopRightRadius(),
++      &style.OutlineBottomRightRadius(), &style.OutlineBottomLeftRadius()};
++  std::array<CSSValue*, 4> horizontal_radii;
++  std::array<CSSValue*, 4> vertical_radii;
++  for (wtf_size_t i = 0; i < corners.size(); ++i) {
++    horizontal_radii[i] = ComputedStyleUtils::ZoomAdjustedPixelValueForLength(
++        corners[i]->Width(), style);
++    vertical_radii[i] = ComputedStyleUtils::ZoomAdjustedPixelValueForLength(
++        corners[i]->Height(), style);
++  }
++  return OutlineRadiusValue(horizontal_radii, vertical_radii);
++}
++
++void OutlineRadius::ApplyInitial(StyleResolverState& state) const {
++  ComputedStyleBuilder& builder = state.StyleBuilder();
++  builder.SetOutlineTopLeftRadius(
++      ComputedStyleInitialValues::InitialOutlineTopLeftRadius());
++  builder.SetOutlineTopRightRadius(
++      ComputedStyleInitialValues::InitialOutlineTopRightRadius());
++  builder.SetOutlineBottomRightRadius(
++      ComputedStyleInitialValues::InitialOutlineBottomRightRadius());
++  builder.SetOutlineBottomLeftRadius(
++      ComputedStyleInitialValues::InitialOutlineBottomLeftRadius());
++}
++
++void OutlineRadius::ApplyInherit(StyleResolverState& state) const {
++  if (state.GetDocument().StandardizedBrowserZoomEnabled()) {
++    if (ApplyParentValueIfZoomChanged(state)) {
++      return;
++    }
++  }
++  ComputedStyleBuilder& builder = state.StyleBuilder();
++  const ComputedStyle& parent = *state.ParentStyle();
++  builder.SetOutlineTopLeftRadius(parent.OutlineTopLeftRadius());
++  builder.SetOutlineTopRightRadius(parent.OutlineTopRightRadius());
++  builder.SetOutlineBottomRightRadius(parent.OutlineBottomRightRadius());
++  builder.SetOutlineBottomLeftRadius(parent.OutlineBottomLeftRadius());
++}
++
++void OutlineRadius::ApplyValue(StyleResolverState& state,
++                               const CSSValue& value,
++                               ValueModeFlags) const {
++  if (const auto* identifier_value = DynamicTo<CSSIdentifierValue>(value)) {
++    DCHECK_EQ(identifier_value->GetValueID(), CSSValueID::kAuto);
++    ApplyInitial(state);
++    return;
++  }
++  // OutlineRadiusValue() made |value|: horizontal radii, then optionally a
++  // slash and vertical radii.
++  const auto& list = To<CSSValueList>(value);
++  const std::array<const CSSValue*, 4> horizontal_radii =
++      OutlineRadiusCorners(To<CSSValueList>(list.Item(0)));
++  const std::array<const CSSValue*, 4> vertical_radii =
++      OutlineRadiusCorners(To<CSSValueList>(list.Item(list.length() - 1)));
++  const CSSToLengthConversionData& conversion_data =
++      state.CssToLengthConversionData();
++  auto radius = [&](wtf_size_t corner) {
++    return LengthSize(To<CSSPrimitiveValue>(horizontal_radii[corner])
++                          ->ConvertToLength(conversion_data),
++                      To<CSSPrimitiveValue>(vertical_radii[corner])
++                          ->ConvertToLength(conversion_data));
++  };
++  ComputedStyleBuilder& builder = state.StyleBuilder();
++  builder.SetOutlineTopLeftRadius(radius(0));
++  builder.SetOutlineTopRightRadius(radius(1));
++  builder.SetOutlineBottomRightRadius(radius(2));
++  builder.SetOutlineBottomLeftRadius(radius(3));
++}
++
+ const CSSValue* OutlineStyle::CSSValueFromComputedStyleInternal(
+     const ComputedStyle& style,
+     const LayoutObject*,
+diff --git a/third_party/blink/renderer/core/paint/box_border_painter.cc b/third_party/blink/renderer/core/paint/box_border_painter.cc
+index e8bd0848a6cbc..5bd7dee35e690 100644
+--- a/third_party/blink/renderer/core/paint/box_border_painter.cc
++++ b/third_party/blink/renderer/core/paint/box_border_painter.cc
+@@ -1230,9 +1230,7 @@ void BoxBorderPainter::DrawDoubleBorder() const {
+   const gfx::Outsets outer_third_outsets =
+       DoubleStripeOutsets(BorderEdge::kDoubleBorderStripeOuter);
+   FloatRoundedRect outer_third_rect =
+-      ContouredBorderGeometry::PixelSnappedContouredBorderWithOutsets(
+-          style_, border_rect_, outer_third_outsets, sides_to_include_)
+-          .AsRoundedRect();
++      ContourWithOutsets(border_rect_, outer_third_outsets).AsRoundedRect();
+   if (force_rectangular)
+     outer_third_rect.SetRadii(FloatRoundedRect::Radii());
+   DrawBleedAdjustedDRRect(context_, bleed_avoidance_, outer_.AsRoundedRect(),
+@@ -1242,9 +1240,7 @@ void BoxBorderPainter::DrawDoubleBorder() const {
+   const gfx::Outsets inner_third_outsets =
+       DoubleStripeOutsets(BorderEdge::kDoubleBorderStripeInner);
+   FloatRoundedRect inner_third_rect =
+-      ContouredBorderGeometry::PixelSnappedContouredBorderWithOutsets(
+-          style_, border_rect_, inner_third_outsets, sides_to_include_)
+-          .AsRoundedRect();
++      ContourWithOutsets(border_rect_, inner_third_outsets).AsRoundedRect();
+   if (force_rectangular)
+     inner_third_rect.SetRadii(FloatRoundedRect::Radii());
+   context_.FillDRRect(inner_third_rect, inner_.AsRoundedRect(), color,
+@@ -1386,6 +1382,9 @@ BoxBorderPainter::BoxBorderPainter(GraphicsContext& context,
+       style_(style),
+       bleed_avoidance_(kBackgroundBleedNone),
+       sides_to_include_(PhysicalBoxSides()),
++      outline_radius_inner_outsets_(
++          style.HasOutlineRadius() ? std::make_optional(inner_outsets)
++                                   : std::nullopt),
+       element_role_(DarkModeFilter::ElementRole::kBackground) {
+   DCHECK(style.HasOutline());
+ 
+@@ -1396,12 +1395,21 @@ BoxBorderPainter::BoxBorderPainter(GraphicsContext& context,
+     e = edge;
+   ComputeBorderProperties();
+ 
+-  outer_ = ContouredBorderGeometry::PixelSnappedContouredBorderWithOutsets(
+-      style, border_rect, outer_outsets_);
++  outer_ = ContourWithOutsets(border_rect, outer_outsets_);
+   is_rounded_ = outer_.IsRounded();
+ 
+-  inner_ = ContouredBorderGeometry::PixelSnappedContouredBorderWithOutsets(
+-      style, border_rect, inner_outsets);
++  inner_ = ContourWithOutsets(border_rect, inner_outsets);
++}
++
++ContouredRect BoxBorderPainter::ContourWithOutsets(
++    const PhysicalRect& border_rect,
++    const gfx::Outsets& outsets) const {
++  if (outline_radius_inner_outsets_) {
++    return ContouredBorderGeometry::PixelSnappedOutlineRadiusContour(
++        style_, border_rect, *outline_radius_inner_outsets_, outsets);
++  }
++  return ContouredBorderGeometry::PixelSnappedContouredBorderWithOutsets(
++      style_, border_rect, outsets, sides_to_include_);
+ }
+ 
+ void BoxBorderPainter::ComputeBorderProperties() {
+@@ -1809,9 +1817,7 @@ void BoxBorderPainter::DrawCurvedDashedDottedBoxSide(
+     EBorderStyle border_style) const {
+   // Convert the path to be down the middle of the dots or dashes.
+   const Path centerline_path =
+-      ContouredBorderGeometry::PixelSnappedContouredBorderWithOutsets(
+-          style_, border_rect_, CenterOutsets(), sides_to_include_)
+-          .GetPath();
++      ContourWithOutsets(border_rect_, CenterOutsets()).GetPath();
+   StyledStrokeData styled_stroke;
+   styled_stroke.SetStyle(border_style == EBorderStyle::kDashed ? kDashedStroke
+                                                                : kDottedStroke);
+@@ -1847,9 +1853,7 @@ void BoxBorderPainter::DrawCurvedDoubleBoxSide(Color color) const {
+     GraphicsContextStateSaver state_saver(context_);
+     const gfx::Outsets inner_outsets =
+         DoubleStripeOutsets(BorderEdge::kDoubleBorderStripeInner);
+-    ContouredRect inner_clip =
+-        ContouredBorderGeometry::PixelSnappedContouredBorderWithOutsets(
+-            style_, border_rect_, inner_outsets, sides_to_include_);
++    ContouredRect inner_clip = ContourWithOutsets(border_rect_, inner_outsets);
+     ClipContouredRect(inner_clip);
+     context_.SetFillColor(color);
+     context_.FillRect(rect, auto_dark_mode);
+@@ -1868,8 +1872,7 @@ void BoxBorderPainter::DrawCurvedDoubleBoxSide(Color color) const {
+     }
+ 
+     ContouredRect outer_clip =
+-        ContouredBorderGeometry::PixelSnappedContouredBorderWithOutsets(
+-            style_, used_border_rect, outer_outsets, sides_to_include_);
++        ContourWithOutsets(used_border_rect, outer_outsets);
+     ClipOutContouredRect(outer_clip);
+     context_.SetFillColor(color);
+     context_.FillRect(rect, auto_dark_mode);
+@@ -1898,9 +1901,7 @@ void BoxBorderPainter::DrawCurvedRidgeGrooveBoxSide(
+ 
+   // Paint inner only
+   GraphicsContextStateSaver state_saver(context_);
+-  ContouredRect clip_rect =
+-      ContouredBorderGeometry::PixelSnappedContouredBorderWithOutsets(
+-          style_, border_rect_, CenterOutsets(), sides_to_include_);
++  ContouredRect clip_rect = ContourWithOutsets(border_rect_, CenterOutsets());
+ 
+   ClipContouredRect(clip_rect);
+   context_.SetFillColor(
+diff --git a/third_party/blink/renderer/core/paint/box_border_painter.h b/third_party/blink/renderer/core/paint/box_border_painter.h
+index 11c5acb59d756..08fb8d883b840 100644
+--- a/third_party/blink/renderer/core/paint/box_border_painter.h
++++ b/third_party/blink/renderer/core/paint/box_border_painter.h
+@@ -5,6 +5,8 @@
+ #ifndef THIRD_PARTY_BLINK_RENDERER_CORE_PAINT_BOX_BORDER_PAINTER_H_
+ #define THIRD_PARTY_BLINK_RENDERER_CORE_PAINT_BOX_BORDER_PAINTER_H_
+ 
++#include <optional>
++
+ #include "third_party/blink/renderer/core/layout/background_bleed_avoidance.h"
+ #include "third_party/blink/renderer/core/layout/geometry/box_sides.h"
+ #include "third_party/blink/renderer/core/layout/geometry/physical_rect.h"
+@@ -159,6 +161,11 @@ class BoxBorderPainter {
+   gfx::Outsets DoubleStripeOutsets(BorderEdge::DoubleBorderStripe stripe) const;
+   gfx::Outsets CenterOutsets() const;
+ 
++  // The pixel-snapped contour at |outsets| from |border_rect|, with the
++  // corners of border-radius, or of outline-radius for an outline that has one.
++  ContouredRect ContourWithOutsets(const PhysicalRect& border_rect,
++                                   const gfx::Outsets& outsets) const;
++
+   bool ColorsMatchAtCorner(BoxSide side, BoxSide adjacent_side) const;
+ 
+   const BorderEdge& FirstEdge() const {
+@@ -179,6 +186,11 @@ class BoxBorderPainter {
+   const ComputedStyle& style_;
+   const BackgroundBleedAvoidance bleed_avoidance_;
+   const PhysicalBoxSides sides_to_include_;
++  // Project Incubator: for an outline with an outline-radius, the outsets of
++  // the outline's inner edge from |border_rect_|, where the radii apply.
++  // https://arronei.github.io/CSS-Additions/outline-radius/spec/#shape
++  const std::optional<gfx::Outsets> outline_radius_inner_outsets_ =
++      std::nullopt;
+ 
+   // invariant attributes
+   const DarkModeFilter::ElementRole element_role_ =
+diff --git a/third_party/blink/renderer/core/paint/contoured_border_geometry.cc b/third_party/blink/renderer/core/paint/contoured_border_geometry.cc
+index 3a378e7ad63d2..fe07261d8bf08 100644
+--- a/third_party/blink/renderer/core/paint/contoured_border_geometry.cc
++++ b/third_party/blink/renderer/core/paint/contoured_border_geometry.cc
+@@ -270,4 +270,40 @@ ContouredRect ContouredBorderGeometry::PixelSnappedContouredBorderWithOutsets(
+   return contoured_rect;
+ }
+ 
++ContouredRect ContouredBorderGeometry::PixelSnappedOutlineRadiusContour(
++    const ComputedStyle& style,
++    const PhysicalRect& border_rect,
++    const gfx::Outsets& inner_edge_outsets,
++    const gfx::Outsets& outsets_from_border) {
++  DCHECK(style.HasOutlineRadius());
++  gfx::Rect inner_edge = ToPixelSnappedRect(border_rect);
++  inner_edge.Outset(inner_edge_outsets);
++
++  // Percentages refer to the border box, as they do for border-radius.
++  const gfx::SizeF size_for_radii(border_rect.size);
++  FloatRoundedRect rounded_rect(
++      gfx::RectF(inner_edge),
++      FloatRoundedRect::Radii(
++          SizeForLengthSize(style.OutlineTopLeftRadius(), size_for_radii),
++          SizeForLengthSize(style.OutlineTopRightRadius(), size_for_radii),
++          SizeForLengthSize(style.OutlineBottomLeftRadius(), size_for_radii),
++          SizeForLengthSize(style.OutlineBottomRightRadius(), size_for_radii)));
++  // Radii too big for the inner edge scale down together.
++  rounded_rect.ConstrainRadii();
++
++  // Move outward from the inner edge. FloatRoundedRect::Outset() grows each
++  // non-zero radius by the same distance and keeps a zero radius square.
++  const gfx::Outsets from_inner_edge = outsets_from_border - inner_edge_outsets;
++  DCHECK_GE(from_inner_edge.top(), 0);
++  DCHECK_GE(from_inner_edge.right(), 0);
++  DCHECK_GE(from_inner_edge.bottom(), 0);
++  DCHECK_GE(from_inner_edge.left(), 0);
++  rounded_rect.Outset(gfx::OutsetsF()
++                          .set_top(from_inner_edge.top())
++                          .set_right(from_inner_edge.right())
++                          .set_bottom(from_inner_edge.bottom())
++                          .set_left(from_inner_edge.left()));
++  return ContouredRect(rounded_rect);
++}
++
+ }  // namespace blink
+diff --git a/third_party/blink/renderer/core/paint/contoured_border_geometry.h b/third_party/blink/renderer/core/paint/contoured_border_geometry.h
+index dc2db1918af16..4f248f232e7ae 100644
+--- a/third_party/blink/renderer/core/paint/contoured_border_geometry.h
++++ b/third_party/blink/renderer/core/paint/contoured_border_geometry.h
+@@ -48,6 +48,20 @@ class CORE_EXPORT ContouredBorderGeometry {
+       const PhysicalRect& border_rect,
+       const gfx::Outsets& outsets_from_border,
+       PhysicalBoxSides edges_to_include = PhysicalBoxSides());
++
++  // Project Incubator: the shape of an outline whose outline-radius isn't auto.
++  // https://arronei.github.io/CSS-Additions/outline-radius/spec/#shape
++  // |inner_edge_outsets| move |border_rect| to the outline's inner edge, whose
++  // corners get the outline-radius radii (percentages of |border_rect|), scaled
++  // down together to fit. |outsets_from_border|, which must be at least
++  // |inner_edge_outsets| on every side, give the rect to return; each non-zero
++  // radius grows by the distance from the inner edge, so the ring keeps an even
++  // thickness. Requires ComputedStyle::HasOutlineRadius().
++  static ContouredRect PixelSnappedOutlineRadiusContour(
++      const ComputedStyle&,
++      const PhysicalRect& border_rect,
++      const gfx::Outsets& inner_edge_outsets,
++      const gfx::Outsets& outsets_from_border);
+ };
+ 
+ }  // namespace blink
+diff --git a/third_party/blink/renderer/core/paint/outline_painter.cc b/third_party/blink/renderer/core/paint/outline_painter.cc
+index 9d4fc8820c9ee..42cb5135a7c57 100644
+--- a/third_party/blink/renderer/core/paint/outline_painter.cc
++++ b/third_party/blink/renderer/core/paint/outline_painter.cc
+@@ -17,6 +17,7 @@
+ #include "third_party/blink/renderer/core/style/border_edge.h"
+ #include "third_party/blink/renderer/core/style/computed_style.h"
+ #include "third_party/blink/renderer/platform/geometry/contoured_rect.h"
++#include "third_party/blink/renderer/platform/geometry/length_size.h"
+ #include "third_party/blink/renderer/platform/geometry/path.h"
+ #include "third_party/blink/renderer/platform/geometry/stroke_data.h"
+ #include "third_party/blink/renderer/platform/graphics/color.h"
+@@ -214,6 +215,20 @@ FloatRoundedRect::Radii ComputeCornerRadii(
+       .GetRadii();
+ }
+ 
++// Project Incubator: whether an outline-radius rounds any corner of the
++// outline. https://arronei.github.io/CSS-Additions/outline-radius/spec/#shape
++bool HasRoundingOutlineRadius(const ComputedStyle& style) {
++  DCHECK(style.HasOutlineRadius());
++  for (const LengthSize* radius :
++       {&style.OutlineTopLeftRadius(), &style.OutlineTopRightRadius(),
++        &style.OutlineBottomRightRadius(), &style.OutlineBottomLeftRadius()}) {
++    if (!radius->Width().IsZero() && !radius->Height().IsZero()) {
++      return true;
++    }
++  }
++  return false;
++}
++
+ // Given 3 points defining a right angle corner, returns the corresponding
+ // corner in |convex_radii| or |concave_radii|.
+ gfx::SizeF GetRadiiCorner(const FloatRoundedRect::Radii& convex_radii,
+@@ -456,7 +471,8 @@ class ComplexOutlinePainter {
+         offset_(info.offset),
+         width_(info.width),
+         color_(style.VisitedDependentColor(GetCSSPropertyOutlineColor())),
+-        is_rounded_(style.HasBorderRadius()) {
++        is_rounded_(style.HasOutlineRadius() ? HasRoundingOutlineRadius(style)
++                                             : style.HasBorderRadius()) {
+     DCHECK(!style.OutlineStyleIsAuto());
+     DCHECK_NE(width_, 0);
+     if (width_ <= 2 && outline_style_ == EBorderStyle::kDouble) {
+@@ -671,6 +687,14 @@ class ComplexOutlinePainter {
+ 
+   FloatRoundedRect::Radii ComputeRadii(int outset) const {
+     DCHECK(is_rounded_);
++    if (style_.HasOutlineRadius()) {
++      // Project Incubator: the corners of outline-radius, which apply at the
++      // inner edge, |offset_| from the border box.
++      return ContouredBorderGeometry::PixelSnappedOutlineRadiusContour(
++                 style_, reference_border_rect_, gfx::Outsets(offset_),
++                 gfx::Outsets(offset_ + outset))
++          .GetRadii();
++    }
+     return ComputeCornerRadii(style_, reference_border_rect_, offset_ + outset);
+   }
+ 
+diff --git a/third_party/blink/renderer/core/style/computed_style.h b/third_party/blink/renderer/core/style/computed_style.h
+index 3adc84a9a8927..cde417a370ad8 100644
+--- a/third_party/blink/renderer/core/style/computed_style.h
++++ b/third_party/blink/renderer/core/style/computed_style.h
+@@ -685,7 +685,11 @@ class ComputedStyle final : public ComputedStyleBase {
+                                             other.UsedColorScheme()) &&
+            OutlineStyle() == other.OutlineStyle() &&
+            OutlineOffset() == other.OutlineOffset() &&
+-           OutlineStyleIsAuto() == other.OutlineStyleIsAuto();
++           OutlineStyleIsAuto() == other.OutlineStyleIsAuto() &&
++           OutlineTopLeftRadius() == other.OutlineTopLeftRadius() &&
++           OutlineTopRightRadius() == other.OutlineTopRightRadius() &&
++           OutlineBottomRightRadius() == other.OutlineBottomRightRadius() &&
++           OutlineBottomLeftRadius() == other.OutlineBottomLeftRadius();
+   }
+ 
+   // For history and compatibility reasons, we draw outline:auto (for focus
+@@ -1560,6 +1564,12 @@ class ComputedStyle final : public ComputedStyleBase {
+     }
+     return OutlineStyle() > EBorderStyle::kHidden;
+   }
++  // Project Incubator: whether outline-radius isn't auto, so the outline has
++  // its own corner radii and doesn't follow border-radius.
++  // https://arronei.github.io/CSS-Additions/outline-radius/spec/#shape
++  bool HasOutlineRadius() const {
++    return !OutlineTopLeftRadius().Width().IsAuto();
++  }
+   bool HasOutlineWithCurrentColor() const {
+     return HasOutline() && OutlineColor().DependsOnCurrentColor();
+   }
+diff --git a/third_party/blink/renderer/core/style/computed_style_extra_fields.json5 b/third_party/blink/renderer/core/style/computed_style_extra_fields.json5
+index 5f1d029b537fd..a30fe174716d6 100644
+--- a/third_party/blink/renderer/core/style/computed_style_extra_fields.json5
++++ b/third_party/blink/renderer/core/style/computed_style_extra_fields.json5
+@@ -733,6 +733,45 @@
+       field_group: "*",
+       invalidate: ["outline"],
+     },
++    // Project Incubator: the outline-radius property, one field per corner.
++    // Auto lengths mean outline-radius: auto, and then all four are auto.
++    // https://arronei.github.io/CSS-Additions/outline-radius/spec/
++    {
++      name: "OutlineTopLeftRadius",
++      field_template: "external",
++      type_name: "LengthSize",
++      field_group: "*",
++      include_paths: ["third_party/blink/renderer/platform/geometry/length_size.h"],
++      default_value: "LengthSize(Length::Auto(), Length::Auto())",
++      invalidate: ["outline"],
++    },
++    {
++      name: "OutlineTopRightRadius",
++      field_template: "external",
++      type_name: "LengthSize",
++      field_group: "*",
++      include_paths: ["third_party/blink/renderer/platform/geometry/length_size.h"],
++      default_value: "LengthSize(Length::Auto(), Length::Auto())",
++      invalidate: ["outline"],
++    },
++    {
++      name: "OutlineBottomRightRadius",
++      field_template: "external",
++      type_name: "LengthSize",
++      field_group: "*",
++      include_paths: ["third_party/blink/renderer/platform/geometry/length_size.h"],
++      default_value: "LengthSize(Length::Auto(), Length::Auto())",
++      invalidate: ["outline"],
++    },
++    {
++      name: "OutlineBottomLeftRadius",
++      field_template: "external",
++      type_name: "LengthSize",
++      field_group: "*",
++      include_paths: ["third_party/blink/renderer/platform/geometry/length_size.h"],
++      default_value: "LengthSize(Length::Auto(), Length::Auto())",
++      invalidate: ["outline"],
++    },
+     {
+       name: "CallbackSelectors",
+       field_template: "external",
+diff --git a/third_party/blink/renderer/platform/runtime_enabled_features.json5 b/third_party/blink/renderer/platform/runtime_enabled_features.json5
+index 89014c92ad338..95a3d3c3db441 100644
+--- a/third_party/blink/renderer/platform/runtime_enabled_features.json5
++++ b/third_party/blink/renderer/platform/runtime_enabled_features.json5
+@@ -1778,6 +1778,13 @@
+       name: "CSSActiveCaptionMapsToCanvas",
+       status: "stable",
+     },
++    // Project Incubator: the Enable CSS Additions switch in chrome://flags.
++    // Turns on every CSS Additions proposal patched into this build.
++    // https://arronei.github.io/CSS-Additions/
++    {
++      name: "CSSAdditions",
++      status: "experimental",
++    },
+     {
+       // Ship in M152, should be removed in M154.
+       // https://drafts.csswg.org/css-color-5/#relative-alpha
+@@ -5525,6 +5532,13 @@
+       name: "OutlineDrawAutoStyleZeroWidth",
+       status: "stable",
+     },
++    // Project Incubator: The outline-radius property, which gives an outline its own corner radii.
++    // https://arronei.github.io/CSS-Additions/outline-radius/
++    {
++      name: "OutlineRadius",
++      status: "experimental",
++      implied_by: ["CSSAdditions"],
++    },
+     {
+       // Improves the performance of the global overlay:none!important UA style
+       // rule by replacing the normal UA style rule with other things which
+diff --git a/third_party/blink/web_tests/wpt_internal/outline-radius/README.md b/third_party/blink/web_tests/wpt_internal/outline-radius/README.md
+new file mode 100644
+index 0000000000000..4e44768a1d387
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/outline-radius/README.md
+@@ -0,0 +1,19 @@
++# `outline-radius`: tests
++
++Conformance tests for the [`outline-radius` spec](../spec/), for browsers that implement it. They test the spec, and
++there is no polyfill. They're in [web-platform-tests](https://web-platform-tests.org/) format, so they run from a WPT
++server: [Running the tests](../../#tests) says how. Select a test to read it.
++
++| Test | What it checks |
++| --- | --- |
++| [outline-radius-parsing.html](https://github.com/arronei/CSS-Additions/blob/main/outline-radius/tests/outline-radius-parsing.html) | Parsing and computed values: `auto`, one to four lengths and percentages, an optional `/` and one to four more, no negative values, initial value `auto`, not inherited. |
++| [outline-radius-explicit.html](https://github.com/arronei/CSS-Additions/blob/main/outline-radius/tests/outline-radius-explicit.html) | Reftest. An explicit radius rounds the outline of a square box like `border-radius` does when `outline-offset` is zero. |
++| [outline-radius-zero.html](https://github.com/arronei/CSS-Additions/blob/main/outline-radius/tests/outline-radius-zero.html) | Reftest. A radius of zero keeps the outline square on an element that has a `border-radius`. |
++| [outline-radius-auto.html](https://github.com/arronei/CSS-Additions/blob/main/outline-radius/tests/outline-radius-auto.html) | Reftest. `auto` draws the outline as if the property didn't exist. |
++| [outline-radius-not-border.html](https://github.com/arronei/CSS-Additions/blob/main/outline-radius/tests/outline-radius-not-border.html) | Reftest, mismatch. An explicit radius changes the outline of a square box. |
++| [outline-radius-overlap.html](https://github.com/arronei/CSS-Additions/blob/main/outline-radius/tests/outline-radius-overlap.html) | Reftest. Radii that are too big scale down together, so a huge radius on a square box gives a circle. |
++| [outline-radius-replaced.html](https://github.com/arronei/CSS-Additions/blob/main/outline-radius/tests/outline-radius-replaced.html) | Reftest. An `<img>`, which can't have a pseudo-element, gets a shaped outline. |
++
++Not tested yet: a negative `outline-offset`, percentages, an elliptical radius, and the outer edge when
++`outline-offset` isn't zero, because browsers don't agree on those yet ([csswg-drafts#7378](https://github.com/w3c/csswg-drafts/issues/7378)).
++The reftests use zero offset so they test the spec, not that disagreement.
+diff --git a/third_party/blink/web_tests/wpt_internal/outline-radius/edge-cases.html b/third_party/blink/web_tests/wpt_internal/outline-radius/edge-cases.html
+new file mode 100644
+index 0000000000000..bf510f2026c0a
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/outline-radius/edge-cases.html
+@@ -0,0 +1,186 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>outline-radius: edge cases</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/outline-radius/spec/">
++<meta name="assert" content="outline-radius serializes like border-radius, resolves lengths and keeps percentages, follows the CSS-wide keywords, isn't reset by the outline shorthand, updates when it changes, and paints every outline style without crashing.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="/css/support/parsing-testcommon.js"></script>
++<style>
++  #parent { font-size: 10px; }
++  .ring { width: 40px; height: 20px; margin: 20px; outline: 4px solid black; }
++</style>
++<body>
++<div id="parent"><div id="target"></div></div>
++<div id="painted"></div>
++<script>
++  const target = document.getElementById('target');
++  const parent = document.getElementById('parent');
++
++  function computed(value, element = target) {
++    element.style.outlineRadius = value;
++    const result = getComputedStyle(element).outlineRadius;
++    element.style.outlineRadius = '';
++    return result;
++  }
++
++  // Specified values leave out what border-radius lets an author omit.
++  test_valid_value('outline-radius', '10px 10px', '10px');
++  test_valid_value('outline-radius', '10px 10px 10px 10px', '10px');
++  test_valid_value('outline-radius', '1px 2px 1px 2px', '1px 2px');
++  test_valid_value('outline-radius', '1px 2px 3px 2px', '1px 2px 3px');
++  test_valid_value('outline-radius', '10px / 10px', '10px');
++  test_valid_value('outline-radius', '1px 2px / 1px 2px', '1px 2px');
++  test_valid_value('outline-radius', '50% / 25%');
++  test_valid_value('outline-radius', '1em');
++  test_valid_value('outline-radius', 'AUTO', 'auto');
++
++  test_invalid_value('outline-radius', '1');
++  test_invalid_value('outline-radius', '1px, 2px');
++  test_invalid_value('outline-radius', '1px / 2px 3px 4px 5px 6px');
++  test_invalid_value('outline-radius', '1px / -2px');
++  test_invalid_value('outline-radius', '-10%');
++  test_invalid_value('outline-radius', 'auto auto');
++  test_invalid_value('outline-radius', 'red');
++  test_invalid_value('outline-radius', '1deg');
++
++  test(() => {
++    assert_equals(computed('2em'), '20px');
++    assert_equals(computed('1em / 2em'), '10px / 20px');
++  }, 'Relative lengths compute to absolute lengths');
++
++  test(() => {
++    assert_equals(computed('50%'), '50%');
++    assert_equals(computed('10% 20% / 30%'), '10% 20% / 30%');
++  }, 'Percentages stay percentages in the computed value');
++
++  test(() => {
++    assert_equals(computed('1px 2px 3px 4px'), '1px 2px 3px 4px');
++    assert_equals(computed('1px 2px 3px 2px'), '1px 2px 3px');
++    assert_equals(computed('1px 2px 1px 2px / 3px'), '1px 2px / 3px');
++    assert_equals(computed('5px / 5px'), '5px');
++  }, 'Computed values leave out the values that can be omitted');
++
++  test(() => {
++    assert_equals(computed('0'), '0px');
++  }, 'Zero computes to 0px');
++
++  test(() => {
++    parent.style.outlineRadius = '3px 4px';
++    target.style.outlineRadius = 'inherit';
++    assert_equals(getComputedStyle(target).outlineRadius, '3px 4px');
++    target.style.outlineRadius = 'initial';
++    assert_equals(getComputedStyle(target).outlineRadius, 'auto');
++    target.style.outlineRadius = 'unset';
++    assert_equals(getComputedStyle(target).outlineRadius, 'auto', 'unset is initial, as it is not inherited');
++    parent.style.outlineRadius = '';
++    target.style.outlineRadius = '';
++  }, 'inherit, initial and unset');
++
++  test(() => {
++    parent.style.fontSize = '10px';
++    parent.style.outlineRadius = '1em';
++    target.style.fontSize = '20px';
++    target.style.outlineRadius = 'inherit';
++    assert_equals(getComputedStyle(target).outlineRadius, '10px', 'inherits the computed length, not the em');
++    parent.style.outlineRadius = '';
++    target.style.outlineRadius = '';
++    target.style.fontSize = '';
++  }, 'An inherited em value is the parent\'s computed length');
++
++  test(() => {
++    target.style.outlineRadius = '7px';
++    target.style.outline = '2px dashed red';
++    assert_equals(getComputedStyle(target).outlineRadius, '7px', 'the outline shorthand does not set it');
++    target.style.all = 'initial';
++    assert_equals(getComputedStyle(target).outlineRadius, 'auto', 'all resets it');
++    target.removeAttribute('style');
++  }, 'outline-radius is not part of the outline shorthand, but is part of all');
++
++  test(() => {
++    target.style.setProperty('--r', '6px 8px');
++    target.style.outlineRadius = 'var(--r)';
++    assert_equals(getComputedStyle(target).outlineRadius, '6px 8px');
++    target.style.setProperty('--r', 'nonsense');
++    assert_equals(getComputedStyle(target).outlineRadius, 'auto', 'an invalid substitution gives the initial value');
++    target.removeAttribute('style');
++  }, 'var() substitution');
++
++  test(() => {
++    target.style.outlineRadius = '1px';
++    assert_equals(getComputedStyle(target).outlineRadius, '1px');
++    target.style.outlineRadius = '2px / 3px';
++    assert_equals(getComputedStyle(target).outlineRadius, '2px / 3px');
++    target.style.outlineRadius = 'auto';
++    assert_equals(getComputedStyle(target).outlineRadius, 'auto');
++    target.style.outlineRadius = '4px';
++    target.style.removeProperty('outline-radius');
++    assert_equals(getComputedStyle(target).outlineRadius, 'auto');
++  }, 'Set, change and remove the property');
++
++  test(() => {
++    const sheet = new CSSStyleSheet();
++    sheet.replaceSync('#target { outline-radius: 9px 1px; }');
++    document.adoptedStyleSheets = [sheet];
++    assert_equals(sheet.cssRules[0].style.outlineRadius, '9px 1px');
++    assert_equals(getComputedStyle(target).outlineRadius, '9px 1px');
++    document.adoptedStyleSheets = [];
++    assert_equals(getComputedStyle(target).outlineRadius, 'auto');
++  }, 'Works from a style sheet, and stops when the sheet is removed');
++
++  test(() => {
++    const detached = document.createElement('div');
++    detached.style.outlineRadius = '5px';
++    assert_equals(detached.style.outlineRadius, '5px');
++    document.body.appendChild(detached);
++    assert_equals(getComputedStyle(detached).outlineRadius, '5px');
++    detached.remove();
++    assert_equals(detached.style.outlineRadius, '5px');
++  }, 'An element can be inserted and removed with the property set');
++
++  function frame() {
++    return new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
++  }
++
++  promise_test(async () => {
++    const painted = document.getElementById('painted');
++    const styles = ['solid', 'double', 'dotted', 'dashed', 'groove', 'ridge', 'inset', 'outset', 'auto'];
++    const radii = ['0', '8px', '1000px', '50% / 10%', '0 12px', 'calc(2px + 10%)', 'auto'];
++    const offsets = ['0', '3px', '-30px'];
++    for (const style of styles) {
++      for (const radius of radii) {
++        for (const offset of offsets) {
++          const box = document.createElement('div');
++          box.className = 'ring';
++          box.style.outlineStyle = style;
++          box.style.outlineRadius = radius;
++          box.style.outlineOffset = offset;
++          painted.appendChild(box);
++        }
++      }
++      // An inline outline that wraps paints several rects.
++      const span = document.createElement('span');
++      span.style.cssText = `outline: 3px ${style}; outline-radius: 6px;`;
++      span.textContent = 'An outline around text that wraps onto several lines. '.repeat(4);
++      const narrow = document.createElement('div');
++      narrow.style.width = '120px';
++      narrow.appendChild(span);
++      painted.appendChild(narrow);
++      // An empty box and an image with a shaped outline.
++      const empty = document.createElement('div');
++      empty.style.cssText = 'width: 0; height: 0; outline: 5px solid; outline-radius: 10px;';
++      painted.appendChild(empty);
++      const img = document.createElement('img');
++      img.style.cssText = `width: 30px; height: 30px; outline: 4px ${style}; outline-radius: 50%;`;
++      painted.appendChild(img);
++    }
++    await frame();
++    // Change the radius while the outlines are on screen, then remove them.
++    for (const box of painted.querySelectorAll('.ring')) {
++      box.style.outlineRadius = '3px 9px / 12px';
++    }
++    await frame();
++    painted.replaceChildren();
++    await frame();
++  }, 'Every outline style paints with any radius and offset, and survives changes and removal');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-auto-ref.html b/third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-auto-ref.html
+new file mode 100644
+index 0000000000000..804a70159e42d
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-auto-ref.html
+@@ -0,0 +1,10 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>outline-radius: auto follows border-radius, reference</title>
++<style>
++  body { margin: 0; background: white; }
++  .box { position: absolute; left: 30px; top: 30px; width: 80px; height: 80px; outline: 6px solid black; outline-offset: 0; }
++  .box { border-radius: 20px; }
++</style>
++<body>
++<div class="box"></div>
+diff --git a/third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-auto.html b/third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-auto.html
+new file mode 100644
+index 0000000000000..0009fbd3f91e4
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-auto.html
+@@ -0,0 +1,14 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>outline-radius: auto follows border-radius</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/outline-radius/spec/#property">
++<link rel="match" href="outline-radius-auto-ref.html">
++<meta name="assert" content="outline-radius: auto draws the outline as if the property did not exist, following border-radius.">
++<meta name="fuzzy" content="maxDifference=0-64;totalPixels=0-400">
++<style>
++  body { margin: 0; background: white; }
++  .box { position: absolute; left: 30px; top: 30px; width: 80px; height: 80px; outline: 6px solid black; outline-offset: 0; }
++  .box { border-radius: 20px; outline-radius: auto; }
++</style>
++<body>
++<div class="box"></div>
+diff --git a/third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-explicit-ref.html b/third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-explicit-ref.html
+new file mode 100644
+index 0000000000000..6c5252d73f465
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-explicit-ref.html
+@@ -0,0 +1,10 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>outline-radius: an explicit radius on a square box, reference</title>
++<style>
++  body { margin: 0; background: white; }
++  .box { position: absolute; left: 30px; top: 30px; width: 80px; height: 80px; outline: 6px solid black; outline-offset: 0; }
++  .box { border-radius: 20px; }
++</style>
++<body>
++<div class="box"></div>
+diff --git a/third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-explicit.html b/third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-explicit.html
+new file mode 100644
+index 0000000000000..dd35d2f748728
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-explicit.html
+@@ -0,0 +1,14 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>outline-radius: an explicit radius on a square box</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/outline-radius/spec/#shape">
++<link rel="match" href="outline-radius-explicit-ref.html">
++<meta name="assert" content="An explicit outline-radius rounds the outline of a box with square corners the same way border-radius rounds it, when outline-offset is zero.">
++<meta name="fuzzy" content="maxDifference=0-64;totalPixels=0-400">
++<style>
++  body { margin: 0; background: white; }
++  .box { position: absolute; left: 30px; top: 30px; width: 80px; height: 80px; outline: 6px solid black; outline-offset: 0; }
++  .box { outline-radius: 20px; }
++</style>
++<body>
++<div class="box"></div>
+diff --git a/third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-not-border-ref.html b/third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-not-border-ref.html
+new file mode 100644
+index 0000000000000..e5aba5fdba557
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-not-border-ref.html
+@@ -0,0 +1,10 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>outline-radius is not border-radius, reference</title>
++<style>
++  body { margin: 0; background: white; }
++  .box { position: absolute; left: 30px; top: 30px; width: 80px; height: 80px; outline: 6px solid black; outline-offset: 0; }
++  .box { }
++</style>
++<body>
++<div class="box"></div>
+diff --git a/third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-not-border.html b/third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-not-border.html
+new file mode 100644
+index 0000000000000..336938615dc09
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-not-border.html
+@@ -0,0 +1,14 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>outline-radius is not border-radius</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/outline-radius/spec/#shape">
++<link rel="mismatch" href="outline-radius-not-border-ref.html">
++<meta name="assert" content="An explicit outline-radius changes the outline, so it differs from an outline that follows a square border-radius.">
++<meta name="fuzzy" content="maxDifference=0-64;totalPixels=0-400">
++<style>
++  body { margin: 0; background: white; }
++  .box { position: absolute; left: 30px; top: 30px; width: 80px; height: 80px; outline: 6px solid black; outline-offset: 0; }
++  .box { outline-radius: 30px; }
++</style>
++<body>
++<div class="box"></div>
+diff --git a/third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-overlap-ref.html b/third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-overlap-ref.html
+new file mode 100644
+index 0000000000000..77272bb452bbd
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-overlap-ref.html
+@@ -0,0 +1,10 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>outline-radius: oversized radii scale down, reference</title>
++<style>
++  body { margin: 0; background: white; }
++  .box { position: absolute; left: 30px; top: 30px; width: 80px; height: 80px; outline: 6px solid black; outline-offset: 0; }
++  .box { border-radius: 40px; }
++</style>
++<body>
++<div class="box"></div>
+diff --git a/third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-overlap.html b/third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-overlap.html
+new file mode 100644
+index 0000000000000..c9fe755759ef6
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-overlap.html
+@@ -0,0 +1,14 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>outline-radius: oversized radii scale down</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/outline-radius/spec/#shape">
++<link rel="match" href="outline-radius-overlap-ref.html">
++<meta name="assert" content="Radii that are too large for the inner edge are scaled down together, so a huge radius on a square box gives a circle.">
++<meta name="fuzzy" content="maxDifference=0-64;totalPixels=0-400">
++<style>
++  body { margin: 0; background: white; }
++  .box { position: absolute; left: 30px; top: 30px; width: 80px; height: 80px; outline: 6px solid black; outline-offset: 0; }
++  .box { outline-radius: 1000px; }
++</style>
++<body>
++<div class="box"></div>
+diff --git a/third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-parsing.html b/third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-parsing.html
+new file mode 100644
+index 0000000000000..f4cba54f05282
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-parsing.html
+@@ -0,0 +1,55 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>outline-radius: parsing and computed value</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/outline-radius/spec/#property">
++<meta name="assert" content="outline-radius accepts auto or one to four lengths and percentages, optionally followed by a slash and one to four more, rejects negative values, is not inherited, and has the initial value auto.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="/css/support/parsing-testcommon.js"></script>
++<script src="/css/support/computed-testcommon.js"></script>
++<body>
++<div id="parent"><div id="child"></div></div>
++<script>
++  test_valid_value('outline-radius', 'auto');
++  test_valid_value('outline-radius', '0');
++  test_valid_value('outline-radius', '10px');
++  test_valid_value('outline-radius', '50%');
++  test_valid_value('outline-radius', '1px 2px 3px 4px');
++  test_valid_value('outline-radius', '10px / 20px');
++  test_valid_value('outline-radius', '1px 2px / 3px 4px 5px');
++  test_valid_value('outline-radius', 'calc(1px + 2%)');
++
++  test_invalid_value('outline-radius', 'none');
++  test_invalid_value('outline-radius', '-1px');
++  test_invalid_value('outline-radius', '1px -1px');
++  test_invalid_value('outline-radius', '1px 2px 3px 4px 5px');
++  test_invalid_value('outline-radius', '/ 1px');
++  test_invalid_value('outline-radius', '1px /');
++  test_invalid_value('outline-radius', '1px / 2px / 3px');
++  test_invalid_value('outline-radius', 'auto 1px');
++  test_invalid_value('outline-radius', '1px auto');
++  test_invalid_value('outline-radius', 'auto / 1px');
++
++  test_computed_value('outline-radius', 'auto');
++  test_computed_value('outline-radius', '10px');
++  test_computed_value('outline-radius', '10px / 20px');
++
++  test(() => {
++    assert_equals(getComputedStyle(document.getElementById('child')).outlineRadius, 'auto');
++  }, 'The initial value is auto');
++
++  test(() => {
++    const parent = document.getElementById('parent');
++    const child = document.getElementById('child');
++    parent.style.outlineRadius = '10px';
++    assert_equals(getComputedStyle(parent).outlineRadius, '10px');
++    assert_equals(getComputedStyle(child).outlineRadius, 'auto', 'not inherited');
++    parent.style.outlineRadius = '';
++  }, 'outline-radius is not inherited');
++
++  test(() => {
++    assert_true(CSS.supports('outline-radius', 'auto'));
++    assert_true(CSS.supports('outline-radius', '1px 2px / 3px'));
++    assert_false(CSS.supports('outline-radius', '-1px'));
++  }, 'CSS.supports agrees with parsing');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-replaced-ref.html b/third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-replaced-ref.html
+new file mode 100644
+index 0000000000000..2d65c562d8392
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-replaced-ref.html
+@@ -0,0 +1,10 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>outline-radius: a replaced element, reference</title>
++<style>
++  body { margin: 0; background: white; }
++  .box { position: absolute; left: 30px; top: 30px; width: 80px; height: 80px; outline: 6px solid black; outline-offset: 0; }
++  .box { border-radius: 0; } div.box { border-radius: 20px; }
++</style>
++<body>
++<div class="box"></div>
+diff --git a/third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-replaced.html b/third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-replaced.html
+new file mode 100644
+index 0000000000000..ddd64be0ef825
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-replaced.html
+@@ -0,0 +1,14 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>outline-radius: a replaced element</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/outline-radius/spec/#shape">
++<link rel="match" href="outline-radius-replaced-ref.html">
++<meta name="assert" content="An img, which can have no pseudo-element, gets a shaped outline from outline-radius.">
++<meta name="fuzzy" content="maxDifference=0-64;totalPixels=0-400">
++<style>
++  body { margin: 0; background: white; }
++  .box { position: absolute; left: 30px; top: 30px; width: 80px; height: 80px; outline: 6px solid black; outline-offset: 0; }
++  img { display: block; outline-radius: 20px; }
++</style>
++<body>
++<img class="box" alt="" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
+diff --git a/third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-zero-ref.html b/third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-zero-ref.html
+new file mode 100644
+index 0000000000000..1a2d3cd23d32d
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-zero-ref.html
+@@ -0,0 +1,10 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>outline-radius: zero stays square, reference</title>
++<style>
++  body { margin: 0; background: white; }
++  .box { position: absolute; left: 30px; top: 30px; width: 80px; height: 80px; outline: 6px solid black; outline-offset: 0; }
++  .box { border-radius: 0; }
++</style>
++<body>
++<div class="box"></div>
+diff --git a/third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-zero.html b/third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-zero.html
+new file mode 100644
+index 0000000000000..ec2e1b45c53c5
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-zero.html
+@@ -0,0 +1,14 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>outline-radius: zero stays square</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/outline-radius/spec/#shape">
++<link rel="match" href="outline-radius-zero-ref.html">
++<meta name="assert" content="An outline-radius of zero keeps the outline square even when the element has a border-radius.">
++<meta name="fuzzy" content="maxDifference=0-64;totalPixels=0-400">
++<style>
++  body { margin: 0; background: white; }
++  .box { position: absolute; left: 30px; top: 30px; width: 80px; height: 80px; outline: 6px solid black; outline-offset: 0; }
++  .box { border-radius: 30px; outline-radius: 0; }
++</style>
++<body>
++<div class="box"></div>
+diff --git a/tools/metrics/histograms/enums.xml b/tools/metrics/histograms/enums.xml
+index 97a01b03286e6..4f63ca0da09de 100644
+--- a/tools/metrics/histograms/enums.xml
++++ b/tools/metrics/histograms/enums.xml
+@@ -9324,6 +9324,7 @@ from previous Chrome versions.
+   <int value="-1689444567"
+       label="AutofillUpdateChromeSettingsLinkToGPayWeb:disabled"/>
+   <int value="-1689416978" label="AccessibilityDeprecateTypeAnnounce:enabled"/>
++  <int value="-1689213724" label="CSSAdditions:enabled"/>
+   <int value="-1689041503" label="MigrateSyncingUserToSignedIn:enabled"/>
+   <int value="-1688631209"
+       label="AutofillEnableRankingFormulaAddressProfiles:enabled"/>
+@@ -16187,6 +16188,7 @@ from previous Chrome versions.
+   <int value="313253630" label="AutofillRefreshStyleAndroid:enabled"/>
+   <int value="313303258" label="WebPaymentsModifiers:disabled"/>
+   <int value="313332551" label="PromiseIcons:disabled"/>
++  <int value="313380278" label="CSSAdditions:disabled"/>
+   <int value="314629342" label="HiddenNetworkMigration:enabled"/>
+   <int value="314727520" label="RejectNonLeafEcdsaP256ForKnownRoots:enabled"/>
+   <int value="315602034" label="LauncherQueryHighlighting:disabled"/>
+diff --git a/tools/metrics/histograms/metadata/blink/enums.xml b/tools/metrics/histograms/metadata/blink/enums.xml
+index 1000dcabb23cc..ba2ac0dab19cd 100644
+--- a/tools/metrics/histograms/metadata/blink/enums.xml
++++ b/tools/metrics/histograms/metadata/blink/enums.xml
+@@ -8830,6 +8830,7 @@ Called by update_use_counter_css.py.-->
+   <int value="973" label="border-right-radius"/>
+   <int value="974" label="border-top-radius"/>
+   <int value="975" label="animation-navigation-behavior"/>
++  <int value="976" label="outline-radius"/>
+ </enum>
+ 
+ <!-- LINT.ThenChange(//third_party/blink/public/mojom/use_counter/metrics/css_property_id.mojom:CSSSampleId) -->
+-- 
+2.54.0.windows.1
+
