@@ -86,6 +86,7 @@ The patch changes these files:
 - `third_party/blink/renderer/core/css/css_properties.json5`
 - `third_party/blink/renderer/core/css/css_property_equality.cc`
 - `third_party/blink/renderer/core/css/css_value_keywords.json5`
+- `third_party/blink/renderer/core/css/cssom/style_property_map.cc`
 - `third_party/blink/renderer/core/css/properties/longhands/longhands_custom.cc`
 - `third_party/blink/renderer/core/css/properties/shorthands/shorthands_custom.cc`
 - `third_party/blink/renderer/core/css/resolver/style_builder_converter.cc`
