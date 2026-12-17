@@ -25,12 +25,20 @@ declarations, any of which an unrelated author rule can undo. This proposal adds
 - **Hidden from sight, not from assistive technology.** Nothing of the box is painted and it can't be hit, but it
   stays in the accessibility tree, is rendered to speech, and stays focusable and in the tab order.
 - **It takes up no space.** The outermost visually hidden element computes to `position: absolute`, so it sits where
-  it would have been, at its natural size, without moving anything. It adds no scrollbars.
+  it would have been, at its natural size, without moving anything. It adds no scrollbars. Its width is its
+  max-content width, so the space left at that spot doesn't squeeze it to one word per line.
+- **Table parts stay table parts.** A visually hidden cell, row, or caption keeps its place in the table, with its
+  contents taken out of the flow, so a hidden header still names its column for assistive technology.
+- **Focus stays findable.** The browser should draw its own focus indicator at a visually hidden box that has
+  keyboard focus. Revealing the content with `:focus-within` is still better.
 - **Descendants can't show themselves.** `visibility: visible` inside it stays hidden, as with `force-hidden`.
   `visibility: hidden` inside it still hides from everyone.
 - **Only `visibility` undoes it.** Author rules that set `position`, `width`, or `overflow` can't show the content by
   accident, which is the weakness of the class it replaces.
 - **Text behaves as with the class.** `innerText`, selection, and copy include it. Find-in-page doesn't match it.
+  The hidden text is exposed with spaces around it, so "Read more" and a hidden "about pricing" don't run together.
+- **Other APIs.** `checkVisibility()` returns true unless it is asked about `visibility`. Intersection Observer sees
+  the box. A visually hidden `iframe` still runs and is exposed to assistive technology.
 - **Not included:** a reveal-on-focus keyword. `:focus-within` already does that.
 
 | Folder | Contents |
