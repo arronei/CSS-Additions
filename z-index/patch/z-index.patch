@@ -1,0 +1,1433 @@
+From 8f4bbaf5ba00d6910e459bf565be70c0777699e8 Mon Sep 17 00:00:00 2001
+From: Arron Eicholz <arronei@me.com>
+Date: Thu, 17 Dec 2026 00:16:05 -0800
+Subject: [PATCH] [Project Incubator] z-index: top-most, bottom-most and
+ stack()
+
+Adds top-most, bottom-most and stack([<dashed-ident> | anchor] [, <integer>]?)
+to z-index behind the RelativeZIndex flag. The computed value is the keyword
+or function as specified. PaintLayerStackingNode resolves the used levels
+when it builds the z-order lists: the extremes from the other boxes in the
+stacking context, and stack() from the peer of the box named by anchor-name.
+
+Not upstreamed: an experiment published by Project Incubator.
+---
+ chrome/browser/about_flags.cc                 |   3 +
+ chrome/browser/flag-metadata.json             |   7 +
+ chrome/browser/flag_descriptions.h            |   6 +
+ .../animation/number_property_functions.cc    |   6 +-
+ .../renderer/core/css/css_properties.json5    |   9 +-
+ .../core/css/css_property_equality.cc         |   6 +-
+ .../core/css/css_value_keywords.json5         |   6 +
+ .../properties/longhands/longhands_custom.cc  | 142 ++++++++
+ .../core/paint/paint_layer_stacking_node.cc   | 307 +++++++++++++++++-
+ .../renderer/core/style/computed_style.h      |   6 +
+ .../style/computed_style_extra_fields.json5   |  23 ++
+ .../platform/runtime_enabled_features.json5   |  14 +
+ .../web_tests/wpt_internal/z-index/README.md  |  20 ++
+ .../wpt_internal/z-index/edge-cases.html      | 198 +++++++++++
+ .../z-index-relative-anchor-top-layer.html    |  67 ++++
+ .../z-index/z-index-relative-applies.html     |  56 ++++
+ .../z-index/z-index-relative-computed.html    |  32 ++
+ .../z-index/z-index-relative-extremes.html    |  64 ++++
+ .../z-index/z-index-relative-parsing.html     |  43 +++
+ .../z-index/z-index-relative-stack.html       |  97 ++++++
+ tools/metrics/histograms/enums.xml            |   2 +
+ 21 files changed, 1105 insertions(+), 9 deletions(-)
+ create mode 100644 third_party/blink/web_tests/wpt_internal/z-index/README.md
+ create mode 100644 third_party/blink/web_tests/wpt_internal/z-index/edge-cases.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/z-index/z-index-relative-anchor-top-layer.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/z-index/z-index-relative-applies.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/z-index/z-index-relative-computed.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/z-index/z-index-relative-extremes.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/z-index/z-index-relative-parsing.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/z-index/z-index-relative-stack.html
+
+diff --git a/chrome/browser/about_flags.cc b/chrome/browser/about_flags.cc
+index bc5abb7d696d5..97d7314d23e52 100644
+--- a/chrome/browser/about_flags.cc
++++ b/chrome/browser/about_flags.cc
+@@ -5352,6 +5352,9 @@ const FeatureEntry kFeatureEntries[] = {
+      flag_descriptions::kVariableSystemFontSupportOnWindowsDescription, kOsWin,
+      FEATURE_VALUE_TYPE(blink::features::kVariableSystemFontSupportOnWindows)},
+ #endif  // BUILDFLAG(IS_WIN)
++    {"enable-css-additions", flag_descriptions::kCSSAdditionsName,
++     flag_descriptions::kCSSAdditionsDescription, kOsAll,
++     FEATURE_VALUE_TYPE(blink::features::kCSSAdditions)},
+     {"enable-experimental-web-platform-features",
+      flag_descriptions::kExperimentalWebPlatformFeaturesName,
+      flag_descriptions::kExperimentalWebPlatformFeaturesDescription, kOsAll,
+diff --git a/chrome/browser/flag-metadata.json b/chrome/browser/flag-metadata.json
+index 2e968a27a727d..e390cb0b540ba 100644
+--- a/chrome/browser/flag-metadata.json
++++ b/chrome/browser/flag-metadata.json
+@@ -3885,6 +3885,13 @@
+     "owners": [ "bwwilliams@google.com", "hiramahmood@google.com", "jhimawan@google.com", "scottyoder@google.com", "treib@google.com" ],
+     "expiry_milestone": 180
+   },
++  {
++    "name": "enable-css-additions",
++    "owners": [ "//third_party/blink/renderer/OWNERS" ],
++    // Project Incubator: turns on the CSS Additions proposals patched into
++    // this build. Never upstreamed, so it doesn't expire.
++    "expiry_milestone": -1
++  },
+   {
+     "name": "enable-d3d12-video-encoder",
+     "owners": [ "eugene@chromium.org", "media-dev@chromium.org" ],
+diff --git a/chrome/browser/flag_descriptions.h b/chrome/browser/flag_descriptions.h
+index 9d7bff4c1477c..e159b0d28eb04 100644
+--- a/chrome/browser/flag_descriptions.h
++++ b/chrome/browser/flag_descriptions.h
+@@ -2644,6 +2644,12 @@ inline constexpr char kEnableWasmTieringDescription[] =
+     "Enables tiered compilation of WebAssembly (will tier up to TurboFan if "
+     "#enable-webassembly-baseline is enabled).";
+ 
++inline constexpr char kCSSAdditionsName[] = "Enable CSS Additions";
++inline constexpr char kCSSAdditionsDescription[] =
++    "Turns on the CSS Additions proposals patched into this build: new CSS "
++    "properties, values, selectors and at-rules being explored by Project "
++    "Incubator. See https://arronei.github.io/CSS-Additions/";
++
+ inline constexpr char kExperimentalWebPlatformFeaturesName[] =
+     "Experimental Web Platform features";
+ inline constexpr char kExperimentalWebPlatformFeaturesDescription[] =
+diff --git a/third_party/blink/renderer/core/animation/number_property_functions.cc b/third_party/blink/renderer/core/animation/number_property_functions.cc
+index ce5f425200e02..6e9d1b82e8220 100644
+--- a/third_party/blink/renderer/core/animation/number_property_functions.cc
++++ b/third_party/blink/renderer/core/animation/number_property_functions.cc
+@@ -56,7 +56,11 @@ std::optional<double> NumberPropertyFunctions::GetNumber(
+       }
+       return style.ColumnCount();
+     case CSSPropertyID::kZIndex:
+-      if (style.HasAutoZIndex()) {
++      // Project Incubator: a relative z-index (top-most, bottom-most or
++      // stack()) isn't a number, so it animates discretely, like auto.
++      // https://arronei.github.io/CSS-Additions/z-index/spec/#property
++      if (style.HasAutoZIndex() ||
++          style.ZIndexRelative() != EZIndexRelative::kNone) {
+         return std::optional<double>();
+       }
+       return style.ZIndex();
+diff --git a/third_party/blink/renderer/core/css/css_properties.json5 b/third_party/blink/renderer/core/css/css_properties.json5
+index 42f47399a9a99..0862cf07ef1a2 100644
+--- a/third_party/blink/renderer/core/css/css_properties.json5
++++ b/third_party/blink/renderer/core/css/css_properties.json5
+@@ -8457,13 +8457,20 @@
+       type_name: "int",
+       computed_style_custom_functions: ["setter"],
+       style_builder_template: "auto",
++      // Project Incubator: custom style builder functions also set the
++      // relative z-index fields (top-most, bottom-most and stack()).
++      // https://arronei.github.io/CSS-Additions/z-index/
++      style_builder_custom_functions: ["initial", "inherit", "value"],
+       converter: "ConvertInteger",
+       keywords: ["auto"],
++      runtime_enabled_keywords: {
++        RelativeZIndex: ["top-most", "bottom-most"],
++      },
+       typedom_types: ["Keyword", "Number"],
+       valid_for_permission_element: true,
+       valid_for_page_context: true,
+       invalidate: ["z-index"],
+-      stored_on_extra_field: ["HasAutoZIndex"],
++      stored_on_extra_field: ["HasAutoZIndex", "ZIndexRelative", "ZIndexStackName"],
+     },
+ 
+     // CSS logical props
+diff --git a/third_party/blink/renderer/core/css/css_property_equality.cc b/third_party/blink/renderer/core/css/css_property_equality.cc
+index 1bcbb14bda6f1..061b145ca9c06 100644
+--- a/third_party/blink/renderer/core/css/css_property_equality.cc
++++ b/third_party/blink/renderer/core/css/css_property_equality.cc
+@@ -1157,8 +1157,12 @@ bool CSSPropertyEquality::PropertiesEqual(const PropertyHandle& property,
+     case CSSPropertyID::kRy:
+       return ValueEquals(a.Ry(), b.Ry());
+     case CSSPropertyID::kZIndex:
++      // Project Incubator: also compare the relative z-index.
++      // https://arronei.github.io/CSS-Additions/z-index/
+       return ValueEquals(a.HasAutoZIndex(), b.HasAutoZIndex()) &&
+-             (a.HasAutoZIndex() || ValueEquals(a.ZIndex(), b.ZIndex()));
++             (a.HasAutoZIndex() || ValueEquals(a.ZIndex(), b.ZIndex())) &&
++             ValueEquals(a.ZIndexRelative(), b.ZIndexRelative()) &&
++             base::ValuesEquivalent(a.ZIndexStackName(), b.ZIndexStackName());
+     case CSSPropertyID::kContainIntrinsicWidth:
+       return ValueEquals(a.ContainIntrinsicWidth(), b.ContainIntrinsicWidth());
+     case CSSPropertyID::kContainIntrinsicHeight:
+diff --git a/third_party/blink/renderer/core/css/css_value_keywords.json5 b/third_party/blink/renderer/core/css/css_value_keywords.json5
+index 48c5f467d22d4..1b862d6c34d42 100644
+--- a/third_party/blink/renderer/core/css/css_value_keywords.json5
++++ b/third_party/blink/renderer/core/css/css_value_keywords.json5
+@@ -1159,6 +1159,12 @@
+     "crisp-edges",
+     "-webkit-optimize-contrast",
+ 
++    // Project Incubator: z-index top-most, bottom-most and stack().
++    // https://arronei.github.io/CSS-Additions/z-index/
++    "top-most",
++    "bottom-most",
++    "stack",
++
+     // image-orientation
+     "from-image",
+ 
+diff --git a/third_party/blink/renderer/core/css/properties/longhands/longhands_custom.cc b/third_party/blink/renderer/core/css/properties/longhands/longhands_custom.cc
+index d9e80a994ea67..a1610e74244b7 100644
+--- a/third_party/blink/renderer/core/css/properties/longhands/longhands_custom.cc
++++ b/third_party/blink/renderer/core/css/properties/longhands/longhands_custom.cc
+@@ -12914,6 +12914,50 @@ const CSSValue* Y::CSSValueFromComputedStyleInternal(
+   return ComputedStyleUtils::ZoomAdjustedPixelValueForLength(style.Y(), style);
+ }
+ 
++namespace {
++
++// Project Incubator: stack( [ <dashed-ident> | anchor ] [, <integer> ]? ).
++// https://arronei.github.io/CSS-Additions/z-index/spec/#property
++const CSSValue* ConsumeZIndexStack(CSSParserTokenStream& stream,
++                                   const CSSParserContext& context,
++                                   CSSParserLocalContext& local_context) {
++  DCHECK_EQ(stream.Peek().FunctionId(), CSSValueID::kStack);
++  CSSFunctionValue* function =
++      MakeGarbageCollected<CSSFunctionValue>(CSSValueID::kStack);
++  {
++    CSSParserTokenStream::RestoringBlockGuard guard(stream);
++    stream.ConsumeWhitespace();
++    const CSSValue* reference =
++        css_parsing_utils::ConsumeIdent<CSSValueID::kAnchor>(stream);
++    if (!reference) {
++      reference =
++          css_parsing_utils::ConsumeDashedIdent(stream, context, local_context);
++    }
++    if (!reference) {
++      return nullptr;
++    }
++    function->Append(*reference);
++    if (css_parsing_utils::ConsumeCommaIncludingWhitespace(stream)) {
++      const CSSPrimitiveValue* integer = css_parsing_utils::ConsumeInteger(
++          stream, context, local_context,
++          CSSPrimitiveValue::ValueRange::kInteger,
++          /* is_percentage_allowed */ false);
++      if (!integer) {
++        return nullptr;
++      }
++      function->Append(*integer);
++    }
++    if (!stream.AtEnd()) {
++      return nullptr;
++    }
++    guard.Release();
++  }
++  stream.ConsumeWhitespace();
++  return function;
++}
++
++}  // namespace
++
+ const CSSValue* ZIndex::ParseSingleValue(
+     CSSParserTokenStream& stream,
+     const CSSParserContext& context,
+@@ -12921,6 +12965,18 @@ const CSSValue* ZIndex::ParseSingleValue(
+   if (stream.Peek().Id() == CSSValueID::kAuto) {
+     return css_parsing_utils::ConsumeIdent(stream);
+   }
++  // Project Incubator: top-most, bottom-most and stack().
++  // https://arronei.github.io/CSS-Additions/z-index/spec/#property
++  if (RuntimeEnabledFeatures::RelativeZIndexEnabled()) {
++    if (CSSIdentifierValue* extreme =
++            css_parsing_utils::ConsumeIdent<CSSValueID::kTopMost,
++                                            CSSValueID::kBottomMost>(stream)) {
++      return extreme;
++    }
++    if (stream.Peek().FunctionId() == CSSValueID::kStack) {
++      return ConsumeZIndexStack(stream, context, local_context);
++    }
++  }
+   return css_parsing_utils::ConsumeInteger(
+       stream, context, local_context, CSSPrimitiveValue::ValueRange::kInteger,
+       /* is_percentage_allowed */ false);
+@@ -12934,10 +12990,96 @@ const CSSValue* ZIndex::CSSValueFromComputedStyleInternal(
+   if (style.HasAutoZIndex()) {
+     return CSSIdentifierValue::Create(CSSValueID::kAuto);
+   }
++  // Project Incubator: the computed value of a relative z-index is the keyword
++  // or the function as specified, not the used level.
++  // https://arronei.github.io/CSS-Additions/z-index/spec/#property
++  switch (style.ZIndexRelative()) {
++    case EZIndexRelative::kNone:
++      break;
++    case EZIndexRelative::kTopMost:
++      return CSSIdentifierValue::Create(CSSValueID::kTopMost);
++    case EZIndexRelative::kBottomMost:
++      return CSSIdentifierValue::Create(CSSValueID::kBottomMost);
++    case EZIndexRelative::kStack:
++    case EZIndexRelative::kStackWithInteger: {
++      CSSFunctionValue* function =
++          MakeGarbageCollected<CSSFunctionValue>(CSSValueID::kStack);
++      if (const ScopedCSSName* name = style.ZIndexStackName()) {
++        function->Append(*MakeGarbageCollected<CSSCustomIdentValue>(*name));
++      } else {
++        function->Append(*CSSIdentifierValue::Create(CSSValueID::kAnchor));
++      }
++      if (style.ZIndexRelative() == EZIndexRelative::kStackWithInteger) {
++        function->Append(*CSSNumericLiteralValue::Create(
++            style.ZIndex(), CSSPrimitiveValue::UnitType::kInteger));
++      }
++      return function;
++    }
++  }
+   return CSSNumericLiteralValue::Create(style.ZIndex(),
+                                         CSSPrimitiveValue::UnitType::kInteger);
+ }
+ 
++// Project Incubator: z-index's style builder functions, which also set the
++// relative z-index. SetZIndex() and SetHasAutoZIndex() clear it.
++// https://arronei.github.io/CSS-Additions/z-index/
++void ZIndex::ApplyInitial(StyleResolverState& state) const {
++  state.StyleBuilder().SetHasAutoZIndex();
++}
++
++void ZIndex::ApplyInherit(StyleResolverState& state) const {
++  const ComputedStyle& parent = *state.ParentStyle();
++  if (parent.HasAutoZIndex()) {
++    state.StyleBuilder().SetHasAutoZIndex();
++    return;
++  }
++  state.StyleBuilder().SetZIndex(parent.ZIndex());
++  state.StyleBuilder().SetZIndexRelative(parent.ZIndexRelative());
++  state.StyleBuilder().SetZIndexStackName(parent.ZIndexStackName());
++}
++
++void ZIndex::ApplyValue(StyleResolverState& state,
++                        const CSSValue& value,
++                        ValueModeFlags) const {
++  ComputedStyleBuilder& builder = state.StyleBuilder();
++  if (const auto* identifier_value = DynamicTo<CSSIdentifierValue>(value)) {
++    switch (identifier_value->GetValueID()) {
++      case CSSValueID::kAuto:
++        builder.SetHasAutoZIndex();
++        return;
++      case CSSValueID::kTopMost:
++        builder.SetZIndex(0);
++        builder.SetZIndexRelative(EZIndexRelative::kTopMost);
++        return;
++      case CSSValueID::kBottomMost:
++        builder.SetZIndex(0);
++        builder.SetZIndexRelative(EZIndexRelative::kBottomMost);
++        return;
++      default:
++        NOTREACHED();
++    }
++  }
++  if (const auto* function = DynamicTo<CSSFunctionValue>(value)) {
++    DCHECK_EQ(function->FunctionType(), CSSValueID::kStack);
++    DCHECK(function->length() == 1u || function->length() == 2u);
++    const bool has_integer = function->length() == 2u;
++    builder.SetZIndex(has_integer ? StyleBuilderConverter::ConvertInteger(
++                                        state, function->Item(1))
++                                  : 1);
++    builder.SetZIndexRelative(has_integer ? EZIndexRelative::kStackWithInteger
++                                          : EZIndexRelative::kStack);
++    // stack(anchor) leaves the name null.
++    // TODO: arronei: the name is scoped to the element's tree scope, not the
++    // tree scope of the style sheet that declared it.
++    if (const auto* name = DynamicTo<CSSCustomIdentValue>(function->Item(0))) {
++      builder.SetZIndexStackName(MakeGarbageCollected<ScopedCSSName>(
++          name->Value(), &state.GetElement().GetTreeScope()));
++    }
++    return;
++  }
++  builder.SetZIndex(StyleBuilderConverter::ConvertInteger(state, value));
++}
++
+ const CSSValue* Zoom::ParseSingleValue(
+     CSSParserTokenStream& stream,
+     const CSSParserContext& context,
+diff --git a/third_party/blink/renderer/core/paint/paint_layer_stacking_node.cc b/third_party/blink/renderer/core/paint/paint_layer_stacking_node.cc
+index d5ca9d5e6f26c..b454f10f884ca 100644
+--- a/third_party/blink/renderer/core/paint/paint_layer_stacking_node.cc
++++ b/third_party/blink/renderer/core/paint/paint_layer_stacking_node.cc
+@@ -48,12 +48,18 @@
+ #include <memory>
+ #include <ranges>
+ 
++#include "base/memory/values_equivalent.h"
++#include "base/numerics/safe_conversions.h"
+ #include "base/types/optional_util.h"
+ #include "third_party/blink/public/platform/platform.h"
++#include "third_party/blink/renderer/core/layout/layout_box.h"
+ #include "third_party/blink/renderer/core/layout/layout_view.h"
+ #include "third_party/blink/renderer/core/paint/paint_layer.h"
+ #include "third_party/blink/renderer/core/paint/paint_layer_scrollable_area.h"
++#include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_map.h"
+ #include "third_party/blink/renderer/platform/heap/collection_support/stable_sort.h"
++#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
++#include "third_party/blink/renderer/platform/wtf/vector.h"
+ 
+ namespace blink {
+ 
+@@ -280,6 +286,237 @@ static void ForAllChildrenSortedByOrder(
+   }
+ }
+ 
++namespace {
++
++// Project Incubator: whether `style` has a relative z-index (top-most,
++// bottom-most or stack()) that applies to its box.
++// https://arronei.github.io/CSS-Additions/z-index/spec/#property
++bool HasRelativeZIndex(const ComputedStyle& style) {
++  return style.AllowsZIndex() &&
++         style.ZIndexRelative() != EZIndexRelative::kNone;
++}
++
++// Project Incubator: finds the used stack levels of the stacked children of a
++// stacking context, given in tree order, when some have a relative z-index.
++// https://arronei.github.io/CSS-Additions/z-index/spec/#extremes
++// https://arronei.github.io/CSS-Additions/z-index/spec/#relative
++class RelativeZIndexResolver {
++  STACK_ALLOCATED();
++
++ public:
++  RelativeZIndexResolver(const PaintLayer& context,
++                         const HeapVector<Member<PaintLayer>>& layers)
++      : context_(&context), layers_(&layers) {}
++
++  // Returns the used level of each layer in `layers`, at the same index.
++  Vector<int> Resolve() {
++    const wtf_size_t size = layers_->size();
++    levels_.resize(size);
++    states_.Fill(State::kUnresolved, size);
++    for (wtf_size_t i = 0; i < size; ++i) {
++      index_of_.insert(layers_->at(i).Get(), i);
++    }
++
++    // Integers and auto have their own level.
++    for (wtf_size_t i = 0; i < size; ++i) {
++      const ComputedStyle& style = StyleAt(i);
++      if (!HasRelativeZIndex(style)) {
++        SetLevel(i, style.EffectiveZIndex());
++      }
++    }
++
++    // stack() boxes that don't refer to a top-most or bottom-most box.
++    for (wtf_size_t i = 0; i < size; ++i) {
++      if (states_[i] == State::kUnresolved && IsStack(i)) {
++        ResolveStack(i, /* extremes_resolved */ false);
++      }
++    }
++
++    // top-most and bottom-most, from the boxes resolved so far.
++    // TODO: arronei: a stack() box that refers to a top-most or bottom-most
++    // box is resolved after it, so it isn't counted in that box's level, and
++    // stack(--top, 1) ends up above a top-most box.
++    std::optional<int> min_level;
++    std::optional<int> max_level;
++    bool has_top_most = false;
++    for (wtf_size_t i = 0; i < size; ++i) {
++      if (states_[i] == State::kResolved) {
++        min_level = std::min(min_level.value_or(levels_[i]), levels_[i]);
++        max_level = std::max(max_level.value_or(levels_[i]), levels_[i]);
++      } else if (StyleAt(i).ZIndexRelative() == EZIndexRelative::kTopMost) {
++        has_top_most = true;
++      }
++    }
++    // With no other box, the level is 0. When the context has only top-most
++    // and bottom-most boxes, bottom-most is below top-most.
++    const int top_most_level =
++        max_level ? base::saturated_cast<int>(int64_t{*max_level} + 1) : 0;
++    const int bottom_most_level =
++        min_level ? base::saturated_cast<int>(int64_t{*min_level} - 1)
++                  : (has_top_most ? -1 : 0);
++    for (wtf_size_t i = 0; i < size; ++i) {
++      if (states_[i] != State::kUnresolved) {
++        continue;
++      }
++      const EZIndexRelative relative = StyleAt(i).ZIndexRelative();
++      if (relative == EZIndexRelative::kTopMost) {
++        SetLevel(i, top_most_level);
++      } else if (relative == EZIndexRelative::kBottomMost) {
++        SetLevel(i, bottom_most_level);
++      }
++    }
++
++    // The rest of the stack() boxes.
++    for (wtf_size_t i = 0; i < size; ++i) {
++      if (states_[i] == State::kUnresolved) {
++        DCHECK(IsStack(i));
++        ResolveStack(i, /* extremes_resolved */ true);
++      }
++    }
++    return std::move(levels_);
++  }
++
++ private:
++  enum class State : uint8_t { kUnresolved, kResolving, kResolved };
++
++  // The peer of a stack() box: none (the value is auto), a box in `layers_`,
++  // or content of the stacking context that isn't stacked, at level 0.
++  struct Peer {
++    bool found = false;
++    std::optional<wtf_size_t> index;
++  };
++
++  const ComputedStyle& StyleAt(wtf_size_t i) const {
++    return layers_->at(i)->GetLayoutObject().Style();
++  }
++
++  bool IsStack(wtf_size_t i) const {
++    const EZIndexRelative relative = StyleAt(i).ZIndexRelative();
++    return relative == EZIndexRelative::kStack ||
++           relative == EZIndexRelative::kStackWithInteger;
++  }
++
++  void SetLevel(wtf_size_t i, int level) {
++    levels_[i] = level;
++    states_[i] = State::kResolved;
++  }
++
++  // Returns the level of a stack() box, or nullopt if it refers to a top-most
++  // or bottom-most box and `extremes_resolved` is false.
++  std::optional<int> ResolveStack(wtf_size_t i, bool extremes_resolved) {
++    if (states_[i] == State::kResolved) {
++      return levels_[i];
++    }
++    if (states_[i] == State::kResolving) {
++      // A cycle: every box in it is auto.
++      // https://arronei.github.io/CSS-Additions/z-index/spec/#relative
++      for (wtf_size_t k = path_.Find(i); k < path_.size(); ++k) {
++        SetLevel(path_[k], 0);
++      }
++      return 0;
++    }
++    if (!IsStack(i)) {
++      // A top-most or bottom-most box, not resolved yet.
++      DCHECK(!extremes_resolved);
++      return std::nullopt;
++    }
++
++    const Peer peer = FindPeer(i);
++    if (!peer.found) {
++      SetLevel(i, 0);
++      return 0;
++    }
++    int peer_level = 0;
++    if (peer.index) {
++      states_[i] = State::kResolving;
++      path_.push_back(i);
++      std::optional<int> level = ResolveStack(*peer.index, extremes_resolved);
++      path_.pop_back();
++      if (states_[i] == State::kResolved) {
++        // `i` was in a cycle.
++        return levels_[i];
++      }
++      if (!level) {
++        states_[i] = State::kUnresolved;
++        return std::nullopt;
++      }
++      peer_level = *level;
++    }
++    // ZIndex() is stack()'s integer, 1 if it's left out.
++    SetLevel(i, base::saturated_cast<int>(int64_t{peer_level} +
++                                          StyleAt(i).ZIndex()));
++    return levels_[i];
++  }
++
++  // https://arronei.github.io/CSS-Additions/z-index/spec/#reference
++  const LayoutObject* FindReference(wtf_size_t i) const {
++    const LayoutBoxModelObject& box = layers_->at(i)->GetLayoutObject();
++    const ScopedCSSName* name = box.Style().ZIndexStackName();
++    if (!name) {
++      // stack(anchor): the default anchor element.
++      const auto* layout_box = DynamicTo<LayoutBox>(box);
++      if (!layout_box || !layout_box->IsOutOfFlowPositioned()) {
++        return nullptr;
++      }
++      return layout_box->FindDefaultAnchor();
++    }
++    // The last box before this one in tree order whose anchor-name has the
++    // name.
++    // TODO: arronei: this walks the layout tree for each stack(--name) box,
++    // and ignores anchor-scope. Use a map of names if it matters.
++    const LayoutObject* reference = nullptr;
++    for (const LayoutObject* object = box.View(); object && object != &box;
++         object = object->NextInPreOrder()) {
++      if (!object->IsBoxModelObject()) {
++        continue;
++      }
++      if (const ScopedCSSNameList* names = object->Style().AnchorName()) {
++        for (const auto& anchor_name : names->GetNames()) {
++          if (*anchor_name == *name) {
++            reference = object;
++            break;
++          }
++        }
++      }
++    }
++    return reference;
++  }
++
++  // https://arronei.github.io/CSS-Additions/z-index/spec/#relative
++  Peer FindPeer(wtf_size_t i) const {
++    const LayoutObject* reference = FindReference(i);
++    if (!reference || reference == &context_->GetLayoutObject()) {
++      return Peer();
++    }
++    for (const PaintLayer* layer = reference->EnclosingLayer(); layer;
++         layer = layer->Parent()) {
++      if (layer->IsInTopOrViewTransitionLayer()) {
++        // A box in the top layer isn't in the stacking context.
++        return Peer();
++      }
++      auto it = index_of_.find(layer);
++      if (it != index_of_.end()) {
++        return Peer{true, it->value};
++      }
++      if (layer == context_) {
++        // Content of the context that isn't stacked: auto, which is 0.
++        return Peer{true, std::nullopt};
++      }
++    }
++    // The reference is outside the stacking context.
++    return Peer();
++  }
++
++  const PaintLayer* context_;
++  const HeapVector<Member<PaintLayer>>* layers_;
++  HeapHashMap<Member<const PaintLayer>, wtf_size_t> index_of_;
++  Vector<int> levels_;
++  Vector<State> states_;
++  Vector<wtf_size_t> path_;
++};
++
++}  // namespace
++
+ void PaintLayerStackingNode::RebuildZOrderLists() {
+ #if DCHECK_IS_ON()
+   DCHECK(layer_->LayerListMutationAllowed());
+@@ -294,9 +531,48 @@ void PaintLayerStackingNode::RebuildZOrderLists() {
+         CollectLayers(child, nullptr, overscroll_area_parents);
+       });
+ 
+-  // Sort the two lists.
+-  StableSort(pos_z_order_list_, ZIndexLessThan);
+-  StableSort(neg_z_order_list_, ZIndexLessThan);
++  if (RuntimeEnabledFeatures::RelativeZIndexEnabled()) {
++    // Project Incubator: CollectLayers() put every stacked child in
++    // `pos_z_order_list_`, in tree order. Sort it by the used levels, which a
++    // relative z-index needs, then move the negative levels to
++    // `neg_z_order_list_`.
++    // https://arronei.github.io/CSS-Additions/z-index/spec/#property
++    DCHECK(neg_z_order_list_.empty());
++    if (std::ranges::any_of(pos_z_order_list_, [](const PaintLayer* layer) {
++          return HasRelativeZIndex(layer->GetLayoutObject().Style());
++        })) {
++      const Vector<int> levels =
++          RelativeZIndexResolver(*layer_, pos_z_order_list_).Resolve();
++      Vector<wtf_size_t> order;
++      order.reserve(levels.size());
++      for (wtf_size_t i = 0; i < levels.size(); ++i) {
++        order.push_back(i);
++      }
++      std::ranges::stable_sort(order, [&levels](wtf_size_t a, wtf_size_t b) {
++        return levels[a] < levels[b];
++      });
++      PaintLayers layers;
++      layers.swap(pos_z_order_list_);
++      for (wtf_size_t i : order) {
++        auto& list = levels[i] < 0 ? neg_z_order_list_ : pos_z_order_list_;
++        list.push_back(layers[i]);
++      }
++    } else {
++      StableSort(pos_z_order_list_, ZIndexLessThan);
++      PaintLayers layers;
++      layers.swap(pos_z_order_list_);
++      for (PaintLayer* layer : layers) {
++        auto& list = layer->GetLayoutObject().Style().EffectiveZIndex() < 0
++                         ? neg_z_order_list_
++                         : pos_z_order_list_;
++        list.push_back(layer);
++      }
++    }
++  } else {
++    // Sort the two lists.
++    StableSort(pos_z_order_list_, ZIndexLessThan);
++    StableSort(neg_z_order_list_, ZIndexLessThan);
++  }
+ 
+   // Append overscroll area parent layers after all normal layers in this
+   // stacking context. Note that these are appended in reverse order to match
+@@ -348,8 +624,14 @@ void PaintLayerStackingNode::CollectLayers(
+ 
+   if (object.IsStacked()) {
+     if (paint_layer.IsZOrderListVisible()) {
+-      auto& list =
+-          style.EffectiveZIndex() >= 0 ? pos_z_order_list_ : neg_z_order_list_;
++      // Project Incubator: with relative z-index, every stacked child goes in
++      // `pos_z_order_list_`, in tree order, and RebuildZOrderLists() splits it
++      // by used level.
++      // https://arronei.github.io/CSS-Additions/z-index/spec/#property
++      auto& list = style.EffectiveZIndex() >= 0 ||
++                           RuntimeEnabledFeatures::RelativeZIndexEnabled()
++                       ? pos_z_order_list_
++                       : neg_z_order_list_;
+       list.push_back(paint_layer);
+     }
+   }
+@@ -418,7 +700,20 @@ bool PaintLayerStackingNode::StyleDidChange(PaintLayer& paint_layer,
+   bool should_be_stacking_context =
+       paint_layer.GetLayoutObject().IsStackingContext();
+   bool should_be_stacked = paint_layer.GetLayoutObject().IsStacked();
+-  if (should_be_stacking_context == was_stacking_context &&
++  // Project Incubator: a relative z-index's level depends on other style of
++  // the box, such as position-anchor, so any style change rebuilds the lists,
++  // and so does a change to the anchor-name that stack() refers to.
++  // TODO: arronei: an anchor-name change on a box without a PaintLayer doesn't
++  // rebuild the lists.
++  // https://arronei.github.io/CSS-Additions/z-index/spec/#relative
++  const bool may_change_relative_z_index =
++      RuntimeEnabledFeatures::RelativeZIndexEnabled() &&
++      (HasRelativeZIndex(new_style) ||
++       (old_style && (HasRelativeZIndex(*old_style) ||
++                      !base::ValuesEquivalent(old_style->AnchorName(),
++                                              new_style.AnchorName()))));
++  if (!may_change_relative_z_index &&
++      should_be_stacking_context == was_stacking_context &&
+       was_stacked == should_be_stacked &&
+       old_z_index == new_style.EffectiveZIndex() &&
+       old_order == new_style.Order()) {
+diff --git a/third_party/blink/renderer/core/style/computed_style.h b/third_party/blink/renderer/core/style/computed_style.h
+index 3adc84a9a8927..447880527c538 100644
+--- a/third_party/blink/renderer/core/style/computed_style.h
++++ b/third_party/blink/renderer/core/style/computed_style.h
+@@ -3647,13 +3647,19 @@ class ComputedStyleBuilder final : public ComputedStyleBuilderBase {
+   }
+ 
+   // z-index
++  // An integer or auto isn't relative, so these also clear the relative
++  // z-index (Project Incubator), which the caller sets after SetZIndex().
+   void SetZIndex(int v) {
+     SetHasAutoZIndexInternal(false);
+     SetZIndexInternal(v);
++    SetZIndexRelative(EZIndexRelative::kNone);
++    SetZIndexStackName(nullptr);
+   }
+   void SetHasAutoZIndex() {
+     SetHasAutoZIndexInternal(true);
+     SetZIndexInternal(0);
++    SetZIndexRelative(EZIndexRelative::kNone);
++    SetZIndexStackName(nullptr);
+   }
+ 
+   // zoom
+diff --git a/third_party/blink/renderer/core/style/computed_style_extra_fields.json5 b/third_party/blink/renderer/core/style/computed_style_extra_fields.json5
+index 5f1d029b537fd..b22b1f5287671 100644
+--- a/third_party/blink/renderer/core/style/computed_style_extra_fields.json5
++++ b/third_party/blink/renderer/core/style/computed_style_extra_fields.json5
+@@ -425,6 +425,29 @@
+       default_value: "true",
+       computed_style_custom_functions: ["setter"],
+     },
++    // Project Incubator: the relative z-index values. With top-most and
++    // bottom-most, ZIndex() is 0. With stack(), ZIndex() is its integer (1 when
++    // it is left out, which kStack records) and ZIndexStackName() is its
++    // anchor name, or null for stack(anchor). HasAutoZIndex() is false.
++    // https://arronei.github.io/CSS-Additions/z-index/
++    {
++      name: "ZIndexRelative",
++      field_template: "keyword",
++      keywords: ["none", "top-most", "bottom-most", "stack", "stack-with-integer"],
++      default_value: "none",
++      field_group: "box",
++      invalidate: ["z-index"],
++    },
++    {
++      name: "ZIndexStackName",
++      field_template: "external",
++      type_name: "ScopedCSSName",
++      include_paths: ["third_party/blink/renderer/core/style/scoped_css_name.h"],
++      wrapper_pointer_name: "Member",
++      default_value: "nullptr",
++      field_group: "box",
++      invalidate: ["z-index"],
++    },
+     {
+       name: "font",
+       field_template: "pointer",
+diff --git a/third_party/blink/renderer/platform/runtime_enabled_features.json5 b/third_party/blink/renderer/platform/runtime_enabled_features.json5
+index 89014c92ad338..905d5ea035639 100644
+--- a/third_party/blink/renderer/platform/runtime_enabled_features.json5
++++ b/third_party/blink/renderer/platform/runtime_enabled_features.json5
+@@ -1778,6 +1778,13 @@
+       name: "CSSActiveCaptionMapsToCanvas",
+       status: "stable",
+     },
++    // Project Incubator: the Enable CSS Additions switch in chrome://flags.
++    // Turns on every CSS Additions proposal patched into this build.
++    // https://arronei.github.io/CSS-Additions/
++    {
++      name: "CSSAdditions",
++      status: "experimental",
++    },
+     {
+       // Ship in M152, should be removed in M154.
+       // https://drafts.csswg.org/css-color-5/#relative-alpha
+@@ -6093,6 +6100,13 @@
+       // net::features::kRelatedWebsitePartitionAPI, which needs to be
+       // enabled to make the whole feature work.
+     },
++    // Project Incubator: z-index: top-most, bottom-most and stack(<anchor-name>, <integer>).
++    // https://arronei.github.io/CSS-Additions/z-index/
++    {
++      name: "RelativeZIndex",
++      status: "experimental",
++      implied_by: ["CSSAdditions"],
++    },
+     {
+       name: "RelOpenerBcgDependencyHint",
+       status: "experimental",
+diff --git a/third_party/blink/web_tests/wpt_internal/z-index/README.md b/third_party/blink/web_tests/wpt_internal/z-index/README.md
+new file mode 100644
+index 0000000000000..26d92415c240b
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/z-index/README.md
+@@ -0,0 +1,20 @@
++# Relative stacking: tests
++
++Conformance tests for the [Relative stacking spec](../spec/), for browsers that implement it. They test the spec, not
++the polyfill, and load no polyfill. The polyfill has its own self-checking tests: see [the polyfill](../#polyfill).
++
++## Automated tests
++
++These use [testharness.js](https://web-platform-tests.org/writing-tests/testharness.html), so they run from a
++web-platform-tests server, not from this site. [Running the tests](../../#tests) says how. None of them needs trusted
++input. They check what is on top with `elementsFromPoint()`, because the spec doesn't say what `getComputedStyle()`
++returns for a used level.
++
++| Test | What it checks |
++| --- | --- |
++| [z-index-relative-parsing.html](https://github.com/arronei/CSS-Additions/blob/main/z-index/tests/z-index-relative-parsing.html) | z-index accepts top-most, bottom-most, and stack() with a dashed name or anchor and an optional integer of any sign, and rejects the earlier drafts' element(), above(), and below(). |
++| [z-index-relative-extremes.html](https://github.com/arronei/CSS-Additions/blob/main/z-index/tests/z-index-relative-extremes.html) | top-most is above, and bottom-most below, every other box in the stacking context, and neither leaves it. Boxes that share a value paint in tree order. |
++| [z-index-relative-stack.html](https://github.com/arronei/CSS-Additions/blob/main/z-index/tests/z-index-relative-stack.html) | stack() paints a box the number of levels from the box named by anchor-name, above it for a positive integer, below it for a negative one, and at its level for 0, compared at the shared stacking context. A cycle, a missing name, and a box that holds the named one are auto. A name on more than one box uses the last before the box. The level follows a change to the named box. |
++| [z-index-relative-computed.html](https://github.com/arronei/CSS-Additions/blob/main/z-index/tests/z-index-relative-computed.html) | The computed value of z-index is the keyword or function as specified, not the used level, and isn't inherited. An invalid value leaves the earlier one in place. |
++| [z-index-relative-applies.html](https://github.com/arronei/CSS-Additions/blob/main/z-index/tests/z-index-relative-applies.html) | The values apply to positioned boxes and to flex and grid items, and have no effect on a box that z-index doesn't apply to, such as a static block. |
++| [z-index-relative-anchor-top-layer.html](https://github.com/arronei/CSS-Additions/blob/main/z-index/tests/z-index-relative-anchor-top-layer.html) | stack(anchor) is one level above the box's default anchor element, and auto without one. A box in the top layer is above a top-most box that isn't, and can't be a reference: the value is auto. |
+diff --git a/third_party/blink/web_tests/wpt_internal/z-index/edge-cases.html b/third_party/blink/web_tests/wpt_internal/z-index/edge-cases.html
+new file mode 100644
+index 0000000000000..bdbc5ab619931
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/z-index/edge-cases.html
+@@ -0,0 +1,198 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>z-index: top-most, bottom-most and stack(), edge cases</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/z-index/spec/">
++<meta name="assert" content="Edge cases of parsing, computed values, and painting order for the relative z-index values.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="/css/support/parsing-testcommon.js"></script>
++<script src="/css/support/computed-testcommon.js"></script>
++<style>
++  .row { position: absolute; top: 0; width: 100px; height: 100px; isolation: isolate; }
++  .box { position: absolute; left: 0; top: 0; width: 100px; height: 100px; }
++  .flow { width: 100px; height: 100px; background: gray; }
++</style>
++<div id="parent"><div id="target"></div></div>
++
++<!-- A negative used level paints under the context's in-flow content. -->
++<div class="row" id="neg" style="left: 0"><div class="box zero" style="anchor-name: --zero; z-index: 0"></div><div class="flow"></div><div class="box under" style="z-index: stack(--zero, -1)"></div></div>
++
++<!-- bottom-most is below in-flow content when there is another box. -->
++<div class="row" id="bottom" style="left: 100px"><div class="box other" style="z-index: 0"></div><div class="flow"></div><div class="box bottom" style="z-index: bottom-most"></div></div>
++
++<!-- A chain of stack() references. -->
++<div class="row" id="chain" style="left: 200px"><div class="box c" style="anchor-name: --c; z-index: 2"></div><div class="box b" style="anchor-name: --b; z-index: stack(--c)"></div><div class="box a" style="z-index: stack(--b)"></div><div class="box three" style="z-index: 3"></div><div class="box four5" style="z-index: 4"></div></div>
++
++<!-- A box can't refer to itself or to a later box. -->
++<div class="row" id="self" style="left: 300px"><div class="box me" style="anchor-name: --me; z-index: stack(--me, 5)"></div><div class="box later" style="anchor-name: --later; z-index: 1"></div><div class="box zero" style="z-index: 0"></div></div>
++
++<!-- Dynamic changes. -->
++<div class="row" id="dyn" style="left: 400px"><div class="box ref" style="anchor-name: --ref; z-index: 5"></div><div class="box follower" style="z-index: stack(--ref, 1)"></div><div class="box six" style="z-index: 6"></div></div>
++
++<!-- A reference with display: none is not a box. -->
++<div class="row" id="gone" style="left: 500px"><div class="box hidden" style="display: none; anchor-name: --hidden; z-index: 9"></div><div class="box fan" style="z-index: stack(--hidden)"></div><div class="box zero" style="z-index: 0"></div></div>
++
++<!-- top-most inside a nested context and in its parent context. -->
++<div class="row" id="nest" style="left: 600px"><div class="box outer" style="z-index: 1"><div class="box inner" style="z-index: top-most"></div></div><div class="box two" style="z-index: 2"></div><div class="box top" style="z-index: top-most"></div></div>
++
++<script>
++  const order = (x) => document.elementsFromPoint(x, 50).map((el) => el.className.replace(/^box /, ''));
++  const before = (o, a, b, why) => assert_true(o.indexOf(a) !== -1 && o.indexOf(a) < o.indexOf(b), `${why}: ${o}`);
++
++  // Parsing.
++  test_valid_value('z-index', 'Top-Most', 'top-most');
++  test_valid_value('z-index', 'BOTTOM-MOST', 'bottom-most');
++  test_valid_value('z-index', 'STACK(--a)', 'stack(--a)');
++  test_valid_value('z-index', 'stack( --a , 3 )', 'stack(--a, 3)');
++  test_valid_value('z-index', 'stack(ANCHOR)', 'stack(anchor)');
++  test_valid_value('z-index', 'stack(--a, 2147483647)');
++  test_valid_value('z-index', 'stack(--a, -2147483648)');
++  test_invalid_value('z-index', 'stack(--a,)');
++  test_invalid_value('z-index', 'stack(, 1)');
++  test_invalid_value('z-index', 'stack(anchor anchor)');
++  test_invalid_value('z-index', 'stack(anchor, --a)');
++  test_invalid_value('z-index', 'stack(--a, 1px)');
++  test_invalid_value('z-index', 'stack(--a, 50%)');
++  test_invalid_value('z-index', 'stack(auto)');
++  test_invalid_value('z-index', 'stack(none)');
++  test_invalid_value('z-index', 'stack("--a")');
++  test_invalid_value('z-index', 'top-most()');
++  test_invalid_value('z-index', 'topmost');
++  test_invalid_value('z-index', 'top-most, 1');
++  test_invalid_value('z-index', 'auto top-most');
++
++  test(() => {
++    assert_true(CSS.supports('z-index', 'top-most'));
++    assert_true(CSS.supports('z-index', 'stack(--a, calc(1 + 1))'));
++    assert_false(CSS.supports('z-index', 'middle-most'));
++  }, 'CSS.supports() knows the values');
++
++  // Computed values.
++  test_computed_value('z-index', 'stack(anchor, 1)');
++  test_computed_value('z-index', 'stack(--a, 0)');
++  test_computed_value('z-index', 'stack(--a, calc(2 + 3))', 'stack(--a, 5)');
++
++  test(() => {
++    parent.style.zIndex = 'stack(--a, 2)';
++    target.style.zIndex = 'inherit';
++    assert_equals(getComputedStyle(target).zIndex, 'stack(--a, 2)', 'inherit');
++    parent.style.zIndex = 'top-most';
++    assert_equals(getComputedStyle(target).zIndex, 'top-most', 'inherit, after the parent changes');
++    target.style.zIndex = 'initial';
++    assert_equals(getComputedStyle(target).zIndex, 'auto', 'initial');
++    target.style.zIndex = 'unset';
++    assert_equals(getComputedStyle(target).zIndex, 'auto', 'unset');
++    parent.style.zIndex = '';
++    target.style.zIndex = '';
++  }, 'inherit, initial and unset');
++
++  test(() => {
++    target.style.zIndex = 'top-most';
++    assert_equals(getComputedStyle(target).zIndex, 'top-most');
++    target.style.zIndex = '3';
++    assert_equals(getComputedStyle(target).zIndex, '3', 'an integer replaces top-most');
++    target.style.zIndex = 'stack(--a)';
++    assert_equals(getComputedStyle(target).zIndex, 'stack(--a)');
++    target.style.zIndex = 'auto';
++    assert_equals(getComputedStyle(target).zIndex, 'auto', 'auto replaces stack()');
++    target.style.zIndex = 'bottom-most';
++    target.style.zIndex = 'stack(1)';
++    assert_equals(getComputedStyle(target).zIndex, 'bottom-most', 'an invalid value is ignored');
++    target.style.zIndex = '';
++  }, 'changing between the kinds of value');
++
++  test(() => {
++    const sheet = new CSSStyleSheet();
++    sheet.replaceSync('#target { z-index: stack(--from-sheet, -4); }');
++    document.adoptedStyleSheets = [sheet];
++    assert_equals(getComputedStyle(target).zIndex, 'stack(--from-sheet, -4)');
++    document.adoptedStyleSheets = [];
++    assert_equals(getComputedStyle(target).zIndex, 'auto');
++  }, 'a value from a style sheet');
++
++  test(() => {
++    target.style.zIndex = 'stack(--a, 7)';
++    assert_equals(target.style.zIndex, 'stack(--a, 7)');
++    assert_equals(target.style.cssText, 'z-index: stack(--a, 7);');
++    target.style.zIndex = '';
++  }, 'the specified value serializes');
++
++  // Painting.
++  test(() => {
++    const o = order(50);
++    before(o, 'flow', 'under', 'stack(--zero, -1) is at -1, under in-flow content');
++    before(o, 'zero', 'flow', 'the box at 0 is over in-flow content');
++  }, 'a negative used level paints under in-flow content');
++
++  test(() => {
++    const o = order(150);
++    before(o, 'flow', 'bottom', 'bottom-most is at -1, under in-flow content');
++  }, 'bottom-most paints under in-flow content');
++
++  test(() => {
++    const o = order(250);
++    before(o, 'b', 'c', 'b is at 3');
++    before(o, 'three', 'b', 'the box at 3 is later than b');
++    before(o, 'a', 'three', 'a is at 4');
++    before(o, 'four5', 'a', 'the box at 4 is later than a');
++  }, 'a chain of stack() references');
++
++  test(() => {
++    const o = order(350);
++    before(o, 'zero', 'me', 'a box that names itself has no reference, so is auto');
++    before(o, 'later', 'zero', 'the box at 1 is on top');
++  }, 'a box can\'t refer to itself');
++
++  test(() => {
++    const ref = document.querySelector('#dyn .ref');
++    let o = order(450);
++    before(o, 'six', 'follower', 'at 6, tied with the later box at 6');
++    ref.style.zIndex = '-20';
++    o = order(450);
++    before(o, 'follower', 'ref', 'the box is still over its reference');
++    assert_true(o.indexOf('follower') > o.indexOf('six'), `the box follows its reference down to -19: ${o}`);
++    ref.style.zIndex = '';
++    ref.style.anchorName = 'none';
++    o = order(450);
++    before(o, 'ref', 'follower', 'with no reference the box is auto, under the box at 5');
++    ref.style.anchorName = '';
++    o = order(450);
++    before(o, 'six', 'follower', 'the name is back');
++    before(o, 'follower', 'ref', 'over its reference again');
++  }, 'the level follows changes to the reference');
++
++  test(() => {
++    const follower = document.querySelector('#dyn .follower');
++    follower.style.zIndex = 'top-most';
++    let o = order(450);
++    assert_equals(o[0], 'follower', `top-most after a change: ${o}`);
++    follower.style.zIndex = 'bottom-most';
++    o = order(450);
++    before(o, 'ref', 'follower', 'bottom-most after a change');
++    before(o, 'six', 'follower', 'bottom-most after a change');
++    follower.style.zIndex = '';
++  }, 'changing a box between relative values');
++
++  test(() => {
++    const ref = document.querySelector('#dyn .ref');
++    const parent = ref.parentNode;
++    ref.remove();
++    let o = order(450);
++    before(o, 'six', 'follower', 'with its reference removed the box is auto');
++    parent.prepend(ref);
++    o = order(450);
++    before(o, 'follower', 'ref', 'the reference is back');
++  }, 'removing and reinserting the reference');
++
++  test(() => {
++    const o = order(550);
++    before(o, 'zero', 'fan', 'a reference with display: none is not there, so the box is auto');
++  }, 'a reference with display: none');
++
++  test(() => {
++    const o = order(650);
++    assert_equals(o[0], 'top', `the top-most box of the row is on top: ${o}`);
++    before(o, 'two', 'inner', 'a top-most box in the box at 1 stays under the box at 2');
++    before(o, 'inner', 'outer', 'a top-most box is over the box that holds it');
++  }, 'top-most is per stacking context');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/z-index/z-index-relative-anchor-top-layer.html b/third_party/blink/web_tests/wpt_internal/z-index/z-index-relative-anchor-top-layer.html
+new file mode 100644
+index 0000000000000..6d9e1a5801133
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/z-index/z-index-relative-anchor-top-layer.html
+@@ -0,0 +1,67 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>z-index: stack(anchor) and the top layer</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/z-index/spec/#reference">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/z-index/spec/#interaction">
++<meta name="assert" content="stack(anchor) is relative to the box's default anchor element, and a box in the top layer is above every box that isn't, and can't be a reference.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<style>
++  .row { position: absolute; top: 0; width: 100px; height: 100px; isolation: isolate; }
++  .box { position: absolute; left: 0; top: 0; width: 100px; height: 100px; }
++
++  #r1 { left: 0; }
++  #r1 .trigger { anchor-name: --trigger; z-index: 5; }
++  #r1 .tip { position-anchor: --trigger; z-index: stack(anchor); }
++  #r1 .six { z-index: 6; }
++  #r1 .seven { z-index: 7; }
++
++  #r2 { left: 100px; }
++  #r2 .low { z-index: 1; }
++  #r2 .toast { z-index: top-most; }
++  #pop { position: absolute; inset: 0 auto auto 100px; width: 100px; height: 100px; margin: 0; padding: 0; border: 0; z-index: 1; anchor-name: --pop; }
++
++  /* The reference is in the top layer, so there is none. */
++  #r3 { left: 200px; }
++  #r3 .ref { z-index: stack(--pop); }
++  #r3 .zero { z-index: 0; }
++</style>
++<div class="row" id="r1"><div class="box trigger"></div><div class="box tip"></div><div class="box six"></div><div class="box seven"></div></div>
++<div class="row" id="r2"><div class="box low"></div><div class="box toast"></div></div>
++<div id="pop" popover="manual"></div>
++<div class="row" id="r3"><div class="box zero"></div><div class="box ref"></div></div>
++<script>
++  const order = (x) => document.elementsFromPoint(x, 50).map((el) => el.id || el.className.replace('box ', ''));
++  const before = (o, a, b, why) => assert_true(o.indexOf(a) !== -1 && o.indexOf(a) < o.indexOf(b), `${why}: ${o}`);
++
++  test(() => {
++    const o = order(50);
++    before(o, 'tip', 'trigger', 'the tip is over its anchor');
++    before(o, 'six', 'tip', 'the tip is at 6, tied with the box at 6, which is later in tree order');
++    before(o, 'seven', 'six', 'a box at 7 is over both');
++  }, 'stack(anchor) is one level above the default anchor element');
++
++  test(() => {
++    const el = document.querySelector('#r1 .tip');
++    el.style.positionAnchor = 'none';
++    const o = order(50);
++    el.style.positionAnchor = '';
++    before(o, 'six', 'tip', 'with no anchor the tip is auto, so under the boxes at 6 and 7');
++  }, 'stack(anchor) with no default anchor element is auto');
++
++  test(() => {
++    pop.showPopover();
++    const o = order(150);
++    pop.hidePopover();
++    before(o, 'pop', 'toast', 'a box in the top layer is over a top-most box that isn\'t');
++    before(o, 'toast', 'low', 'the toast is still over the box in its own stacking context');
++  }, 'top-most is not the top layer');
++
++  test(() => {
++    pop.showPopover();
++    const o = order(250);
++    pop.hidePopover();
++    before(o, 'ref', 'zero', 'later in tree order and auto, so it is on top of the box at 0');
++    assert_true(o.indexOf('pop') === -1, 'the popover is not at this point');
++  }, 'a reference to a box in the top layer is auto');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/z-index/z-index-relative-applies.html b/third_party/blink/web_tests/wpt_internal/z-index/z-index-relative-applies.html
+new file mode 100644
+index 0000000000000..e73d7d0012fd7
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/z-index/z-index-relative-applies.html
+@@ -0,0 +1,56 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>z-index: relative values apply where z-index does</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/z-index/spec/#property">
++<meta name="assert" content="top-most, bottom-most, and stack() have an effect on positioned boxes and on flex and grid items, and none on a box that z-index doesn't apply to.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<style>
++  .row { position: absolute; top: 0; width: 100px; height: 100px; isolation: isolate; }
++  .box { width: 100px; height: 100px; }
++
++  /* Flex items overlap with a negative margin, and have no position. */
++  #flex { left: 0; display: flex; }
++  #flex .f { flex: none; width: 100px; margin-right: -100px; }
++  #flex .first { anchor-name: --first; z-index: 2; }
++  #flex .second { z-index: stack(--first, -1); }
++  #flex .third { z-index: top-most; }
++
++  /* A static block has no stack level, so top-most does nothing: later in tree order paints on top. */
++  #static { left: 100px; }
++  #static .one { position: absolute; left: 0; top: 0; }
++  #static .two { position: absolute; left: 0; top: 0; }
++  #static .over { position: static; z-index: top-most; }
++
++  /* Grid items. */
++  #grid { left: 200px; display: grid; }
++  #grid .g { grid-area: 1 / 1; }
++  #grid .low { anchor-name: --low; z-index: 1; }
++  #grid .high { z-index: stack(--low, 5); }
++  #grid .mid { z-index: 4; }
++</style>
++<div class="row" id="flex"><div class="box f first"></div><div class="box f second"></div><div class="box f third"></div></div>
++<div class="row" id="static"><div class="box one"></div><div class="box two"></div><div class="box over"></div></div>
++<div class="row" id="grid"><div class="box g low"></div><div class="box g high"></div><div class="box g mid"></div></div>
++<script>
++  const order = (x) => document.elementsFromPoint(x, 50).map((el) => el.className.replace(/box |\bf\b|\bg\b/g, '').trim());
++  const before = (o, a, b, why) => assert_true(o.indexOf(a) !== -1 && o.indexOf(a) < o.indexOf(b), `${why}: ${o}`);
++
++  test(() => {
++    const o = order(50);
++    before(o, 'third', 'first', 'top-most is above the flex items');
++    before(o, 'first', 'second', 'stack(--first, -1) puts the second item under the first, though it comes later');
++  }, 'the values apply to flex items');
++
++  test(() => {
++    const o = order(150);
++    before(o, 'two', 'one', 'the later positioned box is on top');
++    before(o, 'two', 'over', 'a static box paints under positioned boxes, top-most or not');
++  }, 'the values have no effect on a box that z-index doesn\'t apply to');
++
++  test(() => {
++    const o = order(250);
++    before(o, 'high', 'mid', 'stack(--low, 5) is 6, over the box at 4');
++    before(o, 'mid', 'low', 'the box at 4 is over the one at 1');
++  }, 'the values apply to grid items');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/z-index/z-index-relative-computed.html b/third_party/blink/web_tests/wpt_internal/z-index/z-index-relative-computed.html
+new file mode 100644
+index 0000000000000..bc5f338a26020
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/z-index/z-index-relative-computed.html
+@@ -0,0 +1,32 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>z-index: top-most, bottom-most, and stack(), computed value</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/z-index/spec/#property">
++<meta name="assert" content="The computed value of z-index is the keyword or the function as specified, not the used level, and the value isn't inherited.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="/css/support/computed-testcommon.js"></script>
++<div id="parent"><div id="target"></div></div>
++<script>
++  test_computed_value('z-index', 'top-most');
++  test_computed_value('z-index', 'bottom-most');
++  test_computed_value('z-index', 'stack(--card)');
++  test_computed_value('z-index', 'stack(--card, 2)');
++  test_computed_value('z-index', 'stack(anchor, -3)');
++  test_computed_value('z-index', 'auto');
++  test_computed_value('z-index', '4');
++
++  test(() => {
++    parent.style.zIndex = 'top-most';
++    target.style.zIndex = '';
++    assert_equals(getComputedStyle(target).zIndex, 'auto');
++    parent.style.zIndex = '';
++  }, 'z-index is not inherited');
++
++  test(() => {
++    target.style.zIndex = 'stack(--card)';
++    target.style.zIndex = 'stack(card)'; // Invalid, so ignored.
++    assert_equals(getComputedStyle(target).zIndex, 'stack(--card)');
++    target.style.zIndex = '';
++  }, 'an invalid value leaves the earlier one in place');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/z-index/z-index-relative-extremes.html b/third_party/blink/web_tests/wpt_internal/z-index/z-index-relative-extremes.html
+new file mode 100644
+index 0000000000000..367194a3bb9d1
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/z-index/z-index-relative-extremes.html
+@@ -0,0 +1,64 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>z-index: top-most and bottom-most</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/z-index/spec/#extremes">
++<meta name="assert" content="top-most paints above every other box in its stacking context, bottom-most below every other box, and neither leaves its stacking context.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<style>
++  .stage { position: absolute; left: 0; top: 0; width: 100px; height: 100px; isolation: isolate; }
++  .box { position: absolute; left: 0; top: 0; width: 100px; height: 100px; }
++  #mid { z-index: 10; } #high { z-index: 4000; } #low { z-index: -7; }
++  #toast { z-index: top-most; } #shadow { z-index: bottom-most; }
++
++  /* The stage is level 1, so nothing in it is above the box at level 2, however big it is. */
++  #s2 { z-index: 1; }
++  #s2 .box { z-index: top-most; }
++  #over { position: absolute; left: 0; top: 0; width: 100px; height: 100px; z-index: 2; }
++
++  /* Two of each: the later one is on top. */
++  #s3 { left: 200px; }
++  #s3 .a, #s3 .b { z-index: top-most; }
++  #s3 .c, #s3 .d { z-index: bottom-most; }
++  #s3 .e { z-index: 3; }
++</style>
++<div class="stage" id="s1">
++  <div class="box" id="low"></div><div class="box" id="mid"></div><div class="box" id="high"></div>
++  <div class="box" id="toast"></div><div class="box" id="shadow"></div>
++</div>
++<div class="stage" id="s2" style="left: 100px"><div class="box" id="inner"></div></div>
++<div id="over"></div>
++<div class="stage" id="s3"><div class="box a"></div><div class="box b"></div><div class="box c"></div><div class="box d"></div><div class="box e"></div></div>
++<script>
++  const order = (x, y) => document.elementsFromPoint(x, y).map((el) => el.id || el.className.replace('box ', ''));
++
++  test(() => {
++    const o = order(50, 50).filter((n) => ['toast', 'high', 'mid', 'low', 'shadow'].includes(n));
++    assert_array_equals(o, ['toast', 'high', 'mid', 'low', 'shadow']);
++    assert_equals(o[0], 'toast', 'top-most is above the box at 4000');
++    assert_equals(o[o.length - 1], 'shadow', 'bottom-most is below the box at -7');
++  }, 'top-most is above and bottom-most is below every other box in the stacking context');
++
++  test(() => {
++    const o = order(150, 50);
++    assert_true(o.indexOf('over') < o.indexOf('inner'), `a top-most box doesn't leave its stacking context: ${o}`);
++  }, 'top-most doesn\'t put a box above boxes outside its stacking context');
++
++  test(() => {
++    const o = order(250, 50);
++    assert_true(o.indexOf('b') < o.indexOf('a'), 'of two top-most boxes the later is on top');
++    assert_true(o.indexOf('a') < o.indexOf('e'), 'a top-most box is above the box at 3');
++    assert_true(o.indexOf('e') < o.indexOf('d'), 'a bottom-most box is below the box at 3');
++    assert_true(o.indexOf('d') < o.indexOf('c'), 'of two bottom-most boxes the later is on top');
++  }, 'boxes that share top-most or bottom-most paint in tree order');
++
++  test(() => {
++    const s = document.createElement('div');
++    s.className = 'stage';
++    s.style.left = '400px';
++    s.innerHTML = '<div class="box" id="only" style="z-index: top-most"></div>';
++    document.body.append(s);
++    assert_equals(document.elementFromPoint(450, 50).id, 'only');
++    s.remove();
++  }, 'top-most in a stacking context with no other box still paints');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/z-index/z-index-relative-parsing.html b/third_party/blink/web_tests/wpt_internal/z-index/z-index-relative-parsing.html
+new file mode 100644
+index 0000000000000..6ee93a92a7c73
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/z-index/z-index-relative-parsing.html
+@@ -0,0 +1,43 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>z-index: top-most, bottom-most, and stack(), parsing</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/z-index/spec/#property">
++<meta name="assert" content="z-index accepts top-most, bottom-most, and stack() with a dashed name or anchor and an optional integer of any sign, and nothing else.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="/css/support/parsing-testcommon.js"></script>
++<script>
++  test_valid_value('z-index', 'top-most');
++  test_valid_value('z-index', 'bottom-most');
++  test_valid_value('z-index', 'TOP-MOST', 'top-most');
++  test_valid_value('z-index', 'stack(--card)');
++  test_valid_value('z-index', 'stack(--card, 1)');
++  test_valid_value('z-index', 'stack(--card, -12)');
++  test_valid_value('z-index', 'stack(--card, 0)');
++  test_valid_value('z-index', 'stack(--card, +2)', 'stack(--card, 2)');
++  test_valid_value('z-index', 'stack(anchor)');
++  test_valid_value('z-index', 'stack(anchor, -2)');
++
++  // The integers and auto are unchanged.
++  test_valid_value('z-index', 'auto');
++  test_valid_value('z-index', '-3');
++
++  test_invalid_value('z-index', 'stack()');
++  test_invalid_value('z-index', 'stack(card)');
++  test_invalid_value('z-index', 'stack(#card)');
++  test_invalid_value('z-index', 'stack(--card, 1.5)');
++  test_invalid_value('z-index', 'stack(--card 1)');
++  test_invalid_value('z-index', 'stack(--card, 1, 2)');
++  test_invalid_value('z-index', 'stack(--a, --b)');
++  test_invalid_value('z-index', 'stack(1)');
++  test_invalid_value('z-index', 'top-most 1');
++  test_invalid_value('z-index', 'top-most bottom-most');
++  test_invalid_value('z-index', 'stack');
++  // An earlier version of this draft.
++  test_invalid_value('z-index', 'above(--card)');
++  test_invalid_value('z-index', 'below(--card, 2)');
++  // The first draft of this proposal.
++  test_invalid_value('z-index', 'element(#card)');
++  test_invalid_value('z-index', 'element(#card 1)');
++  test_invalid_value('z-index', 'element(card -1)');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/z-index/z-index-relative-stack.html b/third_party/blink/web_tests/wpt_internal/z-index/z-index-relative-stack.html
+new file mode 100644
+index 0000000000000..a6384d2e18ce5
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/z-index/z-index-relative-stack.html
+@@ -0,0 +1,97 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>z-index: stack()</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/z-index/spec/#relative">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/z-index/spec/#reference">
++<meta name="assert" content="stack() paints a box the given number of levels from the box named by anchor-name, above it for a positive integer and below it for a negative one, compared at the shared stacking context, and are auto if there is no such box or a cycle.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<style>
++  .row { position: absolute; top: 0; width: 100px; height: 100px; isolation: isolate; }
++  .box { position: absolute; left: 0; top: 0; width: 100px; height: 100px; }
++
++  #r1 { left: 0; }
++  #r1 .card { anchor-name: --card; z-index: 5; }
++  #r1 .above { z-index: stack(--card); }
++  #r1 .below2 { z-index: stack(--card, -2); }
++  #r1 .same { z-index: stack(--card, 0); }
++  #r1 .other4 { z-index: 4; }   /* between below2 (3) and card (5) */
++  #r1 .other6 { z-index: 6; }   /* the same level as above */
++
++  /* The reference is deeper in another stacking context: compare with that context's child. */
++  #r2 { left: 100px; }
++  #r2 .item { z-index: 3; }
++  #r2 .inner { anchor-name: --inner; z-index: 900; width: 50px; height: 50px; }
++  #r2 .flag { z-index: stack(--inner); }
++  #r2 .four { z-index: 4; }
++
++  /* A box can't be compared with something it holds. */
++  #r3 { left: 200px; }
++  #r3 .holder { anchor-name: --holder; z-index: 1; }
++  #r3 .held { z-index: stack(--holder); }
++
++  /* A cycle, and a missing name. */
++  #r4 { left: 300px; }
++  #r4 .x { anchor-name: --x; z-index: stack(--y); }
++  #r4 .y { anchor-name: --y; z-index: stack(--x); }
++  #r4 .none { z-index: stack(--nobody); }
++  #r4 .zero { z-index: 0; }
++
++  /* The last one before the box in tree order is used. */
++  #r5 { left: 400px; }
++  #r5 .p, #r5 .q { anchor-name: --twin; }
++  #r5 .p { z-index: 2; } #r5 .q { z-index: 8; }
++  #r5 .follow { z-index: stack(--twin); }
++  #r5 .mid { z-index: 5; }
++</style>
++<div class="row" id="r1"><div class="box card"></div><div class="box above"></div><div class="box below2"></div><div class="box same"></div><div class="box other4"></div><div class="box other6"></div></div>
++<div class="row" id="r2"><div class="box item"><div class="box inner"></div></div><div class="box flag"></div><div class="box four"></div></div>
++<div class="row" id="r3"><div class="box holder"><div class="box held"></div></div></div>
++<div class="row" id="r4"><div class="box x"></div><div class="box y"></div><div class="box none"></div><div class="box zero"></div></div>
++<div class="row" id="r5"><div class="box p"></div><div class="box q"></div><div class="box follow"></div><div class="box mid"></div></div>
++<script>
++  const order = (x) => document.elementsFromPoint(x, 50).map((el) => el.className.replace('box ', ''));
++  const before = (o, a, b, why) => assert_true(o.indexOf(a) !== -1 && o.indexOf(a) < o.indexOf(b), `${why}: ${o}`);
++
++  test(() => {
++    const o = order(50);
++    before(o, 'above', 'card', 'stack(--card) is over the card');
++    before(o, 'card', 'other4', 'the card is over the box at 4');
++    before(o, 'other4', 'below2', 'the box at 4 is over stack(--card, -2), which is at 3');
++    before(o, 'above', 'other4', 'stack(--card) is at 6');
++    before(o, 'same', 'card', 'stack(--card, 0) is at 5 with the card, and later in tree order');
++    before(o, 'same', 'other4', 'stack(--card, 0) is at 5, over the box at 4');
++  }, 'stack() paints the number of levels from the named box, above for a positive integer and below for a negative one');
++
++  test(() => {
++    const o = order(150);
++    before(o, 'flag', 'item', 'compared with the item that holds --inner, not with --inner');
++    before(o, 'four', 'flag', 'the item is at 3, so the flag is at 4 and ties the box at 4, which is later in tree order');
++  }, 'a reference in another stacking context is compared at the shared stacking context');
++
++  test(() => {
++    const o = order(250);
++    assert_true(o.indexOf('held') !== -1 && o.indexOf('holder') !== -1);
++    before(o, 'held', 'holder', 'a box paints over what holds it');
++  }, 'a box that refers to what holds it is auto and paints with it');
++
++  test(() => {
++    const o = order(350);
++    before(o, 'zero', 'none', 'auto paints with the order of level 0, and a later box is on top');
++    assert_true(o.indexOf('x') !== -1 && o.indexOf('y') !== -1, 'a cycle still paints both boxes');
++    before(o, 'y', 'x', 'both are auto, so the later is on top');
++  }, 'a cycle, and a name that nothing has, are auto');
++
++  test(() => {
++    const o = order(450);
++    before(o, 'follow', 'mid', 'stack(--twin) uses the later box at 8, so is at 9');
++  }, 'a name on more than one box refers to the last one before the box in tree order');
++
++  test(() => {
++    const el = document.querySelector('#r1 .card');
++    el.style.zIndex = '20';
++    const o = order(50);
++    el.style.zIndex = '';
++    before(o, 'above', 'other6', 'the box follows the card to 21');
++  }, 'the level follows the box it is relative to');
++</script>
+diff --git a/tools/metrics/histograms/enums.xml b/tools/metrics/histograms/enums.xml
+index 97a01b03286e6..4f63ca0da09de 100644
+--- a/tools/metrics/histograms/enums.xml
++++ b/tools/metrics/histograms/enums.xml
+@@ -9324,6 +9324,7 @@ from previous Chrome versions.
+   <int value="-1689444567"
+       label="AutofillUpdateChromeSettingsLinkToGPayWeb:disabled"/>
+   <int value="-1689416978" label="AccessibilityDeprecateTypeAnnounce:enabled"/>
++  <int value="-1689213724" label="CSSAdditions:enabled"/>
+   <int value="-1689041503" label="MigrateSyncingUserToSignedIn:enabled"/>
+   <int value="-1688631209"
+       label="AutofillEnableRankingFormulaAddressProfiles:enabled"/>
+@@ -16187,6 +16188,7 @@ from previous Chrome versions.
+   <int value="313253630" label="AutofillRefreshStyleAndroid:enabled"/>
+   <int value="313303258" label="WebPaymentsModifiers:disabled"/>
+   <int value="313332551" label="PromiseIcons:disabled"/>
++  <int value="313380278" label="CSSAdditions:disabled"/>
+   <int value="314629342" label="HiddenNetworkMigration:enabled"/>
+   <int value="314727520" label="RejectNonLeafEcdsaP256ForKnownRoots:enabled"/>
+   <int value="315602034" label="LauncherQueryHighlighting:disabled"/>
+-- 
+2.54.0.windows.1
+

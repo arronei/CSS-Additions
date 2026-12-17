@@ -1,0 +1,1067 @@
+From d0d3e4845ee6a90fb60f1cb67a4e108a46dd37eb Mon Sep 17 00:00:00 2001
+From: Arron Eicholz <arronei@me.com>
+Date: Thu, 17 Dec 2026 00:03:06 -0800
+Subject: [PATCH] [Project Incubator] Copy with hidden text (truncated text
+ copy)
+
+Adds a CopyWithHiddenText editing command that copies the selection plus the
+text hidden by every ellipsis (text-overflow or line-clamp) it includes, to the
+end of the truncation parent, with the attached word when only the ellipsis is
+selected. It fires one ordinary copy event and can't be run from execCommand().
+Gated on the TruncatedTextCopy runtime feature (implied by CSSAdditions). Tests
+are in web_tests/wpt_internal/truncated-text-copy/.
+
+Not upstreamed: an experiment published by Project Incubator.
+---
+ chrome/browser/about_flags.cc                 |   3 +
+ chrome/browser/flag-metadata.json             |   7 +
+ chrome/browser/flag_descriptions.h            |   6 +
+ .../editing/commands/clipboard_commands.cc    | 241 ++++++++++++++
+ .../editing/commands/clipboard_commands.h     |  12 +
+ .../editing/commands/editing_command_type.h   |   5 +
+ .../core/editing/commands/editor_command.cc   |   9 +
+ .../editing/commands/editor_command_names.h   |   1 +
+ .../platform/runtime_enabled_features.json5   |  14 +
+ .../truncated-text-copy/edge-cases.html       | 241 ++++++++++++++
+ .../truncated-text-copy/index-manual.html     | 314 ++++++++++++++++++
+ tools/metrics/histograms/enums.xml            |   2 +
+ 12 files changed, 855 insertions(+)
+ create mode 100644 third_party/blink/web_tests/wpt_internal/truncated-text-copy/edge-cases.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/truncated-text-copy/index-manual.html
+
+diff --git a/chrome/browser/about_flags.cc b/chrome/browser/about_flags.cc
+index bc5abb7d696d5..97d7314d23e52 100644
+--- a/chrome/browser/about_flags.cc
++++ b/chrome/browser/about_flags.cc
+@@ -5352,6 +5352,9 @@ const FeatureEntry kFeatureEntries[] = {
+      flag_descriptions::kVariableSystemFontSupportOnWindowsDescription, kOsWin,
+      FEATURE_VALUE_TYPE(blink::features::kVariableSystemFontSupportOnWindows)},
+ #endif  // BUILDFLAG(IS_WIN)
++    {"enable-css-additions", flag_descriptions::kCSSAdditionsName,
++     flag_descriptions::kCSSAdditionsDescription, kOsAll,
++     FEATURE_VALUE_TYPE(blink::features::kCSSAdditions)},
+     {"enable-experimental-web-platform-features",
+      flag_descriptions::kExperimentalWebPlatformFeaturesName,
+      flag_descriptions::kExperimentalWebPlatformFeaturesDescription, kOsAll,
+diff --git a/chrome/browser/flag-metadata.json b/chrome/browser/flag-metadata.json
+index 2e968a27a727d..e390cb0b540ba 100644
+--- a/chrome/browser/flag-metadata.json
++++ b/chrome/browser/flag-metadata.json
+@@ -3885,6 +3885,13 @@
+     "owners": [ "bwwilliams@google.com", "hiramahmood@google.com", "jhimawan@google.com", "scottyoder@google.com", "treib@google.com" ],
+     "expiry_milestone": 180
+   },
++  {
++    "name": "enable-css-additions",
++    "owners": [ "//third_party/blink/renderer/OWNERS" ],
++    // Project Incubator: turns on the CSS Additions proposals patched into
++    // this build. Never upstreamed, so it doesn't expire.
++    "expiry_milestone": -1
++  },
+   {
+     "name": "enable-d3d12-video-encoder",
+     "owners": [ "eugene@chromium.org", "media-dev@chromium.org" ],
+diff --git a/chrome/browser/flag_descriptions.h b/chrome/browser/flag_descriptions.h
+index 9d7bff4c1477c..e159b0d28eb04 100644
+--- a/chrome/browser/flag_descriptions.h
++++ b/chrome/browser/flag_descriptions.h
+@@ -2644,6 +2644,12 @@ inline constexpr char kEnableWasmTieringDescription[] =
+     "Enables tiered compilation of WebAssembly (will tier up to TurboFan if "
+     "#enable-webassembly-baseline is enabled).";
+ 
++inline constexpr char kCSSAdditionsName[] = "Enable CSS Additions";
++inline constexpr char kCSSAdditionsDescription[] =
++    "Turns on the CSS Additions proposals patched into this build: new CSS "
++    "properties, values, selectors and at-rules being explored by Project "
++    "Incubator. See https://arronei.github.io/CSS-Additions/";
++
+ inline constexpr char kExperimentalWebPlatformFeaturesName[] =
+     "Experimental Web Platform features";
+ inline constexpr char kExperimentalWebPlatformFeaturesDescription[] =
+diff --git a/third_party/blink/renderer/core/editing/commands/clipboard_commands.cc b/third_party/blink/renderer/core/editing/commands/clipboard_commands.cc
+index 7d80e61c01fb6..1e0cec04f3a42 100644
+--- a/third_party/blink/renderer/core/editing/commands/clipboard_commands.cc
++++ b/third_party/blink/renderer/core/editing/commands/clipboard_commands.cc
+@@ -31,6 +31,7 @@
+ 
+ #include "third_party/blink/renderer/core/editing/commands/clipboard_commands.h"
+ 
++#include <algorithm>
+ #include <optional>
+ #include <utility>
+ 
+@@ -44,6 +45,7 @@
+ #include "third_party/blink/renderer/core/clipboard/data_transfer_access_policy.h"
+ #include "third_party/blink/renderer/core/clipboard/paste_mode.h"
+ #include "third_party/blink/renderer/core/clipboard/system_clipboard.h"
++#include "third_party/blink/renderer/core/dom/container_node.h"
+ #include "third_party/blink/renderer/core/editing/commands/editing_commands_utilities.h"
+ #include "third_party/blink/renderer/core/editing/editing_behavior.h"
+ #include "third_party/blink/renderer/core/editing/editing_utilities.h"
+@@ -51,7 +53,11 @@
+ #include "third_party/blink/renderer/core/editing/ephemeral_range.h"
+ #include "third_party/blink/renderer/core/editing/frame_selection.h"
+ #include "third_party/blink/renderer/core/editing/ime/input_method_controller.h"
++#include "third_party/blink/renderer/core/editing/iterators/text_iterator.h"
++#include "third_party/blink/renderer/core/editing/iterators/text_iterator_behavior.h"
++#include "third_party/blink/renderer/core/editing/position_units.h"
+ #include "third_party/blink/renderer/core/editing/serializers/serialization.h"
++#include "third_party/blink/renderer/core/editing/visible_selection.h"
+ #include "third_party/blink/renderer/core/events/clipboard_event.h"
+ #include "third_party/blink/renderer/core/events/text_event.h"
+ #include "third_party/blink/renderer/core/frame/local_dom_window.h"
+@@ -59,12 +65,20 @@
+ #include "third_party/blink/renderer/core/frame/settings.h"
+ #include "third_party/blink/renderer/core/html/forms/text_control_element.h"
+ #include "third_party/blink/renderer/core/html/html_image_element.h"
++#include "third_party/blink/renderer/core/layout/inline/inline_cursor.h"
++#include "third_party/blink/renderer/core/layout/inline/inline_node.h"
++#include "third_party/blink/renderer/core/layout/inline/offset_mapping.h"
++#include "third_party/blink/renderer/core/layout/layout_block_flow.h"
+ #include "third_party/blink/renderer/core/layout/layout_image.h"
+ #include "third_party/blink/renderer/core/loader/resource/image_resource_content.h"
+ #include "third_party/blink/renderer/core/loader/resource/image_resource_observer.h"
++#include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_set.h"
+ #include "third_party/blink/renderer/platform/loader/fetch/fetch_parameters.h"
+ #include "third_party/blink/renderer/platform/loader/fetch/resource_fetcher.h"
+ #include "third_party/blink/renderer/platform/loader/fetch/resource_request.h"
++#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
++#include "third_party/blink/renderer/platform/wtf/text/unicode.h"
++#include "third_party/blink/renderer/platform/wtf/vector.h"
+ 
+ namespace blink {
+ 
+@@ -150,6 +164,161 @@ DataTransfer* CreateBeforeInputDataTransfer(
+                               DataTransferAccessPolicy::kReadable, data_object);
+ }
+ 
++// Project Incubator: copying truncated text.
++// https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/
++
++// Returns the truncation point of each line of `block_flow` that has an
++// ellipsis: the text content offset of its first hidden character, which is
++// where the line's visible text ends. Blink only draws end markers, so the
++// hidden run always follows the visible text.
++// TODO: arronei: only the first fragment of a block-fragmented inline
++// formatting context is searched.
++Vector<wtf_size_t> TruncationPointsInBlock(const LayoutBlockFlow& block_flow) {
++  Vector<wtf_size_t> points;
++  bool in_line = false;
++  bool has_ellipsis = false;
++  wtf_size_t visible_end = 0;
++  for (InlineCursor cursor(block_flow); cursor; cursor.MoveToNext()) {
++    const InlineCursorPosition& current = cursor.Current();
++    if (current.IsLineBox()) {
++      if (in_line && has_ellipsis) {
++        points.push_back(visible_end);
++      }
++      in_line = true;
++      has_ellipsis = false;
++      visible_end = 0;
++      continue;
++    }
++    if (!current.IsText()) {
++      continue;
++    }
++    if (current.IsEllipsis()) {
++      has_ellipsis = true;
++      continue;
++    }
++    // A truncated text keeps a hidden item for its whole text, next to the
++    // item for its visible part. Hyphens and the ellipsis have offsets in their
++    // own string, not in the text content.
++    if (current.IsLayoutGeneratedText() || current.IsHiddenDueToLayout()) {
++      continue;
++    }
++    visible_end = std::max(visible_end, current.TextOffset().end);
++  }
++  if (in_line && has_ellipsis) {
++    points.push_back(visible_end);
++  }
++  return points;
++}
++
++// Returns the extended copy range of the frame's selection, or a null range if
++// the selection includes no truncation marker. Layout must be clean.
++// https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#extended-copy-cmd
++EphemeralRange ComputeExtendedCopyRange(LocalFrame& frame) {
++  const VisibleSelection selection =
++      frame.Selection().ComputeVisibleSelectionInDomTree();
++  if (selection.IsNone()) {
++    return EphemeralRange();
++  }
++  // A text control draws its ellipsis only while it isn't focused, so a
++  // selection in one can't include a marker.
++  if (EnclosingTextControl(selection.Start())) {
++    return EphemeralRange();
++  }
++  const EphemeralRange range = selection.ToNormalizedEphemeralRange();
++  if (range.IsNull()) {
++    return EphemeralRange();
++  }
++  const Position start = range.StartPosition();
++  const Position end = range.EndPosition();
++
++  // The inline formatting contexts that hold the selection's text.
++  HeapHashSet<Member<LayoutBlockFlow>> blocks;
++  auto add_block_for = [&blocks](const Node* node) {
++    if (!node || !node->IsTextNode()) {
++      return;
++    }
++    const LayoutObject* layout_object = node->GetLayoutObject();
++    if (!layout_object || !layout_object->IsText()) {
++      return;
++    }
++    if (LayoutBlockFlow* block_flow = layout_object->FragmentItemsContainer()) {
++      blocks.insert(block_flow);
++    }
++  };
++  add_block_for(start.ComputeContainerNode());
++  for (const Node& node : range.Nodes()) {
++    add_block_for(&node);
++  }
++
++  Position extended_start = start;
++  Position extended_end = end;
++  Position first_hidden;
++  wtf_size_t marker_count = 0;
++  for (LayoutBlockFlow* block_flow : blocks) {
++    const OffsetMapping* mapping = InlineNode::GetOffsetMapping(block_flow);
++    if (!mapping) {
++      continue;
++    }
++    for (const wtf_size_t point : TruncationPointsInBlock(*block_flow)) {
++      // The first and last DOM positions of the truncation point. They differ
++      // when it is at a node boundary or in collapsed white space.
++      const Position hidden_first = mapping->GetFirstPosition(point);
++      const Position hidden_last = mapping->GetLastPosition(point);
++      if (hidden_first.IsNull() || hidden_last.IsNull()) {
++        continue;
++      }
++      // The selection includes the marker when it reaches the truncation
++      // point. A DOM range can't tell the end of the visible text from the
++      // marker, so a selection that ends at the visible end includes it.
++      if (start > hidden_last || end < hidden_first) {
++        continue;
++      }
++      // The hidden run ends at the end of the truncation parent, the parent
++      // of the node that holds the first hidden character.
++      // https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#parent
++      const Node* holder = hidden_last.AnchorNode();
++      const ContainerNode* parent = holder ? holder->parentNode() : nullptr;
++      if (!parent) {
++        continue;
++      }
++      const Position hidden_end = Position::LastPositionInNode(*parent);
++      if (hidden_end <= hidden_last) {
++        continue;
++      }
++      ++marker_count;
++      if (first_hidden.IsNull() || hidden_first < first_hidden) {
++        first_hidden = hidden_first;
++      }
++      if (hidden_end > extended_end) {
++        extended_end = hidden_end;
++      }
++    }
++  }
++  if (!marker_count) {
++    return EphemeralRange();
++  }
++
++  // When the selection has no visible text (only the ellipsis, or a caret on
++  // it), also take the visible part of the word the ellipsis cuts through.
++  // https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#attached
++  const bool has_visible_text =
++      !range.IsCollapsed() && !(marker_count == 1 && start >= first_hidden);
++  if (!has_visible_text) {
++    const Position word_start =
++        StartOfWordPosition(first_hidden, kPreviousWordIfOnBoundary);
++    if (word_start.IsNotNull() && word_start < first_hidden) {
++      const String word = PlainText(EphemeralRange(word_start, first_hidden));
++      // Whitespace next to the marker means it has no attached word.
++      if (!word.empty() &&
++          !unicode::IsSpaceOrNewline(word[word.length() - 1]) &&
++          word_start < extended_start) {
++        extended_start = word_start;
++      }
++    }
++  }
++  return EphemeralRange(extended_start, extended_end);
++}
++
+ }  // namespace
+ 
+ bool ClipboardCommands::CanReadClipboard(LocalFrame& frame,
+@@ -506,6 +675,78 @@ bool ClipboardCommands::ExecuteCopy(LocalFrame& frame,
+   return true;
+ }
+ 
++bool ClipboardCommands::EnabledCopyWithHiddenText(LocalFrame& frame,
++                                                  Event*,
++                                                  EditorCommandSource source) {
++  if (!RuntimeEnabledFeatures::TruncatedTextCopyEnabled() ||
++      !CanWriteClipboard(frame, source)) {
++    return false;
++  }
++  frame.GetDocument()->UpdateStyleAndLayout(DocumentUpdateReason::kEditing);
++  return ComputeExtendedCopyRange(frame).IsNotNull();
++}
++
++// Like ExecuteCopy(): one ordinary copy event, then the extended copy range is
++// written to the clipboard as a selection of that range would be.
++// https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#script
++bool ClipboardCommands::ExecuteCopyWithHiddenText(LocalFrame& frame,
++                                                  Event*,
++                                                  EditorCommandSource source,
++                                                  const String&) {
++  const bool should_continue =
++      DispatchCopyOrCutEvent(frame, source, event_type_names::kCopy);
++  if (!frame.GetEditor().IsExecutingCommandDocumentCurrent()) {
++    return source == EditorCommandSource::kMenuOrKeyBinding;
++  }
++  if (!should_continue) {
++    return true;
++  }
++  // A 'copy' event handler might have dirtied the layout or changed the
++  // selection.
++  frame.GetDocument()->UpdateStyleAndLayout(DocumentUpdateReason::kEditing);
++  if (!frame.GetEditor().IsExecutingCommandDocumentCurrent()) {
++    return source == EditorCommandSource::kMenuOrKeyBinding;
++  }
++  if (source == EditorCommandSource::kMenuOrKeyBinding &&
++      frame.Selection().IsHidden()) {
++    return true;
++  }
++  const EphemeralRange range = ComputeExtendedCopyRange(frame);
++  if (range.IsNull()) {
++    return true;
++  }
++  // Serialized as FrameSelection serializes a selection for the clipboard, so
++  // user-select: none and display: none content stays out.
++  const EphemeralRangeInFlatTree flat_range = ToEphemeralRangeInFlatTree(range);
++  const String html = CreateMarkup(
++      flat_range.StartPosition(), flat_range.EndPosition(),
++      CreateMarkupOptions::Builder()
++          .SetShouldAnnotateForInterchange(true)
++          .SetShouldResolveUrls(ResolveUrls::kNonLocal)
++          .SetIgnoresCssTextTransformsForRenderedText(true)
++          .SetShouldSkipUnselectableContent(true)
++          .Build());
++  String plain_text =
++      PlainText(flat_range,
++                TextIteratorBehavior::Builder()
++                    .SetEmitsImageAltText(
++                        frame.GetSettings() &&
++                        frame.GetSettings()->GetSelectionIncludesAltImageText())
++                    .SetSkipsUnselectableContent(true)
++                    .SetEntersTextControls(true)
++                    .SetIgnoresCssTextTransforms(true)
++                    .Build())
++          .Replace(0, "");
++  ReplaceNBSPWithSpace(plain_text);
++  SystemClipboard* const system_clipboard = frame.GetSystemClipboard();
++  system_clipboard->WriteHTML(html, frame.GetDocument()->Url(),
++                              SystemClipboard::kCannotSmartReplace);
++  system_clipboard->WritePlainText(plain_text,
++                                   SystemClipboard::kCannotSmartReplace);
++  system_clipboard->CommitWrite();
++  return true;
++}
++
+ bool ClipboardCommands::CanDeleteRange(const EphemeralRange& range) {
+   if (range.IsCollapsed())
+     return false;
+diff --git a/third_party/blink/renderer/core/editing/commands/clipboard_commands.h b/third_party/blink/renderer/core/editing/commands/clipboard_commands.h
+index 1c18a49b28462..4fc8660ede273 100644
+--- a/third_party/blink/renderer/core/editing/commands/clipboard_commands.h
++++ b/third_party/blink/renderer/core/editing/commands/clipboard_commands.h
+@@ -101,6 +101,18 @@ class CORE_EXPORT ClipboardCommands {
+                                        EditorCommandSource,
+                                        const String&);
+ 
++  // Project Incubator: "Copy with hidden text", which copies the selection
++  // plus the text hidden by every ellipsis (truncation marker) it includes.
++  // Enabled only when the selection includes one.
++  // https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#extended-copy-cmd
++  static bool EnabledCopyWithHiddenText(LocalFrame&,
++                                        Event*,
++                                        EditorCommandSource);
++  static bool ExecuteCopyWithHiddenText(LocalFrame&,
++                                        Event*,
++                                        EditorCommandSource,
++                                        const String&);
++
+   static bool PasteSupported(LocalFrame*);
+ 
+   static bool CanReadClipboard(LocalFrame&, EditorCommandSource);
+diff --git a/third_party/blink/renderer/core/editing/commands/editing_command_type.h b/third_party/blink/renderer/core/editing/commands/editing_command_type.h
+index cb511e0b88e13..3cb16a5e95819 100644
+--- a/third_party/blink/renderer/core/editing/commands/editing_command_type.h
++++ b/third_party/blink/renderer/core/editing/commands/editing_command_type.h
+@@ -158,6 +158,11 @@ enum class EditingCommandType {
+   // tenor.com).
+   kPasteFromImageUrl = 140,
+ 
++  // Project Incubator: copy the selection with the text its ellipses hide.
++  // Only from the browser (menu), never from execCommand().
++  // https://arronei.github.io/CSS-Additions/truncated-text-copy/
++  kCopyWithHiddenText = 141,
++
+   // Add new commands immediately above this line.
+   kNumberOfCommandTypes,
+ 
+diff --git a/third_party/blink/renderer/core/editing/commands/editor_command.cc b/third_party/blink/renderer/core/editing/commands/editor_command.cc
+index 5de59fd4d38b7..fd569a06f690f 100644
+--- a/third_party/blink/renderer/core/editing/commands/editor_command.cc
++++ b/third_party/blink/renderer/core/editing/commands/editor_command.cc
+@@ -2044,6 +2044,15 @@ static const EditorInternalCommand* InternalCommand(
+        ClipboardCommands::ExecutePasteFromImageUrl,
+        SupportedFromMenuOrKeyBinding, EnabledInEditableText, StateNone,
+        ValueStateOrNull, kNotTextInsertion, CanNotExecuteWhenDisabled},
++      // Project Incubator: copy with hidden text. Not supported from the DOM,
++      // so execCommand() and queryCommandSupported() don't see it, and never
++      // enabled without TruncatedTextCopy.
++      // https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#script
++      {EditingCommandType::kCopyWithHiddenText,
++       ClipboardCommands::ExecuteCopyWithHiddenText,
++       SupportedFromMenuOrKeyBinding,
++       ClipboardCommands::EnabledCopyWithHiddenText, StateNone,
++       ValueStateOrNull, kNotTextInsertion, CanNotExecuteWhenDisabled},
+   });
+   // Handles all commands except EditingCommandType::Invalid.
+   static_assert(
+diff --git a/third_party/blink/renderer/core/editing/commands/editor_command_names.h b/third_party/blink/renderer/core/editing/commands/editor_command_names.h
+index abca209a6d6f7..5eb88b50ba325 100644
+--- a/third_party/blink/renderer/core/editing/commands/editor_command_names.h
++++ b/third_party/blink/renderer/core/editing/commands/editor_command_names.h
+@@ -18,6 +18,7 @@ namespace blink {
+   V(BackwardDelete)                               \
+   V(Bold)                                         \
+   V(Copy)                                         \
++  V(CopyWithHiddenText)                           \
+   V(CreateLink)                                   \
+   V(Cut)                                          \
+   V(DefaultParagraphSeparator)                    \
+diff --git a/third_party/blink/renderer/platform/runtime_enabled_features.json5 b/third_party/blink/renderer/platform/runtime_enabled_features.json5
+index 89014c92ad338..82b86d0d03dcb 100644
+--- a/third_party/blink/renderer/platform/runtime_enabled_features.json5
++++ b/third_party/blink/renderer/platform/runtime_enabled_features.json5
+@@ -1778,6 +1778,13 @@
+       name: "CSSActiveCaptionMapsToCanvas",
+       status: "stable",
+     },
++    // Project Incubator: the Enable CSS Additions switch in chrome://flags.
++    // Turns on every CSS Additions proposal patched into this build.
++    // https://arronei.github.io/CSS-Additions/
++    {
++      name: "CSSAdditions",
++      status: "experimental",
++    },
+     {
+       // Ship in M152, should be removed in M154.
+       // https://drafts.csswg.org/css-color-5/#relative-alpha
+@@ -7923,6 +7930,13 @@
+       name: "TreatMhtmlInitialDocumentLoadsAsCrossDocument",
+       status: "stable",
+     },
++    // Project Incubator: A copy with hidden text editing command that also copies the text an ellipsis hides.
++    // https://arronei.github.io/CSS-Additions/truncated-text-copy/
++    {
++      name: "TruncatedTextCopy",
++      status: "experimental",
++      implied_by: ["CSSAdditions"],
++    },
+     {
+       // When enabled, trusted types can be used to enforce sanitization &
+       // script running rules.
+diff --git a/third_party/blink/web_tests/wpt_internal/truncated-text-copy/edge-cases.html b/third_party/blink/web_tests/wpt_internal/truncated-text-copy/edge-cases.html
+new file mode 100644
+index 0000000000000..48b1e940f8f1e
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/truncated-text-copy/edge-cases.html
+@@ -0,0 +1,241 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>Copy with hidden text: the CopyWithHiddenText editing command</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#extended-copy-cmd">
++<meta name="assert" content="The browser command copies the selection plus the text every ellipsis it includes hides, to the end of the truncation parent; the word under the ellipsis when only the ellipsis is selected; it skips user-select: none and display: none text, fires one ordinary copy event, can't be run by script, and leaves plain copy unchanged.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<style>
++  .t { font: 16px/1.25 monospace; width: 12ch; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
++  .clamp { font: 16px/1.25 monospace; width: 12ch; display: -webkit-box; -webkit-box-orient: vertical;
++           -webkit-line-clamp: 2; overflow: hidden; }
++  ul { margin: 0; padding: 0; list-style: none; }
++</style>
++<body>
++<div class="t" id="name">quarterly-report-final-v3-reviewed-by-legal.pdf</div>
++<div class="t" id="sentence">Revenue grew strongly in the third quarter of the year</div>
++<div class="t" id="link">See <a href="#x">the full specification for details and every other thing</a> on how browsers handle it.</div>
++<div class="t" id="noselect">visible-part-of-it <span style="user-select: none">NOSELECT </span><span style="display: none">DISPLAYNONE </span>tail-text-here</div>
++<ul id="list">
++  <li class="t">Lorem ipsum dolor sit amet consectetur</li>
++  <li class="t">Consectetur adipiscing elit sed do eiusmod</li>
++  <li class="t">Sed do eiusmod tempor incididunt ut labore</li>
++</ul>
++<p class="clamp" id="clamp">one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen</p>
++<div id="fits" style="font: 16px monospace; width: 40ch; overflow: hidden; white-space: nowrap; text-overflow: ellipsis">short text</div>
++<div id="sentinel">SENTINEL</div>
++<textarea id="paste"></textarea>
++<script>
++  const COMMAND = 'CopyWithHiddenText';
++
++  function textOf(id) {
++    return document.getElementById(id).firstChild;
++  }
++
++  // Selects from `offset` in `node` to the end of its visible line, which is
++  // where the ellipsis is.
++  function selectToEllipsis(node, offset = 0) {
++    const selection = getSelection();
++    selection.collapse(node, offset);
++    selection.modify('extend', 'forward', 'lineboundary');
++    return selection;
++  }
++
++  function paste() {
++    const textarea = document.getElementById('paste');
++    textarea.value = '';
++    textarea.focus();
++    document.execCommand('paste');
++    const value = textarea.value;
++    textarea.blur();
++    return value;
++  }
++
++  // Puts a known value on the clipboard, so a command that copies nothing
++  // shows up as the sentinel.
++  function copySentinel() {
++    getSelection().selectAllChildren(document.getElementById('sentinel'));
++    document.execCommand('copy');
++  }
++
++  function copyWithHiddenText() {
++    testRunner.execCommand(COMMAND);
++    return paste();
++  }
++
++  function requireTestRunner() {
++    assert_implements(window.testRunner && testRunner.execCommand,
++                      'testRunner.execCommand is needed to run a browser command');
++  }
++
++  test(() => {
++    assert_false(document.queryCommandSupported(COMMAND), 'queryCommandSupported');
++    assert_false(document.queryCommandEnabled(COMMAND), 'queryCommandEnabled');
++    selectToEllipsis(textOf('name'));
++    assert_false(document.execCommand(COMMAND), 'execCommand returns false');
++  }, 'Script can\'t run the command');
++
++  test(() => {
++    requireTestRunner();
++    const node = textOf('name');
++    const selection = selectToEllipsis(node);
++    const truncationPoint = selection.focusOffset;
++    assert_greater_than(truncationPoint, 0, 'some text is visible');
++    assert_less_than(truncationPoint, node.length, 'some text is hidden');
++    assert_true(testRunner.isCommandEnabled(COMMAND), 'enabled');
++    assert_equals(copyWithHiddenText(), node.data);
++  }, 'A selection through the ellipsis copies the hidden text too');
++
++  test(() => {
++    requireTestRunner();
++    const node = textOf('name');
++    const truncationPoint = selectToEllipsis(node).focusOffset;
++    getSelection().setBaseAndExtent(node, 8, node, truncationPoint);
++    assert_equals(copyWithHiddenText(), node.data.slice(8),
++                  'from the selection start to the end of the parent');
++    getSelection().setBaseAndExtent(node, 8, node, truncationPoint);
++    document.execCommand('copy');
++    assert_equals(paste(), node.data.slice(8, truncationPoint),
++                  'plain copy is unchanged');
++  }, 'Extended copy starts where the selection starts; plain copy is unchanged');
++
++  test(() => {
++    requireTestRunner();
++    const node = textOf('name');
++    getSelection().setBaseAndExtent(node, 0, node, 3);
++    assert_false(testRunner.isCommandEnabled(COMMAND));
++    copySentinel();
++    getSelection().setBaseAndExtent(node, 0, node, 3);
++    testRunner.execCommand(COMMAND);
++    assert_equals(paste(), 'SENTINEL', 'nothing was copied');
++  }, 'A selection that stops before the ellipsis doesn\'t enable the command');
++
++  test(() => {
++    requireTestRunner();
++    getSelection().selectAllChildren(document.getElementById('fits'));
++    assert_false(testRunner.isCommandEnabled(COMMAND));
++  }, 'Text that fits has no ellipsis, so the command isn\'t enabled');
++
++  test(() => {
++    requireTestRunner();
++    const node = textOf('sentence');
++    const truncationPoint = selectToEllipsis(node).focusOffset;
++    getSelection().collapse(node, truncationPoint);
++    assert_true(testRunner.isCommandEnabled(COMMAND), 'enabled on the ellipsis');
++    // The visible part of the word the ellipsis cuts, if any.
++    let wordStart = truncationPoint;
++    while (wordStart > 0 && node.data[wordStart - 1] !== ' ') {
++      --wordStart;
++    }
++    assert_equals(copyWithHiddenText(), node.data.slice(wordStart));
++  }, 'Only the ellipsis: the attached word and the hidden text');
++
++  test(() => {
++    requireTestRunner();
++    const node = textOf('link');
++    const link = document.querySelector('#link a');
++    // The ellipsis cuts the link's text, so the hidden run ends with the link.
++    const selection = selectToEllipsis(node);
++    assert_equals(selection.focusNode, link.firstChild,
++                  'the ellipsis is inside the link (test setup)');
++    const copied = copyWithHiddenText();
++    assert_equals(copied, 'See ' + link.textContent);
++    assert_false(copied.includes('browsers'), 'stops at the end of the link');
++  }, 'The hidden text ends at the end of the truncation parent');
++
++  test(() => {
++    requireTestRunner();
++    const node = textOf('noselect');
++    selectToEllipsis(node);
++    const copied = copyWithHiddenText();
++    assert_true(copied.startsWith('visible-part-of-it'), copied);
++    assert_true(copied.includes('tail-text-here'), 'hidden text is copied');
++    assert_false(copied.includes('NOSELECT'), 'user-select: none stays out');
++    assert_false(copied.includes('DISPLAYNONE'), 'display: none stays out');
++  }, 'Text a selection couldn\'t include stays out');
++
++  test(() => {
++    requireTestRunner();
++    const items = document.querySelectorAll('#list li');
++    const last = items[2].firstChild;
++    const end = selectToEllipsis(last).focusOffset;
++    getSelection().setBaseAndExtent(items[0].firstChild, 6, last, end);
++    const copied = copyWithHiddenText();
++    assert_true(copied.startsWith(items[0].textContent.slice(6)), 'first item from the start');
++    assert_true(copied.includes(items[1].textContent), 'second item in full');
++    assert_true(copied.endsWith(items[2].textContent), 'third item in full');
++    assert_false(copied.includes('Lorem '), 'nothing before the selection');
++  }, 'Every ellipsis in the selection adds its hidden text');
++
++  test(() => {
++    requireTestRunner();
++    const node = textOf('clamp');
++    const selection = getSelection();
++    selection.collapse(node, 0);
++    selection.modify('extend', 'forward', 'line');
++    selection.modify('extend', 'forward', 'lineboundary');
++    assert_less_than(selection.focusOffset, node.length, 'the paragraph is clamped');
++    assert_true(testRunner.isCommandEnabled(COMMAND), 'enabled');
++    assert_equals(copyWithHiddenText(), node.data);
++  }, 'Line clamp: the rest of the paragraph is copied');
++
++  test(t => {
++    requireTestRunner();
++    const node = textOf('name');
++    let count = 0;
++    const listener = e => {
++      ++count;
++      assert_equals(e.constructor, ClipboardEvent);
++      e.clipboardData.setData('text/plain', 'from the page');
++      e.preventDefault();
++    };
++    document.addEventListener('copy', listener);
++    t.add_cleanup(() => document.removeEventListener('copy', listener));
++    selectToEllipsis(node);
++    assert_equals(copyWithHiddenText(), 'from the page');
++    assert_equals(count, 1, 'one copy event');
++  }, 'One ordinary copy event, which the page can cancel');
++
++  test(t => {
++    requireTestRunner();
++    const host = document.createElement('div');
++    host.className = 't';
++    host.textContent = 'removed-while-copying-and-never-copied-text';
++    document.body.appendChild(host);
++    t.add_cleanup(() => host.remove());
++    copySentinel();
++    const listener = () => host.remove();
++    document.addEventListener('copy', listener);
++    t.add_cleanup(() => document.removeEventListener('copy', listener));
++    selectToEllipsis(host.firstChild);
++    assert_true(testRunner.isCommandEnabled(COMMAND), 'enabled before the copy');
++    testRunner.execCommand(COMMAND);
++    assert_equals(paste(), 'SENTINEL', 'nothing is copied once the text is gone');
++  }, 'Removing the element in the copy event handler');
++
++  test(t => {
++    requireTestRunner();
++    const node = textOf('name');
++    const element = document.getElementById('name');
++    t.add_cleanup(() => element.style.width = '');
++    selectToEllipsis(node);
++    assert_true(testRunner.isCommandEnabled(COMMAND), 'truncated');
++    element.style.width = '80ch';
++    getSelection().selectAllChildren(element);
++    assert_false(testRunner.isCommandEnabled(COMMAND), 'not truncated after widening');
++    element.style.width = '';
++    selectToEllipsis(node);
++    assert_true(testRunner.isCommandEnabled(COMMAND), 'truncated again');
++  }, 'The command follows layout changes');
++
++  test(() => {
++    requireTestRunner();
++    const element = document.getElementById('name');
++    getSelection().selectAllChildren(element);
++    assert_true(testRunner.isCommandEnabled(COMMAND));
++    assert_equals(copyWithHiddenText(), element.textContent);
++    getSelection().selectAllChildren(element);
++    document.execCommand('copy');
++    assert_equals(paste(), element.textContent, 'plain copy is the same');
++  }, 'A selection of the whole block copies the same text either way');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/truncated-text-copy/index-manual.html b/third_party/blink/web_tests/wpt_internal/truncated-text-copy/index-manual.html
+new file mode 100644
+index 0000000000000..f913b0f7f60d5
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/truncated-text-copy/index-manual.html
+@@ -0,0 +1,314 @@
++<!DOCTYPE html>
++<html lang="en">
++<head>
++<meta charset="utf-8">
++<meta name="viewport" content="width=device-width, initial-scale=1">
++<title>Copying truncated text: manual test page</title>
++<style>
++  :root { color-scheme: light dark; }
++  body { font: 15px/1.45 system-ui, sans-serif; margin: 0; padding: 0 1rem 6rem; max-width: 62rem; margin-inline: auto; }
++  h1 { font-size: 1.4rem; margin: 1rem 0 .25rem; }
++  h2 { font-size: 1.1rem; margin: 2rem 0 .5rem; border-bottom: 1px solid #8886; padding-bottom: .25rem; }
++  code, .demo, kbd { font-family: ui-monospace, Menlo, Consolas, monospace; }
++  .bar { position: sticky; top: 0; z-index: 5; background: Canvas; border-bottom: 1px solid #8886; padding: .5rem 0; display: grid; gap: .4rem; }
++  .bar textarea { width: 100%; box-sizing: border-box; height: 3.2rem; font: 13px ui-monospace, monospace; }
++  #probe { font: 12px ui-monospace, monospace; white-space: pre-wrap; background: #8881; padding: .4rem; border-radius: 4px; max-height: 6.5rem; overflow: auto; }
++  .case { border: 1px solid #8886; border-radius: 6px; margin: .9rem 0; padding: .7rem .9rem; }
++  .case h3 { margin: 0 0 .3rem; font-size: 1rem; }
++  .case h3 small { font-weight: normal; opacity: .65; }
++  .case dl { margin: .4rem 0; display: grid; grid-template-columns: 7.5rem 1fr; gap: .15rem .6rem; }
++  .case dt { font-weight: 600; opacity: .8; }
++  .case dd { margin: 0; }
++  .case ol { margin: 0; padding-left: 1.2rem; }
++  .stage { background: #8881; padding: .7rem; margin: .5rem 0; border-radius: 4px; }
++  .rec { display: grid; grid-template-columns: 1fr 9rem; gap: .5rem; margin-top: .5rem; }
++  .rec input[type=text] { font: 13px ui-monospace, monospace; padding: .25rem; min-width: 0; }
++  .tag { font-size: .72rem; padding: .05rem .4rem; border-radius: 3px; background: #8883; margin-left: .4rem; vertical-align: middle; }
++  .tag.spec { background: #2a7d4f33; }
++  .tag.base { background: #3a6ea533; }
++  button { padding: .3rem .7rem; }
++
++  /* ---- demo styles. Monospace and ch widths keep the cut point predictable. ---- */
++  .demo { font-size: 16px; }
++  .t   { width: 31ch; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; outline: 1px dashed #8886; }
++  .t-name { width: 25ch; }
++  .t-sp   { width: 30ch; }
++  .t-link { width: 22ch; }
++  .t-ns   { width: 22ch; }
++  .t-rtl  { direction: rtl; text-align: left; width: 25ch; }
++  .t-str  { text-overflow: " [more]"; width: 28ch; }
++  .t-sel::selection { background: #e0a000; color: #000; }
++  .clamp  { width: 30ch; margin: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
++            line-clamp: 2; overflow: hidden; outline: 1px dashed #8886; }
++  input.t-in { width: 20ch; text-overflow: ellipsis; font: inherit; }
++  ul.list { margin: 0; padding: 0; list-style: none; }
++  ul.list li { width: 26ch; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; outline: 1px dashed #8886; }
++</style>
++</head>
++<body>
++
++<h1>Copying truncated text: manual tests</h1>
++<p>Companion to the <a href="../spec/">spec</a>. Open this page in each browser and work through the cases. Cases
++tagged <span class="tag base">baseline</span> run today and record what the browser does now, which settles the
++spec's "verify current engines" issue. Cases tagged <span class="tag spec">spec</span> only pass in a browser that
++implements the proposal, so on today's browsers they should fail, and that is the expected result.</p>
++<p>For every case: do the steps, paste into the scratch box with <kbd>Ctrl/Cmd+V</kbd>, type what arrived in
++"Observed", and pick a result. Then press <b>Export results</b> and keep the output per browser. Use a fresh window
++with page zoom at 100% so the cut points match the descriptions. The context menu is a browser UI, so a page can't
++detect it: those checks are by eye.</p>
++
++<div class="bar">
++  <textarea id="scratch" placeholder="Scratch paste box: paste what you copied here"></textarea>
++  <div id="probe">Selection probe: select something on the page.</div>
++  <div>
++    <button id="clear">Clear scratch</button>
++    <button id="export">Export results (copies Markdown)</button>
++    <span id="status" role="status"></span>
++  </div>
++</div>
++
++<div id="cases"></div>
++
++<h2>Results</h2>
++<textarea id="out" rows="10" style="width:100%;box-sizing:border-box;font:12px ui-monospace,monospace" readonly></textarea>
++
++<script>
++"use strict";
++const LONG_NAME = "quarterly-report-final-v3-reviewed-by-legal.pdf";
++const SENTENCE  = "Revenue grew strongly in the third quarter of the year.";
++
++/* Each case: id, kind (base|spec), title, demo (HTML), steps[], expected (what a pass looks like). */
++const CASES = [
++
++/* =========================== A. BASELINES =========================== */
++{ group: "A. Baselines: what browsers do today" },
++
++{ id: "A1", kind: "base", title: "Drag across an end ellipsis",
++  demo: `<div class="demo stage"><div class="t t-name">${LONG_NAME}</div></div>`,
++  steps: ["Press at the start of the line and drag to the right edge, past the ellipsis, then release.",
++          "Press <kbd>Ctrl/Cmd+C</kbd> and paste into the scratch box."],
++  expected: "Record the pasted text. Visible-only (`quarterly-report-final-…` without the rest) or the full name? Also note whether the ellipsis highlights."},
++
++{ id: "A2", kind: "base", title: "Double-click the ellipsis",
++  demo: `<div class="demo stage"><div class="t t-name">${LONG_NAME}</div></div>`,
++  steps: ["Double-click directly on the ellipsis glyph.", "Look at the highlight and the selection probe, then copy and paste."],
++  expected: "Record: is anything highlighted, what is selected (probe), and what pasted."},
++
++{ id: "A3", kind: "base", title: "Triple-click selects the whole block",
++  demo: `<div class="demo stage"><div class="t t-name">${LONG_NAME}</div></div>`,
++  steps: ["Triple-click the line, copy, paste."],
++  expected: "Should paste the full file name. This is the behavior the spec keeps unchanged."},
++
++{ id: "A4", kind: "base", title: "Select all",
++  demo: `<div class="demo stage"><div class="t t-name">${LONG_NAME}</div></div>`,
++  steps: ["Click on the line, press <kbd>Ctrl/Cmd+A</kbd>, copy, paste. Find the file name in the pasted text."],
++  expected: "Should include the full file name."},
++
++{ id: "A5", kind: "base", title: "Keyboard selection past the visible end",
++  demo: `<div class="demo stage"><div class="t t-name">${LONG_NAME}</div></div>`,
++  steps: ["Click at the start of the line. Hold <kbd>Shift</kbd> and press <kbd>End</kbd>, then copy and paste.",
++          "Then click at the start again and press <kbd>Shift+→</kbd> until well past the visible text. Copy and paste."],
++  expected: "Record whether the selection reaches hidden text, and whether the highlight shows it."},
++
++{ id: "A6", kind: "base", title: "Line clamp (two lines)",
++  demo: `<div class="demo stage"><p class="clamp">${SENTENCE} ${SENTENCE} ${SENTENCE}</p></div>`,
++  steps: ["Drag from the start of the first line through the ellipsis at the end of line two. Copy and paste.",
++          "Triple-click the paragraph, copy, paste."],
++  expected: "Drag: record visible-only or everything. Triple-click: should be the full paragraph."},
++
++{ id: "A7", kind: "base", title: "Ellipsis at the start of the line (right-to-left)",
++  demo: `<div class="demo stage"><div class="t t-rtl">alpha beta gamma delta epsilon zeta eta theta</div></div>`,
++  steps: ["The ellipsis should appear at the left edge. Drag from the ellipsis to the right across the visible text, copy, paste."],
++  expected: "Record the pasted text. Does the highlight include the ellipsis?"},
++
++{ id: "A8", kind: "base", title: "Custom truncation string",
++  demo: `<div class="demo stage"><div class="t t-str">${SENTENCE}</div></div>`,
++  steps: ["Where supported (Firefox), the line ends in ' [more]'. Drag across it and copy. In other browsers the string is ignored: write N/A."],
++  expected: "Record support and the pasted text."},
++
++{ id: "A9", kind: "base", title: "Truncation point inside a link",
++  demo: `<div class="demo stage"><div class="t t-link">See <a href="#a9">the full specification for details</a> on how every browser handles it.</div></div>`,
++  steps: ["Start the drag on the word 'See' (not on the link) and drag past the ellipsis. Copy and paste."],
++  expected: "Record the pasted text."},
++
++{ id: "A10", kind: "base", title: "Text with user-select: none and display: none",
++  demo: `<div class="demo stage"><div class="t t-ns">visible-part <span style="user-select:none">NOSELECT-TEXT </span><span style="display:none">DISPLAYNONE-TEXT </span>tail-text-here</div></div>`,
++  steps: ["Triple-click the line, copy, paste."],
++  expected: "NOSELECT-TEXT and DISPLAYNONE-TEXT should be absent from the paste. Record what is present."},
++
++{ id: "A11", kind: "base", title: "Unfocused text input with an ellipsis",
++  demo: `<div class="demo stage"><input class="t-in" value="${LONG_NAME}"></div>`,
++  steps: ["Click elsewhere so the input is unfocused and shows an ellipsis (browser dependent). Click into the input and note whether the ellipsis disappears."],
++  expected: "Record whether an ellipsis is ever shown while the input is focused. Spec says: it cannot be selected in a control."},
++
++{ id: "A12", kind: "base", title: "::selection on the ellipsis",
++  demo: `<div class="demo stage"><div class="t t-name t-sel">${LONG_NAME}</div></div>`,
++  steps: ["Drag across the whole line. Selected text should be amber."],
++  expected: "Record whether the ellipsis glyph is also amber, or unhighlighted."},
++
++{ id: "A13", kind: "base", title: "Several truncated items",
++  demo: `<div class="demo stage"><ul class="list"><li>Lorem ipsum dolor sit amet consectetur</li><li>Consectetur adipiscing elit sed do eiusmod</li><li>Sed do eiusmod tempor incididunt ut labore</li></ul></div>`,
++  steps: ["Drag from the middle of item 1 to the end of item 3 (past its ellipsis). Copy and paste."],
++  expected: "Record exactly which parts of each item arrive."},
++
++/* ============================ B. SPEC ============================== */
++{ group: "B. Proposal: only pass in a browser that implements it" },
++
++{ id: "B1", kind: "spec", title: "The ellipsis is one selectable unit",
++  demo: `<div class="demo stage"><div class="t t-name">${LONG_NAME}</div></div>`,
++  steps: ["Drag so the pointer ends halfway across the ellipsis glyph.", "Look at the highlight."],
++  expected: "The whole ellipsis is highlighted, never half. Arrow keys step over it in one press."},
++
++{ id: "B2", kind: "spec", title: "Context menu offers the extra command only with an ellipsis selected",
++  demo: `<div class="demo stage"><div class="t t-name">${LONG_NAME}</div></div>`,
++  steps: ["Select only visible text (stop before the ellipsis) and open the context menu.",
++          "Then select through the ellipsis and open the context menu."],
++  expected: "First menu: Copy only. Second menu: Copy and Copy with hidden text (wording may differ). Note any character-count hint."},
++
++{ id: "B3", kind: "spec", title: "Plain Copy is unchanged",
++  demo: `<div class="demo stage"><div class="t t-name">${LONG_NAME}</div></div>`,
++  steps: ["Repeat A1, using the ordinary Copy command (menu and keyboard)."],
++  expected: "Pasted text identical to the A1 result. The ellipsis adds no characters."},
++
++{ id: "B4", kind: "spec", title: "Extended copy at the end of the line",
++  demo: `<div class="demo stage"><div class="t t-name">${LONG_NAME}</div></div>`,
++  steps: ["Select from the 'r' of 'report' through the ellipsis. Choose Copy with hidden text. Paste."],
++  expected: "report-final-v3-reviewed-by-legal.pdf (from the selection start to the end of the text)."},
++
++{ id: "B5", kind: "spec", title: "Selecting only the ellipsis",
++  demo: `<div class="demo stage"><div class="t t-sp">${SENTENCE}</div></div>`,
++  steps: ["The line should end mid-word, like 'Revenue grew strongly in the t…'. Double-click or click-drag only the ellipsis.",
++          "Use ordinary Copy, paste. Clear. Select the ellipsis again and use Copy with hidden text, paste."],
++  expected: "Ordinary Copy: nothing arrives. Extended: the attached word plus all hidden text, here `third quarter of the year.`"},
++
++{ id: "B6", kind: "spec", title: "No attached word when whitespace touches the ellipsis",
++  demo: `<div class="demo stage"><div class="t t-sp" style="width:29ch">${SENTENCE}</div></div>`,
++  steps: ["Adjust the width (zoom or edit the style) until the character before the ellipsis is a space. Select only the ellipsis, then Copy with hidden text."],
++  expected: "Only the hidden text arrives, with no word added. Write N/A if the browser never cuts on a space."},
++
++{ id: "B7", kind: "spec", title: "Ellipsis at the start of the line",
++  demo: `<div class="demo stage"><div class="t t-rtl">alpha beta gamma delta epsilon zeta eta theta</div></div>`,
++  steps: ["Select the ellipsis through 'gamma'. Choose Copy with hidden text. Paste."],
++  expected: "From the start of the text to the end of the selection: `alpha beta gamma`."},
++
++{ id: "B8", kind: "spec", title: "Parent node ends the hidden text",
++  demo: `<div class="demo stage"><div class="t t-link">See <a href="#b8">the full specification for details</a> on how every browser handles it.</div></div>`,
++  steps: ["Select from 'See' through the ellipsis. Choose Copy with hidden text. Paste."],
++  expected: "Copies through the end of the link text (`…specification for details`) and not 'on how every browser handles it.'"},
++
++{ id: "B9", kind: "spec", title: "Several ellipses in one selection",
++  demo: `<div class="demo stage"><ul class="list"><li>Lorem ipsum dolor sit amet consectetur</li><li>Consectetur adipiscing elit sed do eiusmod</li><li>Sed do eiusmod tempor incididunt ut labore</li></ul></div>`,
++  steps: ["Drag from the middle of item 1 to the ellipsis of item 3. Choose Copy with hidden text. Paste."],
++  expected: "Item 1 from the selection start to its end, item 2 in full, item 3 in full."},
++
++{ id: "B10", kind: "spec", title: "Hidden text the user couldn't select is left out",
++  demo: `<div class="demo stage"><div class="t t-ns">visible-part <span style="user-select:none">NOSELECT-TEXT </span><span style="display:none">DISPLAYNONE-TEXT </span>tail-text-here</div></div>`,
++  steps: ["Select through the ellipsis. Choose Copy with hidden text. Paste."],
++  expected: "tail-text-here is copied. NOSELECT-TEXT and DISPLAYNONE-TEXT are absent."},
++
++{ id: "B11", kind: "spec", title: "Line clamp",
++  demo: `<div class="demo stage"><p class="clamp">${SENTENCE} ${SENTENCE} ${SENTENCE}</p></div>`,
++  steps: ["Select from the start through the clamp ellipsis. Choose Copy with hidden text. Paste."],
++  expected: "The whole paragraph, since the hidden text is the rest of the paragraph."},
++
++{ id: "B12", kind: "spec", title: "Triple-click and select-all unchanged",
++  demo: `<div class="demo stage"><div class="t t-name">${LONG_NAME}</div></div>`,
++  steps: ["Repeat A3 and A4. Open the context menu on the selection."],
++  expected: "Same pasted text as A3 and A4. The ellipsis highlights. Extended copy is offered and gives the same text."},
++
++{ id: "B13", kind: "spec", title: "Selection highlight uses the page's ::selection",
++  demo: `<div class="demo stage"><div class="t t-name t-sel">${LONG_NAME}</div></div>`,
++  steps: ["Drag across the whole line including the ellipsis."],
++  expected: "The ellipsis is amber like the text."},
++
++{ id: "B14", kind: "spec", title: "Script sees one ordinary copy event",
++  demo: `<div class="demo stage"><div class="t t-name">${LONG_NAME}</div><div id="evlog" style="font:12px ui-monospace,monospace;margin-top:.4rem">copy events: 0</div></div>`,
++  steps: ["Select through the ellipsis and use Copy, then Copy with hidden text."],
++  expected: "The counter goes up by exactly one per command. The log shows the same event type and no extra properties. The page can't tell which command ran. getSelection().toString() is the same for both."},
++
++{ id: "B15", kind: "spec", title: "Keyboard and touch access",
++  demo: `<div class="demo stage"><div class="t t-name">${LONG_NAME}</div></div>`,
++  steps: ["Keyboard: select through the ellipsis with <kbd>Shift+arrows</kbd>, then open the context menu with the Menu key or <kbd>Shift+F10</kbd>.",
++          "Touch (phone or tablet): long-press the ellipsis, drag the handles, and look at the toolbar."],
++  expected: "Copy with hidden text is reachable from the keyboard menu and from the touch toolbar or its overflow menu."},
++
++{ id: "B16", kind: "spec", title: "Screen reader reads the full text",
++  demo: `<div class="demo stage"><div class="t t-name">${LONG_NAME}</div></div>`,
++  steps: ["With a screen reader on (VoiceOver, NVDA, TalkBack), move to the line."],
++  expected: "The full file name is read, and no 'ellipsis' is announced."},
++];
++
++/* ---------- render ---------- */
++const host = document.getElementById("cases");
++const STORE = "ttc-results";
++let saved = {};
++try { saved = JSON.parse(localStorage.getItem(STORE) || "{}"); } catch (e) {}
++const save = () => { try { localStorage.setItem(STORE, JSON.stringify(saved)); } catch (e) {} };
++const esc = s => s.replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
++const md = s => esc(s).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/&lt;kbd&gt;(.*?)&lt;\/kbd&gt;/g, "<kbd>$1</kbd>");
++
++for (const c of CASES) {
++  if (c.group) { const h = document.createElement("h2"); h.textContent = c.group; host.append(h); continue; }
++  const s = saved[c.id] || {};
++  const el = document.createElement("section");
++  el.className = "case"; el.id = c.id;
++  el.innerHTML = `
++    <h3>${c.id}. ${esc(c.title)} <span class="tag ${c.kind}">${c.kind === "base" ? "baseline" : "spec"}</span></h3>
++    ${c.demo}
++    <dl>
++      <dt>Steps</dt><dd><ol>${c.steps.map(x => `<li>${md(x)}</li>`).join("")}</ol></dd>
++      <dt>Expected</dt><dd>${md(c.expected)}</dd>
++    </dl>
++    <div class="rec">
++      <input type="text" data-id="${c.id}" data-f="obs" placeholder="Observed (what pasted / what you saw)" value="${esc(s.obs || "")}">
++      <select data-id="${c.id}" data-f="res" aria-label="Result for ${c.id}">
++        ${["", "pass", "fail", "n/a", "unsure"].map(v => `<option ${s.res === v ? "selected" : ""}>${v}</option>`).join("")}
++      </select>
++    </div>`;
++  host.append(el);
++}
++host.addEventListener("input", e => {
++  const t = e.target, id = t.dataset.id; if (!id) return;
++  (saved[id] ||= {})[t.dataset.f] = t.value; save();
++});
++
++/* Keep demo links from jumping the page. */
++host.addEventListener("click", e => { if (e.target.closest("a[href^='#']")) e.preventDefault(); });
++
++/* ---------- selection probe ---------- */
++const probe = document.getElementById("probe");
++document.addEventListener("selectionchange", () => {
++  const sel = getSelection();
++  if (!sel.rangeCount || sel.isCollapsed) { probe.textContent = "Selection probe: nothing selected."; return; }
++  const str = sel.toString();
++  const where = n => (n.nodeType === 3 ? "#text" : n.nodeName.toLowerCase()) + (n.parentElement && n.nodeType === 3 ? " in <" + n.parentElement.nodeName.toLowerCase() + ">" : "");
++  probe.textContent = `toString() [${str.length} chars]: ${JSON.stringify(str.length > 160 ? str.slice(0, 160) + "…" : str)}\n` +
++    `anchor: ${where(sel.anchorNode)} @${sel.anchorOffset}   focus: ${where(sel.focusNode)} @${sel.focusOffset}`;
++});
++
++/* ---------- copy event log (B14). Never prevents the default action. ---------- */
++let copies = 0;
++document.addEventListener("copy", e => {
++  copies++;
++  const log = document.getElementById("evlog");
++  if (log) log.textContent = `copy events: ${copies}; last: ${e.constructor.name}, own keys: [${Object.keys(e).join(", ")}], ` +
++    `toString() = ${JSON.stringify(getSelection().toString().slice(0, 80))}`;
++});
++
++/* ---------- toolbar ---------- */
++const $ = id => document.getElementById(id), status = $("status");
++$("clear").onclick = () => { $("scratch").value = ""; $("scratch").focus(); };
++$("export").onclick = async () => {
++  const rows = CASES.filter(c => c.id).map(c => {
++    const s = saved[c.id] || {};
++    return `| ${c.id} | ${c.kind} | ${c.title} | ${s.res || ""} | ${(s.obs || "").replace(/\|/g, "\\|").replace(/\n/g, " ")} |`;
++  });
++  const out = `## Truncated text copy: results\n\nBrowser: ${navigator.userAgent}\nDate: ${new Date().toISOString().slice(0, 10)}\n\n` +
++    `| Case | Kind | Title | Result | Observed |\n| --- | --- | --- | --- | --- |\n${rows.join("\n")}\n`;
++  $("out").value = out;
++  try { await navigator.clipboard.writeText(out); status.textContent = " Copied."; } catch (e) { status.textContent = " Select the text below to copy."; }
++  setTimeout(() => status.textContent = "", 3000);
++};
++</script>
++</body>
++</html>
+diff --git a/tools/metrics/histograms/enums.xml b/tools/metrics/histograms/enums.xml
+index 97a01b03286e6..4f63ca0da09de 100644
+--- a/tools/metrics/histograms/enums.xml
++++ b/tools/metrics/histograms/enums.xml
+@@ -9324,6 +9324,7 @@ from previous Chrome versions.
+   <int value="-1689444567"
+       label="AutofillUpdateChromeSettingsLinkToGPayWeb:disabled"/>
+   <int value="-1689416978" label="AccessibilityDeprecateTypeAnnounce:enabled"/>
++  <int value="-1689213724" label="CSSAdditions:enabled"/>
+   <int value="-1689041503" label="MigrateSyncingUserToSignedIn:enabled"/>
+   <int value="-1688631209"
+       label="AutofillEnableRankingFormulaAddressProfiles:enabled"/>
+@@ -16187,6 +16188,7 @@ from previous Chrome versions.
+   <int value="313253630" label="AutofillRefreshStyleAndroid:enabled"/>
+   <int value="313303258" label="WebPaymentsModifiers:disabled"/>
+   <int value="313332551" label="PromiseIcons:disabled"/>
++  <int value="313380278" label="CSSAdditions:disabled"/>
+   <int value="314629342" label="HiddenNetworkMigration:enabled"/>
+   <int value="314727520" label="RejectNonLeafEcdsaP256ForKnownRoots:enabled"/>
+   <int value="315602034" label="LauncherQueryHighlighting:disabled"/>
+-- 
+2.54.0.windows.1
+
