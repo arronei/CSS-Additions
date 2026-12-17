@@ -9,7 +9,7 @@ Project Incubator updates the patch every day so that it still applies to the la
 | Patch | [`truncated-text-copy.patch`](truncated-text-copy.patch) · <a href="truncated-text-copy.patch" download>Download</a> |
 | View the changes | [Side-by-side diff](https://arronei.github.io/CSS-Additions/diff/?patch=truncated-text-copy), with the changed files listed on the left |
 | Chromium revision | [`1e0e8cc03e61c0029281d3878fa1d25c2400d044`](https://chromium.googlesource.com/chromium/src/+/1e0e8cc03e61c0029281d3878fa1d25c2400d044) |
-| Status | **Not built or tested yet.** Written 2026-12-17 for the revision above. Build and test results show here as they come in. |
+| Status | **Builds; not tested yet.** It applied and built with every other patch on the revision above. Test results show here as they come in. |
 | Runtime flag | `TruncatedTextCopy` |
 
 ## Checks
@@ -36,7 +36,6 @@ Adds the proposal's extended copy as a Blink editing command, CopyWithHiddenText
 - No browser UI. The context menu item ("Copy with hidden text", shown only when the selection includes an ellipsis, optionally with a character count), the touch toolbar entry and any shortcut need chrome/app strings and command ids and a ContextMenuParams flag through content/, which this sparse checkout doesn't have. The command exists for the browser to call, by name, through the existing ExecuteEditCommand path.
 - The ellipsis isn't a selectable unit yet. It isn't highlighted with ::selection, hit testing and arrow keys are unchanged, and a DOM range can't tell the end of the visible text from the ellipsis. So a selection that ends exactly where the visible text ends counts as including the ellipsis, and "only the ellipsis" is a caret on the truncation point, or a selection that starts there.
 - Only end markers exist in Blink, so start and middle markers aren't handled. In an RTL line the hidden run is still taken at the logical end.
-- The spec changed after this patch was written: a hidden run now ends at the end of the line for text-overflow and at the end of the box for line-clamp, not at the end of the truncation parent. The patch still implements the truncation parent.
 - The truncation parent is the DOM parent, not the flat-tree parent, so slotted content and shadow trees may end the hidden run in the wrong place.
 - Only the first fragment of a block-fragmented inline formatting context (multicol, printing) is searched for ellipses.
 - The attached word uses Blink's word boundaries, so punctuation right before the ellipsis (for example a hyphen) can count as the word.

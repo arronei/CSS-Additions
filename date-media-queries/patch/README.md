@@ -9,7 +9,7 @@ Project Incubator updates the patch every day so that it still applies to the la
 | Patch | [`date-media-queries.patch`](date-media-queries.patch) · <a href="date-media-queries.patch" download>Download</a> |
 | View the changes | [Side-by-side diff](https://arronei.github.io/CSS-Additions/diff/?patch=date-media-queries), with the changed files listed on the left |
 | Chromium revision | [`1e0e8cc03e61c0029281d3878fa1d25c2400d044`](https://chromium.googlesource.com/chromium/src/+/1e0e8cc03e61c0029281d3878fa1d25c2400d044) |
-| Status | **Not built or tested yet.** Written 2026-12-17 for the revision above. Build and test results show here as they come in. |
+| Status | **Builds; not tested yet.** It applied and built with every other patch on the revision above. Test results show here as they come in. |
 | Runtime flag | `DateMediaQueries` |
 
 ## Checks
@@ -30,8 +30,6 @@ them cover yet.
 ## What the patch implements
 
 Implements the date and time media queries in Blink's media query parser and evaluator. The date, time, weekday, month and day range features (with min- and max- forms) and the discrete moon-phase and season features are recognized; date and time take <string> values that are parsed as Temporal's ISO 8601 date, date-time, instant (UTC offset or bracketed time zone, with Temporal's offset check and "compatible" disambiguation), month-day and time strings, with annotations, critical flags and Temporal's date limits. date compares with the current instant, rounded down to a second, or with the current date and time in the system time zone; month compares month codes in code unit order, from integers or month-code idents. calendar(<ident>, <media-condition>) evaluates month and day in any calendar Intl.DateTimeFormat supports, through ICU, with Temporal's month codes (including Hebrew and Chinese leap months), and holiday([region,] name) looks up the spec's registry, region first then the regionless entry, including Gregorian and Orthodox Easter, the Hebrew and Chinese calendar holidays and Hanukkah. moon-phase and season use Meeus chapters 49 and 27 with Delta T, compared by local date, and season's hemisphere comes from the time zone. Unsupported calendars, unknown holidays and regions, and invalid strings make the query unknown. A document that evaluates a date query re-evaluates its media queries just after each whole second, so styles and MediaQueryList change events follow the clock. Everything is gated on the DateMediaQueries runtime feature, implied by the CSSAdditions switch.
-
-The spec changed after this patch was written. The moon-phase and season features and holiday() are now in [Moon phase, season, and holiday media queries](../../astronomy-holiday-media-queries/), and this patch still implements them here. Ranges that wrap, evaluation in UTC for documents without script, and the WebDriver BiDi command are in the spec and not in the patch.
 
 ### Not implemented yet
 
