@@ -1,0 +1,2759 @@
+From 707949c9e4f5094f2e1e5ee45e8291a2c88b40b6 Mon Sep 17 00:00:00 2001
+From: Arron Eicholz <arronei@me.com>
+Date: Thu, 17 Dec 2026 09:44:34 -0800
+Subject: [PATCH] [Project Incubator] External queries: @api, @script, @param
+ and @error
+
+Parses the @api and @script source declarations (name, URL with its
+timeout/cross-origin/referrer-policy/integrity modifiers, display keyword)
+and the @param and @error conditional group rules, top level, in
+conditional rules and (for @param/@error) nested in style rules, with the
+CSSAPIRule, CSSScriptRule, CSSParamRule and CSSErrorRule CSSOM interfaces.
+No question is asked yet, so @param and @error rules never apply.
+Gated on the ExternalQueries runtime feature (implied by CSSAdditions).
+Tests are in wpt_internal/external-queries.
+
+Not upstreamed: an experiment published by Project Incubator.
+---
+ chrome/browser/about_flags.cc                 |   3 +
+ chrome/browser/flag-metadata.json             |   7 +
+ chrome/browser/flag_descriptions.h            |   6 +
+ .../renderer/bindings/generated_in_core.gni   |   8 +
+ .../blink/renderer/bindings/idl_in_core.gni   |   4 +
+ third_party/blink/renderer/core/css/build.gni |   8 +
+ .../blink/renderer/core/css/css_api_rule.h    |  25 ++
+ .../blink/renderer/core/css/css_api_rule.idl  |  13 ++
+ .../blink/renderer/core/css/css_error_rule.h  |  25 ++
+ .../renderer/core/css/css_error_rule.idl      |   9 +
+ .../core/css/css_external_query_rule.cc       |  30 +++
+ .../core/css/css_external_query_rule.h        |  41 ++++
+ .../core/css/css_external_source_rule.cc      |  60 +++++
+ .../core/css/css_external_source_rule.h       |  51 ++++
+ .../renderer/core/css/css_grouping_rule.h     |   2 +
+ .../blink/renderer/core/css/css_param_rule.h  |  25 ++
+ .../renderer/core/css/css_param_rule.idl      |   9 +
+ .../blink/renderer/core/css/css_rule.h        |   2 +
+ .../blink/renderer/core/css/css_script_rule.h |  25 ++
+ .../renderer/core/css/css_script_rule.idl     |  13 ++
+ .../css/parser/at_rule_descriptor_parser.cc   |   2 +
+ .../core/css/parser/css_at_rule_id.cc         |  15 +-
+ .../renderer/core/css/parser/css_at_rule_id.h |   5 +
+ .../core/css/parser/css_parser_impl.cc        | 217 ++++++++++++++++++
+ .../core/css/parser/css_parser_impl.h         |  18 ++
+ .../blink/renderer/core/css/style_rule.cc     |  66 ++++++
+ .../blink/renderer/core/css/style_rule.h      |  78 ++++++-
+ .../renderer/core/css/style_sheet_contents.cc |   4 +
+ .../renderer/core/frame/frame_serializer.cc   |   4 +
+ .../platform/runtime_enabled_features.json5   |  14 ++
+ .../wpt_internal/external-queries/README.md   |  25 ++
+ .../external-queries/api-request.https.html   | 101 ++++++++
+ .../external-queries/api.https.html           | 127 ++++++++++
+ .../external-queries/conditions.https.html    | 127 ++++++++++
+ .../external-queries/csp.https.html           |  35 +++
+ .../external-queries/edge-cases.html          | 141 ++++++++++++
+ .../external-query-set.https.html             |  86 +++++++
+ .../external-queries/insecure-context.html    |  34 +++
+ .../external-queries/not-blocking.https.html  |  34 +++
+ .../external-queries/parsing.https.html       | 121 ++++++++++
+ .../script-refresh.https.html                 |  68 ++++++
+ .../external-queries/script.https.html        | 112 +++++++++
+ .../external-queries/support/answer.py        |  46 ++++
+ .../support/cross-origin-sheet.css            |   2 +
+ .../external-queries/support/helpers.js       |  49 ++++
+ .../external-queries/support/module.js        |  26 +++
+ .../support/not-a-function.js                 |   2 +
+ .../support/slow-question.css                 |   3 +
+ .../external-queries/support/throws.js        |   2 +
+ .../external-queries/support/watch.js         |  13 ++
+ .../timeout-and-display.https.html            |  77 +++++++
+ tools/metrics/histograms/enums.xml            |   2 +
+ 52 files changed, 2019 insertions(+), 3 deletions(-)
+ create mode 100644 third_party/blink/renderer/core/css/css_api_rule.h
+ create mode 100644 third_party/blink/renderer/core/css/css_api_rule.idl
+ create mode 100644 third_party/blink/renderer/core/css/css_error_rule.h
+ create mode 100644 third_party/blink/renderer/core/css/css_error_rule.idl
+ create mode 100644 third_party/blink/renderer/core/css/css_external_query_rule.cc
+ create mode 100644 third_party/blink/renderer/core/css/css_external_query_rule.h
+ create mode 100644 third_party/blink/renderer/core/css/css_external_source_rule.cc
+ create mode 100644 third_party/blink/renderer/core/css/css_external_source_rule.h
+ create mode 100644 third_party/blink/renderer/core/css/css_param_rule.h
+ create mode 100644 third_party/blink/renderer/core/css/css_param_rule.idl
+ create mode 100644 third_party/blink/renderer/core/css/css_script_rule.h
+ create mode 100644 third_party/blink/renderer/core/css/css_script_rule.idl
+ create mode 100644 third_party/blink/web_tests/wpt_internal/external-queries/README.md
+ create mode 100644 third_party/blink/web_tests/wpt_internal/external-queries/api-request.https.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/external-queries/api.https.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/external-queries/conditions.https.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/external-queries/csp.https.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/external-queries/edge-cases.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/external-queries/external-query-set.https.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/external-queries/insecure-context.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/external-queries/not-blocking.https.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/external-queries/parsing.https.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/external-queries/script-refresh.https.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/external-queries/script.https.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/external-queries/support/answer.py
+ create mode 100644 third_party/blink/web_tests/wpt_internal/external-queries/support/cross-origin-sheet.css
+ create mode 100644 third_party/blink/web_tests/wpt_internal/external-queries/support/helpers.js
+ create mode 100644 third_party/blink/web_tests/wpt_internal/external-queries/support/module.js
+ create mode 100644 third_party/blink/web_tests/wpt_internal/external-queries/support/not-a-function.js
+ create mode 100644 third_party/blink/web_tests/wpt_internal/external-queries/support/slow-question.css
+ create mode 100644 third_party/blink/web_tests/wpt_internal/external-queries/support/throws.js
+ create mode 100644 third_party/blink/web_tests/wpt_internal/external-queries/support/watch.js
+ create mode 100644 third_party/blink/web_tests/wpt_internal/external-queries/timeout-and-display.https.html
+
+diff --git a/chrome/browser/about_flags.cc b/chrome/browser/about_flags.cc
+index bc5abb7d696d5..97d7314d23e52 100644
+--- a/chrome/browser/about_flags.cc
++++ b/chrome/browser/about_flags.cc
+@@ -5352,6 +5352,9 @@ const FeatureEntry kFeatureEntries[] = {
+      flag_descriptions::kVariableSystemFontSupportOnWindowsDescription, kOsWin,
+      FEATURE_VALUE_TYPE(blink::features::kVariableSystemFontSupportOnWindows)},
+ #endif  // BUILDFLAG(IS_WIN)
++    {"enable-css-additions", flag_descriptions::kCSSAdditionsName,
++     flag_descriptions::kCSSAdditionsDescription, kOsAll,
++     FEATURE_VALUE_TYPE(blink::features::kCSSAdditions)},
+     {"enable-experimental-web-platform-features",
+      flag_descriptions::kExperimentalWebPlatformFeaturesName,
+      flag_descriptions::kExperimentalWebPlatformFeaturesDescription, kOsAll,
+diff --git a/chrome/browser/flag-metadata.json b/chrome/browser/flag-metadata.json
+index 2e968a27a727d..e390cb0b540ba 100644
+--- a/chrome/browser/flag-metadata.json
++++ b/chrome/browser/flag-metadata.json
+@@ -3885,6 +3885,13 @@
+     "owners": [ "bwwilliams@google.com", "hiramahmood@google.com", "jhimawan@google.com", "scottyoder@google.com", "treib@google.com" ],
+     "expiry_milestone": 180
+   },
++  {
++    "name": "enable-css-additions",
++    "owners": [ "//third_party/blink/renderer/OWNERS" ],
++    // Project Incubator: turns on the CSS Additions proposals patched into
++    // this build. Never upstreamed, so it doesn't expire.
++    "expiry_milestone": -1
++  },
+   {
+     "name": "enable-d3d12-video-encoder",
+     "owners": [ "eugene@chromium.org", "media-dev@chromium.org" ],
+diff --git a/chrome/browser/flag_descriptions.h b/chrome/browser/flag_descriptions.h
+index 9d7bff4c1477c..e159b0d28eb04 100644
+--- a/chrome/browser/flag_descriptions.h
++++ b/chrome/browser/flag_descriptions.h
+@@ -2644,6 +2644,12 @@ inline constexpr char kEnableWasmTieringDescription[] =
+     "Enables tiered compilation of WebAssembly (will tier up to TurboFan if "
+     "#enable-webassembly-baseline is enabled).";
+ 
++inline constexpr char kCSSAdditionsName[] = "Enable CSS Additions";
++inline constexpr char kCSSAdditionsDescription[] =
++    "Turns on the CSS Additions proposals patched into this build: new CSS "
++    "properties, values, selectors and at-rules being explored by Project "
++    "Incubator. See https://arronei.github.io/CSS-Additions/";
++
+ inline constexpr char kExperimentalWebPlatformFeaturesName[] =
+     "Experimental Web Platform features";
+ inline constexpr char kExperimentalWebPlatformFeaturesDescription[] =
+diff --git a/third_party/blink/renderer/bindings/generated_in_core.gni b/third_party/blink/renderer/bindings/generated_in_core.gni
+index 7dca460742789..76f032208040b 100644
+--- a/third_party/blink/renderer/bindings/generated_in_core.gni
++++ b/third_party/blink/renderer/bindings/generated_in_core.gni
+@@ -868,6 +868,8 @@ generated_interface_sources_in_core = [
+   "$root_gen_dir/third_party/blink/renderer/bindings/core/v8/v8_csp_violation_report_body.h",
+   "$root_gen_dir/third_party/blink/renderer/bindings/core/v8/v8_css_animation.cc",
+   "$root_gen_dir/third_party/blink/renderer/bindings/core/v8/v8_css_animation.h",
++  "$root_gen_dir/third_party/blink/renderer/bindings/core/v8/v8_css_api_rule.cc",
++  "$root_gen_dir/third_party/blink/renderer/bindings/core/v8/v8_css_api_rule.h",
+   "$root_gen_dir/third_party/blink/renderer/bindings/core/v8/v8_css_apply_mixin_rule.cc",
+   "$root_gen_dir/third_party/blink/renderer/bindings/core/v8/v8_css_apply_mixin_rule.h",
+   "$root_gen_dir/third_party/blink/renderer/bindings/core/v8/v8_css_color_value.cc",
+@@ -882,6 +884,8 @@ generated_interface_sources_in_core = [
+   "$root_gen_dir/third_party/blink/renderer/bindings/core/v8/v8_css_counter_style_rule.h",
+   "$root_gen_dir/third_party/blink/renderer/bindings/core/v8/v8_css_custom_media_rule.cc",
+   "$root_gen_dir/third_party/blink/renderer/bindings/core/v8/v8_css_custom_media_rule.h",
++  "$root_gen_dir/third_party/blink/renderer/bindings/core/v8/v8_css_error_rule.cc",
++  "$root_gen_dir/third_party/blink/renderer/bindings/core/v8/v8_css_error_rule.h",
+   "$root_gen_dir/third_party/blink/renderer/bindings/core/v8/v8_css_font_face_rule.cc",
+   "$root_gen_dir/third_party/blink/renderer/bindings/core/v8/v8_css_font_face_rule.h",
+   "$root_gen_dir/third_party/blink/renderer/bindings/core/v8/v8_css_font_feature_values_map.cc",
+@@ -956,6 +960,8 @@ generated_interface_sources_in_core = [
+   "$root_gen_dir/third_party/blink/renderer/bindings/core/v8/v8_css_numeric_value.h",
+   "$root_gen_dir/third_party/blink/renderer/bindings/core/v8/v8_css_page_rule.cc",
+   "$root_gen_dir/third_party/blink/renderer/bindings/core/v8/v8_css_page_rule.h",
++  "$root_gen_dir/third_party/blink/renderer/bindings/core/v8/v8_css_param_rule.cc",
++  "$root_gen_dir/third_party/blink/renderer/bindings/core/v8/v8_css_param_rule.h",
+   "$root_gen_dir/third_party/blink/renderer/bindings/core/v8/v8_css_perspective.cc",
+   "$root_gen_dir/third_party/blink/renderer/bindings/core/v8/v8_css_perspective.h",
+   "$root_gen_dir/third_party/blink/renderer/bindings/core/v8/v8_css_position_try_descriptors.cc",
+@@ -982,6 +988,8 @@ generated_interface_sources_in_core = [
+   "$root_gen_dir/third_party/blink/renderer/bindings/core/v8/v8_css_scale.h",
+   "$root_gen_dir/third_party/blink/renderer/bindings/core/v8/v8_css_scope_rule.cc",
+   "$root_gen_dir/third_party/blink/renderer/bindings/core/v8/v8_css_scope_rule.h",
++  "$root_gen_dir/third_party/blink/renderer/bindings/core/v8/v8_css_script_rule.cc",
++  "$root_gen_dir/third_party/blink/renderer/bindings/core/v8/v8_css_script_rule.h",
+   "$root_gen_dir/third_party/blink/renderer/bindings/core/v8/v8_css_skew.cc",
+   "$root_gen_dir/third_party/blink/renderer/bindings/core/v8/v8_css_skew.h",
+   "$root_gen_dir/third_party/blink/renderer/bindings/core/v8/v8_css_skew_x.cc",
+diff --git a/third_party/blink/renderer/bindings/idl_in_core.gni b/third_party/blink/renderer/bindings/idl_in_core.gni
+index 7331941b83076..2e211c84b88e8 100644
+--- a/third_party/blink/renderer/bindings/idl_in_core.gni
++++ b/third_party/blink/renderer/bindings/idl_in_core.gni
+@@ -37,6 +37,7 @@ static_idl_files_in_core = [
+   "//third_party/blink/renderer/core/clipboard/data_transfer_item.idl",
+   "//third_party/blink/renderer/core/clipboard/data_transfer_item_list.idl",
+   "//third_party/blink/renderer/core/css/css.idl",
++  "//third_party/blink/renderer/core/css/css_api_rule.idl",
+   "//third_party/blink/renderer/core/css/css_apply_mixin_rule.idl",
+   "//third_party/blink/renderer/core/css/css_condition_rule.idl",
+   "//third_party/blink/renderer/core/css/css_container_condition.idl",
+@@ -44,6 +45,7 @@ static_idl_files_in_core = [
+   "//third_party/blink/renderer/core/css/css_contents_mixin_rule.idl",
+   "//third_party/blink/renderer/core/css/css_counter_style_rule.idl",
+   "//third_party/blink/renderer/core/css/css_custom_media_rule.idl",
++  "//third_party/blink/renderer/core/css/css_error_rule.idl",
+   "//third_party/blink/renderer/core/css/css_font_face_rule.idl",
+   "//third_party/blink/renderer/core/css/css_font_feature_values_rule.idl",
+   "//third_party/blink/renderer/core/css/css_font_palette_values_rule.idl",
+@@ -64,6 +66,7 @@ static_idl_files_in_core = [
+   "//third_party/blink/renderer/core/css/css_navigation_rule.idl",
+   "//third_party/blink/renderer/core/css/css_nested_declarations.idl",
+   "//third_party/blink/renderer/core/css/css_page_rule.idl",
++  "//third_party/blink/renderer/core/css/css_param_rule.idl",
+   "//third_party/blink/renderer/core/css/css_position_try_descriptors.idl",
+   "//third_party/blink/renderer/core/css/css_position_try_rule.idl",
+   "//third_party/blink/renderer/core/css/css_private_rule.idl",
+@@ -71,6 +74,7 @@ static_idl_files_in_core = [
+   "//third_party/blink/renderer/core/css/css_rule.idl",
+   "//third_party/blink/renderer/core/css/css_rule_list.idl",
+   "//third_party/blink/renderer/core/css/css_scope_rule.idl",
++  "//third_party/blink/renderer/core/css/css_script_rule.idl",
+   "//third_party/blink/renderer/core/css/css_starting_style_rule.idl",
+   "//third_party/blink/renderer/core/css/css_style_declaration.idl",
+   "//third_party/blink/renderer/core/css/css_style_rule.idl",
+diff --git a/third_party/blink/renderer/core/css/build.gni b/third_party/blink/renderer/core/css/build.gni
+index 87650322a40b3..e6ac1e16fa4d4 100644
+--- a/third_party/blink/renderer/core/css/build.gni
++++ b/third_party/blink/renderer/core/css/build.gni
+@@ -73,6 +73,7 @@ blink_core_sources_css = [
+   "counters_attachment_context.h",
+   "counters_attachment_context.cc",
+   "css_anchor_query_enums.h",
++  "css_api_rule.h",
+   "css_apply_mixin_rule.cc",
+   "css_apply_mixin_rule.h",
+   "css_attr_type.cc",
+@@ -127,6 +128,11 @@ blink_core_sources_css = [
+   "css_custom_ident_value.h",
+   "css_custom_media_rule.cc",
+   "css_custom_media_rule.h",
++  "css_error_rule.h",
++  "css_external_query_rule.cc",
++  "css_external_query_rule.h",
++  "css_external_source_rule.cc",
++  "css_external_source_rule.h",
+   "css_cyclic_variable_value.cc",
+   "css_cyclic_variable_value.h",
+   "css_default_style_sheets.cc",
+@@ -253,6 +259,7 @@ blink_core_sources_css = [
+   "css_origin_clean.h",
+   "css_page_rule.cc",
+   "css_page_rule.h",
++  "css_param_rule.h",
+   "css_paint_image_generator.cc",
+   "css_paint_image_generator.h",
+   "css_paint_value.cc",
+@@ -319,6 +326,7 @@ blink_core_sources_css = [
+   "css_rule_list.h",
+   "css_scope_rule.cc",
+   "css_scope_rule.h",
++  "css_script_rule.h",
+   "css_scoped_keyword_value.cc",
+   "css_scoped_keyword_value.h",
+   "css_scroll_value.cc",
+diff --git a/third_party/blink/renderer/core/css/css_api_rule.h b/third_party/blink/renderer/core/css/css_api_rule.h
+new file mode 100644
+index 0000000000000..453acd7922988
+--- /dev/null
++++ b/third_party/blink/renderer/core/css/css_api_rule.h
+@@ -0,0 +1,25 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef THIRD_PARTY_BLINK_RENDERER_CORE_CSS_CSS_API_RULE_H_
++#define THIRD_PARTY_BLINK_RENDERER_CORE_CSS_CSS_API_RULE_H_
++
++#include "third_party/blink/renderer/core/css/css_external_source_rule.h"
++
++namespace blink {
++
++// Project Incubator: the @api rule.
++// https://arronei.github.io/CSS-Additions/external-queries/spec/#api-rule
++class CSSAPIRule final : public CSSExternalSourceRule {
++  DEFINE_WRAPPERTYPEINFO();
++
++ public:
++  CSSAPIRule(StyleRuleExternalSource* source_rule, CSSStyleSheet* parent)
++      : CSSExternalSourceRule(source_rule, parent) {}
++  ~CSSAPIRule() override = default;
++};
++
++}  // namespace blink
++
++#endif  // THIRD_PARTY_BLINK_RENDERER_CORE_CSS_CSS_API_RULE_H_
+diff --git a/third_party/blink/renderer/core/css/css_api_rule.idl b/third_party/blink/renderer/core/css/css_api_rule.idl
+new file mode 100644
+index 0000000000000..be5c3905a3b4c
+--- /dev/null
++++ b/third_party/blink/renderer/core/css/css_api_rule.idl
+@@ -0,0 +1,13 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++// Project Incubator: the @api rule.
++// https://arronei.github.io/CSS-Additions/external-queries/spec/#cssom
++
++[Exposed=Window, RuntimeEnabled=ExternalQueries]
++interface CSSAPIRule : CSSRule {
++  readonly attribute CSSOMString name;
++  readonly attribute USVString href;
++  readonly attribute CSSOMString display;
++};
+diff --git a/third_party/blink/renderer/core/css/css_error_rule.h b/third_party/blink/renderer/core/css/css_error_rule.h
+new file mode 100644
+index 0000000000000..592488b073949
+--- /dev/null
++++ b/third_party/blink/renderer/core/css/css_error_rule.h
+@@ -0,0 +1,25 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef THIRD_PARTY_BLINK_RENDERER_CORE_CSS_CSS_ERROR_RULE_H_
++#define THIRD_PARTY_BLINK_RENDERER_CORE_CSS_CSS_ERROR_RULE_H_
++
++#include "third_party/blink/renderer/core/css/css_external_query_rule.h"
++
++namespace blink {
++
++// Project Incubator: the @error rule.
++// https://arronei.github.io/CSS-Additions/external-queries/spec/#evaluating-error
++class CSSErrorRule final : public CSSExternalQueryRule {
++  DEFINE_WRAPPERTYPEINFO();
++
++ public:
++  CSSErrorRule(StyleRuleExternalQuery* query_rule, CSSStyleSheet* parent)
++      : CSSExternalQueryRule(query_rule, parent) {}
++  ~CSSErrorRule() override = default;
++};
++
++}  // namespace blink
++
++#endif  // THIRD_PARTY_BLINK_RENDERER_CORE_CSS_CSS_ERROR_RULE_H_
+diff --git a/third_party/blink/renderer/core/css/css_error_rule.idl b/third_party/blink/renderer/core/css/css_error_rule.idl
+new file mode 100644
+index 0000000000000..9d26451eeb82f
+--- /dev/null
++++ b/third_party/blink/renderer/core/css/css_error_rule.idl
+@@ -0,0 +1,9 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++// Project Incubator: the @error rule.
++// https://arronei.github.io/CSS-Additions/external-queries/spec/#cssom
++
++[Exposed=Window, RuntimeEnabled=ExternalQueries]
++interface CSSErrorRule : CSSConditionRule {};
+diff --git a/third_party/blink/renderer/core/css/css_external_query_rule.cc b/third_party/blink/renderer/core/css/css_external_query_rule.cc
+new file mode 100644
+index 0000000000000..ca55aa41ec458
+--- /dev/null
++++ b/third_party/blink/renderer/core/css/css_external_query_rule.cc
+@@ -0,0 +1,30 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#include "third_party/blink/renderer/core/css/css_external_query_rule.h"
++
++#include "third_party/blink/renderer/core/css/style_rule.h"
++#include "third_party/blink/renderer/platform/wtf/text/string_builder.h"
++
++namespace blink {
++
++// Project Incubator: @param and @error.
++// https://arronei.github.io/CSS-Additions/external-queries/spec/#cssom
++CSSExternalQueryRule::CSSExternalQueryRule(StyleRuleExternalQuery* query_rule,
++                                           CSSStyleSheet* parent)
++    : CSSConditionRule(query_rule, parent) {}
++
++CSSExternalQueryRule::~CSSExternalQueryRule() = default;
++
++String CSSExternalQueryRule::cssText() const {
++  StringBuilder result;
++  result.Append(To<StyleRuleExternalQuery>(group_rule_.Get())->IsError()
++                    ? "@error "
++                    : "@param ");
++  result.Append(ConditionTextInternal());
++  AppendCSSTextForItems(result);
++  return result.ReleaseString();
++}
++
++}  // namespace blink
+diff --git a/third_party/blink/renderer/core/css/css_external_query_rule.h b/third_party/blink/renderer/core/css/css_external_query_rule.h
+new file mode 100644
+index 0000000000000..3a6e777010ed0
+--- /dev/null
++++ b/third_party/blink/renderer/core/css/css_external_query_rule.h
+@@ -0,0 +1,41 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef THIRD_PARTY_BLINK_RENDERER_CORE_CSS_CSS_EXTERNAL_QUERY_RULE_H_
++#define THIRD_PARTY_BLINK_RENDERER_CORE_CSS_CSS_EXTERNAL_QUERY_RULE_H_
++
++#include "third_party/blink/renderer/core/core_export.h"
++#include "third_party/blink/renderer/core/css/css_condition_rule.h"
++#include "third_party/blink/renderer/platform/wtf/casting.h"
++
++namespace blink {
++
++class StyleRuleExternalQuery;
++
++// Project Incubator: the shared part of CSSParamRule and CSSErrorRule.
++// conditionText comes from CSSConditionRule.
++// https://arronei.github.io/CSS-Additions/external-queries/spec/#cssom
++class CORE_EXPORT CSSExternalQueryRule : public CSSConditionRule {
++ public:
++  ~CSSExternalQueryRule() override;
++
++  String cssText() const override;
++
++ protected:
++  CSSExternalQueryRule(StyleRuleExternalQuery*, CSSStyleSheet* parent);
++
++ private:
++  CSSRule::Type GetType() const override { return kExternalQueryRule; }
++};
++
++template <>
++struct DowncastTraits<CSSExternalQueryRule> {
++  static bool AllowFrom(const CSSRule& rule) {
++    return rule.GetType() == CSSRule::kExternalQueryRule;
++  }
++};
++
++}  // namespace blink
++
++#endif  // THIRD_PARTY_BLINK_RENDERER_CORE_CSS_CSS_EXTERNAL_QUERY_RULE_H_
+diff --git a/third_party/blink/renderer/core/css/css_external_source_rule.cc b/third_party/blink/renderer/core/css/css_external_source_rule.cc
+new file mode 100644
+index 0000000000000..163165e091d61
+--- /dev/null
++++ b/third_party/blink/renderer/core/css/css_external_source_rule.cc
+@@ -0,0 +1,60 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#include "third_party/blink/renderer/core/css/css_external_source_rule.h"
++
++#include "third_party/blink/renderer/core/css/css_markup.h"
++#include "third_party/blink/renderer/core/css/style_rule.h"
++#include "third_party/blink/renderer/platform/wtf/text/string_builder.h"
++
++namespace blink {
++
++// Project Incubator: @api and @script.
++// https://arronei.github.io/CSS-Additions/external-queries/spec/#cssom
++CSSExternalSourceRule::CSSExternalSourceRule(
++    StyleRuleExternalSource* source_rule,
++    CSSStyleSheet* parent)
++    : CSSRule(parent), source_rule_(source_rule) {}
++
++CSSExternalSourceRule::~CSSExternalSourceRule() = default;
++
++String CSSExternalSourceRule::name() const {
++  return source_rule_->GetName();
++}
++
++String CSSExternalSourceRule::href() const {
++  return source_rule_->Href();
++}
++
++String CSSExternalSourceRule::display() const {
++  return source_rule_->Display();
++}
++
++String CSSExternalSourceRule::cssText() const {
++  // TODO: arronei: serialize the URL modifiers too; they aren't stored yet.
++  StringBuilder result;
++  result.Append(source_rule_->IsScript() ? "@script " : "@api ");
++  SerializeIdentifier(source_rule_->GetName(), result);
++  result.Append(" url(");
++  SerializeString(source_rule_->Href(), result);
++  result.Append(')');
++  if (source_rule_->Display() != "block") {
++    result.Append(' ');
++    result.Append(source_rule_->Display());
++  }
++  result.Append(';');
++  return result.ReleaseString();
++}
++
++void CSSExternalSourceRule::Reattach(StyleRuleBase* rule) {
++  DCHECK(rule);
++  source_rule_ = To<StyleRuleExternalSource>(rule);
++}
++
++void CSSExternalSourceRule::Trace(Visitor* visitor) const {
++  visitor->Trace(source_rule_);
++  CSSRule::Trace(visitor);
++}
++
++}  // namespace blink
+diff --git a/third_party/blink/renderer/core/css/css_external_source_rule.h b/third_party/blink/renderer/core/css/css_external_source_rule.h
+new file mode 100644
+index 0000000000000..e88ea0a3ad729
+--- /dev/null
++++ b/third_party/blink/renderer/core/css/css_external_source_rule.h
+@@ -0,0 +1,51 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef THIRD_PARTY_BLINK_RENDERER_CORE_CSS_CSS_EXTERNAL_SOURCE_RULE_H_
++#define THIRD_PARTY_BLINK_RENDERER_CORE_CSS_CSS_EXTERNAL_SOURCE_RULE_H_
++
++#include "third_party/blink/renderer/core/core_export.h"
++#include "third_party/blink/renderer/core/css/css_rule.h"
++#include "third_party/blink/renderer/platform/heap/member.h"
++#include "third_party/blink/renderer/platform/wtf/casting.h"
++#include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
++
++namespace blink {
++
++class StyleRuleExternalSource;
++
++// Project Incubator: the shared part of CSSAPIRule and CSSScriptRule.
++// https://arronei.github.io/CSS-Additions/external-queries/spec/#cssom
++class CORE_EXPORT CSSExternalSourceRule : public CSSRule {
++ public:
++  ~CSSExternalSourceRule() override;
++
++  String name() const;
++  String href() const;
++  String display() const;
++
++  String cssText() const override;
++  void Reattach(StyleRuleBase*) override;
++
++  void Trace(Visitor*) const override;
++
++ protected:
++  CSSExternalSourceRule(StyleRuleExternalSource*, CSSStyleSheet* parent);
++
++ private:
++  CSSRule::Type GetType() const override { return kExternalSourceRule; }
++
++  Member<StyleRuleExternalSource> source_rule_;
++};
++
++template <>
++struct DowncastTraits<CSSExternalSourceRule> {
++  static bool AllowFrom(const CSSRule& rule) {
++    return rule.GetType() == CSSRule::kExternalSourceRule;
++  }
++};
++
++}  // namespace blink
++
++#endif  // THIRD_PARTY_BLINK_RENDERER_CORE_CSS_CSS_EXTERNAL_SOURCE_RULE_H_
+diff --git a/third_party/blink/renderer/core/css/css_grouping_rule.h b/third_party/blink/renderer/core/css/css_grouping_rule.h
+index 4f449a7a5403f..0c11ae511c8af 100644
+--- a/third_party/blink/renderer/core/css/css_grouping_rule.h
++++ b/third_party/blink/renderer/core/css/css_grouping_rule.h
+@@ -134,6 +134,7 @@ constexpr bool IsCSSGroupingRuleType(CSSRule::Type type) {
+     case CSSRule::kMediaRule:
+     case CSSRule::kSupportsRule:
+     case CSSRule::kContainerRule:
++    case CSSRule::kExternalQueryRule:
+     // CSSGroupingRule:
+     case CSSRule::kFunctionRule:
+     case CSSRule::kLayerBlockRule:
+@@ -149,6 +150,7 @@ constexpr bool IsCSSGroupingRuleType(CSSRule::Type type) {
+     case CSSRule::kContentsMixinRule:
+     case CSSRule::kCounterStyleRule:
+     case CSSRule::kCustomMediaRule:
++    case CSSRule::kExternalSourceRule:
+     case CSSRule::kFontFaceRule:
+     case CSSRule::kFontFeatureRule:
+     case CSSRule::kFontFeatureValuesRule:
+diff --git a/third_party/blink/renderer/core/css/css_param_rule.h b/third_party/blink/renderer/core/css/css_param_rule.h
+new file mode 100644
+index 0000000000000..86348faf11b7b
+--- /dev/null
++++ b/third_party/blink/renderer/core/css/css_param_rule.h
+@@ -0,0 +1,25 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef THIRD_PARTY_BLINK_RENDERER_CORE_CSS_CSS_PARAM_RULE_H_
++#define THIRD_PARTY_BLINK_RENDERER_CORE_CSS_CSS_PARAM_RULE_H_
++
++#include "third_party/blink/renderer/core/css/css_external_query_rule.h"
++
++namespace blink {
++
++// Project Incubator: the @param rule.
++// https://arronei.github.io/CSS-Additions/external-queries/spec/#evaluating
++class CSSParamRule final : public CSSExternalQueryRule {
++  DEFINE_WRAPPERTYPEINFO();
++
++ public:
++  CSSParamRule(StyleRuleExternalQuery* query_rule, CSSStyleSheet* parent)
++      : CSSExternalQueryRule(query_rule, parent) {}
++  ~CSSParamRule() override = default;
++};
++
++}  // namespace blink
++
++#endif  // THIRD_PARTY_BLINK_RENDERER_CORE_CSS_CSS_PARAM_RULE_H_
+diff --git a/third_party/blink/renderer/core/css/css_param_rule.idl b/third_party/blink/renderer/core/css/css_param_rule.idl
+new file mode 100644
+index 0000000000000..33b2bc400c183
+--- /dev/null
++++ b/third_party/blink/renderer/core/css/css_param_rule.idl
+@@ -0,0 +1,9 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++// Project Incubator: the @param rule.
++// https://arronei.github.io/CSS-Additions/external-queries/spec/#cssom
++
++[Exposed=Window, RuntimeEnabled=ExternalQueries]
++interface CSSParamRule : CSSConditionRule {};
+diff --git a/third_party/blink/renderer/core/css/css_rule.h b/third_party/blink/renderer/core/css/css_rule.h
+index 128ebbb11b002..9627242bcaa74 100644
+--- a/third_party/blink/renderer/core/css/css_rule.h
++++ b/third_party/blink/renderer/core/css/css_rule.h
+@@ -77,6 +77,8 @@ class CORE_EXPORT CSSRule : public ScriptWrappable {
+     kContainerRule,
+     kContentsMixinRule,
+     kCustomMediaRule,
++    kExternalQueryRule,
++    kExternalSourceRule,
+     kFontFeatureRule,
+     kFontPaletteValuesRule,
+     kFunctionDeclarationsRule,
+diff --git a/third_party/blink/renderer/core/css/css_script_rule.h b/third_party/blink/renderer/core/css/css_script_rule.h
+new file mode 100644
+index 0000000000000..fd86f5c647712
+--- /dev/null
++++ b/third_party/blink/renderer/core/css/css_script_rule.h
+@@ -0,0 +1,25 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef THIRD_PARTY_BLINK_RENDERER_CORE_CSS_CSS_SCRIPT_RULE_H_
++#define THIRD_PARTY_BLINK_RENDERER_CORE_CSS_CSS_SCRIPT_RULE_H_
++
++#include "third_party/blink/renderer/core/css/css_external_source_rule.h"
++
++namespace blink {
++
++// Project Incubator: the @script rule.
++// https://arronei.github.io/CSS-Additions/external-queries/spec/#script-rule
++class CSSScriptRule final : public CSSExternalSourceRule {
++  DEFINE_WRAPPERTYPEINFO();
++
++ public:
++  CSSScriptRule(StyleRuleExternalSource* source_rule, CSSStyleSheet* parent)
++      : CSSExternalSourceRule(source_rule, parent) {}
++  ~CSSScriptRule() override = default;
++};
++
++}  // namespace blink
++
++#endif  // THIRD_PARTY_BLINK_RENDERER_CORE_CSS_CSS_SCRIPT_RULE_H_
+diff --git a/third_party/blink/renderer/core/css/css_script_rule.idl b/third_party/blink/renderer/core/css/css_script_rule.idl
+new file mode 100644
+index 0000000000000..2fe3b87cff5b6
+--- /dev/null
++++ b/third_party/blink/renderer/core/css/css_script_rule.idl
+@@ -0,0 +1,13 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++// Project Incubator: the @script rule.
++// https://arronei.github.io/CSS-Additions/external-queries/spec/#cssom
++
++[Exposed=Window, RuntimeEnabled=ExternalQueries]
++interface CSSScriptRule : CSSRule {
++  readonly attribute CSSOMString name;
++  readonly attribute USVString href;
++  readonly attribute CSSOMString display;
++};
+diff --git a/third_party/blink/renderer/core/css/parser/at_rule_descriptor_parser.cc b/third_party/blink/renderer/core/css/parser/at_rule_descriptor_parser.cc
+index b67dfa0728974..e0c67a9c95362 100644
+--- a/third_party/blink/renderer/core/css/parser/at_rule_descriptor_parser.cc
++++ b/third_party/blink/renderer/core/css/parser/at_rule_descriptor_parser.cc
+@@ -324,6 +324,8 @@ CSSValue* ConsumeDescriptor(StyleRule::RuleType rule_type,
+     case StyleRule::kContents:
+     case StyleRule::kPositionTry:
+     case StyleRule::kCustomMedia:
++    case StyleRule::kExternalSource:
++    case StyleRule::kExternalQuery:
+       // TODO(andruud): Handle other descriptor types here.
+       // Note that we can reach this path through @supports at-rule(...).
+       return nullptr;
+diff --git a/third_party/blink/renderer/core/css/parser/css_at_rule_id.cc b/third_party/blink/renderer/core/css/parser/css_at_rule_id.cc
+index 98667e1ad6c3e..af396019f7add 100644
+--- a/third_party/blink/renderer/core/css/parser/css_at_rule_id.cc
++++ b/third_party/blink/renderer/core/css/parser/css_at_rule_id.cc
+@@ -76,18 +76,27 @@ constexpr AtRuleEntry kAtRuleEntries[] = {
+ struct FlaggedAtRuleEntry {
+   const char* name;
+   CSSAtRuleID id;
+-  WebFeature feature;
++  // Project Incubator: nullopt counts nothing.
++  std::optional<WebFeature> feature;
+   bool (*is_enabled)();
+ };
+ 
+ // clang-format off
+ constexpr FlaggedAtRuleEntry kFlaggedAtRuleEntries[] = {
++    // Project Incubator: external queries. They count no use counter.
++    // TODO: arronei: give @api, @error, @param and @script real use counters
++    // if the proposal moves forward.
++    // https://arronei.github.io/CSS-Additions/external-queries/spec/
++    {"api", CSSAtRuleID::kCSSAtRuleApi, std::nullopt,
++     &RuntimeEnabledFeatures::ExternalQueriesEnabled},
+     {"apply", CSSAtRuleID::kCSSAtRuleApplyMixin, WebFeature::kCSSMixins,
+      &RuntimeEnabledFeatures::CSSMixinsEnabled},
+     {"contents", CSSAtRuleID::kCSSAtRuleContents, WebFeature::kCSSMixins,
+      &RuntimeEnabledFeatures::CSSMixinsEnabled},
+     {"custom-media", CSSAtRuleID::kCSSAtRuleCustomMedia, WebFeature::kCSSCustomMedia,
+      &RuntimeEnabledFeatures::CSSCustomMediaEnabled},
++    {"error", CSSAtRuleID::kCSSAtRuleError, std::nullopt,
++     &RuntimeEnabledFeatures::ExternalQueriesEnabled},
+     {"function", CSSAtRuleID::kCSSAtRuleFunction, WebFeature::kCSSFunctions,
+      &RuntimeEnabledFeatures::CSSFunctionsEnabled},
+     {"location", CSSAtRuleID::kCSSAtRuleLocation, WebFeature::kCSSAtRuleRoute,
+@@ -96,8 +105,12 @@ constexpr FlaggedAtRuleEntry kFlaggedAtRuleEntries[] = {
+      &RuntimeEnabledFeatures::CSSMixinsEnabled},
+     {"navigation", CSSAtRuleID::kCSSAtRuleNavigation, WebFeature::kCSSAtRuleRoute,
+      &RuntimeEnabledFeatures::RouteMatchingEnabled},
++    {"param", CSSAtRuleID::kCSSAtRuleParam, std::nullopt,
++     &RuntimeEnabledFeatures::ExternalQueriesEnabled},
+     {"private", CSSAtRuleID::kCSSAtRulePrivate, WebFeature::kCSSAtPrivate,
+      &RuntimeEnabledFeatures::CSSPrivateEnabled},
++    {"script", CSSAtRuleID::kCSSAtRuleScript, std::nullopt,
++     &RuntimeEnabledFeatures::ExternalQueriesEnabled},
+ };
+ // clang-format on
+ 
+diff --git a/third_party/blink/renderer/core/css/parser/css_at_rule_id.h b/third_party/blink/renderer/core/css/parser/css_at_rule_id.h
+index 85da2e1083a70..63a702195a4ba 100644
+--- a/third_party/blink/renderer/core/css/parser/css_at_rule_id.h
++++ b/third_party/blink/renderer/core/css/parser/css_at_rule_id.h
+@@ -65,6 +65,11 @@ enum class CSSAtRuleID {
+   kCSSAtRuleContents,
+   kCSSAtRulePrivate,
+   kCSSAtRuleCustomMedia,
++  // Project Incubator: external queries.
++  kCSSAtRuleApi,
++  kCSSAtRuleScript,
++  kCSSAtRuleParam,
++  kCSSAtRuleError,
+ 
+   kCount  // Must go last.
+ };
+diff --git a/third_party/blink/renderer/core/css/parser/css_parser_impl.cc b/third_party/blink/renderer/core/css/parser/css_parser_impl.cc
+index 86543905645e2..1230564ff84fe 100644
+--- a/third_party/blink/renderer/core/css/parser/css_parser_impl.cc
++++ b/third_party/blink/renderer/core/css/parser/css_parser_impl.cc
+@@ -29,6 +29,7 @@
+ #include "third_party/blink/renderer/core/css/css_url_data.h"
+ #include "third_party/blink/renderer/core/css/navigation_query.h"
+ #include "third_party/blink/renderer/core/css/parser/at_rule_descriptor_parser.h"
++#include "third_party/blink/renderer/core/css/parser/conditional_parser.h"
+ #include "third_party/blink/renderer/core/css/parser/container_query_parser.h"
+ #include "third_party/blink/renderer/core/css/parser/css_at_rule_id.h"
+ #include "third_party/blink/renderer/core/css/parser/css_lazy_parsing_state.h"
+@@ -1001,6 +1002,13 @@ StyleRuleBase* CSSParserImpl::ConsumeAtRuleContents(
+       return ConsumePageMarginRule(id, stream);
+     case CSSAtRuleID::kCSSAtRuleCustomMedia:
+       return ConsumeCustomMediaRule(stream);
++    case CSSAtRuleID::kCSSAtRuleApi:
++    case CSSAtRuleID::kCSSAtRuleScript:
++      return ConsumeExternalSourceRule(id, stream);
++    case CSSAtRuleID::kCSSAtRuleParam:
++    case CSSAtRuleID::kCSSAtRuleError:
++      return ConsumeExternalQueryRule(id, stream, nesting_type,
++                                      parent_rule_for_nesting);
+     case CSSAtRuleID::kCSSAtRuleInvalid:
+     case CSSAtRuleID::kCount:
+       ConsumeErroneousAtRule(stream, id);
+@@ -3085,6 +3093,215 @@ StyleRuleCustomMedia* CSSParserImpl::ConsumeCustomMediaRule(
+       StyleRuleCustomMedia(AtomicString(name), media_query_set));
+ }
+ 
++// Project Incubator: external queries.
++// https://arronei.github.io/CSS-Additions/external-queries/spec/#syntax
++namespace {
++
++// The URL of an @api or @script rule: a <string>, or a <url> with the
++// cross-origin(), integrity() (@script only), referrer-policy() and
++// timeout() modifiers, each at most once. Sets `href` to the URL as written.
++bool ConsumeExternalSourceUrl(CSSParserTokenStream& stream,
++                              bool is_script,
++                              String& href) {
++  const CSSParserToken& token = stream.Peek();
++  if (token.GetType() == kStringToken || token.GetType() == kUrlToken) {
++    href = token.Value().ToString();
++    stream.ConsumeIncludingWhitespace();
++    return true;
++  }
++  if (token.GetType() != kFunctionToken ||
++      !EqualIgnoringAsciiCase(token.Value(), "url")) {
++    return false;
++  }
++
++  {
++    CSSParserTokenStream::BlockGuard guard(stream);
++    stream.ConsumeWhitespace();
++    if (stream.Peek().GetType() != kStringToken) {
++      return false;
++    }
++    href = stream.Peek().Value().ToString();
++    stream.ConsumeIncludingWhitespace();
++
++    bool seen_timeout = false;
++    bool seen_cross_origin = false;
++    bool seen_referrer_policy = false;
++    bool seen_integrity = false;
++    while (!stream.AtEnd()) {
++      const CSSParserToken& modifier = stream.Peek();
++      if (modifier.GetType() != kFunctionToken) {
++        return false;
++      }
++      bool* seen = nullptr;
++      if (EqualIgnoringAsciiCase(modifier.Value(), "timeout")) {
++        seen = &seen_timeout;
++      } else if (EqualIgnoringAsciiCase(modifier.Value(), "cross-origin")) {
++        seen = &seen_cross_origin;
++      } else if (EqualIgnoringAsciiCase(modifier.Value(),
++                                        "referrer-policy")) {
++        seen = &seen_referrer_policy;
++      } else if (is_script &&
++                 EqualIgnoringAsciiCase(modifier.Value(), "integrity")) {
++        seen = &seen_integrity;
++      } else {
++        // An unknown modifier, or integrity() on @api.
++        return false;
++      }
++      if (*seen) {
++        return false;
++      }
++      *seen = true;
++
++      {
++        CSSParserTokenStream::BlockGuard argument_guard(stream);
++        stream.ConsumeWhitespace();
++        const CSSParserToken& argument = stream.Peek();
++        bool valid = false;
++        if (seen == &seen_timeout) {
++          // timeout( <time [0s,inf]> ), and zero is invalid too.
++          valid = argument.GetType() == kDimensionToken &&
++                  (argument.GetUnitType() ==
++                       CSSPrimitiveValue::UnitType::kSeconds ||
++                   argument.GetUnitType() ==
++                       CSSPrimitiveValue::UnitType::kMilliseconds) &&
++                  argument.NumericValue() > 0;
++        } else if (seen == &seen_cross_origin) {
++          valid = css_parsing_utils::AtIdent(argument, "anonymous") ||
++                  css_parsing_utils::AtIdent(argument, "use-credentials");
++        } else if (seen == &seen_referrer_policy) {
++          for (const char* policy :
++               {"no-referrer", "no-referrer-when-downgrade", "same-origin",
++                "origin", "strict-origin", "origin-when-cross-origin",
++                "strict-origin-when-cross-origin", "unsafe-url"}) {
++            if (css_parsing_utils::AtIdent(argument, policy)) {
++              valid = true;
++              break;
++            }
++          }
++        } else {
++          valid = argument.GetType() == kStringToken;
++        }
++        if (!valid) {
++          return false;
++        }
++        stream.ConsumeIncludingWhitespace();
++        if (!stream.AtEnd()) {
++          return false;
++        }
++      }
++      stream.ConsumeWhitespace();
++    }
++  }
++  stream.ConsumeWhitespace();
++  return true;
++}
++
++// <param-condition> and <error-condition>. Every test is unknown until a
++// source answers, so this only checks the not/and/or structure; each
++// parenthesized test is kept as <general-enclosed>.
++// TODO: arronei: parse <param-test> and <error-test> once tests can be asked.
++class ExternalQueryConditionParser : public ConditionalParser {
++ private:
++  const ConditionalExpNode* ConsumeLeaf(CSSParserTokenStream&) final {
++    return nullptr;
++  }
++  const ConditionalExpNode* ConsumeFunction(CSSParserTokenStream&) final {
++    return nullptr;
++  }
++};
++
++}  // namespace
++
++StyleRuleExternalSource* CSSParserImpl::ConsumeExternalSourceRule(
++    CSSAtRuleID id,
++    CSSParserTokenStream& stream) {
++  const bool is_script = id == CSSAtRuleID::kCSSAtRuleScript;
++  const CSSParserToken& name_token = stream.Peek();
++  if (name_token.GetType() != kIdentToken ||
++      !name_token.Value().starts_with("--")) {
++    ConsumeErroneousAtRule(stream, id);
++    return nullptr;
++  }
++  AtomicString name = name_token.Value().ToAtomicString();
++  stream.ConsumeIncludingWhitespace();
++
++  String href;
++  if (!ConsumeExternalSourceUrl(stream, is_script, href)) {
++    ConsumeErroneousAtRule(stream, id);
++    return nullptr;
++  }
++
++  // <query-display>, "block" when omitted.
++  AtomicString display("block");
++  if (stream.Peek().GetType() == kIdentToken) {
++    bool valid = false;
++    for (const char* keyword : {"block", "swap", "fallback", "optional"}) {
++      if (css_parsing_utils::AtIdent(stream.Peek(), keyword)) {
++        display = AtomicString(keyword);
++        valid = true;
++        break;
++      }
++    }
++    if (!valid) {
++      ConsumeErroneousAtRule(stream, id);
++      return nullptr;
++    }
++    stream.ConsumeIncludingWhitespace();
++  }
++
++  if (!ConsumeEndOfPreludeForAtRuleWithoutBlock(stream, id)) {
++    return nullptr;
++  }
++  return MakeGarbageCollected<StyleRuleExternalSource>(
++      is_script ? StyleRuleExternalSource::Kind::kScript
++                : StyleRuleExternalSource::Kind::kApi,
++      name, href, display);
++}
++
++StyleRuleExternalQuery* CSSParserImpl::ConsumeExternalQueryRule(
++    CSSAtRuleID id,
++    CSSParserTokenStream& stream,
++    CSSNestingType nesting_type,
++    StyleRule* parent_rule_for_nesting) {
++  const bool is_error = id == CSSAtRuleID::kCSSAtRuleError;
++  wtf_size_t prelude_offset_start = stream.LookAheadOffset();
++  ExternalQueryConditionParser condition_parser;
++  if (!condition_parser.ConsumeCondition(stream)) {
++    ConsumeErroneousAtRule(stream, id);
++    return nullptr;
++  }
++  wtf_size_t prelude_offset_end = stream.LookAheadOffset();
++  if (!ConsumeEndOfPreludeForAtRuleWithBlock(stream, id)) {
++    return nullptr;
++  }
++  CSSParserTokenStream::BlockGuard guard(stream);
++
++  if (observer_) {
++    observer_->StartRuleHeader(StyleRule::kExternalQuery,
++                               prelude_offset_start);
++    observer_->EndRuleHeader(prelude_offset_end);
++    observer_->StartRuleBody(stream.Offset());
++  }
++
++  const String condition_text =
++      stream
++          .StringRangeAt(prelude_offset_start,
++                         prelude_offset_end - prelude_offset_start)
++          .ToString()
++          .SimplifyWhiteSpace();
++
++  HeapVector<Member<StyleRuleBase>, 4> rules;
++  ConsumeRuleListOrNestedDeclarationList(stream, nesting_type,
++                                         parent_rule_for_nesting, &rules);
++
++  if (observer_) {
++    observer_->EndRuleBody(stream.Offset());
++  }
++
++  return MakeGarbageCollected<StyleRuleExternalQuery>(is_error, condition_text,
++                                                      std::move(rules));
++}
++
+ StyleRule* CSSParserImpl::ConsumeStyleRule(CSSParserTokenStream& stream,
+                                            CSSNestingType nesting_type,
+                                            StyleRule* parent_rule_for_nesting,
+diff --git a/third_party/blink/renderer/core/css/parser/css_parser_impl.h b/third_party/blink/renderer/core/css/parser/css_parser_impl.h
+index 82f28e99ba79a..9c7c64d894855 100644
+--- a/third_party/blink/renderer/core/css/parser/css_parser_impl.h
++++ b/third_party/blink/renderer/core/css/parser/css_parser_impl.h
+@@ -95,6 +95,11 @@ class CORE_EXPORT CSSParserImpl {
+           CSSAtRuleID::kCSSAtRuleFunction,
+           CSSAtRuleID::kCSSAtRuleMixin,
+           CSSAtRuleID::kCSSAtRuleCustomMedia,
++          // Project Incubator: external queries.
++          CSSAtRuleID::kCSSAtRuleApi,
++          CSSAtRuleID::kCSSAtRuleScript,
++          CSSAtRuleID::kCSSAtRuleParam,
++          CSSAtRuleID::kCSSAtRuleError,
+       };
+ 
+   // A few rules are only valid top-level. For example, you may not specify
+@@ -163,6 +168,9 @@ class CORE_EXPORT CSSParserImpl {
+                               CSSAtRuleID::kCSSAtRuleStartingStyle,
+                               CSSAtRuleID::kCSSAtRuleViewTransition,
+                               CSSAtRuleID::kCSSAtRuleApplyMixin,
++                              // Project Incubator: external queries.
++                              CSSAtRuleID::kCSSAtRuleParam,
++                              CSSAtRuleID::kCSSAtRuleError,
+                           };
+ 
+   // Represents the start and end offsets of a CSSParserTokenRange.
+@@ -361,6 +369,16 @@ class CORE_EXPORT CSSParserImpl {
+   StyleRuleApplyMixin* ConsumeApplyMixinRule(CSSParserTokenStream& stream);
+   StyleRuleContentsStatement* ConsumeContentsRule(CSSParserTokenStream& stream);
+   StyleRuleCustomMedia* ConsumeCustomMediaRule(CSSParserTokenStream& stream);
++  // Project Incubator: @api and @script (id says which).
++  StyleRuleExternalSource* ConsumeExternalSourceRule(
++      CSSAtRuleID id,
++      CSSParserTokenStream& stream);
++  // Project Incubator: @param and @error (id says which).
++  StyleRuleExternalQuery* ConsumeExternalQueryRule(
++      CSSAtRuleID id,
++      CSSParserTokenStream& stream,
++      CSSNestingType,
++      StyleRule* parent_rule_for_nesting);
+   StyleRule* ConsumeDeclarationListForMixins(CSSParserTokenStream& stream);
+ 
+   StyleRuleKeyframe* ConsumeKeyframeStyleRule(
+diff --git a/third_party/blink/renderer/core/css/style_rule.cc b/third_party/blink/renderer/core/css/style_rule.cc
+index 81545b553b479..200302b7c3575 100644
+--- a/third_party/blink/renderer/core/css/style_rule.cc
++++ b/third_party/blink/renderer/core/css/style_rule.cc
+@@ -24,11 +24,13 @@
+ #include <limits>
+ 
+ #include "base/compiler_specific.h"
++#include "third_party/blink/renderer/core/css/css_api_rule.h"
+ #include "third_party/blink/renderer/core/css/css_apply_mixin_rule.h"
+ #include "third_party/blink/renderer/core/css/css_container_rule.h"
+ #include "third_party/blink/renderer/core/css/css_contents_mixin_rule.h"
+ #include "third_party/blink/renderer/core/css/css_counter_style_rule.h"
+ #include "third_party/blink/renderer/core/css/css_custom_media_rule.h"
++#include "third_party/blink/renderer/core/css/css_error_rule.h"
+ #include "third_party/blink/renderer/core/css/css_font_face_rule.h"
+ #include "third_party/blink/renderer/core/css/css_font_feature_values_rule.h"
+ #include "third_party/blink/renderer/core/css/css_font_palette_values_rule.h"
+@@ -48,11 +50,13 @@
+ #include "third_party/blink/renderer/core/css/css_navigation_rule.h"
+ #include "third_party/blink/renderer/core/css/css_nested_declarations_rule.h"
+ #include "third_party/blink/renderer/core/css/css_page_rule.h"
++#include "third_party/blink/renderer/core/css/css_param_rule.h"
+ #include "third_party/blink/renderer/core/css/css_position_try_rule.h"
+ #include "third_party/blink/renderer/core/css/css_private_bindings.h"
+ #include "third_party/blink/renderer/core/css/css_private_rule.h"
+ #include "third_party/blink/renderer/core/css/css_property_rule.h"
+ #include "third_party/blink/renderer/core/css/css_scope_rule.h"
++#include "third_party/blink/renderer/core/css/css_script_rule.h"
+ #include "third_party/blink/renderer/core/css/css_starting_style_rule.h"
+ #include "third_party/blink/renderer/core/css/css_style_rule.h"
+ #include "third_party/blink/renderer/core/css/css_style_sheet.h"
+@@ -211,6 +215,12 @@ void StyleRuleBase::Trace(Visitor* visitor) const {
+     case kCustomMedia:
+       To<StyleRuleCustomMedia>(this)->TraceAfterDispatch(visitor);
+       return;
++    case kExternalSource:
++      To<StyleRuleExternalSource>(this)->TraceAfterDispatch(visitor);
++      return;
++    case kExternalQuery:
++      To<StyleRuleExternalQuery>(this)->TraceAfterDispatch(visitor);
++      return;
+     case kPrivate:
+       To<StyleRule>(this)->TraceAfterDispatch(visitor);
+       return;
+@@ -316,6 +326,12 @@ void StyleRuleBase::FinalizeGarbageCollectedObject() {
+     case kCustomMedia:
+       To<StyleRuleCustomMedia>(this)->~StyleRuleCustomMedia();
+       return;
++    case kExternalSource:
++      To<StyleRuleExternalSource>(this)->~StyleRuleExternalSource();
++      return;
++    case kExternalQuery:
++      To<StyleRuleExternalQuery>(this)->~StyleRuleExternalQuery();
++      return;
+     case kPrivate:
+       To<StyleRule>(this)->~StyleRule();
+       return;
+@@ -438,6 +454,24 @@ CSSRule* StyleRuleBase::CreateCSSOMWrapper(wtf_size_t position_hint,
+       rule = MakeGarbageCollected<CSSCustomMediaRule>(
+           To<StyleRuleCustomMedia>(self), parent_sheet);
+       break;
++    case kExternalSource: {
++      auto* source_rule = To<StyleRuleExternalSource>(self);
++      if (source_rule->IsScript()) {
++        rule = MakeGarbageCollected<CSSScriptRule>(source_rule, parent_sheet);
++      } else {
++        rule = MakeGarbageCollected<CSSAPIRule>(source_rule, parent_sheet);
++      }
++      break;
++    }
++    case kExternalQuery: {
++      auto* query_rule = To<StyleRuleExternalQuery>(self);
++      if (query_rule->IsError()) {
++        rule = MakeGarbageCollected<CSSErrorRule>(query_rule, parent_sheet);
++      } else {
++        rule = MakeGarbageCollected<CSSParamRule>(query_rule, parent_sheet);
++      }
++      break;
++    }
+     case kMixin:
+       rule = MakeGarbageCollected<CSSMixinRule>(To<StyleRuleMixin>(self),
+                                                 parent_sheet);
+@@ -814,6 +848,12 @@ StyleRuleBase* StyleRuleBase::Clone(
+     case kCustomMedia:
+       return MakeGarbageCollected<StyleRuleCustomMedia>(
+           To<StyleRuleCustomMedia>(*this));
++    case kExternalSource:
++      return MakeGarbageCollected<StyleRuleExternalSource>(
++          To<StyleRuleExternalSource>(*this));
++    case kExternalQuery:
++      return CloneGroupRule(To<StyleRuleExternalQuery>(this), new_parent,
++                            mixin_parameter_bindings);
+     case kPrivate: {
+       auto* private_rule = To<StyleRule>(this);
+       auto* new_rule = StyleRule::CreatePrivateRule(
+@@ -1049,6 +1089,32 @@ void StyleRuleMedia::TraceAfterDispatch(blink::Visitor* visitor) const {
+   visitor->Trace(media_queries_);
+ }
+ 
++// Project Incubator: @api, @script, @param and @error.
++// https://arronei.github.io/CSS-Additions/external-queries/spec/
++StyleRuleExternalSource::StyleRuleExternalSource(Kind kind,
++                                                 const AtomicString& name,
++                                                 const String& href,
++                                                 const AtomicString& display)
++    : StyleRuleBase(kExternalSource),
++      name_(name),
++      href_(href),
++      display_(display),
++      kind_(kind) {}
++
++StyleRuleExternalQuery::StyleRuleExternalQuery(
++    bool is_error,
++    const String& condition_text,
++    HeapVector<Member<StyleRuleBase>> rules)
++    : StyleRuleCondition(kExternalQuery, condition_text, std::move(rules)),
++      is_error_(is_error) {}
++
++StyleRuleExternalQuery::StyleRuleExternalQuery(
++    const StyleRuleExternalQuery& other,
++    HeapVector<Member<StyleRuleBase>> rules)
++    : StyleRuleExternalQuery(other.is_error_,
++                             other.condition_text_,
++                             std::move(rules)) {}
++
+ StyleRuleSupports::StyleRuleSupports(const String& condition_text,
+                                      bool condition_is_supported,
+                                      HeapVector<Member<StyleRuleBase>> rules)
+diff --git a/third_party/blink/renderer/core/css/style_rule.h b/third_party/blink/renderer/core/css/style_rule.h
+index a493db4e3fa64..468d8d5422a22 100644
+--- a/third_party/blink/renderer/core/css/style_rule.h
++++ b/third_party/blink/renderer/core/css/style_rule.h
+@@ -90,6 +90,8 @@ class CORE_EXPORT StyleRuleBase : public GarbageCollected<StyleRuleBase> {
+     kPositionTry,
+     kCustomMedia,
+     kLocation,
++    kExternalSource,
++    kExternalQuery,
+   };
+ 
+   // Name of a cascade layer as given by an @layer rule, split at '.' into a
+@@ -136,7 +138,8 @@ class CORE_EXPORT StyleRuleBase : public GarbageCollected<StyleRuleBase> {
+   bool IsViewTransitionRule() const { return GetType() == kViewTransition; }
+   bool IsConditionRule() const {
+     return GetType() == kContainer || GetType() == kMedia ||
+-           GetType() == kSupports || GetType() == kStartingStyle;
++           GetType() == kSupports || GetType() == kStartingStyle ||
++           GetType() == kExternalQuery;
+   }
+   bool IsFunctionRule() const { return GetType() == kFunction; }
+   bool IsMixinRule() const { return GetType() == kMixin; }
+@@ -145,6 +148,8 @@ class CORE_EXPORT StyleRuleBase : public GarbageCollected<StyleRuleBase> {
+   bool IsContentsRule() const { return GetType() == kContents; }
+   bool IsPositionTryRule() const { return GetType() == kPositionTry; }
+   bool IsCustomMediaRule() const { return GetType() == kCustomMedia; }
++  bool IsExternalSourceRule() const { return GetType() == kExternalSource; }
++  bool IsExternalQueryRule() const { return GetType() == kExternalQuery; }
+ 
+   // FIXME: There shouldn't be any need for the null parent version.
+   CSSRule* CreateCSSOMWrapper(
+@@ -832,6 +837,60 @@ class CORE_EXPORT StyleRuleCustomMedia : public StyleRuleBase {
+   bool boolean_value_ = false;
+ };
+ 
++// Project Incubator: the @api and @script rules, which declare a source that
++// @param and @error rules ask.
++// https://arronei.github.io/CSS-Additions/external-queries/spec/#declaring
++class CORE_EXPORT StyleRuleExternalSource : public StyleRuleBase {
++ public:
++  enum class Kind : uint8_t { kApi, kScript };
++
++  StyleRuleExternalSource(Kind kind,
++                          const AtomicString& name,
++                          const String& href,
++                          const AtomicString& display);
++  StyleRuleExternalSource(const StyleRuleExternalSource&) = default;
++
++  Kind GetKind() const { return kind_; }
++  bool IsScript() const { return kind_ == Kind::kScript; }
++  const AtomicString& GetName() const { return name_; }
++  // The URL as written, not resolved.
++  const String& Href() const { return href_; }
++  // The <query-display> keyword, "block" when there is none.
++  const AtomicString& Display() const { return display_; }
++
++  void TraceAfterDispatch(blink::Visitor* visitor) const {
++    StyleRuleBase::TraceAfterDispatch(visitor);
++  }
++
++ private:
++  AtomicString name_;
++  String href_;
++  AtomicString display_;
++  Kind kind_;
++};
++
++// Project Incubator: the @param and @error conditional group rules.
++// https://arronei.github.io/CSS-Additions/external-queries/spec/#asking
++class CORE_EXPORT StyleRuleExternalQuery : public StyleRuleCondition {
++ public:
++  StyleRuleExternalQuery(bool is_error,
++                         const String& condition_text,
++                         HeapVector<Member<StyleRuleBase>> rules);
++  StyleRuleExternalQuery(const StyleRuleExternalQuery&) = delete;
++  StyleRuleExternalQuery(const StyleRuleExternalQuery&,
++                         HeapVector<Member<StyleRuleBase>> rules);
++
++  // True for @error, false for @param.
++  bool IsError() const { return is_error_; }
++
++  void TraceAfterDispatch(blink::Visitor* visitor) const {
++    StyleRuleCondition::TraceAfterDispatch(visitor);
++  }
++
++ private:
++  bool is_error_;
++};
++
+ // Returns a "position hint", which is an index the caller may want to check
+ // first during the next mutation.
+ template <typename ChildRulesType>
+@@ -1000,11 +1059,26 @@ struct DowncastTraits<StyleRuleCustomMedia> {
+   }
+ };
+ 
++template <>
++struct DowncastTraits<StyleRuleExternalSource> {
++  static bool AllowFrom(const StyleRuleBase& rule) {
++    return rule.IsExternalSourceRule();
++  }
++};
++
++template <>
++struct DowncastTraits<StyleRuleExternalQuery> {
++  static bool AllowFrom(const StyleRuleBase& rule) {
++    return rule.IsExternalQueryRule();
++  }
++};
++
+ template <>
+ struct DowncastTraits<StyleRuleCondition> {
+   static bool AllowFrom(const StyleRuleBase& rule) {
+     return IsA<StyleRuleMedia>(rule) || IsA<StyleRuleSupports>(rule) ||
+-           IsA<StyleRuleContainer>(rule) || IsA<StyleRuleNavigation>(rule);
++           IsA<StyleRuleContainer>(rule) || IsA<StyleRuleNavigation>(rule) ||
++           IsA<StyleRuleExternalQuery>(rule);
+   }
+ };
+ 
+diff --git a/third_party/blink/renderer/core/css/style_sheet_contents.cc b/third_party/blink/renderer/core/css/style_sheet_contents.cc
+index ea77ead814bb3..5d11e2762bd11 100644
+--- a/third_party/blink/renderer/core/css/style_sheet_contents.cc
++++ b/third_party/blink/renderer/core/css/style_sheet_contents.cc
+@@ -682,6 +682,10 @@ static bool ChildRulesHaveFailedOrCanceledSubresources(
+       case StyleRuleBase::kPositionTry:
+       case StyleRuleBase::kCustomMedia:
+       case StyleRuleBase::kLocation:
++      case StyleRuleBase::kExternalSource:
++      // TODO: arronei: look into @param and @error children once their
++      // rules can apply.
++      case StyleRuleBase::kExternalQuery:
+         break;
+       case StyleRuleBase::kApplyMixin:
+       case StyleRuleBase::kContents:
+diff --git a/third_party/blink/renderer/core/frame/frame_serializer.cc b/third_party/blink/renderer/core/frame/frame_serializer.cc
+index 60279f3e44fdd..71e870c0462d8 100644
+--- a/third_party/blink/renderer/core/frame/frame_serializer.cc
++++ b/third_party/blink/renderer/core/frame/frame_serializer.cc
+@@ -1261,6 +1261,9 @@ function main(metadata) {
+       case CSSRule::kContainerRule:
+         static_assert(IsCSSGroupingRuleType(CSSRule::kContainerRule));
+         [[fallthrough]];
++      case CSSRule::kExternalQueryRule:
++        static_assert(IsCSSGroupingRuleType(CSSRule::kExternalQueryRule));
++        [[fallthrough]];
+       case CSSRule::kLayerBlockRule:
+         static_assert(IsCSSGroupingRuleType(CSSRule::kLayerBlockRule));
+         [[fallthrough]];
+@@ -1315,6 +1318,7 @@ function main(metadata) {
+       case CSSRule::kCustomMediaRule:
+       case CSSRule::kContentsMixinRule:
+       case CSSRule::kLocationRule:
++      case CSSRule::kExternalSourceRule:
+         break;
+ 
+       case CSSRule::kPrivateRule:
+diff --git a/third_party/blink/renderer/platform/runtime_enabled_features.json5 b/third_party/blink/renderer/platform/runtime_enabled_features.json5
+index 89014c92ad338..d533b2f0598a5 100644
+--- a/third_party/blink/renderer/platform/runtime_enabled_features.json5
++++ b/third_party/blink/renderer/platform/runtime_enabled_features.json5
+@@ -1778,6 +1778,13 @@
+       name: "CSSActiveCaptionMapsToCanvas",
+       status: "stable",
+     },
++    // Project Incubator: the Enable CSS Additions switch in chrome://flags.
++    // Turns on every CSS Additions proposal patched into this build.
++    // https://arronei.github.io/CSS-Additions/
++    {
++      name: "CSSAdditions",
++      status: "experimental",
++    },
+     {
+       // Ship in M152, should be removed in M154.
+       // https://drafts.csswg.org/css-color-5/#relative-alpha
+@@ -3267,6 +3274,13 @@
+       name: "ExternalPopupMenuClickEvent",
+       status: "stable",
+     },
++    // Project Incubator: @api, @script, @param and @error rules that ask a source outside CSS a yes-or-no question.
++    // https://arronei.github.io/CSS-Additions/external-queries/
++    {
++      name: "ExternalQueries",
++      status: "experimental",
++      implied_by: ["CSSAdditions"],
++    },
+     {
+       name: "EyeDropperAPI",
+       status: {
+diff --git a/third_party/blink/web_tests/wpt_internal/external-queries/README.md b/third_party/blink/web_tests/wpt_internal/external-queries/README.md
+new file mode 100644
+index 0000000000000..0f94d9d5d71e9
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/external-queries/README.md
+@@ -0,0 +1,25 @@
++# External queries: tests
++
++Conformance tests for the [External queries spec](../spec/), for browsers that implement it. They test the spec,
++not the polyfill, and load no polyfill. The polyfill has its own self-checking tests: see [the polyfill](../polyfill/).
++
++## Automated tests
++
++These use [testharness.js](https://web-platform-tests.org/writing-tests/testharness.html), so they run from a
++web-platform-tests server, not from this site. [Running the tests](../../#tests) says how. Select a test to read it.
++
++Tests named `*.https.html` need a secure context, which the WPT server provides.
++
++| Test | What it checks |
++| --- | --- |
++| [api-request.https.html](https://github.com/arronei/CSS-Additions/blob/main/external-queries/tests/api-request.https.html) | Each question is one GET request with its values in one percent-encoded param, an Accept header of application/external-query+json, the document's cookies when same-origin, and the style sheet as referrer. A question is asked once per document, and only when a style sheet needs it. |
++| [api.https.html](https://github.com/arronei/CSS-Additions/blob/main/external-queries/tests/api.https.html) | An @api answer of {result: true} or {result: false}, served as application/external-query+json, applies @param rules; any other response is an error that applies @error rules. |
++| [conditions.https.html](https://github.com/arronei/CSS-Additions/blob/main/external-queries/tests/conditions.https.html) | not, and, and or combine true, false, and unknown as media queries do. Pending, errors, undeclared names, and general-enclosed are unknown. The last declaration of a name wins; declarations count only while their conditions are true, are invalid in style rules, and are tree-scoped. |
++| [csp.https.html](https://github.com/arronei/CSS-Additions/blob/main/external-queries/tests/csp.https.html) | @api requests are governed by connect-src and query modules by script-src. A blocked source is unavailable. |
++| [external-query-set.https.html](https://github.com/arronei/CSS-Additions/blob/main/external-queries/tests/external-query-set.https.html) | get() keeps one ExternalQuery for each name, values, and question, returns null for an undeclared name, and never asks. Two names for one source get two objects that report the same question. status, error, answered, ready, and change events report the question's state. |
++| [insecure-context.html](https://github.com/arronei/CSS-Additions/blob/main/external-queries/tests/insecure-context.html) | In a document that isn't a secure context, every @api and @script question is unavailable, and nothing is fetched. |
++| [not-blocking.https.html](https://github.com/arronei/CSS-Additions/blob/main/external-queries/tests/not-blocking.https.html) | A pending question in a render-blocking style sheet doesn't block scripts or delay DOMContentLoaded or load, and rendering waits for it no longer than its block period. |
++| [parsing.https.html](https://github.com/arronei/CSS-Additions/blob/main/external-queries/tests/parsing.https.html) | @api and @script are CSSAPIRule and CSSScriptRule with name, href, and display; @param and @error are CSSParamRule and CSSErrorRule. Declarations with bad names, URLs, modifiers, or keywords are dropped. |
++| [script-refresh.https.html](https://github.com/arronei/CSS-Additions/blob/main/external-queries/tests/script-refresh.https.html) | refresh() asks every question of the module again at the next rendering, once however many times it is called. The new answer applies, and a change event fires. Removing the last @script rule for the module aborts its signal and unloads it; declared again, it isn't run again, but watch() is called again with a new refresh function and signal, and the old refresh function does nothing. |
++| [script.https.html](https://github.com/arronei/CSS-Additions/blob/main/external-queries/tests/script.https.html) | A query module's default export answers each question with its values as arguments. true, false, or a promise of one is an answer; anything else is invalid. A module that can't load, a style sheet from another origin, or a document without script makes the questions unavailable. |
++| [timeout-and-display.https.html](https://github.com/arronei/CSS-Additions/blob/main/external-queries/tests/timeout-and-display.https.html) | A question that hasn't answered within its timeout() is an error: timeout. With optional, a question that hasn't answered when its short swap period ends is abandoned, and a late answer is ignored. With swap, a late answer still applies. |
+diff --git a/third_party/blink/web_tests/wpt_internal/external-queries/api-request.https.html b/third_party/blink/web_tests/wpt_internal/external-queries/api-request.https.html
+new file mode 100644
+index 0000000000000..342adcc27bcf7
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/external-queries/api-request.https.html
+@@ -0,0 +1,101 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>External queries: @api requests</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#api-request">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#tests">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#loading">
++<meta name="assert" content="Each question is one GET request with its values in one percent-encoded param, an Accept header of application/external-query+json, the document's cookies when same-origin, and the style sheet as referrer. A question is asked once per document, and only when a style sheet needs it.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="support/helpers.js"></script>
++<body>
++<p id="probe"></p>
++<script>
++  promise_test(async (t) => {
++    const url = answer_url();
++    add_style(t, `
++      @api --values url("${url}");
++      @param(--values, "full") {}
++      @param(--values, "between", 10, 20) {}
++      @param(--values, "a,b", "c") {}
++      @param(--values, 1.50) {}
++      @param(--values, 1e3, -0.5) {}
++      @param(--values, "\\e9  \\fc") {}
++      @param(--values) {}
++    `);
++    await Promise.all([['full'], ['between', 10, 20], ['a,b', 'c'], [1.5], [1000, -0.5], ['é ü'], []]
++      .map((values) => settled('--values', ...values)));
++    const params = (await requests_for(url)).map((request) => request.param);
++    assert_array_equals(params.sort(), ['%C3%A9%20%C3%BC', '1.5', '1000,-0.5', 'a%2Cb,c', 'between,10,20', 'full', null]
++      .sort());
++  }, 'values are sent in one param, comma-separated, percent-encoded, with numbers as CSS serializes them');
++
++  promise_test(async (t) => {
++    const url = answer_url();
++    add_style(t, `@api --headers url("${url}"); @param(--headers) {}`);
++    await settled('--headers');
++    const [request] = await requests_for(url);
++    assert_equals(request.accept, 'application/external-query+json', 'Accept');
++    assert_equals(request.referer, location.href, 'Referer, for a <style> element');
++  }, 'the request has an Accept header, and the document as referrer for a <style> element');
++
++  promise_test(async (t) => {
++    document.cookie = 'external-query-test=1; path=/; Secure; SameSite=Strict';
++    t.add_cleanup(() => { document.cookie = 'external-query-test=; path=/; Secure; SameSite=Strict; max-age=0'; });
++    const url = answer_url();
++    add_style(t, `@api --cookie url("${url}"); @param(--cookie) {}`);
++    await settled('--cookie');
++    const [request] = await requests_for(url);
++    assert_true(request.cookie.includes('external-query-test=1'), request.cookie);
++  }, 'a same-origin request sends cookies');
++
++  promise_test(async (t) => {
++    const url = answer_url();
++    add_style(t, `@api --first url("${url}"); @api --second url("${url}");`);
++    add_style(t, `
++      @param(--first, "x") { #probe { --first: yes; } }
++      #probe { --if: if(param(--first, "x"): yes; else: no); }
++    `);
++    add_style(t, `@param(--second, "x") { #probe { --second: yes; } }  @param(--second, "y") {}`);
++    await Promise.all([settled('--first', 'x'), settled('--second', 'y')]);
++    await wait(t, 300);
++    const params = (await requests_for(url)).map((request) => request.param);
++    assert_array_equals(params.sort(), ['x', 'y']);
++    assert_equals(probe('--second'), 'yes');
++  }, 'the same question, through any name or style sheet, is asked once');
++
++  promise_test(async (t) => {
++    const url = answer_url();
++    const style = add_style(t, `@api --again url("${url}"); @param(--again) { #probe { --again: yes; } }`);
++    await settled('--again');
++    style.remove();
++    await frames();
++    add_style(t, style.textContent);
++    await wait(t, 300);
++    assert_equals((await requests_for(url)).length, 1, 'requests');
++    assert_equals(probe('--again'), 'yes', 'the answer is kept');
++  }, 'a question is asked once per document, even if its rules are removed and added again');
++
++  promise_test(async (t) => {
++    const url = answer_url();
++    add_style(t, `
++      @api --unused url("${url}");
++      @param(--undeclared-name) { #probe { --undeclared: yes; } }
++    `);
++    await wait(t, 500);
++    assert_array_equals(await requests_for(url), [], 'requests');
++    assert_equals(document.externalQueries.get('--unused').status, 'unasked');
++    assert_equals(probe('--undeclared'), '');
++  }, 'declaring a source asks nothing, and a question is asked only when a style sheet needs it');
++
++  promise_test(async (t) => {
++    const url = answer_url();
++    add_style(t, `@api --once url("${url}");`);
++    const query = document.externalQueries.get('--once', 'x');
++    assert_equals(query.status, 'unasked', 'before');
++    add_style(t, '@param(--once, "x") {}');
++    await settled('--once', 'x');
++    assert_equals(query.status, 'true', 'after');
++    assert_equals((await requests_for(url)).length, 1, 'requests');
++  }, 'a rule added later asks the question then');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/external-queries/api.https.html b/third_party/blink/web_tests/wpt_internal/external-queries/api.https.html
+new file mode 100644
+index 0000000000000..caf37c06274d7
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/external-queries/api.https.html
+@@ -0,0 +1,127 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>External queries: @api answers and errors</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#api-response">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#evaluating">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#evaluating-error">
++<meta name="assert" content="An @api answer of {result: true} or {result: false}, served as application/external-query+json, applies @param rules; any other response is an error that applies @error rules.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="/common/get-host-info.sub.js"></script>
++<script src="support/helpers.js"></script>
++<body>
++<p id="probe"></p>
++<script>
++  promise_test(async (t) => {
++    add_style(t, `
++      @api --phase url("${answer_url({ yes: 'full' })}");
++      @param(--phase, "full") { #probe { --full: yes; } }
++      @param(--phase, "new") { #probe { --new: yes; } }
++      @param not (--phase, "new") { #probe { --not-new: yes; } }
++      @error(--phase) { #probe { --error: yes; } }
++    `);
++    const [full, fresh] = await Promise.all([settled('--phase', 'full'), settled('--phase', 'new')]);
++    assert_equals(full.status, 'true', 'status of "full"');
++    assert_equals(fresh.status, 'false', 'status of "new"');
++    assert_equals(probe('--full'), 'yes', 'a true answer applies @param');
++    assert_equals(probe('--new'), '', 'a false answer doesn\'t');
++    assert_equals(probe('--not-new'), 'yes', '@param not applies on a false answer');
++    assert_equals(probe('--error'), '', '@error doesn\'t apply after answers');
++  }, 'true and false answers');
++
++  promise_test(async (t) => {
++    add_style(t, `
++      @api --open url("${answer_url()}");
++      @param(--open) { #probe { --open: yes; } }
++    `);
++    assert_equals((await settled('--open')).status, 'true');
++    assert_equals(probe('--open'), 'yes');
++  }, 'a question with no values');
++
++  promise_test(async (t) => {
++    add_style(t, `
++      @api --width url("${answer_url({ yes: 'wide' })}");
++      #probe { width: if(param(--width, "wide"): 100px; else: 50px); height: if(param(--width, "narrow"): 100px; else: 50px); }
++    `);
++    await Promise.all([settled('--width', 'wide'), settled('--width', 'narrow')]);
++    const style = getComputedStyle(document.getElementById('probe'));
++    assert_equals(style.width, '100px', 'true');
++    assert_equals(style.height, '50px', 'false');
++  }, 'param() in if()');
++
++  // [description, answer.py options, the error the question should end with]
++  const ERRORS = [
++    ['a 404 status', { status: 404 }, '404'],
++    ['a 500 status with a valid body', { status: 500 }, '500'],
++    ['another MIME type', { type: 'application/json' }, 'invalid'],
++    ['a result that isn\'t a boolean', { body: '{"result": "true"}' }, 'invalid'],
++    ['a body that isn\'t an object', { body: 'true' }, 'invalid'],
++    ['an array', { body: '[true]' }, 'invalid'],
++    ['a body that isn\'t JSON', { body: 'yes' }, 'invalid'],
++    ['no result member', { body: '{"answer": true}' }, 'invalid'],
++  ];
++
++  for (const [description, options, error] of ERRORS) {
++    promise_test(async (t) => {
++      const other = error === 'invalid' ? 404 : 'invalid';
++      add_style(t, `
++        @api --broken url("${answer_url(options)}");
++        @param(--broken, "x") { #probe { --param: yes; } }
++        @param not (--broken, "x") { #probe { --not-param: yes; } }
++        #probe { --if: if(param(--broken, "x"): yes; else: no); }
++        @error(--broken) { #probe { --any-error: yes; } }
++        @error(--broken, ${error}) { #probe { --this-error: yes; } }
++        @error(--broken, ${other}) { #probe { --other-error: yes; } }
++        @error not (--broken) { #probe { --no-error: yes; } }
++      `);
++      const query = document.externalQueries.get('--broken', 'x');
++      await promise_rejects_dom(t, 'NetworkError', query.answered);
++      await frames();
++      assert_equals(query.status, 'error', 'status');
++      assert_equals(query.error, error, 'error');
++      assert_equals(probe('--param'), '', '@param');
++      assert_equals(probe('--not-param'), '', '@param not: an error is unknown, not false');
++      assert_equals(probe('--if'), 'no', 'param() is false');
++      assert_equals(probe('--any-error'), 'yes', '@error with no kinds');
++      assert_equals(probe('--this-error'), 'yes', `@error with ${error}`);
++      assert_equals(probe('--other-error'), '', `@error with ${other}`);
++      assert_equals(probe('--no-error'), '', '@error not');
++    }, `${description} is an error: ${error}`);
++  }
++
++  promise_test(async (t) => {
++    add_style(t, `
++      @api --extra url("${answer_url({ body: '{"result": false, "more": [1, 2]}' })}");
++      @param not (--extra) { #probe { --extra: no; } }
++    `);
++    assert_equals((await settled('--extra')).status, 'false');
++    assert_equals(probe('--extra'), 'no');
++  }, 'members other than result are ignored');
++
++  promise_test(async (t) => {
++    const remote = get_host_info().HTTPS_REMOTE_ORIGIN;
++    add_style(t, `
++      @api --allowed url("${answer_url({}, remote)}");
++      @api --refused url("${answer_url({ cors: 'none' }, remote)}");
++      @param(--allowed) { #probe { --allowed: yes; } }
++      @param(--refused) { #probe { --refused: yes; } }
++      @error(--refused, unavailable) { #probe { --refused-error: yes; } }
++    `);
++    const [allowed, refused] = await Promise.all([settled('--allowed'), settled('--refused')]);
++    assert_equals(allowed.status, 'true', 'with CORS headers');
++    assert_equals(refused.error, 'unavailable', 'without CORS headers');
++    assert_equals(probe('--allowed'), 'yes');
++    assert_equals(probe('--refused'), '');
++    assert_equals(probe('--refused-error'), 'yes');
++  }, 'a cross-origin API must allow CORS, or the question is unavailable');
++
++  promise_test(async (t) => {
++    add_style(t, `
++      @api --gone url("https://nonexistent.invalid/answer");
++      @error(--gone, unavailable) { #probe { --gone: yes; } }
++      @param(--gone) { color: red; }
++    `);
++    assert_equals((await settled('--gone')).error, 'unavailable');
++    assert_equals(probe('--gone'), 'yes');
++  }, 'a network error is unavailable');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/external-queries/conditions.https.html b/third_party/blink/web_tests/wpt_internal/external-queries/conditions.https.html
+new file mode 100644
+index 0000000000000..3abba35ef7935
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/external-queries/conditions.https.html
+@@ -0,0 +1,127 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>External queries: conditions, names, and scope</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#evaluating">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#evaluating-error">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#declaring">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#asking">
++<meta name="assert" content="not, and, and or combine true, false, and unknown as media queries do. Pending, errors, undeclared names, and general-enclosed are unknown. The last declaration of a name wins; declarations count only while their conditions are true, are invalid in style rules, and are tree-scoped.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="support/helpers.js"></script>
++<body>
++<p id="probe"></p>
++<script>
++  promise_test(async (t) => {
++    // --yes answers true, --no answers false, --slow is still pending, and --none isn't declared.
++    add_style(t, `
++      @api --yes url("${answer_url()}");
++      @api --no url("${answer_url({ yes: 'never' })}");
++      @api --slow url("${answer_url({ delay: 10000 })}");
++      @param (--yes) and (--no) { #probe { --and: yes; } }
++      @param (--yes) or (--no) { #probe { --or: yes; } }
++      @param not (--no) { #probe { --not: yes; } }
++      @param (--yes) and (--slow) { #probe { --and-pending: yes; } }
++      @param (--yes) or (--slow) { #probe { --or-pending: yes; } }
++      @param not (--slow) { #probe { --not-pending: yes; } }
++      @param not ((--no) and (--slow)) { #probe { --false-and-pending: yes; } }
++      @param (--none) { #probe { --undeclared: yes; } }
++      @param not (--none) { #probe { --not-undeclared: yes; } }
++      @param (--yes) or (--none) { #probe { --or-undeclared: yes; } }
++      @param (--yes) and (whatever) { #probe { --and-general: yes; } }
++      @param (--yes) or (whatever) { #probe { --or-general: yes; } }
++      @param (--yes, value) { #probe { --ident-value: yes; } }
++      @error (--slow) { #probe { --error-pending: yes; } }
++      @error not (--slow) { #probe { --not-error-pending: yes; } }
++      @error not (--yes) { #probe { --not-error: yes; } }
++      @error (--none) { #probe { --error-undeclared: yes; } }
++      @error not (--none) { #probe { --not-error-undeclared: yes; } }
++    `);
++    await Promise.all([settled('--yes'), settled('--no')]);
++    assert_equals(document.externalQueries.get('--slow').status, 'pending', 'the slow question is pending');
++    const expected = {
++      '--and': '', '--or': 'yes', '--not': 'yes',
++      '--and-pending': '', '--or-pending': 'yes', '--not-pending': '', '--false-and-pending': 'yes',
++      '--undeclared': '', '--not-undeclared': '', '--or-undeclared': 'yes',
++      '--and-general': '', '--or-general': 'yes', '--ident-value': '',
++      '--error-pending': '', '--not-error-pending': '', '--not-error': 'yes',
++      '--error-undeclared': '', '--not-error-undeclared': '',
++    };
++    for (const [property, value] of Object.entries(expected)) assert_equals(probe(property), value, property);
++  }, 'true, false, and unknown combine as in media queries');
++
++  promise_test(async (t) => {
++    add_style(t, `
++      @api --broken url("${answer_url({ status: 503 })}");
++      @param(--broken, "a") {}
++      @error(--broken, 99) { #probe { --out-of-range: yes; } }
++      @error(--broken, 503) { #probe { --in-range: yes; } }
++      @error(--broken, 404) or (--broken, 503) { #probe { --or: yes; } }
++    `);
++    await settled('--broken', 'a');
++    assert_equals(probe('--in-range'), 'yes', '503');
++    assert_equals(probe('--or'), 'yes', 'or');
++    assert_equals(probe('--out-of-range'), '', 'a status outside 100 to 599 isn\'t an <error-test>, so it\'s unknown');
++  }, '@error with HTTP statuses');
++
++  promise_test(async (t) => {
++    const first = answer_url({ yes: 'never' });
++    add_style(t, `@api --twice url("${first}");`);
++    add_style(t, `
++      @api --twice url("${answer_url()}");
++      @param(--twice) { #probe { --twice: yes; } }
++    `);
++    assert_equals((await settled('--twice')).status, 'true');
++    await wait(t, 200);
++    assert_array_equals(await requests_for(first), [], 'the first declaration is never asked');
++    assert_equals(probe('--twice'), 'yes');
++  }, 'the last declaration of a name wins, across style sheets');
++
++  promise_test(async (t) => {
++    add_style(t, `
++      @media not all { @api --hidden url("${answer_url()}"); }
++      @supports (color: red) { @api --shown url("${answer_url()}"); }
++      #probe { @api --in-rule url("${answer_url()}"); }
++      @param(--shown) { #probe { --shown: yes; } }
++      @param(--hidden) { #probe { --hidden: yes; } }
++      @param(--in-rule) { #probe { --in-rule: yes; } }
++    `);
++    await settled('--shown');
++    assert_equals(probe('--shown'), 'yes', 'a declaration in a true condition counts');
++    assert_equals(document.externalQueries.get('--hidden'), null, 'a declaration in a false condition doesn\'t');
++    assert_equals(document.externalQueries.get('--in-rule'), null, 'a declaration in a style rule is invalid');
++    assert_equals(probe('--hidden'), '');
++    assert_equals(probe('--in-rule'), '');
++  }, 'declarations count only at the top level and in true conditional group rules');
++
++  promise_test(async (t) => {
++    add_style(t, `
++      #probe {
++        @param(--early) { --nested: yes; }
++        --if: if(param(--early): yes; else: no);
++      }
++      @param(--early) { #probe { --before-declaration: yes; } }
++    `);
++    add_style(t, `@api --early url("${answer_url()}");`);
++    await settled('--early');
++    assert_equals(probe('--nested'), 'yes', '@param nested in a style rule');
++    assert_equals(probe('--if'), 'yes', 'param()');
++    assert_equals(probe('--before-declaration'), 'yes', '@param before the declaration, in another style sheet');
++  }, '@param works nested in style rules, and before its name is declared');
++
++  promise_test(async (t) => {
++    const host = document.createElement('div');
++    document.body.append(host);
++    t.add_cleanup(() => host.remove());
++    const root = host.attachShadow({ mode: 'open' });
++    root.innerHTML = `<style>
++      @api --inside url("${answer_url()}");
++      @param(--inside) { #inner { --inside: yes; } }
++    </style><p id=inner></p>`;
++    add_style(t, `@param(--inside) { #probe { --outside: yes; } }`);
++    const inner = root.getElementById('inner');
++    await t.step_wait(() => probe('--inside', inner) === 'yes', 'the shadow tree gets its answer', 3000);
++    await frames();
++    assert_equals(probe('--outside'), '', 'the document can\'t use a name declared in a shadow tree');
++  }, 'source names are tree-scoped');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/external-queries/csp.https.html b/third_party/blink/web_tests/wpt_internal/external-queries/csp.https.html
+new file mode 100644
+index 0000000000000..332ae05ce37ee
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/external-queries/csp.https.html
+@@ -0,0 +1,35 @@
++<!doctype html>
++<meta charset="utf-8">
++<meta http-equiv="Content-Security-Policy" content="connect-src 'self'; script-src 'self' 'unsafe-inline'">
++<title>External queries: Content Security Policy</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#api-request">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#script-module">
++<meta name="assert" content="@api requests are governed by connect-src and query modules by script-src. A blocked source is unavailable.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="/common/get-host-info.sub.js"></script>
++<script src="support/helpers.js"></script>
++<body>
++<p id="probe"></p>
++<script>
++  promise_test(async (t) => {
++    const remote = get_host_info().HTTPS_REMOTE_ORIGIN;
++    add_style(t, `
++      @api --here url("${answer_url()}");
++      @api --there url("${answer_url({}, remote)}");
++      @script --local url("support/module.js");
++      @script --foreign url("${new URL('support/module.js', remote + location.pathname)}");
++      @param(--here) {}
++      @param(--there) {}
++      @param(--local, "true") {}
++      @param(--foreign, "true") {}
++    `);
++    const [here, there, local, foreign] = await Promise.all([
++      settled('--here'), settled('--there'), settled('--local', 'true'), settled('--foreign', 'true'),
++    ]);
++    assert_equals(here.status, 'true', '@api allowed by connect-src');
++    assert_equals(there.error, 'unavailable', '@api blocked by connect-src');
++    assert_equals(local.status, 'true', '@script allowed by script-src');
++    assert_equals(foreign.error, 'unavailable', '@script blocked by script-src');
++  }, 'connect-src governs @api, and script-src governs @script');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/external-queries/edge-cases.html b/third_party/blink/web_tests/wpt_internal/external-queries/edge-cases.html
+new file mode 100644
+index 0000000000000..eff4b93998e1f
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/external-queries/edge-cases.html
+@@ -0,0 +1,141 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>External queries: edge cases</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#syntax">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#cssom">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<style>
++  #probe { color: rgb(0, 128, 0); }
++</style>
++<body>
++<div id="probe"></div>
++<script>
++  const parse = (text) => {
++    const sheet = new CSSStyleSheet();
++    sheet.replaceSync(text);
++    return [...sheet.cssRules];
++  };
++
++  // [text, interface, name, href, display]
++  const VALID = [
++    ['@script --s "/s.js" OPTIONAL;', 'CSSScriptRule', '--s', '/s.js', 'optional'],
++    ['@api --A url("/a");', 'CSSAPIRule', '--A', '/a', 'block'],
++    ['@api --a url("/a" cross-origin(anonymous));', 'CSSAPIRule', '--a', '/a', 'block'],
++    ['@api --a url("/a" referrer-policy(strict-origin-when-cross-origin));', 'CSSAPIRule', '--a', '/a', 'block'],
++    ['@api --a url("/a" timeout(0.5s)) block;', 'CSSAPIRule', '--a', '/a', 'block'],
++    ['@api --a url( "/a"  timeout(1s)  ) swap;', 'CSSAPIRule', '--a', '/a', 'swap'],
++    ['@API --a url("/a");', 'CSSAPIRule', '--a', '/a', 'block'],
++  ];
++  for (const [text, type, name, href, display] of VALID) {
++    test(() => {
++      const [rule] = parse(text);
++      assert_true(rule instanceof window[type], type);
++      assert_equals(rule.name, name, 'name');
++      assert_equals(rule.href, href, 'href');
++      assert_equals(rule.display, display, 'display');
++    }, `valid: ${text}`);
++  }
++
++  const INVALID = [
++    '@api inherit url("/a");',
++    '@api --a url("/a") swap swap;',
++    '@api --a url("/a" timeout(1));',
++    '@api --a url("/a" timeout(1px));',
++    '@api --a url("/a" cross-origin(omit));',
++    '@api --a url("/a" referrer-policy(nope));',
++    '@script --s url("/s.js" integrity(abc));',
++    '@api --a url("/a" "/b");',
++    '@api --a 42;',
++    '@script --s url("/s.js") --t;',
++    '@param (--a) or (--b) and (--c) {}',
++    '@param not {}',
++    '@error (--a) (--b) {}',
++    '@error {',
++  ];
++  for (const text of INVALID) {
++    test(() => assert_array_equals(parse(text), []), `invalid: ${text}`);
++  }
++
++  test(() => {
++    const [api, script] = parse('@api --a url("/a") swap; @script --s "/s.js";');
++    assert_equals(api.cssText, '@api --a url("/a") swap;', '@api');
++    assert_equals(script.cssText, '@script --s url("/s.js");', '@script');
++    assert_equals(api.type, 0, 'type');
++  }, 'cssText of source declarations');
++
++  test(() => {
++    const [rule] = parse('@param   (--a)   and   (--b, "x")   { #a { color: red; } }');
++    assert_equals(rule.conditionText, '(--a) and (--b, "x")', 'conditionText');
++    assert_true(rule.cssText.startsWith('@param (--a) and (--b, "x")'), rule.cssText);
++    assert_equals(rule.cssRules.length, 1, 'cssRules');
++    const [error] = parse('@error (--a, 404) {}');
++    assert_true(error.cssText.startsWith('@error (--a, 404)'), error.cssText);
++    assert_equals(error.type, 0, 'type');
++  }, 'conditionText and cssText of @param and @error');
++
++  test(() => {
++    const [outer] = parse('@param (--a) { @error (--b) { @media all { #a { color: red; } } } }');
++    assert_true(outer instanceof CSSParamRule, 'outer');
++    const [inner] = outer.cssRules;
++    assert_true(inner instanceof CSSErrorRule, 'inner');
++    assert_true(inner.cssRules[0] instanceof CSSMediaRule, 'innermost');
++  }, '@param and @error nest in each other and hold other rules');
++
++  test(() => {
++    const [style] = parse('#a { @media all { @param (--a) { color: red; } } }');
++    assert_true(style.cssRules[0].cssRules[0] instanceof CSSParamRule);
++  }, '@param inside @media inside a style rule');
++
++  test(() => {
++    const sheet = new CSSStyleSheet();
++    sheet.insertRule('@api --x url("/x") fallback', 0);
++    assert_true(sheet.cssRules[0] instanceof CSSAPIRule, 'inserted @api');
++    assert_equals(sheet.cssRules[0].display, 'fallback');
++    sheet.insertRule('@param (--x) { #a { color: red; } }', 1);
++    assert_true(sheet.cssRules[1] instanceof CSSParamRule, 'inserted @param');
++    sheet.deleteRule(0);
++    assert_true(sheet.cssRules[0] instanceof CSSParamRule, 'after deleting @api');
++    sheet.deleteRule(0);
++    assert_equals(sheet.cssRules.length, 0);
++  }, 'insertRule and deleteRule');
++
++  test(() => {
++    const sheet = new CSSStyleSheet();
++    sheet.replaceSync('@media all {} #a {}');
++    sheet.cssRules[0].insertRule('@script --s url("/s.js")', 0);
++    assert_true(sheet.cssRules[0].cssRules[0] instanceof CSSScriptRule, 'in @media');
++    let threw = false;
++    try {
++      sheet.cssRules[1].insertRule('@api --a url("/a")', 0);
++    } catch (e) {
++      threw = e instanceof DOMException;
++    }
++    assert_true(threw, 'a style rule rejects @api');
++    assert_equals(sheet.cssRules[1].cssRules.length, 0);
++    sheet.cssRules[1].insertRule('@param (--a) { color: red; }', 0);
++    assert_true(sheet.cssRules[1].cssRules[0] instanceof CSSParamRule, 'a style rule takes @param');
++  }, 'insertRule into group rules and style rules');
++
++  // Until a source answers, no @param or @error rule applies (spec: #evaluating).
++  promise_test(async (t) => {
++    const style = document.createElement('style');
++    style.textContent = `
++      @api --a url("/never-asked");
++      @param (--a) { #probe { color: rgb(255, 0, 0); } }
++      @param not (--a) { #probe { color: rgb(255, 0, 0); } }
++      @param (--undeclared) { #probe { color: rgb(255, 0, 0); } }
++      @error (--a) { #probe { color: rgb(255, 0, 0); } }
++      @error (--undeclared) { #probe { color: rgb(255, 0, 0); } }
++      #probe { @param (--a) { color: rgb(255, 0, 0); } }
++    `;
++    document.head.append(style);
++    t.add_cleanup(() => style.remove());
++    const probe = document.getElementById('probe');
++    assert_equals(getComputedStyle(probe).color, 'rgb(0, 128, 0)', 'while pending');
++    style.textContent += '@param ((--a) or (--b)) { #probe { color: rgb(255, 0, 0); } }';
++    assert_equals(getComputedStyle(probe).color, 'rgb(0, 128, 0)', 'after a change');
++    style.remove();
++    assert_equals(getComputedStyle(probe).color, 'rgb(0, 128, 0)', 'after removal');
++  }, 'pending and undeclared questions apply no rules');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/external-queries/external-query-set.https.html b/third_party/blink/web_tests/wpt_internal/external-queries/external-query-set.https.html
+new file mode 100644
+index 0000000000000..d2515b98a409e
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/external-queries/external-query-set.https.html
+@@ -0,0 +1,86 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>External queries: document.externalQueries</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#script-api">
++<meta name="assert" content="get() keeps one ExternalQuery for each name, values, and question, returns null for an undeclared name, and never asks. Two names for one source get two objects that report the same question. status, error, answered, ready, and change events report the question's state.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="support/helpers.js"></script>
++<body>
++<p id="probe"></p>
++<script>
++  test(() => {
++    assert_true(document.externalQueries instanceof ExternalQuerySet, 'ExternalQuerySet');
++    assert_equals(document.externalQueries, document.externalQueries, '[SameObject]');
++    assert_equals(document.externalQueries.get('--never-declared'), null, 'an undeclared name');
++  }, 'document.externalQueries');
++
++  promise_test(async (t) => {
++    const url = answer_url({ yes: 'a' });
++    add_style(t, `@api --info url("${url}");`);
++    const query = document.externalQueries.get('--info', 'a', 1.5);
++    assert_true(query instanceof ExternalQuery, 'ExternalQuery');
++    assert_true(query instanceof EventTarget, 'EventTarget');
++    assert_equals(document.externalQueries.get('--info', 'a', 1.5), query, 'the same object');
++    assert_not_equals(document.externalQueries.get('--info', 'a', 2), query, 'other values');
++    assert_not_equals(document.externalQueries.get('--info', '1.5'), query, 'a string is not a number');
++    assert_equals(query.name, '--info', 'name');
++    assert_array_equals(query.values, ['a', 1.5], 'values');
++    assert_true(Object.isFrozen(query.values), 'values is frozen');
++    assert_equals(query.status, 'unasked', 'status');
++    assert_equals(query.error, null, 'error');
++    await wait(t, 300);
++    assert_array_equals(await requests_for(url), [], 'get() doesn\'t ask');
++  }, 'get() and the attributes of an unasked question');
++
++  promise_test(async (t) => {
++    add_style(t, `@api --events url("${answer_url({ delay: 300 })}");`);
++    const query = document.externalQueries.get('--events');
++    const statuses = [];
++    query.onchange = () => statuses.push(query.status);
++    add_style(t, '@param(--events) {}');
++    await frames();
++    assert_equals(query.status, 'pending', 'pending once a style sheet needs it');
++    const ready = document.externalQueries.ready;
++    assert_equals(await query.answered, true, 'answered');
++    assert_equals(await ready, document.externalQueries, 'ready fulfills with the set');
++    await frames();
++    assert_equals(query.status, 'true', 'status');
++    assert_array_equals(statuses, ['pending', 'true'], 'change events');
++  }, 'status, answered, ready, and change events follow the question');
++
++  promise_test(async (t) => {
++    const url = answer_url({ delay: 300 });
++    add_style(t, `@api --first url("${url}"); @api --second url("${url}"); @param(--first, "x") {}`);
++    const first = document.externalQueries.get('--first', 'x');
++    const second = document.externalQueries.get('--second', 'x');
++    assert_not_equals(first, second, 'two names get two objects');
++    assert_equals(first.name, '--first', 'name of the first');
++    assert_equals(second.name, '--second', 'name of the second');
++    const changes = [];
++    second.onchange = () => changes.push(second.status);
++    await first.answered;
++    await frames();
++    assert_equals(second.status, 'true', 'the second reports the question asked through the first');
++    assert_equals(await second.answered, true, 'answered');
++    assert_array_equals(changes, ['pending', 'true'], 'change events at the second');
++    assert_equals((await requests_for(url)).length, 1, 'requests');
++  }, 'two names for one source get two objects, which report the same question');
++
++  promise_test(async (t) => {
++    add_style(t, `@api --moved url("${answer_url()}"); @param(--moved, "x") {}`);
++    const before = document.externalQueries.get('--moved', 'x');
++    assert_equals(await before.answered, true, 'the first source answers');
++    const style = add_style(t, `@api --moved url("${answer_url({ yes: 'never' })}");`);
++    const after = document.externalQueries.get('--moved', 'x');
++    assert_not_equals(after, before, 'another source, another object');
++    assert_equals(await after.answered, false, 'the second source answers');
++    await frames();
++    assert_equals(before.status, 'unasked', 'the first object reports its own question, which nothing needs now');
++    assert_equals(after.status, 'false', 'the second object');
++    style.remove();
++    assert_equals(document.externalQueries.get('--moved', 'x'), before, 'back to the first source, and its object');
++    await frames();
++    assert_equals(before.status, 'true', 'the first question, needed again, keeps its answer');
++  }, 'when a name refers to another source, get() returns another object, and the first reports its own question');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/external-queries/insecure-context.html b/third_party/blink/web_tests/wpt_internal/external-queries/insecure-context.html
+new file mode 100644
+index 0000000000000..32d71262d20b5
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/external-queries/insecure-context.html
+@@ -0,0 +1,34 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>External queries: insecure contexts</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#api-request">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#script-module">
++<meta name="assert" content="In a document that isn't a secure context, every @api and @script question is unavailable, and nothing is fetched.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="support/helpers.js"></script>
++<body>
++<p id="probe"></p>
++<script>
++  promise_test(async (t) => {
++    assert_false(isSecureContext, 'this test must be loaded over http');
++    const url = answer_url();
++    add_style(t, `
++      @api --api url("${url}");
++      @script --script url("support/module.js");
++      @param(--api) { #probe { --api: yes; } }
++      @param(--script, "true") { #probe { --script: yes; } }
++      @error(--api, unavailable) { #probe { --api-error: yes; } }
++      @error(--script, unavailable) { #probe { --script-error: yes; } }
++    `);
++    const [api, script] = await Promise.all([settled('--api'), settled('--script', 'true')]);
++    assert_equals(api.error, 'unavailable', '@api');
++    assert_equals(script.error, 'unavailable', '@script');
++    assert_equals(probe('--api-error'), 'yes');
++    assert_equals(probe('--script-error'), 'yes');
++    assert_equals(probe('--api'), '');
++    assert_equals(probe('--script'), '');
++    assert_array_equals(await requests_for(url), [], 'requests');
++    assert_equals(globalThis.queryModule, undefined, 'the module didn\'t run');
++  }, 'questions are unavailable outside a secure context');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/external-queries/not-blocking.https.html b/third_party/blink/web_tests/wpt_internal/external-queries/not-blocking.https.html
+new file mode 100644
+index 0000000000000..7670d22ac6d20
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/external-queries/not-blocking.https.html
+@@ -0,0 +1,34 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>External queries: pending questions don't delay loading</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#not-blocking">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#display">
++<meta name="assert" content="A pending question in a render-blocking style sheet doesn't block scripts or delay DOMContentLoaded or load, and rendering waits for it no longer than its block period.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<link rel="stylesheet" href="support/slow-question.css">
++<script>
++  // This script runs after the style sheet above, so it would wait if the question blocked scripts.
++  const ranAt = performance.now();
++  const loaded = new Promise((resolve) => addEventListener('load', resolve));
++  const contentLoaded = new Promise((resolve) => addEventListener('DOMContentLoaded', resolve));
++  const firstFrame = new Promise((resolve) => requestAnimationFrame(() => resolve(performance.now())));
++</script>
++<body>
++<p id="probe"></p>
++<script>
++  promise_test(async () => {
++    await contentLoaded;
++    assert_equals(document.externalQueries.get('--slow').status, 'pending', 'at DOMContentLoaded');
++    await loaded;
++    assert_equals(document.externalQueries.get('--slow').status, 'pending', 'at load');
++    assert_less_than(ranAt, 3000, 'the script after the style sheet ran without waiting');
++  }, 'a pending question doesn\'t block scripts or delay DOMContentLoaded and load');
++
++  promise_test(async () => {
++    const frame = await firstFrame;
++    assert_equals(document.externalQueries.get('--slow').status, 'pending', 'at the first frame');
++    // The block period of block is "short; 3 seconds is recommended". Allow some slack for slow test machines.
++    assert_less_than(frame, 5500, 'the first frame came within the block period');
++  }, 'rendering waits for a pending question no longer than its block period');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/external-queries/parsing.https.html b/third_party/blink/web_tests/wpt_internal/external-queries/parsing.https.html
+new file mode 100644
+index 0000000000000..1db9131a2122f
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/external-queries/parsing.https.html
+@@ -0,0 +1,121 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>External queries: parsing and the CSSOM</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#syntax">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#cssom">
++<meta name="assert" content="@api and @script are CSSAPIRule and CSSScriptRule with name, href, and display; @param and @error are CSSParamRule and CSSErrorRule. Declarations with bad names, URLs, modifiers, or keywords are dropped.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<body>
++<script>
++  const parse = (text) => {
++    const sheet = new CSSStyleSheet();
++    sheet.replaceSync(text);
++    return [...sheet.cssRules];
++  };
++
++  test(() => {
++    for (const name of ['CSSAPIRule', 'CSSScriptRule', 'CSSParamRule', 'CSSErrorRule', 'ExternalQuerySet', 'ExternalQuery']) {
++      assert_equals(typeof window[name], 'function', name);
++    }
++    assert_true(CSSParamRule.prototype instanceof CSSConditionRule, 'CSSParamRule');
++    assert_true(CSSErrorRule.prototype instanceof CSSConditionRule, 'CSSErrorRule');
++  }, 'the interfaces');
++
++  // [text, interface, name, href, display]
++  const VALID = [
++    ['@api --a url("/api/a");', 'CSSAPIRule', '--a', '/api/a', 'block'],
++    ['@api --a "/api/a";', 'CSSAPIRule', '--a', '/api/a', 'block'],
++    ['@api --a url(/api/a) swap;', 'CSSAPIRule', '--a', '/api/a', 'swap'],
++    ['@api --a url("/api/a") FALLBACK;', 'CSSAPIRule', '--a', '/api/a', 'fallback'],
++    ['@api --a url("/api/a" timeout(10s) cross-origin(use-credentials) referrer-policy(no-referrer)) optional;',
++      'CSSAPIRule', '--a', '/api/a', 'optional'],
++    ['@api --a url("/api/a" timeout(250ms));', 'CSSAPIRule', '--a', '/api/a', 'block'],
++    ['@script --s url("/q.js");', 'CSSScriptRule', '--s', '/q.js', 'block'],
++    ['@script --s url("/q.js" integrity("sha384-abc") timeout(1s)) swap;', 'CSSScriptRule', '--s', '/q.js', 'swap'],
++  ];
++  for (const [text, type, name, href, display] of VALID) {
++    test(() => {
++      const [rule] = parse(text);
++      assert_true(rule instanceof window[type], type);
++      assert_equals(rule.name, name, 'name');
++      assert_equals(rule.href, href, 'href');
++      assert_equals(rule.display, display, 'display');
++    }, `valid: ${text}`);
++  }
++
++  const INVALID = [
++    '@api a url("/api/a");',
++    '@api --a;',
++    '@api url("/api/a");',
++    '@api --a url("/api/a") block swap;',
++    '@api --a url("/api/a") nope;',
++    '@api --a url("/api/a") { }',
++    '@api --a url("/api/a" timeout(0s));',
++    '@api --a url("/api/a" timeout(-1s));',
++    '@api --a url("/api/a" timeout(1s) timeout(2s));',
++    '@api --a url("/api/a" integrity("sha384-abc"));',
++    '@api --a url("/api/a" no-such-modifier(1));',
++    '@api --a url(/api/a timeout(1s));',
++    '@api --a --b url("/api/a");',
++    '@script --s url("/q.js" referrer-policy(no-referrer) referrer-policy(origin));',
++  ];
++  for (const text of INVALID) {
++    test(() => assert_array_equals(parse(text), []), `invalid: ${text}`);
++  }
++
++  test(() => {
++    const [media, supports] =
++      parse('@media all { @api --a url("/a"); } @supports (color: red) { @script --s url("/s.js"); }');
++    assert_true(media.cssRules[0] instanceof CSSAPIRule, '@media');
++    assert_true(supports.cssRules[0] instanceof CSSScriptRule, '@supports');
++    const [style] = parse('#a { @api --a url("/a"); color: red; }');
++    assert_equals(style.cssRules.length, 0, 'a style rule');
++    assert_equals(style.style.color, 'red', 'the style rule keeps its declarations');
++  }, 'declarations are valid in conditional group rules and not in style rules');
++
++  test(() => {
++    const rules = parse(`
++      @api --a url("/a");
++      #a { color: blue; }
++      @api --b url("/b");
++    `);
++    assert_array_equals(rules.map((rule) => rule.constructor.name), ['CSSAPIRule', 'CSSStyleRule', 'CSSAPIRule']);
++  }, 'declarations can appear before and after other rules');
++
++  // [text, interface, conditionText]
++  const CONDITIONS = [
++    ['@param(--a, "full") { #a { color: red; } }', 'CSSParamRule', '(--a, "full")'],
++    ['@param (--a, "between", 10, 20) {}', 'CSSParamRule', '(--a, "between", 10, 20)'],
++    ['@param (--a) {}', 'CSSParamRule', '(--a)'],
++    ['@param not (--a) {}', 'CSSParamRule', 'not (--a)'],
++    ['@param (--a) and (--b, "x") {}', 'CSSParamRule', '(--a) and (--b, "x")'],
++    ['@param ((--a) or (--b)) and (--c) {}', 'CSSParamRule', '((--a) or (--b)) and (--c)'],
++    ['@param (--a, value) {}', 'CSSParamRule', '(--a, value)'],
++    ['@error(--a, 404, timeout) {}', 'CSSErrorRule', '(--a, 404, timeout)'],
++    ['@error (--a) or (--b, unavailable) {}', 'CSSErrorRule', '(--a) or (--b, unavailable)'],
++    ['@error (--a, 99) {}', 'CSSErrorRule', '(--a, 99)'],
++  ];
++  for (const [text, type, condition] of CONDITIONS) {
++    test(() => {
++      const [rule] = parse(text);
++      assert_true(rule instanceof window[type], type);
++      assert_equals(rule.conditionText, condition, 'conditionText');
++    }, `valid: ${text}`);
++  }
++
++  for (const text of ['@param {}', '@param (--a);', '@error {}', '@param (--a) and (--b) or (--c) {}']) {
++    test(() => assert_array_equals(parse(text), []), `invalid: ${text}`);
++  }
++
++  test(() => {
++    const [style] = parse('#a { @param(--a) { color: red; } @error(--a) { color: blue; } }');
++    assert_true(style.cssRules[0] instanceof CSSParamRule, '@param');
++    assert_true(style.cssRules[1] instanceof CSSErrorRule, '@error');
++  }, '@param and @error can be nested in style rules');
++
++  test(() => {
++    assert_true(CSS.supports('width', 'if(param(--a): 1px; else: 2px)'), 'one test');
++    assert_true(CSS.supports('width', 'if(param(--a, "x", 2): 1px; else: 2px)'), 'values');
++  }, 'param() in if()');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/external-queries/script-refresh.https.html b/third_party/blink/web_tests/wpt_internal/external-queries/script-refresh.https.html
+new file mode 100644
+index 0000000000000..48a6303578892
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/external-queries/script-refresh.https.html
+@@ -0,0 +1,68 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>External queries: asking a module again</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#script-refresh">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#script-module">
++<meta name="assert" content="refresh() asks every question of the module again at the next rendering, once however many times it is called. The new answer applies, and a change event fires. Removing the last @script rule for the module aborts its signal and unloads it; declared again, it isn't run again, but watch() is called again with a new refresh function and signal, and the old refresh function does nothing.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="support/helpers.js"></script>
++<body>
++<p id="probe"></p>
++<script>
++  promise_test(async (t) => {
++    const style = add_style(t, `
++      @script --watched url("support/watch.js");
++      @param(--watched) { #probe { --watched: yes; } }
++    `);
++    const query = await settled('--watched');
++    assert_equals(query.status, 'false', 'first answer');
++    assert_equals(watched.calls, 1, 'calls after the first answer');
++
++    const changes = [];
++    query.addEventListener('change', () => changes.push(query.status));
++    watched.answer = true;
++    watched.refresh();
++    watched.refresh();
++    watched.refresh();
++    await frames();
++    await frames();
++    assert_equals(watched.calls, 2, 'calls after three refresh() calls in one frame');
++    assert_equals(query.status, 'true', 'second answer');
++    assert_array_equals(changes, ['true'], 'change events');
++    assert_equals(probe('--watched'), 'yes', 'the second answer applies at once, without block or swap periods');
++    assert_equals(await query.answered, false, 'answered stays the first answer');
++
++    assert_false(watched.signal.aborted, 'signal while declared');
++    style.remove();
++    await frames();
++    assert_true(watched.signal.aborted, 'signal after the last @script rule is removed');
++  }, 'refresh() asks again once per frame, and the signal aborts when the module is no longer declared');
++
++  promise_test(async (t) => {
++    const rules = '@script --watched url("support/watch.js"); @param(--watched, "again") {}';
++    const style = add_style(t, rules);
++    await settled('--watched', 'again');
++    const { refresh: oldRefresh, signal: oldSignal, watches, calls } = watched;
++    style.remove();
++    await frames();
++    assert_true(oldSignal.aborted, 'the first signal, once the module is no longer declared');
++
++    add_style(t, rules);
++    await settled('--watched', 'again');
++    assert_equals(watched.watches, watches + 1, 'watch() is called again');
++    assert_not_equals(watched.signal, oldSignal, 'a new signal');
++    assert_false(watched.signal.aborted, 'the new signal');
++    assert_not_equals(watched.refresh, oldRefresh, 'a new refresh function');
++    assert_equals(watched.calls, calls, 'a question that was answered isn\'t asked again');
++
++    oldRefresh();
++    await frames();
++    await frames();
++    assert_equals(watched.calls, calls, 'the first refresh function does nothing');
++    watched.refresh();
++    await frames();
++    await frames();
++    assert_equals(watched.calls, calls + 1, 'the new refresh function asks again');
++  }, 'a module declared again after it was unloaded isn\'t run again, but watch() is called again');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/external-queries/script.https.html b/third_party/blink/web_tests/wpt_internal/external-queries/script.https.html
+new file mode 100644
+index 0000000000000..2979007d8bcea
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/external-queries/script.https.html
+@@ -0,0 +1,112 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>External queries: @script</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#script-module">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#script-test">
++<meta name="assert" content="A query module's default export answers each question with its values as arguments. true, false, or a promise of one is an answer; anything else is invalid. A module that can't load, a style sheet from another origin, or a document without script makes the questions unavailable.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="/common/get-host-info.sub.js"></script>
++<script src="support/helpers.js"></script>
++<body>
++<p id="probe"></p>
++<script>
++  const ANSWERS = [['true', 'true'], ['false', 'false'], ['promise-true', 'true'], ['later-false', 'false']];
++  for (const [how, status] of ANSWERS) {
++    promise_test(async (t) => {
++      add_style(t, `
++        @script --module url("support/module.js");
++        @param(--module, "${how}") { #probe { --${how}: yes; } }
++        @param not (--module, "${how}") { #probe { --not-${how}: yes; } }
++      `);
++      assert_equals((await settled('--module', how)).status, status);
++      assert_equals(probe(`--${how}`), status === 'true' ? 'yes' : '', '@param');
++      assert_equals(probe(`--not-${how}`), status === 'false' ? 'yes' : '', '@param not');
++    }, `a function that returns ${how} answers ${status}`);
++  }
++
++  for (const how of ['truthy', 'nothing', 'promise-string', 'throw', 'reject']) {
++    promise_test(async (t) => {
++      add_style(t, `
++        @script --module url("support/module.js");
++        @param(--module, "${how}") {}
++        @error(--module, invalid) { #probe { --invalid-${how}: yes; } }
++      `);
++      const query = await settled('--module', how);
++      assert_equals(query.status, 'error', 'status');
++      assert_equals(query.error, 'invalid', 'error');
++      assert_equals(probe(`--invalid-${how}`), 'yes', '@error');
++    }, `a function that answers with ${how} is invalid`);
++  }
++
++  promise_test(async (t) => {
++    add_style(t, `
++      @script --module url("support/module.js");
++      @param(--module, "types", "a", 1.5, 10) { #probe { --types: yes; } }
++      @param(--module) { #probe { --none: yes; } }
++    `);
++    await Promise.all([settled('--module', 'types', 'a', 1.5, 10), settled('--module')]);
++    assert_equals(probe('--types'), 'yes', 'strings and numbers');
++    assert_equals(probe('--none'), 'yes', 'no values');
++    assert_true(queryModule.calls.some((values) => values.length === 0), 'called with no arguments');
++  }, 'values are passed as JavaScript strings and numbers');
++
++  // [description, module, the error every question of it should end with]
++  const FAILURES = [
++    ['a default export that isn\'t a function', 'support/not-a-function.js', 'invalid'],
++    ['a module that fails to evaluate', 'support/throws.js', 'unavailable'],
++    ['a module that doesn\'t exist', 'support/no-such-module.js', 'unavailable'],
++  ];
++  for (const [description, url, error] of FAILURES) {
++    promise_test(async (t) => {
++      add_style(t, `
++        @script --failing url("${url}");
++        @param(--failing, "a") {}
++        @param(--failing, "b") {}
++        @error(--failing, ${error}) { #probe { --failing: yes; } }
++      `);
++      const queries = await Promise.all([settled('--failing', 'a'), settled('--failing', 'b')]);
++      assert_array_equals(queries.map((query) => query.error), [error, error]);
++      assert_equals(probe('--failing'), 'yes');
++    }, `${description} makes every question ${error}`);
++  }
++
++  promise_test(async (t) => {
++    add_style(t, '@script --module url("support/module.js"); @param(--module, "true") {}');
++    add_style(t, '@script --again url("support/module.js"); @param(--again, "true") {}');
++    await Promise.all([settled('--module', 'true'), settled('--again', 'true')]);
++    const imported = await import('./support/module.js');
++    assert_equals(typeof imported.default, 'function');
++    assert_equals(queryModule.evaluations, 1, 'evaluations');
++    const { refresh, signal } = queryModule.watchCalls.at(-1);
++    assert_equals(typeof refresh, 'function', 'refresh');
++    assert_true(signal instanceof AbortSignal, 'signal');
++  }, 'a module runs once, in the document\'s module map, and watch() gets a function and a signal');
++
++  promise_test(async (t) => {
++    const link = document.createElement('link');
++    link.rel = 'stylesheet';
++    link.href = new URL('support/cross-origin-sheet.css', get_host_info().HTTPS_REMOTE_ORIGIN +
++      location.pathname).href;
++    await new Promise((resolve) => { link.onload = link.onerror = resolve; document.head.append(link); });
++    t.add_cleanup(() => link.remove());
++    add_style(t, '@param(--remote, "true") {} @error(--remote, unavailable) { #probe { --remote: yes; } }');
++    assert_equals((await settled('--remote', 'true')).error, 'unavailable');
++    assert_equals(probe('--remote'), 'yes');
++  }, 'an @script rule in a style sheet from another origin is unavailable');
++
++  promise_test(async (t) => {
++    const frame = document.createElement('iframe');
++    frame.sandbox = 'allow-same-origin';
++    frame.srcdoc = `<!doctype html><base href="${location.href}"><style>
++      @script --module url("support/module.js");
++      @param(--module, "true") { #probe { --answer: true; } }
++      @error(--module, unavailable) { #probe { --answer: unavailable; } }
++    </style><p id=probe>probe</p>`;
++    await new Promise((resolve) => { frame.onload = resolve; document.body.append(frame); });
++    t.add_cleanup(() => frame.remove());
++    const target = frame.contentDocument.getElementById('probe');
++    await t.step_wait(() => probe('--answer', target) !== '', 'an answer or an error', 3000);
++    assert_equals(probe('--answer', target), 'unavailable');
++  }, 'in a document without script, questions to a module are unavailable');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/external-queries/support/answer.py b/third_party/blink/web_tests/wpt_internal/external-queries/support/answer.py
+new file mode 100644
+index 0000000000000..b6d3d1b82ed8a
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/external-queries/support/answer.py
+@@ -0,0 +1,46 @@
++"""Answers @api questions for the external queries tests. Runs under wptserve.
++
++Options go in the source URL's query; the user agent adds param=... to it:
++  token=<uuid>   record the request, so that read=<uuid> returns the list of requests made with that token
++  yes=<value>    answer true when the param value, decoded, is <value>, and false otherwise; without it, always true
++  status=<code>  respond with this status
++  type=<mime>    respond with this Content-Type instead of application/external-query+json
++  body=<text>    respond with this body instead of {"result": ...}
++  delay=<ms>     wait this long before responding
++  cors=none      send no CORS headers (the default allows any origin)
++"""
++import json
++import time
++from urllib.parse import parse_qsl
++
++
++def main(request, response):
++    query = request.url_parts.query
++    args = dict(parse_qsl(query, keep_blank_values=True))
++    stash = request.server.stash
++
++    if "read" in args:
++        with stash.lock:
++            log = stash.take(args["read"]) or []
++            stash.put(args["read"], log)
++        return 200, [("Content-Type", "application/json"), ("Cache-Control", "no-store")], json.dumps(log)
++
++    if "token" in args:
++        # The param value as sent, before decoding, so that tests can check how it was encoded.
++        raw = next((part[len("param="):] for part in query.split("&") if part.startswith("param=")), None)
++        header = lambda name: request.headers.get(name, b"").decode("latin-1")
++        with stash.lock:
++            log = stash.take(args["token"]) or []
++            log.append({"param": raw, "accept": header(b"Accept"), "referer": header(b"Referer"),
++                        "cookie": header(b"Cookie")})
++            stash.put(args["token"], log)
++
++    if "delay" in args:
++        time.sleep(int(args["delay"]) / 1000)
++
++    headers = [("Content-Type", args.get("type", "application/external-query+json")), ("Cache-Control", "no-store")]
++    if args.get("cors") != "none":
++        headers.append(("Access-Control-Allow-Origin", "*"))
++
++    result = args.get("param") == args["yes"] if "yes" in args else True
++    return int(args.get("status", 200)), headers, args.get("body", json.dumps({"result": result}))
+diff --git a/third_party/blink/web_tests/wpt_internal/external-queries/support/cross-origin-sheet.css b/third_party/blink/web_tests/wpt_internal/external-queries/support/cross-origin-sheet.css
+new file mode 100644
+index 0000000000000..07cee6483ffd5
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/external-queries/support/cross-origin-sheet.css
+@@ -0,0 +1,2 @@
++/* A style sheet on another origin that declares a query module. */
++@script --remote url("module.js");
+diff --git a/third_party/blink/web_tests/wpt_internal/external-queries/support/helpers.js b/third_party/blink/web_tests/wpt_internal/external-queries/support/helpers.js
+new file mode 100644
+index 0000000000000..46d5e1a851ad3
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/external-queries/support/helpers.js
+@@ -0,0 +1,49 @@
++// Helpers for the external queries tests. Load after /resources/testharness.js.
++'use strict';
++
++// Adds a <style> element, removed when the test ends.
++function add_style(t, text, parent = document.head) {
++  const style = document.createElement('style');
++  style.textContent = text;
++  parent.append(style);
++  t.add_cleanup(() => style.remove());
++  return style;
++}
++
++// A URL for support/answer.py with the given options and a new token, on this origin or another.
++function answer_url(options = {}, origin = location.origin) {
++  const url = new URL('support/answer.py', location.href);
++  const target = new URL(origin);
++  url.protocol = target.protocol;
++  url.host = target.host;
++  // crypto.randomUUID() needs a secure context, and insecure-context.html isn't one.
++  const uuid = crypto.randomUUID?.() ?? '10000000-1000-4000-8000-100000000000'.replace(/[018]/g,
++    (c) => (c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (c / 4)))).toString(16));
++  url.searchParams.set('token', uuid);
++  for (const [key, value] of Object.entries(options)) url.searchParams.set(key, value);
++  return url.href;
++}
++
++// The requests that answer.py has recorded for a URL made by answer_url().
++async function requests_for(url) {
++  const token = new URL(url).searchParams.get('token');
++  const response = await fetch(new URL(`support/answer.py?read=${token}`, location.href));
++  return response.json();
++}
++
++const frames = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
++const wait = (t, ms) => new Promise((resolve) => t.step_timeout(resolve, ms));
++
++// Waits until a question has answered or failed, and for the answer to reach style. Resolves with the question.
++async function settled(name, ...values) {
++  const query = document.externalQueries.get(name, ...values);
++  assert_not_equals(query, null, `${name} should be declared`);
++  await query.answered.catch(() => {});
++  await frames();
++  return query;
++}
++
++// The value of a custom property on #probe, or on another element.
++function probe(property, element = document.getElementById('probe')) {
++  return getComputedStyle(element).getPropertyValue(property).trim();
++}
+diff --git a/third_party/blink/web_tests/wpt_internal/external-queries/support/module.js b/third_party/blink/web_tests/wpt_internal/external-queries/support/module.js
+new file mode 100644
+index 0000000000000..603e50de1b6d2
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/external-queries/support/module.js
+@@ -0,0 +1,26 @@
++// A query module for the tests. The first value says how to answer.
++globalThis.queryModule ??= { evaluations: 0, calls: [], watchCalls: [] };
++queryModule.evaluations++;
++
++export default function (...values) {
++  queryModule.calls.push(values);
++  const [how, ...rest] = values;
++  switch (how) {
++    case undefined: return true;
++    case 'true': return true;
++    case 'false': return false;
++    case 'promise-true': return Promise.resolve(true);
++    case 'later-false': return new Promise((resolve) => setTimeout(() => resolve(false), 50));
++    case 'truthy': return 1;
++    case 'nothing': return undefined;
++    case 'promise-string': return Promise.resolve('true');
++    case 'throw': throw new Error('asked to throw');
++    case 'reject': return Promise.reject(new Error('asked to reject'));
++    case 'types': return rest.length === 3 && rest[0] === 'a' && rest[1] === 1.5 && rest[2] === 10;
++    default: return false;
++  }
++}
++
++export function watch(refresh, signal) {
++  queryModule.watchCalls.push({ refresh, signal });
++}
+diff --git a/third_party/blink/web_tests/wpt_internal/external-queries/support/not-a-function.js b/third_party/blink/web_tests/wpt_internal/external-queries/support/not-a-function.js
+new file mode 100644
+index 0000000000000..f9d39aa97652c
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/external-queries/support/not-a-function.js
+@@ -0,0 +1,2 @@
++// A query module whose default export is not a function.
++export default 42;
+diff --git a/third_party/blink/web_tests/wpt_internal/external-queries/support/slow-question.css b/third_party/blink/web_tests/wpt_internal/external-queries/support/slow-question.css
+new file mode 100644
+index 0000000000000..f3624dfccac8a
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/external-queries/support/slow-question.css
+@@ -0,0 +1,3 @@
++/* A render-blocking style sheet with a question that takes 6 seconds to answer. */
++@api --slow url("answer.py?delay=6000");
++@param(--slow) { #probe { --slow: yes; } }
+diff --git a/third_party/blink/web_tests/wpt_internal/external-queries/support/throws.js b/third_party/blink/web_tests/wpt_internal/external-queries/support/throws.js
+new file mode 100644
+index 0000000000000..aae4c932c5375
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/external-queries/support/throws.js
+@@ -0,0 +1,2 @@
++// A query module that fails to evaluate.
++throw new Error('this module fails to evaluate');
+diff --git a/third_party/blink/web_tests/wpt_internal/external-queries/support/watch.js b/third_party/blink/web_tests/wpt_internal/external-queries/support/watch.js
+new file mode 100644
+index 0000000000000..911aff8637a7c
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/external-queries/support/watch.js
+@@ -0,0 +1,13 @@
++// A query module whose answer the test changes, and asks for again with refresh().
++globalThis.watched ??= { answer: false, calls: 0, watches: 0, refresh: null, signal: null };
++
++export default function () {
++  watched.calls++;
++  return watched.answer;
++}
++
++export function watch(refresh, signal) {
++  watched.watches++;
++  watched.refresh = refresh;
++  watched.signal = signal;
++}
+diff --git a/third_party/blink/web_tests/wpt_internal/external-queries/timeout-and-display.https.html b/third_party/blink/web_tests/wpt_internal/external-queries/timeout-and-display.https.html
+new file mode 100644
+index 0000000000000..ccb48f6cef302
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/external-queries/timeout-and-display.https.html
+@@ -0,0 +1,77 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>External queries: timeout() and query-display</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#timeouts">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#display">
++<meta name="timeout" content="long">
++<meta name="assert" content="A question that hasn't answered within its timeout() is an error: timeout. With optional, a question that hasn't answered when its short swap period ends is abandoned, and a late answer is ignored. With swap, a late answer still applies.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="support/helpers.js"></script>
++<body>
++<p id="probe"></p>
++<script>
++  promise_test(async (t) => {
++    add_style(t, `
++      @api --late url("${answer_url({ delay: 3000 })}" timeout(500ms));
++      @param(--late) { #probe { --late: yes; } }
++      @error(--late, timeout) { #probe { --late-timeout: yes; } }
++    `);
++    const query = document.externalQueries.get('--late');
++    await promise_rejects_dom(t, 'NetworkError', query.answered);
++    await frames();
++    assert_equals(query.status, 'error', 'status');
++    assert_equals(query.error, 'timeout', 'error');
++    assert_equals(probe('--late-timeout'), 'yes', '@error');
++    await wait(t, 3000);
++    assert_equals(probe('--late'), '', 'the answer that arrives after the timeout is ignored');
++    assert_equals(query.error, 'timeout', 'error, after the answer arrived');
++  }, 'a question that doesn\'t answer within timeout() is an error: timeout');
++
++  promise_test(async (t) => {
++    add_style(t, `
++      @api --quick url("${answer_url({ delay: 200 })}" timeout(5s));
++      @param(--quick) { #probe { --quick: yes; } }
++    `);
++    assert_equals((await settled('--quick')).status, 'true');
++    assert_equals(probe('--quick'), 'yes');
++  }, 'a question that answers within timeout() is answered');
++
++  promise_test(async (t) => {
++    add_style(t, `
++      @api --optional url("${answer_url({ delay: 1500 })}") optional;
++      @param(--optional) { #probe { --optional: yes; } }
++      @param not (--optional) { #probe { --not-optional: yes; } }
++      @error(--optional) { #probe { --optional-error: yes; } }
++    `);
++    const query = document.externalQueries.get('--optional');
++    await promise_rejects_dom(t, 'AbortError', query.answered);
++    assert_equals(query.status, 'abandoned', 'status');
++    await wait(t, 2000);
++    assert_equals(query.status, 'abandoned', 'status after the answer arrived');
++    assert_equals(probe('--optional'), '', '@param');
++    assert_equals(probe('--not-optional'), '', '@param not');
++    assert_equals(probe('--optional-error'), '', '@error');
++  }, 'with optional, a slow question is abandoned and stays unknown');
++
++  promise_test(async (t) => {
++    add_style(t, `
++      @api --swap url("${answer_url({ delay: 1500 })}") swap;
++      @param(--swap) { #probe { --swap: yes; } }
++    `);
++    assert_equals((await settled('--swap')).status, 'true');
++    assert_equals(probe('--swap'), 'yes');
++  }, 'with swap, a slow answer still applies');
++
++  promise_test(async (t) => {
++    const url = answer_url({ delay: 1000 });
++    add_style(t, `
++      @api --one url("${url}" timeout(300ms));
++      @api --two url("${url}" timeout(10s));
++      @param(--one) {}
++    `);
++    add_style(t, '@param(--two, "x") {}');
++    assert_equals((await settled('--one')).error, 'timeout', 'asked through the declaration with 300ms');
++    assert_equals((await settled('--two', 'x')).status, 'true', 'asked through the declaration with 10s');
++  }, 'a question uses the modifiers of the declaration through which it was first asked');
++</script>
+diff --git a/tools/metrics/histograms/enums.xml b/tools/metrics/histograms/enums.xml
+index 97a01b03286e6..4f63ca0da09de 100644
+--- a/tools/metrics/histograms/enums.xml
++++ b/tools/metrics/histograms/enums.xml
+@@ -9324,6 +9324,7 @@ from previous Chrome versions.
+   <int value="-1689444567"
+       label="AutofillUpdateChromeSettingsLinkToGPayWeb:disabled"/>
+   <int value="-1689416978" label="AccessibilityDeprecateTypeAnnounce:enabled"/>
++  <int value="-1689213724" label="CSSAdditions:enabled"/>
+   <int value="-1689041503" label="MigrateSyncingUserToSignedIn:enabled"/>
+   <int value="-1688631209"
+       label="AutofillEnableRankingFormulaAddressProfiles:enabled"/>
+@@ -16187,6 +16188,7 @@ from previous Chrome versions.
+   <int value="313253630" label="AutofillRefreshStyleAndroid:enabled"/>
+   <int value="313303258" label="WebPaymentsModifiers:disabled"/>
+   <int value="313332551" label="PromiseIcons:disabled"/>
++  <int value="313380278" label="CSSAdditions:disabled"/>
+   <int value="314629342" label="HiddenNetworkMigration:enabled"/>
+   <int value="314727520" label="RejectNonLeafEcdsaP256ForKnownRoots:enabled"/>
+   <int value="315602034" label="LauncherQueryHighlighting:disabled"/>
+-- 
+2.54.0.windows.1
+
