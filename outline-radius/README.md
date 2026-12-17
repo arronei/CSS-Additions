@@ -58,9 +58,11 @@ outline-radius: auto | <length-percentage [0,∞]>{1,4} [ / <length-percentage [
 
 - **`auto`** (initial): the outline follows the element's `border-radius`, as it does now.
 - **Otherwise** the value is the radius of the outline's *inner* edge, the edge `outline-offset` away from the border
-  box, with the same one-to-four-value and `/` forms as `border-radius`. Percentages refer to the border box.
-- **The outer edge** adds `outline-width` to each radius, the same way the `box-shadow` spread algorithm does, and
-  a radius of zero stays square. This is the answer #7378 is asking for, applied to a value the author set.
+  box, with the same one-to-four-value and `/` forms as `border-radius`. Percentages refer to that inner edge, so `50%` is a circle or an ellipse at any offset.
+- **The outer edge** adds `outline-width` to each radius, by the whole `box-shadow` spread rule: a radius smaller
+  than the width grows by less, so a radius of zero stays square and a radius animating from zero doesn't jump.
+- **Wrapped links and fragmented boxes** get the radii at each outward corner of the outline, whether the browser
+  draws one ring or several. This is the answer #7378 is asking for, applied to a value the author set.
 - **Overlap** is handled as for `border-radius`: radii are scaled down so adjacent curves fit the outline's size.
 - **`outline-style: auto`** keeps the UA's own shape. The UA may ignore `outline-radius` for a ring it draws itself,
   as #4671 leaves room for.
@@ -102,8 +104,8 @@ same-origin or CORS `<link>` style sheets, and `style` attributes, to `--outline
 registers as not inherited. A script can't reshape the browser's outline, so while the focused element has an outline
 and an `outline-radius`, the polyfill hides that outline with `outline-color: transparent` and draws one of its own:
 a box at the outline's inner edge, with the radii as its `border-radius`, and an outline at zero offset. Browsers
-already draw an outline along `border-radius`, so that gives the spec's shape, outer edge included. Percentages are
-turned into lengths of the element's border box. The ring is redrawn every frame while it shows, so it follows
+already draw an outline along `border-radius`, so that gives the spec's shape, outer edge included. Percentages need
+no conversion, because the box they refer to is the ring's own. The ring is redrawn every frame while it shows, so it follows
 scrolling, layout, and `outline-offset` and `outline-width` transitions. In a popover, a modal dialog, or a
 fullscreen element, the ring is drawn in that element, so it paints in the same top layer. The polyfill does nothing
 in a browser that supports `outline-radius`.

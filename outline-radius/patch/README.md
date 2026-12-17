@@ -36,6 +36,7 @@ Adds the outline-radius property (auto | <length-percentage [0,inf]>{1,4} [ / <l
 - Not animatable: transitions and animations between two lengths are discrete, though the spec says they interpolate like border-radius. `transition: all allow-discrete` doesn't pick up a change either, because the value lives in extra ComputedStyle fields.
 - `outline-style: auto` focus rings ignore outline-radius (the spec allows this).
 - An element with a `border-shape` keeps the border-shape outline and ignores outline-radius.
+- The spec changed after this patch was written: percentages now refer to the outline's inner edge, not the border box, and the outer radius uses the whole box-shadow spread rule for a radius smaller than the width. The patch still does what the earlier draft said.
 - Wrapped inline outlines (several rects) constrain the radii against the first fragment's border box, not each line.
 - No Typed OM support beyond the `auto` keyword (`typedom_types: ["Keyword"]`).
 - The CSSSampleId use counter takes 976, the next free number on this revision. Another CSS Additions patch that adds a property on the same base would pick the same number, so stacking two of them needs one renumbered.

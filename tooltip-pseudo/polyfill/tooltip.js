@@ -36,7 +36,9 @@
     'abbr cite q dfn time data bdi bdo ruby rt rp ul ol li dl dt dd h1 h2 h3 h4 h5 h6 figure figcaption table caption ' +
     'thead tbody tfoot tr th td a slot style img picture source svg g defs path rect circle ellipse line polyline ' +
     'polygon text tspan lineargradient radialgradient stop clippath mask pattern filter title desc use').split(' '));
-  const allowed = (el) => ALLOWED.has(el.localName.toLowerCase()) || /^fe[a-z]+$/i.test(el.localName);
+  // SVG's filter primitives are feBlend, feFlood, and so on.
+  const allowed = (el) => ALLOWED.has(el.localName.toLowerCase()) ||
+    (el.namespaceURI === 'http://www.w3.org/2000/svg' && /^fe[A-Z]/.test(el.localName));
 
   // ---------------------------------------------------------------------------------------------------------------
   // The user agent style sheet
