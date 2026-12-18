@@ -1,4 +1,4 @@
-From c3eb3a73fb3d8e1fda351d1e93539e0a435bfa44 Mon Sep 17 00:00:00 2001
+From f664d554815309f1a47b83e8fe60bc1c490352c1 Mon Sep 17 00:00:00 2001
 From: Arron Eicholz <arronei@me.com>
 Date: Thu, 17 Dec 2026 09:45:53 -0800
 Subject: [PATCH] [Project Incubator] CSS Scroll Synchronization (scroll-sync)
@@ -17,35 +17,38 @@ Not upstreamed: an experiment published by Project Incubator.
  chrome/browser/flag_descriptions.h            |   6 +
  .../use_counter/metrics/css_property_id.mojom |   6 +
  .../core/style/make_computed_style_base.py    |   1 +
- .../renderer/core/css/css_properties.json5    |  66 ++++
+ .../renderer/core/css/css_properties.json5    |  66 ++
  .../core/css/css_property_equality.cc         |   9 +
  .../core/css/css_value_keywords.json5         |   5 +
  .../core/css/cssom/style_property_map.cc      |   2 +
- .../properties/longhands/longhands_custom.cc  | 103 ++++++
- .../shorthands/shorthands_custom.cc           |  88 +++++
+ .../properties/longhands/longhands_custom.cc  | 103 +++
+ .../shorthands/shorthands_custom.cc           |  88 ++
  .../css/resolver/style_builder_converter.cc   |  14 +
  .../css/resolver/style_builder_converter.h    |   4 +
- .../core/css/style_property_serializer.cc     |  61 ++++
- .../core/paint/paint_layer_scrollable_area.cc |  10 +
+ .../core/css/style_property_serializer.cc     |  61 ++
+ .../renderer/core/frame/local_frame_view.cc   |  22 +
+ .../core/paint/paint_layer_scrollable_area.cc |  11 +
  .../blink/renderer/core/scroll/build.gni      |   2 +
- .../renderer/core/scroll/css_scroll_sync.cc   | 321 ++++++++++++++++++
- .../renderer/core/scroll/css_scroll_sync.h    |  33 ++
+ .../renderer/core/scroll/css_scroll_sync.cc   | 825 ++++++++++++++++++
+ .../renderer/core/scroll/css_scroll_sync.h    |  53 ++
  .../platform/runtime_enabled_features.json5   |  14 +
- .../wpt_internal/scroll-sync/README.md        |  17 +
- .../wpt_internal/scroll-sync/edge-cases.html  | 125 +++++++
- .../scroll-sync/scroll-sync-computed.html     |  39 +++
- .../scroll-sync/scroll-sync-groups.html       | 163 +++++++++
- .../scroll-sync/scroll-sync-parsing.html      |  56 +++
- .../scroll-sync/scroll-sync-viewport.html     |  28 ++
- .../scroll-sync/support/fixture.js            |  23 ++
+ .../wpt_internal/scroll-sync/README.md        |  18 +
+ .../wpt_internal/scroll-sync/edge-cases.html  | 125 +++
+ .../scroll-sync/scroll-sync-computed.html     |  41 +
+ .../scroll-sync-group-position.html           |  84 ++
+ .../scroll-sync/scroll-sync-groups.html       | 163 ++++
+ .../scroll-sync/scroll-sync-parsing.html      |  56 ++
+ .../scroll-sync/scroll-sync-viewport.html     |  28 +
+ .../scroll-sync/support/fixture.js            |  23 +
  tools/metrics/histograms/enums.xml            |   2 +
  .../histograms/metadata/blink/enums.xml       |   5 +
- 28 files changed, 1213 insertions(+)
+ 30 files changed, 1847 insertions(+)
  create mode 100644 third_party/blink/renderer/core/scroll/css_scroll_sync.cc
  create mode 100644 third_party/blink/renderer/core/scroll/css_scroll_sync.h
  create mode 100644 third_party/blink/web_tests/wpt_internal/scroll-sync/README.md
  create mode 100644 third_party/blink/web_tests/wpt_internal/scroll-sync/edge-cases.html
  create mode 100644 third_party/blink/web_tests/wpt_internal/scroll-sync/scroll-sync-computed.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/scroll-sync/scroll-sync-group-position.html
  create mode 100644 third_party/blink/web_tests/wpt_internal/scroll-sync/scroll-sync-groups.html
  create mode 100644 third_party/blink/web_tests/wpt_internal/scroll-sync/scroll-sync-parsing.html
  create mode 100644 third_party/blink/web_tests/wpt_internal/scroll-sync/scroll-sync-viewport.html
@@ -607,8 +610,62 @@ index 7d691820597f3..2e0d9146534e0 100644
      case CSSPropertyID::kPageBreakAfter:
        return PageBreakPropertyValue(pageBreakAfterShorthand());
      case CSSPropertyID::kPageBreakBefore:
+diff --git a/third_party/blink/renderer/core/frame/local_frame_view.cc b/third_party/blink/renderer/core/frame/local_frame_view.cc
+index 436696005a5c5..38a942c37af2c 100644
+--- a/third_party/blink/renderer/core/frame/local_frame_view.cc
++++ b/third_party/blink/renderer/core/frame/local_frame_view.cc
+@@ -172,6 +172,7 @@
+ #include "third_party/blink/renderer/core/paint/timing/paint_timing_visualizer.h"
+ #include "third_party/blink/renderer/core/probe/core_probes.h"
+ #include "third_party/blink/renderer/core/resize_observer/resize_observer_controller.h"
++#include "third_party/blink/renderer/core/scroll/css_scroll_sync.h"
+ #include "third_party/blink/renderer/core/scroll/scroll_alignment.h"
+ #include "third_party/blink/renderer/core/scroll/scroll_animator_base.h"
+ #include "third_party/blink/renderer/core/style/computed_style.h"
+@@ -3258,6 +3259,14 @@ bool LocalFrameView::RunStyleAndLayoutLifecyclePhases(
+     });
+     ExecutePendingSnapUpdates();
+     ExecutePendingScrollMarkerSelectionUpdates();
++    // Project Incubator: CSS Scroll Synchronization lines up groups that an
++    // element joined, or whose content changed size.
++    // https://arronei.github.io/CSS-Additions/scroll-sync/spec/#joining
++    if (RuntimeEnabledFeatures::ScrollSyncEnabled()) {
++      ForAllNonThrottledLocalFrameViews([](LocalFrameView& frame_view) {
++        CSSScrollSync::UpdateRendering(frame_view);
++      });
++    }
+   }
+ 
+   ProcessDeferredScrollEvents();
+@@ -3573,6 +3582,13 @@ void LocalFrameView::PerformScrollAnchoringAdjustments() {
+         scroller->GetScrollAnchor()->CancelAdjustment();
+         continue;
+       }
++      // Project Incubator: no scroll anchoring in a pane synced on its block
++      // axis. https://arronei.github.io/CSS-Additions/scroll-sync/spec/#snap-and-anchor
++      if (RuntimeEnabledFeatures::ScrollSyncEnabled() &&
++          CSSScrollSync::SuppressesScrollAnchoring(*scroller)) {
++        scroller->GetScrollAnchor()->CancelAdjustment();
++        continue;
++      }
+       scroller->GetScrollAnchor()->Adjust();
+     }
+   }
+@@ -6322,6 +6338,12 @@ void LocalFrameView::ExecutePendingSnapUpdates() {
+       if (!scrollable_area->GetLayoutBox()) {
+         continue;
+       }
++      // Project Incubator: a following box of a scroll sync group isn't
++      // snapped. https://arronei.github.io/CSS-Additions/scroll-sync/spec/#snap-and-anchor
++      if (RuntimeEnabledFeatures::ScrollSyncEnabled() &&
++          CSSScrollSync::IsFollowingBox(*scrollable_area)) {
++        continue;
++      }
+       scrollable_area->SnapAfterLayout();
+     }
+   }
 diff --git a/third_party/blink/renderer/core/paint/paint_layer_scrollable_area.cc b/third_party/blink/renderer/core/paint/paint_layer_scrollable_area.cc
-index c4b8172dce8b9..d4510b67feaad 100644
+index c4b8172dce8b9..6ce4cf0544d44 100644
 --- a/third_party/blink/renderer/core/paint/paint_layer_scrollable_area.cc
 +++ b/third_party/blink/renderer/core/paint/paint_layer_scrollable_area.cc
 @@ -120,6 +120,7 @@
@@ -627,7 +684,7 @@ index c4b8172dce8b9..d4510b67feaad 100644
    scroll_offset_ = new_offset;
  
    LocalFrame* frame = GetLayoutBox()->GetFrame();
-@@ -557,6 +559,14 @@ void PaintLayerScrollableArea::UpdateScrollOffset(
+@@ -557,6 +559,15 @@ void PaintLayerScrollableArea::UpdateScrollOffset(
    if (AXObjectCache* cache =
            GetLayoutBox()->GetDocument().ExistingAXObjectCache())
      cache->HandleScrollPositionChanged(GetLayoutBox());
@@ -637,7 +694,8 @@ index c4b8172dce8b9..d4510b67feaad 100644
 +  // TODO: arronei: scrolls that clamp during layout don't move the group.
 +  if (RuntimeEnabledFeatures::ScrollSyncEnabled() && !HasBeenDisposed() &&
 +      !frame_view->IsInPerformLayout()) {
-+    CSSScrollSync::DidScroll(*this, scroll_sync_old_offset);
++    CSSScrollSync::DidScroll(*this, scroll_sync_old_offset, scroll_type,
++                             source_type);
 +  }
  }
  
@@ -657,10 +715,10 @@ index f2779ad1902d3..23ec7a5ae2e92 100644
    "scroll_alignment.cc",
 diff --git a/third_party/blink/renderer/core/scroll/css_scroll_sync.cc b/third_party/blink/renderer/core/scroll/css_scroll_sync.cc
 new file mode 100644
-index 0000000000000..fa2ab49c35fc2
+index 0000000000000..3cea18eb622b3
 --- /dev/null
 +++ b/third_party/blink/renderer/core/scroll/css_scroll_sync.cc
-@@ -0,0 +1,321 @@
+@@ -0,0 +1,825 @@
 +// Copyright 2026 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -668,6 +726,8 @@ index 0000000000000..fa2ab49c35fc2
 +#include "third_party/blink/renderer/core/scroll/css_scroll_sync.h"
 +
 +#include <algorithm>
++#include <array>
++#include <optional>
 +
 +#include "base/auto_reset.h"
 +#include "cc/trees/scroll_source_type.h"
@@ -675,6 +735,7 @@ index 0000000000000..fa2ab49c35fc2
 +#include "third_party/blink/renderer/core/css_value_keywords.h"
 +#include "third_party/blink/renderer/core/dom/document.h"
 +#include "third_party/blink/renderer/core/dom/element.h"
++#include "third_party/blink/renderer/core/frame/local_frame.h"
 +#include "third_party/blink/renderer/core/frame/local_frame_view.h"
 +#include "third_party/blink/renderer/core/layout/layout_box.h"
 +#include "third_party/blink/renderer/core/layout/naming_scope.h"
@@ -682,7 +743,12 @@ index 0000000000000..fa2ab49c35fc2
 +#include "third_party/blink/renderer/core/style/computed_style.h"
 +#include "third_party/blink/renderer/core/style/scoped_css_name.h"
 +#include "third_party/blink/renderer/core/style/style_name_scope.h"
++#include "third_party/blink/renderer/platform/wtf/vector_traits.h"
++#include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_map.h"
++#include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_set.h"
 +#include "third_party/blink/renderer/platform/heap/collection_support/heap_vector.h"
++#include "third_party/blink/renderer/platform/heap/garbage_collected.h"
++#include "third_party/blink/renderer/platform/supplementable.h"
 +#include "third_party/blink/renderer/platform/text/writing_direction_mode.h"
 +
 +namespace blink {
@@ -880,11 +946,368 @@ index 0000000000000..fa2ab49c35fc2
 +  return std::min(source.offset, target.max);
 +}
 +
++// Index of a logical axis in the per-axis state below.
++constexpr wtf_size_t kBlock = 0;
++constexpr wtf_size_t kInline = 1;
++
++const CSSScrollSyncAxisEntry& EntryOn(const CSSScrollSyncEntries& entries,
++                                      wtf_size_t axis) {
++  return axis == kBlock ? entries.block : entries.inline_axis;
++}
++
++// What the spec keeps for each synced box, per logical axis: its held offset
++// (#held), the leader bookkeeping (#joining), and what the steps of #joining
++// saw last time they ran.
++class CSSScrollSyncElementState final
++    : public GarbageCollected<CSSScrollSyncElementState> {
++ public:
++  // The held offset, in CSS pixels, or nullopt for none.
++  std::array<std::optional<float>, 2> held;
++  // The maximum scroll offset when the steps of #joining last ran.
++  std::array<std::optional<float>, 2> last_max;
++  // When this element was last the source of a synchronization that wasn't
++  // a resync (0 for never), to find the leader.
++  std::array<uint64_t, 2> source_sequence = {0, 0};
++
++  HeapHashSet<WeakMember<Element>>& LastPeers(wtf_size_t axis) {
++    return axis == kBlock ? last_peers_block_ : last_peers_inline_;
++  }
++
++  void Trace(Visitor* visitor) const {
++    visitor->Trace(last_peers_block_);
++    visitor->Trace(last_peers_inline_);
++  }
++
++ private:
++  // The elements it was synced with when the steps of #joining last ran.
++  HeapHashSet<WeakMember<Element>> last_peers_block_;
++  HeapHashSet<WeakMember<Element>> last_peers_inline_;
++};
++
++class CSSScrollSyncDocumentState final
++    : public GarbageCollected<CSSScrollSyncDocumentState>,
++      public Supplement<Document> {
++ public:
++  static const char kSupplementName[];
++
++  explicit CSSScrollSyncDocumentState(Document& document)
++      : Supplement<Document>(document) {}
++
++  static CSSScrollSyncDocumentState& From(Document& document) {
++    CSSScrollSyncDocumentState* state =
++        Supplement<Document>::From<CSSScrollSyncDocumentState>(document);
++    if (!state) {
++      state = MakeGarbageCollected<CSSScrollSyncDocumentState>(document);
++      ProvideTo(document, state);
++    }
++    return *state;
++  }
++
++  CSSScrollSyncElementState& Ensure(Element& element) {
++    auto result = elements_.insert(&element, nullptr);
++    if (result.is_new_entry) {
++      result.stored_value->value =
++          MakeGarbageCollected<CSSScrollSyncElementState>();
++    }
++    return *result.stored_value->value;
++  }
++
++  uint64_t NextSequence() { return ++sequence_; }
++
++  void Trace(Visitor* visitor) const override {
++    visitor->Trace(elements_);
++    Supplement<Document>::Trace(visitor);
++  }
++
++ private:
++  HeapHashMap<WeakMember<Element>, Member<CSSScrollSyncElementState>>
++      elements_;
++  uint64_t sequence_ = 0;
++};
++
++const char CSSScrollSyncDocumentState::kSupplementName[] =
++    "CSSScrollSyncDocumentState";
++
++// An element with a synced box, its box and its resolved sync entries.
++struct CSSScrollSyncMember {
++  DISALLOW_NEW();
++
++ public:
++  Member<Element> element;
++  Member<PaintLayerScrollableArea> box;
++  Member<const ScopedCSSName> block_name;
++  bool block_proportional = false;
++  Member<const ScopedCSSName> inline_name;
++  bool inline_proportional = false;
++
++  CSSScrollSyncEntries Entries() const {
++    CSSScrollSyncEntries entries;
++    entries.block.name = block_name.Get();
++    entries.block.proportional = block_proportional;
++    entries.inline_axis.name = inline_name.Get();
++    entries.inline_axis.proportional = inline_proportional;
++    return entries;
++  }
++
++  void Trace(Visitor* visitor) const {
++    visitor->Trace(element);
++    visitor->Trace(box);
++    visitor->Trace(block_name);
++    visitor->Trace(inline_name);
++  }
++};
++
++}  // namespace
++}  // namespace blink
++
++WTF_ALLOW_CLEAR_UNUSED_SLOTS_WITH_MEM_FUNCTIONS(blink::CSSScrollSyncMember)
++
++namespace blink {
++namespace {
++
++bool PrecedesInTreeOrder(const Element& a, const Element& b) {
++  return (a.compareDocumentPosition(&b, Node::kTreatShadowTreesAsComposed) &
++          Node::kDocumentPositionFollowing) != 0;
++}
++
++// Every element of `view`'s document with a synced box and a group name, in
++// tree order.
++HeapVector<CSSScrollSyncMember> CollectMembers(const LocalFrameView& view) {
++  HeapVector<CSSScrollSyncMember> members;
++  HeapHashSet<Member<PaintLayerScrollableArea>> seen;
++  auto add = [&](PaintLayerScrollableArea* box) {
++    if (!box || !box->GetLayoutBox() || !seen.insert(box).is_new_entry) {
++      return;
++    }
++    Element* element = SyncedElement(*box);
++    if (!element) {
++      return;
++    }
++    const ComputedStyle* style = element->GetComputedStyle();
++    if (!style || !style->ScrollSyncName()) {
++      return;
++    }
++    CSSScrollSyncEntries entries =
++        ResolveEntries(*style, IsHorizontalWritingMode(*box));
++    if (!entries.block.name && !entries.inline_axis.name) {
++      return;
++    }
++    CSSScrollSyncMember member;
++    member.element = element;
++    member.box = box;
++    member.block_name = entries.block.name;
++    member.block_proportional = entries.block.proportional;
++    member.inline_name = entries.inline_axis.name;
++    member.inline_proportional = entries.inline_axis.proportional;
++    members.push_back(member);
++  };
++  add(view.LayoutViewport());
++  for (const auto& area : view.ScrollableAreas().Values()) {
++    add(area.Get());
++  }
++  std::sort(members.begin(), members.end(),
++            [](const CSSScrollSyncMember& a, const CSSScrollSyncMember& b) {
++              return PrecedesInTreeOrder(*a.element, *b.element);
++            });
++  return members;
++}
++
++// The leader of `elements` on `axis` (#joining): the most recent source, or
++// the first in tree order (`elements` is in tree order).
++Element* Leader(CSSScrollSyncDocumentState& state,
++                const HeapVector<Member<Element>>& elements,
++                wtf_size_t axis) {
++  Element* leader = nullptr;
++  uint64_t best = 0;
++  for (Element* element : elements) {
++    uint64_t sequence = state.Ensure(*element).source_sequence[axis];
++    if (!leader || sequence > best) {
++      leader = element;
++      best = sequence;
++    }
++  }
++  return leader;
++}
++
++// The members, other than `self`, that `self` is synced with on `axis`, in
++// tree order.
++HeapVector<Member<Element>> PeersOf(
++    const HeapVector<CSSScrollSyncMember>& members,
++    const CSSScrollSyncMember& self,
++    wtf_size_t axis) {
++  HeapVector<Member<Element>> peers;
++  const CSSScrollSyncEntries self_entries = self.Entries();
++  if (!EntryOn(self_entries, axis).name) {
++    return peers;
++  }
++  for (const CSSScrollSyncMember& other : members) {
++    if (other.element == self.element) {
++      continue;
++    }
++    if (AreSyncedOn(*self.element, EntryOn(self_entries, axis),
++                    *other.element, EntryOn(other.Entries(), axis))) {
++      peers.push_back(other.element);
++    }
++  }
++  return peers;
++}
++
++// Scrolls `box` on `axis` to `value`, a distance in CSS pixels from the start
++// edge: instantly, without snapping, and without synchronizing.
++void ScrollAxisTo(PaintLayerScrollableArea& box, bool block, float value) {
++  ScrollOffset current = box.GetScrollOffset();
++  ScrollOffset offsets = current;
++  SetAxisOffset(box, block, value, offsets);
++  if (offsets != current) {
++    box.SetScrollOffset(offsets, mojom::blink::ScrollType::kProgrammatic,
++                        cc::ScrollSourceType::kAbsoluteScroll,
++                        mojom::blink::ScrollBehavior::kInstant);
++  }
++}
++
++// https://arronei.github.io/CSS-Additions/scroll-sync/spec/#held
++// "find the new group position" of `box` scrolled on `axis`. Runs while
++// g_css_scroll_sync_in_progress is set, so its own scroll doesn't synchronize.
++float FindNewGroupPosition(PaintLayerScrollableArea& box,
++                           CSSScrollSyncElementState& state,
++                           wtf_size_t axis,
++                           bool by_distance) {
++  const bool block = axis == kBlock;
++  CSSScrollSyncAxisState now = GetAxisState(box, box.GetScrollOffset(), block);
++  std::optional<float> held = state.held[axis];
++  state.held[axis] = std::nullopt;
++  if (!held || now.offset == 0 || !by_distance) {
++    return now.offset;
++  }
++  float position = *held - (now.max - now.offset);
++  if (position > now.max) {
++    state.held[axis] = position;
++  }
++  ScrollAxisTo(box, block, std::min(position, now.max));
++  return position;
++}
++
++// The group position of `box` on `axis` (#held).
++float GroupPosition(const PaintLayerScrollableArea& box,
++                    const CSSScrollSyncElementState& state,
++                    wtf_size_t axis) {
++  if (state.held[axis]) {
++    return *state.held[axis];
++  }
++  return GetAxisState(box, box.GetScrollOffset(), axis == kBlock).offset;
++}
++
++// The steps of "synchronize scroll sync groups" after the source's positions
++// are known: moves every member synced with `source` on a moved axis.
++// `positions` holds the group position for each moved axis.
++void SynchronizeTargets(const LocalFrameView& view,
++                        CSSScrollSyncDocumentState& state,
++                        Element& source,
++                        PaintLayerScrollableArea& source_box,
++                        const CSSScrollSyncEntries& source_entries,
++                        const std::array<std::optional<float>, 2>& positions) {
++  CSSScrollSyncAxisState source_block =
++      GetAxisState(source_box, source_box.GetScrollOffset(), /*block=*/true);
++  CSSScrollSyncAxisState source_inline =
++      GetAxisState(source_box, source_box.GetScrollOffset(), /*block=*/false);
++
++  // Collected first, so that scrolling can't change the set being walked.
++  HeapVector<Member<PaintLayerScrollableArea>> candidates;
++  if (PaintLayerScrollableArea* viewport = view.LayoutViewport()) {
++    if (viewport != &source_box) {
++      candidates.push_back(viewport);
++    }
++  }
++  for (const auto& area : view.ScrollableAreas().Values()) {
++    if (area && area.Get() != &source_box &&
++        area.Get() != view.LayoutViewport()) {
++      candidates.push_back(area);
++    }
++  }
++
++  for (PaintLayerScrollableArea* box : candidates) {
++    if (!box || !box->GetLayoutBox()) {
++      continue;
++    }
++    Element* target = SyncedElement(*box);
++    if (!target || target == &source) {
++      continue;
++    }
++    const ComputedStyle* target_style = target->GetComputedStyle();
++    if (!target_style || !target_style->ScrollSyncName()) {
++      continue;
++    }
++    CSSScrollSyncEntries target_entries =
++        ResolveEntries(*target_style, IsHorizontalWritingMode(*box));
++    CSSScrollSyncElementState& target_state = state.Ensure(*target);
++    ScrollOffset current = box->GetScrollOffset();
++    ScrollOffset offsets = current;
++    for (wtf_size_t axis : {kBlock, kInline}) {
++      if (!positions[axis] ||
++          !AreSyncedOn(source, EntryOn(source_entries, axis), *target,
++                       EntryOn(target_entries, axis))) {
++        continue;
++      }
++      const bool block = axis == kBlock;
++      CSSScrollSyncAxisState target_axis = GetAxisState(*box, current, block);
++      const bool proportional = EntryOn(source_entries, axis).proportional &&
++                                EntryOn(target_entries, axis).proportional;
++      float value;
++      if (proportional) {
++        value = FollowAxis(block ? source_block : source_inline, target_axis,
++                           /*proportional=*/true);
++        target_state.held[axis] = std::nullopt;
++      } else {
++        const float position = *positions[axis];
++        value = std::min(position, target_axis.max);
++        target_state.held[axis] =
++            position > target_axis.max ? std::optional<float>(position)
++                                       : std::nullopt;
++      }
++      SetAxisOffset(*box, block, value, offsets);
++    }
++    if (offsets != current) {
++      // An instant scroll that isn't snapped, whatever the target's
++      // scroll-behavior.
++      box->SetScrollOffset(offsets, mojom::blink::ScrollType::kProgrammatic,
++                           cc::ScrollSourceType::kAbsoluteScroll,
++                           mojom::blink::ScrollBehavior::kInstant);
++    }
++  }
++}
++
++// Whether `element` is synced with another member on `axis` and isn't the
++// leader of itself and them (a following box, #snap-and-anchor).
++bool IsFollowingOn(const LocalFrameView& view,
++                   Element& element,
++                   wtf_size_t axis) {
++  HeapVector<CSSScrollSyncMember> members = CollectMembers(view);
++  for (const CSSScrollSyncMember& member : members) {
++    if (member.element != &element) {
++      continue;
++    }
++    HeapVector<Member<Element>> group = PeersOf(members, member, axis);
++    if (group.empty()) {
++      return false;
++    }
++    group.push_back(&element);
++    std::sort(group.begin(), group.end(),
++              [](const Member<Element>& a, const Member<Element>& b) {
++                return PrecedesInTreeOrder(*a, *b);
++              });
++    return Leader(CSSScrollSyncDocumentState::From(element.GetDocument()),
++                  group, axis) != &element;
++  }
++  return false;
++}
++
 +}  // namespace
 +
 +// static
 +void CSSScrollSync::DidScroll(PaintLayerScrollableArea& scrollable_area,
-+                              const ScrollOffset& old_offset) {
++                              const ScrollOffset& old_offset,
++                              mojom::blink::ScrollType scroll_type,
++                              cc::ScrollSourceType source_type) {
 +  if (g_css_scroll_sync_in_progress || !scrollable_area.GetLayoutBox()) {
 +    return;
 +  }
@@ -917,77 +1340,216 @@ index 0000000000000..fa2ab49c35fc2
 +    return;
 +  }
 +
-+  CSSScrollSyncAxisState source_block =
-+      GetAxisState(scrollable_area, new_offset, /*block=*/true);
-+  CSSScrollSyncAxisState source_inline =
-+      GetAxisState(scrollable_area, new_offset, /*block=*/false);
-+
-+  // Every scroll container in the document is a candidate. Collected first,
-+  // so that scrolling can't change the set being walked.
-+  HeapVector<Member<PaintLayerScrollableArea>> candidates;
-+  for (const auto& area : view->ScrollableAreas().Values()) {
-+    if (area && area.Get() != &scrollable_area) {
-+      candidates.push_back(area);
-+    }
-+  }
-+  if (candidates.empty()) {
-+    return;
-+  }
++  // A scroll by a distance: the user's wheel, touch panning, arrow, page or
++  // space keys, or scrollbar buttons. Script scrolls, even scrollBy(), are
++  // scrolls to a position.
++  const bool by_distance =
++      source_type == cc::ScrollSourceType::kRelativeScroll &&
++      (scroll_type == mojom::blink::ScrollType::kUser ||
++       scroll_type == mojom::blink::ScrollType::kCompositor);
 +
 +  base::AutoReset<bool> synchronizing(&g_css_scroll_sync_in_progress, true);
-+  for (PaintLayerScrollableArea* box : candidates) {
-+    if (!box || !box->GetLayoutBox()) {
-+      continue;
++  CSSScrollSyncDocumentState& state =
++      CSSScrollSyncDocumentState::From(source->GetDocument());
++  CSSScrollSyncElementState& source_state = state.Ensure(*source);
++  std::array<std::optional<float>, 2> positions;
++  if (block_moved) {
++    positions[kBlock] =
++        FindNewGroupPosition(scrollable_area, source_state, kBlock, by_distance);
++    source_state.source_sequence[kBlock] = state.NextSequence();
++  }
++  if (inline_moved) {
++    positions[kInline] = FindNewGroupPosition(scrollable_area, source_state,
++                                              kInline, by_distance);
++    source_state.source_sequence[kInline] = state.NextSequence();
++  }
++  SynchronizeTargets(*view, state, *source, scrollable_area, source_entries,
++                     positions);
++}
++
++// static
++void CSSScrollSync::UpdateRendering(LocalFrameView& view) {
++  if (g_css_scroll_sync_in_progress) {
++    return;
++  }
++  Document* document = view.GetFrame().GetDocument();
++  if (!document) {
++    return;
++  }
++  HeapVector<CSSScrollSyncMember> members = CollectMembers(view);
++  CSSScrollSyncDocumentState* state =
++      Supplement<Document>::From<CSSScrollSyncDocumentState>(*document);
++  if (members.empty() && !state) {
++    return;
++  }
++  CSSScrollSyncDocumentState& document_state =
++      CSSScrollSyncDocumentState::From(*document);
++
++  // https://arronei.github.io/CSS-Additions/scroll-sync/spec/#joining
++  // The (leader, axis) pairs to resync, in order, without duplicates.
++  HeapVector<Member<Element>> leaders;
++  Vector<wtf_size_t> leader_axes;
++  auto add_pair = [&](Element* leader, wtf_size_t axis) {
++    for (wtf_size_t i = 0; i < leaders.size(); ++i) {
++      if (leaders[i] == leader && leader_axes[i] == axis) {
++        return;
++      }
 +    }
-+    Element* target = SyncedElement(*box);
-+    if (!target || target == source) {
-+      continue;
-+    }
-+    const ComputedStyle* target_style = target->GetComputedStyle();
-+    if (!target_style || !target_style->ScrollSyncName()) {
-+      continue;
-+    }
-+    CSSScrollSyncEntries target_entries =
-+        ResolveEntries(*target_style, IsHorizontalWritingMode(*box));
-+    ScrollOffset current = box->GetScrollOffset();
-+    ScrollOffset offsets = current;
-+    if (block_moved && AreSyncedOn(*source, source_entries.block, *target,
-+                                   target_entries.block)) {
-+      bool proportional = source_entries.block.proportional &&
-+                          target_entries.block.proportional;
-+      SetAxisOffset(
-+          *box, /*block=*/true,
-+          FollowAxis(source_block, GetAxisState(*box, current, /*block=*/true),
-+                     proportional),
-+          offsets);
-+    }
-+    if (inline_moved && AreSyncedOn(*source, source_entries.inline_axis,
-+                                    *target, target_entries.inline_axis)) {
-+      bool proportional = source_entries.inline_axis.proportional &&
-+                          target_entries.inline_axis.proportional;
-+      SetAxisOffset(*box, /*block=*/false,
-+                    FollowAxis(source_inline,
-+                               GetAxisState(*box, current, /*block=*/false),
-+                               proportional),
-+                    offsets);
-+    }
-+    if (offsets != current) {
-+      // An instant scroll that isn't snapped, whatever the target's
-+      // scroll-behavior.
-+      box->SetScrollOffset(offsets, mojom::blink::ScrollType::kProgrammatic,
-+                           cc::ScrollSourceType::kAbsoluteScroll,
-+                           mojom::blink::ScrollBehavior::kInstant);
++    leaders.push_back(leader);
++    leader_axes.push_back(axis);
++  };
++
++  // Compute every member's peers first, so that the comparisons below all
++  // use the previous run's state.
++  std::array<HeapVector<HeapVector<Member<Element>>>, 2> all_peers;
++  for (wtf_size_t axis : {kBlock, kInline}) {
++    for (const CSSScrollSyncMember& member : members) {
++      all_peers[axis].push_back(PeersOf(members, member, axis));
 +    }
 +  }
++
++  for (wtf_size_t axis : {kBlock, kInline}) {
++    const bool block = axis == kBlock;
++    for (wtf_size_t i = 0; i < members.size(); ++i) {
++      const CSSScrollSyncMember& member = members[i];
++      CSSScrollSyncElementState& element_state =
++          document_state.Ensure(*member.element);
++      const HeapVector<Member<Element>>& peers = all_peers[axis][i];
++      const float max =
++          GetAxisState(*member.box, member.box->GetScrollOffset(), block).max;
++      const bool max_changed =
++          element_state.last_max[axis] && *element_state.last_max[axis] != max;
++      if (max_changed || !EntryOn(member.Entries(), axis).name) {
++        element_state.held[axis] = std::nullopt;
++      }
++      if (!peers.empty()) {
++        bool joined = true;
++        for (Element* peer : peers) {
++          if (element_state.LastPeers(axis).Contains(peer)) {
++            joined = false;
++            break;
++          }
++        }
++        if (joined) {
++          // The peers that haven't joined.
++          HeapVector<Member<Element>> settled;
++          for (wtf_size_t j = 0; j < members.size(); ++j) {
++            if (!peers.Contains(members[j].element)) {
++              continue;
++            }
++            bool peer_joined = true;
++            CSSScrollSyncElementState& peer_state =
++                document_state.Ensure(*members[j].element);
++            for (Element* peer_peer : all_peers[axis][j]) {
++              if (peer_state.LastPeers(axis).Contains(peer_peer)) {
++                peer_joined = false;
++                break;
++              }
++            }
++            if (!peer_joined) {
++              settled.push_back(members[j].element);
++            }
++          }
++          if (settled.empty()) {
++            // peers and the member together, in tree order.
++            for (const CSSScrollSyncMember& other : members) {
++              if (other.element == member.element ||
++                  peers.Contains(other.element)) {
++                settled.push_back(other.element);
++              }
++            }
++          }
++          add_pair(Leader(document_state, settled, axis), axis);
++        } else if (max_changed) {
++          HeapVector<Member<Element>> group;
++          for (const CSSScrollSyncMember& other : members) {
++            if (other.element == member.element ||
++                peers.Contains(other.element)) {
++              group.push_back(other.element);
++            }
++          }
++          add_pair(Leader(document_state, group, axis), axis);
++        }
++      }
++      element_state.last_max[axis] = max;
++    }
++    // Remember this run's peers.
++    for (wtf_size_t i = 0; i < members.size(); ++i) {
++      HeapHashSet<WeakMember<Element>>& last =
++          document_state.Ensure(*members[i].element).LastPeers(axis);
++      last.clear();
++      for (Element* peer : all_peers[axis][i]) {
++        last.insert(peer);
++      }
++    }
++  }
++
++  // Resync from each leader. Scrolling doesn't change any maximum scroll
++  // offset, so this can't loop.
++  base::AutoReset<bool> synchronizing(&g_css_scroll_sync_in_progress, true);
++  for (wtf_size_t i = 0; i < leaders.size(); ++i) {
++    Element* leader = leaders[i];
++    const wtf_size_t axis = leader_axes[i];
++    for (const CSSScrollSyncMember& member : members) {
++      if (member.element != leader || !member.box->GetLayoutBox()) {
++        continue;
++      }
++      std::array<std::optional<float>, 2> positions;
++      positions[axis] = GroupPosition(
++          *member.box, document_state.Ensure(*leader), axis);
++      SynchronizeTargets(view, document_state, *leader, *member.box,
++                         member.Entries(), positions);
++    }
++  }
++}
++
++// static
++bool CSSScrollSync::IsFollowingBox(PaintLayerScrollableArea& scrollable_area) {
++  if (!scrollable_area.GetLayoutBox()) {
++    return false;
++  }
++  Element* element = SyncedElement(scrollable_area);
++  if (!element) {
++    return false;
++  }
++  LocalFrameView* view = element->GetDocument().View();
++  if (!view) {
++    return false;
++  }
++  return IsFollowingOn(*view, *element, kBlock) ||
++         IsFollowingOn(*view, *element, kInline);
++}
++
++// static
++bool CSSScrollSync::SuppressesScrollAnchoring(ScrollableArea& scrollable_area) {
++  auto* box = DynamicTo<PaintLayerScrollableArea>(scrollable_area);
++  if (!box || !box->GetLayoutBox()) {
++    return false;
++  }
++  Element* element = SyncedElement(*box);
++  if (!element) {
++    return false;
++  }
++  LocalFrameView* view = element->GetDocument().View();
++  if (!view) {
++    return false;
++  }
++  HeapVector<CSSScrollSyncMember> members = CollectMembers(*view);
++  for (const CSSScrollSyncMember& member : members) {
++    if (member.element == element) {
++      return !PeersOf(members, member, kBlock).empty();
++    }
++  }
++  return false;
 +}
 +
 +}  // namespace blink
 diff --git a/third_party/blink/renderer/core/scroll/css_scroll_sync.h b/third_party/blink/renderer/core/scroll/css_scroll_sync.h
 new file mode 100644
-index 0000000000000..a96ebef83913b
+index 0000000000000..e9e49ef9b7431
 --- /dev/null
 +++ b/third_party/blink/renderer/core/scroll/css_scroll_sync.h
-@@ -0,0 +1,33 @@
+@@ -0,0 +1,53 @@
 +// Copyright 2026 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -995,12 +1557,16 @@ index 0000000000000..a96ebef83913b
 +#ifndef THIRD_PARTY_BLINK_RENDERER_CORE_SCROLL_CSS_SCROLL_SYNC_H_
 +#define THIRD_PARTY_BLINK_RENDERER_CORE_SCROLL_CSS_SCROLL_SYNC_H_
 +
++#include "cc/trees/scroll_source_type.h"
++#include "third_party/blink/public/mojom/scroll/scroll_enums.mojom-blink-forward.h"
 +#include "third_party/blink/renderer/core/scroll/scroll_types.h"
 +#include "third_party/blink/renderer/platform/wtf/allocator/allocator.h"
 +
 +namespace blink {
 +
++class LocalFrameView;
 +class PaintLayerScrollableArea;
++class ScrollableArea;
 +
 +// Project Incubator: CSS Scroll Synchronization (the scroll-sync properties).
 +// https://arronei.github.io/CSS-Additions/scroll-sync/spec/
@@ -1013,9 +1579,25 @@ index 0000000000000..a96ebef83913b
 + public:
 +  // Called after `scrollable_area` scrolled from `old_offset` to its current
 +  // offset. Synchronizes the scroll sync groups of the element whose synced
-+  // box it is, if that element has sync entries.
++  // box it is, if that element has sync entries. The scroll and source types
++  // say whether it was a scroll by a distance (#held).
 +  static void DidScroll(PaintLayerScrollableArea& scrollable_area,
-+                        const ScrollOffset& old_offset);
++                        const ScrollOffset& old_offset,
++                        mojom::blink::ScrollType scroll_type,
++                        cc::ScrollSourceType source_type);
++
++  // The steps that run once per rendering update, after style and layout:
++  // an element that joined a group, or whose maximum scroll offset changed,
++  // lines its group up again with the group's leader (#joining).
++  static void UpdateRendering(LocalFrameView& view);
++
++  // Whether `scrollable_area` is a following box, which isn't snapped after
++  // layout (#snap-and-anchor).
++  static bool IsFollowingBox(PaintLayerScrollableArea& scrollable_area);
++
++  // Whether scroll anchoring is off in `scrollable_area` because its element
++  // is synced on its block axis with another element (#snap-and-anchor).
++  static bool SuppressesScrollAnchoring(ScrollableArea& scrollable_area);
 +};
 +
 +}  // namespace blink
@@ -1055,10 +1637,10 @@ index 89014c92ad338..c99d2c85d9e7c 100644
        // is expected to land after the initial launch of ScrollTimeline.
 diff --git a/third_party/blink/web_tests/wpt_internal/scroll-sync/README.md b/third_party/blink/web_tests/wpt_internal/scroll-sync/README.md
 new file mode 100644
-index 0000000000000..de650f0712b48
+index 0000000000000..6797ad8223d6b
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/scroll-sync/README.md
-@@ -0,0 +1,17 @@
+@@ -0,0 +1,18 @@
 +# Scroll synchronization: tests
 +
 +Conformance tests for the [Scroll synchronization spec](../spec/), for browsers that implement it. They test the spec,
@@ -1075,6 +1657,7 @@ index 0000000000000..de650f0712b48
 +| [scroll-sync-parsing.html](https://github.com/arronei/CSS-Additions/blob/main/scroll-sync/tests/scroll-sync-parsing.html) | scroll-sync-name, scroll-sync-axis, scroll-sync-mode, scroll-sync-scope, and the scroll-sync shorthand accept their grammars and nothing else: dashed names only, no none in a list, and the shorthand's name, axis, mode order. |
 +| [scroll-sync-computed.html](https://github.com/arronei/CSS-Additions/blob/main/scroll-sync/tests/scroll-sync-computed.html) | The computed values are as specified, with lists neither trimmed nor repeated. None of the properties is inherited. The shorthand sets the three longhands, filling in both and offset. |
 +| [scroll-sync-groups.html](https://github.com/arronei/CSS-Additions/blob/main/scroll-sync/tests/scroll-sync-groups.html) | Members with the same name scroll together, before the scroll returns, on the axes their entries cover: one group per axis, the later entry winning, and x and y. scroll-sync-scope keeps a name in its subtree, proportional needs both members, only the axes that moved are copied, targets stop at their ends, aren't snapped, and don't scroll the source back. A media query can turn syncing off. Names are tree-scoped, and ::part() can join a pane in a shadow tree to a page group. |
++| [scroll-sync-group-position.html](https://github.com/arronei/CSS-Additions/blob/main/scroll-sync/tests/scroll-sync-group-position.html) | A member stopped at its end moves the group by the distance the user scrolls it, and a scroll to a position on it puts the group there. An element that joins a group is moved to the group's position at the next frame. When a member's content changes size, the group lines up again with the member that was scrolled last. Scroll anchoring doesn't run in synced panes. The first subtest sends a trusted wheel scroll with `testdriver.js`, so run it with `./wpt run`. |
 +| [scroll-sync-viewport.html](https://github.com/arronei/CSS-Additions/blob/main/scroll-sync/tests/scroll-sync-viewport.html) | The properties on the root element apply to the viewport. |
 diff --git a/third_party/blink/web_tests/wpt_internal/scroll-sync/edge-cases.html b/third_party/blink/web_tests/wpt_internal/scroll-sync/edge-cases.html
 new file mode 100644
@@ -1209,10 +1792,10 @@ index 0000000000000..9b169c9f54893
 +</script>
 diff --git a/third_party/blink/web_tests/wpt_internal/scroll-sync/scroll-sync-computed.html b/third_party/blink/web_tests/wpt_internal/scroll-sync/scroll-sync-computed.html
 new file mode 100644
-index 0000000000000..2e1721a984e73
+index 0000000000000..acd1ee5c2d826
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/scroll-sync/scroll-sync-computed.html
-@@ -0,0 +1,39 @@
+@@ -0,0 +1,41 @@
 +<!doctype html>
 +<meta charset="utf-8">
 +<title>CSS Scroll Synchronization: computed values and the shorthand</title>
@@ -1236,6 +1819,8 @@ index 0000000000000..2e1721a984e73
 +  for (const [property, value, initial] of [['scroll-sync-name', '--a', 'none'], ['scroll-sync-axis', 'block', 'both'],
 +    ['scroll-sync-mode', 'proportional', 'offset'], ['scroll-sync-scope', 'all', 'none']]) {
 +    test(() => {
++      // Project Incubator: `parent` alone is window.parent, not the element.
++      const parent = document.getElementById('parent');
 +      parent.style.setProperty(property, value);
 +      assert_equals(getComputedStyle(target).getPropertyValue(property), initial);
 +      parent.style.removeProperty(property);
@@ -1251,6 +1836,96 @@ index 0000000000000..2e1721a984e73
 +  test_shorthand_value('scroll-sync', '--cols inline, --rows', {
 +    'scroll-sync-name': '--cols, --rows', 'scroll-sync-axis': 'inline, both', 'scroll-sync-mode': 'offset, offset',
 +  });
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/scroll-sync/scroll-sync-group-position.html b/third_party/blink/web_tests/wpt_internal/scroll-sync/scroll-sync-group-position.html
+new file mode 100644
+index 0000000000000..6c66bd672641c
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/scroll-sync/scroll-sync-group-position.html
+@@ -0,0 +1,84 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>CSS Scroll Synchronization: the group position, joining, and layout changes</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/scroll-sync/spec/#held">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/scroll-sync/spec/#joining">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/scroll-sync/spec/#snap-and-anchor">
++<meta name="assert" content="A member stopped at its end moves the group by the distance the user scrolls it, and a scroll to a position on it puts the group there. An element that joins a group is moved to the group's position at the next frame. When a member's content changes size, the group lines up again with the member that was scrolled last. Scroll anchoring doesn't run in synced panes.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="/resources/testdriver.js"></script>
++<script src="/resources/testdriver-vendor.js"></script>
++<script src="/resources/testdriver-actions.js"></script>
++<script src="support/fixture.js"></script>
++<body>
++<script>
++  'use strict';
++  const LONG = 'width: 50px; height: 1100px';
++
++  promise_test(async (t) => {
++    const $ = await fixture(t, pane('short', 'scroll-sync: --g block; overflow: auto') + pane('long', 'scroll-sync: --g block', LONG));
++    $('long').scrollTop = 800;
++    await frame();
++    assert_array_equals([$('short').scrollTop, $('long').scrollTop], [400, 800], 'the short pane stops at its end');
++
++    const scrolled = new Promise((resolve) => $('long').addEventListener('scroll', resolve, { once: true }));
++    const rect = $('short').getBoundingClientRect();
++    await new test_driver.Actions().scroll(Math.round(rect.left + 20), Math.round(rect.top + 20), 0, -40).send();
++    await scrolled;
++    await frame();
++    assert_equals($('short').scrollTop, 400, 'the short pane is still at its end');
++    assert_less_than($('long').scrollTop, 800, 'the long pane moved back');
++    assert_greater_than($('long').scrollTop, 700, 'by the distance scrolled, not to the short pane\'s offset');
++  }, 'a wheel scroll on a member stopped at its end moves the group by that distance');
++
++  promise_test(async (t) => {
++    const $ = await fixture(t, pane('short', 'scroll-sync: --g block') + pane('long', 'scroll-sync: --g block', LONG));
++    $('long').scrollTop = 800;
++    await frame();
++    $('short').scrollTop = 100;
++    await frame();
++    assert_array_equals([$('short').scrollTop, $('long').scrollTop], [100, 100]);
++  }, 'a scroll to a position on a member stopped at its end puts the group there');
++
++  promise_test(async (t) => {
++    const $ = await fixture(t, pane('a', 'scroll-sync: --g block') + pane('b') + pane('c', 'scroll-sync: --g block'));
++    $('a').scrollTop = 90;
++    await frame();
++    $('b').scrollTop = 20;
++    $('b').style.setProperty('scroll-sync', '--g block');
++    await frame();
++    assert_array_equals([$('a').scrollTop, $('b').scrollTop, $('c').scrollTop], [90, 90, 90]);
++  }, 'an element that joins a group is moved to the group\'s position');
++
++  promise_test(async (t) => {
++    const $ = await fixture(t, pane('a') + pane('b'));
++    $('a').scrollTop = 30;
++    $('b').scrollTop = 70;
++    for (const id of ['a', 'b']) $(id).style.setProperty('scroll-sync', '--g block');
++    await frame();
++    assert_array_equals([$('a').scrollTop, $('b').scrollTop], [30, 30]);
++  }, 'when a whole group forms at once, the others move to its first member in tree order');
++
++  promise_test(async (t) => {
++    const $ = await fixture(t, pane('a', 'scroll-sync: --g block proportional') +
++      pane('b', 'scroll-sync: --g block proportional', LONG));
++    $('a').scrollTop = 200;
++    await frame();
++    assert_equals($('b').scrollTop, 500, 'before');
++    $('b').firstElementChild.style.height = '2100px';
++    await frame();
++    assert_array_equals([$('a').scrollTop, $('b').scrollTop], [200, 1000], 'after');
++  }, 'when a member\'s content grows, the group lines up again with the member that was scrolled last');
++
++  promise_test(async (t) => {
++    const $ = await fixture(t, pane('a', 'scroll-sync: --g block', LONG) + pane('b', 'scroll-sync: --g block', LONG));
++    $('a').scrollTop = 300;
++    await frame();
++    const above = document.createElement('div');
++    above.style.height = '50px';
++    $('a').prepend(above);
++    await frame();
++    assert_array_equals([$('a').scrollTop, $('b').scrollTop], [300, 300]);
++  }, 'scroll anchoring doesn\'t move a synced pane');
 +</script>
 diff --git a/third_party/blink/web_tests/wpt_internal/scroll-sync/scroll-sync-groups.html b/third_party/blink/web_tests/wpt_internal/scroll-sync/scroll-sync-groups.html
 new file mode 100644

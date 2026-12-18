@@ -1,4 +1,4 @@
-From 572b913c37e226ca7ccfd1301c09ec156a594ad1 Mon Sep 17 00:00:00 2001
+From fc2e25ea51f321822c1c13018ec83b0da3d98c08 Mon Sep 17 00:00:00 2001
 From: Arron Eicholz <arronei@me.com>
 Date: Wed, 16 Dec 2026 23:49:18 -0800
 Subject: [PATCH] [Project Incubator] image-rendering filter keywords and in
@@ -8,8 +8,9 @@ Adds the filter keywords nearest-neighbor, box, bilinear, bicubic and lanczos
 (plus the CSS Images 3 hints smooth and high-quality) to image-rendering, and an
 optional `in <rectangular-color-space>` clause stored on a new ComputedStyle
 field. Gated on the ImageRenderingFilters runtime feature (implied by
-CSSAdditions). Filters map to the closest Skia sampling for now. Tests are in
-web_tests/wpt_internal/image-rendering/.
+CSSAdditions). img and background images are resampled exactly on the CPU
+(ResampleForImageRendering); other images map to the closest Skia sampling.
+Tests are in web_tests/wpt_internal/image-rendering/.
 
 Not upstreamed: an experiment published by Project Incubator.
 ---
@@ -19,45 +20,52 @@ Not upstreamed: an experiment published by Project Incubator.
  .../renderer/core/css/css_properties.json5    |  17 +-
  .../core/css/css_property_equality.cc         |   6 +-
  .../core/css/css_value_keywords.json5         |   8 +
- .../properties/longhands/longhands_custom.cc  | 121 ++++++++++-
+ .../properties/longhands/longhands_custom.cc  | 121 ++++++-
+ .../renderer/core/paint/box_painter_base.cc   |  23 +-
+ .../blink/renderer/core/paint/build.gni       |   2 +
  .../core/paint/html_canvas_painter.cc         |  10 +
- .../renderer/core/style/computed_style.cc     |  14 ++
- .../style/computed_style_extra_fields.json5   |  16 ++
- .../platform/runtime_enabled_features.json5   |  14 ++
- .../wpt_internal/image-rendering/README.md    |  39 ++++
- .../image-rendering/edge-cases.html           | 158 ++++++++++++++
- .../image-rendering-background.html           |  13 ++
+ .../renderer/core/paint/image_painter.cc      |  25 +-
+ .../core/paint/image_rendering_resampler.cc   | 298 ++++++++++++++++++
+ .../core/paint/image_rendering_resampler.h    |  33 ++
+ .../renderer/core/style/computed_style.cc     |  15 +
+ .../style/computed_style_extra_fields.json5   |  16 +
+ .../platform/runtime_enabled_features.json5   |  14 +
+ .../wpt_internal/image-rendering/README.md    |  39 +++
+ .../image-rendering/edge-cases.html           | 158 ++++++++++
+ .../image-rendering-background.html           |  13 +
  .../image-rendering-bicubic-enlarge-ref.html  |   9 +
- .../image-rendering-bicubic-enlarge.html      |  13 ++
+ .../image-rendering-bicubic-enlarge.html      |  13 +
  .../image-rendering-bicubic-shrink-ref.html   |   9 +
- .../image-rendering-bicubic-shrink.html       |  13 ++
+ .../image-rendering-bicubic-shrink.html       |  13 +
  .../image-rendering-bilinear-enlarge-ref.html |   9 +
- .../image-rendering-bilinear-enlarge.html     |  13 ++
+ .../image-rendering-bilinear-enlarge.html     |  13 +
  .../image-rendering-bilinear-shrink-ref.html  |   9 +
- .../image-rendering-bilinear-shrink.html      |  13 ++
+ .../image-rendering-bilinear-shrink.html      |  13 +
  .../image-rendering-box-enlarge-ref.html      |   9 +
- .../image-rendering-box-enlarge.html          |  12 ++
+ .../image-rendering-box-enlarge.html          |  12 +
  .../image-rendering-box-shrink-ref.html       |   9 +
- .../image-rendering-box-shrink.html           |  13 ++
- .../image-rendering-filters-parsing.html      |  62 ++++++
- .../image-rendering-inherited.html            |  13 ++
+ .../image-rendering-box-shrink.html           |  13 +
+ .../image-rendering-filters-parsing.html      |  62 ++++
+ .../image-rendering-inherited.html            |  13 +
  .../image-rendering-lanczos-enlarge-ref.html  |   9 +
- .../image-rendering-lanczos-enlarge.html      |  13 ++
+ .../image-rendering-lanczos-enlarge.html      |  13 +
  .../image-rendering-lanczos-shrink-ref.html   |   9 +
- .../image-rendering-lanczos-shrink.html       |  13 ++
+ .../image-rendering-lanczos-shrink.html       |  13 +
  ...endering-nearest-neighbor-enlarge-ref.html |   9 +
- ...ge-rendering-nearest-neighbor-enlarge.html |  12 ++
+ ...ge-rendering-nearest-neighbor-enlarge.html |  12 +
  ...rendering-nearest-neighbor-shrink-ref.html |   9 +
- ...age-rendering-nearest-neighbor-shrink.html |  12 ++
+ ...age-rendering-nearest-neighbor-shrink.html |  12 +
  .../image-rendering-object-fit-cover-ref.html |   9 +
- .../image-rendering-object-fit-cover.html     |  13 ++
+ .../image-rendering-object-fit-cover.html     |  13 +
  .../image-rendering-premultiplied-ref.html    |   9 +
- .../image-rendering-premultiplied.html        |  13 ++
+ .../image-rendering-premultiplied.html        |  13 +
  .../image-rendering-srgb-linear-ref.html      |   9 +
- .../image-rendering-srgb-linear.html          |  13 ++
- .../image-rendering/support/generate.py       | 202 ++++++++++++++++++
+ .../image-rendering-srgb-linear.html          |  13 +
+ .../image-rendering/support/generate.py       | 202 ++++++++++++
  tools/metrics/histograms/enums.xml            |   2 +
- 44 files changed, 990 insertions(+), 4 deletions(-)
+ 49 files changed, 1363 insertions(+), 13 deletions(-)
+ create mode 100644 third_party/blink/renderer/core/paint/image_rendering_resampler.cc
+ create mode 100644 third_party/blink/renderer/core/paint/image_rendering_resampler.h
  create mode 100644 third_party/blink/web_tests/wpt_internal/image-rendering/README.md
  create mode 100644 third_party/blink/web_tests/wpt_internal/image-rendering/edge-cases.html
  create mode 100644 third_party/blink/web_tests/wpt_internal/image-rendering/image-rendering-background.html
@@ -346,6 +354,67 @@ index d9e80a994ea67..1a6e85f4f167f 100644
  }
  
  const CSSValue* InitialLetter::CSSValueFromComputedStyleInternal(
+diff --git a/third_party/blink/renderer/core/paint/box_painter_base.cc b/third_party/blink/renderer/core/paint/box_painter_base.cc
+index c06fd142e9b74..1bb0463446be3 100644
+--- a/third_party/blink/renderer/core/paint/box_painter_base.cc
++++ b/third_party/blink/renderer/core/paint/box_painter_base.cc
+@@ -20,6 +20,7 @@
+ #include "third_party/blink/renderer/core/paint/box_background_paint_context.h"
+ #include "third_party/blink/renderer/core/paint/box_border_painter.h"
+ #include "third_party/blink/renderer/core/paint/contoured_border_geometry.h"
++#include "third_party/blink/renderer/core/paint/image_rendering_resampler.h"
+ #include "third_party/blink/renderer/core/paint/nine_piece_image_painter.h"
+ #include "third_party/blink/renderer/core/paint/paint_auto_dark_mode.h"
+ #include "third_party/blink/renderer/core/paint/paint_info.h"
+@@ -50,6 +51,7 @@
+ #include "third_party/skia/include/core/SkPathBuilder.h"
+ #include "third_party/skia/include/pathops/SkPathOps.h"
+ #include "ui/gfx/geometry/rect_conversions.h"
++#include "ui/gfx/geometry/size_conversions.h"
+ 
+ namespace blink {
+ 
+@@ -1427,9 +1429,24 @@ void BoxPainterBase::PaintFillLayer(
+         bg_paint_context.ImageClient(), node ? *node : document_, image_style,
+         gfx::SizeF(geometry.TileSize()));
+ 
+-    image_rendering_settings_context.emplace(context,
+-                                             style_.GetInterpolationQuality(),
+-                                             style_.GetDynamicRangeLimit());
++    // Project Incubator: with an image-rendering filter keyword, each tile is
++    // the image resampled on its own to the tile's device size.
++    // https://arronei.github.io/CSS-Additions/image-rendering/spec/#resampling
++    scoped_refptr<Image> resampled;
++    if (image) {
++      resampled = ResampleForImageRendering(
++          style_, *image, gfx::ToRoundedSize(gfx::SizeF(geometry.TileSize())),
++          fill_layer_info.respect_image_orientation);
++    }
++    if (resampled) {
++      image = std::move(resampled);
++      image_rendering_settings_context.emplace(context, kInterpolationNone,
++                                               style_.GetDynamicRangeLimit());
++    } else {
++      image_rendering_settings_context.emplace(
++          context, style_.GetInterpolationQuality(),
++          style_.GetDynamicRangeLimit());
++    }
+   } else if (const StyleBorderShape* border_shape = style_.BorderShape()) {
+     // Color-only layer: Calculate() wasn't called, so set border-shape state
+     // on geometry directly.
+diff --git a/third_party/blink/renderer/core/paint/build.gni b/third_party/blink/renderer/core/paint/build.gni
+index fc9232da33b28..61b783e5841b3 100644
+--- a/third_party/blink/renderer/core/paint/build.gni
++++ b/third_party/blink/renderer/core/paint/build.gni
+@@ -84,6 +84,8 @@ blink_core_sources_paint = [
+   "html_canvas_painter.h",
+   "image_painter.cc",
+   "image_painter.h",
++  "image_rendering_resampler.cc",
++  "image_rendering_resampler.h",
+   "inline_box_fragment_painter.cc",
+   "inline_box_fragment_painter.h",
+   "inline_paint_context.cc",
 diff --git a/third_party/blink/renderer/core/paint/html_canvas_painter.cc b/third_party/blink/renderer/core/paint/html_canvas_painter.cc
 index 9373410e79deb..a43cbce3872fd 100644
 --- a/third_party/blink/renderer/core/paint/html_canvas_painter.cc
@@ -367,20 +436,433 @@ index 9373410e79deb..a43cbce3872fd 100644
    return CanvasDefaultInterpolationQuality;
  }
  
+diff --git a/third_party/blink/renderer/core/paint/image_painter.cc b/third_party/blink/renderer/core/paint/image_painter.cc
+index add75ea9f4f05..c1a041c9678ad 100644
+--- a/third_party/blink/renderer/core/paint/image_painter.cc
++++ b/third_party/blink/renderer/core/paint/image_painter.cc
+@@ -21,6 +21,7 @@
+ #include "third_party/blink/renderer/core/page/chrome_client.h"
+ #include "third_party/blink/renderer/core/page/page.h"
+ #include "third_party/blink/renderer/core/paint/box_painter.h"
++#include "third_party/blink/renderer/core/paint/image_rendering_resampler.h"
+ #include "third_party/blink/renderer/core/paint/outline_painter.h"
+ #include "third_party/blink/renderer/core/paint/paint_auto_dark_mode.h"
+ #include "third_party/blink/renderer/core/paint/paint_info.h"
+@@ -233,12 +234,21 @@ void ImagePainter::PaintIntoRect(GraphicsContext& context,
+   if (!image || image->IsNull())
+     return;
+ 
++  // Project Incubator: with an image-rendering filter keyword, draw the whole
++  // image resampled to its device size, then crop that.
++  // https://arronei.github.io/CSS-Additions/image-rendering/spec/#resampling
++  scoped_refptr<Image> resampled =
++      ResampleForImageRendering(layout_image_.Style(), *image,
++                                pixel_snapped_dest_rect.size(),
++                                image_resource.ImageOrientation());
++  Image& image_to_draw = resampled ? *resampled : *image;
++
+   // Get the oriented source rect in order to correctly clip. We check the
+   // default orientation first to avoid expensive transform operations.
+-  auto respect_orientation = image->HasDefaultOrientation()
++  auto respect_orientation = image_to_draw.HasDefaultOrientation()
+                                  ? kDoNotRespectImageOrientation
+                                  : image_resource.ImageOrientation();
+-  gfx::RectF src_rect(image->SizeAsFloat(respect_orientation));
++  gfx::RectF src_rect(image_to_draw.SizeAsFloat(respect_orientation));
+ 
+   // If the content rect requires clipping, adjust |srcRect| and
+   // |pixelSnappedDestRect| over using a clip.
+@@ -255,8 +265,8 @@ void ImagePainter::PaintIntoRect(GraphicsContext& context,
+   // Undo the image orientation in the source rect because subsequent code
+   // expects the source rect in unoriented image space.
+   if (respect_orientation == kRespectImageOrientation) {
+-    src_rect = image->CorrectSrcRectForImageOrientation(
+-        image->SizeAsFloat(respect_orientation), src_rect);
++    src_rect = image_to_draw.CorrectSrcRectForImageOrientation(
++        image_to_draw.SizeAsFloat(respect_orientation), src_rect);
+   }
+ 
+   DEVTOOLS_TIMELINE_TRACE_EVENT_WITH_CATEGORIES(
+@@ -264,8 +274,11 @@ void ImagePainter::PaintIntoRect(GraphicsContext& context,
+       inspector_paint_image_event::Data, layout_image_, src_rect,
+       gfx::RectF(dest_rect));
+ 
++  // A resampled image is drawn at its own size, so it needs no filter.
+   ScopedImageRenderingSettings image_rendering_settings_scope(
+-      context, layout_image_.Style().GetInterpolationQuality(),
++      context,
++      resampled ? kInterpolationNone
++                : layout_image_.Style().GetInterpolationQuality(),
+       layout_image_.Style().GetDynamicRangeLimit());
+ 
+   Node* node = layout_image_.GetNode();
+@@ -287,7 +300,7 @@ void ImagePainter::PaintIntoRect(GraphicsContext& context,
+       CSSImageAnimations::CreateImageNodeAnimationInfo(
+           node, image_content, layout_image_.Style().ImageAnimation());
+   context.DrawImage(
+-      *image, decode_mode, image_auto_dark_mode,
++      image_to_draw, decode_mode, image_auto_dark_mode,
+       ComputeReportPaintTiming(layout_image_, *image, image_content, context,
+                                pixel_snapped_dest_rect),
+       gfx::RectF(pixel_snapped_dest_rect), &src_rect, SkBlendMode::kSrcOver,
+diff --git a/third_party/blink/renderer/core/paint/image_rendering_resampler.cc b/third_party/blink/renderer/core/paint/image_rendering_resampler.cc
+new file mode 100644
+index 0000000000000..96c6db0cf31a9
+--- /dev/null
++++ b/third_party/blink/renderer/core/paint/image_rendering_resampler.cc
+@@ -0,0 +1,298 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#include "third_party/blink/renderer/core/paint/image_rendering_resampler.h"
++
++#include <algorithm>
++#include <array>
++#include <cmath>
++#include <cstdint>
++#include <numbers>
++#include <optional>
++#include <utility>
++
++#include "third_party/blink/renderer/core/css_value_keywords.h"
++#include "third_party/blink/renderer/core/style/computed_style.h"
++#include "third_party/blink/renderer/platform/graphics/image.h"
++#include "third_party/blink/renderer/platform/graphics/unaccelerated_static_bitmap_image.h"
++#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
++#include "third_party/blink/renderer/platform/wtf/vector.h"
++#include "third_party/skia/include/core/SkBitmap.h"
++#include "third_party/skia/include/core/SkColorSpace.h"
++#include "third_party/skia/include/core/SkImage.h"
++#include "third_party/skia/include/core/SkImageInfo.h"
++
++namespace blink {
++
++namespace {
++
++// Larger images are drawn as before, as the spec's #resampling allows.
++constexpr int64_t kMaxPixels = 4096 * 4096;
++
++enum class ResampleFilter { kNearestNeighbor, kBox, kBilinear, kBicubic, kLanczos };
++
++double Sinc(double x) {
++  if (x == 0) {
++    return 1;
++  }
++  const double pi_x = std::numbers::pi * x;
++  return std::sin(pi_x) / pi_x;
++}
++
++// The kernels of https://arronei.github.io/CSS-Additions/image-rendering/spec/#one-axis
++double Kernel(ResampleFilter filter, double x) {
++  const double d = std::abs(x);
++  switch (filter) {
++    case ResampleFilter::kBox:
++      // Half open, so that when enlarging exactly one pixel has weight.
++      return (x > -0.5 && x <= 0.5) ? 1 : 0;
++    case ResampleFilter::kBilinear:
++      return d < 1 ? 1 - d : 0;
++    case ResampleFilter::kBicubic:
++      if (d < 1) {
++        return 1.5 * d * d * d - 2.5 * d * d + 1;
++      }
++      if (d < 2) {
++        return -0.5 * d * d * d + 2.5 * d * d - 4 * d + 2;
++      }
++      return 0;
++    case ResampleFilter::kLanczos:
++      return d < 3 ? Sinc(x) * Sinc(x / 3) : 0;
++    case ResampleFilter::kNearestNeighbor:
++      break;
++  }
++  return 0;
++}
++
++double Support(ResampleFilter filter) {
++  switch (filter) {
++    case ResampleFilter::kBox:
++      return 0.5;
++    case ResampleFilter::kBilinear:
++      return 1;
++    case ResampleFilter::kBicubic:
++      return 2;
++    case ResampleFilter::kLanczos:
++      return 3;
++    case ResampleFilter::kNearestNeighbor:
++      break;
++  }
++  return 0;
++}
++
++// The weights of the image pixels that make one device pixel along one axis.
++struct Taps {
++  int first = 0;
++  Vector<double> weights;
++};
++
++// Resampling `n` image pixels to `m` device pixels along one axis.
++Vector<Taps> ComputeTaps(ResampleFilter filter, int n, int m) {
++  Vector<Taps> all;
++  all.ReserveInitialCapacity(m);
++  for (int i = 0; i < m; ++i) {
++    Taps taps;
++    if (filter == ResampleFilter::kNearestNeighbor) {
++      // floor(p) with p = (i + 0.5) * n / m, in integers, so a center exactly
++      // on the edge between two pixels picks the second.
++      const int64_t index = ((2 * static_cast<int64_t>(i) + 1) * n) /
++                            (2 * static_cast<int64_t>(m));
++      taps.first = static_cast<int>(std::clamp<int64_t>(index, 0, n - 1));
++      taps.weights.push_back(1);
++      all.push_back(std::move(taps));
++      continue;
++    }
++    // The center of device pixel i, in image pixels. The numerator and
++    // denominator are exact, so a center on a pixel edge stays exact.
++    const double p = ((2.0 * i + 1) * n) / (2.0 * m);
++    const double c = p - 0.5;
++    const double s = std::max(1.0, static_cast<double>(n) / m);
++    const double radius = Support(filter) * s;
++    const int low = std::max(0, static_cast<int>(std::floor(c - radius)));
++    const int high = std::min(n - 1, static_cast<int>(std::ceil(c + radius)));
++    double sum = 0;
++    taps.first = low;
++    for (int j = low; j <= high; ++j) {
++      const double weight = Kernel(filter, (j - c) / s);
++      taps.weights.push_back(weight);
++      sum += weight;
++    }
++    if (sum != 0) {
++      for (double& weight : taps.weights) {
++        weight /= sum;
++      }
++    }
++    all.push_back(std::move(taps));
++  }
++  return all;
++}
++
++double ToLinear(double v) {
++  return std::abs(v) <= 0.04045
++             ? v / 12.92
++             : std::copysign(std::pow((std::abs(v) + 0.055) / 1.055, 2.4), v);
++}
++
++double ToGamma(double v) {
++  return std::abs(v) <= 0.0031308
++             ? v * 12.92
++             : std::copysign(1.055 * std::pow(std::abs(v), 1 / 2.4) - 0.055, v);
++}
++
++std::optional<ResampleFilter> FilterFor(const ComputedStyle& style) {
++  switch (style.ImageRendering()) {
++    case EImageRendering::kNearestNeighbor:
++      return ResampleFilter::kNearestNeighbor;
++    case EImageRendering::kBox:
++      return ResampleFilter::kBox;
++    case EImageRendering::kBilinear:
++      return ResampleFilter::kBilinear;
++    case EImageRendering::kBicubic:
++      return ResampleFilter::kBicubic;
++    case EImageRendering::kLanczos:
++      return ResampleFilter::kLanczos;
++    default:
++      return std::nullopt;
++  }
++}
++
++uint8_t ToByte(double v) {
++  return static_cast<uint8_t>(
++      std::floor(255 * std::clamp(v, 0.0, 1.0) + 0.5));
++}
++
++}  // namespace
++
++scoped_refptr<Image> ResampleForImageRendering(
++    const ComputedStyle& style,
++    Image& image,
++    const gfx::Size& size,
++    RespectImageOrientationEnum respect_orientation) {
++  if (!RuntimeEnabledFeatures::ImageRenderingFiltersEnabled()) {
++    return nullptr;
++  }
++  const std::optional<ResampleFilter> filter = FilterFor(style);
++  if (!filter || !image.IsBitmapImage() || size.IsEmpty()) {
++    return nullptr;
++  }
++  const int out_width = size.width();
++  const int out_height = size.height();
++  if (static_cast<int64_t>(out_width) * out_height > kMaxPixels) {
++    return nullptr;
++  }
++
++  const SkBitmap frame = image.AsSkBitmapForCurrentFrame(respect_orientation);
++  const int width = frame.width();
++  const int height = frame.height();
++  if (width <= 0 || height <= 0 ||
++      static_cast<int64_t>(width) * height > kMaxPixels ||
++      static_cast<int64_t>(out_width) * height > kMaxPixels) {
++    return nullptr;
++  }
++  // Not scaled: the filter has no effect.
++  if (width == out_width && height == out_height) {
++    return nullptr;
++  }
++
++  // The image's pixels as unpremultiplied 8-bit sRGB.
++  // TODO: arronei: keep more than 8 bits for wide-gamut and HDR images.
++  SkBitmap source;
++  if (!source.tryAllocPixels(SkImageInfo::Make(
++          width, height, kRGBA_8888_SkColorType, kUnpremul_SkAlphaType,
++          SkColorSpace::MakeSRGB())) ||
++      !frame.readPixels(source.pixmap())) {
++    return nullptr;
++  }
++
++  // TODO: arronei: blend in the other rectangular color spaces of the `in`
++  // clause (display-p3, a98-rgb, prophoto-rgb, rec2020, lab, oklab, xyz...).
++  // Only srgb and srgb-linear are used; the others blend in srgb.
++  const bool linear =
++      style.ImageRenderingColorSpace() == CSSValueID::kSRGBLinear;
++
++  // Step 1: premultiplied colors in the interpolation color space, four
++  // channels per pixel.
++  Vector<float> pixels(static_cast<wtf_size_t>(width) * height * 4);
++  for (int y = 0; y < height; ++y) {
++    for (int x = 0; x < width; ++x) {
++      // kRGBA_8888 is R, G, B, A in memory: little-endian, R is the low byte.
++      const uint32_t packed = *source.getAddr32(x, y);
++      const double alpha = ((packed >> 24) & 0xff) / 255.0;
++      const wtf_size_t at = (static_cast<wtf_size_t>(y) * width + x) * 4;
++      for (int channel = 0; channel < 3; ++channel) {
++        double v = ((packed >> (8 * channel)) & 0xff) / 255.0;
++        if (linear) {
++          v = ToLinear(v);
++        }
++        pixels[at + channel] = static_cast<float>(v * alpha);
++      }
++      pixels[at + 3] = static_cast<float>(alpha);
++    }
++  }
++
++  // Step 2: horizontally, row by row, at full precision.
++  const Vector<Taps> columns = ComputeTaps(*filter, width, out_width);
++  Vector<float> rows(static_cast<wtf_size_t>(out_width) * height * 4);
++  for (int y = 0; y < height; ++y) {
++    for (int x = 0; x < out_width; ++x) {
++      const Taps& taps = columns[x];
++      std::array<double, 4> sum = {0, 0, 0, 0};
++      for (wtf_size_t k = 0; k < taps.weights.size(); ++k) {
++        const wtf_size_t from =
++            (static_cast<wtf_size_t>(y) * width + taps.first + k) * 4;
++        for (int channel = 0; channel < 4; ++channel) {
++          sum[channel] += taps.weights[k] * pixels[from + channel];
++        }
++      }
++      const wtf_size_t to = (static_cast<wtf_size_t>(y) * out_width + x) * 4;
++      for (int channel = 0; channel < 4; ++channel) {
++        rows[to + channel] = static_cast<float>(sum[channel]);
++      }
++    }
++  }
++
++  // Steps 3 to 5: vertically, then back to sRGB, unpremultiplied.
++  const Vector<Taps> lines = ComputeTaps(*filter, height, out_height);
++  SkBitmap result;
++  if (!result.tryAllocPixels(SkImageInfo::Make(
++          out_width, out_height, kRGBA_8888_SkColorType,
++          kUnpremul_SkAlphaType, SkColorSpace::MakeSRGB()))) {
++    return nullptr;
++  }
++  for (int y = 0; y < out_height; ++y) {
++    const Taps& taps = lines[y];
++    for (int x = 0; x < out_width; ++x) {
++      std::array<double, 4> sum = {0, 0, 0, 0};
++      for (wtf_size_t k = 0; k < taps.weights.size(); ++k) {
++        const wtf_size_t from =
++            ((static_cast<wtf_size_t>(taps.first) + k) * out_width + x) * 4;
++        for (int channel = 0; channel < 4; ++channel) {
++          sum[channel] += taps.weights[k] * rows[from + channel];
++        }
++      }
++      const double alpha = std::clamp(sum[3], 0.0, 1.0);
++      uint32_t packed = 0;
++      if (alpha > 0) {
++        for (int channel = 0; channel < 3; ++channel) {
++          double v = sum[channel] / alpha;
++          if (linear) {
++            v = ToGamma(v);
++          }
++          packed |= static_cast<uint32_t>(ToByte(v)) << (8 * channel);
++        }
++        packed |= static_cast<uint32_t>(ToByte(alpha)) << 24;
++      }
++      *result.getAddr32(x, y) = packed;
++    }
++  }
++  result.setImmutable();
++
++  sk_sp<SkImage> resampled = SkImages::RasterFromBitmap(result);
++  if (!resampled) {
++    return nullptr;
++  }
++  return UnacceleratedStaticBitmapImage::Create(std::move(resampled));
++}
++
++}  // namespace blink
+diff --git a/third_party/blink/renderer/core/paint/image_rendering_resampler.h b/third_party/blink/renderer/core/paint/image_rendering_resampler.h
+new file mode 100644
+index 0000000000000..b8566236e64f2
+--- /dev/null
++++ b/third_party/blink/renderer/core/paint/image_rendering_resampler.h
+@@ -0,0 +1,33 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef THIRD_PARTY_BLINK_RENDERER_CORE_PAINT_IMAGE_RENDERING_RESAMPLER_H_
++#define THIRD_PARTY_BLINK_RENDERER_CORE_PAINT_IMAGE_RENDERING_RESAMPLER_H_
++
++#include "base/memory/scoped_refptr.h"
++#include "third_party/blink/renderer/platform/graphics/image_orientation.h"
++#include "ui/gfx/geometry/size.h"
++
++namespace blink {
++
++class ComputedStyle;
++class Image;
++
++// Project Incubator: the exact filters of image-rendering.
++// https://arronei.github.io/CSS-Additions/image-rendering/spec/#resampling
++//
++// Returns the current frame of `image`, resampled to `size` device pixels
++// with the filter keyword and `in` color space of `style`'s image-rendering,
++// to be drawn at that size without further filtering. Returns nullptr, so the
++// caller draws `image` as before, when the style has no filter keyword,
++// `image` isn't a raster image, it isn't scaled, or it's too large.
++scoped_refptr<Image> ResampleForImageRendering(
++    const ComputedStyle& style,
++    Image& image,
++    const gfx::Size& size,
++    RespectImageOrientationEnum respect_orientation);
++
++}  // namespace blink
++
++#endif  // THIRD_PARTY_BLINK_RENDERER_CORE_PAINT_IMAGE_RENDERING_RESAMPLER_H_
 diff --git a/third_party/blink/renderer/core/style/computed_style.cc b/third_party/blink/renderer/core/style/computed_style.cc
-index 1e26ef84d08d3..04ea2a5fdb832 100644
+index 1e26ef84d08d3..2fee87e2f1566 100644
 --- a/third_party/blink/renderer/core/style/computed_style.cc
 +++ b/third_party/blink/renderer/core/style/computed_style.cc
-@@ -1347,6 +1347,20 @@ InterpolationQuality ComputedStyle::GetInterpolationQuality() const {
+@@ -1347,6 +1347,21 @@ InterpolationQuality ComputedStyle::GetInterpolationQuality() const {
      return kInterpolationLow;
    }
  
 +  // Project Incubator: the closest filter Skia has for each filter keyword.
 +  // https://arronei.github.io/CSS-Additions/image-rendering/spec/#resampling
-+  // TODO: arronei: resample exactly as the spec says: box averages when
-+  // shrinking, bilinear widens when shrinking, bicubic is Catmull-Rom, lanczos
-+  // is a 3-lobe Lanczos, blended in ImageRenderingColorSpace(). bicubic and
-+  // lanczos use the default (mipmapped linear) filter for now.
++  // img and background images are resampled exactly instead (see
++  // ResampleForImageRendering()); this is for the rest.
++  // TODO: arronei: resample exactly everywhere (canvas, SVG image, border
++  // and mask images, video). bicubic and lanczos use the default (mipmapped
++  // linear) filter here.
 +  if (ImageRendering() == EImageRendering::kNearestNeighbor ||
 +      ImageRendering() == EImageRendering::kBox) {
 +    return kInterpolationNone;
@@ -498,7 +980,7 @@ index 0000000000000..4de91f407b218
 +and that nothing is added, which a reftest can't tell from a correct filter.
 diff --git a/third_party/blink/web_tests/wpt_internal/image-rendering/edge-cases.html b/third_party/blink/web_tests/wpt_internal/image-rendering/edge-cases.html
 new file mode 100644
-index 0000000000000..08c3b55675f79
+index 0000000000000..b7a7b32ae6572
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/image-rendering/edge-cases.html
 @@ -0,0 +1,158 @@
@@ -567,7 +1049,7 @@ index 0000000000000..08c3b55675f79
 +  const inner = document.getElementById('inner');
 +
 +  test(t => {
-+    t.add_cleanup(() => target.style.imageRendering = '');
++    t.add_cleanup(() => { target.style.imageRendering = ''; });
 +    target.style.imageRendering = 'box in srgb-linear';
 +    assert_equals(getComputedStyle(target).imageRendering, 'box in srgb-linear');
 +    target.style.imageRendering = 'box';
@@ -582,7 +1064,7 @@ index 0000000000000..08c3b55675f79
 +  }, 'Setting, changing and removing the value updates the computed value');
 +
 +  test(t => {
-+    t.add_cleanup(() => target.style.imageRendering = '');
++    t.add_cleanup(() => { target.style.imageRendering = ''; });
 +    target.style.imageRendering = 'bicubic in srgb-linear';
 +    target.style.imageRendering = 'bicubic in hsl';
 +    assert_equals(target.style.imageRendering, 'bicubic in srgb-linear',

@@ -29,18 +29,19 @@ them cover yet.
 
 ## What the patch implements
 
-Adds the ::tooltip pseudo-element behind the TooltipPseudo runtime feature: the selector parses (also after ::part(), and not before or after other pseudo-elements, combinators or pseudo-classes), author declarations on ::tooltip are limited to the core tooltip properties by a new ValidPropertyFilter (kTooltip) and CSSProperty flag (kValidForTooltip, computed in css_properties.py from a list plus every font-* longhand and any tooltip-* property), a user agent sheet (tooltip.css, loaded on first use) gives the fixed and default values, and getComputedStyle(element, '::tooltip') returns the style the tooltip would have, inheriting from the originating element. It also adds the TooltipText and TooltipBackground system colors, which fall back to ButtonText and ButtonFace and follow color-scheme, and maps the new pseudo-element in the DevTools protocol.
+Adds the ::tooltip pseudo-element behind the TooltipPseudo runtime feature: the selector parses (also after ::part(), and not before or after other pseudo-elements, combinators or pseudo-classes), author declarations on ::tooltip are limited to the core tooltip properties by a new ValidPropertyFilter (kTooltip) and CSSProperty flag (kValidForTooltip, computed in css_properties.py from a list plus every font-* longhand and any tooltip-* property), a user agent sheet (tooltip.css, loaded on first use) gives the fixed and default values (no transition: the delay is interest-delay-start on the element), max-inline-size is a tooltip property, and getComputedStyle(element, '::tooltip') returns the style the tooltip would have, inheriting from the originating element. It also adds the TooltipText and TooltipBackground system colors, which fall back to ButtonText and ButtonFace and follow color-scheme, and maps the new pseudo-element in the DevTools protocol.
 
 ### Not implemented yet
 
-- No tooltip is drawn with the style: Chromium's title tooltip is native browser UI, and nothing here passes the ::tooltip style to it. The behaviour in the spec's lifecycle, placement and bounds sections (creating the box only while shown, clipping to the tooltip area, iframe rules) isn't implemented.
+- No tooltip is drawn with the style (so the delay from `interest-delay-start`/`interest-delay-end` on the originating element, the user agent's maximum on `max-inline-size`, the early fetch of tooltip images and the no-hover rules have nothing to act on): Chromium's title tooltip is native browser UI, and nothing here passes the ::tooltip style to it. The behaviour in the spec's lifecycle, placement and bounds sections (creating the box only while shown, clipping to the tooltip area, iframe rules) isn't implemented.
 - The extended set of tooltip properties (clip-path, filter, backdrop-filter, mix-blend-mode, border-image, outline, text-decoration, fill, stroke, animation, color-scheme) isn't allowed; the spec lets a user agent omit all of it.
-- The UA sheet's `@starting-style { visibility: hidden }` isn't included, so there's no starting style for the delay; the `transition: visibility 0s 2s` is.
 - SVG `<title>` child tooltips aren't treated as originating elements (only matters once tooltips are drawn).
 - Forced colors handling (forcing the box's colors and dropping its shadows) isn't implemented.
 - Transition and animation events aren't suppressed for ::tooltip (none run today, as the pseudo-element has no element).
 - Not checked by a compiler: the new CSSProperty flag uses bit 50 to stay clear of flags other patches may add; DOM.pdl gains a `tooltip` PseudoType (DevTools frontend not updated).
 - -webkit- surrogate longhands (for example -webkit-writing-mode) aren't tooltip properties.
+- `max-width`/`max-height` aren't tooltip properties even when they are the physical property `max-inline-size` maps to; only `max-inline-size` is.
+- getComputedStyle(element, '::tooltip') resolves the style on every call instead of caching it on the originating element (nothing restyles the element when only ::tooltip rules change). Not confirmed by a build that this was the cause of author rules not showing up.
 
 ## Before you start
 
@@ -106,6 +107,7 @@ The patch changes these files:
 - `third_party/blink/renderer/core/css/style_color.cc`
 - `third_party/blink/renderer/core/css/tooltip.css`
 - `third_party/blink/renderer/core/css/valid_property_filter.h`
+- `third_party/blink/renderer/core/dom/element.cc`
 - `third_party/blink/renderer/core/inspector/inspector_dom_agent.cc`
 - `third_party/blink/renderer/core/layout/layout_theme.cc`
 - `third_party/blink/renderer/core/style/computed_style_constants.h`
@@ -163,7 +165,7 @@ vpython3 third_party/blink/tools/run_web_tests.py -t Default --additional-driver
 
 ## Changes since the last patch
 
-First patch.
+Update: author ::tooltip rules weren't reflected in getComputedStyle() (the tooltip style was cached on the originating element, which isn't restyled when only ::tooltip rules change, and the first call loaded the UA sheet mid-resolution). ::tooltip styles are now resolved on every call, with the UA sheet loaded first. Following the spec: the UA sheet no longer sets `transition: visibility 0s 2s` (the delay is now interest-delay-start on the originating element), and max-inline-size is a tooltip property. Tests resynced with the proposal.
 
 ## Feedback
 

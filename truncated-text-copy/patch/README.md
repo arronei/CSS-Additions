@@ -29,18 +29,18 @@ them cover yet.
 
 ## What the patch implements
 
-Adds the proposal's extended copy as a Blink editing command, CopyWithHiddenText, behind the TruncatedTextCopy runtime feature, which CSSAdditions implies. The command is enabled when the selection reaches the truncation point of a line that ends in an ellipsis, from text-overflow or line-clamp. It then copies the selection plus each such ellipsis's hidden run: from its first hidden character to the end of the truncation parent, the parent of the node that holds that character. When the selection has no visible text (a caret on the truncation point, or a selection that starts there), it also takes the visible part of the word the ellipsis cuts through, unless whitespace touches the ellipsis. The truncation points come from the inline layout: the end of the visible text items on each line with an ellipsis item, mapped to the DOM with OffsetMapping. The command fires one ordinary copy event, which a page can cancel to set the clipboard itself. It then serializes the extended range the way a selection is serialized for the clipboard, so user-select: none and display: none content stays out. It is supported only from the browser (menu or key binding), not from the DOM, so document.execCommand() and queryCommandSupported() don't see it. Plain Copy is unchanged. In content_shell it runs with testRunner.execCommand('CopyWithHiddenText').
+Adds the proposal's extended copy as a Blink editing command, CopyWithHiddenText, behind the TruncatedTextCopy runtime feature, which CSSAdditions implies. The command is enabled when the selection reaches the truncation point of a line that ends in an ellipsis, from text-overflow or line-clamp. It then copies the selection plus each such ellipsis's hidden run: from its first hidden character to the end of the content laid out on that line for text-overflow (across the end of any inline element, stopping before a forced break), or to the end of the box that line-clamp applies to. When the selection has no visible text (a caret on the truncation point, or a selection that starts there), it also takes the visible part of the word the ellipsis cuts through, unless whitespace touches the ellipsis. The truncation points come from the inline layout: the end of the visible text items on each line with an ellipsis item, mapped to the DOM with OffsetMapping. The command fires one ordinary copy event, which a page can cancel to set the clipboard itself. It then serializes the extended range the way a selection is serialized for the clipboard, so user-select: none and display: none content stays out. It is supported only from the browser (menu or key binding), not from the DOM, so document.execCommand() and queryCommandSupported() don't see it. Plain Copy is unchanged. In content_shell it runs with testRunner.execCommand('CopyWithHiddenText').
 
 ### Not implemented yet
 
 - No browser UI. The context menu item ("Copy with hidden text", shown only when the selection includes an ellipsis, optionally with a character count), the touch toolbar entry and any shortcut need chrome/app strings and command ids and a ContextMenuParams flag through content/, which this sparse checkout doesn't have. The command exists for the browser to call, by name, through the existing ExecuteEditCommand path.
-- The ellipsis isn't a selectable unit yet. It isn't highlighted with ::selection, hit testing and arrow keys are unchanged, and a DOM range can't tell the end of the visible text from the ellipsis. So a selection that ends exactly where the visible text ends counts as including the ellipsis, and "only the ellipsis" is a caret on the truncation point, or a selection that starts there.
+- The ellipsis isn't a selectable unit yet, and there is no marker flag on selection endpoints. It isn't highlighted with ::selection, hit testing and arrow keys are unchanged, and a DOM range can't tell the end of the visible text from the ellipsis. So a selection that ends exactly where the visible text ends counts as including the ellipsis, and "only the ellipsis" is a caret on the truncation point, or a selection that starts there.
 - Only end markers exist in Blink, so start and middle markers aren't handled. In an RTL line the hidden run is still taken at the logical end.
-- The truncation parent is the DOM parent, not the flat-tree parent, so slotted content and shadow trees may end the hidden run in the wrong place.
 - Only the first fragment of a block-fragmented inline formatting context (multicol, printing) is searched for ellipses.
 - The attached word uses Blink's word boundaries, so punctuation right before the ellipsis (for example a hyphen) can count as the word.
 - The MappedEditingCommands histogram enum isn't updated for the new command id (141). The previous command, PasteFromImageUrl, isn't in it either.
-- Not built or run: everything was checked by reading only. The edge-cases test relies on testRunner.execCommand, testRunner.isCommandEnabled, document.execCommand('paste') being allowed in content_shell, and Selection.modify('extend', 'forward', 'lineboundary') stopping at the ellipsis.
+- Not built or run: everything was checked by reading only. The edge-cases test relies on testRunner.execCommand, testRunner.isCommandEnabled, document.execCommand('paste') being allowed in content_shell, and on character rects from Range.getBoundingClientRect() to find the truncation point.
+- A line in a line-clamp box is always treated as clamped, even if the ellipsis on it comes from text-overflow; the clamp container is found by walking up the layout tree to the first box with line-clamp, and an anonymous one falls back to the end of the line.
 
 ## Before you start
 
@@ -89,7 +89,8 @@ The patch changes these files:
 - `third_party/blink/renderer/core/editing/commands/editor_command_names.h`
 - `third_party/blink/renderer/platform/runtime_enabled_features.json5`
 - `third_party/blink/web_tests/wpt_internal/truncated-text-copy/edge-cases.html`
-- `third_party/blink/web_tests/wpt_internal/truncated-text-copy/index-manual.html`
+- `third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-manual.html`
+- `third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-selection-api.html`
 - `tools/metrics/histograms/enums.xml`
 
 ## Build
@@ -139,7 +140,7 @@ vpython3 third_party/blink/tools/run_web_tests.py -t Default --additional-driver
 
 ## Changes since the last patch
 
-First patch.
+Update to the current spec: a hidden run now ends at the end of the content on the marker's line (text-overflow) or at the end of the line-clamp box, instead of at the end of the truncation parent. edge-cases.html finds the truncation point from character rects (moving the selection to the line boundary goes past the ellipsis, which is why two tests failed), fixes a cleanup that returned a value (the harness error), expects the link test to copy to the end of the line, and adds a white-space: pre test. Tests resynced: index.html is now the proposal's truncated-text-copy-manual.html, and truncated-text-copy-selection-api.html is added.
 
 ## Feedback
 

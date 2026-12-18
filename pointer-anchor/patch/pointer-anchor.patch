@@ -1,4 +1,4 @@
-From 7eec34f234417977360f39d2e9fc1d6ff4422808 Mon Sep 17 00:00:00 2001
+From c6c719c351b3303131a7f765e840278790c2a48e Mon Sep 17 00:00:00 2001
 From: Arron Eicholz <arronei@me.com>
 Date: Wed, 16 Dec 2026 23:52:24 -0800
 Subject: [PATCH] [Project Incubator] position-anchor: pointer
@@ -16,33 +16,34 @@ Not upstreamed: an experiment published by Project Incubator.
  chrome/browser/flag_descriptions.h            |   6 +
  .../renderer/core/css/css_properties.json5    |   5 +
  .../renderer/core/css/out_of_flow_data.cc     |   1 +
- .../renderer/core/css/out_of_flow_data.h      |  37 +++++
+ .../renderer/core/css/out_of_flow_data.h      |  37 ++++
  .../properties/longhands/longhands_custom.cc  |  10 ++
  .../css/resolver/style_builder_converter.cc   |   3 +
- .../blink/renderer/core/dom/document.h        |  23 +++
- .../blink/renderer/core/dom/element.cc        |  35 ++++
+ .../blink/renderer/core/dom/document.h        |  59 ++++++
+ .../blink/renderer/core/dom/element.cc        |  48 +++++
  third_party/blink/renderer/core/dom/element.h |   3 +
- .../core/dom/events/event_dispatcher.cc       |   9 ++
- .../core/input/keyboard_event_manager.cc      |   9 ++
- .../core/input/pointer_event_manager.cc       |  15 ++
- .../core/layout/anchor_evaluator_impl.cc      |  57 ++++++-
+ .../core/dom/events/event_dispatcher.cc       |  10 ++
+ .../core/input/keyboard_event_manager.cc      |  10 ++
+ .../core/input/pointer_event_manager.cc       |  29 +++
+ .../core/layout/anchor_evaluator_impl.cc      |  57 +++++-
  .../core/layout/anchor_evaluator_impl.h       |  17 ++
  .../blink/renderer/core/layout/layout_box.cc  |  12 ++
  .../core/layout/layout_box_model_object.cc    |  11 ++
- .../core/layout/out_of_flow_layout_part.cc    |  89 ++++++++++-
+ .../core/layout/out_of_flow_layout_part.cc    |  89 +++++++++-
  .../renderer/core/style/computed_style.h      |   7 +-
  .../core/style/style_position_anchor.h        |   4 +-
  .../platform/runtime_enabled_features.json5   |  14 ++
- .../wpt_internal/pointer-anchor/README.md     |  17 ++
- .../pointer-anchor/edge-cases.html            | 150 ++++++++++++++++++
- .../position-anchor-pointer-anchor-box.html   |  89 +++++++++++
+ .../wpt_internal/pointer-anchor/README.md     |  18 ++
+ .../pointer-anchor/edge-cases.html            | 168 ++++++++++++++++++
+ .../position-anchor-pointer-anchor-box.html   |  89 ++++++++++
  ...osition-anchor-pointer-no-interaction.html |  43 +++++
  .../position-anchor-pointer-parsing.html      |  32 ++++
- .../position-anchor-pointer-popover.html      |  86 ++++++++++
- .../position-anchor-pointer-scroll.html       |  48 ++++++
+ .../position-anchor-pointer-popover.html      |  89 ++++++++++
+ .../position-anchor-pointer-scroll.html       |  48 +++++
+ ...anchor-pointer-triggering-interaction.html |  55 ++++++
  .../pointer-anchor/support/pointer.js         |  21 +++
  tools/metrics/histograms/enums.xml            |   2 +
- 31 files changed, 851 insertions(+), 14 deletions(-)
+ 32 files changed, 993 insertions(+), 14 deletions(-)
  create mode 100644 third_party/blink/web_tests/wpt_internal/pointer-anchor/README.md
  create mode 100644 third_party/blink/web_tests/wpt_internal/pointer-anchor/edge-cases.html
  create mode 100644 third_party/blink/web_tests/wpt_internal/pointer-anchor/position-anchor-pointer-anchor-box.html
@@ -50,6 +51,7 @@ Not upstreamed: an experiment published by Project Incubator.
  create mode 100644 third_party/blink/web_tests/wpt_internal/pointer-anchor/position-anchor-pointer-parsing.html
  create mode 100644 third_party/blink/web_tests/wpt_internal/pointer-anchor/position-anchor-pointer-popover.html
  create mode 100644 third_party/blink/web_tests/wpt_internal/pointer-anchor/position-anchor-pointer-scroll.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/pointer-anchor/position-anchor-pointer-triggering-interaction.html
  create mode 100644 third_party/blink/web_tests/wpt_internal/pointer-anchor/support/pointer.js
 
 diff --git a/chrome/browser/about_flags.cc b/chrome/browser/about_flags.cc
@@ -234,7 +236,7 @@ index 9e84e58881694..3fe5171229548 100644
          NOTREACHED();
      }
 diff --git a/third_party/blink/renderer/core/dom/document.h b/third_party/blink/renderer/core/dom/document.h
-index 2233522a40e72..9332d292a67a5 100644
+index 2233522a40e72..b8ceadec01c6d 100644
 --- a/third_party/blink/renderer/core/dom/document.h
 +++ b/third_party/blink/renderer/core/dom/document.h
 @@ -107,6 +107,7 @@
@@ -245,47 +247,83 @@ index 2233522a40e72..9332d292a67a5 100644
  
  #if BUILDFLAG(IS_ANDROID)
  #include "third_party/blink/public/mojom/facilitated_payments/payment_link_handler.mojom-blink.h"
-@@ -1250,6 +1251,25 @@ class CORE_EXPORT Document : public ContainerNode,
+@@ -1250,6 +1251,57 @@ class CORE_EXPORT Document : public ContainerNode,
      had_keyboard_event_ = had_keyboard_event;
    }
    bool HadKeyboardEvent() const { return had_keyboard_event_; }
 +
 +  // Project Incubator: position-anchor: pointer.
 +  // https://arronei.github.io/CSS-Additions/pointer-anchor/spec/#last-position
-+  // The last pointer position, in the viewport, in CSS pixels, and whether
-+  // pointer input is the most recent user interaction with this document.
++  // The last pointer position of a mouse or a pen, in the viewport, in CSS
++  // pixels, and whether moving or pressing one is the most recent user
++  // interaction with this document (the resting pointer condition).
 +  void SetLastPointerPosition(std::optional<gfx::PointF> position) {
 +    last_pointer_position_ = position;
 +  }
 +  void SetLastInteractionWasPointer(bool was_pointer) {
 +    last_interaction_was_pointer_ = was_pointer;
++    if (!was_pointer) {
++      // Where the pointer was when other input came, so that a small move of
++      // the pointer after it doesn't count.
++      pointer_position_at_other_input_ = last_pointer_position_;
++    }
 +  }
-+  // The point a box with position-anchor: pointer records now, or nullopt if
-+  // it isn't pointer-initiated or there is no last pointer position.
++  // A move of the pointer counts as the most recent interaction only once it
++  // has moved kRestingPointerDistance since the last other input.
++  void NotePointerMoved() {
++    if (last_interaction_was_pointer_) {
++      return;
++    }
++    if (!pointer_position_at_other_input_ || !last_pointer_position_ ||
++        (*last_pointer_position_ - *pointer_position_at_other_input_)
++                .Length() >= kRestingPointerDistance) {
++      last_interaction_was_pointer_ = true;
++    }
++  }
++  // The point a box with position-anchor: pointer records when nothing
++  // caused it, or nullopt if the resting pointer condition doesn't hold or
++  // there is no last pointer position.
 +  std::optional<gfx::PointF> PointerAnchorClientPoint() const {
 +    if (!last_interaction_was_pointer_) {
 +      return std::nullopt;
 +    }
 +    return last_pointer_position_;
 +  }
++  // The triggering interaction: the user's most recent action, with the
++  // point of pointer input, or no point for a keyboard event or a click with
++  // no pointer. Whether it is current depends on transient activation, which
++  // the caller checks.
++  // https://arronei.github.io/CSS-Additions/pointer-anchor/spec/#input
++  void SetTriggeringInteraction(std::optional<gfx::PointF> point) {
++    has_triggering_interaction_ = true;
++    triggering_interaction_point_ = point;
++  }
++  bool HasTriggeringInteraction() const { return has_triggering_interaction_; }
++  const std::optional<gfx::PointF>& TriggeringInteractionPoint() const {
++    return triggering_interaction_point_;
++  }
    void SetLastFocusType(mojom::blink::FocusType last_focus_type);
    mojom::blink::FocusType LastFocusType() const { return last_focus_type_; }
    bool SetFocusedElement(Element*, const FocusParams&);
-@@ -2974,6 +2994,9 @@ class CORE_EXPORT Document : public ContainerNode,
+@@ -2974,6 +3026,13 @@ class CORE_EXPORT Document : public ContainerNode,
    bool autofocus_processed_flag_ = false;
    mojom::blink::FocusType last_focus_type_;
    bool had_keyboard_event_ = false;
 +  // Project Incubator: position-anchor: pointer.
++  static constexpr float kRestingPointerDistance = 8;
 +  std::optional<gfx::PointF> last_pointer_position_;
++  std::optional<gfx::PointF> pointer_position_at_other_input_;
 +  bool last_interaction_was_pointer_ = false;
++  std::optional<gfx::PointF> triggering_interaction_point_;
++  bool has_triggering_interaction_ = false;
    // https://html.spec.whatwg.org/C/#has-pending-focus-reset
    bool has_pending_focus_reset_ = false;
    HeapTaskRunnerTimer<Document> clear_focused_element_timer_;
 diff --git a/third_party/blink/renderer/core/dom/element.cc b/third_party/blink/renderer/core/dom/element.cc
-index 491bd638917d8..1c78ca1beae6c 100644
+index 491bd638917d8..ef839298cf242 100644
 --- a/third_party/blink/renderer/core/dom/element.cc
 +++ b/third_party/blink/renderer/core/dom/element.cc
-@@ -5916,6 +5916,36 @@ void Element::NotifyAXOfAttachedSubtree() {
+@@ -5916,6 +5916,49 @@ void Element::NotifyAXOfAttachedSubtree() {
    }
  }
  
@@ -312,7 +350,20 @@ index 491bd638917d8..1c78ca1beae6c 100644
 +    // Still displayed with pointer: keep the point.
 +    return;
 +  }
-+  std::optional<gfx::PointF> point = GetDocument().PointerAnchorClientPoint();
++  // https://arronei.github.io/CSS-Additions/pointer-anchor/spec/#input
++  // The point of the current triggering interaction, if there is one, and
++  // otherwise the last pointer position if the pointer is resting.
++  // TODO: arronei: take the event or point that HTML passes (an invoker's
++  // activation, showPopover({at})), and require the transient activation to
++  // have begun at or after the triggering interaction.
++  Document& document = GetDocument();
++  std::optional<gfx::PointF> point;
++  if (document.HasTriggeringInteraction() &&
++      LocalFrame::HasTransientUserActivation(document.GetFrame())) {
++    point = document.TriggeringInteractionPoint();
++  } else {
++    point = document.PointerAnchorClientPoint();
++  }
 +  if (!point && !GetOutOfFlowData()) {
 +    return;
 +  }
@@ -322,7 +373,7 @@ index 491bd638917d8..1c78ca1beae6c 100644
  // This function performs two important tasks:
  //
  //  1. It computes the correct style for the element itself.
-@@ -6043,6 +6073,11 @@ StyleRecalcChange Element::RecalcOwnStyle(
+@@ -6043,6 +6086,11 @@ StyleRecalcChange Element::RecalcOwnStyle(
      old_style = nullptr;
    }
  
@@ -349,7 +400,7 @@ index 456be7e0d8087..7b4a2cd60cfa0 100644
    // Returns true if we should skip style recalc for the subtree because this
    // element is a container for size container queries and we are guaranteed to
 diff --git a/third_party/blink/renderer/core/dom/events/event_dispatcher.cc b/third_party/blink/renderer/core/dom/events/event_dispatcher.cc
-index 0dbf4f9507baf..9125cc8ce5d00 100644
+index 0dbf4f9507baf..7aa03ff76da9d 100644
 --- a/third_party/blink/renderer/core/dom/events/event_dispatcher.cc
 +++ b/third_party/blink/renderer/core/dom/events/event_dispatcher.cc
 @@ -39,6 +39,7 @@
@@ -360,7 +411,7 @@ index 0dbf4f9507baf..9125cc8ce5d00 100644
  #include "third_party/blink/renderer/core/dom/element.h"
  #include "third_party/blink/renderer/core/dom/events/event_dispatch_forbidden_scope.h"
  #include "third_party/blink/renderer/core/dom/events/event_dispatch_result.h"
-@@ -187,6 +188,14 @@ void EventDispatcher::DispatchSimulatedClick(
+@@ -187,6 +188,15 @@ void EventDispatcher::DispatchSimulatedClick(
  
    (*nodes_dispatching_simulated_clicks)->insert(&node);
  
@@ -370,13 +421,14 @@ index 0dbf4f9507baf..9125cc8ce5d00 100644
 +  if (RuntimeEnabledFeatures::PointerAnchorEnabled() &&
 +      creation_scope == SimulatedClickCreationScope::kFromAccessibility) {
 +    node.GetDocument().SetLastInteractionWasPointer(false);
++    node.GetDocument().SetTriggeringInteraction(std::nullopt);
 +  }
 +
    Element* element = DynamicTo<Element>(node);
    bool prevent_mouse_events = false;
  
 diff --git a/third_party/blink/renderer/core/input/keyboard_event_manager.cc b/third_party/blink/renderer/core/input/keyboard_event_manager.cc
-index f81137f173c9d..e26e3da7b3bf7 100644
+index f81137f173c9d..17623a5096332 100644
 --- a/third_party/blink/renderer/core/input/keyboard_event_manager.cc
 +++ b/third_party/blink/renderer/core/input/keyboard_event_manager.cc
 @@ -15,6 +15,7 @@
@@ -395,7 +447,7 @@ index f81137f173c9d..e26e3da7b3bf7 100644
  #include "third_party/blink/renderer/platform/widget/frame_widget.h"
  #include "third_party/blink/renderer/platform/windows_keyboard_codes.h"
  #include "ui/events/keycodes/dom/dom_code.h"
-@@ -275,6 +277,13 @@ WebInputEventResult KeyboardEventManager::KeyEvent(
+@@ -275,6 +277,14 @@ WebInputEventResult KeyboardEventManager::KeyEvent(
    if (!node)
      return WebInputEventResult::kNotHandled;
  
@@ -404,32 +456,47 @@ index f81137f173c9d..e26e3da7b3bf7 100644
 +  // https://arronei.github.io/CSS-Additions/pointer-anchor/spec/#input
 +  if (RuntimeEnabledFeatures::PointerAnchorEnabled()) {
 +    node->GetDocument().SetLastInteractionWasPointer(false);
++    node->GetDocument().SetTriggeringInteraction(std::nullopt);
 +  }
 +
    // To be meaningful enough to indicate user intention, a keyboard event needs
    // - not to be a modifier event
    // https://crbug.com/709765
 diff --git a/third_party/blink/renderer/core/input/pointer_event_manager.cc b/third_party/blink/renderer/core/input/pointer_event_manager.cc
-index b86013cf22004..83595e969379a 100644
+index b86013cf22004..f258f8dd83a9f 100644
 --- a/third_party/blink/renderer/core/input/pointer_event_manager.cc
 +++ b/third_party/blink/renderer/core/input/pointer_event_manager.cc
-@@ -213,6 +213,21 @@ WebInputEventResult PointerEventManager::DispatchPointerEvent(
+@@ -213,6 +213,35 @@ WebInputEventResult PointerEventManager::DispatchPointerEvent(
      }
    }
  
-+  // Project Incubator: position-anchor: pointer records the last pointer
-+  // position from trusted pointer input for a primary pointer.
++  // Project Incubator: position-anchor: pointer. Trusted input from a mouse
++  // or a pen sets the last pointer position; a press or release from any
++  // pointer is the triggering interaction, with its point.
 +  // https://arronei.github.io/CSS-Additions/pointer-anchor/spec/#last-position
++  // https://arronei.github.io/CSS-Additions/pointer-anchor/spec/#input
++  // TODO: arronei: clear the last pointer position while the pointer is
++  // locked.
 +  if (target_node && RuntimeEnabledFeatures::PointerAnchorEnabled() &&
-+      pointer_event->isPrimary() && !pointer_event->pointerType().empty() &&
++      !pointer_event->pointerType().empty() &&
 +      (event_type == event_type_names::kPointermove ||
 +       event_type == event_type_names::kPointerdown ||
 +       event_type == event_type_names::kPointerup)) {
 +    Document& document = target_node->GetDocument();
-+    document.SetLastPointerPosition(gfx::PointF(
-+        static_cast<float>(pointer_event->clientX()),
-+        static_cast<float>(pointer_event->clientY())));
-+    document.SetLastInteractionWasPointer(true);
++    const gfx::PointF point(static_cast<float>(pointer_event->clientX()),
++                            static_cast<float>(pointer_event->clientY()));
++    const String& pointer_type = pointer_event->pointerType();
++    if (pointer_type == "mouse" || pointer_type == "pen") {
++      document.SetLastPointerPosition(point);
++      if (event_type == event_type_names::kPointermove) {
++        document.NotePointerMoved();
++      } else {
++        document.SetLastInteractionWasPointer(true);
++      }
++    }
++    if (event_type != event_type_names::kPointermove) {
++      document.SetTriggeringInteraction(point);
++    }
 +  }
 +
    if (target_node) {
@@ -827,10 +894,10 @@ index 89014c92ad338..cc6b91c588552 100644
        name: "PointerLockOnAndroid",
 diff --git a/third_party/blink/web_tests/wpt_internal/pointer-anchor/README.md b/third_party/blink/web_tests/wpt_internal/pointer-anchor/README.md
 new file mode 100644
-index 0000000000000..20c47eb9360a5
+index 0000000000000..b0215c7cf2044
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/pointer-anchor/README.md
-@@ -0,0 +1,17 @@
+@@ -0,0 +1,18 @@
 +# Anchoring to the pointer: tests
 +
 +Conformance tests for the [Anchoring to the pointer spec](../spec/), for browsers that implement it. They test the spec,
@@ -847,18 +914,19 @@ index 0000000000000..20c47eb9360a5
 +| [position-anchor-pointer-no-interaction.html](https://github.com/arronei/CSS-Additions/blob/main/pointer-anchor/tests/position-anchor-pointer-no-interaction.html) | A box that isn't pointer-initiated has no pointer anchor point, so pointer behaves as auto: the box uses its implicit anchor element, or has no default anchor box. Nothing in this test sends pointer input. |
 +| [position-anchor-pointer-parsing.html](https://github.com/arronei/CSS-Additions/blob/main/pointer-anchor/tests/position-anchor-pointer-parsing.html) | position-anchor accepts the keyword pointer, which computes to itself and isn't an anchor name. |
 +| [position-anchor-pointer-popover.html](https://github.com/arronei/CSS-Additions/blob/main/pointer-anchor/tests/position-anchor-pointer-popover.html) | A popover opened with the pointer is anchored to where the pointer was when it opened, and stays there. Opening it again records a new point. Opened from the keyboard, it uses its implicit anchor element. Events that script dispatches don't move the point. Sends trusted input with `testdriver.js`, so run it with `./wpt run`. |
++| [position-anchor-pointer-triggering-interaction.html](https://github.com/arronei/CSS-Additions/blob/main/pointer-anchor/tests/position-anchor-pointer-triggering-interaction.html) | The point comes from the triggering interaction: a popover shown a moment after a click, when the pointer has drifted, is anchored where the click was. A popover shown by a key press isn't pointer-initiated, though the mouse still rests over the page. Sends trusted input with `testdriver.js`, so run it with `./wpt run`. |
 +| [position-anchor-pointer-scroll.html](https://github.com/arronei/CSS-Additions/blob/main/pointer-anchor/tests/position-anchor-pointer-scroll.html) | The point is fixed in the box's containing block: a popover stays in place in the window when the page scrolls, and an absolutely positioned box in scrolled content scrolls with it. Sends trusted input with `testdriver.js`, so run it with `./wpt run`. |
 diff --git a/third_party/blink/web_tests/wpt_internal/pointer-anchor/edge-cases.html b/third_party/blink/web_tests/wpt_internal/pointer-anchor/edge-cases.html
 new file mode 100644
-index 0000000000000..663b6436f9be0
+index 0000000000000..8bb6c8036d9ea
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/pointer-anchor/edge-cases.html
-@@ -0,0 +1,150 @@
+@@ -0,0 +1,168 @@
 +<!doctype html>
 +<meta charset="utf-8">
 +<title>position-anchor: pointer, edge cases</title>
 +<link rel="help" href="https://arronei.github.io/CSS-Additions/pointer-anchor/spec/">
-+<meta name="assert" content="Parsing and computed values the proposal's tests don't cover, changing position-anchor to and from pointer, removing a box while it is displayed, keyboard input after pointer input, nested popovers, anchor-center, and position fallbacks that keep the point.">
++<meta name="assert" content="Parsing and computed values the proposal's tests don't cover, changing position-anchor to and from pointer, removing a box while it is displayed, keyboard input after pointer input, nested popovers, anchor-center, position fallbacks that keep the point, and the point of a click that is still the triggering interaction.">
 +<script src="/resources/testharness.js"></script>
 +<script src="/resources/testharnessreport.js"></script>
 +<script src="/resources/testdriver.js"></script>
@@ -922,7 +990,7 @@ index 0000000000000..663b6436f9be0
 +  promise_test(async (t) => {
 +    close_popovers(t);
 +    const box = element('box');
-+    t.add_cleanup(() => box.style.removeProperty('position-anchor'));
++    t.add_cleanup(() => { box.style.removeProperty('position-anchor'); });
 +    await move_to(100, 110);
 +    box.showPopover();
 +    assert_corner_at(box, 100, 110, 'pointer:');
@@ -957,20 +1025,6 @@ index 0000000000000..663b6436f9be0
 +
 +  promise_test(async (t) => {
 +    close_popovers(t);
-+    const box = element('box');
-+    await move_to(120, 130);
-+    await test_driver.send_keys(element('field'), 'a');
-+    box.showPopover();
-+    assert_corner_at(box, 22, 11, 'after keyboard input, the anchor() fallbacks apply:');
-+    box.hidePopover();
-+
-+    await move_to(180, 190);
-+    box.showPopover();
-+    assert_corner_at(box, 180, 190, 'after pointer input again:');
-+  }, 'keyboard input after pointer input makes the box not pointer-initiated');
-+
-+  promise_test(async (t) => {
-+    close_popovers(t);
 +    t.add_cleanup(() => { element('inner').hidePopover(); });
 +    await move_to(210, 220);
 +    element('outer').showPopover();
@@ -997,12 +1051,44 @@ index 0000000000000..663b6436f9be0
 +
 +    await move_to(50, 50);
 +    flipping.style.paddingTop = '1px';
-+    t.add_cleanup(() => flipping.style.removeProperty('padding-top'));
++    t.add_cleanup(() => { flipping.style.removeProperty('padding-top'); });
 +    await frames();
 +    const rect = flipping.getBoundingClientRect();
 +    assert_approx_equals(rect.right, x, 1, 'right edge still at the point');
 +    assert_approx_equals(rect.bottom, y, 1, 'bottom edge still at the point');
 +  }, 'position fallbacks use the pointer anchor box and keep the point');
++
++  // These run last: a click or key press stays the current triggering interaction while transient activation
++  // lasts (spec: #input), which would change the tests above.
++  promise_test(async (t) => {
++    close_popovers(t);
++    const box = element('box');
++    await move_to(120, 130);
++    await test_driver.send_keys(element('field'), 'a');
++    box.showPopover();
++    assert_corner_at(box, 22, 11, 'after keyboard input, the anchor() fallbacks apply:');
++    box.hidePopover();
++
++    await move_to(180, 190);
++    box.showPopover();
++    assert_corner_at(box, 22, 11, 'the key press is still the triggering interaction after the pointer moves:');
++    box.hidePopover();
++
++    await click_at(180, 190);
++    box.showPopover();
++    assert_corner_at(box, 180, 190, 'a click is a triggering interaction with a point:');
++  }, 'keyboard input after pointer input makes the box not pointer-initiated, until a click');
++
++  promise_test(async (t) => {
++    close_popovers(t);
++    const box = element('box');
++    const clicked = new Promise((resolve) => document.addEventListener('click', resolve, { once: true }));
++    await click_at(60, 260);
++    await clicked;
++    await move_to(400, 300);
++    box.showPopover();
++    assert_corner_at(box, 60, 260, 'the click, not where the pointer moved:');
++  }, 'a box shown while a click is the triggering interaction uses the click\'s point');
 +</script>
 diff --git a/third_party/blink/web_tests/wpt_internal/pointer-anchor/position-anchor-pointer-anchor-box.html b/third_party/blink/web_tests/wpt_internal/pointer-anchor/position-anchor-pointer-anchor-box.html
 new file mode 100644
@@ -1188,10 +1274,10 @@ index 0000000000000..541ad9db5459e
 +</script>
 diff --git a/third_party/blink/web_tests/wpt_internal/pointer-anchor/position-anchor-pointer-popover.html b/third_party/blink/web_tests/wpt_internal/pointer-anchor/position-anchor-pointer-popover.html
 new file mode 100644
-index 0000000000000..7cd619659b441
+index 0000000000000..ce707e3ff0d9f
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/pointer-anchor/position-anchor-pointer-popover.html
-@@ -0,0 +1,86 @@
+@@ -0,0 +1,89 @@
 +<!doctype html>
 +<meta charset="utf-8">
 +<title>position-anchor: pointer on a popover</title>
@@ -1226,6 +1312,27 @@ index 0000000000000..7cd619659b441
 +  const button = document.getElementById('button');
 +  const menu = document.getElementById('menu');
 +
++  // Project Incubator: these two tests run first, before any click or key press. A box shown while an earlier
++  // test's click or key press is still the current triggering interaction (transient activation lasts a few seconds)
++  // uses that interaction, not the last pointer position (spec: #input).
++  promise_test(async (t) => {
++    close_popovers(t);
++    await move_to(320, 200);
++    for (const type of ['pointermove', 'pointerdown', 'pointerup']) {
++      document.body.dispatchEvent(new PointerEvent(type, { clientX: 600, clientY: 600, pointerType: 'mouse',
++        isPrimary: true, bubbles: true }));
++    }
++    menu.showPopover();
++    assert_corner_at(menu, 320, 200);
++  }, 'events that script dispatches don\'t change the last pointer position');
++
++  promise_test(async (t) => {
++    close_popovers(t);
++    await move_to(250, 120);
++    menu.showPopover({ source: button });
++    assert_corner_at(menu, 250, 120);
++  }, 'a popover that script shows after pointer input is pointer-initiated');
++
 +  promise_test(async (t) => {
 +    close_popovers(t);
 +    await click_at(310, 310);
@@ -1237,7 +1344,7 @@ index 0000000000000..7cd619659b441
 +    assert_corner_at(menu, 310, 310, 'after the pointer moved:');
 +
 +    menu.style.paddingLeft = '1px';
-+    t.add_cleanup(() => menu.style.removeProperty('padding-left'));
++    t.add_cleanup(() => { menu.style.removeProperty('padding-left'); });
 +    await frames();
 +    assert_corner_at(menu, 310, 310, 'after another property changed:');
 +  }, 'a popover opened by a click is anchored where the click was, and stays there');
@@ -1259,24 +1366,6 @@ index 0000000000000..7cd619659b441
 +    // The implicit anchor element is the invoker; bottom span-right puts the menu below it, at its left edge.
 +    assert_corner_at(menu, 300, 340);
 +  }, 'a popover opened from the keyboard uses its implicit anchor element');
-+
-+  promise_test(async (t) => {
-+    close_popovers(t);
-+    await move_to(320, 200);
-+    for (const type of ['pointermove', 'pointerdown', 'pointerup']) {
-+      document.body.dispatchEvent(new PointerEvent(type, { clientX: 600, clientY: 600, pointerType: 'mouse',
-+        isPrimary: true, bubbles: true }));
-+    }
-+    menu.showPopover();
-+    assert_corner_at(menu, 320, 200);
-+  }, 'events that script dispatches don\'t change the last pointer position');
-+
-+  promise_test(async (t) => {
-+    close_popovers(t);
-+    await move_to(250, 120);
-+    menu.showPopover({ source: button });
-+    assert_corner_at(menu, 250, 120);
-+  }, 'a popover that script shows after pointer input is pointer-initiated');
 +</script>
 diff --git a/third_party/blink/web_tests/wpt_internal/pointer-anchor/position-anchor-pointer-scroll.html b/third_party/blink/web_tests/wpt_internal/pointer-anchor/position-anchor-pointer-scroll.html
 new file mode 100644
@@ -1331,6 +1420,67 @@ index 0000000000000..1f73fc0fe7bcc
 +    await frames();
 +    assert_corner_at(card, 130, 80, 'after scrolling the map:');
 +  }, 'an absolutely positioned box in scrolled content scrolls with the place that was clicked');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/pointer-anchor/position-anchor-pointer-triggering-interaction.html b/third_party/blink/web_tests/wpt_internal/pointer-anchor/position-anchor-pointer-triggering-interaction.html
+new file mode 100644
+index 0000000000000..14b50dbc417d7
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/pointer-anchor/position-anchor-pointer-triggering-interaction.html
+@@ -0,0 +1,55 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>position-anchor: pointer uses the point of the triggering interaction</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/pointer-anchor/spec/#input">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/pointer-anchor/spec/#record">
++<meta name="assert" content="A box shown while the user's click is still the current triggering interaction is anchored to where the click was, even if the pointer has moved since. A key press after pointer input means the box isn't pointer-initiated, even though the mouse still rests over the page.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="/resources/testdriver.js"></script>
++<script src="/resources/testdriver-vendor.js"></script>
++<script src="/resources/testdriver-actions.js"></script>
++<script src="support/pointer.js"></script>
++<style>
++  body { margin: 0; }
++  #button { position: absolute; left: 300px; top: 300px; width: 100px; height: 40px; margin: 0; }
++  #menu {
++    position-anchor: pointer;
++    position-area: bottom span-right;
++    inset: auto;
++    margin: 0;
++    border: 0;
++    padding: 0;
++    width: 50px;
++    height: 20px;
++  }
++</style>
++<body>
++<button id="button">Open</button>
++<div id="menu" popover>menu</div>
++<script>
++  const button = document.getElementById('button');
++  const menu = document.getElementById('menu');
++
++  promise_test(async (t) => {
++    close_popovers(t);
++    // The page shows the menu a moment after the click, as it would after a short fetch. The pointer moves meanwhile.
++    const clicked = new Promise((resolve) => button.addEventListener('click', resolve, { once: true }));
++    await click_at(310, 310);
++    await clicked;
++    await move_to(500, 500);
++    assert_true(navigator.userActivation.isActive, 'the click is still the current triggering interaction');
++    menu.showPopover({ source: button });
++    assert_corner_at(menu, 310, 310);
++  }, 'a popover shown after the pointer drifted is anchored where the click was');
++
++  promise_test(async (t) => {
++    close_popovers(t);
++    await move_to(250, 120);
++    button.addEventListener('keydown', () => menu.showPopover({ source: button }), { once: true });
++    await test_driver.send_keys(button, 'a');
++    assert_true(menu.matches(':popover-open'), 'the key press opened the popover');
++    // Not pointer-initiated: the implicit anchor element is the button.
++    assert_corner_at(menu, 300, 340);
++  }, 'a popover shown by a key press isn\'t pointer-initiated, though the mouse rests over the page');
 +</script>
 diff --git a/third_party/blink/web_tests/wpt_internal/pointer-anchor/support/pointer.js b/third_party/blink/web_tests/wpt_internal/pointer-anchor/support/pointer.js
 new file mode 100644

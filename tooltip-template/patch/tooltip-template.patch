@@ -1,4 +1,4 @@
-From 71e2dcc48a639a533bd3cb97cf6de18d1b087081 Mon Sep 17 00:00:00 2001
+From 2ae5b26f6147cb16ec892600a743cef21c5e43df Mon Sep 17 00:00:00 2001
 From: Arron Eicholz <arronei@me.com>
 Date: Thu, 17 Dec 2026 09:56:40 -0800
 Subject: [PATCH] [Project Incubator] tooltip-template property
@@ -20,18 +20,18 @@ Not upstreamed: an experiment published by Project Incubator.
  .../renderer/core/css/css_properties.json5    |  14 ++
  .../core/css/css_property_equality.cc         |   2 +
  .../properties/longhands/longhands_custom.cc  |  32 ++++
- .../core/css/resolver/style_adjuster.cc       |  27 +++
+ .../core/css/resolver/style_adjuster.cc       |  51 ++++++
  .../css/resolver/style_builder_converter.cc   |  14 ++
  .../css/resolver/style_builder_converter.h    |   3 +
  .../core/html/html_template_element.cc        |  38 ++++
  .../core/html/html_template_element.h         |   1 +
  .../platform/runtime_enabled_features.json5   |  14 ++
- .../tooltip-template/edge-cases.html          | 105 +++++++++++
+ .../tooltip-template/edge-cases.html          | 118 +++++++++++++
  .../tooltip-template-manual.html              | 163 ++++++++++++++++++
  .../tooltip-template-parsing.html             |  47 +++++
  .../tooltip-template-white-space.html         |  71 ++++++++
  tools/metrics/histograms/enums.xml            |   2 +
- 20 files changed, 570 insertions(+), 1 deletion(-)
+ 20 files changed, 607 insertions(+), 1 deletion(-)
  create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-template/edge-cases.html
  create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-template/tooltip-template-manual.html
  create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-template/tooltip-template-parsing.html
@@ -243,7 +243,7 @@ index d9e80a994ea67..ee436673e330c 100644
      CSSParserTokenStream& stream,
      const CSSParserContext& context,
 diff --git a/third_party/blink/renderer/core/css/resolver/style_adjuster.cc b/third_party/blink/renderer/core/css/resolver/style_adjuster.cc
-index 2f5e232ab8214..f217fd95f6248 100644
+index 2f5e232ab8214..7097a5e6d71e3 100644
 --- a/third_party/blink/renderer/core/css/resolver/style_adjuster.cc
 +++ b/third_party/blink/renderer/core/css/resolver/style_adjuster.cc
 @@ -31,6 +31,8 @@
@@ -255,7 +255,14 @@ index 2f5e232ab8214..f217fd95f6248 100644
  #include "third_party/blink/renderer/core/css/properties/longhands.h"
  #include "third_party/blink/renderer/core/css/resolver/style_resolver.h"
  #include "third_party/blink/renderer/core/css/resolver/style_resolver_state.h"
-@@ -44,6 +46,7 @@
+@@ -39,11 +41,14 @@
+ #include "third_party/blink/renderer/core/css_value_keywords.h"
+ #include "third_party/blink/renderer/core/dom/container_node.h"
+ #include "third_party/blink/renderer/core/dom/document.h"
++#include "third_party/blink/renderer/core/dom/document_fragment.h"
+ #include "third_party/blink/renderer/core/dom/element.h"
++#include "third_party/blink/renderer/core/dom/element_traversal.h"
+ #include "third_party/blink/renderer/core/dom/flat_tree_traversal.h"
  #include "third_party/blink/renderer/core/dom/layout_tree_builder_traversal.h"
  #include "third_party/blink/renderer/core/dom/pseudo_element.h"
  #include "third_party/blink/renderer/core/dom/shadow_root.h"
@@ -263,7 +270,7 @@ index 2f5e232ab8214..f217fd95f6248 100644
  #include "third_party/blink/renderer/core/frame/event_handler_registry.h"
  #include "third_party/blink/renderer/core/frame/local_frame.h"
  #include "third_party/blink/renderer/core/frame/local_frame_view.h"
-@@ -75,6 +78,7 @@
+@@ -75,6 +80,7 @@
  #include "third_party/blink/renderer/core/html/html_style_element.h"
  #include "third_party/blink/renderer/core/html/html_table_cell_element.h"
  #include "third_party/blink/renderer/core/html/html_table_element.h"
@@ -271,7 +278,34 @@ index 2f5e232ab8214..f217fd95f6248 100644
  #include "third_party/blink/renderer/core/html/html_ulist_element.h"
  #include "third_party/blink/renderer/core/html/html_wbr_element.h"
  #include "third_party/blink/renderer/core/html/media/html_media_element.h"
-@@ -1706,6 +1710,29 @@ void StyleAdjuster::RunUncacheableStyleAdjustment(
+@@ -276,6 +282,26 @@ bool ShouldBeInlinified(const Element* element) {
+   return !IsA<HTMLFieldSetElement>(parent) && !IsA<HTMLMediaElement>(parent);
+ }
+ 
++// Project Incubator: tooltip-template. A template is a tooltip template only
++// if its tree has a tooltip slot: a slot with no name or an empty one.
++// https://arronei.github.io/CSS-Additions/tooltip-template/spec/#slot-required
++// TODO: arronei: a slot hidden by display: none or visibility, or removed
++// because it is inside an element that isn't a tooltip tree element, should
++// also count as no slot; that needs the instantiated tree.
++bool HasTooltipSlot(const HTMLTemplateElement& template_element) {
++  const DocumentFragment* content = template_element.getContent();
++  if (!content) {
++    return false;
++  }
++  for (const Element& element : ElementTraversal::DescendantsOf(*content)) {
++    if (element.HasTagName(html_names::kSlotTag) &&
++        element.FastGetAttribute(html_names::kNameAttr).empty()) {
++      return true;
++    }
++  }
++  return false;
++}
++
+ }  // namespace
+ 
+ void StyleAdjuster::AdjustStyleForSvgElement(
+@@ -1706,6 +1732,31 @@ void StyleAdjuster::RunUncacheableStyleAdjustment(
      }
    }
  
@@ -291,10 +325,12 @@ index 2f5e232ab8214..f217fd95f6248 100644
 +            AtomicString("tooltip"), /*has_arguments=*/false,
 +            &element.GetDocument()));
 +    if (tooltip_pseudo_id != kPseudoIdNone &&
-+        builder.StyleType() == tooltip_pseudo_id &&
-+        IsA<HTMLTemplateElement>(
-+            element.GetTreeScope().getElementById(builder.TooltipTemplate()))) {
-+      builder.SetWhiteSpace(EWhiteSpace::kNormal);
++        builder.StyleType() == tooltip_pseudo_id) {
++      const auto* template_element = DynamicTo<HTMLTemplateElement>(
++          element.GetTreeScope().getElementById(builder.TooltipTemplate()));
++      if (template_element && HasTooltipSlot(*template_element)) {
++        builder.SetWhiteSpace(EWhiteSpace::kNormal);
++      }
 +    }
 +  }
 +
@@ -444,10 +480,10 @@ index 89014c92ad338..78818e248da52 100644
        base_feature: "none",
 diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-template/edge-cases.html b/third_party/blink/web_tests/wpt_internal/tooltip-template/edge-cases.html
 new file mode 100644
-index 0000000000000..548c5d68af02e
+index 0000000000000..42bf5a1fbe883
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/tooltip-template/edge-cases.html
-@@ -0,0 +1,105 @@
+@@ -0,0 +1,118 @@
 +<!doctype html>
 +<meta charset="utf-8">
 +<title>tooltip-template: edge cases</title>
@@ -525,6 +561,7 @@ index 0000000000000..548c5d68af02e
 +    assert_equals(tooltip().whiteSpace, 'pre-line', 'before the template exists');
 +    const template = document.createElement('template');
 +    template.id = 'later';
++    template.innerHTML = '<slot></slot>';
 +    document.body.append(template);
 +    t.add_cleanup(() => template.remove());
 +    assert_equals(tooltip().whiteSpace, 'normal', 'after it is added');
@@ -546,6 +583,18 @@ index 0000000000000..548c5d68af02e
 +    const span = root.querySelector('span');
 +    assert_equals(tooltip(span).whiteSpace, 'normal');
 +  }, 'a rule in a shadow tree finds a template in the same shadow tree');
++
++  test((t) => {
++    const template = document.createElement('template');
++    template.id = 'named-slot';
++    template.innerHTML = '<b><slot name="x"></slot></b>';
++    document.body.append(template);
++    t.add_cleanup(() => template.remove());
++    with_rules(t, '#target::tooltip { tooltip-template: #named-slot; }');
++    assert_equals(tooltip().whiteSpace, 'pre-line', 'only a named slot');
++    template.content.firstChild.append(document.createElement('slot'));
++    assert_equals(tooltip().whiteSpace, 'normal', 'after an unnamed slot is added');
++  }, 'a slot with a name isn\'t a tooltip slot');
 +
 +  test((t) => {
 +    const p = document.createElement('p');
@@ -777,7 +826,7 @@ index 0000000000000..fb40a37e7ad88
 +</script>
 diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-template/tooltip-template-white-space.html b/third_party/blink/web_tests/wpt_internal/tooltip-template/tooltip-template-white-space.html
 new file mode 100644
-index 0000000000000..4a8f399120495
+index 0000000000000..0d14a561771de
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/tooltip-template/tooltip-template-white-space.html
 @@ -0,0 +1,71 @@
@@ -819,8 +868,8 @@ index 0000000000000..4a8f399120495
 +  }, 'with a template, the box is normal');
 +
 +  test(() => {
-+    assert_equals(whiteSpace('#target::tooltip { tooltip-template: #no-slot; }'), 'normal');
-+  }, 'with a template that has no slot, the box is still normal');
++    assert_equals(whiteSpace('#target::tooltip { tooltip-template: #no-slot; }'), 'pre-line');
++  }, 'a template that has no slot isn\'t used, so there is no tree, and the box is pre-line');
 +
 +  test(() => {
 +    assert_equals(whiteSpace('#target::tooltip { tooltip-template: #missing; }'), 'pre-line');

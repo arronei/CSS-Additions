@@ -1,4 +1,4 @@
-From a1994e973683b87f1afabf5771175f000457246c Mon Sep 17 00:00:00 2001
+From ede4c761151eaeb9f67afb36e78603d997f612fd Mon Sep 17 00:00:00 2001
 From: Arron Eicholz <arronei@me.com>
 Date: Thu, 17 Dec 2026 00:19:10 -0800
 Subject: [PATCH] [Project Incubator] System media queries
@@ -21,7 +21,7 @@ Not upstreamed: an experiment published by Project Incubator.
  .../core/css/media_query_evaluator.cc         |   8 +
  .../renderer/core/css/media_query_exp.cc      |   9 +
  .../core/css/parser/media_query_parser.cc     |   7 +
- .../renderer/core/css/system_media_query.cc   | 666 ++++++++++++++++++
+ .../renderer/core/css/system_media_query.cc   | 671 ++++++++++++++++++
  .../renderer/core/css/system_media_query.h    | 104 +++
  .../renderer/core/frame/local_dom_window.cc   |   7 +
  .../blink/renderer/core/frame/settings.json5  |   3 +
@@ -29,7 +29,7 @@ Not upstreamed: an experiment published by Project Incubator.
  .../platform/runtime_enabled_features.json5   |  14 +
  .../accessibility-preferences/README.md       |  13 +
  .../accessibility-preferences.html            |  55 ++
- .../system-media-queries/edge-cases.html      | 202 ++++++
+ .../system-media-queries/edge-cases.html      | 204 ++++++
  .../form-factor/README.md                     |  15 +
  .../form-factor/form-factor.https.html        |  39 +
  .../system-media-queries/keyboard/README.md   |  20 +
@@ -48,7 +48,7 @@ Not upstreamed: an experiment published by Project Incubator.
  .../regional-preferences/README.md            |  13 +
  .../regional-preferences.html                 |  70 ++
  .../screen-capture/README.md                  |  23 +
- .../screen-capture-display-media.https.html   |  61 ++
+ .../screen-capture-display-media.https.html   |  62 ++
  .../screen-capture/screen-capture-manual.html |  65 ++
  .../screen-capture/screen-capture.html        |  53 ++
  .../screen-capture/support/marker.css         |   1 +
@@ -57,7 +57,7 @@ Not upstreamed: an experiment published by Project Incubator.
  .../window-focus/window-focus-manual.html     |  34 +
  .../window-focus/window-focus.html            |  46 ++
  tools/metrics/histograms/enums.xml            |   2 +
- 45 files changed, 2096 insertions(+)
+ 45 files changed, 2104 insertions(+)
  create mode 100644 third_party/blink/renderer/core/css/system_media_query.cc
  create mode 100644 third_party/blink/renderer/core/css/system_media_query.h
  create mode 100644 third_party/blink/web_tests/wpt_internal/system-media-queries/accessibility-preferences/README.md
@@ -276,10 +276,10 @@ index f14a042b846e2..aee6c2b9c70ed 100644
    return feature == media_feature_names::kMonochromeMediaFeature ||
 diff --git a/third_party/blink/renderer/core/css/system_media_query.cc b/third_party/blink/renderer/core/css/system_media_query.cc
 new file mode 100644
-index 0000000000000..1bb85e924bffc
+index 0000000000000..4cd7a977389c8
 --- /dev/null
 +++ b/third_party/blink/renderer/core/css/system_media_query.cc
-@@ -0,0 +1,666 @@
+@@ -0,0 +1,671 @@
 +// Copyright 2026 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -322,6 +322,7 @@ index 0000000000000..1bb85e924bffc
 +#include "third_party/blink/renderer/core/page/focus_controller.h"
 +#include "third_party/blink/renderer/core/page/frame_tree.h"
 +#include "third_party/blink/renderer/core/page/page.h"
++#include "third_party/blink/renderer/platform/language.h"
 +#include "third_party/blink/renderer/platform/network/network_state_notifier.h"
 +#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 +#include "third_party/blink/renderer/platform/weborigin/security_origin.h"
@@ -593,15 +594,19 @@ index 0000000000000..1bb85e924bffc
 +  if (document && !ScriptingEnabled(media_values)) {
 +    // The HTTP locale: the first Accept-Language tag, without extensions.
 +    Page* page = document->GetPage();
-+    String tag = page ? page->GetSettings().GetAcceptLanguages() : String();
-+    if (!tag.empty()) {
-+      Vector<String> tags = tag.Split(',');
-+      tag = tags.empty() ? String() : tags[0];
-+      wtf_size_t quality = tag.find(';');
-+      if (quality != kNotFound) {
-+        tag = tag.substr(0, quality);
-+      }
-+      tag = tag.StripWhiteSpace();
++    // Same list as navigator.languages (NavigatorLanguage's ParseAndSanitize):
++    // with no Accept-Language setting, the platform's default language.
++    String accept_languages =
++        page ? page->GetSettings().GetAcceptLanguages() : String();
++    Vector<String> tags = accept_languages.SplitSkippingEmpty(',');
++    String tag = tags.empty() ? DefaultLanguage().GetString() : tags[0];
++    wtf_size_t quality = tag.find(';');
++    if (quality != kNotFound) {
++      tag = tag.substr(0, quality);
++    }
++    tag = tag.StripWhiteSpace();
++    if (tag.length() >= 3 && tag[2] == '_') {
++      tag.replace(2, 1, "-");
 +    }
 +    UErrorCode status = U_ZERO_ERROR;
 +    icu::Locale locale =
@@ -1245,10 +1250,10 @@ index 0000000000000..f7d33568afaa3
 +</script>
 diff --git a/third_party/blink/web_tests/wpt_internal/system-media-queries/edge-cases.html b/third_party/blink/web_tests/wpt_internal/system-media-queries/edge-cases.html
 new file mode 100644
-index 0000000000000..26aa0b2ab57f2
+index 0000000000000..b69f09e4a35b8
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/system-media-queries/edge-cases.html
-@@ -0,0 +1,202 @@
+@@ -0,0 +1,204 @@
 +<!doctype html>
 +<meta charset="utf-8">
 +<title>System media queries: edge cases</title>
@@ -1437,7 +1442,9 @@ index 0000000000000..26aa0b2ab57f2
 +    const lists = Object.entries(FEATURES).map(([name, values]) => win.matchMedia(`(${name}: ${values[0]})`));
 +    frame.remove();
 +    for (const list of lists) assert_equals(typeof list.matches, 'boolean', list.media);
-+    assert_equals(typeof win.matchMedia('(window-focus: active)').matches, 'boolean');
++    // A detached window's matchMedia() may return null; it must not throw or crash.
++    const late = win.matchMedia('(window-focus: active)');
++    assert_true(late === null || typeof late.matches === 'boolean');
 +  }, 'removing a frame with pending system media queries is harmless');
 +
 +  promise_test(async (t) => {
@@ -2159,10 +2166,10 @@ index 0000000000000..26ee39ea894ef
 +| [screen-capture.html](https://github.com/arronei/CSS-Additions/blob/main/system-media-queries/screen-capture/tests/screen-capture.html) | Every document uses protected evaluation for screen-capture, whose observable value is none: script, layout, and fetches never see active. |
 diff --git a/third_party/blink/web_tests/wpt_internal/system-media-queries/screen-capture/screen-capture-display-media.https.html b/third_party/blink/web_tests/wpt_internal/system-media-queries/screen-capture/screen-capture-display-media.https.html
 new file mode 100644
-index 0000000000000..65d84824b5067
+index 0000000000000..7fcf92cc1a129
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/system-media-queries/screen-capture/screen-capture-display-media.https.html
-@@ -0,0 +1,61 @@
+@@ -0,0 +1,62 @@
 +<!doctype html>
 +<meta charset="utf-8">
 +<title>screen-capture: a capture of the tab</title>
@@ -2181,6 +2188,7 @@ index 0000000000000..65d84824b5067
 +    width: 50%;
 +    background-color: rgb(0, 0, 255);
 +    transition: background-color 1s;
++    pointer-events: none;
 +  }
 +  @media (screen-capture: active) {
 +    #overlay { background-color: rgb(255, 0, 0); width: 10%; }

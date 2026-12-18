@@ -33,7 +33,7 @@ Adds the system media features from the system-media-queries umbrella: prefers-r
 
 ### Not implemented yet
 
-- No painted style for protected media features: rules under `(screen-capture: active)` or an accessibility preference never paint, and screen captures aren't detected.
+- No painted style for protected media features (including the new `opacity`/`filter` on a stable paint group and the constant-work rule): rules under `(screen-capture: active)` or an accessibility preference never paint, and screen captures aren't detected, so `screen-capture-display-media.https.html` still fails its last assertion.
 - No sharing choice or full evaluation for the accessibility preferences; they are always `no-preference`.
 - No delayed change delivery (maximum delay, minimum interval) for prefers-reduced-power, connection, keyboard or the accessibility preferences.
 - No reduced-exposure contexts and no user controls to turn features off.
@@ -176,7 +176,7 @@ vpython3 third_party/blink/tools/run_web_tests.py -t Default --additional-driver
 
 ## Changes since the last patch
 
-First patch.
+Update: in documents without script the regional features now take the first tag of the same list navigator.languages uses, falling back to the platform's default language when there's no Accept-Language setting (content_shell has none), instead of `und-001`. The patch's edge-cases test no longer assumes a detached window's matchMedia() returns a list, and the display-media test's overlay lets test_driver's click through (harness fix, recorded in test_changes).
 
 ## Feedback
 

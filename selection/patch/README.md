@@ -41,6 +41,7 @@ Adds the `selection` property (`individual | atomic | skip`, not inherited, init
 - A drag that continues after a double-click doesn't treat a unit as one word. Triple-click, Select All and find-in-page are unchanged (as the spec asks for find).
 - Forward Delete just before a unit isn't special-cased beyond the general one-step move; it hasn't been checked.
 - Sharing, translation and read-aloud use the selected text only where they go through FrameSelection::SelectedText.
+- Spelling and grammar suggestions can still offer to replace part of an atomic unit (#holds-ua asks that they don't). A find-in-page match that becomes the selection follows the property only through toString() and the copied text, like any other range.
 - Not verified by a build: written by reading the code.
 
 ## Before you start
@@ -158,7 +159,7 @@ vpython3 third_party/blink/tools/run_web_tests.py -t Default --additional-driver
 
 ## Changes since the last patch
 
-First patch.
+Fixed a harness error in edge-cases.html: two cleanup functions returned removeProperty()'s value, which stopped the file after its first test. The spec's new sections (toString() compatibility, selections the user agent makes, and selection in editable content) need no code change beyond what the patch already does; the spelling-suggestion rule is a new gap. The proposal's tests are unchanged.
 
 ## Feedback
 

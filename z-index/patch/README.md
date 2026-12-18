@@ -34,8 +34,7 @@ Adds top-most, bottom-most and stack([<dashed-ident> | anchor] [, <integer>]?) t
 ### Not implemented yet
 
 - A relative value that resolves to auto (a cycle, no reference) still makes a stacking context, as an integer would; only its paint level is 0.
-- A stack() box that refers to a top-most or bottom-most box is resolved after the extremes, so it isn't counted in their level, and stack(--top, 1) paints above a top-most box.
-- The name lookup walks the layout tree for each stack(--name) box on every list rebuild, compares the name and the tree scope of the element (not of the style sheet) exactly, and ignores anchor-scope. Names in shadow trees only match names in the same tree scope.
+- The name lookup walks the layout tree for each stack(--name) box on every list rebuild, compares the name and the tree scope of the element (not of the style sheet) exactly, and ignores anchor-scope and content-visibility (a reference whose contents are skipped still counts). Names in shadow trees only match names in the same tree scope.
 - stack(anchor) only works for absolutely or fixed positioned boxes, through the existing default-anchor lookup, which uses the layout's anchor maps.
 - Changing anchor-name on an element without its own paint layer, or a layout change that changes the default anchor, doesn't rebuild the z-order lists, so the order can be stale until something else does.
 - Overlay scrollbar reordering (HighestLayers) still uses the integer z-index (0 for top-most and bottom-most, the stack() integer), not the used level.
@@ -149,7 +148,7 @@ vpython3 third_party/blink/tools/run_web_tests.py -t Default --additional-driver
 
 ## Changes since the last patch
 
-First patch.
+Update to the current spec: top-most and bottom-most are found from the ordinary boxes only (a stack() box that depends on an extreme isn't counted, so stack(--top, 1) is above the top-most box, as the spec now asks); with no ordinary box both are at 0; within one level, bottom-most paints first and top-most last, so top-most stays on top when its level was clamped; and stack(--name) finds the last element with the name anywhere in tree order, not only before the box. Tests resynced (z-index-relative-extremes.html); the computed and edge-case tests no longer use the global `parent`, which is window.parent, and an edge-case test restores the reference's z-index to 5 instead of removing it. New edge tests for a later reference and for a context with only extremes.
 
 ## Feedback
 

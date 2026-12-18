@@ -1,4 +1,4 @@
-From 8f4bbaf5ba00d6910e459bf565be70c0777699e8 Mon Sep 17 00:00:00 2001
+From 6bb23eb786cb74de13af8cf1e7ea5ca7ded4b936 Mon Sep 17 00:00:00 2001
 From: Arron Eicholz <arronei@me.com>
 Date: Thu, 17 Dec 2026 00:16:05 -0800
 Subject: [PATCH] [Project Incubator] z-index: top-most, bottom-most and
@@ -20,20 +20,20 @@ Not upstreamed: an experiment published by Project Incubator.
  .../core/css/css_property_equality.cc         |   6 +-
  .../core/css/css_value_keywords.json5         |   6 +
  .../properties/longhands/longhands_custom.cc  | 142 ++++++++
- .../core/paint/paint_layer_stacking_node.cc   | 307 +++++++++++++++++-
+ .../core/paint/paint_layer_stacking_node.cc   | 330 +++++++++++++++++-
  .../renderer/core/style/computed_style.h      |   6 +
  .../style/computed_style_extra_fields.json5   |  23 ++
  .../platform/runtime_enabled_features.json5   |  14 +
  .../web_tests/wpt_internal/z-index/README.md  |  20 ++
- .../wpt_internal/z-index/edge-cases.html      | 198 +++++++++++
+ .../wpt_internal/z-index/edge-cases.html      | 213 +++++++++++
  .../z-index-relative-anchor-top-layer.html    |  67 ++++
- .../z-index/z-index-relative-applies.html     |  56 ++++
+ .../z-index/z-index-relative-applies.html     |  56 +++
  .../z-index/z-index-relative-computed.html    |  32 ++
- .../z-index/z-index-relative-extremes.html    |  64 ++++
+ .../z-index/z-index-relative-extremes.html    |  90 +++++
  .../z-index/z-index-relative-parsing.html     |  43 +++
- .../z-index/z-index-relative-stack.html       |  97 ++++++
+ .../z-index/z-index-relative-stack.html       |  97 +++++
  tools/metrics/histograms/enums.xml            |   2 +
- 21 files changed, 1105 insertions(+), 9 deletions(-)
+ 21 files changed, 1169 insertions(+), 9 deletions(-)
  create mode 100644 third_party/blink/web_tests/wpt_internal/z-index/README.md
  create mode 100644 third_party/blink/web_tests/wpt_internal/z-index/edge-cases.html
  create mode 100644 third_party/blink/web_tests/wpt_internal/z-index/z-index-relative-anchor-top-layer.html
@@ -342,7 +342,7 @@ index d9e80a994ea67..a1610e74244b7 100644
      CSSParserTokenStream& stream,
      const CSSParserContext& context,
 diff --git a/third_party/blink/renderer/core/paint/paint_layer_stacking_node.cc b/third_party/blink/renderer/core/paint/paint_layer_stacking_node.cc
-index d5ca9d5e6f26c..b454f10f884ca 100644
+index d5ca9d5e6f26c..a668c5c836e31 100644
 --- a/third_party/blink/renderer/core/paint/paint_layer_stacking_node.cc
 +++ b/third_party/blink/renderer/core/paint/paint_layer_stacking_node.cc
 @@ -48,12 +48,18 @@
@@ -364,7 +364,7 @@ index d5ca9d5e6f26c..b454f10f884ca 100644
  
  namespace blink {
  
-@@ -280,6 +286,237 @@ static void ForAllChildrenSortedByOrder(
+@@ -280,6 +286,255 @@ static void ForAllChildrenSortedByOrder(
    }
  }
  
@@ -414,28 +414,24 @@ index d5ca9d5e6f26c..b454f10f884ca 100644
 +      }
 +    }
 +
-+    // top-most and bottom-most, from the boxes resolved so far.
-+    // TODO: arronei: a stack() box that refers to a top-most or bottom-most
-+    // box is resolved after it, so it isn't counted in that box's level, and
-+    // stack(--top, 1) ends up above a top-most box.
++    // top-most and bottom-most, from the ordinary boxes: the ones resolved so
++    // far. A stack() box that depends on an extreme is still unresolved, so
++    // it isn't counted, and stack(--top, 1) is above the top-most box.
++    // https://arronei.github.io/CSS-Additions/z-index/spec/#extremes
 +    std::optional<int> min_level;
 +    std::optional<int> max_level;
-+    bool has_top_most = false;
 +    for (wtf_size_t i = 0; i < size; ++i) {
 +      if (states_[i] == State::kResolved) {
 +        min_level = std::min(min_level.value_or(levels_[i]), levels_[i]);
 +        max_level = std::max(max_level.value_or(levels_[i]), levels_[i]);
-+      } else if (StyleAt(i).ZIndexRelative() == EZIndexRelative::kTopMost) {
-+        has_top_most = true;
 +      }
 +    }
-+    // With no other box, the level is 0. When the context has only top-most
-+    // and bottom-most boxes, bottom-most is below top-most.
++    // With no ordinary box, the level is 0. Levels are clamped to the int
++    // range; PaintOrderRank() keeps an extreme on its side of a tie.
 +    const int top_most_level =
 +        max_level ? base::saturated_cast<int>(int64_t{*max_level} + 1) : 0;
 +    const int bottom_most_level =
-+        min_level ? base::saturated_cast<int>(int64_t{*min_level} - 1)
-+                  : (has_top_most ? -1 : 0);
++        min_level ? base::saturated_cast<int>(int64_t{*min_level} - 1) : 0;
 +    for (wtf_size_t i = 0; i < size; ++i) {
 +      if (states_[i] != State::kUnresolved) {
 +        continue;
@@ -542,14 +538,17 @@ index d5ca9d5e6f26c..b454f10f884ca 100644
 +      }
 +      return layout_box->FindDefaultAnchor();
 +    }
-+    // The last box before this one in tree order whose anchor-name has the
-+    // name.
++    // The last box in tree order, other than this one, whose anchor-name has
++    // the name. Unlike an anchor, it doesn't have to come before the box. An
++    // element that generates no box has no layout object, so isn't found.
++    // https://arronei.github.io/CSS-Additions/z-index/spec/#reference
 +    // TODO: arronei: this walks the layout tree for each stack(--name) box,
-+    // and ignores anchor-scope. Use a map of names if it matters.
++    // and ignores anchor-scope and content-visibility. Use a map of names if
++    // it matters.
 +    const LayoutObject* reference = nullptr;
-+    for (const LayoutObject* object = box.View(); object && object != &box;
++    for (const LayoutObject* object = box.View(); object;
 +         object = object->NextInPreOrder()) {
-+      if (!object->IsBoxModelObject()) {
++      if (object == &box || !object->IsBoxModelObject()) {
 +        continue;
 +      }
 +      if (const ScopedCSSNameList* names = object->Style().AnchorName()) {
@@ -597,12 +596,31 @@ index d5ca9d5e6f26c..b454f10f884ca 100644
 +  Vector<wtf_size_t> path_;
 +};
 +
++// Project Incubator: within one stack level, bottom-most boxes paint first,
++// then every other box, then top-most boxes, each in tree order. This only
++// matters when a level was clamped.
++// https://arronei.github.io/CSS-Additions/z-index/spec/#clamping
++int PaintOrderRank(const PaintLayer& layer) {
++  const ComputedStyle& style = layer.GetLayoutObject().Style();
++  if (!HasRelativeZIndex(style)) {
++    return 1;
++  }
++  switch (style.ZIndexRelative()) {
++    case EZIndexRelative::kBottomMost:
++      return 0;
++    case EZIndexRelative::kTopMost:
++      return 2;
++    default:
++      return 1;
++  }
++}
++
 +}  // namespace
 +
  void PaintLayerStackingNode::RebuildZOrderLists() {
  #if DCHECK_IS_ON()
    DCHECK(layer_->LayerListMutationAllowed());
-@@ -294,9 +531,48 @@ void PaintLayerStackingNode::RebuildZOrderLists() {
+@@ -294,9 +549,53 @@ void PaintLayerStackingNode::RebuildZOrderLists() {
          CollectLayers(child, nullptr, overscroll_area_parents);
        });
  
@@ -626,9 +644,14 @@ index d5ca9d5e6f26c..b454f10f884ca 100644
 +      for (wtf_size_t i = 0; i < levels.size(); ++i) {
 +        order.push_back(i);
 +      }
-+      std::ranges::stable_sort(order, [&levels](wtf_size_t a, wtf_size_t b) {
-+        return levels[a] < levels[b];
-+      });
++      const PaintLayers& unsorted = pos_z_order_list_;
++      std::ranges::stable_sort(
++          order, [&levels, &unsorted](wtf_size_t a, wtf_size_t b) {
++            if (levels[a] != levels[b]) {
++              return levels[a] < levels[b];
++            }
++            return PaintOrderRank(*unsorted[a]) < PaintOrderRank(*unsorted[b]);
++          });
 +      PaintLayers layers;
 +      layers.swap(pos_z_order_list_);
 +      for (wtf_size_t i : order) {
@@ -654,7 +677,7 @@ index d5ca9d5e6f26c..b454f10f884ca 100644
  
    // Append overscroll area parent layers after all normal layers in this
    // stacking context. Note that these are appended in reverse order to match
-@@ -348,8 +624,14 @@ void PaintLayerStackingNode::CollectLayers(
+@@ -348,8 +647,14 @@ void PaintLayerStackingNode::CollectLayers(
  
    if (object.IsStacked()) {
      if (paint_layer.IsZOrderListVisible()) {
@@ -671,7 +694,7 @@ index d5ca9d5e6f26c..b454f10f884ca 100644
        list.push_back(paint_layer);
      }
    }
-@@ -418,7 +700,20 @@ bool PaintLayerStackingNode::StyleDidChange(PaintLayer& paint_layer,
+@@ -418,7 +723,20 @@ bool PaintLayerStackingNode::StyleDidChange(PaintLayer& paint_layer,
    bool should_be_stacking_context =
        paint_layer.GetLayoutObject().IsStackingContext();
    bool should_be_stacked = paint_layer.GetLayoutObject().IsStacked();
@@ -785,7 +808,7 @@ index 89014c92ad338..905d5ea035639 100644
        status: "experimental",
 diff --git a/third_party/blink/web_tests/wpt_internal/z-index/README.md b/third_party/blink/web_tests/wpt_internal/z-index/README.md
 new file mode 100644
-index 0000000000000..26d92415c240b
+index 0000000000000..fc4280c0cdd75
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/z-index/README.md
 @@ -0,0 +1,20 @@
@@ -804,17 +827,17 @@ index 0000000000000..26d92415c240b
 +| Test | What it checks |
 +| --- | --- |
 +| [z-index-relative-parsing.html](https://github.com/arronei/CSS-Additions/blob/main/z-index/tests/z-index-relative-parsing.html) | z-index accepts top-most, bottom-most, and stack() with a dashed name or anchor and an optional integer of any sign, and rejects the earlier drafts' element(), above(), and below(). |
-+| [z-index-relative-extremes.html](https://github.com/arronei/CSS-Additions/blob/main/z-index/tests/z-index-relative-extremes.html) | top-most is above, and bottom-most below, every other box in the stacking context, and neither leaves it. Boxes that share a value paint in tree order. |
++| [z-index-relative-extremes.html](https://github.com/arronei/CSS-Additions/blob/main/z-index/tests/z-index-relative-extremes.html) | top-most is above, and bottom-most below, every other box in the stacking context, and neither leaves it. Boxes that share a value paint in tree order. A box placed relative to an extreme is above it and isn't counted by it, and top-most stays on top when its level is clamped. |
 +| [z-index-relative-stack.html](https://github.com/arronei/CSS-Additions/blob/main/z-index/tests/z-index-relative-stack.html) | stack() paints a box the number of levels from the box named by anchor-name, above it for a positive integer, below it for a negative one, and at its level for 0, compared at the shared stacking context. A cycle, a missing name, and a box that holds the named one are auto. A name on more than one box uses the last before the box. The level follows a change to the named box. |
 +| [z-index-relative-computed.html](https://github.com/arronei/CSS-Additions/blob/main/z-index/tests/z-index-relative-computed.html) | The computed value of z-index is the keyword or function as specified, not the used level, and isn't inherited. An invalid value leaves the earlier one in place. |
 +| [z-index-relative-applies.html](https://github.com/arronei/CSS-Additions/blob/main/z-index/tests/z-index-relative-applies.html) | The values apply to positioned boxes and to flex and grid items, and have no effect on a box that z-index doesn't apply to, such as a static block. |
 +| [z-index-relative-anchor-top-layer.html](https://github.com/arronei/CSS-Additions/blob/main/z-index/tests/z-index-relative-anchor-top-layer.html) | stack(anchor) is one level above the box's default anchor element, and auto without one. A box in the top layer is above a top-most box that isn't, and can't be a reference: the value is auto. |
 diff --git a/third_party/blink/web_tests/wpt_internal/z-index/edge-cases.html b/third_party/blink/web_tests/wpt_internal/z-index/edge-cases.html
 new file mode 100644
-index 0000000000000..bdbc5ab619931
+index 0000000000000..16149ba776ae7
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/z-index/edge-cases.html
-@@ -0,0 +1,198 @@
+@@ -0,0 +1,213 @@
 +<!doctype html>
 +<meta charset="utf-8">
 +<title>z-index: top-most, bottom-most and stack(), edge cases</title>
@@ -840,7 +863,7 @@ index 0000000000000..bdbc5ab619931
 +<!-- A chain of stack() references. -->
 +<div class="row" id="chain" style="left: 200px"><div class="box c" style="anchor-name: --c; z-index: 2"></div><div class="box b" style="anchor-name: --b; z-index: stack(--c)"></div><div class="box a" style="z-index: stack(--b)"></div><div class="box three" style="z-index: 3"></div><div class="box four5" style="z-index: 4"></div></div>
 +
-+<!-- A box can't refer to itself or to a later box. -->
++<!-- A box can't refer to itself. -->
 +<div class="row" id="self" style="left: 300px"><div class="box me" style="anchor-name: --me; z-index: stack(--me, 5)"></div><div class="box later" style="anchor-name: --later; z-index: 1"></div><div class="box zero" style="z-index: 0"></div></div>
 +
 +<!-- Dynamic changes. -->
@@ -849,6 +872,10 @@ index 0000000000000..bdbc5ab619931
 +<!-- A reference with display: none is not a box. -->
 +<div class="row" id="gone" style="left: 500px"><div class="box hidden" style="display: none; anchor-name: --hidden; z-index: 9"></div><div class="box fan" style="z-index: stack(--hidden)"></div><div class="box zero" style="z-index: 0"></div></div>
 +
++<!-- A reference can come later in tree order. -->
++<div class="row" id="fwd" style="left: 700px"><div class="box early" style="z-index: stack(--late, 1)"></div><div class="box late" style="anchor-name: --late; z-index: 3"></div><div class="box two" style="z-index: 2"></div></div>
++<!-- Only extremes: both are at 0, and bottom-most paints first. -->
++<div class="row" id="only" style="left: 700px; top: 150px"><div class="box ot" style="z-index: top-most"></div><div class="box ob" style="z-index: bottom-most"></div></div>
 +<!-- top-most inside a nested context and in its parent context. -->
 +<div class="row" id="nest" style="left: 600px"><div class="box outer" style="z-index: 1"><div class="box inner" style="z-index: top-most"></div></div><div class="box two" style="z-index: 2"></div><div class="box top" style="z-index: top-most"></div></div>
 +
@@ -890,16 +917,16 @@ index 0000000000000..bdbc5ab619931
 +  test_computed_value('z-index', 'stack(--a, calc(2 + 3))', 'stack(--a, 5)');
 +
 +  test(() => {
-+    parent.style.zIndex = 'stack(--a, 2)';
++    document.getElementById('parent').style.zIndex = 'stack(--a, 2)';
 +    target.style.zIndex = 'inherit';
 +    assert_equals(getComputedStyle(target).zIndex, 'stack(--a, 2)', 'inherit');
-+    parent.style.zIndex = 'top-most';
++    document.getElementById('parent').style.zIndex = 'top-most';
 +    assert_equals(getComputedStyle(target).zIndex, 'top-most', 'inherit, after the parent changes');
 +    target.style.zIndex = 'initial';
 +    assert_equals(getComputedStyle(target).zIndex, 'auto', 'initial');
 +    target.style.zIndex = 'unset';
 +    assert_equals(getComputedStyle(target).zIndex, 'auto', 'unset');
-+    parent.style.zIndex = '';
++    document.getElementById('parent').style.zIndex = '';
 +    target.style.zIndex = '';
 +  }, 'inherit, initial and unset');
 +
@@ -968,7 +995,7 @@ index 0000000000000..bdbc5ab619931
 +    o = order(450);
 +    before(o, 'follower', 'ref', 'the box is still over its reference');
 +    assert_true(o.indexOf('follower') > o.indexOf('six'), `the box follows its reference down to -19: ${o}`);
-+    ref.style.zIndex = '';
++    ref.style.zIndex = '5';
 +    ref.style.anchorName = 'none';
 +    o = order(450);
 +    before(o, 'ref', 'follower', 'with no reference the box is auto, under the box at 5');
@@ -1012,6 +1039,17 @@ index 0000000000000..bdbc5ab619931
 +    before(o, 'two', 'inner', 'a top-most box in the box at 1 stays under the box at 2');
 +    before(o, 'inner', 'outer', 'a top-most box is over the box that holds it');
 +  }, 'top-most is per stacking context');
++
++  test(() => {
++    const o = order(750);
++    before(o, 'early', 'late', 'stack() finds a box later in tree order, so is at 4');
++    before(o, 'late', 'two', 'the box at 3 is over the box at 2');
++  }, 'the referenced element can come after the box');
++
++  test(() => {
++    const o = document.elementsFromPoint(750, 200).map((el) => el.className.replace(/^box /, ''));
++    before(o, 'ot', 'ob', 'top-most paints after bottom-most at the same level');
++  }, 'with no ordinary box, top-most and bottom-most share level 0 and top-most is on top');
 +</script>
 diff --git a/third_party/blink/web_tests/wpt_internal/z-index/z-index-relative-anchor-top-layer.html b/third_party/blink/web_tests/wpt_internal/z-index/z-index-relative-anchor-top-layer.html
 new file mode 100644
@@ -1150,7 +1188,7 @@ index 0000000000000..e73d7d0012fd7
 +</script>
 diff --git a/third_party/blink/web_tests/wpt_internal/z-index/z-index-relative-computed.html b/third_party/blink/web_tests/wpt_internal/z-index/z-index-relative-computed.html
 new file mode 100644
-index 0000000000000..bc5f338a26020
+index 0000000000000..fc1c56a26f109
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/z-index/z-index-relative-computed.html
 @@ -0,0 +1,32 @@
@@ -1173,10 +1211,10 @@ index 0000000000000..bc5f338a26020
 +  test_computed_value('z-index', '4');
 +
 +  test(() => {
-+    parent.style.zIndex = 'top-most';
++    document.getElementById('parent').style.zIndex = 'top-most';
 +    target.style.zIndex = '';
 +    assert_equals(getComputedStyle(target).zIndex, 'auto');
-+    parent.style.zIndex = '';
++    document.getElementById('parent').style.zIndex = '';
 +  }, 'z-index is not inherited');
 +
 +  test(() => {
@@ -1188,15 +1226,15 @@ index 0000000000000..bc5f338a26020
 +</script>
 diff --git a/third_party/blink/web_tests/wpt_internal/z-index/z-index-relative-extremes.html b/third_party/blink/web_tests/wpt_internal/z-index/z-index-relative-extremes.html
 new file mode 100644
-index 0000000000000..367194a3bb9d1
+index 0000000000000..99d901eb2a674
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/z-index/z-index-relative-extremes.html
-@@ -0,0 +1,64 @@
+@@ -0,0 +1,90 @@
 +<!doctype html>
 +<meta charset="utf-8">
 +<title>z-index: top-most and bottom-most</title>
 +<link rel="help" href="https://arronei.github.io/CSS-Additions/z-index/spec/#extremes">
-+<meta name="assert" content="top-most paints above every other box in its stacking context, bottom-most below every other box, and neither leaves its stacking context.">
++<meta name="assert" content="top-most paints above every other box in its stacking context, bottom-most below every other box, and neither leaves its stacking context. A box placed relative to an extreme is not counted by it. Levels are clamped, and top-most wins a tie.">
 +<script src="/resources/testharness.js"></script>
 +<script src="/resources/testharnessreport.js"></script>
 +<style>
@@ -1215,6 +1253,18 @@ index 0000000000000..367194a3bb9d1
 +  #s3 .a, #s3 .b { z-index: top-most; }
 +  #s3 .c, #s3 .d { z-index: bottom-most; }
 +  #s3 .e { z-index: 3; }
++
++  /* A box placed relative to an extreme isn't counted by it, and there is no cycle. */
++  #s4 { left: 300px; }
++  #t4 { z-index: top-most; anchor-name: --t4; }
++  #close4 { z-index: stack(--t4, 1); }
++  #menu4 { z-index: 10; anchor-name: --menu4; }
++  #badge4 { z-index: stack(--menu4, 5); }
++
++  /* A level past the largest integer is clamped, and top-most stays on top of the box it ties with. */
++  #s5 { left: 500px; }
++  #t5 { z-index: top-most; }
++  #max5 { z-index: 2147483647; }
 +</style>
 +<div class="stage" id="s1">
 +  <div class="box" id="low"></div><div class="box" id="mid"></div><div class="box" id="high"></div>
@@ -1223,6 +1273,10 @@ index 0000000000000..367194a3bb9d1
 +<div class="stage" id="s2" style="left: 100px"><div class="box" id="inner"></div></div>
 +<div id="over"></div>
 +<div class="stage" id="s3"><div class="box a"></div><div class="box b"></div><div class="box c"></div><div class="box d"></div><div class="box e"></div></div>
++<div class="stage" id="s4">
++  <div class="box" id="close4"></div><div class="box" id="t4"></div><div class="box" id="badge4"></div><div class="box" id="menu4"></div>
++</div>
++<div class="stage" id="s5"><div class="box" id="t5"></div><div class="box" id="max5"></div></div>
 +<script>
 +  const order = (x, y) => document.elementsFromPoint(x, y).map((el) => el.id || el.className.replace('box ', ''));
 +
@@ -1245,6 +1299,16 @@ index 0000000000000..367194a3bb9d1
 +    assert_true(o.indexOf('e') < o.indexOf('d'), 'a bottom-most box is below the box at 3');
 +    assert_true(o.indexOf('d') < o.indexOf('c'), 'of two bottom-most boxes the later is on top');
 +  }, 'boxes that share top-most or bottom-most paint in tree order');
++
++  test(() => {
++    const o = order(350, 50).filter((n) => n.endsWith('4') && n !== 's4');
++    assert_array_equals(o, ['close4', 't4', 'badge4', 'menu4']);
++  }, 'a box placed relative to a top-most box is above it, and top-most is above every ordinary box');
++
++  test(() => {
++    const o = order(550, 50);
++    assert_true(o.indexOf('t5') < o.indexOf('max5'), `top-most is above an earlier-clamped tie: ${o}`);
++  }, 'top-most stays above a later box at the largest integer');
 +
 +  test(() => {
 +    const s = document.createElement('div');

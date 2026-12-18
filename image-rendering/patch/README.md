@@ -29,20 +29,22 @@ them cover yet.
 
 ## What the patch implements
 
-Adds the filter keywords nearest-neighbor, box, bilinear, bicubic and lanczos to image-rendering, plus the CSS Images 3 hint keywords smooth and high-quality, which Chromium didn't support and the proposal's grammar uses, all behind the ImageRenderingFilters runtime feature, which CSSAdditions implies. Any keyword except -webkit-optimize-contrast can be followed by `in <rectangular-color-space>` (srgb, srgb-linear, display-p3, a98-rgb, prophoto-rgb, rec2020, lab, oklab, xyz, xyz-d50, xyz-d65, and display-p3-linear and rec2100-linear where Chromium enables them). `in srgb` is dropped after a filter keyword and kept after a hint keyword, in both the specified and the computed value. image-rendering becomes a keyword_custom property with its own ParseSingleValue, so it can parse the clause; with the feature off it parses exactly the old single keywords. The color space is stored in a new inherited ComputedStyle field, ImageRenderingColorSpace, which initial, inherit, getComputedStyle, transitions (property equality) and paint invalidation follow. For painting, each filter keyword maps to the closest filter Skia offers through Blink's InterpolationQuality: nearest-neighbor and box use nearest sampling, bilinear uses bilinear without mipmaps, and bicubic and lanczos use the default filter. This applies to images, background and border images, SVG images and masks, and canvases painted by Blink.
+Adds the filter keywords nearest-neighbor, box, bilinear, bicubic and lanczos to image-rendering, plus the CSS Images 3 hint keywords smooth and high-quality, which Chromium didn't support and the proposal's grammar uses, all behind the ImageRenderingFilters runtime feature, which CSSAdditions implies. Any keyword except -webkit-optimize-contrast can be followed by `in <rectangular-color-space>` (srgb, srgb-linear, display-p3, a98-rgb, prophoto-rgb, rec2020, lab, oklab, xyz, xyz-d50, xyz-d65, and display-p3-linear and rec2100-linear where Chromium enables them). `in srgb` is dropped after a filter keyword and kept after a hint keyword, in both the specified and the computed value. image-rendering becomes a keyword_custom property with its own ParseSingleValue, so it can parse the clause; with the feature off it parses exactly the old single keywords. The color space is stored in a new inherited ComputedStyle field, ImageRenderingColorSpace, which initial, inherit, getComputedStyle, transitions (property equality) and paint invalidation follow. For img (including object-fit crops) and background images (each tile on its own), a new ResampleForImageRendering() resamples the whole current frame on the CPU exactly as the spec's Resampling section says: separable passes with the five kernels (the half-open box, widened when shrinking, normalized near edges), premultiplied, at full precision between passes, in sRGB or, with `in srgb-linear`, in linear light, with nearest-neighbor picking the second pixel when a center falls exactly on an edge. The result is drawn at the device size with no further filtering. Images larger than 4096x4096 (source or result), vector and generated images, and unscaled images are drawn as before. Elsewhere (border images, SVG images, masks, canvases) each filter keyword still maps to the closest filter Skia offers through InterpolationQuality: nearest-neighbor and box use nearest sampling, bilinear uses bilinear without mipmaps, and bicubic and lanczos use the default filter.
 
 ### Not implemented yet
 
-- The spec's exact resampling isn't implemented. Skia has no box-average, widened triangle, or Lanczos filter, and Blink's InterpolationQuality has no cubic level, so only `nearest-neighbor` and `box` when enlarging are likely to match their reftests. `box` doesn't average when shrinking, `bilinear` doesn't widen when shrinking, and `bicubic` and `lanczos` draw with the default mipmapped filter. The shrink, bicubic, lanczos, premultiplied, srgb-linear, object-fit-cover, background and inherited reftests are expected to fail.
-- The `in` color space is parsed, computed and inherited but not used: colors are still blended as Skia blends them.
-- Nothing prevents super resolution or other processing, but Chromium doesn't apply any to images today. Video and accelerated canvas layers still pick their cc filter quality only from `pixelated`/`crisp-edges` (HTMLVideoElement and HTMLCanvasElement::StyleDidChange), so filter keywords don't reach them. Drag images ignore the new keywords too.
-- The motion rules (a cheaper filter while an image moves, `bilinear` for video frames that can't keep up) need no code, as nothing exact is drawn yet.
+- Exact resampling covers img and background images only. Border images (each slice on its own), mask images, list-style-image, content, cursor, the SVG image element, canvas, and video frames and posters still use the closest Skia filter, so box doesn't average when shrinking there, bilinear doesn't widen, and bicubic and lanczos are the default mipmapped filter. Video and accelerated canvas layers pick their cc filter quality only from `pixelated`/`crisp-edges`, and drag images ignore the new keywords.
+- The device size is the pixel-snapped layout size, which is in device pixels when the device scale factor is applied as zoom. CSS transforms aren't taken into account: the spec's Transforms section (resample to each axis's scale factor, then draw through the rest of the transform with bilinear) isn't implemented, so a scaled or rotated image is resampled at its untransformed size and the transform's filter does the rest.
+- Only `in srgb` and `in srgb-linear` change the blending. The other color spaces are parsed, computed and inherited, but blend in sRGB. Pixels are read as 8-bit sRGB, so wide-gamut and HDR images lose range before resampling.
+- The resampled image is computed on the main thread at paint time and isn't cached across repaints; an animated image is resampled for each frame it paints. Images larger than 4096x4096 fall back to the Skia filter, as the spec allows for images that are too large.
+- The motion rules (a cheaper filter while an image moves, `bilinear` for video frames that can't keep up) aren't implemented.
+- Nothing prevents super resolution or other processing, but Chromium doesn't apply any to images today.
 - The root element's image-rendering propagates to the viewport without its color space (StyleResolver::PropagateStyleToViewport copies only the keyword).
 - image-rendering is no longer on the keyword-only parsing fast path, even with the feature off. The result is the same, but parsing it is a little slower.
 - `smooth` and `high-quality` are added as hints that behave like `auto`.
 - Typed OM reifies a value with `in` as an unsupported CSSStyleValue.
 - Web tests run with experimental features on, so existing image-rendering parsing tests that expect `smooth` or `high-quality` to be invalid may change result.
-- Not built or run: everything was checked by reading only.
+- Not built: the resampler was checked by reading, and its arithmetic by a Python port that matches every reference of the proposal's reftests (within 1 per channel).
 
 ## Before you start
 
@@ -88,7 +90,12 @@ The patch changes these files:
 - `third_party/blink/renderer/core/css/css_property_equality.cc`
 - `third_party/blink/renderer/core/css/css_value_keywords.json5`
 - `third_party/blink/renderer/core/css/properties/longhands/longhands_custom.cc`
+- `third_party/blink/renderer/core/paint/box_painter_base.cc`
+- `third_party/blink/renderer/core/paint/build.gni`
 - `third_party/blink/renderer/core/paint/html_canvas_painter.cc`
+- `third_party/blink/renderer/core/paint/image_painter.cc`
+- `third_party/blink/renderer/core/paint/image_rendering_resampler.cc`
+- `third_party/blink/renderer/core/paint/image_rendering_resampler.h`
 - `third_party/blink/renderer/core/style/computed_style.cc`
 - `third_party/blink/renderer/core/style/computed_style_extra_fields.json5`
 - `third_party/blink/renderer/platform/runtime_enabled_features.json5`
@@ -173,7 +180,7 @@ vpython3 third_party/blink/tools/run_web_tests.py -t Default --additional-driver
 
 ## Changes since the last patch
 
-First patch.
+Implements the spec's exact resampling for img and background images: a CPU resampler (core/paint/image_rendering_resampler.cc) used by ImagePainter and BoxPainterBase, which fixes the reftests that failed because Skia's filters aren't the spec's (including nearest-neighbor's exact-edge rule, which Skia's sampling got wrong when enlarging 2.5 times). Fixed a harness error in edge-cases.html (a cleanup function that returned a value). The spec's new sections on which images, precision and transforms are recorded in the gaps where not implemented.
 
 ## Feedback
 

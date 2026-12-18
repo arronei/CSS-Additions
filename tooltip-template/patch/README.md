@@ -29,7 +29,7 @@ them cover yet.
 
 ## What the patch implements
 
-Adds the tooltip-template property (none | <id-selector>, initial none, not inherited, computed as specified) behind the TooltipTemplate runtime feature. The value is stored as the id; it parses only an id hash token and serializes with a leading '#' through a new id-selector mode on CSSCustomIdentValue. When a ::tooltip's tooltip-template names an HTML <template> in the originating element's tree scope, the style adjuster gives the tooltip box white-space: normal instead of pre-line (in the uncacheable adjustment, as it depends on the DOM), and inserting or removing a connected <template> with an id restyles the document so getComputedStyle() sees the change. ::tooltip and the tooltip-property filter come from the tooltip-pseudo patch: this patch finds the ::tooltip PseudoId by name at run time so it builds alone, and tooltip-pseudo's filter admits any tooltip-* property.
+Adds the tooltip-template property (none | <id-selector>, initial none, not inherited, computed as specified) behind the TooltipTemplate runtime feature. The value is stored as the id; it parses only an id hash token and serializes with a leading '#' through a new id-selector mode on CSSCustomIdentValue. When a ::tooltip's tooltip-template names an HTML <template> in the originating element's tree scope whose content has a tooltip slot (a slot with no name or an empty one), the style adjuster gives the tooltip box white-space: normal instead of pre-line (in the uncacheable adjustment, as it depends on the DOM), and inserting or removing a connected <template> with an id restyles the document so getComputedStyle() sees the change. ::tooltip and the tooltip-property filter come from the tooltip-pseudo patch: this patch finds the ::tooltip PseudoId by name at run time so it builds alone, and tooltip-pseudo's filter admits any tooltip-* property.
 
 ### Not implemented yet
 
@@ -39,6 +39,9 @@ Adds the tooltip-template property (none | <id-selector>, initial none, not inhe
 - Changing the id of a connected template doesn't restyle; inserting or removing one restyles the whole document.
 - Typed OM reifies the value as an unsupported/keyword value, not as an id selector.
 - Not checked by a compiler: the run-time PseudoId lookup through CSSSelectorParser::ParsePseudoType in StyleAdjuster.
+- A template whose tooltip slot is hidden (display: none or visibility on the slot or an ancestor), or sits inside an element that isn't a tooltip tree element, still counts as a tooltip template; only a template with no unnamed slot at all is rejected.
+- The allow-list of tooltip tree elements and attributes, and fetching a template's resources early, aren't implemented (no tree is built).
+- Changing a template's content doesn't restyle anything; getComputedStyle() still sees it because tooltip-pseudo resolves ::tooltip on every call.
 
 ## Before you start
 
@@ -145,7 +148,7 @@ vpython3 third_party/blink/tools/run_web_tests.py -t Default --additional-driver
 
 ## Changes since the last patch
 
-First patch.
+Update: following the spec, a template with no tooltip slot (no slot without a name) isn't a tooltip template, so the box stays pre-line. The other failures (author ::tooltip rules, including tooltip-template, not showing in getComputedStyle) came from tooltip-pseudo's cached ::tooltip style and are fixed there. Tests resynced; edge-cases gives the template it adds later a slot, and tests a named-only slot.
 
 ## Feedback
 

@@ -1,4 +1,4 @@
-From b574cc3aad0f209832a2a9855ee0fe05b3e1f404 Mon Sep 17 00:00:00 2001
+From 222644bc14812318561f3c13b7b82e4ca7c5f089 Mon Sep 17 00:00:00 2001
 From: Arron Eicholz <arronei@me.com>
 Date: Thu, 17 Dec 2026 09:46:43 -0800
 Subject: [PATCH] [Project Incubator] ::tooltip pseudo-element
@@ -17,7 +17,7 @@ Not upstreamed: an experiment published by Project Incubator.
  third_party/blink/public/BUILD.gn             |   1 +
  third_party/blink/public/blink_resources.grd  |   1 +
  .../public/devtools_protocol/domains/DOM.pdl  |   1 +
- .../build/scripts/core/css/css_properties.py  |  96 +++++++++
+ .../build/scripts/core/css/css_properties.py  |  97 +++++++++
  .../templates/css_properties.h.tmpl           |   1 +
  .../core/css/css_default_style_sheets.cc      |  21 ++
  .../core/css/css_default_style_sheets.h       |   5 +
@@ -36,18 +36,19 @@ Not upstreamed: an experiment published by Project Incubator.
  .../blink/renderer/core/css/rule_set.cc       |   5 +
  .../renderer/core/css/selector_checker.cc     |   1 +
  .../blink/renderer/core/css/style_color.cc    |   2 +
- .../blink/renderer/core/css/tooltip.css       |  29 +++
+ .../blink/renderer/core/css/tooltip.css       |  31 +++
  .../renderer/core/css/valid_property_filter.h |   5 +
+ .../blink/renderer/core/dom/element.cc        |  19 +-
  .../core/inspector/inspector_dom_agent.cc     |   5 +
  .../renderer/core/layout/layout_theme.cc      |   8 +
  .../core/style/computed_style_constants.h     |   3 +
  .../platform/runtime_enabled_features.json5   |  14 ++
  .../tooltip-pseudo/edge-cases.html            | 135 +++++++++++++
- .../tooltip-computed-style.html               | 184 ++++++++++++++++++
- .../tooltip-pseudo/tooltip-manual.html        | 129 ++++++++++++
+ .../tooltip-computed-style.html               | 187 ++++++++++++++++++
+ .../tooltip-pseudo/tooltip-manual.html        | 135 +++++++++++++
  .../tooltip-pseudo/tooltip-parsing.html       |  39 ++++
  tools/metrics/histograms/enums.xml            |   2 +
- 36 files changed, 757 insertions(+)
+ 37 files changed, 785 insertions(+), 3 deletions(-)
  create mode 100644 third_party/blink/renderer/core/css/tooltip.css
  create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-pseudo/edge-cases.html
  create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-pseudo/tooltip-computed-style.html
@@ -140,10 +141,10 @@ index 90e370172ce08..6af2c09021c6a 100644
    # Shadow root type.
    type ShadowRootType extends string
 diff --git a/third_party/blink/renderer/build/scripts/core/css/css_properties.py b/third_party/blink/renderer/build/scripts/core/css/css_properties.py
-index 35bff9294ebb2..3a8d45c02b89a 100755
+index 35bff9294ebb2..d49dde4c119c5 100755
 --- a/third_party/blink/renderer/build/scripts/core/css/css_properties.py
 +++ b/third_party/blink/renderer/build/scripts/core/css/css_properties.py
-@@ -29,6 +29,88 @@ PRIMITIVE_TYPES = [
+@@ -29,6 +29,89 @@ PRIMITIVE_TYPES = [
      'uint16_t',
  ]
  
@@ -217,6 +218,7 @@ index 35bff9294ebb2..3a8d45c02b89a 100755
 +    'padding-inline-start',
 +    'padding-inline-end',
 +    'opacity',
++    'max-inline-size',
 +    'transition-behavior',
 +    'transition-delay',
 +    'transition-duration',
@@ -232,7 +234,7 @@ index 35bff9294ebb2..3a8d45c02b89a 100755
  
  def validate_property(prop, props_by_name):
      """Perform sanity-checks on a property entry.
-@@ -213,6 +295,20 @@ class PropertyBase(object):
+@@ -213,6 +296,20 @@ class PropertyBase(object):
      def is_internal(self):
          return self.name.original.startswith('-internal-')
  
@@ -605,10 +607,10 @@ index c1e34b6c886fe..a22444f9186bb 100644
      default:
 diff --git a/third_party/blink/renderer/core/css/tooltip.css b/third_party/blink/renderer/core/css/tooltip.css
 new file mode 100644
-index 0000000000000..d856930e2d4b4
+index 0000000000000..8a6ea31cf1dd9
 --- /dev/null
 +++ b/third_party/blink/renderer/core/css/tooltip.css
-@@ -0,0 +1,29 @@
+@@ -0,0 +1,31 @@
 +/*
 + * Copyright 2026 The Chromium Authors
 + * Use of this source code is governed by a BSD-style license that can be
@@ -636,7 +638,9 @@ index 0000000000000..d856930e2d4b4
 +  font-size: .8rem;
 +  padding: .25em .5em;
 +  box-shadow: .1rem .1rem .2rem rgb(0 0 0 / .2);
-+  transition: visibility 0s 2s;
++
++  /* No transition: the delay is interest-delay-start on the originating
++   * element. https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#delay */
 +}
 diff --git a/third_party/blink/renderer/core/css/valid_property_filter.h b/third_party/blink/renderer/core/css/valid_property_filter.h
 index 288e79cd29206..5f823963da99c 100644
@@ -654,6 +658,43 @@ index 288e79cd29206..5f823963da99c 100644
    // Defined in an @page rule.
    // See https://drafts.csswg.org/css-page-3/#page-property-list
    kPageContext,
+diff --git a/third_party/blink/renderer/core/dom/element.cc b/third_party/blink/renderer/core/dom/element.cc
+index 491bd638917d8..1ba4a81bd69c5 100644
+--- a/third_party/blink/renderer/core/dom/element.cc
++++ b/third_party/blink/renderer/core/dom/element.cc
+@@ -10865,9 +10865,19 @@ const ComputedStyle* Element::EnsureOwnComputedStyle(
+     return nullptr;
+   }
+ 
+-  if (const ComputedStyle* pseudo_element_style =
+-          element_style->GetCachedPseudoElementStyle(pseudo_element_specifier,
+-                                                     pseudo_argument)) {
++  // Project Incubator: ::tooltip has no PseudoElement and nothing restyles the
++  // originating element when only ::tooltip rules change, so its style isn't
++  // cached here: getComputedStyle() resolves it each time. Its UA sheet is
++  // loaded before resolving, so that loading it can't change the rule sets in
++  // the middle of a resolution.
++  // https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#computed
++  const bool is_tooltip = pseudo_element_specifier == kPseudoIdTooltip;
++  if (is_tooltip) {
++    GetDocument().GetStyleEngine().EnsureUAStyleForPseudoElement(
++        kPseudoIdTooltip);
++  } else if (const ComputedStyle* pseudo_element_style =
++                 element_style->GetCachedPseudoElementStyle(
++                     pseudo_element_specifier, pseudo_argument)) {
+     return pseudo_element_style;
+   }
+ 
+@@ -10938,6 +10948,9 @@ const ComputedStyle* Element::EnsureOwnComputedStyle(
+   const ComputedStyle* result = GetDocument().GetStyleResolver().ResolveStyle(
+       this, child_recalc_context, style_request);
+   DCHECK(result);
++  if (is_tooltip) {
++    return result;
++  }
+   return element_style->AddCachedPseudoElementStyle(
+       result, pseudo_element_specifier, pseudo_argument);
+ }
 diff --git a/third_party/blink/renderer/core/inspector/inspector_dom_agent.cc b/third_party/blink/renderer/core/inspector/inspector_dom_agent.cc
 index 7ac2c1b74cc27..15b8306b20370 100644
 --- a/third_party/blink/renderer/core/inspector/inspector_dom_agent.cc
@@ -900,10 +941,10 @@ index 0000000000000..bc06d935e8f33
 +</script>
 diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/tooltip-computed-style.html b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/tooltip-computed-style.html
 new file mode 100644
-index 0000000000000..97b29365d2d46
+index 0000000000000..dbf12256c5542
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/tooltip-computed-style.html
-@@ -0,0 +1,184 @@
+@@ -0,0 +1,187 @@
 +<!doctype html>
 +<meta charset="utf-8">
 +<title>::tooltip: computed style, inheritance, and the tooltip properties</title>
@@ -944,6 +985,8 @@ index 0000000000000..97b29365d2d46
 +      assert_equals(style.textAlign, 'start', 'text-align');
 +      assert_equals(style.textIndent, '0px', 'text-indent');
 +      assert_equals(style.visibility, 'visible', 'visibility');
++      assert_equals(style.transitionDelay, '0s', 'the delay is interest-delay-start on the element, not a transition');
++      assert_equals(style.transitionDuration, '0s', 'no transition by default');
 +    }
 +  }, 'the user agent style, with or without a title');
 +
@@ -981,6 +1024,7 @@ index 0000000000000..97b29365d2d46
 +    ['padding-top', '7px', '7px'],
 +    ['padding-inline-start', '9px', '9px'],
 +    ['opacity', '0.5', '0.5'],
++    ['max-inline-size', '200px', '200px'],
 +    ['transition-property', 'opacity', 'opacity'],
 +    ['transition-duration', '0.3s', '0.3s'],
 +    ['transition-delay', '0.1s', '0.1s'],
@@ -1090,10 +1134,10 @@ index 0000000000000..97b29365d2d46
 +</script>
 diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/tooltip-manual.html b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/tooltip-manual.html
 new file mode 100644
-index 0000000000000..6c10a470c0d7b
+index 0000000000000..d22e3699eb4b3
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/tooltip-manual.html
-@@ -0,0 +1,129 @@
+@@ -0,0 +1,135 @@
 +<!doctype html>
 +<meta charset="utf-8">
 +<title>::tooltip: appearance and behavior (manual)</title>
@@ -1114,11 +1158,14 @@ index 0000000000000..6c10a470c0d7b
 +    border-radius: 8px;
 +    padding: .5em 1em;
 +    font: italic 18px serif;
-+    transition: opacity .5s, visibility 0s;
++    transition: opacity .5s;
 +    @starting-style { opacity: 0; }
 +  }
-+  #delay::tooltip { transition: visibility 0s 3s; }
-+  #instant::tooltip { transition: none; }
++  #styled { interest-delay-start: 0s; }
++  #delay { interest-delay-start: 3s; }
++  #delay::tooltip { transition: opacity .5s; @starting-style { opacity: 0; } }
++  #instant { interest-delay-start: 0s; }
++  .inherits { interest-delay-start: 0s; }
 +  #ignored::tooltip { display: none; content: "Free gift"; position: fixed; top: 0; left: 0; width: 600px; margin: 50px; }
 +  #dark { color-scheme: dark; background: #222; color: white; }
 +  #light { color-scheme: light; background: white; color: black; }
@@ -1141,7 +1188,10 @@ index 0000000000000..6c10a470c0d7b
 +  <h2>2. Delay</h2>
 +  <span id="delay" class="target" title="Three seconds">Slow</span>
 +  <span id="instant" class="target" title="At once">Fast</span>
-+  <p>The first tooltip appears after three seconds; the second at once. A tooltip with no author style appears after the
++  <span class="inherits"><span id="inherited" class="target" title="Inherited">Inherited</span></span>
++  <span id="usual" class="target" title="Platform delay">Usual</span>
++  <p>The first tooltip appears after three seconds and then fades in: setting <code>transition</code> on it didn't remove
++    the delay. The second and third appear at once; the third gets its delay from its parent. The fourth appears after the
 +    platform's usual delay.</p>
 +</section>
 +
