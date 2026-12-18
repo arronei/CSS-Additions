@@ -9,7 +9,7 @@ Project Incubator updates the patch every day so that it still applies to the la
 | Patch | [`image-rendering.patch`](image-rendering.patch) · <a href="image-rendering.patch" download>Download</a> |
 | View the changes | [Side-by-side diff](https://arronei.github.io/CSS-Additions/diff/?patch=image-rendering), with the changed files listed on the left |
 | Chromium revision | [`1e0e8cc03e61c0029281d3878fa1d25c2400d044`](https://chromium.googlesource.com/chromium/src/+/1e0e8cc03e61c0029281d3878fa1d25c2400d044) |
-| Status | **Builds; not tested yet.** It applied and built with every other patch on the revision above. Test results show here as they come in. |
+| Status | Verified 2026-12-18: it applied, built, and passed 17 of 17 tests |
 | Runtime flag | `ImageRenderingFilters` |
 
 ## Checks
@@ -21,11 +21,11 @@ them cover yet.
 
 | Check | Result | |
 | --- | --- | --- |
-| Works: the proposal's tests and the patch's own tests pass | Not passed: web_tests (the proposal's tests and the patch's own): 2 tests ran as expected, 15 didn't: New failures: wpt_internal/image-rendering/image-rendering-srgb-linear.html, wpt_internal/image-rendering/image-rendering-box-shrink.html, wpt_internal/image-rendering/image-rendering-bilinear-enlarge.html, wpt_internal/image-rendering/image-rendering-premultiplied.html, wpt_internal/image-rendering/image-rendering-background.html, wpt_internal/image-rendering/image-rendering-lanczos-enlarge.html, wpt_internal/image-rendering/image-rendering-bicubic-shrink.html, wpt_internal/image-rendering/image-rendering-object-fit-cover.html, wpt_internal/image-rendering/image-rendering-box-enlarge.html, wpt_internal/image-rendering/edge-cases.html, wpt_internal/image-rendering/image-rendering-inherited.html, wpt_internal/image-rendering/image-rendering-bilinear-shrink.html, wpt_internal/image-rendering/image-rendering-lanczos-shrink.html, wpt_internal/image-rendering/image-rendering-nearest-neighbor-enlarge.html, wpt_internal/image-rendering/image-rendering-bicubic-enlarge.html | [Details](RESULTS.md#works) |
+| Works: the proposal's tests and the patch's own tests pass | Passed: web_tests (the proposal's tests and the patch's own): All 17 tests ran as expected. | [Details](RESULTS.md#works) |
 | Memory safety: no errors under AddressSanitizer | Pending: not run yet | [Details](RESULTS.md#memory-safety) |
 | No regressions in existing Chromium tests | Pending: not run yet | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
-| Security review | Passed: Parsing is token-based through the existing CSSParserTokenStream helpers (ConsumeIdent, Peek().Id()), with no string indexing, so there is no new bounds or overflow risk. The new ComputedStyle field is a plain CSSValueID enum, not a pointer or GC object. ApplyValue only accepts the 3-item list that ParseSingleValue builds (DCHECKed). No script runs during style or layout, no IPC, nothing cross-origin: the paint change only picks a Skia sampling level that already exists (nearest or bilinear), so no new pixel data is exposed. | [Details](RESULTS.md#security-review) |
+| Security review | Passed: Parsing is token-based through the existing CSSParserTokenStream helpers (ConsumeIdent, Peek().Id()), with no string indexing, so there is no new bounds or overflow risk. The new ComputedStyle field is a plain CSSValueID enum, not a pointer or GC object. ApplyValue only accepts the 3-item list that ParseSingleValue builds (DCHECKed). No script runs during style or layout, no IPC, nothing cross-origin: the paint change only picks a Skia sampling level that already exists (nearest or bilinear), so no new pixel data is exposed. The exact resampler reads the decoded frame into a bitmap it allocates, caps source and result at 4096x4096 pixels, computes every index from those sizes with 64-bit products checked against the cap, and indexes only bounds-checked WTF::Vector and std::array; it runs no script and exposes no pixels (the result is only drawn). | [Details](RESULTS.md#security-review) |
 
 ## What the patch implements
 
