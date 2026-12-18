@@ -1,0 +1,66 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>visibility: visually-hidden: find-in-page skips visually hidden text (manual)</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/visibility-visually-hidden/spec/#other-features">
+<script src="/resources/testharness.js"></script>
+<script>setup({ explicit_timeout: true });</script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<style>
+  .vh { visibility: visually-hidden; }
+  /* The words to search for are written by CSS, which find-in-page doesn't search, so the instructions don't match. */
+  [data-word]::after { content: attr(data-word); font-weight: bold; }
+  .step { border: 1px solid; padding: 0 1em 1em; margin-block: 1em; }
+  .step button { font: inherit; margin-inline-end: 0.5em; }
+  .precondition { font-weight: bold; color: #a40e26; }
+</style>
+<body>
+<h1>Find-in-page skips visually hidden text</h1>
+<p>
+  Find-in-page has no web-exposed API, so a person runs this test. For each step, open the browser's find bar
+  (Ctrl+F, or Cmd+F on macOS), search for the word shown in bold, and press Pass or Fail. Close the find bar between
+  steps. The bold words are drawn by CSS, so they don't count as matches.
+</p>
+
+<p id="content">
+  The lighthouse keeper read the report <span id="root" class="vh">(opens a zephyr window)</span> and the
+  <span class="vh">notes about <b id="descendant">quokka</b> sightings and the <i id="visible-child"
+  style="visibility: visible">marmot</i> list</span> by <span id="control">lantern</span> light.
+</p>
+
+<div class="step" data-step="control">
+  <h2>1. Visible text is found</h2>
+  <p>Search for <span data-word="lantern"></span>. The browser should report <strong>1 match</strong>. This checks that
+    find-in-page works on this page at all.</p>
+</div>
+<div class="step" data-step="root">
+  <h2>2. Text in a visually hidden root</h2>
+  <p>Search for <span data-word="zephyr"></span>. The browser should report <strong>no matches</strong>: find-in-page
+    "must not match text in a visually hidden box".</p>
+</div>
+<div class="step" data-step="descendant">
+  <h2>3. Text in a descendant of a visually hidden root</h2>
+  <p>Search for <span data-word="quokka"></span>. The browser should report <strong>no matches</strong>: every box inside
+    the root is a visually hidden box.</p>
+</div>
+<div class="step" data-step="visible-child">
+  <h2>4. Text in a descendant that sets <code>visibility: visible</code></h2>
+  <p>Search for <span data-word="marmot"></span>. The browser should report <strong>no matches</strong>: a descendant
+    can't show itself, so its boxes are still visually hidden.</p>
+</div>
+
+<script>
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  run_manual_steps({
+    // The control step is part of the test of the feature, so it is disabled without the feature too.
+    control: () => {
+      assert_true(CSS.supports('visibility', 'visually-hidden'), 'precondition: this browser doesn\'t support visibility: visually-hidden');
+      assert_greater_than($('control').getClientRects().length, 0, 'precondition: the control word should be rendered');
+    },
+    // Text that isn't rendered isn't found either, so "no matches" proves nothing unless the text is visually hidden.
+    root: () => assert_in_visually_hidden_root($('root'), 'precondition: the word'),
+    descendant: () => assert_in_visually_hidden_root($('descendant'), 'precondition: the word'),
+    'visible-child': () => assert_in_visually_hidden_root($('visible-child'), 'precondition: the word'),
+  });
+</script>

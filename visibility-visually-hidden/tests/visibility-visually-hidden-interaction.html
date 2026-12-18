@@ -7,7 +7,9 @@
 <script src="/resources/testharness.js"></script>
 <script src="/resources/testharnessreport.js"></script>
 <script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
 <script src="/resources/testdriver-vendor.js"></script>
+<script src="support/helpers.js"></script>
 <style>
   body { font: 20px/1 monospace; margin: 0; }
   .vh { visibility: visually-hidden; }
@@ -16,18 +18,8 @@
 <script>
   'use strict';
 
-  function fixture(t, html) {
-    const container = document.createElement('div');
-    container.innerHTML = html;
-    document.body.append(container);
-    t.add_cleanup(() => container.remove());
-    return (id) => container.querySelector(`#${id}`);
-  }
-
-  const center = (el) => {
-    const r = el.getBoundingClientRect();
-    return [r.left + r.width / 2, r.top + r.height / 2];
-  };
+  const BOXES = '#visually-hidden-boxes';
+  const TEXT = '#other-features (innerText, Text and selection, Spacing between words)';
 
   test((t) => {
     const $ = fixture(t, `
@@ -35,33 +27,137 @@
         <span id="vh" class="vh">hidden text</span>
         <span id="root" class="vh" style="top: 40px"><b id="child" style="visibility: visible">visible child</b></span>
       </div>`);
-    assert_equals(document.elementFromPoint(...center($('vh'))), $('under'), 'root');
-    assert_equals(document.elementFromPoint(...center($('child'))), $('under'), 'descendant with visibility: visible');
+    assert_equals(document.elementFromPoint(...center($('vh'))), $('under'),
+      `a visually hidden root can't be hit, so the pointer should reach the element under it (${BOXES})`);
+    assert_equals(document.elementFromPoint(...center($('child'))), $('under'),
+      `a descendant with visibility: visible is still a visually hidden box, so it can't be hit either (${BOXES})`);
   }, 'visually hidden boxes can\'t be hit, and descendants can\'t show themselves');
 
   promise_test(async (t) => {
     const $ = fixture(t, '<button id="first">First</button><button id="vh" class="vh">Close</button>');
+    // Positive precondition: without the value the button is an ordinary visible button, which is focusable anyway.
+    assert_visually_hidden_root($('vh'), 'precondition: the button');
     $('first').focus();
-    await test_driver.send_keys(document.body, '');
-    assert_equals(document.activeElement, $('vh'), 'reached with Tab');
+    await test_driver.send_keys(document.body, '\uE004');
+    assert_equals(document.activeElement, $('vh'),
+      `a visually hidden button keeps its place in the sequential focus navigation order, so Tab should reach it (${BOXES})`);
     $('vh').blur();
     $('vh').focus();
-    assert_equals(document.activeElement, $('vh'), 'focus()');
+    assert_equals(document.activeElement, $('vh'), `a visually hidden button can still be focused by script (${BOXES})`);
   }, 'a visually hidden element stays focusable and in the tab order');
 
   test((t) => {
     const $ = fixture(t, `
-      <p id="p">Report <span class="vh">(opens in a new tab)</span></p>
-      <p id="q">Report <span class="vh"><span style="visibility: visible">kept</span><span style="visibility: hidden">dropped</span></span></p>`);
-    assert_true($('p').innerText.includes('(opens in a new tab)'), 'visually hidden text');
-    assert_true($('q').innerText.includes('kept'), 'visible descendant');
-    assert_false($('q').innerText.includes('dropped'), 'hidden descendant');
+      <p id="p">Report <span id="r1" class="vh">(opens in a new tab)</span></p>
+      <p id="q">Report <span id="r2" class="vh"><span style="visibility: visible">kept</span><span style="visibility: hidden">dropped</span></span></p>`);
+    // Positive precondition: without the value the text is visible, and innerText includes it anyway.
+    assert_visually_hidden_root($('r1'), 'precondition: the first span');
+    assert_visually_hidden_root($('r2'), 'precondition: the second span');
+    assert_true($('p').innerText.includes('(opens in a new tab)'),
+      `innerText should treat visually-hidden as visible and include the text (${TEXT})`);
+    assert_true($('q').innerText.includes('kept'),
+      `innerText should treat a descendant with visibility: visible by its own value and include it (${TEXT})`);
+    assert_false($('q').innerText.includes('dropped'),
+      `innerText should treat a descendant with visibility: hidden by its own value and leave it out (${TEXT})`);
   }, 'innerText includes visually hidden text but not hidden descendants');
 
   test((t) => {
-    const $ = fixture(t, '<p id="p">Report <span class="vh">(opens in a new tab)</span>.</p>');
+    const $ = fixture(t, '<p id="p">Report <span id="vh" class="vh">(opens in a new tab)</span>.</p>');
+    // Positive precondition: without the value the text is visible, and the selection includes it anyway.
+    assert_visually_hidden_root($('vh'), 'precondition: the span');
     getSelection().selectAllChildren($('p'));
-    t.add_cleanup(() => getSelection().removeAllRanges());
-    assert_true(getSelection().toString().includes('(opens in a new tab)'));
+    t.add_cleanup(() => { getSelection().removeAllRanges(); });
+    assert_true(getSelection().toString().includes('(opens in a new tab)'),
+      `a selection across visually hidden text should include it (#other-features, Text and selection)`);
   }, 'the selection includes visually hidden text');
+
+  // New subtests.
+
+  test((t) => {
+    const $ = fixture(t, `
+      <div id="under" style="position: absolute; top: 0; left: 0; width: 400px; height: 100px">
+        <span id="root" class="vh" style="pointer-events: auto">root <b id="auto" style="visibility: visible; pointer-events: auto">auto</b>
+          <i id="relative" style="position: relative; z-index: 5; pointer-events: auto">positioned</i></span>
+      </div>`);
+    assert_visually_hidden_root($('root'), 'the root');
+    for (const id of ['auto', 'relative']) {
+      const hits = hits_at($('root'), ...center($(id)), `#${id}`);
+      assert_array_equals(hits, [],
+        `#${id}: a visually hidden box behaves as if it had pointer-events: none, whatever its own pointer-events, ` +
+        `so elementsFromPoint() shouldn't list it or its root (${BOXES})`);
+      assert_true(document.elementsFromPoint(...center($(id))).includes($('under')),
+        `#${id}: the element under it should be hit (${BOXES})`);
+    }
+  }, 'elementsFromPoint() leaves out visually hidden boxes, whatever their own pointer-events');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `
+      <div id="under" style="position: absolute; top: 0; left: 0; width: 300px; height: 100px">
+        <button id="vh" class="vh" style="top: 30px; left: 30px">Close</button>
+      </div>`);
+    assert_visually_hidden_root($('vh'), 'precondition: the button');
+    const clicked = [];
+    for (const el of [$('under'), $('vh')]) el.addEventListener('click', (e) => clicked.push(e.target));
+    const [x, y] = center($('vh'));
+    await new test_driver.Actions().pointerMove(Math.round(x), Math.round(y)).pointerDown().pointerUp().send();
+    assert_array_equals(clicked, [$('under')],
+      `a click at a visually hidden button should reach the element under it, not the button (${BOXES})`);
+  }, 'a real click at a visually hidden button reaches the element under it');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `
+      <button id="first">First</button><button id="vh" class="vh">Hidden</button><span id="root"
+        class="vh"><button id="inner" style="visibility: visible">Inner</button></span><button id="last">Last</button>`);
+    assert_visually_hidden_root($('vh'), 'precondition: #vh');
+    assert_visually_hidden_root($('root'), 'precondition: #root');
+    $('first').focus();
+    const order = [];
+    for (let i = 0; i < 3; i++) {
+      await test_driver.send_keys(document.activeElement, '\uE004');
+      order.push(document.activeElement);
+    }
+    assert_array_equals(order.map(describe), [$('vh'), $('inner'), $('last')].map(describe),
+      `visually hidden elements, and a descendant with visibility: visible inside a root, should keep their places ` +
+      `in the sequential focus navigation order (${BOXES})`);
+    await test_driver.send_keys(document.activeElement, '\uE008\uE004');
+    assert_equals(document.activeElement, $('inner'), `Shift+Tab should go back to the previous visually hidden element (${BOXES})`);
+  }, 'visually hidden elements keep their places in the tab order, in both directions');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `
+      <button id="first">First</button><span id="root" class="vh"><button id="control">Control</button><button
+        id="hidden" style="visibility: hidden">Hidden</button><button id="collapse" style="visibility: collapse">Collapsed</button></span><button
+        id="last">Last</button>`);
+    assert_visually_hidden_root($('root'), 'precondition: the root');
+    $('control').focus();
+    assert_equals(document.activeElement, $('control'),
+      `precondition: a button inside the root should be focusable (${BOXES})`);
+    for (const id of ['hidden', 'collapse']) {
+      $(id).focus();
+      assert_not_equals(document.activeElement, $(id),
+        `a descendant with visibility: ${id} generates invisible boxes, as anywhere else, so it can't take focus (${BOXES})`);
+    }
+    await test_driver.send_keys($('control'), '\uE004');
+    assert_equals(document.activeElement, $('last'),
+      `Tab from the control should skip the invisible buttons (${BOXES})`);
+  }, 'a descendant with visibility: hidden or collapse inside a root is invisible, and can\'t take focus');
+
+  test((t) => {
+    const $ = fixture(t, '<p id="p">Read more<span id="vh" class="vh">about pricing</span>.</p>');
+    assert_visually_hidden_root($('vh'), 'precondition: the span');
+    assert_equals($('p').innerText, 'Read more\nabout pricing\n.',
+      `a visually hidden root is blockified, so innerText should put line breaks around its text (${TEXT})`);
+  }, 'innerText puts line breaks around the text of a visually hidden root');
+
+  test((t) => {
+    const $ = fixture(t, `
+      <style>#root { text-transform: uppercase; }</style>
+      <p>Report <span id="root" class="vh">  opens   in a<br>new tab<span style="visibility: hidden"> dropped</span></span>.</p>`);
+    assert_visually_hidden_root($('root'), 'precondition: the root');
+    // innerText of an element that isn't being rendered is its textContent. A visually hidden root is rendered, so its
+    // innerText is its rendered text: text-transform applies, spaces collapse, <br> is a line break, and the
+    // descendant with visibility: hidden is left out.
+    assert_equals($('root').innerText, 'OPENS IN A\nNEW TAB',
+      `the innerText of a visually hidden root should be its rendered text, treating visually-hidden as visible (${TEXT})`);
+  }, 'the innerText of a visually hidden root is its rendered text');
 </script>

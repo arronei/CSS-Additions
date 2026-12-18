@@ -1,0 +1,282 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>visibility: visually-hidden: checkVisibility(), Intersection Observer, scrolling, frames and media, the top layer, and animations</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/visibility-visually-hidden/spec/#other-features">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/visibility-visually-hidden/spec/#visually-hidden-boxes">
+<meta name="assert" content="checkVisibility() returns true for a visually hidden element unless asked about visibility. Intersection Observer sees the box, but never as visible. Scrolling into view scrolls to the box without revealing it. A visually hidden iframe still runs and takes focus, and visually hidden audio keeps playing. In the top layer, boxes stay visually hidden. visibility animates discretely, visible until the end, and position changes with it.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="support/helpers.js"></script>
+<style>
+  body { font: 20px/1 monospace; margin: 0; }
+  .vh { visibility: visually-hidden; }
+  @keyframes hide { from { visibility: visible; } to { visibility: visually-hidden; } }
+  .animated { animation: hide 1s linear paused both; }
+  /* A reference for the max-content size: laid out alone, out of the flow, and not painted. */
+  .measure { position: absolute; inline-size: max-content; visibility: hidden; }
+</style>
+<body>
+<script>
+  'use strict';
+
+  const OTHER = '#other-features';
+
+  test((t) => {
+    const $ = fixture(t, `
+      <span id="root" class="vh">root <b id="visible" style="visibility: visible">visible</b>
+        <i id="hidden" style="visibility: hidden">hidden</i></span>`);
+    assert_visually_hidden_root($('root'), 'precondition: the root');
+    assert_true($('root').checkVisibility(),
+      `checkVisibility() should return true for an element whose boxes are visually hidden, since it is rendered (${OTHER}, checkVisibility())`);
+    assert_true($('root').checkVisibility({ opacityProperty: true, contentVisibilityAuto: true }),
+      `options that don't ask about visibility shouldn't change that (${OTHER}, checkVisibility())`);
+    assert_false($('root').checkVisibility({ visibilityProperty: true }),
+      `with visibilityProperty: true it asks whether visibility hides the element from sight, which it does, so false (${OTHER}, checkVisibility())`);
+    assert_false($('root').checkVisibility({ checkVisibilityCSS: true }),
+      `with checkVisibilityCSS: true it should return false too (${OTHER}, checkVisibility())`);
+    assert_true($('visible').checkVisibility(),
+      `a descendant with visibility: visible is rendered, so checkVisibility() should return true (${OTHER}, checkVisibility())`);
+    assert_false($('visible').checkVisibility({ visibilityProperty: true }),
+      `a descendant with visibility: visible still has visually hidden boxes, so with visibilityProperty: true it ` +
+      `should return false (${OTHER}, checkVisibility(); #visually-hidden-boxes)`);
+    assert_false($('hidden').checkVisibility({ visibilityProperty: true }),
+      `a descendant with visibility: hidden is invisible, so with visibilityProperty: true it should return false`);
+  }, 'checkVisibility() returns true unless asked about visibility, for the root and its descendants');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `
+      <div style="padding: 50px"><span id="root" class="vh">observed text</span></div>
+      <span id="measure" class="measure">observed text</span>`);
+    assert_visually_hidden_root($('root'), 'precondition: the root');
+    const entry = await new Promise((resolve) => {
+      const observer = new IntersectionObserver((entries) => { observer.disconnect(); resolve(entries.at(-1)); });
+      observer.observe($('root'));
+    });
+    assert_true(entry.isIntersecting,
+      `a visually hidden box has a position and a size, so it intersects the viewport like any other box (${OTHER}, Intersection Observer)`);
+    // The same text laid out alone at max-content (a 13-character line of 20px monospace text): a box of 0×0, or the
+    // 1px of the class it replaces, can't match it.
+    const measure = $('measure').getBoundingClientRect();
+    assert_greater_than(measure.width, 100, 'precondition: the reference text should be one wide line');
+    assert_approx_equals(entry.intersectionRect.width, measure.width, 0.5,
+      `the intersection should be the whole box, at its natural size: the max-content width of its text (${OTHER}, ` +
+      `Intersection Observer; #layout)`);
+    assert_approx_equals(entry.intersectionRect.height, measure.height, 0.5,
+      `the intersection should be the whole box, at its natural size: one line high (${OTHER}, Intersection Observer; #layout)`);
+    const box = $('root').getBoundingClientRect();
+    assert_approx_equals(entry.intersectionRect.width, box.width, 0.5,
+      `the intersection should be the box, at its own size (${OTHER}, Intersection Observer)`);
+    assert_approx_equals(entry.intersectionRect.height, box.height, 0.5,
+      `the intersection should be the box, at its own size (${OTHER}, Intersection Observer)`);
+  }, 'Intersection Observer sees a visually hidden box like any other');
+
+  promise_test(async (t) => {
+    assert_implements('isVisible' in IntersectionObserverEntry.prototype, 'needs Intersection Observer v2 (trackVisibility)');
+    const $ = fixture(t, `
+      <div style="padding: 50px"><span id="control">control text</span>
+        <span id="root" class="vh">root <b id="visible" style="visibility: visible">visible</b></span></div>`);
+    assert_visually_hidden_root($('root'), 'precondition: the root');
+    const seen = new Map();
+    await new Promise((resolve) => {
+      const observer = new IntersectionObserver((entries) => {
+        for (const entry of entries) seen.set(entry.target, entry);
+        if (seen.size === 3) { observer.disconnect(); resolve(); }
+      }, { trackVisibility: true, delay: 100 });
+      for (const id of ['control', 'root', 'visible']) observer.observe($(id));
+    });
+    assert_true(seen.get($('control')).isVisible, 'precondition: visible text in the same place should be visible to the observer');
+    assert_false(seen.get($('root')).isVisible,
+      `where visibility is tracked, a visually hidden box should never be visible (${OTHER}, Intersection Observer)`);
+    assert_false(seen.get($('visible')).isVisible,
+      `a descendant with visibility: visible is still visually hidden, so never visible (${OTHER}, Intersection Observer)`);
+  }, 'Intersection Observer v2 never reports a visually hidden box as visible');
+
+  test((t) => {
+    const $ = fixture(t, `
+      <div style="height: 3000px">spacer</div><span id="root" class="vh">far down</span><button id="button" class="vh">Far</button>
+      <div style="height: 3000px">spacer</div>`);
+    t.add_cleanup(() => { scrollTo(0, 0); });
+    scrollTo(0, 0);
+    $('root').scrollIntoView({ block: 'start' });
+    assert_greater_than(scrollY, 2000, `scrolling a visually hidden element into view should scroll to where its box is (${OTHER}, Scrolling into view)`);
+    assert_approx_equals($('root').getBoundingClientRect().top, 0, 1, `its box should be at the top of the viewport (${OTHER}, Scrolling into view)`);
+    assert_visually_hidden_root($('root'), 'after scrolling, the element should still be visually hidden, not revealed');
+    scrollTo(0, 0);
+    $('button').focus();
+    assert_equals(document.activeElement, $('button'), 'precondition: the button should take focus');
+    assert_greater_than(scrollY, 2000, `focusing a visually hidden element should scroll to where its box is (${OTHER}, Scrolling into view)`);
+    assert_visually_hidden_root($('button'), 'after focusing, the button should still be visually hidden, not revealed');
+    $('button').blur();
+  }, 'scrolling a visually hidden element into view, or focusing it, scrolls to its box without revealing it');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `
+      <div style="height: 3000px">spacer</div><span id="vvh-target" class="vh">fragment target</span><div style="height: 3000px">spacer</div>`);
+    const hash = location.hash;
+    t.add_cleanup(() => { history.replaceState(null, '', hash || location.pathname + location.search); scrollTo(0, 0); });
+    scrollTo(0, 0);
+    location.hash = 'vvh-target';
+    await frames(2);
+    assert_greater_than(scrollY, 2000,
+      `fragment navigation to a visually hidden element should scroll to where its box is (${OTHER}, Scrolling into view)`);
+    assert_visually_hidden_root($('vvh-target'), 'the target should still be visually hidden, not revealed');
+  }, 'fragment navigation to a visually hidden element scrolls to its box without revealing it');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `
+      <iframe id="frame" class="vh" width="200" height="100"
+        srcdoc="<button id=b>Inside</button><script>parent.postMessage('vvh-frame-ran', '*')<\/script>"></iframe>`);
+    const ran = new Promise((resolve) => {
+      const listener = (e) => { if (e.data === 'vvh-frame-ran') { removeEventListener('message', listener); resolve(); } };
+      addEventListener('message', listener);
+    });
+    await ran;
+    await new Promise((resolve) => (
+      $('frame').contentDocument?.readyState === 'complete' ? resolve() : $('frame').addEventListener('load', resolve, { once: true })));
+    assert_visually_hidden_root($('frame'), 'the iframe (it paints nothing and can\'t be hit)');
+    const button = $('frame').contentDocument.getElementById('b');
+    button.focus();
+    assert_equals(document.activeElement, $('frame'), `a visually hidden iframe can still take focus (${OTHER}, Replaced elements, frames, and media)`);
+    assert_equals($('frame').contentDocument.activeElement, button, `focus should be on the button inside it (${OTHER}, Replaced elements, frames, and media)`);
+    button.blur();
+  }, 'a visually hidden iframe\'s document still runs and can take focus');
+
+  // A short WAV file made in the page: 16-bit mono PCM, a quiet 440Hz tone, so no media file is needed.
+  function wav_url(seconds = 3, rate = 8000) {
+    const samples = seconds * rate;
+    const view = new DataView(new ArrayBuffer(44 + samples * 2));
+    const ascii = (at, text) => { for (let i = 0; i < text.length; i++) view.setUint8(at + i, text.charCodeAt(i)); };
+    ascii(0, 'RIFF'); view.setUint32(4, 36 + samples * 2, true); ascii(8, 'WAVE');
+    ascii(12, 'fmt '); view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+    view.setUint32(24, rate, true); view.setUint32(28, rate * 2, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+    ascii(36, 'data'); view.setUint32(40, samples * 2, true);
+    for (let i = 0; i < samples; i++) view.setInt16(44 + i * 2, Math.round(Math.sin(2 * Math.PI * 440 * i / rate) * 2000), true);
+    return URL.createObjectURL(new Blob([view.buffer], { type: 'audio/wav' }));
+  }
+
+  promise_test(async (t) => {
+    const url = wav_url();
+    t.add_cleanup(() => { URL.revokeObjectURL(url); });
+    const $ = fixture(t, `<p>before <audio id="audio" class="vh" controls preload="auto"></audio> after</p>`);
+    const audio = $('audio');
+    t.add_cleanup(() => { audio.pause(); audio.removeAttribute('src'); audio.load(); });
+    const loaded = new Promise((resolve, reject) => {
+      audio.addEventListener('canplaythrough', resolve, { once: true });
+      audio.addEventListener('error', () => reject(new Error('precondition: the generated WAV should load')), { once: true });
+    });
+    audio.src = url;
+    await loaded;
+    assert_visually_hidden_root(audio, 'precondition: the <audio controls> element');
+    await test_driver.bless('play the visually hidden audio', () => audio.play());
+    assert_false(audio.paused, `a visually hidden <audio> should play when asked: audio keeps playing (${OTHER}, Replaced elements, frames, and media)`);
+    const start = audio.currentTime;
+    await new Promise((resolve) => { step_timeout(resolve, 500); });
+    assert_false(audio.paused, `a visually hidden <audio> shouldn't be paused by being visually hidden: audio keeps playing (${OTHER}, Replaced elements, frames, and media)`);
+    assert_greater_than(audio.currentTime, start + 0.1,
+      `its playback position should advance while it plays: audio keeps playing (${OTHER}, Replaced elements, frames, and media)`);
+    assert_visually_hidden_root(audio, 'the <audio> element should still be visually hidden while it plays');
+  }, 'a visually hidden audio element keeps playing');
+
+  test((t) => {
+    const $ = fixture(t, `
+      <div id="under" style="position: absolute; top: 0; left: 0; width: 400px; height: 300px"></div>
+      <div id="popover" popover class="vh" style="margin: 0; top: 20px; left: 20px"><button id="inside">Inside</button> popover text</div>`);
+    $('popover').showPopover();
+    t.add_cleanup(() => { $('popover').hidePopover(); });
+    assert_true($('popover').matches(':popover-open'), 'precondition: the popover should be showing, in the top layer');
+    assert_equals(getComputedStyle($('popover')).position, 'fixed',
+      `an element in the top layer is laid out by the top layer's rules (a popover is position: fixed), not by #layout`);
+    assert_rendered_not_hit($('popover'), `the popover, a visually hidden root in the top layer (${OTHER}, The top layer)`);
+    assert_rendered_not_hit($('inside'), `the button inside it`);
+    assert_true(document.elementsFromPoint(...center($('popover'))).includes($('under')),
+      `the pointer should reach what is under the popover (${OTHER}, The top layer)`);
+    $('inside').focus();
+    assert_equals(document.activeElement, $('inside'), `the button inside a visually hidden popover should still take focus (#visually-hidden-boxes)`);
+    $('inside').blur();
+  }, 'a visually hidden popover in the top layer is still visually hidden');
+
+  test((t) => {
+    const $ = fixture(t, `
+      <span id="root" class="vh"><dialog id="dialog"><button id="inside">Inside</button> dialog text</dialog></span>`);
+    $('dialog').showModal();
+    t.add_cleanup(() => { $('dialog').close(); });
+    assert_true($('dialog').matches(':modal'), 'precondition: the dialog should be modal, in the top layer');
+    assert_equals(getComputedStyle($('dialog')).position, 'fixed',
+      `an element in the top layer is laid out by the top layer's rules (a modal dialog is position: fixed), not by #layout`);
+    assert_greater_than($('dialog').getBoundingClientRect().width, 100, 'precondition: the dialog has a box of its own');
+    assert_rendered_not_hit($('dialog'), `a modal dialog inside a visually hidden root (${OTHER}, The top layer)`);
+    assert_equals(document.activeElement, $('inside'), `showModal() should focus the button inside: it is still focusable (#visually-hidden-boxes)`);
+  }, 'a modal dialog inside a visually hidden root is still visually hidden in the top layer');
+
+  test((t) => {
+    const $ = fixture(t, '<p><span id="before">a</span><span id="el">animated text</span><span id="after">b</span></p>');
+    const animation = $('el').animate([{ visibility: 'visible' }, { visibility: 'visually-hidden' }], { duration: 1000, fill: 'both' });
+    animation.pause();
+    t.add_cleanup(() => { animation.cancel(); });
+    const at = (time) => {
+      animation.currentTime = time;
+      const s = getComputedStyle($('el'));
+      return `${s.visibility}, ${s.position}`;
+    };
+    assert_equals(at(1000), 'visually-hidden, absolute',
+      `at the end of an animation to visually-hidden, the value should be visually-hidden, and position should change ` +
+      `with it (${OTHER}, Animations and transitions)`);
+    for (const time of [0, 1, 500, 999]) {
+      assert_equals(at(time), 'visible, static',
+        `at ${time}ms of 1000ms, between visible and visually-hidden the value should be visible (${OTHER}, Animations and transitions)`);
+    }
+  }, 'visibility animates from visible to visually-hidden discretely, visible until the end, and position changes with it');
+
+  test((t) => {
+    const $ = fixture(t, '<span id="el">animated</span>');
+    const animation = $('el').animate([{ visibility: 'visually-hidden' }, { visibility: 'visible' }], { duration: 1000, fill: 'both' });
+    animation.pause();
+    t.add_cleanup(() => { animation.cancel(); });
+    const at = (time) => {
+      animation.currentTime = time;
+      const s = getComputedStyle($('el'));
+      return `${s.visibility}, ${s.position}`;
+    };
+    assert_equals(at(0), 'visually-hidden, absolute', `at the start, the value should be visually-hidden (${OTHER}, Animations and transitions)`);
+    for (const time of [1, 500, 1000]) {
+      assert_equals(at(time), 'visible, static',
+        `at ${time}ms of 1000ms, after the start, the value should be visible (${OTHER}, Animations and transitions)`);
+    }
+  }, 'visibility animates from visually-hidden to visible discretely, visible as soon as it starts');
+
+  test((t) => {
+    const $ = fixture(t, '<span id="el" class="animated">animated with @keyframes</span>');
+    const at = (delay) => {
+      $('el').style.animationDelay = delay;
+      const s = getComputedStyle($('el'));
+      return `${s.visibility}, ${s.position}`;
+    };
+    assert_equals(at('-0.5s'), 'visible, static',
+      `halfway through @keyframes from visible to visually-hidden, the value should be visible (${OTHER}, Animations and transitions)`);
+    assert_equals(at('-0.99s'), 'visible, static',
+      `just before the end, the value should still be visible (${OTHER}, Animations and transitions)`);
+    assert_equals(at('-2s'), 'visually-hidden, absolute',
+      `after the end, with fill: both, the value should be visually-hidden, and position should change with it (${OTHER}, Animations and transitions)`);
+  }, 'a CSS animation of visibility to visually-hidden is visible until the end');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `
+      <div style="height: 3000px">spacer</div>
+      <div id="auto" style="content-visibility: auto; contain-intrinsic-size: auto 50px"><button id="button" class="vh">Hidden button</button></div>`);
+    const states = [];
+    $('auto').addEventListener('contentvisibilityautostatechange', (e) => states.push(e.skipped));
+    await frames(3);
+    assert_equals(getComputedStyle($('button')).position, 'absolute', 'precondition: the button should be a visually hidden root (#layout)');
+    assert_equals(states.at(-1), true, 'precondition: the content-visibility: auto element far below the viewport should be skipped');
+    $('button').focus({ preventScroll: true });
+    t.add_cleanup(() => { $('button')?.blur(); });
+    assert_equals(document.activeElement, $('button'), 'precondition: the visually hidden button should take focus');
+    await frames(3);
+    assert_equals(states.at(-1), false,
+      `with focus inside it, the content-visibility: auto element is relevant to the user, also when focus is on a ` +
+      `visually hidden box (${OTHER}, content-visibility)`);
+    assert_equals(getComputedStyle($('button')).position, 'absolute', 'the button should still be a visually hidden root while it has focus');
+  }, 'focus on a visually hidden element makes its content-visibility: auto ancestor relevant to the user');
+</script>

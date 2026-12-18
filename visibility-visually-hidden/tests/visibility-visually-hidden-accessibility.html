@@ -2,32 +2,36 @@
 <meta charset="utf-8">
 <title>visibility: visually-hidden: accessibility tree</title>
 <link rel="help" href="https://arronei.github.io/CSS-Additions/visibility-visually-hidden/spec/#visually-hidden-boxes">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/visibility-visually-hidden/spec/#other-features">
 <meta name="assert" content="Visually hidden content is in the accessibility tree: it names its ancestors, keeps its role, and works with aria-labelledby. Invisible descendants are not exposed.">
 <script src="/resources/testharness.js"></script>
 <script src="/resources/testharnessreport.js"></script>
 <script src="/resources/testdriver.js"></script>
 <script src="/resources/testdriver-vendor.js"></script>
-<style>.vh { visibility: visually-hidden; }</style>
+<script src="support/helpers.js"></script>
+<style>
+  body { font: 20px/1 monospace; margin: 0; }
+  .vh { visibility: visually-hidden; }
+</style>
 <body>
 <script>
   'use strict';
 
-  function fixture(t, html) {
-    const container = document.createElement('div');
-    container.innerHTML = html;
-    document.body.append(container);
-    t.add_cleanup(() => container.remove());
-    return (id) => container.querySelector(`#${id}`);
-  }
+  const BOXES = '#visually-hidden-boxes';
 
   promise_test(async (t) => {
     const $ = fixture(t, `
-      <a id="link" href="#">Annual report <span class="vh">(opens in a new tab)</span></a>
-      <button id="icon"><svg aria-hidden="true" width="16" height="16"></svg><span class="vh">Close</span></button>
-      <a id="hidden" href="#">Annual report <span class="vh"><span style="visibility: hidden">(secret)</span></span></a>`);
-    assert_equals(await test_driver.get_computed_label($('link')), 'Annual report (opens in a new tab)', 'link');
-    assert_equals(await test_driver.get_computed_label($('icon')), 'Close', 'icon button');
-    assert_equals((await test_driver.get_computed_label($('hidden'))).trim(), 'Annual report', 'hidden descendant');
+      <a id="link" href="#">Annual report <span id="r1" class="vh">(opens in a new tab)</span></a>
+      <button id="icon"><svg aria-hidden="true" width="16" height="16"></svg><span id="r2" class="vh">Close</span></button>
+      <a id="hidden" href="#">Annual report <span id="r3" class="vh"><span style="visibility: hidden">(secret)</span></span></a>`);
+    // Positive precondition: without the value the text is visible, and it names its ancestor anyway.
+    for (const id of ['r1', 'r2', 'r3']) assert_visually_hidden_root($(id), `precondition: #${id}`);
+    assert_equals(await test_driver.get_computed_label($('link')), 'Annual report (opens in a new tab)',
+      `visually hidden text should contribute to the accessible name of its ancestor link (${BOXES})`);
+    assert_equals(await test_driver.get_computed_label($('icon')), 'Close',
+      `visually hidden text should name an icon button (${BOXES})`);
+    assert_equals((await test_driver.get_computed_label($('hidden'))).trim(), 'Annual report',
+      `a descendant with visibility: hidden generates invisible boxes, so it shouldn't contribute to the name (${BOXES})`);
   }, 'visually hidden text contributes to its ancestor\'s accessible name');
 
   promise_test(async (t) => {
@@ -36,9 +40,97 @@
       <input id="box" type="checkbox" class="vh" aria-label="Agree">
       <span id="name" class="vh">Settings</span>
       <button id="labelled" aria-labelledby="name"></button>`);
-    assert_equals(await test_driver.get_computed_role($('button')), 'button', 'button role');
-    assert_equals(await test_driver.get_computed_label($('button')), 'Close', 'button label');
-    assert_equals(await test_driver.get_computed_role($('box')), 'checkbox', 'checkbox role');
-    assert_equals(await test_driver.get_computed_label($('labelled')), 'Settings', 'aria-labelledby');
+    // Positive precondition: without the value these are ordinary visible elements, and aria-labelledby follows
+    // references even into content that is hidden from everyone.
+    for (const id of ['button', 'box', 'name']) assert_visually_hidden_root($(id), `precondition: #${id}`);
+    assert_equals(await test_driver.get_computed_role($('button')), 'button', `a visually hidden button should keep its role (${BOXES})`);
+    assert_equals(await test_driver.get_computed_label($('button')), 'Close', `a visually hidden button should keep its name (${BOXES})`);
+    assert_equals(await test_driver.get_computed_role($('box')), 'checkbox', `a visually hidden checkbox should keep its role (${BOXES})`);
+    assert_equals(await test_driver.get_computed_label($('labelled')), 'Settings',
+      `visually hidden text can be the target of aria-labelledby (${BOXES})`);
   }, 'visually hidden elements keep their role and name, and can label others');
+
+  // New subtests.
+
+  promise_test(async (t) => {
+    const $ = fixture(t, '<a id="link" href="#">Read more<span id="vh" class="vh">about pricing</span></a>');
+    assert_visually_hidden_root($('vh'), 'precondition: the span');
+    assert_equals(await test_driver.get_computed_label($('link')), 'Read more about pricing',
+      `a visually hidden root is blockified, and its text must be exposed with spaces around it ` +
+      `(#other-features, Spacing between words)`);
+  }, 'the text of a visually hidden root is exposed with spaces around it');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `
+      <table>
+        <tr><th id="th" class="vh">Actions</th><th>Order</th></tr>
+        <tr><td><button>Edit</button></td><td>#1041</td></tr>
+      </table>`);
+    assert_rendered_not_hit($('th'), 'precondition: the header cell');
+    assert_equals(getComputedStyle($('th')).display, 'table-cell', 'precondition: the cell keeps its display (#layout)');
+    assert_equals(await test_driver.get_computed_role($('th')), 'columnheader',
+      `a visually hidden header cell keeps its place in the table, for assistive technology too, so it should be a column header (#layout)`);
+    assert_equals(await test_driver.get_computed_label($('th')), 'Actions', `it should keep its name (${BOXES})`);
+  }, 'a visually hidden table header cell is still a column header');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `
+      <img id="img" class="vh" alt="Company logo" width="40" height="40"
+        src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40'/%3E">`);
+    await $('img').decode().catch(() => {});
+    assert_visually_hidden_root($('img'), 'precondition: the image');
+    assert_equals(await test_driver.get_computed_role($('img')), 'image', `a visually hidden image should keep its role (#other-features, Replaced elements)`);
+    assert_equals(await test_driver.get_computed_label($('img')), 'Company logo',
+      `a visually hidden image should keep its text alternative (#other-features, Replaced elements)`);
+  }, 'a visually hidden image keeps its text alternative');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `
+      <a id="control" href="#">Save <span id="c" class="vh">your work</span></a>
+      <a id="none" href="#">Save <span class="vh" style="display: none">secret one</span></a>
+      <a id="aria" href="#">Save <span class="vh" aria-hidden="true">secret two</span></a>
+      <a id="cv" href="#">Save <span style="display: inline-block; content-visibility: hidden"><span class="vh">secret three</span></span></a>`);
+    // Positive control: the same markup without the hiding is named by the visually hidden text.
+    assert_visually_hidden_root($('c'), 'precondition: the control\'s span');
+    assert_equals(await test_driver.get_computed_label($('control')), 'Save your work',
+      `precondition: visually hidden text should name its ancestor (${BOXES})`);
+    assert_equals((await test_driver.get_computed_label($('none'))).trim(), 'Save',
+      `with display: none an element generates no boxes, so it is hidden from everyone, whatever its visibility (#other-features, display: none)`);
+    assert_equals((await test_driver.get_computed_label($('aria'))).trim(), 'Save',
+      `aria-hidden="true" should still hide visually hidden text from assistive technology (${BOXES}: exposed like a box that is not hidden)`);
+    assert_equals((await test_driver.get_computed_label($('cv'))).trim(), 'Save',
+      `content skipped by content-visibility is skipped for assistive technology too, so a visually hidden element ` +
+      `inside it isn't exposed (#other-features, content-visibility)`);
+  }, 'display: none, aria-hidden and content-visibility: hidden still hide visually hidden content from everyone');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `
+      <a id="link" href="#"><span style="display: flex"><span style="order: 2">three</span><span id="vh"
+        class="vh">two</span><span style="order: 1">one</span></span></a>`);
+    assert_visually_hidden_root($('vh'), 'precondition: the span in the flex container');
+    assert_equals((await test_driver.get_computed_label($('link'))).replace(/\s+/g, ' ').trim(), 'three two one',
+      `a visually hidden child of a flex container isn't a flex item, but its place in the accessibility tree comes ` +
+      `from the document and doesn't change, so its text keeps its place in its ancestor's name (#layout)`);
+  }, 'a visually hidden child of a flex container keeps its place in the accessibility tree');
+
+  promise_test(async (t) => {
+    assert_implements(CSS.supports('visibility', 'force-hidden'),
+      'this subtest needs visibility: force-hidden (css-display-4), which this browser doesn\'t support');
+    const $ = fixture(t, `
+      <a id="control" href="#">Save <span id="c" class="vh">your work</span></a>
+      <a id="forced" href="#">Save <span style="visibility: force-hidden"><span id="f" class="vh">secret</span></span></a>
+      <a id="descendant" href="#">Save <span class="vh"><span style="visibility: force-hidden">secret</span></span></a>
+      <div style="visibility: force-hidden"><span class="vh"><button id="inner">Inner</button></span></div>`);
+    assert_visually_hidden_root($('c'), 'precondition: the control\'s span');
+    assert_equals(await test_driver.get_computed_label($('control')), 'Save your work',
+      `precondition: visually hidden text should name its ancestor (${BOXES})`);
+    assert_equals((await test_driver.get_computed_label($('forced'))).trim(), 'Save',
+      `under an ancestor with visibility: force-hidden, a visually hidden root's boxes are invisible, not visually ` +
+      `hidden, so its text isn't exposed (${BOXES})`);
+    assert_equals((await test_driver.get_computed_label($('descendant'))).trim(), 'Save',
+      `a descendant with visibility: force-hidden inside a root generates invisible boxes, so it isn't exposed (${BOXES})`);
+    $('inner').focus();
+    assert_not_equals(document.activeElement, $('inner'),
+      `under an ancestor with visibility: force-hidden, boxes are invisible, so the element can't take focus (${BOXES})`);
+  }, 'under an ancestor with visibility: force-hidden, visually hidden content is invisible');
 </script>

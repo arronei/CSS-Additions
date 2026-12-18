@@ -2,24 +2,44 @@
 <meta charset="utf-8">
 <title>visibility: visually-hidden: layout</title>
 <link rel="help" href="https://arronei.github.io/CSS-Additions/visibility-visually-hidden/spec/#layout">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/visibility-visually-hidden/spec/#the-value">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/visibility-visually-hidden/spec/#author-overrides">
 <meta name="assert" content="A visually hidden root computes to position: absolute, is blockified, sits at its static position, keeps its natural size, takes up no space, and adds no scrollable overflow. Its descendants stay in its flow.">
 <script src="/resources/testharness.js"></script>
 <script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
 <style>
   body { font: 20px/1 monospace; margin: 0; }
   .vh { visibility: visually-hidden; }
+  /* Author rules that try to undo it, as in #author-overrides. Only the visibility ones may. */
+  .vh.shown { visibility: visible; }
+  .vh.gone { visibility: hidden; }
+  .vh.relative-important { position: relative !important; }
+  .vh.static-important { position: static !important; }
+  .vh.undo-class { width: 60px !important; height: 40px !important; overflow: visible !important;
+                   clip-path: none !important; white-space: normal !important; }
+  /* The skip link example (#example-focus). */
+  .skip:not(:focus-within) { visibility: visually-hidden; }
+  /* The fallback example (#example-supports), verbatim. */
+  .visually-hidden:not(:focus-within) {
+    position: absolute; width: 1px; height: 1px;
+    overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+  @supports (visibility: visually-hidden) {
+    .visually-hidden:not(:focus-within) {
+      position: static; width: auto; height: auto;
+      overflow: visible; clip-path: none; white-space: normal;
+      visibility: visually-hidden;
+    }
+  }
+  /* A reference for the max-content size: laid out alone, out of the flow, and not painted. */
+  .measure { position: absolute; inline-size: max-content; visibility: hidden; }
 </style>
 <body>
 <script>
   'use strict';
 
-  function fixture(t, html) {
-    const container = document.createElement('div');
-    container.innerHTML = html;
-    document.body.append(container);
-    t.add_cleanup(() => container.remove());
-    return (id) => container.querySelector(`#${id}`);
-  }
+  const LAYOUT = '#layout';
 
   test((t) => {
     const $ = fixture(t, `
@@ -27,23 +47,34 @@
       <span id="relative" class="vh" style="position: relative">b</span>
       <span id="sticky" class="vh" style="position: sticky">c</span>
       <span id="fixed" class="vh" style="position: fixed">d</span>`);
-    for (const id of ['static', 'relative', 'sticky']) assert_equals(getComputedStyle($(id)).position, 'absolute', id);
-    assert_equals(getComputedStyle($('fixed')).position, 'fixed', 'fixed is unchanged');
-    assert_equals(getComputedStyle($('static')).display, 'block', 'blockified');
+    for (const id of ['static', 'relative', 'sticky']) {
+      assert_equals(getComputedStyle($(id)).position, 'absolute',
+        `a visually hidden root with a specified position of ${id} should compute to position: absolute (${LAYOUT})`);
+    }
+    assert_equals(getComputedStyle($('fixed')).position, 'fixed',
+      `a visually hidden root that is already position: fixed should be unchanged (${LAYOUT})`);
+    assert_equals(getComputedStyle($('static')).display, 'block',
+      `a visually hidden root's display should be blockified, as for any absolutely positioned box (${LAYOUT})`);
   }, 'a visually hidden root computes to position: absolute and is blockified');
 
   test((t) => {
     const $ = fixture(t, '<p><span id="before">Report</span><span id="vh" class="vh">(opens in a new tab)</span><span id="after">.</span></p>');
-    assert_equals($('after').getBoundingClientRect().left, $('before').getBoundingClientRect().right, 'no gap');
-    assert_equals($('vh').getBoundingClientRect().left, $('before').getBoundingClientRect().right, 'static position');
-    assert_greater_than($('vh').getBoundingClientRect().width, 100, 'natural width');
+    assert_equals($('after').getBoundingClientRect().left, $('before').getBoundingClientRect().right,
+      `the text after a visually hidden root should start where the text before it ends: it takes up no space (${LAYOUT})`);
+    assert_equals($('vh').getBoundingClientRect().left, $('before').getBoundingClientRect().right,
+      `with left: auto, a visually hidden root should sit at its static position, where it would have been (${LAYOUT})`);
+    assert_greater_than($('vh').getBoundingClientRect().width, 100,
+      `a visually hidden root should keep its natural width, not 1px (${LAYOUT})`);
   }, 'a visually hidden root takes up no space, sits at its static position, and keeps its natural size');
 
   test((t) => {
     const $ = fixture(t, '<span id="root" class="vh"><span id="inner">x</span><span id="inner2" style="position: relative">y</span></span>');
-    assert_equals(getComputedStyle($('inner')).visibility, 'visually-hidden', 'inherited');
-    assert_equals(getComputedStyle($('inner')).position, 'static', 'descendant not taken out of flow');
-    assert_equals(getComputedStyle($('inner2')).position, 'relative', 'descendant keeps its position');
+    assert_equals(getComputedStyle($('inner')).visibility, 'visually-hidden',
+      `visually-hidden should be inherited, like every value of visibility (#the-value)`);
+    assert_equals(getComputedStyle($('inner')).position, 'static',
+      `a descendant of a visually hidden root isn't a root, so it shouldn't be taken out of the flow (${LAYOUT})`);
+    assert_equals(getComputedStyle($('inner2')).position, 'relative',
+      `a descendant of a visually hidden root should keep its own position (${LAYOUT})`);
   }, 'only the root is taken out of the flow');
 
   test((t) => {
@@ -51,13 +82,20 @@
       <div id="scroller" style="width: 100px; height: 100px; overflow: auto; position: relative">
         <div class="vh" style="width: 1000px; height: 1000px"></div>
       </div>`);
-    assert_equals($('scroller').scrollWidth, 100, 'scrollWidth');
-    assert_equals($('scroller').scrollHeight, 100, 'scrollHeight');
+    assert_equals($('scroller').scrollWidth, 100,
+      `a visually hidden box shouldn't contribute to the scrollable overflow of any box (${LAYOUT}): scrollWidth`);
+    assert_equals($('scroller').scrollHeight, 100,
+      `a visually hidden box shouldn't contribute to the scrollable overflow of any box (${LAYOUT}): scrollHeight`);
   }, 'visually hidden boxes add no scrollable overflow');
 
   test((t) => {
-    const $ = fixture(t, '<span id="vh" class="vh" style="visibility: visible">x</span>');
-    assert_equals(getComputedStyle($('vh')).position, 'static');
+    const $ = fixture(t, '<span id="control" class="vh">y</span><span id="vh" class="vh" style="visibility: visible">x</span>');
+    // Positive precondition: without the author rule, the class makes a root. Without the value, nothing changes
+    // position, and the assertion below would pass for that reason alone.
+    assert_visually_hidden_root($('control'), 'precondition: the same class without an author visibility rule');
+    assert_equals(getComputedStyle($('vh')).position, 'static',
+      `an author visibility: visible on the element itself should win, so it isn't a visually hidden root and stays ` +
+      `in the flow (#author-overrides; ${LAYOUT})`);
   }, 'an author rule that sets visibility undoes it');
 
   test((t) => {
@@ -66,8 +104,10 @@
         <span style="display: inline-block; width: 190px">x</span><span id="vh" class="vh">one two three four</span>
       </div>`);
     // 18 characters of a 20px monospace font.
-    assert_greater_than($('vh').getBoundingClientRect().width, 150, 'width');
-    assert_equals($('vh').getBoundingClientRect().height, 20, 'one line');
+    assert_greater_than($('vh').getBoundingClientRect().width, 150,
+      `with width: auto and both inline insets auto, the used inline size should be the max-content size (${LAYOUT})`);
+    assert_equals($('vh').getBoundingClientRect().height, 20,
+      `at its max-content size, the text should be on one line (${LAYOUT})`);
   }, 'a visually hidden root has its max-content inline size, whatever space is left at its static position');
 
   test((t) => {
@@ -79,14 +119,27 @@
         <tr id="row" class="vh"><td>hidden row</td><td>2</td></tr>
         <tr id="last"><td>y</td><td>3</td></tr>
       </table>`);
-    assert_equals(getComputedStyle($('th')).display, 'table-cell', 'the cell is still a cell');
-    assert_equals(getComputedStyle($('th')).position, 'static', 'and isn\'t positioned');
-    assert_equals(getComputedStyle($('row')).display, 'table-row', 'the row is still a row');
-    assert_equals(getComputedStyle($('caption')).display, 'table-caption', 'the caption is still a caption');
-    assert_equals($('th').cellIndex, 0);
-    assert_less_than($('td').getBoundingClientRect().width, 40, 'the hidden header doesn\'t widen its column');
-    assert_equals($('head').getBoundingClientRect().height, 20, 'or make its row taller');
-    assert_equals($('last').getBoundingClientRect().top, $('td').getBoundingClientRect().bottom, 'a hidden row takes no space');
+    assert_equals(getComputedStyle($('th')).display, 'table-cell',
+      `a visually hidden table cell is a structural root, so its display shouldn't change (${LAYOUT})`);
+    assert_equals(getComputedStyle($('th')).position, 'static',
+      `a structural root's position shouldn't change (${LAYOUT})`);
+    assert_equals(getComputedStyle($('row')).display, 'table-row',
+      `a visually hidden table row is a structural root, so its display shouldn't change (${LAYOUT})`);
+    assert_equals(getComputedStyle($('caption')).display, 'table-caption',
+      `a visually hidden caption is a structural root, so its display shouldn't change (${LAYOUT})`);
+    assert_equals($('th').cellIndex, 0, 'the hidden header cell should still be the first cell of its row');
+    assert_less_than($('td').getBoundingClientRect().width, 40,
+      `a structural root's contents take up no space, so the hidden header shouldn't widen its column (${LAYOUT})`);
+    // The other header cell needs its line (20px) and the user agent's 1px of padding above and below, as the cells of
+    // the next row do. The test used to expect 20px, which leaves out that padding.
+    assert_equals($('head').getBoundingClientRect().height, $('td').parentElement.getBoundingClientRect().height,
+      `a structural root has used padding 0 and no minimum size, so the hidden header shouldn't make its row taller ` +
+      `than the other cell there needs, the same as a row of ordinary cells (${LAYOUT})`);
+    assert_equals($('head').getBoundingClientRect().height, 22,
+      `that is the other header cell's 20px line and the user agent's 1px of padding above and below it: the hidden ` +
+      `cell's own 10px of padding should add nothing (${LAYOUT})`);
+    assert_equals($('last').getBoundingClientRect().top, $('td').getBoundingClientRect().bottom,
+      `a visually hidden row should take up no space (${LAYOUT})`);
   }, 'visually hidden table parts keep their place in the table and take up no space');
 
   test((t) => {
@@ -94,6 +147,388 @@
       <div style="display: flex; gap: 50px; width: 400px">
         <div id="a" style="width: 20px">a</div><div id="vh" class="vh">hidden</div><div id="b" style="width: 20px">b</div>
       </div>`);
-    assert_equals($('b').getBoundingClientRect().left, $('a').getBoundingClientRect().right + 50, 'one gap, not two');
+    assert_equals($('b').getBoundingClientRect().left, $('a').getBoundingClientRect().right + 50,
+      `a visually hidden child of a flex container is absolutely positioned, so it isn't a flex item and adds no gap (${LAYOUT})`);
   }, 'a visually hidden child of a flex container isn\'t a flex item');
+
+  // New subtests.
+
+  test((t) => {
+    const $ = fixture(t, `
+      <p><span id="before">Report</span><span id="relative" class="vh relative-important">(one)</span><span id="static"
+        class="vh static-important">(two)</span><span id="undo" class="vh undo-class">(three)</span><span id="after">.</span></p>`);
+    for (const id of ['relative', 'static']) {
+      assert_equals(getComputedStyle($(id)).position, 'absolute',
+        `#${id}: an author position: ${id} !important should still compute to position: absolute, since the specified ` +
+        `value is static or relative (${LAYOUT}; #author-overrides)`);
+      assert_rendered_not_hit($(id), `#${id}`);
+    }
+    assert_visually_hidden_root($('undo'), '#undo, with author width, height, overflow, clip-path and white-space');
+    assert_equals($('after').getBoundingClientRect().left, $('before').getBoundingClientRect().right,
+      `roots whose position, width, height, overflow, clip-path or white-space an author rule sets should still take ` +
+      `up no space: only visibility undoes the value (#author-overrides)`);
+  }, 'author rules that set position, even with !important, or the class\'s other properties don\'t undo it');
+
+  test((t) => {
+    const $ = fixture(t, `
+      <span id="inline-flex" class="vh" style="display: inline-flex">a</span>
+      <span id="inline-grid" class="vh" style="display: inline-grid">b</span>
+      <span id="inline-table" class="vh" style="display: inline-table">c</span>
+      <span id="inline-block" class="vh" style="display: inline-block">d</span>
+      <span id="flow-root" class="vh" style="display: flow-root">e</span>
+      <li id="list-item" class="vh">f</li>`);
+    const expected = {
+      'inline-flex': 'flex', 'inline-grid': 'grid', 'inline-table': 'table', 'inline-block': 'block',
+      'flow-root': 'flow-root', 'list-item': 'list-item',
+    };
+    for (const [id, display] of Object.entries(expected)) {
+      assert_equals(getComputedStyle($(id)).position, 'absolute', `precondition: #${id} should be a root (${LAYOUT})`);
+      assert_equals(getComputedStyle($(id)).display, display,
+        `#${id}: a visually hidden root's display should be blockified as for any absolutely positioned box (${LAYOUT})`);
+    }
+  }, 'a visually hidden root is blockified as any absolutely positioned box is');
+
+  promise_test(async (t) => {
+    const frame = document.createElement('iframe');
+    frame.srcdoc = '<!doctype html><style>html { visibility: visually-hidden; }</style><p>x</p>';
+    const loaded = new Promise((resolve) => { frame.onload = resolve; });
+    document.body.append(frame);
+    t.add_cleanup(() => { frame.remove(); });
+    await loaded;
+    const root = frame.contentDocument.documentElement;
+    const style = frame.contentWindow.getComputedStyle(root);
+    assert_equals(style.position, 'absolute',
+      `the root element has no parent element, so with visibility: visually-hidden it is a visually hidden root ` +
+      `(#the-value) and should compute to position: absolute (${LAYOUT})`);
+    assert_equals(style.display, 'block', `the root element should be blockified (${LAYOUT})`);
+  }, 'the root element, which has no parent element, can be a visually hidden root');
+
+  test((t) => {
+    const $ = fixture(t, `
+      <div id="outer" class="vh"><div id="middle" style="visibility: visible"><span id="inner" class="vh">x</span></div></div>`);
+    assert_visually_hidden_root($('outer'), '#outer');
+    assert_equals(getComputedStyle($('middle')).position, 'static',
+      `#middle's parent is visually hidden, so #middle isn't a root and stays in its parent's flow (#the-value; ${LAYOUT})`);
+    assert_equals(getComputedStyle($('inner')).position, 'absolute',
+      `#inner's parent element computes to visible, not visually-hidden, so #inner is a visually hidden root of its own ` +
+      `(#the-value) and should compute to position: absolute (${LAYOUT})`);
+  }, 'an element whose parent sets visibility: visible inside a root is a root of its own');
+
+  test((t) => {
+    const $ = fixture(t, `
+      <div id="root" class="vh" style="width: 300px"><div id="one">first block</div><div id="two">second
+        block</div><div id="line"><span id="three">inline</span> <span id="four">text</span></div></div>`);
+    assert_visually_hidden_root($('root'), 'the root');
+    const [one, two, three, four] = ['one', 'two', 'three', 'four'].map((id) => $(id).getBoundingClientRect());
+    assert_equals(two.top, one.bottom, `the second block should follow the first inside the root, in its flow (${LAYOUT})`);
+    assert_equals($('line').getBoundingClientRect().top, two.bottom, `the line should follow the blocks inside the root (${LAYOUT})`);
+    assert_greater_than(four.left, three.right, `inline content should be laid out on a line as usual (${LAYOUT})`);
+    assert_equals(one.top, $('root').getBoundingClientRect().top, `the first block should start at the top of the root (${LAYOUT})`);
+  }, 'descendants of a visually hidden root are laid out as usual inside it');
+
+  test((t) => {
+    const $ = fixture(t, `
+      <div id="cb" style="position: relative; width: 300px; height: 200px; margin-left: 30px">
+        <span id="placed" class="vh" style="top: 10px; left: 20px">placed</span>
+        <span id="right" class="vh" style="top: 50px; right: 0">right</span>
+      </div>`);
+    assert_visually_hidden_root($('placed'), '#placed');
+    const cb = $('cb').getBoundingClientRect();
+    const placed = $('placed').getBoundingClientRect();
+    assert_equals(placed.left - cb.left, 20, `the root's left inset should be used as specified (${LAYOUT})`);
+    assert_equals(placed.top - cb.top, 10, `the root's top inset should be used as specified (${LAYOUT})`);
+    assert_equals($('right').getBoundingClientRect().right, cb.right,
+      `the root's right inset should be used as specified, against its containing block (${LAYOUT})`);
+  }, 'a visually hidden root is placed by insets that aren\'t auto, in its containing block');
+
+  test((t) => {
+    const $ = fixture(t, '<div id="a">first</div><div id="vh" class="vh">hidden</div><div id="b">second</div>');
+    assert_visually_hidden_root($('vh'), '#vh');
+    assert_equals($('vh').getBoundingClientRect().top, $('a').getBoundingClientRect().bottom,
+      `with top: auto, a block root should sit at its static position, just after the block before it (${LAYOUT})`);
+    assert_equals($('b').getBoundingClientRect().top, $('a').getBoundingClientRect().bottom,
+      `the block after a visually hidden root should follow the block before it: the root takes up no space (${LAYOUT})`);
+  }, 'a block root sits at its static position, and the next block moves up');
+
+  test((t) => {
+    const $ = fixture(t, `
+      <div style="position: relative; width: 200px">
+        <span style="display: inline-block; width: 190px">x</span><span id="vh" class="vh">one two three four</span>
+        <span id="measure" class="measure">one two three four</span>
+      </div>`);
+    assert_visually_hidden_root($('vh'), '#vh');
+    const vh = $('vh').getBoundingClientRect();
+    const measure = $('measure').getBoundingClientRect();
+    // As an ordinary absolutely positioned box, it would be shrunk to the 10px left of its static position here.
+    assert_approx_equals(vh.width, measure.width, 0.5,
+      `with width: auto and both inline insets auto, the used inline size should be the max-content size, even when ` +
+      `the containing block leaves only 10px at the static position (${LAYOUT})`);
+    assert_approx_equals(vh.height, measure.height, 0.5, `so the text should be on one line (${LAYOUT})`);
+  }, 'the max-content inline size applies even where the containing block leaves less room');
+
+  test((t) => {
+    const $ = fixture(t, `
+      <span id="max" class="vh" style="max-width: 50px">one two three four</span>
+      <span id="min" class="vh" style="min-width: 500px">one</span>`);
+    assert_visually_hidden_root($('max'), '#max');
+    assert_equals($('max').getBoundingClientRect().width, 50,
+      `the max-content inline size should be limited by max-inline-size (${LAYOUT})`);
+    assert_greater_than($('max').getBoundingClientRect().height, 20,
+      `limited by max-inline-size, the text should wrap (${LAYOUT})`);
+    assert_equals($('min').getBoundingClientRect().width, 500,
+      `the max-content inline size should be raised to min-inline-size (${LAYOUT})`);
+  }, 'min-inline-size and max-inline-size limit the max-content inline size');
+
+  test((t) => {
+    const $ = fixture(t, `
+      <div style="position: relative; width: 300px; height: 100px">
+        <span id="stretched" class="vh" style="left: 0; right: 0">one</span>
+        <span id="sized" class="vh" style="width: 30px; top: 40px">one two three</span>
+      </div>`);
+    assert_visually_hidden_root($('stretched'), '#stretched');
+    assert_equals($('stretched').getBoundingClientRect().width, 300,
+      `with both inline insets set, the max-content rule doesn't apply, and the usual absolute positioning fills the ` +
+      `containing block (${LAYOUT})`);
+    assert_equals($('sized').getBoundingClientRect().width, 30,
+      `with an inline size other than auto, the max-content rule doesn't apply (${LAYOUT})`);
+  }, 'the max-content rule applies only with an auto inline size and auto inline insets');
+
+  test((t) => {
+    const $ = fixture(t, `
+      <div style="position: relative; width: 300px; height: 60px">
+        <span id="vh" class="vh" style="writing-mode: vertical-rl">one two three four</span>
+        <span id="measure" class="measure" style="writing-mode: vertical-rl">one two three four</span>
+      </div>`);
+    assert_visually_hidden_root($('vh'), '#vh');
+    const vh = $('vh').getBoundingClientRect();
+    const measure = $('measure').getBoundingClientRect();
+    assert_approx_equals(vh.height, measure.height, 0.5,
+      `in a vertical writing mode the inline size is the height, and it should be the max-content size (${LAYOUT})`);
+    assert_approx_equals(vh.width, measure.width, 0.5, `so the text should be in one column (${LAYOUT})`);
+  }, 'in a vertical writing mode, the max-content inline size is the height');
+
+  test((t) => {
+    const $ = fixture(t, `
+      <div id="scroller" style="width: 100px; height: 100px; overflow: auto; position: relative">
+        <div class="vh" style="width: 10px; height: 10px">
+          <div style="width: 1000px; height: 1000px">big child</div>
+          <div style="position: absolute; left: 2000px; top: 2000px">far</div>
+          <div style="position: relative; left: 3000px">moved</div>
+        </div>
+      </div>`);
+    assert_visually_hidden_root($('scroller').firstElementChild, 'the root');
+    assert_equals($('scroller').scrollWidth, 100,
+      `boxes inside a root are visually hidden boxes too, and shouldn't contribute to scrollable overflow (${LAYOUT}): scrollWidth`);
+    assert_equals($('scroller').scrollHeight, 100,
+      `boxes inside a root are visually hidden boxes too, and shouldn't contribute to scrollable overflow (${LAYOUT}): scrollHeight`);
+  }, 'boxes inside a visually hidden root add no scrollable overflow');
+
+  test((t) => {
+    const page = document.scrollingElement;
+    const before = [page.scrollWidth, page.scrollHeight];
+    const $ = fixture(t, `
+      <div id="scroller" style="width: 100px; height: 100px; overflow: auto; position: relative">
+        <span id="inset" class="vh" style="left: 500px; top: 500px">moved by its insets</span>
+      </div>
+      <span id="page" class="vh" style="left: 5000px; top: 5000px">far out on the page</span>`);
+    assert_equals(getComputedStyle($('page')).position, 'absolute', `precondition: #page should be a root (${LAYOUT})`);
+    assert_equals(getComputedStyle($('inset')).position, 'absolute', `precondition: #inset should be a root (${LAYOUT})`);
+    assert_equals($('scroller').scrollWidth, 100,
+      `a root moved out of its scroller by its insets shouldn't contribute to its scrollable overflow (${LAYOUT}): scrollWidth`);
+    assert_equals($('scroller').scrollHeight, 100,
+      `a root moved out of its scroller by its insets shouldn't contribute to its scrollable overflow (${LAYOUT}): scrollHeight`);
+    assert_array_equals([page.scrollWidth, page.scrollHeight], before,
+      `a root moved far out by its insets shouldn't add scrollable overflow to the page, so it can't cause scrollbars (${LAYOUT})`);
+  }, 'a visually hidden root moved by its insets adds no scrollable overflow, to a scroller or to the page');
+
+  test((t) => {
+    const $ = fixture(t, `
+      <div style="display: grid; grid-template-columns: 50px 50px 50px; column-gap: 10px; width: 400px; margin: 30px 40px">
+        <div id="a">a</div><div id="vh" class="vh">hidden</div><div id="b">b</div>
+      </div>`);
+    assert_visually_hidden_root($('vh'), '#vh');
+    assert_equals($('b').getBoundingClientRect().left, $('a').getBoundingClientRect().right + 10,
+      `a visually hidden child of a grid container is absolutely positioned, so it isn't a grid item and takes no ` +
+      `track: the next item should be in the second column (${LAYOUT})`);
+    // The grid container has a margin and isn't positioned, so its start edge isn't the containing block's origin, and
+    // a root placed at the containing block's origin, rather than at its static position, fails here.
+    const grid = $('vh').parentElement.getBoundingClientRect();
+    assert_not_equals(grid.left + scrollX, 0, 'precondition: the grid container\'s start edge isn\'t the containing block\'s origin');
+    assert_equals($('vh').getBoundingClientRect().left, grid.left,
+      `its static position should be the one the grid spec gives an absolutely positioned child: the grid container's ` +
+      `start edge (${LAYOUT})`);
+    assert_equals($('vh').getBoundingClientRect().top, grid.top, `and its top edge (${LAYOUT})`);
+  }, 'a visually hidden child of a grid container isn\'t a grid item');
+
+  test((t) => {
+    const $ = fixture(t, `
+      <div id="flex" style="display: flex; justify-content: flex-end; align-items: center; position: relative;
+                            width: 400px; height: 100px">
+        <div id="a" style="width: 20px">a</div><div id="vh" class="vh" style="order: -1">hidden</div>
+      </div>`);
+    assert_visually_hidden_root($('vh'), '#vh');
+    const flex = $('flex').getBoundingClientRect();
+    assert_equals($('a').getBoundingClientRect().right, flex.right,
+      `a visually hidden child isn't a flex item, so order: -1 shouldn't move it before the item, or take space (${LAYOUT})`);
+    const vh = $('vh').getBoundingClientRect();
+    assert_approx_equals(vh.right, flex.right, 0.5,
+      `its static position should be the one the flexbox spec gives an absolutely positioned child: at the end, ` +
+      `with justify-content: flex-end (${LAYOUT})`);
+    assert_approx_equals(vh.top + vh.height / 2, flex.top + flex.height / 2, 0.5,
+      `its static position should be centered, with align-items: center (${LAYOUT})`);
+  }, 'a visually hidden child of a flex container sits at an absolutely positioned child\'s static position');
+
+  test((t) => {
+    const $ = fixture(t, `
+      <div id="above">above</div>
+      <table id="table" style="border-collapse: separate; border-spacing: 0">
+        <caption id="caption" class="vh">Orders and what they cost</caption>
+        <tr id="head"><th id="th" class="vh" style="padding: 20px; border: 10px solid">Actions and more</th><th>Total</th></tr>
+        <tr id="body"><td id="td">x</td><td>1</td></tr>
+      </table>`);
+    const th = $('th').getBoundingClientRect();
+    const td = $('td').getBoundingClientRect();
+    assert_equals(getComputedStyle($('th')).display, 'table-cell', `precondition: the cell keeps its display (${LAYOUT})`);
+    assert_rendered_not_hit($('th'), 'the hidden header cell');
+    assert_equals($('head').getBoundingClientRect().top, $('above').getBoundingClientRect().bottom,
+      `a visually hidden caption takes up no space, so the first row should start right below the block before the table (${LAYOUT})`);
+    assert_equals(th.left, td.left, `the hidden header cell should keep its place in the first column (${LAYOUT})`);
+    assert_equals(th.width, td.width,
+      `the hidden header cell should be as wide as its column, which its padding, border and text don't widen (${LAYOUT})`);
+    assert_equals($('head').getBoundingClientRect().height, $('body').getBoundingClientRect().height,
+      `the hidden header cell's used padding and border are 0, so its row should be only as tall as the other cells need (${LAYOUT})`);
+  }, 'a visually hidden header cell keeps its place in its row and column, and its padding and border add nothing');
+
+  test((t) => {
+    const $ = fixture(t, `
+      <div id="above">above</div>
+      <table style="border-collapse: separate; border-spacing: 0">
+        <colgroup id="colgroup" class="vh"><col id="col" class="vh"></colgroup>
+        <colgroup id="plain-colgroup"><col id="root-col" class="vh"></colgroup>
+        <thead id="thead" class="vh"><tr><th id="head-cell">Header row group</th></tr></thead>
+        <tbody><tr id="first"><td>x</td></tr></tbody>
+      </table>`);
+    // #col is inside a visually hidden column group, so it isn't a root itself (#the-value); #root-col, in a column
+    // group that isn't hidden, is.
+    const expected = { colgroup: 'table-column-group', 'root-col': 'table-column', thead: 'table-header-group' };
+    for (const [id, display] of Object.entries(expected)) {
+      assert_equals(getComputedStyle($(id)).visibility, 'visually-hidden', `precondition: #${id} should be visually hidden (#the-value)`);
+      assert_equals(getComputedStyle($(id)).display, display,
+        `#${id}: a visually hidden ${display} is a structural root, so its display shouldn't change (${LAYOUT})`);
+      assert_equals(getComputedStyle($(id)).position, 'static', `#${id}: a structural root's position shouldn't change (${LAYOUT})`);
+    }
+    assert_equals(getComputedStyle($('col')).display, 'table-column',
+      `#col: a column inside a visually hidden column group isn't a root, but a descendant laid out as usual inside it, ` +
+      `so its display shouldn't change (${LAYOUT})`);
+    assert_equals(getComputedStyle($('col')).position, 'static',
+      `#col: only a root's position can change, so a descendant's shouldn't (${LAYOUT})`);
+    assert_rendered_not_hit($('head-cell'), 'the cell in the hidden header row group');
+    assert_equals($('first').getBoundingClientRect().top, $('above').getBoundingClientRect().bottom,
+      `a visually hidden header row group takes up no space, so the first body row should start at the top of the table (${LAYOUT})`);
+  }, 'visually hidden column groups, columns and row groups keep their display and take up no space');
+
+  test((t) => {
+    const $ = fixture(t, `
+      <table style="border-collapse: collapse">
+        <tr><th id="th" class="vh">Actions and more</th><th>Total</th></tr>
+        <tr><td>x</td><td>1</td></tr>
+      </table>
+      <span id="measure" class="measure" style="font-weight: bold">Actions and more</span>`);
+    assert_rendered_not_hit($('th'), 'the hidden header cell');
+    const range = document.createRange();
+    range.selectNodeContents($('th'));
+    const text = range.getBoundingClientRect();
+    const measure = $('measure').getBoundingClientRect();
+    assert_approx_equals(text.width, measure.width, 0.5,
+      `a structural root's contents are laid out in an absolutely positioned block at its static position, at the ` +
+      `max-content size, not squeezed into its narrow column (${LAYOUT})`);
+    const lines = new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
+    assert_equals(lines, 1, `so the text should be on one line (${LAYOUT})`);
+    assert_approx_equals(text.left, $('th').getBoundingClientRect().left, 0.5,
+      `the contents should start at the cell's static position, its start edge (${LAYOUT})`);
+  }, 'a visually hidden cell\'s contents are laid out out of the flow at their max-content size');
+
+  test((t) => {
+    const $ = fixture(t, `
+      <p><span id="before">Report</span><span id="contents" class="vh" style="display: contents"><span
+        id="one">one two</span><b id="two">three</b></span><span id="after">.</span></p>
+      <span id="measure" class="measure">one two</span>`);
+    assert_equals(getComputedStyle($('contents')).display, 'contents',
+      `an element with display: contents is a structural root, so its display shouldn't be blockified (${LAYOUT})`);
+    assert_equals(getComputedStyle($('contents')).position, 'static',
+      `a structural root's position shouldn't change (${LAYOUT})`);
+    assert_rendered_not_hit($('one'), 'the first child');
+    assert_rendered_not_hit($('two'), 'the second child');
+    const before = $('before').getBoundingClientRect();
+    assert_equals($('after').getBoundingClientRect().left, before.right,
+      `each box the children of a display: contents root generate is treated as a root for layout, so they take up ` +
+      `no space (${LAYOUT})`);
+    assert_equals($('one').getBoundingClientRect().left, before.right, `the first child should sit at its static position (${LAYOUT})`);
+    assert_equals($('two').getBoundingClientRect().left, before.right,
+      `the second child should sit at its static position too, since the first takes up no space (${LAYOUT})`);
+    assert_approx_equals($('one').getBoundingClientRect().width, $('measure').getBoundingClientRect().width, 0.5,
+      `each child should have its max-content size, as a root does (${LAYOUT})`);
+  }, 'the children of a visually hidden display: contents element take up no space');
+
+  test((t) => {
+    const $ = fixture(t, `
+      <p id="p1" style="margin: 0"><ruby id="ruby">base<rt id="rt" class="vh" style="font-size: 50px; padding: 10px">a very long annotation</rt></ruby>.</p>
+      <p id="p2" style="margin: 0"><ruby id="plain">base</ruby>.</p>`);
+    assert_equals(getComputedStyle($('rt')).display, 'ruby-text',
+      `a visually hidden ruby annotation is a structural root, so its display shouldn't change (${LAYOUT})`);
+    assert_equals(getComputedStyle($('rt')).position, 'static', `a structural root's position shouldn't change (${LAYOUT})`);
+    assert_rendered_not_hit($('rt'), 'the annotation');
+    assert_equals($('ruby').getBoundingClientRect().width, $('plain').getBoundingClientRect().width,
+      `the hidden annotation's contents take up no space, so the ruby should be as wide as its base (${LAYOUT})`);
+    assert_equals($('p1').getBoundingClientRect().height, $('p2').getBoundingClientRect().height,
+      `the hidden annotation should add nothing to the height of the line (${LAYOUT})`);
+  }, 'a visually hidden ruby annotation keeps its place and takes up no space');
+
+  test((t) => {
+    const $ = fixture(t, `
+      <p><span id="before">Report</span><span id="vh" class="visually-hidden">(opens in a new tab)</span><span id="after">.</span></p>
+      <span id="measure" class="measure">(opens in a new tab)</span>`);
+    assert_true(CSS.supports('(visibility: visually-hidden)'), 'precondition: @supports (visibility: visually-hidden) should match');
+    assert_visually_hidden_root($('vh'), 'the element styled by the fallback example');
+    assert_approx_equals($('vh').getBoundingClientRect().width, $('measure').getBoundingClientRect().width, 0.5,
+      `where the value is supported, the fallback example's @supports block applies: the element should have its ` +
+      `max-content width, not the class's 1px (#example-supports; ${LAYOUT})`);
+    assert_equals($('after').getBoundingClientRect().left, $('before').getBoundingClientRect().right,
+      `it should still take up no space, although the @supports block sets position: static (${LAYOUT})`);
+  }, 'the fallback example hides the element at its natural size where the value is supported');
+
+  test((t) => {
+    const $ = fixture(t, `
+      <p><a id="skip" class="skip" href="#main">Skip to content</a><span id="after">after</span></p>`);
+    const p = $('skip').parentElement.getBoundingClientRect();
+    assert_visually_hidden_root($('skip'), 'the skip link before it has focus');
+    assert_equals($('after').getBoundingClientRect().left, p.left, `the skip link should take up no space before it has focus (${LAYOUT})`);
+    $('skip').focus();
+    t.add_cleanup(() => { $('skip')?.blur(); });
+    assert_equals(document.activeElement, $('skip'), 'precondition: the skip link should take focus');
+    assert_equals(getComputedStyle($('skip')).position, 'static',
+      `while the link has focus the rule doesn't match, so position should go back to static (#example-focus)`);
+    assert_greater_than($('after').getBoundingClientRect().left, p.left,
+      `while the link has focus it should be in the flow, before the text after it (#example-focus)`);
+    assert_equals(document.elementFromPoint(...center($('skip'))), $('skip'),
+      `while the link has focus it should be painted and hit like any other link (#example-focus)`);
+    $('skip').blur();
+    assert_visually_hidden_root($('skip'), 'the skip link after focus leaves');
+  }, 'the skip link example is in the flow while it has focus, and hidden again after');
+
+  test((t) => {
+    const $ = fixture(t, `
+      <p><span id="before">Report</span><span id="control" class="vh">(control)</span><span id="shown" class="vh shown">(shown)</span><span id="gone" class="vh gone">(gone)</span></p>`);
+    assert_visually_hidden_root($('control'), 'precondition: the class without an author visibility rule');
+    for (const [id, value] of [['shown', 'visible'], ['gone', 'hidden']]) {
+      assert_equals(getComputedStyle($(id)).visibility, value, `#${id}: the author rule should win in the cascade`);
+      assert_equals(getComputedStyle($(id)).position, 'static',
+        `#${id}: an author rule that sets visibility: ${value} on the element should undo visually-hidden, so it ` +
+        `isn't a root and stays in the flow (#author-overrides; ${LAYOUT})`);
+    }
+    assert_greater_than($('gone').getBoundingClientRect().left, $('shown').getBoundingClientRect().left,
+      `#shown should be back in the flow, taking up space (#author-overrides)`);
+    assert_equals(document.elementFromPoint(...center($('shown'))), $('shown'),
+      `#shown should be painted and hit like any other element (#author-overrides)`);
+  }, 'an author rule in a style sheet that sets visibility: visible or hidden on the element undoes it');
 </script>

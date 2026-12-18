@@ -1,0 +1,53 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>visibility: visually-hidden: find-in-page doesn't match visually hidden text (through window.find())</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/visibility-visually-hidden/spec/#other-features">
+<meta name="assert" content="Find-in-page must not match text in a visually hidden box. Find-in-page has no web-exposed API, so this uses the non-standard window.find() as a proxy, hence .tentative. Each case first checks that the text is visually hidden and rendered, and that visible text with the same word is found.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<style>
+  body { font: 20px/1 monospace; margin: 0; }
+  .vh { visibility: visually-hidden; }
+</style>
+<body>
+<script>
+  'use strict';
+
+  const FIND = '#other-features (Find-in-page)';
+
+  // The words are built here, so this script's own text never contains them.
+  const word = (...parts) => parts.join('');
+
+  // Runs window.find() from the start of the document, and puts the selection back.
+  function finds(text) {
+    getSelection().removeAllRanges();
+    const found = window.find(text, false, false, false);
+    getSelection().removeAllRanges();
+    return found;
+  }
+
+  test((t) => {
+    assert_implements(typeof window.find === 'function', 'this proxy needs the non-standard window.find()');
+    const hidden = word('zep', 'hyr');
+    const visible = word('lan', 'tern');
+    const $ = fixture(t, `<p>Read the report <span id="vh" class="vh">(opens a ${hidden} window)</span> by ${visible} light.</p>`);
+    assert_visually_hidden_root($('vh'), 'precondition: the span');
+    assert_true(finds(visible), 'precondition: window.find() should find visible text in the same paragraph');
+    assert_false(finds(hidden), `find-in-page must not match text in a visually hidden box (${FIND})`);
+  }, 'find doesn\'t match text in a visually hidden root');
+
+  test((t) => {
+    assert_implements(typeof window.find === 'function', 'this proxy needs the non-standard window.find()');
+    const hidden = word('quo', 'kka');
+    const shown = word('mar', 'mot');
+    const visible = word('lan', 'tern');
+    const $ = fixture(t, `
+      <p>Notes <span id="vh" class="vh">about <b>${hidden}</b> and <i style="visibility: visible">${shown}</i></span> by ${visible} light.</p>`);
+    assert_visually_hidden_root($('vh'), 'precondition: the span');
+    assert_true(finds(visible), 'precondition: window.find() should find visible text in the same paragraph');
+    assert_false(finds(hidden), `find-in-page must not match text in a descendant's visually hidden box (${FIND})`);
+    assert_false(finds(shown),
+      `a descendant with visibility: visible still has visually hidden boxes, so its text must not match either (${FIND})`);
+  }, 'find doesn\'t match text in descendants of a visually hidden root, even ones that set visibility: visible');
+</script>

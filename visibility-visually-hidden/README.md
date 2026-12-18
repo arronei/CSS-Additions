@@ -44,8 +44,9 @@ declarations, any of which an unrelated author rule can undo. This proposal adds
 | Folder | Contents |
 | --- | --- |
 | [spec/](spec/) | The specification. [index.bs](spec/index.bs) is the Bikeshed source, and [index.html](spec/index.html) is the rendered spec. |
-| [polyfill/](polyfill/) | [visually-hidden.js](polyfill/visually-hidden.js) and a [demo](polyfill/demo.html), and a self-checking [test page](polyfill/test.html). |
-| [tests/](tests/) | Conformance tests in [web-platform-tests](https://web-platform-tests.org/) format, with a page that says what each one checks and how to run it. |
+| [polyfill/](polyfill/) | [visually-hidden.js](polyfill/visually-hidden.js), the [Polyfill demo](polyfill/demo.html), a self-checking [test page](polyfill/test.html), and [expected-failures.json](polyfill/expected-failures.json), the conformance subtests it can't pass. |
+| [demo/](demo/) | The [Native demo (no polyfill)](demo/): checks a browser's own implementation, with automated checks and checks by eye. |
+| [tests/](tests/) | Conformance tests in [web-platform-tests](https://web-platform-tests.org/) format, with a page that says what each one checks and how to run it, and [REQUIREMENTS.md](tests/REQUIREMENTS.md), every testable requirement of the spec and the subtests that check it. |
 
 ## Polyfill
 
@@ -63,14 +64,44 @@ rewritten `<style>` at the same spot.
 
 Where it differs from the spec:
 
-1. **Author rules still win.** It uses the class, so rules that set `position`, `width`, `height`, `overflow`,
-   `clip-path`, or `white-space` on the element still undo it.
-2. **The box is 1px**, not its natural size, and `getComputedStyle()` reports `visibility: visible`.
-3. **Find-in-page still matches** the text.
-4. **Style sheets.** Constructed style sheets, `@import`, cross-origin sheets, and `el.style.visibility` aren't read.
+1. **Author rules still win** (polyfill gap). It uses the class, so rules that set `position`, `width`, `height`,
+   `overflow`, `clip-path`, or `white-space` on the element still undo it. A script could win over them by setting
+   the declarations inline with `!important` (for example `position: absolute !important`), but the polyfill doesn't.
+2. **The box is 1px**, not its natural size (polyfill gap), and `getComputedStyle()` reports `visibility: visible`
+   (limit of script, as in 7).
+3. **Find-in-page still matches** the text (limit of script: a script can't change what find matches).
+4. **Style sheets.** Constructed style sheets, `@import`, and `el.style.visibility` aren't read (polyfill gap), nor are
+   cross-origin sheets (limit of script: a page can't read their rules).
 
-To try the demo, serve this folder over HTTP (for example `python -m http.server`) and open `polyfill/demo.html`. To
-run the tests, open `polyfill/test.html` the same way.
+The conformance tests found these too. Each is listed in [expected-failures.json](polyfill/expected-failures.json), and
+[tests/REQUIREMENTS.md](tests/REQUIREMENTS.md) says which subtests fail and why. "Limit of script" means a script can't
+do it, "polyfill gap" that it could but doesn't, and "polyfill bug" that it does something wrong.
+
+5. **`visibility` on the element doesn't undo it** (polyfill bug). The spec lets an author rule that sets
+   `visibility: visible` or `hidden` on the element itself undo the value; with the polyfill the class's
+   declarations stay, so the element stays out of the flow.
+6. **Table parts, ruby annotations, and `display: contents`** (polyfill gap). The class's `position: absolute`
+   blockifies them, so a hidden header cell, row, caption, or `rt` leaves its table or ruby, and a
+   `display: contents` element's children stay in the flow.
+7. **The value isn't in CSSOM** (limit of script). The browser's parser drops it, so `CSS.supports()`,
+   `@supports (visibility: visually-hidden)`, `el.style`, `getComputedStyle()`, and inheritance don't know it, and the
+   root element of a document is only hidden if that document loads the polyfill (polyfill gap: it doesn't reach
+   frames). `checkVisibility({ visibilityProperty: true })` returns true (polyfill gap).
+8. **Scrollable overflow** (limit of script). A box moved by its insets, or sized by an author rule, still adds
+   scrollable overflow; CSS has no way to leave a box out of it.
+9. **The top layer** (polyfill gap). The class's `position: absolute` replaces a popover's or dialog's
+   `position: fixed`, and a modal dialog inside a hidden element escapes the class's clip, so it shows and can be hit.
+10. **Animations** (limit of script). The computed `visibility` is never `visually-hidden` (7), so no animation is
+    seen to reach it. Besides, keyframes passed to `element.animate()` aren't rewritten, and in `@keyframes` the class's
+    `position` switches halfway, not at the end (polyfill gap).
+11. **`visibility: force-hidden`** (polyfill gap), which the spec's rules for it need, isn't in Chromium, and the polyfill doesn't add it.
+12. **Intersection Observer** (polyfill gap). The class's `clip-path` clips the intersection to nothing, so an observer
+    sees a 0×0 intersection rather than the box at its natural size.
+
+To try the demos, serve the repository over HTTP (for example `python -m http.server`) and open
+`visibility-visually-hidden/polyfill/demo.html` (the Polyfill demo) or `visibility-visually-hidden/demo/` (the Native
+demo, no polyfill, for a browser that implements the value). To run the polyfill's own tests, open
+`polyfill/test.html` the same way.
 
 To rebuild the spec after editing `index.bs`, run this from this folder:
 

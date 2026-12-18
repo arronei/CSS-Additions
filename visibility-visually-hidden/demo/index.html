@@ -1,0 +1,503 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>visibility: visually-hidden: native implementation demo</title>
+<!-- This page tests the browser's own implementation. It must never load the polyfill. -->
+<link rel="stylesheet" href="../../resources/native-demo.css">
+<script src="../../resources/native-demo.js"
+        data-feature="visibility: visually-hidden"
+        data-native="CSS.supports('visibility', 'visually-hidden')"
+        data-flag="Enable CSS Additions"
+        data-polyfill-demo="../polyfill/demo.html"
+        data-banner-note="The accessible-name checks read Element.computedName, which Chromium exposes only with chrome://flags &#x2018;Experimental Web Platform features&#x2019; turned on. Without it they read CAN&#x2019;T RUN HERE."></script>
+<style>
+  :root { color-scheme: light dark; font-family: system-ui, sans-serif; line-height: 1.5; }
+  body { max-width: 56rem; margin: 0 auto; padding: 1rem; }
+  button, input { font: inherit; }
+  code { font-family: ui-monospace, monospace; }
+  h2 { margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid light-dark(#d1d9e0, #3d444d); }
+  .spec { color: light-dark(#59636e, #9198a1); }
+  .example { padding: 0.75rem 1rem; border: 1px solid light-dark(#d1d9e0, #3d444d); border-radius: 0.375rem; }
+  .example > :first-child { margin-top: 0; }
+  .example > :last-child { margin-bottom: 0; }
+  /* The one declaration this page is about. */
+  .visually-hidden { visibility: visually-hidden; }
+  .skip:not(:focus-within) { visibility: visually-hidden; }
+  .skip { background: light-dark(#fff8c5, #3d3000); padding: 0.25rem 0.5rem; }
+  /* Unrelated author rules of the kind that undo the .visually-hidden class (#author-overrides). */
+  .card span { position: relative; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal; }
+  .card .loud { visibility: visible; color: rgb(200, 0, 0); font-weight: 700; }
+  #focus-target:focus, #focus-target:focus-visible { outline: 4px solid rgb(200, 0, 0); }
+  .icon { inline-size: 2.25rem; block-size: 2.25rem; padding: 0; }
+  .icon svg { inline-size: 1rem; block-size: 1rem; stroke: currentColor; stroke-width: 2; }
+  table { border-collapse: collapse; }
+  th, td { padding: 0.25rem 0.75rem; text-align: start; border: 1px solid light-dark(#d1d9e0, #3d444d); }
+  /* A reference for the max-content size: laid out alone, out of the flow, and not painted. */
+  .measure { position: absolute; inline-size: max-content; visibility: hidden; }
+  /* Words to search for are drawn by CSS, which find-in-page doesn't search, so the instructions don't match. */
+  [data-word]::after { content: attr(data-word); font-weight: 700; }
+</style>
+
+<a id="skip" class="skip" href="#main">Skip to content</a>
+<div id="native-demo-banner"></div>
+
+<header>
+  <h1>visibility: visually-hidden: native implementation demo</h1>
+  <p>
+    This page checks the browser’s own implementation of <code>visibility: visually-hidden</code> against the
+    <a href="../spec/index.html">CSS Visually Hidden Visibility spec</a>. It loads <strong>no polyfill</strong>. In a
+    browser without the feature, every check of the feature reads <strong>NOT SUPPORTED</strong> (or <strong>CAN’T RUN
+    HERE</strong>, where the browser lacks a testing API), checks of behavior the feature must not change read
+    <strong>UNCHANGED</strong>, and the checks by eye are disabled. To see the behavior in any browser, use the
+    <a href="../polyfill/demo.html">polyfill demo</a>.
+  </p>
+  <p>
+    Rows marked <strong>PASS</strong>, <strong>FAIL</strong>, <strong>NOT SUPPORTED</strong>, or
+    <strong>UNCHANGED</strong> are checked by script when the page loads; <strong>Run the checks again</strong> repeats
+    them. A row that reads <strong>PASSES WITHOUT THE FEATURE</strong> is a broken check: it passed in a browser that
+    doesn’t have the feature, so it doesn’t test it. Rows marked <strong>CHECK BY EYE</strong> are for you: follow the
+    instruction, compare with the reference, and press Pass or Fail. Each row links to the part of the spec it checks.
+  </p>
+</header>
+
+<main id="main" tabindex="-1">
+  <section aria-labelledby="value-heading">
+    <h2 id="value-heading">The value</h2>
+    <p class="spec"><code>visually-hidden</code> is a new value of <code>visibility</code>. It inherits like every
+      other value, and an element is a <em>visually hidden root</em> when its parent isn’t visually hidden.</p>
+    <div class="example">
+      <p>Here is <span id="value-root" class="visually-hidden">a hidden span with <i id="value-child">a child</i></span>an example.</p>
+    </div>
+    <div id="value-checks"></div>
+  </section>
+
+  <section aria-labelledby="skip-heading">
+    <h2 id="skip-heading">Skip link: shown while it has focus</h2>
+    <p class="spec">The page’s first element is a skip link styled with
+      <code>.skip:not(:focus-within) { visibility: visually-hidden }</code>. While it has focus the rule doesn’t match,
+      so it is painted where it is in the flow.</p>
+    <div id="skip-checks"></div>
+  </section>
+
+  <section aria-labelledby="space-heading">
+    <h2 id="space-heading">Layout: no space, natural size, can’t be hit</h2>
+    <p class="spec">A visually hidden root computes to <code>position: absolute</code>, sits where it would have been,
+      at its max-content width, and takes up no space. Nothing of it is painted, and the pointer goes through it.</p>
+    <div class="example">
+      <p><span id="ns-before">Annual report</span><span id="ns-hidden" class="visually-hidden">(opens in a new tab)</span><span id="ns-after">, 2026</span></p>
+      <span id="ns-measure" class="measure">(opens in a new tab)</span>
+    </div>
+    <div id="space-checks"></div>
+  </section>
+
+  <section aria-labelledby="flow-heading">
+    <h2 id="flow-heading">Layout: no scrollbars, and no gaps in flex and grid</h2>
+    <p class="spec">Visually hidden boxes don’t contribute to scrollable overflow, so they can’t cause scrollbars, even
+      when their insets move them far out of a scroller. A visually hidden child of a flex or grid container isn’t an
+      item: it takes no track and adds no gap.</p>
+    <div class="example">
+      <div id="sb-scroller" style="position: relative; inline-size: 14rem; block-size: 3rem; overflow: auto; border: 1px solid">Short text<span
+        id="sb-hidden" class="visually-hidden" style="left: 40rem; top: 20rem">moved far out by its insets</span></div>
+      <div id="flex-row" style="display: flex; gap: 1rem; margin-top: 0.75rem"><span id="flex-a">Flex one</span><span
+        id="flex-hidden" class="visually-hidden">hidden</span><span id="flex-b">Flex two</span></div>
+      <div id="grid-row" style="display: grid; grid-auto-flow: column; justify-content: start; column-gap: 1rem; margin-top: 0.75rem"><span
+        id="grid-a">Grid one</span><span id="grid-hidden" class="visually-hidden">hidden</span><span id="grid-b">Grid two</span></div>
+    </div>
+    <div id="flow-checks"></div>
+  </section>
+
+  <section aria-labelledby="author-heading">
+    <h2 id="author-heading">Author rules can’t undo it, and descendants can’t show themselves</h2>
+    <p class="spec">This example is inside <code>.card</code>, whose rule sets <code>position</code>, <code>width</code>,
+      <code>height</code>, <code>overflow</code>, <code>clip-path</code>, and <code>white-space</code> on every span: the
+      rules that undo the class. Inside the hidden text, a span sets <code>visibility: visible</code> in red.</p>
+    <div class="example card">
+      <p><span id="card-before">Order shipped</span><span id="card-hidden" class="visually-hidden"> on 3 June <span
+        id="card-loud" class="loud">VISIBLE CHILD</span></span><span id="card-after">.</span></p>
+    </div>
+    <div id="author-checks"></div>
+  </section>
+
+  <section aria-labelledby="names-heading">
+    <h2 id="names-heading">Assistive technology still reads it</h2>
+    <p class="spec">Visually hidden boxes are exposed to assistive technology like boxes that aren’t hidden: they keep
+      their role and name, and name their ancestors, with spaces around a root’s text.</p>
+    <div class="example">
+      <p>Read the <a id="spec-link" href="../spec/index.html" target="_blank">spec<span class="visually-hidden">(opens in a new tab)</span></a>.</p>
+      <p><button class="icon" id="close"><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M3 3l10 10M13 3L3 13"/></svg><span id="close-text" class="visually-hidden">Close</span></button>
+        <button id="settings" aria-describedby="settings-desc">Settings</button><span id="settings-desc" class="visually-hidden">Opens a dialog</span></p>
+    </div>
+    <div id="names-checks"></div>
+  </section>
+
+  <section aria-labelledby="table-heading">
+    <h2 id="table-heading">A visually hidden table header</h2>
+    <p class="spec">A visually hidden cell, row, or caption keeps its place in the table, and its contents take up no
+      space, so a hidden header still names its column.</p>
+    <div class="example">
+      <table>
+        <tr id="table-head"><th id="status-heading" class="visually-hidden">Status</th><th>Order</th><th>Total</th></tr>
+        <tr><td id="status-cell">📦</td><td>#1041</td><td>$25.50</td></tr>
+      </table>
+    </div>
+    <div id="table-checks"></div>
+  </section>
+
+  <section aria-labelledby="focus-heading">
+    <h2 id="focus-heading">Focus: focusable, in the tab order, and the browser’s own indicator</h2>
+    <p class="spec">A visually hidden element can still be focused and keeps its place in the tab order. Its own
+      outline isn’t painted; the browser should draw an indicator of its own at its box when it matches
+      <code>:focus-visible</code>. This page asks for a thick red outline on the hidden button.</p>
+    <div class="example">
+      <p><button id="focus-before">Before</button> <button id="focus-target" class="visually-hidden">Hidden button</button> <button id="focus-after">After</button></p>
+    </div>
+    <div id="focus-checks"></div>
+  </section>
+
+  <section aria-labelledby="text-heading">
+    <h2 id="text-heading">Text: innerText, selection, and copy include it</h2>
+    <p class="spec">Visually hidden text is part of the page’s text. A descendant with <code>visibility: hidden</code>
+      is still hidden from everyone.</p>
+    <div class="example">
+      <p id="report">Read the report<span class="visually-hidden">(opens in a new tab)<span style="visibility: hidden"> never read</span></span>.</p>
+      <p id="inside-p">Order <span id="inside-root" class="visually-hidden">shipped <button id="inside-hidden" style="visibility: hidden">Track it</button></span>today.</p>
+    </div>
+    <div id="text-checks"></div>
+  </section>
+
+  <section aria-labelledby="api-heading">
+    <h2 id="api-heading"><code>checkVisibility()</code> and Intersection Observer</h2>
+    <p class="spec"><code>checkVisibility()</code> returns true for a visually hidden element, which is rendered, unless
+      asked about <code>visibility</code>. Intersection Observer sees its box, at its natural size, like any other.</p>
+    <div class="example">
+      <div id="io-root" style="position: relative">Observed: <span id="io-hidden" class="visually-hidden">observed text</span></div>
+      <span id="io-measure" class="measure">observed text</span>
+    </div>
+    <div id="api-checks"></div>
+  </section>
+
+  <section aria-labelledby="find-heading">
+    <h2 id="find-heading">Find-in-page skips it</h2>
+    <p class="spec">Find-in-page must not match text in a visually hidden box. Pages can’t observe find-in-page, so this
+      is a check by eye.</p>
+    <div class="example">
+      <p id="find-sample">The lighthouse keeper read the report <span id="find-hidden" class="visually-hidden">(opens a
+        <span data-find-word></span>window)</span> by lantern light.</p>
+    </div>
+    <div id="find-checks"></div>
+  </section>
+
+  <section aria-labelledby="unchanged-heading">
+    <h2 id="unchanged-heading">Unchanged behavior</h2>
+    <p class="spec">Values that hide from everyone still do, with or without the feature.</p>
+    <div class="example">
+      <p id="unchanged-p">Saved<span style="visibility: hidden"> secretly</span><span style="display: none"> quietly</span>.</p>
+    </div>
+    <div id="unchanged-checks"></div>
+  </section>
+</main>
+
+<script>
+  'use strict';
+  const D = NativeDemo;
+  const spec = (anchor) => `../spec/index.html#${anchor}`;
+  const $ = (id) => document.getElementById(id);
+  const name = (el) => (el === document.body ? 'the body' : el ? `<${el.localName}${el.id ? ` id="${el.id}"` : ''}>` : 'nothing');
+  const words = (text) => text.replace(/\s+/g, ' ').replace(' .', '.').trim();
+
+  // The hidden word for find-in-page lives only in the page's text, never in instructions or results, so searching for
+  // it can only match the visually hidden text. It is built here so that this script doesn't spell it either.
+  const FIND_WORD = ['zep', 'hyr'].join('');
+  document.querySelector('[data-find-word]').replaceWith(`${FIND_WORD} `);
+  document.querySelector('#find-sample').normalize();
+
+  // The element's own box can't be hit: elementsFromPoint() at its center lists nothing of it. The point is scrolled
+  // into the viewport first, where elementsFromPoint() can find anything at all (the scroll is put back afterward).
+  function hitAtCenter(el) {
+    el.scrollIntoView({ block: 'center', inline: 'nearest' });
+    const r = el.getBoundingClientRect();
+    return document.elementsFromPoint(r.left + r.width / 2, r.top + r.height / 2).filter((hit) => el.contains(hit));
+  }
+  function looks(el) {
+    const s = getComputedStyle(el);
+    if (s.display === 'none') return 'display: none';
+    const r = el.getBoundingClientRect();
+    const hits = el.getClientRects().length ? hitAtCenter(el) : [];
+    return [`visibility: ${s.visibility}`, `position: ${s.position}`, `${Math.round(r.width * 10) / 10}×${Math.round(r.height * 10) / 10}px box`,
+      el.getClientRects().length ? 'has a box' : 'no box', hits.length ? `hit: ${hits.map(name).join(', ')}` : 'not hit'].join('; ');
+  }
+  // A visually hidden root, as the tests' precondition checks it (tests/support/helpers.js): it computes to
+  // position: absolute, has a box, and can't be hit. Without the feature the declaration is dropped, and it fails.
+  // (The computed value itself is checked in “The value”.)
+  const ROOT = 'position: absolute; has a box; not hit';
+  function isRoot(el) {
+    const s = getComputedStyle(el);
+    return s.position === 'absolute' && el.getClientRects().length > 0 && hitAtCenter(el).length === 0;
+  }
+  const rootResult = (el, prefix = '') => ({ pass: !prefix && isRoot(el), expected: ROOT, actual: prefix + looks(el) });
+  // For checks by eye: the element must be visually hidden here, or "nothing shows" would look right.
+  const hiddenHere = (el) => isRoot(el) || `${name(el)} isn’t visually hidden in this browser (${looks(el)}).`;
+  const NO_AX = 'This browser doesn’t let pages read accessible names (Element.computedName is missing). In Chromium, ' +
+    'turn on chrome://flags/#enable-experimental-web-platform-features to run this check, or use the screen reader check below.';
+  const ax = () => ('computedName' in Element.prototype ? null : { skip: NO_AX });
+  function needsRoot(el) {
+    return isRoot(el) ? '' : `${name(el)} isn’t a visually hidden root here (${looks(el)}), so this proves nothing. `;
+  }
+
+  // The value.
+  D.check('CSS.supports() recognizes visibility: visually-hidden', spec('the-value'),
+    () => D.same(true, CSS.supports('visibility', 'visually-hidden')), { in: '#value-checks' });
+  D.check('The value computes to itself, and is inherited by a child, which isn’t a root itself', spec('the-value'), () => {
+    const [root, child] = [getComputedStyle($('value-root')), getComputedStyle($('value-child'))];
+    return D.same('root: visually-hidden, absolute; child: visually-hidden, static',
+      `root: ${root.visibility}, ${root.position}; child: ${child.visibility}, ${child.position}`);
+  }, { in: '#value-checks' });
+
+  // Skip link.
+  D.check('Before it has focus, the skip link is a visually hidden root', spec('example-focus'), () => {
+    if (document.activeElement === $('skip')) $('skip').blur();
+    return rootResult($('skip'));
+  }, { in: '#skip-checks', expected: ROOT });
+  D.check('While it has focus, the skip link is back in the flow: position static, and hit at its center', spec('example-focus'), () => {
+    const before = needsRoot($('skip'));
+    $('skip').focus();
+    const focused = document.activeElement === $('skip') ? '' : `focus() didn’t focus it. `;
+    const s = getComputedStyle($('skip'));
+    const hit = hitAtCenter($('skip')).length > 0;
+    return { pass: !before && !focused && s.position === 'static' && hit, expected: 'position: static; hit at its center',
+      actual: `${before}${focused}position: ${s.position}; ${hit ? 'hit' : 'not hit'} at its center` };
+  }, { in: '#skip-checks' });
+  D.look('Tab shows the skip link where it is, at the top of the page', spec('example-focus'), {
+    in: '#skip-checks',
+    precondition: () => { if (document.activeElement === $('skip')) $('skip').blur(); return hiddenHere($('skip')); },
+    instruction: '<p>Reload the page, then press Tab once. “Skip to content” should appear at the very top of the page, ' +
+      'above the banner, on a yellow background. Press Tab again: it should disappear. Your answer is kept when you reload.</p>',
+    reference: '<a href="#main" style="background: #fff8c5; color: LinkText; padding: 0.25rem 0.5rem; outline: 2px solid">Skip to content</a>',
+  });
+
+  // Layout.
+  D.check('The hidden text is a visually hidden root', spec('layout'), () => rootResult($('ns-hidden')), { in: '#space-checks', expected: ROOT });
+  D.check('The text after it starts exactly where the text before it ends', spec('layout'), () => {
+    const prefix = needsRoot($('ns-hidden'));
+    const gap = $('ns-after').getBoundingClientRect().left - $('ns-before').getBoundingClientRect().right;
+    return { pass: !prefix && gap === 0, expected: 'a gap of 0px, with the hidden text a root', actual: `${prefix}a gap of ${gap}px` };
+  }, { in: '#space-checks' });
+  D.check('It keeps its natural size: its max-content width, on one line', spec('layout'), () => {
+    const prefix = needsRoot($('ns-hidden'));
+    const [r, m] = [$('ns-hidden').getBoundingClientRect(), $('ns-measure').getBoundingClientRect()];
+    const ok = Math.abs(r.width - m.width) < 0.5 && Math.abs(r.height - m.height) < 0.5;
+    return { pass: !prefix && ok, expected: `${Math.round(m.width)}×${Math.round(m.height)}px, the size of the same text at max-content`,
+      actual: `${prefix}${Math.round(r.width)}×${Math.round(r.height)}px` };
+  }, { in: '#space-checks' });
+  D.look('The sentence looks exactly as if the hidden text weren’t there', spec('visually-hidden-boxes'), {
+    in: '#space-checks',
+    precondition: () => hiddenHere(document.querySelector('#space-checks .nd-live .visually-hidden') ?? $('ns-hidden')),
+    instruction: '<p>Compare the two sentences. They should look the same: no gap, no stray pixel, nothing of “(opens in a new tab)”.</p>',
+    live: '<p style="margin: 0">Annual report<span class="visually-hidden" style="background: red; outline: 2px solid red">(opens in a new tab)</span>, 2026</p>',
+    reference: '<p style="margin: 0">Annual report, 2026</p>',
+  });
+
+  // Scrollable overflow, flex and grid.
+  // The hidden text is moved out of view by its insets, so it can't be checked at its center: here a root is one that
+  // computes to position: absolute and has a box. Without the feature its insets do nothing.
+  function outOfFlow(el) {
+    const ok = getComputedStyle(el).position === 'absolute' && el.getClientRects().length > 0;
+    return ok ? '' : `${name(el)} isn’t a visually hidden root here (position: ${getComputedStyle(el).position}), so this proves nothing. `;
+  }
+  D.check('Hidden text that its insets move far out of a scroller adds no scrollbars', spec('layout'), () => {
+    const prefix = outOfFlow($('sb-hidden'));
+    const sc = $('sb-scroller');
+    const got = `scroll size ${sc.scrollWidth}×${sc.scrollHeight}, client size ${sc.clientWidth}×${sc.clientHeight}`;
+    return { pass: !prefix && sc.scrollWidth === sc.clientWidth && sc.scrollHeight === sc.clientHeight,
+      expected: 'the scroll size equals the client size: nothing to scroll', actual: prefix + got };
+  }, { in: '#flow-checks' });
+  for (const kind of ['flex', 'grid']) {
+    D.check(`In a ${kind} container with a 1rem gap, the hidden child takes no ${kind === 'flex' ? 'space' : 'track'} and adds no gap`, spec('layout'), () => {
+      const prefix = needsRoot($(`${kind}-hidden`));
+      const gap = parseFloat(getComputedStyle($(`${kind}-row`)).columnGap);
+      const got = $(`${kind}-b`).getBoundingClientRect().left - $(`${kind}-a`).getBoundingClientRect().right;
+      return { pass: !prefix && Math.abs(got - gap) < 0.5, expected: `one gap of ${gap}px between the two visible items`,
+        actual: `${prefix}${Math.round(got * 10) / 10}px between them` };
+    }, { in: '#flow-checks' });
+  }
+
+  // Author rules and descendants.
+  D.check('The .card rule that sets position: relative doesn’t put it back in the flow', spec('author-overrides'),
+    () => rootResult($('card-hidden')), { in: '#author-checks', expected: ROOT });
+  D.check('The red child with visibility: visible can’t be hit either', spec('visually-hidden-boxes'), () => {
+    const prefix = needsRoot($('card-hidden'));
+    const hits = hitAtCenter($('card-loud'));
+    return { pass: !prefix && hits.length === 0, expected: 'not hit', actual: prefix + (hits.length ? `hit ${hits.map(name).join(', ')}` : 'not hit') };
+  }, { in: '#author-checks' });
+  D.look('Nothing of the hidden text shows, not even the red child', spec('author-overrides'), {
+    in: '#author-checks',
+    precondition: () => hiddenHere($('card-hidden')),
+    instruction: '<p>The example should read “Order shipped.” with nothing between “shipped” and the full stop: no date and ' +
+      'no red “VISIBLE CHILD”.</p>',
+    reference: '<p style="margin: 0">Order shipped.</p>',
+  });
+
+  // Accessible names.
+  D.check('The hidden “Close” is a visually hidden root', spec('visually-hidden-boxes'),
+    () => rootResult($('close-text')), { in: '#names-checks', expected: ROOT });
+  D.check('The icon button’s accessible name is “Close”', spec('visually-hidden-boxes'),
+    () => ax() ?? { ...D.same('Close', $('close').computedName), pass: isRoot($('close-text')) && $('close').computedName === 'Close' },
+    { in: '#names-checks' });
+  D.check('The link’s name has a space before the hidden text: “spec (opens in a new tab)”', spec('other-features'), () => {
+    if (ax()) return ax();
+    const span = $('spec-link').querySelector('.visually-hidden');
+    return { ...D.same('spec (opens in a new tab)', $('spec-link').computedName), pass: isRoot(span) && $('spec-link').computedName === 'spec (opens in a new tab)' };
+  }, { in: '#names-checks' });
+  D.look('A screen reader reads the hidden text', spec('visually-hidden-boxes'), {
+    in: '#names-checks',
+    precondition: () => hiddenHere($('close-text')),
+    instruction: '<p>Turn on a screen reader and move through the example above. It should read the transcript on the right. ' +
+      'On screen, none of the hidden words should show.</p>',
+    reference: '<ol style="margin: 0; padding-inline-start: 1.25rem"><li>“spec (opens in a new tab), link”</li>' +
+      '<li>“Close, button”</li><li>“Settings, button, Opens a dialog”</li></ol>',
+    referenceCaption: 'Reference: what the screen reader should say',
+  });
+  D.look('aria-describedby can point at visually hidden text', spec('visually-hidden-boxes'), {
+    in: '#names-checks',
+    // aria-describedby also reads content that is hidden from everyone, so the description alone proves nothing.
+    precondition: () => hiddenHere($('settings-desc')),
+    instruction: '<p>Open the browser’s accessibility inspector (in Chrome DevTools: Elements panel, Accessibility pane) and ' +
+      'select the Settings button. Its description should be “Opens a dialog”, from the visually hidden span.</p>',
+    reference: '<dl style="margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 0 1rem"><dt>Role</dt><dd style="margin: 0">button</dd>' +
+      '<dt>Name</dt><dd style="margin: 0">Settings</dd><dt>Description</dt><dd style="margin: 0">Opens a dialog</dd></dl>',
+    referenceCaption: 'Reference: what the inspector should show',
+  });
+
+  // Table.
+  D.check('The hidden header is still a table cell, not taken out of the table', spec('layout'), () => {
+    const th = $('status-heading');
+    const s = getComputedStyle(th);
+    const hits = hitAtCenter(th);
+    const same = Math.abs(th.getBoundingClientRect().left - $('status-cell').getBoundingClientRect().left) < 0.5;
+    return { pass: s.visibility === 'visually-hidden' && s.display === 'table-cell' && s.position === 'static' && same && hits.length === 0,
+      expected: 'visibility: visually-hidden; display: table-cell; position: static; in the first column; not hit',
+      actual: `visibility: ${s.visibility}; display: ${s.display}; position: ${s.position}; ${same ? 'in the first column' : 'not above the first cell'}; ${hits.length ? 'hit' : 'not hit'}` };
+  }, { in: '#table-checks' });
+  D.check('The header row is no taller than the body row', spec('layout'), () => {
+    const prefix = getComputedStyle($('status-heading')).visibility === 'visually-hidden' ? '' : 'The header isn’t visually hidden here. ';
+    const [head, body] = [$('table-head'), $('status-cell').parentElement].map((row) => Math.round(row.getBoundingClientRect().height * 10) / 10);
+    return { pass: !prefix && head <= body, expected: `at most ${body}px`, actual: `${prefix}${head}px` };
+  }, { in: '#table-checks' });
+  D.check('The hidden header is still a column header named “Status”', spec('layout'),
+    () => ax() ?? { ...D.same('columnheader Status', `${$('status-heading').computedRole} ${$('status-heading').computedName}`),
+      pass: getComputedStyle($('status-heading')).visibility === 'visually-hidden' &&
+        `${$('status-heading').computedRole} ${$('status-heading').computedName}` === 'columnheader Status' },
+    { in: '#table-checks' });
+  D.look('The table shows no header text for the first column', spec('layout'), {
+    in: '#table-checks',
+    precondition: () => getComputedStyle($('status-heading')).visibility === 'visually-hidden' || 'The header isn’t visually hidden here.',
+    instruction: '<p>The first header cell should be empty, with its borders, and the column only as wide as 📦 needs.</p>',
+    reference: '<table style="border-collapse: collapse"><tr><th style="padding: 0; border: 1px solid"></th><th style="padding: 0.25rem 0.75rem; border: 1px solid">Order</th>' +
+      '<th style="padding: 0.25rem 0.75rem; border: 1px solid">Total</th></tr><tr><td style="padding: 0.25rem 0.75rem; border: 1px solid">📦</td>' +
+      '<td style="padding: 0.25rem 0.75rem; border: 1px solid">#1041</td><td style="padding: 0.25rem 0.75rem; border: 1px solid">$25.50</td></tr></table>',
+  });
+
+  // Focus.
+  D.check('The hidden button takes focus, and stays visually hidden', spec('visually-hidden-boxes'), () => {
+    const prefix = needsRoot($('focus-target'));
+    $('focus-target').focus();
+    const focused = document.activeElement === $('focus-target');
+    const result = rootResult($('focus-target'), focused ? '' : `focus() didn’t focus it; focus is on ${name(document.activeElement)}. `);
+    return { ...result, pass: !prefix && result.pass, actual: prefix + result.actual };
+  }, { in: '#focus-checks', expected: ROOT });
+  D.look('Tab reaches the hidden button, with no red outline and no text, and the browser draws its own indicator', spec('focus-indicator'), {
+    in: '#focus-checks',
+    precondition: () => hiddenHere($('focus-target')),
+    instruction: '<p>Click “Before”, then press Tab. Focus moves to the hidden button: no red outline and no “Hidden button” ' +
+      'should appear. The browser should (a recommendation, not a requirement) draw a focus indicator of its own at the ' +
+      'button’s box, between “Before” and “After”. Press Tab again: focus moves to “After”.</p>',
+    reference: '<button>Before</button> <span style="display: inline-block; inline-size: 7rem; block-size: 1.5rem; vertical-align: middle; outline: 2px dashed; outline-offset: -2px"></span> <button>After</button>',
+    referenceCaption: 'Reference: the dashed box stands for the browser’s own indicator, whatever it looks like',
+  });
+
+  // Text.
+  D.check('innerText includes the hidden text, on its own line, but not its visibility: hidden child', spec('other-features'), () => {
+    const prefix = needsRoot($('report').querySelector('.visually-hidden'));
+    const result = D.same('Read the report\n(opens in a new tab)\n.', $('report').innerText);
+    return { ...result, pass: !prefix && result.pass, actual: prefix + result.actual };
+  }, { in: '#text-checks' });
+  D.check('Selecting the sentence includes the hidden text', spec('other-features'), () => {
+    const prefix = needsRoot($('report').querySelector('.visually-hidden'));
+    getSelection().selectAllChildren($('report'));
+    // The spec doesn't say what separates the hidden text from its neighbors in the selection's text.
+    const text = words(getSelection().toString());
+    return { pass: !prefix && text.includes('(opens in a new tab)') && !text.includes('never read'),
+      expected: 'includes “(opens in a new tab)”, but not “never read”', actual: prefix + text };
+  }, { in: '#text-checks' });
+  D.check('A visibility: hidden button inside visually hidden text is still hidden from everyone: no focus, not in innerText', spec('visually-hidden-boxes'), () => {
+    const prefix = needsRoot($('inside-root'));
+    $('inside-hidden').focus();
+    const focused = document.activeElement === $('inside-hidden');
+    const text = words($('inside-p').innerText);
+    const pass = !prefix && !focused && text.includes('shipped') && !text.includes('Track it');
+    return { pass, expected: 'focus() doesn’t focus it, and innerText has “shipped” but not “Track it”',
+      actual: `${prefix}${focused ? 'focus() focused it' : 'focus() didn’t focus it'}; innerText: ${JSON.stringify(text)}` };
+  }, { in: '#text-checks' });
+  D.look('Copy and paste keeps the hidden text', spec('other-features'), {
+    in: '#text-checks',
+    precondition: () => hiddenHere($('report').querySelector('.visually-hidden')),
+    instruction: '<p>Select the sentence in the example and copy it. Paste it into a plain text editor: you should get the ' +
+      'text on the right, without “never read”.</p>',
+    reference: '<code>Read the report (opens in a new tab).</code><p style="margin: 0.5rem 0 0">(It may have line breaks around the hidden text.)</p>',
+    referenceCaption: 'Reference: the pasted plain text',
+  });
+
+  // checkVisibility().
+  D.check('checkVisibility() is true, but false with visibilityProperty: true', spec('other-features'), () => {
+    const el = $('ns-hidden');
+    const prefix = needsRoot(el);
+    const got = `${el.checkVisibility()}, ${el.checkVisibility({ visibilityProperty: true })}`;
+    return { pass: !prefix && got === 'true, false', expected: 'true, false', actual: prefix + got };
+  }, { in: '#api-checks' });
+  D.checkAsync('Intersection Observer sees the hidden text’s whole box, at its max-content size', spec('other-features'), async () => {
+    const el = $('io-hidden');
+    const prefix = needsRoot(el);
+    const entry = await new Promise((resolve) => {
+      const observer = new IntersectionObserver((entries) => { observer.disconnect(); resolve(entries.at(-1)); }, { root: $('io-root') });
+      observer.observe(el);
+    });
+    const [r, m] = [entry.intersectionRect, $('io-measure').getBoundingClientRect()];
+    const ok = entry.isIntersecting && Math.abs(r.width - m.width) < 0.5 && Math.abs(r.height - m.height) < 0.5;
+    return { pass: !prefix && ok, expected: `intersecting, ${Math.round(m.width)}×${Math.round(m.height)}px (the text at max-content)`,
+      actual: `${prefix}${entry.isIntersecting ? 'intersecting' : 'not intersecting'}, ${Math.round(r.width)}×${Math.round(r.height)}px` };
+  }, { in: '#api-checks' });
+
+  // Find-in-page.
+  const findLook = D.look('Find-in-page doesn’t find the hidden word', spec('other-features'), {
+    in: '#find-checks',
+    // Text that isn't rendered isn't found either, so "no matches" proves nothing unless the text is visually hidden.
+    precondition: () => hiddenHere($('find-hidden')),
+    instruction: '<p>Open the find bar (Ctrl+F, or Cmd+F on macOS) and search for <span data-word="' + FIND_WORD + '"></span>. ' +
+      'The browser should report <strong>no matches</strong>. Then search for <span data-word="lantern"></span>: ' +
+      '<strong>1 match</strong>, which shows that find works on this page.</p>',
+    reference: '<style>[data-word]::after { content: attr(data-word); }</style>' +
+      '<p style="margin: 0">The lighthouse keeper read the report by <span data-word="lantern"></span> light.</p>',
+    referenceCaption: 'Reference: find should behave as if the page had only this text',
+  });
+  // window.find() is non-standard and isn't the find bar, so its answer is only a hint, shown in the row.
+  addEventListener('load', () => {
+    if (typeof window.find !== 'function' || !isRoot($('find-hidden'))) return;
+    const selection = getSelection();
+    const ranges = Array.from({ length: selection.rangeCount }, (_, i) => selection.getRangeAt(i).cloneRange());
+    const [x, y] = [scrollX, scrollY];
+    selection.removeAllRanges();
+    const found = window.find(FIND_WORD, false, false, true);
+    selection.removeAllRanges();
+    for (const range of ranges) selection.addRange(range);
+    scrollTo(x, y);
+    findLook.hint(`Script hint: the browser’s non-standard window.find() ${found ? 'found' : 'didn’t find'} the hidden word. ` +
+      'It often matches what the find bar does, but trust the find bar.');
+  });
+
+  // Unchanged.
+  D.check('visibility: hidden and display: none text stays out of innerText', spec('other-features'),
+    () => D.same('Saved.', $('unchanged-p').innerText), { in: '#unchanged-checks', unchanged: true });
+  D.check('visibility: visible still computes to visible', spec('the-value'),
+    () => D.same('visible', getComputedStyle($('unchanged-p')).visibility), { in: '#unchanged-checks', unchanged: true });
+</script>
