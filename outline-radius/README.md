@@ -87,8 +87,9 @@ until someone has a use for them.
 | Folder | Contents |
 | --- | --- |
 | [spec/](spec/) | The specification. [index.bs](spec/index.bs) is the Bikeshed source, and [index.html](spec/index.html) is the rendered spec. |
-| [polyfill/](polyfill/) | A polyfill for focus rings, [outline-radius.js](polyfill/outline-radius.js); a demo with a card, an image, a text field, a transition, and a modal dialog, [demo.html](polyfill/demo.html); and self-checking tests, [test.html](polyfill/test.html). |
-| [tests/](tests/) | Conformance tests in [web-platform-tests](https://web-platform-tests.org/) format. |
+| [polyfill/](polyfill/) | A polyfill for focus rings, [outline-radius.js](polyfill/outline-radius.js); the [Polyfill demo](polyfill/demo.html), with a card, an image, a text field, a transition, and a modal dialog; self-checking tests, [test.html](polyfill/test.html); and [expected-failures.json](polyfill/expected-failures.json), the conformance subtests it can't pass. |
+| [demo/](demo/) | The [Native demo (no polyfill)](demo/): checks a browser's own implementation, with automated checks and checks by eye. |
+| [tests/](tests/) | Conformance tests in [web-platform-tests](https://web-platform-tests.org/) format and a [manual test page](tests/outline-radius-manual.html), with a page that says what each one checks and how to run it, and [REQUIREMENTS.md](tests/REQUIREMENTS.md), every testable requirement of the spec and the subtests that check it. |
 
 ## Polyfill
 
@@ -104,7 +105,8 @@ same-origin or CORS `<link>` style sheets, and `style` attributes, to `--outline
 registers as not inherited. A script can't reshape the browser's outline, so while the focused element has an outline
 and an `outline-radius`, the polyfill hides that outline with `outline-color: transparent` and draws one of its own:
 a box at the outline's inner edge, with the radii as its `border-radius`, and an outline at zero offset. Browsers
-already draw an outline along `border-radius`, so that gives the spec's shape, outer edge included. Percentages need
+already draw an outline along `border-radius`, so that gives the spec's shape, outer edge included, except for a radius
+smaller than the outline width (7 below). Percentages need
 no conversion, because the box they refer to is the ring's own. The ring is redrawn every frame while it shows, so it follows
 scrolling, layout, and `outline-offset` and `outline-width` transitions. In a popover, a modal dialog, or a
 fullscreen element, the ring is drawn in that element, so it paints in the same top layer. The polyfill does nothing
@@ -113,20 +115,47 @@ in a browser that supports `outline-radius`.
 `OutlineRadius.update()` re-reads the style sheets and style attributes, for example after script sets a `style`
 attribute.
 
-To try the demo, serve this folder over HTTP (for example `python -m http.server`), open `polyfill/demo.html`, and
-press <kbd>Tab</kbd>. To run the tests, open `polyfill/test.html` the same way. All 13 pass in Chrome 156.
+To try the demos, serve the repository over HTTP (for example `python -m http.server`) and open
+`outline-radius/polyfill/demo.html` (the Polyfill demo; press <kbd>Tab</kbd>) or `outline-radius/demo/` (the Native
+demo, no polyfill, for a browser that implements `outline-radius`). To run the polyfill's own tests, open
+`polyfill/test.html` the same way. All 13 pass in Chrome 156.
 
 Limits:
 
-- Only the focused element gets a ring. An outline on an element that isn't focused keeps its native shape.
-- `outline-style: auto` keeps the browser's ring, as the spec allows.
-- The ring isn't clipped by scrolling ancestors, as a real outline is, and doesn't rotate or skew with the element.
-- The outline's color is read when the ring appears, so an `outline-color` transition doesn't play.
-- Style sheets in shadow roots, `@import`ed sheets, and constructed style sheets aren't read.
+1. **Only the focused element gets a ring** (polyfill gap). An outline on an element that isn't focused keeps its
+   native shape.
+2. `outline-style: auto` keeps the browser's ring, as the spec allows.
+3. The ring isn't clipped by scrolling ancestors, as a real outline is, and doesn't rotate or skew with the element.
+4. The outline's color is read when the ring appears, so an `outline-color` transition doesn't play.
+5. Style sheets in shadow roots, `@import`ed sheets, and constructed style sheets aren't read.
+
+The conformance tests found these too. They are listed in [expected-failures.json](polyfill/expected-failures.json),
+and [tests/REQUIREMENTS.md](tests/REQUIREMENTS.md#polyfill-expected-failures) says which subtests fail and why. "Limit
+of script" means a script can't do it, "polyfill gap" that it could but doesn't, and "polyfill bug" that it does
+something wrong.
+
+6. **The property isn't in CSSOM** (polyfill gap). The polyfill rewrites `outline-radius` in style sheet text to
+   `--outline-radius`, a custom property registered with syntax `*`. So `CSS.supports()`, `@supports`,
+   `style.outlineRadius`, `getPropertyValue('outline-radius')`, `replaceSync()`, and `getComputedStyle().outlineRadius`
+   don't know it, its value isn't computed (`1em` stays `1em`), and it animates only discretely. A script could wrap
+   those APIs and register a length-percentage for each corner, as the reference model in the mutation check of
+   REQUIREMENTS.md does. Every subtest that reads the property through CSSOM fails for this, and so does every reftest,
+   where no element is focused (1 above).
+7. **A radius smaller than the outline width** (polyfill bug). The ring is an outline along a `border-radius`, and
+   Chromium grows every radius but 0 by the whole outline width, where the spec grows a radius smaller than the width by
+   less (#shape step 3): 8px with a 24px outline gives an outer radius of 32px, not about 24.9px. A script could draw
+   the ring as a path.
+8. **A wrapped inline box, or a box broken across columns, gets one ring** (polyfill bug). The ring is drawn around
+   `getBoundingClientRect()`, one rectangle around every line of a wrapped link or every column fragment of a box,
+   where the spec has a ring around each fragment or one ring that follows the outline of the lines.
+9. **The ring is painted above everything** (polyfill bug). It has `z-index: 2147483647`, so content that the page
+   paints over an outline is under the ring instead.
 
 ## Next steps
 
 - Ask in a new csswg-drafts issue whether the 2014 resolution still holds, with the replaced-element case as the
   evidence. Link #7378 and #12194.
-- If the answer is yes, add reftests for a negative `outline-offset`, percentages, and elliptical radii once the
-  outer-edge question (#7378) is settled.
+- Reftests for a negative `outline-offset`, percentages, and elliptical radii are in [tests/](tests/) now
+  ([REQUIREMENTS.md](tests/REQUIREMENTS.md) lists them). Most references draw the ring as the browser's outline along
+  a `border-radius`, so if the outer-edge question (#7378) changes how browsers draw that outline, those references
+  and their tolerances need another look.

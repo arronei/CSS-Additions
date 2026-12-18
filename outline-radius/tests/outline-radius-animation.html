@@ -1,0 +1,138 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>outline-radius: animation and transitions</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/outline-radius/spec/#property">
+<meta name="assert" content="outline-radius animates by computed value type when neither value is auto: each corner's horizontal and vertical radius interpolates as a length-percentage, a result below zero is clamped, and values add. Between auto and any other value it is discrete.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<style>
+  .box { width: 100px; height: 50px; font-size: 10px; }
+  .tr { transition: outline-radius 100s linear; }
+  .tr-discrete { transition: outline-radius 100s linear allow-discrete; }
+  @keyframes grow { from { outline-radius: 0px; } to { outline-radius: 20px 40px; } }
+  .kf { animation: grow 100s linear paused; }
+</style>
+<body>
+<script>
+  'use strict';
+
+  const ANIM = '#property: Animation type';
+
+  // The computed outline-radius of el while an animation of `keyframes` is at `progress` (0 to 1) of a 100s linear
+  // animation.
+  function sample(t, keyframes, progress, options = {}) {
+    const $ = fixture(t, '<div id="el" class="box"></div>');
+    const el = $('el');
+    if (options.style) el.setAttribute('style', options.style);
+    const animation = el.animate(keyframes, { duration: 100000, fill: 'both', ...options.timing });
+    animation.pause();
+    animation.currentTime = progress * 100000;
+    return getComputedStyle(el).outlineRadius;
+  }
+
+  test((t) => {
+    assert_equals(sample(t, { outlineRadius: ['0px', '20px'] }, 0.5), '10px',
+      'halfway from 0px to 20px should be 10px: lengths interpolate by computed value (' + ANIM + ')');
+    assert_equals(sample(t, { outlineRadius: ['0px', '20px'] }, 0.25), '5px',
+      'a quarter of the way from 0px to 20px should be 5px (' + ANIM + ')');
+  }, 'a length interpolates');
+
+  test((t) => {
+    assert_equals(sample(t, { outlineRadius: ['10px', '50%'] }, 0.5), 'calc(25% + 5px)',
+      'halfway from 10px to 50% should be calc(25% + 5px): length-percentages interpolate (' + ANIM + ')');
+  }, 'a length and a percentage interpolate to a calc()');
+
+  test((t) => {
+    assert_equals(sample(t, { outlineRadius: ['0px 10px 20px 30px', '40px'] }, 0.5), '20px 25px 30px 35px',
+      'each corner should interpolate on its own, the one-value form filling in all four (' + ANIM + ')');
+  }, 'each corner interpolates separately');
+
+  test((t) => {
+    assert_equals(sample(t, { outlineRadius: ['10px / 20px', '30px / 40px'] }, 0.5), '20px / 30px',
+      'horizontal and vertical radii should interpolate separately (' + ANIM + ')');
+    assert_equals(sample(t, { outlineRadius: ['10px', '30px / 50px'] }, 0.5), '20px / 30px',
+      'a value without a slash has equal vertical radii, which interpolate with the other value\'s (' + ANIM + ')');
+  }, 'horizontal and vertical radii interpolate separately');
+
+  test((t) => {
+    assert_equals(sample(t, { outlineRadius: ['1em', '3em'] }, 0.5), '20px',
+      'em lengths interpolate as their computed lengths, in a 10px font (' + ANIM + ')');
+  }, 'em lengths interpolate as computed lengths');
+
+  test((t) => {
+    // The easing goes below 0 early on: cubic-bezier(0.5, -2, 0.5, 1) at 10% is about -0.35, so the radius would be
+    // about -10px.
+    const value = sample(t, { outlineRadius: ['0px', '30px'] }, 0.1, { timing: { easing: 'cubic-bezier(0.5, -2, 0.5, 1)' } });
+    assert_equals(value, '0px',
+      'a radius that an easing takes below zero should be clamped to 0px: the value range is [0,∞] (' + ANIM + ', CSS Values)');
+  }, 'an interpolated radius below zero is clamped to zero');
+
+  test((t) => {
+    assert_equals(sample(t, [{ outlineRadius: '5px', composite: 'add' }, { outlineRadius: '5px', composite: 'add' }], 0.5,
+      { style: 'outline-radius: 10px' }), '15px',
+      'composite: add should add 5px to the underlying 10px, as for any value animated by computed value type (' + ANIM + ')');
+  }, 'values add');
+
+  test((t) => {
+    assert_equals(sample(t, { outlineRadius: ['auto', '20px'] }, 0.4), 'auto',
+      'before the midpoint, an animation from auto to 20px should still be auto: it is discrete (' + ANIM + ')');
+    assert_equals(sample(t, { outlineRadius: ['auto', '20px'] }, 0.6), '20px',
+      'after the midpoint, an animation from auto to 20px should be 20px, not a value between (' + ANIM + ')');
+  }, 'an animation from auto is discrete');
+
+  test((t) => {
+    assert_equals(sample(t, { outlineRadius: ['20px', 'auto'] }, 0.4), '20px',
+      'before the midpoint, an animation from 20px to auto should still be 20px (' + ANIM + ')');
+    assert_equals(sample(t, { outlineRadius: ['20px', 'auto'] }, 0.6), 'auto',
+      'after the midpoint, an animation from 20px to auto should be auto (' + ANIM + ')');
+  }, 'an animation to auto is discrete');
+
+  test((t) => {
+    const $ = fixture(t, '<div id="el" class="box kf"></div>');
+    const [animation] = $('el').getAnimations();
+    assert_true(!!animation, 'the element should have the CSS animation');
+    animation.currentTime = 50000;
+    assert_equals(getComputedStyle($('el')).outlineRadius, '10px 20px',
+      'halfway through @keyframes from 0px to 20px 40px should be 10px 20px (' + ANIM + ')');
+  }, 'a CSS animation interpolates outline-radius from @keyframes');
+
+  test((t) => {
+    const $ = fixture(t, '<div id="el" class="box tr" style="outline-radius: 0px"></div>');
+    const el = $('el');
+    getComputedStyle(el).outlineRadius;
+    el.style.outlineRadius = '20px';
+    const transitions = el.getAnimations();
+    assert_equals(transitions.length, 1, 'changing outline-radius from 0px to 20px should start a transition (' + ANIM + ')');
+    transitions[0].currentTime = 50000;
+    assert_equals(getComputedStyle(el).outlineRadius, '10px',
+      'halfway through the transition from 0px to 20px should be 10px (' + ANIM + ')');
+  }, 'a CSS transition interpolates outline-radius');
+
+  test((t) => {
+    const $ = fixture(t, '<div id="el" class="box tr"></div>');
+    const el = $('el');
+    getComputedStyle(el).outlineRadius;
+    el.style.outlineRadius = '20px';
+    assert_equals(getComputedStyle(el).outlineRadius, '20px',
+      'a change from auto to 20px should take effect at once, since it is discrete and the transition doesn\'t allow discrete (' + ANIM + ')');
+    assert_equals(el.getAnimations().length, 0,
+      'a change from auto to 20px should start no transition without allow-discrete (' + ANIM + ', CSS Transitions)');
+  }, 'a transition from auto doesn\'t run without allow-discrete');
+
+  test((t) => {
+    const $ = fixture(t, '<div id="el" class="box tr-discrete"></div>');
+    const el = $('el');
+    getComputedStyle(el).outlineRadius;
+    el.style.outlineRadius = '20px';
+    const transitions = el.getAnimations();
+    assert_equals(transitions.length, 1,
+      'with allow-discrete, a change from auto to 20px should start a transition (' + ANIM + ', CSS Transitions)');
+    transitions[0].currentTime = 40000;
+    assert_equals(getComputedStyle(el).outlineRadius, 'auto',
+      'before the midpoint of a discrete transition from auto, the value should still be auto (' + ANIM + ')');
+    transitions[0].currentTime = 60000;
+    assert_equals(getComputedStyle(el).outlineRadius, '20px',
+      'after the midpoint of a discrete transition from auto, the value should be 20px (' + ANIM + ')');
+  }, 'a transition from auto with allow-discrete flips at the midpoint');
+</script>

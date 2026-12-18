@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>outline-radius: native implementation demo</title>
+<!-- This page tests the browser's own implementation. It must never load the polyfill. -->
+<link rel="stylesheet" href="../../resources/native-demo.css">
+<script src="../../resources/native-demo.js"
+        data-feature="outline-radius"
+        data-native="CSS.supports('outline-radius', '0')"
+        data-flag="Enable CSS Additions"
+        data-polyfill-demo="../polyfill/demo.html"></script>
+<style>
+  :root { color-scheme: light dark; font-family: system-ui, sans-serif; line-height: 1.5; }
+  body { max-width: 56rem; margin: 0 auto; padding: 1rem; }
+  button, input { font: inherit; }
+  code { font-family: ui-monospace, monospace; }
+  h2 { margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid light-dark(#d1d9e0, #3d444d); }
+  .spec { color: light-dark(#59636e, #9198a1); }
+  .example { padding: 1.5rem 1rem; border: 1px solid light-dark(#d1d9e0, #3d444d); border-radius: 0.375rem; }
+  .row { display: flex; flex-wrap: wrap; gap: 2.5rem; align-items: center; }
+
+  /* The examples. Each sets outline-radius; the rest is ordinary CSS. */
+  .card { box-sizing: border-box; width: 12rem; padding: 0.75rem 1rem; background: light-dark(#f6f8fa, #161b22);
+          border: 1px solid light-dark(#d1d9e0, #3d444d); outline: 2px solid #0969da; outline-offset: 3px; outline-radius: 12px; }
+  .card h3 { margin: 0; font-size: 1rem; }
+  .card p { margin: 0; font-size: 0.875rem; }
+  .photo { display: block; width: 96px; height: 96px; outline: 3px solid #0969da; outline-offset: 4px; outline-radius: 50%; }
+  .pill { width: 14rem; padding: 0.4rem 0.6rem; border: 1px solid #8c959f; border-radius: 0;
+          outline: 2px solid #0969da; outline-offset: 2px; outline-radius: 999px; }
+  .thick { width: 120px; height: 60px; margin: 16px; outline: 16px solid #0969da; outline-offset: 0; }
+  .ellipse { width: 160px; height: 60px; margin: 16px; outline: 3px solid #0969da; outline-offset: 12px; outline-radius: 50%; background: light-dark(#ddf4ff, #0c2d6b); }
+  .inside { width: 160px; height: 100px; outline: 4px solid #cf222e; outline-offset: -12px; outline-radius: 25%; background: light-dark(#ddf4ff, #0c2d6b); }
+  .wrapped { width: 11em; font-size: 1.25rem; }
+  .wrapped a { outline: 2px solid #1a7f37; outline-offset: 1px; outline-radius: 5px; }
+  .bevel { width: 140px; height: 70px; border: 3px solid #8c959f; border-radius: 24px; corner-shape: bevel;
+           outline: 3px solid #0969da; outline-offset: 5px; outline-radius: 24px; }
+  .no-outline { width: 140px; height: 70px; background: light-dark(#ddf4ff, #0c2d6b); outline: 6px none #cf222e; outline-radius: 20px; }
+  .forced { width: 140px; height: 60px; outline: 4px solid #cf222e; outline-offset: 4px; outline-radius: 16px; }
+  .auto-follows { width: 140px; height: 60px; border-radius: 16px; outline: 3px solid #0969da; outline-offset: 4px; outline-radius: auto; }
+  .per-corner { width: 140px; height: 60px; outline: 3px solid #0969da; outline-offset: 0; outline-radius: 0 12px; }
+  .order-wrap { position: relative; width: 220px; }
+  .order-el { width: 140px; height: 70px; margin: 12px; outline: 8px solid #24292f; outline-offset: 0; outline-radius: 20px; }
+  .order-positioned { position: absolute; left: 0; top: 40px; width: 36px; height: 24px; background: lime; }
+  .order-flow { width: 36px; height: 30px; margin: -26px 0 0 70px; background: lime; }
+  .grow { width: 140px; height: 60px; margin: 12px; outline: 12px solid #0969da; outline-offset: 0; outline-radius: 0;
+          animation: grow-radius 6s ease-in-out infinite alternate; }
+  @keyframes grow-radius { from { outline-radius: 0px; } to { outline-radius: 16px; } }
+  @media (prefers-reduced-motion: reduce) { .grow { animation-duration: 12s; } }
+
+  /* For the automated checks. */
+  #probe-parent { outline-radius: 10px; }
+  #probe-parent, #probe-child { font-size: 10px; }
+  #probe-before::before { content: ""; outline-radius: 3px 6px; }
+  .r9 { outline-radius: 9px / 50%; }
+  #layout-wrap { display: inline-block; padding: 1px; }
+  #layout-el { width: 80px; height: 30px; margin: 5px; outline: 6px solid #0969da; outline-offset: 4px; border-radius: 3px 5px; }
+  #layout-el.round { outline-radius: 40px; }
+  #clip-el { position: relative; width: 100px; height: 100px; overflow: hidden; outline: 6px solid #0969da; outline-offset: 4px; outline-radius: 45px; }
+  #clip-child { width: 100px; height: 100px; background: light-dark(#ddf4ff, #0c2d6b); }
+  #scroller { width: 100px; height: 100px; overflow: auto; border: 1px solid #8c959f; }
+  #scroll-el { width: 100px; height: 100px; outline: 30px solid #0969da; outline-offset: 30px; }
+</style>
+
+<div id="native-demo-banner"></div>
+
+<header>
+  <h1>outline-radius: native implementation demo</h1>
+  <p>
+    This page checks the browser’s own implementation of <code>outline-radius</code> against the
+    <a href="../spec/index.html">CSS Outline Radius spec</a>. It loads <strong>no polyfill</strong>. In a browser without
+    the feature, every check of the feature reads <strong>NOT SUPPORTED</strong>, checks of behavior the feature must not
+    change read <strong>UNCHANGED</strong>, and the checks by eye are disabled. To see the behavior in any browser, use
+    the <a href="../polyfill/demo.html">polyfill demo</a>.
+  </p>
+  <p>
+    Rows marked <strong>PASS</strong>, <strong>FAIL</strong>, <strong>NOT SUPPORTED</strong>, or
+    <strong>UNCHANGED</strong> are checked by script when the page loads; <strong>Run the checks again</strong> repeats
+    them. A row that reads <strong>PASSES WITHOUT THE FEATURE</strong> is a broken check: it passed in a browser that
+    doesn’t have the feature, so it doesn’t test it. Rows marked <strong>CHECK BY EYE</strong> are for you: script can’t
+    see the shape of an outline, so compare the live element with the reference, drawn with plain HTML and CSS, and
+    press Pass or Fail. Each row links to the part of the spec it checks.
+  </p>
+</header>
+
+<main>
+  <section aria-labelledby="value-heading">
+    <h2 id="value-heading">The property and its values</h2>
+    <p class="spec"><code>outline-radius</code> takes <code>auto</code> (the initial value) or the values of
+      <code>border-radius</code>. It computes to four pairs of radii, isn’t inherited, and applies to all elements.</p>
+    <div id="probe-parent"><div id="probe-child"></div><div id="probe-before"></div></div>
+    <div id="value-checks"></div>
+  </section>
+
+  <section aria-labelledby="anim-heading">
+    <h2 id="anim-heading">Animation</h2>
+    <p class="spec">Between two values that aren’t <code>auto</code>, each corner’s radii interpolate. Between
+      <code>auto</code> and a value, the change is discrete.</p>
+    <div id="anim-checks"></div>
+  </section>
+
+  <section aria-labelledby="shape-heading">
+    <h2 id="shape-heading">A ring of its own: the spec’s examples</h2>
+    <p class="spec">The outline gets its own corners, and the element’s don’t change: a square card with a 12px ring,
+      an image (which can’t have a <code>::before</code>) with a round ring, and a 999px radius on a text field, scaled
+      down to a pill.</p>
+    <div id="shape-checks"></div>
+  </section>
+
+  <section aria-labelledby="geometry-heading">
+    <h2 id="geometry-heading">The shape: inner edge, outer edge, percentages, and a negative offset</h2>
+    <p class="spec">The radii round the outline’s inner edge, <code>outline-offset</code> outside the border box.
+      Percentages refer to that inner edge. The outer edge adds the outline width to each radius, but a radius smaller
+      than the width grows by less, so a radius of 0 stays square.</p>
+    <div id="geometry-checks"></div>
+  </section>
+
+  <section aria-labelledby="other-heading">
+    <h2 id="other-heading">Wrapped lines, auto, corners, painting order, corner-shape, outline-style: none, forced colors</h2>
+    <div id="other-checks"></div>
+  </section>
+
+  <section aria-labelledby="unchanged-heading">
+    <h2 id="unchanged-heading">What doesn’t change</h2>
+    <p class="spec">A radius changes only the outline: not the element’s <code>border-radius</code>, its layout, what
+      scrolls, hit testing, or the clipping of its content.</p>
+    <div class="example">
+      <div class="row">
+        <div id="layout-wrap"><div id="layout-el"></div><span id="layout-next">next</span></div>
+        <div id="clip-el"><div id="clip-child"></div></div>
+        <div id="scroller"><div id="scroll-el"></div></div>
+      </div>
+      <p class="spec">The box in the scroller on the right has a 30px ring 30px outside it, which the scroller clips, as it
+        clips any outline: you see the scroller’s border and little or none of the ring. The check below reads only the
+        scroller’s scroll size.</p>
+    </div>
+    <div id="unchanged-checks"></div>
+  </section>
+</main>
+
+<script>
+  'use strict';
+  const D = NativeDemo;
+  const spec = (anchor) => `../spec/index.html#${anchor}`;
+  const $ = (id) => document.getElementById(id);
+  const radius = (el, pseudo) => getComputedStyle(el, pseudo).outlineRadius;
+  // For checks by eye: the element's outline-radius must be the one the page sets, or a plain outline could look
+  // right. Looks the element up in the row, where the live HTML is put.
+  const radiusHere = (selector, expected) => () => {
+    const el = document.querySelector(selector);
+    if (!el) return `${selector} isn’t on the page.`;
+    const got = radius(el);
+    return got === expected || `The outline-radius of ${selector} is ${got === undefined ? 'not supported' : got}, not ${expected}, in this browser.`;
+  };
+  // A check of something that must not change: it proves first that the outline-radius it sets is in effect, so it
+  // can't pass in a browser without the feature.
+  const needs = (el, expected) => (radius(el) === expected ? '' : `outline-radius isn’t ${expected} here (${radius(el) ?? 'not supported'}), so this proves nothing. `);
+  const round = (n) => Math.round(n);
+  const rect = (el) => { const r = el.getBoundingClientRect(); return `${round(r.left)},${round(r.top)} ${round(r.width)}×${round(r.height)}`; };
+
+  // The ring the spec describes, as an SVG path: the inner edge (x, y, w, h) with radii r ([h, v] per corner, top
+  // left first), and the outer edge `width` farther out with each radius grown by the box-shadow spread rule (#shape).
+  const grow = (r, width) => (r >= width ? r + width : r + width * (1 + Math.pow(r / width - 1, 3)));
+  function roundedRect(x, y, w, h, r) {
+    const [tl, tr, br, bl] = r;
+    return `M${x + tl[0]} ${y}H${x + w - tr[0]}A${tr[0]} ${tr[1]} 0 0 1 ${x + w} ${y + tr[1]}V${y + h - br[1]}` +
+      `A${br[0]} ${br[1]} 0 0 1 ${x + w - br[0]} ${y + h}H${x + bl[0]}A${bl[0]} ${bl[1]} 0 0 1 ${x} ${y + h - bl[1]}` +
+      `V${y + tl[1]}A${tl[0]} ${tl[1]} 0 0 1 ${x + tl[0]} ${y}Z`;
+  }
+  function ringSvg(w, h, r, width, color) {
+    const outer = r.map(([a, b]) => [grow(a, width), grow(b, width)]);
+    const W = w + 2 * width, H = h + 2 * width;
+    return `<svg width="${W}" height="${H}" style="display: block; margin: ${-width}px" fill="${color}" fill-rule="evenodd">` +
+      `<path d="${roundedRect(0, 0, W, H, outer)} ${roundedRect(width, width, w, h, r)}"/></svg>`;
+  }
+  const all = (a, b = a) => [[a, b], [a, b], [a, b], [a, b]];
+
+  // The property and its values.
+  D.check('CSS.supports() recognizes outline-radius and its forms', spec('property'), () =>
+    D.same('true true true', ['auto', '1px 2px 3px 4px', '50% / 1em 2em'].map((v) => CSS.supports('outline-radius', v)).join(' ')),
+  { in: '#value-checks' });
+  D.check('Negative and malformed values stay invalid', spec('property'), () =>
+    D.same('false false false false', ['-1px', '1px 2px 3px 4px 5px', 'auto 1px', '1px / 2px / 3px'].map((v) => CSS.supports('outline-radius', v)).join(' ')),
+  { in: '#value-checks', unchanged: true });
+  D.check('Lengths compute to px and percentages are kept, in four pairs', spec('propdef-outline-radius'), () => {
+    const el = $('probe-child');
+    el.style.outlineRadius = '1em 50% / 2em';
+    const got = radius(el);
+    el.style.outlineRadius = '';
+    return D.same('10px 50% / 20px', got);
+  }, { in: '#value-checks' });
+  D.check('A calc() below zero is clamped to 0px', spec('propdef-outline-radius'), () => {
+    const el = $('probe-child');
+    el.style.outlineRadius = 'calc(10px - 2em)';
+    const got = radius(el);
+    el.style.outlineRadius = '';
+    return D.same('0px', got);
+  }, { in: '#value-checks' });
+  D.check('The initial value is auto, and it isn’t inherited', spec('propdef-outline-radius'), () =>
+    D.same('parent 10px, child auto', `parent ${radius($('probe-parent'))}, child ${radius($('probe-child'))}`),
+  { in: '#value-checks' });
+  D.check('It applies to all elements: an img, an input, a video, an svg rect, and ::before', spec('propdef-outline-radius'), () => {
+    const holder = document.createElement('div');
+    holder.innerHTML = '<img class="r9" alt=""><input class="r9"><video class="r9"></video><svg><rect class="r9"/></svg>';
+    $('value-checks').append(holder);
+    const got = [...holder.querySelectorAll('.r9')].map((el) => radius(el)).concat(radius($('probe-before'), '::before'));
+    holder.remove();
+    return D.same('9px / 50%, 9px / 50%, 9px / 50%, 9px / 50%, 3px 6px', got.join(', '));
+  }, { in: '#value-checks' });
+
+  // Animation.
+  function at(keyframes, progress) {
+    const el = $('probe-child');
+    const animation = el.animate(keyframes, { duration: 1000, fill: 'both' });
+    animation.pause();
+    animation.currentTime = progress * 1000;
+    const got = radius(el);
+    animation.cancel();
+    return got;
+  }
+  D.check('Halfway from 0px 10px to 20px 30px / 40px is 10px 20px / 20px 25px', spec('propdef-outline-radius'), () =>
+    D.same('10px 20px / 20px 25px', at({ outlineRadius: ['0px 10px', '20px 30px / 40px'] }, 0.5)), { in: '#anim-checks' });
+  D.check('Halfway from 10px to 50% is calc(25% + 5px)', spec('propdef-outline-radius'), () =>
+    D.same('calc(25% + 5px)', at({ outlineRadius: ['10px', '50%'] }, 0.5)), { in: '#anim-checks' });
+  D.check('From auto to 20px is discrete: auto at 40%, 20px at 60%', spec('propdef-outline-radius'), () =>
+    D.same('auto, 20px', `${at({ outlineRadius: ['auto', '20px'] }, 0.4)}, ${at({ outlineRadius: ['auto', '20px'] }, 0.6)}`), { in: '#anim-checks' });
+  D.look('An animation from 0 rounds the outer corners gradually, with no jump', spec('shape'), {
+    in: '#anim-checks',
+    precondition: () => {
+      const el = document.querySelector('#anim-checks .grow');
+      const value = el && radius(el);
+      if (!el?.getAnimations().length) return 'The box has no animation here.';
+      return /^[\d.]+px$/.test(value ?? '') || `The animated outline-radius is ${value ?? 'not supported'} here, not a length.`;
+    },
+    instruction: '<p>The 12px outline’s radius animates from 0 to 16px and back. At 0 its outer corners are square. As the ' +
+      'radius grows they round off gradually, from a very small curve: they never jump from square to a round corner. ' +
+      'The reference shows the outer corner at 0, 2px, 8px, and 16px.</p>',
+    live: '<div class="grow"></div>',
+    reference: '<div style="display: flex; gap: 40px; padding: 12px">' + [0, 2, 8, 16].map((r) =>
+      ringSvg(40, 40, all(r), 12, '#0969da')).join('') + '</div>',
+  });
+
+  // The spec's examples.
+  D.look('A square card gets a ring with 12px corners, and keeps its own square corners', spec('example-intro'), {
+    in: '#shape-checks',
+    precondition: radiusHere('#shape-checks .card', '12px'),
+    instruction: '<p>The card has square corners. Its blue ring, 3px outside it, has round 12px corners.</p>',
+    live: '<div class="card"><h3>A card</h3><p>Square corners, round ring.</p></div>',
+    reference: '<div style="position: relative; box-sizing: border-box; width: 12rem; padding: 0.75rem 1rem; background: light-dark(#f6f8fa, #161b22); border: 1px solid light-dark(#d1d9e0, #3d444d); font: 16px/1.5 system-ui, sans-serif; color-scheme: light dark">' +
+      '<h3 style="margin: 0; font-size: 1rem">A card</h3><p style="margin: 0; font-size: 0.875rem">Square corners, round ring.</p>' +
+      '<div style="position: absolute; inset: -4px; border-radius: 12px; outline: 2px solid #0969da"></div></div>',
+  });
+  const PHOTO = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><linearGradient id="g" x2="1" y2="1"><stop stop-color="#93c5fd"/><stop offset="1" stop-color="#7c3aed"/></linearGradient><rect width="8" height="8" fill="url(#g)"/></svg>');
+  D.look('An image gets a round ring: 50% of its inner edge', spec('property'), {
+    in: '#shape-checks',
+    precondition: radiusHere('#shape-checks .photo', '50%'),
+    instruction: '<p>The square image has a round ring 4px outside it: a circle, since 50% refers to the inner edge, a square.</p>',
+    live: `<img class="photo" alt="A gradient" src="${PHOTO}">`,
+    reference: `<div style="position: relative; width: 96px; height: 96px"><img alt="" src="${PHOTO}" style="display: block; width: 96px; height: 96px">` +
+      '<div style="position: absolute; inset: -4px; border-radius: 50%; outline: 3px solid #0969da"></div></div>',
+  });
+  D.look('A 999px radius on a text field is scaled down to a pill', spec('shape'), {
+    in: '#shape-checks',
+    precondition: radiusHere('#shape-checks .pill', '999px'),
+    instruction: '<p>The text field has square corners. Its ring, 2px outside it, has fully round ends: the radii were scaled down to fit.</p>',
+    live: '<input class="pill" aria-label="A text field with a pill-shaped ring" value="Pill-shaped ring">',
+    reference: '<div style="position: relative; display: inline-block"><input value="Pill-shaped ring" aria-label="Reference" style="font: 16px/1.5 system-ui, sans-serif; width: 14rem; padding: 0.4rem 0.6rem; border: 1px solid #8c959f; border-radius: 0">' +
+      '<div style="position: absolute; inset: -2px; border-radius: 999px; outline: 2px solid #0969da"></div></div>',
+  });
+
+  // Geometry.
+  D.look('A radius smaller than the outline width grows by less than the width', spec('shape'), {
+    in: '#geometry-checks',
+    precondition: radiusHere('#geometry-checks .thick', '0px 4px 16px 32px'),
+    instruction: '<p>A 16px outline with inner radii of 0 (top left), 4px, 16px, and 32px (bottom left). The outer corners ' +
+      'are square at the top left, about 13px at the top right (not 20px), 32px at the bottom right, and 48px at the bottom left.</p>',
+    live: '<div class="thick" style="outline-radius: 0px 4px 16px 32px"></div>',
+    reference: `<div style="padding: 16px">${ringSvg(120, 60, [[0, 0], [4, 4], [16, 16], [32, 32]], 16, '#0969da')}</div>`,
+    liveCaption: 'This browser, live (the box is transparent)',
+  });
+  D.look('Percentages refer to the inner edge: 50% with a 12px offset is an ellipse around the box', spec('property'), {
+    in: '#geometry-checks',
+    precondition: radiusHere('#geometry-checks .ellipse', '50%'),
+    instruction: '<p>The 160 by 60 box has a ring 12px outside it. The ring is an ellipse 184 by 84 that touches the ring’s ' +
+      'own box at the middle of each side; the box’s corners are inside it.</p>',
+    live: '<div class="ellipse"></div>',
+    reference: '<div style="position: relative; width: 160px; height: 60px; margin: 16px; background: light-dark(#ddf4ff, #0c2d6b); color-scheme: light dark">' +
+      '<div style="position: absolute; inset: -12px; border-radius: 50%; outline: 3px solid #0969da"></div></div>',
+  });
+  D.look('With a negative offset, 25% refers to the smaller inner edge', spec('negative-offset'), {
+    in: '#geometry-checks',
+    precondition: radiusHere('#geometry-checks .inside', '25%'),
+    instruction: '<p>The red ring is inside the 160 by 100 box, 12px in from its edge. Its inner corners are 34px by 19px ' +
+      '(25% of the 136 by 76 inner edge), and the outer ones 4px larger.</p>',
+    live: '<div class="inside"></div>',
+    reference: '<div style="position: relative; width: 160px; height: 100px; background: light-dark(#ddf4ff, #0c2d6b); color-scheme: light dark">' +
+      '<div style="position: absolute; inset: 12px; border-radius: 34px / 19px; outline: 4px solid #cf222e"></div></div>',
+  });
+
+  // Wrapped lines, corner-shape, none, forced colors.
+  D.look('A wrapped link has round corners at every outward corner of its outline', spec('fragments'), {
+    in: '#other-checks',
+    precondition: () => {
+      const ok = radiusHere('#other-checks .wrapped a', '5px')();
+      if (ok !== true) return ok;
+      return document.querySelector('#other-checks .wrapped a').getClientRects().length > 1 || 'The link doesn’t wrap here.';
+    },
+    instruction: '<p>The link wraps onto two or three lines. The browser may draw one ring around all of them or one ' +
+      'around each line. Either way, every corner where the ring turns outward is round, about 5px; where one ring ' +
+      'turns inward, the corner is the browser’s choice, but the ring keeps its width.</p>',
+    live: '<p class="wrapped">Read the <a href="#other-heading">outline radius proposal on its own page</a> today.</p>',
+    reference: '<p style="font: 1.25rem/1.5 system-ui, sans-serif; margin: 0">Round outward corners, either one ring or one per line:</p>' +
+      '<div style="display: flex; gap: 24px; margin-top: 12px; align-items: start">' +
+      // One ring around both lines: the polygon of a line that starts partway along and a shorter line under it, with
+      // 5px outward corners and the two inward corners (the browser's choice) slightly round.
+      '<svg width="204" height="52" viewBox="-2 -2 204 52" fill="none" stroke="#1a7f37" stroke-width="2">' +
+      '<path d="M65 0H195A5 5 0 0 1 200 5V19A5 5 0 0 1 195 24H142A2 2 0 0 0 140 26V43A5 5 0 0 1 135 48H5A5 5 0 0 1 0 43V29A5 5 0 0 1 5 24H58A2 2 0 0 0 60 22V5A5 5 0 0 1 65 0Z"/></svg>' +
+      '<div style="display: grid; gap: 6px"><div style="width: 90px; height: 18px; border-radius: 5px; outline: 2px solid #1a7f37"></div>' +
+      '<div style="width: 60px; height: 18px; border-radius: 5px; outline: 2px solid #1a7f37"></div></div></div>',
+    referenceCaption: 'Reference: one ring around the lines (left, drawn as an SVG path), or one around each line (right)',
+  });
+  D.look('Unchanged: with outline-radius: auto, the outline still follows border-radius', spec('valdef-outline-radius-auto'), {
+    in: '#other-checks',
+    precondition: radiusHere('#other-checks .auto-follows', 'auto'),
+    instruction: '<p>This checks behavior the feature must not change. The box has <code>border-radius: 16px</code>, a 3px ' +
+      'outline 4px outside it, and <code>outline-radius: auto</code>. Its outline follows the border radius exactly as ' +
+      'the reference’s does, where the reference doesn’t set <code>outline-radius</code> at all.</p>',
+    live: '<div class="auto-follows"></div>',
+    reference: '<div style="width: 140px; height: 60px; border-radius: 16px; outline: 3px solid #0969da; outline-offset: 4px"></div>',
+  });
+  D.look('Values are assigned to the corners as for border-radius: 0 12px', spec('outline-radius-length-percentage-0-1-4--length-percentage-0-1-4'), {
+    in: '#other-checks',
+    precondition: radiusHere('#other-checks .per-corner', '0px 12px'),
+    instruction: '<p>The box has <code>outline-radius: 0 12px</code> and a 3px outline at zero offset. The top-left and ' +
+      'bottom-right corners of the ring are square; the top-right and bottom-left ones are round, 12px inside and 15px outside.</p>',
+    live: '<div class="per-corner"></div>',
+    reference: '<div style="width: 140px; height: 60px; border-radius: 0 12px; outline: 3px solid #0969da"></div>',
+  });
+  D.look('A radius doesn’t move the outline in the painting order', spec('unchanged'), {
+    in: '#other-checks',
+    precondition: radiusHere('#other-checks .order-el', '20px'),
+    instruction: '<p>The dark ring has <code>outline-radius: 20px</code>. Two lime boxes that come after it overlap it: one ' +
+      'positioned (left) and one in flow (bottom). Each covers the ring where they overlap, as in the reference, where ' +
+      'the ring follows a <code>border-radius</code> instead.</p>',
+    live: '<div class="order-wrap"><div class="order-el"></div><div class="order-positioned"></div><div class="order-flow"></div></div>',
+    reference: '<div style="position: relative; width: 220px"><div style="width: 140px; height: 70px; margin: 12px; outline: 8px solid #24292f; border-radius: 20px"></div>' +
+      '<div style="position: absolute; left: 0; top: 40px; width: 36px; height: 24px; background: lime"></div>' +
+      '<div style="width: 36px; height: 30px; margin: -26px 0 0 70px; background: lime"></div></div>',
+  });
+  D.look('Explicit radii are round even on a box with corner-shape: bevel', spec('fragments'), {
+    in: '#other-checks',
+    precondition: radiusHere('#other-checks .bevel', '24px'),
+    instruction: '<p>The grey border has bevelled (cut) corners. The blue ring 5px outside it has round 24px corners, not bevelled ones.</p>',
+    live: '<div class="bevel"></div>',
+    reference: '<div style="position: relative; width: 140px; height: 70px; border: 3px solid #8c959f; border-radius: 24px; corner-shape: bevel">' +
+      '<div style="position: absolute; inset: -8px; border-radius: 24px; outline: 3px solid #0969da"></div></div>',
+    referenceCaption: 'Reference: plain HTML and CSS (corner-shape needs a browser that has it)',
+  });
+  D.look('With outline-style: none, there is no outline to shape', spec('fragments'), {
+    in: '#other-checks',
+    precondition: radiusHere('#other-checks .no-outline', '20px'),
+    instruction: '<p>The box has <code>outline-radius: 20px</code> and a 6px red outline whose style is <code>none</code>. Nothing is drawn around it.</p>',
+    live: '<div class="no-outline"></div>',
+    reference: '<div style="width: 140px; height: 70px; background: light-dark(#ddf4ff, #0c2d6b); color-scheme: light dark"></div>',
+  });
+  D.look('Forced colors replace the color, and keep the shape', spec('unchanged'), {
+    in: '#other-checks',
+    precondition: radiusHere('#other-checks .forced', '16px'),
+    instruction: '<p>Turn on forced colors (a Windows contrast theme, or in Chrome’s DevTools, Rendering, “Emulate CSS media ' +
+      'feature forced-colors: active”). The ring changes to a color of the theme and keeps its round 16px corners, its ' +
+      'width, and its distance from the box.</p>',
+    live: '<div class="forced"></div>',
+    reference: '<div style="position: relative; width: 140px; height: 60px"><div style="position: absolute; inset: -4px; border-radius: 16px; outline: 4px solid CanvasText"></div></div>',
+    referenceCaption: 'Reference: the shape in forced colors (the color depends on the theme)',
+  });
+
+  // What doesn't change.
+  D.check('The element’s border-radius stays 3px 5px', spec('property'), () => {
+    const el = $('layout-el');
+    el.classList.add('round');
+    const prefix = needs(el, '40px');
+    const got = getComputedStyle(el).borderRadius;
+    el.classList.remove('round');
+    return { pass: !prefix && got === '3px 5px', expected: '3px 5px, with outline-radius 40px', actual: prefix + got };
+  }, { in: '#unchanged-checks' });
+  D.check('The element, its sibling, and its parent keep their boxes', spec('unchanged'), () => {
+    const el = $('layout-el');
+    const boxes = () => ['layout-el', 'layout-next', 'layout-wrap'].map((id) => rect($(id))).join('; ');
+    const before = boxes();
+    el.classList.add('round');
+    const prefix = needs(el, '40px');
+    const after = boxes();
+    el.classList.remove('round');
+    return { pass: !prefix && after === before, expected: before, actual: prefix + after };
+  }, { in: '#unchanged-checks' });
+  D.check('Every corner of an overflow: hidden box still shows (and hits) its child', spec('property'), () => {
+    const el = $('clip-el');
+    el.scrollIntoView({ block: 'center' });
+    const prefix = needs(el, '45px');
+    const r = el.getBoundingClientRect();
+    const hits = [[r.left + 1, r.top + 1], [r.right - 2, r.top + 1], [r.right - 2, r.bottom - 2], [r.left + 1, r.bottom - 2]]
+      .map(([x, y]) => document.elementFromPoint(x, y) === $('clip-child'));
+    return { pass: !prefix && hits.every(Boolean), expected: 'the child is hit in all four corners',
+      actual: `${prefix}the child is hit in ${hits.filter(Boolean).length} of 4 corners` };
+  }, { in: '#unchanged-checks' });
+  D.check('The ring isn’t hit, and the box’s corner is', spec('unchanged'), () => {
+    const el = $('clip-el');
+    el.scrollIntoView({ block: 'center' });
+    const prefix = needs(el, '45px');
+    const r = el.getBoundingClientRect();
+    const corner = document.elementFromPoint(r.left + 1, r.top + 1);
+    const ring = document.elementFromPoint(r.left + r.width / 2, r.top - 7);
+    const ok = el.contains(corner) && !el.contains(ring);
+    return { pass: !prefix && ok, expected: 'the corner hits the box; the ring, 4px to 10px above it, doesn’t',
+      actual: `${prefix}the corner ${el.contains(corner) ? 'hits' : 'doesn’t hit'} the box; the ring ${el.contains(ring) ? 'hits' : 'doesn’t hit'} it` };
+  }, { in: '#unchanged-checks' });
+  D.check('A large ring with a radius adds nothing to scroll', spec('unchanged'), () => {
+    const el = $('scroll-el');
+    const sc = $('scroller');
+    const size = () => `${sc.scrollWidth}×${sc.scrollHeight}`;
+    const square = size();
+    el.style.outlineRadius = '0px 200px';
+    const prefix = needs(el, '0px 200px');
+    const rounded = size();
+    el.style.outlineRadius = '';
+    return { pass: !prefix && rounded === square && rounded === `${sc.clientWidth}×${sc.clientHeight}`,
+      expected: `${sc.clientWidth}×${sc.clientHeight}, the client size, as without a radius`, actual: prefix + rounded };
+  }, { in: '#unchanged-checks' });
+</script>

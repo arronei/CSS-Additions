@@ -1,0 +1,118 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>outline-radius: what it doesn't change</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/outline-radius/spec/#unchanged">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/outline-radius/spec/#property">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/outline-radius/spec/#a11y">
+<meta name="assert" content="outline-radius doesn't change the element's border-radius, its other outline properties, layout, scrollable overflow, hit testing, or the clipping of its content. Each subtest first checks that the outline-radius it sets reaches the element.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<style>
+  body { margin: 0; }
+  .ring { outline: 6px solid rgb(0, 0, 255); outline-offset: 4px; }
+  .round { outline-radius: 40px; }
+</style>
+<body>
+<script>
+  'use strict';
+
+  test((t) => {
+    const $ = fixture(t, '<div id="el" class="ring round" style="width: 80px; height: 80px; border-radius: 3px 5px"></div>');
+    const el = $('el');
+    assert_outline_radius_active(el, '40px', 'the element');
+    const style = getComputedStyle(el);
+    assert_equals(style.borderRadius, '3px 5px',
+      'outline-radius should leave the element\'s border-radius as it is (#property: "It doesn\'t affect the element\'s border-radius")');
+    assert_equals(style.borderTopLeftRadius, '3px', 'the border-top-left-radius longhand should be unchanged (#property)');
+  }, 'outline-radius doesn\'t change border-radius');
+
+  test((t) => {
+    const $ = fixture(t, '<div id="el" class="ring" style="width: 80px; height: 80px; outline-color: rgb(1, 2, 3)"></div>');
+    const el = $('el');
+    const before = ['outlineWidth', 'outlineStyle', 'outlineColor', 'outlineOffset'].map((p) => getComputedStyle(el)[p]);
+    el.classList.add('round');
+    assert_outline_radius_active(el, '40px', 'the element');
+    const after = ['outlineWidth', 'outlineStyle', 'outlineColor', 'outlineOffset'].map((p) => getComputedStyle(el)[p]);
+    assert_array_equals(after, before,
+      'outline-width, outline-style, outline-color, and outline-offset should be unchanged by a radius (#a11y: "A radius doesn\'t change an outline\'s width, color, offset, or style")');
+  }, 'outline-radius doesn\'t change the other outline properties');
+
+  test((t) => {
+    const $ = fixture(t, `
+      <div id="parent" style="display: inline-block; padding: 1px">
+        <div id="el" class="ring" style="width: 80px; height: 30px; margin: 5px"></div>
+        <span id="next">next</span>
+      </div>`);
+    const el = $('el');
+    const rects = () => ['el', 'next', 'parent'].map((id) => JSON.stringify($(id).getBoundingClientRect()));
+    const before = rects();
+    el.classList.add('round');
+    assert_outline_radius_active(el, '40px', 'the element');
+    assert_array_equals(rects(), before,
+      'the element, its sibling, and its parent should keep their boxes: an outline takes no space, and a radius doesn\'t change that (#unchanged: Layout)');
+  }, 'outline-radius doesn\'t change layout');
+
+  // A no-regression proxy for #unchanged: Ink overflow. Script can't read ink overflow, and outlines never add to
+  // scrollable overflow, so this can fail only if a radius makes the element or its outline take space or scroll;
+  // outline-radius-ink-overflow.html checks by reftest that the ink rectangle isn't too small.
+  test((t) => {
+    const $ = fixture(t, `
+      <div id="scroller" style="width: 100px; height: 100px; overflow: auto">
+        <div id="el" class="ring" style="width: 100px; height: 100px; outline-width: 30px; outline-offset: 30px"></div>
+      </div>`);
+    const el = $('el');
+    const scroller = $('scroller');
+    // Toggle only outline-style, so the inline 30px width and offset stay as they are.
+    el.style.outlineStyle = 'none';
+    const none = [scroller.scrollWidth, scroller.scrollHeight];
+    el.style.outlineStyle = '';
+    assert_equals(getComputedStyle(el).outlineWidth, '30px', 'the ring should be 30px wide (precondition)');
+    const square = [scroller.scrollWidth, scroller.scrollHeight];
+    el.classList.add('round');
+    el.style.outlineRadius = '0px 200px';
+    assert_outline_radius_active(el, '0px 200px', 'the element');
+    assert_array_equals([scroller.scrollWidth, scroller.scrollHeight], square,
+      'a radius should leave the scrollable overflow as it is: "it can\'t make a page scroll that didn\'t before" (#unchanged: Ink overflow)');
+    assert_array_equals([scroller.scrollWidth, scroller.scrollHeight], none,
+      'a scroller should not scroll because of an outline with a radius, as it doesn\'t for one without (#unchanged: Ink overflow)');
+  }, 'outline-radius doesn\'t make a scroller scroll');
+
+  test((t) => {
+    // A 100px box at (100, 100), with an outline 6px wide, 4px outside it, and 40px corners.
+    const $ = fixture(t, '<div id="el" class="ring round" style="position: absolute; left: 100px; top: 100px; width: 100px; height: 100px"></div>');
+    const el = $('el');
+    assert_outline_radius_active(el, '40px', 'the element');
+    assert_equals(hit_at(101, 101, 'the corner of the border box'), el,
+      'the corner of the border box, outside the curve of the outline\'s inner edge, should still hit the element: a radius doesn\'t change hit testing (#property, #unchanged: Hit testing)');
+    const ring = hit_at(100 + 50, 100 - 7, 'the top of the ring');
+    assert_false(el.contains(ring),
+      `the outline's ring, outside the border box, should not hit the element: outlines aren't hit tested (#unchanged: Hit testing); hit ${describe(ring)}`);
+  }, 'outline-radius doesn\'t change hit testing');
+
+  test((t) => {
+    // A negative offset puts the ring inside the border box, where the element itself is hit.
+    const $ = fixture(t, '<div id="el" class="ring round" style="position: absolute; left: 100px; top: 100px; width: 100px; height: 100px; outline-offset: -20px"></div>');
+    const el = $('el');
+    assert_outline_radius_active(el, '40px', 'the element');
+    // The inner edge is 120px to 180px, and the ring 114px to 120px, on each axis.
+    for (const [x, y, what] of [[101, 101, 'the corner of the border box, outside the ring'], [150, 116, 'the ring\'s top edge']]) {
+      assert_equals(hit_at(x, y, what), el,
+        `${what} should hit the element, as without a radius: a radius doesn't change hit testing (#unchanged: Hit testing)`);
+    }
+  }, 'outline-radius with a negative offset doesn\'t change hit testing inside the border box');
+
+  test((t) => {
+    // The child fills a 100px box with overflow: hidden. Its corners are clipped only by border-radius, which is 0.
+    const $ = fixture(t, `
+      <div id="el" class="ring round" style="position: absolute; left: 100px; top: 100px; width: 100px; height: 100px; overflow: hidden">
+        <div id="child" style="width: 100px; height: 100px"></div>
+      </div>`);
+    const el = $('el');
+    assert_outline_radius_active(el, '40px', 'the element');
+    for (const [x, y] of [[101, 101], [198, 101], [198, 198], [101, 198]]) {
+      assert_equals(hit_at(x, y, 'a corner of the box'), $('child'),
+        `the child at (${x}, ${y}), in a corner of its overflow: hidden parent, should be hit: outline-radius doesn't affect the element's clipping (#property: "It doesn't affect … its clipping")`);
+    }
+  }, 'outline-radius doesn\'t round the clip of overflow: hidden');
+</script>

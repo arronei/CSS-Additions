@@ -36,21 +36,92 @@
   test_computed_value('outline-radius', '10px / 20px');
 
   test(() => {
-    assert_equals(getComputedStyle(document.getElementById('child')).outlineRadius, 'auto');
+    assert_equals(getComputedStyle(document.getElementById('child')).outlineRadius, 'auto',
+      'an element with no outline-radius declaration should have the initial value, auto (#property: Initial)');
   }, 'The initial value is auto');
 
   test(() => {
     const parent = document.getElementById('parent');
     const child = document.getElementById('child');
     parent.style.outlineRadius = '10px';
-    assert_equals(getComputedStyle(parent).outlineRadius, '10px');
-    assert_equals(getComputedStyle(child).outlineRadius, 'auto', 'not inherited');
+    assert_equals(getComputedStyle(parent).outlineRadius, '10px',
+      'the parent should have the outline-radius set on it (#property; precondition)');
+    assert_equals(getComputedStyle(child).outlineRadius, 'auto',
+      'not inherited: the child should keep the initial value, auto, whatever its parent has (#property: Inherited: no)');
     parent.style.outlineRadius = '';
   }, 'outline-radius is not inherited');
 
   test(() => {
-    assert_true(CSS.supports('outline-radius', 'auto'));
-    assert_true(CSS.supports('outline-radius', '1px 2px / 3px'));
-    assert_false(CSS.supports('outline-radius', '-1px'));
+    assert_true(CSS.supports('outline-radius', 'auto'), 'auto is a value of outline-radius (#property)');
+    assert_true(CSS.supports('outline-radius', '1px 2px / 3px'),
+      'one to four lengths, a slash, and one to four more are a value of outline-radius (#property)');
+    assert_false(CSS.supports('outline-radius', '-1px'), 'negative values are invalid (#property)');
   }, 'CSS.supports agrees with parsing');
+
+  // The forms of border-radius: one to four values, and optionally a slash and one to four more (#property).
+  test_valid_value('outline-radius', '1px 2px');
+  test_valid_value('outline-radius', '1px 2px 3px');
+  test_valid_value('outline-radius', '0px 12px');
+  test_valid_value('outline-radius', '50% / 30%');
+  test_valid_value('outline-radius', '1px 2px 3px 4px / 5px 6px 7px 8px');
+  test_valid_value('outline-radius', '1px / 2px 3px 4px 5px');
+  test_valid_value('outline-radius', '1em');
+  test_valid_value('outline-radius', '10px/20px', '10px / 20px');
+  test_valid_value('outline-radius', 'AUTO', 'auto');
+  // CSS Values: a calc() outside the range [0,∞] is valid, and clamped at computed-value time.
+  test_valid_value('outline-radius', 'calc(-5px)');
+
+  // Near misses of the grammar, which stay invalid with or without the feature.
+  test_invalid_value('outline-radius', '1px, 2px');
+  test_invalid_value('outline-radius', '10');
+  test_invalid_value('outline-radius', '10deg');
+  test_invalid_value('outline-radius', 'auto auto');
+  test_invalid_value('outline-radius', '1px 2px / -3px');
+  test_invalid_value('outline-radius', '1px / 1px 2px 3px 4px 5px');
+  test_invalid_value('outline-radius', 'none 1px');
+
+  test(() => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync('#x { outline-radius: 4px 8px / 2px; } #y { outline-radius: auto; } #z { outline-radius: -4px; }');
+    assert_equals(sheet.cssRules[0].style.getPropertyValue('outline-radius'), '4px 8px / 2px',
+      'a style rule should keep a valid outline-radius declaration (#property)');
+    assert_equals(sheet.cssRules[1].style.getPropertyValue('outline-radius'), 'auto',
+      'a style rule should keep outline-radius: auto (#property)');
+    assert_equals(sheet.cssRules[2].style.getPropertyValue('outline-radius'), '',
+      'a style rule should drop a negative outline-radius, which is invalid (#property)');
+  }, 'a style rule keeps a valid outline-radius declaration and drops an invalid one');
+
+  test(() => {
+    const style = document.createElement('style');
+    style.textContent = '@supports (outline-radius: 1px / 2px) { #supports-probe { outline-radius: 7px; } }';
+    document.head.append(style);
+    const probe = document.createElement('div');
+    probe.id = 'supports-probe';
+    document.body.append(probe);
+    try {
+      assert_equals(getComputedStyle(probe).outlineRadius, '7px',
+        '@supports (outline-radius: 1px / 2px) should be true, so its rule should apply (#property)');
+    } finally {
+      style.remove();
+      probe.remove();
+    }
+  }, '@supports (outline-radius: …) applies in a style sheet');
+
+  // A negative percentage is a negative value too: every value is a <length-percentage [0,∞]> (#property).
+  test_invalid_value('outline-radius', '-1%');
+  test_invalid_value('outline-radius', '1px / -50%');
+  test_invalid_value('outline-radius', '10px -0.5%');
+
+  test(() => {
+    assert_true(CSS.supports('outline-radius', '1%'),
+      'a non-negative percentage is a value of outline-radius (#property; precondition)');
+    assert_false(CSS.supports('outline-radius', '-1%'),
+      'a negative percentage is invalid: "Negative values are invalid" (#property)');
+    assert_false(CSS.supports('outline-radius', '1px / -50%'),
+      'a negative vertical percentage is invalid: "Negative values are invalid" (#property)');
+  }, 'CSS.supports rejects a negative percentage');
+
+  // Serialization takes border-radius's shortest form (Ambiguity 1 in REQUIREMENTS.md): equal horizontal and
+  // vertical radii drop the slash.
+  test_valid_value('outline-radius', '10px / 10px', '10px');
 </script>

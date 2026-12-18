@@ -1,0 +1,84 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>outline-radius: computed values, inheritance, and the elements it applies to</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/outline-radius/spec/#property">
+<meta name="assert" content="The computed value of outline-radius is auto, or four pairs of computed length-percentages, with lengths absolute and percentages kept; a calc() below zero is clamped to zero. The property isn't inherited, its initial value is auto, and it applies to all elements, pseudo-elements included.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/css/support/computed-testcommon.js"></script>
+<script src="/css/support/inheritance-testcommon.js"></script>
+<script src="support/helpers.js"></script>
+<style>
+  #target { font-size: 10px; }
+  #pseudo::before { content: ""; outline-radius: 3px 6px; }
+  #pseudo::after { content: ""; }
+  .r { outline-radius: 9px / 50%; }
+</style>
+<body>
+<div id="container"><div id="target"></div></div>
+<div id="pseudo"></div>
+<script>
+  'use strict';
+
+  // #property: "Computed value: auto, or four pairs of computed <length-percentage> values". Lengths are made
+  // absolute and percentages are kept, as for border-radius.
+  test_computed_value('outline-radius', '0', '0px');
+  test_computed_value('outline-radius', '1em', '10px');
+  test_computed_value('outline-radius', '2em / 3em', '20px / 30px');
+  test_computed_value('outline-radius', '50%');
+  test_computed_value('outline-radius', '50% / 30%');
+  test_computed_value('outline-radius', '1px 2px 3px');
+  test_computed_value('outline-radius', '1px 2px 3px 4px / 5px 6px 7px 8px');
+  test_computed_value('outline-radius', 'calc(10% + 1em)', 'calc(10% + 10px)');
+  // CSS Values: a calc() outside the range [0,∞] is clamped at computed-value time.
+  test_computed_value('outline-radius', 'calc(-5px)', '0px');
+  test_computed_value('outline-radius', 'calc(10px - 1em)', '0px');
+
+  // #property: "Initial: auto", "Inherited: no".
+  assert_not_inherited('outline-radius', 'auto', '10px');
+
+  test(() => {
+    const el = document.getElementById('pseudo');
+    assert_equals(getComputedStyle(el, '::before').outlineRadius, '3px 6px',
+      '::before should take its outline-radius, since the property applies to all elements (#property: Applies to)');
+    assert_equals(getComputedStyle(el, '::after').outlineRadius, 'auto',
+      '::after, which sets none, should have the initial value, auto (#property: Initial)');
+  }, 'outline-radius applies to pseudo-elements');
+
+  test((t) => {
+    const $ = fixture(t, `
+      <img id="img" class="r" alt="">
+      <input id="input" class="r">
+      <video id="video" class="r"></video>
+      <canvas id="canvas" class="r"></canvas>
+      <span id="span" class="r">inline</span>
+      <table><tr><td id="td" class="r">cell</td></tr></table>
+      <svg><rect id="rect" class="r" width="10" height="10"/></svg>
+      <div id="contents" class="r" style="display: contents"></div>`);
+    for (const id of ['img', 'input', 'video', 'canvas', 'span', 'td', 'rect', 'contents']) {
+      assert_equals(getComputedStyle($(id)).outlineRadius, '9px / 50%',
+        `<${$(id).localName}${id === 'contents' ? ' style="display: contents"' : ''}> should take outline-radius, ` +
+        `since the property applies to all elements (#property: Applies to)`);
+    }
+  }, 'outline-radius applies to replaced elements, inline boxes, table cells, SVG elements, and display: contents');
+
+  test((t) => {
+    // outline-radius is a property of its own (#property), not a longhand of the outline shorthand, which sets only
+    // outline-color, outline-style, and outline-width [[CSS-UI-4]]. So a later outline declaration keeps it.
+    const $ = fixture(t, `
+      <style>#sheet-el { outline-radius: 6px; outline: 2px solid red; }</style>
+      <div id="inline-el"></div>
+      <div id="sheet-el"></div>`);
+    const el = $('inline-el');
+    el.style.outlineRadius = '5px';
+    assert_outline_radius_active(el, '5px', 'the element');
+    el.style.outline = '2px solid red';
+    assert_equals(getComputedStyle(el).outlineWidth, '2px', 'the outline shorthand should apply (precondition)');
+    assert_equals(getComputedStyle(el).outlineRadius, '5px',
+      'setting the outline shorthand should leave outline-radius as it is: it isn\'t a longhand of outline (#property)');
+    assert_equals(el.style.outlineRadius, '5px',
+      'the inline style should keep outline-radius after the outline shorthand is set (#property)');
+    assert_equals(getComputedStyle($('sheet-el')).outlineRadius, '6px',
+      'an outline declaration after outline-radius in the same rule should leave outline-radius as it is (#property)');
+  }, 'the outline shorthand doesn\'t reset outline-radius');
+</script>
