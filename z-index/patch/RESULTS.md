@@ -4,48 +4,38 @@ Every test and check behind the [patch page](README.md)'s Checks table. For anyt
 
 ## Works
 
-**Not passed**: web_tests (the proposal's tests and the patch's own): 5 tests ran as expected, 2 didn't: New failures: wpt_internal/z-index/z-index-relative-computed.html, wpt_internal/z-index/edge-cases.html
+**Not passed**: web_tests (the proposal's tests and the patch's own): 6 tests ran as expected, 1 didn't: New failures: wpt_internal/z-index/edge-cases.html
 
 The proposal's own tests in Chrome with only this feature on, then the patch's web_tests in `wpt_internal/z-index`.
 
-Ran 2026-12-18 01:24 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesource.com/chromium/src/+/1e0e8cc03e61c0029281d3878fa1d25c2400d044), in 0.3 minutes.
+Ran 2026-12-18 05:43 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesource.com/chromium/src/+/1e0e8cc03e61c0029281d3878fa1d25c2400d044), in 0.2 minutes.
 
-7 tests: 5 passed, 2 failed.
+7 tests: 6 passed, 1 failed.
 
 ### Didn't pass or didn't run
 
-- `wpt_internal/z-index/z-index-relative-computed.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
-  <details><summary>Log excerpt</summary>
-
-  ```text
-  Test output:
-  This is a testharness.js-based test.
-  [FAIL] z-index is not inherited
-    Cannot set properties of undefined (setting 'zIndex')
-  Harness: the test ran to completion.
-  ```
-  </details>
 - `wpt_internal/z-index/edge-cases.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
   <details><summary>Log excerpt</summary>
 
   ```text
   Test output:
   This is a testharness.js-based test.
-  [FAIL] inherit, initial and unset
-    Cannot set properties of undefined (setting 'zIndex')
   [FAIL] the level follows changes to the reference
-    assert_true: with no reference the box is auto, under the box at 5: six,follower,ref,row, expected true got false
+    assert_true: over its reference again: six,ref,follower,row, expected true got false
+  [FAIL] removing and reinserting the reference
+    assert_true: the reference is back: six,ref,follower,row, expected true got false
   Harness: the test ran to completion.
   ```
   </details>
 
-<details><summary>5 passed</summary>
+<details><summary>6 passed</summary>
 
-- `wpt_internal/z-index/z-index-relative-stack.html`
 - `wpt_internal/z-index/z-index-relative-parsing.html`
 - `wpt_internal/z-index/z-index-relative-anchor-top-layer.html`
-- `wpt_internal/z-index/z-index-relative-applies.html`
 - `wpt_internal/z-index/z-index-relative-extremes.html`
+- `wpt_internal/z-index/z-index-relative-applies.html`
+- `wpt_internal/z-index/z-index-relative-computed.html`
+- `wpt_internal/z-index/z-index-relative-stack.html`
 
 </details>
 
