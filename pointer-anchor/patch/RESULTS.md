@@ -4,52 +4,23 @@ Every test and check behind the [patch page](README.md)'s Checks table. For anyt
 
 ## Works
 
-**Not passed**: web_tests (the proposal's tests and the patch's own): 4 tests ran as expected, 2 didn't: New failures: wpt_internal/pointer-anchor/position-anchor-pointer-popover.html, wpt_internal/pointer-anchor/edge-cases.html
+**Passed**: web_tests (the proposal's tests and the patch's own): All 7 tests ran as expected.
 
 The proposal's own tests in Chrome with only this feature on, then the patch's web_tests in `wpt_internal/pointer-anchor`.
 
-Ran 2026-12-18 01:21 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesource.com/chromium/src/+/1e0e8cc03e61c0029281d3878fa1d25c2400d044), in 0.6 minutes.
+Ran 2026-12-18 05:40 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesource.com/chromium/src/+/1e0e8cc03e61c0029281d3878fa1d25c2400d044), in 0.2 minutes.
 
-6 tests: 4 passed, 2 failed.
+7 tests: 7 passed.
 
-### Didn't pass or didn't run
-
-- `wpt_internal/pointer-anchor/position-anchor-pointer-popover.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
-  <details><summary>Log excerpt</summary>
-
-  ```text
-  Test output:
-  This is a testharness.js-based test.
-  Harness Error. harness_status.status = 1 , harness_status.message = Test named 'a popover opened by a click is anchored where the click was, and stays there' specified 2 'cleanup' functions, and 1 returned a non-thenable value.
-  [NOTRUN] showing the popover again records a new point
-  [NOTRUN] a popover opened from the keyboard uses its implicit anchor element
-  [NOTRUN] events that script dispatches don't change the last pointer position
-  [NOTRUN] a popover that script shows after pointer input is pointer-initiated
-  Harness: the test ran to completion.
-  ```
-  </details>
-- `wpt_internal/pointer-anchor/edge-cases.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
-  <details><summary>Log excerpt</summary>
-
-  ```text
-  Test output:
-  This is a testharness.js-based test.
-  Harness Error. harness_status.status = 1 , harness_status.message = Test named 'changing position-anchor to and from pointer while the box is displayed' specified 2 'cleanup' functions, and 1 returned a non-thenable value.
-  [NOTRUN] removing a box while it is displayed removes its point, and showing it again records a new one
-  [NOTRUN] keyboard input after pointer input makes the box not pointer-initiated
-  [NOTRUN] nested popovers both record the point
-  [NOTRUN] position-area: bottom span-all centers the box under the point
-  [NOTRUN] position fallbacks use the pointer anchor box and keep the point
-  Harness: the test ran to completion.
-  ```
-  </details>
-
-<details><summary>4 passed</summary>
+<details><summary>7 passed</summary>
 
 - `wpt_internal/pointer-anchor/position-anchor-pointer-anchor-box.html`
+- `wpt_internal/pointer-anchor/position-anchor-pointer-popover.html`
 - `wpt_internal/pointer-anchor/position-anchor-pointer-scroll.html`
-- `wpt_internal/pointer-anchor/position-anchor-pointer-no-interaction.html`
+- `wpt_internal/pointer-anchor/edge-cases.html`
+- `wpt_internal/pointer-anchor/position-anchor-pointer-triggering-interaction.html`
 - `wpt_internal/pointer-anchor/position-anchor-pointer-parsing.html`
+- `wpt_internal/pointer-anchor/position-anchor-pointer-no-interaction.html`
 
 </details>
 
