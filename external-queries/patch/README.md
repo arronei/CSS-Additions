@@ -21,11 +21,11 @@ them cover yet.
 
 | Check | Result | |
 | --- | --- | --- |
-| Works: the proposal's tests and the patch's own tests pass | Pending: not run yet | [Details](RESULTS.md#works) |
+| Works: the proposal's tests and the patch's own tests pass | Not passed: web_tests (the proposal's tests and the patch's own): [11/11] wpt_internal/external-queries/parsing.https.html failed unexpectedly (asserts failed) New failures: wpt_internal/external-queries/script.https.html, wpt_internal/external-queries/external-query-set.https.html, wpt_internal/external-queries/api-request.https.html, wpt_internal/external-queries/insecure-context.html, wpt_internal/external-queries/not-blocking.https.html, wpt_internal/external-queries/script-refresh.https.html, wpt_internal/external-queries/api.https.html, wpt_internal/external-queries/conditions.https.html, wpt_internal/external-queries/csp.https.html, wpt_internal/external-queries/timeout-and-display.https.html, wpt_internal/external-queries/parsing.https.html | [Details](RESULTS.md#works) |
 | Memory safety: no errors under AddressSanitizer | Pending: not run yet | [Details](RESULTS.md#memory-safety) |
 | No regressions in existing Chromium tests | Pending: not run yet | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
-| Security review | Pending: not run yet | [Details](RESULTS.md#security-review) |
+| Security review | Passed: Parser-only change. The new prelude parsing reads tokens through CSSParserTokenStream and its BlockGuards (no raw buffers, no indexing), stores the name, URL text and keyword as WTF strings, and runs no script, fetches nothing, adds no IPC and touches nothing cross-origin. New StyleRule and CSSRule classes hold their rule with Member<> and trace it. With the feature off, the at-rule names aren't recognized and nothing changes. The proposal's fetch and script-running parts, which would need a full security review, are not implemented. | [Details](RESULTS.md#security-review) |
 
 ## What the patch implements
 
