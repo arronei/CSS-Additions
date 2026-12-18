@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Native picker size: native implementation demo</title>
+<!-- This page tests the browser's own implementation. It must never load the polyfill. -->
+<link rel="stylesheet" href="../../resources/native-demo.css">
+<script src="../../resources/native-demo.js"
+        data-feature="::picker(select native)"
+        data-native="CSS.supports('selector(::picker(select native))')"
+        data-flag="Enable CSS Additions"
+        data-polyfill-demo="../polyfill/demo.html"
+        data-banner-note="The picker's width can't be read by script: the native picker isn't part of the page. The checks by eye open each list and compare it with a reference."></script>
+<style>
+  :root { color-scheme: light dark; font-family: system-ui, sans-serif; line-height: 1.5; }
+  body { max-width: 56rem; margin: 0 auto; padding: 1rem; }
+  button, input, select { font: inherit; }
+  code { font-family: ui-monospace, monospace; }
+  h2 { margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid light-dark(#d1d9e0, #3d444d); }
+  .spec { color: light-dark(#59636e, #9198a1); }
+  .example { padding: 0.75rem 1rem; border: 1px solid light-dark(#d1d9e0, #3d444d); border-radius: 0.375rem; }
+  .example > :first-child { margin-top: 0; }
+  .example > :last-child { margin-bottom: 0; }
+  .example select { inline-size: 160px; font-size: 16px; }
+
+  /* Every rule for the native picker also sets --rule, so the page can check that the rule reaches its select. */
+  @supports selector(::picker(select native)) { #supports-probe { --supports: yes; } }
+  .page-picker::picker(select) { inline-size: 300px; }
+  .page-picker::picker(select native) { --rule: page-picker; max-inline-size: 240px; }
+  .opt-in::picker(select) { appearance: auto; inline-size: 400px; }
+  .opt-in::picker(select native) { --rule: opt-in; }
+  .example select.inherit { color: rgb(0, 110, 0); font-size: 20px; }
+  .inherit::picker(select) { color: rgb(200, 0, 0); font-size: 40px; }
+  .inherit::picker(select native) { --rule: inherit; max-inline-size: 10em; }
+  .vertical { writing-mode: vertical-lr; }
+  .vertical::picker(select native) { --rule: vertical; max-inline-size: 250px; }
+  .loud::picker(select native) {
+    --rule: loud; display: block; content: 'never shown'; inline-size: 500px; padding: 50px; margin: 50px; border: 10px solid;
+  }
+  .base-both, .base-both::picker(select) { appearance: base-select; }
+  .base-both::picker(select native) { --rule: base-both; inline-size: 400px; }
+
+  #match::picker(select native) { --rule: match; inline-size: anchor-size(self-inline); }
+  #cap::picker(select native) { --rule: cap; max-inline-size: 240px; }
+  #floor::picker(select native) { --rule: floor; min-inline-size: 400px; }
+  #shrink-ref, #shrink { inline-size: 320px; }
+  #shrink::picker(select native) { --rule: shrink; min-inline-size: 0; }
+  #ignored::picker(select native) {
+    --rule: ignored; inline-size: anchor-size(self-inline);
+    background: red; color: yellow; border: 5px solid lime; padding: 3em; position-area: top; margin: 50px;
+  }
+  #huge::picker(select native) { --rule: huge; min-inline-size: 5000px; }
+  #tiny::picker(select native) { --rule: tiny; inline-size: 1px; min-inline-size: 0; }
+  #percent::picker(select native) { --rule: percent; inline-size: 50%; min-inline-size: 0; }
+  #physical-max::picker(select native) { --rule: physical-max; max-width: 240px; }
+  #box-sizing::picker(select native) { --rule: box-sizing; box-sizing: content-box; inline-size: 300px; min-inline-size: 0; }
+  #em::picker(select native) { --rule: em; inline-size: 12em; min-inline-size: 0; }
+  #max-content::picker(select native) { --rule: max-content; inline-size: max-content; min-inline-size: 0; }
+</style>
+
+<div id="native-demo-banner"></div>
+
+<header>
+  <h1>Native picker size: native implementation demo</h1>
+  <p>
+    This page checks the browser’s own implementation of <code>::picker(select native)</code> against the
+    <a href="../spec/index.html">CSS Native Picker Size spec</a>. It loads <strong>no polyfill</strong>. In a browser
+    without the feature, every check of the feature reads <strong>NOT SUPPORTED</strong>, checks of behavior the feature
+    must not change read <strong>UNCHANGED</strong>, and the checks by eye are disabled. To see the behavior in any
+    browser that supports <code>appearance: base-select</code>, use the <a href="../polyfill/demo.html">polyfill demo</a>.
+  </p>
+  <p>
+    Rows marked <strong>PASS</strong>, <strong>FAIL</strong>, <strong>NOT SUPPORTED</strong>, or
+    <strong>UNCHANGED</strong> are checked by script when the page loads; <strong>Run the checks again</strong> repeats
+    them. A row that reads <strong>PASSES WITHOUT THE FEATURE</strong> is a broken check. Rows marked
+    <strong>CHECK BY EYE</strong> are for you: the native picker is drawn outside the page, so no script can measure it.
+    Open the list, compare it with the reference, and press Pass or Fail. Run them in a desktop browser that shows a
+    drop-down list; a phone’s sheet or wheel ignores the sizes, as the spec says. Each row links to the part of the spec
+    it checks.
+  </p>
+</header>
+
+<main>
+  <section aria-labelledby="selector-heading">
+    <h2 id="selector-heading">The selector</h2>
+    <p class="spec"><code>::picker()</code> takes <code>native</code> after its form control identifiers.
+      <code>@supports selector(::picker(select native))</code> says the browser parses it, not that the picker will be
+      sized.</p>
+    <div class="example"><code id="supports-probe">select::picker(select native) { max-inline-size: anchor-size(self-inline); }</code></div>
+    <div id="selector-checks"></div>
+  </section>
+
+  <section aria-labelledby="own-heading">
+    <h2 id="own-heading">A pseudo-element of its own</h2>
+    <p class="spec">Declarations for <code>::picker(select)</code> never reach <code>::picker(select native)</code>, and
+      the other way round, so nothing written for base appearance resizes a native picker. It matches where
+      <code>::picker(select)</code> does, whatever the appearance, and inherits from the <code>select</code>.</p>
+    <div class="example">
+      <p><select id="own" class="page-picker"><option>Page picker 300px, native picker capped at 240px</option></select>
+        <select id="opt-in" class="opt-in"><option>appearance: auto on ::picker(select)</option></select>
+        <select id="own-base" class="page-picker base-both"><option>Base appearance</option></select>
+        <select id="own-list" class="page-picker" multiple size="2"><option>A list box</option><option>has no picker</option></select></p>
+      <p><select id="inherit" class="inherit"><option>Green, 20px</option></select>
+        <select id="vertical" class="vertical"><option>Vertical</option></select></p>
+    </div>
+    <div id="own-checks"></div>
+  </section>
+
+  <section aria-labelledby="box-heading">
+    <h2 id="box-heading">Never a box in the page</h2>
+    <p class="spec">The rule below sets <code>display</code>, <code>content</code>, a size, padding, margin, and a border
+      on <code>::picker(select native)</code>. None of it reaches the page or the <code>select</code>.</p>
+    <div class="example">
+      <p><select id="box-ref"><option>No rule</option></select> <select id="box-loud" class="loud"><option>No rule</option></select></p>
+    </div>
+    <div id="box-checks"></div>
+  </section>
+
+  <section aria-labelledby="width-heading">
+    <h2 id="width-heading">The native picker’s width</h2>
+    <p class="spec"><code>inline-size</code>, <code>min-inline-size</code>, and <code>max-inline-size</code> size the
+      native drop-down list. <code>anchor-size(self-inline)</code> is the width of the <code>select</code>, and the user
+      agent’s rule <code>min-inline-size: anchor-size(self-inline)</code> keeps today’s width when the page writes no
+      rule. Long options wrap. Every <code>select</code> here is 160px wide unless it says otherwise.</p>
+    <div id="width-checks"></div>
+  </section>
+
+  <section aria-labelledby="limits-heading">
+    <h2 id="limits-heading">The browser’s limits, and what doesn’t apply</h2>
+    <p class="spec">The browser can make the picker wider than asked, so it stays usable, and never lets it cover more of
+      the screen than it already can. Other properties, position and look stay the browser’s.</p>
+    <div id="limits-checks"></div>
+  </section>
+
+  <section aria-labelledby="unchanged-heading">
+    <h2 id="unchanged-heading">Unchanged behavior</h2>
+    <p class="spec">Pages with no rule for the native picker, and <code>::picker(select)</code> itself, don’t change.</p>
+    <div class="example">
+      <p><select id="unchanged" class="page-picker"><option>One</option><option>Two</option></select></p>
+    </div>
+    <div id="unchanged-checks"></div>
+  </section>
+</main>
+
+<template id="long-options">
+  <option>Austria</option>
+  <option>United Kingdom of Great Britain and Northern Ireland</option>
+  <option>Saint Vincent and the Grenadines</option>
+</template>
+
+<script>
+  'use strict';
+  const D = NativeDemo;
+  const spec = (anchor) => `../spec/index.html#${anchor}`;
+  const $ = (id) => document.getElementById(id);
+  const NATIVE = '::picker(select native)';
+  const native = (el) => getComputedStyle(el, NATIVE);
+  const base = (el) => getComputedStyle(el, '::picker(select)');
+  const show = (v) => (v === '' ? '(nothing: the pseudo-element isn’t known)' : v);
+  // Whether the --rule marker of a ::picker(select native) rule reaches the select. Without the feature the rule is
+  // dropped and getComputedStyle() returns an empty declaration, so this is false.
+  const reaches = (el) => native(el).getPropertyValue('--rule').trim() !== '';
+  const needsRule = (el) => (reaches(el) ? '' : `The ::picker(select native) rule doesn’t reach #${el.id} here, so this proves nothing. `);
+  const nativePicker = (el) => getComputedStyle(el).appearance !== 'base-select' && base(el).appearance !== 'base-select';
+  // For checks by eye: the select must have a native picker that its rule reaches, or a list of the usual width would
+  // look right.
+  const ready = (id) => () => {
+    const el = $(id);
+    if (!D.supported) return `This browser doesn’t parse ${NATIVE}.`;
+    if (!nativePicker(el)) return `#${id} doesn’t have a native picker here.`;
+    return reaches(el) || `The ${NATIVE} rule doesn’t reach #${id} here.`;
+  };
+
+  // The selector.
+  D.check('CSS.supports() parses ::picker(select native)', spec('detecting'),
+    () => D.same(true, CSS.supports(`selector(${NATIVE})`)), { in: '#selector-checks' });
+  D.check('@supports selector(::picker(select native)) applies in a style sheet', spec('detecting'),
+    () => D.same('yes', getComputedStyle($('supports-probe')).getPropertyValue('--supports').trim()), { in: '#selector-checks' });
+  D.check('A style rule keeps the selector and its anchor-size() declaration', spec('native-argument'), () => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync($('supports-probe').textContent);
+    const rule = sheet.cssRules[0];
+    return D.same('select::picker(select native) { max-inline-size: anchor-size(self-inline) }',
+      rule ? `${rule.selectorText} { max-inline-size: ${rule.style.maxInlineSize} }` : 'the rule was dropped');
+  }, { in: '#selector-checks' });
+  D.check('native comes last, and isn’t a form control identifier: ::picker(native select) and ::picker(native) stay invalid',
+    spec('native-argument'), () => D.same('false false', `${CSS.supports('selector(::picker(native select))')} ${CSS.supports('selector(::picker(native))')}`),
+    { in: '#selector-checks', unchanged: true });
+
+  // A pseudo-element of its own.
+  D.check('The ::picker(select native) rule applies to it', spec('native-argument'),
+    () => D.same('240px', show(native($('own')).maxInlineSize)), { in: '#own-checks' });
+  D.check('The 300px rule for ::picker(select) doesn’t apply to ::picker(select native)', spec('native-argument'),
+    () => D.same('auto', show(native($('own')).inlineSize)), { in: '#own-checks' });
+  D.check('The 240px rule for ::picker(select native) doesn’t apply to ::picker(select)', spec('native-argument'), () => {
+    const prefix = needsRule($('own'));
+    const value = base($('own')).maxInlineSize;
+    return { pass: !prefix && value === 'none', expected: 'none, while the native rule reaches its own pseudo-element', actual: `${prefix}${value}` };
+  }, { in: '#own-checks' });
+  D.check('appearance: auto on ::picker(select) isn’t an opt-in: its 400px still doesn’t reach the native picker', spec('alt-opt-in'),
+    () => D.same('auto', show(native($('opt-in')).inlineSize)), { in: '#own-checks' });
+  D.check('It matches a select with base appearance too', spec('native-argument'),
+    () => D.same('240px', show(native($('own-base')).maxInlineSize)), { in: '#own-checks' });
+  D.check('It doesn’t match a list box, which has no picker, just as ::picker(select) doesn’t', spec('native-argument'), () => {
+    const prefix = needsRule($('own'));
+    const [n, b] = [native($('own-list')).maxInlineSize, base($('own-list')).inlineSize];
+    return { pass: !prefix && n === 'none' && b !== '300px', expected: 'native: none; ::picker(select): not 300px',
+      actual: `${prefix}native: ${show(n)}; ::picker(select): ${b}` };
+  }, { in: '#own-checks' });
+  D.check('It inherits from the select, not from ::picker(select), and 10em is 200px of the select’s 20px font', spec('values'), () => {
+    const s = native($('inherit'));
+    return D.same('rgb(0, 110, 0), 20px, 200px', `${show(s.color)}, ${show(s.fontSize)}, ${show(s.maxInlineSize)}`);
+  }, { in: '#own-checks' });
+  D.check('In a vertical writing mode, max-inline-size is max-height', spec('terms'), () => {
+    const s = native($('vertical'));
+    return D.same('max-height: 250px; max-width: none', `max-height: ${show(s.maxHeight)}; max-width: ${show(s.maxWidth)}`);
+  }, { in: '#own-checks' });
+
+  // Never a box.
+  D.check('The select with the loud rule is the same size and place as the one without', spec('native-argument'), () => {
+    const prefix = needsRule($('box-loud'));
+    const [a, b] = [$('box-ref').getBoundingClientRect(), $('box-loud').getBoundingClientRect()];
+    const ok = a.width === b.width && a.height === b.height && a.top === b.top;
+    return { pass: !prefix && ok, expected: `${a.width}×${a.height}px, on the same line`,
+      actual: `${prefix}${b.width}×${b.height}px, ${a.top === b.top ? 'on the same line' : `${b.top - a.top}px lower`}` };
+  }, { in: '#box-checks' });
+
+  // The width, by eye. Each live select gets the long options; the reference is a plain box of the expected width.
+  const list = (width, lines = ['Austria', 'United Kingdom of Great Britain and Northern Ireland', 'Saint Vincent and the Grenadines'], extra = '') =>
+    `<div style="inline-size: ${width}; box-sizing: border-box; border: 1px solid; padding: 2px 4px; font: 16px system-ui, sans-serif; ${extra}">` +
+    lines.map((l) => `<div style="overflow-wrap: anywhere">${l}</div>`).join('') + '</div>';
+  const select = (id, extra = '', options = document.getElementById('long-options').innerHTML) =>
+    `<select id="${id}" style="font: 16px system-ui, sans-serif; inline-size: 160px; ${extra}">${options}</select>`;
+  const looks = [
+    ['As wide as the select, with long options wrapped', 'values', 'match', '160px',
+      'It sets <code>inline-size: anchor-size(self-inline)</code>. Open the list: it is as wide as the select, and the long options wrap onto more lines (or, where the platform can’t wrap, end in an ellipsis and show in full while highlighted).'],
+    ['A cap: no wider than 240px', 'values', 'cap', '240px',
+      'It sets <code>max-inline-size: 240px</code>. Open the list: it is no wider than the reference, and the long options wrap.'],
+    ['A floor: at least 400px, with short options', 'values', 'floor', '400px',
+      'It sets <code>min-inline-size: 400px</code>. Open the list: it is at least as wide as the reference, though its options are short.', '', '<option>A</option><option>B</option>'],
+    ['The physical max-width is a picker sizing property too', 'terms', 'physical-max', '240px',
+      'It sets <code>max-width: 240px</code>, which in a horizontal writing mode is <code>max-inline-size</code>. Open the list: it is no wider than the reference, and the long options wrap.'],
+    ['The size is the whole picker, whatever box-sizing says', 'values', 'box-sizing', '300px',
+      'It sets <code>inline-size: 300px</code> with <code>box-sizing: content-box</code>. Open the list: from its outer edge to its outer edge it is as wide as the reference; its border and padding aren’t added to the 300px.', '', '<option>A</option><option>B</option>'],
+    ['em follows the picker’s text', 'values', 'em', '240px',
+      'The select’s text is 20px here, and its rule sets <code>inline-size: 12em</code>, 240px. Open the list: it is as wide as the reference, or, if the browser draws the list’s text at another size (a system font, or a larger minimum), 240px scaled by the ratio of that size to 20px, which the spec says it should do. Any other width fails.', 'font-size: 20px', '<option>A</option><option>B</option>'],
+    ['max-content shows every option on one line', 'values', 'max-content', 'max-content',
+      'It sets <code>inline-size: max-content</code>. Open the list: it is wider than the select, just wide enough for the longer option on one line (plus the browser’s own padding and check mark), and no option wraps.', '', '<option>Short</option><option>An option wider than the select</option>'],
+  ];
+  const reference = (width, options) => (width === 'max-content'
+    ? list('max-content', ['Short', 'An option wider than the select'], 'white-space: nowrap')
+    : list(width, options ? ['A', 'B'] : undefined));
+  for (const [label, anchor, id, width, text, extra = '', options] of looks) {
+    D.look(label, spec(anchor), {
+      in: '#width-checks', precondition: ready(id),
+      instruction: `<p>${text}</p>`,
+      live: select(id, extra, options),
+      reference: reference(width, options),
+      referenceCaption: width === 'max-content' ? 'Reference: as wide as the longer option, on one line' : `Reference: a list ${width} wide`,
+    });
+  }
+  // Percentages refer to the viewport (#values). The ruler is half as wide as the initial containing block, the viewport
+  // less any scroll bar, as the picker's percentage is: position: absolute with no positioned ancestor (50vw would
+  // include the scroll bar), centered in the window so that all of it shows, in a slot that keeps its space.
+  D.look('Percentages refer to the window', spec('values'), {
+    in: '#width-checks', precondition: ready('percent'),
+    instruction: '<p>It sets <code>inline-size: 50%</code>. Open the list: it is as wide as the blue ruler below, which is half as wide as the window (less any scroll bar), not half the select.</p>' +
+      '<div style="block-size: 6px; margin-block: 0.5rem"><div style="position: absolute; left: 25%; inline-size: 50%; block-size: 6px; background: rgb(0 120 200)"></div></div>',
+    live: select('percent', '', '<option>A</option><option>B</option>'),
+    reference: '<p style="margin: 0">A list as wide as the blue ruler above: half the window.</p>',
+    referenceCaption: 'Reference: 50% of the window',
+  });
+  D.look('Narrower than the select, after min-inline-size: 0; and as wide as the select with no rule', spec('values'), {
+    in: '#width-checks', precondition: () => { const a = ready('shrink')(); return a === true ? (nativePicker($('shrink-ref')) || '#shrink-ref doesn’t have a native picker here.') : a; },
+    instruction: '<p>Both selects are 320px wide. Open the first, which has no rule of the page’s: its list is at least as wide as the select (the user agent’s rule). Open the second, which sets <code>min-inline-size: 0</code>: its list is only as wide as “A” and “B” need.</p>',
+    live: `<span>${select('shrink-ref', 'inline-size: 320px', '<option>A</option><option>B</option>')} ${select('shrink', 'inline-size: 320px', '<option>A</option><option>B</option>')}</span>`,
+    reference: `${list('320px', ['A', 'B'])}<div style="block-size: 0.5rem"></div>${list('4em', ['A', 'B'])}`,
+    referenceCaption: 'Reference: no rule (320px), then min-inline-size: 0',
+  });
+
+  D.look('The browser’s maximum: 5000px stays on the screen', spec('limits'), {
+    in: '#limits-checks', precondition: ready('huge'),
+    instruction: '<p>It asks for <code>min-inline-size: 5000px</code>. Open the list: it stays on the screen, and covers no more of it, or of the browser’s own interface, than a list with a very long option would.</p>',
+    live: select('huge', '', '<option>Short</option><option>Long option</option>'),
+    reference: list('100%', ['Short', 'Long option'], 'max-inline-size: 100%'),
+    referenceCaption: 'Reference: no wider than the screen',
+  });
+  D.look('The browser’s minimum: 1px is still usable', spec('limits'), {
+    in: '#limits-checks', precondition: ready('tiny'),
+    instruction: '<p>It asks for <code>inline-size: 1px</code>. Open the list: it is wide enough to use, with its check mark, if the browser draws one, and readable options, wrapped if need be.</p>',
+    live: select('tiny', '', '<option>Short</option><option>Another option</option>'),
+    reference: list('6em', ['Short', 'Another option']),
+    referenceCaption: 'Reference: narrow, but readable',
+  });
+  D.look('Other properties don’t apply: no colors, border, padding, margin, or position-area', spec('applies'), {
+    in: '#limits-checks', precondition: ready('ignored'),
+    instruction: '<p>Its rule also sets a red background, yellow text, a green border, padding, margin, and <code>position-area: top</code>. Open the list: it is as wide as the select and otherwise looks and sits like any list on this page, below or over the select as the browser usually opens it.</p>',
+    live: select('ignored'),
+    reference: list('160px'),
+    referenceCaption: 'Reference: the browser’s own colors and position, 160px wide',
+  });
+  D.look('A base appearance picker isn’t sized by its ::picker(select native) rule', spec('native-argument'), {
+    in: '#limits-checks',
+    precondition: () => (!D.supported ? `This browser doesn’t parse ${NATIVE}.` : base($('own-base')).appearance !== 'base-select'
+      ? 'This browser doesn’t support appearance: base-select.' : reaches($('own-base')) || 'The rule doesn’t reach the select here.'),
+    instruction: '<p>Open the “Base appearance” list in “A pseudo-element of its own” above. It has base appearance and is 300px wide, from its <code>::picker(select)</code> rule; its <code>::picker(select native)</code> rule asks for 400px and doesn’t reach it.</p>',
+    reference: list('300px', ['Base appearance']),
+    referenceCaption: 'Reference: 300px',
+  });
+  D.look('A screen reader reads the whole text of a wrapped option', spec('overflow'), {
+    in: '#limits-checks', precondition: ready('match'),
+    instruction: '<p>With a screen reader on, open the first list in “The native picker’s width” and move to “United Kingdom of Great Britain and Northern Ireland”. The screen reader reads the whole name, as it does for a list with no rule.</p>',
+    reference: '<p style="margin: 0">“United Kingdom of Great Britain and Northern Ireland”</p>',
+    referenceCaption: 'Reference: what the screen reader says',
+  });
+
+  // Unchanged.
+  D.check('::picker(select) still parses, and its rule still reaches the ::picker(select) of a native select', spec('unchanged'),
+    () => D.same('true 300px', `${CSS.supports('selector(::picker(select))')} ${base($('unchanged')).inlineSize}`),
+    { in: '#unchanged-checks', unchanged: true });
+</script>

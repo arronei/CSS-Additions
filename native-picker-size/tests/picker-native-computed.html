@@ -3,38 +3,257 @@
 <title>::picker(select native): a pseudo-element of its own</title>
 <link rel="help" href="https://arronei.github.io/CSS-Additions/native-picker-size/spec/#native-argument">
 <link rel="help" href="https://arronei.github.io/CSS-Additions/native-picker-size/spec/#applies">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/native-picker-size/spec/#values">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/native-picker-size/spec/#unchanged">
 <meta name="assert" content="::picker(select native) is a different pseudo-element from ::picker(select): declarations for one don't apply to the other. It inherits from the select, and it matches whatever the select's appearance is.">
 <script src="/resources/testharness.js"></script>
 <script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
 <style>
   select { --from-select: 5; }
   select::picker(select) { inline-size: 300px; }
   select::picker(select native) { max-inline-size: 240px; }
   #base, #base::picker(select) { appearance: base-select; }
+
+  /* Where it matches: a marker for each pseudo-element, on elements of every kind. */
+  .m::picker(select) { min-block-size: 11px; }
+  .m::picker(select native) { max-block-size: 33px; }
+
+  /* Whatever the appearance is. */
+  #a-select { appearance: base-select; }
+  #a-picker::picker(select) { appearance: base-select; }
+  #a-none { appearance: none; }
+  #a-self { appearance: base-select; }
+  #a-self::picker(select native) { appearance: base-select; }
+
+  /* Declarations don't cross, whatever their specificity or importance. */
+  html body #x-strong::picker(select) { max-inline-size: 300px !important; min-inline-size: 7px !important; color: rgb(255, 0, 0) !important; }
+  #x-auto::picker(select) { appearance: auto; inline-size: 400px; }
+  #x-back, #x-back::picker(select) { appearance: base-select; }
+  #x-back::picker(select native) { min-inline-size: 7px !important; block-size: 9px; }
+
+  /* Inheritance. */
+  #i-parent { color: rgb(0, 128, 0); font-size: 20px; min-inline-size: 77px; }
+  #i-parent::picker(select) { color: rgb(255, 0, 0); font-size: 40px; min-inline-size: 99px; }
+  #i-parent::picker(select native) { max-block-size: 44px; min-inline-size: inherit; }
+
+  /* Font-relative lengths. */
+  #em-select { font-size: 20px; }
+  #em-select::picker(select) { font-size: 40px; }
+  #em-select::picker(select native) { max-inline-size: 10em; min-inline-size: calc(2em + 10px); }
+  #em-own::picker(select native) { font-size: 10px; max-inline-size: 10em; }
+
+  /* The physical properties map to the picker's inline axis under its writing mode. */
+  #w-horizontal::picker(select native) { width: 210px; min-width: 20px; max-block-size: 50px; }
+  #w-vertical { writing-mode: vertical-lr; }
+  #w-vertical::picker(select native) { max-inline-size: 250px; min-width: 30px; }
+
+  /* Computed values, not used ones. */
+  #c-values { font-size: 16px; }
+  #c-values::picker(select native) { inline-size: 50%; max-inline-size: max-content; min-inline-size: calc(10px + 2em); }
+
+  /* Other properties keep their computed values. */
+  #o-other::picker(select native) {
+    color: rgb(1, 2, 3); background-color: rgb(4, 5, 6); padding-left: 30px; margin-top: 50px; block-size: 70px;
+    max-block-size: 80px; white-space: nowrap; text-overflow: ellipsis;
+  }
 </style>
 <body>
 <select id="native"><option>One</option></select>
 <select id="base"><option>One</option></select>
 <script>
   const style = (id, pseudo) => getComputedStyle(document.getElementById(id), pseudo);
+  const $ = (id) => document.getElementById(id);
+  const ARG = '#native-argument';
 
   test(() => {
-    assert_equals(style('native', '::picker(select native)').getPropertyValue('max-inline-size'), '240px');
+    assert_equals(style('native', '::picker(select native)').getPropertyValue('max-inline-size'), '240px',
+      `the select::picker(select native) rule should reach the ::picker(select native) of a drop-down select (${ARG})`);
   }, 'a rule for ::picker(select native) applies to it');
 
   test(() => {
-    assert_equals(style('native', '::picker(select native)').getPropertyValue('inline-size'), 'auto');
+    assert_equals(style('native', '::picker(select native)').getPropertyValue('inline-size'), 'auto',
+      `"a declaration for ::picker(select) doesn't apply to ::picker(select native)": select::picker(select) sets inline-size: 300px (${ARG})`);
   }, 'a rule for ::picker(select) doesn\'t apply to ::picker(select native)');
 
   test(() => {
-    assert_equals(style('native', '::picker(select)').getPropertyValue('max-inline-size'), 'none');
+    assert_native_rule_matches($('native'), 'max-inline-size', '240px');
+    assert_equals(style('native', '::picker(select)').getPropertyValue('inline-size'), '300px',
+      `precondition: the select::picker(select) rule should reach the ::picker(select) of the same select (${ARG})`);
+    assert_equals(style('native', '::picker(select)').getPropertyValue('max-inline-size'), 'none',
+      `"a declaration for ::picker(select native) doesn't apply to ::picker(select)": select::picker(select native) sets max-inline-size: 240px (${ARG})`);
   }, 'a rule for ::picker(select native) doesn\'t apply to ::picker(select)');
 
   test(() => {
-    assert_equals(style('native', '::picker(select native)').getPropertyValue('--from-select').trim(), '5');
+    assert_equals(style('native', '::picker(select native)').getPropertyValue('--from-select').trim(), '5',
+      `::picker(select native) "inherits from the select, its originating element" (${ARG})`);
   }, '::picker(select native) inherits from the select');
 
   test(() => {
-    assert_equals(style('base', '::picker(select native)').getPropertyValue('max-inline-size'), '240px');
+    assert_equals(style('base', '::picker(select native)').getPropertyValue('max-inline-size'), '240px',
+      `::picker(select native) matches when ::picker(select) does, whatever the appearance (${ARG})`);
   }, '::picker(select native) matches a select with base appearance too');
+
+  test((t) => {
+    const $ = fixture(t, `
+      <select class="m" id="dropdown"><option>One</option></select>
+      <select class="m" id="size1" size="1"><option>One</option></select>
+      <select class="m" id="size0" size="0"><option>One</option></select>
+      <select class="m" id="multiple" multiple><option>One</option></select>
+      <select class="m" id="size3" size="3"><option>One</option></select>
+      <div class="m" id="div"></div>
+      <input class="m" id="input" list="m-list"><datalist id="m-list"><option>One</option></datalist>
+      <select><option class="m" id="option">One</option></select>`);
+    assert_native_rule_matches($('dropdown'), 'max-block-size', '33px');
+    // Chromium on Android shows a <select multiple> in a popup list too, but HTML still renders it as a list box, which
+    // has no ::picker(select) (css-forms-1), and #unchanged says list boxes have no picker. So 'multiple' expects no
+    // match on every platform, the Android popup included.
+    const cases = [['dropdown', true], ['size1', true], ['size0', true], ['multiple', false],
+      ['size3', false], ['div', false], ['input', false], ['option', false]];
+    for (const [id, dropDown] of cases) {
+      const el = $(id);
+      const native = picker_style(el).getPropertyValue('max-block-size') === '33px';
+      const base = picker_style(el, false).getPropertyValue('min-block-size') === '11px';
+      assert_equals(native, base,
+        `${describe(el)}: ::picker(select native) "matches when ::picker(select) does", and ::picker(select) ${base ? 'matches' : 'doesn\'t match'} (${ARG})`);
+      assert_equals(native, dropDown,
+        `${describe(el)}: ::picker(select native) should match only an element that has a popup picker, a select shown as a drop-down box (${ARG}, #unchanged)`);
+    }
+  }, '::picker(select native) matches exactly where ::picker(select) does: a drop-down select, not a list box or another element');
+
+  test((t) => {
+    const $ = fixture(t, '<select class="m" id="dyn"><option>One</option></select>');
+    const select = $('dyn');
+    assert_native_rule_matches(select, 'max-block-size', '33px');
+    select.multiple = true;
+    assert_equals(picker_style(select).getPropertyValue('max-block-size'), 'none',
+      `a select that becomes a list box has no popup picker, so ::picker(select native) stops matching (${ARG}, #unchanged)`);
+    select.multiple = false;
+    select.size = 4;
+    assert_equals(picker_style(select).getPropertyValue('max-block-size'), 'none',
+      `a select with size 4 is a list box, so ::picker(select native) doesn't match (${ARG})`);
+    select.removeAttribute('size');
+    assert_equals(picker_style(select).getPropertyValue('max-block-size'), '33px',
+      `a select that is a drop-down box again matches ::picker(select native) again (${ARG})`);
+  }, 'whether ::picker(select native) matches follows the select as it changes between a drop-down box and a list box');
+
+  test((t) => {
+    const $ = fixture(t, `
+      <select id="a-select"><option>One</option></select>
+      <select id="a-picker"><option>One</option></select>
+      <select id="a-none"><option>One</option></select>
+      <select id="a-self"><option>One</option></select>`);
+    assert_equals(getComputedStyle($('a-select')).appearance, 'base-select',
+      'precondition: appearance: base-select on a select should compute to base-select (css-forms-1)');
+    for (const id of ['a-select', 'a-picker', 'a-none', 'a-self']) {
+      assert_equals(picker_style($(id)).getPropertyValue('max-inline-size'), '240px',
+        `${describe($(id))}: "whether it matches doesn't depend on appearance", of the select or of its ::picker(select) (${ARG})`);
+    }
+    assert_equals(picker_style($('a-self')).getPropertyValue('appearance'), 'base-select',
+      `a rule that sets appearance on ::picker(select native) still matches, and reports its computed value: "nothing a rule sets on it can change whether the rule matches" (${ARG}, #applies)`);
+  }, '::picker(select native) matches whatever the appearance of the select and its ::picker(select), even one its own rule sets');
+
+  test((t) => {
+    const $ = fixture(t, '<select id="x-strong"><option>One</option></select>');
+    const select = $('x-strong');
+    assert_native_rule_matches(select, 'max-inline-size', '240px');
+    assert_equals(picker_style(select, false).getPropertyValue('max-inline-size'), '300px',
+      `precondition: the !important rule should reach ::picker(select) (${ARG})`);
+    const native = picker_style(select);
+    assert_equals(native.getPropertyValue('min-inline-size') === '7px', false,
+      `an !important, more specific declaration for ::picker(select) still doesn't apply to ::picker(select native) (${ARG})`);
+    assert_equals(native.getPropertyValue('color'), getComputedStyle(select).color,
+      `::picker(select native) inherits color from the select, not from ::picker(select), even an !important ::picker(select) color (${ARG})`);
+  }, 'declarations for ::picker(select) don\'t reach ::picker(select native), whatever their specificity or importance');
+
+  test((t) => {
+    const $ = fixture(t, '<select id="x-auto"><option>One</option></select>');
+    const select = $('x-auto');
+    assert_native_rule_matches(select, 'max-inline-size', '240px');
+    assert_equals(picker_style(select, false).getPropertyValue('inline-size'), '400px',
+      `precondition: the rule should reach ::picker(select) (${ARG})`);
+    assert_equals(picker_style(select).getPropertyValue('inline-size'), 'auto',
+      'appearance: auto on ::picker(select) isn\'t an opt-in: its inline-size: 400px still doesn\'t apply to ::picker(select native) (#why-separate, #alt-opt-in)');
+  }, 'appearance: auto on ::picker(select) doesn\'t make its sizes reach the native picker');
+
+  test((t) => {
+    const $ = fixture(t, '<select id="x-back"><option>One</option></select>');
+    const select = $('x-back');
+    assert_native_rule_matches(select, 'min-inline-size', '7px');
+    assert_equals(picker_style(select, false).getPropertyValue('appearance'), 'base-select',
+      'precondition: the select\'s ::picker(select) should have base appearance (css-forms-1)');
+    const base = picker_style(select, false);
+    assert_not_equals(base.getPropertyValue('min-inline-size'), '7px',
+      `an !important declaration for ::picker(select native) doesn't apply to ::picker(select) of a select with base appearance (${ARG})`);
+    assert_not_equals(base.getPropertyValue('block-size'), '9px',
+      `a declaration for ::picker(select native) doesn't apply to ::picker(select) of a select with base appearance (${ARG})`);
+    assert_equals(base.getPropertyValue('max-inline-size'), 'none',
+      `select::picker(select native) { max-inline-size: 240px } doesn't apply to ::picker(select) of a select with base appearance (${ARG})`);
+  }, 'declarations for ::picker(select native) don\'t reach the ::picker(select) of a select with base appearance');
+
+  test((t) => {
+    const $ = fixture(t, '<select id="i-parent"><option>One</option></select>');
+    const select = $('i-parent');
+    assert_native_rule_matches(select, 'max-block-size', '44px');
+    const native = picker_style(select);
+    assert_equals(native.getPropertyValue('color'), 'rgb(0, 128, 0)',
+      `color is inherited from the select, its originating element, not from ::picker(select) (${ARG})`);
+    assert_equals(native.getPropertyValue('font-size'), '20px',
+      `font-size is inherited from the select, not from ::picker(select) (${ARG})`);
+    assert_equals(native.getPropertyValue('min-inline-size'), '77px',
+      `min-inline-size: inherit takes the select's value, not ::picker(select)'s (${ARG})`);
+  }, '::picker(select native) inherits from the select, not from ::picker(select), also through inherit');
+
+  test((t) => {
+    const $ = fixture(t, '<select id="em-select"><option>One</option></select><select id="em-own"><option>One</option></select>');
+    const select = $('em-select');
+    assert_true(CSS.supports(`selector(${NATIVE})`), `precondition: ${NATIVE} should parse (${ARG})`);
+    assert_equals(picker_style(select).getPropertyValue('max-inline-size'), '200px',
+      'max-inline-size: 10em resolves against the computed font of ::picker(select native), which it inherits from the select (20px), not ::picker(select)\'s (#values)');
+    assert_equals(picker_style(select).getPropertyValue('min-inline-size'), '50px',
+      'calc(2em + 10px) resolves against the font-size inherited from the select (#values)');
+    assert_equals(picker_style($('em-own')).getPropertyValue('max-inline-size'), '100px',
+      'max-inline-size: 10em resolves against the computed font-size of ::picker(select native) itself, 10px (#values)');
+  }, 'font-relative lengths resolve against the computed font of ::picker(select native), inherited from the select');
+
+  test((t) => {
+    const $ = fixture(t, '<select id="w-horizontal"><option>One</option></select><select id="w-vertical"><option>One</option></select>');
+    assert_native_rule_matches($('w-horizontal'), 'max-block-size', '50px');
+    const h = picker_style($('w-horizontal'));
+    assert_equals(h.getPropertyValue('inline-size'), '210px',
+      'in a horizontal writing mode, width is the picker\'s inline size: it is one of the picker sizing properties (#terms, #values)');
+    assert_equals(h.getPropertyValue('min-inline-size'), '20px', 'in a horizontal writing mode, min-width is min-inline-size (#terms)');
+    const v = picker_style($('w-vertical'));
+    assert_equals(v.getPropertyValue('writing-mode'), 'vertical-lr',
+      `precondition: ::picker(select native) inherits writing-mode from the select (${ARG})`);
+    assert_equals(v.getPropertyValue('max-height'), '250px',
+      'in a vertical writing mode, max-inline-size maps to max-height, "under its writing mode" (#terms)');
+    assert_equals(v.getPropertyValue('max-width'), 'none', 'in a vertical writing mode, max-inline-size doesn\'t set max-width (#terms)');
+    assert_equals(v.getPropertyValue('min-block-size'), '30px', 'in a vertical writing mode, min-width is the block axis (#terms)');
+  }, 'the physical sizing properties map to the inline axis of ::picker(select native) under the writing mode it inherits');
+
+  test((t) => {
+    const $ = fixture(t, '<select id="c-values"><option>One</option></select>');
+    const select = $('c-values');
+    assert_native_rule_matches(select, 'max-inline-size', 'max-content');
+    const native = picker_style(select);
+    assert_equals(native.getPropertyValue('inline-size'), '50%',
+      'a percentage is reported as the computed percentage, not resolved: "the used size of a native picker isn\'t exposed" (#unchanged, #values)');
+    assert_equals(native.getPropertyValue('min-inline-size'), '42px', 'calc(10px + 2em) computes to an absolute length (#values)');
+    assert_equals(picker_style(document.getElementById('native')).getPropertyValue('inline-size'), 'auto',
+      'inline-size: auto is reported as auto, not as a used width (#unchanged)');
+  }, 'getComputedStyle() reports computed sizes for ::picker(select native), never the picker\'s used size');
+
+  test((t) => {
+    const $ = fixture(t, '<select id="o-other"><option>One</option></select>');
+    const select = $('o-other');
+    assert_native_rule_matches(select, 'max-block-size', '80px');
+    const native = picker_style(select);
+    for (const [property, value] of [['color', 'rgb(1, 2, 3)'], ['background-color', 'rgb(4, 5, 6)'],
+      ['padding-left', '30px'], ['margin-top', '50px'],
+      ['block-size', '70px'], ['white-space', 'nowrap'], ['text-overflow', 'ellipsis']]) {
+      assert_equals(native.getPropertyValue(property), value,
+        `"other properties of ::picker(select native) have no effect. They still have their computed values, and getComputedStyle() reports them": ${property} (#applies)`);
+    }
+  }, 'other properties of ::picker(select native) keep their computed values, which getComputedStyle() reports');
 </script>

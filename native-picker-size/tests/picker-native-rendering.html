@@ -1,0 +1,167 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>::picker(select native): never a box, and nothing else changes</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/native-picker-size/spec/#native-argument">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/native-picker-size/spec/#applies">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/native-picker-size/spec/#unchanged">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/native-picker-size/spec/#overflow">
+<meta name="assert" content="::picker(select native) is never a box in the document: it doesn't change the select or the page, its appearance doesn't give the picker base appearance, it doesn't size a picker with base appearance, its used size isn't exposed while the picker is open, anchor-name on it makes no anchor, and the select's behavior and accessibility don't change.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="support/helpers.js"></script>
+<style>
+  body { margin: 0; font: 16px/1.25 sans-serif; }
+  select { inline-size: 160px; font: 16px sans-serif; }
+  .box { display: flow-root; inline-size: 400px; }
+
+  /* Everything that could make a box, on the native picker of #loud. */
+  #loud::picker(select native) {
+    display: block !important; content: 'A generated box that should never appear' !important; position: static;
+    inline-size: 500px; min-inline-size: 500px; padding: 50px; margin: 50px; border: 10px solid; font-size: 50px;
+  }
+
+  /* appearance on the native picker doesn't give the picker base appearance. */
+  #self-base, #control-base { appearance: base-select; }
+  #self-base::picker(select native) { appearance: base-select; }
+  #control-base::picker(select) { appearance: base-select; }
+
+  /* The native picker's rule doesn't size a picker with base appearance. */
+  #base, #base::picker(select) { appearance: base-select; }
+  #base::picker(select) { inline-size: 200px; min-inline-size: 0; }
+  #base::picker(select native) { inline-size: 400px; min-inline-size: 400px; }
+
+  #open::picker(select native) { inline-size: 50%; max-inline-size: max-content; }
+  .sized::picker(select native) { max-inline-size: 5em; min-inline-size: 0; }
+
+  /* anchor-name on the native picker doesn't make it an anchor that other boxes can size against. */
+  #s::picker(select native) { anchor-name: --p; inline-size: 300px; }
+  #anchor-ref { anchor-name: --q; display: block; inline-size: 123px; block-size: 1px; }
+  .probe { position: absolute; block-size: 1px; }
+  #probe { inline-size: anchor-size(--p inline, 7px); }
+  #probe-ref { inline-size: anchor-size(--q inline, 7px); }
+</style>
+<body>
+<script>
+  'use strict';
+  const rect = (el) => { const r = el.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; };
+
+  test((t) => {
+    const $ = fixture(t, `
+      <div class="box" id="ref-box"><select id="ref"><option>One</option></select>after</div>
+      <div class="box" id="loud-box"><select id="loud"><option>One</option></select>after</div>`);
+    assert_native_rule_matches($('loud'), 'inline-size', '500px');
+    assert_array_equals(rect($('loud')).slice(2), rect($('ref')).slice(2),
+      'the select keeps its size: ::picker(select native) "doesn\'t change the select control itself" (#native-argument, #intro)');
+    assert_equals($('loud-box').getBoundingClientRect().height, $('ref-box').getBoundingClientRect().height,
+      '::picker(select native) "is never a box in the document": its display, content, size, padding, margin and border add nothing to the page (#native-argument)');
+    assert_equals($('loud').getBoundingClientRect().left - $('loud-box').getBoundingClientRect().left,
+      $('ref').getBoundingClientRect().left - $('ref-box').getBoundingClientRect().left,
+      'the select stays where it was (#native-argument)');
+  }, '::picker(select native) is never a box in the document: a rule for it changes neither the select nor the page');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `
+      <select id="control-base"><option>One</option><option>Two</option></select>
+      <select id="self-base"><option>One</option><option>Two</option></select>`);
+    assert_native_rule_matches($('self-base'), 'appearance', 'base-select');
+    assert_equals(getComputedStyle($('self-base')).appearance, 'base-select', 'precondition: the select has appearance: base-select');
+    await open_picker(t, $('control-base'));
+    assert_greater_than($('control-base').options[0].getClientRects().length, 0,
+      'precondition: when a picker with base appearance is open, its options are boxes in the document (css-forms-1)');
+    await close_picker($('control-base'));
+    await open_picker(t, $('self-base'));
+    assert_equals($('self-base').options[0].getClientRects().length, 0,
+      'appearance: base-select on ::picker(select native) has no effect: the picker is still native, so its options aren\'t boxes in the document (#applies, #native-argument)');
+  }, 'appearance on ::picker(select native) doesn\'t give the picker base appearance');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `<select id="base"><option>One</option><option>A long option that would make the picker wide</option></select>`);
+    const select = $('base');
+    assert_native_rule_matches(select, 'inline-size', '400px');
+    assert_equals(picker_style(select, false).getPropertyValue('inline-size'), '200px',
+      'precondition: the select::picker(select) rule reaches the picker with base appearance');
+    await open_picker(t, select);
+    const widths = [...select.options].map((o) => o.getBoundingClientRect().width);
+    assert_greater_than(widths[0], 0, 'precondition: the open picker with base appearance lays out its options');
+    for (const width of widths) {
+      assert_less_than_equal(width, 200,
+        '"the pseudo-element has no effect when the picker has base appearance": the picker is the 200px of its ::picker(select) rule, not the 400px of its ::picker(select native) rule (#native-argument, #unchanged)');
+    }
+    assert_equals(getComputedStyle(select, '::picker(select)').width, '200px',
+      'the open picker with base appearance is a box whose width is the 200px of its ::picker(select) rule, not the 400px of its ::picker(select native) rule (#native-argument, #unchanged)');
+  }, 'a rule for ::picker(select native) doesn\'t size a picker with base appearance');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, '<select id="open"><option>One</option><option>Two</option></select>');
+    const select = $('open');
+    assert_native_rule_matches(select, 'max-inline-size', 'max-content');
+    await open_picker(t, select);
+    const native = picker_style(select);
+    assert_equals(native.getPropertyValue('inline-size'), '50%',
+      'while the native picker is open, getComputedStyle() still reports the computed 50%: "the used size of a native picker isn\'t exposed to the page" (#unchanged, #privacy)');
+    assert_equals(native.getPropertyValue('max-inline-size'), 'max-content',
+      'while the native picker is open, max-inline-size is still reported as max-content (#unchanged)');
+    assert_equals(native.getPropertyValue('width'), '50%', 'width, its physical form, isn\'t a used width either (#unchanged)');
+  }, 'the used size of the native picker isn\'t exposed, even while it is open');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `
+      <select id="s"><option>One</option><option>A longer option</option></select>
+      <div id="anchor-ref"></div>
+      <div class="probe" id="probe-ref"></div>
+      <div class="probe" id="probe"></div>`);
+    const select = $('s');
+    assert_native_rule_matches(select, 'inline-size', '300px');
+    assert_equals(picker_style(select).getPropertyValue('anchor-name'), '--p',
+      'precondition: anchor-name: --p computes on ::picker(select native), as other properties do (#applies)');
+    assert_equals(getComputedStyle($('probe-ref')).width, '123px',
+      'precondition: anchor-size(--q inline, 7px) on an absolutely positioned box resolves against a real anchor (css-anchor-position-1)');
+    assert_equals(getComputedStyle($('probe')).width, '7px',
+      'while the picker is closed, no box is anchor --p: ::picker(select native) "is never a box in the document" and anchor-name on it has no effect, so anchor-size(--p inline, 7px) uses its fallback (#native-argument, #applies, #unchanged)');
+    await open_picker(t, select);
+    assert_equals(getComputedStyle($('probe')).width, '7px',
+      'while the native picker is open, anchor-size(--p inline, 7px) still uses its fallback, so it doesn\'t reveal the picker\'s used size: "the used size of a native picker isn\'t exposed to the page" (#unchanged, #detecting, #privacy)');
+  }, 'anchor-name on ::picker(select native) makes no anchor, so anchor-size() can\'t read the picker\'s size, closed or open');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `
+      <select id="plain"><option>One</option><option>Two</option><option>Three</option></select>
+      <select id="sized" class="sized"><option>One</option><option>Two</option><option>Three</option></select>`);
+    assert_native_rule_matches($('sized'), 'max-inline-size', '80px');
+    const run = async (select) => {
+      const events = [];
+      for (const type of ['input', 'change']) select.addEventListener(type, () => events.push(type));
+      await open_picker(t, select);
+      await close_picker(select);
+      const closed = !select.matches(':open');
+      await test_driver.send_keys(select, '\uE015'); // ArrowDown
+      await new Promise(requestAnimationFrame);
+      await close_picker(select);
+      return { closed, value: select.value, events: events.join(' ') };
+    };
+    const plain = await run($('plain'));
+    const sized = await run($('sized'));
+    assert_not_equals(plain.events, '',
+      'precondition: ArrowDown on a select with no rule for its native picker fires input and change, or comparing the events proves nothing');
+    assert_true(sized.closed, 'Escape closes a sized native picker, as it does any other (#unchanged)');
+    assert_equals(sized.value, plain.value,
+      'ArrowDown on a sized select does what it does on a select with no rule for its native picker: "keyboard use ... don\'t change" (#unchanged)');
+    assert_equals(sized.events, plain.events, 'the same events fire, in the same order (#unchanged)');
+  }, 'opening, closing, keyboard use and events are the same for a select whose native picker is sized');
+
+  promise_test(async (t) => {
+    const LONG = 'An option whose text is much longer than five em, so a sized picker wraps or truncates it';
+    const $ = fixture(t, `
+      <select id="plain"><option>Short</option><option id="plain-long">${LONG}</option></select>
+      <select id="sized" class="sized"><option>Short</option><option id="sized-long">${LONG}</option></select>`);
+    assert_native_rule_matches($('sized'), 'max-inline-size', '80px');
+    assert_equals(await test_driver.get_computed_label($('sized-long')), LONG,
+      '"either way, an option\'s accessible name is its full text" (#overflow)');
+    assert_equals(await test_driver.get_computed_role($('sized')), await test_driver.get_computed_role($('plain')),
+      'the select\'s role doesn\'t change: "what is exposed to assistive technology" stays the same (#unchanged)');
+    assert_equals(await test_driver.get_computed_role($('sized-long')), await test_driver.get_computed_role($('plain-long')),
+      'an option\'s role doesn\'t change (#unchanged)');
+  }, 'an option of a sized native picker keeps its full text as its accessible name, and roles don\'t change');
+</script>

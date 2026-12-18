@@ -41,8 +41,9 @@ select::picker(select native) {
 | Folder | Contents |
 | --- | --- |
 | [spec/](spec/) | The specification. [index.bs](spec/index.bs) is the Bikeshed source, and [index.html](spec/index.html) is the rendered spec. |
-| [polyfill/](polyfill/) | [native-picker.js](polyfill/native-picker.js) and a [demo](polyfill/demo.html), and a self-checking [test page](polyfill/test.html). |
-| [tests/](tests/) | Conformance tests in [web-platform-tests](https://web-platform-tests.org/) format, with a page that says what each one checks and how to run it. |
+| [polyfill/](polyfill/) | [native-picker.js](polyfill/native-picker.js), the [Polyfill demo](polyfill/demo.html), a self-checking [test page](polyfill/test.html), and [expected-failures.json](polyfill/expected-failures.json), the conformance subtests it can't pass. |
+| [demo/](demo/) | The [Native demo (no polyfill)](demo/): checks a browser's own implementation, with automated checks and checks by eye. |
+| [tests/](tests/) | Conformance tests in [web-platform-tests](https://web-platform-tests.org/) format, with a page that says what each one checks and how to run it, and [REQUIREMENTS.md](tests/REQUIREMENTS.md), every testable requirement of the spec and the subtests that check it. |
 
 ## Polyfill
 
@@ -70,8 +71,23 @@ Where it differs from the spec:
    `NativePickerPolyfill.update()`.
 4. **Style sheets.** Constructed style sheets and `@import` aren't read.
 
-To try the demo, serve this folder over HTTP (for example `python -m http.server`), open `polyfill/demo.html`, and
-open each list. To run the tests, open `polyfill/test.html` the same way. All 12 pass in Chrome 156.
+The conformance tests found this too. It is listed in [expected-failures.json](polyfill/expected-failures.json), and
+[tests/REQUIREMENTS.md](tests/REQUIREMENTS.md) says which subtests fail and why. "Limit of script" means a script can't
+do it, "polyfill gap" that it could but doesn't, and "polyfill bug" that it does something wrong.
+
+5. **The selector isn't in CSSOM** (polyfill gap, a deliberate non-goal: the polyfill stands in a base-select picker
+   and doesn't emulate CSSOM; a script could wrap CSSOM, as the reference model in
+   [tests/REQUIREMENTS.md](tests/REQUIREMENTS.md#mutation-check) shows). The browser's parser drops
+   `::picker(select native)`, and the polyfill doesn't wrap `CSS.supports()`, `@supports selector(…)`, `querySelector()`,
+   the page's style sheets, or `getComputedStyle(select, '::picker(select native)')`, so none of them knows it. Every
+   conformance subtest of the feature (33 of 43) fails with the polyfill for that reason; the 10 that pass are guards that malformed forms of the
+   selector stay invalid. Because of 1, a select the polyfill sizes also changes its look, and its picker is the in-page base
+   picker rather than the native one, which the spec keeps as it is.
+
+To try the demos, serve the repository over HTTP (for example `python -m http.server`) and open
+`native-picker-size/polyfill/demo.html` (the Polyfill demo) and open each list, or `native-picker-size/demo/` (the
+Native demo, no polyfill, for a browser that implements the selector). To run the polyfill's own tests, open
+`polyfill/test.html` the same way. All 12 pass in Chrome 156.
 
 To rebuild the spec after editing `index.bs`, run this from this folder:
 

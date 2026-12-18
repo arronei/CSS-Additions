@@ -2,43 +2,78 @@
 <meta charset="utf-8">
 <title>::picker(select native): the native picker's width (manual)</title>
 <link rel="help" href="https://arronei.github.io/CSS-Additions/native-picker-size/spec/#native-argument">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/native-picker-size/spec/#applies">
 <link rel="help" href="https://arronei.github.io/CSS-Additions/native-picker-size/spec/#values">
 <link rel="help" href="https://arronei.github.io/CSS-Additions/native-picker-size/spec/#limits">
 <link rel="help" href="https://arronei.github.io/CSS-Additions/native-picker-size/spec/#overflow">
 <link rel="help" href="https://arronei.github.io/CSS-Additions/native-picker-size/spec/#unchanged">
+<script src="/resources/testharness.js"></script>
+<script>setup({ explicit_timeout: true });</script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
 <style>
   body { font: 16px/1.5 system-ui, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; }
-  section { border: 1px solid #8886; border-radius: 6px; margin: 1rem 0; padding: .5rem 1rem; }
+  .step { border: 1px solid #8886; border-radius: 6px; margin: 1rem 0; padding: .5rem 1rem 1rem; }
+  .step button { font: inherit; margin-inline-end: .5em; }
+  .precondition { font-weight: bold; color: #a40e26; }
   h2 { font-size: 1.05rem; margin: .25rem 0; }
   select { font: 16px system-ui, sans-serif; width: 160px; }
   .ruler { height: 6px; background: rgb(0 120 200); margin: .25rem 0; }
+  /* A ruler as wide as a share of the viewport, as the picker's percentages are (#values). position: absolute with no
+     positioned ancestor makes the initial containing block, the viewport less any scroll bar, its containing block,
+     which 50vw, with the scroll bar, isn't. Its slot keeps the space it would take in the flow. */
+  .ruler-slot { height: 6px; margin: .25rem 0; }
+  .ruler-slot > .ruler { position: absolute; margin: 0; }
+  .ruler.vertical { width: 6px; display: inline-block; vertical-align: top; }
+  /* At the right edge of the window, whatever the page's width. */
+  #end-slot { height: 2em; }
+  #end { position: absolute; right: 0; }
+
+  /* Every rule for the native picker also sets --rule, so the page can check that the rule reaches its select. */
 
   /* 1. Rules for ::picker(select) don't reach the native picker. */
   #base-rule::picker(select) { inline-size: 400px; }
   #appearance-auto::picker(select) { appearance: auto; inline-size: 400px; }
 
-  #match::picker(select native) { inline-size: anchor-size(self-inline); }
-  #cap::picker(select native) { max-inline-size: 240px; }
-  #floor::picker(select native) { min-inline-size: 400px; }
-  #shrink { width: 320px; }
-  #shrink::picker(select native) { min-inline-size: 0; }
-  #huge::picker(select native) { min-inline-size: 5000px; }
-  #tiny::picker(select native) { inline-size: 1px; min-inline-size: 0; }
+  #match::picker(select native) { --rule: match; inline-size: anchor-size(self-inline); }
+  #cap::picker(select native) { --rule: cap; max-inline-size: 240px; }
+  #floor::picker(select native) { --rule: floor; min-inline-size: 400px; }
+  #shrink, #shrink-ref { width: 320px; }
+  #shrink::picker(select native) { --rule: shrink; min-inline-size: 0; }
+  #huge::picker(select native) { --rule: huge; min-inline-size: 5000px; }
+  #tiny::picker(select native) { --rule: tiny; inline-size: 1px; min-inline-size: 0; }
   #ignored::picker(select native) {
-    inline-size: anchor-size(self-inline);
+    --rule: ignored; inline-size: anchor-size(self-inline);
     background: red; color: yellow; border: 5px solid lime; padding: 3em; position-area: top; margin: 50px;
+    max-block-size: 1em; font-size: 40px;
   }
+  #percent::picker(select native) { --rule: percent; inline-size: 50%; min-inline-size: 0; }
+  #box-sizing::picker(select native) { --rule: box-sizing; box-sizing: content-box; inline-size: 300px; min-inline-size: 0; }
+  #em { font-size: 20px; }
+  #em::picker(select native) { --rule: em; inline-size: 12em; min-inline-size: 0; }
+
+  #max-content::picker(select native) { --rule: max-content; inline-size: max-content; min-inline-size: 0; }
+
+  #physical-width::picker(select native) { --rule: physical-width; width: 300px; min-inline-size: 0; }
+  #physical-max::picker(select native) { --rule: physical-max; max-width: 240px; }
+  #vertical { writing-mode: vertical-lr; width: auto; height: 160px; }
+  #vertical::picker(select native) { --rule: vertical; max-height: 240px; min-inline-size: 0; width: 400px; }
+  #unbreakable::picker(select native) { --rule: unbreakable; inline-size: anchor-size(self-inline); }
+  #end::picker(select native) { --rule: end; min-inline-size: 600px; }
 
   #base, #base::picker(select) { appearance: base-select; }
   #base::picker(select) { inline-size: anchor-size(self-inline); }
-  #base::picker(select native) { inline-size: 400px; }
+  #base::picker(select native) { --rule: base; inline-size: 400px; }
 </style>
 <h1>::picker(select native): the native picker's width</h1>
-<p>Run this in a desktop browser that shows a drop-down list for <code>&lt;select&gt;</code>. Each section says what to do
-  and what you should see. The test passes if every section does what it says. The blue bars are rulers: each one is
-  as wide as the size the section names. Every <code>select</code> is 160px wide unless a section says otherwise.</p>
+<p>Run this in a desktop browser that shows a drop-down list for <code>&lt;select&gt;</code>, except for step 15.
+  Each step says what to do and what you should see; press Pass or Fail. The blue bars are rulers: each one is as wide
+  as the size the step names. Every <code>select</code> is 160px wide unless a step says otherwise.</p>
+<p>Before its buttons work, each step checks by script that this browser supports <code>::picker(select native)</code>,
+  that the step's rule reaches its <code>select</code>, and that the <code>select</code> has a native picker. If a check
+  fails, the step fails at once and its buttons are disabled: a list of the usual width would otherwise look right.</p>
 
-<section>
+<div class="step" data-step="base-rules">
   <h2>1. Rules for <code>::picker(select)</code> don't reach the native picker</h2>
   <select id="reference"><option>Short</option><option>A much longer option than the select is wide</option></select>
   <select id="base-rule"><option>Short</option><option>A much longer option than the select is wide</option></select>
@@ -46,76 +81,220 @@
   <p>Open each list. All three are the same width: as wide as the longer option, which is wider than the
     <code>select</code>. Neither of the last two is 400px wide, although each has a 400px rule for
     <code>::picker(select)</code>, and the third also sets <code>appearance: auto</code> on it.</p>
-</section>
+</div>
 
-<section>
-  <h2>2. Exactly as wide as the select</h2>
+<div class="step" data-step="match">
+  <h2>2. Exactly as wide as the select, and long options wrap</h2>
   <select id="match"><option>Short</option><option>A much longer option than the select is wide, so it wraps onto more lines</option></select>
   <p>Open the list. It is as wide as the <code>select</code>, not wider. The long option wraps onto more lines and
     every word of it shows. A browser whose list can't wrap truncates it with an ellipsis, and shows the full text
     while the option is highlighted.</p>
-</section>
+</div>
 
-<section>
+<div class="step" data-step="cap">
   <h2>3. A cap</h2>
   <select id="cap"><option>Short</option><option>An option so long that, at one line, it would make the list far wider than the cap</option></select>
   <div class="ruler" style="width: 240px"></div>
   <p>Open the list. It is no wider than the 240px ruler, and the long option wraps.</p>
-</section>
+</div>
 
-<section>
+<div class="step" data-step="floor">
   <h2>4. A floor</h2>
   <select id="floor"><option>A</option><option>B</option></select>
   <div class="ruler" style="width: 400px"></div>
   <p>Open the list. It is at least as wide as the 400px ruler, although its options are short.</p>
-</section>
+</div>
 
-<section>
-  <h2>5. Narrower than the select</h2>
+<div class="step" data-step="shrink">
+  <h2>5. Narrower than the select, and the user agent's rule</h2>
+  <select id="shrink-ref"><option>A</option><option>B</option></select>
   <select id="shrink"><option>A</option><option>B</option></select>
-  <p>This <code>select</code> is 320px wide and sets <code>min-inline-size: 0</code>. Open the list. It is narrower
-    than the <code>select</code>, only as wide as the browser needs for "A", "B", and its own check mark and
-    padding.</p>
-</section>
+  <p>Both <code>select</code> elements are 320px wide. Open the first, which has no rule of the page's: its list is
+    at least as wide as the <code>select</code>, from the user agent's
+    <code>min-inline-size: anchor-size(self-inline)</code>. Open the second, which sets
+    <code>min-inline-size: 0</code>: its list is narrower than the <code>select</code>, only as wide as the browser needs
+    for "A", "B", and its own check mark and padding.</p>
+</div>
 
-<section>
+<div class="step" data-step="huge">
   <h2>6. The browser's maximum</h2>
   <select id="huge"><option>Short</option><option>Long option</option></select>
   <p>Open the list. It asks for 5000px. It stays on the screen and covers no more of it than a list with a very long
     option would. It doesn't cover the browser's address bar any more than such a list would.</p>
-</section>
+</div>
 
-<section>
+<div class="step" data-step="tiny">
   <h2>7. The browser's minimum</h2>
   <select id="tiny"><option>Short</option><option>Another option</option></select>
   <p>Open the list. It asks for 1px. It is wide enough to use: the check mark, if the browser draws one, shows, and the
     options are readable, wrapped if they need to be.</p>
-</section>
+</div>
 
-<section>
+<div class="step" data-step="ignored">
   <h2>8. Other properties don't apply</h2>
-  <select id="ignored"><option>Short</option><option>A much longer option than the select is wide</option></select>
-  <p>Open the list. It is as wide as the <code>select</code>, as in section 2, and otherwise looks and sits as a list
-    without author styles does: no red background, yellow text, green border, extra padding, or margin, and it opens
-    where the browser usually opens it, not above the <code>select</code> because of <code>position-area</code>.</p>
-</section>
+  <select id="ignored"><option>Short</option><option>A much longer option than the select is wide</option><option>Three</option><option>Four</option><option>Five</option></select>
+  <p>Open the list. It is as wide as the <code>select</code>, as in step 2, and otherwise looks and sits as a list
+    without author styles does: no red background, yellow text, green border, extra padding, margin, or 40px text; it
+    shows all five options as a list without the rule would, though the rule sets <code>max-block-size: 1em</code>; and it
+    opens where the browser usually opens it, not above the <code>select</code> because of
+    <code>position-area</code>.</p>
+</div>
 
-<section>
-  <h2>9. Rules for <code>::picker(select native)</code> don't reach a base appearance picker</h2>
+<div class="step" data-step="percent">
+  <h2>9. Percentages refer to the viewport</h2>
+  <select id="percent"><option>Short</option><option>Another option</option></select>
+  <div class="ruler-slot"><div class="ruler" style="width: 50%"></div></div>
+  <p>Open the list. It asks for <code>inline-size: 50%</code>, and is as wide as the ruler, which is half the width of
+    the window (less any scroll bar), not half the width of the <code>select</code>. Make the window narrower, open the list again, and it
+    is still as wide as the ruler.</p>
+</div>
+
+<div class="step" data-step="box-sizing">
+  <h2>10. The size is the whole picker, whatever <code>box-sizing</code> says</h2>
+  <select id="box-sizing"><option>Short</option><option>Another option</option></select>
+  <div class="ruler" style="width: 300px"></div>
+  <p>Open the list. It asks for <code>inline-size: 300px</code> with <code>box-sizing: content-box</code>, and is as
+    wide as the 300px ruler from its outer edge to its outer edge: its border and padding aren't added to the 300px.</p>
+</div>
+
+<div class="step" data-step="em">
+  <h2>11. <code>em</code> follows the picker's text</h2>
+  <select id="em"><option>Short</option><option>Another option</option></select>
+  <div class="ruler" style="width: 240px"></div>
+  <p>The <code>select</code>'s text is 20px, and its list asks for <code>inline-size: 12em</code>, 240px. Open the
+    list. Pass if it is as wide as the 240px ruler, or, when the browser draws the list's text at another size (for
+    example, a system font or a larger minimum text size), if it is 240px scaled by the ratio of the list's text size to
+    20px: about twelve times the height of the list's own text. The spec says only that the browser should scale it, so
+    either width passes; any other width fails.</p>
+</div>
+
+<div class="step" data-step="max-content">
+  <h2>12. <code>max-content</code> shows every option on one line</h2>
+  <select id="max-content"><option>Short</option><option>An option much longer than the select, on one line</option></select>
+  <p>Open the list. It asks for <code>inline-size: max-content</code>. It is wider than the <code>select</code>, just
+    wide enough for the long option on one line, with the browser's own padding and check mark, and no option
+    wraps. It looks the same as a list with no rule of the page's (as in step 1), unless that list is limited by the
+    screen.</p>
+</div>
+
+<div class="step" data-step="base">
+  <h2>13. Rules for <code>::picker(select native)</code> don't reach a base appearance picker</h2>
   <select id="base"><option>Short</option><option>A much longer option than the select is wide, so it wraps onto more lines</option></select>
-  <p>Skip this section if the browser doesn't support <code>appearance: base-select</code>. Open the list. It has base
-    appearance and is as wide as the <code>select</code>, from its <code>::picker(select)</code> rule. It is not 400px
-    wide, although its <code>::picker(select native)</code> rule asks for that.</p>
-</section>
+  <p>This step needs <code>appearance: base-select</code>. Open the list. It has base appearance and is as wide as the
+    <code>select</code>, from its <code>::picker(select)</code> rule. It is not 400px wide, although its
+    <code>::picker(select native)</code> rule asks for that.</p>
+</div>
 
-<section>
-  <h2>10. Pickers that aren't drop-down lists</h2>
+<div class="step" data-step="assistive-technology">
+  <h2>14. Assistive technology</h2>
+  <p>With a screen reader on, open the list in step 2 and move to the long option. The screen reader reads its
+    whole text, the same as for the first list in step 1.</p>
+</div>
+
+<div class="step" data-step="not-drop-down">
+  <h2>15. Pickers that aren't drop-down lists</h2>
   <p>On a phone or tablet whose browser shows a sheet, a modal list, or a wheel for a <code>select</code>, open the
-    lists in sections 2 to 8. Each one looks and behaves the way the first list in section 1 does.</p>
-</section>
+    lists in steps 2 to 12 and 16 to 19. Each one looks and behaves the way the first list in step 1 does.</p>
+</div>
 
-<section>
-  <h2>11. Assistive technology</h2>
-  <p>With a screen reader on, open the list in section 2 and move to the long option. The screen reader reads its
-    whole text, the same as for the first list in section 1.</p>
-</section>
+<div class="step" data-step="physical">
+  <h2>16. The physical properties <code>width</code> and <code>max-width</code></h2>
+  <select id="physical-width"><option>A</option><option>B</option></select>
+  <div class="ruler" style="width: 300px"></div>
+  <select id="physical-max"><option>Short</option><option>An option so long that, at one line, it would make the list far wider than the cap</option></select>
+  <div class="ruler" style="width: 240px"></div>
+  <p>These <code>select</code> elements are horizontal, so <code>width</code> and <code>max-width</code> are picker sizing
+    properties, as <code>inline-size</code> and <code>max-inline-size</code> are. Open the first list, which sets
+    <code>width: 300px</code>: it is as wide as the 300px ruler, although its options are short. Open the second,
+    which sets <code>max-width: 240px</code>: it is no wider than the 240px ruler, and the long option wraps.</p>
+</div>
+
+<div class="step" data-step="vertical">
+  <h2>17. A vertical <code>select</code></h2>
+  <select id="vertical"><option>Short</option><option>An option so long that, at one line, it would make the list far longer than the cap</option></select>
+  <span class="ruler vertical" style="height: 240px"></span>
+  <p>This <code>select</code> has <code>writing-mode: vertical-lr</code>, which its native picker inherits, so the
+    picker's inline axis is vertical: <code>height</code> and <code>max-height</code> are its picker sizing properties,
+    and <code>width</code> isn't. Its rule sets <code>max-height: 240px</code> and <code>width: 400px</code>. Open the
+    list. It isn't 400px wide: under its writing mode, its width is its block size, which stays the browser's. If the
+    browser draws the list vertically, like the <code>select</code>, it is also no taller than the 240px vertical ruler,
+    and the long option wraps. If it draws the list horizontally, the spec doesn't say which way
+    <code>max-height</code> limits it (Ambiguity 10 in REQUIREMENTS.md): pass if it isn't 400px wide.</p>
+</div>
+
+<div class="step" data-step="unbreakable">
+  <h2>18. A long word with no break opportunity</h2>
+  <select id="unbreakable"><option>Short</option><option>Pneumonoultramicroscopicsilicovolcanoconiosis</option></select>
+  <p>Open the list. It is as wide as the <code>select</code>, and the long word breaks wherever it has to, onto two or
+    more lines, as <code>overflow-wrap: anywhere</code> would break it; it doesn't stick out of the list or get cut off.
+    A browser whose list can't wrap ends it with an ellipsis instead, and shows the full text while the option is
+    highlighted.</p>
+</div>
+
+<div class="step" data-step="end">
+  <h2>19. Moved first, then narrowed</h2>
+  <div id="end-slot"><select id="end"><option>A</option><option>B</option></select></div>
+  <div class="ruler" style="width: 600px"></div>
+  <p>Maximize the window, so that its right edge is the edge of the screen. This <code>select</code> is at the right
+    edge of the window, and its rule sets <code>min-inline-size: 600px</code>, so the list wouldn't fit on the screen if it
+    started at the <code>select</code>'s left edge. Open the list. It stays on the screen: the browser moves it to the
+    left, as it does today, and it is still as wide as the 600px ruler. Only if the screen is narrower than 600px is it
+    also narrowed, to the width of the screen. It is never narrowed while moving it would have been enough.</p>
+</div>
+
+<script>
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const supported = () => assert_true(CSS.supports(`selector(${NATIVE})`),
+    `precondition: this browser doesn't support ${NATIVE} (#native-argument)`);
+  // The select is a drop-down box whose picker is native, and the step's rule reaches its ::picker(select native).
+  const native = (id, rule = id) => {
+    supported();
+    const select = $(id);
+    assert_false(select.multiple || select.size > 1, `precondition: #${id} should be a drop-down box`);
+    assert_true(getComputedStyle(select).appearance !== 'base-select' && picker_style(select, false).appearance !== 'base-select',
+      `precondition: #${id} should have a native picker, not base appearance (#terms)`);
+    assert_equals(picker_style(select).getPropertyValue('--rule').trim(), rule,
+      `precondition: the step's ::picker(select native) rule should reach #${id} (#native-argument)`);
+  };
+  run_manual_steps({
+    'base-rules': () => {
+      supported();
+      for (const id of ['base-rule', 'appearance-auto']) {
+        assert_equals(picker_style($(id), false).getPropertyValue('inline-size'), '400px',
+          `precondition: the 400px ::picker(select) rule should reach #${id}, or the step proves nothing`);
+        assert_equals(picker_style($(id)).getPropertyValue('inline-size'), 'auto',
+          `#${id}: a declaration for ::picker(select) doesn't apply to ::picker(select native) (#native-argument)`);
+      }
+    },
+    match: () => native('match'),
+    cap: () => native('cap'),
+    floor: () => native('floor'),
+    shrink: () => { native('shrink'); native('shrink-ref', ''); },
+    huge: () => native('huge'),
+    tiny: () => native('tiny'),
+    ignored: () => native('ignored'),
+    percent: () => native('percent'),
+    'box-sizing': () => native('box-sizing'),
+    em: () => native('em'),
+    'max-content': () => native('max-content'),
+    physical: () => { native('physical-width'); native('physical-max'); },
+    vertical: () => {
+      native('vertical');
+      assert_equals(getComputedStyle($('vertical')).writingMode, 'vertical-lr', 'precondition: #vertical should be vertical');
+      assert_equals(picker_style($('vertical')).getPropertyValue('max-inline-size'), '240px',
+        'precondition: under the vertical writing mode ::picker(select native) inherits, max-height is its max-inline-size (#terms)');
+    },
+    unbreakable: () => native('unbreakable'),
+    end: () => native('end'),
+    base: () => {
+      supported();
+      assert_true(CSS.supports('appearance', 'base-select'), 'precondition: this browser doesn\'t support appearance: base-select');
+      assert_equals(picker_style($('base'), false).appearance, 'base-select', 'precondition: #base should have a picker with base appearance');
+      assert_equals(picker_style($('base')).getPropertyValue('--rule').trim(), 'base',
+        'precondition: the ::picker(select native) rule should reach #base, which it matches whatever the appearance (#native-argument)');
+    },
+    'assistive-technology': () => native('match'),
+    'not-drop-down': () => native('match'),
+  });
+</script>

@@ -2,13 +2,21 @@
 <meta charset="utf-8">
 <title>::picker(select native): parsing</title>
 <link rel="help" href="https://arronei.github.io/CSS-Additions/native-picker-size/spec/#native-argument">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/native-picker-size/spec/#detecting">
 <meta name="assert" content="::picker() takes native after its form control identifiers, and only there. native is not a form control identifier.">
 <script src="/resources/testharness.js"></script>
 <script src="/resources/testharnessreport.js"></script>
 <script src="/css/support/parsing-testcommon.js"></script>
+<style>
+  @supports selector(::picker(select native)) { #supports { --supports: yes; } }
+  @supports not selector(::picker(select native)) { #supports { --supports-not: yes; } }
+</style>
 <body>
+<div id="supports"></div>
 <script>
-  test(() => assert_true(CSS.supports('selector(::picker(select native))')), 'CSS.supports(selector(::picker(select native)))');
+  test(() => assert_true(CSS.supports('selector(::picker(select native))'),
+    '@supports selector(::picker(select native)) "says that the user agent parses the selector" (#detecting)'),
+  'CSS.supports(selector(::picker(select native)))');
 
   test_valid_selector('::picker(select native)');
   test_valid_selector('select::picker(select native)');
@@ -19,4 +27,44 @@
   test_invalid_selector('::picker(select native native)');
   test_invalid_selector('::picker(select, native)');
   test_invalid_selector('::picker(select native) option');
+
+  // Derived from CSS syntax: keywords are ASCII case-insensitive, and white space inside the parentheses doesn't
+  // matter. How the case serializes isn't specified (see REQUIREMENTS.md, Ambiguities), so either form is accepted.
+  test_valid_selector('::picker(SELECT NATIVE)', ['::picker(select native)', '::picker(SELECT NATIVE)']);
+  test_valid_selector('::picker(select Native)', ['::picker(select native)', '::picker(select Native)']);
+  test_valid_selector('::picker(  select   native  )', '::picker(select native)');
+  test_valid_selector('select.country:enabled::picker(select native)');
+
+  // Near misses of native stay invalid, with or without the feature.
+  test_invalid_selector('::picker(select natives)');
+  test_invalid_selector('::picker(select nativ)');
+  test_invalid_selector('::picker(select "native")');
+  test_invalid_selector('::picker(native native)');
+  test_invalid_selector('::picker(select native select)');
+
+  test(() => {
+    const el = document.getElementById('supports');
+    assert_equals(getComputedStyle(el).getPropertyValue('--supports'), 'yes',
+      'the @supports selector(::picker(select native)) block applies: the user agent parses the selector (#detecting)');
+    assert_equals(getComputedStyle(el).getPropertyValue('--supports-not'), '',
+      'the @supports not selector(::picker(select native)) block doesn\'t apply (#detecting)');
+  }, '@supports selector(::picker(select native)) is true in a style sheet');
+
+  test(() => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(`
+      select::picker(select native) { max-inline-size: anchor-size(self-inline); }
+      #b::picker(select native) { inline-size: 24em; min-inline-size: max(anchor-size(self-inline), 16em); width: 50%; }
+      select::picker(select), select::picker(select native) { max-inline-size: 24em; }`);
+    assert_equals(sheet.cssRules.length, 3, 'the three rules for ::picker(select native) are kept (#native-argument)');
+    const [a, b, list] = sheet.cssRules;
+    assert_equals(list.selectorText, 'select::picker(select), select::picker(select native)',
+      'a selector list with ::picker(select) and ::picker(select native) is valid where the feature is (#native-argument)');
+    assert_equals(a.selectorText, 'select::picker(select native)', 'the rule keeps its selector (#native-argument)');
+    assert_equals(a.style.getPropertyValue('max-inline-size'), 'anchor-size(self-inline)',
+      'the rule keeps max-inline-size: anchor-size(self-inline), which names the width of the select (#values)');
+    assert_equals(b.style.getPropertyValue('inline-size'), '24em', 'the rule keeps inline-size: 24em (#values)');
+    assert_not_equals(b.style.getPropertyValue('min-inline-size'), '', 'the rule keeps min-inline-size: max(anchor-size(self-inline), 16em) (#values)');
+    assert_equals(b.style.getPropertyValue('width'), '50%', 'the rule keeps the physical width: 50% (#terms)');
+  }, 'a style rule for ::picker(select native) keeps its sizing declarations, anchor-size() included');
 </script>
