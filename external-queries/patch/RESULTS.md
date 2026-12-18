@@ -4,57 +4,16 @@ Every test and check behind the [patch page](README.md)'s Checks table. For anyt
 
 ## Works
 
-**Not passed**: web_tests (the proposal's tests and the patch's own): [11/11] wpt_internal/external-queries/parsing.https.html failed unexpectedly (asserts failed) New failures: wpt_internal/external-queries/script.https.html, wpt_internal/external-queries/external-query-set.https.html, wpt_internal/external-queries/api-request.https.html, wpt_internal/external-queries/insecure-context.html, wpt_internal/external-queries/not-blocking.https.html, wpt_internal/external-queries/script-refresh.https.html, wpt_internal/external-queries/api.https.html, wpt_internal/external-queries/conditions.https.html, wpt_internal/external-queries/csp.https.html, wpt_internal/external-queries/timeout-and-display.https.html, wpt_internal/external-queries/parsing.https.html
+**Not passed**: web_tests (the proposal's tests and the patch's own): [11/11] wpt_internal/external-queries/script.https.html failed unexpectedly (asserts failed) 3.9249s New failures: wpt_internal/external-queries/api-request.https.html, wpt_internal/external-queries/api.https.html, wpt_internal/external-queries/not-blocking.https.html, wpt_internal/external-queries/external-query-set.https.html, wpt_internal/external-queries/timeout-and-display.https.html, wpt_internal/external-queries/conditions.https.html, wpt_internal/external-queries/csp.https.html, wpt_internal/external-queries/parsing.https.html, wpt_internal/external-queries/insecure-context.html, wpt_internal/external-queries/script-refresh.https.html, wpt_internal/external-queries/script.https.html
 
 The proposal's own tests in Chrome with only this feature on, then the patch's web_tests in `wpt_internal/external-queries`.
 
-Ran 2026-12-18 01:19 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesource.com/chromium/src/+/1e0e8cc03e61c0029281d3878fa1d25c2400d044), in 1.4 minutes.
+Ran 2026-12-18 05:39 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesource.com/chromium/src/+/1e0e8cc03e61c0029281d3878fa1d25c2400d044), in 1.3 minutes.
 
 12 tests: 1 passed, 11 failed.
 
 ### Didn't pass or didn't run
 
-- `wpt_internal/external-queries/script.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
-  <details><summary>Log excerpt</summary>
-
-  ```text
-  Test output:
-  This is a testharness.js-based test.
-  [FAIL] a function that returns true answers true
-    promise_test: Unhandled rejection with value: object "TypeError: Cannot read properties of undefined (reading 'get')"
-  [FAIL] a function that returns false answers false
-    promise_test: Unhandled rejection with value: object "TypeError: Cannot read properties of undefined (reading 'get')"
-  [FAIL] a function that returns promise-true answers true
-    promise_test: Unhandled rejection with value: object "TypeError: Cannot read properties of undefined (reading 'get')"
-  [FAIL] a function that returns later-false answers false
-    promise_test: Unhandled rejection with value: object "TypeError: Cannot read properties of undefined (reading 'get')"
-  [FAIL] a function that answers with truthy is invalid
-    promise_test: Unhandled rejection with value: object "TypeError: Cannot read properties of undefined (reading 'get')"
-  [FAIL] a function that answers with nothing is invalid
-    promise_test: Unhandled rejection with value: object "TypeError: Cannot read properties of undefined (reading 'get')"
-  [FAIL] a function that answers with promise-string is invalid
-    promise_test: Unhandled rejection with value: object "TypeError: Cannot read properties of undefined (reading 'get')"
-  ```
-  </details>
-- `wpt_internal/external-queries/external-query-set.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
-  <details><summary>Log excerpt</summary>
-
-  ```text
-  Test output:
-  This is a testharness.js-based test.
-  [FAIL] document.externalQueries
-    ExternalQuerySet is not defined
-  [FAIL] get() and the attributes of an unasked question
-    promise_test: Unhandled rejection with value: object "TypeError: Cannot read properties of undefined (reading 'get')"
-  [FAIL] status, answered, ready, and change events follow the question
-    promise_test: Unhandled rejection with value: object "TypeError: Cannot read properties of undefined (reading 'get')"
-  [FAIL] two names for one source get two objects, which report the same question
-    promise_test: Unhandled rejection with value: object "TypeError: Cannot read properties of undefined (reading 'get')"
-  [FAIL] when a name refers to another source, get() returns another object, and the first reports its own question
-    promise_test: Unhandled rejection with value: object "TypeError: Cannot read properties of undefined (reading 'get')"
-  Harness: the test ran to completion.
-  ```
-  </details>
 - `wpt_internal/external-queries/api-request.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
   <details><summary>Log excerpt</summary>
 
@@ -75,43 +34,6 @@ Ran 2026-12-18 01:19 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesourc
     promise_test: Unhandled rejection with value: object "TypeError: Cannot read properties of undefined (reading 'get')"
   [FAIL] a rule added later asks the question then
     promise_test: Unhandled rejection with value: object "TypeError: Cannot read properties of undefined (reading 'get')"
-  ```
-  </details>
-- `wpt_internal/external-queries/insecure-context.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
-  <details><summary>Log excerpt</summary>
-
-  ```text
-  Test output:
-  This is a testharness.js-based test.
-  [FAIL] questions are unavailable outside a secure context
-    promise_test: Unhandled rejection with value: object "TypeError: Cannot read properties of undefined (reading 'get')"
-  Harness: the test ran to completion.
-  ```
-  </details>
-- `wpt_internal/external-queries/not-blocking.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
-  <details><summary>Log excerpt</summary>
-
-  ```text
-  Test output:
-  This is a testharness.js-based test.
-  [FAIL] a pending question doesn't block scripts or delay DOMContentLoaded and load
-    promise_test: Unhandled rejection with value: object "TypeError: Cannot read properties of undefined (reading 'get')"
-  [FAIL] rendering waits for a pending question no longer than its block period
-    promise_test: Unhandled rejection with value: object "TypeError: Cannot read properties of undefined (reading 'get')"
-  Harness: the test ran to completion.
-  ```
-  </details>
-- `wpt_internal/external-queries/script-refresh.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
-  <details><summary>Log excerpt</summary>
-
-  ```text
-  Test output:
-  This is a testharness.js-based test.
-  [FAIL] refresh() asks again once per frame, and the signal aborts when the module is no longer declared
-    promise_test: Unhandled rejection with value: object "TypeError: Cannot read properties of undefined (reading 'get')"
-  [FAIL] a module declared again after it was unloaded isn't run again, but watch() is called again
-    promise_test: Unhandled rejection with value: object "TypeError: Cannot read properties of undefined (reading 'get')"
-  Harness: the test ran to completion.
   ```
   </details>
 - `wpt_internal/external-queries/api.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
@@ -136,34 +58,34 @@ Ran 2026-12-18 01:19 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesourc
     promise_test: Unhandled rejection with value: object "TypeError: Cannot read properties of undefined (reading 'get')"
   ```
   </details>
-- `wpt_internal/external-queries/conditions.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
+- `wpt_internal/external-queries/not-blocking.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
   <details><summary>Log excerpt</summary>
 
   ```text
   Test output:
   This is a testharness.js-based test.
-  [FAIL] true, false, and unknown combine as in media queries
+  [FAIL] a pending question doesn't block scripts or delay DOMContentLoaded and load
     promise_test: Unhandled rejection with value: object "TypeError: Cannot read properties of undefined (reading 'get')"
-  [FAIL] @error with HTTP statuses
+  [FAIL] rendering waits for a pending question no longer than its block period
     promise_test: Unhandled rejection with value: object "TypeError: Cannot read properties of undefined (reading 'get')"
-  [FAIL] the last declaration of a name wins, across style sheets
-    promise_test: Unhandled rejection with value: object "TypeError: Cannot read properties of undefined (reading 'get')"
-  [FAIL] declarations count only at the top level and in true conditional group rules
-    promise_test: Unhandled rejection with value: object "TypeError: Cannot read properties of undefined (reading 'get')"
-  [FAIL] @param works nested in style rules, and before its name is declared
-    promise_test: Unhandled rejection with value: object "TypeError: Cannot read properties of undefined (reading 'get')"
-  [FAIL] source names are tree-scoped
-    step_wait_func: the shadow tree gets its answer Timed out waiting on condition
   Harness: the test ran to completion.
   ```
   </details>
-- `wpt_internal/external-queries/csp.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
+- `wpt_internal/external-queries/external-query-set.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
   <details><summary>Log excerpt</summary>
 
   ```text
   Test output:
   This is a testharness.js-based test.
-  [FAIL] connect-src governs @api, and script-src governs @script
+  [FAIL] document.externalQueries
+    ExternalQuerySet is not defined
+  [FAIL] get() and the attributes of an unasked question
+    promise_test: Unhandled rejection with value: object "TypeError: Cannot read properties of undefined (reading 'get')"
+  [FAIL] status, answered, ready, and change events follow the question
+    promise_test: Unhandled rejection with value: object "TypeError: Cannot read properties of undefined (reading 'get')"
+  [FAIL] two names for one source get two objects, which report the same question
+    promise_test: Unhandled rejection with value: object "TypeError: Cannot read properties of undefined (reading 'get')"
+  [FAIL] when a name refers to another source, get() returns another object, and the first reports its own question
     promise_test: Unhandled rejection with value: object "TypeError: Cannot read properties of undefined (reading 'get')"
   Harness: the test ran to completion.
   ```
@@ -187,6 +109,39 @@ Ran 2026-12-18 01:19 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesourc
   Harness: the test ran to completion.
   ```
   </details>
+- `wpt_internal/external-queries/conditions.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
+  <details><summary>Log excerpt</summary>
+
+  ```text
+  Test output:
+  This is a testharness.js-based test.
+  Harness Error. harness_status.status = 1 , harness_status.message = Test named 'param() asks only with values written literally in the style sheet' specified 2 'cleanup' functions, and 1 returned a non-thenable value.
+  [FAIL] true, false, and unknown combine as in media queries
+    promise_test: Unhandled rejection with value: object "TypeError: Cannot read properties of undefined (reading 'get')"
+  [FAIL] @param-error with HTTP statuses
+    promise_test: Unhandled rejection with value: object "TypeError: Cannot read properties of undefined (reading 'get')"
+  [FAIL] the last declaration of a name wins, across style sheets
+    promise_test: Unhandled rejection with value: object "TypeError: Cannot read properties of undefined (reading 'get')"
+  [FAIL] declarations count only at the top level and in true conditional group rules
+    promise_test: Unhandled rejection with value: object "TypeError: Cannot read properties of undefined (reading 'get')"
+  [FAIL] param() asks only with values written literally in the style sheet
+    promise_test: Unhandled rejection with value: object "TypeError: Cannot read properties of undefined (reading 'get')"
+  [NOTRUN] @param works nested in style rules, and before its name is declared
+  [NOTRUN] source names are tree-scoped
+  Harness: the test ran to completion.
+  ```
+  </details>
+- `wpt_internal/external-queries/csp.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
+  <details><summary>Log excerpt</summary>
+
+  ```text
+  Test output:
+  This is a testharness.js-based test.
+  [FAIL] connect-src governs @api, and script-src governs @script
+    promise_test: Unhandled rejection with value: object "TypeError: Cannot read properties of undefined (reading 'get')"
+  Harness: the test ran to completion.
+  ```
+  </details>
 - `wpt_internal/external-queries/parsing.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
   <details><summary>Log excerpt</summary>
 
@@ -196,6 +151,52 @@ Ran 2026-12-18 01:19 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesourc
   [FAIL] the interfaces
     assert_equals: ExternalQuerySet expected "function" but got "undefined"
   Harness: the test ran to completion.
+  ```
+  </details>
+- `wpt_internal/external-queries/insecure-context.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
+  <details><summary>Log excerpt</summary>
+
+  ```text
+  Test output:
+  This is a testharness.js-based test.
+  [FAIL] questions are unavailable outside a secure context
+    promise_test: Unhandled rejection with value: object "TypeError: Cannot read properties of undefined (reading 'get')"
+  Harness: the test ran to completion.
+  ```
+  </details>
+- `wpt_internal/external-queries/script-refresh.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
+  <details><summary>Log excerpt</summary>
+
+  ```text
+  Test output:
+  This is a testharness.js-based test.
+  [FAIL] refresh() asks again once per frame, and the signal aborts when the module is no longer declared
+    promise_test: Unhandled rejection with value: object "TypeError: Cannot read properties of undefined (reading 'get')"
+  [FAIL] a module declared again after it was unloaded isn't run again, but watch() is called again
+    promise_test: Unhandled rejection with value: object "TypeError: Cannot read properties of undefined (reading 'get')"
+  Harness: the test ran to completion.
+  ```
+  </details>
+- `wpt_internal/external-queries/script.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
+  <details><summary>Log excerpt</summary>
+
+  ```text
+  Test output:
+  This is a testharness.js-based test.
+  [FAIL] a function that returns true answers true
+    promise_test: Unhandled rejection with value: object "TypeError: Cannot read properties of undefined (reading 'get')"
+  [FAIL] a function that returns false answers false
+    promise_test: Unhandled rejection with value: object "TypeError: Cannot read properties of undefined (reading 'get')"
+  [FAIL] a function that returns promise-true answers true
+    promise_test: Unhandled rejection with value: object "TypeError: Cannot read properties of undefined (reading 'get')"
+  [FAIL] a function that returns later-false answers false
+    promise_test: Unhandled rejection with value: object "TypeError: Cannot read properties of undefined (reading 'get')"
+  [FAIL] a function that answers with truthy is invalid
+    promise_test: Unhandled rejection with value: object "TypeError: Cannot read properties of undefined (reading 'get')"
+  [FAIL] a function that answers with nothing is invalid
+    promise_test: Unhandled rejection with value: object "TypeError: Cannot read properties of undefined (reading 'get')"
+  [FAIL] a function that answers with promise-string is invalid
+    promise_test: Unhandled rejection with value: object "TypeError: Cannot read properties of undefined (reading 'get')"
   ```
   </details>
 
