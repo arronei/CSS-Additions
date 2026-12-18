@@ -4,11 +4,25 @@ Every test and check behind the [patch page](README.md)'s Checks table. For anyt
 
 ## Works
 
-**Pending**
+**Passed**: web_tests (the proposal's tests and the patch's own): All 7 tests ran as expected.
 
 The proposal's own tests in Chrome with only this feature on, then the patch's web_tests in `wpt_internal/date-media-queries`.
 
-This check is still running, or hasn't run yet for this version of the patch.
+Ran 2026-12-18 01:17 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesource.com/chromium/src/+/1e0e8cc03e61c0029281d3878fa1d25c2400d044), in 0.3 minutes.
+
+7 tests: 7 passed.
+
+<details><summary>7 passed</summary>
+
+- `wpt_internal/date-media-queries/moon-phase-and-season.html`
+- `wpt_internal/date-media-queries/edge-cases.html`
+- `wpt_internal/date-media-queries/date-parsing.html`
+- `wpt_internal/date-media-queries/calendar-function.html`
+- `wpt_internal/date-media-queries/date-change-event.html`
+- `wpt_internal/date-media-queries/date-evaluation.html`
+- `wpt_internal/date-media-queries/holiday-function.html`
+
+</details>
 
 ## Memory safety
 
@@ -36,11 +50,9 @@ This check is still running, or hasn't run yet for this version of the patch.
 
 ## Security review
 
-**Pending**
+**Passed**: Parses author strings (date and time strings, month codes, calendar and holiday names) in C++: every read goes through a bounds-checked cursor that returns 0 past the end, digit counts are fixed, years have at most 6 digits and day counts use int64, integer tokens are clamped before conversion, and the calendar index stored in the node and the thread-local only comes from a lookup in a fixed table. Author time zone names are passed to ICU's TimeZone::createTimeZone, which validates them (unknown names give Etc/Unknown and are rejected). The once-a-second timer is a HeapTaskRunnerTimer on a GC'd object that holds the document weakly and checks Document::IsActive() before calling MediaQueryAffectingValueChanged from its own task, never during style or layout; no script runs during style. No new IPC beyond the existing favicon and theme color updates that media query changes already send, and nothing cross-origin: the clock and time zone are already exposed to the page's script.
 
 The patch writer's review against Chromium's security guidelines.
-
-This check is still running, or hasn't run yet for this version of the patch.
 
 ## Changes to tests
 

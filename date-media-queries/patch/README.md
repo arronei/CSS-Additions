@@ -9,7 +9,7 @@ Project Incubator updates the patch every day so that it still applies to the la
 | Patch | [`date-media-queries.patch`](date-media-queries.patch) · <a href="date-media-queries.patch" download>Download</a> |
 | View the changes | [Side-by-side diff](https://arronei.github.io/CSS-Additions/diff/?patch=date-media-queries), with the changed files listed on the left |
 | Chromium revision | [`1e0e8cc03e61c0029281d3878fa1d25c2400d044`](https://chromium.googlesource.com/chromium/src/+/1e0e8cc03e61c0029281d3878fa1d25c2400d044) |
-| Status | **Builds; not tested yet.** It applied and built with every other patch on the revision above. Test results show here as they come in. |
+| Status | Verified 2026-12-18: it applied, built, and passed 7 of 7 tests |
 | Runtime flag | `DateMediaQueries` |
 
 ## Checks
@@ -21,11 +21,11 @@ them cover yet.
 
 | Check | Result | |
 | --- | --- | --- |
-| Works: the proposal's tests and the patch's own tests pass | Pending: not run yet | [Details](RESULTS.md#works) |
+| Works: the proposal's tests and the patch's own tests pass | Passed: web_tests (the proposal's tests and the patch's own): All 7 tests ran as expected. | [Details](RESULTS.md#works) |
 | Memory safety: no errors under AddressSanitizer | Pending: not run yet | [Details](RESULTS.md#memory-safety) |
 | No regressions in existing Chromium tests | Pending: not run yet | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
-| Security review | Pending: not run yet | [Details](RESULTS.md#security-review) |
+| Security review | Passed: Parses author strings (date and time strings, month codes, calendar and holiday names) in C++: every read goes through a bounds-checked cursor that returns 0 past the end, digit counts are fixed, years have at most 6 digits and day counts use int64, integer tokens are clamped before conversion, and the calendar index stored in the node and the thread-local only comes from a lookup in a fixed table. Author time zone names are passed to ICU's TimeZone::createTimeZone, which validates them (unknown names give Etc/Unknown and are rejected). The once-a-second timer is a HeapTaskRunnerTimer on a GC'd object that holds the document weakly and checks Document::IsActive() before calling MediaQueryAffectingValueChanged from its own task, never during style or layout; no script runs during style. No new IPC beyond the existing favicon and theme color updates that media query changes already send, and nothing cross-origin: the clock and time zone are already exposed to the page's script. | [Details](RESULTS.md#security-review) |
 
 ## What the patch implements
 
