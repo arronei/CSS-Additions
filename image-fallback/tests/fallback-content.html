@@ -1,0 +1,96 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>::fallback: content: normal, none, and values that replace the default rendering</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/image-fallback/spec/#content">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/image-fallback/spec/#box">
+<meta name="assert" content="content: normal on ::fallback is the user agent's default rendering: the icon, if any, and the alt text, which ::fallback styles. Any other value replaces it: none draws nothing and generates no box, attr(alt) draws the alt text without the icon, and url() attr(alt) draws the author's icon and the alt text. With an empty alt, normal draws nothing, and the box keeps its size. For an image button, normal is its alt text.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<link rel="stylesheet" href="/fonts/ahem.css">
+<style>
+  img, input { font: 20px/1 Ahem; }
+  input { padding: 0; border: 0; }
+  /* content: normal, with the alt text drawn in a font size only ::fallback has. */
+  .big::fallback { font-size: 30px; }
+  .abc::fallback { content: "abc"; }
+  .none::fallback { content: none; }
+  .around::before { content: "x"; }
+  .around::after { content: "yz"; }
+  .alt::fallback { content: attr(alt); }
+  .phrase::fallback { content: "P: " attr(alt); }
+  .icon::fallback { content: url("data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%2210%22%20height=%2220%22/%3E") attr(alt); }
+</style>
+<body>
+<script>
+  'use strict';
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `<div><img id="a" class="big" alt="ab" src="${missing()}"></div>` +
+      `<div><img id="b" class="big" alt="abcdef" src="${missing()}"></div>`);
+    await settle([$('a'), 'error'], [$('b'), 'error']);
+    assert_equals(getComputedStyle($('a'), '::fallback').content, 'normal', 'precondition: content is normal (#content)');
+    assert_equals(width($('b')) - width($('a')), 120,
+      'content: normal draws the alt text, in the 30px font of ::fallback, so four more characters of alt text are ' +
+      '120px wider, whatever icon the browser draws (#content)');
+  }, 'content: normal draws the alt text, styled by ::fallback');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `<img id="a" class="abc" alt="alternative" src="${missing()}">`);
+    const img = await failed($('a'));
+    assert_equals(width(img), 60, 'precondition: content: "abc" on ::fallback draws "abc" (#content)');
+    img.className = 'none';
+    await rendered();
+    assert_equals(width(img), 0, 'content: none on ::fallback draws nothing and generates no box, so the box is empty (#content)');
+  }, 'content: none draws nothing, and the element\'s box is empty');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `<img id="a" class="none around" alt="alternative" src="${missing()}">`);
+    const img = await failed($('a'));
+    assert_equals(width(img), 60,
+      'with content: none on ::fallback, the box holds only ::before ("x") and ::after ("yz") (#content, #box)');
+  }, 'with content: none, the box holds only ::before and ::after');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `<img id="a" class="alt" alt="abcd" src="${missing()}">`);
+    await failed($('a'));
+    assert_equals(width($('a')), 80, 'content: attr(alt) draws the alt text without the icon: "abcd" is 80px (#content)');
+  }, 'content: attr(alt) draws the alt text without the icon');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `<img id="a" class="phrase" alt="ab" src="${missing()}">`);
+    await failed($('a'));
+    assert_equals(width($('a')), 100, 'content: "P: " attr(alt) replaces the default rendering: "P: ab" is 100px (#content)');
+  }, 'a string and attr(alt) replace the default rendering');
+
+  promise_test(async (t) => {
+    await preload(ICON);
+    const $ = fixture(t, `<img id="a" class="icon" alt="abc" src="${missing()}">`);
+    await failed($('a'));
+    await preload(ICON);
+    assert_equals(width($('a')), 70,
+      'content: url() attr(alt) draws the author\'s 10px icon and the alt text "abc", and no icon of the browser\'s (#content)');
+  }, 'content: url() attr(alt) draws the author\'s icon and the alt text');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `<img id="probe" class="abc" alt="" src="${missing()}" style="width: 100px">` +
+      `<img id="a" alt="" src="${missing()}" style="width: 100px">` +
+      `<img id="b" alt="" src="${missing()}" style="width: 100px; height: 50px">`);
+    await settle([$('probe'), 'error'], [$('a'), 'error'], [$('b'), 'error']);
+    assert_array_equals(size($('probe')), [100, 20],
+      'precondition: a failed img with an empty alt is showing fallback, so content: "abc" on its ::fallback is drawn ' +
+      'and is the height of its box (#when, #content)');
+    assert_array_equals(size($('a')), [100, 0],
+      'with an empty alt, content: normal draws nothing, no icon and no text, so a box with only a width has no height (#content)');
+    assert_array_equals(size($('b')), [100, 50], 'with an empty alt, the element\'s box still exists and keeps its size (#content)');
+  }, 'with an empty alt, content: normal draws nothing, and the box keeps its size');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `<div><input id="a" type="image" class="big" alt="ab" src="${missing()}"></div>` +
+      `<div><input id="b" type="image" class="big" alt="abcdef" src="${missing()}"></div>`);
+    await settle([$('a'), 'error'], [$('b'), 'error']);
+    assert_equals(width($('b')) - width($('a')), 120,
+      'for an image button, content: normal is the text HTML says the button shows, its alt text, in the 30px font of ' +
+      '::fallback, so four more characters are 120px wider (#content)');
+  }, 'for an image button, content: normal draws its alt text, styled by ::fallback');
+</script>

@@ -1,0 +1,152 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>::fallback: which elements generate it, and when</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/image-fallback/spec/#pseudo">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/image-fallback/spec/#when">
+<meta name="assert" content="::fallback is generated for an element that is showing fallback and for no other element: a failed img, an img in a picture whose image fails, an image button whose image fails, and an img with no source; not while the image loads, also lazily, not once it has loaded, not when content: url() gives it an image that loaded, and never for object, a video's poster, or another element.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<link rel="stylesheet" href="/fonts/ahem.css">
+<style>
+  img, input, object, video, span { font: 20px/1 Ahem; }
+  /* The only content of an element showing fallback is a 37px box; no other rendering is 37px wide. */
+  .w::fallback { content: ""; display: inline-block; width: 37px; height: 11px; }
+  /* The same, 77px wide, to compare two image buttons whatever the button's own decoration. */
+  .w77::fallback { content: ""; display: inline-block; width: 77px; height: 11px; }
+  input { padding: 0; border: 0; }
+  .lazy-slot { position: absolute; top: 30000px; }
+  .child { display: inline-block; width: 13px; height: 5px; }
+</style>
+<body>
+<script>
+  'use strict';
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `<img id="a" class="w" alt="alternative" src="${missing()}">`);
+    await failed($('a'));
+    assert_equals(width($('a')), 37,
+      'a failed img is showing fallback, so it generates ::fallback, and the ::fallback box is its only content (#when, #box)');
+  }, 'a failed img generates ::fallback');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `<picture><source srcset="${missing()}" type="image/png">` +
+      `<img id="a" class="w" alt="alternative" src="${GOOD}"></picture>`);
+    await failed($('a'));
+    assert_equals(width($('a')), 37,
+      'an img in a picture, whose image from the selected source fails, is showing fallback and generates ::fallback (#when)');
+  }, 'an img in a picture whose image fails generates ::fallback');
+
+  promise_test(async (t) => {
+    await assert_fallback_active(t);
+    const $ = fixture(t, `<picture><source srcset="${GOOD}" type="image/svg+xml">` +
+      `<img id="a" class="w" alt="alternative" src="${missing()}"></picture>`);
+    await loaded($('a'));
+    assert_array_equals(size($('a')), [4, 4],
+      'an img in a picture whose selected source loads isn\'t showing fallback, though its src would fail (#when)');
+  }, 'an img in a picture whose selected source loads has no ::fallback');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `<input id="a" type="image" class="w" alt="alternative" src="${missing()}">` +
+      `<input id="b" type="image" class="w77" alt="alternative" src="${missing()}">`);
+    await settle([$('a'), 'error'], [$('b'), 'error']);
+    assert_equals(width($('b')) - width($('a')), 40,
+      'an input in the Image Button state whose image fails generates ::fallback, so a ::fallback box 40px wider makes ' +
+      'the button 40px wider (#when, #box)');
+  }, 'an image button whose image fails generates ::fallback');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `<img id="a" class="w" alt="alternative">`);
+    await rendered();
+    assert_equals(width($('a')), 37, 'an img with no src attribute is showing fallback, and generates ::fallback (#when)');
+  }, 'an img with no src attribute generates ::fallback');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `<img id="a" class="w" alt="alternative" src="">`);
+    await failed($('a'));
+    assert_equals(width($('a')), 37, 'an img whose src is empty has no source, so it is showing fallback and generates ::fallback (#when)');
+  }, 'an img with an empty src generates ::fallback');
+
+  promise_test(async (t) => {
+    await assert_fallback_active(t);
+    const $ = fixture(t, `<div class="lazy-slot"><img id="a" class="w" loading="lazy" alt="alternative" src="${missing()}"></div>`);
+    await rendered();
+    assert_false($('a').complete, 'precondition: the lazy img, far below the viewport, hasn\'t been fetched');
+    assert_not_equals(width($('a')), 37,
+      'an img with loading=lazy that hasn\'t been fetched yet isn\'t showing fallback, so it has no ::fallback box (#when)');
+  }, 'an img with loading=lazy that hasn\'t been fetched has no ::fallback');
+
+  promise_test(async (t) => {
+    await assert_fallback_active(t);
+    // An HTTP URL that no request has used, so no response can have come back before this task ends.
+    const $ = fixture(t, `<img id="a" class="w" alt="alternative" src="${missing()}">`);
+    const img = $('a');
+    const outcome = failed(img);
+    assert_false(img.complete, 'precondition: the img\'s request is still in progress, so its image is loading (#when)');
+    assert_not_equals(width(img), 37,
+      'an img whose image is loading isn\'t showing fallback, so it has no ::fallback box (#when)');
+    await outcome;
+    assert_equals(width(img), 37, 'once the same image has failed, the img is showing fallback and generates ::fallback (#when)');
+  }, 'an img whose image is loading has no ::fallback until it fails');
+
+  promise_test(async (t) => {
+    await assert_fallback_active(t);
+    const $ = fixture(t, `<img id="a" class="w" alt="alternative" src="${GOOD}">`);
+    await loaded($('a'));
+    assert_array_equals(size($('a')), [4, 4], 'an img whose image loaded isn\'t showing fallback: it is its 4px image (#when)');
+  }, 'an img whose image loaded has no ::fallback');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `<img id="a" class="w" alt="alternative" src="${missing()}">`);
+    const img = $('a');
+    await failed(img);
+    assert_equals(width(img), 37, 'precondition: the failed img generates ::fallback (#when)');
+    img.src = GOOD;
+    await loaded(img);
+    assert_array_equals(size(img), [4, 4], 'once the new image has loaded, the img isn\'t showing fallback (#when)');
+    img.src = missing();
+    await failed(img);
+    assert_equals(width(img), 37, 'once its next image fails, the img is showing fallback again and generates ::fallback (#when)');
+  }, 'an img generates ::fallback while its image is failed, and stops once a new image loads');
+
+  promise_test(async (t) => {
+    await assert_fallback_active(t);
+    await preload(GOOD_40);
+    const $ = fixture(t, `<img id="a" class="w" alt="alternative" src="${missing()}" style='content: url("${GOOD_40}")'>`);
+    await failed($('a'));
+    await preload(GOOD_40);
+    assert_array_equals(size($('a')), [40, 30],
+      'when the content property on the img gives it an image that loaded, the element isn\'t showing fallback, ' +
+      'although its own src failed: it is the 40px by 30px image (#when, #content)');
+  }, 'an img whose content property gives it an image that loaded has no ::fallback');
+
+  promise_test(async (t) => {
+    await assert_fallback_active(t);
+    const $ = fixture(t, `<object id="a" class="w" type="image/png" data="${missing()}"><span class="child"></span></object>` +
+      `<object id="b" class="w"><span class="child"></span></object>`);
+    await failed($('a'));
+    assert_equals(width($('a')), 13,
+      'an object whose data fails shows its child elements, and never has a ::fallback box (#when)');
+    assert_equals(width($('b')), 13, 'an object with no data shows its child elements, and never has a ::fallback box (#when)');
+  }, 'an object never has ::fallback');
+
+  promise_test(async (t) => {
+    await assert_fallback_active(t);
+    const poster = missing();
+    const $ = fixture(t, `<video id="a" class="w" poster="${poster}"></video>`);
+    // The poster has no event of its own: wait until a request for the same URL fails.
+    const image = new Image();
+    image.src = poster;
+    await image.decode().catch(() => {});
+    await rendered();
+    assert_array_equals(size($('a')), [300, 150],
+      'a video whose poster image fails is out of scope and has no ::fallback: it keeps its 300px by 150px box (#when)');
+  }, 'a video\'s failed poster never generates ::fallback');
+
+  promise_test(async (t) => {
+    await assert_fallback_active(t);
+    const $ = fixture(t, `<span id="a" class="w"></span>`);
+    await rendered();
+    assert_equals(width($('a')), 0, '::fallback is generated for an element that is showing fallback, and for no other element (#pseudo)');
+  }, 'an element that isn\'t an image has no ::fallback');
+</script>

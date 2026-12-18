@@ -1,0 +1,99 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>::fallback: the properties that apply to it, its display, and inheritance</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/image-fallback/spec/#properties">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/image-fallback/spec/#box">
+<meta name="assert" content="The ::fallback box is inline by default and its display can be set, except that none and contents compute to inline. position: absolute and fixed compute to static, and float computes to none, so it stays in the image's box; relative and sticky positioning are kept. Properties that apply to ::before apply to it. It inherits from its originating element, also through inherit, and not from ::before.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<link rel="stylesheet" href="/fonts/ahem.css">
+<style>
+  img { font: 20px/1 Ahem; }
+  .abc::fallback { content: "abc"; }
+  .block::fallback { display: block; }
+  .inline-block::fallback { display: inline-block; width: 37px; }
+  .flex::fallback { display: flex; }
+  .contents::fallback { display: contents; }
+  .absolute::fallback { position: absolute; }
+  .fixed::fallback { position: fixed; }
+  .relative::fallback { position: relative; left: 5px; }
+  .sticky::fallback { position: sticky; }
+  .float-right::fallback { float: right; }
+  .float-start::fallback { float: inline-start; }
+  .boxed::fallback { font-size: 30px; padding: 0 5px; border: solid; border-width: 0 3px; margin: 0 2px; color: rgb(4, 5, 6); background-color: rgb(7, 8, 9); }
+  .parent { color: rgb(1, 2, 3); background-color: rgb(10, 20, 30); border-top: 3px solid rgb(40, 50, 60); }
+  .parent::fallback { background-color: inherit; border-top-style: solid; border-top-width: inherit; padding-left: 1em; }
+  .parent::before { color: rgb(9, 9, 9); font-size: 40px; }
+</style>
+<body>
+<script>
+  'use strict';
+
+  async function failed_images(t, ...classes) {
+    const $ = fixture(t, classes.map((c, i) => `<div><img id="i${i}" class="${c}" alt="alternative" src="${missing()}"></div>`).join(''));
+    const els = classes.map((_, i) => $(`i${i}`));
+    await settle(...els.map((el) => [el, 'error']));
+    return els;
+  }
+  const fallback = (el) => getComputedStyle(el, '::fallback');
+
+  promise_test(async (t) => {
+    const [plain, block, inlineBlock, flex] = await failed_images(t, 'abc', 'abc block', 'abc inline-block', 'abc flex');
+    assert_equals(width(inlineBlock), 37, 'precondition: display: inline-block on ::fallback makes its width apply (#properties)');
+    assert_equals(fallback(plain).display, 'inline', 'the ::fallback box is an inline box by default (#box)');
+    assert_equals(fallback(block).display, 'block', 'display: block on ::fallback is kept (#box, #properties)');
+    assert_equals(fallback(inlineBlock).display, 'inline-block', 'display: inline-block on ::fallback is kept (#box, #properties)');
+    assert_equals(fallback(flex).display, 'flex', 'display: flex on ::fallback is kept (#box, #properties)');
+  }, '::fallback is an inline box by default, and its display can be set');
+
+  promise_test(async (t) => {
+    const [img] = await failed_images(t, 'abc contents');
+    assert_equals(fallback(img).display, 'inline', 'display: contents on ::fallback computes to inline (#properties)');
+    assert_equals(width(img), 60, 'the ::fallback box is still generated, and draws "abc" (#properties)');
+  }, 'display: contents on ::fallback computes to inline');
+
+  promise_test(async (t) => {
+    const [absolute, fixed] = await failed_images(t, 'abc absolute', 'abc fixed');
+    for (const img of [absolute, fixed]) {
+      assert_equals(fallback(img).position, 'static', `position: ${img.className.split(' ')[1]} on ::fallback computes to static (#properties)`);
+      assert_equals(width(img), 60, `with position: ${img.className.split(' ')[1]}, the ::fallback box stays in the image's box (#properties)`);
+    }
+  }, 'position: absolute and fixed on ::fallback compute to static');
+
+  promise_test(async (t) => {
+    const [relative, sticky] = await failed_images(t, 'abc relative', 'abc sticky');
+    assert_equals(width(relative), 60, 'precondition: the img is as wide as "abc" (#box)');
+    assert_equals(fallback(relative).position, 'relative', 'position: relative on ::fallback is kept: only absolute and fixed compute to static (#properties)');
+    assert_equals(fallback(sticky).position, 'sticky', 'position: sticky on ::fallback is kept: only absolute and fixed compute to static (#properties)');
+  }, 'position: relative and sticky on ::fallback are kept');
+
+  promise_test(async (t) => {
+    const [right, start] = await failed_images(t, 'abc float-right', 'abc float-start');
+    for (const img of [right, start]) {
+      assert_equals(fallback(img).float, 'none', `${img.className.split(' ')[1]} on ::fallback computes to float: none (#properties)`);
+      assert_equals(width(img), 60, `with ${img.className.split(' ')[1]}, the ::fallback box stays in the image's box (#properties)`);
+    }
+  }, 'float: right and inline-start on ::fallback compute to none');
+
+  promise_test(async (t) => {
+    const [img] = await failed_images(t, 'abc boxed');
+    const style = fallback(img);
+    assert_equals(style.fontSize, '30px', 'font-size applies to ::fallback (#properties)');
+    assert_equals(style.color, 'rgb(4, 5, 6)', 'color applies to ::fallback (#properties)');
+    assert_equals(style.backgroundColor, 'rgb(7, 8, 9)', 'background-color applies to ::fallback (#properties)');
+    assert_equals(width(img), 110,
+      'font-size, padding, border, and margin apply to the ::fallback box: 90px of "abc" at 30px, 10px of padding, 6px of ' +
+      'border, 4px of margin (#properties)');
+  }, 'properties that apply to ::before apply to ::fallback');
+
+  promise_test(async (t) => {
+    const [img] = await failed_images(t, 'abc parent');
+    const style = fallback(img);
+    assert_equals(width(img), 80, 'precondition: padding-left: 1em on ::fallback is 20px, from the font size it inherits from the img (#properties)');
+    assert_equals(style.color, 'rgb(1, 2, 3)', '::fallback inherits color from the img, not from ::before (#properties)');
+    assert_equals(style.fontSize, '20px', '::fallback inherits font-size from the img, not from ::before (#properties)');
+    assert_equals(style.backgroundColor, 'rgb(10, 20, 30)', 'background-color: inherit on ::fallback takes the img\'s value (#properties)');
+    assert_equals(style.borderTopWidth, '3px', 'border-top-width: inherit on ::fallback takes the img\'s value (#properties)');
+  }, '::fallback inherits from its originating element, also through inherit');
+</script>

@@ -1,0 +1,441 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Image fallback: native implementation demo</title>
+<!-- This page tests the browser's own implementation. It must never load the polyfill. -->
+<link rel="stylesheet" href="../../resources/native-demo.css">
+<script src="../../resources/native-demo.js"
+        data-feature="::fallback"
+        data-native="CSS.supports('selector(::fallback)')"
+        data-flag="Enable CSS Additions"
+        data-polyfill-demo="../polyfill/demo.html"></script>
+<script>
+  // Before the page's images: record each element that has loaded or failed. load and error don't bubble, but a
+  // capturing listener on the document sees them (a load event never reaches the window).
+  window.settledElements = new Map();
+  for (const type of ['load', 'error']) document.addEventListener(type, (event) => {
+    if (event.target instanceof Element) settledElements.set(event.target, type);
+  }, true);
+</script>
+<style>
+  :root { color-scheme: light dark; font-family: system-ui, sans-serif; line-height: 1.5; }
+  body { max-width: 56rem; margin: 0 auto; padding: 1rem; }
+  code { font-family: ui-monospace, monospace; }
+  h2 { margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid light-dark(#d1d9e0, #3d444d); }
+  .spec { color: light-dark(#59636e, #9198a1); }
+  .example { padding: 0.75rem 1rem; border: 1px solid light-dark(#d1d9e0, #3d444d); border-radius: 0.375rem; }
+  .example > :first-child { margin-top: 0; }
+  .example > :last-child { margin-bottom: 0; }
+  .lazy-slot { position: absolute; top: 40000px; }
+
+  /* Measured samples: one line of monospace text, so a width says what was drawn. */
+  .m, .m-ref { font: 20px/1 ui-monospace, monospace; }
+  .m-ref { white-space: pre; }
+  input.m { padding: 0; border: 0; }
+
+  /* A ::fallback box 37px wide: no other rendering of an image is that wide. */
+  @supports selector(::fallback) { #supports-probe { --supports: yes; } }
+  .box37::fallback { content: ""; display: inline-block; width: 37px; height: 11px; }
+  .box77::fallback { content: ""; display: inline-block; width: 77px; height: 11px; }
+  .big::fallback { font-size: 30px; }
+  .none::fallback { content: none; }
+  .alt::fallback { content: attr(alt); }
+  .icon::fallback { content: url("data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%2210%22%20height=%2220%22%3E%3Crect%20width=%2210%22%20height=%2220%22%20fill=%22rgb(0,120,200)%22/%3E%3C/svg%3E") attr(alt); }
+  .words::fallback { content: "aaaa bbbb cccc"; }
+  .sized { width: 200px; height: 100px; }
+  .clamped::fallback { content: "x"; position: absolute; float: left; }
+  .fixed::fallback { content: "x"; position: fixed; }
+  .display-none::fallback { content: "x"; display: none; }
+  .display-contents::fallback { content: "x"; display: contents; }
+  .parent { color: rgb(0, 110, 0); background-color: rgb(230, 245, 230); }
+  .parent::fallback { content: "x"; background-color: inherit; }
+
+  /* For the checks by eye. */
+  .eye-replaced::fallback { content: "Photo unavailable: " attr(alt); color: rgb(192, 57, 43); font: italic 1rem system-ui, sans-serif; }
+  .eye-normal::fallback { color: rgb(0, 110, 0); font: italic 1.25rem Georgia, serif; }
+  .eye-sized { width: 12rem; height: 4rem; background: rgb(253, 236, 234); vertical-align: top; }
+  .eye-sized::fallback { content: "A caption much too long to fit in this box, so it is clipped at its edges"; font: 1rem system-ui, sans-serif; }
+  .eye-order::before { content: "before "; color: rgb(0, 90, 200); }
+  .eye-order::fallback { content: "fallback "; color: rgb(0, 110, 0); }
+  .eye-order::after { content: "after"; color: rgb(200, 100, 0); }
+  .eye-centered { inline-size: 12rem; aspect-ratio: 4 / 3; display: inline-grid; place-items: center; background: rgb(244, 244, 244); }
+  .eye-centered::fallback { content: attr(alt); font-size: .875rem; color: black; }
+  .eye-forced { width: 18rem; height: 3rem; background: white; }
+  .eye-forced::fallback { content: "Photo unavailable: " attr(alt); color: rgb(232, 232, 232); font: 1rem system-ui, sans-serif; }
+  .eye-off { width: 200px; height: 100px; background: rgb(230, 244, 230); }
+  .eye-off::fallback { content: "Images are off: " attr(alt); color: rgb(0, 110, 0); font: italic 1rem system-ui, sans-serif; }
+</style>
+
+<div id="native-demo-banner"></div>
+
+<header>
+  <h1>Image fallback: native implementation demo</h1>
+  <p>
+    This page checks the browser’s own implementation of the <code>::fallback</code> pseudo-element against the
+    <a href="../spec/index.html">CSS Image Fallback Pseudo-element spec</a>. It loads <strong>no polyfill</strong>.
+    In a browser without the feature, every check of the feature reads <strong>NOT SUPPORTED</strong>, checks of
+    behavior the feature must not change read <strong>UNCHANGED</strong>, and the checks by eye are disabled. To see
+    the idea in today’s browsers, use the <a href="../polyfill/demo.html">polyfill demo</a>.
+  </p>
+  <p>
+    Rows marked <strong>PASS</strong>, <strong>FAIL</strong>, <strong>NOT SUPPORTED</strong>, or
+    <strong>UNCHANGED</strong> are checked by script when the page loads; <strong>Run the checks again</strong> repeats
+    them. A row that reads <strong>PASSES WITHOUT THE FEATURE</strong> is a broken check. Rows marked
+    <strong>CHECK BY EYE</strong> are for you: compare the live element with the reference and press Pass or Fail.
+    Each row links to the part of the spec it checks. The images below that fail point at <code>missing.png</code>,
+    which doesn’t exist.
+  </p>
+  <p id="held-note" hidden></p>
+</header>
+
+<main>
+  <section aria-labelledby="selector-heading">
+    <h2 id="selector-heading">The selector</h2>
+    <p class="spec"><code>::fallback</code> is a pseudo-element, like <code>::before</code>, that ends a selector.</p>
+    <div class="example"><code id="supports-probe">img::fallback { content: "Photo unavailable: " attr(alt); }</code></div>
+    <div id="selector-checks"></div>
+  </section>
+
+  <section aria-labelledby="when-heading">
+    <h2 id="when-heading">When it is generated</h2>
+    <p class="spec">An <code>img</code> or image button that is showing fallback has a <code>::fallback</code>: its image
+      failed, or it has no source. Not while it loads, once it has loaded, or for any other element. Each image here has a
+      <code>::fallback</code> rule that draws only a 37px box.</p>
+    <div class="example">
+      <p>
+        <img id="gen-failed" class="box37 m" alt="Failed" src="missing.png?failed">
+        <img id="gen-nosrc" class="box37 m" alt="No source">
+        <picture><source srcset="missing.png?picture" type="image/png"><img id="gen-picture" class="box37 m" alt="In a picture" src="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%224%22%20height=%224%22/%3E"></picture>
+        <input id="gen-button" class="box37 m" type="image" alt="Go" src="missing.png?button">
+        <input id="gen-button77" class="box77 m" type="image" alt="Go" src="missing.png?button77">
+        <img id="gen-loaded" class="box37 m" alt="Loads" src="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%2224%22%20height=%2224%22%3E%3Crect%20width=%2224%22%20height=%2224%22%20fill=%22rgb(0,120,200)%22/%3E%3C/svg%3E">
+        <span id="gen-span" class="box37 m"></span>
+      </p>
+      <div class="lazy-slot"><img id="gen-lazy" class="box37 m" loading="lazy" alt="Lazy" src="missing.png?lazy"></div>
+    </div>
+    <div id="when-checks"></div>
+  </section>
+
+  <section aria-labelledby="content-heading">
+    <h2 id="content-heading">What it draws</h2>
+    <p class="spec"><code>content: normal</code>, the default, is the browser’s icon, if it draws one, and the alt text,
+      styled by <code>::fallback</code>. Any other value replaces both: <code>none</code> draws nothing,
+      <code>attr(alt)</code> the alt text without the icon, <code>url() attr(alt)</code> the author’s icon and the alt text.</p>
+    <div class="example">
+      <p><img id="c-normal-a" class="big m" alt="ab" src="missing.png?normal-a"> <img id="c-normal-b" class="big m" alt="abcdef" src="missing.png?normal-b"></p>
+      <p><img id="c-none" class="none m" alt="Nothing" src="missing.png?none">|</p>
+      <p><img id="c-alt" class="alt m" alt="Alt text" src="missing.png?alt"> <span id="c-alt-ref" class="m-ref m">Alt text</span></p>
+      <p><img id="c-icon" class="icon m" alt="Alt text" src="missing.png?icon"></p>
+      <p><img id="c-empty-probe" class="box37 m" alt="" src="missing.png?empty-probe"> <img id="c-empty" class="m" alt="" src="missing.png?empty" style="width: 100px"> <img id="c-empty-sized" class="m" alt="" src="missing.png?empty-sized" style="width: 100px; height: 50px; background: rgb(240, 240, 240)"></p>
+    </div>
+    <div id="content-checks"></div>
+  </section>
+
+  <section aria-labelledby="box-heading">
+    <h2 id="box-heading">The box</h2>
+    <p class="spec">A failed image isn’t a replaced element. With a width, height, or aspect-ratio (any one of them) it
+      behaves as inline-block and keeps that size, so the page doesn’t reflow; with none it is an inline box as long as its text,
+      which wraps with the line. A box that isn’t inline clips what overflows it.</p>
+    <div class="example">
+      <p><img id="b-sized" class="alt m sized" alt="Sized" src="missing.png?sized"></p>
+      <p><img id="b-width" class="box37 m" alt="Only a width" src="missing.png?only-width" style="width: 150px; background: rgb(240, 240, 240)">
+        <img id="b-height" class="box37 m" alt="Only a height" src="missing.png?only-height" style="height: 50px; background: rgb(240, 240, 240)">
+        <img id="b-ratio" class="box37 m" alt="Only an aspect-ratio" src="missing.png?only-ratio" style="aspect-ratio: 1; background: rgb(240, 240, 240)"></p>
+      <div style="width: 120px"><img id="b-wraps" class="words m" alt="Wraps" src="missing.png?wraps"></div>
+      <p><img id="b-visible" class="alt m sized" alt="Visible" src="missing.png?visible" style="overflow: visible"></p>
+    </div>
+    <div id="box-checks"></div>
+  </section>
+
+  <section aria-labelledby="properties-heading">
+    <h2 id="properties-heading">Its properties</h2>
+    <p class="spec">Everything that applies to <code>::before</code> applies, except that it can’t leave the image’s box:
+      <code>position: absolute</code> and <code>fixed</code> compute to <code>static</code>, <code>float</code> to
+      <code>none</code>, and <code>display: none</code> and <code>contents</code> to <code>inline</code>. It inherits from
+      the image.</p>
+    <div class="example">
+      <p><img id="p-clamped" class="clamped m" alt="Clamped" src="missing.png?clamped">
+        <img id="p-fixed" class="fixed m" alt="Fixed" src="missing.png?fixed">
+        <img id="p-none" class="display-none m" alt="Display none" src="missing.png?display-none">
+        <img id="p-contents" class="display-contents m" alt="Display contents" src="missing.png?display-contents">
+        <img id="p-parent" class="parent m" alt="Inherits" src="missing.png?parent"></p>
+    </div>
+    <div id="properties-checks"></div>
+  </section>
+
+  <section aria-labelledby="look-heading">
+    <h2 id="look-heading">Checks by eye</h2>
+    <p class="spec">What is drawn, and what assistive technology says, can’t be read by script.</p>
+    <div id="look-checks"></div>
+  </section>
+
+  <section aria-labelledby="unchanged-heading">
+    <h2 id="unchanged-heading">Unchanged behavior</h2>
+    <p class="spec">Images that load, <code>object</code> elements, video posters, and malformed selectors behave as
+      before.</p>
+    <div class="example">
+      <p><img id="u-loaded" alt="Loads" src="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%2224%22%20height=%2224%22%3E%3Crect%20width=%2224%22%20height=%2224%22%20fill=%22rgb(0,120,200)%22/%3E%3C/svg%3E">
+        <object id="u-object" type="image/png" data="missing.png?object"><span style="display: inline-block; width: 13px; height: 13px; background: rgb(0, 120, 200)"></span></object>
+        <video id="u-video" poster="missing.png?poster" style="vertical-align: top; outline: 1px dashed gray"></video></p>
+    </div>
+    <div id="unchanged-checks"></div>
+  </section>
+</main>
+
+<script>
+  'use strict';
+  const D = NativeDemo;
+  const spec = (anchor) => `../spec/index.html#${anchor}`;
+  const $ = (id) => document.getElementById(id);
+  const fallback = (el) => getComputedStyle(el, '::fallback');
+  const width = (el) => el.getBoundingClientRect().width;
+  // Sizes are rounded to whole CSS pixels: at a fractional device pixel ratio or zoom (1.75, 1.1), a 24px box can
+  // measure 24.0057px.
+  const px = (n) => Math.round(n);
+  const size = (el) => { const r = el.getBoundingClientRect(); return `${px(r.width)}×${px(r.height)}`; };
+  const near = (a, b) => Math.abs(a - b) < 0.5;
+  const frame = () => new Promise((resolve) => requestAnimationFrame(() => resolve()));
+  // With images turned off, a browser may hold an image's request back, so it neither loads nor fails. Once the page
+  // has loaded, wait at most half a second more for an element, and at most 3 seconds in all; then measure what is
+  // drawn (with images off, a failed image is showing fallback too), and say on the page which elements never settled.
+  let loadedAt = document.readyState === 'complete' ? performance.now() : Infinity;
+  addEventListener('load', () => { loadedAt = performance.now(); }, { once: true });
+  const held = new Set();
+  const imagesHeld = (el) => performance.now() > loadedAt + 500 && !settledElements.has(el);
+  const settled = async (...ids) => {
+    const deadline = performance.now() + 3000;
+    for (const id of ids) {
+      const el = $(id);
+      while (!settledElements.has(el) && !imagesHeld(el) && performance.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      if (!settledElements.has(el) && !held.has(id)) {
+        held.add(id);
+        const note = $('held-note');
+        note.hidden = false;
+        note.textContent = `These elements neither loaded nor failed: ${[...held].map((h) => `#${h}`).join(', ')}. ` +
+          'Images may be turned off for this site; the checks measure what is drawn.';
+      }
+    }
+    await document.fonts.ready;
+    await frame();
+    await frame();
+  };
+  // Positive precondition for checks that something isn't generated: a failed image's ::fallback box is drawn.
+  const active = async () => {
+    await settled('gen-failed');
+    return near(width($('gen-failed')), 37) ? '' : 'The ::fallback box of a failed image isn’t drawn here, so this proves nothing. ';
+  };
+  const withPrecondition = (prefix, pass, expected, actual) => ({ pass: !prefix && pass, expected, actual: `${prefix}${actual}` });
+
+  // The selector.
+  D.check('CSS.supports() parses ::fallback', spec('pseudo'),
+    () => D.same(true, CSS.supports('selector(::fallback)')), { in: '#selector-checks' });
+  D.check('@supports selector(::fallback) applies in a style sheet, as CSS.supports() says', spec('pseudo'),
+    () => D.same('applies, and CSS.supports() is true',
+      `${getComputedStyle($('supports-probe')).getPropertyValue('--supports').trim() === 'yes' ? 'applies' : 'doesn’t apply'}, and CSS.supports() is ${CSS.supports('selector(::fallback)')}`),
+    { in: '#selector-checks' });
+  D.check('A style rule keeps the selector and its declaration', spec('pseudo'), () => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync($('supports-probe').textContent);
+    const rule = sheet.cssRules[0];
+    return D.same('img::fallback { content: "Photo unavailable: " attr(alt) }',
+      rule ? `${rule.selectorText} { content: ${rule.style.content} }` : 'the rule was dropped');
+  }, { in: '#selector-checks' });
+
+  // When it is generated.
+  D.check('A failed image generates ::fallback', spec('when'), async () => {
+    await settled('gen-failed');
+    return D.same('37px wide', `${px(width($('gen-failed')))}px wide`);
+  }, { in: '#when-checks' });
+  D.check('An image with no src generates ::fallback', spec('when'), async () => {
+    await settled('gen-failed');
+    return D.same('37px wide', `${px(width($('gen-nosrc')))}px wide`);
+  }, { in: '#when-checks' });
+  D.check('An image in a picture whose source fails generates ::fallback', spec('when'), async () => {
+    await settled('gen-picture');
+    return D.same('37px wide', `${px(width($('gen-picture')))}px wide`);
+  }, { in: '#when-checks' });
+  D.check('An image button whose image fails generates ::fallback', spec('when'), async () => {
+    await settled('gen-button', 'gen-button77');
+    return D.same('40px wider with a ::fallback box 40px wider', `${px(width($('gen-button77')) - width($('gen-button')))}px wider`);
+  }, { in: '#when-checks' });
+  D.check('An image that loaded has no ::fallback', spec('when'), async () => {
+    const prefix = await active();
+    await settled('gen-loaded');
+    return withPrecondition(prefix, size($('gen-loaded')) === '24×24', 'its 24×24 image', size($('gen-loaded')));
+  }, { in: '#when-checks' });
+  D.check('An image with loading=lazy that hasn’t been fetched has no ::fallback', spec('when'), async () => {
+    const prefix = await active();
+    const lazy = $('gen-lazy');
+    const ok = !lazy.complete && !near(width(lazy), 37);
+    return withPrecondition(prefix, ok, 'not fetched, and not 37px wide', `${lazy.complete ? 'fetched' : 'not fetched'}, ${px(width(lazy))}px wide`);
+  }, { in: '#when-checks' });
+  D.check('An element that isn’t an image has no ::fallback', spec('pseudo'), async () => {
+    const prefix = await active();
+    return withPrecondition(prefix, near(width($('gen-span')), 0), 'the empty span is 0px wide', `${px(width($('gen-span')))}px wide`);
+  }, { in: '#when-checks' });
+
+  // What it draws.
+  D.check('content: normal draws the alt text, in the font size of ::fallback', spec('content'), async () => {
+    await settled('c-normal-a', 'c-normal-b');
+    const ref = document.createElement('span');
+    ref.className = 'm m-ref';
+    ref.style.fontSize = '30px';
+    ref.textContent = 'cdef';
+    document.body.append(ref);
+    const expected = width(ref);
+    ref.remove();
+    const actual = width($('c-normal-b')) - width($('c-normal-a'));
+    return { pass: near(actual, expected), expected: `four more characters of alt text are ${px(expected)}px wider, at 30px`, actual: `${px(actual)}px wider` };
+  }, { in: '#content-checks' });
+  D.check('content: none draws nothing', spec('content'), async () => {
+    const prefix = await active();
+    await settled('c-none');
+    return withPrecondition(prefix, near(width($('c-none')), 0), '0px wide', `${px(width($('c-none')))}px wide`);
+  }, { in: '#content-checks' });
+  D.check('content: attr(alt) draws the alt text and no icon', spec('content'), async () => {
+    await settled('c-alt');
+    return { pass: near(width($('c-alt')), width($('c-alt-ref'))), expected: `${px(width($('c-alt-ref')))}px wide, as the same text`, actual: `${px(width($('c-alt')))}px wide` };
+  }, { in: '#content-checks' });
+  D.check('content: url() attr(alt) draws the author’s icon and the alt text', spec('content'), async () => {
+    await settled('c-icon');
+    const expected = width($('c-alt-ref')) + 10;
+    return { pass: near(width($('c-icon')), expected), expected: `${px(expected)}px wide: a 10px icon and the text`, actual: `${px(width($('c-icon')))}px wide` };
+  }, { in: '#content-checks' });
+  D.check('With an empty alt, content: normal draws nothing, and the box keeps its size', spec('content'), async () => {
+    await settled('c-empty-probe', 'c-empty', 'c-empty-sized');
+    const prefix = near(width($('c-empty-probe')), 37) ? '' : 'A failed image with an empty alt doesn’t draw its ::fallback box here. ';
+    const actual = `${size($('c-empty'))}, ${size($('c-empty-sized'))}`;
+    return withPrecondition(prefix, actual === '100×0, 100×50', '100×0 (nothing drawn), 100×50', actual);
+  }, { in: '#content-checks' });
+
+  // The box.
+  D.check('A failed image with a width and height keeps them', spec('box'), async () => {
+    const prefix = await active();
+    await settled('b-sized');
+    return withPrecondition(prefix, size($('b-sized')) === '200×100', '200×100', size($('b-sized')));
+  }, { in: '#box-checks' });
+  D.check('Its computed display stays inline', spec('box'), async () => {
+    await settled('b-sized');
+    const prefix = size($('b-sized')) === '200×100' ? '' : 'The sized image doesn’t keep its size here. ';
+    return withPrecondition(prefix, getComputedStyle($('b-sized')).display === 'inline', 'inline', getComputedStyle($('b-sized')).display);
+  }, { in: '#box-checks' });
+  D.check('Only a width, only a height, or only an aspect-ratio is enough to make it behave as inline-block', spec('box'), async () => {
+    const prefix = await active();
+    await settled('b-width', 'b-height', 'b-ratio');
+    const actual = `${px(width($('b-width')))} wide; ${size($('b-height'))}; ${size($('b-ratio'))}`;
+    return withPrecondition(prefix, actual === '150 wide; 37×50; 37×37',
+      '150 wide (its width); 37×50 (its ::fallback box’s width, its height); 37×37 (square, from aspect-ratio: 1)', actual);
+  }, { in: '#box-checks' });
+  D.check('With no size, it is an inline box that wraps with the line', spec('box'), async () => {
+    await settled('b-wraps');
+    const lines = $('b-wraps').getClientRects().length;
+    return { pass: lines >= 2, expected: 'two or more lines in a 120px column', actual: `${lines} line${lines === 1 ? '' : 's'}` };
+  }, { in: '#box-checks' });
+  D.check('overflow is clip on a sized failed image, and the page can change it', spec('box'), async () => {
+    await settled('b-sized', 'b-visible');
+    const prefix = size($('b-sized')) === '200×100' ? '' : 'The sized image doesn’t keep its size here. ';
+    const actual = `${getComputedStyle($('b-sized')).overflow}, ${getComputedStyle($('b-visible')).overflow}`;
+    return withPrecondition(prefix, actual === 'clip, visible', 'clip, visible', actual);
+  }, { in: '#box-checks' });
+
+  // Its properties.
+  D.check('position: absolute and fixed compute to static, and float to none', spec('properties'), async () => {
+    await settled('p-clamped', 'p-fixed');
+    return D.same('static none static', `${fallback($('p-clamped')).position} ${fallback($('p-clamped')).float} ${fallback($('p-fixed')).position}`);
+  }, { in: '#properties-checks' });
+  D.check('display: none and contents compute to inline', spec('properties'), async () => {
+    await settled('p-none', 'p-contents');
+    return D.same('inline inline', `${fallback($('p-none')).display} ${fallback($('p-contents')).display}`);
+  }, { in: '#properties-checks' });
+  D.check('It inherits from the image, also through inherit', spec('properties'), async () => {
+    await settled('p-parent');
+    const s = fallback($('p-parent'));
+    return D.same('rgb(0, 110, 0), rgb(230, 245, 230)', `${s.color}, ${s.backgroundColor}`);
+  }, { in: '#properties-checks' });
+
+  // Checks by eye.
+  const missing = (name) => `missing.png?eye-${name}`;
+  const ready = (id) => () => {
+    if (!D.supported) return 'This browser doesn’t parse ::fallback.';
+    const el = $(id);
+    if (!el) return `#${id} isn’t on the page.`;
+    const failed = settledElements.get(el) === 'error' || (el.complete && el.naturalWidth === 0);
+    if (!failed && !imagesHeld(el)) return `#${id} hasn’t failed to load yet (or images are turned off).`;
+    return fallback(el).content !== '' || `The ::fallback rule doesn’t reach #${id} here.`;
+  };
+  D.look('content replaces the browser’s icon and alt text', spec('content'), {
+    in: '#look-checks', precondition: ready('eye-replaced'),
+    instruction: '<p>The image fails. Its <code>::fallback</code> rule sets <code>content: "Photo unavailable: " attr(alt)</code> in red italics. Only that text shows: no broken-image icon, and the alt text only once, inside the sentence.</p>',
+    live: `<img id="eye-replaced" class="eye-replaced" alt="A red bicycle" src="${missing('replaced')}">`,
+    reference: '<span style="color: rgb(192, 57, 43); font: italic 1rem system-ui, sans-serif">Photo unavailable: A red bicycle</span>',
+    referenceCaption: 'Reference: the text alone',
+  });
+  D.look('content: normal is the browser’s own drawing, styled by ::fallback', spec('content'), {
+    in: '#look-checks', precondition: ready('eye-normal'),
+    instruction: '<p>The image fails, and its <code>::fallback</code> rule sets only a green italic serif font. The browser draws what it draws today, its broken-image icon if it has one, and the alt text “A red bicycle”, in that font.</p>',
+    live: `<img id="eye-normal" class="eye-normal" alt="A red bicycle" src="${missing('normal')}">`,
+    reference: '<span style="color: rgb(0, 110, 0); font: italic 1.25rem Georgia, serif">[icon, if any] A red bicycle</span>',
+    referenceCaption: 'Reference: the icon (optional) and the alt text in green italic serif',
+  });
+  D.look('A sized failed image keeps its size and background, and clips its text', spec('box'), {
+    in: '#look-checks', precondition: ready('eye-sized'),
+    instruction: '<p>The image is 12rem by 4rem with a pink background, and its <code>::fallback</code> text is too long for it. The box keeps its size; the text wraps inside it and is cut off at the bottom edge, not drawn below it.</p>',
+    live: `<img id="eye-sized" class="eye-sized" alt="Sized" src="${missing('sized')}">`,
+    reference: '<div style="display: inline-block; width: 12rem; height: 4rem; background: rgb(253, 236, 234); overflow: clip; font: 1rem system-ui, sans-serif; vertical-align: top">A caption much too long to fit in this box, so it is clipped at its edges</div>',
+    referenceCaption: 'Reference: the same box and text, clipped',
+  });
+  D.look('::before, ::fallback, and ::after, in that order', spec('box'), {
+    in: '#look-checks', precondition: ready('eye-order'),
+    instruction: '<p>The image has a <code>::before</code> (blue), a <code>::fallback</code> (green), and an <code>::after</code> (orange). They show in that order, on one line, and nothing else does.</p>',
+    live: `<img id="eye-order" class="eye-order" alt="Order" src="${missing('order')}">`,
+    reference: '<span style="color: rgb(0, 90, 200)">before </span><span style="color: rgb(0, 110, 0)">fallback </span><span style="color: rgb(200, 100, 0)">after</span>',
+    referenceCaption: 'Reference: before, fallback, after',
+  });
+  D.look('The spec’s example: a sized box with the alt text centered in it', spec('example-box'), {
+    in: '#look-checks', precondition: ready('eye-centered'),
+    instruction: '<p>The image is 12rem wide with a 4:3 aspect ratio and <code>display: inline-grid; place-items: center</code>. A light grey box of that size shows, with the alt text “Harbour at dusk” small and centered in it.</p>',
+    live: `<img id="eye-centered" class="eye-centered" alt="Harbour at dusk" src="${missing('centered')}">`,
+    reference: '<div style="display: inline-grid; place-items: center; inline-size: 12rem; aspect-ratio: 4 / 3; background: rgb(244, 244, 244); font-size: .875rem; color: black">Harbour at dusk</div>',
+    referenceCaption: 'Reference: the box and the centered text',
+  });
+  D.look('A screen reader reads the alt text once, never the ::fallback content', spec('accessibility'), {
+    in: '#look-checks', precondition: ready('eye-replaced'),
+    instruction: '<p>With a screen reader on, move to the first image in this section, which shows “Photo unavailable: A red bicycle”. It reads “A red bicycle”, as an image or graphic, once, and never “Photo unavailable”.</p>',
+    reference: '<p style="margin: 0">“A red bicycle, image”</p>',
+    referenceCaption: 'Reference: what the screen reader says',
+  });
+  D.look('Forced colors apply to ::fallback', spec('accessibility'), {
+    in: '#look-checks', precondition: ready('eye-forced'),
+    instruction: '<p>Its text is very pale grey on white. Turn on forced colors (a Windows contrast theme, or in Chrome’s DevTools, Rendering, “Emulate CSS media feature forced-colors: active”). The text is then drawn in the theme’s text color, as readable as the rest of the page.</p>',
+    live: `<img id="eye-forced" class="eye-forced" alt="A red bicycle" src="${missing('forced')}">`,
+    reference: '<span style="font: 1rem system-ui, sans-serif">Photo unavailable: A red bicycle</span>',
+    referenceCaption: 'Reference: readable text in forced colors',
+  });
+  D.look('Images turned off: ::fallback is drawn too', spec('when'), {
+    in: '#look-checks', precondition: () => (D.supported ? true : 'This browser doesn’t parse ::fallback.'),
+    instruction: '<p>With images on, this is a blue square. Turn images off for this site (in Chrome, Settings, Privacy and security, Site settings, Images) and reload: a 200px by 100px pale green box shows “Images are off: A blue square” in green italics, with no icon. Turn images back on afterward.</p>',
+    live: '<img id="eye-off" class="eye-off" alt="A blue square" src="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%22200%22%20height=%22100%22%3E%3Crect%20width=%22200%22%20height=%22100%22%20fill=%22rgb(0,120,200)%22/%3E%3C/svg%3E">',
+    reference: '<div style="width: 200px; height: 100px; background: rgb(230, 244, 230); color: rgb(0, 110, 0); font: italic 1rem system-ui, sans-serif">Images are off: A blue square</div>',
+    referenceCaption: 'Reference: with images off',
+  });
+
+  // Unchanged.
+  D.check('An image that loads is drawn at its natural size', spec('when'), async () => {
+    await settled('u-loaded');
+    return D.same('24×24', size($('u-loaded')));
+  }, { in: '#unchanged-checks', unchanged: true });
+  D.check('An object whose data fails shows its child elements', spec('when'), async () => {
+    await settled('u-object');
+    return D.same('13px wide', `${px(width($('u-object')))}px wide`);
+  }, { in: '#unchanged-checks', unchanged: true });
+  D.check('A video whose poster fails keeps its 300×150 box', spec('when'), async () => {
+    await frame();
+    return D.same('300×150', size($('u-video')));
+  }, { in: '#unchanged-checks', unchanged: true });
+  D.check('Malformed selectors stay invalid: :fallback, ::fallback(), ::fallback span', spec('pseudo'),
+    () => D.same('false false false', ['selector(:fallback)', 'selector(::fallback())', 'selector(::fallback span)'].map((s) => CSS.supports(s)).join(' ')),
+    { in: '#unchanged-checks', unchanged: true });
+</script>

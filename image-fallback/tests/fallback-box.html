@@ -21,7 +21,10 @@
 </style>
 <body>
 <script>
-  // Adds an element that fails to load, and resolves once it has.
+  // Ahem, which every measurement here needs. Without it, the text is measured in a fallback font.
+  const fonts = () => document.fonts.load('20px Ahem');
+
+  // Adds an element that fails to load, and resolves once it has, and Ahem has loaded.
   function broken(t, className, tag = 'img') {
     const el = document.createElement(tag);
     if (tag === 'input') el.type = 'image';
@@ -32,67 +35,83 @@
       el.onerror = () => resolve(el);
       el.src = 'does-not-exist.png';
       document.body.append(el);
-    });
+    }).then(async (loaded) => { await fonts(); return loaded; });
   }
 
   promise_test(async (t) => {
     const img = await broken(t, 'text');
-    assert_equals(img.getBoundingClientRect().width, 60);
+    assert_equals(img.getBoundingClientRect().width, 60,
+      'a failed img with no size is an inline box as long as its ::fallback content, "abc" (#box)');
   }, 'a failed img with no size is as long as its ::fallback content');
 
   promise_test(async (t) => {
     const img = await broken(t, 'none');
-    assert_equals(img.getBoundingClientRect().width, 0);
+    assert_equals(img.getBoundingClientRect().width, 0,
+      'content: none on ::fallback draws nothing, so the box of a failed img with no size is empty (#content)');
   }, 'content: none draws nothing');
 
   promise_test(async (t) => {
     const img = await broken(t, 'text sized');
     const box = img.getBoundingClientRect();
-    assert_array_equals([box.width, box.height], [200, 100]);
+    assert_array_equals([box.width, box.height], [200, 100],
+      'a failed img with a width and a height behaves as inline-block and keeps them (#box)');
   }, 'a failed img with a width and height keeps them');
 
   promise_test(async (t) => {
     const img = await broken(t, 'text around');
-    assert_equals(img.getBoundingClientRect().width, 120, 'x + abc + yz');
+    assert_equals(img.getBoundingClientRect().width, 120,
+      'the box holds ::before ("x"), ::fallback ("abc"), and ::after ("yz") (#box)');
   }, '::before and ::after generate boxes on either side of ::fallback');
 
   promise_test(async (t) => {
     const img = await broken(t, 'out');
     const style = getComputedStyle(img, '::fallback');
-    assert_equals(style.position, 'static', 'position');
-    assert_equals(style.float, 'none', 'float');
-    assert_equals(style.display, 'inline', 'display');
-    assert_equals(img.getBoundingClientRect().width, 60, 'still in the box');
+    assert_equals(style.position, 'static', 'position: absolute on ::fallback computes to static (#properties)');
+    assert_equals(style.float, 'none', 'float on ::fallback computes to none (#properties)');
+    assert_equals(style.display, 'inline', 'display: none on ::fallback computes to inline (#properties)');
+    assert_equals(img.getBoundingClientRect().width, 60, 'the ::fallback box is generated and stays in the image\'s box (#properties)');
   }, '::fallback can\'t be positioned out of the box, floated, or given display: none');
 
   promise_test(async (t) => {
     const img = await broken(t, 'inherit');
-    assert_equals(getComputedStyle(img, '::fallback').color, 'rgb(1, 2, 3)');
-    assert_equals(getComputedStyle(img, '::fallback').content, 'normal');
+    assert_equals(getComputedStyle(img, '::fallback').color, 'rgb(1, 2, 3)', '::fallback inherits color from the img (#properties)');
+    assert_equals(getComputedStyle(img, '::fallback').content, 'normal', 'the initial value of content on ::fallback is normal (#content)');
   }, '::fallback inherits from the img, and its content is normal by default');
 
   promise_test(async (t) => {
     const input = await broken(t, 'text', 'input');
-    assert_equals(getComputedStyle(input, '::fallback').content, '"abc"');
+    assert_equals(getComputedStyle(input, '::fallback').content, '"abc"',
+      'an input in the Image Button state whose image fails is showing fallback, and its ::fallback takes author style (#when)');
   }, 'an image button that fails has a ::fallback');
 
-  test((t) => {
+  promise_test(async (t) => {
     const img = document.createElement('img');
     img.className = 'text';
     img.alt = 'alternative';
     document.body.append(img);
     t.add_cleanup(() => img.remove());
-    assert_equals(img.getBoundingClientRect().width, 60);
+    await fonts();
+    assert_equals(img.getBoundingClientRect().width, 60,
+      'an img with no src is showing fallback, so img::fallback reaches it without :broken (#when)');
   }, 'an img with no src is showing fallback without :broken in the selector');
 
   promise_test(async (t) => {
+    // Positive precondition: the same rules reach an img with no src, which is showing fallback.
+    const probe = document.createElement('img');
+    probe.className = 'text styled';
+    probe.alt = 'alternative';
+    document.body.append(probe);
+    t.add_cleanup(() => probe.remove());
+    await fonts();
+    assert_equals(probe.getBoundingClientRect().width, 60, 'precondition: an img with no src is showing fallback, and its ::fallback draws "abc" (#when)');
+    assert_equals(getComputedStyle(probe, '::fallback').color, 'rgb(4, 5, 6)', 'precondition: the ::fallback rule reaches an img showing fallback (#pseudo)');
     const img = document.createElement('img');
     img.className = 'text styled';
     img.alt = 'alternative';
     img.src = 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"/>';
     t.add_cleanup(() => img.remove());
     await new Promise((resolve) => { img.onload = resolve; document.body.append(img); });
-    assert_equals(img.getBoundingClientRect().width, 4);
-    assert_not_equals(getComputedStyle(img, '::fallback').color, 'rgb(4, 5, 6)');
+    assert_equals(img.getBoundingClientRect().width, 4, 'an img whose image loaded is its 4px image, with no ::fallback box (#when)');
+    assert_not_equals(getComputedStyle(img, '::fallback').color, 'rgb(4, 5, 6)', 'an img whose image loaded has no ::fallback (#when)');
   }, 'an img that loaded isn\'t showing fallback');
 </script>

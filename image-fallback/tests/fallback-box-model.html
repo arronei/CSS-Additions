@@ -1,0 +1,138 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>::fallback: the box of an element showing fallback</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/image-fallback/spec/#box">
+<meta name="assert" content="An element showing fallback isn't replaced. An inline one behaves as inline-block when its width, height, or aspect-ratio isn't auto, though its computed display stays inline; with none it is an inline box that wraps with the line, and the size properties don't apply to it. Other display values are kept. The size, min- and max- size, and box model properties apply as to a non-replaced box, and a box that isn't inline has overflow: clip from the user agent, which the author can change.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<link rel="stylesheet" href="/fonts/ahem.css">
+<style>
+  img { font: 20px/1 Ahem; }
+  .abc::fallback { content: "abc"; }
+  .words::fallback { content: "aa bb cc"; }
+  .tall::fallback { content: ""; display: block; height: 37px; }
+</style>
+<body>
+<script>
+  'use strict';
+
+  // Adds failed images, one per line, and waits for them.
+  async function failed_images(t, ...images) {
+    const $ = fixture(t, images.map((attrs, i) => `<div><img id="i${i}" alt="alternative" src="${missing()}" ${attrs}></div>`).join(''));
+    const els = images.map((_, i) => $(`i${i}`));
+    await settle(...els.map((el) => [el, 'error']));
+    return els;
+  }
+
+  promise_test(async (t) => {
+    const [img] = await failed_images(t, 'class="abc" style="width: 200px"');
+    assert_array_equals(size(img), [200, 20],
+      'an inline element showing fallback whose width isn\'t auto behaves as inline-block: it is 200px wide, and as ' +
+      'tall as its one line of content (#box)');
+  }, 'a failed inline img with only a width behaves as inline-block');
+
+  promise_test(async (t) => {
+    const [img] = await failed_images(t, 'class="abc" style="height: 50px"');
+    assert_array_equals(size(img), [60, 50],
+      'an inline element showing fallback whose height isn\'t auto behaves as inline-block: it is 50px tall, and as ' +
+      'wide as "abc" (#box)');
+  }, 'a failed inline img with only a height behaves as inline-block');
+
+  promise_test(async (t) => {
+    const [img] = await failed_images(t, 'class="abc" style="aspect-ratio: 2 / 1"');
+    assert_array_equals(size(img), [60, 30],
+      'an inline element showing fallback whose aspect-ratio isn\'t auto behaves as inline-block: as wide as "abc", ' +
+      'and half as tall as it is wide (#box)');
+  }, 'a failed inline img with only an aspect-ratio behaves as inline-block');
+
+  promise_test(async (t) => {
+    const [img] = await failed_images(t, 'class="abc" style="width: 200px; height: 100px"');
+    assert_array_equals(size(img), [200, 100], 'precondition: the sized img behaves as inline-block (#box)');
+    assert_equals(getComputedStyle(img).display, 'inline',
+      'the computed display stays inline: a computed value of inline only behaves as inline-block (#box)');
+  }, 'the computed display of a sized failed img stays inline');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `<div style="width: 100px"><img id="a" class="words" alt="alternative" src="${missing()}"></div>`);
+    const img = await failed($('a'));
+    const lines = [...img.getClientRects()];
+    assert_greater_than_equal(lines.length, 2,
+      'an element showing fallback with no size is an inline box that wraps with the line: "aa bb cc" doesn\'t fit ' +
+      'on one line of 100px, so its box is on more than one line (#box)');
+    for (const line of lines) {
+      assert_less_than_equal(line.width, 100, 'each fragment of the inline box fits in the 100px line (#box)');
+    }
+  }, 'an unsized failed img is an inline box that wraps with the line');
+
+  promise_test(async (t) => {
+    const [a, b, c] = await failed_images(t, 'class="abc" style="min-width: 300px"', 'class="abc" style="max-width: 10px"',
+      'class="abc" style="min-height: 100px"');
+    assert_equals(width(a), 60,
+      'min-width doesn\'t make the box inline-block, and doesn\'t apply to an inline box: it is as wide as "abc" (#box)');
+    assert_equals(width(b), 60,
+      'max-width doesn\'t make the box inline-block, and doesn\'t apply to an inline box: it is as wide as "abc" (#box)');
+    assert_less_than(height(c), 100, 'min-height doesn\'t apply to an inline box (#box)');
+  }, 'min- and max- sizes don\'t apply to an unsized failed img, which is an inline box');
+
+  promise_test(async (t) => {
+    const [a, b] = await failed_images(t, 'class="abc" style="width: 200px; max-width: 150px; height: 100px; min-height: 120px"',
+      'class="abc" style="width: 20px; min-width: 100px; height: 100px; max-height: 40px"');
+    assert_array_equals(size(a), [150, 120], 'max-width and min-height apply to the inline-block box (#box)');
+    assert_array_equals(size(b), [100, 40], 'min-width and max-height apply to the inline-block box (#box)');
+  }, 'min- and max- sizes apply to a failed img that behaves as inline-block');
+
+  promise_test(async (t) => {
+    const [a, b] = await failed_images(t, 'class="abc" style="width: 200px; height: 100px; padding: 10px; border: 5px solid"',
+      'class="abc" style="padding: 0 10px; border: solid; border-width: 0 5px"');
+    assert_array_equals(size(a), [230, 130],
+      'padding and border apply to the inline-block box, outside its 200px by 100px content box (#box)');
+    assert_equals(width(b), 90, 'padding and border apply to the inline box: 60px of "abc", 20px of padding, 10px of border (#box)');
+  }, 'padding and border apply to the box of a failed img');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `<div id="line" style="font: 20px/1 Ahem"><img id="a" class="abc" alt="alternative" src="${missing()}" style="margin-left: 7px"></div>`);
+    const img = await failed($('a'));
+    assert_equals(width(img), 60, 'precondition: the img is as wide as "abc" (#box)');
+    assert_equals(rect(img).left - rect($('line')).left, 7, 'margin applies to the box (#box)');
+  }, 'margin applies to the box of a failed img');
+
+  promise_test(async (t) => {
+    const [img] = await failed_images(t, 'class="abc" style="width: 200px; height: 100px; padding: 10px; box-sizing: border-box"');
+    assert_array_equals(size(img), [200, 100], 'box-sizing: border-box applies: the 200px by 100px include the padding (#box)');
+  }, 'box-sizing applies to the box of a failed img');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `<div style="width: 300px"><img id="a" class="tall" alt="alternative" src="${missing()}" style="display: block"></div>`);
+    const img = await failed($('a'));
+    assert_array_equals(size(img), [300, 37],
+      'the box\'s display is the element\'s computed display: a block box, as wide as its 300px container, and as ' +
+      'tall as its content, a ::fallback block 37px tall (#box)');
+  }, 'a failed img with display: block is a block box');
+
+  promise_test(async (t) => {
+    const [img] = await failed_images(t, 'class="abc" style="display: inline-block"');
+    assert_array_equals(size(img), [60, 20],
+      'the box\'s display is the element\'s computed display: an inline-block box with no size is as wide as its content (#box)');
+  }, 'a failed img with display: inline-block and no size fits its content');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `<div><img id="a" class="abc" alt="alternative" src="${missing()}" style="width: 200px; height: 100px"></div>` +
+      `<div style="width: 300px"><img id="b" class="abc" alt="alternative" src="${missing()}" style="display: block; height: 100px"></div>`);
+    const [a, b] = [$('a'), $('b')];
+    await settle([a, 'error'], [b, 'error']);
+    assert_array_equals(size(a), [200, 100], 'precondition: the sized img behaves as inline-block (#box)');
+    assert_array_equals(size(b), [300, 100],
+      'precondition: the img with display: block is a block box, as wide as its 300px container and 100px tall (#box)');
+    assert_equals(getComputedStyle(a).overflow, 'clip',
+      'overflow is clip, from the user agent style sheet, for an element showing fallback that isn\'t an inline box (#box)');
+    assert_equals(getComputedStyle(b).overflow, 'clip',
+      'overflow is clip, from the user agent style sheet, for a block box showing fallback (#box)');
+  }, 'overflow is clip on a failed img that isn\'t an inline box');
+
+  promise_test(async (t) => {
+    const [img] = await failed_images(t, 'class="abc" style="width: 200px; height: 100px; overflow: visible"');
+    assert_array_equals(size(img), [200, 100], 'precondition: the sized img behaves as inline-block (#box)');
+    assert_equals(getComputedStyle(img).overflow, 'visible', 'the author can change overflow (#box)');
+  }, 'an author can change overflow on a failed img');
+</script>

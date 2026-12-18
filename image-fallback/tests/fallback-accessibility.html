@@ -1,0 +1,90 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>::fallback: the alt attribute stays the accessible name</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/image-fallback/spec/#accessibility">
+<meta name="assert" content="The alt attribute is still the accessible name of an image showing fallback. Content generated for ::fallback is presentation: it isn't announced, doesn't repeat the alt text, and can't contradict the name or give a name to an image with no alt attribute.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="support/helpers.js"></script>
+<link rel="stylesheet" href="/fonts/ahem.css">
+<style>
+  img { font: 20px/1 Ahem; }
+  .abc::fallback { content: "abc"; }
+  .phrase::fallback { content: "Photo unavailable: " attr(alt); }
+  .other::fallback { content: "Something else entirely"; }
+</style>
+<body>
+<script>
+  'use strict';
+  const name = (el) => test_driver.get_computed_label(el).then((label) => label.replace(/\s+/g, ' ').trim());
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `<img id="a" class="abc" alt="A red bicycle" src="${missing()}">` +
+      `<img id="b" class="phrase" alt="A red bicycle" src="${missing()}">` +
+      `<img id="c" class="other" alt="A red bicycle" src="${missing()}">`);
+    await settle([$('a'), 'error'], [$('b'), 'error'], [$('c'), 'error']);
+    assert_equals(width($('a')), 60, 'precondition: content: "abc" on ::fallback replaces what is drawn (#content)');
+    for (const id of ['a', 'b', 'c']) {
+      assert_equals(await name($(id)), 'A red bicycle',
+        `${describe($(id))}: the alt attribute is still the accessible name; content generated for ::fallback is ` +
+        'presentation, so it isn\'t added to the name and can\'t contradict it (#accessibility)');
+    }
+  }, 'the alt attribute stays the accessible name when ::fallback content replaces what is drawn');
+
+  promise_test(async (t) => {
+    await assert_fallback_active(t);
+    const $ = fixture(t, `<img id="a" alt="A red bicycle" src="${missing()}">`);
+    await failed($('a'));
+    assert_equals(getComputedStyle($('a'), '::fallback').content, 'normal', 'precondition: content is normal (#content)');
+    assert_equals(await name($('a')), 'A red bicycle',
+      'with content: normal, the alt text that ::fallback draws isn\'t added to the name: it is announced once (#accessibility)');
+  }, 'with content: normal, the alt text is the name once');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `<a id="link" href="#x"><img id="a" class="abc" alt="Home" src="${missing()}"></a>`);
+    await failed($('a'));
+    assert_equals(width($('a')), 60, 'precondition: content: "abc" on ::fallback replaces what is drawn (#content)');
+    assert_equals(await name($('link')), 'Home',
+      'a link named from its content gets the image\'s alt text, and nothing of ::fallback, which is presentation (#accessibility)');
+  }, 'a link around a failed img is named by its alt, not by ::fallback content');
+
+  promise_test(async (t) => {
+    await assert_fallback_active(t);
+    const $ = fixture(t, `<img id="a" class="other" src="${missing()}">`);
+    await failed($('a'));
+    assert_equals(await name($('a')), '',
+      'an image with no alt attribute still has no accessible text; ::fallback content can\'t give it one (#accessibility)');
+  }, 'an img with no alt gets no name from ::fallback content');
+
+  promise_test(async (t) => {
+    await assert_fallback_active(t);
+    const $ = fixture(t, `<a id="link" href="#x"><img id="a" class="abc" alt="" src="${missing()}"></a>` +
+      `<button id="button"><img id="b" class="abc" alt="" src="${missing()}"></button>`);
+    await settle([$('a'), 'error'], [$('b'), 'error']);
+    for (const id of ['a', 'b']) {
+      assert_equals(getComputedStyle($(id), '::fallback').content, '"abc"',
+        `precondition: the ::fallback rule, content: "abc", reaches ${describe($(id))} (#content)`);
+    }
+    assert_equals(await name($('link')), '',
+      'a link whose only content is a failed img with an empty alt has no name: content generated for ::fallback is ' +
+      'presentation, and can\'t give one (#accessibility)');
+    assert_equals(await name($('button')), '',
+      'a button whose only content is a failed img with an empty alt has no name: content generated for ::fallback ' +
+      'is presentation, and can\'t give one (#accessibility)');
+  }, 'a link or button around a failed img with an empty alt gets no name from ::fallback content');
+
+  promise_test(async (t) => {
+    await assert_fallback_active(t);
+    const $ = fixture(t, `<a id="link" href="#x"><img id="a" class="other" src="${missing()}"></a>` +
+      `<button id="button"><img id="b" class="other" src="${missing()}"></button>`);
+    await settle([$('a'), 'error'], [$('b'), 'error']);
+    assert_equals(await name($('link')), '',
+      'a link whose only content is a failed img with no alt has no name: an image with no alt still has no ' +
+      'accessible text, and ::fallback content can\'t give it one (#accessibility)');
+    assert_equals(await name($('button')), '',
+      'a button whose only content is a failed img with no alt has no name: an image with no alt still has no ' +
+      'accessible text, and ::fallback content can\'t give it one (#accessibility)');
+  }, 'a link or button around a failed img with no alt gets no name from ::fallback content');
+</script>

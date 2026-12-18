@@ -6,12 +6,19 @@
 <script src="/resources/testharness.js"></script>
 <script src="/resources/testharnessreport.js"></script>
 <script src="/css/support/parsing-testcommon.js"></script>
+<script src="support/helpers.js"></script>
+<link rel="stylesheet" href="/fonts/ahem.css">
 <style>
   img:broken::fallback { content: "failed"; color: rgb(1, 2, 3); }
+  @supports selector(::fallback) { #supports-probe { color: rgb(0, 128, 0); } }
+  /* An id, so that it wins over img:broken::fallback above. */
+  #shown::fallback { content: ""; display: inline-block; width: 37px; height: 11px; }
 </style>
 <body>
+<div id="supports-probe"></div>
 <script>
-  test(() => assert_true(CSS.supports('selector(::fallback)')), 'CSS.supports(selector(::fallback))');
+  test(() => assert_true(CSS.supports('selector(::fallback)'), '::fallback is a pseudo-element selector (#pseudo)'),
+    'CSS.supports(selector(::fallback))');
 
   test_valid_selector('img::fallback');
   test_valid_selector('img:broken::fallback');
@@ -22,14 +29,56 @@
   test_invalid_selector('::fallback span');
   test_invalid_selector('::fallback::before');
 
+  // Pseudo-element names are ASCII case-insensitive, and serialize in lower case (CSS Syntax, CSSOM).
+  test_valid_selector('img::FALLBACK', 'img::fallback');
+  test_valid_selector('::fallback');
+  test_valid_selector('picture > img.photo::fallback');
+
+  // ::fallback ends the compound selector, as ::before does: nothing but the end of the selector follows it.
+  test_invalid_selector('img::fallback.photo');
+  test_invalid_selector('img::fallback > span');
+  test_invalid_selector('::fallback::fallback');
+
+  test(() => {
+    assert_true(CSS.supports('selector(::fallback)'), 'precondition: ::fallback parses (#pseudo)');
+    assert_equals(getComputedStyle(document.getElementById('supports-probe')).color, 'rgb(0, 128, 0)',
+      '@supports selector(::fallback) is true, so its rule applies (#pseudo)');
+  }, '@supports selector(::fallback) applies in a style sheet');
+
+  test(() => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync('img::fallback { content: "Photo unavailable: " attr(alt); color: red; }');
+    assert_equals(sheet.cssRules.length, 1, 'a style rule for ::fallback is kept (#pseudo)');
+    const rule = sheet.cssRules[0];
+    assert_equals(rule.selectorText, 'img::fallback', 'its selector is kept (#pseudo)');
+    assert_equals(rule.style.color, 'red', 'its declarations are kept (#properties)');
+    assert_equals(rule.style.content, '"Photo unavailable: " attr(alt)', 'its content declaration is kept (#content)');
+  }, 'a style rule for ::fallback keeps its selector and declarations');
+
+  promise_test(async (t) => {
+    assert_true(CSS.supports('selector(::fallback)'), 'precondition: ::fallback parses (#pseudo)');
+    const $ = fixture(t, `<img id="shown" alt="probe" src="${missing()}">`);
+    const img = await failed($('shown'));
+    assert_equals(width(img), 37,
+      'precondition: this img is showing fallback, and its ::fallback box is drawn (#when, #box)');
+    assert_equals(document.querySelectorAll('img::fallback').length, 0,
+      '::fallback is a pseudo-element, so querySelectorAll() finds no element for it, though an img is showing ' +
+      'fallback (#pseudo)');
+    assert_equals(document.querySelectorAll('::fallback').length, 0,
+      '::fallback is a pseudo-element, so querySelectorAll() finds no element for it (#pseudo)');
+    assert_false(img.matches('img::fallback'),
+      'a pseudo-element isn\'t an element, so the img showing fallback doesn\'t match img::fallback (#pseudo)');
+  }, 'querySelectorAll() returns no element for ::fallback');
+
   promise_test(async t => {
     const img = document.createElement('img');
     img.alt = 'missing';
     img.src = 'does-not-exist.png';
     t.add_cleanup(() => img.remove());
     await new Promise(resolve => { img.onerror = resolve; document.body.append(img); });
-    assert_true(img.matches(':broken'), 'matches :broken');
-    assert_equals(getComputedStyle(img, '::fallback').color, 'rgb(1, 2, 3)');
+    assert_true(img.matches(':broken'), 'a failed img matches :broken (#when)');
+    assert_equals(getComputedStyle(img, '::fallback').color, 'rgb(1, 2, 3)',
+      'a failed img generates ::fallback, and img:broken::fallback styles it (#when)');
   }, 'A failed img generates ::fallback and takes author style');
 
   promise_test(async t => {
@@ -38,7 +87,8 @@
     img.src = 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"/>';
     t.add_cleanup(() => img.remove());
     await new Promise(resolve => { img.onload = resolve; document.body.append(img); });
-    assert_false(img.matches(':broken'), 'does not match :broken');
-    assert_not_equals(getComputedStyle(img, '::fallback').color, 'rgb(1, 2, 3)');
+    assert_false(img.matches(':broken'), 'an img whose image loaded doesn\'t match :broken (#when)');
+    assert_not_equals(getComputedStyle(img, '::fallback').color, 'rgb(1, 2, 3)',
+      'an img whose image loaded has no ::fallback, and img:broken::fallback doesn\'t reach it (#when)');
   }, 'An img that loads has no ::fallback');
 </script>

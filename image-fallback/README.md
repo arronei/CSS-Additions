@@ -38,8 +38,9 @@ img:broken::fallback { content: "Photo unavailable: " attr(alt); color: #c0392b;
 | Folder | Contents |
 | --- | --- |
 | [spec/](spec/) | The specification. [index.bs](spec/index.bs) is the Bikeshed source, and [index.html](spec/index.html) is the rendered spec. |
-| [polyfill/](polyfill/) | [fallback.js](polyfill/fallback.js) and a [demo](polyfill/demo.html), and a self-checking [test page](polyfill/test.html). |
-| [tests/](tests/) | Conformance tests in [web-platform-tests](https://web-platform-tests.org/) format, with a page that says what each one checks and how to run it. |
+| [polyfill/](polyfill/) | [fallback.js](polyfill/fallback.js), the [Polyfill demo](polyfill/demo.html), a self-checking [test page](polyfill/test.html), and [expected-failures.json](polyfill/expected-failures.json), the conformance subtests it can't pass. |
+| [demo/](demo/) | The [Native demo (no polyfill)](demo/): checks a browser's own implementation, with automated checks and checks by eye. |
+| [tests/](tests/) | Conformance tests in [web-platform-tests](https://web-platform-tests.org/) format and a [manual test page](tests/fallback-manual.html), with a page that says what each one checks and how to run it, and [REQUIREMENTS.md](tests/REQUIREMENTS.md), every testable requirement of the spec and the subtests that check it. |
 
 ## Polyfill
 
@@ -62,8 +63,37 @@ Where it differs from the spec:
    image to have a height.
 3. **Style sheets.** Constructed style sheets and `@import` aren't read.
 
-To try the demo, serve this folder over HTTP (for example `python -m http.server`) and open `polyfill/demo.html`. To
-run the tests, open `polyfill/test.html` the same way.
+The conformance tests found these too. They are listed in [expected-failures.json](polyfill/expected-failures.json),
+and [tests/REQUIREMENTS.md](tests/REQUIREMENTS.md#polyfill-expected-failures) says which subtests fail and why. "Limit
+of script" means a script can't do it, "polyfill gap" that it could but doesn't, and "polyfill bug" that it does
+something wrong.
+
+4. **The selectors aren't in CSSOM** (polyfill gap). The browser's parser drops `::fallback` and `:broken`, and the
+   polyfill rewrites only the text of style sheets, so `CSS.supports()`, `querySelector()`, `matches(':broken')`,
+   `insertRule()`, `replaceSync()`, and `getComputedStyle(img, '::fallback')` don't know them. A script could wrap
+   those APIs, as the reference model in the mutation check of REQUIREMENTS.md does. Every subtest that reads the
+   computed style of `::fallback`, or first checks that the selector parses, fails for this.
+5. **A failed image becomes a flex box** (polyfill bug). To clip the browser's own drawing (2 above), every failed image
+   on a page with a `::fallback` rule gets `display: flex; flex-direction: column; overflow: hidden`. So a failed image
+   with no size is a block as wide as the line, not an inline box as long as its fallback content, and it doesn't wrap
+   with the line; a sized one reports `display: flex` and `overflow: hidden`, not `inline` and `clip`; and the
+   polyfill's `box-sizing: border-box` puts padding and border inside the size. The spec's box keeps the image's own
+   `display`.
+6. **The browser's icon and alt text can't be removed** (limit of script; 2 above). Chromium draws them inside the
+   failed image, where no style sheet reaches, so `content: none`, `attr(alt)`, and an author's icon still have the
+   browser's icon (and, unless clipped, its alt text) beside them, and an image with an empty `alt` and a size still
+   gets the browser's icon and border.
+7. **`::before` is used up** (limit of script). An image has two generated boxes, `::before` and `::after`; the spec puts
+   a third, `::fallback`, between them. The polyfill draws `::fallback` in `::before`, so the page's own `::before` rule
+   and its `::fallback` rule land on the same box, and the order `::before`, `::fallback`, `::after` can't be kept.
+8. **Image buttons** (limit of script). Chromium generates no `::before` or `::after` for an `input`, so a script can't
+   put a box in a failed image button, and the polyfill handles only `img`.
+9. **Images with no source** (polyfill gap). The polyfill marks an image only when a request failed, so an image with
+   no `src`, or an empty one, isn't treated as showing fallback.
+
+To try the demos, serve the repository over HTTP (for example `python -m http.server`) and open
+`image-fallback/polyfill/demo.html` (the Polyfill demo) or `image-fallback/demo/` (the Native demo, no polyfill, for a
+browser that implements `::fallback`). To run the polyfill's own tests, open `polyfill/test.html` the same way.
 
 To rebuild the spec after editing `index.bs`, run this from this folder:
 
