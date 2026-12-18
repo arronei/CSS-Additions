@@ -4,32 +4,36 @@ Every test and check behind the [patch page](README.md)'s Checks table. For anyt
 
 ## Works
 
-**Not passed**: web_tests (the proposal's tests and the patch's own): 0 tests ran as expected, 1 didn't: New failures: wpt_internal/truncated-text-copy/edge-cases.html
+**Not passed**: web_tests (the proposal's tests and the patch's own): [1/1] wpt_internal/truncated-text-copy/truncated-text-copy-selection-api.html failed unexpectedly (asserts failed) New failures: wpt_internal/truncated-text-copy/truncated-text-copy-selection-api.html
 
 The proposal's own tests in Chrome with only this feature on, then the patch's web_tests in `wpt_internal/truncated-text-copy`.
 
-Ran 2026-12-18 01:24 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesource.com/chromium/src/+/1e0e8cc03e61c0029281d3878fa1d25c2400d044), in 0.2 minutes.
+Ran 2026-12-18 05:43 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesource.com/chromium/src/+/1e0e8cc03e61c0029281d3878fa1d25c2400d044), in 0.3 minutes.
 
-2 tests: 1 skipped, 1 failed.
+3 tests: 1 passed, 1 skipped, 1 failed.
 
 ### Didn't pass or didn't run
 
-- `wpt_internal/truncated-text-copy/edge-cases.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
+- `wpt_internal/truncated-text-copy/truncated-text-copy-selection-api.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
   <details><summary>Log excerpt</summary>
 
   ```text
   Test output:
   This is a testharness.js-based test.
-  Harness Error. harness_status.status = 1 , harness_status.message = Test named 'The command follows layout changes' specified 1 'cleanup' function, and 1 returned a non-undefined value.
-  [FAIL] A selection through the ellipsis copies the hidden text too
-    assert_less_than: some text is hidden expected a number less than 47 but got 47
-  [FAIL] Only the ellipsis: the attached word and the hidden text
-    assert_true: enabled on the ellipsis expected true got false
-  [NOTRUN] A selection of the whole block copies the same text either way
+  [FAIL] plain copy of a selection that ends at the ellipsis copies the visible text, with one copy event
+    promise_test: Unhandled rejection with value: object "TypeError: Cannot read properties of undefined (reading 'readText')"
+  [FAIL] plain copy of a selection that covers the whole line still copies the hidden text
+    promise_test: Unhandled rejection with value: object "TypeError: Cannot read properties of undefined (reading 'readText')"
   Harness: the test ran to completion.
   ```
   </details>
-- `wpt_internal/truncated-text-copy/index-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `wpt_internal/truncated-text-copy/truncated-text-copy-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+
+<details><summary>1 passed</summary>
+
+- `wpt_internal/truncated-text-copy/edge-cases.html`
+
+</details>
 
 ## Memory safety
 
