@@ -4,13 +4,13 @@ Every test and check behind the [patch page](README.md)'s Checks table. For anyt
 
 ## Works
 
-**Not passed**: web_tests (the proposal's tests and the patch's own): 8 tests ran as expected, 3 didn't: New failures: wpt_internal/system-media-queries/screen-capture/screen-capture-display-media.https.html, wpt_internal/system-media-queries/edge-cases.html, wpt_internal/system-media-queries/regional-preferences/regional-preferences.html
+**Not passed**: web_tests (the proposal's tests and the patch's own): 10 tests ran as expected, 1 didn't: New failures: wpt_internal/system-media-queries/screen-capture/screen-capture-display-media.https.html
 
 The proposal's own tests in Chrome with only this feature on, then the patch's web_tests in `wpt_internal/system-media-queries`.
 
-Ran 2026-12-18 01:23 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesource.com/chromium/src/+/1e0e8cc03e61c0029281d3878fa1d25c2400d044), in 0.3 minutes.
+Ran 2026-12-18 05:42 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesource.com/chromium/src/+/1e0e8cc03e61c0029281d3878fa1d25c2400d044), in 0.4 minutes.
 
-17 tests: 8 passed, 6 skipped, 3 failed.
+17 tests: 10 passed, 6 skipped, 1 failed.
 
 ### Didn't pass or didn't run
 
@@ -21,50 +21,29 @@ Ran 2026-12-18 01:23 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesourc
   Test output:
   This is a testharness.js-based test.
   [FAIL] a capture paints the paint-only properties of rules under screen-capture: active, and nothing else changes
-    promise_test: Unhandled rejection with value: object "Error: element click intercepted error"
+    assert_true: the capture shows the painted style, rgb(1, 0, 243) expected true got false
   Harness: the test ran to completion.
   ```
   </details>
-- `wpt_internal/system-media-queries/edge-cases.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
-  <details><summary>Log excerpt</summary>
-
-  ```text
-  Test output:
-  This is a testharness.js-based test.
-  [FAIL] removing a frame with pending system media queries is harmless
-    promise_test: Unhandled rejection with value: object "TypeError: Cannot read properties of null (reading 'matches')"
-  Harness: the test ran to completion.
-  ```
-  </details>
-- `wpt_internal/system-media-queries/regional-preferences/regional-preferences.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
-  <details><summary>Log excerpt</summary>
-
-  ```text
-  Test output:
-  This is a testharness.js-based test.
-  Found 1 FAIL, 0 TIMEOUT, 0 NOTRUN.
-  [FAIL] in a document without script, the features follow the first Accept-Language tag
-    assert_true: (measurement-system: ussystem) for en-US expected true got false
-  Harness: the test ran to completion.
-  ```
-  </details>
+- `wpt_internal/system-media-queries/screen-capture/screen-capture-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `wpt_internal/system-media-queries/window-focus/window-focus-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `wpt_internal/system-media-queries/keyboard/keyboard-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `wpt_internal/system-media-queries/screen-capture/screen-capture-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `wpt_internal/system-media-queries/privacy-protections/delayed-change-delivery-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `wpt_internal/system-media-queries/privacy-protections/protected-evaluation-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `wpt_internal/system-media-queries/network/network-change-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `wpt_internal/system-media-queries/privacy-protections/protected-evaluation-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `wpt_internal/system-media-queries/privacy-protections/delayed-change-delivery-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 
-<details><summary>8 passed</summary>
+<details><summary>10 passed</summary>
 
+- `wpt_internal/system-media-queries/screen-capture/screen-capture.html`
 - `wpt_internal/system-media-queries/window-focus/window-focus.html`
 - `wpt_internal/system-media-queries/keyboard/keyboard.html`
-- `wpt_internal/system-media-queries/screen-capture/screen-capture.html`
 - `wpt_internal/system-media-queries/network/network.html`
 - `wpt_internal/system-media-queries/form-factor/form-factor.https.html`
-- `wpt_internal/system-media-queries/power-saver/prefers-reduced-power.html`
+- `wpt_internal/system-media-queries/edge-cases.html`
 - `wpt_internal/system-media-queries/platform/platform.https.html`
 - `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences.html`
+- `wpt_internal/system-media-queries/power-saver/prefers-reduced-power.html`
+- `wpt_internal/system-media-queries/regional-preferences/regional-preferences.html`
 
 </details>
 
