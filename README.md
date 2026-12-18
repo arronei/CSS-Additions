@@ -78,6 +78,22 @@ Or run them in a browser with `./wpt run <browser> css-additions/`.
 
 Manual tests need no WPT server: open one from this site, or from a local copy, and follow what it says.
 
+### Running the tests without WPT
+
+`tools/run-tests.mjs` runs every automated test in headless Chrome without a WPT checkout. It serves the repository
+with a small stand-in for the WPT server, which has pinned copies of the WPT files the tests use, and answers
+`answer.py` itself. It needs Node 22 or later and Chrome or Chromium.
+
+```sh
+node tools/run-tests.mjs                     # the browser alone; set CHROME to a build with the features
+node tools/run-tests.mjs --polyfill          # with each proposal's polyfill, against its polyfill/expected-failures.json
+node tools/run-tests.mjs --baseline          # in a stock browser: which subtests pass without the feature
+node tools/run-tests.mjs system-media-queries/keyboard   # one proposal, or a file
+```
+
+Set `CHROME` to the browser's path and `CHROME_ARGS` to extra arguments, such as `--no-sandbox`. Manual tests are
+skipped. [tools/README.md](tools/README.md#run-testsmjs) says more.
+
 ### Polyfill tests
 
 Each polyfill has its own page of self-checking tests, `polyfill/test.html`. Open one in a browser, or run them all
