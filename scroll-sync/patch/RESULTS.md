@@ -4,16 +4,27 @@ Every test and check behind the [patch page](README.md)'s Checks table. For anyt
 
 ## Works
 
-**Not passed**: web_tests (the proposal's tests and the patch's own): 4 tests ran as expected, 1 didn't: New failures: wpt_internal/scroll-sync/scroll-sync-computed.html
+**Not passed**: web_tests (the proposal's tests and the patch's own): 4 tests ran as expected, 2 didn't: New failures: wpt_internal/scroll-sync/scroll-sync-group-position.html, wpt_internal/scroll-sync/scroll-sync-computed.html
 
 The proposal's own tests in Chrome with only this feature on, then the patch's web_tests in `wpt_internal/scroll-sync`.
 
-Ran 2026-12-18 01:21 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesource.com/chromium/src/+/1e0e8cc03e61c0029281d3878fa1d25c2400d044), in 0.3 minutes.
+Ran 2026-12-18 05:41 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesource.com/chromium/src/+/1e0e8cc03e61c0029281d3878fa1d25c2400d044), in 0.4 minutes.
 
-5 tests: 4 passed, 1 failed.
+6 tests: 4 passed, 2 failed.
 
 ### Didn't pass or didn't run
 
+- `wpt_internal/scroll-sync/scroll-sync-group-position.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
+  <details><summary>Log excerpt</summary>
+
+  ```text
+  Test output:
+  This is a testharness.js-based test.
+  [FAIL] a wheel scroll on a member stopped at its end moves the group by that distance
+    assert_array_equals: the short pane stops at its end expected property 0 to be 400 but got 415 (expected array [400, 800] got [415, 800])
+  Harness: the test ran to completion.
+  ```
+  </details>
 - `wpt_internal/scroll-sync/scroll-sync-computed.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
   <details><summary>Log excerpt</summary>
 
@@ -21,23 +32,23 @@ Ran 2026-12-18 01:21 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesourc
   Test output:
   This is a testharness.js-based test.
   [FAIL] scroll-sync-name is not inherited
-    Cannot read properties of undefined (reading 'setProperty')
+    assert_equals: expected "none" but got "--cols, --rows"
   [FAIL] scroll-sync-axis is not inherited
-    Cannot read properties of undefined (reading 'setProperty')
+    assert_equals: expected "both" but got "x, block, y"
   [FAIL] scroll-sync-mode is not inherited
-    Cannot read properties of undefined (reading 'setProperty')
+    assert_equals: expected "offset" but got "proportional, offset, proportional"
   [FAIL] scroll-sync-scope is not inherited
-    Cannot read properties of undefined (reading 'setProperty')
+    assert_equals: expected "none" but got "--a, --b"
   Harness: the test ran to completion.
   ```
   </details>
 
 <details><summary>4 passed</summary>
 
-- `wpt_internal/scroll-sync/scroll-sync-groups.html`
 - `wpt_internal/scroll-sync/scroll-sync-parsing.html`
 - `wpt_internal/scroll-sync/scroll-sync-viewport.html`
 - `wpt_internal/scroll-sync/edge-cases.html`
+- `wpt_internal/scroll-sync/scroll-sync-groups.html`
 
 </details>
 
