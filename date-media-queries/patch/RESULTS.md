@@ -8,7 +8,7 @@ Every test and check behind the [patch page](README.md)'s Checks table. For anyt
 
 The proposal's own tests in Chrome with only this feature on, then the patch's web_tests in `wpt_internal/date-media-queries`.
 
-Ran 2026-12-18 01:17 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesource.com/chromium/src/+/1e0e8cc03e61c0029281d3878fa1d25c2400d044), in 0.3 minutes.
+Ran 2026-12-18 05:38 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesource.com/chromium/src/+/1e0e8cc03e61c0029281d3878fa1d25c2400d044), in 0.3 minutes.
 
 7 tests: 7 passed.
 
@@ -17,10 +17,10 @@ Ran 2026-12-18 01:17 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesourc
 - `wpt_internal/date-media-queries/moon-phase-and-season.html`
 - `wpt_internal/date-media-queries/edge-cases.html`
 - `wpt_internal/date-media-queries/date-parsing.html`
-- `wpt_internal/date-media-queries/calendar-function.html`
 - `wpt_internal/date-media-queries/date-change-event.html`
-- `wpt_internal/date-media-queries/date-evaluation.html`
+- `wpt_internal/date-media-queries/calendar-function.html`
 - `wpt_internal/date-media-queries/holiday-function.html`
+- `wpt_internal/date-media-queries/date-evaluation.html`
 
 </details>
 
