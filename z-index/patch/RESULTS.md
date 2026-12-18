@@ -4,11 +4,50 @@ Every test and check behind the [patch page](README.md)'s Checks table. For anyt
 
 ## Works
 
-**Pending**
+**Not passed**: web_tests (the proposal's tests and the patch's own): 5 tests ran as expected, 2 didn't: New failures: wpt_internal/z-index/z-index-relative-computed.html, wpt_internal/z-index/edge-cases.html
 
 The proposal's own tests in Chrome with only this feature on, then the patch's web_tests in `wpt_internal/z-index`.
 
-This check is still running, or hasn't run yet for this version of the patch.
+Ran 2026-12-18 01:24 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesource.com/chromium/src/+/1e0e8cc03e61c0029281d3878fa1d25c2400d044), in 0.3 minutes.
+
+7 tests: 5 passed, 2 failed.
+
+### Didn't pass or didn't run
+
+- `wpt_internal/z-index/z-index-relative-computed.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
+  <details><summary>Log excerpt</summary>
+
+  ```text
+  Test output:
+  This is a testharness.js-based test.
+  [FAIL] z-index is not inherited
+    Cannot set properties of undefined (setting 'zIndex')
+  Harness: the test ran to completion.
+  ```
+  </details>
+- `wpt_internal/z-index/edge-cases.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
+  <details><summary>Log excerpt</summary>
+
+  ```text
+  Test output:
+  This is a testharness.js-based test.
+  [FAIL] inherit, initial and unset
+    Cannot set properties of undefined (setting 'zIndex')
+  [FAIL] the level follows changes to the reference
+    assert_true: with no reference the box is auto, under the box at 5: six,follower,ref,row, expected true got false
+  Harness: the test ran to completion.
+  ```
+  </details>
+
+<details><summary>5 passed</summary>
+
+- `wpt_internal/z-index/z-index-relative-stack.html`
+- `wpt_internal/z-index/z-index-relative-parsing.html`
+- `wpt_internal/z-index/z-index-relative-anchor-top-layer.html`
+- `wpt_internal/z-index/z-index-relative-applies.html`
+- `wpt_internal/z-index/z-index-relative-extremes.html`
+
+</details>
 
 ## Memory safety
 
@@ -36,10 +75,8 @@ This check is still running, or hasn't run yet for this version of the patch.
 
 ## Security review
 
-**Pending**
+**Passed**: No new IPC, no new web-exposed API beyond CSS values. The resolver is stack-allocated, uses indexes into the z-order list and saturating integer math; recursion depth is bounded by the number of stacked children of one stacking context. References are only read through existing layout and paint layer pointers during the list rebuild.
 
 The patch writer's review against Chromium's security guidelines.
-
-This check is still running, or hasn't run yet for this version of the patch.
 
 Config: [known failures on this PC](https://github.com/arronei/project-incubator/blob/main/config/known-failures.txt) · [how the checks work](https://github.com/arronei/project-incubator#quality-gates)
