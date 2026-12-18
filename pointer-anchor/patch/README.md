@@ -21,11 +21,11 @@ them cover yet.
 
 | Check | Result | |
 | --- | --- | --- |
-| Works: the proposal's tests and the patch's own tests pass | Pending: not run yet | [Details](RESULTS.md#works) |
+| Works: the proposal's tests and the patch's own tests pass | Not passed: web_tests (the proposal's tests and the patch's own): 4 tests ran as expected, 2 didn't: New failures: wpt_internal/pointer-anchor/position-anchor-pointer-popover.html, wpt_internal/pointer-anchor/edge-cases.html | [Details](RESULTS.md#works) |
 | Memory safety: no errors under AddressSanitizer | Pending: not run yet | [Details](RESULTS.md#memory-safety) |
 | No regressions in existing Chromium tests | Pending: not run yet | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
-| Security review | Pending: not run yet | [Details](RESULTS.md#security-review) |
+| Security review | Passed: No new parsing of untrusted input beyond one keyword in an existing property parser. The pointer position comes only from trusted pointer events fired at the same document (client coordinates the page already receives), so nothing crosses a frame or origin boundary. New state is plain values (std::optional<gfx::PointF>, PhysicalOffset) on Document and OutOfFlowData; the containing block is held as a WeakMember and only compared, never dereferenced. Mapping into the containing block reads geometry during layout (AbsoluteToLocalPoint, scroll offsets) but runs no script and changes no layout tree. No IPC, no integer arithmetic beyond LayoutUnit conversions, which saturate. | [Details](RESULTS.md#security-review) |
 
 ## What the patch implements
 
