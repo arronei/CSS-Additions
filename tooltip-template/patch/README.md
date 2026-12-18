@@ -21,11 +21,11 @@ them cover yet.
 
 | Check | Result | |
 | --- | --- | --- |
-| Works: the proposal's tests and the patch's own tests pass | Pending: not run yet | [Details](RESULTS.md#works) |
+| Works: the proposal's tests and the patch's own tests pass | Not passed: web_tests (the proposal's tests and the patch's own): 0 tests ran as expected, 3 didn't: New failures: wpt_internal/tooltip-template/tooltip-template-parsing.html, wpt_internal/tooltip-template/tooltip-template-white-space.html, wpt_internal/tooltip-template/edge-cases.html | [Details](RESULTS.md#works) |
 | Memory safety: no errors under AddressSanitizer | Pending: not run yet | [Details](RESULTS.md#memory-safety) |
 | No regressions in existing Chromium tests | Pending: not run yet | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
-| Security review | Pending: not run yet | [Details](RESULTS.md#security-review) |
+| Security review | Passed: Parsing uses the CSS tokenizer's hash token (no manual string handling). The style adjuster does a getElementById lookup and an IsA<HTMLTemplateElement> check; no script runs during style. Template insertion/removal only marks style dirty. No IPC, no cross-origin access; the lookup stays in the element's own tree scope. | [Details](RESULTS.md#security-review) |
 
 ## What the patch implements
 
