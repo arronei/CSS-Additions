@@ -4,11 +4,32 @@ Every test and check behind the [patch page](README.md)'s Checks table. For anyt
 
 ## Works
 
-**Pending**
+**Not passed**: web_tests (the proposal's tests and the patch's own): 0 tests ran as expected, 1 didn't: New failures: wpt_internal/truncated-text-copy/edge-cases.html
 
 The proposal's own tests in Chrome with only this feature on, then the patch's web_tests in `wpt_internal/truncated-text-copy`.
 
-This check is still running, or hasn't run yet for this version of the patch.
+Ran 2026-12-18 01:24 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesource.com/chromium/src/+/1e0e8cc03e61c0029281d3878fa1d25c2400d044), in 0.2 minutes.
+
+2 tests: 1 skipped, 1 failed.
+
+### Didn't pass or didn't run
+
+- `wpt_internal/truncated-text-copy/edge-cases.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
+  <details><summary>Log excerpt</summary>
+
+  ```text
+  Test output:
+  This is a testharness.js-based test.
+  Harness Error. harness_status.status = 1 , harness_status.message = Test named 'The command follows layout changes' specified 1 'cleanup' function, and 1 returned a non-undefined value.
+  [FAIL] A selection through the ellipsis copies the hidden text too
+    assert_less_than: some text is hidden expected a number less than 47 but got 47
+  [FAIL] Only the ellipsis: the attached word and the hidden text
+    assert_true: enabled on the ellipsis expected true got false
+  [NOTRUN] A selection of the whole block copies the same text either way
+  Harness: the test ran to completion.
+  ```
+  </details>
+- `wpt_internal/truncated-text-copy/index-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 
 ## Memory safety
 
@@ -36,11 +57,9 @@ This check is still running, or hasn't run yet for this version of the patch.
 
 ## Security review
 
-**Pending**
+**Passed**: No new IPC, no new web-exposed API: the command isn't supported from the DOM, so only the browser (or testRunner) can run it, on the user's request. It copies only text that is already in the document and that a select-all of the same block would copy. Serialization reuses the clipboard's own skip-unselectable behavior (user-select: none, display: none). It dispatches the existing copy event, so script runs only where plain copy already runs it. After that it re-runs layout and recomputes the range from scratch, so nothing held across the event can dangle. The range is computed from layout (InlineCursor, OffsetMapping) after UpdateStyleAndLayout, with null checks on every mapped position and parent. Positions are compared only after null checks. Text control selections are excluded.
 
 The patch writer's review against Chromium's security guidelines.
-
-This check is still running, or hasn't run yet for this version of the patch.
 
 ## Changes to tests
 

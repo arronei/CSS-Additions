@@ -21,11 +21,11 @@ them cover yet.
 
 | Check | Result | |
 | --- | --- | --- |
-| Works: the proposal's tests and the patch's own tests pass | Pending: not run yet | [Details](RESULTS.md#works) |
+| Works: the proposal's tests and the patch's own tests pass | Not passed: web_tests (the proposal's tests and the patch's own): 0 tests ran as expected, 1 didn't: New failures: wpt_internal/truncated-text-copy/edge-cases.html | [Details](RESULTS.md#works) |
 | Memory safety: no errors under AddressSanitizer | Pending: not run yet | [Details](RESULTS.md#memory-safety) |
 | No regressions in existing Chromium tests | Pending: not run yet | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
-| Security review | Pending: not run yet | [Details](RESULTS.md#security-review) |
+| Security review | Passed: No new IPC, no new web-exposed API: the command isn't supported from the DOM, so only the browser (or testRunner) can run it, on the user's request. It copies only text that is already in the document and that a select-all of the same block would copy. Serialization reuses the clipboard's own skip-unselectable behavior (user-select: none, display: none). It dispatches the existing copy event, so script runs only where plain copy already runs it. After that it re-runs layout and recomputes the range from scratch, so nothing held across the event can dangle. The range is computed from layout (InlineCursor, OffsetMapping) after UpdateStyleAndLayout, with null checks on every mapped position and parent. Positions are compared only after null checks. Text control selections are excluded. | [Details](RESULTS.md#security-review) |
 
 ## What the patch implements
 
