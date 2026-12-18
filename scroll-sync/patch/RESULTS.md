@@ -4,11 +4,42 @@ Every test and check behind the [patch page](README.md)'s Checks table. For anyt
 
 ## Works
 
-**Pending**
+**Not passed**: web_tests (the proposal's tests and the patch's own): 4 tests ran as expected, 1 didn't: New failures: wpt_internal/scroll-sync/scroll-sync-computed.html
 
 The proposal's own tests in Chrome with only this feature on, then the patch's web_tests in `wpt_internal/scroll-sync`.
 
-This check is still running, or hasn't run yet for this version of the patch.
+Ran 2026-12-18 01:21 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesource.com/chromium/src/+/1e0e8cc03e61c0029281d3878fa1d25c2400d044), in 0.3 minutes.
+
+5 tests: 4 passed, 1 failed.
+
+### Didn't pass or didn't run
+
+- `wpt_internal/scroll-sync/scroll-sync-computed.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
+  <details><summary>Log excerpt</summary>
+
+  ```text
+  Test output:
+  This is a testharness.js-based test.
+  [FAIL] scroll-sync-name is not inherited
+    Cannot read properties of undefined (reading 'setProperty')
+  [FAIL] scroll-sync-axis is not inherited
+    Cannot read properties of undefined (reading 'setProperty')
+  [FAIL] scroll-sync-mode is not inherited
+    Cannot read properties of undefined (reading 'setProperty')
+  [FAIL] scroll-sync-scope is not inherited
+    Cannot read properties of undefined (reading 'setProperty')
+  Harness: the test ran to completion.
+  ```
+  </details>
+
+<details><summary>4 passed</summary>
+
+- `wpt_internal/scroll-sync/scroll-sync-groups.html`
+- `wpt_internal/scroll-sync/scroll-sync-parsing.html`
+- `wpt_internal/scroll-sync/scroll-sync-viewport.html`
+- `wpt_internal/scroll-sync/edge-cases.html`
+
+</details>
 
 ## Memory safety
 
@@ -36,10 +67,8 @@ This check is still running, or hasn't run yet for this version of the patch.
 
 ## Security review
 
-**Pending**
+**Passed**: Parsing uses the existing css_parsing_utils consumers (idents, dashed idents, comma lists, ConsumeNameScope), no hand-written bounds-sensitive parsing. Computed and serialized lists index Vectors with modulo of a non-empty size, and the serializer bails out when list lengths differ. No IPC, nothing cross-origin: candidates are only the scrollable areas of the source's own frame. Candidates are copied into a HeapVector<Member<>> before any scroll and each is re-checked (layout box, synced element, computed style) before use. Scrolling a target enqueues scroll events but runs no script synchronously; a static AutoReset guard prevents recursion. Float math is clamped; no integer arithmetic on untrusted values.
 
 The patch writer's review against Chromium's security guidelines.
-
-This check is still running, or hasn't run yet for this version of the patch.
 
 Config: [known failures on this PC](https://github.com/arronei/project-incubator/blob/main/config/known-failures.txt) · [how the checks work](https://github.com/arronei/project-incubator#quality-gates)

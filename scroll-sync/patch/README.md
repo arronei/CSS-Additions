@@ -21,11 +21,11 @@ them cover yet.
 
 | Check | Result | |
 | --- | --- | --- |
-| Works: the proposal's tests and the patch's own tests pass | Pending: not run yet | [Details](RESULTS.md#works) |
+| Works: the proposal's tests and the patch's own tests pass | Not passed: web_tests (the proposal's tests and the patch's own): 4 tests ran as expected, 1 didn't: New failures: wpt_internal/scroll-sync/scroll-sync-computed.html | [Details](RESULTS.md#works) |
 | Memory safety: no errors under AddressSanitizer | Pending: not run yet | [Details](RESULTS.md#memory-safety) |
 | No regressions in existing Chromium tests | Pending: not run yet | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
-| Security review | Pending: not run yet | [Details](RESULTS.md#security-review) |
+| Security review | Passed: Parsing uses the existing css_parsing_utils consumers (idents, dashed idents, comma lists, ConsumeNameScope), no hand-written bounds-sensitive parsing. Computed and serialized lists index Vectors with modulo of a non-empty size, and the serializer bails out when list lengths differ. No IPC, nothing cross-origin: candidates are only the scrollable areas of the source's own frame. Candidates are copied into a HeapVector<Member<>> before any scroll and each is re-checked (layout box, synced element, computed style) before use. Scrolling a target enqueues scroll events but runs no script synchronously; a static AutoReset guard prevents recursion. Float math is clamped; no integer arithmetic on untrusted values. | [Details](RESULTS.md#security-review) |
 
 ## What the patch implements
 
