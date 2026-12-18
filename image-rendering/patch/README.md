@@ -21,11 +21,11 @@ them cover yet.
 
 | Check | Result | |
 | --- | --- | --- |
-| Works: the proposal's tests and the patch's own tests pass | Pending: not run yet | [Details](RESULTS.md#works) |
+| Works: the proposal's tests and the patch's own tests pass | Not passed: web_tests (the proposal's tests and the patch's own): 2 tests ran as expected, 15 didn't: New failures: wpt_internal/image-rendering/image-rendering-srgb-linear.html, wpt_internal/image-rendering/image-rendering-box-shrink.html, wpt_internal/image-rendering/image-rendering-bilinear-enlarge.html, wpt_internal/image-rendering/image-rendering-premultiplied.html, wpt_internal/image-rendering/image-rendering-background.html, wpt_internal/image-rendering/image-rendering-lanczos-enlarge.html, wpt_internal/image-rendering/image-rendering-bicubic-shrink.html, wpt_internal/image-rendering/image-rendering-object-fit-cover.html, wpt_internal/image-rendering/image-rendering-box-enlarge.html, wpt_internal/image-rendering/edge-cases.html, wpt_internal/image-rendering/image-rendering-inherited.html, wpt_internal/image-rendering/image-rendering-bilinear-shrink.html, wpt_internal/image-rendering/image-rendering-lanczos-shrink.html, wpt_internal/image-rendering/image-rendering-nearest-neighbor-enlarge.html, wpt_internal/image-rendering/image-rendering-bicubic-enlarge.html | [Details](RESULTS.md#works) |
 | Memory safety: no errors under AddressSanitizer | Pending: not run yet | [Details](RESULTS.md#memory-safety) |
 | No regressions in existing Chromium tests | Pending: not run yet | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
-| Security review | Pending: not run yet | [Details](RESULTS.md#security-review) |
+| Security review | Passed: Parsing is token-based through the existing CSSParserTokenStream helpers (ConsumeIdent, Peek().Id()), with no string indexing, so there is no new bounds or overflow risk. The new ComputedStyle field is a plain CSSValueID enum, not a pointer or GC object. ApplyValue only accepts the 3-item list that ParseSingleValue builds (DCHECKed). No script runs during style or layout, no IPC, nothing cross-origin: the paint change only picks a Skia sampling level that already exists (nearest or bilinear), so no new pixel data is exposed. | [Details](RESULTS.md#security-review) |
 
 ## What the patch implements
 
