@@ -1,0 +1,57 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Copying truncated text: hit testing a point on the ellipsis gives the truncation point (tentative)</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#selecting">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#endpoint">
+<link rel="help" href="https://drafts.csswg.org/cssom-view/#dom-document-caretpositionfrompoint">
+<meta name="assert" content="Derived, so tentative: the spec says that for selection purposes the marker occupies one position, the position of its hidden run, its truncation point. document.caretPositionFromPoint() returns the position a caret or selection endpoint would take at a point, so at any point over the marker it should return the truncation point. Points over visible characters are unchanged.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<style>
+  body { font: 16px/20px monospace; margin: 8px; }
+  .t { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; margin: 0 0 8px; }
+  .clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+           word-break: break-all; margin: 0 0 8px; width: 10.5ch; }
+</style>
+<body>
+<script>
+  'use strict';
+  function check(el, m, what) {
+    for (const fraction of [0.2, 0.5, 0.8]) {
+      const { x, y } = on_marker(m, fraction);
+      const position = document.caretPositionFromPoint(x, y);
+      assert_not_equals(position, null, `caretPositionFromPoint() over ${what} returns a position`);
+      assert_point([position.offsetNode, position.offset], m.point,
+        `caretPositionFromPoint() at ${Math.round(fraction * 100)}% across ${what} should be its truncation point: the ` +
+        'marker occupies one position, the position of its hidden run (#selecting, #endpoint)');
+    }
+  }
+
+  test((t) => {
+    const $ = fixture(t, '<div class="t" id="end" style="width: 20.5ch">quarterly-report-final-v3-reviewed-by-legal.pdf</div>' +
+      '<div class="t" id="start" dir="rtl" style="width: 20.5ch">alpha beta gamma delta epsilon</div>' +
+      '<div class="clamp" id="clamp">0123456789abcdefghijklmnopqrstuvwxyz</div>' +
+      '<div class="t" id="lines" style="white-space: pre; width: 15.5ch">GET /api/v2/orders?id=4411\n200 OK\nContent-Type: text/plain</div>');
+    check($('end'), marker($('end')), 'the ellipsis at the end of a line');
+    const start = marker($('start'));
+    assert_equals(start.side, 'start', 'precondition: left-to-right text that overflows a right-to-left line is cut at its start');
+    check($('start'), start, 'the ellipsis at the start of a line');
+    check($('clamp'), marker($('clamp')), 'the ellipsis of a clamped box');
+    check($('lines'), marker($('lines'), 0), 'the first line\'s ellipsis');
+    check($('lines'), marker($('lines'), 1), 'the third line\'s ellipsis');
+  }, 'caretPositionFromPoint() at any point over the ellipsis returns the truncation point');
+
+  test((t) => {
+    const $ = fixture(t, '<div class="t" id="end" style="width: 20.5ch">quarterly-report-final-v3-reviewed-by-legal.pdf</div>');
+    const m = marker($('end'));
+    check($('end'), m, 'the ellipsis at the end of a line');
+    const text = $('end').firstChild;
+    for (const offset of [0, 5, m.point[1] - 1]) {
+      const left = document.caretPositionFromPoint(on_character(text, offset, 0.2).x, on_character(text, offset).y);
+      const right = document.caretPositionFromPoint(on_character(text, offset, 0.8).x, on_character(text, offset).y);
+      assert_point([left.offsetNode, left.offset], [text, offset], `a point on the left part of visible character ${offset} is before it, as today`);
+      assert_point([right.offsetNode, right.offset], [text, offset + 1], `a point on the right part of visible character ${offset} is after it, as today`);
+    }
+  }, 'caretPositionFromPoint() over visible characters of a truncated line is unchanged');
+</script>

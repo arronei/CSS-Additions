@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Copying truncated text: native implementation demo</title>
+<!-- This page tests the browser's own implementation. It must never load the polyfill. -->
+<link rel="stylesheet" href="../../resources/native-demo.css">
+<!-- Detection: script can't detect this feature. It has no API, Copy with hidden text is a browser command that a
+     page can't run or read (#script), and the selectable ellipsis is seen only in gestures and hit testing. So
+     data-native is "undetectable": the banner says so, nothing is gated on detection, and each row checks its own
+     preconditions: its line is cut where it says, and the rows that need a selectable ellipsis also check for one by
+     hit testing (selectable() below) and read CAN'T RUN HERE or NOT SUPPORTED without it. -->
+<script src="../../resources/native-demo.js"
+        data-feature="copying truncated text"
+        data-native="undetectable"
+        data-flag="Enable CSS Additions"
+        data-polyfill-demo="../polyfill/demo.html"
+        data-banner-note="Rows that need a selectable ellipsis check for one themselves and read CAN'T RUN HERE or NOT SUPPORTED without it. The extended-copy rows work on any build that has the Copy with hidden text command: paste where a row asks and it reads PASS or FAIL."></script>
+<script src="../tests/support/helpers.js"></script>
+<style>
+  :root { color-scheme: light dark; font-family: system-ui, sans-serif; line-height: 1.5; }
+  body { max-width: 56rem; margin: 0 auto; padding: 1rem; }
+  button, input, textarea { font: inherit; }
+  code, kbd { font-family: ui-monospace, monospace; }
+  h2 { margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid light-dark(#d1d9e0, #3d444d); }
+  .spec { color: light-dark(#59636e, #9198a1); }
+  .example { padding: 0.75rem 1rem; border: 1px solid light-dark(#d1d9e0, #3d444d); border-radius: 0.375rem; }
+  .example > :first-child { margin-top: 0; }
+  .example > :last-child { margin-bottom: 0; }
+  /* Monospace text in boxes N.5ch wide, so the cut point doesn't depend on rounding; the checks measure it anyway. */
+  .t, .clamp, .lines, ul.list li { font: 16px/20px monospace; outline: 1px dashed light-dark(#8c959f, #6e7681); }
+  .t { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; margin: 0.25rem 0; }
+  .clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; margin: 0.25rem 0; }
+  .lines { white-space: pre; overflow: hidden; text-overflow: ellipsis; margin: 0.25rem 0; }
+  ul.list { list-style: none; padding: 0; margin: 0.25rem 0; }
+  ul.list li { width: 20.5ch; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .amber::selection, .amber *::selection { background: rgb(224, 160, 0); color: black; }
+  .paste { display: block; inline-size: 100%; box-sizing: border-box; block-size: 2.6rem; font: 13px ui-monospace, monospace; margin-top: 0.4rem; }
+  .log { font: 12px ui-monospace, monospace; white-space: pre-wrap; }
+</style>
+
+<div id="native-demo-banner"></div>
+
+<header>
+  <h1>Copying truncated text: native implementation demo</h1>
+  <p>
+    This page checks the browser’s own implementation of <a href="../spec/index.html">Copying Truncated Text</a>: the
+    ellipsis of <code>text-overflow: ellipsis</code> and <code>line-clamp</code> is a selectable unit, plain copy is
+    unchanged, and a second command, <b>Copy with hidden text</b>, copies what the ellipsis hides. It loads
+    <strong>no polyfill</strong>. Script can’t detect the feature as a whole (see the note in the banner), so each row
+    checks what it needs: rows of the selectable ellipsis read <strong>NOT SUPPORTED</strong> (by eye) or
+    <strong>CAN’T RUN HERE</strong> with the reason (automated) in a browser where the ellipsis isn’t one position;
+    rows of Copy with hidden text check what you paste, and fail if it isn’t what the spec says; checks of behavior the
+    feature must not change read <strong>UNCHANGED</strong>. To try the behavior in any browser, use the
+    <a href="../polyfill/demo.html">polyfill demo</a>.
+  </p>
+  <p>
+    Some checks need you: a drag, a double click, a key, or a copy and a paste. They read <strong>CAN’T RUN HERE</strong>
+    until you have done what the row says, and then the page checks the result by script. Rows marked
+    <strong>CHECK BY EYE</strong> are for what script can’t see, such as the highlight and the context menu: follow the
+    instruction, compare with the reference, and press Pass or Fail. A row that reads <strong>PASSES WITHOUT THE
+    FEATURE</strong> is a broken check. Use page zoom 100%: each row checks that its line is cut where it says.
+  </p>
+</header>
+
+<main>
+  <section aria-labelledby="unit-heading">
+    <h2 id="unit-heading">The ellipsis is one selectable position</h2>
+    <p class="spec">A selection that reaches any part of the ellipsis includes all of it, and an endpoint on it is the
+      truncation point: where the visible text stops. A double click on it selects it alone, and <kbd>Shift</kbd>+arrow
+      keys step over it in one press. Nothing on the page moves.</p>
+    <div class="example">
+      <div class="t" id="drag-line" style="width: 25.5ch">quarterly-report-final-v3-reviewed-by-legal.pdf</div>
+      <div class="t" id="drag-start" dir="rtl" style="width: 25.5ch">alpha beta gamma delta epsilon</div>
+      <div class="clamp" id="drag-clamp" style="width: 10.5ch; word-break: break-all">0123456789abcdefghijklmnopqrstuvwxyz</div>
+    </div>
+    <div id="unit-checks"></div>
+  </section>
+
+  <section aria-labelledby="look-heading">
+    <h2 id="look-heading">The ellipsis highlights with the page’s <code>::selection</code></h2>
+    <p class="spec">The ellipsis highlights as selected text does, in the <code>::selection</code> style of the element
+      that drew it, when the selection includes it: a person’s selection that reaches it, or any selection that runs
+      past it. A selection that script ends where the ellipsis begins doesn’t include it.</p>
+    <div id="look-checks"></div>
+  </section>
+
+  <section aria-labelledby="plain-heading">
+    <h2 id="plain-heading">Plain copy is unchanged</h2>
+    <p class="spec">An endpoint on the ellipsis stops where the visible text stops, the ellipsis adds no characters,
+      and a selection of only the ellipsis copies nothing. A selection that already covers the hidden text copies it, as
+      today. The page sees one ordinary <code>copy</code> event.</p>
+    <div class="example">
+      <div class="t" id="plain-line" style="width: 25.5ch">quarterly-report-final-v3-reviewed-by-legal.pdf</div>
+      <textarea class="paste" id="plain-paste" placeholder="Paste here"></textarea>
+      <p class="log" id="copy-log">copy events: none yet</p>
+    </div>
+    <div id="plain-checks"></div>
+  </section>
+
+  <section aria-labelledby="extended-heading">
+    <h2 id="extended-heading">Copy with hidden text</h2>
+    <p class="spec">For each line: select as the row says, open the context menu, choose <b>Copy with hidden text</b>
+      (the wording may differ), and paste into the box under the line. The page compares what arrived with what the
+      spec says.</p>
+    <div id="extended-checks"></div>
+  </section>
+
+  <section aria-labelledby="ui-heading">
+    <h2 id="ui-heading">Where the command is offered</h2>
+    <p class="spec">The command is offered beside plain copy only when the selection includes an ellipsis, from the
+      context menu, the keyboard’s menu key, and a touch toolbar. Script can’t see browser menus, so these are by eye.</p>
+    <div id="ui-checks"></div>
+  </section>
+</main>
+
+<script>
+  'use strict';
+  const SPEC = '../spec/index.html';
+  const $ = (id) => document.getElementById(id);
+  const mark = (id, i = 0) => markers($(id))[i] ?? null;
+  const show = (s) => JSON.stringify(s);
+  // Whether a line is cut where this page expects: true, or why not. Checks and by-eye rows use it as a precondition.
+  function cut(id, visible, side = 'end') {
+    const m = mark(id);
+    if (!m) return `#${id} isn't cut with an ellipsis here; check that the page zoom is 100%`;
+    if (m.side !== side) return `#${id}'s ellipsis should be at the ${side} of its text`;
+    if (visible !== undefined && m.visible !== visible) return `#${id} should show ${show(visible)} before its ellipsis, but shows ${show(m.visible)}`;
+    return true;
+  }
+  const precondition = (why) => (why === true ? null : { skip: why });
+  // Whether the ellipsis is one selectable position here, by hit testing (ellipsis_is_one_position() in helpers.js;
+  // derived from #selecting, so tentative): true, or why not. The rows that need a selectable ellipsis check it, so
+  // they don't run in a browser that has Copy with hidden text but not this.
+  const selectable = () => ellipsis_is_one_position() ||
+    'Not supported here: this browser doesn’t make the ellipsis one selectable position (a point on its right part maps to a hidden character), which this row needs';
+  const both = (...whys) => whys.map((why) => (typeof why === 'function' ? why() : why)).find((why) => why !== true) ?? true;
+  const point = (node, offset) => `${show(node?.nodeType === 3 ? node.data.slice(Math.max(0, offset - 5), offset) + '|' + node.data.slice(offset, offset + 5) : node?.nodeName)}`;
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // A person's gestures, recorded after they settle, then the checks run again. Only these fixtures are watched, so
+  // the selection a person makes for a context menu is never reset by a run of the checks.
+  const recorded = {};
+  let pressedAt = null;
+  document.addEventListener('mousedown', (event) => { pressedAt = [event.clientX, event.clientY]; });
+  // A mouseup counts as the end of a drag only if the pointer moved; a click or a double click doesn't replace it.
+  const dragged = (event) => pressedAt && Math.hypot(event.clientX - pressedAt[0], event.clientY - pressedAt[1]) > 4;
+  // Listened for on the document, and matched to the line by where the selection starts or ends, so a release over
+  // anything else still counts.
+  function record(id, type, key) {
+    document.addEventListener(type, (event) => {
+      if (key && !key(event)) return;
+      const s = getSelection();
+      if (![s.anchorNode, s.focusNode].some((node) => $(id).contains(node))) return;
+      setTimeout(() => {
+        const el = $(id);
+        // Today a drag near the edge can scroll the box to show hidden text, which the spec doesn't allow
+        // (#endpoint). The scroll is recorded, then undone, so that the other checks see the line as it was.
+        const scrolled = el.scrollLeft !== 0 || el.scrollTop !== 0;
+        el.scrollLeft = el.scrollTop = 0;
+        recorded[`${id}:${type}`] = { marker: mark(id), anchor: [s.anchorNode, s.anchorOffset], focus: [s.focusNode, s.focusOffset], text: s.toString(), ranges: s.rangeCount, scrolled };
+        NativeDemo.rerun();
+      }, 100);
+    });
+  }
+  for (const id of ['drag-line', 'drag-start', 'drag-clamp']) record(id, 'mouseup', dragged);
+  record('drag-line', 'dblclick');
+  document.addEventListener('keyup', (event) => {
+    if (event.key !== 'ArrowRight' || !$('drag-line').contains(getSelection().focusNode)) return;
+    const s = getSelection();
+    $('drag-line').scrollLeft = 0;
+    (recorded.keys ??= []).push({ focus: [s.focusNode, s.focusOffset], marker: mark('drag-line') });
+    NativeDemo.rerun();
+  });
+
+  const at = (p, m) => p[0] === m.point[0] && p[1] === m.point[1];
+  for (const [id, what, visible, side] of [
+    ['drag-line', 'the end of a line', 'quarterly-report-final-v', 'end'],
+    ['drag-start', 'the start of a line', 'beta gamma delta epsilon', 'start'],
+    ['drag-clamp', 'a clamped box', undefined, 'end'],
+  ]) {
+    NativeDemo.check(`A point on any part of the ellipsis at ${what} is its truncation point`, `${SPEC}#selecting`, () => {
+      const m = mark(id);
+      const skip = precondition(both(cut(id, visible, side), selectable));
+      if (skip) return skip;
+      const got = [0.2, 0.5, 0.8].map((f) => { const { x, y } = on_marker(m, f); const p = document.caretPositionFromPoint(x, y); return p && [p.offsetNode, p.offset]; });
+      return { pass: got.every((p) => p && at(p, m)), expected: `${point(...m.point)} at 20%, 50% and 80% across the ellipsis`, actual: got.map((p) => point(...(p ?? []))).join(', ') };
+    }, { in: '#unit-checks' });
+    // The far half of the ellipsis, away from the visible text: without the feature, a point there maps into the
+    // hidden text.
+    const far = side === 'end' ? 'right' : 'left';
+    NativeDemo.check(`Drag across the line at ${what} and release on the ${far} half of its ellipsis: the selection ends at the truncation point, and nothing scrolls`, `${SPEC}#endpoint`, () => {
+      const not = precondition(both(cut(id, visible, side), selectable));
+      if (not) return not;
+      const r = recorded[`${id}:mouseup`];
+      if (!r) return { skip: `Drag across this line from its visible text, and release over the ${far} half of its ellipsis.` };
+      if (!r.marker) return { skip: cut(id, visible, side) };
+      const ends = side === 'end' ? r.text.endsWith(r.marker.visible.slice(-3)) : r.text.startsWith(r.marker.visible.slice(0, 3));
+      return { pass: at(r.focus, r.marker) && r.ranges === 1 && ends && !r.scrolled, expected: `focus ${point(...r.marker.point)}, one range, the visible text, not scrolled`, actual: `focus ${point(...r.focus)}, ${r.ranges} range(s), text ${show(r.text)}${r.scrolled ? ', and the line scrolled' : ''}` };
+    }, { in: '#unit-checks' });
+  }
+  NativeDemo.check('Double-click the ellipsis of the first line: only the ellipsis is selected, with no text', `${SPEC}#attached`, () => {
+    const not = precondition(both(cut('drag-line', 'quarterly-report-final-v'), selectable));
+    if (not) return not;
+    const r = recorded['drag-line:dblclick'];
+    if (!r) return { skip: 'Double-click the ellipsis of the first line above.' };
+    if (!r.marker) return { skip: cut('drag-line') };
+    return { pass: r.text === '' && at(r.anchor, r.marker) && at(r.focus, r.marker) && !r.scrolled, expected: `empty text, both ends at ${point(...r.marker.point)}, not scrolled`, actual: `text ${show(r.text)}, ${point(...r.anchor)} to ${point(...r.focus)}${r.scrolled ? ', and the line scrolled' : ''}` };
+  }, { in: '#unit-checks' });
+  NativeDemo.check('Select part of the first line, then press Shift+→ until past the ellipsis: the selection never ends inside the hidden text', `${SPEC}#selecting`, () => {
+    const keys = recorded.keys;
+    const not = precondition(both(cut('drag-line', 'quarterly-report-final-v'), selectable));
+    if (not) return not;
+    if (!keys?.length) return { skip: 'Drag from the start of the first line to its middle, then press Shift+→ a few times past the ellipsis.' };
+    const inside = keys.filter(({ focus: [n, o], marker: m }) => m && n === m.point[0] && o > m.point[1] && o < m.run[1][1]);
+    return { pass: !inside.length, expected: 'no press leaves the end of the selection between the truncation point and the end of the hidden run', actual: inside.length ? `ended inside the hidden text at ${inside.map((k) => point(...k.focus)).join(', ')}` : `${keys.length} press(es), none inside` };
+  }, { in: '#unit-checks' });
+
+  // ---------------------------------------------------------------------------------------------------------------
+  const lookLine = (id, text) => `<div class="t amber" id="${id}" style="width: 25.5ch">${text}</div>`;
+  const reference = (text) => `<div style="font: 16px/20px monospace"><span style="background: rgb(224, 160, 0); color: black">${text}</span></div>`;
+  NativeDemo.look('Drag across the whole line, past the ellipsis: the ellipsis is amber like the text', `${SPEC}#selecting`, {
+    in: '#look-checks', instruction: 'Drag from the start of the line to past its right end. The page’s <code>::selection</code> is amber.',
+    live: lookLine('look-drag', 'quarterly-report-final-v3-reviewed-by-legal.pdf'), reference: reference('quarterly-report-final-v…'),
+    precondition: () => both(cut('look-drag', 'quarterly-report-final-v'), selectable),
+  });
+  NativeDemo.look('Triple-click the line: the ellipsis is amber too', `${SPEC}#endpoint`, {
+    in: '#look-checks', instruction: 'Triple-click the line. A selection that covers the hidden text includes the ellipsis.',
+    live: lookLine('look-triple', 'quarterly-report-final-v3-reviewed-by-legal.pdf'), reference: reference('quarterly-report-final-v…'),
+    precondition: () => both(cut('look-triple', 'quarterly-report-final-v'), selectable),
+  });
+  NativeDemo.look('Press the button: script selects the visible text, and the ellipsis is not highlighted', `${SPEC}#endpoint`, {
+    in: '#look-checks', instruction: 'Press <b>Select by script</b>. Script ends the selection at the truncation point, so the selection doesn’t include the ellipsis: the text is amber, the ellipsis isn’t.',
+    live: `${lookLine('look-script', 'quarterly-report-final-v3-reviewed-by-legal.pdf')}<button type="button" id="look-script-button">Select by script</button>`,
+    reference: '<div style="font: 16px/20px monospace"><span style="background: rgb(224, 160, 0); color: black">quarterly-report-final-v</span>…</div>',
+    precondition: () => both(cut('look-script', 'quarterly-report-final-v'), selectable),
+  });
+  // The row's elements are put in place once the page has loaded, so the button is found through the document.
+  document.addEventListener('click', (event) => {
+    if (event.target.id !== 'look-script-button') return;
+    const m = mark('look-script');
+    if (m) getSelection().setBaseAndExtent($('look-script').firstChild, 0, ...m.point);
+  });
+
+  // ---------------------------------------------------------------------------------------------------------------
+  const copies = [];
+  // The selection at the last copy event, which both copy commands fire (#script).
+  let lastCopy = null;
+  document.addEventListener('copy', () => { lastCopy = { text: getSelection().toString() }; }, true);
+  document.addEventListener('copy', (event) => {
+    copies.push({ constructor: event.constructor.name, own: Object.getOwnPropertyNames(event).join(', '), types: [...(event.clipboardData?.types ?? [])].join(', ') });
+    $('copy-log').textContent = `copy events: ${copies.length}; last: ${copies.at(-1).constructor}, own properties [${copies.at(-1).own}], clipboardData types during the event [${copies.at(-1).types}]`;
+  });
+  let plainPaste = null;
+  $('plain-paste').addEventListener('paste', (event) => {
+    plainPaste = { text: event.clipboardData.getData('text/plain'), selection: lastPlainSelection };
+    setTimeout(() => NativeDemo.rerun(), 50);
+  });
+  let lastPlainSelection = null;
+  $('plain-line').addEventListener('mouseup', () => setTimeout(() => {
+    const s = getSelection();
+    $('plain-line').scrollLeft = 0;
+    lastPlainSelection = { marker: mark('plain-line'), anchor: [s.anchorNode, s.anchorOffset], focus: [s.focusNode, s.focusOffset] };
+  }, 100));
+  NativeDemo.check('Drag from “report” onto the right half of the ellipsis, copy with Ctrl+C or ⌘C, and paste in the box: only the visible text arrives', `${SPEC}#plain-copy-cmd`, () => {
+    const not = precondition(both(cut('plain-line', 'quarterly-report-final-v'), selectable));
+    if (not) return not;
+    if (!plainPaste) return { skip: 'Drag from the “r” of “report” onto the right half of the ellipsis, press Ctrl+C (⌘C on a Mac), and paste into the box.' };
+    const r = plainPaste.selection;
+    if (!r?.marker) return { skip: cut('plain-line') };
+    if (!at(r.focus, r.marker)) return { pass: false, expected: `the drag ends at the truncation point ${point(...r.marker.point)}`, actual: `it ended at ${point(...r.focus)}` };
+    const expected = r.anchor[0].data.slice(r.anchor[1], r.marker.point[1]);
+    return NativeDemo.same(expected, plainPaste.text);
+  }, { in: '#plain-checks' });
+  NativeDemo.check('A selection that covers the whole line still has all of its text, as today', `${SPEC}#endpoint`, () => {
+    getSelection().selectAllChildren($('plain-line'));
+    return NativeDemo.same('quarterly-report-final-v3-reviewed-by-legal.pdf', getSelection().toString());
+  }, { in: '#plain-checks', unchanged: true });
+  NativeDemo.check('A selection that script ends at the truncation point is reported as it was made', `${SPEC}#script`, () => {
+    const m = mark('plain-line');
+    if (!m) return { skip: cut('plain-line') };
+    getSelection().setBaseAndExtent($('plain-line').firstChild, 10, ...m.point);
+    const s = getSelection();
+    return { pass: at([s.focusNode, s.focusOffset], m) && s.toString() === m.visible.slice(10) && s.rangeCount === 1, expected: `focus ${point(...m.point)}, text ${show(m.visible.slice(10))}, one range`, actual: `focus ${point(s.focusNode, s.focusOffset)}, text ${show(s.toString())}, ${s.rangeCount} range(s)` };
+  }, { in: '#plain-checks', unchanged: true });
+  NativeDemo.check('Each copy fires one ordinary copy event, a ClipboardEvent with no extra properties', `${SPEC}#script`, () => {
+    if (!copies.length) return { skip: 'Copy something on this page (Ctrl+C or ⌘C).' };
+    const odd = copies.filter((c) => c.constructor !== 'ClipboardEvent' || c.own !== 'isTrusted');
+    return { pass: !odd.length, expected: 'ClipboardEvent, own properties [isTrusted]', actual: odd.length ? show(odd) : `${copies.length} ordinary copy event(s)` };
+  }, { in: '#plain-checks', unchanged: true, rerunOn: [[document, 'copy']] });
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Copy with hidden text: each line has a paste box; the paste is compared with the spec's result.
+  const EXTENDED = [
+    { id: 'x-end', what: 'An ellipsis at the end of a line', section: '#extended-copy-cmd',
+      html: '<div class="t" id="x-end" style="width: 25.5ch">quarterly-report-final-v3-reviewed-by-legal.pdf</div>',
+      todo: 'Select from the “r” of “report” through the ellipsis.', expected: 'report-final-v3-reviewed-by-legal.pdf',
+      pre: () => cut('x-end', 'quarterly-report-final-v') },
+    { id: 'x-word', what: 'Only the ellipsis: the word it cuts is added', section: '#attached',
+      html: '<div class="t" id="x-word" style="width: 33.5ch">Revenue grew strongly in the third quarter of the year.</div>',
+      todo: 'Double-click the ellipsis only.', expected: 'third quarter of the year.', only: true,
+      pre: () => both(cut('x-word', 'Revenue grew strongly in the thi'), selectable) },
+    { id: 'x-space', what: 'Only the ellipsis, after a space: no word is added', section: '#attached',
+      html: '<div class="t" id="x-space" style="width: 30.5ch">Revenue grew strongly in the third quarter of the year.</div>',
+      todo: 'Double-click the ellipsis only.', expected: 'third quarter of the year.', only: true,
+      pre: () => both(cut('x-space', 'Revenue grew strongly in the '), selectable) },
+    { id: 'x-start', what: 'An ellipsis at the start of a line', section: '#extended-copy-cmd',
+      html: '<div class="t" id="x-start" dir="rtl" style="width: 25.5ch">alpha beta gamma delta epsilon</div>',
+      todo: 'Select from the ellipsis (at the left) through “gamma”.', expected: 'alpha beta gamma',
+      pre: () => cut('x-start', 'beta gamma delta epsilon', 'start') },
+    { id: 'x-link', what: 'The hidden text runs past the end of a link', section: '#text-overflow-run',
+      html: '<div class="t" id="x-link" style="width: 22.5ch">See <a href="#x-link">the full specification for details</a> on how every browser handles it.</div>',
+      todo: 'Select from “See” through the ellipsis.', expected: 'See the full specification for details on how every browser handles it.',
+      pre: () => { const w = cut('x-link'); return w !== true ? w : mark('x-link').point[0].parentElement.localName === 'a' || 'the line should be cut inside the link'; } },
+    { id: 'x-lines', what: 'Several truncated lines: only the selected line’s hidden text', section: '#text-overflow-run',
+      html: '<div class="lines" id="x-lines" style="width: 24.5ch">GET /api/v2/orders?customer=4411&amp;status=open\n200 OK\nContent-Type: application/json; charset=utf-8</div>',
+      todo: 'Select the first line from “GET” through its ellipsis.', expected: 'GET /api/v2/orders?customer=4411&status=open',
+      pre: () => markers($('x-lines')).length === 2 || 'lines one and three should each end in an ellipsis' },
+    { id: 'x-list', what: 'Several ellipses in one selection', section: '#multiple',
+      html: '<ul class="list" id="x-list"><li>Lorem ipsum dolor sit amet consectetur</li><li>Consectetur adipiscing elit sed do eiusmod</li><li>Sed do eiusmod tempor incididunt ut labore</li></ul>',
+      todo: 'Select from “dolor” in the first item through the ellipsis of the third.', expected: 'dolor sit amet consectetur Consectetur adipiscing elit sed do eiusmod Sed do eiusmod tempor incididunt ut labore',
+      pre: () => [...$('x-list').children].every((li) => markers(li).length) || 'every item should end in an ellipsis' },
+    { id: 'x-hidden', what: 'Text you couldn’t select stays out', section: '#interactions',
+      html: '<div class="t" id="x-hidden" style="width: 22.5ch">visible-part <span style="user-select: none">NOSELECT-TEXT </span><span style="display: none">DISPLAYNONE-TEXT </span>tail-text-here</div>',
+      todo: 'Select from “visible” through the ellipsis.', expected: 'visible-part tail-text-here',
+      pre: () => cut('x-hidden') },
+    { id: 'x-clamp', what: 'Line clamp: the rest of the box, a second paragraph too', section: '#line-clamp',
+      html: '<div class="clamp" id="x-clamp" style="width: 30.5ch; font: 16px/20px monospace"><p style="margin: 0">Revenue grew strongly in the third quarter of the year. Costs fell.</p><p style="margin: 0">Second paragraph.</p></div>',
+      todo: 'Select from “Revenue” through the ellipsis at the end of the second line.', expected: 'Revenue grew strongly in the third quarter of the year. Costs fell. Second paragraph.',
+      pre: () => cut('x-clamp') },
+  ];
+  const pasted = {};
+  for (const x of EXTENDED) {
+    const box = document.createElement('div');
+    box.className = 'example';
+    box.innerHTML = `${x.html}<textarea class="paste" id="${x.id}-paste" placeholder="Paste here"></textarea>`;
+    $('extended-checks').append(box);
+    $(`${x.id}-paste`).addEventListener('paste', (event) => {
+      pasted[x.id] = { text: event.clipboardData.getData('text/plain'), copied: lastCopy };
+      setTimeout(() => NativeDemo.rerun(), 50);
+    });
+    NativeDemo.check(`${x.what}: ${x.todo.replace(/\.$/, '')}, choose Copy with hidden text, and paste`, `${SPEC}${x.section}`, () => {
+      const why = x.pre();
+      if (why !== true) return { skip: why };
+      if (!(x.id in pasted)) return { skip: `${x.todo} Choose Copy with hidden text from the context menu, and paste into the box under the line.` };
+      // A row about only the ellipsis needs the selection, when it was copied, to be only the ellipsis: no text.
+      const copied = pasted[x.id].copied;
+      if (x.only && copied && copied.text !== '') return { skip: `When you copied, the selection had text (${show(copied.text)}), not only the ellipsis. ${x.todo}` };
+      return NativeDemo.same(x.expected, pasted[x.id].text.replace(/\s+/g, ' ').trim());
+    }, { in: box });
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  const MENU_LINE = 'quarterly-report-final-v3-reviewed-by-legal.pdf';
+  const uiLook = (label, section, id, instruction, extra = {}) => NativeDemo.look(label, `${SPEC}${section}`, {
+    in: '#ui-checks', instruction, live: `<div class="t" id="${id}" style="width: 25.5ch">${MENU_LINE}</div>`,
+    precondition: () => both(cut(id, 'quarterly-report-final-v'), extra.needsSelectable ? selectable : true), ...extra,
+  });
+  uiLook('The context menu offers Copy with hidden text only when the selection includes the ellipsis', '#ui', 'ui-menu',
+    'Select “quarterly” only and open the context menu: there is plain Copy and no Copy with hidden text. Then select through the ellipsis and open it again: Copy with hidden text is there beside Copy. A character count in its label is allowed.');
+  uiLook('Plain Copy from the context menu still copies only the visible text', '#plain-copy-cmd', 'ui-plain',
+    'Select through the ellipsis and choose plain Copy from the context menu. Paste anywhere: only <code>quarterly-report-final-v</code> arrives, with no ellipsis.', { needsSelectable: true });
+  uiLook('The keyboard reaches the command', '#ui', 'ui-keys',
+    'Select through the ellipsis with Shift+arrow keys, then open the context menu with the Menu key or Shift+F10: Copy with hidden text is in it, and works.', { needsSelectable: true });
+  uiLook('A touch toolbar offers the command', '#ui', 'ui-touch',
+    'On a touch screen, long-press the ellipsis and drag the handles; Copy with hidden text is in the selection toolbar or its overflow menu.', { needsSelectable: true });
+  uiLook('The page sees one ordinary copy event for either command', '#script', 'ui-script',
+    'Select through the ellipsis. Use plain Copy, then Copy with hidden text. The copy log in “Plain copy is unchanged” goes up by one for each, and both events look the same.');
+  uiLook('A screen reader reads the full text and no ellipsis', '#a11y', 'ui-a11y',
+    'With a screen reader on, move to the line: it reads the whole file name and doesn’t announce an ellipsis.');
+</script>

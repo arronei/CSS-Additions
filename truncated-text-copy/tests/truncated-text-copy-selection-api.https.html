@@ -4,11 +4,15 @@
 <link rel="help" href="https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#plain-copy-cmd">
 <link rel="help" href="https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#endpoint">
 <link rel="help" href="https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#script">
-<meta name="assert" content="A selection that ends where an ellipsis begins has the same range and text as before. Plain copy copies only the visible text and fires one copy event. A selection that covers the whole line still copies the hidden text.">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#multiple">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#ui">
+<meta name="timeout" content="long">
+<meta name="assert" content="A selection that ends where an ellipsis begins has the same range and text as before. Plain copy copies only the visible text and fires one copy event. A selection that covers the whole line still copies the hidden text. These are no-regression guards: a script-made selection never has a marker flag, so the feature must leave all of this as it is. HTTPS, because reading the clipboard needs a secure context.">
 <script src="/resources/testharness.js"></script>
 <script src="/resources/testharnessreport.js"></script>
 <script src="/resources/testdriver.js"></script>
 <script src="/resources/testdriver-vendor.js"></script>
+<script src="support/helpers.js"></script>
 <style>
   #line { font: 16px/1.25 monospace; width: 25ch; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 </style>
@@ -43,25 +47,136 @@
 
   test(() => {
     const point = truncation_point();
-    assert_between_exclusive(point, 10, text.length, 'the line is truncated');
+    assert_between_exclusive(point, 10, text.length, 'precondition: the line is truncated');
     selection.setBaseAndExtent(text, 10, text, point);
-    assert_equals(selection.toString(), text.data.slice(10, point), 'toString()');
-    assert_equals(selection.rangeCount, 1, 'rangeCount');
-    assert_equals(selection.focusNode, text, 'focusNode');
-    assert_equals(selection.focusOffset, point, 'focusOffset');
+    assert_equals(selection.toString(), text.data.slice(10, point), 'toString() describes the same selection as before: the visible text (#script)');
+    assert_equals(selection.rangeCount, 1, 'a marker in a selection doesn\'t add a range (#script)');
+    assert_equals(selection.focusNode, text, 'the focus is reported where script put it, the truncation point (#endpoint, #script)');
+    assert_equals(selection.focusOffset, point, 'the focus is reported where script put it, the truncation point (#endpoint, #script)');
   }, 'a selection that ends where the ellipsis begins reports the same range and text');
 
   promise_test(async () => {
     const point = truncation_point();
     selection.setBaseAndExtent(text, 10, text, point);
     const result = await copied();
-    assert_equals(result.events, 1, 'copy events');
-    assert_equals(result.text, text.data.slice(10, point));
+    assert_equals(result.events, 1, 'plain copy fires the copy event once (#script)');
+    assert_equals(result.text, text.data.slice(10, point), 'plain copy of a selection that script ends at the truncation point copies the visible text, as today (#plain-copy-cmd, #ui)');
   }, 'plain copy of a selection that ends at the ellipsis copies the visible text, with one copy event');
 
   promise_test(async () => {
     selection.selectAllChildren(document.getElementById('line'));
     const result = await copied();
-    assert_equals(result.text.trim(), text.data);
+    assert_equals(result.text.trim(), text.data, 'plain copy of a selection that covers the whole hidden run copies it, as today (#endpoint, #ui)');
   }, 'plain copy of a selection that covers the whole line still copies the hidden text');
+
+  // The subtests below are new. Like the three above, they pass in a browser without the feature: they are the
+  // no-regression guards in baseline-passes.json. The positive checks are in truncated-text-copy-selecting.https.html.
+
+  promise_test(async (t) => {
+    const point = truncation_point();
+    t.add_cleanup(() => selection.removeAllRanges());
+    for (const [what, end] of [['at the truncation point', point], ['inside the hidden run', point + 3]]) {
+      selection.setBaseAndExtent(text, 10, text, end);
+      await frame();
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      assert_equals(selection.rangeCount, 1, 'a marker in a selection doesn\'t add a range (#script)');
+      assert_point([selection.anchorNode, selection.anchorOffset], [text, 10], 'the anchor stays where script put it (#script)');
+      assert_point([selection.focusNode, selection.focusOffset], [text, end],
+        `a selection that script ends ${what} never has the marker flag set, and its range describes the same ` +
+        'selection as before, also after selectionchange and a rendering update (#endpoint, #script)');
+      assert_equals(selection.toString(), text.data.slice(10, end), `toString() is the text of the range (#script)`);
+    }
+  }, 'a selection made by script that ends at the truncation point or inside the hidden run stays as it is after selectionchange and a rendering update');
+
+  promise_test(async (t) => {
+    const items = ['Lorem ipsum dolor sit amet consectetur', 'Consectetur adipiscing elit sed do eiusmod',
+      'Sed do eiusmod tempor incididunt ut labore'];
+    const $ = fixture(t, `<ul id="list" style="list-style: none; padding: 0; margin: 0">${items.map((item, i) =>
+      `<li id="i${i}" style="width: 20.5ch; overflow: hidden; white-space: nowrap; text-overflow: ellipsis">${item}</li>`).join('')}</ul>`);
+    const last = marker($('i2'));
+    selection.setBaseAndExtent($('i0').firstChild, 6, ...last.point);
+    const result = await plain_copy(t);
+    assert_equals(result.events.length, 1, 'one copy event (#script)');
+    assert_equals(result.text.replace(/\s+/g, ' ').trim(), `${items[0].slice(6)} ${items[1]} ${last.visible}`,
+      'plain copy of a selection from the middle of one truncated item to the truncation point of another copies what ' +
+      'it does today: the hidden text that lies inside the range, and nothing past its end (#multiple, #ui: "must keep ' +
+      'copying exactly what they copy today")');
+  }, 'plain copy of a selection across several truncated items copies the hidden text inside the range, as it does today');
+
+  promise_test(async (t) => {
+    const clamped = '0123456789abcdefghijklmnopqrstuvwxyz';
+    const lines = 'GET /api/v2/orders?id=4411\n200 OK\nContent-Type: text/plain';
+    const $ = fixture(t, `<div id="clamp" style="width: 10.5ch; display: -webkit-box; -webkit-box-orient: vertical; ` +
+      `-webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; word-break: break-all">${clamped}</div>` +
+      `<div id="lines" style="white-space: pre; width: 15.5ch; overflow: hidden; text-overflow: ellipsis">${lines}</div>` +
+      `<div id="link" style="width: 15.5ch; overflow: hidden; white-space: nowrap; text-overflow: ellipsis">See <a href="#x">the full specification</a> for details.</div>`);
+    for (const [id, expected] of [['clamp', clamped], ['lines', lines], ['link', 'See the full specification for details.']]) {
+      assert_greater_than(markers($(id)).length, 0, `precondition: ${describe($(id))} draws a marker`);
+      selection.selectAllChildren($(id));
+      const result = await plain_copy(t);
+      assert_equals(result.text.replace(/\r\n/g, '\n').trim(), expected,
+        `plain copy of a selection that covers all of ${describe($(id))}, hidden runs included, copies all of its ` +
+        'text, as it does today (#endpoint: "A select-all … is unchanged", #ui)');
+    }
+  }, 'plain copy of a selection that covers a clamped box, several truncated lines, or a line cut inside a link copies all of the text');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, '<div id="plain" style="width: 60ch">quarterly-report-final-v3-reviewed-by-legal.pdf</div>');
+    selection.selectAllChildren(document.getElementById('line'));
+    const truncated = await plain_copy(t);
+    selection.selectAllChildren($('plain'));
+    const untruncated = await plain_copy(t);
+    for (const [what, result] of [['a selection that includes the ellipsis', truncated], ['a selection with no ellipsis', untruncated]]) {
+      assert_equals(result.events.length, 1, `plain copy of ${what} fires one copy event (#script)`);
+    }
+    const [a, b] = [truncated.events[0], untruncated.events[0]];
+    assert_equals(a.constructor, ClipboardEvent, 'the copy event is an ordinary ClipboardEvent (#script)');
+    assert_equals(a.isTrusted, b.isTrusted, 'isTrusted is the same as for any copy (#script)');
+    assert_array_equals(a.own, b.own, 'the copy event has the same own properties as any copy event (#script, #alt-event)');
+    assert_array_equals(a.types, b.types, 'clipboardData has the same types during the event as for any copy (#script)');
+    assert_equals(truncated.text.trim(), untruncated.text.trim(), 'both copy the same text: the whole name (#ui)');
+  }, 'the copy event for a selection that includes an ellipsis is the same as for any other selection');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, '<div id="name" style="width: 20.5ch; overflow: hidden; white-space: nowrap; text-overflow: ellipsis">' +
+      'quarterly-report-final-v3-reviewed-by-legal.pdf</div><div id="clamp" style="width: 10.5ch; display: -webkit-box; ' +
+      '-webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; word-break: break-all">' +
+      '0123456789abcdefghijklmnopqrstuvwxyz</div>');
+    const before = [snapshot($('name')), snapshot($('clamp'))];
+    selection.selectAllChildren($('name'));
+    await frame();
+    selection.setBaseAndExtent($('name').firstChild, 0, ...marker($('clamp')).point);
+    await frame();
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    selection.removeAllRanges();
+    for (const id of ['name', 'clamp']) {
+      assert_equals($(id).scrollLeft, 0, `${describe($(id))} isn't scrolled to show its hidden text (#endpoint)`);
+      assert_equals($(id).scrollTop, 0, `${describe($(id))} isn't scrolled to show its hidden text (#endpoint)`);
+    }
+    assert_array_equals([snapshot($('name')), snapshot($('clamp'))], before,
+      'a selection that includes an ellipsis doesn\'t make the hidden text appear, and doesn\'t move or scroll ' +
+      'anything (#endpoint); no CSS changes, and a page needs no change (#intro)');
+  }, 'a selection made by script through an ellipsis doesn\'t show the hidden text, move, or scroll anything');
+
+  promise_test(async (t) => {
+    const point = truncation_point();
+    assert_less_than(point + 3, text.length, 'precondition: the hidden run is longer than three characters');
+    t.add_cleanup(() => selection.removeAllRanges());
+    selection.setBaseAndExtent(text, 10, text, point + 3);
+    const result = await copied();
+    assert_equals(result.events, 1, 'plain copy fires the copy event once (#script)');
+    assert_equals(result.text, text.data.slice(10, point + 3),
+      'plain copy of a selection that script ends inside the hidden run copies the text of its range, hidden characters ' +
+      'included, as today: a script-made endpoint is never on a marker, so plain copy doesn\'t move it (#endpoint, ' +
+      '#plain-copy-cmd, #ui: "must keep copying exactly what they copy today")');
+  }, 'plain copy of a selection that script ends inside the hidden run copies the text of its range, as today');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, '<div id="literal" style="width: 20.5ch; overflow: hidden; white-space: nowrap; text-overflow: ellipsis">typed\u2026 text</div>');
+    assert_equals(markers($('literal')).length, 0, 'precondition: the text fits, so no marker is drawn');
+    selection.selectAllChildren($('literal'));
+    const result = await plain_copy(t);
+    assert_equals(result.text.trim(), 'typed\u2026 text',
+      'a "…" that is part of the text is ordinary text, not a truncation marker, and plain copy copies it (#security: Spoofed markers)');
+  }, 'plain copy of a "…" typed in the text copies it');
 </script>

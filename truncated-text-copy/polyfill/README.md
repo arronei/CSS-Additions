@@ -70,6 +70,31 @@ All 12 tests pass in Chrome 158. The copy itself needs a user gesture, so try it
    already covers the hidden text. The spec offers the command whenever the selection includes an ellipsis.
 6. **Not offered:** the context menu item, touch toolbars, and the extended "search for" and "share" commands.
 
+The conformance tests found these too. They are listed in [expected-failures.json](expected-failures.json), and
+[tests/REQUIREMENTS.md](../tests/REQUIREMENTS.md) says which subtests fail and why. "Limit of script" means a script
+can't do it, "polyfill gap" that it could but doesn't, and "polyfill bug" that it does something wrong.
+
+7. **A person's selection isn't moved to the truncation point** (polyfill gap; 1 and 2 above). A drag that ends or
+   starts on the ellipsis, a double click on it, and Shift+arrow keys leave the selection where the browser puts it,
+   inside the hidden text, and plain copy of it includes hidden characters. A script could move those endpoints after
+   the gesture, as the reference model in the mutation check of REQUIREMENTS.md
+   ([tests/support/reference-model.js](../tests/support/reference-model.js), which isn't a polyfill) does. All 23
+   subtests of `truncated-text-copy-selecting.https.html` fail for this, since the others there first check it: the
+   drags, double clicks, and Shift+arrow keys at the end of a line, the start of a line, a clamped box, several lines,
+   and a `text-overflow` string, plain copy and drag and drop of those selections. So do the three reftests that start
+   with a person's drag (`truncated-text-copy-highlight-gesture.html`, `-highlight-cleared-by-script.html`,
+   `-highlight-cleared-when-undrawn.html`), which check first that the drag ends at the truncation point.
+8. **Hit testing isn't changed** (polyfill gap). `document.caretPositionFromPoint()` at a point on the ellipsis still
+   gives the hidden character under it, not the truncation point; a script could wrap it. Both subtests of
+   `truncated-text-copy-hit-testing.tentative.html` fail.
+9. **The ellipsis isn't highlighted** (polyfill gap; 1 above). The browser draws the ellipsis, and its `::selection`
+   painting doesn't reach it, so `truncated-text-copy-highlight.html` fails (and `-highlight-gesture.html`, after its
+   precondition). A script could paint a box with `pointer-events: none` over each ellipsis the selection includes, in
+   the colors of `getComputedStyle(element, '::selection')` for the element that drew it, which leaves hit testing
+   alone and would match these reftests; the polyfill doesn't. It still wouldn't be the browser's own `::selection`
+   painting: it would have to track every selection change and layout change itself, and text decorations, shadows,
+   and other highlights (`::target-text`, custom highlights) wouldn't combine with it as they do with selected text.
+
 ## Notes for browser engines
 
 - Chrome's hit testing already maps a point over the ellipsis to the truncated text. Making the ellipsis one atomic

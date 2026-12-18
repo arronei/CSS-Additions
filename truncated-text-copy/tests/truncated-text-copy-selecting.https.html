@@ -1,0 +1,373 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Copying truncated text: a person's selection of the ellipsis</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#selecting">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#endpoint">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#plain-copy-cmd">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#attached">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#line-clamp">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#script">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#text-overflow-run">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#other-markers">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#ui">
+<meta name="timeout" content="long">
+<meta name="assert" content="With real mouse and key input: the ellipsis is one atomic position, the position of its hidden run, so a drag that ends or starts on any part of it, at the end or the start of a line, of a clamped box, or of one line of several, has its endpoint at the truncation point; a double click selects only the ellipsis; Shift+arrow never stops inside the hidden run. Plain copy then copies only the visible text, with one ordinary copy event, and nothing on the page moves. HTTPS, because reading the clipboard needs a secure context.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="support/helpers.js"></script>
+<style>
+  body { font: 16px/20px monospace; margin: 8px; }
+  .t { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; margin: 0 0 8px; }
+  .clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+           word-break: break-all; margin: 0 0 8px; }
+</style>
+<body>
+<script>
+  'use strict';
+  const NAME = 'quarterly-report-final-v3-reviewed-by-legal.pdf';
+  const END = `<div class="t" id="line" style="width: 20.5ch">${NAME}</div>`;
+
+  // The first visible character of the marker's line, on the side away from the marker.
+  function line_start(el, m) {
+    const chars = characters(el).filter((c) => Math.abs(c.rect.top - m.rect.top) < c.rect.height / 2);
+    const first = m.side === 'end' ? chars[0] : chars[chars.length - 1];
+    return on_character(first.node, first.offset, m.side === 'end' ? 0.1 : 0.9);
+  }
+
+  // Drags from the far end of the marker's line onto the marker at each fraction of its width, and checks that the
+  // selection's focus is the truncation point each time.
+  async function check_drags_onto(el, m, what, fractions = [0.25, 0.8]) {
+    for (const fraction of fractions) {
+      await drag(line_start(el, m), on_marker(m, fraction));
+      const state = selection_state();
+      assert_point(state.focus, m.point,
+        `a drag that ends ${fraction < 0.5 ? 'on the left part' : 'on the right part'} of ${what} should end at its ` +
+        'truncation point: a selection that reaches any part of the marker includes all of it, and an endpoint on a ' +
+        'marker is the truncation point (#selecting, #endpoint)');
+      assert_equals(state.rangeCount, 1, `a marker in a selection doesn't add a range (#script)`);
+      assert_equals(state.text, m.visible,
+        `getSelection().toString() after a drag onto ${what} should be the visible text of the line (#script)`);
+    }
+  }
+
+  promise_test(async (t) => {
+    const $ = fixture(t, END);
+    await check_drags_onto($('line'), marker($('line')), 'the ellipsis at the end of a line');
+  }, 'a drag that ends on any part of the ellipsis at the end of a line ends at the truncation point');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, '<div class="t" id="line" dir="rtl" style="width: 20.5ch">alpha beta gamma delta epsilon</div>');
+    const m = marker($('line'));
+    assert_equals(m.side, 'start', 'precondition: left-to-right text that overflows a right-to-left line is cut at its start');
+    await check_drags_onto($('line'), m, 'the ellipsis at the start of a line');
+  }, 'a drag that ends on any part of the ellipsis at the start of a line ends at the truncation point');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, '<div class="clamp" id="clamp" style="width: 10.5ch">0123456789abcdefghijklmnopqrstuvwxyz</div>');
+    await check_drags_onto($('clamp'), marker($('clamp')), 'the ellipsis of a line-clamped box');
+  }, 'a drag that ends on any part of the ellipsis of a clamped box ends at the truncation point');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, '<div class="t" id="lines" style="white-space: pre; width: 15.5ch">GET /api/v2/orders?id=4411\n200 OK\nContent-Type: text/plain</div>');
+    const found = markers($('lines'));
+    assert_equals(found.length, 2, 'precondition: the first and third lines are cut, and each draws its own marker (#text-overflow-run)');
+    await check_drags_onto($('lines'), found[0], 'the first line\'s ellipsis');
+    await check_drags_onto($('lines'), found[1], 'the third line\'s ellipsis');
+  }, 'in a block with several truncated lines, a drag onto each line\'s ellipsis ends at that line\'s truncation point');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, '<div class="t" id="line" style="width: 15.5ch">See <a href="#x" id="link">the full specification</a> for details.</div>');
+    const m = marker($('line'));
+    assert_equals(m.point[0].parentNode, $('link'), 'precondition: the truncation point is inside the link');
+    await check_drags_onto($('line'), m, 'an ellipsis whose truncation point is inside a link');
+  }, 'a drag that ends on the ellipsis ends at the truncation point inside a link');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, END);
+    const m = marker($('line'));
+    const text = $('line').firstChild;
+    await drag(on_marker(m, 0.8), on_character(text, 0, 0.1));
+    const state = selection_state();
+    assert_point(state.anchor, m.point,
+      'a drag that starts on the right part of the ellipsis should start at the truncation point (#selecting, #endpoint)');
+    assert_point(state.focus, [text, 0], 'the drag ends before the first character');
+    assert_equals(state.text, m.visible, 'getSelection().toString() should be the visible text (#script)');
+  }, 'a drag that starts on the ellipsis starts at the truncation point');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `${END}<div class="t" id="sentence" style="width: 33.5ch">Revenue grew strongly in the third quarter of the year.</div>`);
+    for (const id of ['line', 'sentence']) {
+      const m = marker($(id));
+      if (id === 'sentence') assert_equals(m.visible.slice(-4), ' thi', 'precondition: the ellipsis cuts through "third"');
+      await click_times(on_marker(m, 0.5), 2);
+      const state = selection_state();
+      assert_equals(state.text, '',
+        `a double click on the ellipsis of ${describe($(id))} selects the ellipsis alone, which contributes no ` +
+        'characters, so getSelection().toString() is empty (#attached, #plain-copy-cmd, #script)');
+      assert_point(state.anchor, m.point, `the start of a selection of only the ellipsis is its truncation point (#endpoint)`);
+      assert_point(state.focus, m.point, `the end of a selection of only the ellipsis is its truncation point (#endpoint)`);
+    }
+  }, 'a double click on the ellipsis selects only the ellipsis, at the truncation point, with no text');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, END);
+    const m = marker($('line'));
+    const text = $('line').firstChild;
+    const [[, start], [, end]] = m.run;
+    getSelection().setBaseAndExtent(text, 0, text, start - 2);
+    await shift_key(RIGHT, 5, (i) => {
+      const { focus: [node, offset] } = selection_state();
+      assert_false(node === text && offset > start && offset < end,
+        `after Shift+Right ${i + 1} time(s), the focus should never be inside the hidden run (${start}–${end}): the ` +
+        `arrow keys step over the marker in one key press (#selecting); got offset ${offset}`);
+    });
+    const { focus: [node, offset] } = selection_state();
+    assert_true(node !== text || offset >= end,
+      'five presses from two characters before the truncation point should have stepped over the marker');
+  }, 'Shift+Right steps over the ellipsis in one key press, and never stops inside the hidden run');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, END);
+    const m = marker($('line'));
+    const text = $('line').firstChild;
+    await drag(on_character(text, 2, 0.1), on_marker(m, 0.8));
+    assert_point(selection_state().focus, m.point,
+      'precondition: a drag that ends on the right part of the ellipsis ends at the truncation point (#endpoint)');
+    const result = await plain_copy(t, { bless: false });
+    assert_true(result.ok, 'execCommand("copy") should copy the selection');
+    assert_equals(result.events.length, 1, 'plain copy should fire one copy event (#script)');
+    assert_equals(result.events[0].constructor, ClipboardEvent, 'the copy event is an ordinary ClipboardEvent (#script)');
+    assert_array_equals(result.events[0].own, ['isTrusted'], 'the copy event has no own properties a page could tell it apart by (#script)');
+    assert_equals(result.text, m.visible.slice(2),
+      'plain copy should copy only the visible text: an endpoint on the ellipsis stops where the visible text stops, ' +
+      'and the ellipsis contributes no characters (#plain-copy-cmd)');
+  }, 'plain copy of a drag onto the ellipsis copies only the visible text, with one ordinary copy event');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, END);
+    const m = marker($('line'));
+    await click_times(on_marker(m, 0.5), 2);
+    assert_equals(getSelection().toString(), '', 'precondition: a double click on the ellipsis selects only the ellipsis (#attached)');
+    const result = await plain_copy(t, { bless: false });
+    assert_true(result.events.length <= 1, 'plain copy fires at most one copy event (#script)');
+    assert_true(result.text === '' || result.text === SENTINEL,
+      `plain copy of a selection that contains only a marker copies the empty string, never the hidden text or the ` +
+      `word the ellipsis cuts (#plain-copy-cmd); got ${JSON.stringify(result.text)}`);
+  }, 'plain copy of only the ellipsis copies no text');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `${END}<div class="clamp" id="clamp" style="width: 10.5ch">0123456789abcdefghijklmnopqrstuvwxyz</div>`);
+    const before = { line: snapshot($('line')), clamp: snapshot($('clamp')) };
+    await assert_marker_selectable($('line'));
+    await click_times(on_marker(marker($('line')), 0.5), 2);
+    await drag(on_character($('clamp').firstChild, 0, 0.1), on_marker(marker($('clamp')), 0.8));
+    await frame();
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    for (const id of ['line', 'clamp']) {
+      assert_equals(snapshot($(id)), before[id],
+        `selecting the ellipsis of ${describe($(id))} doesn't make the hidden text appear, and doesn't move, scroll, ` +
+        'or change anything (#endpoint: "Marker selection … doesn\'t make the hidden text appear on the page")');
+    }
+  }, 'selecting the ellipsis doesn\'t show the hidden text, move, or scroll anything');
+
+  // Limitation: the triple click is on a visible character, and this checks the text it selects and copies. That the
+  // marker is then highlighted (#endpoint) is checked by eye (manual B12, the native demo), not by a reftest.
+  promise_test(async (t) => {
+    const $ = fixture(t, END);
+    await assert_marker_selectable($('line'));
+    await click_times(on_character($('line').firstChild, 3), 3);
+    assert_equals(getSelection().toString().trim(), NAME,
+      'a triple click selects the whole block, hidden text included, as it does today (#endpoint)');
+    const result = await plain_copy(t, { bless: false });
+    assert_equals(result.text.trim(), NAME,
+      'plain copy of a selection that covers the whole hidden run copies it, as it does today (#endpoint, #ui)');
+  }, 'a triple click on a line whose ellipsis is selectable still selects and copies the whole text');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, END);
+    await assert_marker_selectable($('line'));
+    const result = await plain_copy(t, {
+      bless: false,
+      handler: (event) => { event.clipboardData.setData('text/plain', 'set by the page'); event.preventDefault(); },
+    });
+    assert_equals(result.events.length, 1, 'one copy event (#script)');
+    assert_equals(result.text, 'set by the page',
+      'a page that handles the copy event and calls preventDefault() sets the clipboard itself (#script)');
+  }, 'after a drag onto the ellipsis, a page\'s copy handler that calls preventDefault() still sets the clipboard');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `${END}<div class="t" id="fits" style="width: 20.5ch">fits.txt</div>` +
+      '<div class="t" id="literal" style="width: 20.5ch">typed\u2026 text</div>');
+    await assert_marker_selectable($('line'));
+    assert_equals(markers($('fits')).length, 0, 'precondition: text that fits draws no marker');
+    const fits = $('fits').firstChild;
+    await drag(on_character(fits, 0, 0.1), { x: $('fits').getBoundingClientRect().right - 2, y: on_character(fits, 0).y });
+    assert_point(selection_state().focus, [fits, fits.length],
+      'a drag past the end of text that fits ends after its last character: no marker is drawn, so none can be selected (#other-markers)');
+    const literal = $('literal').firstChild;
+    await drag(on_character(literal, 0, 0.1), on_character(literal, 5, 0.8));
+    assert_point(selection_state().focus, [literal, 6],
+      'a "…" that is part of the text is an ordinary character, not a truncation marker (#security: Spoofed markers)');
+    assert_equals(getSelection().toString(), 'typed\u2026', 'and it is selected as text');
+  }, 'a line that fits draws no marker to select, and a "…" typed in the text is ordinary text');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `${END}<div class="t" id="start" dir="rtl" style="width: 20.5ch">alpha beta gamma delta epsilon</div>` +
+      '<div class="clamp" id="clamp" style="width: 10.5ch">0123456789abcdefghijklmnopqrstuvwxyz</div>');
+    await assert_marker_selectable($('line'));
+    for (const [id, fraction, what] of [['start', 0.2, 'the start of a line'], ['clamp', 0.8, 'a clamped box']]) {
+      const m = marker($(id));
+      await drag(line_start($(id), m), on_marker(m, fraction));
+      assert_point(selection_state().focus, m.point, `precondition: a drag onto the ellipsis at ${what} ends at the truncation point (#endpoint)`);
+      const result = await plain_copy(t, { bless: false });
+      assert_equals(result.events.length, 1, 'plain copy should fire one copy event (#script)');
+      assert_equals(result.text, m.visible,
+        `plain copy of a drag onto the ellipsis at ${what} should copy only the visible text: an endpoint on the ` +
+        'ellipsis stops where the visible text stops (#plain-copy-cmd)');
+    }
+  }, 'plain copy of a drag onto the ellipsis at the start of a line or of a clamped box copies only the visible text');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, '<div class="clamp" id="clamp" style="width: 20.5ch">Short line.<br>' +
+      '0123456789abcdefghijklmnopqrstuvwxyz0123456789</div>');
+    const m = await assert_marker_selectable($('clamp'));
+    const short = $('clamp').firstChild;
+    assert_greater_than(m.rect.top, on_character(short, 0).y, 'precondition: the clamp\'s ellipsis is on a later line');
+    const end = on_character(short, short.length - 1, 1);
+    await drag(on_character(short, 0, 0.1), { x: end.x + 40, y: end.y });
+    assert_point(selection_state().focus, [short, short.length],
+      'a drag past the end of a line that ends before the clamp ends after its last character, as today: that line ' +
+      'has no marker and no hidden run (#line-clamp)');
+  }, 'a line of a clamped box that ends before the clamp has no ellipsis to select');
+
+  // Keyboard. "Moving the selection with the arrow keys steps over the marker in one key press" (#selecting), and the
+  // marker occupies one position, the position of its hidden run: an endpoint never stops inside a hidden run, and one
+  // press over a marker never goes past the end of its run (#text-overflow-run: a line's run is on that line only;
+  // #line-clamp: a clamp's run is the rest of the box). Whether the press that leaves the truncation point puts the
+  // endpoint on the marker or past the run is Ambiguity 6 in REQUIREMENTS.md; either is accepted.
+
+  const inside_run = ([node, offset], m) =>
+    compare_points(node, offset, ...m.run[0]) > 0 && compare_points(node, offset, ...m.run[1]) < 0 &&
+    (m.side !== 'end' || compare_points(node, offset, ...m.point) > 0);
+
+  promise_test(async (t) => {
+    const $ = fixture(t, END);
+    const m = marker($('line'));
+    const text = $('line').firstChild;
+    assert_equals(m.run[1][1], text.length, 'precondition: the hidden run goes to the end of the text');
+    getSelection().setBaseAndExtent(text, 0, text, text.length);
+    await shift_key(LEFT, 3, (i) => {
+      const { focus } = selection_state();
+      assert_false(inside_run(focus, m),
+        `after Shift+Left ${i + 1} time(s) from the end of the line, the focus should never be inside the hidden run: ` +
+        `the arrow keys step over the marker in one key press (#selecting); got ${describe_point(...focus)}`);
+    });
+    const { focus } = selection_state();
+    assert_true(compare_points(...focus, ...m.point) < 0,
+      'three presses of Shift+Left from the end of the line should have stepped back over the marker and two visible ' +
+      `characters (#selecting); got ${describe_point(...focus)}`);
+  }, 'Shift+Left from the end of a truncated line steps back over the ellipsis in one key press, and never stops inside the hidden run');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, '<div class="t" id="lines" style="white-space: pre; width: 15.5ch">GET /api/v2/orders?id=4411\n200 OK\nContent-Type: text/plain</div>');
+    const found = markers($('lines'));
+    assert_equals(found.length, 2, 'precondition: the first and third lines are cut, and each draws its own marker (#text-overflow-run)');
+    const text = $('lines').firstChild;
+    const [first, third] = found;
+    const line_two_start = [text, first.run[1][1] + 1];
+    assert_equals(text.data[first.run[1][1]], '\n', 'precondition: the first line\'s hidden run ends before its line feed (#text-overflow-run)');
+    getSelection().setBaseAndExtent(text, 0, text, first.point[1] - 2);
+    let previous = selection_state().focus;
+    for (let i = 0; i < 40 && !same_point(...previous, text, text.length); i++) {
+      await shift_key(RIGHT, 1);
+      const { focus } = selection_state();
+      for (const [m, which] of [[first, 'first'], [third, 'third']]) {
+        assert_false(inside_run(focus, m),
+          `after Shift+Right ${i + 1} time(s), the focus should never be inside the ${which} line's hidden run ` +
+          `(#selecting); got ${describe_point(...focus)}`);
+      }
+      if (compare_points(...previous, ...first.run[1]) <= 0) {
+        assert_true(compare_points(...focus, ...line_two_start) <= 0,
+          `Shift+Right ${i + 1} from ${describe_point(...previous)} should stop at the end of the first line's hidden ` +
+          'run, or the start of the second line at the latest: the run is on that line only (#text-overflow-run), and ' +
+          `one press steps over one marker (#selecting); got ${describe_point(...focus)}`);
+      }
+      previous = focus;
+    }
+    assert_true(same_point(...previous, text, text.length),
+      `Shift+Right should reach the end of the text, over the third line's marker; got ${describe_point(...previous)}`);
+  }, 'in a block with several truncated lines, Shift+Right steps over each line\'s ellipsis and never lands past the end of that line\'s hidden run');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, '<div class="clamp" id="clamp" style="width: 10.5ch">0123456789abcdefghijklmnopqrstuvwxyz</div>');
+    const m = marker($('clamp'));
+    const text = $('clamp').firstChild;
+    assert_less_than(m.point[1] + 10, text.length, 'precondition: the clamp hides more than one line');
+    getSelection().setBaseAndExtent(text, 0, text, m.point[1] - 2);
+    await shift_key(RIGHT, 4, (i) => {
+      const { focus } = selection_state();
+      assert_false(inside_run(focus, m),
+        `after Shift+Right ${i + 1} time(s), the focus should never be inside the clamp's hidden run, on a hidden line ` +
+        `or the rest of the last line shown: one press steps over the marker (#selecting, #line-clamp); got ${describe_point(...focus)}`);
+    });
+    const { focus } = selection_state();
+    assert_true(compare_points(...focus, ...m.run[1]) >= 0,
+      `four presses from two characters before the truncation point should have stepped over the marker, to the end of the box (#line-clamp); got ${describe_point(...focus)}`);
+  }, 'Shift+Right steps over the ellipsis of a clamped box in one key press, and never stops in the hidden lines');
+
+  // A <string> marker (#other-markers): "These rules apply to every marker", including the string of
+  // text-overflow: "<string>". Only where the browser draws one.
+
+  const STRING = '<div class="t" id="string" style="text-overflow: \' [more]\'; width: 28.5ch">Revenue grew strongly in the third quarter of the year.</div>';
+  function string_marker(t, $) {
+    assert_implements_optional(CSS.supports('text-overflow', '" [more]"'), 'a <string> in text-overflow');
+    const m = marker($('string'));
+    assert_equals(m.visible, 'Revenue grew strongly', 'precondition: the line is cut before " [more]"');
+    return m;
+  }
+
+  promise_test(async (t) => {
+    const $ = fixture(t, STRING);
+    await check_drags_onto($('string'), string_marker(t, $), 'a string marker');
+  }, 'a drag that ends on any part of a string marker ends at the truncation point');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, STRING);
+    const m = string_marker(t, $);
+    await click_times(on_marker(m, 0.5), 2);
+    const state = selection_state();
+    assert_equals(state.text, '',
+      'a double click on a string marker selects the marker alone, which contributes no characters (#other-markers, #attached, #script)');
+    assert_point(state.anchor, m.point, 'the start of a selection of only the marker is its truncation point (#endpoint)');
+    assert_point(state.focus, m.point, 'the end of a selection of only the marker is its truncation point (#endpoint)');
+  }, 'a double click on a string marker selects only the marker, with no text');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, STRING);
+    const m = string_marker(t, $);
+    const text = $('string').firstChild;
+    await drag(on_character(text, 0, 0.1), on_marker(m, 0.8));
+    assert_point(selection_state().focus, m.point,
+      'precondition: a drag that ends on the right part of the string marker ends at the truncation point (#endpoint)');
+    const result = await plain_copy(t, { bless: false });
+    assert_equals(result.events.length, 1, 'plain copy should fire one copy event (#script)');
+    assert_equals(result.text, m.visible,
+      'plain copy should copy only the visible text, with no hidden text and none of the marker\'s string (#plain-copy-cmd, #other-markers)');
+  }, 'plain copy of a drag onto a string marker copies only the visible text, without the string');
+
+  // Drag and drop "use[s] the plain selection" (#ui): the text a drag of the selection carries is the plain copy's.
+
+  promise_test(async (t) => {
+    const $ = fixture(t, END);
+    const m = await assert_marker_selectable($('line'));
+    const text = $('line').firstChild;
+    const data = await drag_selection(on_character(text, 3, 0.5));
+    assert_not_equals(data, null, 'precondition: pressing on the selection and moving starts a drag of it (dragstart)');
+    assert_equals(data, m.visible,
+      'a drag and drop of a selection that ends on the ellipsis carries the plain selection: the visible text, with no ' +
+      'hidden text and no ellipsis (#ui: "drag and drop … use the plain selection")');
+  }, 'drag and drop of a selection that ends on the ellipsis carries only the visible text');
+</script>

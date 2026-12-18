@@ -46,9 +46,10 @@ The user selects from "report" through the ellipsis and opens the context menu:
 
 | Folder | Contents |
 | --- | --- |
-| [tests/](tests/) | A manual test page to open in each browser: [index.html](tests/index.html). Baseline cases record what browsers do today, and spec cases check the proposal. |
+| [tests/](tests/) | Conformance tests in [web-platform-tests](https://web-platform-tests.org/) format and a [manual test page](tests/truncated-text-copy-manual.html), with a page that says what each one checks and how to run it, and [REQUIREMENTS.md](tests/REQUIREMENTS.md), every testable requirement of the spec and the subtests that check it. |
+| [demo/](demo/) | The [Native demo (no polyfill)](demo/): checks a browser's own implementation, with automated checks, checks after your drag or paste, and checks by eye. |
 | [spec/](spec/) | The specification. [index.bs](spec/index.bs) is the Bikeshed source, and [index.html](spec/index.html) is the rendered spec. |
-| [polyfill/](polyfill/) | A JavaScript implementation that offers the command as a button and a shortcut, a demo, tests, and notes on where it differs from the spec. |
+| [polyfill/](polyfill/) | A JavaScript implementation that offers the command as a button and a shortcut, the [Polyfill demo](polyfill/demo.html), tests, notes on where it differs from the spec, and [expected-failures.json](polyfill/expected-failures.json), the conformance subtests it can't pass. |
 
 To rebuild the spec after editing `index.bs`, run this from this folder:
 
