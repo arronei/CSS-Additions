@@ -8,7 +8,7 @@ Every test and check behind the [patch page](README.md)'s Checks table. For anyt
 
 The proposal's own tests in Chrome with only this feature on, then the patch's web_tests in `wpt_internal/tooltip-pseudo`.
 
-Ran 2026-12-18 01:23 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesource.com/chromium/src/+/1e0e8cc03e61c0029281d3878fa1d25c2400d044), in 0.3 minutes.
+Ran 2026-12-18 05:42 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesource.com/chromium/src/+/1e0e8cc03e61c0029281d3878fa1d25c2400d044), in 0.3 minutes.
 
 4 tests: 1 passed, 1 skipped, 2 failed.
 
@@ -42,7 +42,7 @@ Ran 2026-12-18 01:23 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesourc
   ```text
   Test output:
   This is a testharness.js-based test.
-  Found 36 FAIL, 0 TIMEOUT, 0 NOTRUN.
+  Found 37 FAIL, 0 TIMEOUT, 0 NOTRUN.
   [FAIL] font-size applies to ::tooltip
     assert_equals: expected "21px" but got "12.8px"
   [FAIL] font-weight applies to ::tooltip
