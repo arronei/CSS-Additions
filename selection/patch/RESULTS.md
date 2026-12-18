@@ -4,43 +4,27 @@ Every test and check behind the [patch page](README.md)'s Checks table. For anyt
 
 ## Works
 
-**Not passed**: web_tests (the proposal's tests and the patch's own): 6 tests ran as expected, 1 didn't: New failures: wpt_internal/selection/edge-cases.html
+**Passed**: web_tests (the proposal's tests and the patch's own): All 7 tests ran as expected.
 
 The proposal's own tests in Chrome with only this feature on, then the patch's web_tests in `wpt_internal/selection`.
 
-Ran 2026-12-18 01:22 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesource.com/chromium/src/+/1e0e8cc03e61c0029281d3878fa1d25c2400d044), in 0.4 minutes.
+Ran 2026-12-18 05:41 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesource.com/chromium/src/+/1e0e8cc03e61c0029281d3878fa1d25c2400d044), in 0.4 minutes.
 
-8 tests: 6 passed, 1 skipped, 1 failed.
+8 tests: 7 passed, 1 skipped.
 
 ### Didn't pass or didn't run
 
-- `wpt_internal/selection/edge-cases.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
-  <details><summary>Log excerpt</summary>
-
-  ```text
-  Test output:
-  This is a testharness.js-based test.
-  Harness Error. harness_status.status = 1 , harness_status.message = Test named 'changing selection between individual and atomic' specified 2 'cleanup' functions, and 1 returned a non-undefined value.
-  [NOTRUN] changing selection to skip and away from it
-  [NOTRUN] removing a unit that a selection ends in
-  [NOTRUN] a collapsed selection inside a unit holds nothing
-  [NOTRUN] user-select: none with selection: skip is left out
-  [NOTRUN] a unit inside a skipped element, and the range is unchanged
-  [NOTRUN] a selection anchored in a skipped element holds the unit inside it
-  [NOTRUN] extending by character moves over a skipped element in one step
-  Harness: the test ran to completion.
-  ```
-  </details>
 - `wpt_internal/selection/selection-copy-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 
-<details><summary>6 passed</summary>
+<details><summary>7 passed</summary>
 
 - `wpt_internal/selection/selection-skip-script.html`
-- `wpt_internal/selection/selection-atomic-script.html`
-- `wpt_internal/selection/selection-atomic-keyboard.html`
-- `wpt_internal/selection/selection-atomic-pointer.html`
+- `wpt_internal/selection/edge-cases.html`
 - `wpt_internal/selection/selection-skip-pointer.html`
+- `wpt_internal/selection/selection-atomic-script.html`
 - `wpt_internal/selection/selection-parsing.html`
+- `wpt_internal/selection/selection-atomic-pointer.html`
+- `wpt_internal/selection/selection-atomic-keyboard.html`
 
 </details>
 
