@@ -8,7 +8,7 @@ Every test and check behind the [patch page](README.md)'s Checks table. For anyt
 
 The proposal's own tests in Chrome with only this feature on, then the patch's web_tests in `wpt_internal/tooltip-template`.
 
-Ran 2026-12-18 01:24 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesource.com/chromium/src/+/1e0e8cc03e61c0029281d3878fa1d25c2400d044), in 0.4 minutes.
+Ran 2026-12-18 05:43 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesource.com/chromium/src/+/1e0e8cc03e61c0029281d3878fa1d25c2400d044), in 0.4 minutes.
 
 4 tests: 1 skipped, 3 failed.
 
@@ -33,8 +33,6 @@ Ran 2026-12-18 01:24 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesourc
   This is a testharness.js-based test.
   [FAIL] with a template, the box is normal
     assert_equals: expected "normal" but got "pre-line"
-  [FAIL] with a template that has no slot, the box is still normal
-    assert_equals: expected "normal" but got "pre-line"
   [FAIL] white-space isn't a tooltip property, so an author's value doesn't apply to the box
     assert_equals: with a template expected "normal" but got "pre-line"
   [FAIL] removing the template makes the box pre-line again
@@ -58,6 +56,8 @@ Ran 2026-12-18 01:24 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesourc
     assert_equals: with a template expected "normal" but got "pre-line"
   [FAIL] a rule in a shadow tree finds a template in the same shadow tree
     assert_equals: expected "normal" but got "pre-line"
+  [FAIL] a slot with a name isn't a tooltip slot
+    assert_equals: after an unnamed slot is added expected "normal" but got "pre-line"
   Harness: the test ran to completion.
   ```
   </details>
