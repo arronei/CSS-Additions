@@ -9,7 +9,8 @@
 //           data-polyfill-demo="../polyfill/demo.html"></script>
 //
 // data-feature: the feature's name, shown in the banner.
-// data-native: a JavaScript expression that is true when the browser implements the feature. It runs when this
+// data-native: a JavaScript expression that is true when the browser implements the feature, or "undetectable" when no
+//   script-visible sign exists (an amber banner; rows are then judged only by their own results and preconditions). It runs when this
 //   script runs, before the page's own scripts, so load this script in the <head> and before anything else.
 // data-flag: the chrome://flags entry that turns the feature on in a patched build, such as "Enable HTML Additions"
 //   or "Enable CSS Additions".
@@ -60,9 +61,13 @@
   const polyfillDemo = data.polyfillDemo || '';
   const bannerNote = data.bannerNote || '';
 
+  // true, false, or null when data-native is "undetectable": the feature has no script-visible sign, so nothing is
+  // gated on detection and each row's own result, or its precondition, says whether this browser does it.
   let supported = false;
   let detectError = null;
-  if (data.native) {
+  if (data.native === 'undetectable') {
+    supported = null;
+  } else if (data.native) {
     try { supported = !!Function(`"use strict"; return (${data.native});`)(); } catch (e) { detectError = e; }
   }
 
@@ -228,7 +233,7 @@
       if (result.pass) {
         if (check.options.unchanged) {
           check.status = 'unchanged';
-        } else if (!supported) {
+        } else if (supported === false) {
           // A check of the feature that passes without it doesn't test the feature.
           check.status = 'broken';
           check.note = 'This passed although the feature wasn’t detected, so it doesn’t need the feature to pass: the check is broken.';
@@ -236,7 +241,7 @@
           check.status = 'pass';
         }
       } else {
-        check.status = supported || check.options.unchanged ? 'fail' : 'unsupported';
+        check.status = supported !== false || check.options.unchanged ? 'fail' : 'unsupported';
       }
     }
     if (check.options.unchanged) check.note ||= 'Behavior the feature must not change: it passes with or without the feature.';
@@ -298,7 +303,7 @@
 
     // Whether this browser can pass the row at all: the feature is detected and the row's precondition holds.
     look.evaluate = () => {
-      let why = supported ? null : `This browser doesn’t implement ${feature}, so it can’t pass this check.`;
+      let why = supported !== false ? null : `This browser doesn’t implement ${feature}, so it can’t pass this check.`;
       if (!why && options.precondition) {
         try {
           const ok = options.precondition();
@@ -326,7 +331,7 @@
     row.append(badgeSlot, el('div', { class: 'nd-body' }, heading(label, specLink), instruction, blockedNote,
       compare.childElementCount ? compare : null, hint,
       el('div', { class: 'nd-verdicts', role: 'group', 'aria-label': `Your result for: ${label}` }, passButton, failButton)));
-    look.blocked = supported ? null : `This browser doesn’t implement ${feature}, so it can’t pass this check.`;
+    look.blocked = supported !== false ? null : `This browser doesn’t implement ${feature}, so it can’t pass this check.`;
     render();
     const mount = () => container(options).append(row);
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount);
@@ -338,7 +343,13 @@
 
   function buildChrome() {
     const banner = el('section', { class: 'nd-banner', 'data-supported': String(supported), 'aria-label': 'Implementation status' });
-    if (supported) {
+    if (supported === null) {
+      banner.append(
+        el('p', { class: 'nd-banner-title' }, el('span', { 'aria-hidden': 'true', text: '? ' }), 'Can’t detect this feature from script'),
+        el('p', { text: `Script can’t tell whether this browser implements ${feature}, so nothing below is gated on it. ` +
+          `This page loads no polyfill: each PASS or FAIL is the browser’s own result, and a row that needs something ` +
+          `this browser lacks says so.` }));
+    } else if (supported) {
       banner.append(
         el('p', { class: 'nd-banner-title' }, el('span', { 'aria-hidden': 'true', text: '✓ ' }), 'Native implementation detected'),
         el('p', { text: `This browser implements ${feature} itself. This page loads no polyfill, so every result below is the browser’s own.` }));
