@@ -1,0 +1,41 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>::tooltip: the accessibility tree doesn't change</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#content">
+<meta name="assert" content="The tooltip text is exposed to assistive technology only through the originating element, as it already is: as the accessible name when the element has no other, or as its description. A ::tooltip rule, even one that declares content, doesn't change the accessible name or role of the originating element or of anything around it.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="support/helpers.js"></script>
+<body>
+<script>
+  'use strict';
+  const name = (el) => test_driver.get_computed_label(el).then((label) => label.replace(/\s+/g, ' ').trim());
+  const RULES = '.{id}tip::tooltip { content: "Free gift"; color: rgb(9, 8, 7); font-size: 30px; padding: 20px; }';
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `<style>${RULES}</style>` +
+      '<button id="empty" class="{id}tip" title="Delete account"></button>' +
+      '<span id="img" class="{id}tip" role="img" title="A red bicycle">🚲</span>');
+    for (const id of ['empty', 'img']) {
+      assert_tooltip_rule_applies($(id), 'color', 'rgb(9, 8, 7)', `to ${describe($(id))} `);
+      assert_equals(await name($(id)), $(id).title,
+        `${describe($(id))}: with no other name, the title is still the accessible name; content doesn't apply to ::tooltip, and the pseudo-element doesn't change the accessibility tree (#content)`);
+    }
+    assert_equals(await test_driver.get_computed_role($('empty')), 'button', 'the role of the originating element is unchanged (#content)');
+    assert_in_array(await test_driver.get_computed_role($('img')), ['img', 'image'], 'the role of the originating element is unchanged (#content)');
+  }, 'the title is still the accessible name of an element with no other, whatever ::tooltip declares');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `<style>${RULES}</style>` +
+      '<button id="named" class="{id}tip" title="Save the document">Save</button>' +
+      '<a id="link" href="#{id}nowhere"><span id="inner" class="{id}tip" title="Opens the help">Help</span></a>');
+    assert_tooltip_rule_applies($('named'), 'color', 'rgb(9, 8, 7)', 'to the named button ');
+    assert_tooltip_rule_applies($('inner'), 'color', 'rgb(9, 8, 7)', 'to the span in the link ');
+    assert_equals(await name($('named')), 'Save',
+      'an element with a name of its own keeps it: the tooltip text is its description, as it already is, and isn\'t added to the name (#content)');
+    assert_equals(await name($('link')), 'Help',
+      'a link named from its content gets the text of its content only: the tooltip box of an element inside it adds nothing to the accessibility tree (#content)');
+  }, 'an element\'s own name, and a name from content around it, don\'t include the tooltip');
+</script>

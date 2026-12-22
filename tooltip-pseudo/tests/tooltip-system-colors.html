@@ -1,0 +1,56 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>::tooltip: TooltipText and TooltipBackground follow the color scheme, and a tooltip's default colors are its element's</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#system-colors">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#ua-sheet">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#extended-set">
+<meta name="assert" content="TooltipText and TooltipBackground depend on the used color-scheme of the element they apply to, like the other system colors. The default colors of a tooltip, color: TooltipText and background: TooltipBackground, are then those of the originating element's color scheme: a tooltip on a light element is light and one on a dark element is dark. With the extended set, color-scheme on ::tooltip itself chooses them.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<body>
+<script>
+  'use strict';
+
+  test(() => {
+    for (const keyword of ['TooltipText', 'TooltipBackground']) {
+      assert_true(CSS.supports('color', keyword), `precondition: ${keyword} should be a <color> (#system-colors)`);
+      const light = resolve_color(keyword, 'light');
+      const dark = resolve_color(keyword, 'dark');
+      assert_regexp_match(light, /^rgba?\(/, `${keyword} resolves to a color in a light color scheme (#system-colors)`);
+      assert_not_equals(dark, light,
+        `${keyword}, like the other system colors, depends on the used color-scheme: dark and light differ (#system-colors)`);
+    }
+  }, 'TooltipText and TooltipBackground follow the used color-scheme');
+
+  test((t) => {
+    const $ = fixture(t, '<div style="color-scheme: dark"><span id="dark" title="Dark">d</span></div>' +
+      '<div style="color-scheme: light"><span id="light" title="Light">l</span></div>');
+    for (const scheme of ['dark', 'light']) {
+      const style = tooltip_style($(scheme));
+      assert_equals(style.color, resolve_color('TooltipText', scheme),
+        `the default color of the tooltip of an element in a ${scheme} color scheme is TooltipText in that scheme (#ua-sheet, #system-colors)`);
+      const background = document.createElement('div');
+      background.style.colorScheme = scheme;
+      background.style.backgroundColor = 'TooltipBackground';
+      document.body.append(background);
+      const expected = getComputedStyle(background).backgroundColor;
+      background.remove();
+      assert_equals(style.backgroundColor, expected,
+        `the default background of the tooltip of an element in a ${scheme} color scheme is TooltipBackground in that scheme (#ua-sheet, #system-colors)`);
+    }
+    assert_not_equals(tooltip_style($('dark')).backgroundColor, tooltip_style($('light')).backgroundColor,
+      'a tooltip on a light element is light, and one on a dark element is dark, whatever the operating system\'s setting (#system-colors)');
+  }, 'the default colors of a tooltip are those of its originating element\'s color scheme');
+
+  test((t) => {
+    const $ = fixture(t, '<style>#{id}x::tooltip { color-scheme: dark; letter-spacing: 2px; }</style>' +
+      '<div style="color-scheme: light"><span id="x" title="Light element">x</span></div>');
+    assert_tooltip_rule_applies($('x'), 'letter-spacing', '2px');
+    const extended = tooltip_value($('x'), 'color-scheme') === 'dark';
+    const scheme = extended ? 'dark' : 'light';
+    assert_equals(tooltip_style($('x')).color, resolve_color('TooltipText', scheme), extended
+      ? 'with the extended set, color-scheme: dark on ::tooltip makes its default TooltipText the dark one (#extended-set, #system-colors)'
+      : 'without the extended set, color-scheme on ::tooltip is ignored, and its default TooltipText is the element\'s light one (#extended-set, #system-colors)');
+  }, 'color-scheme on ::tooltip, where the extended set applies, chooses its system colors');
+</script>

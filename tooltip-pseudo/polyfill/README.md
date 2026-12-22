@@ -10,8 +10,9 @@ children, and hides the native one while it does.
 | File | What it is |
 | --- | --- |
 | [tooltip.js](tooltip.js) | The polyfill, for `::tooltip` and `tooltip-template`. One script, no dependencies, no build step. It does nothing when the browser supports `::tooltip` natively. |
-| [demo.html](demo.html) | A toolbar, colored tags, light and dark parts of a page, an SVG chart, and the properties a page can't set. |
+| [demo.html](demo.html) | The Polyfill demo: a toolbar, colored tags, light and dark parts of a page, an SVG chart, and the properties a page can't set. The [native demo](../demo/) checks a browser's own implementation, with no polyfill. |
 | [test.html](test.html) | Self-checking tests. Open the page and it prints `PASS`/`FAIL` lines. |
+| [expected-failures.json](expected-failures.json) | The conformance subtests in [tests/](../tests/) that the polyfill can't pass, for `node tools/run-tests.mjs --polyfill tooltip-pseudo`. |
 
 The template feature's demo and tests are in [tooltip-template/polyfill/](../../tooltip-template/polyfill/).
 
@@ -86,9 +87,25 @@ All 16 tests pass in Chrome 158.
    element's style while the tooltip shows isn't followed.
 7. **Images.** The spec fetches an image that a `::tooltip` rule names when the originating element is rendered, so
    the request doesn't tell a server when a tooltip was displayed. The polyfill's box doesn't exist until the tooltip
-   shows, so its images are fetched then.
+   shows, so its images (and fonts) are fetched then. (Polyfill gap: a script could fetch them early, for the rendered
+   elements that a rule's selector matches.)
 8. **Maximum width.** The default is `30em`, and `max-inline-size` on `::tooltip` replaces it, up to the window's width
    less a margin, which is this polyfill's maximum. In the spec the default is the user agent's maximum.
+9. **`::tooltip` and the tooltip system colors aren't in CSSOM** (polyfill gap). The browser's parser drops them, and
+   the polyfill rewrites only the text of style sheets, so `getComputedStyle(element, '::tooltip')` returns an empty
+   declaration, `CSS.supports('selector(::tooltip)')` and `@supports selector(::tooltip)` are false, `querySelector()`,
+   `matches()`, `insertRule()`, and `replaceSync()` reject the selector, and `el.style.color = 'TooltipText'` is
+   dropped. A script could wrap those APIs and compute the tooltip's style (the reference model in
+   [tests/REQUIREMENTS.md](../tests/REQUIREMENTS.md#mutation-check) does), so this isn't a limit of script.
+
+The conformance tests in [tests/](../tests/) also run against the polyfill: `node tools/run-tests.mjs --polyfill
+tooltip-pseudo`. 10 of their 200 subtests pass, all of them no-regression guards (malformed selectors stay invalid); the
+other 190 are in [expected-failures.json](expected-failures.json). 186 fail for difference 9, since every check of the
+tooltip's style reads it through `getComputedStyle()` or first checks that the selector parses, and 4, in
+tooltip-images.html, for difference 7. [tests/REQUIREMENTS.md](../tests/REQUIREMENTS.md#polyfill-expected-failures) lists
+them. "Polyfill gap" means a script could do it and this one doesn't; "limit of script" that no script can; "polyfill
+bug" that it does something wrong. Differences 1 to 6 and 8 aren't reached by the conformance tests, because those check
+a displayed tooltip, which only the manual test and the native demo can.
 
 ## Notes for browser engines
 

@@ -1,0 +1,65 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="timeout" content="long">
+<title>::tooltip: images and fonts are fetched when the element is rendered, not when a tooltip is displayed</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#images">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#privacy">
+<meta name="assert" content="A resource that a tooltip property names, an image or a font that the tooltip's text needs, is fetched when an element that has tooltip text is rendered, as the element's own background-image would be, and again when its style changes so that it needs another one. Its timing depends on the element being rendered and on its style, never on the pointer, on focus, or on a tooltip being displayed: no input is sent in this test, so no tooltip is ever displayed.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<body>
+<script>
+  'use strict';
+  // Every URL is new, so a fetch can't be a cached one from another subtest, and a resource timing entry names it.
+  let url_count = 0;
+  const unique = (path) => new URL(`${path}?tooltip-images-${Date.now()}-${++url_count}`, location.href).href;
+  const fetched = (url) => performance.getEntriesByType('resource').some((entry) => entry.name === url);
+  // Waits up to two seconds for a fetch of the URL to start. Returns whether it did.
+  async function wait_for_fetch(url, ms = 2000) {
+    const until = performance.now() + ms;
+    while (!fetched(url) && performance.now() < until) await new Promise((resolve) => setTimeout(resolve, 50));
+    return fetched(url);
+  }
+
+  promise_test(async (t) => {
+    const image = unique('support/tip.svg');
+    const $ = fixture(t, `<style>#{id}x::tooltip { background-image: url("${image}"); }</style><span id="x" title="A tooltip">x</span>`);
+    assert_true(await wait_for_fetch(image),
+      'an image in a ::tooltip rule that applies to a rendered element with tooltip text is fetched then, with no tooltip displayed (#images)');
+  }, 'an image that a ::tooltip rule names is fetched when the element is rendered');
+
+  promise_test(async (t) => {
+    const font = unique('/fonts/Ahem.ttf');
+    const family = `TooltipFont${url_count}`;
+    const $ = fixture(t, `<style>@font-face { font-family: ${family}; src: url("${font}"); }` +
+      `#{id}x::tooltip { font-family: ${family}, monospace; }</style><span id="x" title="A tooltip">x</span>`);
+    assert_true(await wait_for_fetch(font),
+      'a font that the tooltip\'s text needs is fetched when the element is rendered, with no tooltip displayed (#images)');
+  }, 'a font that the tooltip\'s text needs is fetched when the element is rendered');
+
+  promise_test(async (t) => {
+    const first = unique('support/tip.svg');
+    const second = unique('support/tip.svg');
+    const $ = fixture(t, `<style>.{id}a::tooltip { background-image: url("${first}"); } .{id}b::tooltip { background-image: url("${second}"); }</style>` +
+      '<span id="x" class="{id}a" title="A tooltip">x</span>');
+    assert_true(await wait_for_fetch(first), 'precondition: the first image is fetched when the element is rendered (#images)');
+    assert_false(fetched(second), 'the second image isn\'t needed yet');
+    $('x').className = `${$.prefix}b`;
+    assert_true(await wait_for_fetch(second),
+      'when the element\'s style changes so that its tooltip needs a different image, that image is fetched then (#images)');
+  }, 'a new image is fetched when the element\'s style changes so that its tooltip needs it');
+
+  promise_test(async (t) => {
+    const shown = unique('support/tip.svg');
+    const hidden = unique('support/tip.svg');
+    const $ = fixture(t, `<style>#{id}shown::tooltip { background-image: url("${shown}"); } #{id}hidden::tooltip { background-image: url("${hidden}"); }</style>` +
+      '<span id="shown" title="Rendered">shown</span><span id="hidden" title="Not rendered" style="display: none">hidden</span>');
+    assert_true(await wait_for_fetch(shown), 'precondition: the image of a rendered element\'s tooltip is fetched (#images)');
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    assert_false(fetched(hidden),
+      'the fetch has the timing of the element\'s own background-image, which depends on the element being rendered: an element with display: none doesn\'t fetch its tooltip\'s image (#images)');
+    $('hidden').style.display = '';
+    assert_true(await wait_for_fetch(hidden), 'once the element is rendered, its tooltip\'s image is fetched (#images)');
+  }, 'an element that isn\'t rendered doesn\'t fetch its tooltip\'s image until it is');
+</script>

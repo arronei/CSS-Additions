@@ -1,0 +1,148 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>::tooltip: inheritance from the originating element, the cascade, scoping, and starting styles</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#cascade">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#lifecycle">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#computed">
+<meta name="assert" content="::tooltip is a child of its originating element for inheritance: it inherits every inherited property from that element (not from its parent), including properties that aren't tooltip properties, and inherit takes the originating element's value. The selector before ::tooltip chooses whose tooltips a rule styles, and rules for ::tooltip cascade by the specificity of the whole selector. A rule in a shadow tree styles only the tooltips of elements in that tree, and :host::tooltip the host's. A starting style isn't the style the tooltip has once displayed.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<body>
+<script>
+  'use strict';
+
+  test((t) => {
+    const $ = fixture(t, '<div style="font-style: normal; letter-spacing: 1px; --v: parent">' +
+      '<span id="x" title="Own" style="color: rgb(2, 2, 2); letter-spacing: 4px; font-style: italic; --v: own">x</span></div>');
+    // Not color: the user agent style sheet sets color: TooltipText on ::tooltip (#ua-sheet).
+    const style = tooltip_style($('x'));
+    assert_equals(style.letterSpacing, '4px', 'letter-spacing inherits from the originating element, not from its parent (#cascade)');
+    assert_equals(style.fontStyle, 'italic', 'font-style inherits from the originating element (#cascade)');
+    assert_equals(style.getPropertyValue('--v').trim(), 'own', 'a custom property inherits from the originating element, not from its parent (#cascade)');
+  }, '::tooltip inherits from the originating element itself, not from its parent');
+
+  test((t) => {
+    const $ = fixture(t, '<span id="x" title="Inherited" style="word-break: break-all; overflow-wrap: anywhere; ' +
+      'hyphens: none; tab-size: 3; quotes: &quot;a&quot; &quot;b&quot;; caret-color: rgb(5, 5, 5); text-wrap-style: balance">x</span>');
+    const style = tooltip_style($('x'));
+    assert_equals(style.wordBreak, 'break-all', 'word-break, which isn\'t a tooltip property, still inherits from the originating element: every property that inherits does (#cascade)');
+    assert_equals(style.overflowWrap, 'anywhere', 'overflow-wrap inherits from the originating element (#cascade)');
+    assert_equals(style.hyphens, 'none', 'hyphens inherits from the originating element (#cascade)');
+    assert_equals(style.tabSize, '3', 'tab-size inherits from the originating element (#cascade)');
+    assert_equals(style.quotes, '"a" "b"', 'quotes inherits from the originating element (#cascade)');
+    assert_equals(style.caretColor, 'rgb(5, 5, 5)', 'caret-color inherits from the originating element (#cascade)');
+    assert_equals(style.getPropertyValue('text-wrap-style'), 'balance', 'text-wrap-style inherits from the originating element (#cascade)');
+  }, '::tooltip inherits properties that aren\'t tooltip properties from its originating element too');
+
+  test((t) => {
+    const $ = fixture(t, '<style>#{id}x::tooltip { background-color: inherit; padding-left: inherit; opacity: inherit; ' +
+      'border-top-style: solid; border-top-width: inherit; translate: inherit; margin-top: inherit; position: inherit; }</style>' +
+      '<span id="x" title="Inherit" style="display: inline-block; background-color: rgb(10, 20, 30); padding-left: 7px; ' +
+      'opacity: 0.5; border-top: 3px solid; translate: 5px; margin-top: 10px; position: relative">x</span>');
+    const style = tooltip_style($('x'));
+    assert_equals(style.backgroundColor, 'rgb(10, 20, 30)', 'background-color: inherit takes the originating element\'s value, though background-color doesn\'t inherit (#cascade)');
+    assert_equals(style.paddingLeft, '7px', 'padding-left: inherit takes the originating element\'s value (#cascade)');
+    assert_equals(style.opacity, '0.5', 'opacity: inherit takes the originating element\'s value (#cascade)');
+    assert_equals(style.borderTopWidth, '3px', 'border-top-width: inherit takes the originating element\'s value (#cascade)');
+    assert_equals(style.translate, '5px', 'translate: inherit takes the originating element\'s value (#cascade)');
+    assert_equals(style.marginTop, '0px', 'margin isn\'t a tooltip property, so margin-top: inherit is ignored too (#cascade, #excluded)');
+    assert_not_equals(style.position, 'relative', 'position isn\'t a tooltip property, so position: inherit is ignored too (#cascade, #excluded)');
+  }, 'inherit on ::tooltip takes the originating element\'s value, also for properties that don\'t inherit');
+
+  test((t) => {
+    // The spec's example, #example-inherit.
+    const $ = fixture(t, '<style>.{id}card { font-family: "Source Serif 4", serif; --tip-accent: rgb(10, 80, 200); }' +
+      '.{id}tips ::tooltip { border-inline-start: .25em solid var(--tip-accent, currentcolor); color: rgb(1, 2, 3); }</style>' +
+      '<div class="{id}tips"><div class="{id}card"><span id="in" title="In the card">in</span></div>' +
+      '<span id="out" title="Outside the card">out</span></div>');
+    const inside = tooltip_style($('in'));
+    const outside = tooltip_style($('out'));
+    assert_equals(inside.fontFamily, '"Source Serif 4", serif', 'the tooltip of an element in .card is set in the card\'s font (#cascade, #example-inherit)');
+    assert_equals(inside.borderLeftStyle, 'solid', 'border-inline-start applies to ::tooltip (#core-set, #example-inherit)');
+    assert_equals(inside.borderLeftColor, 'rgb(10, 80, 200)', 'var(--tip-accent) on ::tooltip takes the custom property the card gives the originating element (#cascade, #example-inherit)');
+    assert_equals(outside.borderLeftColor, 'rgb(1, 2, 3)', 'outside the card, the var() fallback, currentcolor, is the tooltip\'s own color (#cascade, #example-inherit)');
+  }, 'the spec\'s example: a tooltip takes the font and the custom properties of the element it describes');
+
+  test((t) => {
+    const $ = fixture(t, '<style>' +
+      '#{id}ranked#{id}ranked::tooltip { color: rgb(5, 0, 0); }' +
+      'button.{id}loud::tooltip { color: rgb(4, 0, 0) !important; }' +
+      '#{id}ranked::tooltip { color: rgb(3, 0, 0); }' +
+      '.{id}loud::tooltip { color: rgb(2, 0, 0); }' +
+      '#{id}loud::tooltip { color: rgb(6, 0, 0); }' +
+      '.{id}bar button::tooltip { color: rgb(1, 0, 0); }' +
+      '.{id}bar ::tooltip { letter-spacing: 3px; }' +
+      '.{id}bar::tooltip { word-spacing: 4px; }' +
+      '</style><div class="{id}bar" title="Bar"><button id="plain" title="Plain">p</button>' +
+      '<button id="loud" class="{id}loud" title="Loud">l</button><button id="ranked" class="{id}quiet" title="Ranked">r</button>' +
+      '<span id="span" title="Span">s</span></div>');
+    assert_equals(tooltip_style($('plain')).color, 'rgb(1, 0, 0)', 'a compound before ::tooltip chooses whose tooltip a rule styles: .bar button::tooltip styles the button\'s (#lifecycle, #example-scope)');
+    assert_equals(tooltip_style($('span')).color === 'rgb(1, 0, 0)', false, '.bar button::tooltip doesn\'t style the tooltip of a span (#example-scope)');
+    assert_equals(tooltip_style($('ranked')).color, 'rgb(5, 0, 0)', 'the rule whose whole selector is more specific wins, whatever the order of the rules (#cascade)');
+    assert_equals(tooltip_style($('loud')).color, 'rgb(4, 0, 0)', 'an !important declaration of a tooltip property wins over a more specific rule (#cascade)');
+    assert_equals(tooltip_style($('span')).letterSpacing, '3px', '.bar ::tooltip (with a space) styles the tooltips of the descendants of .bar (#example-scope)');
+    assert_equals(tooltip_style($('span')).wordSpacing === '4px', false, '.bar::tooltip styles the tooltip of .bar itself, not of its descendants, which inherit word-spacing from their own originating element (#cascade)');
+    assert_equals(tooltip_style($('span').parentElement).wordSpacing, '4px', '.bar::tooltip styles the tooltip of .bar (#example-scope)');
+  }, 'the selector before ::tooltip chooses which tooltips a rule styles, and the cascade orders rules by specificity');
+
+  test((t) => {
+    const $ = fixture(t, '<style>::tooltip { --{id}every: yes; }</style><span id="titled" title="T">t</span><p id="untitled">u</p>' +
+      '<svg width="10" height="10"><rect id="rect" width="10" height="10"><title>A square</title></rect></svg>');
+    for (const id of ['titled', 'untitled', 'rect']) {
+      assert_equals(tooltip_value($(id), `--${$.prefix}every`), 'yes', `${describe($(id))}: ::tooltip with nothing before it applies to the tooltip of every element (#example-scope, #computed)`);
+    }
+  }, '::tooltip alone styles the tooltips of every element');
+
+  test((t) => {
+    const $ = fixture(t, '<style>.{id}nest { & span::tooltip { color: rgb(6, 6, 6); } b::tooltip { color: rgb(7, 7, 7); } }</style>' +
+      '<p class="{id}nest"><span id="s" title="S">s</span><b id="b" title="B">b</b></p>');
+    assert_equals(tooltip_style($('s')).color, 'rgb(6, 6, 6)', 'a nested rule with & ending in ::tooltip applies (#pseudo; CSS Nesting)');
+    assert_equals(tooltip_style($('b')).color, 'rgb(7, 7, 7)', 'a nested rule without & ending in ::tooltip applies (#pseudo; CSS Nesting)');
+  }, 'nested style rules can end in ::tooltip');
+
+  test((t) => {
+    const $ = fixture(t, '<div id="host"></div><span id="outside" title="Outside">o</span>');
+    const root = $('host').attachShadow({ mode: 'open' });
+    root.innerHTML = '<style>span::tooltip { color: rgb(11, 11, 11); } :host::tooltip { color: rgb(12, 12, 12); }</style>' +
+      '<span title="Inside">i</span>';
+    $('host').title = 'Host';
+    assert_equals(tooltip_style(root.querySelector('span')).color, 'rgb(11, 11, 11)',
+      'precondition: a ::tooltip rule in a shadow tree styles the tooltips of elements in that tree (#cascade)');
+    assert_not_equals(tooltip_style($('outside')).color, 'rgb(11, 11, 11)',
+      'a ::tooltip rule in a shadow tree doesn\'t style the tooltips of elements outside it, by the usual scoping rules (#cascade)');
+    assert_equals(tooltip_style($('host')).color, 'rgb(12, 12, 12)',
+      ':host::tooltip in the shadow tree styles the host\'s tooltip, by the usual scoping rules (#cascade; CSS Scoping)');
+  }, 'a rule in a shadow tree styles only the tooltips of that tree, and :host::tooltip the host\'s');
+
+  test((t) => {
+    const $ = fixture(t, '<style>#{id}x::tooltip { opacity: 0.5; letter-spacing: 2px; @starting-style { opacity: 0; letter-spacing: 9px; } }' +
+      '@starting-style { #{id}y::tooltip { opacity: 0; } } #{id}y::tooltip { opacity: 0.25; }</style>' +
+      '<span id="x" title="X">x</span><span id="y" title="Y">y</span>');
+    assert_equals(tooltip_style($('x')).letterSpacing, '2px', 'precondition: the ::tooltip rule applies (#cascade)');
+    assert_equals(tooltip_style($('x')).opacity, '0.5', 'a nested @starting-style rule gives only the starting style, not the style the tooltip has when displayed (#lifecycle, #computed)');
+    assert_equals(tooltip_style($('y')).opacity, '0.25', 'a ::tooltip rule inside @starting-style gives only the starting style (#lifecycle, #computed)');
+  }, '@starting-style rules for ::tooltip don\'t change its computed style');
+
+  test((t) => {
+    const $ = fixture(t, '<style>.{id}loud::tooltip { color: rgb(6, 0, 0); } [data-{id}tone="warm"]::tooltip { background-color: rgb(7, 0, 0); }</style>' +
+      '<div id="parent" style="letter-spacing: 1px"><span id="x" title="X">x</span></div>');
+    const x = $('x');
+    const cls = `${$.prefix}loud`;
+    const attr = `data-${$.prefix}tone`;
+    assert_true(CSS.supports('selector(::tooltip)'), 'precondition: ::tooltip should parse as a selector (#pseudo)');
+    assert_equals(tooltip_value(x, 'letter-spacing'), '1px', 'precondition: ::tooltip inherits letter-spacing from the originating element (#cascade)');
+    x.classList.add(cls);
+    assert_equals(tooltip_value(x, 'color'), 'rgb(6, 0, 0)', 'once the originating element has the class, the rule for that class styles its tooltip: the style is that of the element as it is now (#computed, #cascade)');
+    x.setAttribute(attr, 'warm');
+    assert_equals(tooltip_value(x, 'background-color'), 'rgb(7, 0, 0)', 'once the originating element has the attribute, the rule for it styles its tooltip (#computed, #cascade)');
+    $('parent').style.letterSpacing = '5px';
+    assert_equals(tooltip_value(x, 'letter-spacing'), '5px', 'when the value the originating element inherits changes, so does the tooltip\'s (#computed, #cascade)');
+    x.style.letterSpacing = '2px';
+    assert_equals(tooltip_value(x, 'letter-spacing'), '2px', 'when the originating element\'s own style changes, so does the tooltip\'s (#computed, #cascade)');
+    x.classList.remove(cls);
+    x.removeAttribute(attr);
+    assert_not_equals(tooltip_value(x, 'color'), 'rgb(6, 0, 0)', 'once the class is gone, its rule no longer styles the tooltip (#computed, #cascade)');
+    assert_not_equals(tooltip_value(x, 'background-color'), 'rgb(7, 0, 0)', 'once the attribute is gone, its rule no longer styles the tooltip (#computed, #cascade)');
+  }, 'the tooltip\'s style follows changes to the originating element\'s class, attributes, and inherited style');
+</script>

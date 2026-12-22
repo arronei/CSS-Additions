@@ -1,0 +1,57 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>::tooltip: no box in the document, and computed values with no tooltip displayed</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#computed">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#lifecycle">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#box">
+<meta name="assert" content="With no tooltip displayed, the resolved values of ::tooltip are its computed values, so getComputedStyle exposes no size or position. The pseudo-element exists only while a tooltip is displayed, and its box isn't part of the document: a ::tooltip rule doesn't change the layout or the scroll area of the page, and no element matches ::tooltip.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<body>
+<script>
+  'use strict';
+
+  test((t) => {
+    const $ = fixture(t, '<style>#{id}x::tooltip { padding: 10% 5%; max-inline-size: 50%; border-top: 2px solid; ' +
+      'font-size: 20px; padding-bottom: 1em; }</style><div style="width: 400px"><span id="x" title="A tooltip">x</span></div>');
+    const style = tooltip_style($('x'));
+    assert_equals(style.fontSize, '20px', 'precondition: the ::tooltip rule applies (#cascade)');
+    assert_equals(style.paddingTop, '10%', 'padding-top: 10% resolves to its computed value, the percentage, not a length from a layout (#computed)');
+    assert_equals(style.paddingLeft, '5%', 'padding-left: 5% resolves to its computed value (#computed)');
+    assert_equals(style.paddingBottom, '20px', 'padding-bottom: 1em computes to 20px (#computed)');
+    assert_equals(style.borderTopWidth, '2px', 'border-top-width: 2px is its computed value (#computed)');
+    assert_equals(style.maxInlineSize, '50%', 'max-inline-size: 50% resolves to its computed value (#computed, #bounds)');
+    assert_equals(style.width, 'auto', 'the width of a tooltip that isn\'t displayed is its computed value, auto: its used size isn\'t exposed (#computed)');
+    assert_equals(style.height, 'auto', 'the height is its computed value, auto (#computed)');
+    assert_equals(style.top, 'auto', 'top is its computed value, auto: its position isn\'t exposed (#computed, #box)');
+    assert_equals(style.left, 'auto', 'left is its computed value, auto (#computed, #box)');
+  }, 'with no tooltip displayed, getComputedStyle gives the computed values of ::tooltip, not a size or a position');
+
+  test((t) => {
+    const $ = fixture(t, '<div id="wrap" style="width: 300px"><span id="x" title="A long tooltip">x</span> after</div>');
+    const before = { rect: JSON.stringify($('x').getBoundingClientRect()), wrap: JSON.stringify($('wrap').getBoundingClientRect()),
+      scrollWidth: document.scrollingElement.scrollWidth, scrollHeight: document.scrollingElement.scrollHeight,
+      children: $('x').childNodes.length, boxes: $('x').getClientRects().length };
+    style_rules(t, '#{id}x::tooltip { padding: 300px; border: 50px solid; font-size: 80px; letter-spacing: 40px; max-inline-size: 2000px; }', $);
+    assert_equals(tooltip_style($('x')).paddingTop, '300px', 'precondition: the ::tooltip rule applies (#cascade)');
+    const after = { rect: JSON.stringify($('x').getBoundingClientRect()), wrap: JSON.stringify($('wrap').getBoundingClientRect()),
+      scrollWidth: document.scrollingElement.scrollWidth, scrollHeight: document.scrollingElement.scrollHeight,
+      children: $('x').childNodes.length, boxes: $('x').getClientRects().length };
+    assert_equals(after.rect, before.rect, 'the originating element keeps its size and place: the tooltip box isn\'t part of the document and doesn\'t affect its layout (#box)');
+    assert_equals(after.wrap, before.wrap, 'its container keeps its size (#box)');
+    assert_equals(after.scrollWidth, before.scrollWidth, 'the scroll area keeps its width (#box)');
+    assert_equals(after.scrollHeight, before.scrollHeight, 'the scroll area keeps its height (#box)');
+    assert_equals(after.children, before.children, 'the originating element gets no child node (#box)');
+    assert_equals(after.boxes, before.boxes, 'the originating element gets no box (#lifecycle, #box)');
+  }, 'a ::tooltip rule doesn\'t change the layout or the scroll area of the page');
+
+  test((t) => {
+    const $ = fixture(t, '<span id="x" title="A tooltip">x</span>');
+    assert_true(CSS.supports('selector(::tooltip)'), 'precondition: ::tooltip should parse as a selector (#pseudo)');
+    assert_equals(document.querySelectorAll('::tooltip').length, 0, 'querySelectorAll(\'::tooltip\') finds no element: the pseudo-element isn\'t part of the document (#lifecycle, #box)');
+    assert_equals(document.querySelectorAll('[title]::tooltip').length, 0, 'querySelectorAll(\'[title]::tooltip\') finds no element (#lifecycle, #box)');
+    assert_false($('x').matches('[title]::tooltip'), 'the originating element doesn\'t match [title]::tooltip (#pseudo)');
+    assert_equals($('x').closest('::tooltip'), null, 'closest(\'::tooltip\') finds nothing (#pseudo)');
+  }, 'no element matches ::tooltip');
+</script>

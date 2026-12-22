@@ -1,0 +1,241 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>::tooltip: every longhand of the tooltip properties applies, the width maps to max-inline-size, and nothing else applies</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#properties">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#core-set">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#extended-set">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#excluded">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#bounds">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#cascade">
+<meta name="assert" content="Every longhand of the core set applies to ::tooltip, and so do its shorthands. max-width or max-height applies when it is the physical property that max-inline-size maps to, in the tooltip's writing mode, and not otherwise. The extended set's longhands and shorthands apply all together or not at all. Other properties, including the delay properties, the other sizes, and the text properties that the core set doesn't name, are ignored.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<body>
+<div id="props-parent" style="color: rgb(1, 2, 3)"><span id="props-subject" title="A tooltip">subject</span></div>
+<div id="props-vertical-parent" style="writing-mode: vertical-rl"><span id="props-vertical" title="A vertical tooltip">vertical</span></div>
+<script>
+  'use strict';
+  const subject = document.getElementById('props-subject');
+  const MARKER = 'rgb(9, 8, 7)';
+
+  // The computed values of properties of el::tooltip with the declarations (after), and without them (before). Both
+  // have color: MARKER in the rule, so a value that depends on currentcolor is the same in both; marker is its computed
+  // value with the declarations, which proves that the rule reaches the tooltip.
+  function with_rule(t, declarations, properties, el = subject) {
+    const plain = style_rules(t, `#${el.id}::tooltip { color: ${MARKER}; }`);
+    const before = Object.fromEntries(properties.map((p) => [p, tooltip_value(el, p)]));
+    plain.remove();
+    const style = style_rules(t, `#${el.id}::tooltip { color: ${MARKER}; ${declarations} }`);
+    const after = Object.fromEntries(properties.map((p) => [p, tooltip_value(el, p)]));
+    const marker = tooltip_style(el).color;
+    style.remove();
+    return { before, after, marker };
+  }
+  const assert_rule_reaches = (marker, what = '#props-subject::tooltip') => {
+    assert_true(CSS.supports('selector(::tooltip)'), 'precondition: ::tooltip should parse as a selector (#pseudo)');
+    assert_equals(marker, MARKER, `precondition: color, a tooltip property in the same rule, should apply, so the rule reaches ${what} (#core-set, #cascade)`);
+  };
+
+  // Longhands of the core set that tooltip-computed-style.html doesn't check: [property, declarations, computed value].
+  const CORE = [
+    ['font-stretch', 'font-stretch: condensed', '75%'],
+    ['font-variant-caps', 'font-variant-caps: small-caps', 'small-caps'],
+    ['font-variant-numeric', 'font-variant-numeric: tabular-nums', 'tabular-nums'],
+    ['font-variant-ligatures', 'font-variant-ligatures: no-common-ligatures', 'no-common-ligatures'],
+    ['font-variant-east-asian', 'font-variant-east-asian: jis78', 'jis78'],
+    ['font-variant-position', 'font-variant-position: super', 'super'],
+    ['font-variant-alternates', 'font-variant-alternates: historical-forms', 'historical-forms'],
+    ['font-kerning', 'font-kerning: none', 'none'],
+    ['font-feature-settings', 'font-feature-settings: "liga" 0', '"liga" 0'],
+    ['font-variation-settings', 'font-variation-settings: "wght" 500', '"wght" 500'],
+    ['font-optical-sizing', 'font-optical-sizing: none', 'none'],
+    ['font-size-adjust', 'font-size-adjust: 0.5', '0.5'],
+    ['font-synthesis-weight', 'font-synthesis-weight: none', 'none'],
+    ['font-synthesis-style', 'font-synthesis-style: none', 'none'],
+    ['font-synthesis-small-caps', 'font-synthesis-small-caps: none', 'none'],
+    ['font-palette', 'font-palette: dark', 'dark'],
+    ['background-position-x', 'background-position-x: 11px', '11px'],
+    ['background-position-y', 'background-position-y: 12px', '12px'],
+    ['background-size', 'background-size: 13px 14px', '13px 14px'],
+    ['background-repeat', 'background-repeat: no-repeat', 'no-repeat'],
+    ['background-clip', 'background-clip: content-box', 'content-box'],
+    ['background-origin', 'background-origin: content-box', 'content-box'],
+    ['background-attachment', 'background-attachment: fixed', 'fixed'],
+    ['border-right-width', 'border-right-style: solid; border-right-width: 3px', '3px'],
+    ['border-bottom-style', 'border-bottom-style: dotted', 'dotted'],
+    ['border-left-color', 'border-left-color: rgb(20, 21, 22)', 'rgb(20, 21, 22)'],
+    ['border-bottom-right-radius', 'border-bottom-right-radius: 6px', '6px'],
+    ['border-start-end-radius', 'border-start-end-radius: 7px', '7px'],
+    ['border-block-end-color', 'border-block-end-color: rgb(23, 24, 25)', 'rgb(23, 24, 25)'],
+    ['border-inline-start-width', 'border-inline-start-style: solid; border-inline-start-width: 4px', '4px'],
+    ['padding-right', 'padding-right: 8px', '8px'],
+    ['padding-bottom', 'padding-bottom: 9px', '9px'],
+    ['padding-left', 'padding-left: 10px', '10px'],
+    ['padding-block-end', 'padding-block-end: 11px', '11px'],
+    ['transition-timing-function', 'transition-timing-function: linear', 'linear'],
+    ['transition-behavior', 'transition-behavior: allow-discrete', 'allow-discrete'],
+  ];
+  for (const [property, declarations, computed] of CORE) {
+    test((t) => {
+      const { after } = with_rule(t, declarations, [property]);
+      assert_equals(after[property], computed, `${property} is a tooltip property, so a declaration on ::tooltip applies (#core-set, #cascade)`);
+    }, `${property} applies to ::tooltip`);
+  }
+
+  test((t) => {
+    const properties = ['font-style', 'font-weight', 'font-size', 'line-height', 'font-family', 'background-color',
+      'background-image', 'border-top-width', 'border-left-style', 'border-bottom-color', 'border-top-right-radius',
+      'padding-top', 'padding-left', 'transition-property', 'transition-duration', 'transition-timing-function',
+      'transition-delay'];
+    const { after } = with_rule(t, 'font: italic 700 21px/31px monospace; ' +
+      'background: rgb(1, 1, 1) linear-gradient(rgb(255, 0, 0), rgb(0, 0, 255)); border: 3px dashed rgb(2, 2, 2); ' +
+      'border-radius: 5px; padding: 1px 2px 3px 4px; transition: opacity 0.3s linear 0.1s', properties);
+    assert_array_equals(properties.map((p) => after[p]), ['italic', '700', '21px', '31px', 'monospace', 'rgb(1, 1, 1)',
+      'linear-gradient(rgb(255, 0, 0), rgb(0, 0, 255))', '3px', 'dashed', 'rgb(2, 2, 2)', '5px', '1px', '4px',
+      'opacity', '0.3s', 'linear', '0.1s'],
+      'the font, background, border, border-radius, padding, and transition shorthands set tooltip properties only, so they apply (#core-set, #cascade)');
+  }, 'the shorthands of the core set apply to ::tooltip');
+
+  test((t) => {
+    const { after, marker } = with_rule(t, 'max-width: 140px', ['max-width', 'max-inline-size']);
+    assert_rule_reaches(marker);
+    assert_equals(after['max-width'], '140px',
+      'in a horizontal writing mode, max-width is the property that max-inline-size maps to, so it is a tooltip property and applies (#core-set, #bounds)');
+    assert_equals(after['max-inline-size'], '140px', 'max-width sets the tooltip\'s max-inline-size (#core-set, #bounds)');
+  }, 'max-width applies to ::tooltip in a horizontal writing mode, where it is max-inline-size');
+
+  test((t) => {
+    const el = document.getElementById('props-vertical');
+    const { before, after, marker } = with_rule(t, 'max-height: 150px; max-width: 160px', ['max-height', 'max-width', 'max-inline-size'], el);
+    assert_rule_reaches(marker, '#props-vertical::tooltip');
+    assert_equals(tooltip_value(el, 'writing-mode'), 'vertical-rl', 'precondition: ::tooltip inherits writing-mode: vertical-rl from its originating element (#cascade)');
+    assert_equals(after['max-height'], '150px',
+      'in a vertical writing mode, max-height is the property that max-inline-size maps to, so it applies (#core-set, #bounds)');
+    assert_equals(after['max-inline-size'], '150px', 'max-height sets the tooltip\'s max-inline-size (#core-set, #bounds)');
+    assert_equals(after['max-width'], before['max-width'],
+      'in a vertical writing mode, max-width is the block size, which isn\'t a tooltip property, so it is ignored (#core-set, #bounds, #excluded)');
+  }, 'in a vertical writing mode, max-height applies to ::tooltip and max-width doesn\'t');
+
+  test((t) => {
+    const { before, after, marker } = with_rule(t, 'writing-mode: vertical-lr; max-width: 170px; max-height: 180px',
+      ['writing-mode', 'max-width', 'max-height']);
+    assert_rule_reaches(marker);
+    assert_equals(after['writing-mode'], 'vertical-lr', 'precondition: writing-mode is a tooltip property (#core-set)');
+    assert_equals(after['max-height'], '180px', 'with writing-mode: vertical-lr on ::tooltip, max-height is its max-inline-size and applies (#core-set, #bounds)');
+    assert_equals(after['max-width'], before['max-width'], 'with writing-mode: vertical-lr on ::tooltip, max-width is its block size and is ignored (#core-set, #excluded)');
+  }, 'the writing mode of ::tooltip itself decides whether max-width or max-height applies');
+
+  // Properties that aren't tooltip properties and that tooltip-computed-style.html doesn't check: [property, value].
+  const IGNORED = [
+    ['height', '100px'],
+    ['inline-size', '100px'],
+    ['block-size', '100px'],
+    ['min-width', '100px'],
+    ['min-height', '100px'],
+    ['max-block-size', '10px'],
+    ['aspect-ratio', '2'],
+    ['box-sizing', 'border-box'],
+    ['overflow-y', 'scroll'],
+    ['right', '5px'],
+    ['bottom', '5px'],
+    ['inset-block-start', '5px'],
+    ['margin-bottom', '10px'],
+    ['margin-inline-end', '10px'],
+    ['anchor-name', '--tip'],
+    ['position-try-fallbacks', 'flip-block'],
+    ['position-visibility', 'no-overflow'],
+    ['interest-delay-start', '5s'],
+    ['interest-delay-end', '5s'],
+    ['word-break', 'break-all'],
+    ['overflow-wrap', 'anywhere'],
+    ['hyphens', 'none'],
+    ['text-wrap-mode', 'nowrap'],
+    ['tab-size', '3'],
+    ['text-align-last', 'center'],
+    ['vertical-align', 'middle'],
+    ['contain', 'paint'],
+    ['isolation', 'isolate'],
+    ['appearance', 'auto'],
+    ['resize', 'both'],
+    ['column-count', '2'],
+    ['list-style-type', 'square'],
+    ['content-visibility', 'hidden'],
+    ['mask-image', 'linear-gradient(rgb(0, 0, 0), transparent)'],
+    ['will-change', 'transform'],
+    ['accent-color', 'rgb(1, 1, 1)'],
+    ['caret-color', 'rgb(1, 1, 1)'],
+    ['quotes', '"a" "b"'],
+    // Named like longhands of the core and extended shorthands, but not longhands of them (#core-set, #extended-set).
+    ['border-collapse', 'collapse'],
+    ['border-spacing', '5px'],
+    ['background-blend-mode', 'multiply'],
+    ['text-decoration-skip-ink', 'none'],
+    ['text-underline-offset', '5px'],
+  ];
+  for (const [property, value] of IGNORED) {
+    test((t) => {
+      const { before, after, marker } = with_rule(t, `${property}: ${value};`, [property]);
+      assert_rule_reaches(marker);
+      assert_equals(after[property], before[property], `${property} isn't a tooltip property, so a declaration of it on ::tooltip is ignored (#excluded, #cascade)`);
+    }, `${property} is ignored on ::tooltip`);
+  }
+
+  // The extended set, longhand by longhand: [property, declarations]. The declarations change the computed value.
+  const EXTENDED = [
+    ['clip-path', 'clip-path: circle(10px)'],
+    ['filter', 'filter: blur(2px)'],
+    ['backdrop-filter', 'backdrop-filter: blur(2px)'],
+    ['mix-blend-mode', 'mix-blend-mode: multiply'],
+    ['border-image-source', 'border-image-source: linear-gradient(rgb(255, 0, 0), rgb(0, 0, 255))'],
+    ['border-image-slice', 'border-image-slice: 10'],
+    ['border-image-width', 'border-image-width: 2'],
+    ['border-image-outset', 'border-image-outset: 1px'],
+    ['border-image-repeat', 'border-image-repeat: round'],
+    ['outline-style', 'outline-style: dashed'],
+    ['outline-width', 'outline-style: solid; outline-width: 5px'],
+    ['outline-color', 'outline-color: rgb(30, 31, 32)'],
+    ['text-decoration-line', 'text-decoration-line: underline'],
+    ['text-decoration-style', 'text-decoration-style: wavy'],
+    ['text-decoration-color', 'text-decoration-color: rgb(33, 34, 35)'],
+    ['text-decoration-thickness', 'text-decoration-thickness: 3px'],
+    ['fill', 'fill: rgb(1, 2, 3)'],
+    ['stroke', 'stroke: rgb(1, 2, 3)'],
+    ['animation-name', 'animation-name: pulse'],
+    ['animation-duration', 'animation-duration: 2s'],
+    ['animation-timing-function', 'animation-timing-function: linear'],
+    ['animation-delay', 'animation-delay: 1s'],
+    ['animation-iteration-count', 'animation-iteration-count: 3'],
+    ['animation-direction', 'animation-direction: reverse'],
+    ['animation-fill-mode', 'animation-fill-mode: both'],
+    ['animation-play-state', 'animation-play-state: paused'],
+    ['color-scheme', 'color-scheme: dark'],
+  ];
+  test((t) => {
+    const applied = [];
+    const ignored = [];
+    for (const [property, declarations] of EXTENDED) {
+      const { before, after, marker } = with_rule(t, declarations, [property]);
+      assert_rule_reaches(marker);
+      (after[property] !== before[property] ? applied : ignored).push(property);
+    }
+    assert_true(!applied.length || !ignored.length,
+      `a user agent supports all of the extended set, with every longhand, or none of it, never some (#extended-set); applied: ${applied.join(', ')}; ignored: ${ignored.join(', ')}`);
+  }, 'every longhand of the extended set applies, or none does');
+
+  test((t) => {
+    const { before: b1, after: a1, marker } = with_rule(t, 'clip-path: circle(10px)', ['clip-path']);
+    assert_rule_reaches(marker);
+    const extended = a1['clip-path'] !== b1['clip-path'];
+    const properties = ['outline-style', 'outline-width', 'outline-color', 'text-decoration-line', 'text-decoration-style',
+      'border-image-source', 'border-image-slice', 'animation-name', 'animation-duration'];
+    const { before, after } = with_rule(t, 'outline: 4px dashed rgb(40, 41, 42); text-decoration: underline wavy; ' +
+      'border-image: linear-gradient(rgb(255, 0, 0), rgb(0, 0, 255)) 7; animation: pulse 2s', properties);
+    const expected = extended
+      ? ['dashed', '4px', 'rgb(40, 41, 42)', 'underline', 'wavy', 'linear-gradient(rgb(255, 0, 0), rgb(0, 0, 255))', '7', 'pulse', '2s']
+      : properties.map((p) => before[p]);
+    assert_array_equals(properties.map((p) => after[p]), expected, extended
+      ? 'the extended set applies (clip-path does), so its shorthands outline, text-decoration, border-image, and animation apply too (#extended-set)'
+      : 'the extended set doesn\'t apply (clip-path doesn\'t), so its shorthands outline, text-decoration, border-image, and animation are ignored too (#extended-set)');
+  }, 'the shorthands of the extended set apply with it, or not at all');
+</script>

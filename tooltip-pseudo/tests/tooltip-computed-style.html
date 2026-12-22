@@ -16,6 +16,7 @@
 <div id="parent"><span id="subject" title="A tooltip">subject</span></div>
 <p id="untitled">no title</p>
 <div id="host"></div>
+<div style="text-align: center; text-indent: 2em; white-space: nowrap; visibility: hidden"><span id="ua-subject" title="A tooltip">ua</span></div>
 <script>
   const subject = document.getElementById('subject');
   const rules = document.getElementById('rules');
@@ -30,24 +31,38 @@
     return { before, after };
   }
 
+  // The same, with color: rgb(9, 8, 7), a tooltip property, in the rule, with the declaration and without it: marker is
+  // its computed value, which proves that the rule reaches #subject::tooltip.
+  const MARKER = 'rgb(9, 8, 7)';
+  function with_marked_declaration(property, value) {
+    rules.textContent = `#subject::tooltip { color: ${MARKER}; }`;
+    const before = tooltip().getPropertyValue(property);
+    rules.textContent = `#subject::tooltip { color: ${MARKER}; ${property}: ${value}; }`;
+    const style = tooltip();
+    const [after, marker] = [style.getPropertyValue(property), style.color];
+    rules.textContent = '';
+    return { before, after, marker };
+  }
+
   test(() => {
     for (const element of [subject, document.getElementById('untitled')]) {
       const style = tooltip(element);
-      assert_equals(style.display, 'block', 'display');
-      assert_equals(style.whiteSpace, 'pre-line', 'white-space');
-      assert_equals(style.textAlign, 'start', 'text-align');
-      assert_equals(style.textIndent, '0px', 'text-indent');
-      assert_equals(style.visibility, 'visible', 'visibility');
-      assert_equals(style.transitionDelay, '0s', 'the delay is interest-delay-start on the element, not a transition');
-      assert_equals(style.transitionDuration, '0s', 'no transition by default');
+      const what = element === subject ? 'with a title' : 'without a title';
+      assert_equals(style.display, 'block', `${what}: the user agent style sheet sets display: block on ::tooltip (#ua-sheet, #box)`);
+      assert_equals(style.whiteSpace, 'pre-line', `${what}: the user agent style sheet sets white-space: pre-line, so a line feed in the title ends a line (#ua-sheet, #content)`);
+      assert_equals(style.textAlign, 'start', `${what}: the user agent style sheet sets text-align: start (#ua-sheet)`);
+      assert_equals(style.textIndent, '0px', `${what}: the user agent style sheet sets text-indent: 0 (#ua-sheet)`);
+      assert_equals(style.visibility, 'visible', `${what}: the user agent style sheet sets visibility: visible (#ua-sheet)`);
+      assert_equals(style.transitionDelay, '0s', `${what}: the user agent style sheet has no transition-delay: the delay is interest-delay-start on the element, not a transition (#ua-sheet, #delay)`);
+      assert_equals(style.transitionDuration, '0s', `${what}: the user agent style sheet sets no transition, so a tooltip appears at once when its delay has passed (#ua-sheet, #effect)`);
     }
   }, 'the user agent style, with or without a title');
 
   test(() => {
     const style = tooltip();
-    assert_equals(style.fontFamily, 'serif', 'font-family');
-    assert_equals(style.letterSpacing, '3px', 'letter-spacing');
-    assert_equals(style.getPropertyValue('--accent').trim(), 'rgb(4, 5, 6)', 'a custom property');
+    assert_equals(style.fontFamily, 'serif', 'font-family inherits from the originating element, as for ::before (#cascade)');
+    assert_equals(style.letterSpacing, '3px', 'letter-spacing inherits from the originating element, as for ::before (#cascade)');
+    assert_equals(style.getPropertyValue('--accent').trim(), 'rgb(4, 5, 6)', 'a custom property inherits from the originating element, as for ::before (#cascade)');
   }, '::tooltip inherits from its originating element');
 
   // [property, value, computed value]
@@ -89,7 +104,8 @@
     ['--tooltip-theme', 'dark', 'dark'],
   ];
   for (const [property, value, computed] of CORE) {
-    test(() => assert_equals(with_declaration(property, value).after, computed), `${property} applies to ::tooltip`);
+    test(() => assert_equals(with_declaration(property, value).after, computed,
+      `${property} is a tooltip property, so a declaration on ::tooltip applies (#core-set, #cascade)`), `${property} applies to ::tooltip`);
   }
 
   // [property, value]. None of these is a tooltip property, so the declaration changes nothing.
@@ -119,8 +135,10 @@
   ];
   for (const [property, value] of IGNORED) {
     test(() => {
-      const { before, after } = with_declaration(property, value);
-      assert_equals(after, before);
+      const { before, after, marker } = with_marked_declaration(property, value);
+      assert_true(CSS.supports('selector(::tooltip)'), 'precondition: ::tooltip should parse as a selector (#pseudo)');
+      assert_equals(marker, MARKER, 'precondition: color, a tooltip property in the same rule, should apply, so the rule reaches #subject::tooltip (#core-set, #cascade)');
+      assert_equals(after, before, `${property} isn't a tooltip property, so a declaration of it on ::tooltip is ignored (#excluded, #cascade)`);
     }, `${property} is ignored on ::tooltip`);
   }
 
@@ -129,8 +147,8 @@
     const style = tooltip();
     const [display, margin] = [style.display, style.marginTop];
     rules.textContent = '';
-    assert_equals(display, 'block', 'display');
-    assert_equals(margin, '0px', 'margin-top');
+    assert_equals(display, 'block', 'display isn\'t a tooltip property, so display: inline !important is ignored, and the user agent\'s block stays (#cascade, #excluded)');
+    assert_equals(margin, '0px', 'margin isn\'t a tooltip property, so margin-top: 10px !important is ignored (#cascade, #excluded)');
   }, '!important doesn\'t make a property apply');
 
   test(() => {
@@ -138,7 +156,8 @@
     const style = tooltip();
     const values = [style.display, style.whiteSpace, style.color, style.paddingTop];
     rules.textContent = '';
-    assert_array_equals(values, ['block', 'pre-line', 'rgb(1, 2, 3)', '0px']);
+    assert_array_equals(values, ['block', 'pre-line', 'rgb(1, 2, 3)', '0px'],
+      'all: unset sets only the tooltip properties: display and white-space keep the user agent\'s values, color inherits from the originating element, and padding is 0 (#cascade)');
   }, 'a shorthand sets only the longhands that are tooltip properties');
 
   test(() => {
@@ -146,7 +165,8 @@
     const style = tooltip();
     const values = [style.top, style.paddingTop, style.marginTop];
     rules.textContent = '';
-    assert_array_equals(values, ['auto', '9px', '0px']);
+    assert_array_equals(values, ['auto', '9px', '0px'],
+      'padding, a shorthand of tooltip properties, applies; inset and margin, which aren\'t, are ignored (#cascade, #excluded)');
   }, 'shorthands of tooltip properties apply, and others don\'t');
 
   test(() => {
@@ -163,11 +183,15 @@
       ['animation-name', 'pulse'],
       ['color-scheme', 'dark'],
     ];
+    assert_true(CSS.supports('selector(::tooltip)'), 'precondition: ::tooltip should parse as a selector (#pseudo)');
+    assert_equals(with_declaration('color', MARKER).after, MARKER,
+      'precondition: color, a core tooltip property, should apply to #subject::tooltip (#core-set, #cascade)');
     const applied = EXTENDED.filter(([property, value]) => {
       const { before, after } = with_declaration(property, value);
       return before !== after;
     }).map(([property]) => property);
-    assert_in_array(applied.length, [0, EXTENDED.length], `applied: ${applied.join(', ')}`);
+    assert_in_array(applied.length, [0, EXTENDED.length],
+      `a user agent supports all of the extended set or none of it, never some (#extended-set); applied: ${applied.join(', ')}`);
   }, 'the extended set applies entirely or not at all');
 
   test(() => {
@@ -179,9 +203,24 @@
     document.head.append(style);
     const button = root.querySelector('button');
     const span = root.querySelector('span');
-    assert_equals(tooltip(button).backgroundColor, 'rgb(1, 1, 1)', 'a rule in the shadow tree');
-    assert_equals(tooltip(button).color, 'rgb(2, 2, 2)', 'a rule in the document through ::part()');
-    assert_not_equals(tooltip(span).color, 'rgb(3, 3, 3)', 'a document rule doesn\'t reach into the shadow tree');
+    assert_equals(tooltip(button).backgroundColor, 'rgb(1, 1, 1)', 'a ::tooltip rule in a shadow tree styles the tooltips of elements in that tree (#cascade)');
+    assert_equals(tooltip(button).color, 'rgb(2, 2, 2)', 'a rule in the document reaches the tooltip of an element in a shadow tree through ::part() (#cascade)');
+    assert_not_equals(tooltip(span).color, 'rgb(3, 3, 3)', 'a document rule doesn\'t reach the tooltip of an element in a shadow tree, except through a part (#cascade)');
     style.remove();
   }, 'shadow trees and ::part()');
+
+  test(() => {
+    // The parent sets inherited values other than the user agent's, so a value that merely inherited would show.
+    const element = document.getElementById('ua-subject');
+    rules.textContent = `#ua-subject::tooltip { color: ${MARKER}; }`;
+    const style = tooltip(element);
+    const values = { marker: style.color, textAlign: style.textAlign, textIndent: style.textIndent, whiteSpace: style.whiteSpace, visibility: style.visibility };
+    rules.textContent = '';
+    assert_true(CSS.supports('selector(::tooltip)'), 'precondition: ::tooltip should parse as a selector (#pseudo)');
+    assert_equals(values.marker, MARKER, 'precondition: color, a tooltip property, should apply, so the rule reaches #ua-subject::tooltip (#core-set, #cascade)');
+    assert_equals(values.textAlign, 'start', 'the user agent style sheet sets text-align: start on ::tooltip, so the originating element\'s text-align: center doesn\'t inherit (#ua-sheet, #cascade)');
+    assert_equals(values.textIndent, '0px', 'the user agent style sheet sets text-indent: 0 on ::tooltip, so the originating element\'s 2em doesn\'t inherit (#ua-sheet, #cascade)');
+    assert_equals(values.whiteSpace, 'pre-line', 'the user agent style sheet sets white-space: pre-line on ::tooltip, so the originating element\'s nowrap doesn\'t inherit (#ua-sheet, #content)');
+    assert_equals(values.visibility, 'visible', 'the user agent style sheet sets visibility: visible on ::tooltip, so the originating element\'s hidden doesn\'t inherit (#ua-sheet, #cascade)');
+  }, 'the user agent\'s fixed values replace the ones the originating element would pass on');
 </script>

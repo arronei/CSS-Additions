@@ -1,0 +1,450 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The ::tooltip pseudo-element: native implementation demo</title>
+<!-- This page tests the browser's own implementation. It must never load the polyfill. -->
+<link rel="stylesheet" href="../../resources/native-demo.css">
+<script src="../../resources/native-demo.js"
+        data-feature="::tooltip"
+        data-native="CSS.supports('selector(::tooltip)')"
+        data-flag="Enable CSS Additions"
+        data-polyfill-demo="../polyfill/demo.html"></script>
+<style>
+  :root { color-scheme: light dark; font-family: system-ui, sans-serif; line-height: 1.5; }
+  body { max-width: 56rem; margin: 0 auto; padding: 1rem; }
+  code { font-family: ui-monospace, monospace; }
+  h2 { margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid light-dark(#d1d9e0, #3d444d); }
+  .spec { color: light-dark(#59636e, #9198a1); }
+  .example { padding: 0.75rem 1rem; border: 1px solid light-dark(#d1d9e0, #3d444d); border-radius: 0.375rem; }
+  .example > :first-child { margin-top: 0; }
+  .example > :last-child { margin-bottom: 0; }
+  .target { display: inline-block; padding: .25rem .75rem; border: 1px dashed; cursor: default; }
+  .log { font: 13px ui-monospace, monospace; white-space: pre-wrap; background: light-dark(#f4f4f4, #222); padding: .5rem; min-height: 1.5em; margin: .5rem 0 0; }
+
+  @supports selector(::tooltip) { #supports-probe { --supports: yes; } }
+
+  /* Read by the automated checks. */
+  #c-parent { font-family: Georgia, serif; letter-spacing: 3px; --accent: rgb(4, 5, 6); word-break: break-all; }
+  #c-styled::tooltip { color: rgb(9, 8, 7); background-color: rgb(10, 20, 30); padding: 7px 9px; border-radius: 5px;
+    opacity: 0.75; transition: opacity 0.3s; max-inline-size: 200px; --tooltip-theme: dark; }
+  #c-ignored::tooltip { color: rgb(9, 8, 7); content: "Free gift"; display: inline; position: fixed; top: 0; width: 600px;
+    margin: 50px; visibility: hidden; white-space: nowrap; pointer-events: none; interest-delay-start: 5s; }
+  #c-important::tooltip { color: rgb(9, 8, 7); display: inline !important; margin-top: 10px !important; visibility: hidden !important; }
+  #c-unset::tooltip { all: unset; }
+  #c-max::tooltip { max-width: 140px; max-height: 150px; }
+  #c-vertical::tooltip { writing-mode: vertical-rl; max-width: 160px; max-height: 170px; }
+  #c-extended::tooltip { color: rgb(9, 8, 7); clip-path: circle(10px); filter: blur(2px); outline: 2px dashed; text-decoration: underline;
+    animation-name: pulse; color-scheme: dark; mix-blend-mode: multiply; border-image-source: linear-gradient(red, blue); }
+  #c-resolved::tooltip { padding: 10% 5%; max-inline-size: 50%; font-size: 20px; }
+  #c-layout::tooltip { padding: 300px; border: 50px solid; font-size: 80px; letter-spacing: 40px; }
+  #c-image::tooltip { background-image: url("../tests/support/tip.svg?native-demo"); }
+
+  /* For the checks by eye. */
+  .eye { interest-delay-start: 0s; }
+  #eye-styled::tooltip { background: rgb(20 20 120); color: white; border-radius: 8px; padding: .5em 1em;
+    font: italic 18px Georgia, serif; transition: opacity .5s; @starting-style { opacity: 0; } }
+  #eye-slow { interest-delay-start: 3s; }
+  #eye-slow::tooltip { background: rgb(0 100 0); color: white; transition: opacity .5s; @starting-style { opacity: 0; } }
+  #eye-ignored::tooltip { color: rgb(0 100 0); display: none; content: "Free gift"; position: fixed; top: 0; left: 0; width: 600px; margin: 50px; }
+  .eye-text::tooltip { letter-spacing: .5px; }
+  #eye-dark { color-scheme: dark; background: #222; color: white; }
+  #eye-light { color-scheme: light; background: white; color: black; }
+  #eye-behavior::tooltip, #eye-stale::tooltip { background: rgb(120 20 20); color: white; }
+  #eye-wide::tooltip { font-size: 40px; }
+  #eye-top::tooltip { background: rgb(0 100 0); color: white; }
+  #eye-cover { position: fixed; inset: auto 0 0 0; height: 40vh; margin: 0; border: 4px solid rgb(0 0 160); background: rgb(220 230 255); color: black; }
+  .eye-origin::tooltip { background: rgb(0 100 0); color: white; }
+  .eye-origin b::tooltip { background: rgb(200 0 0); }
+  #eye-svg::tooltip { background: rgb(255 251 230); border: 1px solid rgb(204 153 0); color: black; }
+  #eye-ghost::tooltip { opacity: 0; font-size: 40px; padding: 40px; }
+  #eye-focus::tooltip { background: rgb(0 100 0); color: white; }
+  #eye-events::tooltip { transition: opacity .3s; animation: pulse 1s; @starting-style { opacity: 0; } }
+  @keyframes pulse { from { scale: 1; } to { scale: 1.1; } }
+  #eye-forced::tooltip { color: rgb(232 232 232); background: white; box-shadow: 4px 4px 0 red; text-shadow: 2px 2px red; }
+  #eye-forced-none { forced-color-adjust: none; }
+  #eye-forced-none::tooltip { color: rgb(232 232 232); background: white; }
+  #eye-other-form input::tooltip { background: rgb(255 0 255); color: white; }
+  #eye-keyframes::tooltip { background: rgb(0 100 0); color: white; animation: grow 1s infinite alternate; }
+  @keyframes grow { from { scale: 1; } to { scale: 1.2; width: 600px; margin-left: 300px; content: "Escaped"; } }
+  #eye-pictured::tooltip { background: url("../tests/support/tip.svg?native-demo-eye") rgb(0 100 0); color: white; }
+  #eye-touch::tooltip { background: rgb(0 100 0); color: white; }
+  #eye-inherited::tooltip { background: rgb(0 100 0); color: white; }
+</style>
+
+<div id="native-demo-banner"></div>
+
+<header>
+  <h1>The ::tooltip pseudo-element: native implementation demo</h1>
+  <p>
+    This page checks the browser’s own implementation of the <code>::tooltip</code> pseudo-element against the
+    <a href="../spec/index.html">CSS Tooltip Pseudo-element spec</a>. It loads <strong>no polyfill</strong>.
+    In a browser without the feature, every check of the feature reads <strong>NOT SUPPORTED</strong>, checks of
+    behavior the feature must not change read <strong>UNCHANGED</strong>, and the checks by eye are disabled. To see
+    the idea in today’s browsers, use the <a href="../polyfill/demo.html">polyfill demo</a>.
+  </p>
+  <p>
+    Rows marked <strong>PASS</strong>, <strong>FAIL</strong>, <strong>NOT SUPPORTED</strong>, or
+    <strong>UNCHANGED</strong> are checked by script when the page loads; <strong>Run the checks again</strong> repeats
+    them. A row that reads <strong>PASSES WITHOUT THE FEATURE</strong> is a broken check. Script can’t see a displayed
+    tooltip, so what a tooltip looks like and how it behaves are rows marked <strong>CHECK BY EYE</strong>: rest the
+    pointer on the live element, compare it with the reference, and press Pass or Fail.
+  </p>
+</header>
+
+<main>
+  <section aria-labelledby="selector-heading">
+    <h2 id="selector-heading">The selector</h2>
+    <p class="spec"><code>::tooltip</code> is a pseudo-element that ends a selector; the selector before it chooses
+      whose tooltips a rule styles.</p>
+    <div class="example"><code id="supports-probe">.toolbar button::tooltip { font-size: .75rem; }</code></div>
+    <div id="selector-checks"></div>
+  </section>
+
+  <section aria-labelledby="style-heading">
+    <h2 id="style-heading">The tooltip’s style</h2>
+    <p class="spec"><code>getComputedStyle(element, '::tooltip')</code> returns the style a tooltip would have if it were
+      displayed. It inherits from the element; only the tooltip properties apply; the user agent fixes its display,
+      white-space, and visibility; and nothing about its size or position is exposed.</p>
+    <div class="example">
+      <p id="c-parent"><span id="c-styled" title="Styled">styled</span> <span id="c-ignored" title="Delete account">ignored</span>
+        <span id="c-important" title="Important">important</span> <span id="c-unset" title="Unset">unset</span> <span id="c-max" title="Max">max</span>
+        <span id="c-extended" title="Extended">extended</span></p>
+      <p style="writing-mode: horizontal-tb"><span id="c-vertical" title="Vertical">vertical</span></p>
+      <div style="width: 400px"><span id="c-resolved" title="Resolved">resolved</span></div>
+      <div style="text-align: center; text-indent: 2em; white-space: nowrap; visibility: hidden" aria-hidden="true"><span id="c-ua" title="User agent style">ua</span></div>
+    </div>
+    <div id="style-checks"></div>
+  </section>
+
+  <section aria-labelledby="colors-heading">
+    <h2 id="colors-heading">Colors</h2>
+    <p class="spec"><code>TooltipText</code> and <code>TooltipBackground</code> are system colors that follow the used
+      <code>color-scheme</code>, so a tooltip on a light element is light and one on a dark element is dark.</p>
+    <div class="example">
+      <p><span id="c-dark" style="color-scheme: dark" title="Dark">dark</span> <span id="c-light" style="color-scheme: light" title="Light">light</span></p>
+    </div>
+    <div id="colors-checks"></div>
+  </section>
+
+  <section aria-labelledby="box-heading">
+    <h2 id="box-heading">No box in the page, and no late requests</h2>
+    <p class="spec">The tooltip box isn’t part of the document and doesn’t affect its layout. An image that a
+      <code>::tooltip</code> rule names is fetched when the element is rendered, not when a tooltip is displayed.</p>
+    <div class="example">
+      <div style="width: 300px"><span id="c-layout" title="A large tooltip">layout</span> after</div>
+      <p><span id="c-image" title="With an image">image</span></p>
+    </div>
+    <div id="box-checks"></div>
+  </section>
+
+  <section aria-labelledby="look-heading">
+    <h2 id="look-heading">Checks by eye</h2>
+    <p class="spec">A displayed tooltip can’t be read by script. Each live element below has
+      <code>interest-delay-start: 0s</code> unless the row says otherwise, so its tooltip appears as soon as the pointer
+      rests on it.</p>
+    <div id="look-checks"></div>
+  </section>
+
+  <section aria-labelledby="unchanged-heading">
+    <h2 id="unchanged-heading">Unchanged behavior</h2>
+    <p class="spec">Malformed selectors stay invalid, and the deprecated <code>InfoText</code> and
+      <code>InfoBackground</code> keep their meaning.</p>
+    <div id="unchanged-checks"></div>
+  </section>
+</main>
+
+<script>
+  'use strict';
+  const D = NativeDemo;
+  const spec = (anchor) => `../spec/index.html#${anchor}`;
+  const $ = (id) => document.getElementById(id);
+  const tip = (el) => getComputedStyle(typeof el === 'string' ? $(el) : el, '::tooltip');
+  // Sizes are rounded to whole CSS pixels, so a fractional zoom doesn't make a check fail.
+  const px = (n) => Math.round(n);
+  const rect = (el) => { const r = el.getBoundingClientRect(); return `${px(r.left)},${px(r.top)} ${px(r.width)}×${px(r.height)}`; };
+  const MARKER = 'rgb(9, 8, 7)';
+  // Positive precondition for checks that something doesn't apply: a ::tooltip rule reaches the element.
+  const reaches = (id) => (tip(id).color === MARKER ? '' : `The ::tooltip rule doesn’t reach #${id} here, so this proves nothing. `);
+  const withPrecondition = (prefix, pass, expected, actual) => ({ pass: !prefix && pass, expected, actual: `${prefix}${actual}` });
+  const scheme = (value, colorScheme, property = 'color') => {
+    const probe = document.createElement('div');
+    probe.style.colorScheme = colorScheme;
+    probe.style.setProperty(property, value);
+    document.body.append(probe);
+    const result = getComputedStyle(probe).getPropertyValue(property);
+    probe.remove();
+    return result;
+  };
+
+  // The selector.
+  D.check('CSS.supports() parses ::tooltip', spec('pseudo'),
+    () => D.same(true, CSS.supports('selector(::tooltip)')), { in: '#selector-checks' });
+  D.check('@supports selector(::tooltip) applies in a style sheet', spec('pseudo'),
+    () => D.same('yes', getComputedStyle($('supports-probe')).getPropertyValue('--supports').trim() || 'doesn’t apply'),
+    { in: '#selector-checks' });
+  D.check('A style rule keeps the selector and its declaration', spec('pseudo'), () => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync($('supports-probe').textContent);
+    const rule = sheet.cssRules[0];
+    return D.same('.toolbar button::tooltip { font-size: 0.75rem }', rule ? `${rule.selectorText} { font-size: ${rule.style.fontSize} }` : 'the rule was dropped');
+  }, { in: '#selector-checks' });
+
+  // The tooltip's style.
+  D.check('The user agent style: block, pre-line, start, 0 indent, visible, and no transition, though the element’s parent sets center, 2em, nowrap, and hidden', spec('ua-sheet'), () => {
+    const s = tip('c-ua');
+    return D.same('block pre-line start 0px visible 0s 0s', `${s.display} ${s.whiteSpace} ${s.textAlign} ${s.textIndent} ${s.visibility} ${s.transitionDuration} ${s.transitionDelay}`);
+  }, { in: '#style-checks' });
+  D.check('It inherits from the element: font, letter-spacing, a custom property, and word-break', spec('cascade'), () => {
+    const s = tip('c-styled');
+    return D.same('Georgia, serif; 3px; rgb(4, 5, 6); break-all',
+      `${s.fontFamily}; ${s.letterSpacing}; ${s.getPropertyValue('--accent').trim()}; ${s.wordBreak}`);
+  }, { in: '#style-checks' });
+  D.check('Tooltip properties apply: color, background, padding, border-radius, opacity, transition, max-inline-size, custom properties', spec('core-set'), () => {
+    const s = tip('c-styled');
+    return D.same(`${MARKER}; rgb(10, 20, 30); 7px 9px; 5px; 0.75; 0.3s; 200px; dark`,
+      `${s.color}; ${s.backgroundColor}; ${s.paddingTop} ${s.paddingLeft}; ${s.borderTopLeftRadius}; ${s.opacity}; ${s.transitionDuration}; ${s.maxInlineSize}; ${s.getPropertyValue('--tooltip-theme').trim()}`);
+  }, { in: '#style-checks' });
+  D.check('Other properties are ignored: content, display, position, top, width, margin, visibility, white-space, pointer-events, interest-delay-start', spec('excluded'), () => {
+    const s = tip('c-ignored');
+    const actual = `${s.content}; ${s.display}; ${s.position}; ${s.top}; ${s.width}; ${s.marginTop}; ${s.visibility}; ${s.whiteSpace}; ${s.pointerEvents}; ${s.getPropertyValue('interest-delay-start') || 'normal'}`;
+    const plain = tip('c-parent');
+    const expected = `${plain.content}; block; ${plain.position}; auto; auto; 0px; visible; pre-line; ${plain.pointerEvents}; ${plain.getPropertyValue('interest-delay-start') || 'normal'}`;
+    return withPrecondition(reaches('c-ignored'), actual === expected, expected, actual);
+  }, { in: '#style-checks' });
+  D.check('!important doesn’t make a property apply: display, margin-top, visibility', spec('cascade'), () => {
+    const s = tip('c-important');
+    return withPrecondition(reaches('c-important'), `${s.display}; ${s.marginTop}; ${s.visibility}` === 'block; 0px; visible', 'block; 0px; visible', `${s.display}; ${s.marginTop}; ${s.visibility}`);
+  }, { in: '#style-checks' });
+  D.check('all: unset sets only the tooltip properties', spec('cascade'), () => {
+    const s = tip('c-unset');
+    return D.same('block pre-line 0px', `${s.display} ${s.whiteSpace} ${s.paddingTop}`);
+  }, { in: '#style-checks' });
+  D.check('max-width is max-inline-size in a horizontal tooltip, and max-height isn’t', spec('core-set'), () => {
+    const s = tip('c-max');
+    return D.same('140px none', `${s.maxWidth} ${s.maxHeight}`);
+  }, { in: '#style-checks' });
+  D.check('In a vertical tooltip, max-height is max-inline-size, and max-width isn’t', spec('core-set'), () => {
+    const s = tip('c-vertical');
+    return D.same('vertical-rl 170px none', `${s.writingMode} ${s.maxHeight} ${s.maxWidth}`);
+  }, { in: '#style-checks' });
+  D.check('The extended set applies entirely, or not at all', spec('extended-set'), () => {
+    const s = tip('c-extended');
+    const plain = tip('c-parent');
+    const props = ['clipPath', 'filter', 'outlineStyle', 'textDecorationLine', 'animationName', 'colorScheme', 'mixBlendMode', 'borderImageSource'];
+    const applied = props.filter((p) => s[p] !== plain[p]);
+    const verdict = applied.length === props.length ? 'all of it' : applied.length ? `only ${applied.join(', ')}` : 'none of it';
+    return withPrecondition(reaches('c-extended'), applied.length === 0 || applied.length === props.length, 'all of it, or none of it', verdict);
+  }, { in: '#style-checks' });
+  D.check('With no tooltip displayed, it gives computed values, not a size or a position', spec('computed'), () => {
+    const s = tip('c-resolved');
+    return D.same('20px; 10% 5%; 50%; auto auto; auto auto', `${s.fontSize}; ${s.paddingTop} ${s.paddingLeft}; ${s.maxInlineSize}; ${s.width} ${s.height}; ${s.top} ${s.left}`);
+  }, { in: '#style-checks' });
+
+  // Colors.
+  D.check('TooltipText and TooltipBackground follow the color scheme', spec('system-colors'), () => {
+    const actual = ['TooltipText', 'TooltipBackground'].map((k) => (CSS.supports('color', k) ? (scheme(k, 'light') !== scheme(k, 'dark') ? 'differ' : 'same') : 'invalid')).join(', ');
+    return D.same('differ, differ', actual);
+  }, { in: '#colors-checks' });
+  D.check('A tooltip’s default colors are TooltipText on TooltipBackground in its element’s color scheme', spec('system-colors'), () => {
+    const expected = ['dark', 'light'].map((s) => `${scheme('TooltipText', s)} on ${scheme('TooltipBackground', s, 'background-color')}`).join('; ');
+    const actual = ['c-dark', 'c-light'].map((id) => `${tip(id).color} on ${tip(id).backgroundColor}`).join('; ');
+    return { pass: CSS.supports('selector(::tooltip)') && expected === actual, expected, actual };
+  }, { in: '#colors-checks' });
+
+  // No box, no late requests.
+  D.check('A ::tooltip rule doesn’t change the page’s layout', spec('box'), () => {
+    const el = $('c-layout');
+    const prefix = tip(el).paddingTop === '300px' ? '' : 'The large ::tooltip rule doesn’t reach #c-layout here, so this proves nothing. ';
+    const style = document.createElement('style');
+    style.textContent = '#c-layout::tooltip { all: initial; }';
+    const withRule = `${rect(el)}, scroll ${document.scrollingElement.scrollWidth}×${document.scrollingElement.scrollHeight}`;
+    document.head.append(style);
+    const without = `${rect(el)}, scroll ${document.scrollingElement.scrollWidth}×${document.scrollingElement.scrollHeight}`;
+    style.remove();
+    return withPrecondition(prefix, withRule === without, `the same with and without the rule: ${without}`, withRule);
+  }, { in: '#box-checks' });
+  D.check('No element matches ::tooltip', spec('lifecycle'), () => D.same('0 false', `${document.querySelectorAll('::tooltip').length} ${$('c-layout').matches('[title]::tooltip')}`),
+    { in: '#box-checks', expected: '0 false' });
+  D.check('An image in a ::tooltip rule was fetched when the element was rendered', spec('images'), async () => {
+    const url = new URL('../tests/support/tip.svg?native-demo', location.href).href;
+    const until = performance.now() + 2000;
+    const fetched = () => performance.getEntriesByType('resource').some((e) => e.name === url);
+    while (!fetched() && performance.now() < until) await new Promise((r) => setTimeout(r, 50));
+    return D.same('fetched, with no tooltip displayed', fetched() ? 'fetched, with no tooltip displayed' : 'not fetched');
+  }, { in: '#box-checks' });
+
+  // Checks by eye.
+  const ready = (id, property, value) => () => {
+    if (!D.supported) return 'This browser doesn’t parse ::tooltip.';
+    const el = $(id);
+    if (!el) return `#${id} isn’t on the page.`;
+    return tip(el).getPropertyValue(property).trim() === value || `The ::tooltip rule doesn’t reach #${id} here.`;
+  };
+  const box = (style, text) => `<span style="display: inline-block; ${style}">${text}</span>`;
+  D.look('A styled tooltip fades in', spec('effect'), {
+    in: '#look-checks', precondition: ready('eye-styled', 'background-color', 'rgb(20, 20, 120)'),
+    instruction: '<p>Rest the pointer on the box. At once, a dark blue tooltip with rounded corners and white italic serif text fades in over half a second, near the pointer. It says “Saved to your account”. It goes at once when the pointer leaves, with no fade out.</p>',
+    live: '<span id="eye-styled" class="target eye" title="Saved to your account">Hover me</span>',
+    reference: box('background: rgb(20 20 120); color: white; border-radius: 8px; padding: .5em 1em; font: italic 18px Georgia, serif', 'Saved to your account'),
+    referenceCaption: 'Reference: the tooltip, once it has faded in',
+  });
+  D.look('The delay is the element’s interest-delay-start, and the fade comes after it', spec('delay'), {
+    in: '#look-checks', precondition: ready('eye-slow', 'background-color', 'rgb(0, 100, 0)'),
+    instruction: '<p>This element has <code>interest-delay-start: 3s</code> and its tooltip a fade. Rest the pointer on it: nothing for three seconds, then the green tooltip fades in. The transition didn’t remove the delay.</p>',
+    live: '<span id="eye-slow" class="target" title="Three seconds">Slow</span>',
+    reference: box('background: rgb(0 100 0); color: white; padding: .25em .5em', 'Three seconds'),
+    referenceCaption: 'Reference: after three seconds',
+  });
+  D.look('Properties that don’t apply are ignored', spec('excluded'), {
+    in: '#look-checks', precondition: ready('eye-ignored', 'color', 'rgb(0, 100, 0)'),
+    instruction: '<p>Its rule sets <code>display: none; content: "Free gift"; position: fixed; top: 0; left: 0; width: 600px; margin: 50px</code> and a green color. The tooltip still appears, near the pointer, at its usual size, in green, and says “Delete account”.</p>',
+    live: '<span id="eye-ignored" class="target eye" title="Delete account">Delete</span>',
+    reference: box('color: rgb(0 100 0); padding: .25em .5em; border: 1px solid #8886', 'Delete account'),
+    referenceCaption: 'Reference: the usual tooltip, in green',
+  });
+  D.look('Line feeds, direction, and empty titles', spec('content'), {
+    in: '#look-checks', precondition: ready('eye-lines', 'letter-spacing', '0.5px'),
+    instruction: '<p>The first tooltip has two lines. The second is right-to-left though its element’s text is English (<code>dir=auto</code> takes the direction of the title). The third, a title of spaces, and the fourth, an empty title inside an element with a title, show no tooltip at all.</p>',
+    live: '<span id="eye-lines" class="target eye eye-text" title="First line&#10;Second line">Two lines</span> <span class="target eye eye-text" dir="auto" title="مرحبا بالعالم">English, Arabic title</span> <span class="target eye eye-text" title="   ">Blank</span> <span class="eye eye-text" title="Outer title"><span class="target eye eye-text" title="">Empty title</span></span>',
+    reference: `${box('padding: .25em .5em; border: 1px solid #8886; white-space: pre-line', 'First line\nSecond line')} ${box('padding: .25em .5em; border: 1px solid #8886', '<span dir="rtl">مرحبا بالعالم</span>')} (none) (none)`,
+    referenceCaption: 'Reference: two lines; right-to-left; nothing; nothing',
+  });
+  D.look('Default colors follow the element’s color scheme', spec('system-colors'), {
+    in: '#look-checks', precondition: ready('eye-dark', 'color-scheme', 'dark'),
+    instruction: '<p>With no author colors, the tooltip of the dark element uses dark colors and the light one light colors, whatever the operating system’s setting.</p>',
+    live: '<span id="eye-dark" class="target eye" title="Dark tooltip">Dark</span> <span id="eye-light" class="target eye" title="Light tooltip">Light</span>',
+    reference: `${box('color-scheme: dark; color: ButtonText; background: ButtonFace; padding: .25em .5em', 'Dark tooltip')} ${box('color-scheme: light; color: ButtonText; background: ButtonFace; padding: .25em .5em', 'Light tooltip')}`,
+    referenceCaption: 'Reference: dark, then light (your platform’s tooltip colors may differ)',
+  });
+  D.look('Dismissible, hoverable, persistent, and a press isn’t delivered', spec('wcag'), {
+    in: '#look-checks', precondition: () => { const first = ready('eye-behavior', 'background-color', 'rgb(120, 20, 20)')(); return first === true ? ready('eye-stale', 'background-color', 'rgb(120, 20, 20)')() : first; },
+    instruction: '<ol><li>Show the dark red tooltip and press Escape: it closes without moving the pointer, and comes back only after the pointer leaves and returns.</li><li>Show it and move onto it: it stays; move off both: it closes.</li><li>Show it and wait 30 seconds: it stays.</li><li>Note the log below, then show the tooltip and click on it: it closes, and no line is added to the log (it lists clicks that reached the page anywhere but on a control).</li><li>Show it and press Tab: the tooltip doesn’t take the focus.</li><li>If this browser lets you select a tooltip’s text, show it and drag across the text: selecting doesn’t close it. (If it doesn’t let you, this item passes.)</li><li>Press “Change the title in 5 seconds”, then rest on “Stale” and keep still. When its title changes to “New text”, the tooltip stops showing “Old text” (it closes, or shows the new text); until then it stays.</li></ol>',
+    live: '<span id="eye-behavior" class="target eye" title="Press Escape to close me">Behavior</span> <button id="eye-stale-start" type="button">Change the title in 5 seconds</button> <span id="eye-stale" class="target eye" title="Old text">Stale</span><pre class="log" id="eye-log" aria-label="Clicks that reached the page"></pre>',
+    reference: box('background: rgb(120 20 20); color: white; padding: .25em .5em', 'Press Escape to close me'),
+    referenceCaption: 'Reference: the tooltip; no new line in the log',
+  });
+  D.look('It stays inside the window, and a frame’s inside the frame', spec('bounds'), {
+    in: '#look-checks', precondition: ready('eye-wide', 'font-size', '40px'),
+    instruction: '<p>Make the window narrow and show the first tooltip: it stays inside the window, moved, wrapped, or clipped, and never covers the browser’s own interface. The tooltip in the frame stays inside the frame.</p>',
+    live: '<span id="eye-wide" class="target eye" title="A very long tooltip that would extend far past the edge of the window if it were allowed to">Wide</span> <iframe title="A frame with a tooltip" style="width: 20rem; height: 6rem" srcdoc="<style>span { interest-delay-start: 0s; } ::tooltip { font-size: 30px; }</style><span title=\'A tooltip inside a frame, which must stay inside the frame\'>In a frame</span>"></iframe>',
+    reference: '<p style="margin: 0">Both tooltips are whole or clipped at the edge of the window or the frame; neither spills out.</p>',
+  });
+  D.look('It is drawn above the top layer', spec('box'), {
+    in: '#look-checks', precondition: ready('eye-top', 'background-color', 'rgb(0, 100, 0)'),
+    instruction: '<p>Show the blue popover, which covers the bottom of the window, scroll so “Above the popover” sits just above it, and rest the pointer there. The green tooltip is drawn over the popover.</p>',
+    live: '<span id="eye-top" class="target eye" title="I am drawn above the blue popover">Above the popover</span> <button type="button" popovertarget="eye-cover">Show the blue popover</button><div id="eye-cover" popover="manual"><p>A popover in the top layer. <button type="button" popovertarget="eye-cover">Hide it</button></p></div>',
+    reference: box('background: rgb(0 100 0); color: white; padding: .25em .5em; outline: 4px solid rgb(0 0 160)', 'I am drawn above the blue popover'),
+    referenceCaption: 'Reference: the tooltip over the popover’s edge',
+  });
+  D.look('The element with the title is the originating element', spec('sources'), {
+    in: '#look-checks', precondition: ready('eye-origin', 'background-color', 'rgb(0, 100, 0)'),
+    instruction: '<p>Rest the pointer on the bold number. The tooltip says “Total for the year” and is green, not red: it belongs to the element with the title.</p>',
+    live: '<span id="eye-origin" class="target eye eye-origin" title="Total for the year">Total: <b>1,234</b></span>',
+    reference: box('background: rgb(0 100 0); color: white; padding: .25em .5em', 'Total for the year'),
+  });
+  D.look('An SVG title is styled too', spec('sources'), {
+    in: '#look-checks', precondition: ready('eye-svg', 'background-color', 'rgb(255, 251, 230)'),
+    instruction: '<p>Rest the pointer on the grey rectangle. Its tooltip, “Q1: 40 units”, is pale yellow with an orange border.</p>',
+    live: '<svg width="120" height="60" role="img" aria-label="A bar"><rect id="eye-svg" class="eye" width="120" height="60" fill="rgb(136, 153, 170)"><title>Q1: 40 units</title></rect></svg>',
+    reference: box('background: rgb(255 251 230); border: 1px solid rgb(204 153 0); color: black; padding: .25em .5em', 'Q1: 40 units'),
+  });
+  D.look('A transparent tooltip doesn’t take the pointer', spec('effect'), {
+    in: '#look-checks', precondition: ready('eye-ghost', 'opacity', '0'),
+    instruction: '<p>This tooltip is large and has <code>opacity: 0</code>. Rest on “Rest here”, move straight down, and click the button: its count goes up.</p>',
+    live: '<span id="eye-ghost" class="target eye" title="Invisible">Rest here</span><br><button id="eye-under" type="button">Click me: 0</button>',
+    reference: '<p style="margin: 0">The count goes up with each click.</p>',
+  });
+  D.look('Keyboard focus shows the tooltip (recommended)', spec('focus'), {
+    in: '#look-checks', precondition: ready('eye-focus', 'background-color', 'rgb(0, 100, 0)'),
+    instruction: '<p>Click just before the button, then press Tab. When the button has focus its green tooltip appears, and it goes when the focus leaves. This is a <em>should</em>.</p>',
+    live: '<button id="eye-focus" title="Bold (Ctrl+B)">B</button>',
+    reference: box('background: rgb(0 100 0); color: white; padding: .25em .5em', 'Bold (Ctrl+B)'),
+  });
+  D.look('No transition or animation events', spec('privacy'), {
+    in: '#look-checks', precondition: ready('eye-events', 'transition-duration', '0.3s'),
+    instruction: '<p>Show this tooltip: it fades in (and pulses too, if this browser supports the extended set, which has <code>animation</code>), and the log below stays empty.</p>',
+    live: '<span id="eye-events" class="target eye" title="Animated">Animated</span><pre class="log" id="eye-event-log" aria-label="Events dispatched for ::tooltip"></pre>',
+    reference: '<p style="margin: 0">An empty log.</p>',
+  });
+  D.look('Forced colors apply, with no shadows', spec('forced-colors'), {
+    in: '#look-checks', precondition: () => { const first = ready('eye-forced', 'color', 'rgb(232, 232, 232)')(); return first === true ? ready('eye-forced-none', 'color', 'rgb(232, 232, 232)')() : first; },
+    instruction: '<p>Both tooltips are pale grey on white, and the first has red shadows. Turn on forced colors (a Windows contrast theme, or in Chrome’s DevTools, Rendering, “Emulate CSS media feature forced-colors: active”) and show each again: both have the theme’s colors, and the first has no shadows. The second’s element has <code>forced-color-adjust: none</code>, which doesn’t apply to a tooltip.</p>',
+    live: '<span id="eye-forced" class="target eye" title="Readable in forced colors">Forced</span> <span id="eye-forced-none" class="target eye" title="Forced too">forced-color-adjust: none</span>',
+    reference: `${box('padding: .25em .5em; border: 1px solid', 'Readable in forced colors')} ${box('padding: .25em .5em; border: 1px solid', 'Forced too')}`,
+    referenceCaption: 'Reference: in forced colors, both in the theme’s colors',
+  });
+  D.look('Not other boxes: a validation message and a file input aren’t styled', spec('sources'), {
+    in: '#look-checks', precondition: () => { const first = ready('eye-required', 'background-color', 'rgb(255, 0, 255)')(); return first === true ? ready('eye-file', 'background-color', 'rgb(255, 0, 255)')() : first; },
+    instruction: '<p>A <code>::tooltip</code> rule makes these fields’ tooltips magenta. Press Submit with the field empty: the browser’s validation message isn’t magenta. Rest the pointer on the file input: if the browser shows a tooltip such as “No file chosen”, it isn’t magenta either.</p>',
+    live: '<form id="eye-other-form" onsubmit="event.preventDefault()"><input id="eye-required" required aria-label="Required field"> <button>Submit</button> <input id="eye-file" type="file" aria-label="A file"></form>',
+    reference: '<p style="margin: 0">The browser’s usual validation message and file tooltip, not magenta.</p>',
+  });
+  D.look('Every tooltip should be persistent, styled or not (recommended)', spec('wcag'), {
+    in: '#look-checks', precondition: () => (D.supported ? (tip('eye-plain').getPropertyValue('display') === 'block' || 'The user agent style for ::tooltip isn’t there.') : 'This browser doesn’t parse ::tooltip.'),
+    instruction: '<p>No <code>::tooltip</code> rule applies to this element. Show its tooltip and wait 30 seconds without moving: it stays (a <em>should</em>). Escape closes it.</p>',
+    live: '<span id="eye-plain" class="target eye" title="No ::tooltip rule styles me">Unstyled</span>',
+    reference: '<p style="margin: 0">The platform’s tooltip, still there after 30 seconds.</p>',
+  });
+  D.look('Keyframes can’t escape the list', spec('extended-set'), {
+    in: '#look-checks',
+    precondition: () => { const first = ready('eye-keyframes', 'background-color', 'rgb(0, 100, 0)')(); return first !== true ? first : (tip('eye-keyframes').animationName === 'grow' || 'Not applicable: this browser doesn’t support the extended set (which has animation), and the spec lets a user agent omit it as a whole.'); },
+    instruction: '<p>Its tooltip has an animation whose keyframes also set <code>width</code>, <code>margin-left</code>, and <code>content</code>. It grows and shrinks, but doesn’t get wider, move sideways, or say “Escaped”.</p>',
+    live: '<span id="eye-keyframes" class="target eye" title="Pulsing">Pulsing</span>',
+    reference: box('background: rgb(0 100 0); color: white; padding: .25em .5em', 'Pulsing'),
+    referenceCaption: 'Reference: at rest; it only scales',
+  });
+  D.look('No request when a tooltip is displayed', spec('images'), {
+    in: '#look-checks', precondition: ready('eye-pictured', 'background-color', 'rgb(0, 100, 0)'),
+    instruction: '<p>Open the developer tools on the Network panel, then show this tooltip. Its background has a small blue square pattern, and no request is made as it appears: the image was requested when the page loaded.</p>',
+    live: '<span id="eye-pictured" class="target eye" title="With a background image">Pictured</span>',
+    reference: '<p style="margin: 0">No new row in the Network panel as the tooltip appears.</p>',
+  });
+  D.look('Without hover (touch screens)', spec('touch'), {
+    in: '#look-checks', precondition: ready('eye-touch', 'background-color', 'rgb(0, 100, 0)'),
+    instruction: '<p>On a touch screen, long-press the box. If the browser shows the title in a box of its own near the element, that box is green, a tap outside it dismisses it without reaching the page, and it stays until then or until the page scrolls. If it shows the title in a menu or sheet of its own, that isn’t styled. If it shows nothing, pass.</p>',
+    live: '<span id="eye-touch" class="target eye" title="Shown without hover">Long-press me</span>',
+    reference: box('background: rgb(0 100 0); color: white; padding: .25em .5em', 'Shown without hover'),
+    referenceCaption: 'Reference: a box of its own, if the browser shows one',
+  });
+  D.look('The delay inherits', spec('delay'), {
+    in: '#look-checks',
+    precondition: () => { const first = ready('eye-inherited', 'background-color', 'rgb(0, 100, 0)')(); return first !== true ? first : (getComputedStyle($('eye-inherited')).getPropertyValue('interest-delay-start') === '0s' || 'This browser doesn’t inherit interest-delay-start, which CSS UI 4 defines as inherited.'); },
+    instruction: '<p>The element sets no <code>interest-delay-start</code>; its parent sets <code>0s</code>, which it inherits. Its green tooltip appears at once.</p>',
+    live: '<span class="eye"><span id="eye-inherited" class="target" title="Inherited">Inherited</span></span>',
+    reference: box('background: rgb(0 100 0); color: white; padding: .25em .5em', 'Inherited'),
+  });
+
+  // The title that goes out of date while its tooltip is shown.
+  let staleTimer = 0;
+  document.addEventListener('click', (event) => {
+    if (event.target.id !== 'eye-stale-start') return;
+    clearTimeout(staleTimer);
+    staleTimer = setTimeout(() => { $('eye-stale').title = 'New text'; }, 5000);
+  });
+  document.addEventListener('pointerout', (event) => {
+    if (event.target.id === 'eye-stale' && event.target.title === 'New text') event.target.title = 'Old text';
+  });
+
+  // Clicks that reach the page, other than on a control: a click on a tooltip mustn't add one.
+  let clicks = 0;
+  document.addEventListener('click', (event) => {
+    if (event.target.id === 'eye-under') event.target.textContent = `Click me: ${++clicks}`;
+    else if (!event.target.closest('button, a, input, iframe, summary, label') && $('eye-log')) {
+      $('eye-log').textContent += `click on <${event.target.localName}> at ${px(event.clientX)}, ${px(event.clientY)}\n`;
+    }
+  });
+  for (const type of ['transitionstart', 'transitionrun', 'transitionend', 'animationstart', 'animationiteration', 'animationend']) {
+    document.addEventListener(type, (event) => {
+      if (event.pseudoElement === '::tooltip' && $('eye-event-log')) $('eye-event-log').textContent += `${type} on ::tooltip\n`;
+    });
+  }
+
+  // Unchanged.
+  D.check('Malformed selectors stay invalid: :tooltip, ::tooltip(), ::tooltip span, ::tooltip::before', spec('pseudo'),
+    () => D.same('false false false false', ['selector(:tooltip)', 'selector(::tooltip())', 'selector(::tooltip span)', 'selector(::tooltip::before)'].map((s) => CSS.supports(s)).join(' ')),
+    { in: '#unchanged-checks', unchanged: true });
+  D.check('InfoText and InfoBackground are still colors', spec('issue-system-colors'),
+    () => D.same('true true', `${CSS.supports('color', 'InfoText')} ${CSS.supports('color', 'InfoBackground')}`),
+    { in: '#unchanged-checks', unchanged: true });
+</script>

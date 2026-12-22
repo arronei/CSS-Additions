@@ -1,16 +1,29 @@
 <!doctype html>
 <meta charset="utf-8">
 <title>::tooltip: appearance and behavior (manual)</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#sources">
 <link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#lifecycle">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#content">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#box">
 <link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#bounds">
 <link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#appearance">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#system-colors">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#forced-colors">
 <link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#behavior">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#privacy">
+<meta name="assert" content="A displayed tooltip takes its ::tooltip style, after the originating element's interest-delay-start, and fades in with a transition and @starting-style. Its text is the title, with line feeds, language, and direction; an empty title shows nothing. Properties that aren't tooltip properties don't change it. It is above the top layer and stays in the window or its frame. Its default colors follow the element's color scheme, and forced colors apply. A styled tooltip is dismissible, hoverable, and persistent; a press on it dismisses it and isn't delivered; a transparent one doesn't take the pointer. No transition or animation events are dispatched for it.">
+<script src="/resources/testharness.js"></script>
+<script>setup({ explicit_timeout: true, explicit_done: true });</script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
 <style>
   body { font: 16px/1.5 system-ui, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; }
-  section { border: 1px solid #8886; border-radius: 6px; margin: 1rem 0; padding: .5rem 1rem; }
+  .step { border: 1px solid #8886; border-radius: 6px; margin: 1rem 0; padding: .5rem 1rem 1rem; }
+  .step button { font: inherit; margin-inline-end: .5em; }
+  .precondition { font-weight: bold; color: #a40e26; }
   h2 { font-size: 1.05rem; margin: .25rem 0; }
   .target { display: inline-block; padding: .25rem .75rem; border: 1px dashed; cursor: default; }
-  #log { font: 13px ui-monospace, monospace; white-space: pre-wrap; background: #8881; padding: .5rem; }
+  .log { font: 13px ui-monospace, monospace; white-space: pre-wrap; background: #8881; padding: .5rem; min-height: 1.5em; }
 
   #styled::tooltip {
     background: rgb(20 20 120);
@@ -26,110 +39,309 @@
   #delay::tooltip { transition: opacity .5s; @starting-style { opacity: 0; } }
   #instant { interest-delay-start: 0s; }
   .inherits { interest-delay-start: 0s; }
-  #ignored::tooltip { display: none; content: "Free gift"; position: fixed; top: 0; left: 0; width: 600px; margin: 50px; }
+  #ignored::tooltip { display: none; content: "Free gift"; position: fixed; top: 0; left: 0; width: 600px; margin: 50px; color: rgb(0, 100, 0); }
+  .text-step [title] { interest-delay-start: 0s; }
+  .text-step [title]::tooltip { letter-spacing: .5px; }
   #dark { color-scheme: dark; background: #222; color: white; }
   #light { color-scheme: light; background: white; color: black; }
+  .schemes { interest-delay-start: 0s; }
+  #behavior, #stale { interest-delay-start: 0s; }
+  #behavior::tooltip, #stale::tooltip { background: rgb(120 20 20); color: white; }
+  #wide { interest-delay-start: 0s; }
   #wide::tooltip { font-size: 40px; }
-  #edge { position: absolute; right: 0; }
+  #events { interest-delay-start: 0s; }
   #events::tooltip { transition: opacity .3s; animation: pulse 1s; @starting-style { opacity: 0; } }
   @keyframes pulse { from { scale: 1; } to { scale: 1.1; } }
+  #forced { interest-delay-start: 0s; }
+  #forced::tooltip { color: rgb(232, 232, 232); background: white; box-shadow: 4px 4px 0 rgb(255, 0, 0); text-shadow: 2px 2px rgb(255, 0, 0); }
+  #forced-none { forced-color-adjust: none; interest-delay-start: 0s; }
+  #forced-none::tooltip { color: rgb(232, 232, 232); background: white; }
+  #top { interest-delay-start: 0s; }
+  #top::tooltip { background: rgb(0, 100, 0); color: white; }
+  #cover { position: fixed; inset: auto 0 0 0; height: 40vh; margin: 0; border: 4px solid rgb(0, 0, 160); background: rgb(220, 230, 255); }
+  .origin { interest-delay-start: 0s; }
+  .origin::tooltip { background: rgb(0, 100, 0); color: white; }
+  .origin b::tooltip { background: rgb(200, 0, 0); }
+  svg rect { interest-delay-start: 0s; }
+  svg rect::tooltip { background: rgb(255, 251, 230); border: 1px solid rgb(204, 153, 0); color: black; }
+  form input::tooltip { background: rgb(255, 0, 255); color: white; }
+  #ghost { interest-delay-start: 0s; }
+  #ghost::tooltip { opacity: 0; font-size: 40px; padding: 40px; }
+  #plain-tip { interest-delay-start: 0s; }
+  #focus-button::tooltip { background: rgb(0, 100, 0); color: white; }
+  #keyframes { interest-delay-start: 0s; }
+  #keyframes::tooltip { background: rgb(0, 100, 0); color: white; animation: grow 1s infinite alternate; }
+  #extended-probe::tooltip { color: rgb(0, 100, 0); clip-path: circle(10px); outline-style: dotted; }
+  #inherited::tooltip { background: rgb(0, 100, 0); color: white; }
+  @keyframes grow { from { scale: 1; } to { scale: 1.2; width: 600px; margin-left: 300px; content: "Escaped"; } }
 </style>
 <h1>::tooltip: appearance and behavior</h1>
-<p>Each section says what to do and what you should see. The test passes if every section does what it says.</p>
+<p>Each step says what to do and what you should see; press Pass or Fail. Before its buttons work, each step checks by
+  script that this browser supports <code>::tooltip</code> and that the step's <code>::tooltip</code> rule reaches its
+  element (through <code>getComputedStyle(element, '::tooltip')</code>). If a check fails, the step fails at once and
+  its buttons are disabled: the browser's own native tooltip could otherwise look right. Use a mouse or another
+  pointer that can hover, except in step 19.</p>
 
-<section>
-  <h2>1. Styled tooltip</h2>
-  <span id="styled" class="target" title="Saved to your account">Hover me</span>
-  <p>Rest the pointer on the box. A dark blue tooltip with rounded corners and white italic serif text fades in over half a
-    second, with no delay, near the pointer. Its text is "Saved to your account".</p>
-</section>
+<div class="step" data-step="styled">
+  <h2>1. A styled tooltip</h2>
+  <p><span id="styled" class="target" title="Saved to your account">Hover me</span></p>
+  <p>Rest the pointer on the box. A dark blue tooltip with rounded corners and white italic serif text fades in over half
+    a second, with no delay, near the pointer. Its text is "Saved to your account". It disappears at once when the
+    pointer leaves the box, with no fade out.</p>
+</div>
 
-<section>
-  <h2>2. Delay</h2>
-  <span id="delay" class="target" title="Three seconds">Slow</span>
-  <span id="instant" class="target" title="At once">Fast</span>
-  <span class="inherits"><span id="inherited" class="target" title="Inherited">Inherited</span></span>
-  <span id="usual" class="target" title="Platform delay">Usual</span>
-  <p>The first tooltip appears after three seconds and then fades in: setting <code>transition</code> on it didn't remove
-    the delay. The second and third appear at once; the third gets its delay from its parent. The fourth appears after the
-    platform's usual delay.</p>
-</section>
+<div class="step" data-step="delay">
+  <h2>2. The delay is the element's</h2>
+  <p><span id="delay" class="target" title="Three seconds">Slow</span>
+    <span id="instant" class="target" title="At once">Fast</span>
+    <span id="usual" class="target" title="Platform delay">Usual</span></p>
+  <p>The first tooltip appears after three seconds and then fades in: the <code>transition</code> on its
+    <code>::tooltip</code> didn't remove the delay, and the fade doesn't start until the delay has passed. The second
+    appears at once. The third appears after the platform's usual delay. (Step 20 checks a delay the element inherits.)</p>
+</div>
 
-<section>
+<div class="step" data-step="ignored">
   <h2>3. Properties that don't apply</h2>
-  <span id="ignored" class="target" title="Delete account">Delete</span>
-  <p>The tooltip appears, near the pointer and not at the corner of the window, says "Delete account", not "Free gift", and
-    has its usual size.</p>
-</section>
+  <p><span id="ignored" class="target" title="Delete account">Delete</span></p>
+  <p>The tooltip appears (its text is dark green), near the pointer and not at the corner of the window, says "Delete
+    account", not "Free gift", and has its usual size: <code>display</code>, <code>content</code>,
+    <code>position</code>, <code>width</code>, and <code>margin</code> on <code>::tooltip</code> are ignored.</p>
+</div>
 
-<section>
+<div class="step text-step" data-step="text">
   <h2>4. Text</h2>
-  <span class="target" title="First line
+  <p><span id="lines" class="target" title="First line
 Second line">Two lines</span>
-  <span class="target" title="هذا نص عربي" lang="ar">Arabic</span>
-  <span class="target" title="   ">Blank title</span>
-  <p>The first tooltip has two lines. The second is right-to-left. The third shows no tooltip.</p>
-</section>
+    <span id="arabic" class="target" title="هذا نص عربي" lang="ar">Arabic</span>
+    <span id="auto" class="target" title="مرحبا بالعالم" dir="auto">English text, Arabic title</span>
+    <span id="blank" class="target" title="   ">Blank title</span>
+    <span id="empty-in-titled" title="Outer title"><span id="empty" class="target" title="">Empty title</span></span></p>
+  <p>The first tooltip has two lines. The second and third are right-to-left (the third's title is Arabic though its
+    content is English). The fourth (a title of spaces) and the fifth (an empty title inside an element with a title)
+    show no tooltip at all.</p>
+</div>
 
-<section>
-  <h2>5. Color scheme</h2>
-  <span id="dark" class="target" title="Dark tooltip">Dark section</span>
-  <span id="light" class="target" title="Light tooltip">Light section</span>
-  <p>With no author colors, the first tooltip uses dark colors and the second light ones, whatever the operating system's
-    setting.</p>
-</section>
+<div class="step" data-step="scheme">
+  <h2>5. Colors follow the element's color scheme</h2>
+  <p class="schemes"><span id="dark" class="target" title="Dark tooltip">Dark section</span>
+    <span id="light" class="target" title="Light tooltip">Light section</span></p>
+  <p>With no author colors, the first tooltip uses dark colors and the second light ones, whatever the operating
+    system's setting.</p>
+</div>
 
-<section>
+<div class="step" data-step="behavior">
   <h2>6. Dismissible, hoverable, persistent</h2>
-  <span id="behavior" class="target" title="Press Escape to close me">Behavior</span>
-  <style>#behavior::tooltip { background: rgb(120 20 20); color: white; }</style>
+  <p><span id="behavior" class="target" title="Press Escape to close me">Behavior</span></p>
   <ol>
-    <li>Rest the pointer on the box until the tooltip appears, then press Escape. It closes without moving the pointer,
-      and doesn't come back until the pointer leaves the box and returns.</li>
+    <li>Rest the pointer on the box until the dark red tooltip appears, then press Escape. It closes without moving the
+      pointer, and doesn't come back until the pointer leaves the box and returns.</li>
     <li>Show it again and move the pointer onto the tooltip. It stays open. Move off both, and it closes.</li>
-    <li>Show it again and wait 30 seconds. It stays open.</li>
-    <li>Show it again and click on it. It closes, and the click doesn't reach the page: nothing is logged below.</li>
+    <li>Show it again and wait 30 seconds without moving. It stays open.</li>
+    <li>Show it again and press the Tab key. The tooltip doesn't take the focus.</li>
+    <li>Show it again and click on the tooltip. It closes, and the click doesn't reach the page: nothing is logged
+      below.</li>
+    <li>If this browser lets you select a tooltip's text, show it again and drag across its text. Selecting doesn't
+      close it. (If it doesn't let you, pass this item.)</li>
+    <li>Press <button id="stale-start" type="button">Change the title in 5 seconds</button>, then rest the pointer on
+      <span id="stale" class="target" title="Old text">Stale</span> until its dark red tooltip appears, and keep still.
+      When the title changes to "New text", the information in the tooltip is no longer valid: it stops showing
+      "Old text" (it closes, or shows "New text"). Until then it stays. The title goes back to "Old text" when the
+      pointer leaves.</li>
   </ol>
-</section>
+  <pre class="log" id="click-log"></pre>
+</div>
 
-<section>
+<div class="step" data-step="area">
   <h2>7. The tooltip area</h2>
-  <span id="wide" class="target" title="A very long tooltip that would extend far past the edge of the window if it were allowed to">Wide</span>
-  <iframe style="width: 20rem; height: 6rem" srcdoc="<style>::tooltip { font-size: 30px; }</style>
-    <span title='A tooltip inside a frame, which must stay inside the frame'>In a frame</span>"></iframe>
-  <p>The first tooltip stays inside the browser window, moved, clipped, or wrapped. The tooltip in the frame stays inside
-    the frame.</p>
-</section>
+  <p><span id="wide" class="target" title="A very long tooltip that would extend far past the edge of the window if it were allowed to, and then some more words to make sure">Wide</span>
+    <iframe id="frame" style="width: 20rem; height: 6rem" srcdoc="<style>span { interest-delay-start: 0s; } ::tooltip { font-size: 30px; }</style>
+      <span title='A tooltip inside a frame, which must stay inside the frame'>In a frame</span>"></iframe></p>
+  <p>Make the window narrow, then show the first tooltip. It stays inside the browser window, moved, clipped, or
+    wrapped, and never covers the browser's own interface. The tooltip in the frame stays inside the frame.</p>
+</div>
 
-<section>
-  <h2>8. Keyboard focus</h2>
-  <button title="Bold (Ctrl+B)">B</button>
-  <p>Tab to the button. The tooltip appears (recommended, not required), and disappears when the focus leaves.</p>
-</section>
+<div class="step" data-step="top">
+  <h2>8. Above the top layer</h2>
+  <p><span id="top" class="target" title="I am drawn above the blue popover">Above the popover</span>
+    <button id="open-cover" type="button" popovertarget="cover">Show the blue popover</button></p>
+  <div id="cover" popover="manual"><p>A popover in the top layer. <button type="button" popovertarget="cover">Hide it</button></p></div>
+  <p>Show the blue popover, which covers the bottom of the window. Scroll so that "Above the popover" is just above it,
+    then rest the pointer on that box. The green tooltip is drawn over the popover, not under it.</p>
+</div>
 
-<section>
-  <h2>9. No events</h2>
-  <span id="events" class="target" title="Animated">Animated</span>
-  <p>Show this tooltip. It fades and pulses, and nothing is logged below.</p>
-</section>
+<div class="step" data-step="origin">
+  <h2>9. The originating element has the title</h2>
+  <p><span id="origin-span" class="origin target" title="Total for the year">Total: <b>1,234</b></span></p>
+  <p>Rest the pointer on the bold number. The tooltip says "Total for the year" and is green: its originating element
+    is the element with the title, not the bold text under the pointer, so <code>.origin b::tooltip</code> (red) doesn't
+    style it.</p>
+</div>
 
-<section>
-  <h2>10. Forced colors</h2>
-  <p>Turn on forced colors, for example a Windows contrast theme, and show the tooltip in section 1. It uses the theme's
-    colors, and has no shadow.</p>
-</section>
+<div class="step" data-step="svg">
+  <h2>10. An SVG title</h2>
+  <svg width="120" height="60"><rect id="svg-rect" width="120" height="60" fill="rgb(136, 153, 170)"><title>Q1: 40 units</title></rect></svg>
+  <p>Rest the pointer on the grey rectangle. The tooltip "Q1: 40 units" is pale yellow with an orange border.</p>
+</div>
 
-<pre id="log"></pre>
+<div class="step" data-step="other">
+  <h2>11. Not other boxes</h2>
+  <form onsubmit="event.preventDefault()"><input id="required" required> <button>Submit</button>
+    <input id="file" type="file"></form>
+  <p>Press Submit with the field empty. The browser's validation message isn't magenta: a <code>::tooltip</code> rule for
+    the field doesn't style it. Rest the pointer on the file input: if the browser shows a tooltip such as "No file
+    chosen", it isn't magenta either.</p>
+</div>
+
+<div class="step" data-step="ghost">
+  <h2>12. A transparent tooltip doesn't take the pointer</h2>
+  <p><span id="ghost" class="target" title="Invisible">Rest here</span><br>
+    <button id="under" type="button">Click me: 0</button></p>
+  <p>This tooltip has <code>opacity: 0</code> and is large. Rest the pointer on "Rest here", then move straight down and
+    click the button. The click reaches the button (its count goes up) even where the invisible tooltip would be.</p>
+</div>
+
+<div class="step" data-step="unstyled">
+  <h2>13. Every tooltip should be persistent</h2>
+  <p><span id="plain-tip" class="target" title="No ::tooltip rule styles me">Unstyled</span></p>
+  <p>No <code>::tooltip</code> rule applies to this element. Show its tooltip and wait 30 seconds without moving. It
+    stays open (a <em>should</em>: it fails only a recommendation if it disappears). Escape closes it.</p>
+</div>
+
+<div class="step" data-step="focus">
+  <h2>14. Keyboard focus</h2>
+  <p><button id="focus-button" title="Bold (Ctrl+B)">B</button></p>
+  <p>Click on the page outside this button, then press Tab until the button has focus. Its green tooltip appears (a
+    <em>should</em>), and disappears when the focus leaves.</p>
+</div>
+
+<div class="step" data-step="events">
+  <h2>15. No events</h2>
+  <p><span id="events" class="target" title="Animated">Animated</span></p>
+  <p>Show this tooltip. It fades in (and pulses too, if this browser supports the extended set of tooltip properties,
+    which has <code>animation</code>), and nothing is logged below: no transition or animation events are dispatched
+    for <code>::tooltip</code>.</p>
+  <pre class="log" id="event-log"></pre>
+</div>
+
+<div class="step" data-step="keyframes">
+  <h2>16. Keyframes can't escape the list</h2>
+  <p><span id="keyframes" class="target" title="Pulsing">Pulsing</span><span id="extended-probe"></span></p>
+  <p>This step needs the extended set of tooltip properties, which a user agent can omit as a whole; without it, the
+    step passes by itself, as not applicable. Show the tooltip. It grows and shrinks, but it doesn't get
+    wider, move sideways, or say "Escaped": a keyframe can only animate tooltip properties.</p>
+</div>
+
+<div class="step" data-step="forced">
+  <h2>17. Forced colors</h2>
+  <p><span id="forced" class="target" title="Readable in forced colors">Forced</span>
+    <span id="forced-none" class="target" title="Forced too">forced-color-adjust: none</span></p>
+  <p>Without forced colors, both tooltips are very pale grey on white, and the first has red shadows. Turn on forced
+    colors (a Windows contrast theme, or in Chrome's DevTools, Rendering, "Emulate CSS media feature forced-colors:
+    active") and show each one. Both use the theme's colors, and the first has no shadows: the second's element has
+    <code>forced-color-adjust: none</code>, which doesn't apply to a tooltip.</p>
+</div>
+
+<div class="step" data-step="images">
+  <h2>18. No request when a tooltip is displayed</h2>
+  <p><span id="pictured" class="target" title="With a background image">Pictured</span></p>
+  <p>Open the browser's developer tools on the Network panel, then show this tooltip. Its background has a small blue
+    square pattern, and no request is made as it appears: the image was requested when the page loaded.</p>
+</div>
+
+<div class="step" data-step="touch">
+  <h2>19. Without hover</h2>
+  <p><span id="touch" class="target" title="Shown without hover">Long-press me</span></p>
+  <p>On a touch screen, long-press the box. If the browser shows the title in a box of its own near the element, that
+    box is styled (green), a tap outside it dismisses it without reaching the page, and it stays until then or until
+    the page scrolls. If it shows the title in a menu or sheet of its own, that isn't styled. If it shows nothing,
+    pass.</p>
+</div>
+
+<div class="step" data-step="inherited">
+  <h2>20. The delay inherits</h2>
+  <p class="inherits"><span id="inherited" class="target" title="Inherited">Inherited</span></p>
+  <p>The element sets no <code>interest-delay-start</code>; its parent sets <code>0s</code>, which it inherits. Its
+    green tooltip appears at once: the delay is the element's computed <code>interest-delay-start</code>.</p>
+</div>
+
 <script>
   'use strict';
-  const log = (text) => { document.getElementById('log').textContent += `${new Date().toISOString()} ${text}\n`; };
-  for (const type of ['transitionstart', 'transitionend', 'animationstart', 'animationend']) {
+  const $ = (id) => document.getElementById(id);
+  const reaches = (id, property, value) => assert_tooltip_rule_applies($(id), property, value, `to #${id} `);
+  const delay = (id, value) => {
+    assert_true(CSS.supports('interest-delay-start', '0s'), 'precondition: interest-delay-start should be supported (#delay)');
+    assert_equals(getComputedStyle($(id)).getPropertyValue('interest-delay-start'), value, `precondition: #${id} should have interest-delay-start: ${value} (#delay)`);
+  };
+  document.head.append(Object.assign(document.createElement('style'), { textContent:
+    `#pictured { interest-delay-start: 0s; } #pictured::tooltip { background: url("support/tip.svg?manual") rgb(0, 100, 0); color: white; }
+     #touch::tooltip { background: rgb(0, 100, 0); color: white; }` }));
+
+  const log = (id, text) => { $(id).textContent += `${new Date().toISOString()} ${text}\n`; };
+  for (const type of ['transitionstart', 'transitionrun', 'transitionend', 'animationstart', 'animationiteration', 'animationend']) {
     document.addEventListener(type, (event) => {
-      if (event.pseudoElement) log(`${type} on ${event.pseudoElement}: FAIL`);
+      if (event.pseudoElement) log('event-log', `${type} on ${event.pseudoElement}: FAIL`);
     });
   }
-  document.addEventListener('click', (event) => {
-    if (event.target.closest('#behavior')) return;
-    if (!event.target.closest('.target, button, iframe')) log(`click at ${event.clientX}, ${event.clientY}`);
+  for (const type of ['pointerdown', 'click']) {
+    document.addEventListener(type, (event) => {
+      if (event.target.closest('.step[data-step="behavior"]') && !event.target.closest('button')) log('click-log', `${type} at ${event.clientX}, ${event.clientY}`);
+    });
+  }
+  let staleTimer = 0;
+  $('stale-start').addEventListener('click', () => {
+    clearTimeout(staleTimer);
+    staleTimer = setTimeout(() => { $('stale').title = 'New text'; }, 5000);
   });
+  $('stale').addEventListener('pointerleave', () => {
+    if ($('stale').title === 'New text') $('stale').title = 'Old text';
+  });
+  let count = 0;
+  $('under').addEventListener('click', () => { $('under').textContent = `Click me: ${++count}`; });
+
+  // After load, so the frame in step 7 has loaded.
+  const start = () => run_manual_steps({
+    styled: () => { reaches('styled', 'background-color', 'rgb(20, 20, 120)'); reaches('styled', 'transition-duration', '0.5s'); delay('styled', '0s'); },
+    delay: () => { reaches('delay', 'transition-duration', '0.5s'); delay('delay', '3s'); delay('instant', '0s'); },
+    ignored: () => { reaches('ignored', 'color', 'rgb(0, 100, 0)'); },
+    text: () => { reaches('lines', 'letter-spacing', '0.5px'); assert_equals(tooltip_value($('lines'), 'white-space'), 'pre-line', 'precondition: ::tooltip has white-space: pre-line (#ua-sheet)'); },
+    scheme: () => {
+      assert_true(CSS.supports('selector(::tooltip)'), 'precondition: ::tooltip should parse as a selector (#pseudo)');
+      assert_equals(tooltip_style($('dark')).backgroundColor, (() => { const d = document.createElement('div'); d.style.colorScheme = 'dark'; d.style.backgroundColor = 'TooltipBackground'; document.body.append(d); const c = getComputedStyle(d).backgroundColor; d.remove(); return c; })(),
+        'precondition: the dark element\'s tooltip has the dark TooltipBackground (#system-colors)');
+    },
+    behavior: () => { reaches('behavior', 'background-color', 'rgb(120, 20, 20)'); reaches('stale', 'background-color', 'rgb(120, 20, 20)'); delay('stale', '0s'); },
+    area: () => {
+      reaches('wide', 'font-size', '40px');
+      const doc = $('frame').contentDocument;
+      const span = doc?.querySelector('span');
+      assert_true(!!span, 'precondition: the frame has loaded');
+      assert_equals(doc.defaultView.getComputedStyle(span, '::tooltip').fontSize, '30px', 'precondition: the frame\'s ::tooltip rule applies (#cascade)');
+    },
+    top: () => { reaches('top', 'background-color', 'rgb(0, 100, 0)'); },
+    origin: () => { reaches('origin-span', 'background-color', 'rgb(0, 100, 0)'); },
+    svg: () => { reaches('svg-rect', 'background-color', 'rgb(255, 251, 230)'); },
+    other: () => { reaches('required', 'background-color', 'rgb(255, 0, 255)'); reaches('file', 'background-color', 'rgb(255, 0, 255)'); },
+    ghost: () => { reaches('ghost', 'opacity', '0'); delay('ghost', '0s'); },
+    unstyled: () => { assert_true(CSS.supports('selector(::tooltip)'), 'precondition: ::tooltip should parse as a selector (#pseudo)'); },
+    focus: () => { reaches('focus-button', 'background-color', 'rgb(0, 100, 0)'); },
+    events: () => { reaches('events', 'transition-duration', '0.3s'); },
+    keyframes: () => {
+      reaches('keyframes', 'background-color', 'rgb(0, 100, 0)');
+      if (tooltip_value($('keyframes'), 'animation-name') === 'grow') return;
+      // No animation: then none of the extended set may apply (#extended-set), and the step doesn't apply.
+      reaches('extended-probe', 'color', 'rgb(0, 100, 0)');
+      assert_array_equals(['clip-path', 'outline-style'].map((p) => tooltip_value($('extended-probe'), p)), ['none', 'none'],
+        'precondition: animation doesn\'t apply, so no other property of the extended set may (#extended-set)');
+      return { notApplicable: 'this browser doesn\'t support the extended set of tooltip properties, which a user agent can omit as a whole (#extended-set), so no animation runs on a tooltip.' };
+    },
+    forced: () => { reaches('forced', 'color', 'rgb(232, 232, 232)'); reaches('forced-none', 'color', 'rgb(232, 232, 232)'); },
+    images: () => { reaches('pictured', 'background-color', 'rgb(0, 100, 0)'); },
+    touch: () => { reaches('touch', 'background-color', 'rgb(0, 100, 0)'); },
+    inherited: () => {
+      reaches('inherited', 'background-color', 'rgb(0, 100, 0)');
+      assert_equals(getComputedStyle($('inherited')).getPropertyValue('interest-delay-start'), '0s',
+        'precondition: #inherited should inherit interest-delay-start: 0s from its parent, as CSS UI 4 defines the property (#delay)');
+    },
+  });
+  addEventListener('load', () => { start(); done(); });
 </script>

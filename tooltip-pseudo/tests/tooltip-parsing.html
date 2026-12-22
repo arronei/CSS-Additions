@@ -3,14 +3,18 @@
 <title>::tooltip and the tooltip system colors: parsing</title>
 <link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#pseudo">
 <link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#system-colors">
-<meta name="assert" content="::tooltip is a pseudo-element that can end a compound selector, including after ::part(). TooltipText and TooltipBackground are system colors.">
+<meta name="assert" content="::tooltip is a pseudo-element that can end a compound selector, including after ::part() and after pseudo-classes, in any case. Nothing can follow it, and it takes no arguments. @supports and style rules know it. TooltipText and TooltipBackground are system colors, valid wherever a color is.">
 <script src="/resources/testharness.js"></script>
 <script src="/resources/testharnessreport.js"></script>
 <script src="/css/support/parsing-testcommon.js"></script>
+<style>
+  @supports selector(::tooltip) { #supports-probe { --supports: yes; } }
+</style>
 <body>
 <div id="target"></div>
+<div id="supports-probe"></div>
 <script>
-  test(() => assert_true(CSS.supports('selector(::tooltip)')), 'CSS.supports(selector(::tooltip))');
+  test(() => assert_true(CSS.supports('selector(::tooltip)'), 'CSS.supports() knows ::tooltip, a pseudo-element (#pseudo)'), 'CSS.supports(selector(::tooltip))');
 
   test_valid_selector('::tooltip');
   test_valid_selector('abbr[title]::tooltip');
@@ -33,7 +37,39 @@
     const target = document.getElementById('target');
     for (const [property, keyword] of [['color', 'TooltipText'], ['background-color', 'TooltipBackground']]) {
       target.style.setProperty(property, keyword);
-      assert_regexp_match(getComputedStyle(target).getPropertyValue(property), /^rgba?\(/, keyword);
+      assert_equals(target.style.getPropertyValue(property), keyword.toLowerCase(),
+        `precondition: ${property}: ${keyword} should be valid, so the computed value below is the keyword's (#system-colors)`);
+      assert_regexp_match(getComputedStyle(target).getPropertyValue(property), /^rgba?\(/,
+        `${keyword} is a system color, which resolves to a color (#system-colors)`);
+      target.style.removeProperty(property);
     }
   }, 'TooltipText and TooltipBackground resolve to colors');
+
+  // Added for the requirements in REQUIREMENTS.md.
+  test_valid_selector('::TOOLTIP', '::tooltip');
+  test_valid_selector('[title]:hover::tooltip');
+  test_valid_selector('svg rect::tooltip');
+  test_valid_selector('.toolbar ::tooltip');
+  test_invalid_selector('::tooltip.toolbar');
+  test_invalid_selector('::tooltip[title]');
+  test_invalid_selector('::tooltip(title)');
+
+  test(() => {
+    assert_equals(getComputedStyle(document.getElementById('supports-probe')).getPropertyValue('--supports').trim(), 'yes',
+      '@supports selector(::tooltip) is true, so its rules apply (#pseudo)');
+  }, '@supports selector(::tooltip) applies in a style sheet');
+
+  test(() => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync('abbr[title]::tooltip { font-style: italic; color: TooltipText; }');
+    assert_equals(sheet.cssRules.length, 1, 'a style rule whose selector ends in ::tooltip is kept (#pseudo)');
+    assert_equals(sheet.cssRules[0].selectorText, 'abbr[title]::tooltip', 'its selector serializes as written (#pseudo)');
+    assert_equals(sheet.cssRules[0].style.fontStyle, 'italic', 'its declaration of a tooltip property is kept (#pseudo, #core-set)');
+    assert_equals(sheet.cssRules[0].style.color, 'tooltiptext', 'its declaration of a tooltip system color is kept (#system-colors)');
+  }, 'a style rule keeps the ::tooltip selector and its declarations');
+
+  test_valid_value('color', 'TOOLTIPTEXT', 'tooltiptext');
+  test_valid_value('background-color', 'tooltipBackground', 'tooltipbackground');
+  test_valid_value('outline-color', 'TooltipBackground', 'tooltipbackground');
+  test_valid_value('box-shadow', 'TooltipText 1px 2px 3px', ['tooltiptext 1px 2px 3px', '1px 2px 3px tooltiptext']);
 </script>
