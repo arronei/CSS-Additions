@@ -54,11 +54,4 @@ This check is still running, or hasn't run yet for this version of the patch.
 
 The patch writer's review against Chromium's security guidelines.
 
-## Changes to tests
-
-After a test failed, these tests were changed instead of the code. Each says why, and quotes the spec where the old test disagreed with it.
-
-- `position-anchor-pointer-popover.html`: The cleanup `() => menu.style.removeProperty('padding-left')` now has braces, so it returns undefined. Harness bug: removeProperty() returns the old value, and testharness.js reports a harness error when a promise_test cleanup returns a non-thenable value, which left the rest of the file NOTRUN.
-- `position-anchor-pointer-popover.html`: Moved the tests 'events that script dispatches don't change the last pointer position' and 'a popover that script shows after pointer input is pointer-initiated' before the tests that click and press Enter. No assertion changed. Both expect the last pointer position, which the spec uses only when there is no current triggering interaction. Run after the earlier tests' clicks and Enter, those are still current (transient activation lasts several seconds), so the spec gives the click's point or no point. Spec: Otherwise, if the document has a current triggering interaction, the box is pointer-initiated if its point isn't nothing, and that point is the initiating point. (#input) The triggering interaction is current while the event that set it is being dispatched, and afterwards for as long as the window has transient activation that began at or after the interaction's time.
-
 Config: [known failures on this PC](https://github.com/arronei/project-incubator/blob/main/config/known-failures.txt) · [how the checks work](https://github.com/arronei/project-incubator#quality-gates)

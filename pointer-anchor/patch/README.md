@@ -30,17 +30,16 @@ them cover yet.
 
 ## What the patch implements
 
-Adds the `pointer` keyword to `position-anchor`. Each document keeps a last pointer position from trusted mouse and pen input (pointermove, pointerdown, pointerup; touch doesn't set it), whether that pointer is resting (a key event or a click from assistive technology makes it not, until the pointer has moved 8 CSS pixels or is pressed), and a triggering interaction: the point of the most recent trusted pointerdown or pointerup from any pointer, or no point after a key event or an assistive-technology click. When an element begins generating boxes with `position-anchor: pointer`, or the value changes to `pointer` while it is displayed, style recalc records the triggering interaction's point while the frame has transient activation, and otherwise the last pointer position if the pointer is resting. The first time layout positions the box, the point is mapped from the viewport into its containing block (the viewport itself for a fixed box such as a popover) and kept, so the box stays with its containing block when anything scrolls and position fallbacks don't move it. Anchor positioning then uses a zero-size pointer anchor box as the default anchor: `anchor()` without a name resolves to the point, `anchor-size()` without a name uses its fallback, `position-area`, `anchor-center`, `position-try-fallbacks` and `position-visibility: anchor-valid` work with it, and named anchors are unchanged. With no recorded point, `pointer` behaves as `auto` (the implicit anchor element).
+Adds the `pointer` keyword to `position-anchor`. Each document keeps a last pointer position from trusted mouse and pen input (pointermove, pointerdown, pointerup; touch doesn't set it), which becomes nothing when the mouse leaves the viewport or moves over a child frame, and is nothing while the pointer is locked; whether that pointer is resting (a key event or a click from assistive technology makes it not, until the pointer has moved 8 CSS pixels or is pressed); and a triggering interaction: the point of the most recent trusted pointerdown or pointerup from any pointer, or no point after a key event or an assistive-technology click. When an element begins generating boxes with `position-anchor: pointer`, when the value changes to `pointer` while it is displayed, or when its display changes back while a transition of display to none is still running (a popover shown again during its exit transition, too), style recalc records the triggering interaction's point while the frame has transient activation, and otherwise the last pointer position if the pointer is resting. The first time layout positions the box, the point is mapped from the viewport into its containing block (the viewport itself for a fixed box such as a popover) and kept, so the box stays with its containing block when anything scrolls and position fallbacks don't move it; a containing block whose transform can't be inverted gives no point, and when the containing block changes to a different box the point is recorded again. Anchor positioning then uses a zero-size pointer anchor box as the default anchor: `anchor()` without a name resolves to the point, `anchor-size()` without a name uses its fallback, `position-area`, `anchor-center`, `position-try-fallbacks` and `position-visibility: anchor-valid` work with it, and named anchors are unchanged. With no recorded point, `pointer` behaves as `auto` (the implicit anchor element).
 
 ### Not implemented yet
 
-- The point is mapped into the containing block during the box's first layout, using the containing block's position from its last layout. A containing block created in the same frame (for example an absolutely positioned box with `pointer` inside a popover that opens at the same time) gets the wrong point. Non-invertible transforms aren't detected.
-- The last pointer position isn't cleared when the pointer leaves the viewport or moves over a child frame.
-- The triggering interaction counts as current whenever the frame has transient activation; the spec also requires that activation to have begun at or after the interaction, which isn't checked. Interest invokers don't set it, and click/auxclick/contextmenu are covered only through the pointerdown/pointerup before them (a contextmenu from the keyboard is covered as a key event).
-- The last pointer position isn't cleared while the pointer is locked.
-- HTML integration isn't separate: popovers and dialogs record the point through the style change that displays them, so hiding and showing a popover with no style update in between, or showing it again during an exit transition (for any box, as the spec now requires), keeps the old point. HTML doesn't pass the event that caused a box to be shown, and showPopover()/showModal() take no `at` point.
-- A box whose layout tree is rebuilt for another reason while it stays displayed keeps its point, as it should; but a change of containing block maps the originally recorded viewport point into the new containing block instead of recording the current pointer position.
-- No DevTools support (the inspector shows no anchor for a box anchored to the pointer).
+- `position-anchor: match-parent` isn't supported by Chromium at this revision (it doesn't parse), so a box or a pseudo-element with `match-parent` doesn't use its parent's pointer anchor box. Two subtests of position-anchor-pointer-anchor-box.html fail for this: "position-anchor: match-parent on a pseudo-element uses its originating element's point" and "a box with position-anchor: match-parent doesn't record a point of its own"; the older "position-anchor: match-parent uses the parent's pointer anchor box" passes only through the static position (REQUIREMENTS.md, Ambiguity 8).
+- The point is mapped into the containing block during the box's first layout, using the containing block's position from its last layout. A containing block created in the same frame (for example an absolutely positioned box with `pointer` inside a popover that opens at the same time) gets the wrong point.
+- A change of containing block is noticed during layout, which records the point again there; if that changes whether the box has a point, parts of that layout that already looked for the default anchor element use the old answer until the next layout. A containing block whose layout object is rebuilt counts as a different box.
+- The triggering interaction counts as current whenever the frame has transient activation; the spec also requires that activation to have begun at or after the interaction, which isn't checked (REQUIREMENTS.md, Ambiguity 2, says the tests follow the drift example instead). Interest invokers don't set it, and click/auxclick/contextmenu are covered only through the pointerdown/pointerup before them (a contextmenu from the keyboard is covered as a key event).
+- HTML integration isn't separate: popovers and dialogs record the point through the style change that displays them, so hiding and showing a popover with no style update in between keeps the old point. HTML doesn't pass the event that caused a box to be shown, and showPopover()/showModal() take no `at` point.
+- No DevTools support (the inspector shows no anchor for a box anchored to the pointer, and doesn't warn about an unspanned center track).
 - Not verified by a build: written by reading the code.
 
 ## Before you start
@@ -88,10 +87,12 @@ The patch changes these files:
 - `third_party/blink/renderer/core/css/out_of_flow_data.h`
 - `third_party/blink/renderer/core/css/properties/longhands/longhands_custom.cc`
 - `third_party/blink/renderer/core/css/resolver/style_builder_converter.cc`
+- `third_party/blink/renderer/core/dom/document.cc`
 - `third_party/blink/renderer/core/dom/document.h`
 - `third_party/blink/renderer/core/dom/element.cc`
 - `third_party/blink/renderer/core/dom/element.h`
 - `third_party/blink/renderer/core/dom/events/event_dispatcher.cc`
+- `third_party/blink/renderer/core/input/event_handler.cc`
 - `third_party/blink/renderer/core/input/keyboard_event_manager.cc`
 - `third_party/blink/renderer/core/input/pointer_event_manager.cc`
 - `third_party/blink/renderer/core/layout/anchor_evaluator_impl.cc`
@@ -103,11 +104,18 @@ The patch changes these files:
 - `third_party/blink/renderer/core/style/style_position_anchor.h`
 - `third_party/blink/renderer/platform/runtime_enabled_features.json5`
 - `third_party/blink/web_tests/wpt_internal/pointer-anchor/README.md`
+- `third_party/blink/web_tests/wpt_internal/pointer-anchor/REQUIREMENTS.md`
+- `third_party/blink/web_tests/wpt_internal/pointer-anchor/baseline-passes.json`
 - `third_party/blink/web_tests/wpt_internal/pointer-anchor/edge-cases.html`
 - `third_party/blink/web_tests/wpt_internal/pointer-anchor/position-anchor-pointer-anchor-box.html`
+- `third_party/blink/web_tests/wpt_internal/pointer-anchor/position-anchor-pointer-expiry.html`
+- `third_party/blink/web_tests/wpt_internal/pointer-anchor/position-anchor-pointer-frames.html`
+- `third_party/blink/web_tests/wpt_internal/pointer-anchor/position-anchor-pointer-interest.html`
+- `third_party/blink/web_tests/wpt_internal/pointer-anchor/position-anchor-pointer-manual.html`
 - `third_party/blink/web_tests/wpt_internal/pointer-anchor/position-anchor-pointer-no-interaction.html`
 - `third_party/blink/web_tests/wpt_internal/pointer-anchor/position-anchor-pointer-parsing.html`
 - `third_party/blink/web_tests/wpt_internal/pointer-anchor/position-anchor-pointer-popover.html`
+- `third_party/blink/web_tests/wpt_internal/pointer-anchor/position-anchor-pointer-record.html`
 - `third_party/blink/web_tests/wpt_internal/pointer-anchor/position-anchor-pointer-scroll.html`
 - `third_party/blink/web_tests/wpt_internal/pointer-anchor/position-anchor-pointer-triggering-interaction.html`
 - `third_party/blink/web_tests/wpt_internal/pointer-anchor/support/pointer.js`
@@ -160,7 +168,7 @@ vpython3 third_party/blink/tools/run_web_tests.py -t Default --additional-driver
 
 ## Changes since the last patch
 
-Follows the spec's new triggering interaction: a box shown while a click or key press is still current (transient activation) uses that action's point, or no point for a key press, instead of the last pointer position, so a popover shown after the pointer drifted opens where the click was. Only a mouse or a pen sets the last pointer position now (any pointer, not just the primary one), and after keyboard input the pointer counts as resting again only after it moves 8 CSS pixels or is pressed. Resynced the tests (new position-anchor-pointer-triggering-interaction.html). In the patch's copy of position-anchor-pointer-popover.html, fixed a cleanup function that returned a value (a harness error that stopped the file) and moved two tests that rely on the last pointer position before the tests that click and press keys (see test_changes). edge-cases.html gets the same cleanup fix, its keyboard test moves to the end and now checks that a click restores a point, and a new test checks a click's point after the pointer moves.
+Brought up to the rewritten tests (77 subtests in 10 files, REQUIREMENTS.md). The last pointer position now becomes nothing when the mouse leaves the viewport or moves over a child frame (each frame keeps its own) and while the pointer is locked. A box whose display changes back while a transition of display to none still runs records a new point, which also covers a popover shown again during its exit transition. When a box's containing block changes to a different box, layout records the point again, from the current triggering interaction or resting pointer; a box that had no point gets the chance too, since its OutOfFlowData is now always created. A containing block whose transform can't be inverted gives no point. The choice of point moved into Document::PointerAnchorInitiatingPoint() so style and layout share it. Resynced the tests byte for byte, with the new expiry, frames, interest, record and manual files, support/pointer.js, REQUIREMENTS.md and baseline-passes.json; the proposal's popover.html now has the two fixes the patch's copy carried, so those test_changes are gone. edge-cases.html gets a long timeout and two tests: a box that had no point records one when its containing block changes, and a box whose containing block couldn't be mapped into keeps no point when the transform changes.
 
 ## Feedback
 

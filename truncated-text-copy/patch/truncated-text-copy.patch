@@ -1,4 +1,4 @@
-From e602d8fde74f9075aa4307e585668f3b45e52788 Mon Sep 17 00:00:00 2001
+From ea6a6f25504253b5a83b94d402da96b16de0ec71 Mon Sep 17 00:00:00 2001
 From: Arron Eicholz <arronei@me.com>
 Date: Thu, 17 Dec 2026 00:03:06 -0800
 Subject: [PATCH] [Project Incubator] Copy with hidden text (truncated text
@@ -16,20 +16,55 @@ Not upstreamed: an experiment published by Project Incubator.
  chrome/browser/about_flags.cc                 |   3 +
  chrome/browser/flag-metadata.json             |   7 +
  chrome/browser/flag_descriptions.h            |   6 +
- .../editing/commands/clipboard_commands.cc    | 270 ++++++++++++++
+ .../editing/commands/clipboard_commands.cc    | 270 ++++++++++
  .../editing/commands/clipboard_commands.h     |  12 +
  .../editing/commands/editing_command_type.h   |   5 +
  .../core/editing/commands/editor_command.cc   |   9 +
  .../editing/commands/editor_command_names.h   |   1 +
+ .../core/editing/selection_controller.cc      |  52 ++
+ .../core/layout/inline/inline_cursor.cc       | 108 ++++
+ .../core/layout/inline/inline_cursor.h        |   9 +
  .../platform/runtime_enabled_features.json5   |  14 +
- .../truncated-text-copy/edge-cases.html       | 283 +++++++++++++++
- .../truncated-text-copy-manual.html           | 334 ++++++++++++++++++
- .../truncated-text-copy-selection-api.html    |  67 ++++
+ .../truncated-text-copy/README.md             |  68 +++
+ .../truncated-text-copy/REQUIREMENTS.md       | 230 +++++++++
+ .../truncated-text-copy/baseline-passes.json  |  17 +
+ .../truncated-text-copy/edge-cases.html       | 336 +++++++++++++
+ .../truncated-text-copy/support/helpers.js    | 329 ++++++++++++
+ .../support/highlight-after-gesture.js        |  34 ++
+ .../support/reference-model.js                | 183 +++++++
+ .../truncated-text-copy-accessibility.html    |  34 ++
+ ...text-copy-highlight-cleared-by-script.html |  27 +
+ ...cated-text-copy-highlight-cleared-ref.html |  14 +
+ ...t-copy-highlight-cleared-when-undrawn.html |  33 ++
+ ...cated-text-copy-highlight-gesture-ref.html |  15 +
+ ...truncated-text-copy-highlight-gesture.html |  26 +
+ .../truncated-text-copy-highlight-ref.html    |  18 +
+ .../truncated-text-copy-highlight.html        |  27 +
+ ...cated-text-copy-hit-testing.tentative.html |  57 +++
+ .../truncated-text-copy-manual.html           | 469 ++++++++++++++++++
+ .../truncated-text-copy-selecting.https.html  | 373 ++++++++++++++
+ ...uncated-text-copy-selection-api.https.html | 182 +++++++
  tools/metrics/histograms/enums.xml            |   2 +
- 13 files changed, 1013 insertions(+)
+ 32 files changed, 2970 insertions(+)
+ create mode 100644 third_party/blink/web_tests/wpt_internal/truncated-text-copy/README.md
+ create mode 100644 third_party/blink/web_tests/wpt_internal/truncated-text-copy/REQUIREMENTS.md
+ create mode 100644 third_party/blink/web_tests/wpt_internal/truncated-text-copy/baseline-passes.json
  create mode 100644 third_party/blink/web_tests/wpt_internal/truncated-text-copy/edge-cases.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/truncated-text-copy/support/helpers.js
+ create mode 100644 third_party/blink/web_tests/wpt_internal/truncated-text-copy/support/highlight-after-gesture.js
+ create mode 100644 third_party/blink/web_tests/wpt_internal/truncated-text-copy/support/reference-model.js
+ create mode 100644 third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-accessibility.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-highlight-cleared-by-script.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-highlight-cleared-ref.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-highlight-cleared-when-undrawn.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-highlight-gesture-ref.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-highlight-gesture.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-highlight-ref.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-highlight.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-hit-testing.tentative.html
  create mode 100644 third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-manual.html
- create mode 100644 third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-selection-api.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-selecting.https.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-selection-api.https.html
 
 diff --git a/chrome/browser/about_flags.cc b/chrome/browser/about_flags.cc
 index bc5abb7d696d5..97d7314d23e52 100644
@@ -474,6 +509,230 @@ index abca209a6d6f7..5eb88b50ba325 100644
    V(CreateLink)                                   \
    V(Cut)                                          \
    V(DefaultParagraphSeparator)                    \
+diff --git a/third_party/blink/renderer/core/editing/selection_controller.cc b/third_party/blink/renderer/core/editing/selection_controller.cc
+index 25f82571eaedb..182f855c61582 100644
+--- a/third_party/blink/renderer/core/editing/selection_controller.cc
++++ b/third_party/blink/renderer/core/editing/selection_controller.cc
+@@ -59,7 +59,10 @@
+ #include "third_party/blink/renderer/core/html/forms/text_control_element.h"
+ #include "third_party/blink/renderer/core/html_names.h"
+ #include "third_party/blink/renderer/core/input/event_handler.h"
++#include "third_party/blink/renderer/core/layout/inline/inline_cursor.h"
++#include "third_party/blink/renderer/core/layout/layout_block_flow.h"
+ #include "third_party/blink/renderer/core/layout/layout_view.h"
++#include "third_party/blink/renderer/core/paint/paint_layer_scrollable_area.h"
+ #include "third_party/blink/renderer/core/page/autoscroll_controller.h"
+ #include "third_party/blink/renderer/core/page/focus_controller.h"
+ #include "third_party/blink/renderer/core/page/page.h"
+@@ -141,6 +144,37 @@ PositionInFlatTreeWithAffinity PositionWithAffinityOfHitTestResult(
+       hit_test_result.GetPosition());
+ }
+ 
++// Project Incubator: copying truncated text. The truncation point of the
++// ellipsis at the hit-tested point, or a null position.
++// https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#selecting
++PositionWithAffinity TruncationPointOfEllipsisAt(const HitTestResult& result) {
++  if (!RuntimeEnabledFeatures::TruncatedTextCopyEnabled()) {
++    return PositionWithAffinity();
++  }
++  const Node* const node = result.InnerPossiblyPseudoNode();
++  const LayoutObject* const layout_object =
++      node ? node->GetLayoutObject() : nullptr;
++  const LocalFrameView* const view =
++      node ? node->GetDocument().View() : nullptr;
++  if (!layout_object || !view || layout_object->IsOutOfFlowPositioned()) {
++    return PositionWithAffinity();
++  }
++  const LayoutBlockFlow* const block_flow =
++      layout_object->IsLayoutBlockFlow()
++          ? To<LayoutBlockFlow>(layout_object)
++          : layout_object->FragmentItemsContainer();
++  if (!block_flow) {
++    return PositionWithAffinity();
++  }
++  PhysicalOffset point = block_flow->AbsoluteToLocalPoint(
++      view->FrameToDocument(result.PointInInnerNodeFrame()));
++  if (block_flow->IsScrollContainer()) {
++    point += PhysicalOffset(
++        block_flow->GetScrollableArea()->PixelSnappedScrollOffset());
++  }
++  return TruncationPointForPointOnEllipsis(*block_flow, point);
++}
++
+ DocumentMarkerGroup* SpellCheckMarkerGroupAtPosition(
+     DocumentMarkerController& document_marker_controller,
+     const PositionInFlatTree& position) {
+@@ -810,6 +844,24 @@ SelectionController::SelectClosestWordFromHitTestResult(
+     return SelectWordResult::kNoWord;
+   }
+ 
++  // Project Incubator: copying truncated text. A double click on an ellipsis
++  // selects the ellipsis alone, at its truncation point, with no text.
++  // https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#attached
++  if (const PositionWithAffinity truncation_point =
++          TruncationPointOfEllipsisAt(result)) {
++    const PositionInFlatTree position =
++        ToPositionInFlatTree(truncation_point.GetPosition());
++    return UpdateSelectionForMouseDownDispatchingSelectStart(
++               inner_node,
++               SelectionInFlatTree::Builder().Collapse(position).Build(),
++               SetSelectionOptions::Builder()
++                   .SetShouldShowHandle(select_input_event_type ==
++                                        SelectInputEventType::kTouch)
++                   .Build())
++               ? SelectWordResult::kSelected
++               : SelectWordResult::kCanceled;
++  }
++
+   // Special-case image local offset to always be zero, to avoid triggering
+   // LayoutReplaced::positionFromPoint's advancement of the position at the
+   // mid-point of the the image (which was intended for mouse-drag selection
+diff --git a/third_party/blink/renderer/core/layout/inline/inline_cursor.cc b/third_party/blink/renderer/core/layout/inline/inline_cursor.cc
+index eea53ce08bc91..6be3e10b97339 100644
+--- a/third_party/blink/renderer/core/layout/inline/inline_cursor.cc
++++ b/third_party/blink/renderer/core/layout/inline/inline_cursor.cc
+@@ -725,6 +725,102 @@ PositionWithAffinity InlineCursor::PositionForPointInInlineFormattingContext(
+   return PositionWithAffinity();
+ }
+ 
++namespace {
++
++// Project Incubator: copying truncated text. For selection, an ellipsis is one
++// position: the truncation point of its hidden run, where the line's visible
++// text stops.
++// https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#selecting
++
++// Returns the truncation point of the ellipsis on `line`.
++PositionWithAffinity TruncationPointOfLine(const InlineCursor& line) {
++  InlineCursor last_visible;
++  for (InlineCursor cursor = line.CursorForDescendants(); cursor;
++       cursor.MoveToNext()) {
++    const InlineCursorPosition& current = cursor.Current();
++    if (!current.IsText() || current.IsLayoutGeneratedText() ||
++        current->IsGeneratedText() || current.IsLineBreak() ||
++        current.IsHiddenDueToLayout()) {
++      continue;
++    }
++    // The text the ellipsis cuts keeps a hidden item for its whole text on the
++    // line, beside the item for its visible part. The visible part is its
++    // start when the marker is at the end, and its end when it is at the
++    // start.
++    for (InlineCursor hidden = line.CursorForDescendants(); hidden;
++         hidden.MoveToNext()) {
++      if (hidden.Current().IsText() && hidden.Current().IsHiddenDueToLayout() &&
++          hidden.Current().GetLayoutObject() == current.GetLayoutObject()) {
++        return cursor.PositionForPointInText(
++            hidden.Current().TextOffset().start == current.TextOffset().start
++                ? current.TextOffset().end
++                : current.TextOffset().start);
++      }
++    }
++    if (!last_visible ||
++        current.TextOffset().end > last_visible.Current().TextOffset().end) {
++      last_visible = cursor;
++    }
++  }
++  // No text is cut, as when line-clamp adds an ellipsis after the line's last
++  // word: the visible text stops at the end of the line's text.
++  // TODO: arronei: a marker at the start that falls on a text boundary is
++  // treated as one at the end.
++  if (!last_visible) {
++    return PositionWithAffinity();
++  }
++  return last_visible.PositionForPointInText(
++      last_visible.Current().TextOffset().end);
++}
++
++// Returns true if `point`, in the coordinates of the line's container fragment,
++// is on the ellipsis of `line`. With `check_block_axis` false, only the inline
++// axis is compared.
++bool IsPointOnEllipsisOfLine(const InlineCursor& line,
++                             const PhysicalOffset& point,
++                             bool check_block_axis) {
++  const PhysicalRect line_rect = line.Current().RectInContainerFragment();
++  const bool is_horizontal = line.Current().Style().IsHorizontalWritingMode();
++  for (InlineCursor cursor = line.CursorForDescendants(); cursor;
++       cursor.MoveToNext()) {
++    if (!cursor.Current().IsEllipsis()) {
++      continue;
++    }
++    const PhysicalRect rect = cursor.Current().RectInContainerFragment();
++    const bool in_inline_axis =
++        is_horizontal ? point.left >= rect.X() && point.left < rect.Right()
++                      : point.top >= rect.Y() && point.top < rect.Bottom();
++    const bool in_block_axis =
++        is_horizontal
++            ? point.top >= line_rect.Y() && point.top < line_rect.Bottom()
++            : point.left >= line_rect.X() && point.left < line_rect.Right();
++    if (in_inline_axis && (in_block_axis || !check_block_axis)) {
++      return true;
++    }
++  }
++  return false;
++}
++
++}  // namespace
++
++PositionWithAffinity TruncationPointForPointOnEllipsis(
++    const LayoutBlockFlow& block_flow,
++    const PhysicalOffset& point) {
++  if (!RuntimeEnabledFeatures::TruncatedTextCopyEnabled() ||
++      !block_flow.HasFragmentItems()) {
++    return PositionWithAffinity();
++  }
++  // TODO: arronei: only the first fragment of a block-fragmented inline
++  // formatting context is searched.
++  InlineCursor line(block_flow);
++  for (line.MoveToFirstLine(); line; line.MoveToNextLine()) {
++    if (IsPointOnEllipsisOfLine(line, point, /*check_block_axis=*/true)) {
++      return TruncationPointOfLine(line);
++    }
++  }
++  return PositionWithAffinity();
++}
++
+ PositionWithAffinity InlineCursor::PositionForPointInInlineBox(
+     const PhysicalOffset& point_in) const {
+   const FragmentItem* container = CurrentItem();
+@@ -750,6 +846,18 @@ PositionWithAffinity InlineCursor::PositionForPointInInlineBox(
+                      PhysicalSize(LayoutUnit(1), LayoutUnit(1)))
+           .inline_offset;
+ 
++  // Project Incubator: copying truncated text. A point on an ellipsis is its
++  // truncation point, never a position in the hidden text under it.
++  // https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#endpoint
++  if (container->Type() == FragmentItem::kLine &&
++      RuntimeEnabledFeatures::TruncatedTextCopyEnabled() &&
++      IsPointOnEllipsisOfLine(*this, point, /*check_block_axis=*/false)) {
++    if (const PositionWithAffinity truncation_point =
++            TruncationPointOfLine(*this)) {
++      return truncation_point;
++    }
++  }
++
+   // Stores the closest child before |point| in the inline direction. Used if we
+   // can't find any child |point| falls in to resolve the position.
+   InlineCursorPosition closest_child_before;
+diff --git a/third_party/blink/renderer/core/layout/inline/inline_cursor.h b/third_party/blink/renderer/core/layout/inline/inline_cursor.h
+index d85a0c2221324..42180d5fd7ada 100644
+--- a/third_party/blink/renderer/core/layout/inline/inline_cursor.h
++++ b/third_party/blink/renderer/core/layout/inline/inline_cursor.h
+@@ -706,6 +706,15 @@ class CORE_EXPORT InlineBackwardCursor {
+   friend class InlineCursor;
+ };
+ 
++// Project Incubator: copying truncated text. If `point`, in the coordinates of
++// the first box fragment of `block_flow` (scrolled contents included), is on a
++// text-overflow or line-clamp ellipsis, returns that ellipsis's truncation
++// point; otherwise a null position.
++// https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#selecting
++CORE_EXPORT PositionWithAffinity
++TruncationPointForPointOnEllipsis(const LayoutBlockFlow& block_flow,
++                                  const PhysicalOffset& point);
++
+ CORE_EXPORT std::ostream& operator<<(std::ostream&, const InlineCursor&);
+ CORE_EXPORT std::ostream& operator<<(std::ostream&, const InlineCursor*);
+ 
 diff --git a/third_party/blink/renderer/platform/runtime_enabled_features.json5 b/third_party/blink/renderer/platform/runtime_enabled_features.json5
 index 89014c92ad338..82b86d0d03dcb 100644
 --- a/third_party/blink/renderer/platform/runtime_enabled_features.json5
@@ -506,17 +765,350 @@ index 89014c92ad338..82b86d0d03dcb 100644
      {
        // When enabled, trusted types can be used to enforce sanitization &
        // script running rules.
+diff --git a/third_party/blink/web_tests/wpt_internal/truncated-text-copy/README.md b/third_party/blink/web_tests/wpt_internal/truncated-text-copy/README.md
+new file mode 100644
+index 0000000000000..74f02970ff197
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/truncated-text-copy/README.md
+@@ -0,0 +1,68 @@
++# Copying truncated text: tests
++
++Conformance tests for the [Copying truncated text spec](../spec/), for browsers that implement it. They test the spec,
++not the polyfill, and load no polyfill unless the URL has `?polyfill`. The polyfill has its own self-checking tests:
++see [the polyfill](../polyfill/). These are in [web-platform-tests](https://web-platform-tests.org/) format, so they run
++from a WPT server or this repository's runner: [Running the tests](../../#tests) says how.
++
++- [REQUIREMENTS.md](REQUIREMENTS.md) lists every testable requirement in the spec, the subtests that check it, and
++  what is still manual or untestable. The two copy commands are browser interface, which a page can't open or read, so
++  copy with hidden text and the context menu are checked by hand. What script can see is automated: where a person's
++  drag, double click, or Shift+arrow puts the selection, what plain copy and drag and drop then carry, the copy event,
++  hit testing, the highlight (reftests, some after a person's drag), and the behavior that must not change.
++- [baseline-passes.json](baseline-passes.json) lists the only subtests that pass in a browser without the feature.
++  They are deliberate no-regression guards: the Selection API, plain copy of selections made by script, the copy
++  event, the layout, and the accessible name stay as they are. Every other subtest fails without the feature: each
++  one that asserts that something is unchanged first checks, in the same subtest, that a drag onto the right part of
++  an ellipsis ends at the truncation point, which today it doesn't (a reftest that starts with a drag says so in large
++  red text when that check fails). If another subtest passes in a browser without the
++  feature, that subtest is broken: `node tools/run-tests.mjs --baseline truncated-text-copy`, in a stock Chrome, fails
++  and names it.
++- With the polyfill (`--polyfill`), every subtest but the guards fails, as
++  [polyfill/expected-failures.json](../polyfill/expected-failures.json) lists, each a **polyfill gap** (a script could
++  do it, and the polyfill doesn't): the person's selection isn't moved to the truncation point, hit testing isn't
++  changed, and the ellipsis isn't highlighted. REQUIREMENTS.md and the [polyfill README](../polyfill/README.md) say
++  more.
++- [support/reference-model.js](support/reference-model.js) is **not a polyfill**, and no test or page loads it: it is
++  the reference model of the spec's script-visible selection behavior that the mutation check in REQUIREMENTS.md swaps
++  in for the polyfill, to check that the tests pass for a correct implementation and catch broken ones.
++- To see the behavior by hand, open the demos:
++
++| Demo | What it shows |
++| --- | --- |
++| [Native demo (no polyfill)](../demo/) | The browser's own implementation only. Script can't detect the feature as a whole, so the banner says only whether the browser draws the ellipses every row needs, and each row checks the rest: the rows that need a selectable ellipsis (hit testing, your drag, double click, Shift+arrow, plain copy of a drag, the highlight) check for one by hit testing and read NOT SUPPORTED or CAN'T RUN HERE without it; each copy with hidden text is checked by script once you paste it; behavior the feature must not change reads UNCHANGED; the menus are checks by eye. |
++| [Polyfill demo](../polyfill/demo.html) | Copy with hidden text as the polyfill offers it, a button and a shortcut, in any browser. It doesn't check a native implementation. |
++
++## Manual tests
++
++Run these in any browser, from a WPT server, this repository's runner's server, or this site: open one and follow what
++the page says.
++
++- [truncated-text-copy-manual.html](truncated-text-copy-manual.html): selecting the ellipsis, plain copy, and copy
++  with hidden text, at the end and the start of a line, through a link, over several items and lines, with line clamp,
++  and with text the user can't select. Cases tagged "baseline" record what a browser does today, and cases tagged
++  "spec" pass only in a browser that implements the proposal. Before a result can be recorded, the page checks by
++  script that the case's line is cut where the case says, and, for the cases that need a selectable ellipsis (B1, B5,
++  B6, B12, B13, B20–B22, B24), that the ellipsis is one position (by hit testing, as the native demo does). Copy with
++  hidden text can't be detected by script, so its cases stay open. When a check fails, the case says why and its pass
++  and fail results are disabled; a pass or fail saved earlier is kept and marked stale, never cleared.
++
++## Automated tests
++
++Select a test to read it. Each assertion message says what the spec expects and which section says so. They share
++[support/helpers.js](https://github.com/arronei/CSS-Additions/blob/main/truncated-text-copy/tests/support/helpers.js),
++which finds each ellipsis from layout: the characters' boxes and the width of "…", or of a `text-overflow` string, in
++the font. The tests that copy are `.https.html`, because reading the clipboard needs a secure context. The reftests
++that start with a person's drag share
++[support/highlight-after-gesture.js](https://github.com/arronei/CSS-Additions/blob/main/truncated-text-copy/tests/support/highlight-after-gesture.js).
++
++| Test | What it checks |
++| --- | --- |
++| [truncated-text-copy-selecting.https.html](https://github.com/arronei/CSS-Additions/blob/main/truncated-text-copy/tests/truncated-text-copy-selecting.https.html) | With real mouse and key input: a drag that ends or starts on any part of the ellipsis, at the end or the start of a line, of a clamped box, of one line of several, or inside a link, has its endpoint at the truncation point; a double click selects only the ellipsis; Shift+→ and Shift+← step over it in one press and never stop inside the hidden text, on one line of several (never past that line's run) or in a clamped box (never on a hidden line). The same for a `text-overflow` string, where the browser draws one. Plain copy then copies only the visible text, or nothing, with one ordinary copy event, and drag and drop carries the same text; nothing scrolls; a triple click and a page's copy handler work as today; text that fits draws no ellipsis, and a typed "…" is text. |
++| [truncated-text-copy-selection-api.https.html](https://github.com/arronei/CSS-Additions/blob/main/truncated-text-copy/tests/truncated-text-copy-selection-api.https.html) | Guards, with selections made by script: the Selection API reports them as before, also after selectionchange; plain copy copies what it does today, of a selection ended inside the hidden run, across several items, a clamped box, several lines, and a link; the copy event is the same as for any selection; nothing scrolls; a typed "…" is copied. |
++| [truncated-text-copy-hit-testing.tentative.html](https://github.com/arronei/CSS-Additions/blob/main/truncated-text-copy/tests/truncated-text-copy-hit-testing.tentative.html) | Tentative, because it is derived: `caretPositionFromPoint()` at any point on the ellipsis gives the truncation point, and over visible characters is unchanged. |
++| [truncated-text-copy-highlight.html](https://github.com/arronei/CSS-Additions/blob/main/truncated-text-copy/tests/truncated-text-copy-highlight.html) | Reftest: a selection that runs past an ellipsis highlights it with the `::selection` style of the element that drew it (the root's for a line, the box's own rule for a clamped box), and the ellipsis at the end of a selection that script made isn't highlighted. |
++| [truncated-text-copy-highlight-gesture.html](https://github.com/arronei/CSS-Additions/blob/main/truncated-text-copy/tests/truncated-text-copy-highlight-gesture.html) | Reftest with real mouse input: after a person's drag onto the ellipsis (the marker flag set), the ellipsis is highlighted, in its element's own `::selection` rule. |
++| [truncated-text-copy-highlight-cleared-by-script.html](https://github.com/arronei/CSS-Additions/blob/main/truncated-text-copy/tests/truncated-text-copy-highlight-cleared-by-script.html) | Reftest with real mouse input: after a person's drag onto the ellipsis, script calls `extend()` with the same end, which clears the marker flag, so the ellipsis isn't highlighted. |
++| [truncated-text-copy-highlight-cleared-when-undrawn.html](https://github.com/arronei/CSS-Additions/blob/main/truncated-text-copy/tests/truncated-text-copy-highlight-cleared-when-undrawn.html) | Reftest with real mouse input: after a person's drag onto the ellipsis, the line is widened so no ellipsis is drawn, then narrowed again; the flag was cleared, so the ellipsis isn't highlighted. |
++| [truncated-text-copy-accessibility.html](https://github.com/arronei/CSS-Additions/blob/main/truncated-text-copy/tests/truncated-text-copy-accessibility.html) | Guard: the accessible name of truncated text is the full text, with no ellipsis. |
+diff --git a/third_party/blink/web_tests/wpt_internal/truncated-text-copy/REQUIREMENTS.md b/third_party/blink/web_tests/wpt_internal/truncated-text-copy/REQUIREMENTS.md
+new file mode 100644
+index 0000000000000..a234d7fa23ba7
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/truncated-text-copy/REQUIREMENTS.md
+@@ -0,0 +1,230 @@
++# Copying truncated text: requirements and tests
++
++Every testable requirement in the [Copying Truncated Text spec](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/),
++section by section, with the subtests that check it. It covers the explicit "must" statements and the requirements the
++spec states as plain declaratives: the definitions, the selection rules and the marker flag, the two copy algorithms,
++the hidden run's bounds, the user interface, accessibility, and what script sees. Rows marked "Derived" follow from a
++sentence of the spec rather than restating one.
++
++How it's checked: **automated** (testharness.js, no input), **testdriver** (real mouse and key input and the
++accessibility tree, through testdriver.js, run by `tools/run-tests.mjs`), **reftest** (a screenshot compared with a
++reference; three of them make a person's drag through testdriver first, with `class="reftest-wait"`, which this
++runner supports as WPT does), **manual** (a person, with [truncated-text-copy-manual.html](truncated-text-copy-manual.html), case IDs
++A1–A13 and B1–B24, or the [native demo](../demo/)).
++
++**What can be observed.** The ellipsis isn't a node and has no API, and both copy commands are browser interface: a
++page can't open the context menu, run "copy with hidden text", or read what it copied. What script *can* observe, and
++the tests check, is a selection a person's gesture made: where a drag that ends or starts on the ellipsis, a double
++click on it, or Shift+→ and Shift+← over it put the endpoints (the truncation point, never inside the hidden text),
++its `toString()` and ranges, what plain copy (`execCommand('copy')`) then puts on the clipboard and what a drag and
++drop of it carries (the `dragstart` event's `dataTransfer`), the copy event, that nothing scrolls, where
++`caretPositionFromPoint()` puts a point on the ellipsis (derived, so tentative), the highlight (reftests: selections
++that run past the ellipsis, and selections that a person's drag ends on it, then changed by script or by layout), and
++the behavior that must not change.
++Everything extended copy does (the extended range, the attached word, the hidden run's extent, what serialization
++leaves out) and the menus are checked by a person; the native demo checks each extended-copy result by script once
++the person pastes it. The tests find each ellipsis from layout, as a page would, in
++[support/helpers.js](support/helpers.js) (`markers()`): the characters' boxes and the width of the marker in the font
++("…", or the string of `text-overflow: "<string>"`, read from the computed style), in monospace boxes N.5ch wide so the cut point doesn't depend on rounding. In Chromium, the patch's `wpt_internal` tests
++can run the extended command with `testRunner.execCommand('CopyWithHiddenText')`; that hook isn't web-exposed or in
++WPT, so these tests don't use it.
++
++Summary: 56 requirements. **22 covered**, **12 partly** (a person's gestures are checked by script, but the copy
++commands' menus, what extended copy takes, and the extended command's copy event aren't observable), **no gaps**,
++**16 untestable automatically** (the extended command, the context menu, touch, and the absence of APIs; 14 of them
++have manual cases, and the native demo checks the extended-copy results once pasted; TTC-36 can't be drawn in
++Chromium, which runs these tests, and TTC-53 is the absence of an API), **6 n/a** (definitions, middle markers, which no
++engine draws, a "can", and the informative sections).
++
++Before this work there were three automated subtests, in a file that wasn't `.https.html`, so the two that read the
++clipboard couldn't get the permission (`set_permission` is refused in an insecure context) and failed, and the third
++passed without the feature; the core behavior was manual only, and the manual page didn't check that its lines were
++cut where it said, or that the feature was there. Now there are 40 automated subtests in eight files. The 11 that pass
++without the feature are the guards in [baseline-passes.json](baseline-passes.json); the 29 others fail in stock
++Chromium, each for the feature's own reason (a drag onto the ellipsis ends inside the hidden text, a double click
++selects a word, Shift+→ and Shift+← step into the hidden text, the ellipsis isn't highlighted, and the reftests that
++start with a drag show their failed precondition).
++
++File names drop the `truncated-text-copy-` prefix: **selecting** is `selecting.https.html`, **api** is
++`selection-api.https.html`, **hit** is `hit-testing.tentative.html`, **highlight** is `highlight.html` (a reftest),
++**highlight-gesture**, **highlight-cleared-by-script**, and **highlight-cleared-when-undrawn** are the reftests of those
++names that start with a person's drag, and **a11y** is `accessibility.html`. "(guard)" marks a subtest in
++baseline-passes.json. Every other subtest that asserts that something is unchanged, isn't exposed, or doesn't move
++first proves, in the same subtest, that a drag onto the right part of an ellipsis ends at its truncation point
++(`assert_marker_selectable()`, or in a reftest `highlight_after_gesture()` in
++[support/highlight-after-gesture.js](support/highlight-after-gesture.js), which otherwise draws "Precondition failed"
++in large red text), or asserts that as its own first step, so it fails without the feature.
++
++| ID | Section | Requirement | Test and subtest | How | Status |
++| --- | --- | --- | --- | --- | --- |
++| TTC-1 | [#terms](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#terms) | Definitions: truncation marker (drawn for `text-overflow: ellipsis`, a `<string>`, and `line-clamp`), hidden run (one per marker, a range), truncation point (before the first hidden character for a marker at the end, after the last for one at the start), truncation container, attached word, visible text, plain and extended copy. | as the rows that use them | — | n/a (definitions) |
++| TTC-2 | [#terms](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#terms) | "A marker isn't part of the document's text." | selecting: "plain copy of a drag onto the ellipsis copies only the visible text, with one ordinary copy event" (no "…" copied), "a double click on the ellipsis selects only the ellipsis, at the truncation point, with no text"; a11y: "the accessible name of truncated text is the full text, with no ellipsis" (guard) | testdriver | covered |
++| TTC-3 | [#selecting](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#selecting) | A selection that reaches any part of the marker by dragging includes all of it, at the end of a line, at the start, of a clamped box, of each truncated line, inside a link; also when the drag starts on it. | selecting: "a drag that ends on any part of the ellipsis at the end of a line ends at the truncation point", "… at the start of a line …", "… of a clamped box …", "in a block with several truncated lines, a drag onto each line's ellipsis ends at that line's truncation point", "a drag that ends on the ellipsis ends at the truncation point inside a link", "a drag that starts on the ellipsis starts at the truncation point" (each at 25% and 80% of the ellipsis's width); manual B1 | testdriver + manual | covered |
++| TTC-4 | [#selecting](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#selecting) | … by touch handles. | manual B15 | manual | untestable automatically: testdriver has no selection handles |
++| TTC-5 | [#selecting](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#selecting), [#attached](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#attached) | … by double click: a double click on the ellipsis selects it alone ("for example by double-clicking it"). | selecting: "a double click on the ellipsis selects only the ellipsis, at the truncation point, with no text" (a file name and a sentence cut mid-word); manual A2, B5; native demo | testdriver + manual | covered |
++| TTC-6 | [#selecting](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#selecting) | … by extending with the keyboard; "moving the selection with the arrow keys steps over the marker in one key press". | selecting: "Shift+Right steps over the ellipsis in one key press, and never stops inside the hidden run", "Shift+Left from the end of a truncated line steps back over the ellipsis in one key press, and never stops inside the hidden run", "in a block with several truncated lines, Shift+Right steps over each line's ellipsis and never lands past the end of that line's hidden run", "Shift+Right steps over the ellipsis of a clamped box in one key press, and never stops in the hidden lines"; manual A5, B1; native demo | testdriver + manual | partly: Shift+→ and Shift+← at markers at the end of a line, of each of several lines, and of a clamped box; Chromium moves the caret visually in a right-to-left line, so the keys at a start marker aren't asserted, and plain arrow keys need caret browsing |
++| TTC-7 | [#selecting](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#selecting) | It highlights as selected text does, with the `::selection` style of the element that drew it. | highlight: "looks like truncated-text-copy-highlight-ref.html" (a line in the root's `::selection`, a clamped box in its own `::selection` rule, which differs from the root's); highlight-gesture (a line in its own rule, after a drag); manual A12, B13; native demo (by eye) | reftest + manual | covered |
++| TTC-8 | [#selecting](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#selecting) | Derived: "for selection purposes the marker occupies one position, the position of its hidden run", so hit testing a point on any part of it gives the truncation point; points on visible text are unchanged. | hit: "caretPositionFromPoint() at any point over the ellipsis returns the truncation point", "caretPositionFromPoint() over visible characters of a truncated line is unchanged" | automated | covered (tentative: Ambiguity 2) |
++| TTC-9 | [#endpoint](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#endpoint) | An endpoint the user put on a marker is the marker's truncation point, so the selection's range is the one a drag to the last visible character gives. | selecting: the drag subtests of TTC-3, and TTC-5 | testdriver | covered |
++| TTC-10 | [#endpoint](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#endpoint) | The marker flag is set when a gesture of the user's puts the endpoint on a marker. | highlight-gesture: "looks like truncated-text-copy-highlight-gesture-ref.html" (after a real drag that ends on the ellipsis, the ellipsis is highlighted, although the range only ends at the truncation point); selecting (TTC-3, TTC-5: the endpoint is the truncation point); manual B2 (the command is offered), B13 | reftest (testdriver) + testdriver + manual | covered (the flag's effect on the menu, by hand) |
++| TTC-11 | [#endpoint](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#endpoint) | The flag is cleared when the endpoint moves for any reason, including a change made by script. | highlight-cleared-by-script: "looks like truncated-text-copy-highlight-cleared-ref.html" (after a drag onto the ellipsis, `extend()` with the same end leaves it unhighlighted); manual B21 | reftest (testdriver) + manual | covered (the menu, by hand) |
++| TTC-12 | [#endpoint](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#endpoint) | The flag is cleared when the marker stops being drawn. | highlight-cleared-when-undrawn: "looks like truncated-text-copy-highlight-cleared-ref.html" (after a drag onto the ellipsis, the line is widened so no marker is drawn, then narrowed: the ellipsis drawn again isn't highlighted); manual B20 | reftest (testdriver) + manual | covered (the menu, by hand) |
++| TTC-13 | [#endpoint](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#endpoint) | A selection includes a marker whose truncation point is strictly inside its range, or at an endpoint whose flag is set; a selection over several items includes every marker between its ends. | highlight (the first two ellipses are strictly inside and highlighted; the last is at the end of a script selection and isn't); highlight-gesture (at an endpoint whose flag a drag set); manual B9, B19 | reftest + manual | covered |
++| TTC-14 | [#endpoint](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#endpoint), [#script](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#script) | The flag isn't exposed to script, and affects only the highlight, whether extended copy is offered, and what it copies. | api: "a selection that ends where the ellipsis begins reports the same range and text", "a selection made by script that ends at the truncation point or inside the hidden run stays as it is after selectionchange and a rendering update", "the copy event for a selection that includes an ellipsis is the same as for any other selection" (guards); selecting: TTC-3's subtests (`toString()` and one range after a gesture) | automated + testdriver | partly: the absence of an API isn't provable, only that nothing script reads changes |
++| TTC-15 | [#endpoint](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#endpoint) | A selection that script makes never has the flag, so script can't make the user agent offer the command (or highlight the marker) for a selection that only touches a truncation point. | highlight (the last line's ellipsis); api: "a selection made by script that ends at the truncation point or inside the hidden run stays as it is …" (guard); manual B19; native demo (by eye) | reftest + automated + manual | partly: the menu is by eye |
++| TTC-16 | [#endpoint](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#endpoint) | Marker selection "doesn't make the hidden text appear on the page, and it doesn't move or scroll anything". | selecting: "selecting the ellipsis doesn't show the hidden text, move, or scroll anything" (a drag and a double click; Chromium today can scroll the box during a drag near its edge); api: "a selection made by script through an ellipsis doesn't show the hidden text, move, or scroll anything" (guard); native demo | testdriver + automated | covered |
++| TTC-17 | [#endpoint](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#endpoint) | A select-all, a triple click, or any selection that covers the whole hidden run is unchanged, plain copy copies the hidden text, and the marker is highlighted. | selecting: "a triple click on a line whose ellipsis is selectable still selects and copies the whole text"; api: "plain copy of a selection that covers the whole line still copies the hidden text", "plain copy of a selection that covers a clamped box, several truncated lines, or a line cut inside a link copies all of the text" (guards); highlight; manual A3, A4, B12 | testdriver + automated + reftest + manual | covered (limitation: the triple click is on a visible character and checks the selected and copied text; that the marker is highlighted after a triple click is by eye, manual B12 and the native demo, as no reftest repeats the triple click) |
++| TTC-18 | [#copying](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#copying) | When a selection includes a marker, the user agent offers two copy commands. | manual B2; native demo (by eye) | manual | untestable automatically: browser menus aren't visible to script |
++| TTC-19 | [#plain-copy-cmd](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#plain-copy-cmd) | Resolving an endpoint for plain copy: the end on a marker that follows the visible text is the start of the run; the start on a marker that precedes the visible text is the end of the run; so plain copy stops where the visible text stops. | selecting: "plain copy of a drag onto the ellipsis copies only the visible text, with one ordinary copy event", "plain copy of a drag onto the ellipsis at the start of a line or of a clamped box copies only the visible text"; manual B3; native demo (paste checked) | testdriver + manual | covered |
++| TTC-20 | [#plain-copy-cmd](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#plain-copy-cmd) | Otherwise (step 3), the boundary nearest the visible text; a hidden run strictly between two selected visible pieces is copied. | — | — | n/a: only a middle marker reaches it, and no engine draws one |
++| TTC-21 | [#plain-copy-cmd](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#plain-copy-cmd), [#attached](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#attached) | "The marker itself contributes no characters"; a selection of only a marker copies the empty string. | selecting: "plain copy of only the ellipsis copies no text"; manual B5 | testdriver + manual | covered (whether the clipboard is written at all is Ambiguity 3) |
++| TTC-22 | [#extended-copy-cmd](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#extended-copy-cmd) | The extended copy range: endpoints resolved as for plain copy, then extended over the hidden run of every marker the selection includes (a marker at the end of a line: to the end of its text). | manual B4, B12; native demo (paste checked: end of a line) | manual | untestable automatically: a page can't run the command or read its range (#script) |
++| TTC-23 | [#extended-copy-cmd](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#extended-copy-cmd), [#interactions](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#interactions) | The range is serialized as any selection is: `user-select: none` and `display: none` text are left out. | manual B10; native demo (paste checked) | manual | untestable automatically (as TTC-22) |
++| TTC-24 | [#extended-copy-cmd](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#example-start-marker) | A marker at the start of a line: extended copy runs from the start of the line's text to the end of the selection. | manual B7; native demo (paste checked) | manual | untestable automatically (as TTC-22) |
++| TTC-25 | [#extended-copy-cmd](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#example-middle-marker) | A middle marker: extended copy adds exactly its run. | — | — | n/a: no engine draws a middle marker |
++| TTC-26 | [#multiple](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#multiple) | Plain copy over several truncated items copies "as it does now". | api: "plain copy of a selection across several truncated items copies the hidden text inside the range, as it does today" (guard); manual A13 | automated + manual | covered (the wording "what is visible in the items the selection ends in" is Ambiguity 4) |
++| TTC-27 | [#multiple](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#multiple) | Extended copy adds the hidden run of every marker the selection includes; an item the selection doesn't reach isn't touched. | manual B9; native demo (paste checked) | manual | untestable automatically (as TTC-22) |
++| TTC-28 | [#attached](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#attached) | With only the ellipsis selected, plain copy copies nothing. | selecting: "plain copy of only the ellipsis copies no text" | testdriver | covered |
++| TTC-29 | [#attached](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#attached) | With no visible text selected, extended copy takes each marker's attached word too; with visible text selected, no word is added. | manual B5, B4; native demo (paste checked) | manual | untestable automatically (as TTC-22) |
++| TTC-30 | [#attached](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#attached) | Words are the ones the user agent selects on double click (in `quarterly-report-final-v…` the attached word is "v"). | manual B22 | manual | untestable automatically (as TTC-22) |
++| TTC-31 | [#attached](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#attached) | Whitespace or the edge of the line next to the marker: no attached word on that side. | manual B6; native demo (paste checked) | manual | untestable automatically (as TTC-22) |
++| TTC-32 | [#attached](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#attached) | A middle marker can have an attached word on both sides. | — | — | n/a: no engine draws a middle marker |
++| TTC-33 | [#run-bounds](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#run-bounds), [#text-overflow-run](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#text-overflow-run) | `text-overflow`: each overflowing line draws its own marker, whose run is on that line only and never includes text visible elsewhere. | selecting: "in a block with several truncated lines, a drag onto each line's ellipsis ends at that line's truncation point", "in a block with several truncated lines, Shift+Right steps over each line's ellipsis and never lands past the end of that line's hidden run"; manual B17; native demo (paste checked) | testdriver + manual | partly: each line's marker and truncation point are checked, and one key press over the first line's marker never reaches the second line's text; what extended copy takes, by hand |
++| TTC-34 | [#text-overflow-run](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#text-overflow-run) | A marker at the end: the run goes to the end of the content on the line, or before the forced break that ends it. | selecting: "Shift+Left from the end of a truncated line steps back over the ellipsis …" (the end of the line is the end of the run), "in a block with several truncated lines, Shift+Right … never lands past the end of that line's hidden run" (the press over the marker stops before the line feed, or just after it at the latest); manual B17, B4 | testdriver + manual | partly: the run's end through the keyboard; what extended copy takes, by hand |
++| TTC-35 | [#text-overflow-run](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#text-overflow-run) | A marker at the start: the run goes from the start of the content on the line to the truncation point. | selecting: "a drag that ends on any part of the ellipsis at the start of a line …" (the truncation point); manual B7 (the run) | testdriver + manual | partly: the run's extent by hand |
++| TTC-36 | [#text-overflow-run](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#text-overflow-run) | A line with a marker at each end has two markers and two runs. | — | — | untestable here: Chromium, which runs these tests, doesn't support two-value `text-overflow`, so it never draws both |
++| TTC-37 | [#text-overflow-run](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#text-overflow-run) | An inline element the truncation point is inside doesn't end the run. | selecting: "a drag that ends on the ellipsis ends at the truncation point inside a link"; manual A9, B8; native demo (paste checked) | testdriver + manual | partly: the endpoint inside the link is checked; the run past the link, by hand |
++| TTC-38 | [#line-clamp](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#line-clamp) | `line-clamp` draws one marker at the end of the last visible line. | selecting: "a drag that ends on any part of the ellipsis of a clamped box ends at the truncation point"; hit; manual A6 | testdriver + automated + manual | covered |
++| TTC-39 | [#line-clamp](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#line-clamp) | Its run goes to the end of the box's contents, later lines and paragraphs included. | selecting: "Shift+Right steps over the ellipsis of a clamped box in one key press, and never stops in the hidden lines" (one press over the marker reaches the end of the box); manual B11, B18; native demo (paste checked) | testdriver + manual | partly: the run's end through the keyboard; what extended copy takes, by hand |
++| TTC-40 | [#line-clamp](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#line-clamp) | "A line that simply ends before the clamp has no marker and no hidden run." | selecting: "a line of a clamped box that ends before the clamp has no ellipsis to select" | testdriver | covered |
++| TTC-41 | [#other-markers](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#other-markers) | The rules apply to every marker, including a `<string>` in `text-overflow`. | selecting: "a drag that ends on any part of a string marker ends at the truncation point", "a double click on a string marker selects only the marker, with no text", "plain copy of a drag onto a string marker copies only the visible text, without the string" (each needs `CSS.supports('text-overflow', '" [more]"')`, which Chromium passes; the helpers measure the string from the computed style); manual A8, B23 | testdriver + manual | partly: selecting and plain copy; extended copy of a string marker, by hand |
++| TTC-42 | [#other-markers](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#other-markers) | A marker that stands for no hidden text isn't drawn, and a selection can't include it. | selecting: "a line that fits draws no marker to select, and a \"…\" typed in the text is ordinary text" | testdriver | covered |
++| TTC-43 | [#other-markers](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#other-markers) | In a text control the spec doesn't apply: its marker shows only while it isn't focused. | manual A11 | manual | untestable automatically: whether a control draws an ellipsis isn't exposed |
++| TTC-44 | [#ui](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#ui) | The context menu shows extended copy beside plain copy when the selection includes a marker, and not otherwise. | manual B2, B19, B20, B21; native demo (by eye) | manual | untestable automatically (as TTC-18) |
++| TTC-45 | [#ui](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#ui) | A user agent can add a hint such as the number of hidden characters. | manual B2 (noted) | — | n/a (a "can") |
++| TTC-46 | [#ui](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#ui) | A floating selection toolbar shows the command, or its overflow menu does. | manual B15; native demo (by eye) | manual | untestable automatically |
++| TTC-47 | [#ui](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#ui) | The menu key and the platform's menu shortcut open the same menu; a shortcut for extended copy "must not reuse an existing platform shortcut". | manual B15, B3 (Ctrl/Cmd+C stays plain copy) | manual | untestable automatically: a page can't know the platform's shortcuts, and the runner can't send them |
++| TTC-48 | [#ui](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#ui) | Drag and drop, "search for", "share", and "translate" use the plain selection. | selecting: "drag and drop of a selection that ends on the ellipsis carries only the visible text" (the dataTransfer's text in dragstart, with real mouse input); manual B24 | testdriver + manual | partly: drag and drop; the other three are browser commands a page can't run |
++| TTC-49 | [#ui](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#ui) | The plain command, its shortcut, and its menu item "must keep copying exactly what they copy today". | api: "plain copy of a selection that ends at the ellipsis copies the visible text, with one copy event", "plain copy of a selection that covers the whole line still copies the hidden text", "plain copy of a selection that script ends inside the hidden run copies the text of its range, as today", "plain copy of a selection across several truncated items …", "plain copy of a selection that covers a clamped box …", "plain copy of a \"…\" typed in the text copies it" (guards); selecting: TTC-19's subtests; manual B3; native demo (Ctrl+C, paste checked) | automated + testdriver + manual | covered (`execCommand('copy')` stands in for the command; the shortcut and the menu item by hand) |
++| TTC-50 | [#a11y](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#a11y) | The marker is presentational and not in the accessibility tree; a screen reader reads the full text. | a11y: "the accessible name of truncated text is the full text, with no ellipsis" (guard: a button, a clamped heading, a link); manual B16 | testdriver + manual | covered |
++| TTC-51 | [#a11y](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#a11y) | Extended copy "must be reachable without a pointer". | manual B15; native demo (by eye) | manual | untestable automatically (as TTC-18) |
++| TTC-52 | [#script](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#script) | Both commands fire the `copy` event once, with the same interface as any copy event; nothing tells the page which command ran. | selecting: "plain copy of a drag onto the ellipsis copies only the visible text, with one ordinary copy event"; api: "the copy event for a selection that includes an ellipsis is the same as for any other selection" (guard); manual B14; native demo | testdriver + automated + manual | partly: the extended command's event, by hand |
++| TTC-53 | [#script](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#script) | A page can't add, remove, relabel, or turn off either command. | — | — | untestable: the absence of an API |
++| TTC-54 | [#script](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#script) | A page that handles the event and calls `preventDefault()` sets the clipboard itself. | selecting: "after a drag onto the ellipsis, a page's copy handler that calls preventDefault() still sets the clipboard" | testdriver | partly: plain copy only |
++| TTC-55 | [#script](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#script) | The Selection API is unchanged: `toString()` and the ranges describe the same selection, a marker adds no range, an endpoint on a marker is reported as its truncation point, the flag isn't exposed, and the extended range isn't exposed. | api: "a selection that ends where the ellipsis begins reports the same range and text", "a selection made by script that ends at the truncation point or inside the hidden run stays as it is …" (guards); selecting: TTC-3's subtests (`toString()`, one range), TTC-5 | automated + testdriver | covered (the extended range's absence: untestable, as TTC-53) |
++| TTC-56 | [#interactions](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#interactions), [#privacy](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#privacy), [#security](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#security) | Informative: `visibility: hidden`, scrolling overflow, shadow trees and iframes, bidi, privacy, and security. Spoofed markers ("a page can draw its own '…' … which is ordinary text") are checked anyway. | selecting: "a line that fits draws no marker to select, and a \"…\" typed in the text is ordinary text"; api: "plain copy of a \"…\" typed in the text copies it" (guard); bidi as TTC-24, TTC-35 | testdriver + automated | n/a (informative) |
++
++Counts: covered TTC-2, 3, 5, 7, 8, 9, 10, 11, 12, 13, 16, 17, 19, 21, 26, 28, 38, 40, 42, 49, 50, 55 (22); partly
++TTC-6, 14, 15, 33, 34, 35, 37, 39, 41, 48, 52, 54 (12); untestable automatically TTC-4, 18, 22, 23, 24, 27, 29, 30, 31,
++36, 43, 44, 46, 47, 51, 53 (16); n/a TTC-1, 20, 25, 32, 45, 56 (6).
++
++## Changes to existing subtests (needs owner approval)
++
++No subtest was renamed, and no assertion was removed or loosened. New cases are in new subtests.
++
++| Subtest | Old behavior | New behavior | Why |
++| --- | --- | --- | --- |
++| The file `truncated-text-copy-selection-api.html` | Not `.https.html`, so the page wasn't a secure context: `test_driver.set_permission()` for the clipboard was refused ("Permission can't be granted in current context") and the two copy subtests failed in every browser; the third passed without the feature. | Renamed to `truncated-text-copy-selection-api.https.html`; the three subtests keep their names and assertions. | A test bug: the asynchronous clipboard API that reads the copied text needs a secure context, as in visibility-visually-hidden's copy test. The Chromium patch's `wpt_internal/truncated-text-copy/` copy still has the old name (patch/ isn't edited here); the next daily sync should take the new one. |
++| api: "a selection that ends where the ellipsis begins reports the same range and text", "plain copy of a selection that ends at the ellipsis copies the visible text, with one copy event", "plain copy of a selection that covers the whole line still copies the hidden text" | Messages `toString()`, `rangeCount`, `focusNode`, `focusOffset`, `copy events`, or none. | Messages only: each says what the spec expects and the section. The file also loads [support/helpers.js](support/helpers.js) and links #multiple and #ui. All three are now listed in baseline-passes.json as guards. | They pass without the feature by design: plain copy and the Selection API must not change for selections made by script (#endpoint, #script, #ui). The positive checks are new, in selecting. |
++| truncated-text-copy-manual.html (manual page) | 32 cases a person judged and recorded, with no check that each line was cut where its case said (at 100% zoom in Chromium, B5 and B6 were cut elsewhere: B5 ended in a space, B6 asked the tester to adjust the width; A7 and B7 showed no "gamma"; widths in whole `ch` were cut one character early or late), and no check that the feature was there. | Before a result can be recorded, each case checks by script that its line is cut where it says (and its `::selection` rule applies, its list items are all cut, the clamp hides the second paragraph, the cut is inside the link, the browser supports a string in `text-overflow`); the cases that need a selectable ellipsis (B1, B5, B6, B12, B13, B20, B21, B22, B24) also check for one, by hit testing (`ellipsis_is_one_position()` in helpers.js); the other spec cases, extended copy among them, aren't gated on it, because script can't detect the extended command and a browser can have it without a selectable ellipsis (the Chromium patch does). Otherwise the case says why, and pass and fail are disabled (n/a and unsure stay); a pass or fail saved earlier is kept, never cleared, and marked stale on the page and in the export. Widths are now N.5ch; B5 is 33.5ch ("the thi…"), B6 30.5ch (ends in a space, expected text given), A7/B7 use "alpha beta gamma delta epsilon" ("…beta gamma delta epsilon"); B19's button selects to the measured truncation point. The export includes whether a selectable ellipsis was detected. New spec cases B20 (the flag clears when the marker stops being drawn), B21 (a script change clears it), B22 (the attached word follows word rules), B23 (a string marker), B24 (drag and drop uses the plain selection). Existing case IDs and titles are kept, and every expectation but B6's. Changed: B6's steps and expectation (it asked the tester to adjust the width until a space touched the ellipsis, and expected "Only the hidden text arrives, with no word added. Write N/A if the browser never cuts on a space"; now the fixture cuts on a space, and it expects "Only the hidden text arrives, with no word added: `third quarter of the year.`"), B5's steps (they described the cut as "like 'Revenue grew strongly in the t…'", now "'Revenue grew strongly in the thi…'", the cut the fixture makes), and B7's steps (they now say what the line shows, "…beta gamma delta epsilon"); B5's and B7's expectations are unchanged. | Template item 4: manual pages self-check their preconditions. The old fixtures didn't produce the cuts their steps described in Chromium. |
++
++## Polyfill expected failures
++
++[polyfill/expected-failures.json](../polyfill/expected-failures.json) is new; it was written with
++`--update-expectations` after every failure was triaged. Before this work, 2 of 3 subtests failed with the polyfill
++(the insecure-context bug above) and none was listed. Now 29 of 40 fail, all listed, each a polyfill gap; `--polyfill`
++exits 0 (run twice). The 11 that pass are the guards. The polyfill README's differences list has the new entries 7–9.
++
++| Subtests | Label | Why |
++| --- | --- | --- |
++| All 23 in selecting | polyfill gap | The polyfill leaves a person's selection where the browser puts it (its README, differences 1 and 2): a drag onto the ellipsis or a string marker ends inside the hidden text, a double click selects a word, Shift+→ and Shift+← step into the hidden text, so plain copy and drag and drop carry hidden characters. A script could move those endpoints after the gesture, as the reference model below does, so this isn't a limit of script. The subtests that check unchanged behavior fail at their positive precondition for the same reason. |
++| Both in hit | polyfill gap | `caretPositionFromPoint()` isn't wrapped; a script could wrap it (the model does). |
++| highlight-cleared-by-script, highlight-cleared-when-undrawn | polyfill gap | They fail at their precondition, as selecting does: the drag isn't moved to the truncation point. |
++| highlight, highlight-gesture | polyfill gap | The polyfill doesn't highlight the ellipsis (highlight-gesture also fails at its precondition first). The browser draws the ellipsis, and its `::selection` painting doesn't reach it, but a script could paint a `pointer-events: none` box over each ellipsis the selection includes, in the colors of `getComputedStyle(element, '::selection')`, which leaves hit testing alone and would match these reftests. It wouldn't be the browser's own selection painting (it would have to track every selection and layout change, and wouldn't combine with decorations, shadows, or other highlights as selected text does), which is why the polyfill doesn't; it is still possible, so it's a gap, not a limit of script. |
++
++## Mutation check
++
++The polyfill passes only the guards (above), so mutants of it test the guards. To test the subtests of the feature, a
++reference model of the spec's script-visible behavior is kept in
++[support/reference-model.js](support/reference-model.js). It is **not a polyfill**, and no test or page loads it. After a
++person's gesture it moves an endpoint that lies inside a hidden run to the truncation point, makes a double click on a
++marker select it alone, makes Shift+→ at a truncation point step over the run and Shift+← at the end of the run step
++back, keeps the box from scrolling, measures a `text-overflow` string as the helpers do, and wraps
++`caretPositionFromPoint()`. It passes 38 of 40 subtests: all but highlight and highlight-gesture, because it doesn't
++model the highlight. Each variant was swapped in for `polyfill/truncated-text-copy.js` for a full `--polyfill` run, and
++the file was restored and checked with `cmp`. Every one of the 21 below was caught (failures beyond the model's, or
++beyond the polyfill's, in parentheses); all were rerun on the final tests. The mutants marked "Model" were first written
++against an earlier draft of the model, in a scratch folder; their counts are beyond that draft's failures. An
++independent review's mutants were caught too: six more of the model (an inclusive run end, an anchor not moved, an
++ellipsis added to a flagged copy, a double click that selects the hidden run, no line-clamp, a double click that
++scrolls; 1–5 subtests each) and one of the polyfill, below.
++
++| Mutant (the tempting mistake) | Caught by (examples) |
++| --- | --- |
++| Model: only markers at the end of a line are units (physical right side) | selecting: start of a line, its plain copy; hit (3) |
++| Model: an endpoint on the ellipsis goes to the end of the hidden run, so the selection takes the hidden text | selecting: every drag subtest, plain copy, drag and drop, triple click, no-scroll; highlight-cleared-by-script, -when-undrawn (16) |
++| Model: one marker per element, as the polyfill finds | selecting: several truncated lines (drag, Shift+Right); hit (3) |
++| Model: only mouse gestures; Shift+arrow steps into the hidden text | selecting: Shift+Right at the end of a line, of several lines, of a clamped box (3) |
++| Model: Shift+→ over a marker jumps to the end of the box, not the end of its run | selecting: "in a block with several truncated lines, Shift+Right … never lands past the end of that line's hidden run" (1) |
++| Model: Shift+← isn't modeled, so it steps back into the hidden run | selecting: "Shift+Left from the end of a truncated line …" (1) |
++| Model: a `text-overflow` string is measured as "…" | selecting: the drag, double click, and plain copy of a string marker (3) |
++| Model: a double click selects the word the ellipsis cuts | selecting: double click, plain copy of only the ellipsis (2) |
++| Model: selections made by script are moved too (the flag set by script) | api: "a selection made by script … stays as it is …", "plain copy of a selection that script ends inside the hidden run …" (2) |
++| Model: hit testing unchanged | hit (2) |
++| Model: the marker's hit area also covers the last visible character | hit: "… over visible characters … is unchanged" (1) |
++| Plain copy adds the hidden text when the selection reaches the ellipsis (the rejected #alt-always) | api: several items, copy event, script end inside the run (3) |
++| Two copy events: one for each serialization | api: several items, copy event, script end inside the run (3) |
++| A flag on the copy event (the rejected #alt-event) | api: copy event (1) |
++| Selecting reveals the hidden text by scrolling the box | api: "… doesn't show the hidden text, move, or scroll anything" (1) |
++| The selection is extended over the hidden run when it reaches the ellipsis | api: script selection stays, several items, script end inside the run (3) |
++| Plain copy leaves out hidden text ("copy what the user sees") | api: whole line, clamped box …, several items, copy event (4) |
++| Plain copy appends "…" (the marker contributes characters) | api: whole line, clamped box …, several items, copy event, script end inside the run (5) |
++| The ellipsis is added to the accessible name | a11y (1) |
++| A typed "…" is taken for a marker and dropped from copies | api: "plain copy of a \"…\" typed in the text copies it" (1) |
++| Plain copy trims a selection that script ended inside the hidden run back to the truncation point (the review's) | api: "plain copy of a selection that script ends inside the hidden run copies the text of its range, as today" (1) |
++
++The highlight reftest was checked separately: against a reference in which the first two ellipses aren't highlighted
++(what stock Chromium draws), the test matches within its fuzzy allowance, so the only difference from the real
++reference is the two ellipses (394 pixels), and a highlight on the last line's ellipsis (a flag set by script) would add
++about 190 more. The clamped box's ellipsis highlighted in the root's `::selection` colors instead of the box's own rule
++differs from the reference in 180 pixels, past the allowance of 40. With the model, highlight-gesture differs in 200
++pixels (the ellipsis isn't highlighted), and the two cleared-flag reftests match; in stock Chromium all three show
++their failed precondition (about 22,000 pixels).
++
++## Ambiguities and possible problems in the spec
++
++Listed for the editor; the spec is unchanged.
++
++1. **Left-to-right text in a right-to-left line.** #interactions says a right-to-left line that truncates its visual
++   left edge "has a hidden run at the logical end of the text". That holds for right-to-left text. For left-to-right
++   text in a right-to-left paragraph (a file name in an Arabic or Hebrew page), Chromium cuts the visual left, which is
++   the logical *start*: the marker precedes the visible text in document order, so by #terms it is a marker at the
++   start. The tests and manual B7 treat it so. The Chromium patch takes the run at the logical end in every right-to-left
++   line (its gaps say so), which would copy the wrong text here.
++2. **Hit testing.** The spec says the marker "occupies one position" for selection purposes, but not what
++   `caretPositionFromPoint()` (or `caretRangeFromPoint()`) returns for a point on it. The hit-testing test is tentative
++   for that reason. The native demo and the manual page don't detect the feature with it: they use it only to gate the
++   rows and cases that need a selectable ellipsis, because nothing else about that is observable without a gesture.
++   Copy with hidden text can't be detected by script at all, so its rows and cases stay open in any browser that
++   draws the ellipses.
++3. **Plain copy of only the ellipsis.** "Copies the empty string": the spec doesn't say whether the clipboard is
++   written with an empty string or left alone, nor whether the selection is collapsed (`isCollapsed`, `type`) when it
++   includes only a marker. The test accepts an empty string or an unchanged clipboard, and checks `toString()` and the
++   endpoints.
++4. **"Plain copy copies what is visible in the items the selection ends in."** In #multiple this reads as if a
++   selection that starts in the middle of a truncated item would copy only that item's visible text, but the same
++   sentence says "as it does now", and today the item's hidden text after the start is in the range and is copied. The
++   guard asserts today's result.
++5. **Collapsed trailing white space at a clamp.** When the last line shown by `line-clamp` ends at a soft wrap, whether
++   the collapsed space before the wrap is visible text or the first character of the hidden run isn't said; Chromium puts
++   a drag on that ellipsis before the space. The tests avoid the case.
++6. **Keyboard positions around an end marker.** "Steps over the marker in one key press" with "the marker occupies one
++   position, the position of its hidden run" leaves open whether one Shift+→ from the truncation point puts the
++   endpoint on the marker (the same boundary point, with the flag) or past the run. The test accepts either and only
++   forbids stopping inside the run.
++7. **Autoscroll.** Chromium scrolls an `overflow: hidden` box while a drag is held near its edge, which shows hidden
++   text. #endpoint says marker selection doesn't scroll anything, but a drag that continues past the box's edge isn't
++   on the marker; the spec could say whether autoscroll is suppressed while the pointer is over a marker.
++8. **A select-all of the page.** Whether "Copy with hidden text" is offered for a select-all that already covers every
++   hidden run (the polyfill's difference 5) follows from "includes", but a hint of "0 characters" would be odd; not
++   tested.
+diff --git a/third_party/blink/web_tests/wpt_internal/truncated-text-copy/baseline-passes.json b/third_party/blink/web_tests/wpt_internal/truncated-text-copy/baseline-passes.json
+new file mode 100644
+index 0000000000000..19835ca2c707e
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/truncated-text-copy/baseline-passes.json
+@@ -0,0 +1,17 @@
++{
++  "truncated-text-copy-accessibility.html": {
++    "the accessible name of truncated text is the full text, with no ellipsis": "No-regression guard: the marker is presentational and not in the accessibility tree, and a screen reader reads the full text \"as it does now\" (#a11y), so the accessible name of truncated text must stay the full text, with or without the feature."
++  },
++  "truncated-text-copy-selection-api.https.html": {
++    "a selection that ends where the ellipsis begins reports the same range and text": "No-regression guard: the Selection API is unchanged: a selection made by script never has the marker flag, and its range and toString() describe the same selection as before (#endpoint, #script), with or without the feature.",
++    "plain copy of a selection that ends at the ellipsis copies the visible text, with one copy event": "No-regression guard: plain copy \"must keep copying exactly what [it copies] today\" (#ui), and a script-made selection that ends at the truncation point doesn't include the marker (#endpoint), so it copies the visible text with one copy event (#script), with or without the feature.",
++    "plain copy of a selection that covers the whole line still copies the hidden text": "No-regression guard: a select-all that already covers the hidden run is unchanged (#endpoint) and plain copy copies it, as it does today (#ui), with or without the feature.",
++    "plain copy of a selection across several truncated items copies the hidden text inside the range, as it does today": "No-regression guard: plain copy of a selection over several truncated items copies \"as it does now\" (#multiple, #ui), including the hidden text inside the range, with or without the feature.",
++    "plain copy of a selection that covers a clamped box, several truncated lines, or a line cut inside a link copies all of the text": "No-regression guard: a selection that covers every hidden run is unchanged, and plain copy copies all of it, as it does today (#endpoint, #ui), for line-clamp, several truncated lines and a cut inside a link, with or without the feature.",
++    "the copy event for a selection that includes an ellipsis is the same as for any other selection": "No-regression guard: plain copy fires one copy event \"with the same interface as any copy event\", and nothing tells the page more (#script, #alt-event), with or without the feature.",
++    "a selection made by script through an ellipsis doesn't show the hidden text, move, or scroll anything": "No-regression guard: marker selection \"doesn't make the hidden text appear on the page, and it doesn't move or scroll anything\" (#endpoint), and no CSS changes (#intro), with or without the feature.",
++    "plain copy of a \"…\" typed in the text copies it": "No-regression guard: a \"…\" in the text is ordinary text, not a truncation marker (#security: Spoofed markers), so plain copy copies it, with or without the feature.",
++    "a selection made by script that ends at the truncation point or inside the hidden run stays as it is after selectionchange and a rendering update": "No-regression guard: a selection that script makes never has the marker flag, and the feature doesn't move it (#endpoint, #script): ended at the truncation point or inside the hidden run, it must stay where script put it after selectionchange and a rendering update, with or without the feature.",
++    "plain copy of a selection that script ends inside the hidden run copies the text of its range, as today": "No-regression guard: a selection that script makes never has the marker flag, so an end that script puts inside the hidden run isn't on a marker and isn't moved (#endpoint), and plain copy \"must keep copying exactly what [it copies] today\" (#ui): the text of the range, hidden characters included, with or without the feature."
++  }
++}
 diff --git a/third_party/blink/web_tests/wpt_internal/truncated-text-copy/edge-cases.html b/third_party/blink/web_tests/wpt_internal/truncated-text-copy/edge-cases.html
 new file mode 100644
-index 0000000000000..85553ce4b3572
+index 0000000000000..56b5275b8e41f
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/truncated-text-copy/edge-cases.html
-@@ -0,0 +1,283 @@
+@@ -0,0 +1,336 @@
 +<!doctype html>
 +<meta charset="utf-8">
-+<title>Copy with hidden text: the CopyWithHiddenText editing command</title>
++<title>Copy with hidden text: the CopyWithHiddenText editing command, and the ellipsis as one position</title>
 +<link rel="help" href="https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#extended-copy-cmd">
-+<meta name="assert" content="The browser command copies the selection plus the text every ellipsis it includes hides, to the end of its line (text-overflow) or of the clamped box (line-clamp); the word under the ellipsis when only the ellipsis is selected; it skips user-select: none and display: none text, fires one ordinary copy event, can't be run by script, and leaves plain copy unchanged.">
++<meta name="assert" content="The browser command copies the selection plus the text every ellipsis it includes hides, to the end of its line (text-overflow) or of the clamped box (line-clamp); the word under the ellipsis when only the ellipsis is selected; it skips user-select: none and display: none text, fires one ordinary copy event, can't be run by script, and leaves plain copy unchanged. A point on an ellipsis is its truncation point, also with the page scrolled, and a double click on it selects nothing but a caret there.">
 +<script src="/resources/testharness.js"></script>
 +<script src="/resources/testharnessreport.js"></script>
 +<style>
@@ -541,6 +1133,8 @@ index 0000000000000..85553ce4b3572
 +<p class="clamp" id="clamp">one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen</p>
 +<div id="fits" style="font: 16px monospace; width: 40ch; overflow: hidden; white-space: nowrap; text-overflow: ellipsis">short text</div>
 +<div id="sentinel">SENTINEL</div>
++<div style="height: 2000px"></div>
++<div class="t" id="far">Revenue grew strongly in the third quarter of the year</div>
 +<textarea id="paste"></textarea>
 +<script>
 +  const COMMAND = 'CopyWithHiddenText';
@@ -614,6 +1208,57 @@ index 0000000000000..85553ce4b3572
 +    assert_implements(window.testRunner && testRunner.execCommand,
 +                      'testRunner.execCommand is needed to run a browser command');
 +  }
++
++  // The middle of the ellipsis of the first line of `element`, in client
++  // coordinates: it takes the last character cell before the edge.
++  function ellipsisPoint(element) {
++    element.scrollIntoView({ block: 'center' });
++    const box = element.getBoundingClientRect();
++    const range = document.createRange();
++    range.setStart(element.firstChild, 0);
++    range.setEnd(element.firstChild, 1);
++    const cell = range.getBoundingClientRect();
++    return [box.right - cell.width / 2, cell.top + cell.height / 2];
++  }
++
++  function doubleClickAt(x, y) {
++    eventSender.leapForward(1000);
++    eventSender.mouseMoveTo(Math.round(x), Math.round(y));
++    eventSender.mouseDown();
++    eventSender.mouseUp();
++    eventSender.mouseDown();
++    eventSender.mouseUp();
++  }
++
++  test(() => {
++    for (const id of ['sentence', 'far']) {
++      const element = document.getElementById(id);
++      const point = truncationPoint(element);
++      const caret = document.caretPositionFromPoint(...ellipsisPoint(element));
++      assert_equals(caret.offsetNode, point.node, `${id}: the node`);
++      assert_equals(caret.offset, point.offset, `${id}: the truncation point`);
++    }
++  }, 'A point on the ellipsis is its truncation point, not a position in the hidden text');
++
++  test(() => {
++    assert_implements(window.eventSender, 'eventSender is needed for a double click');
++    const selection = getSelection();
++    for (const id of ['sentence', 'far']) {
++      const element = document.getElementById(id);
++      const point = truncationPoint(element);
++      doubleClickAt(...ellipsisPoint(element));
++      assert_true(selection.isCollapsed, `${id}: no text is selected`);
++      assert_equals(selection.focusNode, point.node, `${id}: the node`);
++      assert_equals(selection.focusOffset, point.offset, `${id}: at the truncation point`);
++    }
++    const element = document.getElementById('sentence');
++    const range = document.createRange();
++    range.setStart(element.firstChild, 1);
++    range.setEnd(element.firstChild, 2);
++    const cell = range.getBoundingClientRect();
++    doubleClickAt(cell.left + cell.width / 2, cell.top + cell.height / 2);
++    assert_equals(selection.toString().trim(), 'Revenue', 'a visible word is still selected');
++  }, 'A double click on the ellipsis puts a caret at its truncation point');
 +
 +  test(() => {
 +    assert_false(document.queryCommandSupported(COMMAND), 'queryCommandSupported');
@@ -795,12 +1440,881 @@ index 0000000000000..85553ce4b3572
 +    assert_equals(paste(), element.textContent, 'plain copy is the same');
 +  }, 'A selection of the whole block copies the same text either way');
 +</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/truncated-text-copy/support/helpers.js b/third_party/blink/web_tests/wpt_internal/truncated-text-copy/support/helpers.js
+new file mode 100644
+index 0000000000000..c49f060c76837
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/truncated-text-copy/support/helpers.js
+@@ -0,0 +1,329 @@
++// Shared by the truncated-text-copy tests. Each assertion message says what the spec expects and which section says
++// so: "<what>: <expectation> (#<section>)", followed by the harness's "expected … but got …".
++//
++// Sections are anchors in https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/.
++//
++// The ellipsis isn't a node and has no API, so the tests find it from layout, as a page would: markers(el) measures
++// the characters of a truncated element and the width of its marker ("…", or a text-overflow string) in its font, and
++// returns where each truncation marker is drawn, its truncation point, and its hidden run. Fixtures use monospace text
++// in boxes N.5ch wide, so the cut point never depends on rounding.
++//
++// What script can observe of the feature is a selection that a person's gesture made: where its endpoints are, its
++// text, what plain copy puts on the clipboard, and the copy event. A subtest that asserts that something is unchanged
++// first proves, in the same subtest, that a drag onto the ellipsis ends at the truncation point
++// (assert_marker_selectable()), which fails in a browser without the feature: there, a drag that ends over the right
++// part of the ellipsis ends inside the hidden run. The script-only subtests that pass without the feature are the
++// deliberate no-regression guards listed in baseline-passes.json.
++'use strict';
++
++const SENTINEL = 'clipboard before the test';
++
++// Adds the HTML to the page for the length of one subtest, and returns a lookup by id.
++function fixture(t, html, parent = document.body) {
++  const container = document.createElement('div');
++  container.innerHTML = html;
++  parent.prepend(container);
++  t.add_cleanup(() => {
++    container.remove();
++    getSelection().removeAllRanges();
++  });
++  return (id) => container.querySelector(`#${id}`);
++}
++
++// Names an element in a message without printing its whole subtree.
++function describe(el) {
++  return el ? `<${el.localName}${el.id ? ` id="${el.id}"` : ''}>` : 'nothing';
++}
++
++// Names a boundary point in a message: the text before and after it.
++function describe_point(node, offset) {
++  if (!node) return 'nothing';
++  if (node.nodeType !== Node.TEXT_NODE) return `${describe(node)} @${offset}`;
++  return JSON.stringify(`${node.data.slice(Math.max(0, offset - 6), offset)}|${node.data.slice(offset, offset + 6)}`);
++}
++
++const same_point = (n1, o1, n2, o2) => n1 === n2 && o1 === o2;
++
++// -1, 0 or 1 as (n1, o1) is before, at or after (n2, o2).
++function compare_points(n1, o1, n2, o2) {
++  const range = document.createRange();
++  range.setStart(n2, o2);
++  return range.comparePoint(n1, o1);
++}
++
++// The marker el draws: "…" for text-overflow: ellipsis and line-clamp, or the <string> of text-overflow: "<string>"
++// (#other-markers), read from the computed style.
++function marker_string(el) {
++  const style = getComputedStyle(el);
++  if ([style.webkitLineClamp, style.lineClamp].some((value) => value && value !== 'none')) return '\u2026';
++  const string = /^"((?:[^"\\]|\\.)*)"$/.exec(style.textOverflow);
++  return string ? string[1].replace(/\\(.)/g, '$1') : '\u2026';
++}
++
++// The width of the marker string (by default the one el draws) in el's font.
++function ellipsis_width(el, string = marker_string(el)) {
++  const probe = document.createElement('span');
++  probe.style.cssText = `position: absolute; white-space: pre; font: ${getComputedStyle(el).font}`;
++  probe.textContent = string;
++  document.body.append(probe);
++  const width = probe.getBoundingClientRect().width;
++  probe.remove();
++  return width;
++}
++
++// Every laid-out character of el, in document order: { node, offset, rect }. Characters with no box (collapsed white
++// space, display: none) and preserved line feeds are left out.
++function characters(el) {
++  const chars = [];
++  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
++  const range = document.createRange();
++  for (let node; (node = walker.nextNode());) {
++    for (let i = 0; i < node.length; i++) {
++      if (node.data[i] === '\n') continue;
++      range.setStart(node, i);
++      range.setEnd(node, i + 1);
++      const rect = range.getClientRects()[0];
++      if (rect && rect.width > 0) chars.push({ node, offset: i, rect });
++    }
++  }
++  return chars;
++}
++
++// The truncation markers el draws, found from layout, in document order. Each is
++//   { side: 'end' | 'start', point: [node, offset] (its truncation point), rect (where the marker is drawn),
++//     run: [[node, offset], [node, offset]] (its hidden run), visible: the visible text of its line }.
++// Handles text-overflow: ellipsis on each line (a marker at the end or, for a line whose overflow is on its start
++// side, at the start), and line-clamp (one marker at the end of the last line shown, whose run ends at the end of the
++// box). The marker is "…", or the <string> of text-overflow (marker_string()). Assumes one bidi direction per line,
++// which the fixtures keep to.
++function markers(el, string = marker_string(el)) {
++  const style = getComputedStyle(el);
++  const box = el.getBoundingClientRect();
++  const left = box.left + el.clientLeft + parseFloat(style.paddingLeft);
++  const right = box.left + el.clientLeft + el.clientWidth - parseFloat(style.paddingRight);
++  const bottom = box.top + el.clientTop + el.clientHeight - parseFloat(style.paddingBottom);
++  const width = ellipsis_width(el, string);
++  const clamped = [style.webkitLineClamp, style.lineClamp].some((value) => value && value !== 'none');
++  const lines = [];
++  for (const char of characters(el)) {
++    const line = lines.find((l) => Math.abs(l.top - char.rect.top) < char.rect.height / 2);
++    if (line) line.chars.push(char);
++    else lines.push({ top: char.rect.top, chars: [char] });
++  }
++  lines.sort((a, b) => a.top - b.top);
++  const after = (char) => [char.node, char.offset + 1];
++  const before = (char) => [char.node, char.offset];
++  const text = (chars) => chars.map((c) => c.node.data[c.offset]).join('');
++  const found = [];
++  if (clamped) {
++    const shown = lines.filter((l) => l.chars.every((c) => c.rect.bottom <= bottom + 0.5));
++    if (shown.length === lines.length || !shown.length) return found;
++    const chars = shown[shown.length - 1].chars;
++    const visible = chars.filter((c) => c.rect.right + width <= right + 0.05);
++    const first_hidden = lines.flatMap((l) => l.chars).find((c) =>
++      compare_points(c.node, c.offset, ...(visible.length ? after(visible[visible.length - 1]) : before(chars[0]))) >= 0);
++    const edge = visible.length ? visible[visible.length - 1].rect.right : left;
++    found.push({
++      side: 'end', point: before(first_hidden), run: [before(first_hidden), [el, el.childNodes.length]],
++      rect: new DOMRect(edge, chars[0].rect.top, width, chars[0].rect.height), visible: text(visible),
++    });
++    return found;
++  }
++  for (const { chars } of lines) {
++    const top = chars[0].rect.top;
++    const height = chars[0].rect.height;
++    // The side the line overflows on is the side its text runs past more; a fraction of a pixel on the other side is
++    // rounding.
++    const past_right = Math.max(...chars.map((c) => c.rect.right)) - right;
++    const past_left = left - Math.min(...chars.map((c) => c.rect.left));
++    if (past_right > 0.05 && past_right >= past_left) {
++      const visible = chars.filter((c) => c.rect.right + width <= right + 0.05);
++      const hidden = chars.filter((c) => !visible.includes(c));
++      const edge = visible.length ? visible[visible.length - 1].rect.right : left;
++      found.push({
++        side: 'end', point: before(hidden[0]), run: [before(hidden[0]), after(chars[chars.length - 1])],
++        rect: new DOMRect(edge, top, width, height), visible: text(visible),
++      });
++    } else if (past_left > 0.05) {
++      const visible = chars.filter((c) => c.rect.left - width >= left - 0.05);
++      const hidden = chars.filter((c) => !visible.includes(c));
++      const edge = visible.length ? Math.min(...visible.map((c) => c.rect.left)) : right;
++      found.push({
++        side: 'start', point: after(hidden[hidden.length - 1]), run: [before(chars[0]), after(hidden[hidden.length - 1])],
++        rect: new DOMRect(edge - width, top, width, height), visible: text(visible),
++      });
++    }
++  }
++  return found;
++}
++
++// The one marker el draws, or the index-th. Fails the subtest when there isn't one.
++function marker(el, index = 0) {
++  const found = markers(el);
++  assert_greater_than(found.length, index, `precondition: ${describe(el)} should draw a truncation marker (#terms)`);
++  return found[index];
++}
++
++// A point over the marker, at a fraction of its width from its left edge, halfway down.
++const on_marker = (m, fraction) => ({ x: m.rect.left + m.rect.width * fraction, y: m.rect.top + m.rect.height / 2 });
++// A point over a character's box, at a fraction of its width.
++function on_character(node, offset, fraction = 0.25) {
++  const range = document.createRange();
++  range.setStart(node, offset);
++  range.setEnd(node, offset + 1);
++  const rect = range.getClientRects()[0];
++  return { x: rect.left + rect.width * fraction, y: rect.top + rect.height / 2 };
++}
++
++const frame = () => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve)));
++
++// A person's drag from one point to another, with real mouse input. The selection is cleared first: a press inside a
++// selection would start dragging the selected text instead of making a new selection.
++async function drag(from, to) {
++  getSelection().removeAllRanges();
++  await new test_driver.Actions()
++    .pointerMove(Math.round(from.x), Math.round(from.y))
++    .pointerDown()
++    .pointerMove(Math.round((from.x + to.x) / 2), Math.round((from.y + to.y) / 2))
++    .pointerMove(Math.round(to.x), Math.round(to.y))
++    .pointerUp()
++    .send();
++  await frame();
++}
++
++// A person's double (count 2) or triple (3) click at a point.
++async function click_times(at, count) {
++  getSelection().removeAllRanges();
++  let actions = new test_driver.Actions().pointerMove(Math.round(at.x), Math.round(at.y));
++  for (let i = 0; i < count; i++) actions = actions.pointerDown().pointerUp();
++  await actions.send();
++  await frame();
++}
++
++// A person pressing on a point of the selection and dragging it away, with real mouse input: a drag and drop of the
++// selected text. Returns the text/plain data of the dragstart event's dataTransfer, which is what the drag carries,
++// or null if no dragstart fired. The drag is canceled in dragstart, so nothing is dropped.
++async function drag_selection(from) {
++  let data = null;
++  const start = (event) => {
++    data = event.dataTransfer.getData('text/plain');
++    event.preventDefault();
++  };
++  document.addEventListener('dragstart', start, { once: true });
++  const [x, y] = [Math.round(from.x), Math.round(from.y)];
++  await new test_driver.Actions()
++    .pointerMove(x, y).pointerDown()
++    .pointerMove(x + 10, y + 5).pointerMove(x + 40, y + 30).pointerMove(x + 60, y + 60)
++    .pointerUp()
++    .send();
++  document.removeEventListener('dragstart', start);
++  await frame();
++  return data;
++}
++
++// A person pressing Shift and a key, `times` times, with real key input. Calls each(i) after each press.
++async function shift_key(key, times, each = () => {}) {
++  for (let i = 0; i < times; i++) {
++    await new test_driver.Actions().keyDown('\uE008').keyDown(key).keyUp(key).keyUp('\uE008').send();
++    await frame();
++    each(i);
++  }
++}
++const RIGHT = '\uE014';
++const LEFT = '\uE012';
++
++// The selection's endpoints and text.
++function selection_state() {
++  const s = getSelection();
++  return {
++    anchor: [s.anchorNode, s.anchorOffset], focus: [s.focusNode, s.focusOffset], text: s.toString(),
++    rangeCount: s.rangeCount,
++  };
++}
++
++function assert_point(actual, expected, message) {
++  assert_true(same_point(...actual, ...expected),
++    `${message}: expected ${describe_point(...expected)} but got ${describe_point(...actual)}`);
++}
++
++// Positive precondition: a drag from the first visible character of el onto the right part of its marker ends at the
++// marker's truncation point (#endpoint). Without the feature, that drag ends inside the hidden run.
++async function assert_marker_selectable(el, index = 0) {
++  const m = marker(el, index);
++  assert_equals(m.side, 'end', 'precondition: the marker used to prove the feature is at the end of its line');
++  const chars = characters(el).filter((c) => Math.abs(c.rect.top - m.rect.top) < c.rect.height / 2);
++  await drag(on_character(chars[0].node, chars[0].offset, 0.1), on_marker(m, 0.8));
++  assert_point(selection_state().focus, m.point,
++    `precondition: a drag that ends on the right part of the ellipsis of ${describe(el)} should end at the ` +
++    'truncation point, because a marker is one atomic position, the position of its hidden run (#selecting, #endpoint)');
++  return m;
++}
++
++// Plain copy, as the user agent's copy command: execCommand('copy'), which needs the clipboard permissions and, for
++// reading the result, a secure context. With bless, a click on testdriver's button gives the user activation first,
++// with the selection removed for a moment, and the selection is put back after it; after a person's drag or click, which is itself a user activation, pass
++// { bless: false }, so the selection the gesture made is copied as it is. Returns { ok, events, text }, where events
++// records each copy event.
++async function plain_copy(t, { bless = true, handler = null } = {}) {
++  await test_driver.set_permission({ name: 'clipboard-read' }, 'granted');
++  await test_driver.set_permission({ name: 'clipboard-write' }, 'granted');
++  await navigator.clipboard.writeText(SENTINEL);
++  const events = [];
++  const record = (event) => {
++    events.push({
++      event, isTrusted: event.isTrusted, constructor: event.constructor, own: Object.getOwnPropertyNames(event),
++      types: [...(event.clipboardData?.types ?? [])], selection: getSelection().toString(),
++    });
++    if (handler) handler(event);
++  };
++  document.addEventListener('copy', record);
++  t.add_cleanup(() => document.removeEventListener('copy', record));
++  if (bless) {
++    const s = getSelection();
++    const saved = s.rangeCount ? [s.anchorNode, s.anchorOffset, s.focusNode, s.focusOffset] : null;
++    // Without a selection for a moment, so that nothing shown beside a selection covers testdriver's button.
++    s.removeAllRanges();
++    await new Promise((resolve) => setTimeout(resolve, 300));
++    await test_driver.bless('copy the selection');
++    if (saved) s.setBaseAndExtent(...saved);
++  }
++  const ok = document.execCommand('copy');
++  document.removeEventListener('copy', record);
++  return { ok, events, text: await navigator.clipboard.readText() };
++}
++
++// The layout and DOM of el, to compare before and after selecting.
++function snapshot(el) {
++  const rect = el.getBoundingClientRect();
++  return JSON.stringify({
++    html: el.innerHTML, rect: [rect.x, rect.y, rect.width, rect.height],
++    scroll: [el.scrollLeft, el.scrollTop, scrollX, scrollY], size: [el.scrollWidth, el.scrollHeight],
++    style: ['textOverflow', 'overflowX', 'whiteSpace', 'webkitLineClamp'].map((p) => getComputedStyle(el)[p]),
++    markers: markers(el).map((m) => [m.side, m.visible, describe_point(...m.point), m.rect.x, m.rect.y]),
++  });
++}
++
++// Whether the ellipsis is one selectable position here, for the manual page and the native demo, which have no gesture
++// to go by: at a point on the right part of an ellipsis, caretPositionFromPoint() gives the truncation point, because
++// the marker occupies one position (#selecting). This is derived from the spec, as
++// truncated-text-copy-hit-testing.tentative.html says; without a selectable ellipsis, the point maps to the hidden
++// character under it. It gates only the cases that need a selectable ellipsis: it doesn't detect the feature, and a
++// browser can have Copy with hidden text without it. The probe is fixed at the top left of the viewport for an
++// instant, and removed.
++function ellipsis_is_one_position() {
++  if (typeof document.caretPositionFromPoint !== 'function') return false;
++  const probe = document.createElement('div');
++  probe.style.cssText = 'position: fixed; left: 0; top: 0; margin: 0; padding: 0; width: 10.5ch; font: 16px/20px monospace; ' +
++    'white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0; z-index: 2147483647';
++  probe.textContent = 'abcdefghijklmnopqrstuvwxyz';
++  document.documentElement.append(probe);
++  try {
++    const [m] = markers(probe);
++    if (!m) return false;
++    const { x, y } = on_marker(m, 0.8);
++    const position = document.caretPositionFromPoint(x, y);
++    return !!position && position.offsetNode === m.point[0] && position.offset === m.point[1];
++  } finally {
++    probe.remove();
++  }
++}
+diff --git a/third_party/blink/web_tests/wpt_internal/truncated-text-copy/support/highlight-after-gesture.js b/third_party/blink/web_tests/wpt_internal/truncated-text-copy/support/highlight-after-gesture.js
+new file mode 100644
+index 0000000000000..ad18b0817ccd4
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/truncated-text-copy/support/highlight-after-gesture.js
+@@ -0,0 +1,34 @@
++// Shared by the truncated-text-copy-highlight-* reftests that need a person's gesture: a drag, with real mouse input
++// through testdriver, from the first character of el onto the right part of its ellipsis. Its end is then on the
++// marker, with the marker flag set (#endpoint). Positive precondition: the drag must end at the truncation point,
++// which it doesn't without the feature (it ends inside the hidden run); if it doesn't, the page says so in large red
++// text, which no reference has, so the reftest fails. then(el, m) runs after the drag, for the case's own steps, and
++// the screenshot is taken once it settles.
++'use strict';
++
++function precondition_failed(why) {
++  const note = document.createElement('p');
++  note.className = 'failed';
++  note.textContent = `Precondition failed: ${why}`;
++  document.body.append(note);
++}
++
++async function highlight_after_gesture(el, then = async () => {}) {
++  try {
++    const m = markers(el)[0];
++    if (!m) return precondition_failed('the line draws no ellipsis');
++    const first = characters(el)[0];
++    await drag(on_character(first.node, first.offset, 0.1), on_marker(m, 0.8));
++    const s = getSelection();
++    if (s.focusNode !== m.point[0] || s.focusOffset !== m.point[1]) {
++      return precondition_failed('a drag onto the right part of the ellipsis should end at the truncation point (#endpoint)');
++    }
++    await then(el, m);
++  } catch (error) {
++    precondition_failed(`${error.name}: ${error.message}`);
++  } finally {
++    await frame();
++    await frame();
++    document.documentElement.classList.remove('reftest-wait');
++  }
++}
+diff --git a/third_party/blink/web_tests/wpt_internal/truncated-text-copy/support/reference-model.js b/third_party/blink/web_tests/wpt_internal/truncated-text-copy/support/reference-model.js
+new file mode 100644
+index 0000000000000..4cdaa74e8d03c
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/truncated-text-copy/support/reference-model.js
+@@ -0,0 +1,183 @@
++// Reference model of the script-visible behavior of Copying Truncated Text. NOT A POLYFILL, and no test or page loads
++// it: the proposal's polyfill is ../../polyfill/truncated-text-copy.js.
++//
++// It exists to check the tests themselves (the mutation check in REQUIREMENTS.md): put in place of the polyfill for a
++// `node tools/run-tests.mjs --polyfill truncated-text-copy` run (copy it over polyfill/truncated-text-copy.js, then
++// restore that file and check it with cmp), it should pass every subtest except the highlight reftests, which it
++// doesn't model; a broken copy of it (a mutant) should fail at least one subtest. It models only what the tests can
++// observe of a person's selection, per the spec (https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/):
++//   - hit testing: document.caretPositionFromPoint() at a point on a marker gives its truncation point (#selecting);
++//   - after a person's drag or key press, an endpoint inside a hidden run moves to the truncation point (#endpoint);
++//   - a double click on a marker selects it alone, at its truncation point (#attached);
++//   - Shift+Right at an end marker's truncation point steps over the marker to the end of its hidden run, and
++//     Shift+Left from the end of the run steps back to the truncation point, in one key press (#selecting), and the
++//     box isn't scrolled to show hidden text (#endpoint);
++//   - selections made by script are left as they are (#endpoint, #script).
++// It doesn't model the highlight, the marker flag, the copy commands, or start markers for the keyboard. Markers are
++// found from layout as tests/support/helpers.js finds them; its functions are copied here so it stands alone.
++(() => {
++  'use strict';
++
++  function compare_points(n1, o1, n2, o2) {
++    const range = document.createRange();
++    range.setStart(n2, o2);
++    return range.comparePoint(n1, o1);
++  }
++
++  function marker_string(el) {
++    const style = getComputedStyle(el);
++    if ([style.webkitLineClamp, style.lineClamp].some((value) => value && value !== 'none')) return '\u2026';
++    const string = /^"((?:[^"\\]|\\.)*)"$/.exec(style.textOverflow);
++    return string ? string[1].replace(/\\(.)/g, '$1') : '\u2026';
++  }
++
++  function ellipsis_width(el, string) {
++    const probe = document.createElement('span');
++    probe.style.cssText = `position: absolute; white-space: pre; font: ${getComputedStyle(el).font}`;
++    probe.textContent = string;
++    (document.body || document.documentElement).append(probe);
++    const width = probe.getBoundingClientRect().width;
++    probe.remove();
++    return width;
++  }
++
++  function characters(el) {
++    const chars = [];
++    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
++    const range = document.createRange();
++    for (let node; (node = walker.nextNode());) {
++      for (let i = 0; i < node.length; i++) {
++        if (node.data[i] === '\n') continue;
++        range.setStart(node, i);
++        range.setEnd(node, i + 1);
++        const rect = range.getClientRects()[0];
++        if (rect && rect.width > 0) chars.push({ node, offset: i, rect });
++      }
++    }
++    return chars;
++  }
++
++  // As markers() in helpers.js: { side, point, run, rect, visible } for each marker el draws.
++  function markers(el) {
++    const style = getComputedStyle(el);
++    const box = el.getBoundingClientRect();
++    const left = box.left + el.clientLeft + parseFloat(style.paddingLeft);
++    const right = box.left + el.clientLeft + el.clientWidth - parseFloat(style.paddingRight);
++    const bottom = box.top + el.clientTop + el.clientHeight - parseFloat(style.paddingBottom);
++    const width = ellipsis_width(el, marker_string(el));
++    const clamped = [style.webkitLineClamp, style.lineClamp].some((value) => value && value !== 'none');
++    const lines = [];
++    for (const char of characters(el)) {
++      const line = lines.find((l) => Math.abs(l.top - char.rect.top) < char.rect.height / 2);
++      if (line) line.chars.push(char);
++      else lines.push({ top: char.rect.top, chars: [char] });
++    }
++    lines.sort((a, b) => a.top - b.top);
++    const after = (char) => [char.node, char.offset + 1];
++    const before = (char) => [char.node, char.offset];
++    const text = (chars) => chars.map((c) => c.node.data[c.offset]).join('');
++    const found = [];
++    if (clamped) {
++      const shown = lines.filter((l) => l.chars.every((c) => c.rect.bottom <= bottom + 0.5));
++      if (shown.length === lines.length || !shown.length) return found;
++      const chars = shown[shown.length - 1].chars;
++      const visible = chars.filter((c) => c.rect.right + width <= right + 0.05);
++      const first_hidden = lines.flatMap((l) => l.chars).find((c) =>
++        compare_points(c.node, c.offset, ...(visible.length ? after(visible[visible.length - 1]) : before(chars[0]))) >= 0);
++      const edge = visible.length ? visible[visible.length - 1].rect.right : left;
++      found.push({
++        el, side: 'end', point: before(first_hidden), run: [before(first_hidden), [el, el.childNodes.length]],
++        rect: new DOMRect(edge, chars[0].rect.top, width, chars[0].rect.height), visible: text(visible),
++      });
++      return found;
++    }
++    for (const { chars } of lines) {
++      const top = chars[0].rect.top;
++      const height = chars[0].rect.height;
++      const past_right = Math.max(...chars.map((c) => c.rect.right)) - right;
++      const past_left = left - Math.min(...chars.map((c) => c.rect.left));
++      if (past_right > 0.05 && past_right >= past_left) {
++        const visible = chars.filter((c) => c.rect.right + width <= right + 0.05);
++        const hidden = chars.filter((c) => !visible.includes(c));
++        const edge = visible.length ? visible[visible.length - 1].rect.right : left;
++        found.push({
++          el, side: 'end', point: before(hidden[0]), run: [before(hidden[0]), after(chars[chars.length - 1])],
++          rect: new DOMRect(edge, top, width, height), visible: text(visible),
++        });
++      } else if (past_left > 0.05) {
++        const visible = chars.filter((c) => c.rect.left - width >= left - 0.05);
++        const hidden = chars.filter((c) => !visible.includes(c));
++        const edge = visible.length ? Math.min(...visible.map((c) => c.rect.left)) : right;
++        found.push({
++          el, side: 'start', point: after(hidden[hidden.length - 1]), run: [before(chars[0]), after(hidden[hidden.length - 1])],
++          rect: new DOMRect(edge - width, top, width, height), visible: text(visible),
++        });
++      }
++    }
++    return found;
++  }
++
++  const truncated = () => [...document.querySelectorAll('*')].filter((el) => {
++    const s = getComputedStyle(el);
++    return (s.textOverflow !== 'clip' && s.overflowX !== 'visible') || [s.webkitLineClamp, s.lineClamp].some((v) => v && v !== 'none');
++  });
++  const all = () => truncated().flatMap((el) => markers(el));
++  const same = (a, b) => compare_points(...a, ...b) === 0;
++  // Whether (node, offset) is strictly inside m's hidden run, away from its truncation point.
++  function inside(m, node, offset) {
++    const [[sn, so], [en, eo]] = m.run;
++    if (m.side === 'end') return compare_points(node, offset, ...m.point) > 0 && compare_points(node, offset, en, eo) < 0;
++    return compare_points(node, offset, sn, so) > 0 && compare_points(node, offset, ...m.point) < 0;
++  }
++  const over = (x, y) => all().find((m) => x >= m.rect.left - 0.5 && x <= m.rect.right + 0.5 && y >= m.rect.top && y <= m.rect.bottom);
++  const unscroll = (m) => { m.el.scrollLeft = 0; m.el.scrollTop = 0; };
++
++  const original = Document.prototype.caretPositionFromPoint;
++  Document.prototype.caretPositionFromPoint = function (x, y, ...rest) {
++    const m = over(x, y);
++    if (m) return { offsetNode: m.point[0], offset: m.point[1], getClientRect: () => m.rect };
++    return original.call(this, x, y, ...rest);
++  };
++
++  // A person's gesture: from a press of the mouse or a key until shortly after its release. Selections made at other
++  // times are script's, and are left alone.
++  let gesture = false;
++  let timer;
++  let pressed = false;
++  const start = () => { gesture = true; clearTimeout(timer); };
++  const end = () => { clearTimeout(timer); timer = setTimeout(() => { gesture = false; }, 300); };
++  addEventListener('mousedown', () => { pressed = true; start(); }, true);
++  addEventListener('mouseup', () => { pressed = false; end(); setTimeout(snap); }, true);
++  addEventListener('keydown', (e) => {
++    start();
++    if (!e.shiftKey || (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft')) return;
++    const s = getSelection();
++    if (!s.rangeCount) return;
++    const focus = [s.focusNode, s.focusOffset];
++    const ends = all().filter((m) => m.side === 'end');
++    // Over the marker in one press: from the truncation point to the end of its run, or back.
++    const m = e.key === 'ArrowRight' ? ends.find((m) => same(focus, m.point)) : ends.find((m) => same(focus, m.run[1]));
++    if (!m) return;
++    e.preventDefault();
++    s.extend(...(e.key === 'ArrowRight' ? m.run[1] : m.point));
++    unscroll(m);
++  }, true);
++  addEventListener('keyup', end, true);
++  addEventListener('dblclick', (e) => {
++    const m = over(e.clientX, e.clientY);
++    if (m) getSelection().collapse(...m.point);
++  }, true);
++  document.addEventListener('selectionchange', () => { if (!pressed) snap(); });
++  function snap() {
++    if (!gesture) return;
++    const s = getSelection();
++    if (!s.rangeCount) return;
++    let [an, ao, fn, fo] = [s.anchorNode, s.anchorOffset, s.focusNode, s.focusOffset];
++    let changed = false;
++    for (const m of all()) {
++      if (inside(m, an, ao)) { [an, ao] = m.point; changed = true; unscroll(m); }
++      if (inside(m, fn, fo)) { [fn, fo] = m.point; changed = true; unscroll(m); }
++    }
++    if (changed) s.setBaseAndExtent(an, ao, fn, fo);
++  }
++})();
+diff --git a/third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-accessibility.html b/third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-accessibility.html
+new file mode 100644
+index 0000000000000..c9797c41777a2
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-accessibility.html
+@@ -0,0 +1,34 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>Copying truncated text: the ellipsis isn't in the accessibility tree</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#a11y">
++<meta name="assert" content="The marker is presentational and not in the accessibility tree: the accessible name of truncated text is its full text, with no ellipsis, on a single line, a clamped box, and a line cut inside a link. A no-regression guard: browsers do this today, and the feature must not change it.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="/resources/testdriver.js"></script>
++<script src="/resources/testdriver-vendor.js"></script>
++<script src="support/helpers.js"></script>
++<style>
++  body { font: 16px/20px monospace; }
++  .t { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: inherit; padding: 0; border: 0; }
++</style>
++<body>
++<script>
++  'use strict';
++  promise_test(async (t) => {
++    const name = 'quarterly-report-final-v3-reviewed-by-legal.pdf';
++    const sentence = 'Revenue grew strongly in the third quarter of the year.';
++    const $ = fixture(t, `<button class="t" id="button" style="width: 20.5ch">${name}</button>` +
++      `<h2 id="heading" style="font: inherit; margin: 0; width: 10.5ch; display: -webkit-box; -webkit-box-orient: vertical; ` +
++      `-webkit-line-clamp: 2; line-clamp: 2; overflow: hidden">${sentence}</h2>` +
++      `<p class="t" id="para" style="width: 15.5ch"><a id="link" href="#x">See the full specification for details.</a></p>`);
++    for (const [id, expected] of [['button', name], ['heading', sentence], ['link', 'See the full specification for details.']]) {
++      const el = $(id);
++      assert_greater_than(markers(id === 'link' ? $('para') : el).length, 0, `precondition: ${describe(el)} is truncated`);
++      const label = await test_driver.get_computed_label(el);
++      assert_equals(label.replace(/\s+/g, ' ').trim(), expected,
++        `the accessible name of ${describe(el)} is its full text, with no ellipsis: the marker is presentational and ` +
++        'not in the accessibility tree (#a11y)');
++    }
++  }, 'the accessible name of truncated text is the full text, with no ellipsis');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-highlight-cleared-by-script.html b/third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-highlight-cleared-by-script.html
+new file mode 100644
+index 0000000000000..6c5ee49c4bfab
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-highlight-cleared-by-script.html
+@@ -0,0 +1,27 @@
++<!doctype html>
++<html class="reftest-wait">
++<meta charset="utf-8">
++<title>Copying truncated text: a change script makes to the end of a selection clears the marker flag, so the ellipsis isn't highlighted</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#endpoint">
++<link rel="match" href="truncated-text-copy-highlight-cleared-ref.html">
++<meta name="fuzzy" content="maxDifference=0-255;totalPixels=0-40">
++<meta name="assert" content="After a person's drag ends on the ellipsis (the marker flag set), script calls extend() with the same end. The flag is cleared when the endpoint moves for any reason, including a change made by script (#endpoint), so the selection, whose end is now only at the truncation point, doesn't include the marker: the visible text is highlighted and the ellipsis isn't. Positive precondition: the drag must end at the truncation point, or the page says so in large red text.">
++<script src="/resources/testdriver.js"></script>
++<script src="/resources/testdriver-actions.js"></script>
++<script src="/resources/testdriver-vendor.js"></script>
++<script src="support/helpers.js"></script>
++<style>
++  body { font: 16px/20px monospace; margin: 8px; }
++  .t { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; width: 20.5ch; margin: 0 0 8px; }
++  ::selection { background: rgb(224, 160, 0); color: black; }
++  .failed { color: red; font-size: 40px; line-height: 1.2; }
++</style>
++<div class="t" id="line">quarterly-report-final-v3.pdf</div>
++<script src="support/highlight-after-gesture.js"></script>
++<script>
++  highlight_after_gesture(document.getElementById('line'), async () => {
++    const s = getSelection();
++    s.extend(s.focusNode, s.focusOffset);
++  });
++</script>
++</html>
+diff --git a/third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-highlight-cleared-ref.html b/third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-highlight-cleared-ref.html
+new file mode 100644
+index 0000000000000..8930be94094e2
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-highlight-cleared-ref.html
+@@ -0,0 +1,14 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>Copying truncated text: reference for an ellipsis that a selection ends at but doesn't include</title>
++<style>
++  body { font: 16px/20px monospace; margin: 8px; }
++  .t { overflow: hidden; white-space: nowrap; width: 20ch; margin: 0 0 8px; }
++  ::selection { background: rgb(224, 160, 0); color: black; }
++</style>
++<div class="t" id="line">quarterly-report-fi&#x2026;</div>
++<script>
++  // The visible text selected, and the ellipsis, as a character, not.
++  const text = document.getElementById('line').firstChild;
++  getSelection().setBaseAndExtent(text, 0, text, 19);
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-highlight-cleared-when-undrawn.html b/third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-highlight-cleared-when-undrawn.html
+new file mode 100644
+index 0000000000000..ca893cf255f69
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-highlight-cleared-when-undrawn.html
+@@ -0,0 +1,33 @@
++<!doctype html>
++<html class="reftest-wait">
++<meta charset="utf-8">
++<title>Copying truncated text: the marker flag clears when the marker stops being drawn, so the ellipsis drawn again isn't highlighted</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#endpoint">
++<link rel="match" href="truncated-text-copy-highlight-cleared-ref.html">
++<meta name="fuzzy" content="maxDifference=0-255;totalPixels=0-40">
++<meta name="assert" content="After a person's drag ends on the ellipsis (the marker flag set), the line is widened so the text fits and no marker is drawn, then narrowed again. The flag is cleared when the marker stops being drawn (#endpoint), so the ellipsis drawn again isn't in the selection, whose end is only at the truncation point: the visible text is highlighted and the ellipsis isn't. Positive precondition: the drag must end at the truncation point, or the page says so in large red text.">
++<script src="/resources/testdriver.js"></script>
++<script src="/resources/testdriver-actions.js"></script>
++<script src="/resources/testdriver-vendor.js"></script>
++<script src="support/helpers.js"></script>
++<style>
++  body { font: 16px/20px monospace; margin: 8px; }
++  .t { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; width: 20.5ch; margin: 0 0 8px; }
++  ::selection { background: rgb(224, 160, 0); color: black; }
++  .failed { color: red; font-size: 40px; line-height: 1.2; }
++</style>
++<div class="t" id="line">quarterly-report-final-v3.pdf</div>
++<script src="support/highlight-after-gesture.js"></script>
++<script>
++  highlight_after_gesture(document.getElementById('line'), async (el) => {
++    el.style.width = '60ch';
++    await frame();
++    await frame();
++    if (markers(el).length) return precondition_failed('the widened line should draw no ellipsis');
++    el.style.width = '';
++    await frame();
++    await frame();
++    if (!markers(el).length) return precondition_failed('the line narrowed again should draw its ellipsis again');
++  });
++</script>
++</html>
+diff --git a/third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-highlight-gesture-ref.html b/third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-highlight-gesture-ref.html
+new file mode 100644
+index 0000000000000..edc58bf4bab5b
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-highlight-gesture-ref.html
+@@ -0,0 +1,15 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>Copying truncated text: reference for the highlight of an ellipsis a person's drag ends on</title>
++<style>
++  body { font: 16px/20px monospace; margin: 8px; }
++  .t { overflow: hidden; white-space: nowrap; width: 20ch; margin: 0 0 8px; }
++  ::selection { background: rgb(224, 160, 0); color: black; }
++  #line::selection { background: rgb(0, 112, 192); color: white; }
++</style>
++<div class="t" id="line">quarterly-report-fi&#x2026;</div>
++<script>
++  // The visible text and the ellipsis, as a character, selected in the line's own ::selection style.
++  const text = document.getElementById('line').firstChild;
++  getSelection().setBaseAndExtent(text, 0, text, text.length);
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-highlight-gesture.html b/third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-highlight-gesture.html
+new file mode 100644
+index 0000000000000..767fb85690dd6
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-highlight-gesture.html
+@@ -0,0 +1,26 @@
++<!doctype html>
++<html class="reftest-wait">
++<meta charset="utf-8">
++<title>Copying truncated text: a person's drag onto the ellipsis highlights it with the ::selection style of the element that drew it</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#selecting">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#endpoint">
++<link rel="match" href="truncated-text-copy-highlight-gesture-ref.html">
++<meta name="fuzzy" content="maxDifference=0-255;totalPixels=0-40">
++<meta name="assert" content="A drag that ends on the ellipsis sets the marker flag on the selection's end (#endpoint), so the selection includes the marker, which highlights as selected text does, in the ::selection style of the element that drew it (here a rule for that element, which differs from the root's). Real mouse input through testdriver. If the drag doesn't end at the truncation point (the feature is missing), the page says so in large red text, which the reference doesn't have.">
++<script src="/resources/testdriver.js"></script>
++<script src="/resources/testdriver-actions.js"></script>
++<script src="/resources/testdriver-vendor.js"></script>
++<script src="support/helpers.js"></script>
++<style>
++  body { font: 16px/20px monospace; margin: 8px; }
++  .t { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; width: 20.5ch; margin: 0 0 8px; }
++  ::selection { background: rgb(224, 160, 0); color: black; }
++  #line::selection { background: rgb(0, 112, 192); color: white; }
++  .failed { color: red; font-size: 40px; line-height: 1.2; }
++</style>
++<div class="t" id="line">quarterly-report-final-v3.pdf</div>
++<script src="support/highlight-after-gesture.js"></script>
++<script>
++  highlight_after_gesture(document.getElementById('line'));
++</script>
++</html>
+diff --git a/third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-highlight-ref.html b/third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-highlight-ref.html
+new file mode 100644
+index 0000000000000..7fc803c7a1a6d
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-highlight-ref.html
+@@ -0,0 +1,18 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>Copying truncated text: reference for the ellipsis highlight</title>
++<style>
++  body { font: 16px/20px monospace; margin: 8px; }
++  div { margin: 0 0 8px; overflow: hidden; }
++  .t { white-space: nowrap; width: 20ch; }
++  .clamp { word-break: break-all; width: 10ch; }
++  ::selection { background: rgb(224, 160, 0); color: black; }
++  #clamp::selection { background: rgb(0, 112, 192); color: white; }
++</style>
++<div class="t" id="line">quarterly-report-fi&#x2026;</div>
++<div class="clamp" id="clamp">0123456789abcdefghi&#x2026;</div>
++<div class="t" id="last">another-truncated-l&#x2026;</div>
++<script>
++  // The same selection, with each ellipsis a character: the first two are selected, and the last isn't.
++  getSelection().setBaseAndExtent(document.getElementById('line').firstChild, 0, document.getElementById('last').firstChild, 19);
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-highlight.html b/third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-highlight.html
+new file mode 100644
+index 0000000000000..00e6c8fd9b6fc
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-highlight.html
+@@ -0,0 +1,27 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>Copying truncated text: a selection that includes the ellipsis highlights it with ::selection</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#selecting">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#endpoint">
++<link rel="match" href="truncated-text-copy-highlight-ref.html">
++<meta name="fuzzy" content="maxDifference=0-255;totalPixels=0-40">
++<!-- The clamped box is 10.1ch wide, so its first line, whose selected end the highlight runs past, shows at most a pixel more highlight than the 10ch reference: the fuzzy allowance covers that sliver, while an ellipsis that isn't highlighted differs in about 190 pixels. -->
++<meta name="assert" content="A selection includes a marker whose truncation point is strictly inside its range, and the marker then highlights as selected text does, with the ::selection style of the element that drew it: here the ellipsis of a line (in the root's ::selection style) and of a clamped box (in a ::selection rule for that box, which differs from the root's). A selection that script makes never has the marker flag, so the ellipsis of the last line, whose truncation point is the selection's end, isn't highlighted. The reference draws the same text with a literal … and the same selection.">
++<script src="support/helpers.js"></script>
++<style>
++  body { font: 16px/20px monospace; margin: 8px; }
++  div { margin: 0 0 8px; overflow: hidden; }
++  .t { white-space: nowrap; text-overflow: ellipsis; width: 20.5ch; }
++  .clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; word-break: break-all; width: 10.1ch; }
++  ::selection { background: rgb(224, 160, 0); color: black; }
++  #clamp::selection { background: rgb(0, 112, 192); color: white; }
++</style>
++<div class="t" id="line">quarterly-report-final-v3.pdf</div>
++<div class="clamp" id="clamp">0123456789abcdefghijklmnopqrstuvwxyz</div>
++<div class="t" id="last">another-truncated-line-here.txt</div>
++<script>
++  // From the start of the first line to the truncation point of the last: the first two markers are strictly inside
++  // the range, and the last is at its end, with no marker flag because script made the selection.
++  const [last] = markers(document.getElementById('last'));
++  getSelection().setBaseAndExtent(document.getElementById('line').firstChild, 0, ...last.point);
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-hit-testing.tentative.html b/third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-hit-testing.tentative.html
+new file mode 100644
+index 0000000000000..c2034c87a50a9
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-hit-testing.tentative.html
+@@ -0,0 +1,57 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>Copying truncated text: hit testing a point on the ellipsis gives the truncation point (tentative)</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#selecting">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#endpoint">
++<link rel="help" href="https://drafts.csswg.org/cssom-view/#dom-document-caretpositionfrompoint">
++<meta name="assert" content="Derived, so tentative: the spec says that for selection purposes the marker occupies one position, the position of its hidden run, its truncation point. document.caretPositionFromPoint() returns the position a caret or selection endpoint would take at a point, so at any point over the marker it should return the truncation point. Points over visible characters are unchanged.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="support/helpers.js"></script>
++<style>
++  body { font: 16px/20px monospace; margin: 8px; }
++  .t { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; margin: 0 0 8px; }
++  .clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
++           word-break: break-all; margin: 0 0 8px; width: 10.5ch; }
++</style>
++<body>
++<script>
++  'use strict';
++  function check(el, m, what) {
++    for (const fraction of [0.2, 0.5, 0.8]) {
++      const { x, y } = on_marker(m, fraction);
++      const position = document.caretPositionFromPoint(x, y);
++      assert_not_equals(position, null, `caretPositionFromPoint() over ${what} returns a position`);
++      assert_point([position.offsetNode, position.offset], m.point,
++        `caretPositionFromPoint() at ${Math.round(fraction * 100)}% across ${what} should be its truncation point: the ` +
++        'marker occupies one position, the position of its hidden run (#selecting, #endpoint)');
++    }
++  }
++
++  test((t) => {
++    const $ = fixture(t, '<div class="t" id="end" style="width: 20.5ch">quarterly-report-final-v3-reviewed-by-legal.pdf</div>' +
++      '<div class="t" id="start" dir="rtl" style="width: 20.5ch">alpha beta gamma delta epsilon</div>' +
++      '<div class="clamp" id="clamp">0123456789abcdefghijklmnopqrstuvwxyz</div>' +
++      '<div class="t" id="lines" style="white-space: pre; width: 15.5ch">GET /api/v2/orders?id=4411\n200 OK\nContent-Type: text/plain</div>');
++    check($('end'), marker($('end')), 'the ellipsis at the end of a line');
++    const start = marker($('start'));
++    assert_equals(start.side, 'start', 'precondition: left-to-right text that overflows a right-to-left line is cut at its start');
++    check($('start'), start, 'the ellipsis at the start of a line');
++    check($('clamp'), marker($('clamp')), 'the ellipsis of a clamped box');
++    check($('lines'), marker($('lines'), 0), 'the first line\'s ellipsis');
++    check($('lines'), marker($('lines'), 1), 'the third line\'s ellipsis');
++  }, 'caretPositionFromPoint() at any point over the ellipsis returns the truncation point');
++
++  test((t) => {
++    const $ = fixture(t, '<div class="t" id="end" style="width: 20.5ch">quarterly-report-final-v3-reviewed-by-legal.pdf</div>');
++    const m = marker($('end'));
++    check($('end'), m, 'the ellipsis at the end of a line');
++    const text = $('end').firstChild;
++    for (const offset of [0, 5, m.point[1] - 1]) {
++      const left = document.caretPositionFromPoint(on_character(text, offset, 0.2).x, on_character(text, offset).y);
++      const right = document.caretPositionFromPoint(on_character(text, offset, 0.8).x, on_character(text, offset).y);
++      assert_point([left.offsetNode, left.offset], [text, offset], `a point on the left part of visible character ${offset} is before it, as today`);
++      assert_point([right.offsetNode, right.offset], [text, offset + 1], `a point on the right part of visible character ${offset} is after it, as today`);
++    }
++  }, 'caretPositionFromPoint() over visible characters of a truncated line is unchanged');
++</script>
 diff --git a/third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-manual.html b/third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-manual.html
 new file mode 100644
-index 0000000000000..80281514114d8
+index 0000000000000..4049ddf7565c7
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-manual.html
-@@ -0,0 +1,334 @@
+@@ -0,0 +1,469 @@
 +<!DOCTYPE html>
 +<html lang="en">
 +<head>
@@ -810,6 +2324,9 @@ index 0000000000000..80281514114d8
 +<link rel="help" href="https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#selecting">
 +<link rel="help" href="https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#copying">
 +<link rel="help" href="https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#run-bounds">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#endpoint">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#attached">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#ui">
 +<meta name="assert" content="The ellipsis is selectable as one unit. Plain copy is unchanged. Copy with hidden text adds the hidden run of each ellipsis in the selection: the rest of the line for text-overflow and the rest of the box for line-clamp.">
 +<style>
 +  :root { color-scheme: light dark; }
@@ -834,22 +2351,26 @@ index 0000000000000..80281514114d8
 +  .tag.spec { background: #2a7d4f33; }
 +  .tag.base { background: #3a6ea533; }
 +  button { padding: .3rem .7rem; }
++  .blocked { color: #a40e26; font-weight: 600; margin: .3rem 0 0; }
++  #feature { font-weight: 600; }
++  #feature[data-detected="false"] { color: #a40e26; }
++  .case[data-stale="true"] .rec select { outline: 2px solid #a40e26; }
 +
-+  /* ---- demo styles. Monospace and ch widths keep the cut point predictable. ---- */
++  /* ---- demo styles. Monospace and N.5ch widths keep the cut point predictable; each case checks it by script. ---- */
 +  .demo { font-size: 16px; }
 +  .t   { width: 31ch; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; outline: 1px dashed #8886; }
-+  .t-name { width: 25ch; }
-+  .t-sp   { width: 30ch; }
-+  .t-link { width: 22ch; }
-+  .t-ns   { width: 22ch; }
-+  .t-rtl  { direction: rtl; text-align: left; width: 25ch; }
++  .t-name { width: 25.5ch; }
++  .t-sp   { width: 33.5ch; }
++  .t-link { width: 22.5ch; }
++  .t-ns   { width: 22.5ch; }
++  .t-rtl  { direction: rtl; text-align: left; width: 25.5ch; }
 +  .t-str  { text-overflow: " [more]"; width: 28ch; }
 +  .t-sel::selection { background: #e0a000; color: #000; }
 +  .clamp  { width: 30ch; margin: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
 +            line-clamp: 2; overflow: hidden; outline: 1px dashed #8886; }
 +  input.t-in { width: 20ch; text-overflow: ellipsis; font: inherit; }
 +  ul.list { margin: 0; padding: 0; list-style: none; }
-+  ul.list li { width: 26ch; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; outline: 1px dashed #8886; }
++  ul.list li { width: 26.5ch; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; outline: 1px dashed #8886; }
 +</style>
 +</head>
 +<body>
@@ -864,6 +2385,19 @@ index 0000000000000..80281514114d8
 +"Observed", and pick a result. Then press <b>Export results</b> and keep the output per browser. Use a fresh window
 +with page zoom at 100% so the cut points match the descriptions. The context menu is a browser UI, so a page can't
 +detect it: those checks are by eye.</p>
++<p>Before a result can be recorded, the page checks by script that the case can be judged: that its line is cut where
++the case says (the width, the font, and the zoom can move the cut), and whatever else the case needs. Script can't
++tell whether a browser has <b>Copy with hidden text</b> (the command isn't exposed to pages), so the cases of extended
++copy are open in every browser that draws their ellipses, and on today's browsers the expected result is fail. The
++cases that need a <b>selectable ellipsis</b> (selecting it alone, its highlight, the marker flag, a drag that ends on
++it) also check for one, by hit testing: at a point on the right part of an ellipsis,
++<code>document.caretPositionFromPoint()</code> gives the truncation point when the ellipsis is one position, as the
++spec makes it, and a hidden character otherwise. A browser can have extended copy without a selectable ellipsis (the
++current Chromium patch does), so that check gates only those cases. When a check fails, the case says why, and its
++<b>pass</b> and <b>fail</b> results are disabled; <b>n/a</b> and <b>unsure</b> stay available. A pass or fail you saved
++earlier is never cleared: if the case can't be judged now, it is kept and marked stale, here and in the export. The
++checks run again when the window is resized or zoomed.</p>
++<p id="feature" role="status">Checking whether the ellipsis is selectable in this browser…</p>
 +
 +<div class="bar">
 +  <textarea id="scratch" placeholder="Scratch paste box: paste what you copied here"></textarea>
@@ -880,6 +2414,7 @@ index 0000000000000..80281514114d8
 +<h2>Results</h2>
 +<textarea id="out" rows="10" style="width:100%;box-sizing:border-box;font:12px ui-monospace,monospace" readonly></textarea>
 +
++<script src="support/helpers.js"></script>
 +<script>
 +"use strict";
 +const LONG_NAME = "quarterly-report-final-v3-reviewed-by-legal.pdf";
@@ -925,7 +2460,7 @@ index 0000000000000..80281514114d8
 +  expected: "Drag: record visible-only or everything. Triple-click: should be the full paragraph."},
 +
 +{ id: "A7", kind: "base", title: "Ellipsis at the start of the line (right-to-left)",
-+  demo: `<div class="demo stage"><div class="t t-rtl">alpha beta gamma delta epsilon zeta eta theta</div></div>`,
++  demo: `<div class="demo stage"><div class="t t-rtl">alpha beta gamma delta epsilon</div></div>`,
 +  steps: ["The ellipsis should appear at the left edge. Drag from the ellipsis to the right across the visible text, copy, paste."],
 +  expected: "Record the pasted text. Does the highlight include the ellipsis?"},
 +
@@ -985,18 +2520,18 @@ index 0000000000000..80281514114d8
 +
 +{ id: "B5", kind: "spec", title: "Selecting only the ellipsis",
 +  demo: `<div class="demo stage"><div class="t t-sp">${SENTENCE}</div></div>`,
-+  steps: ["The line should end mid-word, like 'Revenue grew strongly in the t…'. Double-click or click-drag only the ellipsis.",
++  steps: ["The line ends mid-word: 'Revenue grew strongly in the thi…'. Double-click or click-drag only the ellipsis.",
 +          "Use ordinary Copy, paste. Clear. Select the ellipsis again and use Copy with hidden text, paste."],
 +  expected: "Ordinary Copy: nothing arrives. Extended: the attached word plus all hidden text, here `third quarter of the year.`"},
 +
 +{ id: "B6", kind: "spec", title: "No attached word when whitespace touches the ellipsis",
-+  demo: `<div class="demo stage"><div class="t t-sp" style="width:29ch">${SENTENCE}</div></div>`,
-+  steps: ["Adjust the width (zoom or edit the style) until the character before the ellipsis is a space. Select only the ellipsis, then Copy with hidden text."],
-+  expected: "Only the hidden text arrives, with no word added. Write N/A if the browser never cuts on a space."},
++  demo: `<div class="demo stage"><div class="t t-sp" style="width:30.5ch">${SENTENCE}</div></div>`,
++  steps: ["The line ends in a space: 'Revenue grew strongly in the …'. Select only the ellipsis, then Copy with hidden text."],
++  expected: "Only the hidden text arrives, with no word added: `third quarter of the year.`"},
 +
 +{ id: "B7", kind: "spec", title: "Ellipsis at the start of the line",
-+  demo: `<div class="demo stage"><div class="t t-rtl">alpha beta gamma delta epsilon zeta eta theta</div></div>`,
-+  steps: ["Select the ellipsis through 'gamma'. Choose Copy with hidden text. Paste."],
++  demo: `<div class="demo stage"><div class="t t-rtl">alpha beta gamma delta epsilon</div></div>`,
++  steps: ["The line shows '…beta gamma delta epsilon', with the ellipsis at the left. Select the ellipsis through 'gamma'. Choose Copy with hidden text. Paste."],
 +  expected: "From the start of the text to the end of the selection: `alpha beta gamma`."},
 +
 +{ id: "B8", kind: "spec", title: "The hidden text is the rest of the line, across the end of a link",
@@ -1020,7 +2555,7 @@ index 0000000000000..80281514114d8
 +  expected: "The whole paragraph, since the hidden text is the rest of the clamped box."},
 +
 +{ id: "B17", kind: "spec", title: "Several truncated lines in one block",
-+  demo: `<div class="demo stage"><div class="t" style="white-space:pre;width:24ch">GET /api/v2/orders?customer=4411&amp;status=open\n200 OK\nContent-Type: application/json; charset=utf-8</div></div>`,
++  demo: `<div class="demo stage"><div class="t" style="white-space:pre;width:24.5ch">GET /api/v2/orders?customer=4411&amp;status=open\n200 OK\nContent-Type: application/json; charset=utf-8</div></div>`,
 +  steps: ["Lines one and three end in an ellipsis. Select line one from 'GET' through its ellipsis. Choose Copy with hidden text. Paste."],
 +  expected: "Only line one, in full: `GET /api/v2/orders?customer=4411&status=open`. Lines two and three don't arrive."},
 +
@@ -1030,9 +2565,36 @@ index 0000000000000..80281514114d8
 +  expected: "The rest of the first paragraph and `Second paragraph.` too, because the one ellipsis hides both."},
 +
 +{ id: "B19", kind: "spec", title: "A selection made by script doesn't include the ellipsis",
-+  demo: `<div class="demo stage"><div class="t t-name" id="b19">${LONG_NAME}</div><button onclick="const t=document.getElementById('b19').firstChild;getSelection().setBaseAndExtent(t,0,t,24)">Select the visible text with script</button></div>`,
++  demo: `<div class="demo stage"><div class="t t-name" id="b19">${LONG_NAME}</div><button onclick="const t=document.getElementById('b19');getSelection().setBaseAndExtent(t.firstChild,0,...markers(t)[0].point)">Select the visible text with script</button></div>`,
 +  steps: ["Press the button, then open the context menu on the selection."],
 +  expected: "The ellipsis isn't highlighted and Copy with hidden text isn't offered, although the selection ends where the ellipsis begins."},
++
++{ id: "B20", kind: "spec", title: "The ellipsis stops counting when it stops being drawn",
++  demo: `<div class="demo stage"><div class="t t-name" id="b20">${LONG_NAME}</div><button onclick="document.getElementById('b20').style.width='60ch'">Widen the line</button></div>`,
++  steps: ["Drag from the start of the line onto the ellipsis and release there. Open the context menu: Copy with hidden text is offered.",
++          "Press <b>Widen the line</b> (the selection stays), so the whole name fits and no ellipsis is drawn. Open the context menu on the selection again."],
++  expected: "The second time, Copy with hidden text isn't offered: the marker flag clears when the marker stops being drawn. Reload the page to narrow the line again."},
++
++{ id: "B21", kind: "spec", title: "Script that moves the end clears the ellipsis from the selection",
++  demo: `<div class="demo stage"><div class="t t-name" id="b21">${LONG_NAME}</div><button onclick="const s=getSelection();s.extend(s.focusNode,s.focusOffset)">Re-set the end by script</button></div>`,
++  steps: ["Drag from the start of the line onto the ellipsis and release there. The ellipsis highlights.",
++          "Press <b>Re-set the end by script</b>, which calls <code>extend()</code> with the same end. Look at the ellipsis, and open the context menu."],
++  expected: "After the button, the ellipsis isn't highlighted and Copy with hidden text isn't offered, although the selection's range is the same: a change made by script clears the marker flag."},
++
++{ id: "B22", kind: "spec", title: "The attached word follows the browser's word rules",
++  demo: `<div class="demo stage"><div class="t t-name">${LONG_NAME}</div></div>`,
++  steps: ["The line ends 'final-v…'. Select only the ellipsis (double-click it). Choose Copy with hidden text. Paste."],
++  expected: "`v3-reviewed-by-legal.pdf`, where a hyphen ends a word: the attached word is only 'v'. A browser whose double click treats the hyphenated name as one word gives the word as it would select it; write what arrived."},
++
++{ id: "B23", kind: "spec", title: "A custom truncation string is a marker too",
++  demo: `<div class="demo stage"><div class="t t-str">${SENTENCE}</div></div>`,
++  steps: ["The line ends in ' [more]'. Select from 'Revenue' through ' [more]'. Choose Copy with hidden text. Paste. Then use plain Copy and paste."],
++  expected: "Copy with hidden text: the whole sentence, with no ' [more]'. Plain Copy: only the visible text, with no ' [more]'."},
++
++{ id: "B24", kind: "spec", title: "Drag and drop uses the plain selection",
++  demo: `<div class="demo stage"><div class="t t-name">${LONG_NAME}</div></div>`,
++  steps: ["Drag from the start of the line onto the ellipsis and release. Then press on the selection and drag it into the scratch box."],
++  expected: "The text dropped is the plain selection, `quarterly-report-final-v`, as plain Copy gives (#ui: other selection commands use the plain selection)."},
 +
 +{ id: "B12", kind: "spec", title: "Triple-click and select-all unchanged",
 +  demo: `<div class="demo stage"><div class="t t-name">${LONG_NAME}</div></div>`,
@@ -1093,7 +2655,93 @@ index 0000000000000..80281514114d8
 +host.addEventListener("input", e => {
 +  const t = e.target, id = t.dataset.id; if (!id) return;
 +  (saved[id] ||= {})[t.dataset.f] = t.value; save();
++  if (t.dataset.f === "res") checkCases(); // Updates the stale mark.
 +});
++
++/* ---------- preconditions ----------
++   Each case's check returns true, or why the case can't be judged here. The cases in SELECTABLE also need a selectable
++   ellipsis, which hit testing detects (ellipsis_is_one_position() in helpers.js); the others, extended copy among them,
++   need only their own fixtures, because script can't detect the extended command. */
++const SELECTABLE = new Set(["B1", "B5", "B6", "B12", "B13", "B20", "B21", "B22", "B24"]);
++const ONE = (c) => document.querySelector(`#${c} .stage .t, #${c} .stage .clamp, #${c} .stage input, #${c} .stage li`);
++const cut = (el, what = "its line") => {
++  const found = el ? markers(el) : [];
++  return found.length ? found : `${what} isn't cut with an ellipsis here (check the zoom is 100% and the font is monospace)`;
++};
++const visible = (c, expected, side = "end") => () => {
++  const found = cut(ONE(c)); if (typeof found === "string") return found;
++  if (found[0].side !== side) return `the ellipsis should be at the ${side} of the text, but it is at the ${found[0].side}`;
++  return found[0].visible === expected || `the line should show ${JSON.stringify(expected)} before the ellipsis, but shows ${JSON.stringify(found[0].visible)}`;
++};
++const name = (c) => visible(c, "quarterly-report-final-v");
++const clamp = (c) => () => { const el = document.querySelector(`#${c} .clamp`); const f = cut(el, "the clamped box"); return typeof f === "string" ? f : true; };
++const rtl = (c) => visible(c, "beta gamma delta epsilon", "start");
++const link = (c) => () => {
++  const f = cut(ONE(c)); if (typeof f === "string") return f;
++  return f[0].point[0].parentElement?.localName === "a" || "the line should be cut inside the link";
++};
++const list = (c) => () => {
++  const items = [...document.querySelectorAll(`#${c} .stage li`)];
++  return items.every((li) => markers(li).length) || "every item should be cut with an ellipsis";
++};
++const selColor = (c) => () => {
++  const f = name(c)(); if (f !== true) return f;
++  return getComputedStyle(ONE(c), "::selection").backgroundColor === "rgb(224, 160, 0)" || "the amber ::selection rule doesn't apply";
++};
++const PRE = {
++  A1: name("A1"), A2: name("A2"), A3: name("A3"), A4: name("A4"), A5: name("A5"), A6: clamp("A6"), A7: rtl("A7"),
++  A8: () => CSS.supports("text-overflow", '" [more]"') || "this browser doesn't support a string in text-overflow: record n/a",
++  A9: link("A9"), A10: () => { const f = cut(ONE("A10")); return typeof f === "string" ? f : true; },
++  A11: () => { const i = ONE("A11"); return i.scrollWidth > i.clientWidth || "the input's value fits, so it has no ellipsis"; },
++  A12: selColor("A12"), A13: list("A13"),
++  B1: name("B1"), B2: name("B2"), B3: name("B3"), B4: name("B4"), B5: visible("B5", "Revenue grew strongly in the thi"),
++  B6: visible("B6", "Revenue grew strongly in the "), B7: rtl("B7"), B8: link("B8"), B9: list("B9"),
++  B10: () => { const f = cut(ONE("B10")); if (typeof f === "string") return f;
++    return /^visible-part/.test(f[0].visible) || "the line should start with visible-part"; },
++  B11: clamp("B11"),
++  B17: () => { const f = cut(ONE("B17")); if (typeof f === "string") return f;
++    return f.length === 2 && f[0].visible === "GET /api/v2/orders?cust" || "lines one and three should each end in an ellipsis"; },
++  B18: () => { const el = document.querySelector("#B18 .clamp"); const f = cut(el, "the clamped box"); if (typeof f === "string") return f;
++    const second = el.querySelectorAll("p")[1].firstChild;
++    return compare_points(second, 0, ...f[0].point) > 0 || "the clamp should hide the second paragraph"; },
++  B19: name("B19"), B20: name("B20"), B21: name("B21"), B22: name("B22"),
++  B23: () => { if (!CSS.supports("text-overflow", '" [more]"')) return "this browser doesn't support a string in text-overflow";
++    const f = cut(ONE("B23")); return typeof f === "string" ? f : true; },
++  B24: name("B24"), B12: name("B12"), B13: selColor("B13"), B14: name("B14"), B15: name("B15"), B16: name("B16"),
++};
++
++let detected = false;
++const stale = {};
++function checkCases() {
++  detected = ellipsis_is_one_position();
++  const feature = document.getElementById("feature");
++  feature.dataset.detected = detected;
++  feature.textContent = detected
++    ? "The ellipsis is selectable here: a point on an ellipsis maps to its truncation point. Every case whose line is cut as it says can be recorded."
++    : "The ellipsis isn't selectable here: a point on the right part of an ellipsis maps to a hidden character, not to the truncation point. The cases that need a selectable ellipsis (" +
++      [...SELECTABLE].join(", ") + ") can't pass or fail here. The other cases, extended copy among them, can be recorded.";
++  for (const c of CASES) {
++    if (!c.id) continue;
++    let why;
++    try { why = PRE[c.id] ? PRE[c.id]() : true; } catch (e) { why = `the check threw ${e.name}: ${e.message}`; }
++    if (why === true && SELECTABLE.has(c.id) && !detected) why = "this case needs a selectable ellipsis, and a point on the ellipsis maps to a hidden character here";
++    const section = document.getElementById(c.id);
++    const select = section.querySelector("select");
++    let note = section.querySelector(".blocked");
++    const recorded = saved[c.id]?.res;
++    // A saved pass or fail is kept, never cleared; if the case can't be judged now, it is marked stale.
++    stale[c.id] = why !== true && (recorded === "pass" || recorded === "fail") ? why : null;
++    if (why !== true) {
++      if (!note) { note = document.createElement("p"); note.className = "blocked"; section.querySelector(".rec").before(note); }
++      note.textContent = `Can't pass or fail here: ${why}.` +
++        (stale[c.id] ? ` Your saved result "${recorded}" is kept, but it is stale: it can't be judged in this browser as the page is now.` : "");
++    } else note?.remove();
++    section.dataset.stale = String(!!stale[c.id]);
++    for (const option of select.options) if (option.value === "pass" || option.value === "fail") option.disabled = why !== true;
++  }
++}
++addEventListener("load", checkCases);
++addEventListener("resize", () => { clearTimeout(checkCases.timer); checkCases.timer = setTimeout(checkCases, 200); });
 +
 +/* Keep demo links from jumping the page. */
 +host.addEventListener("click", e => { if (e.target.closest("a[href^='#']")) e.preventDefault(); });
@@ -1124,9 +2772,10 @@ index 0000000000000..80281514114d8
 +$("export").onclick = async () => {
 +  const rows = CASES.filter(c => c.id).map(c => {
 +    const s = saved[c.id] || {};
-+    return `| ${c.id} | ${c.kind} | ${c.title} | ${s.res || ""} | ${(s.obs || "").replace(/\|/g, "\\|").replace(/\n/g, " ")} |`;
++    const res = (s.res || "") + (stale[c.id] ? ` (stale: ${stale[c.id]})` : "");
++    return `| ${c.id} | ${c.kind} | ${c.title} | ${res} | ${(s.obs || "").replace(/\|/g, "\\|").replace(/\n/g, " ")} |`;
 +  });
-+  const out = `## Truncated text copy: results\n\nBrowser: ${navigator.userAgent}\nDate: ${new Date().toISOString().slice(0, 10)}\n\n` +
++  const out = `## Truncated text copy: results\n\nBrowser: ${navigator.userAgent}\nSelectable ellipsis detected (hit testing): ${detected ? "yes" : "no"}\nDate: ${new Date().toISOString().slice(0, 10)}\n\n` +
 +    `| Case | Kind | Title | Result | Observed |\n| --- | --- | --- | --- | --- |\n${rows.join("\n")}\n`;
 +  $("out").value = out;
 +  try { await navigator.clipboard.writeText(out); status.textContent = " Copied."; } catch (e) { status.textContent = " Select the text below to copy."; }
@@ -1135,23 +2784,406 @@ index 0000000000000..80281514114d8
 +</script>
 +</body>
 +</html>
-diff --git a/third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-selection-api.html b/third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-selection-api.html
+diff --git a/third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-selecting.https.html b/third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-selecting.https.html
 new file mode 100644
-index 0000000000000..240cb37735662
+index 0000000000000..7e9942409fcf3
 --- /dev/null
-+++ b/third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-selection-api.html
-@@ -0,0 +1,67 @@
++++ b/third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-selecting.https.html
+@@ -0,0 +1,373 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>Copying truncated text: a person's selection of the ellipsis</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#selecting">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#endpoint">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#plain-copy-cmd">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#attached">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#line-clamp">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#script">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#text-overflow-run">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#other-markers">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#ui">
++<meta name="timeout" content="long">
++<meta name="assert" content="With real mouse and key input: the ellipsis is one atomic position, the position of its hidden run, so a drag that ends or starts on any part of it, at the end or the start of a line, of a clamped box, or of one line of several, has its endpoint at the truncation point; a double click selects only the ellipsis; Shift+arrow never stops inside the hidden run. Plain copy then copies only the visible text, with one ordinary copy event, and nothing on the page moves. HTTPS, because reading the clipboard needs a secure context.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="/resources/testdriver.js"></script>
++<script src="/resources/testdriver-actions.js"></script>
++<script src="/resources/testdriver-vendor.js"></script>
++<script src="support/helpers.js"></script>
++<style>
++  body { font: 16px/20px monospace; margin: 8px; }
++  .t { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; margin: 0 0 8px; }
++  .clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
++           word-break: break-all; margin: 0 0 8px; }
++</style>
++<body>
++<script>
++  'use strict';
++  const NAME = 'quarterly-report-final-v3-reviewed-by-legal.pdf';
++  const END = `<div class="t" id="line" style="width: 20.5ch">${NAME}</div>`;
++
++  // The first visible character of the marker's line, on the side away from the marker.
++  function line_start(el, m) {
++    const chars = characters(el).filter((c) => Math.abs(c.rect.top - m.rect.top) < c.rect.height / 2);
++    const first = m.side === 'end' ? chars[0] : chars[chars.length - 1];
++    return on_character(first.node, first.offset, m.side === 'end' ? 0.1 : 0.9);
++  }
++
++  // Drags from the far end of the marker's line onto the marker at each fraction of its width, and checks that the
++  // selection's focus is the truncation point each time.
++  async function check_drags_onto(el, m, what, fractions = [0.25, 0.8]) {
++    for (const fraction of fractions) {
++      await drag(line_start(el, m), on_marker(m, fraction));
++      const state = selection_state();
++      assert_point(state.focus, m.point,
++        `a drag that ends ${fraction < 0.5 ? 'on the left part' : 'on the right part'} of ${what} should end at its ` +
++        'truncation point: a selection that reaches any part of the marker includes all of it, and an endpoint on a ' +
++        'marker is the truncation point (#selecting, #endpoint)');
++      assert_equals(state.rangeCount, 1, `a marker in a selection doesn't add a range (#script)`);
++      assert_equals(state.text, m.visible,
++        `getSelection().toString() after a drag onto ${what} should be the visible text of the line (#script)`);
++    }
++  }
++
++  promise_test(async (t) => {
++    const $ = fixture(t, END);
++    await check_drags_onto($('line'), marker($('line')), 'the ellipsis at the end of a line');
++  }, 'a drag that ends on any part of the ellipsis at the end of a line ends at the truncation point');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, '<div class="t" id="line" dir="rtl" style="width: 20.5ch">alpha beta gamma delta epsilon</div>');
++    const m = marker($('line'));
++    assert_equals(m.side, 'start', 'precondition: left-to-right text that overflows a right-to-left line is cut at its start');
++    await check_drags_onto($('line'), m, 'the ellipsis at the start of a line');
++  }, 'a drag that ends on any part of the ellipsis at the start of a line ends at the truncation point');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, '<div class="clamp" id="clamp" style="width: 10.5ch">0123456789abcdefghijklmnopqrstuvwxyz</div>');
++    await check_drags_onto($('clamp'), marker($('clamp')), 'the ellipsis of a line-clamped box');
++  }, 'a drag that ends on any part of the ellipsis of a clamped box ends at the truncation point');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, '<div class="t" id="lines" style="white-space: pre; width: 15.5ch">GET /api/v2/orders?id=4411\n200 OK\nContent-Type: text/plain</div>');
++    const found = markers($('lines'));
++    assert_equals(found.length, 2, 'precondition: the first and third lines are cut, and each draws its own marker (#text-overflow-run)');
++    await check_drags_onto($('lines'), found[0], 'the first line\'s ellipsis');
++    await check_drags_onto($('lines'), found[1], 'the third line\'s ellipsis');
++  }, 'in a block with several truncated lines, a drag onto each line\'s ellipsis ends at that line\'s truncation point');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, '<div class="t" id="line" style="width: 15.5ch">See <a href="#x" id="link">the full specification</a> for details.</div>');
++    const m = marker($('line'));
++    assert_equals(m.point[0].parentNode, $('link'), 'precondition: the truncation point is inside the link');
++    await check_drags_onto($('line'), m, 'an ellipsis whose truncation point is inside a link');
++  }, 'a drag that ends on the ellipsis ends at the truncation point inside a link');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, END);
++    const m = marker($('line'));
++    const text = $('line').firstChild;
++    await drag(on_marker(m, 0.8), on_character(text, 0, 0.1));
++    const state = selection_state();
++    assert_point(state.anchor, m.point,
++      'a drag that starts on the right part of the ellipsis should start at the truncation point (#selecting, #endpoint)');
++    assert_point(state.focus, [text, 0], 'the drag ends before the first character');
++    assert_equals(state.text, m.visible, 'getSelection().toString() should be the visible text (#script)');
++  }, 'a drag that starts on the ellipsis starts at the truncation point');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, `${END}<div class="t" id="sentence" style="width: 33.5ch">Revenue grew strongly in the third quarter of the year.</div>`);
++    for (const id of ['line', 'sentence']) {
++      const m = marker($(id));
++      if (id === 'sentence') assert_equals(m.visible.slice(-4), ' thi', 'precondition: the ellipsis cuts through "third"');
++      await click_times(on_marker(m, 0.5), 2);
++      const state = selection_state();
++      assert_equals(state.text, '',
++        `a double click on the ellipsis of ${describe($(id))} selects the ellipsis alone, which contributes no ` +
++        'characters, so getSelection().toString() is empty (#attached, #plain-copy-cmd, #script)');
++      assert_point(state.anchor, m.point, `the start of a selection of only the ellipsis is its truncation point (#endpoint)`);
++      assert_point(state.focus, m.point, `the end of a selection of only the ellipsis is its truncation point (#endpoint)`);
++    }
++  }, 'a double click on the ellipsis selects only the ellipsis, at the truncation point, with no text');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, END);
++    const m = marker($('line'));
++    const text = $('line').firstChild;
++    const [[, start], [, end]] = m.run;
++    getSelection().setBaseAndExtent(text, 0, text, start - 2);
++    await shift_key(RIGHT, 5, (i) => {
++      const { focus: [node, offset] } = selection_state();
++      assert_false(node === text && offset > start && offset < end,
++        `after Shift+Right ${i + 1} time(s), the focus should never be inside the hidden run (${start}–${end}): the ` +
++        `arrow keys step over the marker in one key press (#selecting); got offset ${offset}`);
++    });
++    const { focus: [node, offset] } = selection_state();
++    assert_true(node !== text || offset >= end,
++      'five presses from two characters before the truncation point should have stepped over the marker');
++  }, 'Shift+Right steps over the ellipsis in one key press, and never stops inside the hidden run');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, END);
++    const m = marker($('line'));
++    const text = $('line').firstChild;
++    await drag(on_character(text, 2, 0.1), on_marker(m, 0.8));
++    assert_point(selection_state().focus, m.point,
++      'precondition: a drag that ends on the right part of the ellipsis ends at the truncation point (#endpoint)');
++    const result = await plain_copy(t, { bless: false });
++    assert_true(result.ok, 'execCommand("copy") should copy the selection');
++    assert_equals(result.events.length, 1, 'plain copy should fire one copy event (#script)');
++    assert_equals(result.events[0].constructor, ClipboardEvent, 'the copy event is an ordinary ClipboardEvent (#script)');
++    assert_array_equals(result.events[0].own, ['isTrusted'], 'the copy event has no own properties a page could tell it apart by (#script)');
++    assert_equals(result.text, m.visible.slice(2),
++      'plain copy should copy only the visible text: an endpoint on the ellipsis stops where the visible text stops, ' +
++      'and the ellipsis contributes no characters (#plain-copy-cmd)');
++  }, 'plain copy of a drag onto the ellipsis copies only the visible text, with one ordinary copy event');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, END);
++    const m = marker($('line'));
++    await click_times(on_marker(m, 0.5), 2);
++    assert_equals(getSelection().toString(), '', 'precondition: a double click on the ellipsis selects only the ellipsis (#attached)');
++    const result = await plain_copy(t, { bless: false });
++    assert_true(result.events.length <= 1, 'plain copy fires at most one copy event (#script)');
++    assert_true(result.text === '' || result.text === SENTINEL,
++      `plain copy of a selection that contains only a marker copies the empty string, never the hidden text or the ` +
++      `word the ellipsis cuts (#plain-copy-cmd); got ${JSON.stringify(result.text)}`);
++  }, 'plain copy of only the ellipsis copies no text');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, `${END}<div class="clamp" id="clamp" style="width: 10.5ch">0123456789abcdefghijklmnopqrstuvwxyz</div>`);
++    const before = { line: snapshot($('line')), clamp: snapshot($('clamp')) };
++    await assert_marker_selectable($('line'));
++    await click_times(on_marker(marker($('line')), 0.5), 2);
++    await drag(on_character($('clamp').firstChild, 0, 0.1), on_marker(marker($('clamp')), 0.8));
++    await frame();
++    await new Promise((resolve) => setTimeout(resolve, 300));
++    for (const id of ['line', 'clamp']) {
++      assert_equals(snapshot($(id)), before[id],
++        `selecting the ellipsis of ${describe($(id))} doesn't make the hidden text appear, and doesn't move, scroll, ` +
++        'or change anything (#endpoint: "Marker selection … doesn\'t make the hidden text appear on the page")');
++    }
++  }, 'selecting the ellipsis doesn\'t show the hidden text, move, or scroll anything');
++
++  // Limitation: the triple click is on a visible character, and this checks the text it selects and copies. That the
++  // marker is then highlighted (#endpoint) is checked by eye (manual B12, the native demo), not by a reftest.
++  promise_test(async (t) => {
++    const $ = fixture(t, END);
++    await assert_marker_selectable($('line'));
++    await click_times(on_character($('line').firstChild, 3), 3);
++    assert_equals(getSelection().toString().trim(), NAME,
++      'a triple click selects the whole block, hidden text included, as it does today (#endpoint)');
++    const result = await plain_copy(t, { bless: false });
++    assert_equals(result.text.trim(), NAME,
++      'plain copy of a selection that covers the whole hidden run copies it, as it does today (#endpoint, #ui)');
++  }, 'a triple click on a line whose ellipsis is selectable still selects and copies the whole text');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, END);
++    await assert_marker_selectable($('line'));
++    const result = await plain_copy(t, {
++      bless: false,
++      handler: (event) => { event.clipboardData.setData('text/plain', 'set by the page'); event.preventDefault(); },
++    });
++    assert_equals(result.events.length, 1, 'one copy event (#script)');
++    assert_equals(result.text, 'set by the page',
++      'a page that handles the copy event and calls preventDefault() sets the clipboard itself (#script)');
++  }, 'after a drag onto the ellipsis, a page\'s copy handler that calls preventDefault() still sets the clipboard');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, `${END}<div class="t" id="fits" style="width: 20.5ch">fits.txt</div>` +
++      '<div class="t" id="literal" style="width: 20.5ch">typed\u2026 text</div>');
++    await assert_marker_selectable($('line'));
++    assert_equals(markers($('fits')).length, 0, 'precondition: text that fits draws no marker');
++    const fits = $('fits').firstChild;
++    await drag(on_character(fits, 0, 0.1), { x: $('fits').getBoundingClientRect().right - 2, y: on_character(fits, 0).y });
++    assert_point(selection_state().focus, [fits, fits.length],
++      'a drag past the end of text that fits ends after its last character: no marker is drawn, so none can be selected (#other-markers)');
++    const literal = $('literal').firstChild;
++    await drag(on_character(literal, 0, 0.1), on_character(literal, 5, 0.8));
++    assert_point(selection_state().focus, [literal, 6],
++      'a "…" that is part of the text is an ordinary character, not a truncation marker (#security: Spoofed markers)');
++    assert_equals(getSelection().toString(), 'typed\u2026', 'and it is selected as text');
++  }, 'a line that fits draws no marker to select, and a "…" typed in the text is ordinary text');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, `${END}<div class="t" id="start" dir="rtl" style="width: 20.5ch">alpha beta gamma delta epsilon</div>` +
++      '<div class="clamp" id="clamp" style="width: 10.5ch">0123456789abcdefghijklmnopqrstuvwxyz</div>');
++    await assert_marker_selectable($('line'));
++    for (const [id, fraction, what] of [['start', 0.2, 'the start of a line'], ['clamp', 0.8, 'a clamped box']]) {
++      const m = marker($(id));
++      await drag(line_start($(id), m), on_marker(m, fraction));
++      assert_point(selection_state().focus, m.point, `precondition: a drag onto the ellipsis at ${what} ends at the truncation point (#endpoint)`);
++      const result = await plain_copy(t, { bless: false });
++      assert_equals(result.events.length, 1, 'plain copy should fire one copy event (#script)');
++      assert_equals(result.text, m.visible,
++        `plain copy of a drag onto the ellipsis at ${what} should copy only the visible text: an endpoint on the ` +
++        'ellipsis stops where the visible text stops (#plain-copy-cmd)');
++    }
++  }, 'plain copy of a drag onto the ellipsis at the start of a line or of a clamped box copies only the visible text');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, '<div class="clamp" id="clamp" style="width: 20.5ch">Short line.<br>' +
++      '0123456789abcdefghijklmnopqrstuvwxyz0123456789</div>');
++    const m = await assert_marker_selectable($('clamp'));
++    const short = $('clamp').firstChild;
++    assert_greater_than(m.rect.top, on_character(short, 0).y, 'precondition: the clamp\'s ellipsis is on a later line');
++    const end = on_character(short, short.length - 1, 1);
++    await drag(on_character(short, 0, 0.1), { x: end.x + 40, y: end.y });
++    assert_point(selection_state().focus, [short, short.length],
++      'a drag past the end of a line that ends before the clamp ends after its last character, as today: that line ' +
++      'has no marker and no hidden run (#line-clamp)');
++  }, 'a line of a clamped box that ends before the clamp has no ellipsis to select');
++
++  // Keyboard. "Moving the selection with the arrow keys steps over the marker in one key press" (#selecting), and the
++  // marker occupies one position, the position of its hidden run: an endpoint never stops inside a hidden run, and one
++  // press over a marker never goes past the end of its run (#text-overflow-run: a line's run is on that line only;
++  // #line-clamp: a clamp's run is the rest of the box). Whether the press that leaves the truncation point puts the
++  // endpoint on the marker or past the run is Ambiguity 6 in REQUIREMENTS.md; either is accepted.
++
++  const inside_run = ([node, offset], m) =>
++    compare_points(node, offset, ...m.run[0]) > 0 && compare_points(node, offset, ...m.run[1]) < 0 &&
++    (m.side !== 'end' || compare_points(node, offset, ...m.point) > 0);
++
++  promise_test(async (t) => {
++    const $ = fixture(t, END);
++    const m = marker($('line'));
++    const text = $('line').firstChild;
++    assert_equals(m.run[1][1], text.length, 'precondition: the hidden run goes to the end of the text');
++    getSelection().setBaseAndExtent(text, 0, text, text.length);
++    await shift_key(LEFT, 3, (i) => {
++      const { focus } = selection_state();
++      assert_false(inside_run(focus, m),
++        `after Shift+Left ${i + 1} time(s) from the end of the line, the focus should never be inside the hidden run: ` +
++        `the arrow keys step over the marker in one key press (#selecting); got ${describe_point(...focus)}`);
++    });
++    const { focus } = selection_state();
++    assert_true(compare_points(...focus, ...m.point) < 0,
++      'three presses of Shift+Left from the end of the line should have stepped back over the marker and two visible ' +
++      `characters (#selecting); got ${describe_point(...focus)}`);
++  }, 'Shift+Left from the end of a truncated line steps back over the ellipsis in one key press, and never stops inside the hidden run');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, '<div class="t" id="lines" style="white-space: pre; width: 15.5ch">GET /api/v2/orders?id=4411\n200 OK\nContent-Type: text/plain</div>');
++    const found = markers($('lines'));
++    assert_equals(found.length, 2, 'precondition: the first and third lines are cut, and each draws its own marker (#text-overflow-run)');
++    const text = $('lines').firstChild;
++    const [first, third] = found;
++    const line_two_start = [text, first.run[1][1] + 1];
++    assert_equals(text.data[first.run[1][1]], '\n', 'precondition: the first line\'s hidden run ends before its line feed (#text-overflow-run)');
++    getSelection().setBaseAndExtent(text, 0, text, first.point[1] - 2);
++    let previous = selection_state().focus;
++    for (let i = 0; i < 40 && !same_point(...previous, text, text.length); i++) {
++      await shift_key(RIGHT, 1);
++      const { focus } = selection_state();
++      for (const [m, which] of [[first, 'first'], [third, 'third']]) {
++        assert_false(inside_run(focus, m),
++          `after Shift+Right ${i + 1} time(s), the focus should never be inside the ${which} line's hidden run ` +
++          `(#selecting); got ${describe_point(...focus)}`);
++      }
++      if (compare_points(...previous, ...first.run[1]) <= 0) {
++        assert_true(compare_points(...focus, ...line_two_start) <= 0,
++          `Shift+Right ${i + 1} from ${describe_point(...previous)} should stop at the end of the first line's hidden ` +
++          'run, or the start of the second line at the latest: the run is on that line only (#text-overflow-run), and ' +
++          `one press steps over one marker (#selecting); got ${describe_point(...focus)}`);
++      }
++      previous = focus;
++    }
++    assert_true(same_point(...previous, text, text.length),
++      `Shift+Right should reach the end of the text, over the third line's marker; got ${describe_point(...previous)}`);
++  }, 'in a block with several truncated lines, Shift+Right steps over each line\'s ellipsis and never lands past the end of that line\'s hidden run');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, '<div class="clamp" id="clamp" style="width: 10.5ch">0123456789abcdefghijklmnopqrstuvwxyz</div>');
++    const m = marker($('clamp'));
++    const text = $('clamp').firstChild;
++    assert_less_than(m.point[1] + 10, text.length, 'precondition: the clamp hides more than one line');
++    getSelection().setBaseAndExtent(text, 0, text, m.point[1] - 2);
++    await shift_key(RIGHT, 4, (i) => {
++      const { focus } = selection_state();
++      assert_false(inside_run(focus, m),
++        `after Shift+Right ${i + 1} time(s), the focus should never be inside the clamp's hidden run, on a hidden line ` +
++        `or the rest of the last line shown: one press steps over the marker (#selecting, #line-clamp); got ${describe_point(...focus)}`);
++    });
++    const { focus } = selection_state();
++    assert_true(compare_points(...focus, ...m.run[1]) >= 0,
++      `four presses from two characters before the truncation point should have stepped over the marker, to the end of the box (#line-clamp); got ${describe_point(...focus)}`);
++  }, 'Shift+Right steps over the ellipsis of a clamped box in one key press, and never stops in the hidden lines');
++
++  // A <string> marker (#other-markers): "These rules apply to every marker", including the string of
++  // text-overflow: "<string>". Only where the browser draws one.
++
++  const STRING = '<div class="t" id="string" style="text-overflow: \' [more]\'; width: 28.5ch">Revenue grew strongly in the third quarter of the year.</div>';
++  function string_marker(t, $) {
++    assert_implements_optional(CSS.supports('text-overflow', '" [more]"'), 'a <string> in text-overflow');
++    const m = marker($('string'));
++    assert_equals(m.visible, 'Revenue grew strongly', 'precondition: the line is cut before " [more]"');
++    return m;
++  }
++
++  promise_test(async (t) => {
++    const $ = fixture(t, STRING);
++    await check_drags_onto($('string'), string_marker(t, $), 'a string marker');
++  }, 'a drag that ends on any part of a string marker ends at the truncation point');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, STRING);
++    const m = string_marker(t, $);
++    await click_times(on_marker(m, 0.5), 2);
++    const state = selection_state();
++    assert_equals(state.text, '',
++      'a double click on a string marker selects the marker alone, which contributes no characters (#other-markers, #attached, #script)');
++    assert_point(state.anchor, m.point, 'the start of a selection of only the marker is its truncation point (#endpoint)');
++    assert_point(state.focus, m.point, 'the end of a selection of only the marker is its truncation point (#endpoint)');
++  }, 'a double click on a string marker selects only the marker, with no text');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, STRING);
++    const m = string_marker(t, $);
++    const text = $('string').firstChild;
++    await drag(on_character(text, 0, 0.1), on_marker(m, 0.8));
++    assert_point(selection_state().focus, m.point,
++      'precondition: a drag that ends on the right part of the string marker ends at the truncation point (#endpoint)');
++    const result = await plain_copy(t, { bless: false });
++    assert_equals(result.events.length, 1, 'plain copy should fire one copy event (#script)');
++    assert_equals(result.text, m.visible,
++      'plain copy should copy only the visible text, with no hidden text and none of the marker\'s string (#plain-copy-cmd, #other-markers)');
++  }, 'plain copy of a drag onto a string marker copies only the visible text, without the string');
++
++  // Drag and drop "use[s] the plain selection" (#ui): the text a drag of the selection carries is the plain copy's.
++
++  promise_test(async (t) => {
++    const $ = fixture(t, END);
++    const m = await assert_marker_selectable($('line'));
++    const text = $('line').firstChild;
++    const data = await drag_selection(on_character(text, 3, 0.5));
++    assert_not_equals(data, null, 'precondition: pressing on the selection and moving starts a drag of it (dragstart)');
++    assert_equals(data, m.visible,
++      'a drag and drop of a selection that ends on the ellipsis carries the plain selection: the visible text, with no ' +
++      'hidden text and no ellipsis (#ui: "drag and drop … use the plain selection")');
++  }, 'drag and drop of a selection that ends on the ellipsis carries only the visible text');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-selection-api.https.html b/third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-selection-api.https.html
+new file mode 100644
+index 0000000000000..b9d41099b1f5d
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-selection-api.https.html
+@@ -0,0 +1,182 @@
 +<!doctype html>
 +<meta charset="utf-8">
 +<title>Copying truncated text: the Selection API and plain copy are unchanged</title>
 +<link rel="help" href="https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#plain-copy-cmd">
 +<link rel="help" href="https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#endpoint">
 +<link rel="help" href="https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#script">
-+<meta name="assert" content="A selection that ends where an ellipsis begins has the same range and text as before. Plain copy copies only the visible text and fires one copy event. A selection that covers the whole line still copies the hidden text.">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#multiple">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#ui">
++<meta name="timeout" content="long">
++<meta name="assert" content="A selection that ends where an ellipsis begins has the same range and text as before. Plain copy copies only the visible text and fires one copy event. A selection that covers the whole line still copies the hidden text. These are no-regression guards: a script-made selection never has a marker flag, so the feature must leave all of this as it is. HTTPS, because reading the clipboard needs a secure context.">
 +<script src="/resources/testharness.js"></script>
 +<script src="/resources/testharnessreport.js"></script>
 +<script src="/resources/testdriver.js"></script>
 +<script src="/resources/testdriver-vendor.js"></script>
++<script src="support/helpers.js"></script>
 +<style>
 +  #line { font: 16px/1.25 monospace; width: 25ch; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 +</style>
@@ -1186,27 +3218,138 @@ index 0000000000000..240cb37735662
 +
 +  test(() => {
 +    const point = truncation_point();
-+    assert_between_exclusive(point, 10, text.length, 'the line is truncated');
++    assert_between_exclusive(point, 10, text.length, 'precondition: the line is truncated');
 +    selection.setBaseAndExtent(text, 10, text, point);
-+    assert_equals(selection.toString(), text.data.slice(10, point), 'toString()');
-+    assert_equals(selection.rangeCount, 1, 'rangeCount');
-+    assert_equals(selection.focusNode, text, 'focusNode');
-+    assert_equals(selection.focusOffset, point, 'focusOffset');
++    assert_equals(selection.toString(), text.data.slice(10, point), 'toString() describes the same selection as before: the visible text (#script)');
++    assert_equals(selection.rangeCount, 1, 'a marker in a selection doesn\'t add a range (#script)');
++    assert_equals(selection.focusNode, text, 'the focus is reported where script put it, the truncation point (#endpoint, #script)');
++    assert_equals(selection.focusOffset, point, 'the focus is reported where script put it, the truncation point (#endpoint, #script)');
 +  }, 'a selection that ends where the ellipsis begins reports the same range and text');
 +
 +  promise_test(async () => {
 +    const point = truncation_point();
 +    selection.setBaseAndExtent(text, 10, text, point);
 +    const result = await copied();
-+    assert_equals(result.events, 1, 'copy events');
-+    assert_equals(result.text, text.data.slice(10, point));
++    assert_equals(result.events, 1, 'plain copy fires the copy event once (#script)');
++    assert_equals(result.text, text.data.slice(10, point), 'plain copy of a selection that script ends at the truncation point copies the visible text, as today (#plain-copy-cmd, #ui)');
 +  }, 'plain copy of a selection that ends at the ellipsis copies the visible text, with one copy event');
 +
 +  promise_test(async () => {
 +    selection.selectAllChildren(document.getElementById('line'));
 +    const result = await copied();
-+    assert_equals(result.text.trim(), text.data);
++    assert_equals(result.text.trim(), text.data, 'plain copy of a selection that covers the whole hidden run copies it, as today (#endpoint, #ui)');
 +  }, 'plain copy of a selection that covers the whole line still copies the hidden text');
++
++  // The subtests below are new. Like the three above, they pass in a browser without the feature: they are the
++  // no-regression guards in baseline-passes.json. The positive checks are in truncated-text-copy-selecting.https.html.
++
++  promise_test(async (t) => {
++    const point = truncation_point();
++    t.add_cleanup(() => selection.removeAllRanges());
++    for (const [what, end] of [['at the truncation point', point], ['inside the hidden run', point + 3]]) {
++      selection.setBaseAndExtent(text, 10, text, end);
++      await frame();
++      await new Promise((resolve) => setTimeout(resolve, 300));
++      assert_equals(selection.rangeCount, 1, 'a marker in a selection doesn\'t add a range (#script)');
++      assert_point([selection.anchorNode, selection.anchorOffset], [text, 10], 'the anchor stays where script put it (#script)');
++      assert_point([selection.focusNode, selection.focusOffset], [text, end],
++        `a selection that script ends ${what} never has the marker flag set, and its range describes the same ` +
++        'selection as before, also after selectionchange and a rendering update (#endpoint, #script)');
++      assert_equals(selection.toString(), text.data.slice(10, end), `toString() is the text of the range (#script)`);
++    }
++  }, 'a selection made by script that ends at the truncation point or inside the hidden run stays as it is after selectionchange and a rendering update');
++
++  promise_test(async (t) => {
++    const items = ['Lorem ipsum dolor sit amet consectetur', 'Consectetur adipiscing elit sed do eiusmod',
++      'Sed do eiusmod tempor incididunt ut labore'];
++    const $ = fixture(t, `<ul id="list" style="list-style: none; padding: 0; margin: 0">${items.map((item, i) =>
++      `<li id="i${i}" style="width: 20.5ch; overflow: hidden; white-space: nowrap; text-overflow: ellipsis">${item}</li>`).join('')}</ul>`);
++    const last = marker($('i2'));
++    selection.setBaseAndExtent($('i0').firstChild, 6, ...last.point);
++    const result = await plain_copy(t);
++    assert_equals(result.events.length, 1, 'one copy event (#script)');
++    assert_equals(result.text.replace(/\s+/g, ' ').trim(), `${items[0].slice(6)} ${items[1]} ${last.visible}`,
++      'plain copy of a selection from the middle of one truncated item to the truncation point of another copies what ' +
++      'it does today: the hidden text that lies inside the range, and nothing past its end (#multiple, #ui: "must keep ' +
++      'copying exactly what they copy today")');
++  }, 'plain copy of a selection across several truncated items copies the hidden text inside the range, as it does today');
++
++  promise_test(async (t) => {
++    const clamped = '0123456789abcdefghijklmnopqrstuvwxyz';
++    const lines = 'GET /api/v2/orders?id=4411\n200 OK\nContent-Type: text/plain';
++    const $ = fixture(t, `<div id="clamp" style="width: 10.5ch; display: -webkit-box; -webkit-box-orient: vertical; ` +
++      `-webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; word-break: break-all">${clamped}</div>` +
++      `<div id="lines" style="white-space: pre; width: 15.5ch; overflow: hidden; text-overflow: ellipsis">${lines}</div>` +
++      `<div id="link" style="width: 15.5ch; overflow: hidden; white-space: nowrap; text-overflow: ellipsis">See <a href="#x">the full specification</a> for details.</div>`);
++    for (const [id, expected] of [['clamp', clamped], ['lines', lines], ['link', 'See the full specification for details.']]) {
++      assert_greater_than(markers($(id)).length, 0, `precondition: ${describe($(id))} draws a marker`);
++      selection.selectAllChildren($(id));
++      const result = await plain_copy(t);
++      assert_equals(result.text.replace(/\r\n/g, '\n').trim(), expected,
++        `plain copy of a selection that covers all of ${describe($(id))}, hidden runs included, copies all of its ` +
++        'text, as it does today (#endpoint: "A select-all … is unchanged", #ui)');
++    }
++  }, 'plain copy of a selection that covers a clamped box, several truncated lines, or a line cut inside a link copies all of the text');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, '<div id="plain" style="width: 60ch">quarterly-report-final-v3-reviewed-by-legal.pdf</div>');
++    selection.selectAllChildren(document.getElementById('line'));
++    const truncated = await plain_copy(t);
++    selection.selectAllChildren($('plain'));
++    const untruncated = await plain_copy(t);
++    for (const [what, result] of [['a selection that includes the ellipsis', truncated], ['a selection with no ellipsis', untruncated]]) {
++      assert_equals(result.events.length, 1, `plain copy of ${what} fires one copy event (#script)`);
++    }
++    const [a, b] = [truncated.events[0], untruncated.events[0]];
++    assert_equals(a.constructor, ClipboardEvent, 'the copy event is an ordinary ClipboardEvent (#script)');
++    assert_equals(a.isTrusted, b.isTrusted, 'isTrusted is the same as for any copy (#script)');
++    assert_array_equals(a.own, b.own, 'the copy event has the same own properties as any copy event (#script, #alt-event)');
++    assert_array_equals(a.types, b.types, 'clipboardData has the same types during the event as for any copy (#script)');
++    assert_equals(truncated.text.trim(), untruncated.text.trim(), 'both copy the same text: the whole name (#ui)');
++  }, 'the copy event for a selection that includes an ellipsis is the same as for any other selection');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, '<div id="name" style="width: 20.5ch; overflow: hidden; white-space: nowrap; text-overflow: ellipsis">' +
++      'quarterly-report-final-v3-reviewed-by-legal.pdf</div><div id="clamp" style="width: 10.5ch; display: -webkit-box; ' +
++      '-webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; word-break: break-all">' +
++      '0123456789abcdefghijklmnopqrstuvwxyz</div>');
++    const before = [snapshot($('name')), snapshot($('clamp'))];
++    selection.selectAllChildren($('name'));
++    await frame();
++    selection.setBaseAndExtent($('name').firstChild, 0, ...marker($('clamp')).point);
++    await frame();
++    await new Promise((resolve) => setTimeout(resolve, 300));
++    selection.removeAllRanges();
++    for (const id of ['name', 'clamp']) {
++      assert_equals($(id).scrollLeft, 0, `${describe($(id))} isn't scrolled to show its hidden text (#endpoint)`);
++      assert_equals($(id).scrollTop, 0, `${describe($(id))} isn't scrolled to show its hidden text (#endpoint)`);
++    }
++    assert_array_equals([snapshot($('name')), snapshot($('clamp'))], before,
++      'a selection that includes an ellipsis doesn\'t make the hidden text appear, and doesn\'t move or scroll ' +
++      'anything (#endpoint); no CSS changes, and a page needs no change (#intro)');
++  }, 'a selection made by script through an ellipsis doesn\'t show the hidden text, move, or scroll anything');
++
++  promise_test(async (t) => {
++    const point = truncation_point();
++    assert_less_than(point + 3, text.length, 'precondition: the hidden run is longer than three characters');
++    t.add_cleanup(() => selection.removeAllRanges());
++    selection.setBaseAndExtent(text, 10, text, point + 3);
++    const result = await copied();
++    assert_equals(result.events, 1, 'plain copy fires the copy event once (#script)');
++    assert_equals(result.text, text.data.slice(10, point + 3),
++      'plain copy of a selection that script ends inside the hidden run copies the text of its range, hidden characters ' +
++      'included, as today: a script-made endpoint is never on a marker, so plain copy doesn\'t move it (#endpoint, ' +
++      '#plain-copy-cmd, #ui: "must keep copying exactly what they copy today")');
++  }, 'plain copy of a selection that script ends inside the hidden run copies the text of its range, as today');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, '<div id="literal" style="width: 20.5ch; overflow: hidden; white-space: nowrap; text-overflow: ellipsis">typed\u2026 text</div>');
++    assert_equals(markers($('literal')).length, 0, 'precondition: the text fits, so no marker is drawn');
++    selection.selectAllChildren($('literal'));
++    const result = await plain_copy(t);
++    assert_equals(result.text.trim(), 'typed\u2026 text',
++      'a "…" that is part of the text is ordinary text, not a truncation marker, and plain copy copies it (#security: Spoofed markers)');
++  }, 'plain copy of a "…" typed in the text copies it');
 +</script>
 diff --git a/tools/metrics/histograms/enums.xml b/tools/metrics/histograms/enums.xml
 index 97a01b03286e6..4f63ca0da09de 100644

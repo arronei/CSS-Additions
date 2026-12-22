@@ -30,13 +30,16 @@ them cover yet.
 
 ## What the patch implements
 
-Adds the `visually-hidden` value to `visibility`. A visually hidden box is not painted and can't be hit, but stays focusable and in the tab order, stays in the accessibility tree with its role and name, and stays in `innerText`, selection and copy. Find-in-page doesn't match it. A visually hidden root, one whose parent isn't visually hidden, computes `position: static`, `relative` or `sticky` to `absolute`, so it takes up no space, sits at its static position at its natural size, and is blockified; visually hidden boxes add no scrollable overflow. Inside a root, a descendant's `visibility: visible` stays visually hidden, while `hidden` and `collapse` still hide it from everyone.
+Adds the `visually-hidden` value to `visibility`. A visually hidden box is not painted and can't be hit, but stays focusable and in the tab order, stays in the accessibility tree with its role and name, and stays in `innerText`, selection and copy. Find-in-page doesn't match it. A visually hidden root, one whose parent isn't visually hidden, computes `position: static`, `relative` or `sticky` to `absolute`, so it takes up no space, sits at its static position at its natural size, and is blockified; visually hidden boxes add no scrollable overflow. Inside a root, a descendant's `visibility: visible` stays visually hidden, while `hidden` and `collapse` still hide it from everyone. A visible descendant of a root is drawn as visually hidden but keeps the computed value visible (an inherited VisibilityComputedVisible flag, set by StyleAdjuster and cleared by an explicit visibility value), so roots are found by the computed values the spec names. A root with an auto inline size and auto inline insets is as wide as its max-content size. A structural root (a table part, ruby text, a caption or display: contents) keeps its position and display, and the children of a display: contents root are laid out as roots.
 
 ### Not implemented yet
 
-- A descendant that sets `visibility: visible` inside a visually hidden root reports `visually-hidden` from `getComputedStyle()`; the spec keeps `visible` as its computed value and only hides its box.
-- `visibility: force-hidden` isn't in Chromium, so its interaction isn't implemented.
-- A root with `display: contents` generates no box to take out of the flow, so its children stay in the flow, hidden.
+- The user agent's own focus indicator for a focused, :focus-visible visually hidden box (#focus-indicator, a should) isn't drawn: focus on it shows nothing.
+- A structural root's contents aren't moved into an anonymous absolutely positioned block, and its padding, border and minimum size still count, so a visually hidden table cell, row or caption still takes space in its table (the layout.html subtests that measure that fail). Text directly inside a display: contents root is laid out in place.
+- `visibility` is no longer an independent inherited property (needed to tell an explicit value from an inherited one), so changing it on an element recalculates its descendants' styles instead of taking the fast path.
+- `force-hidden` is another proposal's value and isn't in this patch, so the subtests that use it fail here.
+- An animation of visibility that crosses into visually-hidden switches position with it at the same moment only because both are computed together; this wasn't checked against the Web Animations subtests.
+- Not built or run: everything was checked by reading only.
 
 ## Before you start
 
@@ -80,20 +83,35 @@ The patch changes these files:
 - `chrome/browser/flag_descriptions.h`
 - `third_party/blink/renderer/core/css/css_properties.json5`
 - `third_party/blink/renderer/core/css/css_value_keywords.json5`
+- `third_party/blink/renderer/core/css/properties/longhands/longhands_custom.cc`
 - `third_party/blink/renderer/core/css/resolver/style_adjuster.cc`
 - `third_party/blink/renderer/core/editing/element_inner_text.cc`
 - `third_party/blink/renderer/core/editing/iterators/text_iterator.cc`
 - `third_party/blink/renderer/core/editing/iterators/text_iterator_text_node_handler.cc`
+- `third_party/blink/renderer/core/layout/absolute_utils.cc`
 - `third_party/blink/renderer/core/layout/scrollable_overflow_calculator.cc`
 - `third_party/blink/renderer/core/style/computed_style.h`
+- `third_party/blink/renderer/core/style/computed_style_extra_fields.json5`
 - `third_party/blink/renderer/modules/accessibility/ax_node_object.cc`
 - `third_party/blink/renderer/modules/accessibility/ax_object.cc`
 - `third_party/blink/renderer/platform/runtime_enabled_features.json5`
+- `third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/README.md`
 - `third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/edge-cases.html`
+- `third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/support/helpers.js`
 - `third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/visibility-visually-hidden-accessibility.html`
+- `third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/visibility-visually-hidden-assistive-technology-manual.html`
+- `third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/visibility-visually-hidden-copy.https.html`
+- `third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/visibility-visually-hidden-find-in-page-manual.html`
+- `third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/visibility-visually-hidden-find-in-page.tentative.html`
 - `third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/visibility-visually-hidden-interaction.html`
 - `third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/visibility-visually-hidden-layout.html`
+- `third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/visibility-visually-hidden-other-features.html`
+- `third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/visibility-visually-hidden-paint-author-rules.html`
+- `third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/visibility-visually-hidden-paint-content-ref.html`
+- `third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/visibility-visually-hidden-paint-content.html`
 - `third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/visibility-visually-hidden-paint-ref.html`
+- `third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/visibility-visually-hidden-paint-selection-ref.html`
+- `third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/visibility-visually-hidden-paint-selection.html`
 - `third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/visibility-visually-hidden-paint.html`
 - `third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/visibility-visually-hidden-parsing.html`
 - `tools/metrics/histograms/enums.xml`
@@ -145,7 +163,7 @@ vpython3 third_party/blink/tools/run_web_tests.py -t Default --additional-driver
 
 ## Changes since the last patch
 
-First patch.
+Synced to the proposal's rewritten spec and tests (new other-features, find-in-page, copy, paint-content, paint-selection, paint-author-rules and manual tests, support/helpers.js, README). Fixed the computed value of a visible descendant of a root (it was reported as visually-hidden; now visible, with the box still hidden), and with it which elements are roots. New per the spec: the max-content inline size of a root with auto size and insets (absolute_utils.cc), structural roots keeping their position and display, and display: contents roots making their children roots. edge-cases.html adds subtests for a visible descendant changed dynamically, the max-content size and when it doesn't apply, and structural and display: contents roots.
 
 ## Feedback
 

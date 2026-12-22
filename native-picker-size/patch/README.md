@@ -30,7 +30,7 @@ them cover yet.
 
 ## What the patch implements
 
-Adds `::picker(select native)`, a pseudo-element of its own for the native drop-down list of a `<select>`. The parser accepts `native` only after `select`, serializes it as `::picker(select native)`, and gives it its own UA shadow element (`pseudo="picker(select native)"`) in every drop-down select's shadow tree, so rules for `::picker(select)` and `::picker(select native)` never cross, it inherits from the select, and it matches whatever the appearance is. `getComputedStyle(select, '::picker(select native)')` reports its values. html.css gives it `display: none !important` (it is never a box) and the spec's `min-inline-size: anchor-size(self-inline)`. When the internal list picker (the page popup Chromium uses on Windows, Linux and ChromeOS) opens, Blink resolves the element's style again with an anchor evaluator that answers `anchor-size()` with the select's border box, resolves `inline-size`, `min-inline-size` and `max-inline-size` (percentages against the viewport) and passes them to `list_picker.js`, which sizes the popup with them (max, then min, then the browser's own minimum and the screen), keeping today's width when the page writes no rule. Options in a sized picker wrap, even inside a word.
+Adds `::picker(select native)`, a pseudo-element of its own for the native drop-down list of a `<select>`. The parser accepts `native` only after `select`, serializes it as `::picker(select native)`, and gives it its own UA shadow element (`pseudo="picker(select native)"`) in every drop-down select's shadow tree, so rules for `::picker(select)` and `::picker(select native)` never cross, it inherits from the select, and it matches whatever the appearance is. `getComputedStyle(select, '::picker(select native)')` reports its values. html.css gives it `display: none !important` (it is never a box) and the spec's `min-inline-size: anchor-size(self-inline)`. When the internal list picker (the page popup Chromium uses on Windows, Linux and ChromeOS) opens, Blink resolves the element's style again with an anchor evaluator that answers `anchor-size()` with the select's border box, resolves `inline-size`, `min-inline-size` and `max-inline-size` (percentages against the viewport) and passes them to `list_picker.js`, which sizes the popup with them (max, then min, then the browser's own minimum and the screen), keeping today's width when the page writes no rule (auto is the natural width plus the scroll bar a long list needs). When `::picker(select native)` has a font-size of its own, a sizing value written in one font-relative length (such as `24em`) is scaled by the ratio of the font the picker draws in (the select's) to that font-size, as the spec's font-relative rule says. Options in a sized picker wrap, even inside a word.
 
 ### Not implemented yet
 
@@ -41,6 +41,7 @@ Adds `::picker(select native)`, a pseudo-element of its own for the native drop-
 - Percentages use the frame view's size (scrollbars included). Page zoom and device scale factor follow the select's own pixels, but pinch zoom and CSS transforms on the select aren't accounted for.
 - The browser's minimum width is a fixed guess (4em of the select's font, at least 48px), not measured from the check mark and options.
 - When an option can't wrap (a platform list), the spec's ellipsis and the full text in a tooltip aren't implemented; the internal picker always wraps.
+- The font-relative scaling only recognizes a single font-relative length (`24em`, `3rem`); a math function of font-relative lengths only (`calc(2em * 3)`) isn't scaled, and a vertical select is never scaled (the cascaded values it reads map logical properties as if horizontal). The internal picker always draws in the select's font, so the ratio is 1 unless the page sets `font-size` on `::picker(select native)`.
 - DevTools shows `::picker(select native)` as `::picker`.
 - Not verified by a build or a run: written by reading the code. In particular unverified: that resolving the hidden element's style with a custom AnchorEvaluator outside style recalc has no side effects, that the listbox's natural width in the popup is its options' max-content width, and that `@supports blink-feature(NativePickerSize)` in html.css sees the feature when only CSSAdditions is on.
 
@@ -101,10 +102,14 @@ The patch changes these files:
 - `third_party/blink/renderer/core/inspector/inspector_dom_agent.cc`
 - `third_party/blink/renderer/core/style/computed_style_constants.h`
 - `third_party/blink/renderer/platform/runtime_enabled_features.json5`
+- `third_party/blink/web_tests/wpt_internal/native-picker-size/README.md`
 - `third_party/blink/web_tests/wpt_internal/native-picker-size/edge-cases.html`
 - `third_party/blink/web_tests/wpt_internal/native-picker-size/picker-native-computed.html`
 - `third_party/blink/web_tests/wpt_internal/native-picker-size/picker-native-manual.html`
 - `third_party/blink/web_tests/wpt_internal/native-picker-size/picker-native-parsing.html`
+- `third_party/blink/web_tests/wpt_internal/native-picker-size/picker-native-rendering.html`
+- `third_party/blink/web_tests/wpt_internal/native-picker-size/popup-width.html`
+- `third_party/blink/web_tests/wpt_internal/native-picker-size/support/helpers.js`
 - `tools/metrics/histograms/enums.xml`
 
 ## Build
@@ -154,7 +159,7 @@ vpython3 third_party/blink/tools/run_web_tests.py -t Default --additional-driver
 
 ## Changes since the last patch
 
-First patch.
+Synced to the proposal's rewritten tests (new picker-native-rendering.html, support/helpers.js and README.md; computed, parsing and manual updated). Implemented the spec's new font-relative rule: a sizing value in one font-relative unit is scaled by the picker's font over the computed font-size of ::picker(select native) (read from the cascaded values). Fixed auto (and so the default width with no rule of the page) dropping the scroll bar of a long list, which made the picker narrower than today's. Added popup-width.html, which opens Chromium's internal picker and reads its width through internals.pagePopupWindow: anchor-size() match, caps and floors (logical and physical), min-inline-size: 0, percentages of the viewport, em (inherited, scaled and mixed), the screen limit and the browser's minimum.
 
 ## Feedback
 

@@ -30,18 +30,18 @@ them cover yet.
 
 ## What the patch implements
 
-Adds the :broken pseudo-class and the ::fallback pseudo-element, behind the ImageFallback runtime feature, which CSSAdditions implies. Chromium had no :broken, so the patch adds it under the same feature: it matches an img whose current request is broken, meaning Blink shows its fallback content or collapses it, and it invalidates sibling and :has() selectors when that changes. ::fallback is a UA-shadow pseudo-element, built the way ::file-selector-button is. It selects the container that Blink already builds in a broken img's UA shadow tree for the broken-image icon and the alt text. So it inherits from the img, takes author style (color, font, background, border, padding and so on), and works with getComputedStyle(img, '::fallback'). It accepts only user-action pseudo-classes after it. position: absolute or fixed computes to static and float to none, so the box stays inside the image, and content: none hides it. It also has a DevTools pseudo type, `fallback`.
+Adds the :broken pseudo-class and the ::fallback pseudo-element, behind the ImageFallback runtime feature, which CSSAdditions implies. Chromium had no :broken, so the patch adds it under the same feature: it matches an img whose current request is broken (Blink shows its fallback content or collapses it, which includes an img with no source) and an image button showing fallback, and it invalidates sibling and :has() selectors when that changes. ::fallback is a UA-shadow pseudo-element, built the way ::file-selector-button is: it selects the container Blink already builds in the UA shadow tree of an img or image button showing fallback, which lies between the element's ::before and ::after. So it inherits from the originating element, takes author style, and works with getComputedStyle(img, '::fallback'). It is an inline box by default; display: none and contents compute to inline, position: absolute or fixed to static and float to none, content: none removes the box, and any other content replaces the browser's icon and alt text. The element showing fallback is no longer replaced: it keeps its width, height and aspect-ratio, so a sized inline one behaves as inline-block (a block container laid out as an atomic inline) while its computed display stays inline, and an unsized inline one is an inline box that wraps with the line; the box is rebuilt when that changes. The UA's border and replaced-like sizing of the alt text container are dropped with the feature on, and overflow is clip from the UA style sheet (img already had it; image buttons get it under :broken).
 
 ### Not implemented yet
 
-- `content` doesn't replace the default rendering yet. Strings, `attr(alt)`, counters and `url()` followed by text are ignored, so the icon and alt text still draw. A lone `url()` replaces the box with that image, as `content` does on any element. Doing this properly needs ::fallback to be a real generated box, like ::marker, not the existing shadow element.
-- The spec's layout model isn't implemented: a broken img doesn't become a flow-root whose only content is the ::fallback box. Blink's existing fallback layout is unchanged. `display` on ::fallback isn't ignored, and `overflow` doesn't default to `clip`.
-- Accessibility is unchanged and wasn't verified: the alt attribute stays the accessible name, but author `content` can't be shown yet, so the exposed-as-presentation rule isn't exercised.
-- `:broken` also matches an img with no `src`, and an img whose `content: url()` image failed, because both are Blink's broken state. The spec leaves the no-`src` case open.
-- `<input type=image>` uses the same fallback tree but gets no ::fallback and never matches :broken, as the spec covers only img.
+- `content` on ::fallback other than `normal` and `none` replaces the default rendering but draws nothing in its place: strings, `attr(alt)`, counters and `url()` followed by text aren't drawn (a lone `url()` makes the box that image, as `content` does on any element). Drawing them needs ::fallback to generate its content like ::before does, not the existing shadow element; and `attr()` there would read the shadow element's attributes, not the img's. So content.html and replaces-default.html subtests that need the text drawn fail.
+- An image button showing fallback gets no ::before or ::after (Chromium generates none for input), so the spec's order for it isn't implemented.
+- Accessibility is unchanged and wasn't verified: the alt attribute stays the accessible name; author `content` isn't drawn, so the exposed-as-presentation rule isn't exercised.
+- `:broken` also matches an img with no `src`, and an img whose `content: url()` image failed, because both are Blink's broken state. The spec leaves that open.
+- An img with `overflow-clip-margin: content-box` (Blink's UA value for img) clips ::fallback content at the content box, so padding clips too (Ambiguity 8 in the tests).
+- Images turned off by the user aren't handled specially: Chromium holds those requests back, so the element isn't showing fallback.
 - DevTools can't force :broken from the Styles pane, and the protocol gains a `fallback` PseudoType, which the DevTools frontend doesn't know.
-- In web tests the feature is on, because its status is experimental. Inspector-protocol tests that list pseudo types could show `fallback` as new.
-- Not built or run: everything was checked by reading only.
+- Not built or run: everything was checked by reading only. In particular unverified: that a LayoutInline for an unsized fallback img (as Blink used before it switched to a block flow) has no remaining assumption elsewhere that the img's box is a block, and that the reattach rule in ComputedStyle::NeedsReattachLayoutTree catches every change between sized and unsized.
 
 ## Before you start
 
@@ -92,17 +92,41 @@ The patch changes these files:
 - `third_party/blink/renderer/core/css/rule_set.cc`
 - `third_party/blink/renderer/core/css/selector_checker.cc`
 - `third_party/blink/renderer/core/dom/element.cc`
+- `third_party/blink/renderer/core/html/forms/image_input_type.cc`
 - `third_party/blink/renderer/core/html/html_image_element.cc`
 - `third_party/blink/renderer/core/html/html_image_element.h`
 - `third_party/blink/renderer/core/html/html_image_fallback_helper.cc`
+- `third_party/blink/renderer/core/html/html_image_fallback_helper.h`
+- `third_party/blink/renderer/core/html/resources/html.css`
 - `third_party/blink/renderer/core/html/shadow/shadow_element_names.json5`
 - `third_party/blink/renderer/core/html/shadow/shadow_element_utils.cc`
 - `third_party/blink/renderer/core/inspector/inspector_dom_agent.cc`
+- `third_party/blink/renderer/core/style/computed_style.cc`
 - `third_party/blink/renderer/core/style/computed_style_constants.h`
 - `third_party/blink/renderer/platform/runtime_enabled_features.json5`
 - `third_party/blink/web_tests/wpt_internal/image-fallback/README.md`
 - `third_party/blink/web_tests/wpt_internal/image-fallback/edge-cases.html`
+- `third_party/blink/web_tests/wpt_internal/image-fallback/fallback-accessibility.html`
+- `third_party/blink/web_tests/wpt_internal/image-fallback/fallback-alt-empty-ref.html`
+- `third_party/blink/web_tests/wpt_internal/image-fallback/fallback-alt-empty.html`
+- `third_party/blink/web_tests/wpt_internal/image-fallback/fallback-box-model.html`
+- `third_party/blink/web_tests/wpt_internal/image-fallback/fallback-box.html`
+- `third_party/blink/web_tests/wpt_internal/image-fallback/fallback-content.html`
+- `third_party/blink/web_tests/wpt_internal/image-fallback/fallback-generation.html`
+- `third_party/blink/web_tests/wpt_internal/image-fallback/fallback-manual.html`
+- `third_party/blink/web_tests/wpt_internal/image-fallback/fallback-order-ref.html`
+- `third_party/blink/web_tests/wpt_internal/image-fallback/fallback-order.html`
+- `third_party/blink/web_tests/wpt_internal/image-fallback/fallback-out-of-scope-ref.html`
+- `third_party/blink/web_tests/wpt_internal/image-fallback/fallback-out-of-scope.html`
 - `third_party/blink/web_tests/wpt_internal/image-fallback/fallback-parsing.html`
+- `third_party/blink/web_tests/wpt_internal/image-fallback/fallback-properties.html`
+- `third_party/blink/web_tests/wpt_internal/image-fallback/fallback-replaces-default-ref.html`
+- `third_party/blink/web_tests/wpt_internal/image-fallback/fallback-replaces-default.html`
+- `third_party/blink/web_tests/wpt_internal/image-fallback/fallback-sized-clip-ref.html`
+- `third_party/blink/web_tests/wpt_internal/image-fallback/fallback-sized-clip.html`
+- `third_party/blink/web_tests/wpt_internal/image-fallback/support/helpers.js`
+- `third_party/blink/web_tests/wpt_internal/image-fallback/support/photo.svg`
+- `third_party/blink/web_tests/wpt_internal/image-fallback/support/reftest-wait.js`
 - `tools/metrics/histograms/enums.xml`
 
 ## Build
@@ -152,7 +176,7 @@ vpython3 third_party/blink/tools/run_web_tests.py -t Default --additional-driver
 
 ## Changes since the last patch
 
-First patch.
+Synced to the proposal's rewritten spec and tests (12 test files with 5 reftests, support/, README). New in the code: ::fallback for image buttons, and :broken for them; display: none and contents on ::fallback compute to inline instead of hiding it; content other than normal hides the icon and alt text; a failed img keeps its size (inline-block behavior with a computed display of inline) or is an inline box when unsized, instead of Blink's replaced-like alt text container with its silver border; overflow: clip for image buttons showing fallback. edge-cases.html: the image button subtest now expects :broken and ::fallback (the spec added image buttons in #when), and new subtests cover display: none/contents, switching between sized and unsized, and changing content.
 
 ## Feedback
 

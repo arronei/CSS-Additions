@@ -30,19 +30,20 @@ them cover yet.
 
 ## What the patch implements
 
-Adds the ::tooltip pseudo-element behind the TooltipPseudo runtime feature: the selector parses (also after ::part(), and not before or after other pseudo-elements, combinators or pseudo-classes), author declarations on ::tooltip are limited to the core tooltip properties by a new ValidPropertyFilter (kTooltip) and CSSProperty flag (kValidForTooltip, computed in css_properties.py from a list plus every font-* longhand and any tooltip-* property), a user agent sheet (tooltip.css, loaded on first use) gives the fixed and default values (no transition: the delay is interest-delay-start on the element), max-inline-size is a tooltip property, and getComputedStyle(element, '::tooltip') returns the style the tooltip would have, inheriting from the originating element. It also adds the TooltipText and TooltipBackground system colors, which fall back to ButtonText and ButtonFace and follow color-scheme, and maps the new pseudo-element in the DevTools protocol.
+Adds the ::tooltip pseudo-element behind the TooltipPseudo runtime feature: the selector parses (also after ::part(), and not before or after other pseudo-elements, combinators or pseudo-classes), author and user declarations on ::tooltip are limited to the core tooltip properties by a new ValidPropertyFilter (kTooltip) and CSSProperty flag (kValidForTooltip, computed in css_properties.py from a list plus every font-* longhand and any tooltip-* property), while the user agent origin isn't limited, so a user agent sheet (tooltip.css, loaded on first use) sets the fixed values (display, white-space, text-align, text-indent, visibility) and the defaults. max-inline-size is a tooltip property, and max-width or max-height is one only when it is the property max-inline-size maps to in the tooltip's own writing mode (checked in StyleCascade). getComputedStyle(element, '::tooltip') returns the style the tooltip would have, inheriting from the originating element, with its transform serialized as a matrix though it has no box. When a rendered HTML element with a title is styled, its tooltip's style is resolved for the renderer, so the images a ::tooltip rule names are fetched and the fonts the title needs start loading then, never when a tooltip is displayed. It also adds the TooltipText and TooltipBackground system colors, which fall back to ButtonText and ButtonFace and follow color-scheme, and maps the new pseudo-element in the DevTools protocol.
 
 ### Not implemented yet
 
-- No tooltip is drawn with the style (so the delay from `interest-delay-start`/`interest-delay-end` on the originating element, the user agent's maximum on `max-inline-size`, the early fetch of tooltip images and the no-hover rules have nothing to act on): Chromium's title tooltip is native browser UI, and nothing here passes the ::tooltip style to it. The behaviour in the spec's lifecycle, placement and bounds sections (creating the box only while shown, clipping to the tooltip area, iframe rules) isn't implemented.
+- No tooltip is drawn with the style (so the delay from `interest-delay-start`/`interest-delay-end` on the originating element, the user agent's maximum on `max-inline-size` and the no-hover rules have nothing to act on): Chromium's title tooltip is native browser UI, and nothing here passes the ::tooltip style to it. The behaviour in the spec's lifecycle, placement, bounds, effect, input, WCAG and touch sections (creating the box only while shown, painting above the top layer, clipping to the tooltip area, iframe rules, dismissing, hoverable and persistent tooltips, no events) isn't implemented; the manual page checks these.
 - The extended set of tooltip properties (clip-path, filter, backdrop-filter, mix-blend-mode, border-image, outline, text-decoration, fill, stroke, animation, color-scheme) isn't allowed; the spec lets a user agent omit all of it.
-- SVG `<title>` child tooltips aren't treated as originating elements (only matters once tooltips are drawn).
+- SVG `<title>` child tooltips aren't treated as originating elements: getComputedStyle works for any element, but the early fetch of images and fonts covers only HTML elements with a non-blank `title`. Adding a `title` to an element doesn't restyle it, so its tooltip's resources are fetched at its next style change.
+- The early fetch resolves the ::tooltip style for every rendered HTML element with a title on each of its style recalcs, even when no author rule for ::tooltip exists (a cost for pages with many titles).
 - Forced colors handling (forcing the box's colors and dropping its shadows) isn't implemented.
 - Transition and animation events aren't suppressed for ::tooltip (none run today, as the pseudo-element has no element).
+- A tooltip's transform with percentages resolves them against an empty box in getComputedStyle().
 - Not checked by a compiler: the new CSSProperty flag uses bit 50 to stay clear of flags other patches may add; DOM.pdl gains a `tooltip` PseudoType (DevTools frontend not updated).
 - -webkit- surrogate longhands (for example -webkit-writing-mode) aren't tooltip properties.
-- `max-width`/`max-height` aren't tooltip properties even when they are the physical property `max-inline-size` maps to; only `max-inline-size` is.
-- getComputedStyle(element, '::tooltip') resolves the style on every call instead of caching it on the originating element (nothing restyles the element when only ::tooltip rules change). Not confirmed by a build that this was the cause of author rules not showing up.
+- getComputedStyle(element, '::tooltip') resolves the style on every call instead of caching it on the originating element (nothing restyles the element when only ::tooltip rules change).
 
 ## Before you start
 
@@ -97,11 +98,13 @@ The patch changes these files:
 - `third_party/blink/renderer/core/css/css_value_keywords.json5`
 - `third_party/blink/renderer/core/css/invalidation/rule_invalidation_data_visitor.cc`
 - `third_party/blink/renderer/core/css/parser/css_parser_fast_paths.cc`
+- `third_party/blink/renderer/core/css/properties/computed_style_utils.cc`
 - `third_party/blink/renderer/core/css/properties/css_parsing_utils.cc`
 - `third_party/blink/renderer/core/css/properties/css_property.h`
 - `third_party/blink/renderer/core/css/properties/longhands/variable.h`
 - `third_party/blink/renderer/core/css/resolver/cascade_expansion.cc`
 - `third_party/blink/renderer/core/css/resolver/style_adjuster.cc`
+- `third_party/blink/renderer/core/css/resolver/style_cascade.cc`
 - `third_party/blink/renderer/core/css/resolver/style_resolver.cc`
 - `third_party/blink/renderer/core/css/rule_set.cc`
 - `third_party/blink/renderer/core/css/selector_checker.cc`
@@ -109,14 +112,26 @@ The patch changes these files:
 - `third_party/blink/renderer/core/css/tooltip.css`
 - `third_party/blink/renderer/core/css/valid_property_filter.h`
 - `third_party/blink/renderer/core/dom/element.cc`
+- `third_party/blink/renderer/core/dom/element.h`
 - `third_party/blink/renderer/core/inspector/inspector_dom_agent.cc`
 - `third_party/blink/renderer/core/layout/layout_theme.cc`
 - `third_party/blink/renderer/core/style/computed_style_constants.h`
 - `third_party/blink/renderer/platform/runtime_enabled_features.json5`
+- `third_party/blink/web_tests/wpt_internal/tooltip-pseudo/README.md`
+- `third_party/blink/web_tests/wpt_internal/tooltip-pseudo/REQUIREMENTS.md`
+- `third_party/blink/web_tests/wpt_internal/tooltip-pseudo/baseline-passes.json`
 - `third_party/blink/web_tests/wpt_internal/tooltip-pseudo/edge-cases.html`
+- `third_party/blink/web_tests/wpt_internal/tooltip-pseudo/support/helpers.js`
+- `third_party/blink/web_tests/wpt_internal/tooltip-pseudo/support/tip.svg`
+- `third_party/blink/web_tests/wpt_internal/tooltip-pseudo/tooltip-accessibility.html`
+- `third_party/blink/web_tests/wpt_internal/tooltip-pseudo/tooltip-cascade.html`
 - `third_party/blink/web_tests/wpt_internal/tooltip-pseudo/tooltip-computed-style.html`
+- `third_party/blink/web_tests/wpt_internal/tooltip-pseudo/tooltip-images.html`
 - `third_party/blink/web_tests/wpt_internal/tooltip-pseudo/tooltip-manual.html`
+- `third_party/blink/web_tests/wpt_internal/tooltip-pseudo/tooltip-no-box.html`
 - `third_party/blink/web_tests/wpt_internal/tooltip-pseudo/tooltip-parsing.html`
+- `third_party/blink/web_tests/wpt_internal/tooltip-pseudo/tooltip-properties.html`
+- `third_party/blink/web_tests/wpt_internal/tooltip-pseudo/tooltip-system-colors.html`
 - `tools/metrics/histograms/enums.xml`
 
 ## Build
@@ -166,7 +181,7 @@ vpython3 third_party/blink/tools/run_web_tests.py -t Default --additional-driver
 
 ## Changes since the last patch
 
-Update: author ::tooltip rules weren't reflected in getComputedStyle() (the tooltip style was cached on the originating element, which isn't restyled when only ::tooltip rules change, and the first call loaded the UA sheet mid-resolution). ::tooltip styles are now resolved on every call, with the UA sheet loaded first. Following the spec: the UA sheet no longer sets `transition: visibility 0s 2s` (the delay is now interest-delay-start on the originating element), and max-inline-size is a tooltip property. Tests resynced with the proposal.
+Brought up to the rewritten tests (200 subtests in 8 automated files, REQUIREMENTS.md). The user agent origin is no longer filtered to the tooltip properties, so the UA sheet's display: block, white-space: pre-line, text-align: start, text-indent: 0 and visibility: visible apply; before, the filter dropped them. background-blend-mode is no longer a tooltip property (it isn't a longhand of background). max-width and max-height are tooltip properties when max-inline-size maps to them in the tooltip's writing mode, and are dropped otherwise. getComputedStyle() serializes a tooltip's transform as a matrix though the tooltip has no box. New: images that a ::tooltip rule names, and the fonts a title needs, are fetched when a rendered element with a title is styled. Resynced the tests byte for byte (new accessibility, cascade, images, no-box, properties and system-colors files, support/helpers.js, support/tip.svg, README.md, REQUIREMENTS.md, baseline-passes.json). edge-cases.html gets a long timeout and tests for max-width with max-inline-size, a matrix transform, the fixed values against all: unset, and no fetch for a blank or missing title.
 
 ## Feedback
 

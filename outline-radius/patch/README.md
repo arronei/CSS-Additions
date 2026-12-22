@@ -30,18 +30,16 @@ them cover yet.
 
 ## What the patch implements
 
-Adds the outline-radius property (auto | <length-percentage [0,inf]>{1,4} [ / <length-percentage [0,inf]>{1,4} ]?), behind the OutlineRadius runtime feature, which CSSAdditions implies. It parses with the border-radius grammar (css_parsing_utils::ConsumeRadii), serializes its specified and computed values in the shortest border-radius form, and stores the four corners in new ComputedStyle fields (auto lengths mean auto). An explicit value replaces border-radius for the outline: the radii apply to the outline's inner edge (percentages of the border box), scale down together to fit it, and grow by the distance from the inner edge for the outer edge and the stripes of double, dotted, dashed, groove and ridge outlines, so a zero radius stays square. Both the single-rect outline path (BoxBorderPainter) and the multi-rect path (ComplexOutlinePainter, used for wrapped inline outlines) use it, and a change to the property repaints the outline. auto keeps today's behavior.
+Adds the outline-radius property (auto | <length-percentage [0,inf]>{1,4} [ / <length-percentage [0,inf]>{1,4} ]?), behind the OutlineRadius runtime feature, which CSSAdditions implies. It parses with the border-radius grammar (css_parsing_utils::ConsumeRadii), serializes its specified and computed values in the shortest border-radius form, and stores the four corners in new ComputedStyle fields (auto lengths mean auto). An explicit value replaces border-radius for the outline: the radii apply to the outline's inner edge (percentages of the inner edge, so 50% is an ellipse whatever the offset), scale down together to fit it, and grow outward by the box-shadow spread rule (r + w when r is at least w, otherwise r + w(1 + (r/w - 1)^3)) for the outer edge and the stripes of double, dotted, dashed, groove and ridge outlines, so a zero radius stays square and an animation from zero doesn't jump. After Blink's limit on a negative outline-offset, an inner edge with no width or height has no radius in that direction. Both the single-rect outline path (BoxBorderPainter) and the multi-rect path (ComplexOutlinePainter, used for wrapped inline outlines) use it, and a change to the property repaints the outline. auto keeps today's behavior. It is animatable: each corner's horizontal and vertical radius interpolates as a length-percentage (a CSSLengthListInterpolationType of eight lengths), clamped at zero and additive; to or from auto it is discrete.
 
 ### Not implemented yet
 
-- Not animatable: transitions and animations between two lengths are discrete, though the spec says they interpolate like border-radius. `transition: all allow-discrete` doesn't pick up a change either, because the value lives in extra ComputedStyle fields.
 - `outline-style: auto` focus rings ignore outline-radius (the spec allows this).
 - An element with a `border-shape` keeps the border-shape outline and ignores outline-radius.
-- Wrapped inline outlines (several rects) constrain the radii against the first fragment's border box, not each line.
+- Wrapped inline outlines drawn as one ring (ComplexOutlinePainter) resolve and constrain the radii against the reference box's inner edge, not the polygon's bounding rectangle, and don't limit a convex corner's radius to half the shorter of its two edges, as #fragments asks. Concave corners keep Blink's own rounding.
 - No Typed OM support beyond the `auto` keyword (`typedom_types: ["Keyword"]`).
 - The CSSSampleId use counter takes 976, the next free number on this revision. Another CSS Additions patch that adds a property on the same base would pick the same number, so stacking two of them needs one renumbered.
 - In web tests the property is on, because its status is experimental, so the `webexposed/` property listings will show `outline-radius` as new until their baselines are updated.
-- Two cases in the proposal's outline-radius-parsing.html probably fail by serialization, not behavior: Blink serializes a specified `0` as `0px` and `calc(1px + 2%)` as `calc(2% + 1px)`, while the test expects the input back unchanged.
 - Not built or run: everything was checked by reading only.
 
 ## Before you start
@@ -85,6 +83,8 @@ The patch changes these files:
 - `chrome/browser/flag-metadata.json`
 - `chrome/browser/flag_descriptions.h`
 - `third_party/blink/public/mojom/use_counter/metrics/css_property_id.mojom`
+- `third_party/blink/renderer/core/animation/interpolation_types_map.cc`
+- `third_party/blink/renderer/core/animation/length_list_property_functions.cc`
 - `third_party/blink/renderer/core/css/css_properties.json5`
 - `third_party/blink/renderer/core/css/css_property_equality.cc`
 - `third_party/blink/renderer/core/css/properties/longhands/longhands_custom.cc`
@@ -98,19 +98,61 @@ The patch changes these files:
 - `third_party/blink/renderer/platform/runtime_enabled_features.json5`
 - `third_party/blink/web_tests/wpt_internal/outline-radius/README.md`
 - `third_party/blink/web_tests/wpt_internal/outline-radius/edge-cases.html`
+- `third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-animation.html`
+- `third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-auto-cases-ref.html`
+- `third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-auto-cases.html`
 - `third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-auto-ref.html`
 - `third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-auto.html`
+- `third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-box-unchanged-ref.html`
+- `third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-box-unchanged.html`
+- `third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-computed.html`
+- `third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-corner-shape-ref.html`
+- `third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-corner-shape.html`
+- `third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-corners-ref.html`
+- `third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-corners.html`
 - `third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-explicit-ref.html`
 - `third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-explicit.html`
+- `third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-fragments-columns-ref.html`
+- `third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-fragments-columns.html`
+- `third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-fragments-ref.html`
+- `third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-fragments.html`
+- `third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-ink-overflow-ref.html`
+- `third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-ink-overflow.html`
+- `third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-manual.html`
+- `third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-negative-offset-ref.html`
+- `third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-negative-offset.html`
 - `third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-not-border-ref.html`
 - `third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-not-border.html`
+- `third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-offset-ref.html`
+- `third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-offset.html`
+- `third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-outer-small-ref.html`
+- `third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-outer-small.html`
 - `third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-overlap-ref.html`
 - `third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-overlap.html`
+- `third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-painting-order-ref.html`
+- `third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-painting-order.html`
 - `third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-parsing.html`
+- `third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-percent-ellipse-ref.html`
+- `third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-percent-ellipse.html`
+- `third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-percent-ref.html`
+- `third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-percent.html`
+- `third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-replaced-elements-ref.html`
+- `third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-replaced-elements.html`
 - `third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-replaced-ref.html`
 - `third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-replaced.html`
+- `third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-scale-ref.html`
+- `third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-scale-thick-ref.html`
+- `third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-scale-thick.html`
+- `third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-scale.html`
+- `third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-style-none-ref.html`
+- `third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-style-none.html`
+- `third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-styles-ref.html`
+- `third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-styles.html`
+- `third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-unchanged.html`
 - `third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-zero-ref.html`
 - `third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-zero.html`
+- `third_party/blink/web_tests/wpt_internal/outline-radius/support/helpers.js`
+- `third_party/blink/web_tests/wpt_internal/outline-radius/support/reftest-wait.js`
 - `tools/metrics/histograms/enums.xml`
 - `tools/metrics/histograms/metadata/blink/enums.xml`
 
@@ -161,7 +203,7 @@ vpython3 third_party/blink/tools/run_web_tests.py -t Default --additional-driver
 
 ## Changes since the last patch
 
-First patch.
+Synced to the proposal's rewritten spec and tests (50 test files with their references and support/). Percentages now refer to the outline's inner edge, not the border box; the outer edge uses the box-shadow spread rule (with its cubic case for a radius smaller than the width) instead of growing every non-zero radius by the width; an inner edge with no width or height (from a negative offset) has no radius in that direction. The property is now animatable (interpolable: true, with an interpolation type of eight lengths), so animation.html's interpolation, addition and transition subtests can pass. edge-cases.html adds three animation subtests (corner by corner, discrete from auto, length to percentage).
 
 ## Feedback
 

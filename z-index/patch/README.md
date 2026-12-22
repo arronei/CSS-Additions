@@ -30,14 +30,16 @@ them cover yet.
 
 ## What the patch implements
 
-Adds top-most, bottom-most and stack([<dashed-ident> | anchor] [, <integer>]?) to z-index. Parsing, computed values (the keyword or function as specified), inherit/initial and equality are done. The used levels are worked out when Blink builds a stacking context's z-order lists: top-most and bottom-most from the other boxes in the context, stack() from the peer of the element named by anchor-name (or the default anchor element), with cycles, missing names and references outside the context or in the top layer as auto.
+Adds top-most, bottom-most and stack([<dashed-ident> | anchor] [, <integer>]?) to z-index. Parsing, computed values (the keyword or function as specified), inherit/initial and equality are done. The used levels are worked out when Blink builds a stacking context's z-order lists: top-most and bottom-most from the other boxes in the context, stack() from the peer of the element named by anchor-name (or the default anchor element). The name of stack() is tree-scoped to the style sheet that declares it and matches anchor-name loosely, as anchor names do (a box in a shadow tree sees the document's names), within anchor-scope, and ignores elements with no box or whose contents content-visibility skips; the last match before the box wins, else the last after it. A stack() that resolves to auto (no reference, a reference outside the context or in the top layer, a cycle) acts as z-index: auto: level 0 and no stacking context.
 
 ### Not implemented yet
 
-- A relative value that resolves to auto (a cycle, no reference) still makes a stacking context, as an integer would; only its paint level is 0.
-- The name lookup walks the layout tree for each stack(--name) box on every list rebuild, compares the name and the tree scope of the element (not of the style sheet) exactly, and ignores anchor-scope and content-visibility (a reference whose contents are skipped still counts). Names in shadow trees only match names in the same tree scope.
+- Whether a positioned stack() box is a stacking context is decided when its stacking context rebuilds its z-order lists, after layout: the lists are collected again (at most twice) when a box starts or stops being one. A cycle that runs through the contents of a stack() box can depend on tree order and stop after those passes in either state.
+- A flex or grid item that isn't positioned and has a stack() that resolves to auto still makes a stacking context (at level 0): it would need a paint layer that only a positioned box is sure to have.
+- Flags that a stacking context's ancestors computed from the box before it changed (blend-mode isolation and the like) are only updated on the next descendant-flag update.
+- The name lookup walks the layout tree for each stack(--name) box on every list rebuild. Blink's own anchor lookup (AnchorMap) only matches names in the same tree scope, so stack() uses its own loose match on ScopedCSSName, with NamingScope::FindScopeElement for anchor-scope; stack(anchor) still uses Blink's default-anchor lookup.
 - stack(anchor) only works for absolutely or fixed positioned boxes, through the existing default-anchor lookup, which uses the layout's anchor maps.
-- Changing anchor-name on an element without its own paint layer, or a layout change that changes the default anchor, doesn't rebuild the z-order lists, so the order can be stale until something else does.
+- Changing anchor-name or anchor-scope on an element without its own paint layer, or in another stacking context than the stack() box, a change of content-visibility on an ancestor that isn't a stacking context, or a layout change that changes the default anchor, doesn't rebuild the stack() box's z-order lists, so the order can be stale until something else does.
 - Overlay scrollbar reordering (HighestLayers) still uses the integer z-index (0 for top-most and bottom-most, the stack() integer), not the used level.
 - With the flag on, every stacking context sorts one list and splits it into the negative and positive lists, which is the same order but a little more work.
 - Typed OM reifies stack() as an unsupported value.
@@ -84,20 +86,34 @@ The patch changes these files:
 - `chrome/browser/flag-metadata.json`
 - `chrome/browser/flag_descriptions.h`
 - `third_party/blink/renderer/core/animation/number_property_functions.cc`
+- `third_party/blink/renderer/core/css/css_function_value.cc`
+- `third_party/blink/renderer/core/css/css_function_value.h`
 - `third_party/blink/renderer/core/css/css_properties.json5`
 - `third_party/blink/renderer/core/css/css_property_equality.cc`
+- `third_party/blink/renderer/core/css/css_value.cc`
 - `third_party/blink/renderer/core/css/css_value_keywords.json5`
 - `third_party/blink/renderer/core/css/properties/longhands/longhands_custom.cc`
+- `third_party/blink/renderer/core/css/resolver/style_adjuster.cc`
+- `third_party/blink/renderer/core/layout/layout_object.cc`
+- `third_party/blink/renderer/core/layout/layout_object.h`
+- `third_party/blink/renderer/core/paint/paint_layer.h`
 - `third_party/blink/renderer/core/paint/paint_layer_stacking_node.cc`
 - `third_party/blink/renderer/core/style/computed_style.h`
 - `third_party/blink/renderer/core/style/computed_style_extra_fields.json5`
 - `third_party/blink/renderer/platform/runtime_enabled_features.json5`
 - `third_party/blink/web_tests/wpt_internal/z-index/README.md`
 - `third_party/blink/web_tests/wpt_internal/z-index/edge-cases.html`
+- `third_party/blink/web_tests/wpt_internal/z-index/support/helpers.js`
 - `third_party/blink/web_tests/wpt_internal/z-index/z-index-relative-anchor-top-layer.html`
+- `third_party/blink/web_tests/wpt_internal/z-index/z-index-relative-animation.html`
 - `third_party/blink/web_tests/wpt_internal/z-index/z-index-relative-applies.html`
 - `third_party/blink/web_tests/wpt_internal/z-index/z-index-relative-computed.html`
 - `third_party/blink/web_tests/wpt_internal/z-index/z-index-relative-extremes.html`
+- `third_party/blink/web_tests/wpt_internal/z-index/z-index-relative-interaction.html`
+- `third_party/blink/web_tests/wpt_internal/z-index/z-index-relative-paint-clamp-ref.html`
+- `third_party/blink/web_tests/wpt_internal/z-index/z-index-relative-paint-clamp.html`
+- `third_party/blink/web_tests/wpt_internal/z-index/z-index-relative-paint-ref.html`
+- `third_party/blink/web_tests/wpt_internal/z-index/z-index-relative-paint.html`
 - `third_party/blink/web_tests/wpt_internal/z-index/z-index-relative-parsing.html`
 - `third_party/blink/web_tests/wpt_internal/z-index/z-index-relative-stack.html`
 - `tools/metrics/histograms/enums.xml`
@@ -149,7 +165,7 @@ vpython3 third_party/blink/tools/run_web_tests.py -t Default --additional-driver
 
 ## Changes since the last patch
 
-Update to the current spec: top-most and bottom-most are found from the ordinary boxes only (a stack() box that depends on an extreme isn't counted, so stack(--top, 1) is above the top-most box, as the spec now asks); with no ordinary box both are at 0; within one level, bottom-most paints first and top-most last, so top-most stays on top when its level was clamped; and stack(--name) finds the last element with the name anywhere in tree order, not only before the box. Tests resynced (z-index-relative-extremes.html); the computed and edge-case tests no longer use the global `parent`, which is window.parent, and an edge-case test restores the reference's z-index to 5 instead of removing it. New edge tests for a later reference and for a context with only extremes.
+Update to the current spec and tests (94ce9f9): a stack() that resolves to auto now acts as z-index: auto and makes no stacking context (Ambiguity 14, decided by the owner): the style adjuster no longer forces a stacking context for a positioned stack() box, LayoutObject::IsStackingContext() asks the box's PaintLayer, and PaintLayerStackingNode records which stack() boxes are auto and collects its lists again when one changes. The name of stack() is now scoped to the style sheet that declares it (CSSFunctionValue is populated with the tree scope, like a list), and matches anchor-name as a loosely matched tree-scoped name, so a box in a shadow tree can name an element of the document. The lookup now follows anchor-scope, skips elements whose contents content-visibility skips, and prefers the last match before the box (the last one after it only when none comes before). Tests resynced from the proposal (four new files, support/helpers.js, and the new subtests in the others); the earlier test_change to z-index-relative-computed.html is dropped because the proposal's copy has the fix. New edge tests: auto makes no stacking context, a name inside the box itself, a name that appears and goes, a nested and a sibling shadow tree, and a ::part() rule that can't see a shadow tree's name.
 
 ## Feedback
 
