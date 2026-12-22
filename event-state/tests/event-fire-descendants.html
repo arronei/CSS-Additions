@@ -1,0 +1,148 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>event-fire: events from descendants</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/event-state/spec/#descendants">
+<meta name="assert" content="An event on a descendant counts, unless the descendant is a control that uses the event, and only the nearest element toggles an attribute.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<style>
+  .card { event-fire: toggle data-on click; }
+  .dblclick { event-fire: set data-on dblclick; }
+  .keys { event-fire: set data-enter keydown(enter), set data-escape keydown(escape); }
+  .focus { event-fire: set data-on focusin; }
+  .change { event-fire: set data-on change; }
+  .set { event-fire: set data-on click; }
+  .other { event-fire: toggle data-other click; }
+</style>
+<body>
+<script>
+  test((t) => {
+    const el = setup(t, '<div id=target class=card><h2><b>Heading</b></h2></div>');
+    el.querySelector('b').click();
+    assert_has(el, 'data-on', 'a click on a descendant');
+  }, 'an event on a descendant counts');
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=card><p></p></div>');
+    el.firstChild.dispatchEvent(new Event('click', { bubbles: false }));
+    assert_has_not(el, 'data-on', 'an event that doesn\'t bubble');
+    el.dispatchEvent(new Event('click', { bubbles: false }));
+    assert_has(el, 'data-on', 'an event at the element itself');
+  }, 'an event that doesn\'t bubble counts for its target only');
+
+  const controls = {
+    'a link': '<a href="#x">x</a>',
+    'a button': '<button type=button>x</button>',
+    'a text field': '<input>',
+    'a checkbox': '<input type=checkbox>',
+    'a select': '<select></select>',
+    'a textarea': '<textarea></textarea>',
+    'a label': '<label>x</label>',
+    'a summary': '<details><summary>x</summary></details>',
+    'a video with controls': '<video controls></video>',
+    'an editing host': '<div contenteditable>x</div>',
+    'something in a button': '<button type=button><b>x</b></button>',
+  };
+  for (const [name, html] of Object.entries(controls)) {
+    test((t) => {
+      const el = setup(t, `<div id=target class=card>${html}<i>x</i></div>`);
+      const control = el.querySelector('summary, b') ?? el.firstChild;
+      control.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      assert_has_not(el, 'data-on', 'a click on the control');
+      el.querySelector('i').click();
+      assert_has(el, 'data-on', 'a click beside it');
+    }, `${name} keeps its click`);
+  }
+
+  for (const [name, html] of Object.entries({
+    'a link with no href': '<a>x</a>',
+    'a hidden input': '<input type=hidden>',
+    'a video with no controls': '<video></video>',
+  })) {
+    test((t) => {
+      const el = setup(t, `<div id=target class=card>${html}</div>`);
+      el.firstChild.click();
+      assert_has(el, 'data-on', 'a click on it');
+    }, `${name} isn't a control`);
+  }
+
+  test((t) => {
+    const el = setup(t, '<button id=target class=card type=button><b>x</b></button>');
+    el.firstChild.click();
+    assert_has(el, 'data-on', 'a click in the button');
+  }, 'a control\'s own event-fire uses its clicks');
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=dblclick><button type=button>x</button></div>');
+    el.firstChild.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    assert_has_not(el, 'data-on', 'on the button');
+    el.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    assert_has(el, 'data-on', 'on the element');
+  }, 'a control keeps its double-click');
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=keys><input></div>');
+    el.firstChild.dispatchEvent(key('Enter'));
+    el.firstChild.dispatchEvent(key('Escape'));
+    assert_has_not(el, 'data-enter', 'Enter in the field');
+    assert_has(el, 'data-escape', 'Escape in the field');
+  }, 'a control keeps its keys, but not Escape');
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=focus><input></div>');
+    el.firstChild.focus();
+    assert_has(el, 'data-on', 'focus in a control');
+  }, 'focusin from a control counts');
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=change><input></div>');
+    el.firstChild.dispatchEvent(new Event('change', { bubbles: true }));
+    assert_has(el, 'data-on', 'a change in a control');
+  }, 'change from a control counts');
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=card><div class=card><p></p></div></div>');
+    const inner = el.firstChild;
+    inner.firstChild.click();
+    assert_has(inner, 'data-on', 'the nearest');
+    assert_has_not(el, 'data-on', 'the outer');
+    el.click();
+    assert_has(el, 'data-on', 'the outer, clicked itself');
+  }, 'an event toggles an attribute on the nearest element only');
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=other><div class=card></div></div>');
+    el.firstChild.click();
+    assert_has(el.firstChild, 'data-on', 'the inner');
+    assert_has(el, 'data-other', 'the outer');
+  }, 'toggles of different attributes don\'t affect each other');
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=set><div class=set></div></div>');
+    el.firstChild.click();
+    assert_has(el.firstChild, 'data-on', 'the inner');
+    assert_has(el, 'data-on', 'the outer');
+  }, 'set applies to every element in the path');
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=set><div></div></div>');
+    const root = el.firstChild.attachShadow({ mode: 'open' });
+    root.innerHTML = '<button>x</button><p>x</p>';
+    root.querySelector('button').click();
+    assert_has_not(el, 'data-on', 'a click on a button in the shadow tree');
+    root.querySelector('p').click();
+    assert_has(el, 'data-on', 'a click beside it');
+  }, 'an event from a shadow tree counts, and a control in it keeps its click');
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=set></div>');
+    const root = el.attachShadow({ mode: 'closed' });
+    root.innerHTML = '<style>p { event-fire: set data-inside click; }</style><button>x</button><p>x</p>';
+    root.querySelector('button').click();
+    assert_has_not(el, 'data-on', 'a click on a button in the closed tree');
+    root.querySelector('p').click();
+    assert_has(el, 'data-on', 'the host');
+    assert_has(root.querySelector('p'), 'data-inside', 'an element in the tree, styled by the tree');
+  }, 'a closed shadow tree works the same, and its own styles apply in it');
+</script>

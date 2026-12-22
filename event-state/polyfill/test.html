@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CSS Event State polyfill: tests</title>
+<script src="event-state.js"></script>
+<style>
+  .photo { event-attribute: data-zoomed; event-fire: toggle click, set data-seen click, clear keydown(Escape); }
+  .photo[data-zoomed] { --zoomed: yes; }
+  .invalid { event-fire: toggle data-ok click; event-fire: toggle data-ok click, set scroll; }
+  .variable { --name: data-from-var; event-fire: toggle var(--name) click; }
+  .parent { event-attribute: data-on; event-fire: toggle click; }
+  @media (width < 0px) { .media { event-fire: toggle data-on click; } }
+  @supports (event-fire: clear keydown(Escape)) { #supports { --valid: yes; } }
+  @supports (event-fire: clear keydown(a)) { #supports { --invalid: yes; } }
+</style>
+<button class="photo" id="photo">Photo</button>
+<div class="invalid" id="invalid"></div>
+<div class="variable" id="variable"></div>
+<div class="parent" id="parent"><span id="child"></span><button id="button"></button></div>
+<div class="media" id="media"></div>
+<div id="inline" style="event-attribute: data-inline; event-fire: set click"></div>
+<div id="supports"></div>
+<pre id="log"></pre>
+<script>
+  'use strict';
+  const log = document.getElementById('log');
+  const tests = [];
+  const test = (name, body) => tests.push([name, body]);
+  const check = (ok, message) => { if (!ok) throw new Error(message); };
+  const $ = (id) => document.getElementById(id);
+  const has = (id, name) => $(id).hasAttribute(name);
+  const escape = (options) => new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, ...options });
+
+  test('a click toggles the default attribute, and an item can name its own', () => {
+    $('photo').click();
+    check(has('photo', 'data-zoomed') && has('photo', 'data-seen'), 'after one click');
+    check(getComputedStyle($('photo')).getPropertyValue('--zoomed') === 'yes', 'the attribute selector matches');
+    $('photo').click();
+    check(!has('photo', 'data-zoomed') && has('photo', 'data-seen'), 'after two clicks');
+  });
+
+  test('Escape clears it, and a held or modified key does not', () => {
+    $('photo').click();
+    $('photo').dispatchEvent(escape({ repeat: true }));
+    $('photo').dispatchEvent(escape({ ctrlKey: true }));
+    check(has('photo', 'data-zoomed'), 'a repeated or modified key counted');
+    $('photo').dispatchEvent(escape());
+    check(!has('photo', 'data-zoomed'), 'Escape did not clear it');
+  });
+
+  test('an invalid item makes its whole declaration invalid', () => {
+    $('invalid').click();
+    check(has('invalid', 'data-ok'), 'the earlier declaration should win');
+  });
+
+  test('var() works', () => {
+    $('variable').click();
+    check(has('variable', 'data-from-var'), 'no attribute');
+  });
+
+  test('the properties are not inherited', () => {
+    $('child').click();
+    check(!has('child', 'data-on'), 'the child was changed');
+    check(has('parent', 'data-on'), 'a click on a descendant should count');
+    $('child').click();
+  });
+
+  test('a control in the element keeps its click', () => {
+    $('button').click();
+    check(!has('parent', 'data-on'), 'the click counted');
+  });
+
+  test('preventDefault() stops the change', () => {
+    $('parent').addEventListener('click', (event) => event.preventDefault(), { once: true });
+    $('parent').click();
+    check(!has('parent', 'data-on'), 'the attribute was changed');
+  });
+
+  test('stopPropagation() does not stop the change', async () => {
+    $('parent').addEventListener('click', (event) => event.stopPropagation(), { once: true });
+    $('parent').click();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    check(has('parent', 'data-on'), 'the attribute was not changed');
+  });
+
+  test('a media query that does not match turns it off', () => {
+    $('media').click();
+    check(!has('media', 'data-on'), 'the attribute was changed');
+  });
+
+  test('a style attribute works, also when it is set just before the event', () => {
+    $('inline').click();
+    check(has('inline', 'data-inline'), 'from the markup');
+    $('inline').setAttribute('style', 'event-fire: clear data-inline click');
+    $('inline').click();
+    check(!has('inline', 'data-inline'), 'from script');
+  });
+
+  test('@supports is true for a valid value only', () => {
+    const style = getComputedStyle($('supports'));
+    check(style.getPropertyValue('--valid') === 'yes', 'a valid value');
+    check(style.getPropertyValue('--invalid') === '', 'an invalid value');
+  });
+
+  addEventListener('load', async () => {
+    let failed = 0;
+    for (const [name, body] of tests) {
+      try {
+        await body();
+        log.textContent += `PASS ${name}\n`;
+      } catch (e) {
+        failed++;
+        log.textContent += `FAIL ${name}: ${e.message}\n`;
+      }
+    }
+    log.textContent += `${tests.length - failed} of ${tests.length} passed\n`;
+  });
+</script>

@@ -1,0 +1,132 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>event-fire: the actions and the attribute they change</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/event-state/spec/#event-fire">
+<meta name="assert" content="set, clear, and toggle change the attribute the item names, or the one event-attribute names.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<style>
+  .default { event-attribute: data-on; event-fire: toggle click; }
+  .no-name { event-fire: toggle click, set data-control click; }
+  .set { event-fire: set data-on click; }
+  .clear { event-fire: clear data-on click, set data-control click; }
+  .toggle { event-fire: toggle data-on click; }
+  .both { event-attribute: data-on; event-fire: toggle click, set data-seen click, clear keydown(Escape); }
+  .order { event-fire: set data-on click, clear data-on click, set data-control click; }
+  .twice { event-fire: toggle data-on click, toggle data-on click, set data-control click; }
+  .invalid { event-fire: set data-earlier click; event-fire: set data-on click, set scroll; }
+  .case { event-fire: set data-isOpen click; }
+  .attribute-only { event-attribute: data-on; }
+  .hidden { display: none; event-fire: set data-on click; }
+  .pseudo::before { content: "x"; event-fire: set data-on click; }
+  .pseudo { event-fire: set data-control click; }
+</style>
+<body>
+<script>
+  test((t) => {
+    const el = setup(t, '<div id=target class=default></div>');
+    el.click();
+    assert_equals(el.getAttribute('data-on'), '', 'the first click adds it, with an empty value');
+    el.click();
+    assert_has_not(el, 'data-on', 'the second click removes it');
+  }, 'toggle adds and removes the attribute that event-attribute names');
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=both></div>');
+    el.click();
+    assert_has(el, 'data-on', 'the default attribute');
+    assert_has(el, 'data-seen', 'the named attribute');
+    el.dispatchEvent(key('Escape'));
+    assert_has_not(el, 'data-on', 'after Escape');
+    assert_has(el, 'data-seen', 'after Escape');
+  }, 'an item can name its own attribute, and others use the default');
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=no-name></div>');
+    el.click();
+    assert_has(el, 'data-control', 'the item with a name');
+    assert_equals(el.attributes.length, 3, 'id, class, and data-control only');
+  }, 'an item with no name does nothing when event-attribute is none');
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=set></div>');
+    el.click();
+    assert_equals(el.getAttribute('data-on'), '', 'added with an empty value');
+    el.setAttribute('data-on', 'kept');
+    el.click();
+    assert_equals(el.getAttribute('data-on'), 'kept', 'an attribute that is there keeps its value');
+  }, 'set adds the attribute, and leaves one that is there alone');
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=clear data-on=value></div>');
+    el.click();
+    assert_has_not(el, 'data-on', 'after a click');
+    el.click();
+    assert_has_not(el, 'data-on', 'after another click');
+    assert_has(el, 'data-control', 'the other item');
+  }, 'clear removes the attribute, whatever its value');
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=toggle data-on=false></div>');
+    el.click();
+    assert_has_not(el, 'data-on', 'data-on="false" is present');
+  }, 'toggle looks at the presence of the attribute, not its value');
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=order></div>');
+    el.click();
+    assert_has(el, 'data-control', 'the last item');
+    assert_has_not(el, 'data-on', 'set, then clear');
+  }, 'items are applied in the order they are listed');
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=twice></div>');
+    el.click();
+    assert_has(el, 'data-control', 'the last item');
+    assert_has_not(el, 'data-on', 'toggled twice');
+  }, 'an element can toggle an attribute twice for one event');
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=invalid></div>');
+    el.click();
+    assert_has(el, 'data-earlier', 'the declaration before it');
+    assert_has_not(el, 'data-on', 'the invalid declaration');
+  }, 'one invalid item makes the declaration invalid');
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=case></div>');
+    el.click();
+    assert_has(el, 'data-isopen', 'in an HTML document');
+    assert_array_equals(el.getAttributeNames(), ['id', 'class', 'data-isopen'], 'the name is lowercase');
+  }, 'the name is lowercased on an HTML element in an HTML document');
+
+  test((t) => {
+    const el = setup(t, '<svg id=target class=case></svg>');
+    el.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    assert_array_equals(el.getAttributeNames(), ['id', 'class', 'data-isOpen'], 'the name is as written');
+  }, 'the name keeps its case on an SVG element');
+
+  test((t) => {
+    const el = setup(t, '<div id=target class="attribute-only"></div>');
+    el.click();
+    assert_has_not(el, 'data-on', 'event-attribute alone');
+    el.style.cssText = '';
+    el.setAttribute('style', 'event-fire: set click');
+    el.click();
+    assert_has(el, 'data-on', 'with event-fire');
+  }, 'event-attribute does nothing on its own');
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=hidden></div>');
+    el.click();
+    assert_has(el, 'data-on', 'an element with no box');
+  }, 'an element with display: none counts');
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=pseudo></div>');
+    el.click();
+    assert_has(el, 'data-control', 'the element');
+    assert_has_not(el, 'data-on', 'from the pseudo-element');
+  }, 'the properties have no effect on a pseudo-element');
+</script>

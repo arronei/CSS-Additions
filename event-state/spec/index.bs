@@ -6,157 +6,813 @@ Status: LD
 ED: https://arronei.github.io/CSS-Additions/event-state/spec/
 Repository: arronei/CSS-Additions
 Editor: Arron Eicholz
-Abstract: This specification adds the 'event-attribute' and 'event-fire' properties. They let a style rule declare an attribute on an element and set, clear, or toggle that attribute when an event occurs. The attribute can then be selected with ordinary attribute selectors.
+Abstract: This specification adds the 'event-attribute' and 'event-fire' properties. They let a style rule set, clear, or
+    toggle a `data-*` attribute on an element when the user clicks it, presses a key in it, or moves focus or the pointer
+    in or out of it. The attribute stays after the event is over, so attribute selectors can style what happened and not
+    only what is happening now. The properties act only when an event is dispatched, never while styles are computed, so
+    a rule that depends on the attribute can't form a cycle with the rule that changes it.
 Markup Shorthands: markdown yes, css yes
 Complain About: accidental-2119 no, missing-example-ids yes
 Assume Explicit For: yes
 </pre>
 
+<pre class=link-defaults>
+spec:css-values-4; type:type; text:<custom-ident>
+spec:css-display-4; type:property; text:display
+spec:dom; type:dfn; text:element
+spec:dom; type:dfn; text:event
+spec:dom; type:dfn; for:/; text:document
+spec:html; type:element; text:button
+spec:html; type:element; text:a
+spec:html; type:element; text:label
+spec:html; type:element; text:summary
+spec:html; type:element; text:details
+spec:html; type:element; text:audio
+spec:html; type:element; text:video
+spec:html; type:element; text:iframe
+spec:html; type:element; text:meta
+spec:html; type:element-attr; for:a; text:href
+</pre>
+
+<pre class=biblio>
+{
+    "CSS-ANIMATION-TRIGGERS": {
+        "title": "Animation Triggers",
+        "href": "https://drafts.csswg.org/animation-triggers-1/",
+        "publisher": "W3C CSS Working Group"
+    },
+    "CSSWG-13579": {
+        "title": "[animation-triggers-1] Proposal: toggle Custom States using Animation Triggers (state-trigger)",
+        "href": "https://github.com/w3c/csswg-drafts/issues/13579",
+        "publisher": "W3C CSS Working Group"
+    },
+    "CSSWG-12502": {
+        "title": "[selectors] Declarative custom :state() states",
+        "href": "https://github.com/w3c/csswg-drafts/issues/12502",
+        "publisher": "W3C CSS Working Group"
+    },
+    "HTML-11466": {
+        "title": "Custom states for all elements",
+        "href": "https://github.com/whatwg/html/issues/11466",
+        "publisher": "WHATWG"
+    },
+    "CSS-TOGGLES": {
+        "title": "CSS Toggles",
+        "href": "https://tabatkins.github.io/css-toggle",
+        "publisher": "Tab Atkins-Bittner"
+    },
+    "CSS-TOGGLES-DEPRECATED": {
+        "title": "CSS Toggles: This Proposal is Deprecated",
+        "href": "https://toggles.oddbird.net/",
+        "publisher": "OddBird"
+    }
+}
+</pre>
+
+
 <h2 id=intro>Introduction</h2>
 
 *This section is non-normative.*
 
-An element can react to events in script, but CSS cannot remember that an event happened. A page that wants to
-expand a custom card after a click has to handle the event in script and reflect the state into a class or attribute.
-This proposal lets a style rule describe that interaction directly:
+CSS can style what the user is doing now. `:hover`, `:focus`, and `:active` match while it happens, and stop matching
+when it ends. CSS can't style what the user has done: that a photo was clicked, that a message was pointed at, or that
+a section of a form was visited. A page that needs any of these listens for the event in script, and sets a class or an
+attribute that a selector can match.
 
-<div class=example id=example-card>
+This specification lets a style rule do that step:
+
+<div class=example id=example-intro>
+    A photo that enlarges when it is clicked, and goes back when it is clicked again or when the user presses
+    <kbd>Escape</kbd>:
+
     <pre highlight=html>
-    &lt;article class="card" tabindex="0">
-      &lt;h2>Project details&lt;/h2>
-      &lt;p class="details">More information about the project.&lt;/p>
-    &lt;/article>
+    &lt;button class=photo>&lt;img src=harbor.jpg alt="Enlarge: the harbor at dawn">&lt;/button>
     </pre>
-    <pre highlight=css>
-    .card {
-      event-attribute: expanded;
-      event-fire: toggle click, clear keydown(Escape);
-    }
 
-    .card[expanded] .details { display: block; }
-    .card:not([expanded]) .details { display: none; }
+    <pre highlight=css>
+    .photo {
+      event-attribute: data-zoomed;
+      event-fire: toggle click, clear keydown(Escape);
+      transition: scale 0.2s;
+    }
+    .photo[data-zoomed] { scale: 2; }
     </pre>
-    A click toggles the `expanded` attribute. Escape clears it. Attribute selectors style the resulting state.
+
+    The first click adds the `data-zoomed` attribute to the button, and the next one removes it. Escape removes it if it
+    is there. The photo is in a <{button}>, so the keyboard and assistive technology can click it too.
 </div>
 
-An item in 'event-fire' has an action and an event. It can use the attribute named by 'event-attribute', or name an
-attribute of its own:
+An item in 'event-fire' has an action and an event. It changes the attribute named by 'event-attribute', or one that it
+names itself:
 
-<pre class=css highlight=css>
-.card {
-  event-attribute: expanded;
-  event-fire: toggle click, set acknowledged click, clear keydown(Escape);
-}
-</pre>
+<div class=example id=example-names>
+    <pre highlight=css>
+    .photo {
+      event-attribute: data-zoomed;
+      event-fire: toggle click, set data-seen click, clear keydown(Escape);
+    }
+    .photo[data-seen] { outline: 2px solid gray; }
+    </pre>
 
-The first and third items target `expanded`. The second explicitly targets `acknowledged`, overriding the default for
-that item. An event item without an action is invalid and is ignored.
+    The first and third items change `data-zoomed`. The second changes `data-seen`, which nothing clears, so a photo
+    that was opened once keeps its outline.
+</div>
+
+The design has four parts:
+
+1. **Changes happen on events, not in the cascade.** Computing styles never changes an attribute. An event does, once,
+    after it is dispatched. A rule such as `.photo[data-zoomed]` can change 'event-fire' itself, and there is no cycle.
+    See [[#processing]].
+2. **Only `data-*` attributes.** Attributes such as `sandbox`, `disabled`, and `onclick` have effects of their own, and
+    a style sheet must not reach them. See [[#attribute-names]].
+3. **Only events that the user causes.** The events are a short list, chosen so that a change of style doesn't set
+    off another change, and so that a style sheet can't read what the user types. See [[#events]].
+4. **It behaves like a default action.** Events from descendants count, a link or a button in a card keeps its clicks
+    to itself, and `preventDefault()` stops the change. See [[#processing]].
+
+These properties are for presentation. When the state means something to the user, such as a section being open or a
+button being pressed, assistive technology has to know about it, and an attribute that only CSS reads doesn't tell it.
+Use <{details}>, a popover, a checkbox, or script for those. See [[#a11y]].
+
 
 <h2 id=properties>Properties</h2>
 
-<h3 id=event-attribute>Declaring an event attribute: the 'event-attribute' property</h3>
+<h3 id=event-attribute>The default attribute: the 'event-attribute' property</h3>
 
-<table class=propdef>
-<tr><th>Name:</th><td><dfn>event-attribute</dfn></td></tr>
-<tr><th>Value:</th><td>none | &lt;custom-ident&gt;</td></tr>
-<tr><th>Initial:</th><td>none</td></tr>
-<tr><th>Applies to:</th><td>all elements</td></tr>
-<tr><th>Inherited:</th><td>no</td></tr>
-<tr><th>Percentages:</th><td>N/A</td></tr>
-<tr><th>Computed value:</th><td>specified keyword or identifier</td></tr>
-<tr><th>Canonical order:</th><td>per grammar</td></tr>
-<tr><th>Animation type:</th><td>not animatable</td></tr>
-</table>
-
-The 'event-attribute' property names the attribute used by an 'event-fire' item that does not name an attribute
-explicitly. Its initial value is ''none'', which supplies no default attribute.
-
-<h3 id=event-fire>Event-triggered attribute changes: the 'event-fire' property</h3>
-
-<table class=propdef>
-<tr><th>Name:</th><td><dfn>event-fire</dfn></td></tr>
-<tr><th>Value:</th><td>&lt;event-fire-item&gt;#</td></tr>
-<tr><th>Initial:</th><td>none</td></tr>
-<tr><th>Applies to:</th><td>all elements</td></tr>
-<tr><th>Inherited:</th><td>no</td></tr>
-<tr><th>Percentages:</th><td>N/A</td></tr>
-<tr><th>Computed value:</th><td>specified list with invalid items removed</td></tr>
-<tr><th>Canonical order:</th><td>per grammar</td></tr>
-<tr><th>Animation type:</th><td>not animatable</td></tr>
-</table>
-
-<pre>
-&lt;event-fire-item&gt; = &lt;action&gt; &lt;custom-ident&gt;? &lt;event&gt;
-&lt;action&gt; = set | clear | toggle
-&lt;event&gt; = &lt;event-type-name&gt; | &lt;event-type-name&gt; '(' &lt;event-argument&gt; ')'
+<pre class=propdef>
+Name: event-attribute
+Value: none | <<event-attribute-name>>
+Initial: none
+Applies to: all elements
+Inherited: no
+Percentages: N/A
+Computed value: the keyword ''event-attribute/none'', or the specified name
+Canonical order: per grammar
+Animation type: not animatable
 </pre>
 
-The optional identifier after an action is the attribute to change. If omitted, the item uses the element's computed
-'event-attribute'. If no attribute is available, the item is invalid and has no effect. The event type name is the
-name of an event type recognized by the user agent. An event argument narrows the event by a user-agent-defined
-argument, such as a key value for `keydown(Escape)`.
+This property names the attribute that an <<event-fire-item>> changes when the item doesn't name one. It has no effect
+on its own: it doesn't add the attribute to the element.
 
-When an event matching an item is dispatched at the element, the user agent performs the item's action on the target
-attribute: ''set'' adds the attribute, ''clear'' removes it, and ''toggle'' adds it if absent or removes it if present.
-An explicitly named attribute takes precedence over 'event-attribute'.
+: <dfn value for=event-attribute>none</dfn>
+:: There is no default attribute. An <<event-fire-item>> that doesn't name one does nothing.
+: <<event-attribute-name>>
+:: The default attribute has this name.
 
-The declaration is a comma-separated list of independent items. A bare event name is invalid; the user agent ignores
-that item. Invalid items do not invalidate other items in the list.
 
-<h2 id=selectors>Using the resulting attribute</h2>
+<h3 id=attribute-names>Attribute names</h3>
 
-The resulting attribute is available to ordinary selectors. For example:
-
-<pre class=css highlight=css>
-.panel {
-  event-attribute: open;
-  event-fire: toggle click, clear keydown(Escape);
-}
-
-.panel[open] { display: block; }
+<pre class=prod>
+<dfn type export><<event-attribute-name>></dfn> = <<custom-ident>>
 </pre>
 
-<h2 id=accessibility>Accessibility considerations</h2>
+The <<custom-ident>> must start with the characters `data-`, in lowercase, and have at least one more character after
+them. It must not contain [=ASCII whitespace=], U+0000 NULL, U+002F (/), U+003D (=), or U+003E (>), which an
+attribute's name can't have, and which an identifier could contain only as an escape. Any other name makes the
+declaration invalid.
+
+The <dfn>target attribute name</dfn> of an <<event-attribute-name>> |name| on an [=element=] |element| is |name| in
+[=ASCII lowercase=] if |element| is in the [=HTML namespace=] and its [=Node/node document=] is an [=HTML document=],
+and |name| otherwise. This is what `setAttribute()` does with a name, so ''event-attribute: data-isOpen'' on an HTML
+element changes the attribute that both `[data-isOpen]` and `[data-isopen]` select.
+
+<div class=note>
+    The limit to `data-*` is what makes the feature safe to have in CSS. A style sheet that could remove any attribute
+    could remove `sandbox` from an <{iframe}>, `required` from a field, or `rel` from a link. One that could add any
+    attribute could add `disabled`, `hidden`, or `inert`. HTML reserves `data-*` for the page's own use, so no user
+    agent gives such an attribute an effect, now or later, and a name can't clash with an attribute that HTML adds. The
+    limit also keeps the grammar simple: a name can't be mistaken for the name of an event.
+</div>
+
+
+<h3 id=event-fire>Changing an attribute on an event: the 'event-fire' property</h3>
+
+<pre class=propdef>
+Name: event-fire
+Value: none | <<event-fire-item>>#
+Initial: none
+Applies to: all elements
+Inherited: no
+Percentages: N/A
+Computed value: the keyword ''event-fire/none'', or a list, each item an action, an optional attribute name, and an event
+Canonical order: per grammar
+Animation type: not animatable
+</pre>
+
+<pre class=prod>
+<dfn type export><<event-fire-item>></dfn> = <<event-fire-action>> <<event-attribute-name>>? <<event-fire-event>>
+<dfn type export><<event-fire-action>></dfn> = set | clear | toggle
+<dfn type export><<event-fire-event>></dfn> = click | dblclick | change | focusin | focusout |
+                     pointerenter | pointerleave | <<keydown()>>
+<<keydown()>> = keydown( <<event-key>>+ )
+<dfn type export><<event-key>></dfn> = enter | escape | tab | arrowup | arrowdown | arrowleft | arrowright |
+              home | end | pageup | pagedown
+</pre>
+
+: <dfn value for=event-fire>none</dfn>
+:: Events don't change any attribute of the element.
+: <<event-fire-item>>#
+:: Each item changes one attribute when one kind of event happens. The items are independent of each other. When an
+    event matches more than one, they are all applied, in the order they are listed.
+
+The <<event-fire-action>> says what happens to the attribute:
+
+<dl dfn-type=value dfn-for="event-fire, <event-fire-action>">
+    : <dfn>set</dfn>
+    :: Adds the attribute, with the empty string as its value. If the element already has the attribute, nothing
+        changes, and the attribute keeps its value.
+    : <dfn>clear</dfn>
+    :: Removes the attribute, whatever its value is. If the element doesn't have it, nothing changes.
+    : <dfn>toggle</dfn>
+    :: Removes the attribute if the element has it, and adds it, as ''event-fire/set'' does, if it doesn't.
+</dl>
+
+Only the presence of the attribute counts. An element with `data-zoomed="false"` has the attribute, so
+''event-fire/toggle'' removes it.
+
+If an item has an <<event-attribute-name>>, the item changes that attribute. Otherwise it changes the one named by the
+element's computed 'event-attribute'. If that is ''event-attribute/none'', the item does nothing.
+
+The grammar is checked as a whole, like that of any other property: if one item isn't valid, the declaration is
+invalid and is ignored. Which event an item needs is in the grammar too, so `@supports` can test for it:
+
+<div class=example id=example-supports>
+    <pre highlight=css>
+    @supports (event-fire: toggle click) {
+      .zoom-hint { display: block; }
+    }
+    </pre>
+</div>
+
+<div class=example id=example-invalid>
+    None of these declarations are valid:
+
+    <pre highlight=css>
+    event-fire: click;                    /* no action */
+    event-fire: toggle;                   /* no event */
+    event-fire: toggle click data-zoomed; /* the name goes before the event */
+    event-fire: toggle zoomed click;      /* the name doesn't start with data- */
+    event-fire: toggle click, set scroll; /* scroll isn't one of the events, so the whole list is ignored */
+    event-fire: clear keydown;            /* keydown needs a key */
+    event-fire: clear keydown(a);         /* not one of the keys */
+    </pre>
+</div>
+
+Pseudo-elements have no attributes, so the properties have no effect on them. An event on a pseudo-element is an event
+on the element it belongs to.
+
+
+<h3 id=events>The events</h3>
+
+Each <<event-fire-event>> other than <<keydown()>> matches an [=event=] whose {{Event/type}} is the same as the keyword.
+The table says when user agents fire them, which this specification doesn't change.
+
+<table class=data>
+    <thead><tr><th>Value<th>When
+    <tbody>
+    <tr><td><dfn value for="event-fire, <event-fire-event>">click</dfn>
+        <td>The element is clicked or tapped, activated from the keyboard or by assistive technology, or clicked by script
+            with `click()` [[UIEVENTS]].
+    <tr><td><dfn value for="event-fire, <event-fire-event>">dblclick</dfn>
+        <td>The element is double-clicked. The two clicks before it fire `click` events as well.
+    <tr><td><dfn value for="event-fire, <event-fire-event>">change</dfn>
+        <td>The user commits a new value in a form control [[HTML]].
+    <tr><td><dfn value for="event-fire, <event-fire-event>">focusin</dfn>
+        <td>The element or one of its descendants gets focus. It is also fired when focus moves from one descendant to
+            another.
+    <tr><td><dfn value for="event-fire, <event-fire-event>">focusout</dfn>
+        <td>The element or one of its descendants loses focus. It is also fired when focus moves from one descendant to
+            another.
+    <tr><td><dfn value for="event-fire, <event-fire-event>">pointerenter</dfn>
+        <td>A pointer moves onto the element or its descendants, from outside them [[POINTEREVENTS]].
+    <tr><td><dfn value for="event-fire, <event-fire-event>">pointerleave</dfn>
+        <td>A pointer leaves the element and its descendants. For touch, this is when the finger lifts.
+    <tr><td><<keydown()>>
+        <td>The user presses one of the keys while the element or one of its descendants has focus.
+</table>
+
+<dfn function lt="keydown()">keydown( <<event-key>>+ )</dfn> matches an [=event=] |event| if all
+of these are true:
+
+* |event|'s {{Event/type}} is `keydown`, and |event| is a {{KeyboardEvent}}.
+* |event|'s {{KeyboardEvent/key}} is an [=ASCII case-insensitive=] match for one of the <<event-key>>s. For example,
+    <dfn value for="<event-key>">escape</dfn> matches the key value "`Escape`" [[UIEVENTS-KEY]].
+* |event|'s {{KeyboardEvent/ctrlKey}}, {{KeyboardEvent/altKey}}, and {{KeyboardEvent/metaKey}} are false. A key
+    pressed with one of these is usually a shortcut for something else. {{KeyboardEvent/shiftKey}} isn't checked.
+* |event|'s {{KeyboardEvent/repeat}} is false. Otherwise ''event-fire/toggle'' would flicker while a key is held.
+* |event|'s {{KeyboardEvent/isComposing}} is false. While text is being composed with an input method, Enter and Escape
+    belong to the input method.
+
+An event doesn't have to be trusted. Script that can dispatch an event can change the attribute itself, so checking
+would protect nothing, and `element.click()` would stop working.
+
+<div class=note id=note-events-left-out>
+    The list is short on purpose. Events are left out for one of these reasons:
+
+    * **They follow from style or layout**: `scroll`, `resize`, `transitionend`, `animationend`, `load`, and `toggle`.
+        A style sheet could make a change that fires the event that makes the change, without end and without the user.
+    * **They tell how much the user types**: `input`, `beforeinput`, `keydown` for any key, `keyup`, and `keypress`.
+        So do the keys that enter or delete text, which is why <<event-key>> has none of them but Enter. See [[#privacy]].
+    * **CSS has a better way**: a press that is held, from `pointerdown` to `pointerup`, is `:active`. The two events
+        are also unreliable as a pair. A pointer that is released somewhere else never fires the second one at the
+        element, and the state would be stuck.
+    * **They fire too often**: `pointermove` and `wheel`.
+</div>
+
+
+<h2 id=processing>Processing</h2>
+
+The changes to attributes are made in two steps. Before an [=event=] is dispatched to its listeners, the user agent
+collects the changes that it calls for. After the listeners have run, it makes the changes, unless a listener
+canceled the event.
+
+Collecting first means that the event has the effect that the styles called for when it happened. A listener that
+changes a class, and a change that this same event makes to an element, don't alter what the event does to another
+element.
+
+
+<h3 id=collecting>Collecting the changes</h3>
+
+An <dfn>attribute change</dfn> is a [=struct=] with an <dfn for="attribute change">element</dfn>, an
+<dfn for="attribute change">action</dfn>, and a <dfn for="attribute change">name</dfn>.
+
+<div algorithm>
+    To <dfn>collect attribute changes</dfn> for an [=event=] |event| whose [=Event/path=] has been built, and which has not
+    been dispatched to any listener:
+
+    1. Let |changes| be an empty [=list=].
+    2. Let |toggled| be an empty [=set=].
+    3. [=list/For each=] |element| in |event|'s path, from its [=Event/target=] outward, skipping anything in the path that
+        isn't an [=element=]:
+
+        1. If |event|'s {{Event/bubbles}} is false and |element| isn't the target of |event|, or the host of a [=shadow tree=]
+            that the target is in, [=iteration/continue=].
+        2. If |element| isn't [=connected=], or its [=Node/node document=] isn't [=Document/fully active=],
+            [=iteration/continue=].
+        3. Let |toggled here| be an empty set.
+        4. [=list/For each=] |item| in |element|'s computed 'event-fire', if it isn't ''event-fire/none'':
+
+            1. If |item|'s <<event-fire-event>> doesn't match |event|, [=iteration/continue=].
+            2. If |event| [=belongs to a descendant=] of |element|, [=iteration/continue=].
+            3. Let |name| be |item|'s <<event-attribute-name>>, or if it has none, |element|'s computed 'event-attribute'.
+                If |name| is ''event-attribute/none'', [=iteration/continue=].
+            4. Set |name| to the [=target attribute name=] of |name| on |element|.
+            5. If |item|'s action is ''event-fire/toggle'':
+
+                1. If |toggled| [=set/contains=] |name|, [=iteration/continue=].
+                2. [=set/Append=] |name| to |toggled here|.
+            6. [=list/Append=] an [=attribute change=] with |element|, |item|'s action, and |name| to |changes|.
+        5. [=list/Extend=] |toggled| with |toggled here|.
+    4. Return |changes|.
+</div>
+
+The computed values are those that `getComputedStyle()` would use at that moment. An element doesn't need a box: an
+event that script dispatches at an element with ''display: none'' counts.
+
+
+<h3 id=descendants>Events from descendants</h3>
+
+An event on a descendant counts as an event on the element, as it does for an event listener. Without this, a click on
+the heading of a card wouldn't be a click on the card. `pointerenter` and `pointerleave` don't bubble, but user agents
+already fire them at each element that the pointer enters or leaves.
+
+There are two exceptions, for the cases that script usually has to check for.
+
+**A control keeps its own events.** An [=event=] |event| <dfn>belongs to a descendant</dfn> of an [=element=] |element|
+if both of these are true:
+
+* |event| is a `click` or a `dblclick`, or it is a `keydown` and its {{KeyboardEvent/key}} isn't "`Escape`".
+* One of the elements that come before |element| in |event|'s [=Event/path=] is a [=control=].
+
+A <dfn>control</dfn> is any of these:
+
+* An <{a}> or <{area}> element with an <{a/href}> attribute.
+* A <{button}>, <{select}>, <{textarea}>, or <{label}> element.
+* An <{input}> element whose {{HTMLInputElement/type}} isn't `hidden`.
+* A <{summary}> element that opens its parent <{details}> element.
+* An <{audio}> or <{video}> element with a <{audio/controls}> attribute.
+* An [=editing host=].
+
+**Only the nearest toggle counts.** An event toggles an attribute with a given name on one element at most: the one
+nearest to the event's target. ''event-fire/set'' and ''event-fire/clear'' have no such limit, because doing them on an
+ancestor too does no harm.
+
+<div class=example id=example-cards>
+    Cards that can be put in each other, with a link in them:
+
+    <pre highlight=html>
+    &lt;article class=card>
+      &lt;h2>Harbor&lt;/h2>
+      &lt;a href=/harbor>Visiting hours&lt;/a>
+      &lt;article class=card>&lt;h3>Lighthouse&lt;/h3>&lt;/article>
+    &lt;/article>
+    </pre>
+
+    <pre highlight=css>
+    .card { event-fire: toggle data-marked click; }
+    .card[data-marked] { background: lightyellow; }
+    </pre>
+
+    * A click on "Harbor" marks the outer card.
+    * A click on "Visiting hours" follows the link and marks nothing.
+    * A click on "Lighthouse" marks the inner card only.
+</div>
+
+An author who does want to react to a control uses the control's own 'event-fire', and `:has()` to style what is around
+it: `.card:has(> button[data-marked])`.
+
+
+<h3 id=applying>Making the changes</h3>
+
+<div algorithm>
+    To <dfn>apply attribute changes</dfn> |changes| for an [=event=] |event|:
+
+    1. If |event|'s [=Event/canceled flag=] is set, return.
+    2. [=list/For each=] |change| in |changes|:
+
+        1. Let |element| be |change|'s [=attribute change/element=], and |name| its [=attribute change/name=].
+        2. If |element| isn't [=connected=], [=iteration/continue=].
+        3. Let |present| be true if |element| has an attribute whose [=Attr/namespace=] is null and whose
+            [=Attr/local name=] is |name|, and false otherwise.
+        4. If |present| is true and |change|'s [=attribute change/action=] is ''event-fire/clear'' or
+            ''event-fire/toggle'', [=remove an attribute by namespace and local name|remove the attribute=] with a null
+            namespace and |name| from |element|.
+        5. Otherwise, if |present| is false and |change|'s action is ''event-fire/set'' or ''event-fire/toggle'',
+            [=set an attribute value=] for |element| using |name| and the empty string.
+</div>
+
+When an event is dispatched [[DOM]], the user agent must [=collect attribute changes=] for it once its path has been
+built and before any listener is invoked. It must [=apply attribute changes=] with the result after every listener has
+been invoked, and before any activation behavior runs. A user agent can skip both steps when no style sheet uses
+'event-fire'.
+
+These are ordinary changes to the DOM. Mutation observers and custom elements are told about them, selectors match them,
+and transitions start from them. All the changes for an event are made before the next rendering, so the user never sees
+some of them without the others.
+
+Two things follow from this being like a default action:
+
+* `preventDefault()` in a listener stops the changes, for an event that can be canceled. `focusin`, `focusout`,
+    `change`, `pointerenter`, and `pointerleave` can't.
+* `stopPropagation()` doesn't stop them, as it doesn't stop a link from being followed.
+
+<div class=example id=example-veto>
+    Script can stay in charge where it needs to. Here a click on a locked photo doesn't enlarge it:
+
+    <pre highlight=js>
+    gallery.addEventListener("click", event => {
+      if (event.target.closest(".locked")) event.preventDefault();
+    });
+    </pre>
+</div>
+
+
+<h3 id=lifetime>How long the state lasts</h3>
+
+The attribute is the state. There is no other copy of it: script, markup, and events all change the same attribute, and
+the last change wins.
+
+A change to the computed value of 'event-attribute' or 'event-fire' doesn't add, remove, or rename any attribute. In
+particular, an attribute stays when the element stops matching the rule that set it, when a media query stops
+applying, when the style sheet is removed, and when the element is moved in the document. It goes away only when
+something removes it.
+
+<div class=note>
+    The other answer, removing the attribute when the rule stops applying, would make the DOM depend on the cascade,
+    which depends on the DOM. With `[data-on] { event-fire: none; }`, the attribute would remove itself, then the
+    rule would apply again, and so on.
+</div>
+
+<div class=example id=example-initial>
+    The state can start in the markup. The server marks the unread messages, and the style sheet clears the mark once
+    the user has pointed at a message or moved focus into it:
+
+    <pre highlight=html>
+    &lt;li class=message data-unread>&lt;a href=/m/82>Lunch on Friday?&lt;/a>&lt;/li>
+    </pre>
+
+    <pre highlight=css>
+    .message {
+      event-attribute: data-unread;
+      event-fire: clear pointerenter, clear focusin;
+    }
+    .message[data-unread] { font-weight: bold; }
+    </pre>
+</div>
+
+<div class=example id=example-steps>
+    A rule can use the attribute to change what the next event does. The first click on this sticker lifts its corner,
+    and the second one fades it. Further clicks do nothing:
+
+    <pre highlight=css>
+    .sticker              { event-fire: set data-lifted click; }
+    .sticker[data-lifted] { event-fire: set data-faded click; rotate: 8deg; }
+    .sticker[data-faded]  { event-fire: none; opacity: 0.4; }
+    </pre>
+
+    One click makes one step. The styles for the second step are computed after the first click is over, and only the
+    next click uses them.
+</div>
+
+<div class=example id=example-media>
+    The properties take part in the cascade like any others, so a media query can limit them. This photo enlarges only
+    in a narrow window:
+
+    <pre highlight=css>
+    @media (width < 40em) {
+      .photo { event-fire: toggle data-zoomed click; }
+      .photo[data-zoomed] { scale: 2; }
+    }
+    </pre>
+
+    If the window is made wider, the attribute stays, but no rule uses it. The rules for the attribute belong in the
+    same media query as the rule that sets it.
+</div>
+
+
+<h2 id=interactions>Interactions with other features</h2>
+
+: Shadow trees
+:: An event's path crosses shadow trees, and each element in it uses its own computed style. A component can use the
+    properties on its host and inside its tree, and a page can use them on the host. A page's rules can't reach inside
+    the tree. A control in a shadow tree keeps its own clicks from the elements outside the tree too.
+
+: Disabled and inert elements
+:: The user agent doesn't fire `click` at a disabled form control, or any user event at an [=inert=] element, so
+    nothing changes. The same goes for elements with ''pointer-events: none'' and events from a pointer.
+
+: Animations
+:: The properties aren't animatable. An animation can't change what an event does, and time alone can't change an
+    attribute.
+
+: Transitions
+:: A change to the attribute changes styles as it would if script made it. To animate an element that appears, use
+    `@starting-style` and `transition-behavior: allow-discrete`.
+
+: Animation triggers
+:: 'event-trigger' [[CSS-ANIMATION-TRIGGERS]] plays an animation when an event happens. 'event-fire' keeps a state, which
+    any rule can use. An element can have both. See [[#alt-triggers]].
+
+: Editing and saving
+:: The attribute is part of the DOM. It is in `outerHTML`, and in a page that the user saves. An editor that stores its
+    markup should remove attributes that it doesn't want to keep, as it does for those that script adds.
+
+
+<h2 id=a11y>Accessibility</h2>
 
 *This section is non-normative.*
 
-These properties change content state through events. Authors remain responsible for ensuring that the chosen events
-are available to keyboard and assistive technology users, and that semantic state exposed to accessibility APIs stays
-in sync. For example, changing a disclosure's visibility should also update its `aria-expanded` state. This proposal
-does not define automatic ARIA reflection.
+* **An attribute says nothing to assistive technology.** A screen reader announces that a <{summary}> is expanded, and
+    that a checkbox is checked. It can't know what `data-open` means. Don't use these properties to build a disclosure, a
+    menu, a set of tabs, or a toggle button, unless script keeps the matching ARIA attribute, such as `aria-expanded`, in
+    step. Use the elements that already have the state, and style those:
 
-<h2 id=security>Security considerations</h2>
+    <div class=example id=example-details>
+        A card with details that open is a <{details}> element. It works from the keyboard, says whether it is open, and
+        opens when the user searches the page for text in it:
 
-*This section is non-normative.*
+        <pre highlight=html>
+        &lt;details class=card>
+          &lt;summary>Project details&lt;/summary>
+          &lt;p>More information about the project.&lt;/p>
+        &lt;/details>
+        </pre>
 
-The properties respond to events in the document and do not provide script execution or access to information
-unavailable to the document. Attribute changes are observable to script as ordinary DOM mutations.
+        <pre highlight=css>
+        .card[open] { background: lightyellow; }
+        </pre>
+    </div>
+
+* **Don't hide content behind the attribute.** If a user can't cause the event, or can't tell that they can, the
+    content is lost to them. Keep to changes that a user can miss without missing anything.
+* **Use elements that can be clicked.** ''event-fire/click'' on a `div` works for a mouse and not for a keyboard. The
+    properties don't make an element focusable, give it a role, or make Enter and Space click it. Put a <{button}> in
+    the card, and put the properties on it.
+* **Give each pointer event a partner.** Someone who doesn't use a pointer never causes ''event-fire/pointerenter''.
+    Use it with ''event-fire/focusin'', as in <a href="#example-initial">the message example</a>, on something that can
+    have focus.
+* **Motion.** A change that moves or scales should respect `prefers-reduced-motion`, as any other should.
+
+User agents' developer tools should show which rule changed an attribute. They should also warn about an element that
+has ''event-fire/click'' in its 'event-fire' and can't get focus.
+
 
 <h2 id=privacy>Privacy considerations</h2>
 
+A page with script learns nothing new, since it can listen for the same events. What matters is a style sheet that can't
+run script: one that a site lets its users or a third party supply, or one that an attacker injects. Such a style sheet
+can already tell a server what a selector matches, by loading an image when it does.
+
+* **What the user types.** If any key could be named, `keydown(a)`, `keydown(b)`, and so on, each with an attribute and
+    an image, would send what the user types to a server. Bare `keydown` and `input` events would send the length of a
+    password, by moving one step along a chain of attributes for each. That is why <<event-key>> leaves out
+    every key that enters or deletes text, except Enter, which can show only how many line breaks were typed. It is also
+    why `input` isn't one of the events.
+* **What the user did.** `:hover`, `:focus-within`, `:active`, and `:checked` already let such a style sheet learn that
+    the user pointed at an element, focused it, pressed it, or checked it. These properties add that an element was
+    clicked, double-clicked, or changed, how many times, and that one of the listed keys was pressed. They also let one
+    rule act on several of these together.
+* **Controls in closed shadow trees.** An element that isn't changed by a click in a component can show that the click was
+    on a [=control=] in it. It doesn't show which one.
+* **Nothing is stored.** The state is in the document's attributes and is gone when the document is.
+
+
+<h2 id=security>Security considerations</h2>
+
+* **CSS can now change the DOM.** Until now, a style sheet could only change how a document looks. With this feature, an
+    untrusted one can add and remove `data-*` attributes. User agents give those no effect, but the page's own script may:
+    a library may treat `data-src`, `data-dismiss`, or a `data-confirmed` as an instruction. The change is limited to
+    adding an attribute with an empty value, and removing one. A page shouldn't make a decision about security from a
+    `data-*` attribute that an untrusted style sheet could reach.
+* **Sanitizers.** A sanitizer that lets through a list of known properties leaves these out, and should go on doing
+    so. One that removes a list of known bad properties should add 'event-attribute' and 'event-fire' to it.
+* **Content Security Policy.** The properties work wherever the style sheet or `style` attribute does, so `style-src`
+    controls them [[CSP]].
+* **Documents without script.** The properties work when script is turned off, and in a sandboxed <{iframe}> without
+    `allow-scripts`, since they only do what CSS can already present. Nothing about them runs script.
+* **Loops.** Each event makes a limited number of changes, and none of the changes fire one of the events directly. A
+    change that moves an element out from under the pointer can cause a `pointerleave`, and another change can move it
+    back. This is the same flicker that `:hover` can cause today. It goes at most one step for each rendering and
+    doesn't block the page.
+
+
+<h2 id=alternatives>Alternate proposals</h2>
+
 *This section is non-normative.*
 
-The properties retain interaction state only in the current document's element attributes. They do not persist across
-browsing sessions.
+<h3 id=alt-triggers>`state-trigger` and custom states</h3>
+
+[[CSSWG-13579]] proposes a `state-trigger` property for the CSS Working Group's animation triggers. A trigger is defined
+with a name, on one element, and another element adds, removes, or toggles a custom state when the trigger fires:
+
+<pre highlight=css>
+.photo {
+  event-trigger: --zoom click();
+  state-trigger: --zoom toggle-state(--zoomed);
+}
+.photo:state(--zoomed) { scale: 2; }
+</pre>
+
+The two proposals solve the same problem. They differ in these ways:
+
+<table class=data>
+    <thead><tr><th><th>This specification<th>`state-trigger`
+    <tbody>
+    <tr><th>Where the state is<td>A `data-*` attribute<td>The element's custom state set
+    <tr><th>Which elements<td>All, today<td>Custom elements. Others need the change to HTML in [[HTML-11466]].
+    <tr><th>Initial state from markup<td>Yes<td>No
+    <tr><th>Outside of CSS<td>Script and the server can read and write it. It is visible in the DOM, for better and worse.
+        <td>Private to the component, unless it shares it.
+    <tr><th>Can clash with<td>The page's own `data-*` attributes<td>States that a custom element's author defined
+    <tr><th>State on another element<td>No. Use `:has()`.<td>Yes, through the trigger's name
+    <tr><th>Things other than events<td>No<td>Scroll position, through `timeline-trigger`
+    <tr><th>Events from descendants<td>Yes<td>Not yet. In the draft, the element must be the event's target.
+</table>
+
+A custom state is the cleaner place to keep a state that only CSS uses, and if every element could have them, this
+specification could offer them as a second kind of target. See <a href="#issue-custom-states">the open issue</a>. The
+rules in [[#events]] and [[#descendants]] would be useful to either proposal. In particular, `keypress()` with a
+character, joined to a state that lasts, has the problem described in [[#privacy]].
+
+<h3 id=alt-toggles>CSS Toggles</h3>
+
+[[CSS-TOGGLES]] kept state with a name, a number of steps, and a scope, and a `:toggle()` pseudo-class to select it. It
+was withdrawn [[CSS-TOGGLES-DEPRECATED]], because parts of it belonged in container style queries and in HTML's invoker
+commands, and because it had many accessibility problems: it was meant for building tabs, accordions, and other
+widgets, whose roles and states it couldn't express.
+
+This specification is smaller. It has no groups, scopes, or steps, and says that it isn't for widgets.
+
+<h3 id=alt-invokers>Invoker commands and other HTML features</h3>
+
+A button with `command` and `commandfor` [[HTML]] opens a dialog or a popover without script, and the user agent handles
+focus and accessibility. Where a command exists for the job, it is the better choice. There is no command for a state
+that is only the page's own, and none for events other than a click.
+
+<h3 id=alt-checkbox>The hidden checkbox</h3>
+
+A checkbox that is hidden from sight, a <{label}> to click, and `:checked` with `:has()` do some of this today. The
+page gets a form control that isn't one, which assistive technology announces, and which takes focus where nothing can
+be seen. It works for clicks only.
+
+<h3 id=alt-keyframes>Animations that fill forward</h3>
+
+An 'event-trigger' can start an animation that sets a custom property and stays at its end, and a style query can test
+the property. It works only for descendants of the element, uses the animation for something other than animating, and
+overrides the cascade while it lasts.
+
+<h3 id=alt-selectors>Declared states</h3>
+
+[[CSSWG-12502]] proposes a rule that gives a state to every element that matches a selector. The state is a name for the
+selector and follows it at all times, so it doesn't remember anything. The two would work together.
+
+
+<h2 id=integration>Changes to other specifications</h2>
+
+*This section is non-normative.*
+
+* **DOM** would [=collect attribute changes=] and [=apply attribute changes=] in the steps to dispatch an event, at the
+    points given in [[#applying]].
+
+
+<h2 id=for-later>For later</h2>
+
+*This section is non-normative.* These were considered and left out, to keep the first version small.
+
+* **Values.** `set data-size "large" click`, and steps through a list of values.
+* **Custom events.** An event that a component fires, with a name such as `event(--submitted)`. It would let a component
+    offer its events to style sheets. The name would have to be a <<dashed-ident>>, so that it can't be used for the
+    events that [[#events]] leaves out.
+* **Modifier keys and pointer types.** Media queries such as `(pointer: coarse)` cover some of the second.
+* **Another element.** Changing an attribute on an element other than the one with the event.
+* **Exit events.** Two events for one item, as ''event-trigger'' has, such as `set pointerenter / pointerleave`. Two
+    items do the same.
+
 
 <h2 id=open-issues>Open issues</h2>
 
-<div class=issue id=issue-attribute-name>
-**Attribute naming.** Should 'event-attribute' accept any <a>custom-ident</a>, or be restricted to a namespace or
-prefix to avoid collisions with HTML attributes?
+<div class=issue id=issue-names>
+    **The names of the properties.** 'event-fire' can be read as firing an event, when it responds to one. The working
+    group had the same discussion about `state-trigger`, whose name could mean defining a trigger or using one. Would
+    `event-action` or `on-event` be better? Should the two properties have a shorthand?
 </div>
 
-<div class=issue id=issue-event-list>
-**Event names and arguments.** Which event types and arguments should the grammar recognize? How should modifier keys,
-pointer button, and other event fields be represented?
+<div class=issue id=issue-custom-states>
+    **Attributes or custom states.** If [[HTML-11466]] gives every element custom states, should an item be able to
+    change `--zoomed` as a state as well as `data-zoomed` as an attribute? Should it be only states? The grammar has room
+    for a <<dashed-ident>> in place of an <<event-attribute-name>>.
 </div>
 
-<div class=issue id=issue-bubbling>
-**Events from descendants.** Should an event bubbling from a descendant trigger an item on an ancestor, or should the
-event have to be dispatched at the styled element?
+<div class=issue id=issue-opt-in>
+    **An opt-in from the page.** Should an untrusted style sheet need the page's permission to change the DOM, for
+    example with a list of names in a <{meta}> element or in a policy? The limit to `data-*` protects what the user agent
+    does, but not what a page's own script does with its attributes.
 </div>
 
-<div class=issue id=issue-recalc>
-**Cascade changes.** What happens to attributes when the computed 'event-fire' or 'event-attribute' value changes,
-or when the element stops matching the rule?
+<div class=issue id=issue-aria>
+    **ARIA states.** Could an item change `aria-expanded` or `aria-pressed` between `true` and `false`? It would let a
+    style sheet keep a button's state in step with its look. It would also let a style sheet change what assistive
+    technology says, which CSS has mostly stayed out of, and it wouldn't be enough to make a working widget.
 </div>
+
+<div class=issue id=issue-controls>
+    **What counts as a control.** Elements with a `tabindex` or a widget role are left out of the list, so a click on a
+    `div role=button` in a card also counts for the card. Its script can call `preventDefault()`. Should the list have
+    them? Should an author be able to turn the exception off?
+</div>
+
+<div class=issue id=issue-selection>
+    **Selecting text.** Dragging over text in an element to select it ends with a `click`. Should a click that ends
+    a drag be ignored, so that copying a sentence from a card doesn't toggle it?
+</div>
+
+
+<h2 id=questionnaire class=no-num>Appendix: Security and privacy questionnaire</h2>
+
+*This section is non-normative.* These are the answers to the questions in [[SECURITY-PRIVACY-QUESTIONNAIRE]].
+
+: What information does this feature expose, and for what purposes?
+:: Whether certain events happened on an element, to style sheets. Script can already listen for the events.
+: Do features in your specification expose the minimum amount of information necessary?
+:: Yes. The events and keys are a fixed list that leaves out typing. See [[#privacy]].
+: Do the features expose personal information, PII, or information derived from either?
+:: No.
+: How do the features deal with sensitive information?
+:: Keys that enter or delete text, other than Enter, and events that show how much was typed can't be used.
+: Does data exposed carry related but distinct information that may not be obvious to users?
+:: A style sheet without script can learn that an element was clicked, and how many times.
+: Do the features introduce state that persists across browsing sessions?
+:: No.
+: Do the features expose information about the underlying platform to origins?
+:: No.
+: Does this specification allow an origin to send data to the underlying platform?
+:: No.
+: Do features enable access to device sensors?
+:: No.
+: Do features enable new script execution or loading mechanisms?
+:: No. An attribute can match a selector whose rule loads an image, as any selector can.
+: Do features allow an origin to access other devices?
+:: No.
+: Do features allow an origin some measure of control over a user agent's native UI?
+:: No.
+: What temporary identifiers do the features create or expose to the web?
+:: None.
+: How does this specification distinguish between behavior in first-party and third-party contexts?
+:: It doesn't. Events don't cross from one document to another.
+: How do the features work in the context of a browser's Private Browsing or Incognito mode?
+:: The same way.
+: Does this specification have both "Security Considerations" and "Privacy Considerations" sections?
+:: Yes.
+: Do features enable origins to downgrade default security protections?
+:: No. The limit to `data-*` is there so that they can't, for example by removing `sandbox`.
+: What happens when a document that uses your feature is kept alive in BFCache?
+:: Its attributes are kept with the rest of the DOM.
+: What happens when a document that uses your feature gets disconnected?
+:: Events in it change nothing. See [[#collecting]].
+: Does your spec define when and how new kinds of errors should be raised?
+:: No.
+: Does your feature allow sites to learn about the user's use of assistive technology?
+:: No more than the events do now.
+: What should this questionnaire have asked?
+:: Whether a feature lets CSS change something other than presentation. This one does, and [[#security]] says how it is
+    limited.

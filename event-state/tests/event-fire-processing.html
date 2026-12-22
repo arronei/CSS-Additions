@@ -1,0 +1,146 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>event-fire: when the changes are made</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/event-state/spec/#processing">
+<meta name="assert" content="Changes are collected before the listeners run and made after them, before activation behavior, unless the event is canceled. Style changes alone never change an attribute.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<style>
+  .toggle { event-fire: toggle data-on click; }
+  .change { event-fire: set data-changed change, set data-clicked click; }
+  .steps { event-fire: set data-one click; }
+  .steps[data-one] { event-fire: set data-two click; }
+  .both { event-fire: set data-on click; }
+  .both[data-on] > .inner { event-fire: set data-late click; }
+  .focus { event-fire: set data-on focusin; }
+</style>
+<body>
+<script>
+  test((t) => {
+    const el = setup(t, '<div id=target class=toggle></div>');
+    const seen = [];
+    const note = () => seen.push(el.hasAttribute('data-on'));
+    el.addEventListener('click', note);
+    document.addEventListener('click', note);
+    t.add_cleanup(() => document.removeEventListener('click', note));
+    el.click();
+    assert_array_equals(seen, [false, false], 'in the listeners');
+    assert_has(el, 'data-on', 'after the event');
+  }, 'the changes are made after the listeners have run, and before dispatch returns');
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=toggle></div>');
+    el.addEventListener('click', (e) => e.preventDefault(), { once: true });
+    el.click();
+    assert_has_not(el, 'data-on', 'canceled');
+    el.click();
+    assert_has(el, 'data-on', 'not canceled');
+  }, 'preventDefault() stops the changes');
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=toggle></div>');
+    el.addEventListener('click', (e) => e.stopImmediatePropagation());
+    el.click();
+    assert_has(el, 'data-on', 'after the event');
+  }, 'stopPropagation() doesn\'t stop the changes');
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=toggle></div>');
+    el.addEventListener('click', () => { el.className = ''; }, { once: true });
+    el.click();
+    assert_has(el, 'data-on', 'the rule applied when the click happened');
+    el.click();
+    assert_has(el, 'data-on', 'the rule no longer applies');
+  }, 'the styles from before the listeners ran are used');
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=toggle></div>');
+    const parent = el.parentNode;
+    el.addEventListener('click', () => el.remove(), { once: true });
+    el.click();
+    assert_has_not(el, 'data-on', 'removed by a listener');
+    parent.append(el);
+    el.click();
+    assert_has(el, 'data-on', 'back in the document');
+  }, 'an element that a listener removes isn\'t changed');
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=steps></div>');
+    el.click();
+    assert_has(el, 'data-one', 'the first click');
+    assert_has_not(el, 'data-two', 'the first click makes one step');
+    el.click();
+    assert_has(el, 'data-two', 'the second click');
+  }, 'a change to event-fire that an event causes is used from the next event on');
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=both><div class=inner></div></div>');
+    el.firstChild.click();
+    assert_has(el, 'data-on', 'the outer element');
+    assert_has_not(el.firstChild, 'data-late', 'its new style wasn\'t there when the click happened');
+    el.firstChild.click();
+    assert_has(el.firstChild, 'data-late', 'the next click');
+  }, 'a change to one element doesn\'t alter what the same event does to another');
+
+  test((t) => {
+    const el = setup(t, '<input id=target type=checkbox class=change>');
+    let order;
+    el.addEventListener('change', () => { order = el.hasAttribute('data-clicked'); });
+    el.click();
+    assert_true(order, 'the change event is fired by the activation behavior of the click');
+    assert_has(el, 'data-changed', 'after both events');
+  }, 'the changes are made before the activation behavior runs');
+
+  promise_test(async (t) => {
+    const el = setup(t, '<div id=target class=toggle></div>');
+    const records = [];
+    const observer = new MutationObserver((list) => records.push(...list));
+    observer.observe(el, { attributes: true });
+    t.add_cleanup(() => observer.disconnect());
+    el.click();
+    await Promise.resolve();
+    assert_array_equals(records.map((r) => r.attributeName), ['data-on']);
+  }, 'mutation observers are told');
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=toggle></div>');
+    el.click();
+    el.className = '';
+    getComputedStyle(el).color;
+    assert_has(el, 'data-on', 'the rule no longer matches');
+    el.className = 'toggle';
+    getComputedStyle(el).color;
+    assert_has(el, 'data-on', 'the rule matches again');
+  }, 'the attribute stays when the element stops matching the rule');
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=toggle></div>');
+    const parent = el.parentNode;
+    el.click();
+    el.remove();
+    parent.append(el);
+    assert_has(el, 'data-on', 'moved');
+    el.removeAttribute('data-on');
+    el.click();
+    assert_has(el, 'data-on', 'script and events change the same attribute');
+  }, 'the attribute is the only state');
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=toggle></div>');
+    el.remove();
+    el.click();
+    assert_has_not(el, 'data-on', 'an element that isn\'t in the document');
+    document.body.append(el);
+    t.add_cleanup(() => el.remove());
+    el.click();
+    assert_has(el, 'data-on', 'in the document');
+  }, 'an element that isn\'t connected isn\'t changed');
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=focus tabindex=0></div>');
+    el.addEventListener('focusin', (e) => e.preventDefault());
+    el.focus();
+    assert_has(el, 'data-on', 'focusin can\'t be canceled');
+  }, 'an event that can\'t be canceled always makes its changes');
+</script>

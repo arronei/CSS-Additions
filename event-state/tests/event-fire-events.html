@@ -1,0 +1,103 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>event-fire: which events match</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/event-state/spec/#events">
+<meta name="assert" content="Each event keyword matches the event of the same name, and keydown() matches the listed keys without modifiers, repeats, or composition.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="support/helpers.js"></script>
+<style>
+  #user { width: 100px; height: 40px; }
+  .click { event-fire: set data-on click; }
+  .dblclick { event-fire: set data-on dblclick; }
+  .change { event-fire: set data-on change; }
+  .focus { event-fire: set data-in focusin, set data-out focusout; }
+  .pointer { width: 100px; height: 40px; event-fire: set data-in pointerenter, set data-out pointerleave; }
+  .escape { event-fire: toggle data-on keydown(Escape); }
+  .keys { event-fire: toggle data-on keydown(arrowleft arrowright enter); }
+</style>
+<body>
+<script>
+  for (const type of ['click', 'dblclick', 'change']) {
+    test((t) => {
+      const el = setup(t, `<div id=target class=${type}></div>`);
+      el.dispatchEvent(new Event('mousedown', { bubbles: true }));
+      assert_has_not(el, 'data-on', 'after another event');
+      el.dispatchEvent(new Event(type, { bubbles: true }));
+      assert_has(el, 'data-on', `after ${type}`);
+    }, `${type} matches the event, trusted or not`);
+  }
+
+  promise_test(async (t) => {
+    const el = setup(t, '<button id=target class=click>Button</button>');
+    await test_driver.click(el);
+    assert_has(el, 'data-on', 'after a real click');
+  }, 'a click by the user');
+
+  promise_test(async (t) => {
+    const el = setup(t, '<button id=target class=click>Button</button>');
+    el.focus();
+    await test_driver.send_keys(el, '\uE007');
+    assert_has(el, 'data-on', 'after Enter on a button');
+  }, 'a button that is activated from the keyboard');
+
+  promise_test(async (t) => {
+    const el = setup(t, '<div id=target class=focus><input id=a><input id=b></div>');
+    const [a, b] = el.children;
+    a.focus();
+    assert_has(el, 'data-in', 'focus moved in');
+    assert_has_not(el, 'data-out', 'focus is still in');
+    b.focus();
+    assert_has(el, 'data-out', 'focus moved from one descendant to another');
+  }, 'focusin and focusout');
+
+  promise_test(async (t) => {
+    const el = setup(t, '<div id=target class=pointer><span>Text</span></div><div id=user></div>');
+    const user = document.getElementById('user');
+    await new test_driver.Actions().pointerMove(0, 0, { origin: user }).send();
+    el.removeAttribute('data-in');
+    el.removeAttribute('data-out');
+    await new test_driver.Actions().pointerMove(0, 0, { origin: el }).send();
+    assert_has(el, 'data-in', 'the pointer entered');
+    assert_has_not(el, 'data-out', 'the pointer is still in');
+    await new test_driver.Actions().pointerMove(0, 0, { origin: user }).send();
+    assert_has(el, 'data-out', 'the pointer left');
+  }, 'pointerenter and pointerleave');
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=escape></div>');
+    el.dispatchEvent(key('Enter'));
+    assert_has_not(el, 'data-on', 'another key');
+    el.dispatchEvent(key('Escape'));
+    assert_has(el, 'data-on', 'Escape');
+  }, 'keydown() matches the key it names');
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=keys></div>');
+    for (const [i, value] of ['ArrowLeft', 'ArrowRight', 'Enter'].entries()) {
+      el.dispatchEvent(key(value));
+      assert_equals(el.hasAttribute('data-on'), i % 2 === 0, `after ${value}`);
+    }
+  }, 'keydown() matches any of the keys it lists');
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=escape></div>');
+    for (const option of ['ctrlKey', 'altKey', 'metaKey', 'repeat', 'isComposing']) {
+      el.dispatchEvent(key('Escape', { [option]: true }));
+      assert_has_not(el, 'data-on', `with ${option}`);
+    }
+    el.dispatchEvent(key('Escape', { shiftKey: true }));
+    assert_has(el, 'data-on', 'with shiftKey');
+  }, 'keydown() ignores Ctrl, Alt, and Meta shortcuts, repeats, and composition, but not Shift');
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=escape></div>');
+    el.dispatchEvent(new Event('keydown', { bubbles: true }));
+    assert_has_not(el, 'data-on', 'an event with no key');
+    el.dispatchEvent(key('Escape'));
+    assert_has(el, 'data-on', 'a KeyboardEvent');
+  }, 'keydown() needs a KeyboardEvent');
+</script>
