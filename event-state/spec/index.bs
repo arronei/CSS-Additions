@@ -1,0 +1,162 @@
+<pre class=metadata>
+Title: CSS Event State
+Shortname: css-event-state
+Level: none
+Status: LD
+ED: https://arronei.github.io/CSS-Additions/event-state/spec/
+Repository: arronei/CSS-Additions
+Editor: Arron Eicholz
+Abstract: This specification adds the 'event-attribute' and 'event-fire' properties. They let a style rule declare an attribute on an element and set, clear, or toggle that attribute when an event occurs. The attribute can then be selected with ordinary attribute selectors.
+Markup Shorthands: markdown yes, css yes
+Complain About: accidental-2119 no, missing-example-ids yes
+Assume Explicit For: yes
+</pre>
+
+<h2 id=intro>Introduction</h2>
+
+*This section is non-normative.*
+
+An element can react to events in script, but CSS cannot remember that an event happened. A page that wants to
+expand a custom card after a click has to handle the event in script and reflect the state into a class or attribute.
+This proposal lets a style rule describe that interaction directly:
+
+<div class=example id=example-card>
+    <pre highlight=html>
+    &lt;article class="card" tabindex="0">
+      &lt;h2>Project details&lt;/h2>
+      &lt;p class="details">More information about the project.&lt;/p>
+    &lt;/article>
+    </pre>
+    <pre highlight=css>
+    .card {
+      event-attribute: expanded;
+      event-fire: toggle click, clear keydown(Escape);
+    }
+
+    .card[expanded] .details { display: block; }
+    .card:not([expanded]) .details { display: none; }
+    </pre>
+    A click toggles the `expanded` attribute. Escape clears it. Attribute selectors style the resulting state.
+</div>
+
+An item in 'event-fire' has an action and an event. It can use the attribute named by 'event-attribute', or name an
+attribute of its own:
+
+<pre class=css highlight=css>
+.card {
+  event-attribute: expanded;
+  event-fire: toggle click, set acknowledged click, clear keydown(Escape);
+}
+</pre>
+
+The first and third items target `expanded`. The second explicitly targets `acknowledged`, overriding the default for
+that item. An event item without an action is invalid and is ignored.
+
+<h2 id=properties>Properties</h2>
+
+<h3 id=event-attribute>Declaring an event attribute: the 'event-attribute' property</h3>
+
+<table class=propdef>
+<tr><th>Name:</th><td><dfn>event-attribute</dfn></td></tr>
+<tr><th>Value:</th><td>none | &lt;custom-ident&gt;</td></tr>
+<tr><th>Initial:</th><td>none</td></tr>
+<tr><th>Applies to:</th><td>all elements</td></tr>
+<tr><th>Inherited:</th><td>no</td></tr>
+<tr><th>Percentages:</th><td>N/A</td></tr>
+<tr><th>Computed value:</th><td>specified keyword or identifier</td></tr>
+<tr><th>Canonical order:</th><td>per grammar</td></tr>
+<tr><th>Animation type:</th><td>not animatable</td></tr>
+</table>
+
+The 'event-attribute' property names the attribute used by an 'event-fire' item that does not name an attribute
+explicitly. Its initial value is ''none'', which supplies no default attribute.
+
+<h3 id=event-fire>Event-triggered attribute changes: the 'event-fire' property</h3>
+
+<table class=propdef>
+<tr><th>Name:</th><td><dfn>event-fire</dfn></td></tr>
+<tr><th>Value:</th><td>&lt;event-fire-item&gt;#</td></tr>
+<tr><th>Initial:</th><td>none</td></tr>
+<tr><th>Applies to:</th><td>all elements</td></tr>
+<tr><th>Inherited:</th><td>no</td></tr>
+<tr><th>Percentages:</th><td>N/A</td></tr>
+<tr><th>Computed value:</th><td>specified list with invalid items removed</td></tr>
+<tr><th>Canonical order:</th><td>per grammar</td></tr>
+<tr><th>Animation type:</th><td>not animatable</td></tr>
+</table>
+
+<pre>
+&lt;event-fire-item&gt; = &lt;action&gt; &lt;custom-ident&gt;? &lt;event&gt;
+&lt;action&gt; = set | clear | toggle
+&lt;event&gt; = &lt;event-type-name&gt; | &lt;event-type-name&gt; '(' &lt;event-argument&gt; ')'
+</pre>
+
+The optional identifier after an action is the attribute to change. If omitted, the item uses the element's computed
+'event-attribute'. If no attribute is available, the item is invalid and has no effect. The event type name is the
+name of an event type recognized by the user agent. An event argument narrows the event by a user-agent-defined
+argument, such as a key value for `keydown(Escape)`.
+
+When an event matching an item is dispatched at the element, the user agent performs the item's action on the target
+attribute: ''set'' adds the attribute, ''clear'' removes it, and ''toggle'' adds it if absent or removes it if present.
+An explicitly named attribute takes precedence over 'event-attribute'.
+
+The declaration is a comma-separated list of independent items. A bare event name is invalid; the user agent ignores
+that item. Invalid items do not invalidate other items in the list.
+
+<h2 id=selectors>Using the resulting attribute</h2>
+
+The resulting attribute is available to ordinary selectors. For example:
+
+<pre class=css highlight=css>
+.panel {
+  event-attribute: open;
+  event-fire: toggle click, clear keydown(Escape);
+}
+
+.panel[open] { display: block; }
+</pre>
+
+<h2 id=accessibility>Accessibility considerations</h2>
+
+*This section is non-normative.*
+
+These properties change content state through events. Authors remain responsible for ensuring that the chosen events
+are available to keyboard and assistive technology users, and that semantic state exposed to accessibility APIs stays
+in sync. For example, changing a disclosure's visibility should also update its `aria-expanded` state. This proposal
+does not define automatic ARIA reflection.
+
+<h2 id=security>Security considerations</h2>
+
+*This section is non-normative.*
+
+The properties respond to events in the document and do not provide script execution or access to information
+unavailable to the document. Attribute changes are observable to script as ordinary DOM mutations.
+
+<h2 id=privacy>Privacy considerations</h2>
+
+*This section is non-normative.*
+
+The properties retain interaction state only in the current document's element attributes. They do not persist across
+browsing sessions.
+
+<h2 id=open-issues>Open issues</h2>
+
+<div class=issue id=issue-attribute-name>
+**Attribute naming.** Should 'event-attribute' accept any <a>custom-ident</a>, or be restricted to a namespace or
+prefix to avoid collisions with HTML attributes?
+</div>
+
+<div class=issue id=issue-event-list>
+**Event names and arguments.** Which event types and arguments should the grammar recognize? How should modifier keys,
+pointer button, and other event fields be represented?
+</div>
+
+<div class=issue id=issue-bubbling>
+**Events from descendants.** Should an event bubbling from a descendant trigger an item on an ancestor, or should the
+event have to be dispatched at the styled element?
+</div>
+
+<div class=issue id=issue-recalc>
+**Cascade changes.** What happens to attributes when the computed 'event-fire' or 'event-attribute' value changes,
+or when the element stops matching the rule?
+</div>
