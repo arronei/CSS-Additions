@@ -1,0 +1,42 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>tooltip-template: the accessibility tree doesn't change</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-template/spec/#inert-rules">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-template/spec/#authoring">
+<meta name="assert" content="The tooltip tree isn't exposed to assistive technology. The only text it contributes is the tooltip text, and the alt of an image, an aria-label, a role, and words of the template's own have no effect: the accessible name and role of the originating element, and of anything around it, are what they are without the template.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="support/helpers.js"></script>
+<body>
+<script>
+  'use strict';
+  const name = (el) => test_driver.get_computed_label(el).then((label) => label.replace(/\s+/g, ' ').trim());
+  const TEMPLATE = '<template id="tip"><div role="alert" aria-label="Win a prize"><img alt="Free gift" src="support/tip.svg">' +
+    '<b role="heading" aria-level="1">Extra words</b><slot></slot><span aria-label="Ctrl+S">⌘S</span></div></template>';
+  const RULES = '<style>.{id}tip::tooltip { tooltip-template: #{id}tip; }</style>';
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `${RULES}${TEMPLATE}<button id="empty" class="{id}tip" title="Delete account"></button>` +
+      '<span id="img" class="{id}tip" role="img" title="A red bicycle">🚲</span>');
+    for (const id of ['empty', 'img']) {
+      assert_template_used($(id), `precondition: the template is used for ${describe($(id))}`);
+      assert_equals(await name($(id)), $(id).title,
+        `${describe($(id))}: with no other name, the title is still the accessible name; the tree adds nothing to the accessibility tree, and its alt, aria-label, role, and words have no effect (#inert-rules)`);
+    }
+    assert_equals(await test_driver.get_computed_role($('empty')), 'button', 'the role of the originating element is unchanged (#inert-rules)');
+    assert_in_array(await test_driver.get_computed_role($('img')), ['img', 'image'], 'the role of the originating element is unchanged (#inert-rules)');
+  }, 'the title is still the accessible name of an element with no other, whatever the template contains');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `${RULES}${TEMPLATE}<button id="named" class="{id}tip" title="Save the document">Save</button>` +
+      '<a id="link" href="#{id}nowhere"><span id="inner" class="{id}tip" title="Opens the help">Help</span></a>');
+    assert_template_used($('named'), 'precondition: the template is used for the named button');
+    assert_template_used($('inner'), 'precondition: the template is used for the span in the link');
+    assert_equals(await name($('named')), 'Save',
+      'an element with a name of its own keeps it: nothing from the template is added (#inert-rules)');
+    assert_equals(await name($('link')), 'Help',
+      'a link named from its content gets the text of its content only: the tooltip tree of an element inside it adds nothing (#inert-rules)');
+  }, 'an element\'s own name, and a name from content around it, take nothing from the template');
+</script>

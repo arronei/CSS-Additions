@@ -3,13 +3,24 @@
 <title>tooltip-template: rendering, encapsulation, and inertness (manual)</title>
 <link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-template/spec/#resolving">
 <link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-template/spec/#tree">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-template/spec/#encapsulation">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-template/spec/#box">
 <link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-template/spec/#inert">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-template/spec/#wcag">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-template/spec/#examples">
+<meta name="assert" content="A displayed tooltip with a template shows the template's content inside the tooltip box, with the title in the slot, styled by the template's own style sheet and not the page's, with the element's inherited and custom properties, and with :host rules that lose to the page's. A missing template, one that isn't a template, and one that has no slot or hides it give the plain tooltip. Line feeds in the title end lines and the template's markup doesn't. The tree is inert: nothing in it is focusable, clickable, hoverable, or scripted, only the listed elements render, and the accessibility tree is unchanged. Nothing paints outside the window, the tree is clipped to the box's limits, and the tooltip stays while the pointer is over a part of the tree outside the box. A change to the template applies from the next display. Script can't reach a displayed tree or its animations.">
+<script src="/resources/testharness.js"></script>
+<script>setup({ explicit_timeout: true, explicit_done: true });</script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
 <style>
   body { font: 16px/1.5 system-ui, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; }
-  section { border: 1px solid #8886; border-radius: 6px; margin: 1rem 0; padding: .5rem 1rem; }
+  .step { border: 1px solid #8886; border-radius: 6px; margin: 1rem 0; padding: .5rem 1rem 1rem; }
+  .step button { font: inherit; margin-inline-end: .5em; }
+  .precondition { font-weight: bold; color: #a40e26; }
   h2 { font-size: 1.05rem; margin: .25rem 0; }
-  .target { display: inline-block; padding: .25rem .75rem; border: 1px dashed; cursor: default; }
-  #log { font: 13px ui-monospace, monospace; white-space: pre-wrap; background: #8881; padding: .5rem; }
+  .target { display: inline-block; padding: .25rem .75rem; border: 1px dashed; cursor: default; interest-delay-start: 0s; }
+  .log { font: 13px ui-monospace, monospace; white-space: pre-wrap; background: #8881; padding: .5rem; min-height: 1.5em; }
 
   /* The page's own rules must not reach into a template. */
   .icon { color: red !important; }
@@ -26,17 +37,31 @@
   #host-rule::tooltip { tooltip-template: #host-template; background-color: rgb(0 0 160); }
   #lines::tooltip { tooltip-template: #indented; }
   #one-line::tooltip { tooltip-template: #nowrap-template; }
+  #hidden-slot::tooltip { tooltip-template: #hidden-slot-template; background: rgb(20 100 20); color: white; }
+  #fading-slot::tooltip { tooltip-template: #fading-slot-template; }
+  #allowed::tooltip { tooltip-template: #allowed-template; }
+  #slots::tooltip { tooltip-template: #slots-template; }
+  #limits::tooltip { tooltip-template: #limits-template; }
+  #edge { float: right; }
+  #edge::tooltip { tooltip-template: #wide-template; }
+  .shortcut::tooltip { tooltip-template: #with-shortcut; }
+  #save { --shortcut: "⌘S"; }
+  #print { --shortcut: "⌘P"; }
+  #described::tooltip { tooltip-template: #described-template; }
+  #pictured::tooltip { tooltip-template: #pictured-template; }
+  #hover::tooltip { tooltip-template: #hover-template; }
+  #reach::tooltip { tooltip-template: #reach-template; }
 </style>
 
 <template id="labelled">
   <style>
-    .tip { display: flex; gap: .5em; align-items: baseline; padding: .4em .8em; background: rgb(255 250 200); border: 2px solid gold; }
+    .tip { display: flex; gap: .5em; align-items: baseline; padding: .4em .8em; background: rgb(255 250 200); color: black; border: 2px solid gold; }
     .icon { color: goldenrod; }
     slot { display: block; font-weight: 600; }
   </style>
   <div class="tip"><span class="icon">★</span><slot></slot></div>
 </template>
-<div id="a-div">not a template</div>
+<div id="a-div" hidden><slot></slot>not a template</div>
 <template id="themed-template">
   <style>.bar { border-inline-start: .4em solid var(--tip-accent); padding-inline-start: .5em; }</style>
   <div class="bar"><slot></slot></div>
@@ -45,19 +70,20 @@
 <template id="inert-template">
   <div><slot></slot></div>
   <a href="https://example.com/">a link</a>
-  <button onclick="parent.log('FAIL: button')">a button</button>
+  <button onclick="parent.log('inert-log', 'FAIL: button')">a button</button>
   <input value="an input">
   <iframe srcdoc="<p>a frame</p>"></iframe>
   <video controls></video>
-  <script>window.log?.('FAIL: script ran');</script>
+  <script>window.log?.('inert-log', 'FAIL: script ran');</script>
   <img alt="" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Ccircle cx='8' cy='8' r='8' fill='green'/%3E%3C/svg%3E">
+  <span tabindex="0" contenteditable onfocus="window.log?.('inert-log', 'FAIL: focus')">focusable?</span>
   <link rel="stylesheet" href="never-fetched.css">
   <style>@import url("never-imported.css");</style>
 </template>
 <template id="arrow-template">
   <style>
     .wrap { position: relative; }
-    .wrap::after { content: ""; position: absolute; top: -10px; left: 12px; border: 6px solid transparent; border-bottom-color: rgb(30 30 30); }
+    .wrap::after { content: ""; position: absolute; top: -18px; left: 12px; border: 9px solid transparent; border-bottom-color: rgb(30 30 30); }
   </style>
   <div class="wrap"><slot></slot></div>
 </template>
@@ -79,85 +105,324 @@
   <style>slot { white-space: nowrap; }</style>
   <slot></slot>
 </template>
+<template id="hidden-slot-template">
+  <style>slot { display: none; }</style>
+  <div>The template's own words<slot></slot></div>
+</template>
+<template id="fading-slot-template">
+  <style>
+    .tip { background: rgb(255 250 200); color: black; padding: .3em .6em; }
+    slot { animation: vanish 3s forwards; }
+    @keyframes vanish { to { visibility: hidden; } }
+  </style>
+  <div class="tip">Template: <slot></slot></div>
+</template>
+<template id="allowed-template">
+  <div><b>Bold</b> <kbd>Ctrl</kbd> <slot></slot></div>
+  <section>A section</section>
+  <details open><summary>A summary</summary>Details</details>
+  <marquee>A marquee</marquee>
+  <tooltip-unknown-element>An unknown element</tooltip-unknown-element>
+  <svg width="40" height="12"><defs><rect id="allowed-rect" width="40" height="12" fill="rgb(0 120 200)"/></defs><use href="#allowed-rect"/><foreignObject width="40" height="12"><span>FO</span></foreignObject></svg>
+</template>
+<template id="slots-template">
+  <style>
+    ::slotted(*) { color: red; }
+    slot { color: rgb(0 120 0); font-weight: bold; }
+    slot[name], slot:not([name]) ~ slot { color: inherit; font-weight: normal; }
+  </style>
+  <div><slot name="icon">[named fallback]</slot> <slot>[first fallback, never shown]</slot> <slot>[second fallback]</slot></div>
+</template>
+<template id="limits-template">
+  <style>
+    .badge { position: fixed; top: 0; left: 0; background: rgb(200 0 0); color: white; font-size: 10px; padding: 0 .2em; }
+    .scroller { overflow: scroll; max-height: 2em; }
+  </style>
+  <div class="scroller"><slot></slot><br>Line 2<br>Line 3<br>Line 4</div><span class="badge">corner</span>
+</template>
+<template id="wide-template">
+  <div style="width: 2000px; background: linear-gradient(to right, rgb(0 120 200), rgb(200 0 120)); color: white"><slot></slot></div>
+</template>
+<template id="with-shortcut">
+  <style>
+    .row { display: flex; gap: 1em; align-items: baseline; }
+    .keys { font-family: ui-monospace, monospace; opacity: .7; }
+    .keys::before { content: var(--shortcut, none); }
+  </style>
+  <div class="row"><slot></slot><span class="keys"></span></div>
+</template>
+<template id="described-template">
+  <div><img alt="Free gift" src="support/tip.svg"> <b aria-label="Win a prize" role="alert">Extra words</b> <slot></slot></div>
+</template>
+<template id="pictured-template">
+  <style>.pic { display: inline-block; width: 16px; height: 16px; background: url("support/tip.svg?manual-background") 0 0 / 16px 16px; }</style>
+  <div><img alt="" src="support/tip.svg?manual-img" width="16" height="16"> <span class="pic"></span> <slot></slot></div>
+</template>
+<template id="hover-template">
+  <style>.bubble { background: rgb(0 100 0); color: white; padding: .3em .6em; } .bubble:hover { background: rgb(200 0 0); }</style>
+  <div class="bubble"><slot></slot></div>
+</template>
+<template id="reach-template">
+  <style>
+    .manual-reach-node { display: inline-block; animation: manual-reach-spin 1s linear infinite; }
+    @keyframes manual-reach-spin { to { rotate: 1turn; } }
+  </style>
+  <div id="manual-reach-id"><span class="manual-reach-node">↻</span> <slot></slot></div>
+</template>
 
 <h1>tooltip-template</h1>
-<p>Each section says what to do and what you should see. The test passes if every section does what it says, and nothing
-  is logged at the bottom.</p>
+<p>Each step says what to do and what you should see. Press Pass or Fail for each. A step whose precondition fails
+  (<code>tooltip-template</code> isn't supported, or the step's template isn't used or is used when it shouldn't be) fails
+  at once, with its buttons disabled: a browser without the feature shows its own plain tooltip, which can't pass. Every
+  live element has <code>interest-delay-start: 0s</code>, so its tooltip appears as soon as the pointer rests on it.</p>
 
-<section>
+<div class="step" data-step="basic">
   <h2>1. A template</h2>
-  <span id="basic" class="target" title="Saved">Hover me</span>
+  <p><span id="basic" class="target" title="Saved">Hover me</span></p>
   <p>The tooltip is a pale yellow box with a gold border, a goldenrod star, and "Saved" in bold, all on one line. The page's
     rules that make <code>.icon</code> red and hide <code>slot</code> don't apply.</p>
-</section>
+</div>
 
-<section>
+<div class="step" data-step="fallback">
   <h2>2. A missing template, or an element that isn't one</h2>
-  <span id="missing" class="target" title="Ordinary tooltip">Missing</span>
-  <span id="not-template" class="target" title="Also ordinary">Not a template</span>
-  <p>Both show an ordinary tooltip with their text. The first is green, from the page's other rule.</p>
-</section>
+  <p><span id="missing" class="target" title="Ordinary tooltip">Missing</span>
+    <span id="not-template" class="target" title="Also ordinary">Not a template</span></p>
+  <p>Both show an ordinary tooltip with their text, not an empty one. The first is green, from the page's other rule. The
+    second's id names a <code>div</code> that has a slot; it isn't used, and "not a template" doesn't appear.</p>
+</div>
 
-<section>
+<div class="step" data-step="themed">
   <h2>3. Inheritance</h2>
-  <span id="themed" class="target" title="Themed">Themed</span>
+  <p><span id="themed" class="target" title="Themed">Themed</span></p>
   <p>The tooltip text is serif, with an orange bar at its start, from the element's custom property.</p>
-</section>
+</div>
 
-<section>
+<div class="step" data-step="no-slot">
   <h2>4. No slot</h2>
-  <span id="no-slot" class="target" title="The title">No slot</span>
-  <p>The tooltip shows "Only this text" and "named fallback", and not "The title". A screen reader still reads "The
-    title" as the description of the box.</p>
-</section>
+  <p><span id="no-slot" class="target" title="The title">No slot</span></p>
+  <p>The template has no slot for the text, only a named one, so it isn't used: the tooltip is the plain one, and says "The
+    title". It doesn't show "Only this text" or "named fallback".</p>
+</div>
 
-<section>
-  <h2>5. Inert content</h2>
-  <span id="inert" class="target" title="Inert">Inert</span>
-  <p>The tooltip shows "Inert", the text "a link" not styled or working as a link, and a green circle. It shows no button,
-    input, frame, or video. Move the pointer onto it and click: nothing happens, and the tooltip closes. The developer tools'
-    network panel shows no request for <code>never-fetched.css</code> or <code>never-imported.css</code>.</p>
-</section>
+<div class="step" data-step="hidden-slot">
+  <h2>5. A template that hides its slot</h2>
+  <p><span id="hidden-slot" class="target" title="The title is shown">Hidden slot</span>
+    <span id="fading-slot" class="target" title="Still the title">Fading slot</span></p>
+  <p>The first template hides its slot with <code>display: none</code>, so it isn't used: the tooltip is the plain one,
+    green from the page's rule, and says "The title is shown", not "The template's own words". The second template's slot
+    becomes <code>visibility: hidden</code> at the end of a three-second animation: rest the pointer on it and keep still.
+    It first shows a pale yellow box that says "Template: Still the title"; after three seconds the browser shows the
+    plain tooltip, which says "Still the title", from then on. At no time is there a tooltip without the title.</p>
+</div>
 
-<section>
-  <h2>6. Parts outside the box</h2>
-  <span id="arrow" class="target" title="With an arrow">Arrow</span>
-  <p>The tooltip has an arrow above it, pointing up. Moving the pointer onto the arrow keeps the tooltip open.</p>
-</section>
+<div class="step" data-step="inert">
+  <h2>6. Inert content</h2>
+  <p><span id="inert" class="target" title="Inert">Inert</span></p>
+  <p>The tooltip shows "Inert", the text "a link" not styled or working as a link, the text "focusable?", and a green
+    circle. It shows no button, input, frame, or video. Move the pointer onto it and click: nothing happens, and the
+    tooltip closes. Show it again and press Tab: the focus doesn't move into the tooltip. Nothing is added to the log
+    below. The developer tools' network panel shows no request for <code>never-fetched.css</code> or
+    <code>never-imported.css</code>.</p>
+  <pre class="log" id="inert-log" aria-label="Log"></pre>
+</div>
 
-<section>
-  <h2>7. :host and the page</h2>
-  <span id="host-rule" class="target" title="Host">Host</span>
+<div class="step" data-step="allowed">
+  <h2>7. Only the listed elements render</h2>
+  <p><span id="allowed" class="target" title="the title">Allowed</span></p>
+  <p>The tooltip shows "<b>Bold</b> Ctrl the title" and a small blue rectangle, drawn by an SVG <code>use</code> that names
+    a rectangle in the same template, and nothing else: no section, details, summary, marquee, unknown element, or the
+    "FO" text of the SVG <code>foreignObject</code>.</p>
+</div>
+
+<div class="step" data-step="slots">
+  <h2>8. Slots</h2>
+  <p><span id="slots" class="target" title="the title">Slots</span></p>
+  <p>The tooltip reads "[named fallback] <b style="color: rgb(0 120 0)">the title</b> [second fallback]": the named slot
+    and the second unnamed slot show their fallback content, and the title is in the first unnamed slot, bold and green
+    from the slot's style. The template's <code>::slotted(*)</code> rule doesn't make it red: the text isn't an
+    element.</p>
+</div>
+
+<div class="step" data-step="arrow">
+  <h2>9. Parts outside the box</h2>
+  <p><span id="arrow" class="target" title="With an arrow">Arrow</span></p>
+  <p>The tooltip has an arrow above it, pointing up, outside the box. Moving the pointer from the element onto the arrow,
+    and from the arrow onto the box, keeps the tooltip open; it closes when the pointer leaves the element, the box, and
+    the arrow.</p>
+</div>
+
+<div class="step" data-step="limits">
+  <h2>10. The box's limits</h2>
+  <p><span id="limits" class="target" title="First line of the tree">Limits</span> <span id="edge" class="target" title="A tooltip with a very wide template">Near the edge</span></p>
+  <p>The first tooltip has a small red "corner" badge at the top left corner of the tooltip box (its
+    <code>position: fixed</code> is relative to the box, not the window), and four lines that are clipped, with no
+    scroll bar and no way to scroll them. The second, next to the window's right edge, has a blue-to-pink bar
+    2000 pixels wide: it is clipped to the box, and nothing of it paints outside the window.</p>
+</div>
+
+<div class="step" data-step="host-rule">
+  <h2>11. :host and the page</h2>
+  <p><span id="host-rule" class="target" title="Host">Host</span></p>
   <p>The tooltip is blue, not red: the page's rule for <code>::tooltip</code> beats the template's <code>:host</code> rule.
     Its corners are rounded and its text white, from <code>:host</code>.</p>
-</section>
+</div>
 
-<section>
-  <h2>8. Line feeds and indentation</h2>
-  <span id="lines" class="target" title="First line
+<div class="step" data-step="lines">
+  <h2>12. Line feeds and indentation</h2>
+  <p><span id="lines" class="target" title="First line
 Second line">Lines</span>
   <span id="one-line" class="target" title="First line
-Second line">One line</span>
+Second line">One line</span></p>
   <p>The first tooltip shows "Note" on one line, then "First line" and "Second line" on two lines, with no blank lines:
     the line feed in the title ends a line, and the template's line breaks and indentation don't. The second tooltip,
     whose template sets <code>white-space: nowrap</code> on its slot, shows "First line Second line" on one line.</p>
-</section>
+</div>
 
-<section>
-  <h2>9. Changing the template</h2>
-  <button id="change">Change the template in section 1</button>
-  <p>While the tooltip in section 1 is shown, use the keyboard to press this button (Tab, then Enter). The tooltip doesn't
-    change. Show it again: its star is now a heart.</p>
-</section>
+<div class="step" data-step="shortcut">
+  <h2>13. Data from the element</h2>
+  <p><button id="save" class="shortcut target" title="Save">Save</button> <button id="print" class="shortcut target" title="Print">Print</button>
+    <button id="help" class="shortcut target" title="Help">Help</button></p>
+  <p>The spec's example: the Save tooltip reads "Save ⌘S" and the Print tooltip "Print ⌘P", each from the element's
+    custom property. The Help tooltip reads "Help", with no shortcut.</p>
+</div>
 
-<pre id="log"></pre>
+<div class="step" data-step="component">
+  <h2>14. A component with its own template</h2>
+  <x-toolbar id="toolbar">
+    <template shadowrootmode="open">
+      <template id="tip">
+        <style> .t { padding: .3em .6em; background: Canvas; color: CanvasText; border: 2px solid rgb(0 120 200); } </style>
+        <div class="t"><slot></slot></div>
+      </template>
+      <style> ::tooltip { tooltip-template: #tip; padding: 0; background: none; border: none; } button { interest-delay-start: 0s; } </style>
+      <button title="Bold">B</button>
+    </template>
+  </x-toolbar>
+  <template id="tip"><div style="background: red; color: white">WRONG TEMPLATE <slot></slot></div></template>
+  <p>The spec's example: the "B" button's tooltip says "Bold" in the page's background and text colors with a blue border.
+    It is the component's own template, not the page's red one with the same id.</p>
+</div>
+
+<div class="step" data-step="described">
+  <h2>15. The accessibility tree</h2>
+  <p><button id="described" class="target" title="Delete account">Delete</button></p>
+  <p>With a screen reader, move to the button. It is announced as "Delete", button, with the description "Delete
+    account", and nothing more: the template's "Free gift" image, its "Win a prize" label, and its "Extra words" aren't
+    read, and no alert is announced. The tooltip itself shows the image, "Extra words", and "Delete account".</p>
+</div>
+
+<div class="step" data-step="pictured">
+  <h2>16. No request when a tooltip is displayed</h2>
+  <p><span id="pictured" class="target" title="With images">Pictured</span></p>
+  <p>Open the developer tools on the Network panel, then show this tooltip. It shows two small blue squares, and no
+    request is made as it appears: <code>tip.svg?manual-img</code> and <code>tip.svg?manual-background</code> were requested
+    when the page loaded.</p>
+</div>
+
+<div class="step" data-step="hover">
+  <h2>17. No hover state in the tree</h2>
+  <p><span id="hover" class="target" title="Stays green">Hover</span></p>
+  <p>The tooltip is green. Move the pointer onto it: it stays green, because the tree gets no hover state, and its
+    <code>.bubble:hover</code> rule, which would make it red, has no effect.</p>
+</div>
+
+<div class="step" data-step="change">
+  <h2>18. Changing the template</h2>
+  <p><button id="change">Change the template in step 1</button></p>
+  <p>Show the tooltip in step 1 and keep it shown; use the keyboard to press this button (Tab to it, then Enter), or
+    press it and return within a second. The tooltip that is shown doesn't change. Show it again: its star is now a
+    heart.</p>
+</div>
+
+<div class="step" data-step="reach">
+  <h2>19. Script can't reach a displayed tree</h2>
+  <p><span id="reach" class="target" title="Out of reach">Out of reach</span></p>
+  <p>Rest the pointer on the box and keep the tooltip shown for three seconds, then move the pointer onto the tooltip
+    and keep it there for three more. The tooltip shows a turning arrow and "Out of reach". While the pointer is on the
+    box, and for ten seconds after, the page's script looks for the tree's nodes and its animation with
+    <code>querySelector()</code>, <code>getElementById()</code>, <code>shadowRoot</code>,
+    <code>getAnimations()</code>, and <code>elementsFromPoint()</code> around the box. Nothing is added to the log
+    below.</p>
+  <pre class="log" id="reach-log" aria-label="What script found of the tree"></pre>
+</div>
+
 <script>
   'use strict';
-  window.log = (text) => { document.getElementById('log').textContent += `${new Date().toISOString()} ${text}\n`; };
-  document.getElementById('change').onclick = () => {
-    document.getElementById('labelled').content.querySelector('.icon').textContent = '♥';
+  const $ = (id) => document.getElementById(id);
+  // No element has the id "log": testharness.js writes its results into an element with that id.
+  window.log = (id, text) => { $(id).textContent += `${new Date().toISOString()} ${text}\n`; };
+  const used = (id, el = $(id)) => assert_template_used(el, `precondition: #${id}`);
+  const notUsed = (id) => {
+    // Positive control: this page's templates are used at all, so "not used" below says something about this template.
+    used('basic');
+    assert_feature();
+    assert_true(tooltip_value($(id), 'tooltip-template').startsWith('#'), `precondition: the ::tooltip rule for #${id} applies (#property)`);
+    assert_template_not_used($(id), `precondition: #${id}`);
   };
+  const reaches = (id, property, value) => assert_equals(tooltip_value($(id), property), value, `precondition: ${property} applies to the tooltip of #${id}`);
+  $('change').addEventListener('click', () => { $('labelled').content.querySelector('.icon').textContent = '♥'; });
   document.addEventListener('click', (event) => {
-    if (!event.target.closest('.target, button')) log(`click reached the page at ${event.clientX}, ${event.clientY}`);
+    if (!event.target.closest('.target, button')) log('inert-log', `click reached the page at ${event.clientX}, ${event.clientY}`);
   });
+
+  // Step 19: while the pointer is on #reach, and for ten seconds after, look for the displayed tree from script. Each
+  // kind of finding is logged once.
+  const found = new Set();
+  let probeUntil = 0;
+  let probeTimer = 0;
+  function probe() {
+    const el = $('reach');
+    const report = (what) => { if (!found.has(what)) { found.add(what); log('reach-log', `FAIL: ${what}`); } };
+    const ofTree = (node) => !!node && (!node.isConnected || node.getRootNode() !== document || node.id === 'manual-reach-id' || node.classList?.contains('manual-reach-node'));
+    if (document.querySelector('.manual-reach-node')) report('document.querySelector() found a node of the tree');
+    if (document.getElementById('manual-reach-id')) report('document.getElementById() found a node of the tree');
+    if (el.shadowRoot) report('the originating element has a shadowRoot');
+    if (document.getAnimations().some((a) => a.animationName === 'manual-reach-spin' || ofTree(a.effect?.target))) report('document.getAnimations() returned the tree\'s animation');
+    if (el.getAnimations({ subtree: true }).length) report('the originating element\'s getAnimations({ subtree: true }) returned an animation');
+    const rect = el.getBoundingClientRect();
+    for (let x = Math.max(0, rect.left - 150); x < Math.min(innerWidth, rect.right + 300); x += 25) {
+      for (let y = Math.max(0, rect.top - 150); y < Math.min(innerHeight, rect.bottom + 150); y += 12) {
+        if (document.elementsFromPoint(x, y).some(ofTree) || ofTree(document.elementFromPoint(x, y))) report('elementFromPoint() returned a node of the tree');
+      }
+    }
+    if (performance.now() > probeUntil) { clearInterval(probeTimer); probeTimer = 0; }
+  }
+  for (const type of ['pointerenter', 'pointermove']) {
+    $('reach').addEventListener(type, () => {
+      probeUntil = performance.now() + 10000;
+      if (!probeTimer) probeTimer = setInterval(probe, 250);
+    });
+  }
+
+  const start = () => run_manual_steps({
+    basic: () => used('basic'),
+    fallback: () => { notUsed('missing'); notUsed('not-template'); reaches('missing', 'background-color', 'rgb(20, 100, 20)'); },
+    themed: () => { used('themed'); reaches('themed', '--tip-accent', 'rgb(200 120 0)'); },
+    'no-slot': () => notUsed('no-slot'),
+    'hidden-slot': () => {
+      notUsed('hidden-slot');
+      reaches('hidden-slot', 'background-color', 'rgb(20, 100, 20)');
+      assert_equals(tooltip_value($('fading-slot'), 'tooltip-template'), '#fading-slot-template', 'precondition: the ::tooltip rule for #fading-slot applies (#property)');
+    },
+    inert: () => used('inert'),
+    allowed: () => used('allowed'),
+    slots: () => used('slots'),
+    arrow: () => { used('arrow'); reaches('arrow', 'background-color', 'rgb(30, 30, 30)'); },
+    limits: () => { used('limits'); used('edge'); },
+    'host-rule': () => { used('host-rule'); reaches('host-rule', 'background-color', 'rgb(0, 0, 160)'); reaches('host-rule', 'border-top-left-radius', '12px'); },
+    lines: () => { used('lines'); used('one-line'); },
+    shortcut: () => { used('save'); used('print'); used('help'); },
+    component: () => {
+      const button = $('toolbar').shadowRoot?.querySelector('button');
+      assert_true(!!button, 'precondition: the component\'s declarative shadow root is attached');
+      assert_equals(tooltip_value(button, 'tooltip-template'), '#tip', 'precondition: the component\'s ::tooltip rule applies to the button (#property)');
+      used('toolbar button', button);
+    },
+    described: () => used('described'),
+    pictured: () => used('pictured'),
+    hover: () => used('hover'),
+    change: () => used('basic'),
+    reach: () => used('reach'),
+  });
+  addEventListener('load', () => { start(); done(); });
 </script>

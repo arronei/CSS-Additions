@@ -7,6 +7,7 @@
 <script src="/resources/testharnessreport.js"></script>
 <script src="/css/support/parsing-testcommon.js"></script>
 <script src="/css/support/computed-testcommon.js"></script>
+<script src="support/helpers.js"></script>
 <style id="rules"></style>
 <body>
 <div id="target" title="A tooltip"><span id="child" title="Another tooltip">child</span></div>
@@ -33,15 +34,81 @@
   test(() => {
     const rules = document.getElementById('rules');
     const tooltip = (id) => getComputedStyle(document.getElementById(id), '::tooltip').getPropertyValue('tooltip-template');
-    assert_equals(tooltip('target'), 'none', 'initial value');
+    assert_equals(tooltip('target'), 'none', 'the initial value is none (#property)');
     rules.textContent = '#target::tooltip { tooltip-template: #bubble; }';
-    assert_equals(tooltip('target'), '#bubble', 'on ::tooltip');
+    assert_equals(tooltip('target'), '#bubble', 'tooltip-template is a tooltip property, so it applies to ::tooltip, and computes as specified (#property)');
     rules.textContent = '#target { tooltip-template: #bubble; }';
-    assert_equals(tooltip('target'), 'none', 'not inherited from the originating element');
+    assert_equals(tooltip('target'), 'none', 'tooltip-template isn\'t inherited, so ::tooltip doesn\'t take the originating element\'s value (#property)');
     rules.textContent = '#target::tooltip { tooltip-template: #bubble; }';
-    assert_equals(tooltip('child'), 'none', 'not inherited by another element\'s tooltip');
+    assert_equals(tooltip('child'), 'none', 'tooltip-template isn\'t inherited, so a descendant\'s tooltip doesn\'t take it (#property)');
     rules.textContent = '#target::tooltip { tooltip-template: #missing; }';
-    assert_equals(tooltip('target'), '#missing', 'a missing template still computes to the reference');
+    assert_equals(tooltip('target'), '#missing', 'a template that doesn\'t exist still computes to the reference: the lookup happens when the tooltip is displayed (#property, #resolving)');
     rules.textContent = '';
   }, 'tooltip-template on ::tooltip');
+
+  // Added: more values of the grammar, none | <id-selector> (#property). An <id-selector> is a <hash-token> whose type
+  // flag is "id": the characters after # start an identifier (CSS Syntax).
+  test_valid_value('tooltip-template', '#Bubble');
+  test_valid_value('tooltip-template', '#none');
+  test_valid_value('tooltip-template', '#--bubble');
+  test_valid_value('tooltip-template', '#_bubble');
+  test_valid_value('tooltip-template', '#-bubble');
+  test_valid_value('tooltip-template', 'inherit');
+  test_valid_value('tooltip-template', 'initial');
+  test_valid_value('tooltip-template', 'unset');
+  test_valid_value('tooltip-template', 'revert');
+  test_valid_value('tooltip-template', 'revert-layer');
+
+  test_invalid_value('tooltip-template', '#-');
+  test_invalid_value('tooltip-template', '#-1');
+  test_invalid_value('tooltip-template', '#bubble#arrow');
+  test_invalid_value('tooltip-template', 'none #bubble');
+  test_invalid_value('tooltip-template', '#bubble none');
+  test_invalid_value('tooltip-template', 'none none');
+  test_invalid_value('tooltip-template', '--bubble');
+  test_invalid_value('tooltip-template', 'element(#bubble)');
+  test_invalid_value('tooltip-template', 'template#bubble');
+  test_invalid_value('tooltip-template', '0');
+
+  test_computed_value('tooltip-template', '#Bubble');
+  test_computed_value('tooltip-template', '#none');
+  test_computed_value('tooltip-template', '#\\31 23');
+
+  test(() => {
+    assert_true(CSS.supports('tooltip-template', 'none'), 'none is a value of tooltip-template (#property)');
+    assert_true(CSS.supports('tooltip-template', '#bubble'), 'an <id-selector> is a value of tooltip-template (#property)');
+    assert_true(CSS.supports('(tooltip-template: #bubble)'), 'a supports condition with an <id-selector> is true (#property)');
+    assert_false(CSS.supports('tooltip-template', 'url(#bubble)'), 'a url() isn\'t a value of tooltip-template (#property, #alt-url)');
+    assert_false(CSS.supports('tooltip-template', 'bubble'), 'an identifier without # isn\'t a value of tooltip-template (#property)');
+  }, 'CSS.supports() knows the values of tooltip-template');
+
+  test((t) => {
+    const $ = fixture(t, '<style>#{id}x { tooltip-template: #{id}tip; } #{id}x::tooltip { tooltip-template: inherit; }' +
+      '#{id}y::tooltip { tooltip-template: #{id}tip; } #{id}y::tooltip { tooltip-template: unset; }' +
+      '#{id}z::tooltip { tooltip-template: #{id}tip !important; } #{id}z::tooltip { tooltip-template: none; }</style>' +
+      '<span id="x" title="Inherit">x</span><span id="y" title="Unset">y</span><span id="z" title="Important">z</span>');
+    assert_equals(tooltip_value($('x'), 'tooltip-template'), `#${$.prefix}tip`,
+      'inherit on ::tooltip takes the originating element\'s value: ::tooltip inherits from its originating element (#property; CSS-TOOLTIP #cascade)');
+    assert_equals(tooltip_value($('y'), 'tooltip-template'), 'none',
+      'unset on ::tooltip is the initial value, none, because tooltip-template isn\'t inherited (#property)');
+    assert_equals(tooltip_value($('z'), 'tooltip-template'), `#${$.prefix}tip`,
+      'a ::tooltip declaration of tooltip-template takes part in the cascade like any tooltip property (#property; CSS-TOOLTIP #cascade)');
+  }, 'tooltip-template on ::tooltip cascades and inherits like a tooltip property');
+
+  test((t) => {
+    const $ = fixture(t, '<span id="x" title="Animated">x</span>');
+    const el = $('x');
+    assert_true(CSS.supports('tooltip-template', '#a'), 'precondition: tooltip-template is a supported property (#property)');
+    const animation = el.animate({ tooltipTemplate: ['#a', '#b'] }, { duration: 1000, fill: 'both' });
+    t.add_cleanup(() => animation.cancel());
+    animation.pause();
+    animation.currentTime = 0;
+    assert_equals(getComputedStyle(el).getPropertyValue('tooltip-template'), '#a', 'at the start of the animation, the first value (#property)');
+    animation.currentTime = 490;
+    assert_equals(getComputedStyle(el).getPropertyValue('tooltip-template'), '#a',
+      'tooltip-template animates discretely: before the midpoint it has the first value (#property: Animation type: discrete)');
+    animation.currentTime = 510;
+    assert_equals(getComputedStyle(el).getPropertyValue('tooltip-template'), '#b',
+      'tooltip-template animates discretely: after the midpoint it has the second value (#property: Animation type: discrete)');
+  }, 'tooltip-template animates discretely');
 </script>

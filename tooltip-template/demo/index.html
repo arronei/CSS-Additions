@@ -1,0 +1,499 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tooltip templates: native implementation demo</title>
+<!-- This page tests the browser's own implementation. It must never load the polyfill. -->
+<link rel="stylesheet" href="../../resources/native-demo.css">
+<script src="../../resources/native-demo.js"
+        data-feature="tooltip-template"
+        data-native="CSS.supports('tooltip-template', 'none') &amp;&amp; CSS.supports('selector(::tooltip)')"
+        data-flag="Enable CSS Additions"
+        data-polyfill-demo="../polyfill/demo.html"
+        data-banner-note="tooltip-template builds on the ::tooltip pseudo-element, which the same flag turns on."></script>
+<style>
+  :root { color-scheme: light dark; font-family: system-ui, sans-serif; line-height: 1.5; }
+  body { max-width: 56rem; margin: 0 auto; padding: 1rem; }
+  code { font-family: ui-monospace, monospace; }
+  h2 { margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid light-dark(#d1d9e0, #3d444d); }
+  .spec { color: light-dark(#59636e, #9198a1); }
+  .example { padding: 0.75rem 1rem; border: 1px solid light-dark(#d1d9e0, #3d444d); border-radius: 0.375rem; }
+  .example > :first-child { margin-top: 0; }
+  .example > :last-child { margin-bottom: 0; }
+  .target { display: inline-block; padding: .25rem .75rem; border: 1px dashed; cursor: default; interest-delay-start: 0s; }
+  .log { font: 13px ui-monospace, monospace; white-space: pre-wrap; background: light-dark(#f4f4f4, #222); padding: .5rem; min-height: 1.5em; margin: .5rem 0 0; }
+
+  /* The page's own rules must not reach into a template. */
+  .icon { color: red !important; }
+  slot { display: none !important; }
+
+  /* Read by the automated checks. */
+  #c-used::tooltip { tooltip-template: #t-plain; }
+  #c-missing::tooltip { tooltip-template: #t-nothing-has-this-id; }
+  #c-div::tooltip { tooltip-template: #t-a-div; }
+  #c-no-slot::tooltip { tooltip-template: #t-no-slot; }
+  #c-named::tooltip { tooltip-template: #t-named-slot; }
+  #c-hidden::tooltip { tooltip-template: #t-hidden-slot; }
+  #c-in-button::tooltip { tooltip-template: #t-slot-in-button; }
+  #c-dup::tooltip { tooltip-template: #t-dup; }
+  #c-var { --c-slot-display: none; }
+  #c-var::tooltip, #c-var-control::tooltip { tooltip-template: #t-var; }
+  #c-host::tooltip { tooltip-template: #t-host; }
+  #c-host-page::tooltip { tooltip-template: #t-host; background-color: rgb(0, 0, 160); }
+  #c-inherit { tooltip-template: #t-plain; }
+  #c-inherit::tooltip { tooltip-template: inherit; }
+  #c-parent { tooltip-template: #t-plain; }
+  #c-image::tooltip { tooltip-template: #t-image; }
+  #c-inert::tooltip { tooltip-template: #t-inert; }
+
+  /* For the checks by eye. */
+  #e-basic::tooltip { tooltip-template: #labelled; background: none; padding: 0; box-shadow: none; }
+  #e-missing::tooltip { tooltip-template: #nothing-has-this-id; background: rgb(20 100 20); color: white; }
+  #e-no-slot::tooltip { tooltip-template: #no-slot-template; }
+  #e-hidden-slot::tooltip { tooltip-template: #hidden-slot-template; background: rgb(20 100 20); color: white; }
+  #e-fading::tooltip { tooltip-template: #fading-slot-template; }
+  #e-lines::tooltip { tooltip-template: #indented; }
+  #e-inert::tooltip { tooltip-template: #inert-template; }
+  #e-allowed::tooltip { tooltip-template: #allowed-template; }
+  #e-arrow::tooltip { tooltip-template: #arrow-template; background: rgb(30 30 30); color: white; }
+  #e-limits::tooltip { tooltip-template: #limits-template; }
+  #e-wide::tooltip { tooltip-template: #wide-template; }
+  #e-host::tooltip { tooltip-template: #host-template; background-color: rgb(0 0 160); }
+  .e-shortcut::tooltip { tooltip-template: #with-shortcut; }
+  #e-save { --shortcut: "⌘S"; }
+  #e-print { --shortcut: "⌘P"; }
+  #e-described::tooltip { tooltip-template: #described-template; }
+  #e-pictured::tooltip { tooltip-template: #pictured-template; }
+  #e-hover::tooltip { tooltip-template: #hover-template; }
+  #e-change::tooltip { tooltip-template: #change-template; }
+</style>
+
+<!-- Templates for the automated checks. -->
+<template id="t-plain"><div><slot></slot></div></template>
+<div id="t-a-div" hidden><slot></slot></div>
+<template id="t-no-slot"><b>No slot</b></template>
+<template id="t-named-slot"><slot name="text"></slot></template>
+<template id="t-hidden-slot"><style>slot { display: none; }</style><div><slot></slot></div></template>
+<template id="t-slot-in-button"><button><slot></slot></button></template>
+<div id="t-dup" hidden></div>
+<template id="t-dup"><slot></slot></template>
+<template id="t-var"><style>slot { display: var(--c-slot-display, contents); }</style><div><slot></slot></div></template>
+<template id="t-host"><style>:host { background-color: rgb(1, 2, 3); border-top-left-radius: 7px; margin-top: 9px; white-space: pre; }</style><div class="icon"><slot></slot></div></template>
+<template id="t-image"><img alt="" src="../tests/support/tip.svg?native-demo-template"><slot></slot></template>
+<template id="t-unfetched"><img alt="" src="../tests/support/tip.svg?native-demo-unused"><slot></slot></template>
+<template id="t-inert"><link rel="stylesheet" href="../tests/support/hide-slot.css?native-demo-link"><style>@import url("../tests/support/hide-slot.css?native-demo-import");</style><script>window.nativeDemoScriptRan = true;</script><img alt="" src="../tests/support/tip.svg?native-demo-inert" onload="window.nativeDemoHandlerRan = true"><tooltip-demo-probe>probe</tooltip-demo-probe><div><slot></slot></div></template>
+
+<!-- Templates for the checks by eye. -->
+<template id="labelled">
+  <style>
+    .tip { display: flex; gap: .5em; align-items: baseline; padding: .4em .8em; background: rgb(255 250 200); color: black; border: 2px solid gold; }
+    .icon { color: goldenrod; }
+    slot { display: block; font-weight: 600; }
+  </style>
+  <div class="tip"><span class="icon">★</span><slot></slot></div>
+</template>
+<template id="no-slot-template"><b>Only this text</b><slot name="named">named fallback</slot></template>
+<template id="hidden-slot-template"><style>slot { display: none; }</style><div>The template’s own words<slot></slot></div></template>
+<template id="fading-slot-template">
+  <style>
+    .tip { background: rgb(255 250 200); color: black; padding: .3em .6em; }
+    slot { animation: vanish 3s forwards; }
+    @keyframes vanish { to { visibility: hidden; } }
+  </style>
+  <div class="tip">Template: <slot></slot></div>
+</template>
+<template id="indented">
+  <div class="card">
+    <strong>
+      Note
+    </strong>
+    <div>
+      <slot></slot>
+    </div>
+  </div>
+</template>
+<template id="inert-template">
+  <div><slot></slot></div>
+  <a href="https://example.com/">a link</a>
+  <button>a button</button>
+  <input value="an input">
+  <span tabindex="0" contenteditable>focusable?</span>
+  <img alt="" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Ccircle cx='8' cy='8' r='8' fill='green'/%3E%3C/svg%3E">
+</template>
+<template id="allowed-template">
+  <div><b>Bold</b> <kbd>Ctrl</kbd> <slot></slot></div>
+  <section>A section</section>
+  <details open><summary>A summary</summary>Details</details>
+  <marquee>A marquee</marquee>
+  <tooltip-unknown-element>An unknown element</tooltip-unknown-element>
+  <svg width="40" height="12"><rect width="40" height="12" fill="rgb(0 120 200)"/><foreignObject width="40" height="12"><span>FO</span></foreignObject></svg>
+</template>
+<template id="arrow-template">
+  <style>
+    .wrap { position: relative; }
+    .wrap::after { content: ""; position: absolute; top: -18px; left: 12px; border: 9px solid transparent; border-bottom-color: rgb(30 30 30); }
+  </style>
+  <div class="wrap"><slot></slot></div>
+</template>
+<template id="limits-template">
+  <style>
+    .badge { position: fixed; top: 0; left: 0; background: rgb(200 0 0); color: white; font-size: 10px; padding: 0 .2em; }
+    .scroller { overflow: scroll; max-height: 2em; }
+  </style>
+  <div class="scroller"><slot></slot><br>Line 2<br>Line 3<br>Line 4</div><span class="badge">corner</span>
+</template>
+<template id="wide-template">
+  <div style="width: 2000px; background: linear-gradient(to right, rgb(0 120 200), rgb(200 0 120)); color: white"><slot></slot></div>
+</template>
+<template id="host-template">
+  <style>:host { background-color: rgb(160 0 0); border-radius: 12px; color: white; }</style>
+  <slot></slot>
+</template>
+<template id="with-shortcut">
+  <style>
+    .row { display: flex; gap: 1em; align-items: baseline; }
+    .keys { font-family: ui-monospace, monospace; opacity: .7; }
+    .keys::before { content: var(--shortcut, none); }
+  </style>
+  <div class="row"><slot></slot><span class="keys"></span></div>
+</template>
+<template id="described-template">
+  <div><img alt="Free gift" src="../tests/support/tip.svg"> <b aria-label="Win a prize" role="alert">Extra words</b> <slot></slot></div>
+</template>
+<template id="pictured-template">
+  <style>.pic { display: inline-block; width: 16px; height: 16px; background: url("../tests/support/tip.svg?native-demo-background") 0 0 / 16px 16px; }</style>
+  <div><img alt="" src="../tests/support/tip.svg?native-demo-img" width="16" height="16"> <span class="pic"></span> <slot></slot></div>
+</template>
+<template id="hover-template">
+  <style>.bubble { background: rgb(0 100 0); color: white; padding: .3em .6em; } .bubble:hover { background: rgb(200 0 0); }</style>
+  <div class="bubble"><slot></slot></div>
+</template>
+<template id="change-template"><div style="background: rgb(255 250 200); color: black; padding: .3em .6em"><span class="mark">★</span> <slot></slot></div></template>
+<template id="tip"><div style="background: red; color: white">WRONG TEMPLATE <slot></slot></div></template>
+
+<div id="native-demo-banner"></div>
+
+<header>
+  <h1>Tooltip templates: native implementation demo</h1>
+  <p>
+    This page checks the browser’s own implementation of the <code>tooltip-template</code> property against the
+    <a href="../spec/index.html">CSS Tooltip Templates spec</a>. It loads <strong>no polyfill</strong>.
+    In a browser without the feature, every check of the feature reads <strong>NOT SUPPORTED</strong>, checks of
+    behavior the feature must not change read <strong>UNCHANGED</strong>, and the checks by eye are disabled. To see
+    the idea in today’s browsers, use the <a href="../polyfill/demo.html">polyfill demo</a>.
+  </p>
+  <p>
+    Rows marked <strong>PASS</strong>, <strong>FAIL</strong>, <strong>NOT SUPPORTED</strong>, or
+    <strong>UNCHANGED</strong> are checked by script when the page loads; <strong>Run the checks again</strong> repeats
+    them. A row that reads <strong>PASSES WITHOUT THE FEATURE</strong> is a broken check. Script can’t see a displayed
+    tooltip or its tree. It sees the style the tooltip would have: its box has <code>white-space: normal</code> when the
+    template is used and <code>pre-line</code> when it isn’t, and a template’s <code>:host</code> rule shows in it. How a
+    tooltip with a template looks and behaves are rows marked <strong>CHECK BY EYE</strong>: rest the pointer on the
+    live element, compare it with the reference, and press Pass or Fail.
+  </p>
+</header>
+
+<main>
+  <section aria-labelledby="property-heading">
+    <h2 id="property-heading">The property</h2>
+    <p class="spec"><code>tooltip-template: none | &lt;id-selector&gt;</code> applies to <code>::tooltip</code>, isn’t
+      inherited, and computes as specified.</p>
+    <div class="example"><p><span id="c-inherit" title="Inherit">inherit</span> <span id="c-parent" title="Parent"><span id="c-child" title="Child">child</span></span></p></div>
+    <div id="property-checks"></div>
+  </section>
+
+  <section aria-labelledby="resolving-heading">
+    <h2 id="resolving-heading">Finding the template, and the text it must show</h2>
+    <p class="spec">The id is looked up in the tree of the declaration. A missing id, an element that isn’t a
+      <code>template</code>, or a template with no slot for the text, or one that hides it, gives the ordinary
+      tooltip.</p>
+    <div class="example">
+      <p><span id="c-used" title="Used">used</span> <span id="c-missing" title="Missing">missing</span> <span id="c-div" title="A div">div</span>
+        <span id="c-no-slot" title="No slot">no slot</span> <span id="c-named" title="Named slot">named slot</span> <span id="c-hidden" title="Hidden slot">hidden slot</span>
+        <span id="c-in-button" title="Slot in a button">slot in a button</span> <span id="c-dup" title="Duplicate id">duplicate id</span></p>
+      <p><c-component id="c-component"></c-component></p>
+    </div>
+    <div id="resolving-checks"></div>
+  </section>
+
+  <section aria-labelledby="encapsulation-heading">
+    <h2 id="encapsulation-heading">Style and encapsulation</h2>
+    <p class="spec">The template styles itself; the page’s style sheets don’t reach in, but custom properties inherit.
+      A <code>:host</code> rule styles the tooltip box, for the tooltip properties, and the page’s own
+      <code>::tooltip</code> rules win over it.</p>
+    <div class="example">
+      <p><span id="c-var" title="Hidden by the element's custom property">custom property</span> <span id="c-var-control" title="Not hidden">control</span>
+        <span id="c-host" title=":host">:host</span> <span id="c-host-page" title=":host and the page">:host and the page</span> <span id="c-plain" title="No template">no template</span></p>
+    </div>
+    <div id="encapsulation-checks"></div>
+  </section>
+
+  <section aria-labelledby="inert-heading">
+    <h2 id="inert-heading">Inert, and fetched early</h2>
+    <p class="spec">A template’s images are fetched when an element that uses it is rendered, not when a tooltip is
+      displayed. Its scripts don’t run, its custom elements aren’t upgraded, its event handler attributes do nothing,
+      and its <code>link</code> and <code>@import</code> aren’t fetched.</p>
+    <div class="example"><p><span id="c-image" title="With an image">image</span> <span id="c-inert" title="Inert">inert</span></p></div>
+    <div id="inert-checks"></div>
+  </section>
+
+  <section aria-labelledby="look-heading">
+    <h2 id="look-heading">Checks by eye</h2>
+    <p class="spec">A displayed tooltip and its tree can’t be read by script. Each live element below has
+      <code>interest-delay-start: 0s</code>, so its tooltip appears as soon as the pointer rests on it. The page has rules
+      that make <code>.icon</code> red and hide every <code>slot</code>; they must not reach a template.</p>
+    <div id="look-checks"></div>
+  </section>
+
+  <section aria-labelledby="unchanged-heading">
+    <h2 id="unchanged-heading">Unchanged behavior</h2>
+    <p class="spec">Values that aren’t <code>none</code> or an <code>&lt;id-selector&gt;</code> stay invalid, and a
+      <code>template</code> that no tooltip uses stays inert.</p>
+    <div id="unchanged-checks"></div>
+  </section>
+</main>
+
+<script>
+  'use strict';
+  const D = NativeDemo;
+  const spec = (anchor) => `../spec/index.html#${anchor}`;
+  const $ = (id) => document.getElementById(id);
+  const tip = (el) => getComputedStyle(typeof el === 'string' ? $(el) : el, '::tooltip');
+  const ws = (el) => tip(el).whiteSpace || '(none)';
+  const used = (el) => tip(el).whiteSpace === 'normal';
+  // Positive control for checks that a template isn't used: the same page uses #t-plain for #c-used.
+  const control = () => (used('c-used') ? '' : 'The template for #c-used isn’t used here, so this proves nothing. ');
+  const withControl = (prefix, pass, expected, actual) => ({ pass: !prefix && pass, expected, actual: `${prefix}${actual}` });
+  // A Resource Timing entry's name keeps the fragment of the requested URL, so both sides are compared without it.
+  const fetchedUrl = (path) => performance.getEntriesByType('resource').some((e) => e.name.split('#')[0] === new URL(path, location.href).href.split('#')[0]);
+  async function waitFetch(path, ms = 2000) {
+    const until = performance.now() + ms;
+    while (!fetchedUrl(path) && performance.now() < until) await new Promise((r) => setTimeout(r, 50));
+    return fetchedUrl(path);
+  }
+  let upgrades = 0;
+  customElements.define('tooltip-demo-probe', class extends HTMLElement { constructor() { super(); upgrades++; } });
+
+  // A component with its own template, and a page template with the same id that has no slot.
+  const component = $('c-component').attachShadow({ mode: 'open' });
+  component.innerHTML = '<template id="t-dup"><div><slot></slot></div></template><style>button::tooltip { tooltip-template: #t-dup; }</style><button title="Bold">B</button>';
+
+  // The property.
+  D.check('CSS.supports() accepts none and an id, and rejects url()', spec('property'),
+    () => D.same('true true false false', ['none', '#bubble', 'url(#bubble)', 'bubble'].map((v) => CSS.supports('tooltip-template', v)).join(' ')),
+    { in: '#property-checks' });
+  D.check('el.style keeps an id as written, and an escaped one canonically', spec('property'), () => {
+    const probe = document.createElement('div');
+    const out = ['#Bubble', 'none', '#\\31 23'].map((v) => { probe.style.setProperty('tooltip-template', v); return probe.style.getPropertyValue('tooltip-template') || '(dropped)'; });
+    return D.same('#Bubble none #\\31 23', out.join(' '));
+  }, { in: '#property-checks' });
+  D.check('On ::tooltip the initial value is none, and it isn’t inherited from the element', spec('property'),
+    () => D.same('#t-plain none none', `${tip('c-used').getPropertyValue('tooltip-template')} ${tip('c-parent').getPropertyValue('tooltip-template')} ${tip('c-child').getPropertyValue('tooltip-template')}`),
+    { in: '#property-checks' });
+  D.check('inherit on ::tooltip takes the element’s value', spec('property'),
+    () => D.same('#t-plain normal', `${tip('c-inherit').getPropertyValue('tooltip-template')} ${ws('c-inherit')}`), { in: '#property-checks' });
+
+  // Finding the template.
+  D.check('A template with a slot is used: the box is white-space: normal', spec('slotting'), () => D.same('normal', ws('c-used')), { in: '#resolving-checks' });
+  D.check('A missing id, an element that isn’t a template, and a template with no slot give the ordinary tooltip (pre-line)', spec('resolving'), () => {
+    const actual = ['c-missing', 'c-div', 'c-no-slot', 'c-named'].map(ws).join(' ');
+    const expected = 'pre-line pre-line pre-line pre-line';
+    return withControl(control(), actual === expected, expected, actual);
+  }, { in: '#resolving-checks' });
+  D.check('A template that hides its slot, or puts it in a button, isn’t used', spec('slot-required'), () => {
+    const actual = ['c-hidden', 'c-in-button'].map(ws).join(' ');
+    return withControl(control(), actual === 'pre-line pre-line', 'pre-line pre-line', actual);
+  }, { in: '#resolving-checks' });
+  D.check('Of two elements with the id, the first decides: a div before the template means no template', spec('resolving'), () => {
+    return withControl(control(), ws('c-dup') === 'pre-line', 'pre-line', ws('c-dup'));
+  }, { in: '#resolving-checks' });
+  D.check('A component’s rule finds the component’s own template, not the page’s element with that id', spec('resolving'),
+    () => D.same('normal', ws(component.querySelector('button'))), { in: '#resolving-checks' });
+
+  // Encapsulation.
+  D.check('The page’s rule that hides every slot doesn’t reach the template', spec('encapsulation'),
+    () => D.same('normal', ws('c-used')), { in: '#encapsulation-checks', expected: 'normal' });
+  D.check('A custom property of the element inherits into the tree, where it hides the slot', spec('encapsulation'), () => {
+    const actual = `${ws('c-var-control')} ${ws('c-var')}`;
+    return D.same('normal pre-line', actual);
+  }, { in: '#encapsulation-checks' });
+  D.check('A :host rule styles the box, for tooltip properties only', spec('encapsulation'), () => {
+    const s = tip('c-host');
+    const plain = tip('c-plain');
+    const expected = `rgb(1, 2, 3); 7px; ${plain.marginTop}; normal`;
+    return D.same(expected, `${s.backgroundColor}; ${s.borderTopLeftRadius}; ${s.marginTop}; ${s.whiteSpace}`);
+  }, { in: '#encapsulation-checks' });
+  D.check('The page’s ::tooltip rule beats the template’s :host rule', spec('encapsulation'),
+    () => D.same('rgb(0, 0, 160) 7px', `${tip('c-host-page').backgroundColor} ${tip('c-host-page').borderTopLeftRadius}`), { in: '#encapsulation-checks' });
+  D.check('A template doesn’t change the box’s defaults', spec('box'), () => {
+    const props = ['backgroundColor', 'color', 'paddingTop', 'boxShadow', 'fontSize'];
+    const a = props.map((p) => tip('c-used')[p]).join('; ');
+    const b = props.map((p) => tip('c-plain')[p]).join('; ');
+    return withControl(control(), a === b && !!a.replace(/[; ]/g, ''), b, a);
+  }, { in: '#encapsulation-checks' });
+
+  // Inert, and fetched early.
+  D.check('A template’s image was fetched when the element was rendered, with no tooltip displayed', spec('resources'), async () => {
+    const ok = await waitFetch('../tests/support/tip.svg?native-demo-template');
+    return D.same('fetched', ok ? 'fetched' : 'not fetched');
+  }, { in: '#inert-checks' });
+  D.check('Its link and @import aren’t fetched, its script and onload don’t run, and its custom element isn’t upgraded', spec('inert-rules'), async () => {
+    const processed = await waitFetch('../tests/support/tip.svg?native-demo-inert');
+    await new Promise((r) => setTimeout(r, 300));
+    const prefix = processed && used('c-inert') ? '' : 'The template’s image wasn’t fetched or the template isn’t used, so this proves nothing. ';
+    const actual = [fetchedUrl('../tests/support/hide-slot.css?native-demo-link') ? 'link fetched' : 'no link',
+      fetchedUrl('../tests/support/hide-slot.css?native-demo-import') ? '@import fetched' : 'no @import',
+      window.nativeDemoScriptRan ? 'script ran' : 'no script', window.nativeDemoHandlerRan ? 'onload ran' : 'no onload',
+      upgrades ? 'upgraded' : 'not upgraded'].join(', ');
+    const expected = 'no link, no @import, no script, no onload, not upgraded';
+    return withControl(prefix, actual === expected, expected, actual);
+  }, { in: '#inert-checks' });
+
+  // Checks by eye.
+  const ready = (...ids) => () => {
+    if (!D.supported) return 'This browser doesn’t support tooltip-template.';
+    for (const id of ids) {
+      const el = $(id);
+      if (!el) return `#${id} isn’t on the page.`;
+      if (!used(el)) return `The template for #${id} isn’t used here (its box is ${ws(el)}, not normal).`;
+    }
+    return true;
+  };
+  const plainTip = (...ids) => () => {
+    if (!D.supported) return 'This browser doesn’t support tooltip-template.';
+    if (!used('c-used')) return 'Templates aren’t used here, so this row would prove nothing.';
+    for (const id of ids) {
+      const el = $(id);
+      if (!el) return `#${id} isn’t on the page.`;
+      if (!tip(el).getPropertyValue('tooltip-template').startsWith('#')) return `The ::tooltip rule for #${id} doesn’t apply.`;
+      if (used(el)) return `The template for #${id} is used here, though it shouldn’t be.`;
+    }
+    return true;
+  };
+  const box = (style, html) => `<span style="display: inline-block; ${style}">${html}</span>`;
+  D.look('A template', spec('intro'), {
+    in: '#look-checks', precondition: ready('e-basic'),
+    instruction: '<p>Rest the pointer on the box. The tooltip is a pale yellow box with a gold border, a goldenrod star, and “Saved” in bold, on one line. The page’s rules that make <code>.icon</code> red and hide <code>slot</code> don’t apply.</p>',
+    live: '<span id="e-basic" class="target" title="Saved">Hover me</span>',
+    reference: box('display: inline-flex; gap: .5em; align-items: baseline; padding: .4em .8em; background: rgb(255 250 200); color: black; border: 2px solid gold', '<span style="color: goldenrod">★</span><b>Saved</b>'),
+  });
+  D.look('A missing template gives the ordinary tooltip', spec('resolving'), {
+    in: '#look-checks', precondition: plainTip('e-missing'),
+    instruction: '<p>The id names nothing. The tooltip isn’t hidden or empty: it is the ordinary one, green from the page’s other rule, and says “Ordinary tooltip”.</p>',
+    live: '<span id="e-missing" class="target" title="Ordinary tooltip">Missing</span>',
+    reference: box('background: rgb(20 100 20); color: white; padding: .25em .5em', 'Ordinary tooltip'),
+  });
+  D.look('A template with no slot isn’t used', spec('slot-required'), {
+    in: '#look-checks', precondition: plainTip('e-no-slot'),
+    instruction: '<p>The template has only a named slot. The tooltip is the plain one and says “The title”; it doesn’t show “Only this text” or “named fallback”.</p>',
+    live: '<span id="e-no-slot" class="target" title="The title">No slot</span>',
+    reference: box('padding: .25em .5em; border: 1px solid #8886', 'The title'),
+    referenceCaption: 'Reference: the plain tooltip (your platform’s colors)',
+  });
+  D.look('A template that hides its slot isn’t used, also when it hides it later', spec('slot-required'), {
+    in: '#look-checks', precondition: () => { const a = plainTip('e-hidden-slot')(); return a === true ? ready('e-fading')() : a; },
+    instruction: '<p>The first template hides its slot, so the tooltip is the plain one, green, and says “The title is shown”, not “The template’s own words”. The second template’s slot becomes <code>visibility: hidden</code> at the end of a three-second animation: rest on it and keep still. It first shows “Template: Still the title” in pale yellow; after three seconds the plain tooltip, “Still the title”, shows from then on. There is never a tooltip without the title.</p>',
+    live: '<span id="e-hidden-slot" class="target" title="The title is shown">Hidden slot</span> <span id="e-fading" class="target" title="Still the title">Fading slot</span>',
+    reference: `${box('background: rgb(20 100 20); color: white; padding: .25em .5em', 'The title is shown')} ${box('background: rgb(255 250 200); color: black; padding: .3em .6em', 'Template: Still the title')} → ${box('padding: .25em .5em; border: 1px solid #8886', 'Still the title')}`,
+  });
+  D.look('Line feeds end lines, and the template’s markup doesn’t', spec('slotting'), {
+    in: '#look-checks', precondition: ready('e-lines'),
+    instruction: '<p>The tooltip shows “Note” on one line, then “First line” and “Second line” on two lines, with no blank lines and no indentation from the template’s markup.</p>',
+    live: '<span id="e-lines" class="target" title="First line&#10;Second line">Lines</span>',
+    reference: box('padding: .25em .5em; border: 1px solid #8886', '<b>Note</b><br>First line<br>Second line'),
+  });
+  D.look('Inert: no link, no controls, no focus, and a press isn’t delivered', spec('inert-rules'), {
+    in: '#look-checks', precondition: ready('e-inert'),
+    instruction: '<p>The tooltip shows “Inert”, “a link” as plain text, “focusable?”, and a green circle; no button or input. Move onto it and click: it closes, and no line is added to the log. Show it again and press Tab: the focus doesn’t go into the tooltip.</p>',
+    live: '<span id="e-inert" class="target" title="Inert">Inert</span><pre class="log" id="e-log" aria-label="Clicks that reached the page"></pre>',
+    reference: box('padding: .25em .5em; border: 1px solid #8886', 'Inert<br>a link focusable? <span style="display: inline-block; width: 16px; height: 16px; border-radius: 50%; background: green; vertical-align: middle"></span>'),
+  });
+  D.look('Only the listed elements render', spec('allowed'), {
+    in: '#look-checks', precondition: ready('e-allowed'),
+    instruction: '<p>The tooltip shows “<b>Bold</b> Ctrl the title” and a small blue rectangle, and nothing else: no section, details, summary, marquee, unknown element, or “FO” from an SVG <code>foreignObject</code>.</p>',
+    live: '<span id="e-allowed" class="target" title="the title">Allowed</span>',
+    reference: box('padding: .25em .5em; border: 1px solid #8886', '<b>Bold</b> <kbd>Ctrl</kbd> the title<br><span style="display: inline-block; width: 40px; height: 12px; background: rgb(0 120 200)"></span>'),
+  });
+  D.look('An arrow outside the box, which keeps the tooltip open', spec('wcag'), {
+    in: '#look-checks', precondition: ready('e-arrow'),
+    instruction: '<p>The tooltip has an arrow above it, outside the box. Moving from the element onto the arrow, and from the arrow onto the box, keeps it open; it closes when the pointer leaves the element, the box, and the arrow.</p>',
+    live: '<span id="e-arrow" class="target" title="With an arrow">Arrow</span>',
+    reference: `<span style="display: inline-block; position: relative; margin-top: 18px; background: rgb(30 30 30); color: white; padding: .25em .5em">With an arrow<span style="position: absolute; top: -18px; left: 12px; border: 9px solid transparent; border-bottom-color: rgb(30 30 30)"></span></span>`,
+  });
+  D.look('The box’s limits: fixed is relative to the box, nothing scrolls, nothing paints outside the window', spec('box'), {
+    in: '#look-checks', precondition: ready('e-limits', 'e-wide'),
+    instruction: '<p>The first tooltip has a red “corner” badge at the top left of the tooltip box (not of the window), and four lines that are clipped with no scroll bar. Make the window narrow and show the second: its 2000-pixel-wide blue-to-pink bar is clipped, and nothing of it paints outside the window.</p>',
+    live: '<span id="e-limits" class="target" title="First line of the tree">Limits</span> <span id="e-wide" class="target" title="A tooltip with a very wide template">Wide</span>',
+    reference: '<p style="margin: 0">A badge at the box’s corner; clipped lines without a scroll bar; a bar clipped at the window’s edge.</p>',
+  });
+  D.look(':host and the page', spec('encapsulation'), {
+    in: '#look-checks', precondition: ready('e-host'),
+    instruction: '<p>The tooltip is blue, not red: the page’s rule beats the template’s <code>:host</code> rule. Its corners are rounded and its text white, from <code>:host</code>.</p>',
+    live: '<span id="e-host" class="target" title="Host">Host</span>',
+    reference: box('background: rgb(0 0 160); color: white; border-radius: 12px; padding: .25em .5em', 'Host'),
+  });
+  D.look('Data from the element (the spec’s example)', spec('example-data'), {
+    in: '#look-checks', precondition: ready('e-save', 'e-print', 'e-help'),
+    instruction: '<p>The Save tooltip reads “Save ⌘S”, the Print tooltip “Print ⌘P”, each from the element’s custom property, and the Help tooltip “Help”, with no shortcut.</p>',
+    live: '<button id="e-save" class="e-shortcut target" title="Save">Save</button> <button id="e-print" class="e-shortcut target" title="Print">Print</button> <button id="e-help" class="e-shortcut target" title="Help">Help</button>',
+    reference: `${box('padding: .25em .5em; border: 1px solid #8886', 'Save <code style="opacity: .7">⌘S</code>')} ${box('padding: .25em .5em; border: 1px solid #8886', 'Print <code style="opacity: .7">⌘P</code>')} ${box('padding: .25em .5em; border: 1px solid #8886', 'Help')}`,
+  });
+  // The component for a check by eye, from the spec's example. It is moved into its row.
+  const toolbar = document.createElement('x-toolbar');
+  toolbar.id = 'e-toolbar';
+  toolbar.attachShadow({ mode: 'open' }).innerHTML = '<template id="tip"><style> .t { padding: .3em .6em; background: Canvas; color: CanvasText; border: 2px solid rgb(0 120 200); } </style><div class="t"><slot></slot></div></template>' +
+    '<style> ::tooltip { tooltip-template: #tip; padding: 0; background: none; border: none; } button { interest-delay-start: 0s; } </style><button title="Bold">B</button>';
+  D.look('A component with its own template (the spec’s example)', spec('example-shadow'), {
+    in: '#look-checks', precondition: () => {
+      if (!D.supported) return 'This browser doesn’t support tooltip-template.';
+      const button = $('e-toolbar')?.shadowRoot?.querySelector('button');
+      return !button ? 'The component’s shadow root isn’t attached.' : used(button) || 'The component’s template isn’t used here.';
+    },
+    instruction: '<p>The “B” button’s tooltip says “Bold” in the page’s colors with a blue border: the component’s own template, not the page’s red one with the same id.</p>',
+    live: toolbar,
+    reference: box('background: Canvas; color: CanvasText; border: 2px solid rgb(0 120 200); padding: .3em .6em', 'Bold'),
+  });
+  D.look('The accessibility tree is unchanged', spec('inert-rules'), {
+    in: '#look-checks', precondition: ready('e-described'),
+    instruction: '<p>With a screen reader, move to the button. It is announced as “Delete”, button, with the description “Delete account”, and nothing more: the template’s “Free gift” image, “Win a prize” label, and “Extra words” aren’t read, and no alert is announced.</p>',
+    live: '<button id="e-described" class="target" title="Delete account">Delete</button>',
+    reference: '<p style="margin: 0">“Delete, button, Delete account”.</p>',
+  });
+  D.look('No request when a tooltip is displayed', spec('resources'), {
+    in: '#look-checks', precondition: ready('e-pictured'),
+    instruction: '<p>Open the developer tools on the Network panel, then show this tooltip. It shows two small blue squares, and no request is made as it appears: both images were requested when the page loaded.</p>',
+    live: '<span id="e-pictured" class="target" title="With images">Pictured</span>',
+    reference: '<p style="margin: 0">No new row in the Network panel as the tooltip appears.</p>',
+  });
+  D.look('No hover state in the tree', spec('encapsulation'), {
+    in: '#look-checks', precondition: ready('e-hover'),
+    instruction: '<p>The tooltip is green. Move the pointer onto it: it stays green; the template’s <code>.bubble:hover</code> rule, which would make it red, has no effect.</p>',
+    live: '<span id="e-hover" class="target" title="Stays green">Hover</span>',
+    reference: box('background: rgb(0 100 0); color: white; padding: .3em .6em', 'Stays green'),
+  });
+  D.look('A change to the template applies from the next display', spec('instantiating'), {
+    in: '#look-checks', precondition: ready('e-change'),
+    instruction: '<p>Show the tooltip and keep it shown. Press Tab to reach “Change the template”, and Enter. The tooltip that is shown keeps its star. Show it again: it has a heart.</p>',
+    live: '<span id="e-change" class="target" title="Changing">Changing</span> <button id="e-change-button" type="button">Change the template</button>',
+    reference: `${box('background: rgb(255 250 200); color: black; padding: .3em .6em', '★ Changing')} then ${box('background: rgb(255 250 200); color: black; padding: .3em .6em', '♥ Changing')}`,
+  });
+
+
+  document.addEventListener('click', (event) => {
+    if (event.target.id === 'e-change-button') {
+      const mark = $('change-template').content.querySelector('.mark');
+      mark.textContent = mark.textContent === '★' ? '♥' : '★';
+    } else if (!event.target.closest('button, a, input, summary, label') && $('e-log')) {
+      $('e-log').textContent += `click on <${event.target.localName}> at ${Math.round(event.clientX)}, ${Math.round(event.clientY)}\n`;
+    }
+  });
+
+  // Unchanged.
+  D.check('Values that aren’t none or an id stay invalid: url(#x), #123, .x, a string', spec('property'),
+    () => D.same('false false false false', ['url(#x)', '#123', '.x', '"#x"'].map((v) => CSS.supports('tooltip-template', v)).join(' ')),
+    { in: '#unchanged-checks', unchanged: true });
+  D.check('A template that no tooltip uses fetches nothing', spec('resources'), async () => {
+    await new Promise((r) => setTimeout(r, 500));
+    return D.same('not fetched', fetchedUrl('../tests/support/tip.svg?native-demo-unused') ? 'fetched' : 'not fetched');
+  }, { in: '#unchanged-checks', unchanged: true });
+</script>

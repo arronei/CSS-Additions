@@ -7,8 +7,9 @@ behavior can be built and is useful. It isn't meant as a production library.
 
 | File | What it is |
 | --- | --- |
-| [demo.html](demo.html) | A bubble with an arrow, a keyboard shortcut per element from a custom property, a header with a color per element, and a missing template. |
+| [demo.html](demo.html) | The Polyfill demo: a bubble with an arrow, a keyboard shortcut per element from a custom property, a header with a color per element, and a missing template. The [native demo](../demo/) checks a browser's own implementation, with no polyfill. |
 | [test.html](test.html) | Self-checking tests. Open the page and it prints `PASS`/`FAIL` lines. |
+| [expected-failures.json](expected-failures.json) | The conformance subtests in [tests/](../tests/) that the polyfill can't pass, for `node tools/run-tests.mjs --polyfill tooltip-template`. |
 
 ## Use it
 
@@ -61,8 +62,35 @@ All 12 tests pass in Chrome 158.
 4. **Custom elements** in a template are upgraded if they are defined, and their scripts can run. The spec's inert
    tree doesn't run them.
 5. **Hidden slots and fetches.** A template whose slot is hidden with `display: none` is still used, and a template's
-   images load when the tooltip first shows. The spec refuses the first and fetches early for the second.
+   images load when the tooltip first shows. The spec refuses the first and fetches early for the second. (Polyfill
+   gap: a script could check the slot's style in a hidden copy of the tree, and fetch a template's images for the
+   rendered elements whose tooltips use it.)
 6. The limits of the [`::tooltip` polyfill](../../tooltip-pseudo/polyfill/README.md) apply too.
+7. **`tooltip-template` isn't in CSSOM** (polyfill gap). It is the `::tooltip` polyfill's difference 9 for this
+   property: the browser drops the declaration, and the polyfill rewrites only the text of style sheets, so
+   `CSS.supports('tooltip-template', …)` is false, `el.style` drops the property, and `getComputedStyle(element,
+   '::tooltip')` returns an empty declaration, without the property, the box's `white-space`, or a `:host` rule's
+   declarations. A script could wrap those APIs (the reference model in
+   [tests/REQUIREMENTS.md](../tests/REQUIREMENTS.md#mutation-check) does), so this isn't a limit of script.
+8. **URL attributes** (polyfill bug). Only an `a` element's `href` is removed, so other attributes whose value is a URL
+   keep their effect when the tooltip shows: a `td`'s or `table`'s `background` and an SVG `feImage`'s `href` are
+   fetched then, and an SVG `use` can name another document. The spec gives them no effect, except `src` and `srcset`
+   on `img` and `source` and a same-tree fragment reference on an SVG element.
+9. **The element list ignores namespaces** (polyfill bug). An element is kept when its local name is on the list,
+   whatever its namespace. So an HTML element with the name of a listed SVG element (`title`, `text`, `g`) is kept,
+   and so is an element in another namespace with the name of a listed HTML element (an SVG `div`). The spec takes
+   each name from HTML or from SVG and removes everything else.
+
+The conformance tests in [tests/](../tests/) also run against the polyfill: `node tools/run-tests.mjs --polyfill
+tooltip-template`. 19 of their 108 subtests pass, all of them no-regression guards (values that must stay invalid); the
+other 89 are in [expected-failures.json](expected-failures.json). 81 fail at difference 7, since they read the
+property, the tooltip's style, or whether a template is used through CSSOM; 8 of tooltip-template-resources.html fail
+first at difference 5, because a template's image isn't fetched until a tooltip shows, and all 13 subtests of that file
+would fail for it. [tests/REQUIREMENTS.md](../tests/REQUIREMENTS.md#polyfill-expected-failures)
+lists them. "Polyfill gap" means a script could do it and this one doesn't; "limit of script" that no script can;
+"polyfill bug" that it does something wrong. Differences 1 to 4, 6, 8, and 9 aren't reached by the conformance tests,
+because the subtests that would show them fail first at difference 7 (two subtests of tooltip-template-slot.html
+would show difference 9), or check a displayed tooltip, which only the manual test and the native demo can.
 
 ## Notes for browser engines
 

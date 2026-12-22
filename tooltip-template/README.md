@@ -54,8 +54,9 @@ browser copies the template into the tooltip and puts the tooltip's text in the 
 | Folder | Contents |
 | --- | --- |
 | [spec/](spec/) | The specification. [index.bs](spec/index.bs) is the Bikeshed source, and [index.html](spec/index.html) is the rendered spec. |
-| [polyfill/](polyfill/) | A demo, tests, and notes for the polyfill, which is in [tooltip-pseudo/polyfill/](../tooltip-pseudo/polyfill/) with `::tooltip`'s. |
-| [tests/](tests/) | Conformance tests in [web-platform-tests](https://web-platform-tests.org/) format, with a page that says what each one checks and how to run it. |
+| [polyfill/](polyfill/) | The [Polyfill demo](polyfill/demo.html), tests, notes for the polyfill, which is in [tooltip-pseudo/polyfill/](../tooltip-pseudo/polyfill/) with `::tooltip`'s, and [expected-failures.json](polyfill/expected-failures.json), the conformance subtests it can't pass. |
+| [demo/](demo/) | The [Native demo (no polyfill)](demo/): checks a browser's own implementation, with automated checks of what script can see (which template a tooltip uses, `:host`, the early fetch) and checks by eye of a displayed tooltip. |
+| [tests/](tests/) | Conformance tests in [web-platform-tests](https://web-platform-tests.org/) format and a [manual test page](tests/tooltip-template-manual.html), with a page that says what each one checks and how to run it, and [REQUIREMENTS.md](tests/REQUIREMENTS.md), every testable requirement of the spec and the subtests that check it. |
 
 To rebuild the spec after editing `index.bs`, run this from this folder:
 

@@ -1,0 +1,69 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>tooltip-template: the tree is inert and can't be reached by script</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-template/spec/#inert-rules">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-template/spec/#allowed">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-template/spec/#encapsulation">
+<meta name="assert" content="A script element in a template isn't run, and a custom element in it isn't upgraded and is removed with its descendants. The tooltip tree can't be reached by script: none of its nodes is in the document, the originating element gets no shadow root, its style sheets aren't in document.styleSheets, and its animations aren't returned by getAnimations(). No tooltip is displayed in this test, so these check the tree as the user agent prepares it, not a displayed one.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<body>
+<template id="script-tip"><script>tooltipTemplateRan.script = true;</script><img src="support/tip.svg?tooltip-template-inert-script" alt=""><div><slot></slot></div></template>
+<script>
+  'use strict';
+  window.tooltipTemplateRan = {};
+  let upgrades = 0;
+  customElements.define('tooltip-template-probe', class extends HTMLElement {
+    constructor() { super(); upgrades++; }
+  });
+
+  promise_test(async (t) => {
+    // The template is in the page's markup, not made with innerHTML, whose script elements are marked as already
+    // started and would never run anyway.
+    const image = new URL('support/tip.svg?tooltip-template-inert-script', location.href).href;
+    const $ = fixture(t, '<style>#{id}x::tooltip { tooltip-template: #script-tip; }</style><span id="x" title="A tooltip">x</span>');
+    assert_template_used($('x'), 'precondition: the template is used');
+    assert_true(await wait_for_fetch(image), 'precondition: the template\'s img is fetched, so the user agent has processed the template (#resources)');
+    await frames();
+    assert_template_used($('x'), 'precondition: the template is still used');
+    assert_false(!!tooltipTemplateRan.script, 'a script element in the tree isn\'t run (#inert-rules)');
+  }, 'a script element in a template isn\'t run');
+
+  promise_test(async (t) => {
+    const image = unique_url('support/tip.svg');
+    const before = upgrades;
+    const $ = fixture(t, '<style>#{id}sibling::tooltip { tooltip-template: #{id}a; } #{id}parent::tooltip { tooltip-template: #{id}b; }</style>' +
+      `<template id="a"><tooltip-template-probe>probe</tooltip-template-probe><img src="${image}" alt=""><div><slot></slot></div></template>` +
+      '<template id="b"><tooltip-template-probe><slot></slot></tooltip-template-probe></template>' +
+      '<span id="sibling" title="A tooltip">x</span><span id="parent" title="A tooltip">y</span>');
+    assert_template_used($('sibling'), 'precondition: the template whose custom element is beside the slot is used');
+    assert_true(await wait_for_fetch(image), 'precondition: the template\'s img is fetched, so the user agent has processed the template (#resources)');
+    await frames();
+    assert_equals(upgrades, before, 'a custom element in the tree isn\'t upgraded: its constructor doesn\'t run (#inert-rules)');
+    assert_template_not_used($('parent'), 'a custom element isn\'t a tooltip tree element, so it is removed with its descendants, and a slot inside it doesn\'t count (#inert-rules, #allowed)');
+  }, 'a custom element in a template isn\'t upgraded, and is removed with its descendants');
+
+  test((t) => {
+    const sheets = document.styleSheets.length;
+    const $ = fixture(t, '<style>#{id}x::tooltip { tooltip-template: #{id}tip; }</style>' +
+      '<template id="tip"><style>.{id}only { color: red; }</style><div class="{id}only" id="inner"><slot class="{id}only"></slot></div></template>' +
+      '<span id="x" title="A tooltip">x</span>');
+    assert_template_used($('x'), 'precondition: the template is used');
+    assert_equals(document.querySelectorAll(`.${$.prefix}only`).length, 0, 'no element of the tree is in the document, so querySelectorAll() doesn\'t find it (#encapsulation)');
+    assert_equals(document.getElementById(`${$.prefix}inner`), null, 'getElementById() doesn\'t find an element of the tree (#encapsulation)');
+    assert_equals($('x').shadowRoot, null, 'the tree isn\'t a shadow root, and no property of the originating element exposes it (#encapsulation)');
+    assert_equals(document.styleSheets.length, sheets + 1, 'the tree\'s style sheets aren\'t in document.styleSheets; only the fixture\'s own style element is (#encapsulation)');
+  }, 'the tree can\'t be reached through the document');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, '<style>#{id}x::tooltip { tooltip-template: #{id}tip; }</style>' +
+      '<template id="tip"><style>@keyframes {id}spin { to { rotate: 1turn; } } .{id}spin { display: inline-block; animation: {id}spin 1s infinite; }</style>' +
+      '<span class="{id}spin">↻</span><slot></slot></template><span id="x" title="A tooltip">x</span>');
+    assert_template_used($('x'), 'precondition: the template is used');
+    await frames();
+    const names = document.getAnimations().map((a) => a.animationName);
+    assert_false(names.includes(`${$.prefix}spin`), 'document.getAnimations() doesn\'t return an animation of the tree (#encapsulation)');
+    assert_equals($('x').getAnimations({ subtree: true }).length, 0, 'the originating element\'s getAnimations({ subtree: true }) doesn\'t return one either (#encapsulation)');
+  }, 'getAnimations() doesn\'t see the tree\'s animations');
+</script>

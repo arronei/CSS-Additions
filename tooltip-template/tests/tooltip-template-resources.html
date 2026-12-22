@@ -1,0 +1,212 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="timeout" content="long">
+<title>tooltip-template: what a template fetches, and when</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-template/spec/#resources">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-template/spec/#encapsulation">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-template/spec/#allowed">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-template/spec/#inert-rules">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-template/spec/#privacy">
+<meta name="assert" content="A template's resources (its images, the images its style sheets name, and the fonts its text needs) are fetched when an element that has tooltip text is rendered and its tooltip-template resolves to the template, with no tooltip displayed: no input is sent in this test. An element that isn't rendered (it or an ancestor has display: none), or has no tooltip text, and a template that no tooltip uses or that isn't a tooltip template, fetch nothing. An image added to a template after its first fetch is fetched too, with no tooltip displayed. Nothing else in a template is fetched: a link element and @import are ignored, elements a template can't contain are removed with what is in them (a script that could run, and an img inside one), and URL attributes have no effect except src and srcset on img and source. Event handler attributes have no effect.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<body>
+<script>
+  'use strict';
+  const TIP = 'support/tip.svg';
+
+  // An element with a title whose ::tooltip names a template with this body.
+  function uses(t, body, { title = 'A tooltip', extra = '' } = {}) {
+    return fixture(t, `<style>#{id}x::tooltip { tooltip-template: #{id}tip; } ${extra}</style>` +
+      `<template id="tip">${body}</template><span id="x"${title === null ? '' : ` title="${title}"`}>x</span>`);
+  }
+
+  promise_test(async (t) => {
+    const image = unique_url(TIP);
+    const $ = uses(t, `<div><img src="${image}" alt=""><slot></slot></div>`);
+    assert_template_used($('x'), 'precondition: the template is used');
+    assert_true(await wait_for_fetch(image),
+      'an img in the template is fetched when an element that has tooltip text and uses the template is rendered, with no tooltip displayed (#resources)');
+  }, 'an img in a template is fetched when an element that uses the template is rendered');
+
+  promise_test(async (t) => {
+    const src = unique_url(TIP);
+    const source = unique_url(TIP);
+    const $ = uses(t, `<div><picture><source srcset="${source}"><img src="${unique_url(TIP)}" alt=""></picture><img srcset="${src} 1x" alt=""><slot></slot></div>`);
+    assert_template_used($('x'), 'precondition: the template is used');
+    assert_true(await wait_for_fetch(source), 'srcset on a source child of picture is a URL attribute that keeps its effect, and its image is fetched when the element is rendered (#allowed, #resources)');
+    assert_true(await wait_for_fetch(src), 'srcset on img keeps its effect, and its image is fetched when the element is rendered (#allowed, #resources)');
+  }, 'srcset on img and on a picture\'s source is fetched when an element that uses the template is rendered');
+
+  promise_test(async (t) => {
+    const image = unique_url(TIP);
+    const $ = uses(t, `<style>.{id}icon { display: inline-block; width: 8px; height: 8px; background-image: url("${image}"); }</style><div><span class="{id}icon"></span><slot></slot></div>`);
+    assert_template_used($('x'), 'precondition: the template is used');
+    assert_true(await wait_for_fetch(image),
+      'an image that the template\'s style sheet names, for an element of the tree, is fetched when an element that uses the template is rendered (#resources)');
+  }, 'an image named by the template\'s style sheet is fetched when an element that uses the template is rendered');
+
+  promise_test(async (t) => {
+    const font = unique_url('/fonts/Ahem.ttf');
+    const family = `TooltipTemplateFont${url_count}`;
+    const $ = uses(t, `<style>.{id}keys { font-family: ${family}, monospace; }</style><div><slot></slot><span class="{id}keys">Ctrl+S</span></div>`,
+      { extra: `@font-face { font-family: ${family}; src: url("${font}"); }` });
+    assert_template_used($('x'), 'precondition: the template is used');
+    assert_true(await wait_for_fetch(font),
+      'a font that the template\'s text needs is fetched when an element that uses the template is rendered (#resources)');
+  }, 'a font that the template\'s text needs is fetched when an element that uses the template is rendered');
+
+  promise_test(async (t) => {
+    const shown = unique_url(TIP);
+    const hidden = unique_url(TIP);
+    const $ = fixture(t, '<style>#{id}shown::tooltip { tooltip-template: #{id}a; } #{id}hidden::tooltip { tooltip-template: #{id}b; }</style>' +
+      `<template id="a"><img src="${shown}" alt=""><slot></slot></template><template id="b"><img src="${hidden}" alt=""><slot></slot></template>` +
+      '<span id="shown" title="Rendered">shown</span><span id="hidden" title="Not rendered" style="display: none">hidden</span>');
+    assert_true(await wait_for_fetch(shown), 'precondition: the image of a template that a rendered element uses is fetched (#resources)');
+    await sleep(300);
+    assert_false(fetched(hidden), 'an element with display: none isn\'t rendered, so its template\'s image isn\'t fetched yet (#resources)');
+    $('hidden').style.display = '';
+    assert_true(await wait_for_fetch(hidden), 'once the element is rendered, its template\'s image is fetched (#resources)');
+  }, 'an element that isn\'t rendered doesn\'t fetch its template\'s image until it is');
+
+  promise_test(async (t) => {
+    const shown = unique_url(TIP);
+    const hidden = unique_url(TIP);
+    const $ = fixture(t, '<style>#{id}shown::tooltip { tooltip-template: #{id}a; } #{id}hidden::tooltip { tooltip-template: #{id}b; }</style>' +
+      `<template id="a"><img src="${shown}" alt=""><slot></slot></template><template id="b"><img src="${hidden}" alt=""><slot></slot></template>` +
+      '<span id="shown" title="Rendered">shown</span><div id="ancestor" style="display: none"><p><span id="hidden" title="Not rendered">hidden</span></p></div>');
+    assert_true(await wait_for_fetch(shown), 'precondition: the image of a template that a rendered element uses is fetched (#resources)');
+    await sleep(300);
+    assert_equals(getComputedStyle($('hidden')).display, 'inline', 'precondition: the element\'s own display isn\'t none; only its ancestor\'s is');
+    assert_false(fetched(hidden), 'an element in a display: none subtree isn\'t rendered, whatever its own display, so its template\'s image isn\'t fetched yet (#resources)');
+    $('ancestor').style.display = '';
+    assert_true(await wait_for_fetch(hidden), 'once the ancestor is displayed the element is rendered, and its template\'s image is fetched (#resources)');
+  }, 'an element inside a display: none ancestor isn\'t rendered, and doesn\'t fetch its template\'s image until it is');
+
+  promise_test(async (t) => {
+    const titled = unique_url(TIP);
+    const untitled = unique_url(TIP);
+    const empty = unique_url(TIP);
+    const unused = unique_url(TIP);
+    const $ = fixture(t, '<style>#{id}titled::tooltip { tooltip-template: #{id}a; } #{id}untitled::tooltip { tooltip-template: #{id}b; } #{id}empty::tooltip { tooltip-template: #{id}c; }</style>' +
+      `<template id="a"><img src="${titled}" alt=""><slot></slot></template><template id="b"><img src="${untitled}" alt=""><slot></slot></template>` +
+      `<template id="c"><img src="${empty}" alt=""><slot></slot></template><template id="d"><img src="${unused}" alt=""><slot></slot></template>` +
+      '<span id="titled" title="A tooltip">titled</span><span id="untitled">no title</span><span id="empty" title="  ">blank title</span>');
+    assert_true(await wait_for_fetch(titled), 'precondition: the image of a template that a rendered element with a title uses is fetched (#resources)');
+    await sleep(300);
+    assert_false(fetched(untitled), 'an element with no title has no tooltip text, so its template\'s image isn\'t fetched (#resources)');
+    assert_false(fetched(empty), 'a title of spaces gives no tooltip text (CSS-TOOLTIP #lifecycle), so its template\'s image isn\'t fetched (#resources)');
+    assert_false(fetched(unused), 'a template that no tooltip uses fetches nothing: a template\'s contents are inert (#resources)');
+  }, 'a template\'s images are fetched only for a rendered element with tooltip text that uses it');
+
+  promise_test(async (t) => {
+    const good = unique_url(TIP);
+    const noSlot = unique_url(TIP);
+    const $ = fixture(t, '<style>#{id}good::tooltip { tooltip-template: #{id}a; } #{id}no-slot::tooltip { tooltip-template: #{id}b; }</style>' +
+      `<template id="a"><img src="${good}" alt=""><slot></slot></template><template id="b"><img src="${noSlot}" alt=""><b>No slot</b></template>` +
+      '<span id="good" title="A tooltip">good</span><span id="no-slot" title="A tooltip">no slot</span>');
+    assert_true(await wait_for_fetch(good), 'precondition: the image of a template that a rendered element uses is fetched (#resources)');
+    await sleep(300);
+    assert_template_not_used($('no-slot'), 'precondition: the template with no slot isn\'t used');
+    assert_false(fetched(noSlot), 'a template with no tooltip slot isn\'t a tooltip template, so tooltip-template doesn\'t resolve to it, and its image isn\'t fetched (#resolving step 4, #resources)');
+  }, 'a template that isn\'t a tooltip template fetches nothing');
+
+  promise_test(async (t) => {
+    const first = unique_url(TIP);
+    const later = unique_url(TIP);
+    const $ = uses(t, `<div><img src="${first}" alt=""><slot></slot></div>`);
+    assert_template_used($('x'), 'precondition: the template is used');
+    assert_true(await wait_for_fetch(first), 'precondition: the template\'s first img is fetched when the element is rendered (#resources)');
+    // The new img is made in the template contents' own document, which has no browsing context, so the page doesn't
+    // fetch its image itself, as it would for document.createElement('img').
+    const content = $('tip').content;
+    const img = content.ownerDocument.createElement('img');
+    img.setAttribute('alt', '');
+    img.setAttribute('src', later);
+    content.firstChild.append(img);
+    assert_template_used($('x'), 'precondition: the changed template is still used');
+    assert_true(await wait_for_fetch(later),
+      'a template\'s resources are fetched at most once only while the template doesn\'t change: the next tooltip shows a change to the template, and displaying it must not start a fetch, so an img added after the first fetch is fetched too, with no tooltip displayed (#resources, #instantiating)');
+  }, 'an image added to a template after its resources were fetched is fetched too, with no tooltip displayed');
+
+  promise_test(async (t) => {
+    const control = unique_url(TIP);
+    const urls = {
+      link: unique_url('support/hide-slot.css'),
+      import: unique_url('support/hide-slot.css'),
+    };
+    const $ = uses(t, `<link rel="stylesheet" href="${urls.link}"><style>@import url("${urls.import}");</style><div><img src="${control}" alt=""><slot></slot></div>`);
+    assert_true(await wait_for_fetch(control), 'precondition: the template\'s img is fetched, so the template was processed (#resources)');
+    await sleep(500);
+    assert_false(fetched(urls.link), 'a link element in the tree is ignored, and its style sheet isn\'t fetched (#encapsulation, #allowed)');
+    assert_false(fetched(urls.import), 'an @import rule in the tree\'s style sheets is ignored, and isn\'t fetched (#encapsulation)');
+    assert_template_used($('x'), 'neither style sheet, which would hide the slot, applies, so the template is used (#encapsulation)');
+  }, 'a link element and @import in a template aren\'t fetched and don\'t apply');
+
+  promise_test(async (t) => {
+    const control = unique_url(TIP);
+    const urls = {
+      'video poster': unique_url(TIP),
+      'iframe src': unique_url('support/tip.svg'),
+      'object data': unique_url(TIP),
+      'embed src': unique_url(TIP),
+      'input type=image src': unique_url(TIP),
+      'script src': unique_url('support/noop.js'),
+      'SVG image href': unique_url(TIP),
+      'audio src': unique_url(TIP),
+      'img inside a section': unique_url(TIP),
+      'img inside a button': unique_url(TIP),
+    };
+    const u = Object.values(urls);
+    const $ = uses(t, `<div><img src="${control}" alt=""><slot></slot></div><video poster="${u[0]}"></video><iframe src="${u[1]}"></iframe>` +
+      `<object data="${u[2]}" type="image/svg+xml"></object><embed src="${u[3]}" type="image/svg+xml"><input type="image" src="${u[4]}" alt="Go">` +
+      `<svg width="8" height="8"><image href="${u[6]}" width="8" height="8"></image></svg><audio src="${u[7]}"></audio>` +
+      `<section><img src="${u[8]}" alt=""></section><button><img src="${u[9]}" alt=""></button>`);
+    // A script element that innerHTML makes is marked as already started: it never fetches or runs, wherever it is put,
+    // and would prove nothing. This one is made with the DOM, in the template contents' own document, so a clone of it
+    // in the page could fetch and run. It is added before the page is next rendered, so before the template is used.
+    const content = $('tip').content;
+    const script = content.ownerDocument.createElement('script');
+    script.setAttribute('src', u[5]);
+    content.append(script);
+    assert_true(await wait_for_fetch(control), 'precondition: the template\'s img is fetched (#resources)');
+    await sleep(500);
+    for (const [what, url] of Object.entries(urls)) {
+      assert_false(fetched(url), `${what}: an element that isn't a tooltip tree element is removed from the tree with its descendants, so nothing that it, or an img inside it, names is fetched (#instantiating step 4, #allowed, #inert-rules)`);
+    }
+    assert_template_used($('x'), 'the rest of the template is used');
+  }, 'elements a template can\'t contain fetch nothing');
+
+  promise_test(async (t) => {
+    const control = unique_url(TIP);
+    const urls = {
+      'background attribute of td': unique_url(TIP),
+      'background attribute of table': unique_url(TIP),
+      'SVG use with an external href': unique_url(TIP),
+      'feImage href': unique_url(TIP),
+    };
+    const u = Object.values(urls);
+    const $ = uses(t, `<div><img src="${control}" alt=""><slot></slot></div><table background="${u[1]}"><tbody><tr><td background="${u[0]}">cell</td></tr></tbody></table>` +
+      `<svg width="8" height="8"><use href="${u[2]}#r"></use><filter id="f"><feImage href="${u[3]}"></feImage></filter><rect width="8" height="8" filter="url(#{id}f)"></rect></svg>`);
+    assert_true(await wait_for_fetch(control), 'precondition: src on img keeps its effect, and its image is fetched (#allowed, #resources)');
+    await sleep(500);
+    for (const [what, url] of Object.entries(urls)) {
+      assert_false(fetched(url), `${what}: on a tooltip tree element, an attribute whose value is a URL has no effect, except src and srcset on img and source and a same-tree fragment reference on an SVG element, so it isn't fetched (#allowed)`);
+    }
+  }, 'URL attributes in a template have no effect, except src and srcset');
+
+  promise_test(async (t) => {
+    const loaded = unique_url(TIP);
+    const missing = unique_url('support/no-such-image.png');
+    const flag = `${fixture_count + 1}`;
+    window.tooltipTemplateHandlers = {};
+    const $ = uses(t, `<div><img src="${loaded}" alt="" onload="tooltipTemplateHandlers['load${flag}'] = true">` +
+      `<img src="${missing}" alt="" onerror="tooltipTemplateHandlers['error${flag}'] = true"><slot></slot></div>`);
+    assert_true(await wait_for_fetch(loaded), 'precondition: the template\'s img is fetched (#resources)');
+    assert_true(await wait_for_fetch(missing), 'precondition: the template\'s img with a missing image is fetched too (#resources)');
+    await sleep(500);
+    assert_false(!!tooltipTemplateHandlers[`load${flag}`], 'an onload attribute in a template has no effect (#inert-rules, #allowed)');
+    assert_false(!!tooltipTemplateHandlers[`error${flag}`], 'an onerror attribute in a template has no effect (#inert-rules, #allowed)');
+  }, 'event handler attributes in a template have no effect');
+</script>

@@ -1,0 +1,129 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>tooltip-template: :host and the tooltip box</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-template/spec/#encapsulation">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-template/spec/#box">
+<meta name="assert" content="A rule in a template's style sheet with :host as its subject applies to the tooltip box, only for the tooltip properties, and only when the template is used. In the cascade a normal ::tooltip declaration in the page beats a normal :host declaration, as for a shadow host. Other rules of the tree don't style the box. A template doesn't change the box's default style, and the box still inherits from the originating element. getComputedStyle(element, '::tooltip') shows the style the tooltip would have if displayed, so it shows the :host declarations.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<body>
+<script>
+  'use strict';
+  const HOST = ':host { background-color: rgb(1, 2, 3); border-top-left-radius: 7px; --{id}from-host: yes; }';
+
+  // A fixture with a plain element (no template) and, for each [name, template HTML, extra rule], an element whose
+  // ::tooltip names that template.
+  function setup(t, entries, extra = '') {
+    const rules = entries.map(([name]) => `#{id}${name}::tooltip { tooltip-template: #{id}${name}-tip; }`).join(' ');
+    const html = entries.map(([name, body]) => `<template id="${name}-tip">${body}</template><span id="${name}" title="${name}">${name}</span>`).join('');
+    return fixture(t, `<style>${rules} ${extra}</style>${html}<span id="plain" title="No template">plain</span>`);
+  }
+
+  test((t) => {
+    const $ = setup(t, [['x', `<style>${HOST}</style><div><slot></slot></div>`]]);
+    assert_template_used($('x'), 'precondition: the template is used');
+    const s = tooltip_style($('x'));
+    assert_equals(s.backgroundColor, 'rgb(1, 2, 3)', 'a :host rule in the template applies to the tooltip box (#encapsulation)');
+    assert_equals(s.borderTopLeftRadius, '7px', 'a :host rule in the template applies to the tooltip box (#encapsulation)');
+    assert_equals(s.getPropertyValue(`--${$.prefix}from-host`).trim(), 'yes', 'custom properties are tooltip properties, so a :host rule sets them on the box (#encapsulation; CSS-TOOLTIP #core-set)');
+  }, 'a :host rule in the template styles the tooltip box');
+
+  test((t) => {
+    const $ = setup(t, [
+      ['control', '<style>:host { background-color: rgb(1, 2, 3); }</style><div><slot></slot></div>'],
+      ['x', '<style>:host { background-color: rgb(1, 2, 3); margin-top: 9px; display: inline; position: fixed; top: 5px; width: 300px; white-space: pre; content: "Free gift"; }</style><div><slot></slot></div>'],
+    ]);
+    assert_template_used($('x'), 'precondition: the template is used');
+    const s = tooltip_style($('x'));
+    const control = tooltip_style($('control'));
+    assert_equals(s.backgroundColor, 'rgb(1, 2, 3)', 'background-color, a tooltip property, applies from :host (#encapsulation)');
+    for (const property of ['margin-top', 'display', 'position', 'top', 'width', 'white-space', 'content']) {
+      assert_equals(s.getPropertyValue(property), control.getPropertyValue(property),
+        `${property} isn't a tooltip property, so a :host declaration of it doesn't apply to the box (#encapsulation; CSS-TOOLTIP #excluded)`);
+    }
+  }, ':host declarations apply to the box only for the tooltip properties');
+
+  test((t) => {
+    const $ = setup(t, [['x', `<style>${HOST}</style><div><slot></slot></div>`]],
+      '#{id}x::tooltip { background-color: rgb(0, 0, 160); }');
+    assert_template_used($('x'), 'precondition: the template is used');
+    assert_equals(tooltip_style($('x')).borderTopLeftRadius, '7px', 'precondition: the :host rule applies where the page declares nothing (#encapsulation)');
+    assert_equals(tooltip_style($('x')).backgroundColor, 'rgb(0, 0, 160)',
+      'a normal ::tooltip declaration in the page beats a normal :host declaration of the same property in the template: the template sets defaults and the page wins (#encapsulation)');
+  }, 'a normal ::tooltip declaration in the page beats a normal :host declaration');
+
+  test((t) => {
+    const $ = setup(t, [
+      ['normal', '<style>:host { background-color: rgb(1, 2, 3) !important; }</style><div><slot></slot></div>'],
+      ['important', '<style>:host { background-color: rgb(1, 2, 3) !important; }</style><div><slot></slot></div>'],
+    ], '#{id}normal::tooltip { background-color: rgb(0, 0, 160); } #{id}important::tooltip { background-color: rgb(0, 0, 160) !important; }');
+    assert_template_used($('normal'), 'precondition: the template is used');
+    assert_equals(tooltip_style($('normal')).backgroundColor, 'rgb(1, 2, 3)',
+      'an !important declaration beats every normal one, so an !important :host declaration beats a normal ::tooltip declaration in the page (#encapsulation, as for a shadow host; CSS Cascade)');
+    assert_equals(tooltip_style($('important')).backgroundColor, 'rgb(1, 2, 3)',
+      'as for a shadow host, an !important declaration from the inner context beats one from the outer: the template\'s !important :host declaration beats the page\'s !important one (#encapsulation; CSS Cascade, context)');
+  }, ':host !important declarations take part in the cascade as a shadow host\'s do');
+
+  test((t) => {
+    const $ = setup(t, [
+      ['with-slot', `<style>${HOST}</style><div><slot></slot></div>`],
+      ['no-slot', `<style>${HOST}</style><div>No slot</div>`],
+      ['hidden-slot', `<style>${HOST} slot { display: none; }</style><div><slot></slot></div>`],
+    ]);
+    assert_equals(tooltip_style($('with-slot')).backgroundColor, 'rgb(1, 2, 3)', 'precondition: with a tooltip slot, the :host rule applies (#encapsulation)');
+    assert_template_not_used($('no-slot'), 'a template with no slot isn\'t used');
+    assert_equals(tooltip_style($('no-slot')).backgroundColor, tooltip_style($('plain')).backgroundColor,
+      'a template that isn\'t used has no tree, so its :host rule doesn\'t apply: the box has the default background (#resolving, #encapsulation)');
+    assert_equals(tooltip_style($('hidden-slot')).backgroundColor, tooltip_style($('plain')).backgroundColor,
+      'a template that hides its slot isn\'t used, so its :host rule doesn\'t apply (#resolving, #slot-required)');
+  }, ':host rules apply only when the template is used');
+
+  test((t) => {
+    const $ = setup(t, [
+      ['x', '<style>* { background-color: rgb(200, 0, 0); padding: 33px; } div { border-top-left-radius: 11px; } slot { background-color: rgb(0, 200, 0); } :host div { opacity: 0.5; }</style><div><slot></slot></div>'],
+    ]);
+    assert_template_used($('x'), 'precondition: the template is used');
+    const s = tooltip_style($('x'));
+    const plain = tooltip_style($('plain'));
+    for (const property of ['background-color', 'padding-top', 'border-top-left-radius', 'opacity']) {
+      assert_equals(s.getPropertyValue(property), plain.getPropertyValue(property),
+        `${property}: only a rule with :host as its subject applies to the box; the tree's other rules match only elements in the tree (#encapsulation)`);
+    }
+  }, 'rules of the tree that don\'t have :host as their subject don\'t style the box');
+
+  test((t) => {
+    const $ = setup(t, [['x', '<style>.{id}page { color: rgb(200, 0, 0); outline: 3px solid; } p { letter-spacing: 9px; }</style><div><slot></slot></div>']]);
+    const page = document.createElement('p');
+    page.className = `${$.prefix}page`;
+    page.textContent = 'An element of the page with the class the template styles';
+    $.container.append(page);
+    const before = getComputedStyle(page);
+    const expected = [before.color, before.outlineStyle, before.letterSpacing].join(' ');
+    assert_template_used($('x'), 'precondition: the template is used');
+    const after = getComputedStyle(page);
+    assert_equals([after.color, after.outlineStyle, after.letterSpacing].join(' '), expected,
+      'a style element in the tree makes a style sheet whose rules match only elements in the tree, not the page\'s (#encapsulation)');
+    assert_not_equals(after.color, 'rgb(200, 0, 0)', 'the template\'s class rule doesn\'t color the page\'s element (#encapsulation)');
+  }, 'the tree\'s style sheets don\'t match the page\'s elements');
+
+  test((t) => {
+    const $ = setup(t, [['x', '<style>.{id}b { background: black; padding: 4px; }</style><div class="{id}b"><slot></slot></div>']]);
+    assert_template_used($('x'), 'precondition: the template is used');
+    const s = tooltip_style($('x'));
+    const plain = tooltip_style($('plain'));
+    for (const property of ['background-color', 'color', 'padding-top', 'padding-left', 'box-shadow', 'font-size', 'border-top-left-radius', 'max-inline-size']) {
+      assert_equals(s.getPropertyValue(property), plain.getPropertyValue(property),
+        `${property}: a template doesn't change any default of the tooltip box; the user agent's defaults are still there (#box)`);
+    }
+  }, 'a template doesn\'t change the default style of the tooltip box');
+
+  test((t) => {
+    const $ = setup(t, [['x', '<div><slot></slot></div>']], '#{id}x { font-family: Georgia, serif; letter-spacing: 3px; --{id}theme: dark; }');
+    assert_template_used($('x'), 'precondition: the template is used');
+    const s = tooltip_style($('x'));
+    assert_equals(s.fontFamily, 'Georgia, serif', 'the tooltip box still inherits from the originating element when it has a tree (#encapsulation; CSS-TOOLTIP #cascade)');
+    assert_equals(s.letterSpacing, '3px', 'the tooltip box still inherits from the originating element when it has a tree (#encapsulation)');
+    assert_equals(s.getPropertyValue(`--${$.prefix}theme`).trim(), 'dark', 'custom properties of the element reach the box (#encapsulation)');
+  }, 'the box still inherits from the originating element');
+</script>

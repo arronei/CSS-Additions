@@ -1,0 +1,124 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>tooltip-template: finding the template</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-template/spec/#resolving">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-template/spec/#instantiating">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-template/spec/#slotting">
+<meta name="assert" content="The id is looked up in the tree of the declaration: a document style sheet finds the document's templates, a shadow tree's style sheet finds that shadow tree's, and the root is kept as the value is inherited. Of several elements with the id, the first in tree order decides. Only an HTML template element, and its template contents, make a tooltip template; anything else gives an ordinary tooltip. The lookup is made each time, so a template that is added, removed, renamed, or changed is followed. Whether a tooltip has a tooltip tree is read from the white-space of its box: normal with one, pre-line without.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<body>
+<script>
+  'use strict';
+
+  test((t) => {
+    const $ = fixture(t, '<style>#{id}x::tooltip { tooltip-template: #{id}tip; } #{id}y::tooltip { tooltip-template: #{id}tip; } #{id}y::tooltip { tooltip-template: none; }</style>' +
+      '<template id="tip"><div><slot></slot></div></template>' +
+      '<span id="x" title="With a template">x</span><span id="y" title="With none">y</span>');
+    assert_template_used($('x'), 'a ::tooltip rule names a template element with a slot');
+    assert_template_not_used($('y'), 'tooltip-template: none');
+  }, 'a template element found by its id is used, and none uses no template');
+
+  test((t) => {
+    const $ = fixture(t, '<style>#{id}x::tooltip { tooltip-template: #{id}first; } #{id}y::tooltip { tooltip-template: #{id}second; }</style>' +
+      '<template id="first"><slot></slot></template><div id="first"></div>' +
+      '<div id="second"></div><template id="second"><slot></slot></template>' +
+      '<span id="x" title="Template first">x</span><span id="y" title="Template second">y</span>');
+    assert_template_used($('x'), 'the first element with the id is a template');
+    assert_template_not_used($('y'), 'the first element with the id, in tree order, is a div, so a later template with the same id isn\'t used');
+  }, 'when two elements have the id, the first in tree order decides');
+
+  test((t) => {
+    const $ = fixture(t, '<style>#{id}html::tooltip { tooltip-template: #{id}html-tip; } #{id}div::tooltip { tooltip-template: #{id}div-tip; } #{id}svg::tooltip { tooltip-template: #{id}svg-tip; }</style>' +
+      '<template id="html-tip"><slot></slot></template>' +
+      '<div id="div-tip"><slot></slot></div>' +
+      '<span id="html" title="HTML template">a</span><span id="div" title="A div">b</span><span id="svg" title="An SVG element named template">c</span>');
+    const svgTemplate = document.createElementNS('http://www.w3.org/2000/svg', 'template');
+    svgTemplate.id = `${$.prefix}svg-tip`;
+    svgTemplate.append(document.createElement('slot'));
+    $.container.append(svgTemplate);
+    assert_template_used($('html'), 'an HTML template element with a slot');
+    assert_template_not_used($('div'), 'a div that has a slot child isn\'t an HTML template element');
+    assert_template_not_used($('svg'), 'an element named template in the SVG namespace isn\'t an HTML template element');
+  }, 'only an HTML template element is a tooltip template');
+
+  test((t) => {
+    const $ = fixture(t, '<style>#{id}x::tooltip { tooltip-template: #{id}tip; }</style><span id="x" title="A tooltip">x</span>');
+    const template = document.createElement('template');
+    template.id = `${$.prefix}tip`;
+    // A child of the template element, not of its template contents.
+    template.append(document.createElement('slot'));
+    $.container.append(template);
+    assert_template_not_used($('x'), 'a template whose slot is a child of the template element and not in its template contents has no slot in its tree (#instantiating step 1)');
+    template.content.append(document.createElement('slot'));
+    assert_template_used($('x'), 'once the template contents have a slot');
+  }, 'the tree is made from the template contents, not from the template element\'s children');
+
+  test((t) => {
+    const $ = fixture(t, '<style>#{id}x::tooltip { tooltip-template: #{id}late; }</style><span id="x" title="A tooltip">x</span>');
+    assert_feature();
+    assert_equals(tooltip_value($('x'), 'tooltip-template'), `#${$.prefix}late`, 'precondition: the ::tooltip rule applies (#property)');
+    assert_template_not_used($('x'), 'before an element has the id');
+    const template = document.createElement('template');
+    template.innerHTML = '<div><slot></slot></div>';
+    template.id = `${$.prefix}late`;
+    $.container.append(template);
+    assert_template_used($('x'), 'once a template with the id is added');
+    template.id = `${$.prefix}renamed`;
+    assert_template_not_used($('x'), 'once the template\'s id changes');
+    template.id = `${$.prefix}late`;
+    assert_template_used($('x'), 'once its id is back');
+    template.content.querySelector('slot').remove();
+    assert_template_not_used($('x'), 'once the slot is removed from the template contents, the tree has no tooltip slot');
+    template.content.firstChild.append(document.createElement('slot'));
+    assert_template_used($('x'), 'once a slot is added back');
+    template.content.querySelector('slot').setAttribute('name', 'other');
+    assert_template_not_used($('x'), 'once the slot gets a name, it isn\'t a tooltip slot');
+    template.remove();
+    template.content.querySelector('slot').removeAttribute('name');
+    assert_template_not_used($('x'), 'once the template is removed from the document');
+  }, 'the template is looked up each time: adding, renaming, changing, and removing it are followed');
+
+  test((t) => {
+    const $ = fixture(t, '<div id="host"></div>');
+    const root = shadow_fixture($('host'), '<style>button::tooltip { tooltip-template: #{id}tip; }</style>' +
+      '<template id="tip"><div><slot></slot></div></template><button id="b" title="Bold">B</button>', $);
+    assert_equals(document.getElementById(`${$.prefix}tip`), null, 'the document has no element with the id');
+    assert_template_used(root.$('b'), 'a rule in a shadow tree\'s style sheet names a template in that shadow tree: the reference is tree-scoped, and that tree is searched (#resolving step 2)');
+  }, 'a rule in a shadow tree finds a template in that shadow tree');
+
+  test((t) => {
+    const $ = fixture(t, '<style>#{id}doc::tooltip { tooltip-template: #{id}tip; }</style><template id="tip"><div><slot></slot></div></template>' +
+      '<span id="doc" title="In the document">doc</span><div id="host"></div>');
+    const root = shadow_fixture($('host'), '<style>button::tooltip { tooltip-template: #{id}tip; }</style><button id="b" title="Bold">B</button>', $);
+    assert_template_used($('doc'), 'a document rule finds the document\'s template');
+    assert_equals(tooltip_value(root.$('b'), 'tooltip-template'), `#${$.prefix}tip`, 'precondition: the shadow tree\'s rule applies to the button\'s tooltip (#property)');
+    assert_template_not_used(root.$('b'), 'a rule in a shadow tree\'s style sheet searches only that shadow tree, not its host\'s tree, so it doesn\'t find the document\'s template (#resolving step 2)');
+  }, 'a rule in a shadow tree doesn\'t find a template in the document');
+
+  test((t) => {
+    const $ = fixture(t, '<style>#{id}host::part(p)::tooltip { tooltip-template: #{id}tip; } #{id}other::part(p)::tooltip { tooltip-template: #{id}inner; }</style>' +
+      '<template id="tip"><div><slot></slot></div></template><div id="host"></div><div id="other"></div>');
+    const root = shadow_fixture($('host'), '<button id="b" part="p" title="Bold">B</button>', $);
+    const other = shadow_fixture($('other'), '<template id="inner"><slot></slot></template><button id="b" part="p" title="Italic">I</button>', $);
+    assert_template_used(root.$('b'), 'a document rule that reaches into a component through ::part() names a document template, and the document is searched (#resolving, note)');
+    assert_equals(tooltip_value(other.$('b'), 'tooltip-template'), `#${$.prefix}inner`, 'precondition: the ::part() rule applies to the button\'s tooltip (#property)');
+    assert_template_not_used(other.$('b'), 'a document rule that reaches into a component through ::part() doesn\'t find a template in the component\'s shadow tree (#resolving step 2)');
+  }, 'a document rule that reaches into a component through ::part() uses the document\'s templates');
+
+  test((t) => {
+    const $ = fixture(t, '<div id="host" title="A component"></div>');
+    shadow_fixture($('host'), '<style>:host::tooltip { tooltip-template: #{id}tip; }</style><template id="tip"><div><slot></slot></div></template><slot></slot>', $);
+    assert_template_used($('host'), 'a :host::tooltip rule in the shadow tree styles the host\'s tooltip, and its reference is looked up in the shadow tree, though the host is in the document (#resolving step 2)');
+  }, ':host::tooltip in a shadow tree finds the shadow tree\'s template for the host\'s tooltip');
+
+  test((t) => {
+    // The document has a template with the same id, which has no slot, so it would give no tree if it were found.
+    const $ = fixture(t, '<style>#{id}host::tooltip { tooltip-template: inherit; }</style><template id="tip"><b>No slot</b></template>' +
+      '<div id="host" title="A component"></div>');
+    shadow_fixture($('host'), '<style>:host { tooltip-template: #{id}tip; }</style><template id="tip"><div><slot></slot></div></template><slot></slot>', $);
+    assert_equals(tooltip_value($('host'), 'tooltip-template'), `#${$.prefix}tip`, 'precondition: the host\'s ::tooltip inherits the host\'s value (#property)');
+    assert_template_used($('host'), 'the value was declared in the shadow tree\'s style sheet; the reference keeps that root as it is inherited, so the shadow tree\'s template is found, not the document\'s (#resolving step 2)');
+  }, 'the reference keeps the tree of its declaration as it is inherited');
+</script>

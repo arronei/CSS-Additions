@@ -1,0 +1,273 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>tooltip-template: a template always shows the text</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-template/spec/#terms">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-template/spec/#resolving">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-template/spec/#slotting">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-template/spec/#slot-required">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-template/spec/#encapsulation">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-template/spec/#allowed">
+<meta name="assert" content="The tooltip slot is the first slot in the tooltip tree with no name or an empty one. A template whose tree has no tooltip slot, or whose tooltip slot or one of its ancestors has display: none or a visibility other than visible, isn't a tooltip template, and the plain tooltip shows. The tree is made after the elements a template can't contain are removed with their descendants, so a slot inside one doesn't count. The tree's own style sheets, its style attributes, HTML's user agent style, media queries, and the custom properties it inherits from the tooltip box and the originating element decide whether the slot is hidden; the page's style sheets, :host declarations of properties that aren't tooltip properties, and container queries that look out of the tree don't. Whether a tooltip has a tooltip tree is read from the white-space of its box: normal with one, pre-line without.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<body>
+<script>
+  'use strict';
+
+  // A fixture with one element per template: for each [name, template HTML], an element id=name whose ::tooltip names
+  // the template id=name-tip.
+  function templates(t, entries, extra = '') {
+    const rules = entries.map(([name]) => `#{id}${name}::tooltip { tooltip-template: #{id}${name}-tip; }`).join(' ');
+    const html = entries.map(([name, body]) => `<template id="${name}-tip">${body}</template><span id="${name}" title="The title of ${name}">${name}</span>`).join('');
+    return fixture(t, `<style>${rules}</style>${extra}${html}`);
+  }
+
+  test((t) => {
+    const $ = templates(t, [
+      ['empty-name', '<div><slot name=""></slot></div>'],
+      ['named', '<div><b>Instead</b><slot name="text">named fallback</slot></div>'],
+      ['none', '<div><b>Only this text</b></div>'],
+    ]);
+    assert_template_used($('empty-name'), 'a slot with an empty name is a tooltip slot (#terms)');
+    assert_template_not_used($('named'), 'a slot with a name isn\'t a tooltip slot, so a tree whose only slot has a name has none, and the template isn\'t used (#terms, #slotting, #slot-required)');
+    assert_template_not_used($('none'), 'a tree with no slot has no tooltip slot, so the template isn\'t used (#resolving step 4, #slot-required)');
+  }, 'a template with no tooltip slot isn\'t used: a named slot doesn\'t count, and an empty name does');
+
+  test((t) => {
+    const $ = templates(t, [
+      ['named-first', '<slot name="icon">★</slot><div><slot></slot></div>'],
+      ['deep', '<div><p><span><b><slot></slot></b></span></p></div>'],
+      ['in-table', '<table><tbody><tr><td><slot></slot></td></tr></tbody></table>'],
+      ['in-a', '<a href="#nowhere"><slot></slot></a>'],
+      ['in-list', '<ul><li><em><slot></slot></em></li></ul>'],
+      ['in-figure', '<figure><figcaption><slot></slot></figcaption></figure>'],
+    ]);
+    for (const id of ['named-first', 'deep', 'in-table', 'in-a', 'in-list', 'in-figure']) {
+      assert_template_used($(id), `${id}: the first slot with no name, wherever it is in the tree, inside elements a template can contain, is the tooltip slot (#terms, #allowed)`);
+    }
+  }, 'the tooltip slot can be anywhere in the tree, after a named slot, and inside any element a template can contain');
+
+  test((t) => {
+    // Every HTML element of the list that can hold content. The trees are built with the DOM, so that the parser doesn't
+    // move a slot out of a table part. rp is left out: HTML's user agent style gives it display: none, which hides a
+    // slot in it (#resolving step 4). The void elements (br, wbr, hr, img, source) can't hold a slot, and picture holds
+    // only images.
+    const names = ('div span p pre blockquote b i u s em strong small mark sub sup code kbd samp var abbr cite q dfn ' +
+      'time data bdi bdo ruby rt ul ol li dl dt dd h1 h2 h3 h4 h5 h6 figure figcaption table caption thead tbody tfoot ' +
+      'tr th td a').split(' ');
+    const $ = templates(t, names.map((name) => [`in-${name}`, '']));
+    for (const name of names) {
+      const parent = document.createElement(name);
+      parent.append(document.createElement('slot'));
+      $(`in-${name}-tip`).content.append(parent);
+    }
+    for (const name of names) {
+      assert_template_used($(`in-${name}`), `${name} is a tooltip tree element, so it isn't removed, and the slot in it is the tooltip slot (#allowed, #terms)`);
+    }
+  }, 'a slot inside each HTML element of the list is the tooltip slot');
+
+  test((t) => {
+    const $ = templates(t, [
+      ['control', '<style>.{id}gone { display: none; }</style><div><slot></slot></div><div><slot></slot></div>'],
+      ['first-hidden', '<style>.{id}gone { display: none; }</style><div class="{id}gone"><slot></slot></div><div><slot></slot></div>'],
+      ['first-invisible', '<style>.{id}gone { visibility: hidden; }</style><div class="{id}gone"><slot></slot></div><slot></slot>'],
+    ]);
+    assert_template_used($('control'), 'the same template with neither slot hidden');
+    assert_template_not_used($('first-hidden'), 'only the first slot with no name is the tooltip slot; it is hidden, so the template isn\'t used, though a later slot is visible (#terms, #slotting, #slot-required)');
+    assert_template_not_used($('first-invisible'), 'only the first slot with no name is the tooltip slot; it is invisible, so the template isn\'t used, though a later slot is visible (#terms, #slot-required)');
+  }, 'only the first slot with no name is the tooltip slot, so hiding it is enough to refuse the template');
+
+  test((t) => {
+    const $ = templates(t, [
+      ['control', '<style>slot { color: green; }</style><div><slot></slot></div>'],
+      ['display-none', '<style>slot { display: none; }</style><div><slot></slot></div>'],
+      ['visibility-hidden', '<style>slot { visibility: hidden; }</style><div><slot></slot></div>'],
+      ['visibility-collapse', '<style>slot { visibility: collapse; }</style><div><slot></slot></div>'],
+      ['style-attribute', '<div><slot style="display: none"></slot></div>'],
+    ]);
+    assert_template_used($('control'), 'a template whose style sheet styles the slot without hiding it');
+    assert_template_not_used($('display-none'), 'the tooltip slot has display: none, so the template wouldn\'t show the text and isn\'t used (#resolving step 4, #slot-required)');
+    assert_template_not_used($('visibility-hidden'), 'the tooltip slot has visibility: hidden, so the template isn\'t used (#resolving step 4, #slot-required)');
+    assert_template_not_used($('visibility-collapse'), 'the tooltip slot has visibility: collapse, a visibility other than visible, so the template isn\'t used (#resolving step 4)');
+    assert_template_not_used($('style-attribute'), 'a style attribute in the template applies (it isn\'t one of the attributes that have no effect), and hides the tooltip slot, so the template isn\'t used (#resolving step 4, #allowed)');
+  }, 'a template that hides its slot isn\'t used');
+
+  test((t) => {
+    const $ = templates(t, [
+      ['control', '<div class="{id}a"><span><slot></slot></span></div>'],
+      ['ancestor-none', '<style>.{id}a { display: none; }</style><div class="{id}a"><span><slot></slot></span></div>'],
+      ['ancestor-hidden', '<style>.{id}a { visibility: hidden; } slot { visibility: visible; }</style><div class="{id}a"><span><slot></slot></span></div>'],
+      ['hidden-attribute', '<div hidden><slot></slot></div>'],
+    ]);
+    assert_template_used($('control'), 'the same tree with no ancestor hidden');
+    assert_template_not_used($('ancestor-none'), 'an ancestor of the tooltip slot in the tree has display: none, so the template isn\'t used (#resolving step 4)');
+    assert_template_not_used($('ancestor-hidden'), 'an ancestor of the tooltip slot in the tree has visibility: hidden, so the template isn\'t used, though the slot itself is visible (#resolving step 4)');
+    assert_template_not_used($('hidden-attribute'), 'an ancestor with the hidden attribute has display: none from HTML\'s user agent style sheet, which applies in the tree, so the template isn\'t used (#resolving step 4, #box)');
+  }, 'a template that hides an ancestor of its slot isn\'t used');
+
+  test((t) => {
+    const $ = templates(t, [
+      ['contents', '<style>.{id}c { display: contents; } slot { display: contents; }</style><div class="{id}c"><slot></slot></div>'],
+      ['transparent', '<style>.{id}o { opacity: 0; }</style><div class="{id}o"><slot></slot></div>'],
+      ['block-slot', '<style>slot { display: block; font-weight: 600; }</style><div><span>★</span><slot></slot></div>'],
+    ]);
+    assert_template_used($('contents'), 'display: contents on the slot or an ancestor isn\'t display: none, so the template is used (#resolving step 4, #slotting)');
+    assert_template_used($('transparent'), 'opacity: 0 on an ancestor is neither display: none nor a visibility other than visible, so the template is used (#resolving step 4, #slot-required note)');
+    assert_template_used($('block-slot'), 'the spec\'s example: a slot made a block box with display is the tooltip slot (#slotting)');
+  }, 'only display: none and a visibility other than visible refuse a template');
+
+  test((t) => {
+    const $ = templates(t, [
+      ['page-rules', '<div class="{id}wrap"><slot></slot></div>'],
+    ], '<style>slot { display: none !important; } .{id}wrap { visibility: hidden !important; display: none !important; }</style>');
+    assert_template_used($('page-rules'), 'the page\'s style sheets don\'t match the elements of a tooltip tree, so its rules that would hide the slot don\'t apply, and the template is used (#encapsulation)');
+  }, 'the page\'s style sheets don\'t reach the tree');
+
+  test((t) => {
+    // The template and the rule that names it are in a shadow tree, whose own style sheet would hide every slot; a
+    // document rule would hide the tree's part through ::part().
+    const $ = fixture(t, '<style>#{id}host::part(wrap) { display: none !important; visibility: hidden !important; }</style><div id="host"></div>');
+    const root = shadow_fixture($('host'), '<template id="tip"><div part="wrap"><slot></slot></div></template>' +
+      '<style>::tooltip { tooltip-template: #{id}tip; } slot { display: none !important; } [part] { visibility: hidden !important; }</style>' +
+      '<span id="inner" title="In a shadow tree">inner</span>', $);
+    assert_template_used(root.$('inner'), 'the style sheets of a shadow tree of the document don\'t match the elements of a tooltip tree, and the tree\'s elements have no parts for ::part() to match, so neither hides the slot (#encapsulation)');
+  }, 'the style sheets of the document\'s shadow trees and ::part() don\'t reach the tree');
+
+  test((t) => {
+    const body = '<div><slot></slot></div><style>slot { display: var(--{id}slot-display, contents); }</style>';
+    const names = ['control', 'from-element', 'from-tooltip', 'from-parent'];
+    const $ = fixture(t, '<style>' + names.map((n) => `#{id}${n}::tooltip { tooltip-template: #{id}tip; }`).join(' ') +
+      ' #{id}from-element { --{id}slot-display: none; } #{id}from-tooltip::tooltip { --{id}slot-display: none; } #{id}parent { --{id}slot-display: none; }</style>' +
+      `<template id="tip">${body}</template>` +
+      '<span id="control" title="Control">a</span><span id="from-element" title="From the element">b</span>' +
+      '<span id="from-tooltip" title="From ::tooltip">c</span><div id="parent"><span id="from-parent" title="From the parent">d</span></div>');
+    assert_template_used($('control'), 'the template\'s slot has display: contents when the custom property isn\'t set');
+    assert_template_not_used($('from-element'), 'a custom property of the originating element inherits through the tooltip box into the tree, where it hides the slot (#encapsulation)');
+    assert_template_not_used($('from-tooltip'), 'a custom property set on ::tooltip inherits from the tooltip box into the tree, where it hides the slot (#encapsulation)');
+    assert_template_not_used($('from-parent'), 'a custom property the originating element inherits from its parent reaches the tree too (#encapsulation)');
+  }, 'custom properties inherit into the tree from the tooltip box and the originating element');
+
+  test((t) => {
+    const $ = templates(t, [
+      ['hidden-element', '<div><slot></slot></div>'],
+      ['tooltip-rule', '<div><slot></slot></div>'],
+      ['host-rule', '<style>:host { visibility: hidden; display: none; }</style><div><slot></slot></div>'],
+    ], '<style>#{id}hidden-element { visibility: hidden; } #{id}tooltip-rule::tooltip { visibility: hidden; display: none; }</style>');
+    assert_template_used($('hidden-element'), 'the user agent fixes the tooltip box\'s visibility at visible, and the tree inherits it, even when the originating element is visibility: hidden (#encapsulation; CSS-TOOLTIP #ua-sheet)');
+    assert_template_used($('tooltip-rule'), 'visibility and display aren\'t tooltip properties, so a ::tooltip rule can\'t hide the tree\'s slot through the box (#encapsulation; CSS-TOOLTIP #excluded)');
+    assert_template_used($('host-rule'), 'a :host rule applies to the tooltip box only for the tooltip properties, which visibility and display aren\'t, so it doesn\'t hide the slot (#encapsulation)');
+  }, 'a hidden originating element, a ::tooltip rule, or a :host rule can\'t hide the slot');
+
+  test((t) => {
+    const $ = templates(t, [
+      ['media-true', '<style>@media (min-width: 1px) { slot { display: none; } }</style><div><slot></slot></div>'],
+      ['media-false', '<style>@media (max-width: 1px) { slot { display: none; } }</style><div><slot></slot></div>'],
+    ]);
+    assert_template_used($('media-false'), 'a media query in the tree\'s style sheet that is false for the document doesn\'t hide the slot (#encapsulation)');
+    assert_template_not_used($('media-true'), 'a media query in the tree\'s style sheet is evaluated against the originating element\'s document, so one that is true hides the slot (#encapsulation)');
+  }, 'media queries in the tree\'s style sheets are evaluated against the document');
+
+  test((t) => {
+    const body = '<style>@container (min-width: 1px) { slot { display: none; } } @container {id}outer (min-width: 1px) { slot { display: none; } }</style><div><slot></slot></div>';
+    const $ = templates(t, [['in-container', body]],
+      '<style>.{id}outer { container: {id}outer / inline-size; width: 300px; } #{id}in-container { container-type: inline-size; display: inline-block; width: 200px; }</style>');
+    const wrapper = document.createElement('div');
+    wrapper.className = `${$.prefix}outer`;
+    $.container.append(wrapper);
+    wrapper.append($('in-container'));
+    assert_template_used($('in-container'), 'a container query in the tree can\'t look out of the tree, so the originating element and its ancestors, which are size containers, don\'t satisfy it, and the slot isn\'t hidden (#encapsulation)');
+  }, 'container queries in the tree\'s style sheets can\'t look out of the tree');
+
+  test((t) => {
+    // Each slot is inside an element that isn't a tooltip tree element, which is removed with its descendants. (A video
+    // renders none of its children, so its entry can't tell a video that is kept from one that is removed;
+    // tooltip-template-resources.html checks that a video is removed: its poster isn't fetched.)
+    const containers = {
+      button: '<button><slot></slot></button>',
+      section: '<section><slot></slot></section>',
+      details: '<details open><summary>More</summary><slot></slot></details>',
+      label: '<label><slot></slot></label>',
+      dialog: '<dialog open><slot></slot></dialog>',
+      form: '<form><slot></slot></form>',
+      object: '<object><slot></slot></object>',
+      video: '<video><slot></slot></video>',
+      marquee: '<marquee><slot></slot></marquee>',
+      font: '<font><slot></slot></font>',
+      unknown: '<tooltip-unknown-element><slot></slot></tooltip-unknown-element>',
+      'foreign-object': '<svg><foreignObject width="100" height="20"><slot></slot></foreignObject></svg>',
+      math: '<math><mi><slot></slot></mi></math>',
+    };
+    const $ = templates(t, [['control', '<div><slot></slot></div>'], ...Object.entries(containers), ['template', '<style>template { display: block; }</style>']]);
+    // A template element in a template. The parser puts what is written inside a template element in its template
+    // contents, which aren't its descendants, so a slot written there is in no tree, whether the element is removed or
+    // not. This slot is made the element's child with the DOM, and the tree's own style sheet displays the element,
+    // which HTML's user agent style hides: so only removing the element keeps this slot from being the tooltip slot.
+    const nested = document.createElement('template');
+    nested.append(document.createElement('slot'));
+    $('template-tip').content.append(nested);
+    assert_template_used($('control'), 'the same slot inside a div, which a template can contain');
+    for (const name of Object.keys(containers)) {
+      assert_template_not_used($(name), `${name}: an element that isn't a tooltip tree element is removed from the tree with its descendants before the slot is found, so its slot doesn't count and the template isn't used (#instantiating step 4, #allowed)`);
+    }
+    assert_template_not_used($('template'), 'template: a template element inside a template isn\'t a tooltip tree element, so it is removed from the tree with its children, here a slot, though the tree\'s style sheet gives it display: block; the slot doesn\'t count and the template isn\'t used (#instantiating step 4, #allowed)');
+  }, 'a slot inside an element that a template can\'t contain is removed with it');
+
+  // Three subtests for "and nothing else" (#allowed): every element that isn't on the list is removed, not only the ones
+  // that run, embed, navigate, or take input. Each template holds one element with a slot in it, made with the DOM so
+  // that the parser moves nothing, and a rule that gives the element display: block, so that HTML's user agent style
+  // (which hides datalist, noscript, and title) isn't what keeps the slot from showing the text. An entry is a name, or
+  // a name and a namespace. textarea, progress, meter, and audio are left out: they render none of their children, so a
+  // slot in one of them would prove nothing.
+  const NAMESPACES = { svg: 'http://www.w3.org/2000/svg', math: 'http://www.w3.org/1998/Math/MathML', other: 'https://example.com/tooltip-template-test' };
+  function not_listed(t, entries, why) {
+    const name = (entry) => entry.join('-').replace(/[^a-z0-9-]/gi, '');
+    const $ = templates(t, [['control', '<div><slot></slot></div>'], ...entries.map((entry) => [name(entry), ''])]);
+    for (const entry of entries) {
+      const [local, namespace] = entry;
+      const element = namespace ? document.createElementNS(NAMESPACES[namespace], local) : document.createElement(local);
+      element.append(document.createElement('slot'));
+      const style = document.createElement('style');
+      style.textContent = `*|${local} { display: block; }`;
+      $(`${name(entry)}-tip`).content.append(style, element);
+    }
+    assert_template_used($('control'), 'the same slot inside a div, which a template can contain');
+    const used = entries.filter((entry) => box_white_space($(name(entry))) !== 'pre-line').map((entry) => entry.join(' in namespace '));
+    assert_array_equals(used, [], `${why}, so each is removed from the tree with the slot in it, and its template isn't used: the box keeps white-space: pre-line. These templates are used (#allowed, #inert-rules, #instantiating step 4)`);
+  }
+
+  test((t) => {
+    const names = ('article aside header footer nav main address hgroup search ins del big center strike tt nobr acronym ' +
+      'menu dir fieldset legend summary output select optgroup option datalist canvas map noscript listing xmp plaintext ' +
+      'title body').split(' ');
+    not_listed(t, names.map((name) => [name]), 'a tooltip tree element is one of the listed elements and nothing else, and none of these HTML elements is on the list');
+  }, 'an HTML element that isn\'t on the list is removed, with the slot in it');
+
+  test((t) => {
+    const names = 'svg g defs text tspan rect circle path mask pattern filter desc use'.split(' ');
+    not_listed(t, names.map((name) => [name]), 'the list takes these names from SVG; an HTML element with one of them is an unknown element, which isn\'t a tooltip tree element');
+  }, 'an HTML element with the name of a listed SVG element is removed, with the slot in it');
+
+  test((t) => {
+    not_listed(t, [['div', 'svg'], ['span', 'svg'], ['p', 'svg'], ['a', 'svg'], ['div', 'math'], ['span', 'math'], ['div', 'other'], ['span', 'other']],
+      'the list takes div, span, p, and a from HTML; an element with one of those names in another namespace isn\'t a tooltip tree element');
+  }, 'an element in another namespace with the name of a listed HTML element is removed, with the slot in it');
+
+  test((t) => {
+    const $ = templates(t, [
+      ['siblings', '<button>Press</button><input value="x"><iframe></iframe><section>A section</section><tooltip-unknown-element>x</tooltip-unknown-element><div><slot></slot></div>'],
+    ]);
+    assert_template_used($('siblings'), 'elements a template can\'t contain are removed, and the rest of the tree, with its slot, is still used (#instantiating step 4, #allowed)');
+  }, 'removing elements a template can\'t contain doesn\'t refuse a template whose slot is elsewhere');
+
+  test((t) => {
+    const $ = templates(t, [
+      ['hidden-attr', '<div hidden><slot></slot></div>'],
+      ['popover-attr', '<div popover><slot></slot></div>'],
+      ['popover-manual', '<div popover="manual"><slot></slot></div>'],
+    ]);
+    assert_template_not_used($('hidden-attr'), 'precondition: HTML\'s user agent style applies in the tree, so a hidden ancestor hides the slot (#resolving step 4)');
+    assert_template_used($('popover-attr'), 'the popover attribute has no effect in a tooltip tree, so the user agent style for a closed popover doesn\'t hide the slot in it (#allowed)');
+    assert_template_used($('popover-manual'), 'popover="manual" has no effect either (#allowed)');
+  }, 'the popover attribute has no effect, so it doesn\'t hide a slot');
+</script>
