@@ -219,10 +219,3 @@ Listed for the editor; the spec is unchanged, and the tests avoid each case, exc
     said.
 13. **A box that names itself.** Whether it is a cycle of one, or has no referenced element because the box isn't
     "before the box", isn't said; either gives `auto`, which the test accepts.
-14. **Does a `stack()` that resolves to `auto` still make a stacking context?** #property says a box with any of the
-    values "establishes a stacking context as it does for an integer", while #relative says that with no referenced
-    element, no peer, or a cycle "the value is `auto`" (and #interaction: a reference into the top layer "is `auto`").
-    The tests read "the value is `auto`" as the used value, which makes no stacking context: `assert_used_auto()` in
-    [support/helpers.js](support/helpers.js) passes only if the box's child at 5 paints above a later sibling at 3. The
-    Chromium patch reads it the other way (its patch.json gaps: "A relative value that resolves to auto … still makes a
-    stacking context, as an integer would; only its paint level is 0"), so it would fail those subtests.
