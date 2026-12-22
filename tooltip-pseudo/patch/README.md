@@ -8,6 +8,7 @@ Project Incubator updates the patch every day so that it still applies to the la
 | --- | --- |
 | Patch | [`tooltip-pseudo.patch`](tooltip-pseudo.patch) · <a href="tooltip-pseudo.patch" download>Download</a> |
 | View the changes | [Side-by-side diff](https://arronei.github.io/CSS-Additions/diff/?patch=tooltip-pseudo), with the changed files listed on the left |
+| Native demo | [Demo](../demo/): checks the browser's own implementation, with no polyfill, and shows pass, fail, or not supported for each behavior |
 | Chromium revision | [`1e0e8cc03e61c0029281d3878fa1d25c2400d044`](https://chromium.googlesource.com/chromium/src/+/1e0e8cc03e61c0029281d3878fa1d25c2400d044) |
 | Status | **Builds; not tested yet.** It applied and built with every other patch on the revision above. Test results show here as they come in. |
 | Runtime flag | `TooltipPseudo` |
