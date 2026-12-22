@@ -5,6 +5,7 @@
 <meta name="assert" content="top-most paints above every other box in its stacking context, bottom-most below every other box, and neither leaves its stacking context. A box placed relative to an extreme is not counted by it. Levels are clamped, and top-most wins a tie.">
 <script src="/resources/testharness.js"></script>
 <script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
 <style>
   .stage { position: absolute; left: 0; top: 0; width: 100px; height: 100px; isolation: isolate; }
   .box { position: absolute; left: 0; top: 0; width: 100px; height: 100px; }
@@ -56,6 +57,7 @@
   }, 'top-most is above and bottom-most is below every other box in the stacking context');
 
   test(() => {
+    assert_relative_stacking_active_now();
     const o = order(150, 50);
     assert_true(o.indexOf('over') < o.indexOf('inner'), `a top-most box doesn't leave its stacking context: ${o}`);
   }, 'top-most doesn\'t put a box above boxes outside its stacking context');
@@ -79,6 +81,7 @@
   }, 'top-most stays above a later box at the largest integer');
 
   test(() => {
+    assert_relative_stacking_active_now();
     const s = document.createElement('div');
     s.className = 'stage';
     s.style.left = '400px';
@@ -87,4 +90,110 @@
     assert_equals(document.elementFromPoint(450, 50).id, 'only');
     s.remove();
   }, 'top-most in a stacking context with no other box still paints');
+
+  // The subtests below were added with tests/REQUIREMENTS.md. Each builds its own fixture at (0, 200), clear of the
+  // stages above, and checks after rendering.
+  const AT = { top: 200 };
+  const X = 50, Y = 250;
+
+  promise_test(async (t) => {
+    stage(t, '<div class="box" id="top" style="z-index: top-most; anchor-name: --t"></div>' +
+      '<div class="box" id="under" style="z-index: stack(--t, -1)"></div><div class="box" id="high" style="z-index: 4000"></div>', AT);
+    await rendered();
+    assert_order(paint_order(X, Y), ['top', 'high', 'under'], 'top-most should be exactly one more than the greatest ordinary level, 4001, so stack(--t, -1) is 4000 and ties the later box at 4000 (#extremes step 3)');
+  }, 'top-most is exactly one level above the greatest ordinary level');
+
+  promise_test(async (t) => {
+    stage(t, '<div class="box" id="low" style="z-index: -7"></div><div class="box" id="bottom" style="z-index: bottom-most; anchor-name: --b"></div>' +
+      '<div class="box" id="over" style="z-index: stack(--b, 1)"></div><div class="box" id="m6" style="z-index: -6"></div>', AT);
+    await rendered();
+    assert_order(paint_order(X, Y), ['m6', 'over', 'low', 'bottom'], 'bottom-most should be exactly one less than the least ordinary level, -8, so stack(--b, 1) is -7: over the earlier box at -7 and under the box at -6 (#extremes)');
+  }, 'bottom-most is exactly one level below the least ordinary level');
+
+  // The in-flow content of a stacking context paints between its negative levels and level 0 (CSS 2 Appendix E), so
+  // it shows whether a level is below 0 or not. It has no stack level, so it isn't an ordinary box (#extremes).
+  promise_test(async (t) => {
+    stage(t, '<div id="flow" style="height: 100px; background: silver"></div>' +
+      '<div class="box" id="m7" style="z-index: -7"></div><div class="box" id="top" style="z-index: top-most; anchor-name: --t"></div>' +
+      '<div class="box" id="under" style="z-index: stack(--t, -1)"></div><div class="box" id="m7late" style="z-index: -7"></div>', AT);
+    await rendered();
+    assert_order(paint_order(X, Y), ['flow', 'top', 'm7late', 'under', 'm7'], 'the only ordinary boxes are at -7, so top-most should be -6, still behind the in-flow content, and stack(--t, -1) -7, tied with the boxes at -7 in tree order (#extremes steps 2-3: the greatest level + 1, not at least 0 or 1)');
+  }, 'top-most among boxes at negative levels only is one level above them, behind the in-flow content');
+
+  promise_test(async (t) => {
+    stage(t, '<div id="flow" style="height: 100px; background: silver"></div>' +
+      '<div class="box" id="three" style="z-index: 3"></div><div class="box" id="five" style="z-index: 5"></div>' +
+      '<div class="box" id="bottom" style="z-index: bottom-most; anchor-name: --b"></div><div class="box" id="over" style="z-index: stack(--b, 1)"></div>' +
+      '<div class="box" id="three-late" style="z-index: 3"></div>', AT);
+    await rendered();
+    assert_order(paint_order(X, Y), ['five', 'three-late', 'over', 'three', 'bottom', 'flow'], 'the ordinary boxes are at 3 and 5, so bottom-most should be 2, still in front of the in-flow content, and stack(--b, 1) 3, tied with the boxes at 3 in tree order (#extremes: the least level - 1, not at most 0 or -1)');
+  }, 'bottom-most among boxes at positive levels only is one level below them, in front of the in-flow content');
+
+  promise_test(async (t) => {
+    // #example-extreme-relative, with a later box at 15 and stack(--toast, -1) to show the exact levels.
+    stage(t, '<div class="box" id="toast" style="z-index: top-most; anchor-name: --toast"></div>' +
+      '<div class="box" id="close" style="z-index: stack(--toast, 1)"></div>' +
+      '<div class="box" id="menu" style="z-index: 10; anchor-name: --menu"></div><div class="box" id="badge" style="z-index: stack(--menu, 5)"></div>' +
+      '<div class="box" id="under" style="z-index: stack(--toast, -1)"></div><div class="box" id="fifteen" style="z-index: 15"></div>', AT);
+    await rendered();
+    assert_order(paint_order(X, Y), ['close', 'toast', 'fifteen', 'under', 'badge', 'menu'], 'the menu badge is an ordinary box at 15, so the toast should be 16 and the close button, which depends on the extreme, 17; stack(--toast, -1) is 15, tied with the badge and the later box at 15 in tree order (#example-extreme-relative)');
+  }, 'the toast example: the badge is 15, the toast 16, and its close button 17');
+
+  promise_test(async (t) => {
+    stage(t, '<div id="wrap" style="position: relative; width: 100px; height: 100px"><div class="box" id="deep" style="z-index: 50"></div></div>' +
+      '<div class="box" id="top" style="z-index: top-most"></div>', AT);
+    await rendered();
+    assert_above(paint_order(X, Y), 'top', 'deep', 'a box at 50 inside an element that is no stacking context is a child of the same stacking context in painting order, so top-most should count it and be above it (#extremes step 2)');
+  }, 'top-most counts boxes that take part in its stacking context through elements that aren\'t stacking contexts');
+
+  promise_test(async (t) => {
+    stage(t, '<div class="box" id="top" style="z-index: top-most; anchor-name: --t"></div><div class="box" id="under" style="z-index: stack(--t, -1)"></div>' +
+      '<div class="box" id="nested" style="z-index: 1"><div class="box" id="huge" style="z-index: 9999"></div></div>' +
+      '<div class="box" id="three" style="z-index: 3"></div>', AT);
+    await rendered();
+    const o = paint_order(X, Y);
+    assert_above(o, 'top', 'three', 'top-most should be above the box at 3 (#extremes)');
+    assert_above(o, 'three', 'under', 'the box at 9999 is in a nested stacking context, not a child of this one, so top-most should be 4 and stack(--t, -1) 3, tied with the later box at 3 (#extremes step 2)');
+  }, 'top-most doesn\'t count boxes inside nested stacking contexts');
+
+  promise_test(async (t) => {
+    stage(t, '<div id="flow" style="height: 100px; background: silver"></div>' +
+      '<div class="box" id="top" style="z-index: top-most; anchor-name: --t"></div><div class="box" id="under" style="z-index: stack(--t, -1)"></div>', AT);
+    await rendered();
+    assert_order(paint_order(X, Y), ['top', 'flow', 'under'], 'the stacking context holds no ordinary box (stack(--t, -1) depends on the extreme), so top-most should be 0, over the in-flow content, and stack(--t, -1) -1, behind it (#extremes)');
+  }, 'top-most is level 0 when its stacking context holds no ordinary box');
+
+  promise_test(async (t) => {
+    stage(t, '<div id="flow" style="height: 100px; background: silver"></div>' +
+      '<div class="box" id="bottom" style="z-index: bottom-most; anchor-name: --b"></div><div class="box" id="over" style="z-index: stack(--b, -1)"></div>', AT);
+    await rendered();
+    assert_order(paint_order(X, Y), ['bottom', 'flow', 'over'], 'the stacking context holds no ordinary box, so bottom-most should be 0, over the in-flow content, and stack(--b, -1) -1, behind it (#extremes)');
+  }, 'bottom-most is level 0 when its stacking context holds no ordinary box');
+
+  promise_test(async (t) => {
+    const $ = stage(t, '<div class="box" id="menu" style="z-index: 10"></div><div class="box" id="toast" style="z-index: top-most"></div>' +
+      '<div class="box" id="shadow" style="z-index: bottom-most"></div>', AT);
+    await rendered();
+    assert_order(paint_order(X, Y), ['toast', 'menu', 'shadow'], 'precondition: top-most is over the menu at 10, and bottom-most under it (#extremes)');
+    $('menu').style.zIndex = '40';
+    await rendered();
+    assert_order(paint_order(X, Y), ['toast', 'menu', 'shadow'], 'the menu is now at 40, and top-most should follow it to 41 (#example-extremes)');
+    $('menu').style.zIndex = '-40';
+    await rendered();
+    assert_order(paint_order(X, Y), ['toast', 'menu', 'shadow'], 'the menu is now at -40, and bottom-most should follow it to -41 (#extremes)');
+  }, 'top-most and bottom-most follow a change to another box\'s level');
+
+  promise_test(async (t) => {
+    stage(t, '<div class="box" id="toast" style="z-index: top-most; anchor-name: --toast"></div><div class="box" id="close" style="z-index: stack(--toast, 1); anchor-name: --close"></div>' +
+      '<div class="box" id="close2" style="z-index: stack(--close, 1)"></div><div class="box" id="menu" style="z-index: 10"></div>', AT);
+    await rendered();
+    assert_order(paint_order(X, Y), ['close2', 'close', 'toast', 'menu'], 'a box that refers, through another, to a top-most box depends on the extreme and isn\'t counted by it, so the toast is 11, the close button 12, and the box on it 13 (#extremes)');
+  }, 'a chain of stack() references to a top-most box isn\'t counted by it');
+
+  promise_test(async (t) => {
+    const { min } = supported_range();
+    stage(t, `<div class="box" id="least" style="z-index: ${min}"></div><div class="box" id="bottom" style="z-index: bottom-most"></div>`, AT);
+    await rendered();
+    assert_above(paint_order(X, Y), 'least', 'bottom', `bottom-most is clamped to ${min}, the level of the earlier box, and within one level boxes with bottom-most paint first, so it should be under that box (#clamping)`);
+  }, 'bottom-most stays below an earlier box at the least integer');
 </script>

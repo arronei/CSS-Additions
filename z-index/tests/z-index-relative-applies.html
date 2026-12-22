@@ -5,6 +5,7 @@
 <meta name="assert" content="top-most, bottom-most, and stack() have an effect on positioned boxes and on flex and grid items, and none on a box that z-index doesn't apply to.">
 <script src="/resources/testharness.js"></script>
 <script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
 <style>
   .row { position: absolute; top: 0; width: 100px; height: 100px; isolation: isolate; }
   .box { width: 100px; height: 100px; }
@@ -43,6 +44,7 @@
   }, 'the values apply to flex items');
 
   test(() => {
+    assert_relative_stacking_active_now();
     const o = order(150);
     before(o, 'two', 'one', 'the later positioned box is on top');
     before(o, 'two', 'over', 'a static box paints under positioned boxes, top-most or not');
@@ -53,4 +55,47 @@
     before(o, 'high', 'mid', 'stack(--low, 5) is 6, over the box at 4');
     before(o, 'mid', 'low', 'the box at 4 is over the one at 1');
   }, 'the values apply to grid items');
+
+  // The subtests below were added with tests/REQUIREMENTS.md. Each builds its own fixture at (0, 200), clear of the
+  // rows above, and checks after rendering.
+  const AT = { top: 200 };
+  const X = 50, Y = 250;
+
+  for (const position of ['relative', 'sticky', 'fixed']) {
+    promise_test(async (t) => {
+      const place = position === 'fixed' ? 'left: 0; top: 200px;' : '';
+      const $ = stage(t, '<div class="box" id="ten" style="z-index: 10; anchor-name: --ten"></div>' +
+        `<div id="top" style="position: ${position}; ${place} width: 100px; height: 100px; z-index: top-most"></div>` +
+        `<div id="rel" style="position: ${position}; ${place || 'margin-top: -100px;'} width: 100px; height: 100px; z-index: stack(--ten, -1)"></div>` +
+        '<div class="box" id="nine" style="z-index: 9"></div>', AT);
+      await rendered();
+      assert_order(paint_order(X, Y), ['top', 'ten', 'nine', 'rel'],
+        `a box with position: ${position} is positioned, so top-most should be 11, over the box at 10, and stack(--ten, -1) 9, under the later box at 9 (#property: applies to positioned elements)`);
+    }, `the values apply to boxes with position: ${position}`);
+  }
+
+  promise_test(async (t) => {
+    stage(t, '<div class="box" id="four" style="z-index: 4; anchor-name: --four"></div>' +
+      '<div class="box" id="bottom" style="z-index: bottom-most"><div class="box" id="bottom-child" style="z-index: 5"></div></div>' +
+      '<div class="box" id="rel" style="z-index: stack(--four, -2)"><div class="box" id="rel-child" style="z-index: 5"></div></div>' +
+      '<div class="box" id="three" style="z-index: 3"></div>', AT);
+    await rendered();
+    const o = paint_order(X, Y);
+    assert_above(o, 'three', 'bottom-child', 'a box with bottom-most establishes a stacking context, as one with an integer does, so its child at 5 should stay under the box at 3 (#property)');
+    assert_above(o, 'three', 'rel-child', 'a box with stack(--four, -2), at 2, establishes a stacking context, so its child at 5 should stay under the box at 3 (#property)');
+    assert_above(o, 'rel-child', 'bottom-child', 'stack(--four, -2) is 2, over bottom-most, so its whole stacking context is over the bottom-most one (#property)');
+  }, 'a box with one of the values establishes a stacking context');
+
+  promise_test(async (t) => {
+    await assert_relative_stacking_active();
+    stage(t, '<div class="box" id="ref" style="z-index: 1; anchor-name: --ref"></div>' +
+      '<div id="static" style="z-index: top-most; width: 100px; height: 100px"><div class="box" id="static-child" style="z-index: 5"></div></div>' +
+      '<div id="static2" style="z-index: stack(--ref, 6); width: 100px; height: 100px; margin-top: -100px"><div class="box" id="static2-child" style="z-index: 4"></div></div>' +
+      '<div class="box" id="three" style="z-index: 3"></div>', AT);
+    await rendered();
+    const o = paint_order(X, Y);
+    assert_above(o, 'static-child', 'three', 'z-index doesn\'t apply to a static block that isn\'t a flex or grid item, so top-most makes no stacking context and its child at 5 should paint over the box at 3 (#property)');
+    assert_above(o, 'static2-child', 'three', 'likewise stack() makes no stacking context on a static block, so its child at 4 should paint over the box at 3 (#property)');
+    assert_above(o, 'three', 'static', 'the static block with top-most paints with the in-flow content, under the positioned box at 3 (#property)');
+  }, 'a static block that isn\'t a flex or grid item gets no level and no stacking context from the values');
 </script>

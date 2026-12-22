@@ -47,8 +47,9 @@ The first draft was `top-most | bottom-most | <element-reference> <integer>`, wi
 | Folder | Contents |
 | --- | --- |
 | [spec/](spec/) | The specification. [index.bs](spec/index.bs) is the Bikeshed source, and [index.html](spec/index.html) is the rendered spec. |
-| [tests/](tests/) | Conformance tests in [web-platform-tests](https://web-platform-tests.org/) format, with a page that says what each one checks and how to run it. |
-| [polyfill/](polyfill/) | A polyfill, [z-index.js](polyfill/z-index.js); a demo, [demo.html](polyfill/demo.html); and self-checking tests, [test.html](polyfill/test.html). |
+| [tests/](tests/) | Conformance tests in [web-platform-tests](https://web-platform-tests.org/) format, with a page that says what each one checks and how to run it, and [REQUIREMENTS.md](tests/REQUIREMENTS.md), every testable requirement of the spec and the subtests that check it. |
+| [demo/](demo/) | The [Native demo (no polyfill)](demo/): checks a browser's own implementation, with automated checks and checks by eye. |
+| [polyfill/](polyfill/) | A polyfill, [z-index.js](polyfill/z-index.js); the [Polyfill demo](polyfill/demo.html); self-checking tests, [test.html](polyfill/test.html); and [expected-failures.json](polyfill/expected-failures.json), the conformance subtests it can't pass. |
 
 ## Polyfill
 
@@ -67,7 +68,11 @@ original. It finds each box's stack level by the spec's rules, using computed st
 `--zr-level`. Painting is the browser's own. It reruns when the DOM, a class, or a style attribute changes, and does
 nothing in a browser that supports the values. `RelativeStacking.update()` runs it by hand.
 
-To run the tests, from the repository's root:
+To try the demos, serve the repository over HTTP (for example `python -m http.server`) and open
+`z-index/polyfill/demo.html` (the Polyfill demo) or `z-index/demo/` (the Native demo, no polyfill, for a browser that
+implements the values).
+
+To run the polyfill's own tests, from the repository's root:
 
 ```sh
 chrome --headless=new --virtual-time-budget=5000 --dump-dom z-index/polyfill/test.html | grep -E "PASS|FAIL"
@@ -83,6 +88,32 @@ Limits:
 - `stack(anchor)` uses `position-anchor`, or the `popovertarget` button for a popover, and no other implicit anchor.
 - Style sheets in shadow roots, `@import`ed sheets, and constructed style sheets aren't read.
 - A box with `z-index: auto` counts as level 0 as a reference, but not in the range `top-most` and `bottom-most` look at.
+
+The conformance tests found these too. Each is listed in [expected-failures.json](polyfill/expected-failures.json), and
+[tests/REQUIREMENTS.md](tests/REQUIREMENTS.md) says which subtests fail and why. "Limit of script" means a script can't
+do it, "polyfill gap" that it could but doesn't, and "polyfill bug" that it does something wrong.
+
+- **The values aren't in CSSOM** (limit of script). The browser's parser drops them, so `el.style`,
+  `getComputedStyle()`, `CSS.supports()`, `@supports`, and style rules don't know them, and the computed value is the
+  integer the polyfill writes. Keyframes and transitions of `z-index` don't know them either.
+- **Boxes that share a level paint in tree order** (limit of script). The spec paints `top-most` boxes last, and
+  `bottom-most` boxes first, within a level that clamping made them share; a script can't change that order without
+  moving elements.
+- **Levels are found in a later animation frame** (polyfill gap). Script that runs while the page is parsed, or that
+  changes a style and looks at once, sees the old order. The polyfill could find them synchronously in its mutation
+  observer's callback.
+- **A change of level transitions** (polyfill gap). The level is written into `z-index`, so with
+  `transition: z-index` a box that moves because another box's level changed is animated.
+- **Only elements before the box are found** (polyfill bug). The spec lets the named element come later in tree order.
+  A cycle always has a reference to a later element, so the polyfill never sees a cycle: the box whose reference is
+  later is `auto`, and the others get levels from it, where the spec makes every box in the cycle `auto`. (Its cycle
+  check would be wrong too if it found later elements: the box where the cycle is found would count as 0, and every box
+  in the cycle would get a level.)
+- **Elements that generate no box are still found** (polyfill bug): `display: none`, `display: contents`, and contents
+  skipped by `content-visibility` should make the value `auto`.
+- **A reference into the top layer isn't `auto`** (polyfill bug). An open popover is compared by its place in the tree.
+- **Levels are clamped to ±2147483647** (polyfill bug), not to the browser's range: Chromium's least integer is
+  −2147483648.
 
 To rebuild the spec after editing `index.bs`, run this from this folder:
 

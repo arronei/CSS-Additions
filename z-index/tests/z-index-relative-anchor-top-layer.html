@@ -6,6 +6,7 @@
 <meta name="assert" content="stack(anchor) is relative to the box's default anchor element, and a box in the top layer is above every box that isn't, and can't be a reference.">
 <script src="/resources/testharness.js"></script>
 <script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
 <style>
   .row { position: absolute; top: 0; width: 100px; height: 100px; isolation: isolate; }
   .box { position: absolute; left: 0; top: 0; width: 100px; height: 100px; }
@@ -42,6 +43,7 @@
   }, 'stack(anchor) is one level above the default anchor element');
 
   test(() => {
+    assert_relative_stacking_active_now();
     const el = document.querySelector('#r1 .tip');
     el.style.positionAnchor = 'none';
     const o = order(50);
@@ -58,10 +60,60 @@
   }, 'top-most is not the top layer');
 
   test(() => {
+    assert_relative_stacking_active_now();
     pop.showPopover();
     const o = order(250);
     pop.hidePopover();
     before(o, 'ref', 'zero', 'later in tree order and auto, so it is on top of the box at 0');
     assert_true(o.indexOf('pop') === -1, 'the popover is not at this point');
   }, 'a reference to a box in the top layer is auto');
+
+  // The subtests below were added with tests/REQUIREMENTS.md. Each builds its own fixture at (0, 200), clear of the
+  // rows above, and checks after rendering.
+  const AT = { top: 200 };
+  const X = 50, Y = 250;
+  const AUTO_BOX = (id, style) => `<div class="box" id="${id}" style="${style}"><div class="box" id="${id}-child" style="z-index: 5"></div></div>`;
+  const SIB3 = (id) => `<div class="box" id="${id}" style="z-index: 3"></div>`;
+
+  promise_test(async (t) => {
+    const $ = stage(t, '<div class="box" id="trigger" style="anchor-name: --trigger; z-index: 2"></div>' +
+      AUTO_BOX('tip', 'position-anchor: --trigger; z-index: stack(anchor, 2)') + SIB3('sib'), AT);
+    await rendered();
+    assert_above(paint_order(X, Y), 'tip', 'sib', 'precondition: with position-anchor: --trigger, stack(anchor, 2) should be 4, over the box at 3 (#reference)');
+    $('tip').style.positionAnchor = 'none';
+    await rendered();
+    assert_used_auto(paint_order(X, Y), 'tip', 'tip-child', 'sib', 'with position-anchor: none the box has no default anchor element, so stack(anchor, 2) should be auto (#relative step 1)');
+  }, 'stack(anchor) is auto, not an integer, when the box has no default anchor element');
+
+  for (const [label, value, style] of [
+    ['a name', 'stack(--pop, 1)', ''],
+    ['anchor', 'stack(anchor, 1)', 'position-anchor: --pop; '],
+  ]) {
+    promise_test(async (t) => {
+      // A closed popover that an author rule displays is in the page, and in the stage's stacking context; opening it
+      // puts it in the top layer.
+      const $ = stage(t, '<div id="pop" popover="manual" style="display: block; position: absolute; inset: 0; width: 100px; height: 100px; margin: 0; padding: 0; border: 0; z-index: 5; anchor-name: --pop"></div>' +
+        AUTO_BOX('flag', `${style}z-index: ${value}`) + SIB3('sib'), AT);
+      t.add_cleanup(() => { if ($('pop').matches(':popover-open')) $('pop').hidePopover(); });
+      await rendered();
+      assert_above(paint_order(X, Y), 'flag', 'sib', `precondition: with the popover closed and displayed at 5, ${value} should be 6, over the box at 3 (#relative)`);
+      $('pop').showPopover();
+      await rendered();
+      const o = paint_order(X, Y);
+      assert_true($('pop').matches(':popover-open'), 'the popover is open, so it is in the top layer');
+      assert_used_auto(o, 'flag', 'flag-child', 'sib', `the referenced box is in the top layer, not in the box's stacking context, so ${value} should be auto (#interaction)`);
+    }, `stack() that refers by ${label} to a box in the top layer is auto`);
+  }
+
+  promise_test(async (t) => {
+    // The containing block is the stage, 100×200. The trigger is at its top, so a tip placed above it overflows and
+    // flips below it, where a later box at the trigger's level overlaps it.
+    const $ = stage(t, '<div id="trigger" style="position: absolute; left: 0; top: 0; width: 100px; height: 50px; anchor-name: --trig; z-index: 4"></div>' +
+      '<div id="tip" style="position: absolute; width: 100px; height: 50px; position-anchor: --trig; position-area: top; position-try-fallbacks: flip-block; z-index: stack(anchor, 1)"></div>' +
+      '<div id="cover" style="position: absolute; left: 0; top: 50px; width: 100px; height: 50px; z-index: 4"></div>', { ...AT, height: 200 });
+    await rendered();
+    const tip = $('tip').getBoundingClientRect();
+    assert_equals(tip.top, 250, 'precondition: the tip flipped below its trigger, by position-try-fallbacks');
+    assert_above(paint_order(X, 275), 'tip', 'cover', 'after the fallback moved it, the tip should keep stack(anchor, 1), one level above its trigger at 4, so over the later box at 4 (#interaction: anchored boxes)');
+  }, 'a tooltip that flips with position-try-fallbacks stays one level above its trigger');
 </script>

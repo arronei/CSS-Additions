@@ -1,0 +1,554 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Relative stacking: native implementation demo</title>
+<!-- This page tests the browser's own implementation. It must never load the polyfill. -->
+<link rel="stylesheet" href="../../resources/native-demo.css">
+<script src="../../resources/native-demo.js"
+        data-feature="z-index: top-most, bottom-most, and stack()"
+        data-native="CSS.supports('z-index', 'top-most')"
+        data-flag="Enable CSS Additions"
+        data-polyfill-demo="../polyfill/demo.html"></script>
+<style>
+  :root { color-scheme: light dark; font-family: system-ui, sans-serif; line-height: 1.5; }
+  body { max-width: 56rem; margin: 0 auto; padding: 1rem; }
+  button { font: inherit; }
+  code { font-family: ui-monospace, monospace; }
+  h2 { margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid light-dark(#d1d9e0, #3d444d); }
+  .spec { color: light-dark(#59636e, #9198a1); }
+  /* Each scene is its own stacking context, a fixed size, so its boxes overlap where the checks look. */
+  .scene { position: relative; isolation: isolate; width: 360px; height: 160px; margin: 0.5rem 0;
+           border: 1px solid light-dark(#d1d9e0, #3d444d); background: Canvas; }
+  .scene > div, .list li div { position: absolute; box-sizing: border-box; padding: 4px 6px; color: #fff;
+           font: 600 13px/1.3 system-ui, sans-serif; border: 2px solid rgb(0 0 0 / 0.35); }
+  .blue { background: #1f5fbf; } .black { background: #222; } .green { background: #137333; }
+  .gray { background: #7a7a7a; } .orange { background: #b45309; } .purple { background: #6b21a8; }
+  .red { background: #b91c1c; }
+
+  /* top-most and bottom-most. */
+  #ex-menu   { left: 20px;  top: 20px; width: 160px; height: 100px; z-index: 10; }
+  #ex-busy   { left: 120px; top: 40px; width: 160px; height: 100px; z-index: 9999; }
+  #ex-toast  { left: 200px; top: 10px; width: 140px; height: 80px;  z-index: top-most; }
+  #ex-shadow { left: 0;     top: 70px; width: 200px; height: 80px;  z-index: bottom-most; }
+
+  /* stack(). */
+  #rel-card    { left: 40px;  top: 30px; width: 160px; height: 100px; z-index: 5; anchor-name: --card; }
+  #rel-badge   { left: 160px; top: 10px; width: 90px;  height: 50px;  z-index: stack(--card, 1); }
+  #rel-caption { left: 10px;  top: 90px; width: 140px; height: 60px;  z-index: stack(--card, -2); }
+  #rel-four    { left: 100px; top: 100px; width: 150px; height: 50px; z-index: 4; }
+  #rel-six     { left: 230px; top: 30px; width: 110px; height: 60px;  z-index: 6; }
+  #rel-two     { left: 0; top: 120px; width: 60px; height: 40px; z-index: 2; }
+
+  /* The peer, in another stacking context: the spec's badge example. */
+  .list { position: relative; width: 360px; height: 160px; margin: 0.5rem 0; padding: 0; list-style: none; }
+  .list li { position: absolute; top: 0; width: 170px; height: 150px; isolation: isolate; }
+  .list li:nth-child(2) { left: 120px; top: 10px; }
+  .list .card  { left: 10px; top: 30px; width: 140px; height: 100px; anchor-name: --list-card; transform: translateZ(0); }
+  .list .inner { left: 80px; top: 0; width: 60px; height: 40px; z-index: 100; }
+  .list .badge { left: 100px; top: 10px; width: 60px; height: 40px; z-index: stack(--list-card, 1); }
+  .list .zero  { left: 110px; top: 0; width: 50px; height: 24px; padding: 0 4px; z-index: 0; }
+
+  /* stack(anchor). */
+  #tip-trigger { left: 20px;  top: 40px; width: 160px; height: 60px; z-index: 3; anchor-name: --trigger; }
+  #tip-tip     { width: 160px; height: 50px; position-anchor: --trigger; position-area: bottom span-right;
+                 margin-top: -20px; z-index: stack(anchor, 1); }
+  #tip-other   { left: 120px; top: 70px; width: 200px; height: 60px; z-index: 3; }
+
+  /* Values that end up auto: each box holds a child at 5, and a later sibling at 3 covers them. */
+  .auto-box { left: 20px; top: 20px; width: 200px; height: 110px; }
+  .auto-box > div { position: absolute; left: 90px; top: 40px; width: 100px; height: 60px; z-index: 5; }
+  .auto-sib { left: 60px; top: 50px; width: 160px; height: 60px; z-index: 3; }
+  #cy-x { anchor-name: --cy-x; z-index: stack(--cy-y); }
+  #cy-y { anchor-name: --cy-y; z-index: stack(--cy-x); left: 140px; }
+  #cy-sib { left: 100px; width: 240px; }
+
+  #gone-ref { display: none; anchor-name: --gone-ref; z-index: 6; }
+  #gone-box { z-index: stack(--gone-ref, -2); }
+
+  /* A box placed relative to the toast (#example-extreme-relative). */
+  #xr-menu  { left: 20px;  top: 20px; width: 150px; height: 110px; z-index: 10; anchor-name: --xr-menu; }
+  #xr-badge { left: 120px; top: 10px; width: 90px;  height: 50px;  z-index: stack(--xr-menu, 5); }
+  #xr-toast { left: 150px; top: 40px; width: 190px; height: 100px; z-index: top-most; anchor-name: --xr-toast; }
+  #xr-close { left: 290px; top: 20px; width: 60px;  height: 50px;  z-index: stack(--xr-toast, 1); }
+  #xr-fifteen { left: 100px; top: 100px; width: 120px; height: 50px; z-index: 15; }
+
+  /* A clamped tie. */
+  #cl-toast { left: 20px;  top: 20px; width: 200px; height: 100px; z-index: top-most; }
+  #cl-max   { left: 120px; top: 50px; width: 220px; height: 90px;  z-index: 2147483647; }
+
+  /* stack() with 0, and with no integer. */
+  #zn-card  { left: 20px;  top: 20px;  width: 160px; height: 100px; z-index: 5; anchor-name: --zn-card; }
+  #zn-same  { left: 100px; top: 40px;  width: 120px; height: 60px;  z-index: stack(--zn-card, 0); }
+  #zn-plain { left: 20px;  top: 100px; width: 140px; height: 50px;  z-index: stack(--zn-card); }
+  #zn-five  { left: 140px; top: 60px;  width: 140px; height: 70px;  z-index: 5; }
+  #zn-six   { left: 120px; top: 110px; width: 120px; height: 45px;  z-index: 6; }
+
+  /* A name on an element later in tree order. */
+  #lt-flag  { left: 20px;  top: 20px; width: 200px; height: 70px; z-index: stack(--lt-named, 1); }
+  #lt-four  { left: 150px; top: 50px; width: 190px; height: 70px; z-index: 4; text-align: right; }
+  #lt-named { left: 40px;  top: 60px; width: 160px; height: 90px; z-index: 4; anchor-name: --lt-named; padding-top: 34px; }
+
+  /* Flex and grid items, which z-index applies to without position. */
+  #fx-scene { display: flex; align-items: flex-start; padding: 20px; box-sizing: border-box; }
+  #gd-scene { display: grid; grid-template: 1fr / 1fr; padding: 20px; box-sizing: border-box; }
+  #fx-scene > div, #gd-scene > div { position: static; width: 140px; height: 100px; }
+  #fx-scene > div { margin-right: -60px; }
+  #gd-scene > div { grid-area: 1 / 1; width: 160px; height: 80px; }
+  #fx-a { z-index: 3; anchor-name: --fx-a; }
+  #fx-b { z-index: stack(--fx-a, 2); margin-top: 20px; }
+  #fx-c { z-index: 4; }
+  #gd-a { z-index: 3; }
+  #gd-b { z-index: top-most; margin: 30px 0 0 60px; }
+  #gd-c { z-index: 9; margin: 60px 0 0 120px; text-align: right; }
+
+  /* The top layer. */
+  #tl-busy  { left: 120px; top: 60px; width: 200px; height: 90px; z-index: 9999; text-align: right; }
+  #tl-toast { left: 40px; top: 30px; width: 200px; height: 90px; z-index: top-most; }
+  #tl-pop { position: fixed; inset: auto; margin: 0; padding: 0.75rem 1rem; border: 3px solid #fff; background: #b91c1c;
+            color: #fff; font-weight: 600; }
+
+  /* Unchanged. */
+  #un-two   { left: 20px; top: 20px; width: 160px; height: 100px; z-index: 2; }
+  #un-one   { left: 100px; top: 50px; width: 160px; height: 100px; z-index: 1; }
+</style>
+
+<div id="native-demo-banner"></div>
+
+<header>
+  <h1>Relative stacking: native implementation demo</h1>
+  <p>
+    This page checks the browser’s own implementation of <code>z-index: top-most</code>, <code>bottom-most</code>, and
+    <code>stack()</code> against the <a href="../spec/index.html">CSS Relative Stacking spec</a>. It loads
+    <strong>no polyfill</strong>. In a browser without the feature, every check of the feature reads <strong>NOT
+    SUPPORTED</strong>, checks of behavior the feature must not change read <strong>UNCHANGED</strong>, and the checks
+    by eye are disabled. To see the behavior in any browser, use the <a href="../polyfill/demo.html">polyfill demo</a>.
+  </p>
+  <p>
+    Rows marked <strong>PASS</strong>, <strong>FAIL</strong>, <strong>NOT SUPPORTED</strong>, or
+    <strong>UNCHANGED</strong> are checked by script when the page loads: script reads which box is on top with
+    <code>elementsFromPoint()</code>, which follows the painting order. <strong>Run the checks again</strong> repeats
+    them. A row that reads <strong>PASSES WITHOUT THE FEATURE</strong> is a broken check. Rows marked <strong>CHECK BY
+    EYE</strong> ask you whether the boxes are <em>painted</em> in that order: look at the scene, compare it with the
+    reference, and press Pass or Fail. Each row links to the part of the spec it checks.
+  </p>
+</header>
+
+<main>
+  <section aria-labelledby="values-heading">
+    <h2 id="values-heading">The values</h2>
+    <p class="spec"><code>z-index</code> takes <code>top-most</code>, <code>bottom-most</code>, and
+      <code>stack(&lt;dashed-ident&gt; | anchor [, &lt;integer&gt;]?)</code>. The computed value is the keyword or the
+      function as written, not the level the browser finds.</p>
+    <div id="values-checks"></div>
+  </section>
+
+  <section aria-labelledby="extremes-heading">
+    <h2 id="extremes-heading">top-most and bottom-most</h2>
+    <p class="spec">The green toast is <code>top-most</code>: it is above the black box at <code>z-index: 9999</code>
+      without knowing its number. The gray shadow is <code>bottom-most</code>: under the blue menu at 10. It is a
+      stacking context, so its red child at 20 stays under the menu too. Both stay inside this scene’s stacking context.</p>
+    <div class="scene" id="ex-scene">
+      <div id="ex-menu" class="blue">menu: 10</div>
+      <div id="ex-busy" class="black">busy: 9999</div>
+      <div id="ex-toast" class="green">toast: top-most</div>
+      <div id="ex-shadow" class="gray">shadow: bottom-most<div id="ex-shadow-tag" class="red" style="position: absolute; left: 100px; top: 20px; width: 90px; height: 40px; z-index: 20; padding: 2px 4px">child: 20</div></div>
+    </div>
+    <div id="extremes-checks"></div>
+  </section>
+
+  <section aria-labelledby="stack-heading">
+    <h2 id="stack-heading">stack(): levels from another box</h2>
+    <p class="spec">The blue card is at 5 and named <code>--card</code>. The orange badge is
+      <code>stack(--card, 1)</code>, so 6; the purple caption is <code>stack(--card, -2)</code>, so 3. The black box
+      is at 4, the small black box at 2, and the gray box at 6 (later in tree order than the badge, so on top of it).</p>
+    <div class="scene" id="rel-scene">
+      <div id="rel-card" class="blue">card: 5</div>
+      <div id="rel-badge" class="orange">badge: +1</div>
+      <div id="rel-caption" class="purple">caption: −2</div>
+      <div id="rel-four" class="black">4</div>
+      <div id="rel-six" class="gray">6</div>
+      <div id="rel-two" class="black">2</div>
+    </div>
+    <div id="stack-checks"></div>
+  </section>
+
+  <section aria-labelledby="peer-heading">
+    <h2 id="peer-heading">stack() in its own stacking context</h2>
+    <p class="spec">Each list item is a stacking context, and each card is one too, from its <code>transform</code>.
+      Each orange badge is <code>stack(--list-card, 1)</code>: one level above its own card, and so above the black
+      box at 100 inside the card and the gray box at 0 that comes after it, but not above the next list item.</p>
+    <ul class="list" id="peer-scene">
+      <li id="peer-li1"><div class="card blue" id="peer-card1">card<div class="inner black" id="peer-inner1">100</div></div><div class="badge orange" id="peer-badge1">+1</div><div class="zero gray" id="peer-zero1">0</div></li>
+      <li id="peer-li2"><div class="card green" id="peer-card2">next card</div><div class="badge orange" id="peer-badge2">+1</div></li>
+    </ul>
+    <div id="peer-checks"></div>
+  </section>
+
+  <section aria-labelledby="anchor-heading">
+    <h2 id="anchor-heading">stack(anchor): a tooltip over its trigger</h2>
+    <p class="spec">The orange tooltip has <code>position-anchor: --trigger</code> and <code>z-index: stack(anchor,
+      1)</code>: one level above the blue trigger, at 3, and so above the black box at 3 that comes later.</p>
+    <div class="scene" id="tip-scene">
+      <div id="tip-trigger" class="blue">trigger: 3</div>
+      <div id="tip-tip" class="orange">tooltip: stack(anchor, 1)</div>
+      <div id="tip-other" class="black">3, later</div>
+    </div>
+    <div id="anchor-checks"></div>
+  </section>
+
+  <section aria-labelledby="xr-heading">
+    <h2 id="xr-heading">A box on top of top-most, and a clamped tie</h2>
+    <p class="spec">The spec’s example: the blue menu is at 10 and the orange badge is <code>stack(--menu, 5)</code>, so
+      15. The green toast is <code>top-most</code>, so 16, above the gray box at 15 too. The red close button is
+      <code>stack(--toast, 1)</code>: it depends on the toast, so the toast doesn’t count it, and it is 17, on top of
+      the toast.</p>
+    <div class="scene" id="xr-scene">
+      <div id="xr-menu" class="blue">menu: 10</div>
+      <div id="xr-badge" class="orange">badge: 15</div>
+      <div id="xr-toast" class="green">toast: top-most</div>
+      <div id="xr-close" class="red">close</div>
+      <div id="xr-fifteen" class="gray">15, later</div>
+    </div>
+    <p class="spec">Below, the black box is at 2147483647, the largest integer, so <code>top-most</code> is clamped to
+      the same level. Within a level, <code>top-most</code> boxes paint last, so the green toast is still on top though
+      the black box comes later.</p>
+    <div class="scene" id="cl-scene">
+      <div id="cl-toast" class="green">toast: top-most</div>
+      <div id="cl-max" class="black">2147483647, later</div>
+    </div>
+    <div id="xr-checks"></div>
+  </section>
+
+  <section aria-labelledby="more-heading">
+    <h2 id="more-heading">stack() with 0, with no integer, and with a later name</h2>
+    <p class="spec">The blue card is at 5 and named <code>--card</code>. The purple box is <code>stack(--card,
+      0)</code>, at 5 with the card: over it, as it comes later, and under the gray box at 5 that comes later still. The
+      orange box is <code>stack(--card)</code>: the integer is 1 if omitted, so 6, over the gray box at 5 and under the
+      black box at 6 that comes later.</p>
+    <div class="scene" id="zn-scene">
+      <div id="zn-card" class="blue">card: 5</div>
+      <div id="zn-same" class="purple">stack(--card, 0)</div>
+      <div id="zn-plain" class="orange">stack(--card)</div>
+      <div id="zn-five" class="gray">5, later</div>
+      <div id="zn-six" class="black">6, later</div>
+    </div>
+    <p class="spec">The orange box is <code>stack(--named, 1)</code>, and the only element named <code>--named</code>,
+      the blue box at 4, comes after it in tree order, which a stacking reference may: the orange box is 5, over the
+      blue box and the black box at 4.</p>
+    <div class="scene" id="lt-scene">
+      <div id="lt-flag" class="orange">stack(--named, 1)</div>
+      <div id="lt-four" class="black">4</div>
+      <div id="lt-named" class="blue">named: 4, later</div>
+    </div>
+    <div id="more-checks"></div>
+  </section>
+
+  <section aria-labelledby="items-heading">
+    <h2 id="items-heading">Flex and grid items</h2>
+    <p class="spec"><code>z-index</code> applies to flex and grid items without <code>position</code>. In the flex
+      row, the orange item is <code>stack(--fx-a, 2)</code> on the blue item at 3, so 5, over the black item at 4. In
+      the grid, the green item is <code>top-most</code>, over the black item at 9.</p>
+    <div class="scene" id="fx-scene">
+      <div id="fx-a" class="blue">3</div>
+      <div id="fx-b" class="orange">stack(--fx-a, 2)</div>
+      <div id="fx-c" class="black">4</div>
+    </div>
+    <div class="scene" id="gd-scene">
+      <div id="gd-a" class="blue">3</div>
+      <div id="gd-b" class="green">top-most</div>
+      <div id="gd-c" class="black">9</div>
+    </div>
+    <div id="items-checks"></div>
+  </section>
+
+  <section aria-labelledby="auto-heading">
+    <h2 id="auto-heading">When there is no level: auto</h2>
+    <p class="spec">A name that no element has, two boxes that refer to each other, and a name whose element has
+      <code>display: none</code> give <code>auto</code>: no stacking context, so each box’s red child at 5 paints above
+      the gray box at 3, and the box itself below it.</p>
+    <div class="scene" id="none-scene">
+      <div id="none-box" class="auto-box blue" style="z-index: stack(--nobody, 4)">stack(--nobody, 4)<div id="none-child" class="red">child: 5</div></div>
+      <div id="none-sib" class="auto-sib gray">3</div>
+    </div>
+    <div class="scene" id="cy-scene">
+      <div id="cy-x" class="auto-box blue">x: stack(--cy-y)<div id="cy-x-child" class="red">5</div></div>
+      <div id="cy-y" class="auto-box purple">y: stack(--cy-x)<div id="cy-y-child" class="red">5</div></div>
+      <div id="cy-sib" class="auto-sib gray">3</div>
+    </div>
+    <div class="scene" id="gone-scene">
+      <div id="gone-ref">display: none</div>
+      <div id="gone-box" class="auto-box blue">stack(--gone-ref, -2)<div id="gone-child" class="red">child: 5</div></div>
+      <div id="gone-sib" class="auto-sib gray">3</div>
+    </div>
+    <div id="auto-checks"></div>
+  </section>
+
+  <section aria-labelledby="layer-heading">
+    <h2 id="layer-heading">top-most is not the top layer</h2>
+    <p class="spec"><code>top-most</code> is above the boxes in its stacking context only. A popover is in the top
+      layer, above everything in the page. The black box at 9999 shows that the toast is <code>top-most</code> here.</p>
+    <p><button id="tl-open" popovertarget="tl-pop">Show the popover</button></p>
+    <div class="scene" id="tl-scene">
+      <div id="tl-busy" class="black">busy: 9999</div>
+      <div id="tl-toast" class="green">toast: top-most</div>
+    </div>
+    <div id="tl-pop" popover>popover, in the top layer</div>
+    <div id="layer-checks"></div>
+  </section>
+
+  <section aria-labelledby="unchanged-heading">
+    <h2 id="unchanged-heading">Unchanged behavior</h2>
+    <p class="spec">Integers and <code>auto</code> work as before, with or without the feature.</p>
+    <div class="scene" id="un-scene">
+      <div id="un-two" class="blue">2</div>
+      <div id="un-one" class="black">1, later</div>
+    </div>
+    <div id="unchanged-checks"></div>
+  </section>
+</main>
+
+<script>
+  'use strict';
+  const D = NativeDemo;
+  const spec = (anchor) => `../spec/index.html#${anchor}`;
+  const $ = (id) => document.getElementById(id);
+
+  // The ids of the elements at a point of a scene, from the top down. The scene is scrolled into view first, where
+  // elementsFromPoint() can find anything (the scroll is put back after each check). Sizes are whole pixels, so
+  // zoom doesn't move a point onto an edge.
+  function orderAt(scene, dx, dy) {
+    scene.scrollIntoView({ block: 'center', inline: 'nearest' });
+    const r = scene.getBoundingClientRect();
+    return document.elementsFromPoint(Math.round(r.left + dx), Math.round(r.top + dy))
+      .filter((el) => el.id && el !== scene && scene.contains(el)).map((el) => el.id);
+  }
+  // The listed ids, in the order seen; and a check result for an expected order.
+  const pick = (order, ids) => order.filter((id) => ids.includes(id));
+  function orderResult(scene, dx, dy, expected) {
+    const got = pick(orderAt(scene, dx, dy), expected);
+    return { pass: got.join(' > ') === expected.join(' > '), expected: `from the top: ${expected.join(' > ')}`,
+      actual: `from the top: ${got.join(' > ') || 'none of them'}` };
+  }
+  // For checks by eye: the browser must order the boxes as the spec says, or "it looks right" proves nothing.
+  const ordered = (scene, dx, dy, expected) => orderResult(scene, dx, dy, expected).pass ||
+    `script doesn’t see this order here (${orderResult(scene, dx, dy, expected).actual}), so the browser doesn’t do it.`;
+  // A box whose value is auto: its child at 5 is above the sibling at 3, and the box itself is below it.
+  function autoResult(scene, dx, dy, box, child, sib) {
+    const o = orderAt(scene, dx, dy);
+    const ok = o.indexOf(child) !== -1 && o.indexOf(child) < o.indexOf(sib) && o.indexOf(sib) < o.indexOf(box);
+    return { pass: ok, expected: `${child} > ${sib} > ${box} (auto: no stacking context, level 0)`,
+      actual: pick(o, [child, sib, box]).join(' > ') };
+  }
+  // Positive controls. A check that a value ends up auto, or that something else is on top, proves nothing unless the
+  // browser does the feature: without it the value is dropped, which is auto too. So those checks first see stack()
+  // put the badge over the card in the stack() scene, or top-most put a toast over a box at 9999.
+  const stackWorks = () => orderResult($('rel-scene'), 180, 40, ['rel-badge', 'rel-card']).pass;
+  const NO_STACK = 'stack() doesn’t put the badge over the card in the stack() scene here, so the browser doesn’t do stack() and a value that ends up auto proves nothing';
+  // An auto result, only once stack() is seen to work.
+  function autoChecked(...results) {
+    if (!stackWorks()) return { pass: false, expected: results.map((r) => r.expected).join('; '), actual: NO_STACK };
+    return { pass: results.every((r) => r.pass), expected: results.map((r) => r.expected).join('; '), actual: results.map((r) => r.actual).join('; ') };
+  }
+  const topMostWorks = () => orderResult($('tl-scene'), 180, 90, ['tl-toast', 'tl-busy']).pass;
+
+  // The values.
+  D.check('CSS.supports() knows top-most, bottom-most, and stack()', spec('property'), () => {
+    const values = ['top-most', 'bottom-most', 'stack(--card)', 'stack(anchor, -2)'];
+    const got = values.filter((v) => CSS.supports('z-index', v));
+    return { pass: got.length === values.length, expected: values.join(', '), actual: got.join(', ') || 'none' };
+  }, { in: '#values-checks' });
+  D.check('The computed value is the keyword or function, not the level found', spec('property'), () => {
+    const got = ['ex-toast', 'ex-shadow', 'rel-badge', 'rel-caption'].map((id) => getComputedStyle($(id)).zIndex).join(', ');
+    return D.same('top-most, bottom-most, stack(--card, 1), stack(--card, -2)', got);
+  }, { in: '#values-checks' });
+
+  // top-most and bottom-most.
+  D.check('The toast is above the box at 9999, which is above the menu', spec('extremes'),
+    () => orderResult($('ex-scene'), 220, 60, ['ex-toast', 'ex-busy']), { in: '#extremes-checks' });
+  D.check('The shadow is below the menu at 10, and so is its child at 20', spec('extremes'),
+    () => orderResult($('ex-scene'), 150, 100, ['ex-menu', 'ex-shadow-tag', 'ex-shadow']), { in: '#extremes-checks' });
+  D.check('When the menu moves to 20000, the toast follows it and stays on top', spec('example-extremes'), () => {
+    $('ex-menu').style.zIndex = '20000';
+    $('ex-menu').style.width = '320px';
+    try {
+      return orderResult($('ex-scene'), 220, 60, ['ex-toast', 'ex-menu', 'ex-busy']);
+    } finally {
+      $('ex-menu').style.zIndex = '';
+      $('ex-menu').style.width = '';
+    }
+  }, { in: '#extremes-checks' });
+  D.look('The green toast is painted over the black 9999 box; the gray shadow under the blue menu', spec('extremes'), {
+    in: '#extremes-checks',
+    precondition: () => ordered($('ex-scene'), 220, 60, ['ex-toast', 'ex-busy']),
+    instruction: '<p>Look at the scene above. The green toast should cover the black box where they meet, the black box ' +
+      'should cover the blue menu, and the gray shadow and its red child should be behind the blue menu.</p>',
+    reference: '<div style="position: relative; width: 360px; height: 160px; font: 600 13px/1.3 system-ui; color: #fff">' +
+      '<div style="position: absolute; left: 0; top: 70px; width: 200px; height: 80px; background: #7a7a7a; padding: 4px 6px; box-sizing: border-box">shadow</div>' +
+      '<div style="position: absolute; left: 100px; top: 90px; width: 90px; height: 40px; background: #b91c1c; padding: 2px 4px; box-sizing: border-box">child: 20</div>' +
+      '<div style="position: absolute; left: 20px; top: 20px; width: 160px; height: 100px; background: #1f5fbf; padding: 4px 6px; box-sizing: border-box">menu</div>' +
+      '<div style="position: absolute; left: 120px; top: 40px; width: 160px; height: 100px; background: #222; padding: 4px 6px; box-sizing: border-box">busy</div>' +
+      '<div style="position: absolute; left: 200px; top: 10px; width: 140px; height: 80px; background: #137333; padding: 4px 6px; box-sizing: border-box">toast</div></div>',
+  });
+
+  // stack().
+  const both = (...results) => ({ pass: results.every((r) => r.pass), expected: results.map((r) => r.expected).join('; '),
+    actual: results.map((r) => r.actual).join('; ') });
+  D.check('The badge, stack(--card, 1), is above the card, and exactly at 6: under the later box at 6', spec('relative'),
+    () => both(orderResult($('rel-scene'), 180, 40, ['rel-badge', 'rel-card']), orderResult($('rel-scene'), 240, 40, ['rel-six', 'rel-badge'])),
+    { in: '#stack-checks' });
+  D.check('The caption, stack(--card, -2), is at 3: under the card and the box at 4, over the box at 2', spec('relative'),
+    () => both(orderResult($('rel-scene'), 60, 110, ['rel-card', 'rel-caption']), orderResult($('rel-scene'), 120, 140, ['rel-four', 'rel-caption']),
+      orderResult($('rel-scene'), 30, 135, ['rel-caption', 'rel-two'])),
+    { in: '#stack-checks' });
+  D.check('When the card moves to 20, the badge follows it to 21, above the box at 6', spec('relative'), () => {
+    $('rel-card').style.zIndex = '20';
+    try {
+      return orderResult($('rel-scene'), 240, 40, ['rel-badge', 'rel-six']);
+    } finally {
+      $('rel-card').style.zIndex = '';
+    }
+  }, { in: '#stack-checks' });
+  D.look('The orange badge is painted over the blue card but under the gray box; the purple caption under the card and the big black box, over the small one', spec('relative'), {
+    in: '#stack-checks',
+    precondition: () => ordered($('rel-scene'), 180, 40, ['rel-badge', 'rel-card']),
+    instruction: '<p>Look at the scene above and compare it with the reference.</p>',
+    reference: '<div style="position: relative; width: 360px; height: 160px; font: 600 13px/1.3 system-ui; color: #fff">' +
+      '<div style="position: absolute; left: 0; top: 120px; width: 60px; height: 40px; background: #222; padding: 4px 6px; box-sizing: border-box">2</div>' +
+      '<div style="position: absolute; left: 10px; top: 90px; width: 140px; height: 60px; background: #6b21a8; padding: 4px 6px; box-sizing: border-box">caption</div>' +
+      '<div style="position: absolute; left: 100px; top: 100px; width: 150px; height: 50px; background: #222; padding: 4px 6px; box-sizing: border-box">4</div>' +
+      '<div style="position: absolute; left: 40px; top: 30px; width: 160px; height: 100px; background: #1f5fbf; padding: 4px 6px; box-sizing: border-box">card</div>' +
+      '<div style="position: absolute; left: 160px; top: 10px; width: 90px; height: 50px; background: #b45309; padding: 4px 6px; box-sizing: border-box">badge</div>' +
+      '<div style="position: absolute; left: 230px; top: 30px; width: 110px; height: 60px; background: #7a7a7a; padding: 4px 6px; box-sizing: border-box">6</div></div>',
+  });
+
+  // The peer.
+  const badgeAtOne = () => orderResult($('peer-scene'), 115, 20, ['peer-badge1', 'peer-zero1']);
+  D.check('Each badge is above its own card and the box at 100 inside it, and at 1, above a later box at 0', spec('example-relative'),
+    () => both(orderResult($('peer-scene'), 110, 45, ['peer-badge1', 'peer-card1']), orderResult($('peer-scene'), 225, 55, ['peer-badge2', 'peer-card2']),
+      orderResult($('peer-scene'), 110, 40, ['peer-badge1', 'peer-inner1']), badgeAtOne()),
+    { in: '#peer-checks' });
+  D.check('The first badge isn’t above the next list item', spec('relative'), () => {
+    const supported = badgeAtOne().pass;
+    const r = orderResult($('peer-scene'), 150, 45, ['peer-card2', 'peer-badge1']);
+    return { ...r, pass: supported && r.pass, actual: (supported ? '' : 'The badge isn’t above its own card here, so this proves nothing. ') + r.actual };
+  }, { in: '#peer-checks' });
+
+  // stack(anchor).
+  D.check('The tooltip is above its trigger and above the later box at 3', spec('reference'), () => {
+    const t = $('tip-tip').getBoundingClientRect();
+    const s = $('tip-scene').getBoundingClientRect();
+    return orderResult($('tip-scene'), Math.round(t.left - s.left) + 120, Math.round(t.top - s.top) + 10, ['tip-tip', 'tip-other']);
+  }, { in: '#anchor-checks' });
+  D.look('The orange tooltip is painted over the black box and the blue trigger', spec('reference'), {
+    in: '#anchor-checks',
+    precondition: () => {
+      const t = $('tip-tip').getBoundingClientRect();
+      const s = $('tip-scene').getBoundingClientRect();
+      return ordered($('tip-scene'), Math.round(t.left - s.left) + 120, Math.round(t.top - s.top) + 10, ['tip-tip', 'tip-other']);
+    },
+    instruction: '<p>In the scene above, the orange tooltip should cover both the blue trigger and the black box where they overlap.</p>',
+    reference: '<div style="position: relative; width: 360px; height: 160px; font: 600 13px/1.3 system-ui; color: #fff">' +
+      '<div style="position: absolute; left: 20px; top: 40px; width: 160px; height: 60px; background: #1f5fbf; padding: 4px 6px; box-sizing: border-box">trigger</div>' +
+      '<div style="position: absolute; left: 120px; top: 70px; width: 200px; height: 60px; background: #222; padding: 4px 6px; box-sizing: border-box">3, later</div>' +
+      '<div style="position: absolute; left: 20px; top: 80px; width: 160px; height: 50px; background: #b45309; padding: 4px 6px; box-sizing: border-box">tooltip</div></div>',
+    referenceCaption: 'Reference: where the tooltip sits may differ; what matters is that it is on top',
+  });
+
+  // A box placed relative to an extreme, and a clamped tie.
+  D.check('The close button, stack(--toast, 1), is above the top-most toast; the toast is above a box at 15; the badge is above the menu', spec('example-extreme-relative'),
+    () => both(orderResult($('xr-scene'), 320, 55, ['xr-close', 'xr-toast']), orderResult($('xr-scene'), 190, 120, ['xr-toast', 'xr-fifteen']),
+      orderResult($('xr-scene'), 140, 30, ['xr-badge', 'xr-menu'])),
+    { in: '#xr-checks' });
+  D.check('A top-most box clamped to 2147483647 is above a later box at 2147483647', spec('clamping'),
+    () => orderResult($('cl-scene'), 170, 80, ['cl-toast', 'cl-max']), { in: '#xr-checks' });
+  D.look('The red close button is painted over the green toast, and the toast over the gray box and the blue menu', spec('example-extreme-relative'), {
+    in: '#xr-checks',
+    // The close button is later in tree order, so it is over the toast without the feature too: also see the toast
+    // over the box at 15.
+    precondition: () => [ordered($('xr-scene'), 190, 120, ['xr-toast', 'xr-fifteen']), ordered($('xr-scene'), 320, 55, ['xr-close', 'xr-toast'])]
+      .find((r) => r !== true) ?? true,
+    instruction: '<p>Look at the first scene above and compare it with the reference.</p>',
+    reference: '<div style="position: relative; width: 360px; height: 160px; font: 600 13px/1.3 system-ui; color: #fff">' +
+      '<div style="position: absolute; left: 20px; top: 20px; width: 150px; height: 110px; background: #1f5fbf; padding: 4px 6px; box-sizing: border-box">menu</div>' +
+      '<div style="position: absolute; left: 120px; top: 10px; width: 90px; height: 50px; background: #b45309; padding: 4px 6px; box-sizing: border-box">badge</div>' +
+      '<div style="position: absolute; left: 100px; top: 100px; width: 120px; height: 50px; background: #7a7a7a; padding: 4px 6px; box-sizing: border-box">15</div>' +
+      '<div style="position: absolute; left: 150px; top: 40px; width: 190px; height: 100px; background: #137333; padding: 4px 6px; box-sizing: border-box">toast</div>' +
+      '<div style="position: absolute; left: 290px; top: 20px; width: 60px; height: 50px; background: #b91c1c; padding: 4px 6px; box-sizing: border-box">close</div></div>',
+  });
+
+  // stack() with 0, with no integer, and with a later name.
+  D.check('stack(--card, 0) is at 5 exactly: over the earlier card, under a later box at 5', spec('property'),
+    () => both(orderResult($('zn-scene'), 120, 50, ['zn-same', 'zn-card']), orderResult($('zn-scene'), 200, 80, ['zn-five', 'zn-same'])),
+    { in: '#more-checks' });
+  D.check('stack(--card) is at 6 exactly: over a later box at 5, under a later box at 6', spec('property'),
+    () => both(orderResult($('zn-scene'), 150, 105, ['zn-plain', 'zn-five']), orderResult($('zn-scene'), 140, 135, ['zn-six', 'zn-plain'])),
+    { in: '#more-checks' });
+  D.check('stack(--named, 1) finds the element named --named that comes later, and is 5: over it and over the box at 4', spec('reference'),
+    () => both(orderResult($('lt-scene'), 100, 75, ['lt-flag', 'lt-named']), orderResult($('lt-scene'), 190, 70, ['lt-flag', 'lt-four'])),
+    { in: '#more-checks' });
+
+  // Flex and grid items.
+  D.check('A flex item at stack(--fx-a, 2) is above the item at 3 and the later item at 4', spec('property'),
+    () => both(orderResult($('fx-scene'), 120, 60, ['fx-b', 'fx-a']), orderResult($('fx-scene'), 200, 60, ['fx-b', 'fx-c'])),
+    { in: '#items-checks' });
+  D.check('A top-most grid item is above the item at 3 and the later item at 9', spec('property'),
+    () => both(orderResult($('gd-scene'), 110, 70, ['gd-b', 'gd-a']), orderResult($('gd-scene'), 170, 100, ['gd-b', 'gd-c'])),
+    { in: '#items-checks' });
+
+  // auto.
+  D.check('A name that no element has gives auto: the red child is above the gray box, the blue box below it', spec('relative'),
+    () => autoChecked(autoResult($('none-scene'), 150, 80, 'none-box', 'none-child', 'none-sib')), { in: '#auto-checks' });
+  D.check('A cycle gives auto for both boxes', spec('relative'),
+    () => autoChecked(autoResult($('cy-scene'), 150, 80, 'cy-x', 'cy-x-child', 'cy-sib'), autoResult($('cy-scene'), 270, 80, 'cy-y', 'cy-y-child', 'cy-sib')),
+    { in: '#auto-checks' });
+  D.check('A name whose element has display: none gives auto, as the element generates no box', spec('reference'),
+    () => autoChecked(autoResult($('gone-scene'), 150, 80, 'gone-box', 'gone-child', 'gone-sib')), { in: '#auto-checks' });
+  D.look('In the three scenes, the red children are painted over the gray box, and the blue and purple boxes under it', spec('relative'), {
+    in: '#auto-checks',
+    precondition: () => (stackWorks() ? autoResult($('none-scene'), 150, 80, 'none-box', 'none-child', 'none-sib').pass || 'script doesn’t see auto here.' : `${NO_STACK}.`),
+    instruction: '<p>Look at the three scenes above. In each, the red “5” boxes should cover the gray box, and the gray box should cover the large blue (and purple) boxes.</p>',
+    reference: '<div style="position: relative; width: 360px; height: 160px; font: 600 13px/1.3 system-ui; color: #fff">' +
+      '<div style="position: absolute; left: 20px; top: 20px; width: 200px; height: 110px; background: #1f5fbf; padding: 4px 6px; box-sizing: border-box">box</div>' +
+      '<div style="position: absolute; left: 60px; top: 50px; width: 160px; height: 60px; background: #7a7a7a; padding: 4px 6px; box-sizing: border-box">3</div>' +
+      '<div style="position: absolute; left: 110px; top: 60px; width: 100px; height: 60px; background: #b91c1c; padding: 4px 6px; box-sizing: border-box">5</div></div>',
+  });
+
+  // The top layer.
+  D.check('A popover in the top layer is above a top-most box', spec('interaction'), () => {
+    const pop = $('tl-pop');
+    const t = $('tl-toast');
+    t.scrollIntoView({ block: 'center' });
+    const r = t.getBoundingClientRect();
+    pop.style.left = `${Math.round(r.left + 40)}px`;
+    pop.style.top = `${Math.round(r.top + 20)}px`;
+    pop.showPopover();
+    try {
+      const o = document.elementsFromPoint(Math.round(r.left + 60), Math.round(r.top + 40)).map((el) => el.id).filter((id) => ['tl-pop', 'tl-toast'].includes(id));
+      const supported = topMostWorks();
+      return { pass: supported && o.join(' > ') === 'tl-pop > tl-toast', expected: 'from the top: tl-pop > tl-toast, with the toast top-most (over the box at 9999)',
+        actual: `${supported ? '' : 'The toast isn’t over the box at 9999 here, so it isn’t top-most and this proves nothing. '}from the top: ${o.join(' > ')}` };
+    } finally {
+      pop.hidePopover();
+      pop.style.left = pop.style.top = '';
+    }
+  }, { in: '#layer-checks' });
+  D.look('The red popover covers the green top-most toast', spec('interaction'), {
+    in: '#layer-checks',
+    precondition: () => topMostWorks() || 'script doesn’t see the toast over the box at 9999, so the browser doesn’t do top-most.',
+    instruction: '<p>Press “Show the popover”. The red popover appears; where it overlaps the green toast (scroll so ' +
+      'that both show if needed), it should be on top. Press Escape to close it.</p>',
+    reference: '<div style="position: relative; width: 300px; height: 120px; font: 600 13px/1.3 system-ui; color: #fff">' +
+      '<div style="position: absolute; left: 80px; top: 30px; width: 200px; height: 90px; background: #222; padding: 4px 6px; box-sizing: border-box">busy</div>' +
+      '<div style="position: absolute; left: 0; top: 0; width: 200px; height: 90px; background: #137333; padding: 4px 6px; box-sizing: border-box">toast</div>' +
+      '<div style="position: absolute; left: 80px; top: 40px; padding: 0.75rem 1rem; background: #b91c1c; border: 3px solid #fff">popover</div></div>',
+  });
+
+  // Unchanged.
+  D.check('A box at z-index: 2 is above a later box at 1', spec('interaction'),
+    () => orderResult($('un-scene'), 140, 80, ['un-two', 'un-one']), { in: '#unchanged-checks', unchanged: true });
+  D.check('auto and integers compute as before', spec('interaction'), () => {
+    const got = `${getComputedStyle($('un-two')).zIndex}, ${getComputedStyle($('un-scene')).zIndex}`;
+    return D.same('2, auto', got);
+  }, { in: '#unchanged-checks', unchanged: true });
+</script>

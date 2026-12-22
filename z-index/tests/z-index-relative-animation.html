@@ -1,0 +1,69 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>z-index: top-most, bottom-most, and stack(), animation and transitions</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/z-index/spec/#property">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/z-index/spec/#interaction">
+<meta name="assert" content="The new values animate discretely, and a change of the used level that comes from another box is not a transition of the property.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<div id="target" style="position: absolute; left: 0; top: 400px; width: 10px; height: 10px"></div>
+<script>
+  'use strict';
+  const target = document.getElementById('target');
+
+  // Keyframes from, to; then the computed value just before and just after the midpoint.
+  for (const [from, to] of [['top-most', '5'], ['stack(--a, 1)', 'stack(--b, 3)'], ['2', 'bottom-most'], ['stack(anchor)', 'top-most']]) {
+    test((t) => {
+      const animation = target.animate([{ zIndex: from }, { zIndex: to }], { duration: 1000, fill: 'both' });
+      t.add_cleanup(() => animation.cancel());
+      animation.pause();
+      animation.currentTime = 0;
+      assert_equals(getComputedStyle(target).zIndex, from, `at 0 the value is ${from} (#property: animation type discrete)`);
+      animation.currentTime = 490;
+      assert_equals(getComputedStyle(target).zIndex, from, `just before the midpoint the value is still ${from} (#property: animation type discrete)`);
+      animation.currentTime = 510;
+      assert_equals(getComputedStyle(target).zIndex, to, `just after the midpoint the value is ${to} (#property: animation type discrete)`);
+    }, `z-index animates discretely from ${from} to ${to}`);
+  }
+
+  test((t) => {
+    target.style.transition = 'z-index 10s linear';
+    target.style.zIndex = '3';
+    getComputedStyle(target).zIndex;
+    t.add_cleanup(() => { target.style.transition = ''; target.style.zIndex = ''; });
+    target.style.zIndex = 'top-most';
+    assert_equals(getComputedStyle(target).zIndex, 'top-most', 'a discrete property changes at once without transition-behavior: allow-discrete (#property: animation type discrete)');
+    assert_equals(target.getAnimations().length, 0, 'no transition runs');
+  }, 'a change to top-most doesn\'t transition without allow-discrete');
+
+  test((t) => {
+    target.style.transition = 'z-index 10s linear allow-discrete';
+    target.style.zIndex = '3';
+    getComputedStyle(target).zIndex;
+    t.add_cleanup(() => { target.style.transition = ''; target.style.zIndex = ''; });
+    target.style.zIndex = 'stack(--card, 2)';
+    const [transition] = target.getAnimations();
+    assert_true(!!transition, 'with allow-discrete a transition runs (#property: animation type discrete)');
+    transition.pause();
+    transition.currentTime = 4900;
+    assert_equals(getComputedStyle(target).zIndex, '3', 'before the midpoint the value is still 3 (#property: animation type discrete)');
+    transition.currentTime = 5100;
+    assert_equals(getComputedStyle(target).zIndex, 'stack(--card, 2)', 'after the midpoint the value is stack(--card, 2) (#property: animation type discrete)');
+  }, 'with allow-discrete, a transition to stack() flips at the midpoint');
+
+  promise_test(async (t) => {
+    const $ = stage(t, '<div class="box" id="card" style="anchor-name: --card; z-index: 5"></div>' +
+      '<div class="box" id="badge" style="z-index: stack(--card); transition: z-index 10s linear allow-discrete"></div>' +
+      '<div class="box" id="twenty" style="z-index: 20"></div><div class="box" id="five" style="z-index: 5"></div>', { top: 200 });
+    await rendered();
+    assert_above(paint_order(50, 250), 'badge', 'five', 'precondition: stack(--card) is 6, over the box at 5 (#relative)');
+    const events = [];
+    $('badge').addEventListener('transitionrun', (e) => events.push(e.propertyName));
+    $('card').style.zIndex = '20';
+    await rendered();
+    assert_equals($('badge').getAnimations().length, 0, 'the badge\'s used level changed, but its z-index didn\'t, so no transition runs (#interaction: transitions and animations)');
+    assert_array_equals(events, [], 'no transitionrun event');
+    assert_above(paint_order(50, 250), 'badge', 'twenty', 'the badge is at 21 at once, over the box at 20 (#interaction: transitions and animations)');
+  }, 'a change of the used level that comes from another box is not a transition');
+</script>

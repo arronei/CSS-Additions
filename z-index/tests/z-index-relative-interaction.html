@@ -1,0 +1,42 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>z-index: top-most and stack() change painting and hit testing only</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/z-index/spec/#interaction">
+<meta name="assert" content="A box placed by top-most or stack() is hit where it paints, as a box with a higher integer is, and the sequential focus order is unchanged.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="support/helpers.js"></script>
+<style>
+  .zr-stage button { position: absolute; inset: 0; width: 100px; height: 100px; margin: 0; }
+</style>
+<body>
+<script>
+  'use strict';
+
+  promise_test(async (t) => {
+    const $ = stage(t, '<button id="ten" style="z-index: 10; anchor-name: --ten">ten</button>' +
+      '<button id="top" style="z-index: stack(--ten, 1)">stack</button><button id="nine" style="z-index: 9">nine</button>', { top: 200 });
+    await rendered();
+    assert_above(paint_order(50, 250), 'top', 'ten', 'precondition: stack(--ten, 1) is 11, over the box at 10 (#relative)');
+    const clicked = new Promise((resolve) => document.addEventListener('click', (e) => resolve(e.target), { once: true }));
+    await new test_driver.Actions().pointerMove(50, 250).pointerDown().pointerUp().send();
+    assert_equals((await clicked).id, 'top', 'a real click lands on the box that paints on top, as for a higher integer (#interaction)');
+  }, 'a real click reaches the box that stack() puts on top');
+
+  promise_test(async (t) => {
+    const $ = stage(t, '<button id="first" style="z-index: 2">first</button><button id="second" style="z-index: top-most">second</button>' +
+      '<button id="third" style="z-index: bottom-most">third</button>', { top: 200 });
+    await rendered();
+    assert_order(paint_order(50, 250), ['second', 'first', 'third'], 'precondition: top-most and bottom-most reorder the painting (#extremes)');
+    $('first').focus();
+    const seen = [];
+    for (let i = 0; i < 2; i++) {
+      await test_driver.send_keys(document.activeElement, '\uE004'); // Tab
+      seen.push(document.activeElement.id);
+    }
+    assert_array_equals(seen, ['second', 'third'], 'Tab follows the tree order, not the painting order (#interaction: reading-flow and tab order unchanged)');
+  }, 'the sequential focus order is the tree order, whatever the levels');
+</script>

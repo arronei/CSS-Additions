@@ -6,6 +6,7 @@
 <script src="/resources/testharness.js"></script>
 <script src="/resources/testharnessreport.js"></script>
 <script src="/css/support/computed-testcommon.js"></script>
+<script src="support/helpers.js"></script>
 <div id="parent"><div id="target"></div></div>
 <script>
   test_computed_value('z-index', 'top-most');
@@ -19,6 +20,7 @@
   test(() => {
     document.getElementById('parent').style.zIndex = 'top-most';
     target.style.zIndex = '';
+    assert_equals(getComputedStyle(document.getElementById('parent')).zIndex, 'top-most', 'precondition: the parent computes to top-most (#property)');
     assert_equals(getComputedStyle(target).zIndex, 'auto');
     document.getElementById('parent').style.zIndex = '';
   }, 'z-index is not inherited');
@@ -29,4 +31,29 @@
     assert_equals(getComputedStyle(target).zIndex, 'stack(--card)');
     target.style.zIndex = '';
   }, 'an invalid value leaves the earlier one in place');
+
+  // The subtests below were added with tests/REQUIREMENTS.md.
+  test_computed_value('z-index', 'stack(--card, +2)', 'stack(--card, 2)');
+  test_computed_value('z-index', 'stack(--Card)');
+
+  promise_test(async (t) => {
+    const $ = stage(t, '<div class="box" id="ten" style="z-index: 10; anchor-name: --ten"></div>' +
+      '<div class="box" id="top" style="z-index: top-most"></div><div class="box" id="rel" style="z-index: stack(--ten, 2)"></div>' +
+      '<div class="box" id="lost" style="z-index: stack(--nobody)"></div>', { top: 200 });
+    await rendered();
+    assert_above(paint_order(50, 250), 'top', 'rel', 'precondition: top-most and stack() have used levels here, 13 and 12 (#extremes, #relative)');
+    assert_equals(getComputedStyle($('top')).zIndex, 'top-most', 'the computed value is the keyword, not the used level 13 (#property: computed value)');
+    assert_equals(getComputedStyle($('rel')).zIndex, 'stack(--ten, 2)', 'the computed value is the function as specified, not the used level 12 (#property: computed value)');
+    assert_equals(getComputedStyle($('lost')).zIndex, 'stack(--nobody)', 'the computed value is the function as specified, even when the used value is auto (#property: computed value)');
+  }, 'the computed value is the keyword or function, not the used level');
+
+  test(() => {
+    const parent = document.getElementById('parent');
+    parent.style.zIndex = 'stack(--card, -3)';
+    target.style.zIndex = 'inherit';
+    const got = getComputedStyle(target).zIndex;
+    parent.style.zIndex = '';
+    target.style.zIndex = '';
+    assert_equals(got, 'stack(--card, -3)', 'z-index: inherit takes the parent\'s computed value, here the function as specified (#property: computed value)');
+  }, 'z-index: inherit takes the function from the parent');
 </script>

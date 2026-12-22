@@ -6,6 +6,7 @@
 <meta name="assert" content="stack() paints a box the given number of levels from the box named by anchor-name, above it for a positive integer and below it for a negative one, compared at the shared stacking context, and are auto if there is no such box or a cycle.">
 <script src="/resources/testharness.js"></script>
 <script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
 <style>
   .row { position: absolute; top: 0; width: 100px; height: 100px; isolation: isolate; }
   .box { position: absolute; left: 0; top: 0; width: 100px; height: 100px; }
@@ -70,12 +71,14 @@
   }, 'a reference in another stacking context is compared at the shared stacking context');
 
   test(() => {
+    assert_relative_stacking_active_now();
     const o = order(250);
     assert_true(o.indexOf('held') !== -1 && o.indexOf('holder') !== -1);
     before(o, 'held', 'holder', 'a box paints over what holds it');
   }, 'a box that refers to what holds it is auto and paints with it');
 
   test(() => {
+    assert_relative_stacking_active_now();
     const o = order(350);
     before(o, 'zero', 'none', 'auto paints with the order of level 0, and a later box is on top');
     assert_true(o.indexOf('x') !== -1 && o.indexOf('y') !== -1, 'a cycle still paints both boxes');
@@ -94,4 +97,271 @@
     el.style.zIndex = '';
     before(o, 'above', 'other6', 'the box follows the card to 21');
   }, 'the level follows the box it is relative to');
+
+  // The subtests below were added with tests/REQUIREMENTS.md. Each builds its own fixture at (0, 200), clear of the
+  // rows above, and checks after rendering.
+  const AT = { top: 200 };
+  const X = 50, Y = 250;
+
+  promise_test(async (t) => {
+    stage(t, '<div class="box" id="card" style="anchor-name: --card; z-index: 5"></div>' +
+      '<div class="box" id="one" style="z-index: stack(--card)"></div>' +
+      '<div class="box" id="six" style="z-index: 6"></div>' +
+      '<div class="box" id="five" style="z-index: 5"></div>', AT);
+    await rendered();
+    const o = paint_order(X, Y);
+    assert_above(o, 'one', 'five', 'stack(--card) with no integer should be one level above the card, at 6, over a later box at 5 (#property: the integer "is 1 if omitted")');
+    assert_above(o, 'six', 'one', 'stack(--card) should be exactly 6, not more, so a later box at 6 paints over it (#relative step 4)');
+  }, 'stack() without an integer is exactly one level above the referenced box');
+
+  promise_test(async (t) => {
+    stage(t, '<div class="box" id="card" style="anchor-name: --card; z-index: auto"><div class="box" id="inside" style="z-index: 5"></div></div>' +
+      '<div class="box" id="two" style="z-index: stack(--card, 2)"></div><div class="box" id="two-late" style="z-index: 2"></div>' +
+      '<div class="box" id="one" style="z-index: 1"></div><div class="box" id="three" style="z-index: 3"></div>', AT);
+    await rendered();
+    const o = paint_order(X, Y);
+    assert_above(o, 'two', 'one', 'a referenced box with z-index: auto counts as level 0, so stack(--card, 2) should be 2, over the box at 1 (#relative step 3)');
+    assert_above(o, 'three', 'two', 'stack(--card, 2) on an auto box should be 2, under the box at 3 (#relative step 3)');
+    assert_above(o, 'two-late', 'two', 'stack(--card, 2) on an auto box should be exactly 2, so a later box at 2 paints over it (#relative step 3: auto counts as 0, not 1 or more)');
+    assert_above(o, 'inside', 'two', 'a peer with z-index: auto is no stacking context, so its child at 5 should still paint over a box at stack(--card, 2) (#note-negative)');
+    assert_above(o, 'two', 'card', 'stack(--card, 2) should paint over the card itself (#relative)');
+  }, 'a referenced box with z-index: auto counts as level 0, and its positioned descendants keep their own levels');
+
+  promise_test(async (t) => {
+    stage(t, '<div class="box" id="c" style="z-index: stack(--b, -1)"></div>' +
+      '<div class="box" id="b" style="anchor-name: --b; z-index: stack(--a, 2)"></div>' +
+      '<div class="box" id="a" style="anchor-name: --a; z-index: 5"></div>' +
+      '<div class="box" id="six" style="z-index: 6"></div><div class="box" id="five" style="z-index: 5"></div>', AT);
+    await rendered();
+    assert_order(paint_order(X, Y), ['b', 'six', 'c', 'five', 'a'], 'stack(--a, 2) should be 7, and stack(--b, -1), which refers to it, 6, tied with the later box at 6: a peer with stack() is resolved first (#relative)');
+  }, 'a chain of stack() references is resolved in order, whatever the tree order');
+
+  promise_test(async (t) => {
+    stage(t, '<div id="wrap" style="position: relative; z-index: auto; width: 100px; height: 100px">' +
+      '<div class="box" id="ref" style="anchor-name: --deep; z-index: 7"></div></div>' +
+      '<div class="box" id="flag" style="z-index: stack(--deep)"></div><div class="box" id="seven" style="z-index: 7"></div>' +
+      '<div class="box" id="nine" style="z-index: 9"></div>', AT);
+    await rendered();
+    const o = paint_order(X, Y);
+    assert_above(o, 'flag', 'seven', 'the referenced box is inside an element that is no stacking context, so it is itself a child of the shared stacking context in painting order, and the peer: stack(--deep) should be 8, over a later box at 7 (#relative step 2)');
+    assert_above(o, 'nine', 'flag', 'stack(--deep) should be 8, under the box at 9 (#relative step 4)');
+  }, 'a referenced box inside an element that is no stacking context is its own peer');
+
+  promise_test(async (t) => {
+    stage(t, '<div class="box" id="card" style="anchor-name: --same-card; z-index: 5"></div>' +
+      '<div class="box" id="same" style="z-index: stack(--same-card, 0)"></div><div class="box" id="five" style="z-index: 5"></div>' +
+      '<div class="box" id="four" style="z-index: 4"></div>', AT);
+    await rendered();
+    assert_order(paint_order(X, Y), ['five', 'same', 'card', 'four'], 'stack(--same-card, 0) should be at the card\'s level, 5, exactly: over the earlier card and the box at 4, and under a later box at 5 (#property: "0 at the same level"; #relative step 4)');
+  }, 'stack() with 0 is exactly the referenced box\'s level');
+
+  promise_test(async (t) => {
+    stage(t, '<div class="box" id="item" style="z-index: 3"><div class="box" id="inner" style="anchor-name: --nest-inner; z-index: 900"></div></div>' +
+      '<div class="box" id="flag" style="z-index: stack(--nest-inner)"></div><div class="box" id="four" style="z-index: 4"></div>', AT);
+    await rendered();
+    assert_order(paint_order(X, Y), ['four', 'flag', 'inner', 'item'], '--nest-inner is inside the item, a stacking context at 3, so the peer is the item, its nearest ancestor that is a child of the shared stacking context: stack(--nest-inner) should be 4, over the item and everything in it (the box at 900 too), and tied with the later box at 4, which paints over it (#relative step 2)');
+  }, 'a reference inside a nested stacking context is compared through its nearest ancestor in the box\'s stacking context');
+
+  // A box whose value should end up auto holds a child at 5, and a later sibling at 3 overlaps both: see
+  // assert_used_auto() in support/helpers.js.
+  const AUTO_BOX = (id, value) => `<div class="box" id="${id}" style="z-index: ${value}"><div class="box" id="${id}-child" style="z-index: 5"></div></div>`;
+  const SIB3 = (id) => `<div class="box" id="${id}" style="z-index: 3"></div>`;
+
+  promise_test(async (t) => {
+    stage(t, '<div class="box" id="ref" style="anchor-name: --out; z-index: 2"></div>' +
+      '<div class="box" id="inner" style="z-index: 1">' +
+      '<div class="box" id="mark" style="anchor-name: --in; z-index: 1"></div><div class="box" id="ok" style="z-index: stack(--in, 3)"></div>' +
+      AUTO_BOX('lost', 'stack(--out)') + SIB3('lost-sib') + '</div>', AT);
+    await rendered();
+    const o = paint_order(X, Y);
+    assert_above(o, 'ok', 'lost-sib', 'precondition: stack(--in, 3), whose reference is in the same stacking context, should be 4, over the box at 3 (#relative)');
+    assert_used_auto(o, 'lost', 'lost-child', 'lost-sib', 'stack(--out) names a box outside the box\'s own stacking context, which has no peer in it (#relative step 2)');
+  }, 'stack() is auto when the referenced box is outside the box\'s stacking context');
+
+  promise_test(async (t) => {
+    await assert_relative_stacking_active();
+    // The names are used by nothing else in the document: --x and --y would also match row #r4 above, which comes
+    // earlier in tree order (#reference: the last one before the box), and there would be no cycle.
+    const $ = stage(t, '<div class="box" id="x" style="anchor-name: --cyc-x; z-index: stack(--cyc-y)"><div class="box" id="x-child" style="z-index: 5"></div></div>' +
+      '<div class="box" id="y" style="anchor-name: --cyc-y; z-index: stack(--cyc-x)"><div class="box" id="y-child" style="z-index: 5"></div></div>' +
+      '<div class="box" id="after" style="z-index: stack(--cyc-x)"></div><div class="box" id="zero" style="z-index: 0"></div>' +
+      '<div class="box" id="one" style="z-index: 1"></div>' + SIB3('sib'), AT);
+    await rendered();
+    const o = paint_order(X, Y);
+    assert_used_auto(o, 'x', 'x-child', 'sib', 'x and y refer to each other (stack(--cyc-y) and stack(--cyc-x)), a cycle, so every box in it is auto (#relative)');
+    assert_used_auto(o, 'y', 'y-child', 'sib', 'x and y refer to each other (stack(--cyc-y) and stack(--cyc-x)), a cycle, so every box in it is auto (#relative)');
+    assert_above(o, 'after', 'zero', 'a box outside the cycle that refers to x, which is auto and counts as 0, should be 1, over a later box at 0 (#relative step 3)');
+    assert_above(o, 'one', 'after', 'that box should be 1, under a later box at 1 (#relative step 4)');
+  }, 'every box in a cycle is auto, and a box that refers to one of them counts it as 0');
+
+  promise_test(async (t) => {
+    await assert_relative_stacking_active();
+    const $ = stage(t, '<div class="box" id="self" style="anchor-name: --self; z-index: stack(--self, 2)"><div class="box" id="self-child" style="z-index: 5"></div></div>' + SIB3('sib'), AT);
+    await rendered();
+    assert_used_auto(paint_order(X, Y), 'self', 'self-child', 'sib', 'a box that names itself is in a cycle of one, or has no referenced element, and either way is auto (#relative, #reference)');
+  }, 'a box that refers to itself is auto');
+
+  promise_test(async (t) => {
+    await assert_relative_stacking_active();
+    const $ = stage(t, AUTO_BOX('none', 'stack(--nobody, 4)') + SIB3('sib'), AT);
+    await rendered();
+    assert_used_auto(paint_order(X, Y), 'none', 'none-child', 'sib', 'no element has anchor-name: --nobody, so there is no referenced element and the value is auto (#relative step 1)');
+  }, 'a name that no element has makes the value auto, not an integer');
+
+  promise_test(async (t) => {
+    const $ = stage(t, '<div class="box" id="flag" style="z-index: stack(--later, 1)"></div><div class="box" id="four" style="z-index: 4"></div>' +
+      '<div class="box" id="later" style="anchor-name: --later; z-index: 4"></div>', AT);
+    await rendered();
+    const o = paint_order(X, Y);
+    assert_above(o, 'flag', 'later', 'the only box named --later comes after the box in tree order, which the referenced element may: stack(--later, 1) should be 5, over it (#reference)');
+    assert_above(o, 'flag', 'four', 'stack(--later, 1) should be 5, over the box at 4 (#reference)');
+  }, 'the referenced element can come after the box in tree order');
+
+  promise_test(async (t) => {
+    const $ = stage(t, '<div class="box" id="early" style="anchor-name: --twin; z-index: 2"></div>' +
+      '<div class="box" id="flag" style="z-index: stack(--twin, 1)"></div>' +
+      '<div class="box" id="late" style="anchor-name: --twin; z-index: 8"></div><div class="box" id="four" style="z-index: 4"></div>', AT);
+    await rendered();
+    const o = paint_order(X, Y);
+    assert_above(o, 'flag', 'early', 'stack(--twin, 1) should be 3, over the box at 2 named --twin that comes before it (#reference)');
+    assert_above(o, 'four', 'flag', 'the name matches a box before and a box after; the last one before the box is used, so it should be 3, not 9, and under the box at 4 (#reference)');
+  }, 'a name on a box before and a box after uses the one before');
+
+  promise_test(async (t) => {
+    const $ = stage(t, '<div class="box" id="card" style="anchor-name: --a, --card, --b; z-index: 3"></div>' +
+      '<div class="box" id="flag" style="z-index: stack(--card)"></div><div class="box" id="three" style="z-index: 3"></div>', AT);
+    await rendered();
+    assert_above(paint_order(X, Y), 'flag', 'three', 'anchor-name: --a, --card, --b includes --card, so stack(--card) should be 4, over the later box at 3 (#reference)');
+  }, 'the referenced element is one whose anchor-name list includes the name');
+
+  for (const [label, refStyle, wrapStyle] of [
+    ['display: none', 'display: none', ''],
+    ['an ancestor with display: none', '', 'display: none'],
+    ['display: contents', 'display: contents', ''],
+    ['an ancestor with content-visibility: hidden', '', 'content-visibility: hidden'],
+  ]) {
+    promise_test(async (t) => {
+      const $ = stage(t, '<div class="box" id="wrap" style="z-index: auto"><div class="box" id="ref" style="anchor-name: --gone; z-index: 6"></div></div>' +
+        AUTO_BOX('flag', 'stack(--gone, -2)') + SIB3('sib'), AT);
+      await rendered();
+      assert_above(paint_order(X, Y), 'flag', 'sib', 'precondition: with --gone rendered at 6, stack(--gone, -2) should be 4, over the box at 3 (#relative)');
+      $('ref').style.cssText += refStyle;
+      $('wrap').style.cssText += wrapStyle;
+      await rendered();
+      assert_used_auto(paint_order(X, Y), 'flag', 'flag-child', 'sib', `the element named --gone generates no box (${label}), so there is no referenced element and the value is auto (#reference)`);
+    }, `a referenced element that generates no box, because of ${label}, makes the value auto`);
+  }
+
+  promise_test(async (t) => {
+    const { max } = supported_range();
+    const $ = stage(t, `<div class="box" id="card" style="anchor-name: --max; z-index: ${max}"></div>` +
+      `<div class="box" id="over" style="z-index: stack(--max, 5)"></div><div class="box" id="maxlate" style="z-index: ${max}"></div>` +
+      '<div class="box" id="zero" style="z-index: 0"></div>', AT);
+    await rendered();
+    const o = paint_order(X, Y);
+    assert_above(o, 'over', 'zero', 'stack(--max, 5) should be clamped to the largest integer, not wrap around to a negative level (#clamping)');
+    assert_above(o, 'over', 'card', `clamped to ${max}, it ties the card at the largest integer and is later in tree order (#clamping)`);
+    assert_above(o, 'maxlate', 'over', `clamped to ${max}, not beyond it, so a later box at the largest integer paints over it (#clamping)`);
+  }, 'a stack() level above the largest integer is clamped to it');
+
+  promise_test(async (t) => {
+    const { min } = supported_range();
+    const $ = stage(t, `<div class="box" id="minearly" style="z-index: ${min}"></div><div class="box" id="card" style="anchor-name: --min; z-index: ${min}"></div>` +
+      '<div class="box" id="under" style="z-index: stack(--min, -5)"></div>' +
+      `<div class="box" id="minlate" style="z-index: ${min}"></div><div class="box" id="zero" style="z-index: 0"></div>`, AT);
+    await rendered();
+    const o = paint_order(X, Y);
+    assert_above(o, 'zero', 'under', 'stack(--min, -5) should be clamped to the least integer, not wrap around to a positive level (#clamping)');
+    assert_above(o, 'under', 'minearly', `clamped to ${min}, it ties the boxes at the least integer and paints over the earlier ones in tree order (#clamping)`);
+    assert_above(o, 'minlate', 'under', `clamped to ${min}, not below it, so a later box at ${min} paints over it (#clamping)`);
+  }, 'a stack() level below the least integer is clamped to it');
+
+  promise_test(async (t) => {
+    // The spec's example: each list item is a stacking context, and so is the card, by its transform.
+    const $ = stage(t, '<ul style="margin: 0; padding: 0; list-style: none"><li id="li" style="position: absolute; inset: 0; isolation: isolate">' +
+      '<div id="card" style="position: absolute; inset: 0; anchor-name: --card; transform: translateZ(0)"><div class="box" id="card-top" style="z-index: 100"></div></div>' +
+      '<div id="badge" style="position: absolute; inset: 0; z-index: stack(--card, 1)"></div>' +
+      '<div class="box" id="zero" style="z-index: 0"></div><div class="box" id="one" style="z-index: 1"></div></li></ul>', AT);
+    await rendered();
+    const o = paint_order(X, Y);
+    assert_above(o, 'badge', 'card-top', 'the card is a stacking context with z-index: auto, which counts as 0, so the badge should be 1, over everything in the card (#example-relative)');
+    assert_above(o, 'badge', 'zero', 'the badge should be 1, over a later box at 0 (#example-relative)');
+    assert_above(o, 'one', 'badge', 'the badge should be exactly 1, so a later box at 1 paints over it (#example-relative)');
+  }, 'the badge example: a box one level above a card that is a stacking context by its transform');
+
+  promise_test(async (t) => {
+    const $ = stage(t, '<div id="text" style="height: 100px; background: silver"></div>' +
+      '<div class="box" id="card" style="anchor-name: --card"></div><div class="box" id="behind" style="z-index: stack(--card, -1)"></div>', AT);
+    await rendered();
+    const o = paint_order(X, Y);
+    assert_above(o, 'text', 'behind', 'the card is auto, so stack(--card, -1) should be -1, and paint behind the in-flow content of its stacking context (#note-negative)');
+    assert_above(o, 'card', 'text', 'precondition: the positioned card paints over the in-flow content');
+    // The second half of the note: give the card a level of 1 and stack(--card, -1) is 0, in front of the content.
+    $('card').style.zIndex = '1';
+    await rendered();
+    const o2 = paint_order(X, Y);
+    assert_above(o2, 'behind', 'text', 'with the card at 1, stack(--card, -1) should be 0, in front of the in-flow content (#note-negative)');
+    assert_above(o2, 'card', 'behind', 'and still behind the card (#note-negative)');
+  }, 'a negative level paints behind the in-flow content, as z-index: -1 does');
+
+  promise_test(async (t) => {
+    const $ = stage(t, '<div class="box" id="a" style="anchor-name: --moving; z-index: 2"></div><div class="box" id="b" style="z-index: 6"></div>' +
+      AUTO_BOX('flag', 'stack(--moving)') + SIB3('sib'), AT);
+    await rendered();
+    assert_above(paint_order(X, Y), 'sib', 'flag', 'precondition: stack(--moving) on the box at 2 should be 3, tied with the later box at 3 (#relative)');
+    $('a').style.anchorName = 'none';
+    $('b').style.anchorName = '--moving';
+    await rendered();
+    assert_above(paint_order(X, Y), 'flag', 'sib', 'the name moved to the box at 6, so stack(--moving) should now be 7, over the box at 3 (#reference)');
+    $('b').remove();
+    await rendered();
+    assert_used_auto(paint_order(X, Y), 'flag', 'flag-child', 'sib', 'no element has the name any more, so the value should be auto (#relative step 1)');
+  }, 'the referenced element follows changes to anchor-name, and the value is auto when the named element is removed');
+
+  // Shadow trees: names are tree-scoped (#reference). Shadow content is read with the shadow root's
+  // elementsFromPoint(), which lists the shadow tree's elements and the document's.
+  const SHADOW_CSS = '<style>.b { position: absolute; inset: 0; }</style>';
+  const shadowOrder = (host) => host.shadowRoot.elementsFromPoint(X, Y).map((el) => el.id || '-');
+
+  promise_test(async (t) => {
+    const $ = stage(t, '<div id="host" style="position: absolute; inset: 0"></div>', AT);
+    $('host').attachShadow({ mode: 'open' }).innerHTML = SHADOW_CSS +
+      '<style>#ref { anchor-name: --sh; z-index: 4; } #flag { z-index: stack(--sh); }</style>' +
+      '<div class="b" id="ref"></div><div class="b" id="flag"></div><div class="b" id="four" style="z-index: 4"></div>';
+    await rendered();
+    assert_above(shadowOrder($('host')), 'flag', 'four', 'stack(--sh) in a shadow tree names a box of the same shadow tree, so it should be 5, over the later box at 4 (#reference)');
+  }, 'a name in a shadow tree is found by a box in the same shadow tree');
+
+  promise_test(async (t) => {
+    const $ = stage(t, '<div class="box" id="lightref" style="anchor-name: --light; z-index: 2"></div>' +
+      '<div id="host" style="position: absolute; inset: 0"></div>' +
+      '<div class="box" id="ctl" style="z-index: stack(--light, 2)"></div>' +
+      AUTO_BOX('flag', 'stack(--hidden, 1)') + SIB3('sib'), AT);
+    $('host').attachShadow({ mode: 'open' }).innerHTML = SHADOW_CSS +
+      '<style>#ref { anchor-name: --hidden; z-index: 6; }</style><div class="b" id="ref"></div>';
+    await rendered();
+    const o = paint_order(X, Y);
+    assert_above(o, 'ctl', 'sib', 'precondition: stack(--light, 2) on a box at 2 in the document should be 4, over the box at 3 (#relative)');
+    assert_used_auto(o, 'flag', 'flag-child', 'sib', 'anchor-name: --hidden is set by a style sheet in a shadow tree, so the name is scoped to it and a box in the document can\'t see it: the value should be auto (#reference)');
+  }, 'a name defined in a shadow tree isn\'t visible to a box outside it');
+
+  promise_test(async (t) => {
+    const $ = stage(t, '<div class="box" id="outer" style="anchor-name: --outer; z-index: 4"></div>' +
+      '<div id="host" style="position: absolute; inset: 0"></div><div class="box" id="four" style="z-index: 4"></div>', AT);
+    $('host').attachShadow({ mode: 'open' }).innerHTML = SHADOW_CSS +
+      '<style>#flag { z-index: stack(--outer); }</style><div class="b" id="flag"></div>';
+    await rendered();
+    const o = shadowOrder($('host'));
+    assert_above(o, 'flag', 'four', 'stack(--outer) in a shadow tree can name a box of the document around it, as a tree-scoped reference can, so it should be 5, over the later box at 4 (#reference)');
+  }, 'a box in a shadow tree can name an element of the document around it');
+
+  promise_test(async (t) => {
+    const $ = stage(t, '<div id="scope" style="position: absolute; inset: 0; anchor-scope: --sc">' +
+      '<div class="box" id="ref" style="anchor-name: --sc; z-index: 4"></div><div class="box" id="ctl" style="z-index: stack(--sc, 2)"></div></div>' +
+      AUTO_BOX('flag', 'stack(--sc)') + SIB3('sib'), AT);
+    await rendered();
+    const o = paint_order(X, Y);
+    assert_above(o, 'ctl', 'sib', 'precondition: inside the anchor-scope, stack(--sc, 2) should be 6, over the box at 3 (#reference)');
+    assert_used_auto(o, 'flag', 'flag-child', 'sib', 'anchor-scope: --sc limits the name to the scope\'s subtree, so a box outside it has no referenced element and the value should be auto (#reference)');
+  }, 'anchor-scope limits which boxes can see a name');
 </script>
