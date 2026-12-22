@@ -1,0 +1,66 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>position-anchor: pointer and child frames</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/pointer-anchor/spec/#last-position">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/pointer-anchor/spec/#privacy">
+<meta name="assert" content="Each document has its own last pointer position. A pointer over a child frame sets the frame's, and leaves the parent's nothing; a frame gets no point from a pointer over the document that embeds it.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="support/pointer.js"></script>
+<style>
+  body { margin: 0; }
+  iframe { position: absolute; left: 400px; top: 100px; width: 300px; height: 250px; border: 0; }
+  .box { position-anchor: pointer; inset: auto; top: anchor(top, 77px); left: anchor(left, 33px); margin: 0;
+    border: 0; padding: 0; width: 20px; height: 20px; }
+</style>
+<body>
+<div id="parent-box" class="box" popover="manual"></div>
+<iframe id="frame" srcdoc="<!doctype html>
+<style>
+  body { margin: 0; }
+  #child-box { position-anchor: pointer; inset: auto; top: anchor(top, 77px); left: anchor(left, 33px); margin: 0;
+    border: 0; padding: 0; width: 20px; height: 20px; }
+</style>
+<div id=child-box popover=manual></div>"></iframe>
+<script>
+  const parentBox = document.getElementById('parent-box');
+  const frame = document.getElementById('frame');
+  const loaded = new Promise((resolve) => {
+    if (frame.contentDocument?.readyState === 'complete' && frame.contentDocument.getElementById('child-box')) resolve();
+    else frame.addEventListener('load', resolve, { once: true });
+  });
+  const childBox = () => frame.contentDocument.getElementById('child-box');
+  // Shows the child frame's box from the parent's script and returns its corner in the frame's viewport.
+  function showChild() {
+    childBox().showPopover();
+    const rect = childBox().getBoundingClientRect();
+    childBox().hidePopover();
+    return [Math.round(rect.left), Math.round(rect.top)];
+  }
+
+  promise_test(async (t) => {
+    close_popovers(t);
+    await loaded;
+    await rest_at(150, 300);
+    parentBox.showPopover();
+    assert_corner(parentBox, 150, 300, 'precondition: a pointer resting over the parent gives the parent\'s box its ' +
+      'point (#input)');
+    parentBox.hidePopover();
+    assert_array_equals(showChild(), [33, 77], 'a pointer over the parent document, which the child frame never ' +
+      'got pointer events for, gives the frame no point: its box has no default anchor box (#last-position, #privacy)');
+    await move_to(450, 160);
+    await move_to(470, 170);
+    assert_array_equals(showChild(), [70, 70], 'a pointer resting over the child frame gives the frame\'s box its ' +
+      'point, in the frame\'s viewport (#last-position)');
+    parentBox.showPopover();
+    assert_corner(parentBox, 33, 77, 'when the pointer moves over a child navigable, the parent document\'s last ' +
+      'pointer position becomes nothing, so its box isn\'t pointer-initiated (#last-position, #privacy)');
+    parentBox.hidePopover();
+    await move_to(200, 320);
+    assert_array_equals(showChild(), [33, 77], 'when the pointer leaves the child frame for the parent, the frame\'s ' +
+      'last pointer position becomes nothing (#last-position)');
+  }, 'each document gets the position of a pointer over its own viewport only');
+</script>

@@ -1,0 +1,671 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anchoring to the pointer: native implementation demo</title>
+<!-- This page tests the browser's own implementation. It must never load the polyfill. -->
+<link rel="stylesheet" href="../../resources/native-demo.css">
+<script src="../../resources/native-demo.js"
+        data-feature="position-anchor: pointer"
+        data-native="CSS.supports('position-anchor', 'pointer')"
+        data-flag="Enable CSS Additions"
+        data-polyfill-demo="../polyfill/demo.html"></script>
+<script>
+  // Before anything else: the pointer input this page has seen, for the checks that need a person to click, scroll,
+  // or rest the pointer. Only trusted events count, as in the spec.
+  window.seen = { move: null, last: null };
+  addEventListener('pointermove', (event) => {
+    if (event.isTrusted) seen.move = { x: event.clientX, y: event.clientY };
+  }, { capture: true, passive: true });
+  // Whether the latest press was a key or a pointer button. Chromium gives a contextmenu from the Menu key or Shift+F10
+  // the pointerType "mouse", so the page tells them apart by the press before it.
+  addEventListener('keydown', (event) => { if (event.isTrusted) seen.last = 'key'; }, { capture: true });
+  addEventListener('pointerdown', (event) => { if (event.isTrusted) seen.last = 'pointer'; }, { capture: true });
+  window.fromPointer = (event) => Boolean(event.pointerType) && seen.last !== 'key';
+</script>
+<style>
+  :root { color-scheme: light dark; font-family: system-ui, sans-serif; line-height: 1.5; }
+  body { max-width: 56rem; margin: 0 auto; padding: 1rem; }
+  code { font-family: ui-monospace, monospace; }
+  h2 { margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid light-dark(#d1d9e0, #3d444d); }
+  .spec { color: light-dark(#59636e, #9198a1); }
+  .example { padding: 0.75rem 1rem; border: 1px solid light-dark(#d1d9e0, #3d444d); border-radius: 0.375rem; }
+  .example > :first-child { margin-top: 0; }
+  .example > :last-child { margin-bottom: 0; }
+
+  /* Every box the page anchors to the pointer: whole-pixel sizes and no margin, so its corner is exactly at the point. */
+  .anchored { position-anchor: pointer; margin: 0; padding: 4px 8px; border: 2px solid rgb(0, 110, 0);
+    background: light-dark(rgb(230, 245, 230), rgb(20, 60, 20)); color: inherit; font: 14px/20px system-ui, sans-serif; }
+
+  .files { list-style: none; padding: 0; margin: 0; border: 1px solid light-dark(#d1d9e0, #3d444d); max-width: 20rem; }
+  .files li { padding: 4px 10px; }
+  .files li:focus { outline: 2px solid; outline-offset: -2px; }
+  #file-menu { position-area: bottom span-right; inset: auto; width: 160px; height: 30px; overflow: visible;
+    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline; }
+
+  .map { height: 200px; overflow: auto; border: 1px solid light-dark(#d1d9e0, #3d444d); }
+  .map-content { position: relative; width: 1200px; height: 800px; cursor: crosshair;
+    background: repeating-linear-gradient(0deg, transparent 0 39px, #8884 39px 40px),
+                repeating-linear-gradient(90deg, transparent 0 39px, #8884 39px 40px); }
+  #place-card { position: absolute; position-area: top span-all; margin-bottom: 8px; width: 140px; height: 30px; }
+
+  #later-card { position-area: bottom span-right; inset: auto; width: 120px; height: 30px; }
+  #hover-zone { display: grid; place-items: center; height: 120px; max-width: 24rem; border: 1px dashed #8888; }
+  #hover-tip { position: fixed; position-area: bottom span-right; width: 120px; height: 30px; display: none; }
+  #hover-zone:hover #hover-tip { display: block; }
+
+  .frame { width: 360px; height: 170px; border: 1px solid #8888; pointer-events: none; }
+
+  .look-card { position-area: bottom span-right; inset: auto; width: 120px; height: 30px; }
+  .activation-note { display: block; font-size: 0.875rem; font-style: italic; }
+
+  /* A chart (#example-arrow, #example-axis). */
+  .chart { position: relative; max-width: 30rem; padding-top: 60px; }
+  #plot { height: 140px; anchor-name: --plot; cursor: crosshair; border: 1px solid light-dark(#d1d9e0, #3d444d);
+    background: repeating-linear-gradient(90deg, rgb(120, 160, 220) 0 30px, transparent 30px 50px) bottom / 100% 70% no-repeat; }
+  #bar-details { position: absolute; justify-self: anchor-center; bottom: anchor(--plot top); width: 100px; height: 20px; }
+  #callout { position-area: top span-all; inset: auto; margin: 0 0 10px; width: 120px; height: 20px; overflow: visible; }
+  #callout::after { content: ""; position: absolute; position-anchor: match-parent; justify-self: anchor-center;
+    bottom: anchor(top); width: 12px; height: 10px; clip-path: polygon(0 0, 100% 0, 50% 100%); background: rgb(0, 110, 0); }
+
+  /* Dialogs (#integration) and a size from the pointer (#example-size). */
+  .pointer-dialog { position-area: bottom span-right; inset: auto; margin: 0; width: 200px; height: 60px; }
+  #size-button { width: 220px; }
+  #size-menu { position-area: bottom span-right; inset: auto; width: 0; height: 20px; min-width: anchor-size(width, 12em);
+    overflow: visible; white-space: nowrap; }
+</style>
+
+<div id="native-demo-banner"></div>
+
+<header>
+  <h1>Anchoring to the pointer: native implementation demo</h1>
+  <p>
+    This page checks the browser’s own implementation of <code>position-anchor: pointer</code> against the
+    <a href="../spec/index.html">CSS Anchoring to the Pointer spec</a>. It loads <strong>no polyfill</strong>.
+    In a browser without the feature, every check of the feature reads <strong>NOT SUPPORTED</strong>, checks of
+    behavior the feature must not change read <strong>UNCHANGED</strong>, and the checks by eye are disabled. To see
+    the idea in today’s browsers, use the <a href="../polyfill/demo.html">polyfill demo</a>.
+  </p>
+  <p>
+    Rows marked <strong>PASS</strong>, <strong>FAIL</strong>, <strong>NOT SUPPORTED</strong>, or
+    <strong>UNCHANGED</strong> are checked by script; <strong>Run the checks again</strong> repeats them. Most of what
+    this feature does depends on what you do with the pointer, which a page can’t fake: those rows say what to do,
+    read <strong>CAN’T RUN HERE</strong> until you have done it, and check the result as soon as you have. A row that
+    reads <strong>PASSES WITHOUT THE FEATURE</strong> is a broken check. Rows marked <strong>CHECK BY EYE</strong>
+    need a touch screen, a pen, a screen reader, or the mouse outside the window: do what they say and press Pass or
+    Fail. Each row links to the part of the spec it checks.
+  </p>
+</header>
+
+<main>
+  <section aria-labelledby="value-heading">
+    <h2 id="value-heading">The value</h2>
+    <p class="spec"><code>position-anchor</code> gets one new keyword, <code>pointer</code>. It isn’t an anchor name, so
+      it can’t clash with one an author gave an element.</p>
+    <div class="example"><code>#file-menu { position-anchor: pointer; position-area: bottom span-right; }</code><span id="value-probe" hidden style="position-anchor: pointer"></span></div>
+    <div id="value-checks"></div>
+  </section>
+
+  <section aria-labelledby="nopointer-heading">
+    <h2 id="nopointer-heading">No pointer, no point</h2>
+    <p class="spec">A box that the pointer didn’t open has no point, and <code>pointer</code> behaves as
+      <code>auto</code>: the box uses its implicit anchor element, or has no default anchor box. These boxes are in a
+      frame that the pointer never reaches (it has <code>pointer-events: none</code>), so nothing you do with the
+      mouse gives them a point.</p>
+    <div class="example">
+      <iframe class="frame" id="frame" title="Boxes with no pointer input" srcdoc="<!doctype html>
+<style>
+  body { margin: 0; font: 12px system-ui, sans-serif; }
+  .source { position: absolute; width: 90px; height: 30px; background: rgb(200, 220, 255); }
+  #s1 { left: 10px; top: 10px; } #s2 { left: 130px; top: 10px; } #s3 { left: 250px; top: 10px; }
+  [popover] { position-anchor: pointer; inset: auto; margin: 0; border: 0; padding: 0; width: 20px; height: 20px; background: rgb(0, 110, 0); }
+  #implicit { top: anchor(bottom, 77px); left: anchor(left, 33px); }
+  #alone { top: anchor(bottom, 77px); left: anchor(left, 33px); }
+  #valid { top: anchor(bottom, 77px); left: anchor(left, 33px); }
+  #sized { top: anchor(bottom, 7px); left: anchor(left, 3px); width: anchor-size(width, 123px); height: anchor-size(height, 45px); }
+</style>
+<div class=source id=s1>source 1</div><div class=source id=s2>source 2</div><div class=source id=s3>source 3</div>
+<div id=implicit popover=manual></div><div id=alone popover=manual></div><div id=valid popover=manual></div><div id=sized popover=manual></div>"></iframe>
+    </div>
+    <div id="nopointer-checks"></div>
+  </section>
+
+  <section aria-labelledby="menu-heading">
+    <h2 id="menu-heading">A context menu</h2>
+    <p class="spec">The point is recorded once, when the box is shown: where the click or tap that opened it was. The
+      box doesn’t follow the pointer afterwards, and near the edge of the window its position fallbacks flip it around
+      the point. Opened from the keyboard, the menu isn’t pointer-initiated and opens below its list item, its
+      implicit anchor element.</p>
+    <div class="example">
+      <p>Right-click a file, then move the pointer and scroll the page. Then focus a file with Tab and press the Menu
+        key or Shift+F10.</p>
+      <ul class="files" id="files">
+        <li tabindex="0">quarterly-report.pdf</li>
+        <li tabindex="0">budget-2027.xlsx</li>
+        <li tabindex="0">team-photo.jpg</li>
+      </ul>
+      <div class="anchored" id="file-menu" popover="manual">Open · Rename · Delete</div>
+    </div>
+    <div id="menu-checks"></div>
+  </section>
+
+  <section aria-labelledby="scroll-heading">
+    <h2 id="scroll-heading">A card on a scrolling map</h2>
+    <p class="spec">The point is fixed in the box’s containing block. This card is absolutely positioned in the map’s
+      content, so it scrolls with the place that was clicked. (A popover, such as the menu above, has the viewport as
+      its containing block, and stays put in the window.)</p>
+    <div class="example">
+      <p>Click the map, then scroll the map. Click again to close the card.</p>
+      <div class="map" id="map"><div class="map-content" id="map-content"><div class="anchored" id="place-card" hidden>The old town hall</div></div></div>
+    </div>
+    <div id="scroll-checks"></div>
+  </section>
+
+  <section aria-labelledby="action-heading">
+    <h2 id="action-heading">The point of the action that opened the box</h2>
+    <p class="spec">A box shown a moment after a click opens where the click was, even if the pointer has moved since,
+      because the click is still the current triggering interaction. A click from the keyboard has no point.</p>
+    <div class="example">
+      <p><button id="later" type="button">Show a card after one second</button> Click it, and move the pointer away
+        at once. Then focus it and press Enter.</p>
+      <div class="anchored" id="later-card" popover>Card</div>
+    </div>
+    <div id="action-checks"></div>
+  </section>
+
+  <section aria-labelledby="hover-heading">
+    <h2 id="hover-heading">A box shown by :hover</h2>
+    <p class="spec">A box that a <code>:hover</code> rule shows is anchored where the pointer rests when it starts
+      being displayed, its last pointer position, and stays there as the pointer moves.</p>
+    <div class="example">
+      <div id="hover-zone">Move the pointer into this box, then around in it.<div class="anchored" id="hover-tip">Tip</div></div>
+    </div>
+    <div id="hover-checks"></div>
+  </section>
+
+  <section aria-labelledby="chart-heading">
+    <h2 id="chart-heading">A chart: an arrow, and one axis from the pointer</h2>
+    <p class="spec">A callout opens centered above the click, with an arrow that points at it: the arrow is the
+      callout’s <code>::after</code>, with <code>position-anchor: match-parent</code>, so it uses the callout’s point.
+      A details card takes its horizontal position from the click and its vertical position from the plot, an element
+      anchor.</p>
+    <div class="example">
+      <p>Click the plot. Click it again to close the boxes.</p>
+      <div class="chart" id="chart"><div id="plot"></div><div class="anchored" id="bar-details" hidden>Details</div></div>
+      <div class="anchored" id="callout" popover="manual">Callout</div>
+    </div>
+    <div id="chart-checks"></div>
+  </section>
+
+  <section aria-labelledby="dialog-heading">
+    <h2 id="dialog-heading">Dialogs, and a size from the pointer</h2>
+    <p class="spec">A dialog, modal or not, records the point when it is shown. The pointer anchor box has no size, so
+      <code>anchor-size(width, 12em)</code> uses its fallback when the menu is opened with the pointer, and measures
+      the button when it is opened from the keyboard.</p>
+    <div class="example">
+      <p><button id="open-modal" type="button">Open a modal dialog</button>
+        <button id="open-dialog" type="button">Open a dialog</button> Click each, and close it with its button.</p>
+      <dialog class="anchored pointer-dialog" id="modal-dialog">A modal dialog <form method="dialog"><button>Close</button></form></dialog>
+      <dialog class="anchored pointer-dialog" id="plain-dialog">A dialog <form method="dialog"><button>Close</button></form></dialog>
+      <p><button id="size-button" type="button">Show a menu</button> Click it. Then focus it and press Enter.</p>
+      <div class="anchored" id="size-menu" popover>Open · Rename</div>
+    </div>
+    <div id="dialog-checks"></div>
+  </section>
+
+  <section aria-labelledby="look-heading">
+    <h2 id="look-heading">Checks by eye</h2>
+    <p class="spec">Touch, a pen, a pointer outside the window, interest invokers, and assistive technology can’t be
+      driven or read by script here.</p>
+    <div id="look-checks"></div>
+  </section>
+</main>
+
+<script>
+  'use strict';
+  const D = NativeDemo;
+  const spec = (anchor) => `../spec/index.html#${anchor}`;
+  const $ = (id) => document.getElementById(id);
+  // Positions are compared within 1.5 CSS pixels and shown rounded: at a fractional zoom, a box at 120px can measure
+  // 120.4px.
+  const near = (a, b) => Math.abs(a - b) <= 1.5;
+  const pt = (x, y) => `(${Math.round(x)}, ${Math.round(y)})`;
+  const corner = (r) => pt(r.left, r.top);
+  const NOT = 'position-anchor: pointer isn’t supported here';
+  // Before a person has done what a row asks: NOT SUPPORTED without the feature, CAN’T RUN HERE (with what to do) with it.
+  const waiting = (todo) => (D.supported ? { skip: todo } : { pass: false, actual: `${NOT}, and nothing has been done yet` });
+  const rect = (el) => { const r = el.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height }; };
+  const frame = () => new Promise((resolve) => requestAnimationFrame(() => resolve()));
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // The value.
+  D.check('position-anchor accepts the keyword pointer', spec('value'), () => ({
+    pass: CSS.supports('position-anchor', 'pointer') && CSS.supports('position-anchor', 'POINTER'),
+    expected: 'CSS.supports() is true for pointer and POINTER',
+    actual: `pointer: ${CSS.supports('position-anchor', 'pointer')}, POINTER: ${CSS.supports('position-anchor', 'POINTER')}`,
+  }), { in: '#value-checks' });
+  D.check('position-anchor: pointer computes to pointer', spec('value'), () =>
+    D.same('pointer', getComputedStyle($('value-probe')).positionAnchor), { in: '#value-checks' });
+  D.check('pointer isn’t an anchor name: anchor-name: pointer stays invalid', spec('value'), () =>
+    D.same(false, CSS.supports('anchor-name', 'pointer')), { in: '#value-checks', unchanged: true });
+  D.check('--pointer stays an ordinary anchor name for position-anchor', spec('value'), () =>
+    D.same(true, CSS.supports('position-anchor', '--pointer')), { in: '#value-checks', unchanged: true });
+  D.check('pointer takes no anchor name after it: position-anchor: pointer --row stays invalid', spec('issue-fallback'), () =>
+    D.same(false, CSS.supports('position-anchor', 'pointer --row')), { in: '#value-checks', unchanged: true });
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // No pointer, no point: boxes in a frame that no pointer input reaches. None of them has position-area, so in a
+  // browser that drops position-anchor: pointer they have no default anchor at all.
+  const framed = new Promise((resolve) => {
+    const f = $('frame');
+    const ready = () => f.contentDocument?.getElementById('sized') && resolve(f.contentDocument);
+    if (!ready()) f.addEventListener('load', ready);
+  });
+  const inFrame = async (fn) => {
+    const doc = await framed;
+    const $f = (id) => doc.getElementById(id);
+    try { return fn($f, doc); } finally { doc.querySelectorAll(':popover-open').forEach((p) => p.hidePopover()); }
+  };
+  D.check('With no pointer input, the box uses its implicit anchor element', spec('value'), () => inFrame(($f) => {
+    $f('implicit').showPopover({ source: $f('s1') });
+    const r = rect($f('implicit'));
+    return { pass: near(r.left, 10) && near(r.top, 40), expected: '(10, 40), below source 1 in the frame', actual: corner(r) };
+  }), { in: '#nopointer-checks' });
+  D.check('With no pointer input and no implicit anchor element, anchor() uses its fallback', spec('value'), () => inFrame(($f) => {
+    $f('implicit').showPopover({ source: $f('s1') });
+    const control = rect($f('implicit'));
+    $f('alone').showPopover();
+    const r = rect($f('alone'));
+    const active = near(control.left, 10) && near(control.top, 40);
+    return {
+      pass: active && near(r.left, 33) && near(r.top, 77),
+      expected: '(33, 77), and a box with a source at (10, 40) (precondition)',
+      actual: `${corner(r)}; the box with a source at ${corner(control)}`,
+    };
+  }), { in: '#nopointer-checks' });
+  D.check('position-visibility: anchor-valid hides the box only when it has no point and no implicit anchor element', spec('anchor-box'), () => inFrame(($f, doc) => {
+    const valid = $f('valid');
+    valid.style.positionVisibility = CSS.supports('position-visibility', 'anchor-valid') ? 'anchor-valid' : 'anchors-valid';
+    const hits = () => { const r = rect(valid); return doc.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === valid; };
+    valid.showPopover({ source: $f('s2') });
+    const withSource = rect(valid);
+    const shown = hits();
+    valid.hidePopover();
+    valid.showPopover();
+    const hidden = !hits();
+    return {
+      pass: near(withSource.left, 130) && near(withSource.top, 40) && shown && hidden,
+      expected: 'with a source: at (130, 40) and shown; with neither: hidden',
+      actual: `with a source: at ${corner(withSource)}, ${shown ? 'shown' : 'hidden'}; with neither: ${hidden ? 'hidden' : 'shown'}`,
+    };
+  }), { in: '#nopointer-checks' });
+  D.check('With no pointer input, anchor-size() measures the implicit anchor element', spec('example-size'), () => inFrame(($f) => {
+    $f('sized').showPopover({ source: $f('s3') });
+    const r = rect($f('sized'));
+    return {
+      pass: near(r.left, 250) && near(r.top, 40) && near(r.width, 90) && near(r.height, 30),
+      expected: 'at (250, 40), 90×30, the size of source 3',
+      actual: `at ${corner(r)}, ${Math.round(r.width)}×${Math.round(r.height)}`,
+    };
+  }), { in: '#nopointer-checks' });
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // The context menu.
+  const menu = $('file-menu');
+  let opened = null; // The last time a person opened the menu with the pointer.
+  let openedByKey = null; // The last time a person opened it from the keyboard.
+  let shownMenu = null; // Whichever of the two is the menu that is open now.
+  // A manual popover, closed by a press outside it or Escape: on Linux, contextmenu comes on the press, and an auto
+  // popover would be light-dismissed by the release that follows.
+  document.addEventListener('pointerdown', (event) => {
+    if (menu.matches(':popover-open') && !menu.contains(event.target) && event.button !== 2) menu.hidePopover();
+  });
+  document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && menu.matches(':popover-open')) menu.hidePopover(); });
+  $('files').addEventListener('contextmenu', (event) => {
+    event.preventDefault();
+    if (menu.matches(':popover-open')) menu.hidePopover();
+    const item = event.target.closest('li');
+    menu.showPopover({ source: item });
+    const record = {
+      pointer: fromPointer(event), point: { x: event.clientX, y: event.clientY }, item: rect(item), at: null,
+      scrollY, moved: 0, drift: 0, scrolled: 0, scrollDrift: 0,
+    };
+    if (record.pointer) opened = record;
+    else openedByKey = record;
+    shownMenu = record;
+    // Measured once it is drawn, as a person sees it.
+    requestAnimationFrame(() => { record.at = rect(menu); record.item = rect(item); record.scrollY = scrollY; D.rerun(); });
+  });
+  // Whether the menu opened with a corner at the right-click: the precondition of the checks that it then stays put.
+  const atClick = () => {
+    if (!opened?.pointer || !opened.at) return false;
+    const { at: r, point: p } = opened;
+    return [[r.left, r.top], [r.right, r.top], [r.left, r.bottom], [r.right, r.bottom]].some(([x, y]) => near(x, p.x) && near(y, p.y));
+  };
+  addEventListener('pointermove', (event) => {
+    if (!event.isTrusted || !opened?.at || shownMenu !== opened || !menu.matches(':popover-open')) return;
+    const r = rect(menu);
+    opened.moved = Math.max(opened.moved, Math.hypot(event.clientX - opened.point.x, event.clientY - opened.point.y));
+    opened.drift = Math.max(opened.drift, Math.hypot(r.left - opened.at.left, r.top - opened.at.top));
+  });
+  addEventListener('scroll', () => {
+    if (!opened?.at || shownMenu !== opened || !menu.matches(':popover-open')) return;
+    const r = rect(menu);
+    opened.scrolled = Math.max(opened.scrolled, Math.abs(scrollY - opened.scrollY));
+    opened.scrollDrift = Math.max(opened.scrollDrift, Math.hypot(r.left - opened.at.left, r.top - opened.at.top));
+  });
+  const reruns = [[$('files'), 'contextmenu']];
+  D.check('Right-click a file: the menu opens with a corner at the click (flipped near the edges of the window)', spec('record'), () => {
+    if (!opened?.pointer || !opened.at) return waiting('Right-click a file in the list above.');
+    const { at: r, point: p } = opened;
+    const corners = [[r.left, r.top], [r.right, r.top], [r.left, r.bottom], [r.right, r.bottom]];
+    return {
+      pass: corners.some(([x, y]) => near(x, p.x) && near(y, p.y)),
+      expected: `a corner at the click, ${pt(p.x, p.y)}`,
+      actual: `corners at ${corners.map(([x, y]) => pt(x, y)).join(', ')}`,
+    };
+  }, { in: '#menu-checks', rerunOn: reruns });
+  D.check('Move the pointer while the menu is open: the menu doesn’t move', spec('record'), () => {
+    if (!opened?.pointer || opened.moved < 30) return waiting('Right-click a file, then move the pointer at least 30px without closing the menu.');
+    if (!atClick()) return { pass: false, expected: 'the menu opened at the click (precondition), and stays there', actual: 'the menu didn’t open at the click, so this proves nothing' };
+    return { pass: opened.drift <= 1.5, expected: 'the menu stays where it opened', actual: `the pointer moved up to ${Math.round(opened.moved)}px; the menu moved up to ${Math.round(opened.drift)}px` };
+  }, { in: '#menu-checks', rerunOn: [...reruns, [menu, 'toggle']] });
+  D.check('Scroll the page while the menu is open: it stays in the same place in the window', spec('scrolling'), () => {
+    if (!opened?.pointer || opened.scrolled < 20) return waiting('Right-click a file, then scroll the page at least 20px without closing the menu.');
+    if (!atClick()) return { pass: false, expected: 'the menu opened at the click (precondition), and stays there in the window', actual: 'the menu didn’t open at the click, so this proves nothing' };
+    return { pass: opened.scrollDrift <= 1.5, expected: 'the menu stays where it opened in the window: a popover’s containing block is the viewport', actual: `the page scrolled up to ${Math.round(opened.scrolled)}px; the menu moved up to ${Math.round(opened.scrollDrift)}px` };
+  }, { in: '#menu-checks', rerunOn: [...reruns, [window, 'scrollend']] });
+  D.check('Open the menu from the keyboard (Menu key or Shift+F10): it opens below the file', spec('input'), () => {
+    if (!openedByKey?.at) return waiting('Focus a file with Tab and press the Menu key or Shift+F10.');
+    // Without the feature the menu opens below the file too, so this row means something only once a right-click
+    // has opened the menu at the click.
+    if (!atClick()) return waiting('First right-click a file so that the menu opens at the click (the first row), then open it from the keyboard.');
+    const { at: r, item } = openedByKey;
+    return { pass: near(r.left, item.left) && near(r.top, item.bottom), expected: `at the list item’s bottom-left corner, ${pt(item.left, item.bottom)}`, actual: corner(r) };
+  }, { in: '#menu-checks', rerunOn: reruns });
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // The map.
+  const map = $('map');
+  const card = $('place-card');
+  let placed = null;
+  $('map-content').addEventListener('click', (event) => {
+    if (event.target === card) return;
+    card.hidden = !card.hidden;
+    if (card.hidden) { placed = null; return; }
+    const record = { pointer: fromPointer(event), point: { x: event.clientX, y: event.clientY }, at: null,
+      scroll: [map.scrollLeft, map.scrollTop], content: rect($('map-content')) };
+    placed = record;
+    requestAnimationFrame(() => {
+      // The clicked place is in the map's content, so a scroll in the meantime moves it.
+      const [dx, dy] = [map.scrollLeft - record.scroll[0], map.scrollTop - record.scroll[1]];
+      record.point = { x: record.point.x - dx, y: record.point.y - dy };
+      record.scroll = [map.scrollLeft, map.scrollTop];
+      record.at = rect(card);
+      record.inMap = relative(card);
+      D.rerun();
+    });
+  });
+  // A box's corner relative to the map's own box, which a scroll of the page doesn't change.
+  function relative(el) {
+    const r = rect(el);
+    const m = rect(map);
+    return { x: r.left - m.left, y: r.top - m.top };
+  }
+  const cardAtClick = () => {
+    if (!placed?.pointer || !placed.at) return false;
+    const { at: r, point: p, content } = placed;
+    const centered = near((r.left + r.right) / 2, p.x) || near(r.left, content.left) || near(r.right, content.right);
+    return near(r.bottom, p.y - 8) && centered;
+  };
+  D.check('Click the map: the card opens centered above the click', spec('scrolling'), () => {
+    if (!placed?.pointer || !placed.at) return waiting('Click the map.');
+    const { at: r, point: p } = placed;
+    return { pass: cardAtClick(), expected: `bottom 8px above the click at ${pt(p.x, p.y)}, centered on it (or shifted to stay in the map’s content)`, actual: `${corner(r)} to ${pt(r.right, r.bottom)}` };
+  }, { in: '#scroll-checks', rerunOn: [[$('map-content'), 'click']] });
+  D.check('Scroll the map: the card moves with the place that was clicked', spec('scrolling'), () => {
+    if (!placed?.pointer || !placed.at || card.hidden) return waiting('Click the map, then scroll it.');
+    const dx = map.scrollLeft - placed.scroll[0];
+    const dy = map.scrollTop - placed.scroll[1];
+    if (Math.hypot(dx, dy) < 10) return waiting('Scroll the map at least 10px with the card open.');
+    if (!cardAtClick()) return { pass: false, expected: 'the card opened at the click (precondition), and moves with the map', actual: 'the card didn’t open at the click, so this proves nothing' };
+    const now = relative(card);
+    const want = { x: placed.inMap.x - dx, y: placed.inMap.y - dy };
+    return { pass: near(now.x, want.x) && near(now.y, want.y), expected: `${pt(want.x, want.y)} from the map’s corner: moved by the scroll, (${-dx}, ${-dy})`, actual: `${pt(now.x, now.y)} from the map’s corner` };
+  }, { in: '#scroll-checks', rerunOn: [[map, 'scrollend'], [$('map-content'), 'click']] });
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // A card shown a second after the click.
+  const later = $('later');
+  const laterCard = $('later-card');
+  const shownLater = { pointer: null, keyboard: null };
+  later.addEventListener('click', (event) => {
+    if (laterCard.matches(':popover-open')) laterCard.hidePopover();
+    const pressed = { pointer: fromPointer(event), point: { x: event.clientX, y: event.clientY } };
+    setTimeout(() => {
+      if (laterCard.matches(':popover-open')) laterCard.hidePopover();
+      laterCard.showPopover({ source: later });
+      const pointerThen = seen.move && { ...seen.move };
+      requestAnimationFrame(() => {
+        shownLater[pressed.pointer ? 'pointer' : 'keyboard'] = { ...pressed, at: rect(laterCard), button: rect(later), pointerThen };
+        D.rerun();
+      });
+    }, 1000);
+  });
+  D.check('Click the button and move away: a second later the card opens where you clicked', spec('example-drift'), () => {
+    if (!shownLater.pointer) return waiting('Click “Show a card after one second”, then move the pointer away at once.');
+    const { at: r, point: p, pointerThen: now } = shownLater.pointer;
+    const drift = now ? Math.round(Math.hypot(now.x - p.x, now.y - p.y)) : 0;
+    return { pass: near(r.left, p.x) && near(r.top, p.y), expected: `at the click, ${pt(p.x, p.y)}`, actual: `${corner(r)}; the pointer had moved ${drift}px from the click` };
+  }, { in: '#action-checks' });
+  D.check('Press Enter on the same button: the card opens below the button', spec('input'), () => {
+    if (!shownLater.keyboard) return waiting('Focus “Show a card after one second” and press Enter or Space.');
+    // Without the feature the card opens below the button too, so this row means something only once a click has
+    // opened the card at the click.
+    const p = shownLater.pointer;
+    if (!(p && near(p.at.left, p.point.x) && near(p.at.top, p.point.y))) return waiting('First click the button with the mouse so that the card opens where you clicked (the row above), then press Enter on it.');
+    const { at: r, button: b } = shownLater.keyboard;
+    return { pass: near(r.left, b.left) && near(r.top, b.bottom), expected: `below the button, at ${pt(b.left, b.bottom)}`, actual: corner(r) };
+  }, { in: '#action-checks' });
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // The :hover tip.
+  const zone = $('hover-zone');
+  const tip = $('hover-tip');
+  let hovered = null;
+  zone.addEventListener('pointerover', (event) => {
+    if (!event.isTrusted || zone.contains(event.relatedTarget)) return;
+    const entry = { x: event.clientX, y: event.clientY };
+    requestAnimationFrame(() => {
+      if (getComputedStyle(tip).display === 'none') return;
+      hovered = { entry, at: rect(tip), moved: 0, drift: 0 };
+      D.rerun();
+    });
+  });
+  zone.addEventListener('pointermove', (event) => {
+    if (!event.isTrusted || !hovered || getComputedStyle(tip).display === 'none') return;
+    const r = rect(tip);
+    hovered.moved = Math.max(hovered.moved, Math.hypot(event.clientX - hovered.entry.x, event.clientY - hovered.entry.y));
+    hovered.drift = Math.max(hovered.drift, Math.hypot(r.left - hovered.at.left, r.top - hovered.at.top));
+  });
+  D.check('Move the pointer into the dashed box: the tip appears where the pointer came in', spec('last-position'), () => {
+    if (!hovered) return waiting('Move the pointer into the dashed box.');
+    const { at: r, entry: p } = hovered;
+    return { pass: near(r.left, p.x) && near(r.top, p.y), expected: `at ${pt(p.x, p.y)}, where the pointer came in`, actual: corner(r) };
+  }, { in: '#hover-checks' });
+  D.check('Move the pointer around in the dashed box: the tip stays where it appeared', spec('record'), () => {
+    if (!hovered || hovered.moved < 30) return waiting('Move the pointer into the dashed box, then at least 30px around in it.');
+    if (!(near(hovered.at.left, hovered.entry.x) && near(hovered.at.top, hovered.entry.y))) {
+      return { pass: false, expected: 'the tip appeared where the pointer came in (precondition), and stays there', actual: 'the tip didn’t appear at the pointer, so this proves nothing' };
+    }
+    return { pass: hovered.drift <= 1.5, expected: 'the tip doesn’t move', actual: `the pointer moved up to ${Math.round(hovered.moved)}px; the tip moved up to ${Math.round(hovered.drift)}px` };
+  }, { in: '#hover-checks', rerunOn: [[zone, 'pointerleave']] });
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // The chart.
+  const callout = $('callout');
+  const details = $('bar-details');
+  let charted = null;
+  $('plot').addEventListener('click', (event) => {
+    if (callout.matches(':popover-open')) {
+      callout.hidePopover();
+      details.hidden = true;
+      charted = null;
+      return;
+    }
+    callout.showPopover();
+    details.hidden = false;
+    const record = { pointer: fromPointer(event), point: { x: event.clientX, y: event.clientY }, plot: rect($('plot')) };
+    charted = record;
+    requestAnimationFrame(() => {
+      const c = rect(callout);
+      const arrow = getComputedStyle(callout, '::after');
+      // The arrow's containing block is the callout's padding box, inside its 2px border.
+      record.callout = c;
+      record.arrow = { left: c.left + 2 + parseFloat(arrow.left), top: c.top + 2 + parseFloat(arrow.top) };
+      record.details = rect(details);
+      record.plot = rect($('plot'));
+      D.rerun();
+    });
+  });
+  const calloutAtClick = () => {
+    if (!charted?.pointer || !charted.callout) return false;
+    const { callout: r, point: p } = charted;
+    const centered = near((r.left + r.right) / 2, p.x) || near(r.left, 0) || near(r.right, document.documentElement.clientWidth);
+    return near(r.bottom, p.y - 10) && centered;
+  };
+  D.check('Click the plot: the callout opens 10px above the click, centered on it', spec('example-arrow'), () => {
+    if (!charted?.pointer || !charted.callout) return waiting('Click the plot.');
+    const { callout: r, point: p } = charted;
+    return { pass: calloutAtClick(), expected: `bottom 10px above the click at ${pt(p.x, p.y)}, centered on it (or shifted to stay in the window)`, actual: `${corner(r)} to ${pt(r.right, r.bottom)}` };
+  }, { in: '#chart-checks', rerunOn: [[$('plot'), 'click']] });
+  D.check('Its arrow, a ::after with position-anchor: match-parent, points at the click', spec('match-parent'), () => {
+    if (!charted?.pointer || !charted.arrow) return waiting('Click the plot.');
+    const { arrow: a, point: p } = charted;
+    return { pass: near(a.left, p.x - 6) && near(a.top, p.y - 10), expected: `the 12×10 arrow centered on the click, its tip at ${pt(p.x, p.y)}: top-left at ${pt(p.x - 6, p.y - 10)}`, actual: `top-left at ${pt(a.left, a.top)}` };
+  }, { in: '#chart-checks', rerunOn: [[$('plot'), 'click']] });
+  D.check('The details card takes its horizontal position from the click and its vertical position from the plot', spec('example-axis'), () => {
+    if (!charted?.pointer || !charted.details) return waiting('Click the plot.');
+    const { details: r, point: p, plot } = charted;
+    return {
+      pass: near((r.left + r.right) / 2, p.x) && near(r.bottom, plot.top),
+      expected: `centered on the click’s x, ${Math.round(p.x)}, with its bottom at the plot’s top, ${Math.round(plot.top)}`,
+      actual: `centered on ${Math.round((r.left + r.right) / 2)}, bottom at ${Math.round(r.bottom)}`,
+    };
+  }, { in: '#chart-checks', rerunOn: [[$('plot'), 'click']] });
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Dialogs, and a size from the pointer.
+  const dialogs = { modal: null, plain: null };
+  for (const [button, id, key, open] of [['open-modal', 'modal-dialog', 'modal', 'showModal'], ['open-dialog', 'plain-dialog', 'plain', 'show']]) {
+    $(button).addEventListener('click', (event) => {
+      const dialog = $(id);
+      if (dialog.open) dialog.close();
+      dialog[open]();
+      const record = { pointer: fromPointer(event), point: { x: event.clientX, y: event.clientY }, at: null };
+      dialogs[key] = record;
+      requestAnimationFrame(() => { record.at = rect(dialog); D.rerun(); });
+    });
+  }
+  for (const [key, label, button] of [['modal', 'Click “Open a modal dialog”: the dialog opens with its top-left corner at the click', 'Open a modal dialog'], ['plain', 'Click “Open a dialog”: the non-modal dialog opens with its top-left corner at the click', 'Open a dialog']]) {
+    D.check(label, spec('record'), () => {
+      const d = dialogs[key];
+      if (!d?.pointer || !d.at) return waiting(`Click “${button}”.`);
+      return { pass: near(d.at.left, d.point.x) && near(d.at.top, d.point.y), expected: `at the click, ${pt(d.point.x, d.point.y)}`, actual: corner(d.at) };
+    }, { in: '#dialog-checks' });
+  }
+  const sizeMenu = $('size-menu');
+  const sizeButton = $('size-button');
+  const sized = { pointer: null, keyboard: null };
+  sizeButton.addEventListener('click', (event) => {
+    if (sizeMenu.matches(':popover-open')) sizeMenu.hidePopover();
+    sizeMenu.showPopover({ source: sizeButton });
+    const record = { point: { x: event.clientX, y: event.clientY }, at: null, width: null, button: rect(sizeButton) };
+    sized[fromPointer(event) ? 'pointer' : 'keyboard'] = record;
+    requestAnimationFrame(() => {
+      record.at = rect(sizeMenu);
+      record.width = parseFloat(getComputedStyle(sizeMenu).width);
+      record.em = parseFloat(getComputedStyle(sizeMenu).fontSize);
+      D.rerun();
+    });
+  });
+  const sizedAtClick = () => sized.pointer?.at && near(sized.pointer.at.left, sized.pointer.point.x) && near(sized.pointer.at.top, sized.pointer.point.y);
+  D.check('Click “Show a menu”: at the click, min-width: anchor-size(width, 12em) uses its fallback, 12em', spec('example-size'), () => {
+    const s = sized.pointer;
+    if (!s?.at) return waiting('Click “Show a menu”.');
+    return { pass: sizedAtClick() && near(s.width, 12 * s.em), expected: `at the click, ${pt(s.point.x, s.point.y)}, ${Math.round(12 * s.em)}px wide (12em)`, actual: `at ${corner(s.at)}, ${Math.round(s.width)}px wide` };
+  }, { in: '#dialog-checks' });
+  D.check('Press Enter on “Show a menu”: below the button, as wide as the button', spec('example-size'), () => {
+    const k = sized.keyboard;
+    if (!k?.at) return waiting('Focus “Show a menu” and press Enter or Space.');
+    // Without the feature the menu is below the button and as wide as it too, so this row means something only once
+    // a click has opened it at the click.
+    if (!sizedAtClick()) return waiting('First click “Show a menu” so that it opens at the click (the row above), then press Enter on it.');
+    return { pass: near(k.at.left, k.button.left) && near(k.at.top, k.button.bottom) && near(k.width, k.button.width), expected: `at ${pt(k.button.left, k.button.bottom)}, ${Math.round(k.button.width)}px wide`, actual: `at ${corner(k.at)}, ${Math.round(k.width)}px wide` };
+  }, { in: '#dialog-checks' });
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Checks by eye. Each needs the feature, and its box to have position-anchor: pointer.
+  const computes = (id) => () => getComputedStyle(document.getElementById(id)).positionAnchor === 'pointer' ||
+    `#${id} doesn’t have position-anchor: pointer here.`;
+  // These rows need the click or tap to be no longer current when the card opens: its transient activation must have
+  // ended (#input). Each says, when its card opens, whether it had.
+  const delayed = (button, box) => {
+    const note = document.createElement('output');
+    note.className = 'activation-note';
+    $(button).after(note);
+    $(button).addEventListener('click', () => {
+      if ($(box).matches(':popover-open')) $(box).hidePopover();
+      note.textContent = 'Waiting 7 seconds…';
+      setTimeout(() => {
+        const active = navigator.userActivation?.isActive;
+        $(box).showPopover({ source: $(button) });
+        note.textContent = active
+          ? 'Doesn’t count: the window still had transient activation when the card opened, so the click or tap was still current. Wait a few seconds without pressing anything, and try again.'
+          : 'Transient activation had ended when the card opened: this try counts.';
+      }, 7000);
+    });
+  };
+  const reference = (label) => `<div style="font: 14px system-ui, sans-serif"><div style="display: inline-block; padding: 2px 8px; border: 1px solid #888">${label}</div><div style="width: 120px; height: 30px; box-sizing: border-box; border: 2px solid rgb(0, 110, 0); background: rgb(230, 245, 230)"></div></div>`;
+
+  D.look('A long-press with a finger, or a right-click with a pen, opens the menu at the touch', spec('input'), {
+    in: '#look-checks', precondition: computes('file-menu'),
+    instruction: '<p>On a touch screen, long-press a file in “A context menu” above (or, with a pen, press its button and tap). The menu’s top-left corner is where you touched, not below the file.</p>',
+  });
+  D.look('A tap gives its point only while it is current', spec('input'), {
+    in: '#look-checks', precondition: computes('tap-card'),
+    instruction: '<p>On a touch screen, tap “Show in 7 seconds” near its right end and lift your finger. When the card opens 7 seconds later, it is below the button at its left edge, not where you tapped: touch never sets the last pointer position, and the tap stopped counting when its transient activation ended.</p>',
+    live: '<button id="tap-later" type="button">Show in 7 seconds</button><div class="anchored look-card" id="tap-card" popover></div>',
+    reference: reference('Show in 7 seconds'), referenceCaption: 'Reference: the card below the button, at its left edge',
+  });
+  D.look('A mouse outside the window gives no point', spec('last-position'), {
+    in: '#look-checks', precondition: computes('outside-card'),
+    instruction: '<p>Click “Show in 7 seconds”, then move the mouse out of the browser window and leave it there. When the card opens, it is below the button at its left edge. (Leave the mouse over the page instead, away from the button, and the card opens at the mouse.)</p>',
+    live: '<button id="outside-later" type="button">Show in 7 seconds</button><div class="anchored look-card" id="outside-card" popover></div>',
+    reference: reference('Show in 7 seconds'), referenceCaption: 'Reference: the card below the button, at its left edge',
+  });
+  D.look('A pen resting over the page gives the point', spec('last-position'), {
+    in: '#look-checks', precondition: computes('pen-card'),
+    instruction: '<p>With a pen that hovers, press “Show in 7 seconds”, then hold the pen still just above the screen, over an empty part of the page. When the card opens, its top-left corner is at the pen.</p>',
+    live: '<button id="pen-later" type="button">Show in 7 seconds</button><div class="anchored look-card" id="pen-card" popover></div>',
+  });
+  D.look('A click from a screen reader opens the card below its button', spec('input'), {
+    in: '#look-checks', precondition: computes('sr-card'),
+    instruction: '<p>Rest the mouse over an empty part of the page, away from the button. With a screen reader on, move to “Show the card” and activate it with the screen reader’s own command (VoiceOver’s VO+Space, or NVDA’s Enter in browse mode). The card opens below the button at its left edge, not at the mouse.</p>',
+    live: '<button id="sr-button" type="button">Show the card</button><div class="anchored look-card" id="sr-card" popover></div>',
+    reference: reference('Show the card'), referenceCaption: 'Reference: the card below the button, at its left edge',
+  });
+  D.look('A card from an interest invoker opens where the pointer rests', spec('example-interest'), {
+    in: '#look-checks',
+    precondition: () => ('interestForElement' in HTMLButtonElement.prototype ? computes('interest-card')() : 'This browser has no interest invokers (interestfor).'),
+    instruction: '<p>Rest the pointer on “Third-quarter report” and wait: the card opens with its top-left corner at the pointer. Move away, then Tab to the button: the card opens below the button at its left edge.</p>',
+    live: '<button id="interest-invoker" type="button" interestfor="interest-card">Third-quarter report</button><div class="anchored look-card" id="interest-card" popover="hint">Revenue up 4%</div>',
+  });
+  // The by-eye rows' own buttons, once look() has put them into the page (when the document has been parsed).
+  addEventListener('DOMContentLoaded', () => {
+    delayed('tap-later', 'tap-card');
+    delayed('outside-later', 'outside-card');
+    delayed('pen-later', 'pen-card');
+    $('sr-button').addEventListener('click', () => $('sr-card').showPopover({ source: $('sr-button') }));
+  });
+</script>

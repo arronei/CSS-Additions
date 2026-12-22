@@ -7,8 +7,19 @@
 <script src="/resources/testharnessreport.js"></script>
 <script src="/css/support/parsing-testcommon.js"></script>
 <script src="/css/support/computed-testcommon.js"></script>
+<style>
+  /* For the subtests added with REQUIREMENTS.md. */
+  @supports (position-anchor: pointer) { #supports-probe { --supports: yes; } }
+  #rule-probe { position: absolute; position-anchor: pointer; }
+  #inherit-parent { position: absolute; position-anchor: pointer; }
+  #inherit-child { position: absolute; }
+  #inherit-explicit { position: absolute; position-anchor: inherit; }
+</style>
 <body>
 <div id="target"></div>
+<div id="supports-probe"></div>
+<div id="rule-probe"></div>
+<div id="inherit-parent"><div id="inherit-child"></div><div id="inherit-explicit"></div></div>
 <script>
   test_valid_value('position-anchor', 'pointer');
   test_valid_value('position-anchor', 'POINTER', 'pointer');
@@ -26,7 +37,43 @@
   test(() => {
     const target = document.getElementById('target');
     target.style.positionAnchor = 'pointer';
-    assert_equals(getComputedStyle(target).positionAnchor, 'pointer');
-    assert_false(CSS.supports('anchor-name', 'pointer'), 'pointer isn\'t an anchor name');
+    assert_equals(getComputedStyle(target).positionAnchor, 'pointer',
+      'position-anchor: pointer in a style attribute should compute to pointer (#value)');
+    assert_false(CSS.supports('anchor-name', 'pointer'),
+      'pointer is a keyword, not an <anchor-name>, so it isn\'t a valid anchor-name (#value)');
   }, 'pointer is a keyword of position-anchor only');
+
+  // Added with REQUIREMENTS.md.
+  test(() => {
+    assert_true(CSS.supports('position-anchor', 'pointer'),
+      'CSS.supports("position-anchor", "pointer") should be true: pointer is a value of position-anchor (#value)');
+    assert_true(CSS.supports('(position-anchor: pointer)'),
+      'CSS.supports("(position-anchor: pointer)") should be true (#value)');
+    assert_true(CSS.supports('position-anchor', 'PoInTeR'), 'the keyword should be ASCII case-insensitive (#value)');
+  }, 'CSS.supports() accepts position-anchor: pointer');
+
+  test(() => {
+    assert_equals(getComputedStyle(document.getElementById('supports-probe')).getPropertyValue('--supports'), 'yes',
+      '@supports (position-anchor: pointer) should apply, since pointer is a value of position-anchor (#value)');
+  }, '@supports (position-anchor: pointer) applies in a style sheet');
+
+  test(() => {
+    const rule = [...document.styleSheets].flatMap((sheet) => [...sheet.cssRules])
+      .find((r) => r.selectorText === '#rule-probe');
+    assert_equals(rule.style.positionAnchor, 'pointer',
+      'a style rule should keep position-anchor: pointer, a value of position-anchor (#value)');
+    assert_equals(getComputedStyle(document.getElementById('rule-probe')).positionAnchor, 'pointer',
+      'position-anchor: pointer from a style sheet should compute to pointer (#value)');
+  }, 'a style rule keeps position-anchor: pointer, and it computes to pointer');
+
+  test(() => {
+    assert_equals(getComputedStyle(document.getElementById('inherit-parent')).positionAnchor, 'pointer',
+      'precondition: the parent\'s position-anchor: pointer should compute to pointer (#value)');
+    assert_equals(getComputedStyle(document.getElementById('inherit-explicit')).positionAnchor, 'pointer',
+      'position-anchor: inherit should take the parent\'s pointer (#value; CSS Cascade)');
+    assert_not_equals(getComputedStyle(document.getElementById('inherit-child')).positionAnchor, 'pointer',
+      'position-anchor isn\'t inherited, so a child without a declaration shouldn\'t get pointer (#value; CSS Anchor Positioning)');
+  }, 'position-anchor: pointer isn\'t inherited, and inherit takes it from the parent');
+
+  test_invalid_value('anchor-name', 'pointer');
 </script>

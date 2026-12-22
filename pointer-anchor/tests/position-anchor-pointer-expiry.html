@@ -1,0 +1,93 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="timeout" content="long">
+<title>position-anchor: pointer once the triggering interaction is no longer current, and with a locked pointer</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/pointer-anchor/spec/#input">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/pointer-anchor/spec/#last-position">
+<meta name="assert" content="A click stays the triggering interaction only while the window has the transient activation it gave. After that, a box uses where the pointer rests, if it rests; pressing the mouse leaves it resting. While the pointer is locked, the last pointer position is nothing. Each subtest waits for transient activation to end, a few seconds.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="support/pointer.js"></script>
+<style>
+  body { margin: 0; }
+  .box { position-anchor: pointer; inset: auto; top: anchor(top, 77px); left: anchor(left, 33px); margin: 0;
+    border: 0; padding: 0; width: 20px; height: 20px; }
+  #target { position: absolute; left: 100px; top: 100px; width: 300px; height: 200px; }
+</style>
+<body>
+<div id="target"></div>
+<div id="expired" class="box" popover="manual"></div>
+<div id="locked" class="box" popover="manual"></div>
+<div id="pressed" class="box" popover="manual"></div>
+<div id="late" class="box" popover="manual"></div>
+<script>
+  const $ = (id) => document.getElementById(id);
+
+  promise_test(async (t) => {
+    close_popovers(t);
+    const box = $('expired');
+    await click_at(150, 130);
+    await move_to(330, 250);
+    assert_true(navigator.userActivation.isActive, 'precondition: the click gave transient activation');
+    box.showPopover();
+    assert_corner(box, 150, 130, 'precondition: while the click is current, it gives the point, not where the ' +
+      'pointer moved to (#input, second case)');
+    box.hidePopover();
+    await activation_ends();
+    box.showPopover();
+    assert_corner(box, 330, 250, 'once the transient activation that the click gave has ended, the click is no ' +
+      'longer the current triggering interaction, and the resting pointer gives the point (#input, third case)');
+  }, 'once a click is no longer current, the box uses where the pointer rests');
+
+  promise_test(async (t) => {
+    close_popovers(t);
+    const box = $('locked');
+    t.add_cleanup(() => document.exitPointerLock());
+    await rest_at(260, 160);
+    box.showPopover();
+    assert_corner(box, 260, 160, 'precondition: a resting pointer gives the point (#input)');
+    box.hidePopover();
+    const locked = new Promise((resolve) => document.addEventListener('pointerlockchange', resolve, { once: true }));
+    $('target').addEventListener('click', () => $('target').requestPointerLock(), { once: true });
+    await click_at(200, 180);
+    await locked;
+    assert_equals(document.pointerLockElement, $('target'), 'precondition: the pointer is locked');
+    await activation_ends();
+    box.showPopover();
+    assert_corner(box, 33, 77, 'while the pointer is locked, the last pointer position is nothing, so with no ' +
+      'current triggering interaction the box isn\'t pointer-initiated and has no default anchor box (#last-position)');
+  }, 'while the pointer is locked, there is no last pointer position');
+
+  promise_test(async (t) => {
+    close_popovers(t);
+    const box = $('pressed');
+    await rest_at(600, 400);
+    box.showPopover();
+    assert_corner(box, 600, 400, 'precondition: a resting pointer gives the point (#input, third case)');
+    box.hidePopover();
+    await click_at(160, 140);
+    await activation_ends();
+    box.showPopover();
+    assert_corner(box, 160, 140, 'once the click is no longer current, the most recent interaction was pressing ' +
+      'the mouse, so the resting pointer condition holds, and the last pointer position, where it was pressed, is ' +
+      'the point (#input, third case and resting pointer; #last-position)');
+  }, 'a click that is no longer current leaves the pointer resting where it was pressed');
+
+  promise_test(async (t) => {
+    close_popovers(t);
+    const box = $('late');
+    await rest_at(600, 400);
+    await click_at(170, 150);
+    await move_to(350, 260);
+    await new Promise((resolve) => t.step_timeout(resolve, 1500));
+    assert_true(navigator.userActivation.isActive, 'precondition: the click\'s transient activation still lasts ' +
+      '1.5 seconds later');
+    box.showPopover();
+    assert_corner(box, 170, 150, 'the click stays the current triggering interaction for as long as the window has ' +
+      'the transient activation it gave, so its point is the initiating point, not where the pointer rests ' +
+      '(#input)');
+  }, 'a click stays current for as long as the window has the transient activation it gave');
+</script>

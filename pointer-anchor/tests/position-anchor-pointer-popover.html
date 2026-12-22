@@ -14,6 +14,14 @@
 <style>
   body { margin: 0; }
   #button { position: absolute; left: 300px; top: 300px; width: 100px; height: 40px; margin: 0; }
+  /* For the subtests added with REQUIREMENTS.md. */
+  .pa-dialog { position-anchor: pointer; inset: auto; top: anchor(top); left: anchor(left); margin: 0; border: 0;
+    padding: 0; width: 30px; height: 30px; }
+  #opener { position: absolute; left: 100px; top: 420px; width: 200px; height: 60px; margin: 0; }
+  #fading { position-anchor: pointer; position-area: bottom span-right; inset: auto; margin: 0; border: 0; padding: 0;
+    width: 30px; height: 15px; opacity: 1;
+    transition: opacity 3s, display 3s allow-discrete, overlay 3s allow-discrete; }
+  #fading:not(:popover-open) { opacity: 0; }
   #menu {
     position-anchor: pointer;
     position-area: bottom span-right;
@@ -28,6 +36,10 @@
 <body>
 <button id="button" popovertarget="menu">Open</button>
 <div id="menu" popover>menu</div>
+<button id="opener">opener</button>
+<dialog id="modal" class="pa-dialog"></dialog>
+<dialog id="modeless" class="pa-dialog"></dialog>
+<div id="fading" popover="manual"></div>
 <script>
   const button = document.getElementById('button');
   const menu = document.getElementById('menu');
@@ -43,30 +55,32 @@
         isPrimary: true, bubbles: true }));
     }
     menu.showPopover();
-    assert_corner_at(menu, 320, 200);
+    assert_corner_at(menu, 320, 200, 'events that script dispatches are untrusted and don\'t change the last pointer ' +
+      'position, so the menu is at the trusted move (#last-position):');
   }, 'events that script dispatches don\'t change the last pointer position');
 
   promise_test(async (t) => {
     close_popovers(t);
     await move_to(250, 120);
     menu.showPopover({ source: button });
-    assert_corner_at(menu, 250, 120);
+    assert_corner_at(menu, 250, 120, 'with no current triggering interaction, a resting pointer gives the point ' +
+      '(#input, third case):');
   }, 'a popover that script shows after pointer input is pointer-initiated');
 
   promise_test(async (t) => {
     close_popovers(t);
     await click_at(310, 310);
     assert_true(menu.matches(':popover-open'), 'the click opened the popover');
-    assert_corner_at(menu, 310, 310, 'after the click:');
+    assert_corner_at(menu, 310, 310, 'a popover that a click opens is anchored where the click was (#record, #input); after the click:');
 
     await move_to(500, 500);
     await frames();
-    assert_corner_at(menu, 310, 310, 'after the pointer moved:');
+    assert_corner_at(menu, 310, 310, 'moving the pointer doesn\'t record the point again (#record); after the pointer moved:');
 
     menu.style.paddingLeft = '1px';
     t.add_cleanup(() => { menu.style.removeProperty('padding-left'); });
     await frames();
-    assert_corner_at(menu, 310, 310, 'after another property changed:');
+    assert_corner_at(menu, 310, 310, 'changes to other properties don\'t record the point again (#record); after another property changed:');
   }, 'a popover opened by a click is anchored where the click was, and stays there');
 
   promise_test(async (t) => {
@@ -75,15 +89,66 @@
     menu.hidePopover();
     await click_at(380, 330);
     assert_true(menu.matches(':popover-open'));
-    assert_corner_at(menu, 380, 330);
+    assert_corner_at(menu, 380, 330, 'showing the popover again records a new point (#record):');
   }, 'showing the popover again records a new point');
 
   promise_test(async (t) => {
     close_popovers(t);
+    // Project Incubator: positive precondition, added with REQUIREMENTS.md. Without it this subtest passed in a
+    // browser without the feature, where the menu's position-anchor: pointer is dropped and position-area anchors it
+    // to the invoker anyway.
+    await click_at(330, 320);
+    assert_corner(menu, 330, 320, 'precondition: a click on the invoker opens the menu at the click (#input, #record)');
+    menu.hidePopover();
     await move_to(10, 10);
     await test_driver.send_keys(button, ''); // Enter
     assert_true(menu.matches(':popover-open'), 'Enter opened the popover');
     // The implicit anchor element is the invoker; bottom span-right puts the menu below it, at its left edge.
-    assert_corner_at(menu, 300, 340);
+    assert_corner_at(menu, 300, 340, 'a popover opened from the keyboard isn\'t pointer-initiated, so pointer ' +
+      'behaves as auto and bottom span-right puts it under its invoker, the implicit anchor element (#value, #input):');
   }, 'a popover opened from the keyboard uses its implicit anchor element');
+
+  // Added with REQUIREMENTS.md.
+  const opener = document.getElementById('opener');
+
+  promise_test(async (t) => {
+    const modal = document.getElementById('modal');
+    t.add_cleanup(() => modal.close());
+    opener.addEventListener('click', () => modal.showModal(), { once: true });
+    await click_at(140, 440);
+    assert_true(modal.open, 'the click opened the dialog');
+    assert_corner(modal, 140, 440, 'a modal dialog that a click opens is anchored where the click was: HTML records ' +
+      'the point in the steps that show a dialog (#record, #integration)');
+    await move_to(600, 100);
+    await frames();
+    assert_corner(modal, 140, 440, 'moving the pointer doesn\'t record the point again (#record)');
+  }, 'a modal dialog opened by a click is anchored where the click was');
+
+  promise_test(async (t) => {
+    const modeless = document.getElementById('modeless');
+    t.add_cleanup(() => modeless.close());
+    opener.addEventListener('click', () => modeless.show(), { once: true });
+    await click_at(260, 470);
+    assert_true(modeless.open, 'the click opened the dialog');
+    assert_corner(modeless, 260, 470, 'a dialog that show() opens after a click is anchored where the click was (#record)');
+  }, 'a non-modal dialog opened by a click is anchored where the click was');
+
+  promise_test(async (t) => {
+    const fading = document.getElementById('fading');
+    t.add_cleanup(() => { fading.style.transition = 'none'; if (fading.matches(':popover-open')) fading.hidePopover(); });
+    const show = () => fading.showPopover();
+    opener.addEventListener('click', show);
+    t.add_cleanup(() => opener.removeEventListener('click', show));
+    await click_at(120, 430);
+    assert_corner(fading, 120, 430, 'precondition: a click opens the popover at the click (#record)');
+    fading.hidePopover();
+    await frames();
+    assert_true(fading.getAnimations().length > 0 && fading.getBoundingClientRect().width > 0,
+      'precondition: the popover is still being displayed by its exit transition');
+    await click_at(280, 460);
+    assert_true(fading.matches(':popover-open'), 'the second click showed the popover again');
+    assert_corner(fading, 280, 460, 'a popover shown again while its exit transition is still running records a new ' +
+      'point: HTML records it in the steps that show a popover, and #record does for a display transition ' +
+      '(#record, #interactions)');
+  }, 'a popover shown again during its exit transition records a new point');
 </script>

@@ -139,7 +139,10 @@ async function key(type, value) {
 }
 
 const mouse = (type, extra = {}) =>
-  send('Input.dispatchMouseEvent', { type, x: pointer.x, y: pointer.y, modifiers, button: 'left', buttons: pointer.buttons, ...extra });
+  send('Input.dispatchMouseEvent', { type, x: pointer.x, y: pointer.y, modifiers, button: pointer.button ?? 'left', buttons: pointer.buttons, ...extra });
+// WebDriver's button numbers (testdriver-actions.js ButtonType: LEFT 0, MIDDLE 1, RIGHT 2, BACK 3, FORWARD 4) as CDP's
+// button names and `buttons` bits. An action without a button is the left one.
+const BUTTONS = [['left', 1], ['middle', 4], ['right', 2], ['back', 8], ['forward', 16]];
 
 const commands = {
   async click({ x, y }) {
@@ -178,7 +181,7 @@ const commands = {
         else if (action.type === 'pointerMove') {
           const base = action.origin === 'pointer' ? pointer : { x: 0, y: 0 };
           pointer = { ...pointer, x: base.x + action.x, y: base.y + action.y };
-          await mouse('mouseMoved', { button: pointer.buttons ? 'left' : 'none' });
+          await mouse('mouseMoved', { button: pointer.buttons ? pointer.button ?? 'left' : 'none' });
           clickCount = 0;
         } else if (action.type === 'scroll') {
           // A wheel source's scroll, at x, y in the viewport (testdriver-vendor.js has turned an element origin into
@@ -187,9 +190,10 @@ const commands = {
             type: 'mouseWheel', x: action.x, y: action.y, deltaX: action.deltaX ?? 0, deltaY: action.deltaY ?? 0, modifiers,
           });
         } else if (action.type === 'pointerDown' || action.type === 'pointerUp') {
-          pointer.buttons = action.type === 'pointerDown' ? 1 : 0;
-          if (action.type === 'pointerDown') clickCount++;
-          await mouse(action.type === 'pointerDown' ? 'mousePressed' : 'mouseReleased', { clickCount });
+          const [button, bit] = BUTTONS[action.button ?? 0] ?? BUTTONS[0];
+          pointer.buttons = action.type === 'pointerDown' ? pointer.buttons | bit : pointer.buttons & ~bit;
+          if (action.type === 'pointerDown') { clickCount++; pointer.button = button; }
+          await mouse(action.type === 'pointerDown' ? 'mousePressed' : 'mouseReleased', { clickCount, button });
         }
       }
     }

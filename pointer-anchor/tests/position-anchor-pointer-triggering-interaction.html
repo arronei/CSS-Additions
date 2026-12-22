@@ -1,5 +1,6 @@
 <!doctype html>
 <meta charset="utf-8">
+<meta name="timeout" content="long">
 <title>position-anchor: pointer uses the point of the triggering interaction</title>
 <link rel="help" href="https://arronei.github.io/CSS-Additions/pointer-anchor/spec/#input">
 <link rel="help" href="https://arronei.github.io/CSS-Additions/pointer-anchor/spec/#record">
@@ -13,6 +14,12 @@
 <style>
   body { margin: 0; }
   #button { position: absolute; left: 300px; top: 300px; width: 100px; height: 40px; margin: 0; }
+  /* For the subtests added with REQUIREMENTS.md. */
+  .pa-box { position-anchor: pointer; inset: auto; top: anchor(top, 77px); left: anchor(left, 33px); margin: 0; border: 0;
+    padding: 0; width: 20px; height: 20px; }
+  #pad { position: absolute; left: 50px; top: 50px; width: 200px; height: 150px; }
+  #other-buttons { position: absolute; left: 300px; top: 400px; width: 300px; height: 150px; }
+  #key-button { position: absolute; left: 500px; top: 100px; width: 100px; height: 40px; margin: 0; }
   #menu {
     position-anchor: pointer;
     position-area: bottom span-right;
@@ -27,6 +34,17 @@
 <body>
 <button id="button">Open</button>
 <div id="menu" popover>menu</div>
+<div id="pad"></div>
+<div id="other-buttons"></div>
+<button id="key-button">Key</button>
+<div id="on-down" class="pa-box" popover="manual"></div>
+<div id="on-up" class="pa-box" popover="manual"></div>
+<div id="by-key" class="pa-box" popover="manual"></div>
+<div id="resting" class="pa-box" popover="manual"></div>
+<div id="untrusted" class="pa-box" popover="manual"></div>
+<div id="on-drag" class="pa-box" popover="manual"></div>
+<div id="right" class="pa-box" popover="manual"></div>
+<div id="middle" class="pa-box" popover="manual"></div>
 <script>
   const button = document.getElementById('button');
   const menu = document.getElementById('menu');
@@ -40,16 +58,180 @@
     await move_to(500, 500);
     assert_true(navigator.userActivation.isActive, 'the click is still the current triggering interaction');
     menu.showPopover({ source: button });
-    assert_corner_at(menu, 310, 310);
+    assert_corner_at(menu, 310, 310, 'the click is still the current triggering interaction, so its point is the ' +
+      'initiating point, not where the pointer drifted to (#input, second case):');
   }, 'a popover shown after the pointer drifted is anchored where the click was');
 
   promise_test(async (t) => {
     close_popovers(t);
+    // Project Incubator: positive precondition, added with REQUIREMENTS.md. Without it this subtest passed in a
+    // browser without the feature, where the menu's position-anchor: pointer is dropped and position-area anchors it
+    // to the button anyway.
+    button.addEventListener('click', () => menu.showPopover({ source: button }), { once: true });
+    await click_at(380, 315);
+    assert_corner(menu, 380, 315, 'precondition: a popover shown by a click is anchored where the click was (#input)');
+    menu.hidePopover();
     await move_to(250, 120);
     button.addEventListener('keydown', () => menu.showPopover({ source: button }), { once: true });
     await test_driver.send_keys(button, 'a');
     assert_true(menu.matches(':popover-open'), 'the key press opened the popover');
     // Not pointer-initiated: the implicit anchor element is the button.
-    assert_corner_at(menu, 300, 340);
+    assert_corner_at(menu, 300, 340, 'a key press is a triggering interaction with no point, so the popover isn\'t ' +
+      'pointer-initiated and uses its implicit anchor element, the button (#input, #value):');
   }, 'a popover shown by a key press isn\'t pointer-initiated, though the mouse rests over the page');
+
+  // Added with REQUIREMENTS.md. A box with the class pa-box has top: anchor(top, 77px) and left: anchor(left, 33px):
+  // it is at the point when it is pointer-initiated, and at (33, 77) when it has no default anchor box.
+  const box = (id) => document.getElementById(id);
+  const NO_POINT = [33, 77];
+
+  promise_test(async (t) => {
+    close_popovers(t);
+    const pad = box('pad');
+    const down = () => box('on-down').showPopover();
+    const up = () => box('on-up').showPopover();
+    pad.addEventListener('pointerdown', down, { once: true });
+    pad.addEventListener('pointerup', up, { once: true });
+    t.add_cleanup(() => { pad.removeEventListener('pointerdown', down); pad.removeEventListener('pointerup', up); });
+    await new test_driver.Actions().pointerMove(90, 80).pointerDown().pointerMove(190, 160).pointerUp().send();
+    assert_corner(box('on-down'), 90, 80, 'a box shown during a pointerdown is anchored at the pointerdown\'s ' +
+      'clientX and clientY, the point of the current triggering interaction (#input)');
+    assert_corner(box('on-up'), 190, 160, 'a box shown during the pointerup that ends a drag is anchored at the ' +
+      'pointerup, which is now the triggering interaction (#input)');
+  }, 'a box shown during pointerdown or pointerup is anchored where that event was');
+
+  promise_test(async (t) => {
+    close_popovers(t);
+    const keyButton = box('key-button');
+    const show = () => box('by-key').showPopover();
+    keyButton.addEventListener('click', show);
+    t.add_cleanup(() => keyButton.removeEventListener('click', show));
+    await click_at(530, 115);
+    assert_corner(box('by-key'), 530, 115, 'precondition: a box shown by a click with the mouse is anchored where ' +
+      'the click was (#input)');
+    box('by-key').hidePopover();
+    await move_to(560, 130);
+    await test_driver.send_keys(keyButton, '\uE007');
+    assert_true(box('by-key').matches(':popover-open'), 'Enter on the button fired a click that showed the box');
+    assert_corner(box('by-key'), ...NO_POINT, 'a click that the keyboard causes has an empty pointerType, so it isn\'t ' +
+      'pointer input: it is a triggering interaction with no point, the box isn\'t pointer-initiated, and it has ' +
+      'no default anchor box (#input)');
+  }, 'a click from the keyboard is a triggering interaction with no point');
+
+  promise_test(async (t) => {
+    close_popovers(t);
+    const resting = box('resting');
+    await rest_at(140, 260);
+    resting.showPopover();
+    assert_corner(resting, 140, 260, 'precondition: with no current triggering interaction, a resting pointer gives ' +
+      'the point (#input, third case)');
+    resting.hidePopover();
+    await forget_pointer();
+    resting.showPopover();
+    assert_corner(resting, ...NO_POINT, 'after a key press that is no longer current, the most recent interaction ' +
+      'is a keyboard event, so the resting pointer condition doesn\'t hold and the box isn\'t pointer-initiated (#input)');
+    resting.hidePopover();
+    await move_to(460, 380);
+    resting.showPopover();
+    assert_corner(resting, 460, 380, 'once the pointer has moved far after the key press, moving the mouse is the ' +
+      'most recent interaction again, and the resting pointer gives the point (#input)');
+  }, 'a key press stops the pointer resting until it moves again');
+
+  promise_test(async (t) => {
+    close_popovers(t);
+    const untrusted = box('untrusted');
+    await rest_at(170, 230);
+    untrusted.showPopover();
+    assert_corner(untrusted, 170, 230, 'precondition: a resting pointer gives the point (#input)');
+    untrusted.hidePopover();
+    await forget_pointer();
+    for (const type of ['pointermove', 'pointerdown', 'pointerup', 'click']) {
+      document.body.dispatchEvent(new PointerEvent(type, { clientX: 650, clientY: 450, pointerType: 'mouse',
+        isPrimary: true, bubbles: true }));
+    }
+    untrusted.showPopover();
+    assert_corner(untrusted, ...NO_POINT, 'pointer events that script dispatches aren\'t trusted, so they are neither ' +
+      'pointer input nor a triggering interaction, and don\'t make the pointer resting (#input, #last-position)');
+  }, 'events that script dispatches don\'t give a point after a key press');
+
+  promise_test(async (t) => {
+    close_popovers(t);
+    const pad = box('pad');
+    const onDrag = box('on-drag');
+    // No triggering interaction is current to begin with, and the pointer rests elsewhere.
+    await rest_at(600, 300);
+    const dragging = (event) => {
+      if (!event.isTrusted || !(event.buttons & 1)) return;
+      pad.removeEventListener('pointermove', dragging);
+      onDrag.showPopover();
+    };
+    pad.addEventListener('pointermove', dragging);
+    t.add_cleanup(() => pad.removeEventListener('pointermove', dragging));
+    await new test_driver.Actions().pointerMove(80, 90).pointerDown().pointerMove(200, 170).pointerUp().send();
+    assert_true(onDrag.matches(':popover-open'), 'precondition: a pointermove with the button held showed the box');
+    assert_corner(onDrag, 80, 90, 'a pointermove doesn\'t set the triggering interaction, so a box shown while ' +
+      'dragging is anchored at the pointerdown, which is still current, and not where the pointer has moved to ' +
+      '(#input)');
+  }, 'a box shown while dragging is anchored where the button was pressed');
+
+  promise_test(async (t) => {
+    close_popovers(t);
+    const area = box('other-buttons');
+    const right = box('right');
+    await rest_at(100, 500);
+    let pointerType = null;
+    const menu = (event) => {
+      if (!event.isTrusted) return;
+      event.preventDefault();
+      pointerType = event.pointerType;
+      right.showPopover();
+    };
+    area.addEventListener('contextmenu', menu);
+    t.add_cleanup(() => area.removeEventListener('contextmenu', menu));
+    const RIGHT = test_driver.Actions.prototype.ButtonType.RIGHT;
+    await new test_driver.Actions().pointerMove(350, 430).pointerDown({ button: RIGHT })
+      .pointerUp({ button: RIGHT }).send();
+    assert_true(right.matches(':popover-open'), 'precondition: the right-click fired contextmenu, which showed the box');
+    assert_corner(right, 350, 430, 'a box shown during a contextmenu that a right-click caused is anchored at its ' +
+      'point: it is pointer input, and so are the right button\'s pointerdown and pointerup, which set the ' +
+      'triggering interaction from any button (#input)');
+    right.hidePopover();
+    area.removeEventListener('contextmenu', menu);
+    await move_to(560, 520);
+    assert_true(navigator.userActivation.isActive, 'precondition: the right-click gave transient activation');
+    right.showPopover();
+    assert_corner(right, 350, 430, 'the right-click is still the current triggering interaction, so a box shown ' +
+      'after the pointer moved is anchored where it was, not where the pointer rests (#input)');
+  }, 'a right-click is a triggering interaction at its point, during its contextmenu and after it');
+
+  promise_test(async (t) => {
+    close_popovers(t);
+    const area = box('other-buttons');
+    const middle = box('middle');
+    await rest_at(100, 500);
+    const stop = (event) => event.preventDefault(); // No autoscroll or paste.
+    const aux = (event) => {
+      if (!event.isTrusted || event.button !== 1) return;
+      middle.showPopover();
+    };
+    area.addEventListener('mousedown', stop);
+    area.addEventListener('auxclick', aux);
+    t.add_cleanup(() => { area.removeEventListener('mousedown', stop); area.removeEventListener('auxclick', aux); });
+    const MIDDLE = test_driver.Actions.prototype.ButtonType.MIDDLE;
+    await new test_driver.Actions().pointerMove(420, 470).pointerDown({ button: MIDDLE })
+      .pointerUp({ button: MIDDLE }).send();
+    assert_true(middle.matches(':popover-open'), 'precondition: the middle button\'s click fired auxclick, which ' +
+      'showed the box');
+    assert_corner(middle, 420, 470, 'a box shown during an auxclick that the middle button caused is anchored at ' +
+      'its point: auxclick, and the middle button\'s pointerdown and pointerup, are pointer input that sets the ' +
+      'triggering interaction (#input)');
+    middle.hidePopover();
+    area.removeEventListener('auxclick', aux);
+    await move_to(560, 520);
+    assert_true(navigator.userActivation.isActive, 'precondition: the middle button\'s press gave transient ' +
+      'activation');
+    middle.showPopover();
+    assert_corner(middle, 420, 470, 'the middle button\'s click is still the current triggering interaction, so a ' +
+      'box shown after the pointer moved is anchored where it was (#input)');
+  }, 'a middle-button click is a triggering interaction at its point, during its auxclick and after it');
 </script>

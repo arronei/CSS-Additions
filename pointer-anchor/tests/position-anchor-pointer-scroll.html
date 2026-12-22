@@ -1,7 +1,10 @@
 <!doctype html>
 <meta charset="utf-8">
+<meta name="timeout" content="long">
 <title>position-anchor: pointer and scrolling</title>
 <link rel="help" href="https://arronei.github.io/CSS-Additions/pointer-anchor/spec/#scrolling">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/pointer-anchor/spec/#record">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/pointer-anchor/spec/#anchor-box">
 <meta name="assert" content="The point is fixed in the box's containing block: a popover stays in place in the window when the page scrolls, and an absolutely positioned box in scrolled content scrolls with it.">
 <script src="/resources/testharness.js"></script>
 <script src="/resources/testharnessreport.js"></script>
@@ -16,10 +19,24 @@
   #map { position: absolute; left: 0; top: 0; width: 400px; height: 300px; overflow: auto; }
   #content { position: relative; width: 1000px; height: 1000px; }
   #card { position: absolute; position-anchor: pointer; position-area: bottom span-right; width: 40px; height: 20px; }
+  /* For the subtests added with REQUIREMENTS.md. */
+  #map2 { position: absolute; left: 420px; top: 0; width: 300px; height: 200px; overflow: auto; }
+  #content2 { position: relative; width: 1000px; height: 1000px; }
+  #card2 { position: absolute; position-anchor: pointer; position-area: bottom span-right; width: 30px; height: 20px; }
+  #frame { position: absolute; left: 0; top: 320px; width: 400px; height: 220px; }
+  #under { width: 300px; height: 150px; overflow: auto; }
+  #under-content { height: 1000px; }
+  #over { position: absolute; position-anchor: pointer; position-area: bottom span-right; width: 30px; height: 20px; }
+  #fixed { position: fixed; position-anchor: pointer; top: anchor(top); left: anchor(left); width: 30px; height: 20px; }
+  #page-abs { position: absolute; position-anchor: pointer; top: anchor(top); left: anchor(left); width: 30px; height: 20px; }
 </style>
 <body>
 <div id="map"><div id="content"><div id="card" hidden></div></div></div>
 <div id="popover" popover="manual"></div>
+<div id="map2"><div id="content2"><div id="card2" hidden></div></div></div>
+<div id="frame"><div id="under"><div id="under-content"></div></div><div id="over" hidden></div></div>
+<div id="fixed" hidden></div>
+<div id="page-abs" hidden></div>
 <script>
   const map = document.getElementById('map');
   const card = document.getElementById('card');
@@ -32,7 +49,8 @@
     popover.showPopover();
     scrollTo(0, 200);
     await frames();
-    assert_corner_at(popover, 150, 120);
+    assert_corner_at(popover, 150, 120, 'a popover has the viewport as its containing block, so it stays in the same ' +
+      'place in the window when the page scrolls (#scrolling):');
   }, 'a popover stays in the same place in the window when the page scrolls');
 
   promise_test(async (t) => {
@@ -40,9 +58,89 @@
     map.addEventListener('click', () => { card.hidden = false; }, { once: true });
     await click_at(160, 130);
     assert_false(card.hidden, 'the click showed the card');
-    assert_corner_at(card, 160, 130, 'before scrolling:');
+    assert_corner_at(card, 160, 130, 'a box shown by a click is anchored where the click was (#record); before scrolling:');
     map.scrollTo(30, 50);
     await frames();
-    assert_corner_at(card, 130, 80, 'after scrolling the map:');
+    assert_corner_at(card, 130, 80, 'the point is fixed in the containing block, which scrolls with the content (#scrolling); after scrolling the map:');
   }, 'an absolutely positioned box in scrolled content scrolls with the place that was clicked');
+
+  // Added with REQUIREMENTS.md.
+  const $ = (id) => document.getElementById(id);
+
+  promise_test(async (t) => {
+    const map2 = $('map2');
+    const card2 = $('card2');
+    t.add_cleanup(() => { card2.hidden = true; map2.scrollTo(0, 0); });
+    map2.scrollTo(30, 50);
+    await frames();
+    map2.addEventListener('click', () => { card2.hidden = false; }, { once: true });
+    await click_at(530, 90);
+    assert_false(card2.hidden, 'the click showed the card');
+    assert_corner(card2, 530, 90, 'the point is mapped into the containing block through its scroll offset, so the ' +
+      'card is at the click although the content was scrolled (#record, step 4)');
+    map2.scrollTo(0, 0);
+    await frames();
+    assert_corner(card2, 560, 140, 'scrolled back, the card moves with the place that was clicked (#scrolling)');
+  }, 'the point is mapped through the scroll offset of the content when it is recorded');
+
+  promise_test(async (t) => {
+    const under = $('under');
+    const over = $('over');
+    over.style.positionVisibility = ANCHOR_VISIBLE;
+    t.add_cleanup(() => { over.hidden = true; under.scrollTo(0, 0); });
+    under.addEventListener('click', () => { over.hidden = false; }, { once: true });
+    await click_at(120, 380);
+    assert_false(over.hidden, 'the click showed the box');
+    assert_corner(over, 120, 380, 'precondition: the box is anchored where the click was (#record)');
+    under.scrollTo(0, 100);
+    await frames();
+    assert_corner(over, 120, 380, 'the point is fixed in the box\'s containing block, which didn\'t move, so the box ' +
+      'stays where it is when the scroller under the point scrolls (#scrolling)');
+    assert_true(hit_testable(over), `the pointer anchor box is in the containing block itself, so no box between them ` +
+      `clips it, and position-visibility: ${ANCHOR_VISIBLE} doesn't hide the box (#anchor-box, Visibility)`);
+  }, 'a box stays where it is when something under the point scrolls but its containing block doesn\'t');
+
+  promise_test(async (t) => {
+    const fixed = $('fixed');
+    t.add_cleanup(() => { fixed.hidden = true; scrollTo(0, 0); });
+    await rest_at(250, 90);
+    fixed.hidden = false;
+    await frames();
+    assert_corner(fixed, 250, 90, 'precondition: the fixed box is anchored to the point (#value)');
+    scrollTo(0, 150);
+    await frames();
+    assert_corner(fixed, 250, 90, 'a box with position: fixed has the viewport as its containing block, so it stays ' +
+      'in the same place in the window when the page scrolls (#scrolling)');
+  }, 'a position: fixed box stays in the same place in the window when the page scrolls');
+
+  promise_test(async (t) => {
+    const box = $('page-abs');
+    t.add_cleanup(() => { box.hidden = true; scrollTo(0, 0); });
+    await rest_at(300, 250);
+    box.hidden = false;
+    await frames();
+    assert_corner(box, 300, 250, 'precondition: the box is anchored to the point (#value)');
+    scrollTo(0, 120);
+    await frames();
+    assert_corner(box, 300, 130, 'an absolutely positioned box in the document has the initial containing block, ' +
+      'which scrolls with the page, so the box scrolls with the place under the point (#scrolling)');
+  }, 'an absolutely positioned box in the page scrolls with the page');
+
+  promise_test(async (t) => {
+    const box = $('page-abs');
+    t.add_cleanup(() => { box.hidden = true; scrollTo(0, 0); });
+    scrollTo(0, 120);
+    await frames();
+    assert_equals(scrollY, 120, 'precondition: the page is scrolled by 120 pixels');
+    await rest_at(300, 250);
+    box.hidden = false;
+    await frames();
+    assert_corner(box, 300, 250, 'recorded while the page is scrolled, the point is mapped through the page\'s ' +
+      'scroll offset as it is now, so the box is at the point in the viewport (#record, step 4)');
+    scrollTo(0, 0);
+    await frames();
+    assert_corner(box, 300, 370, 'the point is the place on the initial containing block that was under the pointer, ' +
+      '120 pixels further down the page, so scrolling back to the top moves the box down with it (#record, step 4; ' +
+      '#scrolling)');
+  }, 'the point is mapped through the page\'s scroll offset when it is recorded');
 </script>

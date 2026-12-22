@@ -6,17 +6,29 @@
 <meta name="assert" content="A box that isn't pointer-initiated has no pointer anchor point, so pointer behaves as auto: the box uses its implicit anchor element, or has no default anchor box. Nothing in this test sends pointer input.">
 <script src="/resources/testharness.js"></script>
 <script src="/resources/testharnessreport.js"></script>
+<!-- Only for its assertions and constants: nothing here calls testdriver, so nothing sends pointer input. -->
+<script src="support/pointer.js"></script>
 <style>
   body { margin: 0; }
   #source { position: absolute; left: 200px; top: 100px; width: 80px; height: 30px; }
   [popover] { position-anchor: pointer; inset: auto; margin: 0; border: 0; padding: 0; width: 40px; height: 20px; }
   #anchored { position-area: bottom span-right; }
   #alone { top: anchor(bottom, 77px); left: anchor(left, 33px); }
+  /* For the subtests added with REQUIREMENTS.md. No position-area, so in a browser that drops position-anchor:
+     pointer, position-anchor is normal and behaves as none: these boxes have no default anchor at all. */
+  #valid-source { position: absolute; left: 500px; top: 300px; width: 60px; height: 30px; }
+  #valid { top: anchor(bottom, 77px); left: anchor(left, 33px); }
+  #sized-source { position: absolute; left: 100px; top: 400px; width: 90px; height: 50px; }
+  #sized { top: anchor(bottom, 7px); left: anchor(left, 3px); width: anchor-size(width, 123px); height: anchor-size(height, 45px); }
 </style>
 <body>
 <div id="source"></div>
 <div id="anchored" popover="manual"></div>
 <div id="alone" popover="manual"></div>
+<div id="valid-source"></div>
+<div id="valid" popover="manual"></div>
+<div id="sized-source"></div>
+<div id="sized" popover="manual"></div>
 <script>
   // Without support for pointer, the declarations are dropped and the boxes would pass for the wrong reason.
   const supported = () => assert_implements(CSS.supports('position-anchor', 'pointer'), 'position-anchor: pointer');
@@ -40,4 +52,37 @@
     assert_array_equals(corner(alone), [33, 77], 'anchor() uses its fallback');
     alone.hidePopover();
   }, 'with no pointer input and no implicit anchor element, the box has no default anchor box');
+
+  // Added with REQUIREMENTS.md.
+  test((t) => {
+    supported();
+    const valid = document.getElementById('valid');
+    valid.style.positionVisibility = ANCHOR_VALID;
+    t.add_cleanup(() => { if (valid.matches(':popover-open')) valid.hidePopover(); });
+    valid.showPopover({ source: document.getElementById('valid-source') });
+    // Positive precondition: with no pointer input, pointer behaves as auto and uses the implicit anchor element.
+    assert_corner(valid, 500, 330, 'with no pointer anchor point, pointer behaves as auto and the box uses its ' +
+      'implicit anchor element, so anchor() resolves against it (#value)');
+    assert_true(hit_testable(valid), `position-visibility: ${ANCHOR_VALID} shouldn't hide a box with pointer that ` +
+      'has an implicit anchor element (#anchor-box, Visibility)');
+    valid.hidePopover();
+    valid.showPopover();
+    assert_corner(valid, 33, 77, 'with neither a pointer anchor point nor an implicit anchor element, the box has no ' +
+      'default anchor box, so anchor() uses its fallback (#value)');
+    assert_false(hit_testable(valid), `position-visibility: ${ANCHOR_VALID} should hide a box with pointer that has ` +
+      'neither a pointer anchor point nor an implicit anchor element (#anchor-box, Visibility)');
+  }, 'position-visibility: anchor-valid hides a box with pointer only when it has no point and no implicit anchor element');
+
+  test((t) => {
+    supported();
+    const sized = document.getElementById('sized');
+    t.add_cleanup(() => { if (sized.matches(':popover-open')) sized.hidePopover(); });
+    sized.showPopover({ source: document.getElementById('sized-source') });
+    assert_corner(sized, 100, 450, 'with no pointer anchor point, the box uses its implicit anchor element (#value)');
+    const style = getComputedStyle(sized);
+    assert_equals(style.width, '90px', 'with no pointer anchor point, anchor-size(width) refers to the implicit ' +
+      'anchor element, not to its fallback (#value, #example-size)');
+    assert_equals(style.height, '50px', 'with no pointer anchor point, anchor-size(height) refers to the implicit ' +
+      'anchor element (#value)');
+  }, 'with no pointer input, anchor-size() measures the implicit anchor element');
 </script>

@@ -1,0 +1,209 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>position-anchor: pointer, when the point is recorded</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/pointer-anchor/spec/#record">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/pointer-anchor/spec/#interactions">
+<meta name="assert" content="The point is recorded when a box starts being displayed, when its containing block changes, and when it is shown again during a display transition, and at no other time: position fallbacks and layout keep it. It is mapped into the containing block through transforms, and a transform that can't be inverted gives no point. A box that stops being displayed loses its point, and recording again for a box that isn't pointer-initiated removes it.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="support/pointer.js"></script>
+<style>
+  body { margin: 0; }
+  /* Every box here is at the point when it has one, and at (33, 77) in its containing block when it has no default
+     anchor box. */
+  .box { position: absolute; position-anchor: pointer; top: anchor(top, 77px); left: anchor(left, 33px);
+    width: 20px; height: 10px; }
+  #cb-outer { position: absolute; left: 0; top: 0; width: 1px; height: 1px; }
+  #cb-inner { position: relative; left: 100px; top: 100px; width: 1px; height: 1px; }
+  #fading { opacity: 1; transition: opacity 3s, display 3s allow-discrete; }
+  #fading.off { display: none; opacity: 0; }
+  #flipper-cb { position: absolute; left: 400px; top: 50px; width: 300px; height: 300px; }
+  #flipper { position: absolute; position-anchor: pointer; position-area: bottom span-right; inset: auto;
+    position-try-fallbacks: flip-block; width: 50px; height: 40px; }
+  #scaled { position: absolute; left: 50px; top: 300px; width: 100px; height: 100px; transform: scale(2);
+    transform-origin: 0 0; }
+  #singular, #regular { position: absolute; top: 250px; width: 100px; height: 100px; transform-origin: 0 0; }
+  #singular { left: 500px; transform: scale(0); }
+  #regular { left: 650px; transform: scale(1); }
+  #hover-target { position: absolute; left: 50px; top: 450px; width: 300px; height: 100px; }
+  #hover-card { position: fixed; position-anchor: pointer; top: anchor(top, 77px); left: anchor(left, 33px);
+    width: 20px; height: 10px; display: none; }
+  #hover-target:hover #hover-card { display: block; }
+  #bordered { position: absolute; left: 400px; top: 400px; width: 100px; height: 60px; border: 7px solid;
+    padding: 5px; }
+</style>
+<body>
+<div id="cb-outer"><div id="cb-inner"><div id="moved" class="box" hidden></div></div></div>
+<div id="fading" class="box off"></div>
+<div id="flipper-cb"><div id="flipper" hidden></div></div>
+<div id="removed" class="box" hidden></div>
+<div id="rerecorded" class="box" hidden></div>
+<div id="scaled"><div id="in-scaled" class="box" hidden></div></div>
+<div id="singular"><div id="in-singular" class="box" hidden></div></div>
+<div id="regular"><div id="in-regular" class="box" hidden></div></div>
+<div id="hover-target"><div id="hover-card"></div></div>
+<div id="layout-filler" style="position: absolute; left: 0; top: 560px; width: 10px; height: 10px"></div>
+<div id="bordered"><div id="in-bordered" class="box" hidden></div></div>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const show = async (box) => { box.hidden = false; await frames(); };
+  const hide = (t, box) => t.add_cleanup(() => { box.hidden = true; });
+
+  promise_test(async (t) => {
+    const moved = $('moved');
+    hide(t, moved);
+    t.add_cleanup(() => { $('cb-inner').style.position = ''; });
+    await rest_at(210, 190);
+    await show(moved);
+    assert_corner(moved, 210, 190, 'precondition: the box is anchored to the point in #cb-inner (#value)');
+    await rest_at(330, 260);
+    $('cb-inner').style.position = 'static';
+    await frames();
+    assert_corner(moved, 330, 260, 'when the box\'s containing block changes to a different box, the point is ' +
+      'recorded again, where the pointer is now (#record)');
+  }, 'a new point is recorded when the containing block changes');
+
+  promise_test(async (t) => {
+    const fading = $('fading');
+    t.add_cleanup(() => { fading.style.transition = 'none'; fading.classList.add('off'); });
+    await rest_at(150, 420);
+    fading.classList.remove('off');
+    await frames();
+    assert_corner(fading, 150, 420, 'precondition: the box is anchored to the point (#record)');
+    fading.classList.add('off');
+    await frames();
+    assert_true(getComputedStyle(fading).display !== 'none' && fading.getAnimations().length > 0,
+      'precondition: the box is still being displayed by its transition of display to none');
+    // Away from #hover-target, so that no :hover rule starts displaying a box meanwhile.
+    await rest_at(620, 470);
+    assert_true(getComputedStyle(fading).display !== 'none' && fading.getAnimations().length > 0,
+      'precondition: the transition of display to none is still running when the pointer has come to rest');
+    fading.classList.remove('off');
+    await frames();
+    assert_corner(fading, 620, 470, 'a box whose display changes back while its transition to none is still running ' +
+      'records a new point, so it opens at the pointer and not where it was last time (#record, #interactions)');
+  }, 'a box shown again during a display transition records a new point');
+
+  promise_test(async (t) => {
+    const flipper = $('flipper');
+    const cb = $('flipper-cb');
+    hide(t, flipper);
+    t.add_cleanup(() => { cb.style.height = ''; });
+    await rest_at(450, 300);
+    await show(flipper);
+    assert_corner(flipper, 450, 300, 'precondition: below the point there is room, so the box is at the point (#value)');
+    await rest_at(600, 120);
+    cb.style.height = '270px';
+    await frames();
+    const rect = flipper.getBoundingClientRect();
+    assert_approx_equals(rect.bottom, 300, 1, 'when the containing block shrinks, the box flips above the point it ' +
+      'recorded when it opened: determining the position fallback doesn\'t record the point again (#record)');
+    assert_approx_equals(rect.left, 450, 1, 'the flipped box keeps the recorded point\'s horizontal position (#record)');
+  }, 'a position fallback keeps the recorded point');
+
+  promise_test(async (t) => {
+    const box = $('removed');
+    hide(t, box);
+    t.add_cleanup(() => {
+      $('layout-filler').style.width = $('layout-filler').style.height = '10px';
+      box.style.removeProperty('padding-top');
+      scrollTo(0, 0);
+    });
+    await rest_at(380, 150);
+    await show(box);
+    assert_corner(box, 380, 150, 'precondition: the box is anchored to the point (#value)');
+    await rest_at(520, 330);
+    $('layout-filler').style.width = '300px';
+    $('layout-filler').style.height = '2000px';
+    box.style.paddingTop = '2px';
+    await frames();
+    scrollTo(0, 50);
+    await frames();
+    assert_equals(scrollY, 50, 'precondition: the page scrolled by 50 pixels');
+    assert_corner(box, 380, 100, 'scrolling doesn\'t record the point again: the box keeps its point in the initial ' +
+      'containing block and moves up with the page (#record, #scrolling)');
+    scrollTo(0, 0);
+    await frames();
+    assert_corner(box, 380, 150, 'moving the pointer, scrolling, layout, and changes to other properties don\'t ' +
+      'record the point again (#record)');
+    box.hidden = true;
+    await frames();
+    await forget_pointer();
+    box.hidden = false;
+    await frames();
+    assert_corner(box, 33, 77, 'once the box stopped being displayed, its point was removed; shown again with no ' +
+      'pointer, it isn\'t pointer-initiated and has no default anchor box (#record)');
+  }, 'the point is kept while the box is displayed, and removed when it stops being displayed');
+
+  promise_test(async (t) => {
+    const box = $('rerecorded');
+    hide(t, box);
+    t.add_cleanup(() => { box.style.removeProperty('position-anchor'); });
+    await rest_at(440, 210);
+    await show(box);
+    assert_corner(box, 440, 210, 'precondition: the box is anchored to the point (#value)');
+    await forget_pointer();
+    box.style.positionAnchor = 'auto';
+    getComputedStyle(box).positionAnchor;
+    box.style.removeProperty('position-anchor');
+    await frames();
+    assert_corner(box, 33, 77, 'when position-anchor changes to pointer again and the box isn\'t pointer-initiated, ' +
+      'the record steps remove the old point and record none (#record, steps 2 and 3)');
+  }, 'recording again for a box that isn\'t pointer-initiated removes its old point');
+
+  promise_test(async (t) => {
+    const box = $('in-scaled');
+    hide(t, box);
+    await rest_at(250, 370);
+    await show(box);
+    assert_corner(box, 250, 370, 'the point is mapped through the containing block\'s transform, so the box is at the ' +
+      'place on the containing block that is under the point (#record, step 4)');
+    const [left, top] = used_offset(box);
+    assert_approx_equals(left, 100, 1, 'in the containing block, scaled by 2 from (50, 300), the point is 100px from ' +
+      'the left (#record, step 4)');
+    assert_approx_equals(top, 35, 1, 'in the containing block, the point is 35px from the top (#record, step 4)');
+  }, 'the point is mapped into a transformed containing block');
+
+  promise_test(async (t) => {
+    const regular = $('in-regular');
+    const singular = $('in-singular');
+    hide(t, regular);
+    hide(t, singular);
+    await rest_at(700, 290);
+    await show(regular);
+    assert_corner(regular, 700, 290, 'precondition: the box in a containing block with transform: scale(1) is at ' +
+      'the point (#record)');
+    await show(singular);
+    const [left, top] = used_offset(singular);
+    assert_array_equals([Math.round(left), Math.round(top)], [33, 77], 'the point can\'t be mapped into a ' +
+      'containing block with transform: scale(0), which can\'t be inverted, so the box has no point and no default ' +
+      'anchor box, and anchor() uses its fallback (#record, step 4)');
+  }, 'a containing block whose transform can\'t be inverted gives no point');
+
+  promise_test(async (t) => {
+    const card = $('hover-card');
+    t.add_cleanup(() => move_to(780, 20));
+    await rest_at(450, 500);
+    await move_to(120, 480);
+    await frames();
+    assert_equals(getComputedStyle(card).display, 'block', 'precondition: :hover shows the card');
+    assert_corner(card, 120, 480, 'a box that a :hover rule shows is recorded where the pointer rests when it ' +
+      'starts being displayed (#last-position, #record)');
+    await move_to(260, 530);
+    await frames();
+    assert_corner(card, 120, 480, 'moving the pointer within the hovered element doesn\'t record the point again (#record)');
+  }, 'a box that a :hover rule shows is anchored where the pointer entered, and stays there');
+
+  promise_test(async (t) => {
+    const box = $('in-bordered');
+    hide(t, box);
+    await rest_at(450, 430);
+    await show(box);
+    assert_corner(box, 450, 430, 'the point is the place on the containing block that is at the point of the ' +
+      'viewport, so the containing block\'s border and padding don\'t move the box away from it (#record, step 4; ' +
+      '#anchor-box)');
+  }, 'a box in a containing block with a border and padding is at the point');
+</script>
