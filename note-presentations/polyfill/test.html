@@ -1,0 +1,79 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>note presentations polyfill: tests</title>
+<script src="note-presentations.js"></script>
+<style>
+  body { margin: 0; }
+  #fixture p, #fixture article { width: 30em; }
+</style>
+<pre id="log"></pre>
+<script>
+  'use strict';
+  const log = document.getElementById('log');
+  let failed = 0;
+  const tick = () => new Promise((resolve) => setTimeout(resolve));
+
+  async function test(name, body) {
+    document.getElementById('fixture')?.remove();
+    await tick();
+    try {
+      await body();
+      log.textContent += `PASS  ${name}\n`;
+    } catch (error) {
+      failed++;
+      log.textContent += `FAIL  ${name}\n      ${error.message}\n`;
+    }
+  }
+
+  function assertEqual(actual, expected, label) {
+    const a = JSON.stringify(actual);
+    const e = JSON.stringify(expected);
+    if (a !== e) throw new Error(`${label}: expected ${e}, got ${a}`);
+  }
+  const assert = (condition, label) => assertEqual(Boolean(condition), true, label);
+
+  async function fixture(html) {
+    const container = document.createElement('div');
+    container.id = 'fixture';
+    container.innerHTML = html;
+    document.body.append(container);
+    await tick();
+    return (selector) => document.querySelector(selector); // Notes outside a section move to the end of <body>.
+  }
+
+  const call = (note) => document.querySelector(`#${note.getAttribute('aria-labelledby')}`);
+  const number = (note) => Number(/counter-reset: footnote (\d+)/.exec(call(note).style.cssText)[1]);
+  const rect = (element) => element.getBoundingClientRect();
+  const isDrawn = (element) => element.getClientRects().length > 0;
+
+  (async () => {
+    await test('float: sidenote puts the note in the margin without narrowing the text', async () => {
+      const $ = await fixture(`
+        <style>.side note { float: sidenote; }</style>
+        <p class="side" id="p">Short text.<note id="n">A sidenote.</note> More text after it.</p>`);
+      assert($('#fixture style').textContent.includes('--note-float: sidenote'), 'the style element is rewritten');
+      assert(rect($('#n')).left >= rect($('#p')).right, 'note is right of the paragraph');
+      assert(Math.abs(rect($('#n')).top - rect($('#p')).top) < 30, 'note is level with the call');
+      assertEqual(rect($('#p')).height < 30, true, 'text stays on one line');
+    });
+
+    await test('float: popover hides the note until its call is activated', async () => {
+      const $ = await fixture('<p>Text<note id="n" style="float: popover">A popover.</note></p>');
+      assert(!isDrawn($('#n')), 'hidden at first');
+      call($('#n')).click();
+      assert($('#n').matches(':popover-open') && isDrawn($('#n')), 'shown after the first click');
+      call($('#n')).click();
+      assert(!$('#n').matches(':popover-open'), 'hidden after the second click');
+    });
+
+    await test('@supports (float: sidenote) is rewritten to match', async () => {
+      const $ = await fixture(`
+        <style>#p { color: rgb(255, 0, 0); } @supports not (float: sidenote) { #p { color: rgb(0, 0, 255); } }</style>
+        <p id="p">Text</p>`);
+      assertEqual(getComputedStyle($('#p')).color, 'rgb(255, 0, 0)', 'color');
+    });
+
+    log.textContent += failed ? `\n${failed} FAILED\n` : '\nALL PASSED\n';
+    document.title = failed ? 'FAIL' : 'PASS';
+  })();
+</script>

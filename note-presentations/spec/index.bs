@@ -1,0 +1,384 @@
+<pre class=metadata>
+Title: Note Presentations
+Shortname: note-presentations
+Level: none
+Status: LD
+ED: https://arronei.github.io/CSS-Additions/note-presentations/spec/
+Repository: arronei/CSS-Additions
+Editor: Arron Eicholz
+Abstract: This specification is the CSS half of the note element proposal, which is an HTML proposal. The note element gives HTML
+    footnotes, written where they apply and collected at the end of their section. This document
+    adds three more ways to show the same notes, chosen in CSS without changing the markup:
+    sidenotes in the margin with <code>float: sidenote</code>, notes that open beside their
+    reference mark with <code>float: popover</code>, and, in print, footnotes at the foot of the
+    page that refers to them.
+Markup Shorthands: markdown yes, css no
+Complain About: accidental-2119 no, missing-example-ids yes
+Assume Explicit For: yes
+</pre>
+
+<pre class=link-defaults>
+spec:html; type:element; text:p
+</pre>
+
+<pre class=anchors>
+spec: html; urlPrefix: https://html.spec.whatwg.org/multipage/
+    urlPrefix: interaction.html
+        type: dfn
+            text: focusing steps; url: #focusing-steps
+    urlPrefix: popover.html
+        type: dfn
+            text: auto; for: popover; url: #attr-popover-auto
+            text: show popover; url: #show-popover
+            text: hide popover algorithm; url: #hide-popover-algorithm
+            text: light dismiss; url: #popover-light-dismiss
+spec: css-gcpm-3; urlPrefix: https://www.w3.org/TR/css-gcpm-3/
+    type: dfn
+        text: footnote area; url: #footnote-area
+    type: selector
+        text: ::footnote-call; url: #selectordef-footnote-call
+        text: ::footnote-marker; url: #selectordef-footnote-marker
+spec: note-element; urlPrefix: https://arronei.github.io/HTML-Additions/note-element/spec/
+    type: element; text: note; url: #elementdef-note
+    type: element; text: notes; url: #elementdef-notes
+    type: dfn; text: footnote scope; url: #footnote-scope
+    type: dfn; text: note number; url: #note-number
+    type: dfn; text: note mark; url: #note-mark
+    type: dfn; text: notes area; url: #notes-area
+    type: dfn; text: presentation; url: #presentation
+    type: dfn; text: footnote; url: #footnote
+    type: dfn; text: in place; url: #in-place
+    type: dfn; text: moved presentation; url: #moved-presentation
+    type: dfn; text: moved presentations; url: #moved-presentation
+    type: dfn; text: call; url: #call
+    type: dfn; text: marker; url: #marker
+</pre>
+
+
+<h2 id=intro>Introduction</h2>
+
+*This section is non-normative.*
+
+The <a href="https://arronei.github.io/HTML-Additions/note-element/spec/">note element</a> proposal
+lets authors write a note where it applies, and shows it as a footnote at the end of its section.
+This document is its level 2. It adds the presentations that need new layout, so that one piece of
+markup can be a footnote, a sidenote, or a popover, depending on the screen:
+
+<div class=example id=example-intro>
+    <xmp highlight=html>
+    <article>
+      <p>Rust was first released in 2015.<note>Version 1.0. Earlier builds date from
+        2012.</note> It is now used in two major browser engines.</p>
+    </article>
+    </xmp>
+
+    <xmp highlight=css>
+    @media (min-width: 60em) {
+      note { float: sidenote; }
+    }
+    @media (max-width: 30em) {
+      note { float: popover; }
+    }
+    </xmp>
+
+    On a wide screen the note sits in the margin, level with the superscript <sup>1</sup> after
+    "2015.". On a phone the note is hidden until the reader activates the <sup>1</sup>, and then
+    opens beside it. In between, it is a footnote at the end of the article. On paper it is at the
+    foot of the page.
+</div>
+
+Sidenotes, which many readers prefer on wide screens, take a good deal of script today, and a page
+can't switch between footnotes and sidenotes without rewriting its markup.
+
+These were part of the first draft of the note element and were moved here so that the part a
+browser could build today doesn't wait for layout that no browser engine has. Nothing in that
+document changes. This document adds two values, their layout, and steps for the [=call=] and the
+[=marker=].
+
+A user agent that implements only the note element doesn't support the values
+<code>sidenote</code> and <code>popover</code>. A declaration that uses one is then invalid and
+dropped, as any unknown value is, so <code>note { float: sidenote; }</code> leaves the note a
+footnote. Authors can test for this document with <code>@supports (float: sidenote)</code>.
+
+
+<h2 id=presentations>The <code>sidenote</code> and <code>popover</code> values</h2>
+
+The <code>float</code> property [[!CSS-GCPM-3]] chooses how a <{note}> element is shown. This
+specification adds two values to it:
+
+<pre class=propdef partial>
+Name: float
+New values: sidenote | popover
+</pre>
+
+They add two rows to the table that gives a note's [=presentation=] from its computed
+<code>float</code>:
+
+<table class=data>
+    <thead>
+        <tr><th><code>float</code><th>Presentation<th>What the user sees
+    <tbody>
+        <tr><td><code>sidenote</code><td><dfn export>sidenote</dfn><td>A call in the text. The note is
+            in the margin, beside the line with the call.
+        <tr><td><code>popover</code><td><dfn export>popover</dfn><td>A call in the text. The note
+            opens beside the call when the user activates the call.
+</table>
+
+The values <code>sidenote</code> and <code>popover</code> apply only to <{note}> elements. On other
+elements they compute to <code>none</code>.
+
+The [=sidenote=] and [=popover=] presentations are [=moved presentations=], as the [=footnote=]
+presentation is. A note in either has a [=call=] and a [=marker=], numbered and styled as the note
+element specification says.
+
+<h3 id=sidenote-presentation>Sidenotes</h3>
+
+A note in the [=sidenote=] presentation generates a block box that floats outside its containing
+block, on the inline-end side. Its block-start edge is level with the top of the line box that holds
+its call. If that would overlap an earlier sidenote with the same containing block, it moves down
+until it doesn't.
+
+Its inline-start margin edge is at the inline-end edge of its containing block's content box, so it
+sits in the containing block's inline-end margin. The user agent style sheet gives it a width of
+<code>12em</code> and a gap of <code>1em</code>. It takes no room from the text, which doesn't wrap around it.
+
+A sidenote stays a sidenote whatever room there is. The user agent doesn't change a note's
+presentation on its own when the margin is too narrow to hold it.
+
+Note: Sidenotes need room in the margin. Authors give the text a margin or a maximum width, and
+switch to sidenotes with a media query, as in <a href="#example-intro">the introduction</a>, so
+that a narrow screen gets footnotes or popovers. See [[#alt-sidenote-room]].
+
+<h3 id=popover-presentation>Popovers</h3>
+
+A note in the [=popover=] presentation behaves as if it had a <code>popover</code> attribute in the
+[=popover/auto=] state, and as if its call were the element that shows it. It is not rendered until
+it is shown. When shown, it is in the top layer, positioned below its call, or above if there is no
+room below. Its call is its implicit anchor element, so the user agent style sheet positions it with
+<code>position-area</code>.
+
+[=Light dismiss=] and the <kbd>Escape</kbd> key hide it, as they hide other popovers.
+
+The text of a note in the [=popover=] presentation is part of the page while the note is hidden.
+Find-in-page must search it, and when the user goes to a match inside a hidden note, the user
+agent must show the note, as if its call had been activated, and scroll the match into view. The
+same holds for a fragment that points at an element inside the note. This is what user agents do
+for the contents of a closed <code>details</code> element.
+
+<div class=example id=example-find>
+    A page's notes are popovers on a phone. The user searches the page for "Gutenberg", which
+    appears only in note 3. The user agent counts the match, and when the user steps to it, note 3
+    opens below its call with the word marked.
+</div>
+
+<h3 id=paged-footnotes>Footnotes in paged media</h3>
+
+In paged media, user agents that support the [=footnote area=] place a note in the [=footnote=]
+presentation there, at the foot of the page that has its call, as CSS GCPM defines [[CSS-GCPM-3]].
+Its [=notes area=] is then empty.
+
+A note in the [=popover=] presentation can't be opened on paper. In paged media it is rendered as
+if it were in the [=footnote=] presentation.
+
+<h3 id=user-agent-styles>User agent style sheet</h3>
+
+The user agent styles notes in the [=sidenote=] and [=popover=] presentations as if its style sheet
+also had these rules, which can't be written with selectors:
+
+<xmp highlight=css>
+/* For notes in the sidenote presentation */
+note { width: 12em; margin-inline-start: 1em; }
+
+/* For notes in the popover presentation */
+note {
+  position-area: block-end span-inline-end;
+  position-try-fallbacks: flip-block;
+  margin: 0;
+  max-inline-size: 30em;
+}
+</xmp>
+
+Note: Authors who switch to sidenotes or popovers with a media query can add <code>screen and</code>
+to it, so printed pages keep footnotes.
+
+
+<h2 id=interaction>Changes to interaction</h2>
+
+The note element specification says what happens when a [=call=] or a [=marker=] is activated.
+This specification adds a first step to each.
+
+When the [=call=] is activated, before the other steps:
+
+1. If the note is in the [=popover=] presentation, then toggle it: [=show popover|show=] it if it
+    is hidden, and run the [=hide popover algorithm=] if it is shown. Then return.
+
+When the [=marker=] is activated, before the other steps:
+
+1. If the note is in the [=popover=] presentation and is shown, then run the
+    [=hide popover algorithm=] for it.
+
+A sidenote's marker is in the tab order beside its call, where the
+sidenote is shown.
+
+When a note leaves the [=popover=] presentation while it is shown, because its styles changed, it
+is hidden.
+
+<div class=example id=example-keyboard>
+    On a phone, a keyboard or switch user moves to the call after "2015." and presses
+    <kbd>Enter</kbd>. The note opens below the call. <kbd>Escape</kbd>, or <kbd>Enter</kbd> again,
+    closes it, and focus is still on the call.
+</div>
+
+
+<h2 id=changes-to-css>Changes to CSS GCPM</h2>
+
+In CSS Generated Content for Paged Media [[!CSS-GCPM-3]], add <code>sidenote</code> and
+<code>popover</code> to the values of <code>float</code>, as in [[#presentations]].
+
+
+<h2 id=a11y>Accessibility considerations</h2>
+
+* A note in the [=sidenote=] or [=popover=] presentation has the <code>doc-footnote</code> role and
+    the name that a footnote has, and its call and marker have the roles and names they have for a
+    footnote.
+* In the [=popover=] presentation the call is also exposed as expanded or collapsed, as other
+    popover invokers are.
+* In the accessibility tree, a note in the [=sidenote=] presentation follows its call. A note in the
+    [=popover=] presentation follows its call while it is shown, and is absent while it is hidden.
+* Reader modes and other user agents that restyle pages may show notes in whichever presentation
+    suits them, such as popovers on small screens.
+
+
+<h2 id=security-privacy>Security and privacy considerations</h2>
+
+This specification exposes no new information, fetches nothing, and runs no script. A popover
+note opens only in response to the user: it can't open itself.
+
+
+<h2 id=more-examples>More examples</h2>
+
+*This section is non-normative.*
+
+<div class=example id=example-tufte>
+    A long-form article with sidenotes on wide screens, footnotes on medium screens, and popovers on
+    phones:
+
+    <xmp highlight=html>
+    <style>
+      article { max-width: 36em; margin-inline-end: 16em; }
+      note { float: footnote; }
+      @media (min-width: 64em) { note { float: sidenote; width: 14em; } }
+      @media (max-width: 30em) {
+        article { margin-inline-end: 0; }
+        note { float: popover; }
+      }
+    </style>
+    <article>
+      <h1>On the history of the comma</h1>
+      <p>The comma began as a dot placed at mid-height.<note>Aristophanes of Byzantium,
+        about 200 BCE.</note> Its modern shape came later.</p>
+    </article>
+    </xmp>
+</div>
+
+<div class=example id=example-supports>
+    Styles that only make sense with sidenotes go inside a feature query:
+
+    <xmp highlight=css>
+    @supports (float: sidenote) {
+      @media screen and (min-width: 64em) {
+        article { margin-inline-end: 16em; }
+        note { float: sidenote; color: GrayText; }
+      }
+    }
+    </xmp>
+</div>
+
+
+<h2 id=later class=no-num>For later</h2>
+
+*This section is non-normative.* These ideas are not part of this specification yet. They are kept
+here so that they are not lost.
+
+<h3 id=later-side class=no-num>Choosing a sidenote's side</h3>
+
+Sidenotes go on the inline-end side. An author could choose the inline-start side, for a page whose
+wide margin is there, or the outside margin of each printed page, so that the notes alternate
+sides on facing pages. A keyword pair such as <code>float: sidenote inline-start</code>, the
+existing <code>float-reference</code> and page-relative float values of CSS Page Floats, or a
+separate property could say so.
+
+
+<h2 id=alternate-proposals>Alternate proposals</h2>
+
+*This section is non-normative.*
+
+<h3 id=alt-sidenote-room>A sidenote that makes its own room</h3>
+
+A sidenote is 12em wide and stays a sidenote, and the author switches presentations with a media
+query. Two other rules were considered:
+
+* <strong>Falling back to a footnote.</strong> When the margin can't hold the sidenote, the user
+    agent would show the note as a footnote, or a popover, on its own. Every page with sidenotes
+    meets this on a phone, so the default would already work. But the author then can't tell from
+    the style sheet which presentation a note has, and a note could change presentation as the
+    window is resized past a width the author never chose.
+* <strong>Using the room there is.</strong> The sidenote's width would be the width of the margin
+    instead of 12em, down to some minimum. This needs a definition of the room in a margin that
+    other floats and positioned boxes may also be using.
+
+<h3 id=alt-find>Find-in-page that skips hidden notes</h3>
+
+Find-in-page could search a popover note only while it is open, as it does for other popovers.
+A reader would then fail to find words that are on the page, only because the author chose
+popovers for small screens.
+
+<h3 id=alt-in-note-element>Keeping this in the note element document</h3>
+
+The first draft of the note element specified footnotes, sidenotes, and popovers together, and the
+second marked two levels inside the one document. Both show the whole design in one place. But
+sidenotes and popovers need layout that no browser engine has, so the elements and plain footnotes
+would wait for them, and a specification is one level: a later level is its own document.
+
+<h3 id=alt-css-proposal>Beside the note element, as an HTML proposal</h3>
+
+Everything here is CSS: two values of <code>float</code> and their layout, so it is written as a
+CSS proposal, and the CSS Working Group is where it would be reviewed. It was first written next
+to the note element, as that proposal's second document, because the values apply only to
+<{note}> elements and a reader of either document needs the other to see why notes are shaped as
+they are. It could go back there, or become part of the note element document again; see
+[[#alt-in-note-element]].
+
+<h3 id=alt-note-display>A <code>note-display</code> property</h3>
+
+A new property could choose the presentation in place of <code>float</code>:
+<code>note { note-display: sidenote; }</code>. That reads more clearly for sidenotes and popovers,
+which aren't floats in the usual sense, but it adds a second way to make a footnote next to GCPM's
+<code>float: footnote</code>, which print formatters already support. The note element
+specification says more.
+
+<h3 id=alt-popover-attribute>Popover notes with the <code>popover</code> attribute</h3>
+
+An author could write <code>&lt;note popover></code> and a button for each note. That is today's
+markup pattern with a new element name: the choice would be in the markup, so the same note
+couldn't be a footnote in print and a popover on a phone.
+
+
+<h2 id=open-issues>Open issues</h2>
+
+Issue: <strong>Sidenotes without room.</strong> A sidenote stays a sidenote when the margin is too
+narrow, and may then be cut off or overlap. Should the user agent at least keep it inside the
+viewport? See [[#alt-sidenote-room]].
+
+Issue: <strong>Find-in-page.</strong> A match inside a hidden popover note opens it. Does the note
+close again when the user moves to the next match, and does a <code>beforematch</code> event fire,
+as for <code>hidden="until-found"</code>?
+
+Issue: <strong>Which side.</strong> See [[#later-side]].
+
+Issue: <strong>Depending on an HTML proposal.</strong> These values do nothing without the
+<{note}> element, which is proposed elsewhere. Should they also apply to other elements, so that
+this document can stand alone, or stay tied to it? See [[#alt-css-proposal]].
+
+Issue: <strong>Related CSS work.</strong> The CSS Working Group is discussing notes in csswg-drafts
+issue 12472. The spec should follow that discussion and say how it fits.
