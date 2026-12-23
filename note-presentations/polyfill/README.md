@@ -34,7 +34,7 @@ chrome --headless=new --virtual-time-budget=15000 --dump-dom note-presentations/
 node tools/run-tests.mjs --polyfill note-presentations
 ```
 
-All 3 tests in `test.html` pass in Chrome, and with the polyfill all 7 conformance subtests pass.
+All 3 tests in `test.html` pass in Chrome (`node tools/run-polyfill-tests.mjs note-presentations`), and with the polyfill all 7 conformance subtests pass.
 
 ## Where the polyfill differs from the spec
 
