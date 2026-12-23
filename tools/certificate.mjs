@@ -37,12 +37,15 @@ export function makeCertificate(host = 'web-platform.test') {
   const algorithm = sequence(oid('1.2.840.10045.4.3.2')); // ecdsa-with-SHA256
   const name = sequence(tlv(0x31, sequence(oid('2.5.4.3'), utf8(host)))); // CN=host
   const now = Date.now();
+  // A leading zero byte is invalid DER ("illegal padding"), so the first byte is 0x40 to 0x7f.
+  const serial = randomBytes(8);
+  serial[0] = (serial[0] & 0x3f) | 0x40;
   // subjectAltName: the host and every subdomain of it.
   const names = [host, `*.${host}`].map((dns) => tlv(0x82, Buffer.from(dns)));
   const extensions = tlv(0xa3, sequence(sequence(oid('2.5.29.17'), tlv(0x04, sequence(...names)))));
   const certificate = sequence(
     tlv(0xa0, integer(Buffer.from([2]))), // v3
-    integer(randomBytes(8)),
+    integer(serial),
     algorithm,
     name,
     sequence(time(new Date(now - 3_600_000)), time(new Date(now + 86_400_000))),
