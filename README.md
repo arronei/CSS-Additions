@@ -1,24 +1,44 @@
 # CSS Additions
 
-> These proposals are general ideas and musings from many years of working on the
-> web platform and its browsers. In that time I have seen features shipped with poor or inadequate decisions, and
-> some areas of the platform that never got the love or growth I think they deserve. My ideas may fall short too: they
-> may have compatibility problems, or raise security, privacy, accessibility, or other concerns I have not thought of.
-> They are here to start or continue a conversation about making the web better for users and developers alike. Please
-> treat the specs, polyfills, demos, and tests as exploratory work, the beginning of a future design.
-> I hope some of them spark the right conversations and the right implementations in the future.
+Ideas for new CSS features. Each one has a spec, a polyfill and demo you can try in today's browsers, and tests. Many
+also have an experimental Chromium patch, so you can build a browser with the feature built in.
 
-Proposals for new CSS features. Each proposal has its own folder, with its spec in `spec/`, a polyfill with a demo
-and self-checking tests in `polyfill/`, and conformance tests in `tests/`. The polyfill's page says how to use it, and
-the tests' page says what each test checks and how to run it.
+> These proposals are general ideas and musings from many years of working on the web platform and its browsers. In that
+> time I have seen features shipped with poor or inadequate decisions, and some areas of the platform that never got the
+> love or growth I think they deserve. My ideas may fall short too: they may have compatibility problems, or raise
+> security, privacy, accessibility, or other concerns I have not thought of. They are here to start or continue a
+> conversation about making the web better for users and developers alike. Please treat the specs, polyfills, demos,
+> tests, and patches as exploratory work, the beginning of a future design. I hope some of them spark the right
+> conversations and the right implementations in the future.
+
+## Try a proposal
+
+Every proposal in the table below has its own folder, and there are two ways to try one:
+
+- **With the polyfill, in the browser you have.** The **Details** column links to the proposal's spec, polyfill, demo,
+  and tests. Start with the demo. The polyfill's page says how to use it in a page of your own, and the
+  tests' page says what each test checks and how to run it.
+- **With the patch, in a Chromium you build.** Where there is a patch, the **Patch** column links to what you need:
+  - **Info**: what the patch implements, what it leaves out, and how to apply, build, and turn it on.
+  - **Diff**: its changes to Chromium, side by side.
+  - **Demo**: a demo that uses only the browser's own support, with no polyfill. Not every patch has one yet.
+  - **Results**: which tests and checks have run, and how they went.
+  - **Download**: the `.patch` file.
+
+### Patches are provided as is
+
+The patches are experiments, written and updated by [Project Incubator](https://arronei.github.io/project-incubator/).
+**They come with no guarantee that they build, work correctly, or are secure.** Some are published before they have been
+built or tested, and some are behind the current spec. The table says where each patch stands, and "last verified" only
+means it was tested on the Chromium revision shown, not that it is free of bugs. Use them in a separate test build, not
+in the browser you rely on or in a product.
+
+If a patch breaks, that is useful to know too: please [open an issue](https://github.com/arronei/CSS-Additions/issues).
+
+## Stages
 
 Proposals move through three [stages](process/): 0, Proposal; 1, Under consideration by a standards group; and 2,
 Complete. Proposals that stop are moved to stage -1, Shelved.
-
-[Daily patches](daily-patch/) from Project Incubator build proposals into a browser so you can try them without a
-polyfill.
-A proposal with a patch has links in the table's Patch column: **Info** says how to apply and build it, **Diff**
-shows its changes side by side, and **Download** saves the `.patch` file.
 
 ## Stage 0: Proposal
 
