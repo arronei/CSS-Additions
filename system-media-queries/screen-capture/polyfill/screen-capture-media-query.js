@@ -23,7 +23,8 @@
   let pinned = null;
 
   // A capture handle lets this page recognize its own tab in a capture of a browser tab.
-  const handle = crypto.randomUUID();
+  // Without a secure context there is no randomUUID(), and no getDisplayMedia() whose capture needs recognizing.
+  const handle = crypto.randomUUID?.() ?? '';
   try {
     navigator.mediaDevices?.setCaptureHandleConfig?.({ handle, permittedOrigins: ['*'] });
   } catch {

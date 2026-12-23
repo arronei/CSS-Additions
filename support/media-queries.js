@@ -11,8 +11,13 @@ function query_should_be_known(condition) {
   test(() => assert_true(query_is_known(condition)), `${condition} is known`);
 }
 
-function query_should_be_unknown(condition) {
-  test(() => assert_false(query_is_known(condition)), `${condition} is unknown`);
+// `known` is a condition with the same feature that the user agent must know, so that the test fails, rather than
+// passing for the wrong reason, in a user agent that doesn't have the feature.
+function query_should_be_unknown(condition, known) {
+  test(() => {
+    if (typeof known === 'string') assert_true(query_is_known(known), `precondition: ${known} is known`);
+    assert_false(query_is_known(condition));
+  }, `${condition} is unknown`);
 }
 
 // Whether a style rule under the condition applies in a document, as getComputedStyle() reports it.
@@ -34,13 +39,14 @@ function test_discrete_feature(name, values, { falsy = null, several = false } =
   query_should_be_known(`(${name})`);
   query_should_be_known(`(${name}: ${values[0].toUpperCase()})`);
 
-  query_should_be_unknown(`(${name}: no-such-value)`);
-  query_should_be_unknown(`(${name}: 0)`);
-  query_should_be_unknown(`(${name}: "${values[0]}")`);
-  query_should_be_unknown(`(${name}: ${values[0]} ${values[0]})`);
-  query_should_be_unknown(`(min-${name}: ${values[0]})`);
-  query_should_be_unknown(`(max-${name}: ${values[0]})`);
-  query_should_be_unknown(`not (${name}: no-such-value)`);
+  const known = `(${name}: ${values[0]})`;
+  query_should_be_unknown(`(${name}: no-such-value)`, known);
+  query_should_be_unknown(`(${name}: 0)`, known);
+  query_should_be_unknown(`(${name}: "${values[0]}")`, known);
+  query_should_be_unknown(`(${name}: ${values[0]} ${values[0]})`, known);
+  query_should_be_unknown(`(min-${name}: ${values[0]})`, known);
+  query_should_be_unknown(`(max-${name}: ${values[0]})`, known);
+  query_should_be_unknown(`not (${name}: no-such-value)`, known);
 
   test(() => {
     const matching = values.filter((value) => matchMedia(`(${name}: ${value})`).matches);
@@ -54,6 +60,7 @@ function test_discrete_feature(name, values, { falsy = null, several = false } =
   }, falsy === null ? `(${name}) is always true` : `(${name}) is false only when the value is ${falsy}`);
 
   test(() => {
+    assert_true(query_is_known(known), `precondition: ${known} is known`);
     for (const value of values) {
       assert_equals(rule_matches(`(${name}: ${value})`), matchMedia(`(${name}: ${value})`).matches, value);
     }
