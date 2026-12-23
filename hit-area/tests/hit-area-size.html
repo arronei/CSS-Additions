@@ -1,0 +1,56 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>hit-area: the size of the extended area</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/hit-area/spec/#area">
+<meta name="assert" content="at-least sets a minimum size around the middle of the border box, and outset() adds to each side.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<style>
+  body { margin: 0; }
+  #bar { position: relative; width: 400px; height: 200px; }
+  #bar > * { position: absolute; }
+  .box { width: 20px; height: 20px; }
+</style>
+<div id="bar"></div>
+<script>
+  // Puts elements in the bar, and says what is hit at a point.
+  async function setUp(t, html) {
+    bar.innerHTML = html;
+    t.add_cleanup(() => { bar.innerHTML = ''; });
+    await settled();
+  }
+  const hit = (x, y, id, message = `${x}, ${y}`) => assert_equals(document.elementFromPoint(x, y)?.id, id, message);
+
+  const box = (style) => `<div class="box" id="a" style="left: 100px; top: 100px; ${style}"></div>`;
+
+  promise_test(async (t) => {
+    await setUp(t, box('hit-area: at-least 60px'));
+    hit(81, 110, 'a'); hit(79, 110, 'bar'); hit(139, 110, 'a'); hit(141, 110, 'bar'); hit(110, 81, 'a'); hit(110, 141, 'bar'); hit(81, 81, 'a');
+  }, 'at-least with one length');
+  promise_test(async (t) => {
+    await setUp(t, box('hit-area: at-least 60px 10px'));
+    hit(81, 110, 'a'); hit(110, 99, 'bar'); hit(110, 101, 'a');
+  }, 'at-least with two lengths never makes the area smaller');
+  promise_test(async (t) => {
+    await setUp(t, box('hit-area: outset(10px 20px 30px 40px)'));
+    hit(110, 91, 'a'); hit(110, 89, 'bar'); hit(139, 110, 'a'); hit(141, 110, 'bar'); hit(110, 149, 'a'); hit(110, 151, 'bar'); hit(61, 110, 'a'); hit(59, 110, 'bar');
+  }, 'outset() in the order top, right, bottom, left');
+  promise_test(async (t) => {
+    await setUp(t, box('hit-area: at-least 60px outset(0 0 0 10px)'));
+    hit(76, 110, 'a'); hit(74, 110, 'bar'); hit(134, 110, 'a'); hit(136, 110, 'bar');
+  }, 'the outset is added before the minimum is applied');
+  promise_test(async (t) => {
+    await setUp(t, box('border-radius: 50%; hit-area: outset(1px)'));
+    hit(101, 101, 'a');
+  }, 'the corners outside a rounded border are included');
+  promise_test(async (t) => {
+    await setUp(t, box('font-size: 20px; hit-area: outset(1em)'));
+    hit(81, 110, 'a'); hit(79, 110, 'bar');
+  }, 'font-relative lengths');
+  promise_test(async (t) => {
+    await setUp(t, box('hit-area: outset(50px)'));
+    assert_equals(a.getBoundingClientRect().width, 20);
+    assert_equals(bar.scrollWidth, 400);
+  }, 'no effect on geometry or overflow');
+</script>

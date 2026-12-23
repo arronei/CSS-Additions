@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CSS Hit Area polyfill: tests</title>
+<script src="hit-area.js"></script>
+<style>
+  body { margin: 0; }
+  .bar { position: relative; width: 400px; height: 100px; }
+  .bar > * { position: absolute; box-sizing: border-box; top: 40px; width: 20px; height: 20px; padding: 0; border: 0; }
+  #a { left: 40px; hit-area: at-least 60px; cursor: pointer; }
+  #a:hover { color: rgb(1, 1, 1); }
+  #b { left: 80px; }
+  #c { left: 200px; hit-area: outset(0 30px); }
+  #d { left: 240px; hit-area: outset(0 30px); }
+  #e { left: 350px; hit-area: outset(10px); hit-area: outset(-5px); border-radius: 50%; }
+  #clip { left: 300px; width: 20px; overflow: hidden; }
+  #f { width: 10px; height: 10px; padding: 0; border: 0; hit-area: at-least 60px; }
+</style>
+<div class="bar" id="bar">
+  <button id="a"></button><button id="b"></button><button id="c"></button><button id="d"></button><button id="e"></button>
+  <div id="clip"><button id="f"></button></div>
+</div>
+<pre id="log"></pre>
+<script>
+  'use strict';
+  const log = document.getElementById('log');
+  const tests = [];
+  const test = (name, body) => tests.push([name, body]);
+  const check = (ok, message) => { if (!ok) throw new Error(message); };
+  const near = (a, b, message) => check(Math.abs(a - b) <= 1, `${message}: ${a}, not ${b}`);
+  const $ = (id) => document.getElementById(id);
+  // The polyfill updates before a frame, and sizes that change are reported after it.
+  const settled = async () => { for (let i = 0; i < 4; i++) await new Promise((resolve) => requestAnimationFrame(resolve)); };
+
+  const at = (x, y) => document.elementFromPoint(x, y)?.id;
+  const is = (x, y, id) => check(at(x, y) === id, `at ${x}, ${y}: ${at(x, y)}, not ${id}`);
+  $('bar').scrollIntoView();
+
+  test('the area is at least the given size, around the middle', () => {
+    is(21, 50, 'a'); is(19, 50, 'bar'); is(50, 21, 'a'); is(50, 79, 'a'); is(50, 81, 'bar');
+  });
+
+  test('a neighbor keeps all of its box', () => { is(79, 50, 'a'); is(81, 50, 'b'); });
+
+  test('two areas meet in the middle', () => { is(229, 50, 'c'); is(231, 50, 'd'); is(171, 50, 'c'); is(169, 50, 'bar'); });
+
+  test('an invalid value is dropped, and the corners of a round box count', () => { is(341, 50, 'e'); is(339, 50, 'bar'); is(351, 41, 'e'); });
+
+  test('ancestors clip the area', () => { is(305, 45, 'f'); is(318, 45, 'f'); is(322, 45, 'bar'); });
+
+  test('elements that can’t be hit have no area', async () => {
+    $('a').style.pointerEvents = 'none';
+    is(30, 50, 'bar');
+    $('a').style.pointerEvents = '';
+    $('a').inert = true;
+    is(30, 50, 'bar');
+    $('a').inert = false;
+  });
+
+  test('nothing moves', () => {
+    check($('a').offsetWidth === 20 && $('bar').scrollWidth === 400, 'the layout changed');
+  });
+
+  test(':hover also matches the attribute that the script sets', () => {
+    $('a').setAttribute('data-hit-area-hover', '');
+    check(getComputedStyle($('a')).color === 'rgb(1, 1, 1)', getComputedStyle($('a')).color);
+    $('a').removeAttribute('data-hit-area-hover');
+  });
+
+  addEventListener('load', async () => {
+    let failed = 0;
+    for (const [name, body] of tests) {
+      try {
+        await settled();
+        await body();
+        log.textContent += `PASS ${name}\n`;
+      } catch (e) {
+        failed++;
+        log.textContent += `FAIL ${name}: ${e.message}\n`;
+      }
+    }
+    log.textContent += `${tests.length - failed} of ${tests.length} passed\n`;
+  });
+</script>

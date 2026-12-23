@@ -1,0 +1,68 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>position-avoid: which position is chosen</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/obstacles/spec/#collisions">
+<meta name="assert" content="A position that collides is treated as one that overflows, and the smallest collision wins if all do.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<style>
+  .map { position: relative; width: 400px; height: 200px; anchor-scope: all; }
+  .map * { position: absolute; box-sizing: border-box; }
+  .point { left: 180px; top: 90px; width: 40px; height: 20px; anchor-name: --point; }
+  .wall { width: 60px; height: 40px; anchor-name: --wall; }
+  .tip { position-anchor: --point; position-area: top; position-try-fallbacks: bottom, right, left; position-avoid: --wall; width: 40px; height: 30px; }
+</style>
+<div id="root"></div>
+<style>@position-try --beside { position-area: left; margin-right: 10px; }</style>
+<script>
+  // Each position of the tip, as the left and top of its box.
+  const POSITIONS = { top: [180, 60], bottom: [180, 110], right: [220, 85], left: [140, 85] };
+  const wall = (x, y, style = '') => `<div class="wall" style="left: ${x}px; top: ${y}px; ${style}"></div>`;
+  const ABOVE = wall(170, 40);
+  const BELOW = wall(170, 120);
+  const tip = (style = '') => `<div class="tip" style="${style}"></div>`;
+
+  async function setUp(t, html) {
+    root.innerHTML = `<div class="map"><div class="point"></div>${html}</div>`;
+    t.add_cleanup(() => { root.innerHTML = ''; });
+    await settled();
+  }
+  function assert_position(expected, message, el = root.querySelector('.tip')) {
+    const [map, box] = [root.firstChild.getBoundingClientRect(), el.getBoundingClientRect()];
+    const [x, y] = POSITIONS[expected] ?? expected;
+    assert_approx_equals(box.left - map.left, x, 1, `${message ?? expected}: left`);
+    assert_approx_equals(box.top - map.top, y, 1, `${message ?? expected}: top`);
+  }
+
+  promise_test(async (t) => { await setUp(t, wall(170, 20) + tip()); assert_position('top'); }, 'boxes that touch don’t collide');
+  promise_test(async (t) => { await setUp(t, wall(170, 20) + tip('margin: 5px')); assert_position([180, 115]); }, 'the margin counts');
+  promise_test(async (t) => { await setUp(t, ABOVE + tip('position-try-fallbacks: flip-block')); assert_position('bottom'); }, 'a flip');
+  promise_test(async (t) => { await setUp(t, ABOVE + tip('position-try-fallbacks: --beside')); assert_position([130, 85]); }, 'a @position-try rule');
+  promise_test(async (t) => { await setUp(t, ABOVE + tip('position-try-fallbacks: none')); assert_position('top'); }, 'without fallbacks the box stays');
+  promise_test(async (t) => {
+    await setUp(t, wall(230, 80) + tip('position-area: bottom; position-try-fallbacks: right, left; height: 96px'));
+    assert_position([140, 52], 'bottom overflows, right collides');
+  }, 'overflow and collisions both fail');
+  promise_test(async (t) => {
+    await setUp(t, ABOVE + BELOW + wall(220, 95, 'width: 10px; height: 10px') + wall(120, 80) + tip());
+    assert_position('right');
+  }, 'if every position collides, the smallest overlap is used');
+  promise_test(async (t) => {
+    await setUp(t, ABOVE + tip('position-try-fallbacks: bottom; height: 100px; '));
+    await settled();
+    const box = root.querySelector('.tip').getBoundingClientRect();
+    root.querySelector('.tip').setAttribute('style', 'position-try-fallbacks: bottom; height: 100px; position-avoid: none');
+    await settled();
+    const without = root.querySelector('.tip').getBoundingClientRect();
+    assert_approx_equals(box.top, without.top, 1);
+  }, 'if every position overflows, obstacles are ignored');
+  promise_test(async (t) => {
+    const label = '<div class="label" style="position-anchor: --point; position-area: right; position-try-fallbacks: left, top; width: 30px; height: 10px; anchor-name: --label; position-avoid: --label"></div>';
+    await setUp(t, label.repeat(3));
+    const labels = root.querySelectorAll('.label');
+    assert_position([220, 95], 'first', labels[0]);
+    assert_position([150, 95], 'second', labels[1]);
+    assert_position([185, 80], 'third', labels[2]);
+  }, 'boxes that avoid each other: the earlier one stays');
+</script>

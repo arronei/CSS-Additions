@@ -1,0 +1,62 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Which items are hidden, and in what order</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/fit-priority/spec/#algorithm">
+<meta name="assert" content="Candidate items are hidden from the lowest fit-priority up until the rest fit, and indicator items show only then.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<style>
+  .bar { display: flex; overflow-items: hide; width: 300px; }
+  .bar > * { box-sizing: border-box; width: 100px; height: 20px; flex: none; }
+</style>
+<div id="root"></div>
+<script>
+  // Makes a container with one item for each fit-priority, and says which are shown, by index.
+  async function bar(t, priorities, style = '', itemStyle = '') {
+    const el = document.createElement('div');
+    el.className = 'bar';
+    el.setAttribute('style', style);
+    el.innerHTML = priorities.map((p) => `<div style="fit-priority: ${p}; ${itemStyle}"></div>`).join('');
+    root.append(el);
+    t.add_cleanup(() => el.remove());
+    await settled();
+    return el;
+  }
+  const shown = (el) => [...el.children].flatMap((item, i) => (item.getClientRects().length ? [i] : []));
+
+  promise_test(async (t) => assert_array_equals(shown(await bar(t, [0, 0, 0])), [0, 1, 2]), 'nothing is hidden when everything fits');
+  promise_test(async (t) => assert_array_equals(shown(await bar(t, [0, 0, 0, 0, 0])), [0, 1, 2]), 'items with the same priority go from the end');
+  promise_test(async (t) => assert_array_equals(shown(await bar(t, [1, -1, 3, 2])), [0, 2, 3]), 'the lowest priority goes first');
+  promise_test(async (t) => assert_array_equals(shown(await bar(t, [1, 1, 'always', 'always', 'always', 'always'])), [2, 3, 4, 5]),
+    'always is never hidden, even when it overflows');
+  promise_test(async (t) => assert_array_equals(shown(await bar(t, [0, 0, 0, 'when-hidden'])), [0, 1, 2]), 'an indicator item is hidden when everything fits');
+  promise_test(async (t) => assert_array_equals(shown(await bar(t, [0, 0, 0, 0, 'when-hidden'])), [0, 1, 4]), 'an indicator item takes up room when it shows');
+  promise_test(async (t) => assert_array_equals(shown(await bar(t, ['always', 'always', 'always', 'always', 'when-hidden'])), [0, 1, 2, 3]),
+    'without candidate items the indicator never shows');
+  promise_test(async (t) => {
+    const el = await bar(t, [0, 0, 0, 0]);
+    el.children[0].style.order = 1;
+    await settled();
+    assert_array_equals(shown(el), [1, 2, 3]);
+  }, 'order decides which item is last');
+  promise_test(async (t) => {
+    const el = await bar(t, [2, 1, 3]);
+    el.children[2].style.width = '250px';
+    el.children[1].style.width = '20px';
+    await settled();
+    assert_array_equals(shown(el), [2], 'the small one would fit beside item 2');
+  }, 'a less important item isn’t kept because it is small');
+  promise_test(async (t) => {
+    const el = await bar(t, [0, 0, 0, 0]);
+    el.style.width = '400px';
+    await settled();
+    assert_array_equals(shown(el), [0, 1, 2, 3]);
+    el.style.width = '100px';
+    await settled();
+    assert_array_equals(shown(el), [0]);
+  }, 'a change of size changes what is hidden');
+  promise_test(async (t) => assert_array_equals(shown(await bar(t, [0, 0, 0, 0], 'overflow-items: show')), [0, 1, 2, 3]), 'show hides nothing');
+  promise_test(async (t) => assert_array_equals(shown(await bar(t, [0, 0, 0, 0], 'flex-wrap: wrap')), [0, 1, 2, 3]), 'a multi-line container hides nothing');
+  promise_test(async (t) => assert_array_equals(shown(await bar(t, [0, 0, 0, 0], 'display: block')), [0, 1, 2, 3]), 'a block container hides nothing');
+</script>

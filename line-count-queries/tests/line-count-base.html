@@ -1,0 +1,97 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>line-count(lines): the base line count</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/line-count-queries/spec/#base">
+<meta name="assert" content="Lines are counted without the styles of the container’s own line-count queries, so the answer is stable.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<style>
+  .count { container-type: line-count; width: 200px; font: 20px/20px monospace; }
+  p { margin: 0; }
+  #answer { position: absolute; width: 0; }
+  @container line-count(lines = 1) { #answer { width: 1px; } }
+  @container line-count(lines = 2) { #answer { width: 2px; } }
+  @container line-count(lines = 3) { #answer { width: 3px; } }
+  @container line-count(lines = 4) { #answer { width: 4px; } }
+  @container line-count(lines = 5) { #answer { width: 5px; } }
+  @container line-count(lines = 6) { #answer { width: 6px; } }
+  @container line-count(lines = 7) { #answer { width: 7px; } }
+  @container line-count(lines = 8) { #answer { width: 8px; } }
+  @container line-count(lines = 9) { #answer { width: 9px; } }
+</style>
+<div id="root"></div>
+<style>
+  .shrink p { font-size: 20px; }
+  @container line-count(lines > 1) { .shrink p { font-size: 5px; } .hide p + p { display: none; } }
+  .more button { display: none; }
+  @container line-count(lines > 2) { .more button { display: block; } }
+  @container not line-count(lines > 1) { .negated p { color: rgb(1, 1, 1); } }
+  @container outer line-count(lines > 1) { .inner { width: 100px !important; } }
+</style>
+<script>
+  // Puts content in a container, and reads its line count from the width that a query for that number sets.
+  async function setUp(t, html, style = '') {
+    root.innerHTML = `<div class="count" style="${style}">${html}<div id="answer"></div></div>`;
+    t.add_cleanup(() => { root.innerHTML = ''; });
+    await settled();
+  }
+  const lines = () => answer.offsetWidth;
+  const count_test = (html, expected, name, style) => promise_test(async (t) => {
+    await setUp(t, html, style);
+    assert_equals(lines(), expected);
+  }, name);
+
+  promise_test(async (t) => {
+    await setUp(t, '<div class="shrink"><p>one two three four</p></div>', 'width: 150px');
+    const p = root.querySelector('p');
+    assert_equals(getComputedStyle(p).fontSize, '5px');
+    assert_equals(p.offsetHeight, 20, 'the text fits on one line now');
+    for (let i = 0; i < 3; i++) {
+      await settled();
+      assert_equals(getComputedStyle(p).fontSize, '5px', 'it stays');
+    }
+  }, 'styles that make the text fit don’t turn the query off');
+  promise_test(async (t) => {
+    await setUp(t, '<div class="hide"><p>one</p><p>two</p></div>');
+    assert_equals(getComputedStyle(root.querySelector('p + p')).display, 'none');
+    assert_equals(lines(), 2);
+  }, 'lines that the query hides still count');
+  promise_test(async (t) => {
+    await setUp(t, '<div class="more"><p>one<br>two<br>three</p><button>More</button></div>');
+    assert_equals(getComputedStyle(root.querySelector('button')).display, 'block');
+    assert_equals(lines(), 3);
+  }, 'lines that the query adds don’t count');
+  promise_test(async (t) => {
+    await setUp(t, '<div class="negated"><p>one</p></div>');
+    assert_equals(getComputedStyle(root.querySelector('p')).color, 'rgb(1, 1, 1)');
+    root.querySelector('p').innerHTML = 'one<br>two';
+    await settled();
+    assert_not_equals(getComputedStyle(root.querySelector('p')).color, 'rgb(1, 1, 1)');
+  }, 'a negated query');
+  promise_test(async (t) => {
+    root.innerHTML = `<div class="count" style="container-name: outer">one<br>two<div class="count inner" style="width: 200px">one two
+      three<div id="answer"></div></div></div>`;
+    t.add_cleanup(() => { root.innerHTML = ''; });
+    await settled();
+    assert_equals(root.querySelector('.inner').offsetWidth, 100);
+    assert_equals(lines(), 2);
+  }, 'a container inside another uses the outer one’s answer');
+  promise_test(async (t) => {
+    await setUp(t, '<p>one two three</p>');
+    assert_equals(lines(), 1);
+    root.querySelector('p').append(' four five six');
+    await settled();
+    assert_equals(lines(), 2, 'more text');
+    root.firstChild.style.width = '600px';
+    await settled();
+    assert_equals(lines(), 1, 'a wider container');
+    root.firstChild.style.fontSize = '60px';
+    await settled();
+    assert_greater_than(lines(), 1, 'a larger font');
+  }, 'the count follows the text, the width, and the font');
+  promise_test(async (t) => {
+    await setUp(t, 'one two three', 'width: auto; float: left');
+    assert_equals(root.firstChild.offsetWidth, 0);
+  }, 'the container has inline-size containment');
+</script>

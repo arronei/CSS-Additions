@@ -1,0 +1,62 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>hit-area: who gets the hit</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/hit-area/spec/#hit-testing">
+<meta name="assert" content="An extended area only takes hits from the element’s ancestors, and the nearest of several wins.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<style>
+  body { margin: 0; }
+  #bar { position: relative; width: 400px; height: 200px; }
+  #bar > * { position: absolute; }
+  .box { width: 20px; height: 20px; }
+</style>
+<div id="bar"></div>
+<script>
+  // Puts elements in the bar, and says what is hit at a point.
+  async function setUp(t, html) {
+    bar.innerHTML = html;
+    t.add_cleanup(() => { bar.innerHTML = ''; });
+    await settled();
+  }
+  const hit = (x, y, id, message = `${x}, ${y}`) => assert_equals(document.elementFromPoint(x, y)?.id, id, message);
+
+  promise_test(async (t) => {
+    await setUp(t, `<div class="box" id="a" style="left: 100px; top: 100px; hit-area: outset(40px)"></div>
+      <div class="box" id="b" style="left: 130px; top: 100px"></div>`);
+    hit(125, 110, 'a'); hit(131, 110, 'b'); hit(149, 110, 'b'); hit(155, 110, 'a');
+  }, 'a sibling keeps its whole box');
+  promise_test(async (t) => {
+    await setUp(t, `<div class="box" id="a" style="left: 100px; top: 100px; hit-area: outset(40px)"></div>
+      <div class="box" id="b" style="left: 160px; top: 100px; hit-area: outset(40px)"></div>`);
+    hit(139, 110, 'a'); hit(141, 110, 'b');
+  }, 'the nearer element wins');
+  promise_test(async (t) => {
+    await setUp(t, `<div id="outer" style="left: 100px; top: 100px; width: 100px; height: 50px; hit-area: outset(20px)">
+      <div class="box" id="a" style="position: absolute; left: 0; top: 0; hit-area: outset(20px)"></div></div>`);
+    hit(90, 110, 'a', 'both are 10px away, and the child is painted later'); hit(110, 135, 'a', 'in the outer box, it is an ancestor'); hit(190, 160, 'outer');
+  }, 'nested elements');
+  promise_test(async (t) => {
+    await setUp(t, `<div id="clip" style="left: 100px; top: 100px; width: 30px; height: 30px; overflow: hidden">
+      <div class="box" id="a" style="hit-area: outset(40px)"></div></div>`);
+    hit(125, 125, 'a'); hit(135, 110, 'bar'); hit(95, 110, 'bar');
+  }, 'an ancestor’s overflow clips it');
+  promise_test(async (t) => {
+    await setUp(t, '<div class="box" id="a" style="left: 100px; top: 100px; overflow: hidden; hit-area: outset(10px)"></div>');
+    hit(95, 110, 'a');
+  }, 'the element’s own overflow doesn’t');
+  promise_test(async (t) => {
+    await setUp(t, `<div class="box" id="a" style="left: 100px; top: 100px; hit-area: outset(10px); pointer-events: none"></div>
+      <div class="box" id="b" style="left: 200px; top: 100px; hit-area: outset(10px); visibility: hidden"></div>
+      <div class="box" id="c" style="left: 300px; top: 100px; hit-area: outset(10px)" inert></div>`);
+    hit(95, 110, 'bar'); hit(195, 110, 'bar'); hit(295, 110, 'bar');
+  }, 'pointer-events: none, hidden, and inert elements have no area');
+  promise_test(async (t) => {
+    await setUp(t, `<div id="text" style="left: 100px; top: 100px; font: 20px/20px monospace">HHHH<span class="box" id="a"
+      style="display: inline-block; vertical-align: top; hit-area: outset(40px)"></span></div>`);
+    const box = a.getBoundingClientRect();
+    hit(box.left - 5, box.top + 10, 'text', 'over a character');
+    hit(box.right + 5, box.top + 10, 'a', 'beside it');
+  }, 'an ancestor’s own text keeps its hits');
+</script>

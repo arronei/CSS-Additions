@@ -1,0 +1,251 @@
+<pre class=metadata>
+Title: CSS Hit Area
+Shortname: css-hit-area
+Level: none
+Status: LD
+ED: https://arronei.github.io/CSS-Additions/hit-area/spec/
+Repository: arronei/CSS-Additions
+Editor: Arron Eicholz
+Abstract: This specification adds the 'hit-area' property, which makes the area where an element reacts to the pointer
+    larger than its box, without changing how the element looks or how the page is laid out. A small icon button can be
+    easy to tap. The larger area only takes hits that would otherwise go to one of the element's ancestors, so it never
+    covers a neighboring control, and where two larger areas meet, the nearer element wins.
+Markup Shorthands: markdown yes, css yes
+Complain About: accidental-2119 no, missing-example-ids yes
+Assume Explicit For: yes
+</pre>
+
+<pre class=link-defaults>
+spec:css-box-4; type:dfn; text:border box
+spec:css-ui-4; type:property; text:pointer-events
+spec:css-ui-4; type:property; text:cursor
+spec:css-ui-4; type:dfn; text:hit-testing
+spec:css-borders-4; type:property; text:border-radius
+spec:css-overflow-3; type:property; text:overflow
+spec:css-masking-1; type:property; text:clip-path
+spec:css-display-4; type:property; text:visibility
+</pre>
+
+<pre class=biblio>
+{
+    "CSSWG-4708": {
+        "title": "[css-box] increase pointer target size independently of element layout",
+        "href": "https://github.com/w3c/csswg-drafts/issues/4708",
+        "publisher": "W3C CSS Working Group"
+    },
+    "CSSWG-2325": {
+        "title": "CSS needs to define hit testing",
+        "href": "https://github.com/w3c/csswg-drafts/issues/2325",
+        "publisher": "W3C CSS Working Group"
+    }
+}
+</pre>
+
+
+<h2 id=intro>Introduction</h2>
+
+*This section is non-normative.*
+
+A 16px close icon can look right and still be hard to hit, with a finger or with a shaky hand. Guidelines ask for much
+more: at least 24 by 24 CSS pixels in WCAG 2.2 at level AA, and 44 by 44 at level AAA [[WCAG22]]. The size an element
+should look and the size it should react to are different questions, and CSS has one answer for both.
+
+Authors work around it. Padding moves everything around the button. A transparent border needs `background-clip` and
+spoils ''border-radius''. An oversized `::after` is cut off by ''overflow: hidden'' on the button, and silently covers
+the link next to it, which then can't be clicked near its edge [[CSSWG-4708]].
+
+<div class=example id=example-intro>
+    <pre highlight=css>
+    .icon-button { hit-area: at-least 44px; }
+    .drag-handle { hit-area: outset(0 8px); }
+    </pre>
+
+    The icon button reacts to the pointer over an area at least 44px wide and tall. A drag handle that is 1px wide can
+    be grabbed from 8px to either side. Neither looks any different, and nothing around them moves.
+</div>
+
+The design has two parts:
+
+1. **How big.** A minimum size, an amount to add, or both. See [[#property]].
+2. **Who wins.** The larger area is weaker than any visible box beside it. It can only take a hit from the element's own
+    ancestors: the empty space around it. See [[#hit-testing]].
+
+
+<h2 id=property>The 'hit-area' property</h2>
+
+<pre class=propdef>
+Name: hit-area
+Value: auto | [ at-least <<length [0,∞]>>{1,2} || <<outset()>> ]
+Initial: auto
+Applies to: all elements that generate CSS boxes
+Inherited: no
+Percentages: n/a
+Computed value: ''hit-area/auto'', or the given parts with absolute lengths
+Animation type: by computed value type
+</pre>
+
+<pre class=prod>
+<dfn function>outset()</dfn> = outset( <<length [0,∞]>>{1,4} )
+</pre>
+
+: <dfn value export for=hit-area>auto</dfn>
+:: The element has no [=extended area=]. It is hit tested as it is without this specification.
+
+: <dfn value export for=hit-area>at-least</dfn> <<length [0,∞]>>{1,2}
+:: The [=extended area=] is at least this wide and this tall. One length is used for both.
+
+: ''outset()''
+:: The [=extended area=] goes this far beyond the [=border box=] on each side. One to four lengths are assigned to the
+    top, right, bottom, and left sides, as for 'margin'.
+
+Negative lengths are invalid. The property makes an area larger and never smaller. To make part of a box ignore the
+pointer, use 'clip-path' or 'pointer-events'.
+
+<h3 id=area>The extended area</h3>
+
+An element whose 'hit-area' isn't ''hit-area/auto'' has an <dfn>extended area</dfn> for each fragment of its
+principal box, found like this:
+
+1. Start with the fragment's [=border box=]. Move each side outward by its ''outset()'' length, if there is one.
+2. If the result is narrower than the ''hit-area/at-least'' width, move the left and right sides outward by equal
+    amounts until it isn't. Do the same for the height, with the top and bottom sides.
+3. Remove the [=border box=] itself.
+
+The result is a rectangle with a hole. Its outer corners aren't rounded, whatever the ''border-radius'' is, so the
+part of a round button's corner that is outside the curve but inside the border box belongs to neither. To avoid that gap,
+the part of the [=border box=] that is outside the border's rounded or shaped edge is put back in the extended area.
+
+The area is found in the element's own coordinate system, so transforms on the element or its ancestors apply to it. The
+lengths are CSS pixels, and scale with page zoom and pinch zoom as the box does.
+
+<div class=example id=example-pointer>
+    <pre highlight=css>
+    .icon-button { hit-area: at-least 24px; }
+    @media (any-pointer: coarse) {
+      .icon-button { hit-area: at-least 44px; }
+    }
+    </pre>
+
+    A page can ask for more on a device that has a touch screen.
+</div>
+
+
+<h2 id=hit-testing>Hit testing</h2>
+
+No specification defines hit testing in full yet [[CSSWG-2325]]. This one describes a step that comes after it.
+
+To <dfn export>hit test with extended areas</dfn> at a point:
+
+1. Let |target| be the element that [=hit-testing=] finds at the point without this specification. If there is none,
+    let it be the root element.
+2. If the point is over a character of text that is directly in |target|, or |target| is a replaced element, return |target|.
+3. Let |candidates| be the elements that:
+    * are descendants of |target| in the [=flat tree=],
+    * can be hit: their 'pointer-events' isn't ''pointer-events/none'', their 'visibility' is
+        ''visibility/visible'', and they aren't inert, and
+    * have an [=extended area=] that contains the point, after the clipping in [[#clipping]].
+4. If |candidates| is empty, return |target|.
+5. Return the candidate whose [=border box=] is nearest to the point. If two are equally near, return the one that is
+    painted later.
+
+The result is used wherever the result of hit testing is used: the target of pointer, mouse, touch, and drag events, the
+''::hover'' and '':active'' states, the 'cursor', 'touch-action', and `elementFromPoint()`. Any
+adjustment a browser makes to help imprecise taps happens afterwards.
+
+<div class=example id=example-neighbors>
+    <pre highlight=html>
+    &lt;div class="bar">
+      &lt;button class="icon-button">✕&lt;/button>
+      &lt;a href="/help">Help&lt;/a>
+    &lt;/div>
+    </pre>
+
+    The button's area reaches 14px past its box, and the link starts 6px away. A tap on the link always goes to the link,
+    because the link isn't an ancestor of the button. A tap in the 6px between them would have gone to the bar, so it goes
+    to the button. If the link also had a 'hit-area', the 6px would be shared: each half goes to the nearer one.
+</div>
+
+<div class=note>
+    **Why only ancestors.** This one rule covers most of what can go wrong. A larger area can't cover a visible control
+    beside it, can't reach out from a component to take clicks from the rest of the page's content, and can't take a
+    click from something on top of it, such as an open menu, since the menu is what the ordinary test finds.
+</div>
+
+<div class=note>
+    **The limit it sets.** If each button is in its own `<li>`, and the list items touch, the area stops where the next
+    list item starts, because the next `<li>` isn't an ancestor. The space still divides evenly, but at the edge of the
+    list items and not where the lengths say. See [[#open]].
+</div>
+
+<h3 id=clipping>Clipping</h3>
+
+The [=extended area=] is clipped by whatever clips the element: the 'overflow' and 'clip-path' of its ancestors, and the
+edge of the viewport. An item scrolled out of view can't be hit through the edge of its scroller.
+
+The element's own 'overflow' and 'clip-path' don't clip its extended area. They say what the element shows, and the
+extended area is by definition where it shows nothing.
+
+
+<h2 id=unchanged>What doesn't change</h2>
+
+- **Layout and paint.** The property affects neither, and adds no scrollable overflow.
+- **Geometry in script.** {{Element/getBoundingClientRect()}} and the event's `offsetX` and `offsetY` still use the box,
+    so an offset can be negative or larger than the box. That already happens with a captured pointer.
+- **Focus rings and highlights.** They follow the box.
+- **Text selection.** Pressing on text in an ancestor starts a selection there, because of step 2.
+- **Drops.** An element with an extended area is also a larger drop target.
+
+
+<h2 id=open>Open questions</h2>
+
+*This section is non-normative.*
+
+- **Wrappers.** Should an area be able to take hits from any element that isn't interactive, and not only from
+    ancestors? It would help lists of buttons. But a browser can't tell whether an element with a script listener is
+    interactive, and results would change when a listener is added.
+- **Text in a label.** Should text next to a checkbox stop the checkbox's area? Step 2 says yes, so that text can be
+    selected. A `<label>` already gives its own text to the checkbox.
+- **Size on the glass.** `44px` is smaller on a dense phone that zooms out. Is a physical size, or the platform's own
+    minimum as a keyword such as `at-least touch`, worth adding?
+- **A shape.** The area is a rectangle. A `shape()` or `border-box` keyword could follow, if a use for it turns up.
+- **Links in text.** A link in a paragraph can have an extended area above and below its line. Step 2 protects the
+    words there, but not the spaces between lines. Is that helpful, or surprising?
+
+
+<h2 id=alternatives>Alternatives considered</h2>
+
+*This section is non-normative.*
+
+: Values for 'pointer-events'
+:: `pointer-events` could take a box or a margin [[CSSWG-4708]]. It is inherited, and its values from SVG
+    already say which parts of a shape react. An inherited amount would grow the area of every child as well.
+
+: A margin that can be negative, as `hit-margin`
+:: A negative amount makes a control harder to hit, which there is no good reason to ask for.
+
+: Letting the browser do it
+:: Mobile browsers already guess which link a finger meant. The guess can't be relied on, and it differs by browser.
+    The property gives an author a way to say so.
+
+
+<h2 id=a11y>Accessibility considerations</h2>
+
+*This section is non-normative.*
+
+This property exists to help people who find small targets hard to hit. It doesn't make a target easier to see, so it
+isn't a reason to make controls smaller. WCAG measures the region that accepts the pointer, so an extended area should count
+toward its target sizes, but only the part that isn't given up to a neighbor. A testing tool should measure the area
+after [[#hit-testing]], not the lengths in the style sheet.
+
+An author who sets ''cursor: pointer'' gets that cursor in the extended area too, and '':hover'' styles apply there, which
+shows mouse users where the area is.
+
+
+<h2 id=privacy>Privacy and security considerations</h2>
+
+*This section is non-normative.*
+
+The property exposes nothing about the user. It could be used to catch a click that was meant for empty space, but a
+page can already do that with a listener on the ancestor or with a transparent box over the space, which this property
+is weaker than. A document's extended areas don't reach outside its own viewport, and don't take hits from a frame
+inside it, because the frame is what the ordinary test finds and it isn't an ancestor of anything in the page.

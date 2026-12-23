@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CSS Connectors: polyfill demo</title>
+<script src="../../resources/demo-polyfill.js" data-polyfill="connectors.js"
+        data-native="CSS.supports('border-shape', 'connector(--a, --b)')"></script>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; margin: 2rem auto; max-width: 52rem; padding-inline: 1rem; color: #1f2328; }
+  code { font: 0.9em ui-monospace, monospace; }
+  section { margin-block: 2.5rem; }
+  :focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
+
+  .chart { position: relative; height: 17rem; border: 1px solid #d1d5db; border-radius: 6px; }
+  .step { position: absolute; box-sizing: border-box; width: 7rem; padding: 0.5rem; text-align: center; background: white;
+          border: 2px solid #1e3a8a; border-radius: 8px; }
+  .edge { position: absolute; inset: 0; pointer-events: none; border: 2px solid #6b7280; border-shape: var(--route); }
+  .edge.arrow::after { content: ""; position: absolute; left: 0; top: 0; width: 12px; height: 10px; background: #6b7280;
+                       clip-path: polygon(0 0, 100% 50%, 0 100%); offset-path: var(--route); offset-distance: 100%;
+                       offset-anchor: right; }
+
+  /* 1. A flow chart */
+  .flow { anchor-scope: all; }
+  .flow .draft { left: 5%; top: 1.5rem; anchor-name: --draft; }
+  .flow .review { left: 40%; top: 6.5rem; anchor-name: --review; }
+  .flow .publish { right: 4%; top: 1.5rem; anchor-name: --publish; }
+  .flow .fix { left: 5%; top: 12rem; anchor-name: --fix; }
+
+  /* 2. Drag a box */
+  .drag { anchor-scope: all; }
+  .drag .step { cursor: grab; touch-action: none; }
+  .drag .a { left: 10%; top: 6rem; anchor-name: --a; }
+  .drag .b { left: 65%; top: 3rem; anchor-name: --b; }
+  .drag .edge { --route: connector(--a, --b, curve gap 6px); }
+  .drag:has([value="straight"]:checked) .edge { --route: connector(--a center, --b center, straight gap 6px); }
+  .drag:has([value="elbow"]:checked) .edge { --route: connector(--a, --b, elbow round 10px gap 6px); }
+  .routes { position: absolute; left: 0.75rem; bottom: 0.5rem; }
+
+  /* 3. A dot that travels */
+  .signal { height: 8rem; anchor-scope: all; }
+  .signal .from { left: 5%; top: 1rem; anchor-name: --from; }
+  .signal .to { right: 5%; bottom: 1rem; anchor-name: --to; }
+  .signal .edge { --route: connector(--from, --to, curve); border-style: dashed; }
+  .signal .edge::after { content: ""; position: absolute; left: 0; top: 0; width: 12px; height: 12px; border-radius: 50%; background: #dc2626;
+                         offset-path: var(--route); animation: travel 3s ease-in-out infinite; }
+  @keyframes travel { from { offset-distance: 0%; } to { offset-distance: 100%; } }
+  @media (prefers-reduced-motion: reduce) { .signal .edge::after { animation: none; offset-distance: 50%; } }
+</style>
+
+<h1>CSS Connectors: polyfill demo</h1>
+<p><strong>This page runs the polyfill</strong>, with <a href="../#polyfill">its limits</a>. The lines are <code>connector()</code> shapes in the style sheet. The script only moves the boxes that you drag.</p>
+
+<section>
+  <h2>A flow chart</h2>
+  <p>A draft is reviewed. It is then published, or fixed and reviewed again. Resize the window, and the lines follow.</p>
+  <div class="chart flow">
+    <div class="step draft">Draft</div>
+    <div class="step review">Review</div>
+    <div class="step publish">Publish</div>
+    <div class="step fix">Fix</div>
+    <div class="edge arrow" style="--route: connector(--draft right, --review top, elbow round 8px)"></div>
+    <div class="edge arrow" style="--route: connector(--review right, --publish bottom, elbow round 8px)"></div>
+    <div class="edge arrow" style="--route: connector(--review bottom, --fix right, elbow round 8px)"></div>
+    <div class="edge arrow" style="--route: connector(--fix top, --review left, curve 3rem)"></div>
+  </div>
+</section>
+
+<section>
+  <h2>Drag a box</h2>
+  <p>The sides are <code>auto</code>, so the line goes from the sides that face each other.</p>
+  <div class="chart drag">
+    <div class="step a">A</div>
+    <div class="step b">B</div>
+    <div class="edge arrow"></div>
+    <div class="routes">
+      <label><input type="radio" name="route" value="curve" checked> Curve</label>
+      <label><input type="radio" name="route" value="elbow"> Elbow</label>
+      <label><input type="radio" name="route" value="straight"> Straight</label>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>Motion along the line</h2>
+  <p>The same path in <code>offset-path</code> moves a dot.</p>
+  <div class="chart signal">
+    <div class="step from">Buoy</div>
+    <div class="step to">Harbor</div>
+    <div class="edge"></div>
+  </div>
+</section>
+
+<script>
+  for (const step of document.querySelectorAll('.drag .step')) {
+    step.addEventListener('pointerdown', (down) => {
+      const [left, top] = [step.offsetLeft - down.clientX, step.offsetTop - down.clientY];
+      step.setPointerCapture(down.pointerId);
+      const move = (event) => {
+        const chart = step.offsetParent;
+        step.style.left = `${Math.min(Math.max(0, left + event.clientX), chart.clientWidth - step.offsetWidth)}px`;
+        step.style.top = `${Math.min(Math.max(0, top + event.clientY), chart.clientHeight - step.offsetHeight)}px`;
+      };
+      step.addEventListener('pointermove', move);
+      step.addEventListener('lostpointercapture', () => step.removeEventListener('pointermove', move), { once: true });
+    });
+  }
+</script>

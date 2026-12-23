@@ -1,0 +1,303 @@
+<pre class=metadata>
+Title: CSS Connectors
+Shortname: css-connectors
+Level: none
+Status: LD
+ED: https://arronei.github.io/CSS-Additions/connectors/spec/
+Repository: arronei/CSS-Additions
+Editor: Arron Eicholz
+Abstract: This specification adds ''connector()'', a basic shape that is a line from one anchor element to another. It can be
+    straight, curved, or made of right angles, and it follows its ends when they move. Used in 'border-shape' it draws the
+    line with the border's color, width, and style. Used in 'offset-path' it puts an arrowhead or a moving dot on the same
+    line. Diagrams, flowcharts, and callouts then need no script to measure elements and redraw an SVG.
+Markup Shorthands: markdown yes, css yes
+Complain About: accidental-2119 no, missing-example-ids yes
+Assume Explicit For: yes
+</pre>
+
+<pre class=link-defaults>
+spec:css-anchor-position-1; type:dfn; text:anchor box
+spec:css-anchor-position-1; type:dfn; text:acceptable anchor element
+spec:css-anchor-position-1; type:property; text:anchor-name
+spec:css-anchor-position-1; type:property; text:anchor-scope
+spec:css-borders-4; type:property; text:border-shape
+spec:css-masking-1; type:property; text:clip-path
+spec:css-shapes-1; type:type; text:<basic-shape>
+spec:motion-1; type:property; text:offset-path
+spec:motion-1; type:property; text:offset-distance
+spec:motion-1; type:property; text:offset-rotate
+</pre>
+
+<pre class=biblio>
+{
+    "CSSWG-9271": {
+        "title": "[css-anchor-position-?] Add a ::tether pseudo-element",
+        "href": "https://github.com/w3c/csswg-drafts/issues/9271",
+        "publisher": "W3C CSS Working Group"
+    },
+    "CSSWG-8586": {
+        "title": "[css-anchor-position-1] Using anchor offsets/dimensions for properties apart from inset/sizes",
+        "href": "https://github.com/w3c/csswg-drafts/issues/8586",
+        "publisher": "W3C CSS Working Group"
+    }
+}
+</pre>
+
+
+<h2 id=intro>Introduction</h2>
+
+*This section is non-normative.*
+
+Anchor positioning can put a box beside another box [[CSS-ANCHOR-POSITION-1]]. It can't draw the line between them. Flow
+charts, organization charts, mind maps, and callouts all need that line, and all of them use a script that measures both
+boxes, writes an SVG path, and does it again whenever anything moves.
+
+CSS already has nearly everything for this. 'border-shape' strokes any shape with a border. 'offset-path' moves a box along
+one. `anchor-name` names the ends. What is missing is a shape that runs from one named element to another:
+
+<div class=example id=example-intro>
+    <pre highlight=html>
+    &lt;div class="chart">
+      &lt;div class="step" style="anchor-name: --draft">Draft&lt;/div>
+      &lt;div class="step" style="anchor-name: --review">Review&lt;/div>
+      &lt;div class="edge">&lt;/div>
+    &lt;/div>
+    </pre>
+
+    <pre highlight=css>
+    .chart { position: relative; }
+    .edge {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      border: 2px solid gray;
+      border-shape: connector(--draft, --review, elbow round 8px);
+    }
+    </pre>
+
+    A gray line with rounded corners goes from the first step to the second. If the page is resized and the steps move, the
+    line follows in the same frame.
+</div>
+
+
+<h2 id=connector>The ''connector()'' shape</h2>
+
+<pre class=prod>
+<dfn function>connector()</dfn> = connector( <<connector-end>> , <<connector-end>> [ , <<connector-route>> ]? )
+<dfn type>&lt;connector-end></dfn>   = <<dashed-ident>> <<connector-side>>?
+<dfn type>&lt;connector-side></dfn>  = auto | center | top | right | bottom | left
+                   | block-start | block-end | inline-start | inline-end
+<dfn type>&lt;connector-route></dfn> = [ straight | [ elbow | curve ] <<length [0,∞]>>? ]
+                   || round <<length [0,∞]>> || gap <<length [0,∞]>>{1,2}
+</pre>
+
+''connector()'' is a <<basic-shape>> that can be used in 'border-shape', 'offset-path', and 'clip-path'. It is an open path
+that starts at the first end and stops at the second. In any other property that takes a <<basic-shape>> it is invalid.
+
+<dl dfn-type=value dfn-for="connector()">
+: <dfn>straight</dfn>
+:: One line segment. This is the route if none is given.
+
+: <dfn>elbow</dfn> <<length [0,∞]>>?
+:: Horizontal and vertical segments. The length is the <dfn dfn for>reach</dfn>: how far the path goes straight out from a
+    side before it can turn. The default is 16px.
+
+: <dfn>curve</dfn> <<length [0,∞]>>?
+:: One cubic Bézier curve that leaves each end at a right angle to its side. The length is the [=reach=]: the distance
+    from each end to its control point. The default is half the distance between the ends.
+
+: <dfn>round</dfn> <<length [0,∞]>>
+:: The radius of the corners of an ''elbow'' route. The default is 0. Other routes have no corners, so it has no effect on them.
+
+: <dfn>gap</dfn> <<length [0,∞]>>{1,2}
+:: Space to leave between the first anchor and the start of the path, and between the end of the path and the second
+    anchor. One length is used for both. The default is 0.
+</dl>
+
+<h3 id=ends>The ends</h3>
+
+Each <<dashed-ident>> is an anchor name. It is resolved to a <dfn>target anchor element</dfn> as an anchor name in ''anchor()''
+is, for the element the property applies to. So the element has to be absolutely positioned, the names are
+tree-scoped, 'anchor-scope' is respected, and only an [=acceptable anchor element=] can be found
+[[!CSS-ANCHOR-POSITION-1]]. For a pseudo-element, the names are resolved for the pseudo-element's own box, which also has
+to be absolutely positioned.
+
+If either end has no [=target anchor element=], the path is empty: nothing is drawn, a box with it as its 'offset-path'
+isn't moved, and it clips everything away as a 'clip-path'.
+
+The path uses each target's [=anchor box=]. So it follows scrolling, transforms, and anchors broken over pages in the same
+way, and to the same extent, as a box positioned with ''anchor()''.
+
+The <<connector-side>> says where on the anchor box the path is attached:
+
+: ''top'', ''right'', ''bottom'', ''left''
+:: The middle of that side. The side's direction points out of the box.
+
+: ''block-start'', ''block-end'', ''inline-start'', ''inline-end''
+:: The same, with the side found from the writing mode of the containing block of the element.
+
+: ''connector()/center''
+:: The center of the box. It has no direction.
+
+: ''connector()/auto''
+:: The side that faces the other end, as below. This is the default.
+
+To <dfn>choose automatic sides</dfn> for two anchor boxes:
+
+1. Let |dx| be the horizontal distance between the boxes, or a negative number, the size of their overlap, if their
+    horizontal ranges overlap. Let |dy| be the same vertically.
+2. If neither is positive, the boxes overlap. Each automatic side is ''center''.
+3. If |dx| is larger than |dy|, the box further to the left uses ''right'' and the other uses ''left''. Otherwise, the box
+    further up uses ''bottom'' and the other uses ''top''.
+
+Each end that isn't automatic keeps the side it was given.
+
+<div class=note>
+    The side can change while something moves, and the line then jumps to another side. A page that animates its boxes, or
+    lets the user drag them, may prefer to name the sides.
+</div>
+
+The <dfn>attachment point</dfn> is the point on the side, moved in the side's direction by the ''gap''. For ''center'' the
+gap is taken along the path in a ''straight'' route, from the edge of the anchor box, and is ignored in the others. In a
+''straight'' route, the path from a ''center'' starts where the line crosses the edge of the anchor box.
+
+<div class=note>
+    So `connector(--a center, --b center)` aims at the centers and stops at the edges, which is what people draw by hand.
+    A rounded box has its corner outside its curve, and the line stops at the box.
+</div>
+
+<h3 id=routes>The routes</h3>
+
+Let |S| and |E| be the two [=attachment points=], |r| the [=reach=], and |P| and |Q| the points |r| away from |S| and |E| in
+the directions of their sides. With an ''elbow'' or ''curve'' route, a ''center'' end uses the direction of the side that
+[=choose automatic sides=] would give it, or, if the boxes overlap, the path is ''straight''.
+
+: ''straight''
+:: The path is the segment from |S| to |E|. If the gaps leave nothing, the path is empty.
+
+: ''curve''
+:: The path is the cubic Bézier curve from |S| to |E| with control points |P| and |Q|.
+
+: ''elbow''
+:: The path goes through the points in the first line of this list that applies:
+
+    1. **The sides face opposite ways**, such as ''right'' and ''left''. If |P| is before |Q| in the first side's direction, or
+        level with it, the path is |S|, a turn halfway between |S| and |E|, a turn level with |E|, and |E|. Otherwise it is |S|,
+        |P|, across to halfway between |S| and |E| on the other axis, along to level with |Q|, |Q|, and |E|.
+    2. **The sides face the same way.** The path goes from |S| to whichever of |P| and |Q| is further out in that direction,
+        across, and back to |E|.
+    3. **One side is horizontal and the other vertical.** If the point that is level with both |S| and |E| is at least as far
+        out as |P| from |S|, and as |Q| from |E|, it is the only corner. Otherwise the path is |S|, |P|, the point
+        that is as far out as |P| in the first side's direction and as far out as |Q| in the second's, |Q|, and |E|.
+
+    Points in a row on one line are joined into one segment. Each corner is then replaced by a quarter circle with the
+    ''round'' radius, or with half the length of the shorter segment beside it, if that is less.
+
+<div class=note>
+    A route doesn't go around anything, not even around its own ends in some layouts. Finding a way between other boxes is
+    a search, its answer jumps when a box moves a little, and good diagram editors let people adjust it by hand.
+</div>
+
+
+<h2 id=using>Using the path</h2>
+
+The path is placed on the page, not in the box. The reference box of the property doesn't move or scale it.
+
+: 'border-shape'
+:: A single ''connector()'' is stroked along its path, as any single shape is [[!CSS-BORDERS-4]]. The path isn't closed: no
+    line is drawn from its end to its start. The border's style applies along it, so ''dashed'' and ''dotted'' work. The path
+    encloses nothing, so the box's background isn't painted, and its contents and shadow aren't clipped or shaped.
+    ''connector()'' can't be one of two shapes.
+
+: 'offset-path'
+:: The box moves along the path, and it isn't a closed loop, so ''offset-distance: 100%'' is its end. With
+    ''offset-rotate: auto'' the box turns to face along it.
+
+: 'clip-path'
+:: The path is filled as any other, with its ends joined.
+
+<div class=example id=example-arrow>
+    An arrowhead, on a pseudo-element of the line:
+
+    <pre highlight=css>
+    .edge { --route: connector(--draft, --review, curve gap 6px); border-shape: var(--route); }
+    .edge::after {
+      content: "";
+      position: absolute;
+      width: 10px; height: 10px;
+      background: gray;
+      clip-path: polygon(0 0, 100% 50%, 0 100%);
+      offset-path: var(--route);
+      offset-distance: 100%;
+      offset-anchor: right;
+    }
+    </pre>
+
+    With ''offset-distance'' animated from 0% to 100%, the same pseudo-element is a dot that travels along the line.
+</div>
+
+<div class=note>
+    'border-shape' doesn't change what the pointer hits outside the line, so an `.edge` that covers a whole chart also
+    covers its links. Use ''pointer-events: none'' on it.
+</div>
+
+<h3 id=computed>Computed value and interpolation</h3>
+
+The computed value is the function with its lengths made absolute, and with every default that differs from what was
+written left out. Two ''connector()'' values with the same names, sides, and route keyword interpolate by their lengths. Any
+other two interpolate discretely. A line follows an animated anchor with no interpolation of its own.
+
+<h3 id=layout>Layout</h3>
+
+The path is found after the element and both anchors have been laid out, and nothing in layout depends on it, so there is no
+cycle. Its stroke is [=ink overflow=].
+
+
+<h2 id=open>Open questions</h2>
+
+*This section is non-normative.*
+
+- **An element for each line.** A chart with forty lines needs forty empty elements. A pseudo-element such as `::tether`,
+    generated for each anchored box [[CSSWG-9271]], would remove many of them, and could be drawn with this shape.
+- **Lower level.** Should ''anchor()'' also work for the coordinates in ''shape()''? It would allow any route, at the price of
+    writing each point. The Working Group has discussed ''anchor()'' in more properties [[CSSWG-8586]].
+- **Markers.** SVG has arrowheads that match the stroke's color and width. Should borders?
+- **Labels.** A label in the middle of a line can use ''offset-distance: 50%'' and ''offset-rotate: 0deg''. Is that clear enough?
+- **A point on a side.** Several lines that meet at the middle of one side overlap. A percentage after the side would spread
+    them.
+- **Anchors that come later.** An anchor has to be laid out before the element, so lines go last in the markup. As nothing
+    in layout depends on the path, could that rule be dropped here?
+
+
+<h2 id=alternatives>Alternatives considered</h2>
+
+*This section is non-normative.*
+
+: A `connect` property that draws the line itself
+:: It would need its own color, width, dash, and arrow properties. A shape gets those from borders, and also gives motion along
+    the line, which a drawing property wouldn't.
+
+: Positioning a box between two anchors
+:: ''anchor()'' in all four insets makes a box whose corners are the two ends, and a diagonal gradient or a
+    ''border-shape'' in it can be the line. It needs different styles for each way that the ends can lie, and breaks when they
+    pass each other.
+
+
+<h2 id=a11y>Accessibility considerations</h2>
+
+*This section is non-normative.*
+
+A line between two boxes is information, and assistive technology can't see it. The markup has to say the same thing, with a
+nested list, a description, or a link from one step to the next. The element that draws the line should be empty or hidden from
+the accessibility tree.
+
+A border's color is replaced in forced colors mode, so the lines stay visible. An arrowhead made of a background isn't, unless
+its color is a system color. A dot that travels along a line should stop for ''prefers-reduced-motion''.
+
+
+<h2 id=privacy>Privacy and security considerations</h2>
+
+*This section is non-normative.*
+
+The shape depends on where two elements of the same document are, which script and anchor positioning can already find out.
+Names are tree-scoped, so a component's anchors can't be found from outside it.

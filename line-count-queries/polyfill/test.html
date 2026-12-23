@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CSS Line Count Queries polyfill: tests</title>
+<script src="line-count-queries.js"></script>
+<style>
+  div { width: 100px; font: 16px/20px monospace; }
+  .count { container-type: line-count; }
+  .count b, .count button { display: none; }
+  @container line-count(lines > 1) { .count b { display: block; } }
+  @container line-count(lines >= 4) { .count button { display: inline-block; } }
+  @container line-count((lines > 1) and (lines < 4)) { .count p { color: rgb(1, 1, 1); } }
+  @container line-count(lines: 3) { .count p { outline-width: 3px; } }
+  p { margin: 0; }
+  .clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+  #shrink { container-name: shrink; }
+  @container shrink line-count(lines > 1) { #shrink p { font-size: 5px; } }
+  #named { container: title / line-count; }
+</style>
+<div class="count" id="one"><p>one</p><b></b><button>More</button></div>
+<div class="count" id="three"><p>one<br>two<br>three</p><b></b></div>
+<div class="count" id="clamped"><p class="clamp">one two three four five six seven eight nine</p><button>More</button></div>
+<div class="count" id="shrink"><p>one two three</p></div>
+<div class="count" id="inside"><p>one <sup>2</sup></p><p>two <span style="display: inline-block; height: 40px">a<br>b</span></p>
+  <div style="float: left">a<br>b</div></div>
+<div class="count" id="named"><p>one<br>two</p></div>
+<pre id="log"></pre>
+<script>
+  'use strict';
+  const log = document.getElementById('log');
+  const tests = [];
+  const test = (name, body) => tests.push([name, body]);
+  const check = (ok, message) => { if (!ok) throw new Error(message); };
+  const near = (a, b, message) => check(Math.abs(a - b) <= 1, `${message}: ${a}, not ${b}`);
+  const $ = (id) => document.getElementById(id);
+  // The polyfill updates before a frame, and sizes that change are reported after it.
+  const settled = async () => { for (let i = 0; i < 4; i++) await new Promise((resolve) => requestAnimationFrame(resolve)); };
+
+  const lines = (id) => getComputedStyle($(id)).getPropertyValue('--line-count');
+  const shows = (id, selector) => getComputedStyle($(id).querySelector(selector)).display !== 'none';
+
+  test('it counts lines', () => {
+    check(lines('one') === '1', lines('one'));
+    check(lines('three') === '3', lines('three'));
+    check(!shows('one', 'b') && shows('three', 'b'), 'the query');
+  });
+
+  test('ranges can be combined', () => {
+    check(getComputedStyle($('three').querySelector('p')).color === 'rgb(1, 1, 1)', 'two or three lines');
+    check(getComputedStyle($('one').querySelector('p')).color !== 'rgb(1, 1, 1)', 'one line');
+  });
+
+  test('lines after a clamp count, and the button that the query shows does not', () => {
+    check(Number(lines('clamped')) > 3, lines('clamped'));
+    check(shows('clamped', 'button'), 'the button should show');
+    check(!shows('one', 'button'), 'the button should not show');
+  });
+
+  test('styles that remove the extra lines do not turn the query off', async () => {
+    check(getComputedStyle($('shrink').querySelector('p')).fontSize === '5px', 'smaller text');
+    check($('shrink').offsetHeight === 20, `one line now: ${$('shrink').offsetHeight}px`);
+    await settled();
+    check(getComputedStyle($('shrink').querySelector('p')).fontSize === '5px', 'it should stay');
+  });
+
+  test('superscripts, inline blocks and floats do not add lines', () => check(lines('inside') === '2', lines('inside')));
+
+  test('the container shorthand works', () => check(lines('named') === '2', lines('named')));
+
+  test('it counts again when the text or the width changes', async () => {
+    $('one').querySelector('p').textContent = 'one two three';
+    await settled();
+    check(lines('one') === '2', `text: ${lines('one')}`);
+    $('one').style.width = '400px';
+    await settled();
+    check(lines('one') === '1', `width: ${lines('one')}`);
+  });
+
+  addEventListener('load', async () => {
+    let failed = 0;
+    for (const [name, body] of tests) {
+      try {
+        await settled();
+        await body();
+        log.textContent += `PASS ${name}\n`;
+      } catch (e) {
+        failed++;
+        log.textContent += `FAIL ${name}: ${e.message}\n`;
+      }
+    }
+    log.textContent += `${tests.length - failed} of ${tests.length} passed\n`;
+  });
+</script>

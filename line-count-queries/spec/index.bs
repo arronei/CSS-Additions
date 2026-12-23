@@ -1,0 +1,246 @@
+<pre class=metadata>
+Title: CSS Line Count Queries
+Shortname: css-line-count-queries
+Level: none
+Status: LD
+ED: https://arronei.github.io/CSS-Additions/line-count-queries/spec/
+Repository: arronei/CSS-Additions
+Editor: Arron Eicholz
+Abstract: This specification adds a container query that asks how many lines of text a container has:
+    ''@container line-count(lines > 3)''. A card can show a "Show more" button only when its text is cut off, and a heading can
+    get a smaller font when it wraps. The number is counted without the styles that the query itself applies, so the
+    answer can't change its own question, and the page never flickers between two layouts.
+Markup Shorthands: markdown yes, css yes
+Complain About: accidental-2119 no, missing-example-ids yes
+Assume Explicit For: yes
+</pre>
+
+<pre class=link-defaults>
+spec:css-conditional-5; type:property; text:container-type
+spec:css-conditional-5; type:at-rule; text:@container
+spec:css-conditional-5; type:dfn; text:query container
+spec:css-inline-3; type:dfn; text:line box
+spec:css-inline-3; type:dfn; text:phantom line box
+spec:css-overflow-4; type:property; text:line-clamp
+spec:css-contain-2; type:dfn; text:style containment
+spec:css-contain-3; type:dfn; text:inline-size containment
+spec:css-display-4; type:dfn; text:block container
+spec:css-display-4; type:dfn; text:block-level
+spec:css-display-4; type:dfn; text:in-flow
+spec:css-display-4; type:dfn; text:independent formatting context
+</pre>
+
+<pre class=biblio>
+{
+    "CSSWG-13898": {
+        "title": "[css-contain] `scroll-state(stuck)` CQs can easily cause flickering that is very hard to work around",
+        "href": "https://github.com/w3c/csswg-drafts/issues/13898",
+        "publisher": "W3C CSS Working Group"
+    }
+}
+</pre>
+
+
+<h2 id=intro>Introduction</h2>
+
+*This section is non-normative.*
+
+Text wraps, and designs often depend on whether it did. A one-line message has its icon centered beside it, and a longer one has
+it at the top. A long description is cut off after three lines, and needs a "Show more" button, but only if something was
+cut off. The width alone doesn't answer this: it depends on the words, the language, the font, and the user's font size.
+
+So pages count lines in script, by dividing a height by a line height. This specification adds a query:
+
+<div class=example id=example-intro>
+    <pre highlight=html>
+    &lt;div class="description">
+      &lt;p>…&lt;/p>
+      &lt;button>Show more&lt;/button>
+    &lt;/div>
+    </pre>
+
+    <pre highlight=css>
+    .description { container-type: line-count; }
+    .description p { line-clamp: 3; }
+    .description button { display: none; }
+
+    @container line-count(lines > 3) {
+      .description button { display: block; }
+    }
+    </pre>
+
+    The paragraph shows at most three lines, and the button shows if there are more.
+</div>
+
+A query about layout that changes the layout can go in circles. If text that wraps gets a smaller font, it may stop wrapping,
+and lose the smaller font, and wrap. This specification gives each container one answer, and it is counted before any of the query's
+own styles apply. See [[#base]].
+
+
+<h2 id=container-type>Line count containers</h2>
+
+<pre class=propdef partial>
+Name: container-type
+New values: line-count
+</pre>
+
+: <dfn value export for=container-type>line-count</dfn>
+:: Establishes a [=query container=] for [=container line-count queries=]. It applies [=style containment=] and
+    [=inline-size containment=] to the principal box, and the box establishes an [=independent formatting context=], as with
+    ''container-type/inline-size''. It can be combined with ''scroll-state'', and with one of ''container-type/size'' and
+    ''container-type/inline-size''.
+
+Without inline-size containment, the text could decide how wide the container is, and so how many lines it has. With it, the
+width is known first.
+
+
+<h2 id=query>The query</h2>
+
+A <dfn>container line-count query</dfn> is written ''line-count()'' in the condition of an ''@container'' rule, with the same
+grammar as ''scroll-state()'' [[!CSS-CONDITIONAL-5]]. It has one feature:
+
+<pre class="descdef mq">
+Name: lines
+For: @container
+Value: <<integer>>
+Type: range
+</pre>
+
+The value of `lines` is the [=base line count=] of the container. A query for a container that isn't a [=block container=] is unknown,
+so neither it nor its negation matches.
+
+<div class=example id=example-message>
+    <pre highlight=css>
+    .message { container-type: line-count; }
+    .message .body { display: flow-root; padding-inline-start: 2.5em; position: relative; }
+    .message .icon { position: absolute; inset: 0 auto auto 0; }
+
+    @container line-count(lines >= 2) {
+      .message .body { font-size: 0.9em; }
+    }
+    </pre>
+
+    A message of two or more lines has smaller text. If the smaller text fits on one line, the message still matches the
+    query, because at its normal size it doesn't fit.
+</div>
+
+As with every container query, the rules apply to what is inside the container and not to the container itself.
+
+<h3 id=counting>Which lines count</h3>
+
+The <dfn>line count</dfn> of a block container is the number of its own [=line boxes=], plus the [=line count=] of each of its
+[=in-flow=], [=block-level=] children that is a [=block container=], whether or not the child establishes an [=independent
+formatting context=].
+
+* [=Phantom line boxes=] don't count.
+* Lines that aren't shown do count: those after the clamp point of 'line-clamp', and those that 'overflow' clips. `lines` is about how
+    much text there is.
+* Lines in floats, absolutely positioned boxes, inline blocks, tables, and flex and grid containers don't count. A line that holds an
+    inline block counts once.
+* In a container that is broken over columns or pages, the lines of every fragment count.
+* In a block with a block in an inline box, the lines before, in, and after the block all count.
+
+<h3 id=base>The base line count</h3>
+
+The <dfn>base line count</dfn> of a container is the [=line count=] it has when it is laid out:
+
+* at its final inline size;
+* with the styles its contents have if every [=container line-count query=] on this container is unknown; and
+* with every other query, including line-count queries on containers inside it and around it, evaluated as usual.
+
+The user agent finds it before it evaluates the queries, lays out the contents again if any query then matches, and doesn't count
+again after that. So:
+
+* a container has one [=base line count=] in each layout, whatever its query's rules do;
+* the result doesn't depend on what the page looked like a moment ago; and
+* there's no limit on the properties that the rules can set.
+
+<div class=note>
+    This is the idea behind ''@position-try'', which also asks "would the base styles fit?" and not "do the current ones?". The alternative
+    is to count the lines that are showing, one frame late, as scroll-state queries do. A rule that changes the
+    count would then flicker for ever [[CSSWG-13898]].
+</div>
+
+<div class=note>
+    **What it costs.** A container with a query that matches is laid out twice, and one inside another up to four times. A container with
+    no line-count query costs nothing extra. If no query matches, neither does one that has. User agents already do the same for
+    boxes with position fallbacks.
+</div>
+
+Because the base styles are what counts, they have to be the ones for the shortest text. In the first example, the button is
+hidden in the base styles. If it were shown there and hidden by a query, its own line would count.
+
+Transitions and animations started by a line-count query's rules don't affect the [=base line count=]. An animation that runs in the base
+styles does, at its current value, so animating 'font-size' may change the count.
+
+
+<h2 id=interaction>Interaction with other features</h2>
+
+: 'line-clamp'
+:: `lines > 3` with ''line-clamp: 3'' on a child asks exactly "is anything cut off?". If the clamp is on the container itself, its
+    contents are cut off after the clamp point, including any button.
+
+: 'text-wrap'
+:: ''text-wrap: balance'' and ''text-wrap: pretty'' never change the number of lines by much, but `pretty` can add one. The lines are counted as
+    they are laid out.
+
+: Fonts
+:: When a web font loads, the text is laid out again and the count can change, as the text's height does.
+
+: Vertical text
+:: Line boxes are counted in the same way in every writing mode.
+
+: Container units
+:: There's no unit for a number of lines. ''1lh'' is the height of one.
+
+
+<h2 id=cssom>Script</h2>
+
+This specification adds no API. A script can listen for a change by transitioning a custom property that the query sets.
+
+
+<h2 id=open>Open questions</h2>
+
+*This section is non-normative.*
+
+- **The container's own style.** A heading can't change its own font by its own line count. It needs an element around it or in it.
+    That is true of every container query, but it's felt more here, where the container is often a single paragraph.
+- **Shrink to fit.** Inline-size containment means the container has no width of its own. A button or a flex item that is as wide as its text
+    can't be one. For those, the width would have to be found from the base styles too.
+- **Is anything cut off?** Would a direct feature, such as `clamped`, be clearer than `lines > 3`, which repeats the number?
+- **Flex containers.** Lines of flex items are lines too. Should a similar query count them?
+- **The last line.** Designers also ask whether the last line is short. ''text-wrap: pretty'' answers most of that.
+
+
+<h2 id=alternatives>Alternatives considered</h2>
+
+*This section is non-normative.*
+
+: A selector such as `:lines(> 3)`
+:: Style would depend on layout with nothing to limit it. A container is the way CSS already sets that limit.
+
+: Only allowing properties that can't change the count
+:: The list would leave out `font-size`, `display`, and `padding`, which are most of what the query is for.
+
+: A height query in ''lh'' units
+:: ''@container (height > 3lh)'' needs ''container-type: size'', and a container of that type doesn't grow with its text.
+
+
+<h2 id=a11y>Accessibility considerations</h2>
+
+*This section is non-normative.*
+
+The query answers for the user's own font, size, and spacing. That is an improvement on guesses made from the number of
+characters, which fail when text is enlarged.
+
+A "Show more" button that appears only when text is cut off is one less control to step past. A rule shouldn't hide text because
+it is long: people who enlarge text get more lines, and would lose content that others have.
+
+
+<h2 id=privacy>Privacy and security considerations</h2>
+
+*This section is non-normative.*
+
+A line count depends on the fonts that are installed and on the user's text size. Style sheets can already react to both, for example with a
+size query on a box that is measured in ''ch'' or ''lh'' units, and script can measure either. The count adds no new source of information. It counts
+only text in the document, and not in frames.

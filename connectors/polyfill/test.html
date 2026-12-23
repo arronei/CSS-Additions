@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CSS Connectors polyfill: tests</title>
+<script src="connectors.js"></script>
+<style>
+  .chart { position: relative; width: 400px; height: 200px; }
+  .box { position: absolute; width: 60px; height: 40px; }
+  #a { left: 20px; top: 20px; anchor-name: --a; }
+  #b { left: 200px; top: 100px; anchor-name: --b; }
+  .edge { position: absolute; inset: 0; border: 2px solid; }
+  .edge i { display: none; }
+  .dot { position: absolute; left: 0; top: 0; width: 10px; height: 10px; }
+  #start { offset-path: connector(--a, --b); offset-distance: 0%; }
+  #end { offset-path: connector(--a, --b); offset-distance: 100%; }
+  #gap { offset-path: connector(--a, --b, gap 5px 10px); offset-distance: 100%; }
+  #middle { offset-path: connector(--a right, --b left, elbow); offset-distance: 50%; }
+  #elbow { border-shape: connector(--a, --b, elbow round 8px); }
+  #curve { --route: connector(--a bottom, --b left, curve 2em); border-shape: var(--route); }
+  #missing { border-shape: connector(--a, --none); offset-path: none; }
+  #invalid { offset-path: path("M 0 0 L 9 9"); offset-path: connector(--a, --b, round); }
+</style>
+<div class="chart" id="chart">
+  <div class="box" id="a"></div><div class="box" id="b"></div>
+  <div class="dot" id="start"></div><div class="dot" id="end"></div><div class="dot" id="gap"></div><div class="dot" id="middle"></div>
+  <div class="edge" id="elbow"></div><div class="edge" id="curve"></div><div class="edge" id="missing"></div><div class="dot" id="invalid"></div>
+</div>
+<pre id="log"></pre>
+<script>
+  'use strict';
+  const log = document.getElementById('log');
+  const tests = [];
+  const test = (name, body) => tests.push([name, body]);
+  const check = (ok, message) => { if (!ok) throw new Error(message); };
+  const near = (a, b, message) => check(Math.abs(a - b) <= 1, `${message}: ${a}, not ${b}`);
+  const $ = (id) => document.getElementById(id);
+  // The polyfill updates before a frame, and sizes that change are reported after it.
+  const settled = async () => { for (let i = 0; i < 4; i++) await new Promise((resolve) => requestAnimationFrame(resolve)); };
+
+  const at = (id, x, y) => {
+    const [chart, dot] = [$('chart').getBoundingClientRect(), $(id).getBoundingClientRect()];
+    near((dot.left + dot.right) / 2 - chart.left, x, `${id} x`);
+    near((dot.top + dot.bottom) / 2 - chart.top, y, `${id} y`);
+  };
+  const shape = (id) => getComputedStyle($(id)).borderShape;
+
+  test('the path goes between the sides that face each other', () => { at('start', 80, 40); at('end', 200, 120); });
+
+  test('gap leaves space at each end', () => at('gap', 190, 120));
+
+  test('the middle of an elbow is halfway', () => at('middle', 140, 80));
+
+  test('round makes arcs, and the border is stroked along the path', () => {
+    check(/^path\(".*M 79 39 .*A 8 8 0 0 1 .*A 8 8 0 0 0 .*L 199 119"\)$/.test(shape('elbow')), shape('elbow'));
+  });
+
+  test('a value in var() works, with other units', () => {
+    check(/M 49 59 C 49 91,? 167 119,? 199 119/.test(shape('curve')), shape('curve'));
+  });
+
+  test('without an anchor the path is empty', () => check(/M 0 0"/.test(shape('missing')), shape('missing')));
+
+  test('an invalid value leaves the one before it', () => {
+    check(getComputedStyle($('invalid')).offsetPath.includes('9 9'), getComputedStyle($('invalid')).offsetPath);
+  });
+
+  test('the path follows an anchor', async () => {
+    $('b').style.top = '20px';
+    await settled();
+    at('end', 200, 40);
+    $('b').style.top = '';
+    $('b').style.left = '20px';
+    await settled();
+    at('start', 50, 60); at('end', 50, 100);
+    $('b').style.left = '';
+  });
+
+  addEventListener('load', async () => {
+    let failed = 0;
+    for (const [name, body] of tests) {
+      try {
+        await settled();
+        await body();
+        log.textContent += `PASS ${name}\n`;
+      } catch (e) {
+        failed++;
+        log.textContent += `FAIL ${name}: ${e.message}\n`;
+      }
+    }
+    log.textContent += `${tests.length - failed} of ${tests.length} passed\n`;
+  });
+</script>

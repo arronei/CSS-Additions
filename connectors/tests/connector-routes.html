@@ -1,0 +1,51 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>connector(): straight, curve, and elbow routes</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/connectors/spec/#routes">
+<meta name="assert" content="Each route goes through the points that the spec gives.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<style>
+  #chart { position: relative; width: 400px; height: 300px; }
+  #chart > div { position: absolute; width: 60px; height: 40px; }
+  #a { anchor-name: --a; }
+  #b { anchor-name: --b; }
+  #chart > #dot { left: 0; top: 0; width: 10px; height: 10px; }
+</style>
+<div id="chart"><div id="a"></div><div id="b"></div><div id="dot"></div></div>
+<script>
+  const place = (el, x, y) => { el.style.left = `${x}px`; el.style.top = `${y}px`; };
+
+  // Checks the point at each distance along the path. The dot's center is on the path.
+  function path_test(a_at, b_at, value, points, name) {
+    promise_test(async () => {
+      place(a, ...a_at);
+      place(b, ...b_at);
+      for (const [distance, [x, y]] of Object.entries(points)) {
+        dot.setAttribute('style', `offset-path: ${value}; offset-distance: ${distance}`);
+        await settled();
+        const [outer, box] = [chart.getBoundingClientRect(), dot.getBoundingClientRect()];
+        assert_approx_equals((box.left + box.right) / 2 - outer.left, x, 1, `x at ${distance}`);
+        assert_approx_equals((box.top + box.bottom) / 2 - outer.top, y, 1, `y at ${distance}`);
+      }
+    }, name);
+  }
+
+  path_test([0, 0], [200, 100], 'connector(--a, --b)', { '50%': [130, 70] }, 'straight');
+  path_test([0, 0], [200, 100], 'connector(--a, --b, curve)', { '0%': [60, 20], '50%': [130, 70], '100%': [200, 120] }, 'curve');
+  path_test([0, 0], [140, 100], 'connector(--a right, --b left, curve 0px)', { '50%': [100, 70] }, 'a curve with no reach is a straight line');
+  // 70 + 100 + 70
+  path_test([0, 0], [200, 100], 'connector(--a right, --b left, elbow)', { '25%': [120, 20], '50%': [130, 70], '75%': [140, 120] }, 'elbow: sides that face each other');
+  // 170 + 80
+  path_test([0, 0], [200, 100], 'connector(--a right, --b top, elbow)', { '34%': [145, 20], '68%': [230, 20], '100%': [230, 100] }, 'elbow: one corner');
+  // 16 past the second box: 216 + 100 + 16
+  path_test([0, 0], [200, 100], 'connector(--a right, --b right, elbow)', { '0%': [60, 20], '100%': [260, 120], '50%': [226, 20] }, 'elbow: the same side');
+  // 16 + 50 + 292 + 50 + 16
+  path_test([200, 0], [0, 100], 'connector(--a right, --b left, elbow)', { '0%': [260, 20], '50%': [130, 70], '100%': [0, 120] }, 'elbow: sides that face away');
+  // 170 + 80
+  path_test([0, 100], [200, 0], 'connector(--a right, --b bottom, elbow)', { '0%': [60, 120], '50%': [185, 120], '100%': [230, 40] }, 'elbow: around a corner that is far enough');
+  // 20 + 60 + 150 + 20
+  path_test([200, 100], [100, 0], 'connector(--a right, --b bottom, elbow 20px)', { '0%': [260, 120], '100%': [130, 40], '50%': [235, 60] }, 'elbow: around a corner that isn’t');
+  path_test([0, 0], [200, 100], 'connector(--a right, --b top, elbow round 1000px)', { '0%': [60, 20], '100%': [230, 100] }, 'round is limited by the segments');
+</script>

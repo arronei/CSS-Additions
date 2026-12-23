@@ -1,0 +1,288 @@
+<pre class=metadata>
+Title: CSS Grid Decoration
+Shortname: css-grid-decoration
+Level: none
+Status: LD
+ED: https://arronei.github.io/CSS-Additions/grid-decoration/spec/
+Repository: arronei/CSS-Additions
+Editor: Arron Eicholz
+Abstract: This specification adds pseudo-elements that paint the rows, columns, cells, and named areas of a grid container:
+    ''::grid-row()'', ''::grid-column()'', ''::grid-cell()'', and ''::grid-area()''. A striped background, a highlighted
+    column, or a panel behind a named area no longer needs an empty element. The decorations are painted behind the grid's
+    items and never take part in placement or sizing, so adding one can't move anything. They complete gap decorations,
+    which draw the lines between tracks.
+Markup Shorthands: markdown yes, css yes
+Complain About: accidental-2119 no, missing-example-ids yes
+Assume Explicit For: yes
+</pre>
+
+<pre class=link-defaults>
+spec:css-grid-2; type:dfn; text:grid container
+spec:css-grid-2; type:dfn; text:grid area
+spec:css-grid-2; type:dfn; text:named grid area
+spec:css-grid-2; type:dfn; text:explicit grid
+spec:css-grid-2; type:dfn; text:implicit grid
+spec:css-grid-2; type:dfn; text:subgrid
+spec:css-grid-2; type:dfn; text:grid item
+spec:css-gaps-1; type:dfn; text:gap decoration
+spec:selectors-4; type:dfn; text:originating element
+spec:css-position-3; type:property; text:inset
+spec:css-break-4; type:property; text:box-decoration-break
+spec:css-backgrounds-3; type:property; text:border
+spec:css-backgrounds-3; type:property; text:border-image
+spec:css-backgrounds-3; type:property; text:border-radius
+spec:css-backgrounds-3; type:property; text:box-shadow
+</pre>
+
+<pre class=biblio>
+{
+    "CSSWG-499": {
+        "title": "[css-grid] Decorative grid-cell pseudo-elements",
+        "href": "https://github.com/w3c/csswg-drafts/issues/499",
+        "publisher": "W3C CSS Working Group"
+    },
+    "CSSWG-1943": {
+        "title": "[css-grid] Ability to target items in nth-row of autofilled, implicit grid",
+        "href": "https://github.com/w3c/csswg-drafts/issues/1943",
+        "publisher": "W3C CSS Working Group"
+    },
+    "CSSWG-2402": {
+        "title": "[css-grid] Feature: span to last track no matter whether auto-generated (implicit) tracks are involved or not",
+        "href": "https://github.com/w3c/csswg-drafts/issues/2402",
+        "publisher": "W3C CSS Working Group"
+    }
+}
+</pre>
+
+
+<h2 id=intro>Introduction</h2>
+
+*This section is non-normative.*
+
+A grid has rows, columns, and areas, and CSS can't paint any of them. To stripe the rows, or to put a panel behind the
+sidebar, an author adds an empty element, places it with `grid-area`, and keeps it out of the way of auto-placement and of
+screen readers. When the number of rows depends on the content, the author can't know how many empty elements to add. With
+`auto-fill` columns, even striping the items doesn't work, because no selector knows where a row starts [[CSSWG-1943]].
+
+Gap decorations now draw lines between the tracks [[CSS-GAPS-1]]. This specification paints the tracks:
+
+<div class=example id=example-intro>
+    <pre highlight=css>
+    .products {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(12em, 1fr));
+    }
+    .products::grid-row(even) { background: #f4f4f6; }
+
+    .dashboard::grid-area(sidebar) {
+      background: #eef3ff;
+      border-radius: 12px;
+      inset: -8px;
+    }
+    </pre>
+
+    Every second row of products is shaded, however many columns fit. The dashboard's sidebar area gets a rounded panel
+    that reaches 8px into the gaps around it, however many items are in the area, even none.
+</div>
+
+The CSS Working Group has discussed this since 2016 [[CSSWG-499]]. One question held it up: whether a decoration takes up
+its cell, so that items flow around it. This specification answers no. An author who wants an item to take up a cell
+has items for that. What is left is only paint, which is much simpler to define.
+
+
+<h2 id=pseudos>The grid decoration pseudo-elements</h2>
+
+<pre class=prod>
+<dfn selector>::grid-row()</dfn>    = ::grid-row( <<grid-track-index>> )
+<dfn selector>::grid-column()</dfn> = ::grid-column( <<grid-track-index>> )
+<dfn selector>::grid-cell()</dfn>   = ::grid-cell( <<grid-track-index>> / <<grid-track-index>> )
+<dfn selector>::grid-area()</dfn>   = ::grid-area( <<custom-ident>> )
+
+<dfn type>&lt;grid-track-index></dfn> = &lt;an+b> [ from-end ]?
+</pre>
+
+These are the <dfn>grid decoration pseudo-elements</dfn>. Their [=originating element=] is a [=grid container=]. On any
+other element they match nothing.
+
+: ''::grid-row()'' and ''::grid-column()''
+:: Represent each row or column of the grid whose [=track number=] matches the argument, as `:nth-child()` matches an
+    index.
+
+: ''::grid-cell()''
+:: Represents each cell whose row matches the part before the slash and whose column matches the part after it, in the order
+    'grid-area' uses.
+
+: ''::grid-area()''
+:: Represents the [=named grid area=] with the given name. If several areas have the name, because its `-start` and
+    `-end` lines are repeated, it represents the first. If none has it, it represents nothing.
+
+There is one pseudo-element for each row, each column, each cell, and each named area, and the argument selects among them.
+So `::grid-row(even)` and `::grid-row(4)` both match the fourth row, the cascade decides between their declarations, and
+the row is painted once. The specificity is that of any pseudo-element, whatever the argument is.
+
+<div class=example id=example-cascade>
+    <pre highlight=css>
+    .table::grid-row(even)       { background: #f4f4f6; }
+    .table::grid-row(1)          { background: #1d1d1f; }
+    .table::grid-row(1 from-end) { background: #e8e8ed; }
+    .board::grid-cell(odd / even), .board::grid-cell(even / odd) { background: sienna; }
+    </pre>
+
+    A striped table with a dark header row and a total row, and a chessboard.
+</div>
+
+<h3 id=numbers>Track numbers</h3>
+
+The <dfn>track number</dfn> of a row or column is the number of the grid line at its start, so row 1 is between lines 1 and
+2. With ''from-end'', the last track of the [=implicit grid=] is 1, and numbers go up toward the start.
+
+Tracks of the implicit grid before line 1 have no track number, and only ''from-end'' can match them. Tracks that
+`auto-fit` collapsed keep their number, and their pseudo-elements generate no box. The gutters aren't tracks.
+
+In a [=subgrid=], the tracks are the ones the subgrid spans, numbered from its own first line.
+
+<div class=note>
+    Counting from the end includes rows that were created by auto-placement. That is what an author means by "the last
+    row", and grid placement still can't say it [[CSSWG-2402]]. It is possible here because placement is finished before
+    anything is decorated.
+</div>
+
+<h3 id=existence>When they exist</h3>
+
+A [=grid decoration pseudo-element=] generates a box when the track, cell, or area it represents exists after placement,
+and its computed 'display' isn't ''display/none''. It doesn't need 'content', and it has no contents. An unmatched one has
+initial styles and paints nothing, so a user agent doesn't need to create it.
+
+The number of pseudo-elements depends on layout, as it does for `::column` [[CSS-MULTICOL-2]]. No other box's style or
+size depends on them, so there is no cycle.
+
+
+<h2 id=box>The decoration box</h2>
+
+The box of a [=grid decoration pseudo-element=] is a rectangle:
+
+* For a cell or a named area, its [=grid area=].
+* For a row, from the row's start edge to its end edge, and across every column of the [=implicit grid=], with the gutters
+    between them.
+* For a column, the same with the axes exchanged.
+
+The edges are where the tracks are after content alignment, so a track that `align-content: space-between` moved is
+decorated where it ended up. The container's padding isn't covered.
+
+Only these properties apply to the box:
+
+* the 'background' properties, `background-blend-mode`, and 'mix-blend-mode'
+* the 'border' properties, 'border-image', 'border-radius', and `corner-shape`
+* 'box-shadow', 'outline', and 'opacity'
+* 'inset' and its longhands
+* 'display', where every value other than ''display/none'' is the same, and 'visibility'
+* 'box-decoration-break'
+* the transition and animation properties, and custom properties
+
+'inset' moves each edge inward from the rectangle, or outward if it is negative. ''inset/auto'' is zero. Percentages refer to
+the rectangle's own size. A border is drawn inside the resulting box, as with ''box-sizing: border-box''.
+
+Pseudo-elements inherit from their [=originating element=], and custom properties are inherited too.
+
+<h3 id=paint>Painting order</h3>
+
+Decorations are painted right after the grid container's own background and border, below its [=gap decorations=] and
+all of its contents, including items with a negative 'z-index' if the container is a stacking context. They are painted in
+this order, like the layers of a CSS table [[CSS2]]:
+
+1. columns
+2. rows
+3. cells
+4. named areas, in the order of the row and then the column of their first cell
+
+Within each group, a lower [=track number=] is painted first, and cells go row by row.
+
+Each decoration is painted as if it were a stacking context. 'z-index' doesn't apply. Anything that has to be above the
+items is an item, or a pseudo-element of one.
+
+<h3 id=overflow>Overflow and clipping</h3>
+
+A decoration can extend past the grid container with a negative 'inset' or a shadow. That is [=ink overflow=], and doesn't
+make the container scrollable. It is clipped as the container's contents are, and scrolls with them.
+
+<h3 id=hit>Pointer events</h3>
+
+Decorations aren't hit tested. The pointer hits the grid container, as it does in an empty cell today.
+
+<h3 id=fragmentation>Fragmentation</h3>
+
+When the grid is broken across pages or columns, a decoration is broken where its tracks are, and 'box-decoration-break'
+says how its edges look at the break.
+
+
+<h2 id=other-grids>Other layouts</h2>
+
+: Grid lanes
+:: A ''display: grid-lanes'' container has tracks in one axis only [[CSS-GRID-3]]. Pseudo-elements for that axis work, with the
+    length of the whole container's content in the other. ''::grid-cell()'' and ''::grid-area()'' match nothing.
+
+: Tables
+:: Aren't grid containers. ''::grid-row()'' doesn't match in them.
+
+: Subgrid
+:: A [=subgrid=] can be decorated separately from its parent. Its decorations are painted with the subgrid, so they are above
+    the parent's.
+
+
+<h2 id=cssom>CSSOM</h2>
+
+`getComputedStyle(grid, "::grid-row(3)")` returns the style of the pseudo-element for that row. The argument has to identify
+one pseudo-element: an integer, optionally with ''from-end'', a pair of them, or a name. For anything else, the result is the
+same as for an unknown pseudo-element.
+
+
+<h2 id=open>Open questions</h2>
+
+*This section is non-normative.*
+
+- **Empty cells.** Should there be a way to match only cells that hold no item, such as `::grid-cell(n / n):empty`? It is a
+    common wish for calendars. It is possible, since placement is finished, but it needs a meaning for items that span or
+    overlap.
+- **Areas by line.** `::grid-area(2 / 1 / 4 / 3)`, as in the first proposal [[CSSWG-499]], would decorate a range that has no
+    name. An author can name it with `grid-template-areas` or named lines today. Is that enough?
+- **Rows by name.** Should `::grid-row(header)` match a track that starts at a line named `header`?
+- **The name.** ''::grid-area()'' is the name the Working Group has used, but for boxes that could hold `content`. If those
+    are ever added, they need a different name, or this one needs to allow for them.
+- **A limit.** A grid can have millions of cells. `::grid-cell(n / n)` should cost nothing for cells out of view, and a user
+    agent may need to limit it, as it limits the number of tracks.
+
+
+<h2 id=alternatives>Alternatives considered</h2>
+
+*This section is non-normative.*
+
+: Boxes that act like grid items
+:: The most detailed proposal in [[CSSWG-499]] gave the pseudo-element 'content' and a place in auto-placement. Every
+    difficult question in that discussion came from it: how decorations and items push each other, what order they are
+    placed in, and how many boxes `n` makes. Painting needs none of it.
+
+: A list-valued background, such as `row-background: white, #eee`
+:: Shorter for stripes, and similar to gap decorations. It can't give one row a border, round the corners of an area, or be
+    changed for one row by another rule.
+
+: A selector for items by row
+:: `:nth-row()` for items would make style depend on placement, and placement depends on style. It would also paint items and
+    leave the gaps between them.
+
+
+<h2 id=a11y>Accessibility considerations</h2>
+
+*This section is non-normative.*
+
+Decorations aren't in the accessibility tree and have no text. As with any background, they shouldn't be the only sign of
+something the user needs to know, such as which column is selected. In forced colors mode their backgrounds are replaced as
+an element's are, so text on them stays readable.
+
+
+<h2 id=privacy>Privacy and security considerations</h2>
+
+*This section is non-normative.*
+
+A background image can be loaded because a certain row exists, which tells a server how many rows a grid has. Style sheets can
+already learn that from `:nth-child()` and `:has()`, or from an empty item's background. Which columns fit also depends on the
+width of the page, as media queries and container queries do.

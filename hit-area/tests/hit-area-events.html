@@ -1,0 +1,68 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>hit-area: events, hover, and focus</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/hit-area/spec/#hit-testing">
+<meta name="assert" content="Pointer events in the extended area go to the element, as if they were in its box.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="support/helpers.js"></script>
+<style>
+  body { margin: 0; }
+  #bar { position: relative; width: 400px; height: 200px; }
+  #bar > * { position: absolute; }
+  .box { width: 20px; height: 20px; }
+</style>
+<div id="bar"></div>
+<style>#a:hover { color: rgb(1, 1, 1); }</style>
+<script>
+  // Puts elements in the bar, and says what is hit at a point.
+  async function setUp(t, html) {
+    bar.innerHTML = html;
+    t.add_cleanup(() => { bar.innerHTML = ''; });
+    await settled();
+  }
+  const hit = (x, y, id, message = `${x}, ${y}`) => assert_equals(document.elementFromPoint(x, y)?.id, id, message);
+
+  const button = '<button class="box" id="a" style="left: 100px; top: 100px; padding: 0; border: 0; hit-area: outset(20px)"></button>';
+  const press = (x, y) => new test_driver.Actions().pointerMove(x, y).pointerDown().pointerUp().send();
+
+  promise_test(async (t) => {
+    await setUp(t, button);
+    const targets = [];
+    for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) {
+      const listener = (event) => targets.push(`${event.type} ${event.target.id}`);
+      bar.addEventListener(type, listener);
+      t.add_cleanup(() => bar.removeEventListener(type, listener));
+    }
+    await press(90, 110);
+    assert_array_equals(targets, ['pointerdown a', 'mousedown a', 'pointerup a', 'mouseup a', 'click a']);
+    assert_equals(document.activeElement, a, 'focus');
+  }, 'a press in the extended area');
+  promise_test(async (t) => {
+    await setUp(t, button);
+    let target = null;
+    bar.addEventListener('click', (event) => { target = event.target.id; }, { once: true });
+    await press(70, 110);
+    assert_equals(target, 'bar');
+  }, 'a press outside it');
+  promise_test(async (t) => {
+    await setUp(t, button);
+    await new test_driver.Actions().pointerMove(90, 110).send();
+    await settled();
+    assert_equals(getComputedStyle(a).color, 'rgb(1, 1, 1)');
+    await new test_driver.Actions().pointerMove(50, 110).send();
+    await settled();
+    assert_not_equals(getComputedStyle(a).color, 'rgb(1, 1, 1)');
+  }, ':hover styles apply in the extended area');
+  promise_test(async (t) => {
+    await setUp(t, button);
+    let event;
+    a.addEventListener('click', (e) => { event = e; }, { once: true });
+    await press(90, 110);
+    assert_equals(event.offsetX, -10);
+    assert_true(event.isTrusted);
+  }, 'the event is trusted, and its offset is from the box');
+</script>

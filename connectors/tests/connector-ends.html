@@ -1,0 +1,62 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>connector(): where the path starts and ends</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/connectors/spec/#ends">
+<meta name="assert" content="The path is attached to the middle of a side, chosen from the positions of the anchors if it is automatic.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<style>
+  #chart { position: relative; width: 400px; height: 300px; }
+  #chart > div { position: absolute; width: 60px; height: 40px; }
+  #a { anchor-name: --a; }
+  #b { anchor-name: --b; }
+  #chart > #dot { left: 0; top: 0; width: 10px; height: 10px; }
+</style>
+<div id="chart"><div id="a"></div><div id="b"></div><div id="dot"></div></div>
+<script>
+  const place = (el, x, y) => { el.style.left = `${x}px`; el.style.top = `${y}px`; };
+
+  // Checks the point at each distance along the path. The dot's center is on the path.
+  function path_test(a_at, b_at, value, points, name) {
+    promise_test(async () => {
+      place(a, ...a_at);
+      place(b, ...b_at);
+      for (const [distance, [x, y]] of Object.entries(points)) {
+        dot.setAttribute('style', `offset-path: ${value}; offset-distance: ${distance}`);
+        await settled();
+        const [outer, box] = [chart.getBoundingClientRect(), dot.getBoundingClientRect()];
+        assert_approx_equals((box.left + box.right) / 2 - outer.left, x, 1, `x at ${distance}`);
+        assert_approx_equals((box.top + box.bottom) / 2 - outer.top, y, 1, `y at ${distance}`);
+      }
+    }, name);
+  }
+
+  const ends = (start, end) => ({ '0%': start, '100%': end });
+  path_test([0, 0], [200, 50], 'connector(--a, --b)', ends([60, 20], [200, 70]), 'auto: side by side');
+  path_test([200, 50], [0, 0], 'connector(--a, --b)', ends([200, 70], [60, 20]), 'auto: the other way round');
+  path_test([0, 0], [50, 200], 'connector(--a, --b)', ends([30, 40], [80, 200]), 'auto: one above the other');
+  path_test([50, 200], [0, 0], 'connector(--a, --b)', ends([80, 200], [30, 40]), 'auto: one below the other');
+  path_test([0, 0], [200, 50], 'connector(--a top, --b bottom)', ends([30, 0], [230, 90]), 'named sides');
+  path_test([0, 0], [200, 50], 'connector(--a inline-start, --b block-end)', ends([0, 20], [230, 90]), 'logical sides');
+  path_test([0, 0], [200, 0], 'connector(--a center, --b center)', ends([60, 20], [200, 20]), 'a straight line between centers stops at the boxes');
+  path_test([0, 0], [100, 100], 'connector(--a center, --b top)', ends([55, 40], [130, 100]), 'a center end aims from the center');
+  path_test([0, 0], [200, 0], 'connector(--a, --b, gap 10px 20px)', ends([70, 20], [180, 20]), 'gap');
+  path_test([0, 0], [200, 0], 'connector(--a center, --b center, gap 10px)', ends([70, 20], [190, 20]), 'gap from a center');
+
+  promise_test(async () => {
+    place(a, 0, 0);
+    place(b, 200, 0);
+    dot.setAttribute('style', 'offset-path: connector(--a, --missing); offset-distance: 100%');
+    await settled();
+    assert_equals(dot.getBoundingClientRect().left - chart.getBoundingClientRect().left, 0);
+  }, 'without one of the anchors, the box isn’t moved');
+
+  promise_test(async () => {
+    dot.setAttribute('style', 'offset-path: connector(--a, --b); offset-distance: 100%');
+    place(b, 300, 100);
+    await settled();
+    const box = dot.getBoundingClientRect();
+    assert_approx_equals((box.left + box.right) / 2 - chart.getBoundingClientRect().left, 300, 1);
+  }, 'the path follows an anchor that moves');
+</script>

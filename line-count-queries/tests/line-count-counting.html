@@ -1,0 +1,60 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>line-count(lines): which lines count</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/line-count-queries/spec/#counting">
+<meta name="assert" content="Line boxes of the container and of its in-flow block descendants count.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<style>
+  .count { container-type: line-count; width: 200px; font: 20px/20px monospace; }
+  p { margin: 0; }
+  #answer { position: absolute; width: 0; }
+  @container line-count(lines = 1) { #answer { width: 1px; } }
+  @container line-count(lines = 2) { #answer { width: 2px; } }
+  @container line-count(lines = 3) { #answer { width: 3px; } }
+  @container line-count(lines = 4) { #answer { width: 4px; } }
+  @container line-count(lines = 5) { #answer { width: 5px; } }
+  @container line-count(lines = 6) { #answer { width: 6px; } }
+  @container line-count(lines = 7) { #answer { width: 7px; } }
+  @container line-count(lines = 8) { #answer { width: 8px; } }
+  @container line-count(lines = 9) { #answer { width: 9px; } }
+</style>
+<div id="root"></div>
+<script>
+  // Puts content in a container, and reads its line count from the width that a query for that number sets.
+  async function setUp(t, html, style = '') {
+    root.innerHTML = `<div class="count" style="${style}">${html}<div id="answer"></div></div>`;
+    t.add_cleanup(() => { root.innerHTML = ''; });
+    await settled();
+  }
+  const lines = () => answer.offsetWidth;
+  const count_test = (html, expected, name, style) => promise_test(async (t) => {
+    await setUp(t, html, style);
+    assert_equals(lines(), expected);
+  }, name);
+
+  count_test('one', 1, 'one line');
+  count_test('', 0, 'no lines');
+  count_test('one<br>two<br>three', 3, 'forced breaks');
+  count_test('one two three four five six', 3, 'wrapping', 'width: 130px');
+  count_test('<p>one</p><p>two<br>three</p>', 3, 'blocks inside');
+  count_test('<div><div><p>one</p></div>two</div>', 2, 'nested blocks, and an anonymous one');
+  count_test('one<div>two</div>three', 3, 'text around a block');
+  count_test('one <span>two <div>three</div> four</span>', 3, 'a block in an inline box');
+  count_test('one<div style="float: left">a<br>b</div>', 1, 'floats don’t count');
+  count_test('one<div style="position: absolute">a<br>b</div>', 1, 'absolutely positioned boxes don’t count');
+  count_test('one <span style="display: inline-block">a<br>b</span>', 1, 'an inline block counts as part of its line');
+  count_test('one<div style="display: flex"><p>a</p></div>', 1, 'flex containers don’t count');
+  count_test('one<div style="display: grid"><p>a</p></div>', 1, 'grid containers don’t count');
+  count_test('one<div style="overflow: hidden"><p>two</p></div>', 2, 'a block that is an independent formatting context counts');
+  count_test('<p style="height: 20px; overflow: hidden">one<br>two<br>three</p>', 3, 'lines that are clipped count');
+  count_test('<p style="display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden">one<br>two<br>three</p>', 3,
+    'lines after the clamp point count');
+  count_test('one <sup>2</sup> <small>three</small> <sub>4</sub>', 1, 'different sizes on one line');
+  count_test('one<br>two', 2, 'a tight line height', 'line-height: 0.8');
+  count_test('one<br>two', 2, 'vertical-rl', 'writing-mode: vertical-rl; width: auto; height: 200px');
+  count_test('one<br>two', 2, 'vertical-lr', 'writing-mode: vertical-lr; width: auto; height: 200px');
+  count_test('<p style="display: none">one</p>two', 1, 'display: none');
+  count_test('one<br>two', 0, 'a flex container has no line count', 'display: flex');
+</script>

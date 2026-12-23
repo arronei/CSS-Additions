@@ -1,0 +1,214 @@
+<pre class=metadata>
+Title: CSS Position Obstacles
+Shortname: css-position-obstacles
+Level: none
+Status: LD
+ED: https://arronei.github.io/CSS-Additions/obstacles/spec/
+Repository: arronei/CSS-Additions
+Editor: Arron Eicholz
+Abstract: This specification adds 'position-avoid', which names elements that an anchored box shouldn't cover. Anchor
+    positioning tries a list of positions and takes the first that fits in the containing block. With 'position-avoid', a
+    position that overlaps a named element fails in the same way. A tooltip can stay off the button beside it, and the labels
+    of a map can keep off each other, without a script that compares rectangles.
+Markup Shorthands: markdown yes, css yes
+Complain About: accidental-2119 no, missing-example-ids yes
+Assume Explicit For: yes
+</pre>
+
+<pre class=link-defaults>
+spec:css-anchor-position-1; type:dfn; text:acceptable anchor element
+spec:css-anchor-position-1; type:dfn; text:determine position fallback styles
+spec:css-anchor-position-1; type:dfn; text:position options list
+spec:css-anchor-position-1; type:property; text:anchor-name
+spec:css-anchor-position-1; type:property; text:anchor-scope
+spec:css-anchor-position-1; type:property; text:position-try-fallbacks
+spec:css-anchor-position-1; type:property; text:position-try-order
+spec:css-anchor-position-1; type:property; text:position-visibility
+</pre>
+
+
+<h2 id=intro>Introduction</h2>
+
+*This section is non-normative.*
+
+An anchored box can say what to do when it doesn't fit: try below, then above, then to the side [[CSS-ANCHOR-POSITION-1]].
+"Doesn't fit" means one thing only, that the box would stick out of its containing block. A tooltip that covers the very
+button the user is about to press fits perfectly well. So do two labels on top of each other.
+
+Pages that care about this compare rectangles in script and move the box. This specification lets them name what to keep clear
+of instead:
+
+<div class=example id=example-intro>
+    <pre highlight=css>
+    .toolbar { anchor-name: --toolbar; }
+
+    .tip {
+      position: absolute;
+      position-anchor: --field;
+      position-area: top;
+      position-try-fallbacks: flip-block, right, left;
+      position-avoid: --toolbar;
+    }
+    </pre>
+
+    The tip goes above the field. If the toolbar is there, it goes below, and if there's no room below, to the right.
+</div>
+
+There is no new way to position anything here. The author lists the positions, as today, and the obstacles only decide which
+one is taken.
+
+
+<h2 id=position-avoid>Naming obstacles: the 'position-avoid' property</h2>
+
+<pre class=propdef>
+Name: position-avoid
+Value: none | <<dashed-ident>>#
+Initial: none
+Applies to: [=absolutely positioned=] boxes
+Inherited: no
+Percentages: n/a
+Computed value: ''position-avoid/none'', or the list of names, each a tree-scoped name
+Animation type: discrete
+</pre>
+
+: <dfn value export for=position-avoid>none</dfn>
+:: Only the containing block matters, as without this specification.
+
+: <dfn value export for=position-avoid><<dashed-ident>>#</dfn>
+:: Every [=obstacle=] with one of these names is avoided.
+
+An <dfn>obstacle</dfn> of an absolutely positioned box |abspos| for a name is every element that:
+
+* has the name in its 'anchor-name', in a tree and a scope where |abspos| could use it as an anchor;
+* is an [=acceptable anchor element=] for |abspos|;
+* isn't an ancestor of |abspos|, or the element that generates it; and
+* is visible: its 'visibility' is ''visibility/visible'', and it isn't clipped away completely.
+
+An anchor name that several elements share means the last of them when it is used in ''anchor()''. Here it means all of them.
+
+<div class=note>
+    [=Acceptable anchor elements=] are laid out before the box. That is why avoiding them needs no second pass: they are where
+    they are. Two boxes that avoid each other can't both move, and here the first stays and the second moves.
+</div>
+
+<div class=example id=example-labels>
+    <pre highlight=css>
+    .label {
+      position: absolute;
+      anchor-name: --label;
+      position-avoid: --label;
+      position-area: right;
+      position-try-fallbacks: left, top, bottom;
+    }
+    </pre>
+
+    Every label on the map avoids the labels before it. The first takes its first choice. The markup's order is the order of
+    importance.
+</div>
+
+
+<h2 id=collisions>When a position collides</h2>
+
+A box laid out in some position <dfn lt="collide|collides">collides</dfn> if its [=margin box=] and the
+<dfn>obstacle area</dfn> of any of its [=obstacles=] overlap in an area larger than zero. Boxes that only touch don't collide.
+
+An element's [=obstacle area=] is the bounding rectangle of its [=border box=] as it would be used for ''anchor()'', cut down by
+the clips between the element and the containing block of |abspos|. As in the rest of anchor positioning, scrolling is taken
+into account where the box compensates for it, and transforms where anchor boxes include them.
+
+The box's margin is the distance it keeps. To keep further from obstacles than from the anchor, an author can give the obstacle
+an invisible child that is larger than it, and name that.
+
+<h3 id=fallback>Choosing a position</h3>
+
+These changes are made to the way a box with a [=position options list=] is laid out [[!CSS-ANCHOR-POSITION-1]]:
+
+* Where the box is tested for overflowing its [=inset-modified containing block=], in the first layout or while trying the
+    options, a position that [=collides=] is treated as if it overflowed.
+* If every option fails, and at least one doesn't overflow, the box uses the option that doesn't overflow and has the smallest
+    <dfn export>total collision</dfn>: the sum of the areas in which its margin box overlaps each [=obstacle area=]. The base styles are
+    counted as the first option. If two are equal, the earlier one in the list is used.
+* If every option overflows, the obstacles are ignored, and the box is placed as if ''position-avoid'' were ''none''.
+
+A box without a [=position options list=] stays where it is. 'position-try-order' still sorts the options by size first.
+
+<div class=note>
+    Overflow is worse than a collision, because what is outside the containing block may be impossible to reach. So the box
+    always fits if it can, and avoids obstacles if it can also do that.
+</div>
+
+<h3 id=stability>Staying put</h3>
+
+The last successful position option is remembered, and used first in the next layout, as it is without obstacles. The box keeps
+it until it overflows or [=collides=], and doesn't go back to an earlier option just because that one is free again.
+
+An obstacle that appears, moves, or is resized is a change to the layout like any other, so the options are tried again in the same
+frame.
+
+
+<h2 id=interaction>Interaction with other features</h2>
+
+: The anchor itself
+:: Is an [=obstacle=] only if it is named. Naming it is useful with a fallback such as ''position-area/center''.
+
+: 'position-visibility'
+:: Doesn't look at obstacles. See [[#open]].
+
+: Top layer
+:: An element in the top layer is laid out after what isn't, so a popover can avoid the page, and the page can't avoid a
+    popover. A popover can avoid popovers that were opened before it.
+
+: Painting
+:: A box avoids an obstacle whether it would be above it or below it.
+
+: Pointer anchoring
+:: A box anchored to the [pointer](https://arronei.github.io/CSS-Additions/pointer-anchor/spec/) can avoid obstacles too.
+
+
+<h2 id=open>Open questions</h2>
+
+*This section is non-normative.*
+
+- **Hiding instead.** Map labels that can't be placed are usually left out. Should 'position-visibility' get a value such as
+    `no-collisions`? A hidden label should then stop being an obstacle for the next one.
+- **Sliding.** ''anchor-center'' slides a box to keep it in the containing block. Should it also slide off an obstacle?
+- **Scopes.** Because of 'anchor-scope', a component can't avoid something in its page unless the page names it. Is a way to name
+    "the header, wherever it is" needed?
+- **Cost.** A thousand labels that avoid each other make half a million comparisons. A user agent can use a spatial index,
+    but it may still need a limit.
+- **Text.** Is it worth avoiding the text in an element, and not its box?
+
+
+<h2 id=alternatives>Alternatives considered</h2>
+
+*This section is non-normative.*
+
+: A smaller containing block
+:: Leaves out a header at the edge, and `position-area` can do some of this today. It can't leave out something in the middle.
+
+: A function or keyword in 'position-try-fallbacks'
+:: What to avoid belongs to the box, not to one option. An option that may cover an obstacle can be put in a ''@position-try''
+    rule, if 'position-avoid' is ever accepted there.
+
+: Finding a free place automatically
+:: The browser could search for any position without a collision. Authors couldn't predict it, and it would move with
+    every small change. A list of positions is what they already write.
+
+
+<h2 id=a11y>Accessibility considerations</h2>
+
+*This section is non-normative.*
+
+Avoiding the focused control helps people who use a keyboard or magnification, because the thing they are using stays
+visible. WCAG 2.2 asks for this in "Focus Not Obscured" [[WCAG22]]. When a page is zoomed in, positions run out, and a box may
+cover its obstacles after all, so it should still be possible to dismiss it.
+
+The property changes where a box is and not its order for keyboards and screen readers.
+
+
+<h2 id=privacy>Privacy and security considerations</h2>
+
+*This section is non-normative.*
+
+A position shows whether two elements of one document overlap. Script can already compare their rectangles. The contents of a
+cross-origin frame aren't elements of the document, so they can't be obstacles, and names don't leave their shadow tree.

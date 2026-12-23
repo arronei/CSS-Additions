@@ -1,0 +1,58 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>position-avoid: when things move</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/obstacles/spec/#stability">
+<meta name="assert" content="The last successful position is kept until it overflows or collides.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<style>
+  .map { position: relative; width: 400px; height: 200px; anchor-scope: all; }
+  .map * { position: absolute; box-sizing: border-box; }
+  .point { left: 180px; top: 90px; width: 40px; height: 20px; anchor-name: --point; }
+  .wall { width: 60px; height: 40px; anchor-name: --wall; }
+  .tip { position-anchor: --point; position-area: top; position-try-fallbacks: bottom, right, left; position-avoid: --wall; width: 40px; height: 30px; }
+</style>
+<div id="root"></div>
+<script>
+  // Each position of the tip, as the left and top of its box.
+  const POSITIONS = { top: [180, 60], bottom: [180, 110], right: [220, 85], left: [140, 85] };
+  const wall = (x, y, style = '') => `<div class="wall" style="left: ${x}px; top: ${y}px; ${style}"></div>`;
+  const ABOVE = wall(170, 40);
+  const BELOW = wall(170, 120);
+  const tip = (style = '') => `<div class="tip" style="${style}"></div>`;
+
+  async function setUp(t, html) {
+    root.innerHTML = `<div class="map"><div class="point"></div>${html}</div>`;
+    t.add_cleanup(() => { root.innerHTML = ''; });
+    await settled();
+  }
+  function assert_position(expected, message, el = root.querySelector('.tip')) {
+    const [map, box] = [root.firstChild.getBoundingClientRect(), el.getBoundingClientRect()];
+    const [x, y] = POSITIONS[expected] ?? expected;
+    assert_approx_equals(box.left - map.left, x, 1, `${message ?? expected}: left`);
+    assert_approx_equals(box.top - map.top, y, 1, `${message ?? expected}: top`);
+  }
+
+  promise_test(async (t) => {
+    await setUp(t, wall(0, 0) + tip());
+    const obstacle = root.querySelector('.wall');
+    assert_position('top');
+    obstacle.style.left = '170px';
+    obstacle.style.top = '40px';
+    await settled();
+    assert_position('bottom', 'an obstacle arrives');
+    obstacle.style.top = '0px';
+    await settled();
+    assert_position('bottom', 'it leaves, and the box stays');
+    obstacle.style.top = '120px';
+    await settled();
+    assert_position('top', 'it follows, and the box goes back');
+  }, 'an obstacle moves');
+  promise_test(async (t) => {
+    await setUp(t, tip());
+    root.querySelector('.point').insertAdjacentHTML('afterend', ABOVE);
+    await settled();
+    assert_position('bottom');
+  }, 'an obstacle is added');
+</script>

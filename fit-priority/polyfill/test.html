@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CSS Fit Priority polyfill: tests</title>
+<script src="fit-priority.js"></script>
+<style>
+  .bar { display: flex; overflow-items: hide; container-type: fit-state; width: 400px; }
+  .bar > * { box-sizing: border-box; width: 100px; height: 20px; flex-shrink: 0; padding: 0; }
+  .keep { fit-priority: always; }
+  .high { fit-priority: 2; }
+  .low { fit-priority: 1; }
+  .more { fit-priority: when-hidden; }
+  .invalid { fit-priority: always; fit-priority: 1.5; }
+  .menu { position: absolute; }
+  .menu i { color: rgb(1, 1, 1); }
+  @container fit-state(hidden-items >= 2) { .menu i { color: rgb(2, 2, 2); } }
+  @container fit-state(hidden-items) { .menu b { color: rgb(3, 3, 3); } }
+  #shrink > * { flex-shrink: 1; min-width: 50px; }
+  #gap { gap: 10px; }
+</style>
+<div class="bar" id="bar">
+  <button class="keep" id="keep">1</button><button class="high" id="high">2</button><button class="low" id="low">3</button>
+  <button id="none">4</button><button class="more" id="more">More</button>
+  <div class="menu"><i id="two">2 hidden</i> <b id="any">any hidden</b></div>
+</div>
+<div class="bar" id="plain"><span id="p1">1</span><span id="p2">2</span><span id="p3">3</span></div>
+<div class="bar" id="shrink"><span>1</span><span>2</span><span id="s3">3</span></div>
+<div class="bar" id="gap"><span>1</span><span>2</span><span id="g3">3</span></div>
+<div class="bar" id="inv"><span class="invalid" id="i1">1</span><span id="i2">2</span></div>
+<pre id="log"></pre>
+<script>
+  'use strict';
+  const log = document.getElementById('log');
+  const tests = [];
+  const test = (name, body) => tests.push([name, body]);
+  const check = (ok, message) => { if (!ok) throw new Error(message); };
+  const near = (a, b, message) => check(Math.abs(a - b) <= 1, `${message}: ${a}, not ${b}`);
+  const $ = (id) => document.getElementById(id);
+  // The polyfill updates before a frame, and sizes that change are reported after it.
+  const settled = async () => { for (let i = 0; i < 4; i++) await new Promise((resolve) => requestAnimationFrame(resolve)); };
+
+  const shown = (id) => $(id).getClientRects().length > 0;
+  const width = async (id, value) => { $(id).style.width = `${value}px`; await settled(); };
+  const visible = (id) => [...$(id).children].filter((el) => !el.matches('.menu') && el.getClientRects().length).map((el) => el.id).join(' ');
+
+  test('everything shows when it fits, and the indicator does not', () => {
+    check(visible('bar') === 'keep high low none', visible('bar'));
+  });
+
+  test('the lowest priority goes first, and the indicator takes its own room', async () => {
+    await width('bar', 399);
+    check(visible('bar') === 'keep high more', visible('bar'));
+    await width('bar', 299);
+    check(visible('bar') === 'keep more', visible('bar'));
+    await width('bar', 100);
+    check(visible('bar') === 'keep more', `an item that is always shown: ${visible('bar')}`);
+  });
+
+  test('the query knows how many are hidden', async () => {
+    await width('bar', 300);
+    check(getComputedStyle($('two')).color === 'rgb(2, 2, 2)', 'two are hidden');
+    check(getComputedStyle($('any')).color === 'rgb(3, 3, 3)', 'the boolean query');
+    await width('bar', 400);
+    check(getComputedStyle($('two')).color === 'rgb(1, 1, 1)', 'none is hidden');
+    check(getComputedStyle($('any')).color !== 'rgb(3, 3, 3)', 'the boolean query with none');
+  });
+
+  test('without priorities, items go from the end', async () => {
+    await width('plain', 250);
+    check(visible('plain') === 'p1 p2', visible('plain'));
+  });
+
+  test('items shrink before one is hidden', async () => {
+    await width('shrink', 150);
+    check(shown('s3'), 'three items of 50px fit in 150px');
+    await width('shrink', 149);
+    check(!shown('s3'), 'they do not fit in 149px');
+  });
+
+  test('gaps count', async () => {
+    await width('gap', 320);
+    check(shown('g3'), 'it fits in 320px');
+    await width('gap', 319);
+    check(!shown('g3'), 'it does not fit in 319px');
+  });
+
+  test('an item with focus stays', async () => {
+    await width('bar', 400);
+    $('low').focus();
+    await width('bar', 300);
+    check(shown('low') && document.activeElement === $('low'), 'the focused item was hidden');
+    $('low').blur();
+    await settled();
+    check(!shown('low'), 'it goes when the focus does');
+  });
+
+  test('an invalid value leaves the one before it', async () => {
+    await width('inv', 100);
+    check(visible('inv') === 'i1', visible('inv'));
+  });
+
+  addEventListener('load', async () => {
+    let failed = 0;
+    for (const [name, body] of tests) {
+      try {
+        await settled();
+        await body();
+        log.textContent += `PASS ${name}\n`;
+      } catch (e) {
+        failed++;
+        log.textContent += `FAIL ${name}: ${e.message}\n`;
+      }
+    }
+    log.textContent += `${tests.length - failed} of ${tests.length} passed\n`;
+  });
+</script>

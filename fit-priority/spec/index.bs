@@ -1,0 +1,366 @@
+<pre class=metadata>
+Title: CSS Fit Priority
+Shortname: css-fit-priority
+Level: none
+Status: LD
+ED: https://arronei.github.io/CSS-Additions/fit-priority/spec/
+Repository: arronei/CSS-Additions
+Editor: Arron Eicholz
+Abstract: This specification lets a flex container hide the items that don't fit on its line, in an order the author
+    chooses, instead of letting them overflow. 'overflow-items' turns the behavior on, and 'fit-priority' says which
+    items to give up first, which to always keep, and which to show only when something else is hidden, such as a
+    "More" button. A container query reports how many items are hidden, so a menu can list them. A toolbar or a
+    navigation bar can then adapt to its width without a script that measures every item.
+Markup Shorthands: markdown yes, css yes
+Complain About: accidental-2119 no, missing-example-ids yes
+Assume Explicit For: yes
+</pre>
+
+<pre class=link-defaults>
+spec:css-flexbox-1; type:dfn; text:flex container
+spec:css-flexbox-1; type:dfn; text:flex item
+spec:css-flexbox-1; type:dfn; text:single-line flex container
+spec:css-flexbox-1; type:property; text:flex-shrink
+spec:css-flexbox-1; type:property; text:flex-wrap
+spec:css-display-4; type:property; text:order
+spec:css-display-4; type:property; text:display
+spec:css-display-4; type:property; text:visibility
+spec:css-conditional-5; type:property; text:container-type
+spec:css-conditional-5; type:at-rule; text:@container
+spec:css-conditional-5; type:dfn; text:query container
+</pre>
+
+<pre class=biblio>
+{
+    "CSSWG-4199": {
+        "title": "[css-flexbox] flex-shrink: hide",
+        "href": "https://github.com/w3c/csswg-drafts/issues/4199",
+        "publisher": "W3C CSS Working Group"
+    },
+    "CSSWG-4519": {
+        "title": "[css-flexbox][css-regions] Navigation links overflowing into a menu",
+        "href": "https://github.com/w3c/csswg-drafts/issues/4519",
+        "publisher": "W3C CSS Working Group"
+    }
+}
+</pre>
+
+
+<h2 id=intro>Introduction</h2>
+
+*This section is non-normative.*
+
+A toolbar has more buttons than a narrow window can hold. The usual answer is to keep the important ones and move the
+rest into a "More" menu. CSS can't say that. A flex container can shrink its items, wrap them onto another line, or let
+them overflow, and none of those is "leave out the least important one". So pages measure every item in script, on load
+and on every resize. Until the script runs, the bar is wrong, and if it fails, it stays wrong [[CSSWG-4519]].
+
+This specification adds the missing choice:
+
+<div class=example id=example-intro>
+    <pre highlight=html>
+    &lt;div class="toolbar">
+      &lt;button class="save">Save&lt;/button>
+      &lt;button class="share">Share&lt;/button>
+      &lt;button class="print">Print&lt;/button>
+      &lt;button class="more" popovertarget="menu">More&lt;/button>
+    &lt;/div>
+    </pre>
+
+    <pre highlight=css>
+    .toolbar { display: flex; overflow-items: hide; }
+    .save    { fit-priority: always; }
+    .share   { fit-priority: 2; }
+    .print   { fit-priority: 1; }
+    .more    { fit-priority: when-hidden; }
+    </pre>
+
+    When everything fits, the three buttons show and "More" doesn't. When the toolbar is too narrow, "More" appears,
+    and Print is hidden first, then Share. Save is never hidden.
+</div>
+
+The design has three parts:
+
+1. **Priorities.** The author ranks the items. The browser hides the lowest rank first, until the line fits. See
+    [[#algorithm]].
+2. **An item that stands for the hidden ones.** A "More" button takes up room, so showing it can push out another item.
+    ''fit-priority/when-hidden'' makes the button part of the same calculation, so there is no loop and no extra frame.
+    See [[#when-hidden]].
+3. **A query.** ''fit-state()'' reports how many items are hidden, so a menu can show exactly those. See [[#query]].
+
+
+<h2 id=overflow-items>Hiding items that don't fit: the 'overflow-items' property</h2>
+
+<pre class=propdef>
+Name: overflow-items
+Value: show | hide
+Initial: show
+Applies to: [=flex containers=]
+Inherited: no
+Percentages: n/a
+Computed value: specified keyword
+Animation type: discrete
+</pre>
+
+: <dfn value export for=overflow-items>show</dfn>
+:: No item is hidden for lack of room. This is what flex containers do without this specification.
+
+: <dfn value export for=overflow-items>hide</dfn>
+:: If the container is a [=single-line flex container=], items that don't fit are [=fit-hidden=], as [[#algorithm]]
+    says. In a multi-line container the value has no effect, because its items wrap instead.
+
+The property isn't a value of 'overflow'. 'overflow' says what happens to content that sticks out of a box, and here
+nothing sticks out: the items that would have are not laid out. The two can be used together, and ''overflow: clip''
+still matters for a container whose ''fit-priority/always'' items don't fit.
+
+
+<h2 id=fit-priority>Ranking the items: the 'fit-priority' property</h2>
+
+<pre class=propdef>
+Name: fit-priority
+Value: <<integer>> | always | when-hidden
+Initial: 0
+Applies to: [=flex items=]
+Inherited: no
+Percentages: n/a
+Computed value: specified keyword or integer
+Animation type: discrete
+</pre>
+
+: <dfn value export for=fit-priority><<integer>></dfn>
+:: The item can be hidden. Items with a lower number are hidden before items with a higher one. Among items with the
+    same number, the last one in [=order-modified document order=] is hidden first. Negative numbers are allowed.
+
+: <dfn value export for=fit-priority>always</dfn>
+:: The item is never hidden for lack of room.
+
+: <dfn value export for=fit-priority>when-hidden</dfn>
+:: The item is shown only while at least one item with an <<integer>> is [=fit-hidden=]. While it is shown, it isn't
+    hidden for lack of room.
+
+The property has no effect unless the item's container has ''overflow-items: hide''. With the initial value on every
+item, items are hidden from the end of the line, which is what a plain list of links wants.
+
+<div class=note>
+    A bigger number means "keep me longer", as in "higher priority". The CSS Working Group's discussion wondered which
+    way round it should be [[CSSWG-4199]]. This choice matches the property's name, and the way 'flex-shrink' and
+    'flex-grow' read: a bigger number gets more of what the property names.
+</div>
+
+
+<h2 id=algorithm>Which items are hidden</h2>
+
+A <dfn>candidate item</dfn> is a [=flex item=] whose 'fit-priority' is an <<integer>>. An
+<dfn>indicator item</dfn> is one whose 'fit-priority' is ''fit-priority/when-hidden''.
+
+A set of items <dfn>fits</dfn> if, after the flexible lengths of just those items are resolved on one line, the sum of
+their [=outer size|outer=] main sizes and the gaps between them is no more than the container's inner main size
+[[!CSS-FLEXBOX-1]].
+
+When a [=single-line flex container=] with ''overflow-items: hide'' is laid out with a definite inner main size, the user
+agent finds its [=fit-hidden=] items before it lays out the line:
+
+1. Let |shown| be every flex item except the [=indicator items=].
+2. If |shown| [=fits=], or there are no [=candidate items=], every indicator item is fit-hidden and no other item is.
+    Stop.
+3. Add the [=indicator items=] to |shown|.
+4. Remove one [=candidate item=] from |shown|: the one with the lowest 'fit-priority', and of those with the same one, the
+    last in [=order-modified document order=].
+5. If |shown| doesn't [=fit=] and still holds a [=candidate item=], go back to step 4.
+6. Every item that isn't in |shown| is fit-hidden.
+
+The line is then laid out with |shown| as its only items.
+
+<div class=note>
+    An item is always removed once the indicator items are added, even if a negative margin on one of them made everything
+    fit again. So "More" never appears with nothing behind it.
+</div>
+
+Hiding happens after shrinking, not instead of it. An item with room to shrink shrinks first, because the test uses
+sizes after flexing. An author who wants an item to disappear at its full size, and not be squeezed first, sets
+''flex-shrink: 0'' on it.
+
+<div class=example id=example-shrink>
+    <pre highlight=css>
+    .toolbar button { flex-shrink: 0; }
+    .toolbar input  { flex: 1 1 20em; min-width: 8em; fit-priority: always; }
+    </pre>
+
+    The search field gives up its spare width first, down to 8em. Only then are buttons hidden, one at a time, and
+    they are never squeezed.
+</div>
+
+Items are removed strictly by rank. A small item isn't kept because it would fit in the space a bigger, more important
+one left. So the visible items are always the most important ones, and making the container narrower never brings an
+item back.
+
+<h3 id=hidden-items>What a hidden item is</h3>
+
+A <dfn>fit-hidden</dfn> item:
+
+* takes up no space and makes no gap, as if it weren't in the container;
+* isn't painted, can't be hit tested, and can't be focused, and nor can anything inside it;
+* isn't exposed to assistive technology;
+* has no fragments, so {{Element/getClientRects()}} returns an empty list for it.
+
+Its computed 'display' and 'visibility' don't change, and it still appears in the box tree, so counters and animations
+go on, as they do for an item with ''visibility: collapse'' [[CSS-FLEXBOX-1]].
+
+<h3 id=focus>Keeping focus</h3>
+
+If a [=candidate item=] or one of its shadow-including descendants is focused, the item is treated as
+''fit-priority/always'' until focus leaves it. If an [=indicator item=] or one of its descendants is focused, it is
+treated as ''fit-priority/always'' in the same way.
+
+<div class=note>
+    Without this, zooming in while a button has focus could remove the button and drop the user's place on the page.
+    The cost is that an item can be hidden when focus moves on, which shifts the line once.
+</div>
+
+<h3 id=intrinsic>Intrinsic sizes</h3>
+
+A container with ''overflow-items: hide'' can be narrower than its items, so its intrinsic sizes say so:
+
+* Its max-content main size is found with every item except the [=indicator items=].
+* Its min-content main size is found with only the ''fit-priority/always'' items and the [=indicator items=].
+
+Otherwise a toolbar inside another flex container would refuse to get narrower than its items, because of the automatic
+minimum size, and would never have a reason to hide any.
+
+If the container's inner main size is indefinite, nothing is hidden except the [=indicator items=].
+
+<h3 id=when-hidden>Items that stand for the hidden ones</h3>
+
+*This section is non-normative.*
+
+A "More" button is the reason this can't be done with a query alone. The button should appear when something is hidden.
+But the button is as wide as any other, so when it appears, something else may have to go. Done with a query, that takes
+a second layout with a different answer, and the bar can flicker between the two. Here the button's width is counted
+from the moment one item has to go, in one pass.
+
+There can be more than one [=indicator item=], such as a separator and a button. They appear and disappear together.
+
+
+<h2 id=query>Asking what is hidden</h2>
+
+<pre class=propdef partial>
+Name: container-type
+New values: fit-state
+</pre>
+
+: <dfn value export for=container-type>fit-state</dfn>
+:: Establishes a [=query container=] for [=container fit-state queries=]. It can be combined with the other values, and
+    applies no containment.
+
+A <dfn>container fit-state query</dfn> is written ''fit-state()'' in the condition of an ''@container'' rule, with the same
+grammar as ''scroll-state()'' [[!CSS-CONDITIONAL-5]]. It has one feature:
+
+<pre class="descdef mq">
+Name: hidden-items
+For: @container
+Value: <<integer>>
+Type: range
+</pre>
+
+The value of `hidden-items` is the number of the container's [=candidate items=] that are
+[=fit-hidden=]. It is 0 if the container isn't a flex container with ''overflow-items: hide''.
+
+The state is a snapshot. It is updated at the same time as scroll state, when the user agent takes its snapshot after layout, and
+styles use that snapshot until the next one. So a rule that depends on the number can change the layout without a cycle.
+
+<div class=example id=example-menu>
+    Items are hidden in an order the author chose, so the number says which ones they are. The menu is inside the
+    toolbar in the DOM, and opens in the top layer:
+
+    <pre highlight=css>
+    .toolbar { overflow-items: hide; container-type: fit-state; }
+
+    #menu .print, #menu .share { display: none; }
+
+    @container fit-state(hidden-items >= 1) { #menu .print { display: block; } }
+    @container fit-state(hidden-items >= 2) { #menu .share { display: block; } }
+    </pre>
+</div>
+
+<div class=note>
+    A page whose menu always lists every command doesn't need the query. That is simpler, and it gives keyboard users
+    the same menu at every width.
+</div>
+
+
+<h2 id=interaction>Interaction with other features</h2>
+
+: 'order'
+:: Items are ranked by 'fit-priority' first, and 'order' only breaks ties. The items that are shown keep their order.
+
+: ''visibility: collapse''
+:: A collapsed item has no main size, so it is in |shown| but takes no room. It isn't counted by ''hidden-items''.
+
+: Absolutely positioned children
+:: Aren't flex items and are never hidden by this property.
+
+: Auto margins and 'justify-content'
+:: Work on the items that are shown, after the hidden ones are gone.
+
+: Scrolling
+:: If only ''fit-priority/always'' and indicator items are left and they still don't fit, they overflow as in any flex
+    container, and 'overflow' says what happens.
+
+: Print
+:: Applies as on screen. A page that wants every item on paper sets ''overflow-items: show'' and ''flex-wrap: wrap''
+    in ''@media print''.
+
+
+<h2 id=open>Open questions</h2>
+
+*This section is non-normative.*
+
+- **Other layouts.** A grid with one row, a block container, and a multi-line flex container with a limited number of
+    lines could all hide what doesn't fit. The names here don't mention flex, so they could grow. A flex line is where
+    the need is, and the only one this draft defines.
+- **Hiding part of an item.** The first request for this was a button that keeps its icon and drops its label
+    [[CSSWG-4199]]. That works here if the button is itself a flex container with ''overflow-items: hide''. But all the
+    buttons then drop their labels at different widths. Should an item have steps it can go through before it is hidden?
+- **Moving the item.** Showing the same command twice, in the bar and in the menu, means writing it twice. CSS Regions
+    would have moved the element instead, and is no longer pursued. Is the duplicate acceptable?
+- **Popovers.** If a menu button is hidden while its menu is open, should the menu close, or should an open popover
+    keep its invoker visible, as focus does?
+
+
+<h2 id=alternatives>Alternatives considered</h2>
+
+*This section is non-normative.*
+
+: A keyword on 'flex-shrink'
+:: ''flex-shrink: hide'' was the first idea [[CSSWG-4199]]. How far an item can shrink and when it should be given up are
+    separate choices, and a keyword would allow only one of them.
+
+: Named levels, such as `low` and `high`
+:: Suggested in the same issue, because numbers invite the kind of contest 'z-index' has. Here the numbers are compared
+    only inside one container, by one author, so there is nobody to compete with.
+
+: ''flex-wrap: wrap'' with a fixed height
+:: The common trick: items that don't fit wrap to a second line that is clipped. They are still focusable and still read
+    out, they are always dropped from the end, and nothing can tell that it happened.
+
+
+<h2 id=a11y>Accessibility considerations</h2>
+
+*This section is non-normative.*
+
+Hiding a control removes it for everyone, including people who use a keyboard or a screen reader. Zooming in makes the
+container narrower in CSS pixels, so people with low vision will meet the short version of a toolbar on a wide screen.
+Everything that can be hidden needs another way to reach it, usually the menu behind an [=indicator item=].
+
+Developer tools can help by warning when a container has hidden [=candidate items=] that can be focused, and no
+[=indicator item=].
+
+
+<h2 id=privacy>Privacy and security considerations</h2>
+
+*This section is non-normative.*
+
+What is hidden depends on the sizes of the container and its items, which script can already measure. The query lets a
+style sheet act on item sizes without script, and so on the width of a font. Size container queries already let a style
+sheet do that. Nothing crosses an origin: the contents of a frame don't affect the size of the item that holds it unless
+the page already allows it.

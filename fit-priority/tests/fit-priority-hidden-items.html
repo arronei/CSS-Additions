@@ -1,0 +1,74 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>What a hidden item is, and the fit-state query</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/fit-priority/spec/#hidden-items">
+<meta name="assert" content="A hidden item has no fragments and can’t be focused, a focused item isn’t hidden, and hidden-items counts them.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<style>
+  .bar { display: flex; overflow-items: hide; width: 300px; }
+  .bar > * { box-sizing: border-box; width: 100px; height: 20px; flex: none; }
+</style>
+<div id="root"></div>
+<style>
+  .bar.query { container-type: fit-state; }
+  .bar b { position: absolute; color: rgb(1, 1, 1); }
+  @container fit-state(hidden-items) { .bar b { background-color: rgb(1, 1, 1); } }
+  @container fit-state(hidden-items: 2) { .bar b { color: rgb(2, 2, 2); } }
+  @container fit-state(hidden-items > 2) { .bar b { color: rgb(3, 3, 3); } }
+</style>
+<script>
+  // Makes a container with one item for each fit-priority, and says which are shown, by index.
+  async function bar(t, priorities, style = '', itemStyle = '') {
+    const el = document.createElement('div');
+    el.className = 'bar';
+    el.setAttribute('style', style);
+    el.innerHTML = priorities.map((p) => `<div style="fit-priority: ${p}; ${itemStyle}"></div>`).join('');
+    root.append(el);
+    t.add_cleanup(() => el.remove());
+    await settled();
+    return el;
+  }
+  const shown = (el) => [...el.children].flatMap((item, i) => (item.getClientRects().length ? [i] : []));
+
+  promise_test(async (t) => {
+    const el = await bar(t, [0, 0, 0, 0]);
+    const item = el.children[3];
+    assert_equals(item.getClientRects().length, 0);
+    item.tabIndex = 0;
+    item.focus();
+    assert_not_equals(document.activeElement, item);
+    assert_equals(getComputedStyle(item).visibility, 'visible');
+  }, 'a hidden item has no fragments and can’t be focused');
+  promise_test(async (t) => {
+    const el = await bar(t, [0, 0, 0, 0]);
+    assert_equals(getComputedStyle(el.children[3]).display, 'block');
+  }, 'the computed display of a hidden item doesn’t change');
+  promise_test(async (t) => {
+    const el = await bar(t, [0, 0, 0]);
+    const button = el.children[2].appendChild(document.createElement('button'));
+    button.focus();
+    el.style.width = '200px';
+    await settled();
+    assert_array_equals(shown(el), [0, 2]);
+    button.blur();
+    await settled();
+    assert_array_equals(shown(el), [0, 1]);
+  }, 'an item with focus in it is kept until the focus leaves');
+  promise_test(async (t) => {
+    const el = await bar(t, [0, 0, 0, 0, 0]);
+    el.classList.add('query');
+    const b = el.appendChild(document.createElement('b'));
+    await settled();
+    assert_equals(getComputedStyle(b).color, 'rgb(2, 2, 2)', 'two');
+    assert_equals(getComputedStyle(b).backgroundColor, 'rgb(1, 1, 1)', 'any');
+    el.style.width = '200px';
+    await settled();
+    assert_equals(getComputedStyle(b).color, 'rgb(3, 3, 3)', 'three');
+    el.style.width = '500px';
+    await settled();
+    assert_equals(getComputedStyle(b).color, 'rgb(1, 1, 1)', 'none');
+    assert_not_equals(getComputedStyle(b).backgroundColor, 'rgb(1, 1, 1)', 'none, in a boolean context');
+  }, 'fit-state(hidden-items) follows the number of hidden items');
+</script>

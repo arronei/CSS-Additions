@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CSS Grid Decoration polyfill: tests</title>
+<script src="grid-decoration.js"></script>
+<style>
+  .grid { display: grid; grid-template-columns: 50px 50px; grid-auto-rows: 20px; gap: 10px; width: 200px; padding: 5px; }
+  #stripes::grid-row(even) { background: rgb(1, 1, 1); }
+  #stripes::grid-row(1 from-end) { background: rgb(2, 2, 2); }
+  #stripes::grid-column(2) { background: rgb(3, 3, 3); inset: -5px; }
+  #stripes::grid-row(2.5) { background: red; }
+  #cells::grid-cell(odd / even), #cells::grid-cell(even / odd) { background: rgb(4, 4, 4); }
+  #areas { grid-template: "side main" 40px "side foot" 40px / 50px 100px; }
+  #areas::grid-area(side) { border: 1px solid; }
+  #areas::grid-area(missing) { border: 1px solid; }
+</style>
+<div class="grid" id="stripes"><i>1</i><i>2</i><i>3</i><i>4</i><i>5</i><i>6</i><i>7</i></div>
+<div class="grid" id="cells"><i>1</i><i>2</i><i>3</i><i>4</i></div>
+<div class="grid" id="areas"><i>1</i></div>
+<pre id="log"></pre>
+<script>
+  'use strict';
+  const log = document.getElementById('log');
+  const tests = [];
+  const test = (name, body) => tests.push([name, body]);
+  const check = (ok, message) => { if (!ok) throw new Error(message); };
+  const near = (a, b, message) => check(Math.abs(a - b) <= 1, `${message}: ${a}, not ${b}`);
+  const $ = (id) => document.getElementById(id);
+  // The polyfill updates before a frame, and sizes that change are reported after it.
+  const settled = async () => { for (let i = 0; i < 4; i++) await new Promise((resolve) => requestAnimationFrame(resolve)); };
+
+  const color = (id, pseudo) => getComputedStyle($(id), pseudo).backgroundColor;
+  const boxes = (id) => [...$(id).shadowRoot.querySelectorAll('b')];
+  const rect = (id, box) => {
+    const [a, b] = [$(id).getBoundingClientRect(), box.getBoundingClientRect()];
+    return [b.left - a.left, b.top - a.top, b.width, b.height].map(Math.round).join(' ');
+  };
+
+  test('rows match by number, from either end, and the cascade decides', () => {
+    check(color('stripes', '::grid-row(2)') === 'rgb(1, 1, 1)', 'row 2');
+    check(color('stripes', '::grid-row(4)') === 'rgb(2, 2, 2)', 'row 4 matches both rules');
+    check(!boxes('stripes').some((box) => box.dataset.area.startsWith('3 / 1 / 4')), 'row 3 matches none');
+  });
+
+  test('a row covers its track and the gaps in it', () => {
+    check(rect('stripes', boxes('stripes')[1]) === '5 35 110 20', rect('stripes', boxes('stripes')[1]));
+  });
+
+  test('a negative inset reaches into the gaps', () => {
+    check(rect('stripes', boxes('stripes')[0]) === '60 0 60 120', rect('stripes', boxes('stripes')[0]));
+  });
+
+  test('cells', () => {
+    check(boxes('cells').length === 2, `${boxes('cells').length} cells`);
+    check(rect('cells', boxes('cells')[0]) === '65 5 50 20', rect('cells', boxes('cells')[0]));
+  });
+
+  test('named areas, and none for a name that isn’t there', () => {
+    check(boxes('areas').length === 1, `${boxes('areas').length} areas`);
+    check(rect('areas', boxes('areas')[0]) === '5 5 50 90', rect('areas', boxes('areas')[0]));
+  });
+
+  test('items don’t move, and the pointer doesn’t hit the boxes', () => {
+    check($('stripes').lastElementChild.offsetTop === 95 && $('stripes').childElementCount === 7, 'an item moved');
+    const box = $('areas').getBoundingClientRect();
+    check(document.elementFromPoint(box.left + 30, box.top + 80) === $('areas'), 'the box was hit');
+  });
+
+  test('rows that are added are decorated', async () => {
+    $('stripes').append(...[1, 2].map(() => document.createElement('i')));
+    await settled();
+    check(color('stripes', '::grid-row(4)') === 'rgb(1, 1, 1)' && color('stripes', '::grid-row(5)') === 'rgb(2, 2, 2)', 'the last row');
+  });
+
+  addEventListener('load', async () => {
+    let failed = 0;
+    for (const [name, body] of tests) {
+      try {
+        await settled();
+        await body();
+        log.textContent += `PASS ${name}\n`;
+      } catch (e) {
+        failed++;
+        log.textContent += `FAIL ${name}: ${e.message}\n`;
+      }
+    }
+    log.textContent += `${tests.length - failed} of ${tests.length} passed\n`;
+  });
+</script>

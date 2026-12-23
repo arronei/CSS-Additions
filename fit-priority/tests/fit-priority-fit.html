@@ -1,0 +1,54 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>What fits on the line</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/fit-priority/spec/#algorithm">
+<meta name="assert" content="The items fit if their outer sizes after flexing, and the gaps, are no more than the inner main size.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<style>
+  .bar { display: flex; overflow-items: hide; width: 300px; }
+  .bar > * { box-sizing: border-box; width: 100px; height: 20px; flex: none; }
+</style>
+<div id="root"></div>
+<script>
+  // Makes a container with one item for each fit-priority, and says which are shown, by index.
+  async function bar(t, priorities, style = '', itemStyle = '') {
+    const el = document.createElement('div');
+    el.className = 'bar';
+    el.setAttribute('style', style);
+    el.innerHTML = priorities.map((p) => `<div style="fit-priority: ${p}; ${itemStyle}"></div>`).join('');
+    root.append(el);
+    t.add_cleanup(() => el.remove());
+    await settled();
+    return el;
+  }
+  const shown = (el) => [...el.children].flatMap((item, i) => (item.getClientRects().length ? [i] : []));
+
+  promise_test(async (t) => assert_array_equals(shown(await bar(t, [0, 0, 0], 'gap: 10px')), [0, 1]), 'gaps count');
+  promise_test(async (t) => assert_array_equals(shown(await bar(t, [0, 0, 0], 'gap: 10px; width: 320px')), [0, 1, 2]), 'only the gaps between items count');
+  promise_test(async (t) => assert_array_equals(shown(await bar(t, [0, 0, 0], '', 'margin-right: 1px')), [0, 1]), 'margins count');
+  promise_test(async (t) => assert_array_equals(shown(await bar(t, [0, 0, 0], 'padding: 0 10px; box-sizing: border-box')), [0, 1]), 'padding isn’t room for items');
+  promise_test(async (t) => assert_array_equals(shown(await bar(t, [0, 0, 0, 0], '', 'flex-shrink: 1')), [0, 1, 2, 3]), 'items that can shrink do that first');
+  promise_test(async (t) => assert_array_equals(shown(await bar(t, [0, 0, 0, 0], '', 'flex-shrink: 1; min-width: 80px')), [0, 1, 2]), 'an item goes when the others can’t shrink any more');
+  promise_test(async (t) => assert_array_equals(shown(await bar(t, [0, 0, 0], 'flex-direction: column; height: 50px')), [0, 1]), 'a column measures heights');
+  promise_test(async (t) => assert_array_equals(shown(await bar(t, [0, 0, 0], 'flex-direction: column')), [0, 1, 2]), 'an indefinite size hides nothing');
+  promise_test(async (t) => {
+    const el = await bar(t, [0, 0, 0]);
+    el.children[0].style.position = 'absolute';
+    el.insertAdjacentHTML('beforeend', '<div></div>');
+    await settled();
+    assert_array_equals(shown(el), [0, 1, 2, 3]);
+  }, 'absolutely positioned children don’t count');
+  promise_test(async (t) => {
+    const outer = document.createElement('div');
+    outer.style = 'display: flex; width: 250px';
+    root.append(outer);
+    t.add_cleanup(() => outer.remove());
+    const el = await bar(t, [0, 0, 0], 'width: auto');
+    outer.append(el);
+    await settled();
+    assert_equals(el.offsetWidth, 250);
+    assert_array_equals(shown(el), [0, 1]);
+  }, 'the automatic minimum size of the container doesn’t include items that can be hidden');
+</script>
