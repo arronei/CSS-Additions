@@ -1,0 +1,101 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>CSS Scroll Synchronization: scroll snapping and scroll anchoring</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/scroll-sync/spec/#snap-and-anchor">
+<meta name="assert" content="A member that follows isn't snapped on the axis it follows on, not even when its content changes. The member that was scrolled last snaps as usual, and the others follow it. Scroll anchoring doesn't run in a box synced on its block axis, and runs as usual in every other box, without making it the leader.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/fixture.js"></script>
+<body>
+<script>
+  'use strict';
+
+  const ANCHOR = '<div class="above" style="height: 100px"></div><div style="height: 700px">text</div>';
+  const anchorPane = (id, style) => `<div id="${id}" class="pane" style="${style}"><div style="width: 500px">${ANCHOR}</div></div>`;
+  const pushDown = (el) => { el.querySelector('.above').style.height = '130px'; };
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, member('a') + snapper('b', 'scroll-sync: --g') + member('c'));
+    $('b').scrollTop = 140;
+    await frames(2);
+    assert_equals($('b').scrollTop, 100, 'a box that a script scrolls becomes the leader, so it snaps as usual, to 100 (#snap-and-anchor)');
+    assert_array_equals(tops($('a'), $('c')), [100, 100], 'and the others follow its snapped position (#snap-and-anchor)');
+  }, 'the member that is scrolled snaps, and the others follow it');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, member('a') + snapper('b', 'scroll-sync: --g'));
+    $('a').scrollTop = 150;
+    await frame();
+    assert_equals($('b').scrollTop, 150, 'precondition: #b follows #a between its snap positions (#synchronizing)');
+    $('b').children[0].style.height = '130px'; // The blocks still take 500px, so the range is the same.
+    $('b').children[4].style.height = '70px';
+    await frames(2);
+    assert_array_equals(tops($('a'), $('b')), [150, 150], '#b\'s content changed, and it isn\'t re-snapped, since it is a following box (#snap-and-anchor)');
+    $('b').style.height = '120px';
+    await frames(2);
+    assert_array_equals(tops($('a'), $('b')), [150, 150], 'nor when its size changes (#snap-and-anchor)');
+  }, 'a member that follows isn\'t re-snapped when its content or size changes');
+
+  promise_test(async (t) => {
+    const cells = '<div style="scroll-snap-align: start"></div>'.repeat(25);
+    const $ = await fixture(t, member('a', '--g block') + `<div id="b" class="pane" style="scroll-sync: --g block; scroll-snap-type: both mandatory">
+      <div style="display: grid; grid: repeat(5, 100px) / repeat(5, 100px); width: 500px">${cells}</div></div>`);
+    $('a').scrollTop = 150;
+    await frame();
+    assert_equals($('b').scrollTop, 150, 'precondition: #b follows #a between its snap positions (#synchronizing)');
+    $('b').scrollLeft = 140;
+    await frames(2);
+    assert_array_equals(offsets($('b')).flat(), [150, 100],
+      '#b follows only on the block axis: a scroll on its inline axis snaps there, and doesn\'t snap the block axis, where #a still leads (#snap-and-anchor: "must not snap a following box on that axis")');
+    assert_equals($('a').scrollTop, 150, 'and #a stays (#synchronizing)');
+  }, 'a member is kept from snapping only on the axis it follows on');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, PROBE + snapper('alone', 'scroll-sync: --alone'));
+    await assert_probe($);
+    $('alone').scrollTop = 140;
+    await frames(2);
+    assert_equals($('alone').scrollTop, 100, 'an element that isn\'t synced with another isn\'t a following box, so it snaps (#snap-and-anchor)');
+  }, 'a pane alone in its group snaps as usual');
+
+  promise_test(async (t) => {
+    assert_implements_optional(CSS.supports('overflow-anchor', 'auto'), 'scroll anchoring (overflow-anchor) is supported');
+    const $ = await fixture(t, anchorPane('a', 'scroll-sync: --g block') + anchorPane('b', 'scroll-sync: --g block') + anchorPane('alone', 'scroll-sync: --alone') + anchorPane('plain', ''));
+    for (const id of ['a', 'alone', 'plain']) $(id).scrollTop = 150;
+    await frame();
+    assert_equals($('b').scrollTop, 150, 'precondition: #b follows #a (#synchronizing)');
+    for (const id of ['b', 'alone', 'plain']) pushDown($(id));
+    await frames(2);
+    assert_equals($('plain').scrollTop, 180, 'precondition: scroll anchoring keeps a pane\'s content still by scrolling it 30px');
+    assert_equals($('alone').scrollTop, 180, 'a pane that isn\'t synced with another is anchored as usual (#snap-and-anchor)');
+    assert_array_equals(tops($('a'), $('b')), [150, 150], 'scroll anchoring doesn\'t run in #b, which is synced on its block axis, so "the same offset" stays true (#snap-and-anchor)');
+    pushDown($('a'));
+    await frames(2);
+    assert_array_equals(tops($('a'), $('b')), [150, 150], 'nor in #a, the leader (#snap-and-anchor)');
+  }, 'scroll anchoring runs in a pane alone in its group, and not in the members of a group');
+
+  promise_test(async (t) => {
+    assert_implements_optional(CSS.supports('overflow-anchor', 'auto'), 'scroll anchoring (overflow-anchor) is supported');
+    const $ = await fixture(t, anchorPane('a', 'scroll-sync: --g inline') + anchorPane('b', 'scroll-sync: --g inline'));
+    $('a').scrollTo({ top: 150, left: 60 });
+    await frame();
+    assert_array_equals(offsets($('b')).flat(), [0, 60], 'precondition: #b follows #a on the inline axis only (#synchronizing)');
+    pushDown($('a'));
+    await frames(2);
+    assert_array_equals(offsets($('a')).flat(), [180, 60], '#a isn\'t synced on its block axis, so scroll anchoring runs in it (#snap-and-anchor)');
+  }, 'scroll anchoring runs in a box synced only on its inline axis');
+
+  promise_test(async (t) => {
+    assert_implements_optional(CSS.supports('overflow-anchor', 'auto'), 'scroll anchoring (overflow-anchor) is supported');
+    const $ = await fixture(t, anchorPane('a', '') + pane('b'));
+    $('a').scrollTop = 150;
+    $('b').scrollTop = 60;
+    await frame();
+    pushDown($('a'));
+    await frames(2);
+    assert_equals($('a').scrollTop, 180, 'precondition: scroll anchoring keeps #a\'s content still by scrolling it 30px');
+    for (const id of ['a', 'b']) setSync($(id), 'scroll-sync: --g block');
+    await frame();
+    assert_array_equals(tops($('a'), $('b')), [60, 60], 'an adjustment is a layout scroll, so the member scrolled last is #b, and #a moves to it (#held: layout scroll, #joining: leader)');
+  }, 'a scroll anchoring adjustment doesn\'t make a pane the leader');
+</script>

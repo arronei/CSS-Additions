@@ -1,0 +1,143 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>CSS Scroll Synchronization: axes, writing modes, and coordinated lists</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/scroll-sync/spec/#scroll-sync-axis">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/scroll-sync/spec/#scroll-offsets">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/scroll-sync/spec/#groups">
+<meta name="assert" content="Each entry covers the logical axes that its axis gives, in the element's own writing mode. Offsets are measured from the start edges, and axes are matched between members by their logical names. The axis list is repeated or cut to the length of the name list, and the last entry that covers an axis gives its group.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/fixture.js"></script>
+<body>
+<script>
+  'use strict';
+
+  async function scrollBoth(source, top = 100, left = 100) {
+    source.scrollTo({ top, left });
+    await frame();
+  }
+  const longhands = (name, axis) => `scroll-sync-name: ${name}; scroll-sync-axis: ${axis}`;
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, member('a', '--g block') + member('b', '--g block') + member('c', '--h inline') + member('d', '--h inline') +
+      member('e', '--i both') + member('f', '--i both'));
+    for (const id of ['a', 'c', 'e']) await scrollBoth($(id), 100, 60);
+    assert_array_equals(offsets($('b')).flat(), [100, 0], 'block covers only the block axis (#scroll-sync-axis)');
+    assert_array_equals(offsets($('d')).flat(), [0, 60], 'inline covers only the inline axis (#scroll-sync-axis)');
+    assert_array_equals(offsets($('f')).flat(), [100, 60], 'both covers the two (#scroll-sync-axis)');
+  }, 'block, inline, and both choose the axes that are kept in step');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, member('a', '--g') + member('b', '--g inline'));
+    await scrollBoth($('a'), 100, 60);
+    assert_array_equals(offsets($('b')).flat(), [0, 60], 'an axis is kept in step only if both members\' entries cover it (#groups: synced on)');
+    await scrollBoth($('b'), 30, 20);
+    assert_array_equals(offsets($('a')).flat(), [100, 20], 'and the other way (#groups: synced on)');
+  }, 'two members are synced only on the axes that both cover');
+
+  promise_test(async (t) => {
+    const vertical = 'writing-mode: vertical-rl';
+    const $ = await fixture(t, member('a', '--g block', vertical) + member('b', '--g block', vertical));
+    await scrollBoth($('a'), 100, -60);
+    assert_array_equals(offsets($('b')).flat(), [0, -60], 'in vertical-rl the block axis is horizontal, so only scrollLeft is copied (#scroll-sync-axis: axes are those of the synced box\'s writing mode)');
+  }, 'the block axis of a vertical pane is horizontal');
+
+  promise_test(async (t) => {
+    const vertical = 'writing-mode: vertical-rl';
+    const $ = await fixture(t, member('a', '--g x', vertical) + member('b', '--g block', vertical) + member('i', '--g inline', vertical) +
+      member('c', '--h y', vertical) + member('d', '--h inline', vertical) + member('j', '--h block', vertical));
+    await scrollBoth($('a'), 100, -60);
+    await scrollBoth($('c'), 100, -60);
+    assert_array_equals(offsets($('b'), $('i')).flat(), [0, -60, 0, 0], 'in a vertical writing mode, x is the block axis, so it matches block and not inline (#scroll-sync-axis)');
+    assert_array_equals(offsets($('d'), $('j')).flat(), [100, 0, 0, 0], 'and y is the inline axis, so it matches inline and not block (#scroll-sync-axis)');
+  }, 'x and y are resolved to a logical axis in a vertical pane');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, member('a', '--g x') + member('inline', '--g inline') + member('block', '--g block') + member('vertical', '--g x', 'writing-mode: vertical-rl'));
+    await scrollBoth($('a'), 100, 60);
+    assert_array_equals(offsets($('inline')).flat(), [0, 60], 'precondition: in a horizontal pane x is the inline axis, so it matches inline (#scroll-sync-axis)');
+    assert_array_equals(offsets($('block')).flat(), [0, 0], 'and not block (#scroll-sync-axis)');
+    assert_array_equals(offsets($('vertical')).flat(), [0, 0],
+      'x on a vertical pane is its block axis, which isn\'t the axis of the same name as #a\'s inline axis, so the two aren\'t synced (#groups: "the axis of the same name (block or inline)"; an open issue in the spec)');
+  }, 'x on a horizontal pane and x on a vertical pane don\'t match');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, member('a') + member('b', '--g', 'writing-mode: vertical-rl') + member('c', '--g', 'writing-mode: vertical-lr'));
+    await scrollBoth($('a'), 100, 60);
+    assert_array_equals(offsets($('b')).flat(), [60, -100], 'the block axis of the source moves the block axis of a vertical-rl target, from its right edge, and the inline axis its inline axis (#synchronizing, #scroll-offsets)');
+    assert_array_equals(offsets($('c')).flat(), [60, 100], 'in vertical-lr the block axis starts at the left (#scroll-offsets)');
+    $('b').scrollLeft = -150;
+    await frame();
+    assert_equals($('a').scrollTop, 150, 'and back: a vertical pane\'s block axis moves a horizontal pane\'s (#synchronizing)');
+    $('c').scrollLeft = 170;
+    await frame();
+    assert_equals($('a').scrollTop, 170, 'and from vertical-lr (#synchronizing)');
+  }, 'axes are matched by their logical names across writing modes');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, member('a') + member('b', '--g', 'direction: rtl') + member('c', '--g', 'direction: rtl'));
+    $('a').scrollLeft = 100;
+    await frame();
+    assert_array_equals([$('b').scrollLeft, $('c').scrollLeft], [-100, -100], 'inline offsets are measured from the start edge, the right one in a right-to-left pane (#scroll-offsets)');
+    $('b').scrollLeft = -150;
+    await frame();
+    assert_array_equals([$('a').scrollLeft, $('c').scrollLeft], [150, -150], 'and back (#scroll-offsets)');
+  }, 'right-to-left and left-to-right panes stay the same distance from where their lines begin');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, member('a') + member('b', '--g', 'direction: rtl; writing-mode: vertical-rl'));
+    $('a').scrollLeft = 100;
+    await frame();
+    assert_array_equals(offsets($('b')).flat(), [-100, 0], 'the inline axis of a right-to-left vertical pane runs from the bottom (#scroll-offsets)');
+    $('b').scrollTop = -150;
+    await frame();
+    assert_equals($('a').scrollLeft, 150, 'and back (#scroll-offsets)');
+  }, 'the inline offset of a right-to-left vertical pane is measured from the bottom');
+
+  promise_test(async (t) => {
+    assert_implements_optional(CSS.supports('writing-mode', 'sideways-lr'), 'writing-mode: sideways-lr');
+    const $ = await fixture(t, member('a') + member('b', '--g', 'writing-mode: sideways-lr'));
+    await scrollBoth($('a'), 50, 100);
+    assert_array_equals(offsets($('b')).flat(), [-100, 50], 'in sideways-lr the inline axis runs from the bottom and the block axis from the left (#scroll-offsets)');
+  }, 'a sideways-lr pane measures its inline offset from the bottom');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, pane('a', longhands('--x, --y, --z', 'inline, block')) + pane('b', longhands('--z', 'both')) +
+      pane('c', longhands('--x', 'both')) + pane('d', longhands('--y', 'both')));
+    await scrollBoth($('a'), 100, 60);
+    assert_array_equals(offsets($('b')).flat(), [0, 60],
+      'the axis list is shorter than the name list, so it is repeated: the third name\'s axis is inline again (#scroll-sync-name: a coordinating list property group)');
+    assert_array_equals(offsets($('c'), $('d')).flat(), [0, 0, 100, 0], '--x is overridden on the inline axis by --z, and --y covers the block axis (#groups: group name)');
+  }, 'a shorter axis list is repeated');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, pane('a', longhands('--g', 'inline, block')) + member('b'));
+    await scrollBoth($('a'), 100, 60);
+    assert_array_equals(offsets($('b')).flat(), [0, 60], 'only the first axis has a name, so the second isn\'t used (#scroll-sync-name: a coordinating list property group)');
+  }, 'axes past the end of the name list aren\'t used');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, member('a', '--g inline, --g block') + member('b'));
+    await scrollBoth($('a'), 100, 60);
+    assert_array_equals(offsets($('b')).flat(), [100, 60], 'two entries can give the same name, one for each axis (#groups: group name)');
+  }, 'one name can be given once for each axis');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, member('a', '--g, --alone block') + member('b'));
+    await scrollBoth($('a'), 100, 60);
+    assert_array_equals(offsets($('b')).flat(), [0, 60],
+      'the last entry that covers the block axis gives its group name, --alone, although no other element is in that group, so on that axis #a and #b aren\'t synced (#groups: group name)');
+  }, 'the later entry wins an axis even when it is alone in its group');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, member('a', '--g block') + member('b', '--g block'));
+    await scrollBoth($('a'), 100, 60);
+    assert_array_equals(offsets($('b')).flat(), [100, 0], 'precondition: only the block axis follows (#scroll-sync-axis)');
+    setSync($('a'), 'scroll-sync: --g');
+    setSync($('b'), 'scroll-sync: --g');
+    await frame();
+    $('a').scrollLeft = 90;
+    await frame();
+    assert_equals($('b').scrollLeft, 90, 'once the style changes to both axes, the inline axis follows too (#other-features, Style changes)');
+  }, 'a change to the axes takes effect');
+</script>

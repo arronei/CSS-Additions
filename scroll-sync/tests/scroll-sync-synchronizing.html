@@ -1,0 +1,207 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>CSS Scroll Synchronization: moving the group</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/scroll-sync/spec/#synchronizing">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/scroll-sync/spec/#when-to-synchronize">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/scroll-sync/spec/#other-features">
+<meta name="assert" content="The members of a group are moved in tree order while the source is scrolled, each at most once, instantly, and only if they aren't in place already. They fire scroll and scrollend, and elements without a synced box are skipped.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/fixture.js"></script>
+<body>
+<script>
+  'use strict';
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, member('a') + member('b'));
+    $('a').scrollTop = 100;
+    assert_equals($('b').scrollTop, 100, 'right after the scroll, #b has followed #a: "a page\'s script never sees a group out of step" (#when-to-synchronize)');
+    $('b').scrollTop = 40;
+    assert_equals($('a').scrollTop, 40, 'and in the same task, #a follows #b (#when-to-synchronize)');
+    await frames(3);
+    assert_array_equals(tops($('a'), $('b')), [40, 40], 'the group stays at the last scroll\'s position (#synchronizing)');
+  }, 'each of two scrolls in one task moves the group');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, member('a') + member('b', '--g', '', SHORT) + member('c'));
+    $('a').scrollTop = 300;
+    await frame();
+    assert_equals($('b').scrollTop, 100, '#b, with less to scroll, stops at its end: the smaller of the position and its maximum (#synchronizing)');
+    assert_equals($('c').scrollTop, 300, '#c, after #b in tree order, gets the source\'s position, not #b\'s (#synchronizing)');
+    await frames(3);
+    assert_array_equals(tops($('a'), $('b'), $('c')), [300, 100, 300],
+      'the scrolls that the group makes don\'t synchronize it again, so #b\'s stop at its end moves no one back (synchronizing scroll is true, #synchronizing)');
+  }, 'a member that stops at its end doesn\'t move the rest of the group');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, member('a') + member('b'));
+    let seen = null;
+    $('a').addEventListener('scroll', () => { seen ??= $('b').scrollTop; });
+    $('a').scrollTop = 120;
+    await frame();
+    assert_equals(seen, 120, 'the group is synchronized before the source\'s scroll event is queued, so #a\'s scroll listener sees #b moved (#when-to-synchronize)');
+  }, 'the group has moved by the time the source\'s scroll event fires');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, member('a') + member('b') + member('c'));
+    const order = [];
+    for (const id of ['a', 'b', 'c']) $(id).addEventListener('scroll', () => order.push(id));
+    $('b').scrollTop = 100;
+    await frames(3);
+    assert_array_equals(order, ['a', 'c', 'b'],
+      'the others are moved in tree order (#a, then #c) before the source\'s scroll event is queued, so they fire theirs first, in that order, and each fires one (#synchronizing, #when-to-synchronize)');
+  }, 'the members that follow fire their scroll events in tree order, before the source\'s');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, member('a') + member('b'));
+    let fired = false;
+    $('b').addEventListener('scroll', () => { fired = true; });
+    const ended = scrollend($('b'));
+    $('a').scrollTop = 100;
+    assert_true(await ended, '#b fires scrollend, as after any other scroll (#other-features, Events)');
+    assert_true(fired, 'and scroll before it (#other-features, Events)');
+    assert_equals($('b').scrollTop, 100, '#b has followed #a (#synchronizing)');
+  }, 'a member that follows fires scroll and scrollend');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, member('a') + member('b', '--g', '', SHORT) + member('c'));
+    $('a').scrollTop = 300;
+    await frames(3); // Let the events of this first scroll fire before listening.
+    assert_array_equals(tops($('b'), $('c')), [100, 300], 'precondition: #b stopped at its end, and #c followed #a (#synchronizing)');
+    const events = { b: 0, c: 0 };
+    $('b').addEventListener('scroll', () => events.b++);
+    $('c').addEventListener('scroll', () => events.c++);
+    $('a').scrollTop = 200;
+    await frames(3);
+    assert_array_equals(tops($('b'), $('c')), [100, 200], '#c follows, and #b stays at its end (#synchronizing)');
+    assert_equals(events.c, 1, 'precondition: #c, which moved, fired one scroll event (#synchronizing: perform a scroll)');
+    assert_equals(events.b, 0, '#b is already in place, so it isn\'t scrolled: "If offsets differs from box\'s current scroll offsets" (#synchronizing)');
+  }, 'a member that is already in place isn\'t scrolled');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, member('a') + member('b', '--g', 'scroll-behavior: smooth'));
+    $('a').scrollTop = 300;
+    await frame();
+    assert_equals($('b').scrollTop, 300, 'a target\'s own scroll-behavior doesn\'t apply: it is moved with the behavior "instant" (#synchronizing)');
+  }, 'a member follows at once, even with scroll-behavior: smooth');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, member('a') + member('b'));
+    const samples = [];
+    let sampling = true;
+    const sample = () => {
+      if (!sampling) return;
+      samples.push(tops($('a'), $('b')));
+      requestAnimationFrame(sample);
+    };
+    const ended = scrollend($('a'));
+    $('a').scrollTo({ top: 300, behavior: 'smooth' });
+    requestAnimationFrame(sample);
+    await ended;
+    sampling = false;
+    const between = samples.filter(([a]) => a > 0 && a < 300);
+    assert_greater_than(between.length, 0, 'precondition: #a\'s smooth scroll took more than one frame, so there are steps to check');
+    for (const [a, b] of between) {
+      assert_equals(b, a, 'at each step of #a\'s smooth scroll, #b is where #a is: each step is a scroll that synchronizes the group (#when-to-synchronize)');
+    }
+    await frame();
+    assert_array_equals(tops($('a'), $('b')), [300, 300], 'and #b ends where #a does (#when-to-synchronize)');
+  }, 'a member follows each step of a smooth scroll');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, member('a') + member('b'));
+    const ended = scrollend($('a'));
+    $('a').scrollTo({ top: 300, behavior: 'smooth' });
+    await ended;
+    await frame();
+    assert_array_equals(tops($('a'), $('b')), [300, 300], '#b is where #a\'s smooth scroll ended (#when-to-synchronize)');
+  }, 'a member follows a smooth scroll to its end');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, member('a') + member('b'));
+    $('b').scrollTo({ top: 400, behavior: 'smooth' });
+    $('a').scrollTop = 100;
+    await scrollend($('b'), 1500);
+    await frames(30);
+    assert_array_equals(tops($('a'), $('b')), [100, 100],
+      'moving #b to #a\'s position stops the smooth scroll that was running on #b (#other-features, Smooth scrolling)');
+  }, 'moving a member stops its own smooth scroll');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, member('a') + member('clip', '--g', 'overflow: clip') + member('none', '--g', 'display: none') +
+      member('contents', '--g', 'display: contents') + member('visible', '--g', 'overflow: visible') + member('b'));
+    $('a').scrollTop = 100;
+    await frame();
+    assert_equals($('b').scrollTop, 100,
+      '#b, after four elements with no synced box (overflow: clip, display: none, display: contents, overflow: visible), still follows: each of those is skipped (#synchronizing)');
+    assert_array_equals(tops($('clip'), $('none'), $('contents'), $('visible')), [0, 0, 0, 0],
+      'an element whose principal box isn\'t a scroll container, or that isn\'t rendered, takes no part (#groups)');
+  }, 'members with no synced box are skipped, and the members after them still follow');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, member('a', '--g inline') + member('b', '--g inline') + member('c', '--h block') + member('d', '--h block'));
+    $('a').scrollTo({ top: 100, left: 60 });
+    $('c').scrollTo({ top: 100, left: 60 });
+    await frame();
+    assert_array_equals(offsets($('b')).flat(), [0, 60],
+      'one scroll moved both axes of #a; #a and #b aren\'t synced on the block axis, so it is skipped ("continue"), and the inline axis is still copied (#synchronizing)');
+    assert_array_equals(offsets($('d')).flat(), [100, 0],
+      'one scroll moved both axes of #c; the inline axis isn\'t synced, so it is skipped, and the block axis is copied (#synchronizing)');
+  }, 'an axis that isn\'t synced is skipped, and the other axis that moved in the same scroll is copied');
+
+  promise_test(async (t) => {
+    assert_implements_optional('ScrollTimeline' in window, 'ScrollTimeline');
+    const $ = await fixture(t, member('a') + member('b'));
+    const timeline = new ScrollTimeline({ source: $('b'), axis: 'block' });
+    $('a').scrollTop = 200;
+    await frame();
+    assert_equals($('b').scrollTop, 200, '#b follows #a (#synchronizing)');
+    assert_approx_equals(timeline.currentTime.value, 50, 0.5, 'a scroll timeline on #b follows #b\'s own position (#other-features, Scroll-driven animations)');
+  }, 'a scroll timeline on a member that follows moves with it');
+
+  promise_test(async (t) => {
+    const lines = Array.from({ length: 60 }, (_, i) => `line ${i}`).join('\n');
+    const $ = await fixture(t, `<textarea id="a" style="scroll-sync: --g block; width: 150px; height: 100px">${lines}</textarea>` + member('b', '--g block', '', TALL));
+    $('a').scrollTop = 150;
+    await frame();
+    assert_equals($('b').scrollTop, 150, 'a text area\'s principal box is a scroll container, so it moves its group (#groups, #example-editor-preview)');
+    $('b').scrollTop = 80;
+    await frame();
+    assert_equals($('a').scrollTop, 80, 'and follows it (#groups)');
+  }, 'a text area is a member like any other scroll container');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, pane('a') + pane('b') + pane('c'));
+    let fired = false;
+    $('a').addEventListener('scroll', () => { fired = true; });
+    $('a').scrollTop = 100;
+    $('a').scrollLeft = 30;
+    await frames(3);
+    assert_array_equals(offsets($('a')).flat(), [100, 30], 'an element with no group name scrolls as before (#scroll-sync-name: none is the initial value)');
+    assert_true(fired, 'and fires its scroll event as before');
+    assert_array_equals(offsets($('b'), $('c')).flat(), [0, 0, 0, 0], 'the panes scroll on their own, as they do in user agents without the feature (#intro)');
+  }, 'elements with none of the properties scroll on their own');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, '<style>#host::part(pane) { scroll-sync: --g; }</style>' + member('a') + '<div id="host"></div>' + member('b') + member('c'));
+    const root = $('host').attachShadow({ mode: 'open' });
+    root.innerHTML = '<div id="part" part="pane" style="overflow: hidden; width: 100px; height: 100px"><div style="height: 500px"></div></div>';
+    await frame();
+    const order = [];
+    for (const el of [$('a'), root.getElementById('part'), $('b'), $('c')]) el.addEventListener('scroll', () => order.push(el.id));
+    $('c').scrollTop = 100;
+    await frames(3);
+    assert_array_equals(order, ['a', 'part', 'b', 'c'], 'the targets are scrolled in shadow-including tree order, so the part, in the shadow tree of a host between #a and #b, is second (#synchronizing)');
+  }, 'members in shadow trees take their place in the order');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, `<input id="i" style="scroll-sync: --g; width: 100px" value="${'long text '.repeat(40)}">` + member('a') + member('b'));
+    $('a').scrollLeft = 100;
+    await frame();
+    assert_equals($('b').scrollLeft, 100, 'precondition: #b, after the input, follows #a (#synchronizing)');
+    assert_equals($('i').scrollLeft, 0, 'an input\'s text scrolls in a box inside it, and the input\'s own box isn\'t a scroll container, so it takes no part (#groups)');
+    $('i').scrollLeft = 60;
+    await frame();
+    assert_array_equals([$('a').scrollLeft, $('b').scrollLeft], [100, 100], 'and moves nothing (#groups)');
+  }, 'an input has no synced box');
+</script>

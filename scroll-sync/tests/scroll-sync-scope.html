@@ -1,0 +1,144 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>CSS Scroll Synchronization: scroll-sync-scope and tree-scoped names</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/scroll-sync/spec/#scroll-sync-scope">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/scroll-sync/spec/#groups">
+<meta name="assert" content="Two elements are synced only if they have the same sync scope for the name: the nearest inclusive ancestor in the flat tree whose scroll-sync-scope is all or lists the name. The names in both properties are tree-scoped.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/fixture.js"></script>
+<body>
+<script>
+  'use strict';
+
+  const PANES = '.pane { overflow: hidden; width: 100px; height: 100px; }';
+  function shadow(host, html) {
+    const root = host.attachShadow({ mode: 'open' });
+    root.innerHTML = `<style>${PANES}</style>${html}`;
+    return (id) => root.getElementById(id);
+  }
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, member('a') + `<div style="scroll-sync-scope: --g">${member('b')}` +
+      `<div style="scroll-sync-scope: --g">${member('c')}${member('d')}</div>${member('e')}</div>` + member('f'));
+    await assert_group_moves($('c'), $('d'), 60);
+    assert_array_equals(tops($('a'), $('b'), $('e'), $('f')), [0, 0, 0, 0], 'the sync scope is the nearest ancestor that scopes the name, so the inner scope\'s group is its own (#scroll-sync-scope)');
+    await assert_group_moves($('b'), $('e'), 90);
+    assert_array_equals(tops($('a'), $('c'), $('d'), $('f')), [0, 60, 60, 0], 'the outer scope\'s group leaves out the inner scope and the rest of the page (#scroll-sync-scope)');
+    await assert_group_moves($('f'), $('a'), 30);
+    assert_array_equals(tops($('b'), $('c'), $('d'), $('e')), [90, 60, 60, 90], 'and elements outside every scope form a group whose scope is the document (#scroll-sync-scope)');
+  }, 'the nearest scope wins, and scopes nest');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, member('a') + `<div style="scroll-sync-scope: --other, --another">${member('b')}</div>` +
+      `<div style="scroll-sync-scope: none">${member('c')}</div>` + `<div style="scroll-sync-scope: --other, --g">${member('d')}${member('e')}</div>`);
+    $('a').scrollTop = 100;
+    await frame();
+    assert_array_equals(tops($('b'), $('c')), [100, 100], 'a scope that lists only other names, or none, doesn\'t scope --g (#scroll-sync-scope)');
+    assert_equals($('d').scrollTop, 0, 'a scope that lists --g second does (#scroll-sync-scope)');
+    await assert_group_moves($('d'), $('e'), 70);
+  }, 'only the names that a scope lists are scoped');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, `<div style="scroll-sync-scope: all">${member('a')}${member('b')}${member('p', '--h')}${member('q', '--h')}</div>` + member('c') + member('d', '--h'));
+    await assert_group_moves($('a'), $('b'));
+    await assert_group_moves($('p'), $('q'), 40);
+    assert_array_equals(tops($('c'), $('d')), [0, 0], 'all scopes every name, --g and --h (#scroll-sync-scope)');
+  }, 'all scopes every name');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, member('a') + member('own', '--g', 'scroll-sync-scope: --g') + member('b'));
+    await assert_group_moves($('a'), $('b'));
+    assert_equals($('own').scrollTop, 0, 'the scope is an inclusive ancestor, so a pane that scopes its own name is in a scope of its own (#scroll-sync-scope: nearest inclusive ancestor)');
+    $('own').scrollTop = 40;
+    await frame();
+    assert_array_equals(tops($('a'), $('b')), [100, 100], 'and it doesn\'t move the others (#scroll-sync-scope)');
+  }, 'an element is in its own scope');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, `<div id="s" style="scroll-sync-scope: --rows">${member('a', '--cols inline, --rows block')}</div>` + member('b', '--cols inline, --rows block'));
+    $('a').scrollTo({ top: 100, left: 60 });
+    await frame();
+    assert_array_equals(offsets($('b')).flat(), [0, 60], 'the scope is found for each name: --rows is scoped, and --cols isn\'t (#scroll-sync-scope)');
+  }, 'the scope is found for the name on each axis');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, `<div id="s" style="scroll-sync-scope: --g">${member('a')}${member('b')}</div>` + member('c'));
+    await assert_group_moves($('a'), $('b'));
+    assert_equals($('c').scrollTop, 0, 'precondition: #c is outside the scope');
+    setSync($('s'), 'scroll-sync-scope: none');
+    await frame();
+    $('b').scrollTop = 150;
+    await frame();
+    assert_array_equals(tops($('a'), $('c')), [150, 150], 'once the scope is gone, the three are one group (#other-features, Style changes)');
+  }, 'a change to the scope takes effect');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, '<style>#host::part(box) { scroll-sync-scope: --g; }</style>' + `<div id="host">${member('a')}${member('b')}</div>` + member('c') + member('d'));
+    shadow($('host'), '<div part="box"><slot></slot></div>');
+    await frame();
+    await assert_group_moves($('a'), $('b'));
+    await assert_group_moves($('c'), $('d'), 40);
+    assert_array_equals(tops($('a'), $('b')), [100, 100],
+      'ancestors are those in the flat tree, so a part around the slot, whose scope the page names, scopes the slotted panes\' names (#scroll-sync-scope: "in the flat tree")');
+  }, 'the scope is found in the flat tree');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, `<div id="host">${member('a')}</div>` + `<div style="scroll-sync-scope: --g"><div id="scoped">${member('b')}${member('c')}</div></div>` + member('d'));
+    shadow($('host'), '<div style="scroll-sync-scope: --g"><slot></slot></div>');
+    await frame();
+    await assert_group_moves($('b'), $('c'), 40);
+    assert_equals($('d').scrollTop, 0, 'precondition: a scope in the page scopes the page\'s --g (#scroll-sync-scope)');
+    $('a').scrollTop = 100;
+    await frame();
+    assert_equals($('d').scrollTop, 100,
+      'the names in scroll-sync-scope are tree-scoped, so --g in the shadow tree\'s style isn\'t the page\'s --g and doesn\'t scope it: the slotted #a is in the page\'s group (#scroll-sync-scope)');
+  }, 'a name in scroll-sync-scope is tree-scoped');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, '<div id="host1"></div><div id="host2"></div>' + member('page1') + member('page2'));
+    const one = shadow($('host1'), member('a') + member('b'));
+    const two = shadow($('host2'), member('a') + member('b'));
+    await frame();
+    await assert_group_moves(one('a'), one('b'));
+    assert_array_equals(tops(two('a'), two('b'), $('page1')), [0, 0, 0],
+      'a name in a shadow tree\'s style is a name of that tree, so the same name in another shadow tree, or in the page, doesn\'t match (#groups: tree-scoped names)');
+    await assert_group_moves($('page1'), $('page2'), 40);
+    assert_array_equals(tops(one('a'), one('b'), two('a')), [100, 100, 0], 'nor from the page (#groups)');
+  }, 'panes in one shadow tree form a group of their own');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, '<div id="host" class="pane"><div style="height: 500px"></div></div>' + member('a') + member('b'));
+    const root = $('host').attachShadow({ mode: 'open' });
+    root.innerHTML = `<style>${PANES} :host { scroll-sync: --g; }</style><slot></slot>${member('inner')}`;
+    await frame();
+    await assert_group_moves($('host'), root.getElementById('inner'));
+    assert_equals($('a').scrollTop, 0, 'a :host rule in the shadow tree\'s style sheet gives the host a name of the shadow tree, which isn\'t the page\'s --g (#groups: tree-scoped names)');
+    await assert_group_moves($('a'), $('b'), 40);
+    assert_equals($('host').scrollTop, 100, 'and the other way (#groups)');
+  }, 'a name from a :host rule belongs to the shadow tree');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, '<style>#host::part(pane) { scroll-sync: --g; }</style>' +
+      `<div style="scroll-sync-scope: --g"><div id="host"></div>${member('a')}</div>` + member('b'));
+    const inner = shadow($('host'), '<div id="part" part="pane" class="pane"><div style="height: 500px"></div></div>');
+    await frame();
+    await assert_group_moves($('a'), inner('part'));
+    assert_equals($('b').scrollTop, 0, 'precondition: #b is outside the scope');
+    inner('part').scrollTop = 40;
+    await frame();
+    assert_array_equals(tops($('a'), $('b')), [40, 0], 'a part with a name from the page is in the page\'s scope around the host, and scrolls the group too (#scroll-sync-scope, #groups)');
+  }, 'a page\'s scope around a shadow host applies to a part with the page\'s name');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, `<div id="host">${member('a')}${member('b')}</div>` + member('c') +
+      `<div style="scroll-sync-scope: all">${member('d')}</div>`);
+    const inner = shadow($('host'), `<div style="scroll-sync-scope: all"><slot></slot>${member('p')}${member('q')}</div>${member('r')}`);
+    await frame();
+    await assert_group_moves(inner('p'), inner('q'), 40);
+    assert_equals(inner('r').scrollTop, 0, 'precondition: all in the shadow tree scopes the names of the shadow tree (#scroll-sync-scope)');
+    await assert_group_moves($('a'), $('c'));
+    assert_equals($('b').scrollTop, 100, 'all scopes only the names of the tree whose style sheet gives it, so the page\'s panes slotted into the component stay in the page\'s group (#scroll-sync-scope)');
+    assert_equals($('d').scrollTop, 0, 'and all in the page scopes the page\'s names (#scroll-sync-scope)');
+  }, 'all scopes only the names of its own tree');
+</script>

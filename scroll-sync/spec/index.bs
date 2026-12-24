@@ -11,7 +11,7 @@ Abstract: This specification adds properties that make scroll containers scroll 
     like the two panes of a side-by-side diff. 'scroll-sync-axis' limits a group to one axis, so one element can be in
     one group for each axis. 'scroll-sync-mode' keeps the same proportion of the scroll range instead of the same
     offset. 'scroll-sync-scope' keeps a name inside a subtree, so repeated components can reuse it. A sibling
-    proposal, the <code>scrollsync</code> attribute, does the same in HTML; this specification compares the two.
+    proposal, the <code>scrollsync</code> attribute, is the same idea in HTML; this specification compares the two.
 Markup Shorthands: markdown yes, css yes
 Complain About: accidental-2119 no, missing-example-ids yes
 Assume Explicit For: yes
@@ -99,10 +99,10 @@ view.
     </figure>
 </div>
 
-A sibling proposal, the <code>scrollsync</code> attribute [[HTML-SCROLLSYNC]], does the same thing in HTML, with
-<code>&lt;pre scrollsync="diff"></code>. Both use the same behavior: the same offsets, the same algorithm, and the
-same hook into scrolling. They differ in how a group is written, and in what that makes possible. [[#comparison]]
-compares them side by side.
+A sibling proposal, the <code>scrollsync</code> attribute [[HTML-SCROLLSYNC]], is the same idea in HTML, with
+<code>scrollsync="diff"</code> on an element around the panes and <code>name="diff"</code> on each pane. They differ in
+how a group is written, in what that makes possible, and in what lines a group up apart from a scroll. [[#comparison]]
+compares them side by side, and says why they differ.
 
 User agents that don't support this specification ignore the properties. The panes still scroll, just on their own.
 
@@ -170,7 +170,9 @@ step. Axes are those of the [=synced box=]'s [=writing mode=], which for the [=v
 </dl>
 
 Note: The keywords are those of 'scroll-snap-type'. ''scroll-sync-axis/x'' and ''scroll-sync-axis/y'' are resolved to
-a logical axis, and axes are matched between elements by their logical names. See [[#synchronizing]].
+a logical axis, and axes are matched between elements by their logical names. So ''scroll-sync-axis/x'' on a horizontal
+pane and ''scroll-sync-axis/x'' on a vertical pane cover different logical axes, and don't match. Panes with different
+writing modes line up with ''scroll-sync-axis/block'' and ''scroll-sync-axis/inline''. See [[#synchronizing]].
 
 <h3 id=scroll-sync-mode>Choosing the mapping: the 'scroll-sync-mode' property</h3>
 
@@ -215,6 +217,9 @@ The 'scroll-sync' property is a [=shorthand property=] that sets 'scroll-sync-na
 two to their initial values. Otherwise each item sets one item of each list. An omitted axis is
 ''scroll-sync-axis/both'', and an omitted mode is ''scroll-sync-mode/offset''.
 
+Note: When the three lists have different lengths, no value of the shorthand gives them, so it is serialized as the empty
+string [[CSSOM]].
+
 <div class=example id=example-shorthand>
     <pre highlight=css>
     .cells { scroll-sync: --cols inline, --rows block; }
@@ -251,13 +256,14 @@ of that name outside it.
     : <dfn>none</dfn>
     :: No names are scoped.
     : <dfn>all</dfn>
-    :: Every name is scoped.
+    :: Every name is scoped that belongs to the tree whose style sheet gives this value, as if all of those names were
+        listed. A component's ''scroll-sync-scope/all'' doesn't scope the names of the page around it.
     : <dfn><<dashed-ident>>#</dfn>
     :: The listed names are scoped. The names are [=tree-scoped names=].
 </dl>
 
 The <dfn>sync scope</dfn> of an element for a name |name| is the element's nearest inclusive ancestor, in the flat
-tree, whose 'scroll-sync-scope' is ''scroll-sync-scope/all'' or lists |name|. If there's none, it is the element's
+tree, whose 'scroll-sync-scope' scopes |name|. If there's none, it is the element's
 [=Node/node document=].
 
 <div class=example id=example-scope>
@@ -291,7 +297,8 @@ The <dfn export>synced box</dfn> of an element is:
 Note: The values on the root element apply to the [=viewport=], as 'scroll-snap-type' does. A box with
 <code>overflow: hidden</code> is a [=scroll container=]: the user can't scroll it, but the user agent can, so it can
 follow the rest of its group. A box with <code>overflow: visible</code> or <code>overflow: clip</code>, or an element
-that isn't rendered, has no [=synced box=], and takes no part until it has one.
+that isn't rendered, has no [=synced box=], and takes no part until it has one. A <{textarea}> is a
+[=scroll container=]. An <{input}> isn't, since its text scrolls in a box inside it, so it has no [=synced box=].
 
 The <dfn>group name</dfn> of an element on an axis |axis| of its [=synced box=] is the name of the last of its
 [=sync entries=] whose axes include |axis|, or none if no entry includes it.
@@ -344,30 +351,51 @@ With ''scroll-sync-mode/offset'', a member with less to scroll than the others s
 that the group stays one thing with one position, the member remembers how far the group has gone.
 
 Each [=synced box=] has, for each of its axes, a <dfn>held offset</dfn>, which is none or a number greater than its
-[=maximum scroll offset=] on that axis. It is initially none. The user agent must set it to none when the box's
-[=maximum scroll offset=] on that axis changes, when the box stops being a [=synced box=], and when its element's
-[=group name=] on that axis changes.
+[=maximum scroll offset=] on that axis. It is initially none. The user agent must set it to none when any of these
+happens:
+
+* The box's [=maximum scroll offset=] on that axis becomes greater than or equal to it.
+* The box stops being a [=synced box=].
+* Its element's [=group name=] on that axis, or its [=sync scope=] for that name, changes.
 
 The <dfn>group position</dfn> of a [=synced box=] on an axis is its [=held offset=] on that axis if that isn't none,
 and its [=scroll offset=] on that axis otherwise.
 
-A <dfn>scroll by a distance</dfn> is a scroll that the user agent performs on a box in response to the user's wheel,
-touch panning, arrow, page, or space keys, or scrollbar buttons. Every other scroll is a
-<dfn>scroll to a position</dfn>: for example one from a script, a scrollbar thumb, the Home and End keys, fragment
-navigation, {{Element/scrollIntoView()}}, focus, or find-in-page.
+The <dfn>group range</dfn> of a [=synced box=] on an axis is the largest of its own [=maximum scroll offset=] on that
+axis and those of the elements that its element is [=synced on=] that axis with and uses the
+''scroll-sync-mode/offset'' mapping with.
+
+Each scroll of a [=synced box=] is one of these:
+
+* A <dfn>scroll by a distance</dfn> is one that the user agent performs in response to the user's wheel, touch panning,
+    arrow, page, or space keys, or scrollbar buttons.
+* A <dfn>layout scroll</dfn> is one that the user agent performs because layout changed: to keep the box within a
+    smaller range, or for scroll anchoring, in a box where [[#snap-and-anchor]] lets it run.
+* Every other scroll is a <dfn>scroll to a position</dfn>: for example one from a script, a scrollbar thumb, the Home
+    and End keys, fragment navigation, {{Element/scrollIntoView()}}, focus, or find-in-page.
+
+Note: Dragging a scrollbar thumb is a [=scroll to a position=] so that the thumb stays under the pointer, and the ends
+of its track are always the ends of the pane.
+
+When the user scrolls a [=synced box=] by a distance on an axis, and the box is at an end of its own range, the
+[=group position=] can still have further to go. The user agent must then treat it as a scroll of that box on that axis,
+and must not pass the distance on to an ancestor [=scroll container=]. What is left once the [=group position=] is 0 or
+the [=group range=] is passed on, as it is at the end of any [=scroll container=].
 
 <div algorithm>
     To <dfn>find the new group position</dfn> of a [=synced box=] |box| that got scrolled on an axis |axis|:
 
-    1. Let |offset| be |box|'s [=scroll offset=] on |axis|, and |max| its [=maximum scroll offset=] on |axis|.
+    1. Let |max| be |box|'s [=maximum scroll offset=] on |axis|.
 
-    1. Let |held| be |box|'s [=held offset=] on |axis|. Set |box|'s [=held offset=] on |axis| to none.
+    1. If the scroll wasn't a [=scroll by a distance=], then set |box|'s [=held offset=] on |axis| to none, and return
+        its [=scroll offset=] on |axis|.
 
-    1. If |held| is none, or |offset| is 0, or the scroll wasn't a [=scroll by a distance=], then return |offset|.
+    1. Let |position| be |box|'s [=group position=] on |axis| before the scroll, plus the distance on |axis|, toward its
+        end edge, that the scroll moves |box| by, or would if |box|'s range had no ends.
 
-    1. Let |position| be |held| &minus; (|max| &minus; |offset|).
+    1. Set |position| to 0 if it is negative, and to |box|'s [=group range=] on |axis| if it is greater than that.
 
-    1. If |position| is greater than |max|, then set |box|'s [=held offset=] on |axis| to |position|.
+    1. Set |box|'s [=held offset=] on |axis| to |position| if that is greater than |max|, and to none otherwise.
 
     1. [=Perform a scroll=] of |box| to the position at which its [=scroll offset=] on |axis| is the smaller of
         |position| and |max|, with a scroll behavior of "<code>instant</code>" and without snapping. This scroll
@@ -376,13 +404,17 @@ navigation, {{Element/scrollIntoView()}}, focus, or find-in-page.
     1. Return |position|.
 </div>
 
+When the user agent animates a [=scroll by a distance=], each step of the animation is a scroll by that step's
+distance, and the scroll that these steps perform doesn't stop the animation.
+
 <div class=example id=example-held>
     Pane A can scroll 1000px and pane B 500px. The user scrolls A to 800, so B stops at its end, 500, with a
-    [=held offset=] of 800. Then the user turns the wheel one notch (40px) over B.
+    [=held offset=] of 800. Then the user turns the wheel back one notch (40px) over B.
 
     Without the [=held offset=], B would be at 460 and A would jump 340px to join it. With it, the
-    [=group position=] becomes 760: A moves 40px, to 760, and B goes back to its end, where position 760 puts it. B
-    starts to move once the group is back within its range, at 500. Scrolling to a position works as it always did:
+    [=group position=] becomes 760: A moves 40px, to 760, and B stays at its end, where position 760 puts it. B
+    starts to move once the group is back within its range, at 500. Turning the wheel the other way over B moves A on, to
+    A's own end, before the page scrolls. Scrolling to a position works as it always did:
     <code>B.scrollTop = 100</code> puts both panes at 100.
 </div>
 
@@ -391,44 +423,45 @@ navigation, {{Element/scrollIntoView()}}, focus, or find-in-page.
 Each {{Document}} has a <dfn for=Document>synchronizing scroll</dfn> boolean, initially false.
 
 <div algorithm>
-    To <dfn export>synchronize scroll sync groups</dfn> from an element |source|, given a [=set=] of axes |moved| and an optional boolean |resync|
-    (default false):
+    To <dfn>move a member</dfn> |target| to match an element |source|, given a [=map=] |positions| from axes to
+    [=group positions=]:
+
+    1. Let |sourceBox| be |source|'s [=synced box=], and |box| be |target|'s. If either is none, then return.
+
+    1. Let |offsets| be |box|'s current [=scroll offsets=] on its [=block axis=] and its [=inline axis=].
+
+    1. [=map/For each=] |axis| → |position| of |positions|:
+
+        1. If |source| and |target| are not [=synced on=] |axis|, then continue.
+
+        1. If they use the ''scroll-sync-mode/proportional'' mapping on |axis|, then set |offsets|' value on |axis| to
+            |sourceBox|'s [=scroll proportion=] on |axis| multiplied by |box|'s [=maximum scroll offset=] on |axis|, and
+            set |box|'s [=held offset=] on |axis| to none.
+
+        1. Otherwise, set |offsets|' value on |axis| to the smaller of |position| and |box|'s
+            [=maximum scroll offset=] on |axis|. Set |box|'s [=held offset=] on |axis| to |position| if that is greater
+            than |box|'s [=maximum scroll offset=] on |axis|, and to none otherwise.
+
+    1. If |offsets| differs from |box|'s current [=scroll offsets=], then [=perform a scroll=] of |box| to the position
+        at which its [=scroll offsets=] are |offsets|, with |target| as the associated element and a scroll behavior of
+        "<code>instant</code>". The user agent must not snap this scroll to any snap position of |box|
+        [[CSS-SCROLL-SNAP-1]]. It may round |offsets| to a position that |box| can be drawn at.
+</div>
+
+<div algorithm>
+    To <dfn export>synchronize scroll sync groups</dfn> from an element |source|, given a [=set=] of axes |moved|:
 
     1. Let |document| be |source|'s [=Node/node document=].
 
     1. If |document|'s [=Document/synchronizing scroll=] is true, then return.
 
-    1. Let |sourceBox| be |source|'s [=synced box=].
-
     1. Set |document|'s [=Document/synchronizing scroll=] to true.
 
-    1. Let |positions| be an empty [=map=]. [=set/For each=] |axis| of |moved|: if |resync| is true, set
-        |positions|[|axis|] to |sourceBox|'s [=group position=] on |axis|. Otherwise, set it to the result of
-        [=finding the new group position=] of |sourceBox| on |axis|, and make |source| the most recent source on
-        |axis| (see [=leader=]).
+    1. Let |positions| be an empty [=map=]. [=set/For each=] |axis| of |moved|, set |positions|[|axis|] to the result of
+        [=finding the new group position=] of |source|'s [=synced box=] on |axis|.
 
-    1. For each element |target| in |document|, other than |source|, in [=tree order=]:
-
-        1. Let |box| be |target|'s [=synced box=]. If |box| is none, then continue.
-
-        1. Let |offsets| be |box|'s current [=scroll offsets=] on its [=block axis=] and its [=inline axis=].
-
-        1. [=set/For each=] |axis| of |moved|:
-
-            1. If |source| and |target| are not [=synced on=] |axis|, then continue.
-
-            1. If they use the ''scroll-sync-mode/proportional'' mapping on |axis|, then set |offsets|' value on
-                |axis| to |sourceBox|'s [=scroll proportion=] on |axis| multiplied by |box|'s
-                [=maximum scroll offset=] on |axis|, and set |box|'s [=held offset=] on |axis| to none.
-
-            1. Otherwise, set |offsets|' value on |axis| to the smaller of |positions|[|axis|] and |box|'s
-                [=maximum scroll offset=] on |axis|. Set |box|'s [=held offset=] on |axis| to |positions|[|axis|] if
-                that is greater than |box|'s [=maximum scroll offset=] on |axis|, and to none otherwise.
-
-        1. If |offsets| differs from |box|'s current [=scroll offsets=], then [=perform a scroll=] of |box| to the
-            position at which its [=scroll offsets=] are |offsets|, with |target| as the associated element and a
-            scroll behavior of "<code>instant</code>". The user agent must not snap this scroll to any snap position
-            of |box| [[CSS-SCROLL-SNAP-1]].
+    1. For each element |target| other than |source| whose [=Node/node document=] is |document|, in
+        [=shadow-including tree order=], [=move a member|move=] |target| to match |source|, given |positions|.
 
     1. Set |document|'s [=Document/synchronizing scroll=] to false.
 </div>
@@ -446,27 +479,28 @@ Each {{Document}} has a <dfn for=Document>synchronizing scroll</dfn> boolean, in
 
 <h3 id=when-to-synchronize>When to synchronize</h3>
 
-Whenever an element or a [=viewport=] [=gets scrolled=] [[!CSSOM-VIEW]], for any reason, the user agent must run these
-steps before it queues the <code>scroll</code> event:
+Whenever an element or a [=viewport=] [=gets scrolled=] [[!CSSOM-VIEW]], for any reason other than a
+[=layout scroll=], the user agent must run these steps before it queues the <code>scroll</code> event:
 
 1. Let |source| be the element that got scrolled, or for a [=viewport=], its document's [=document element=].
 
 1. If |source| has no [=sync entries=], then return.
 
-1. Let |moved| be the [=set=] of axes of |source|'s [=synced box=] on which its [=scroll offset=] changed.
+1. Let |moved| be the [=set=] of axes of |source|'s [=synced box=] on which its [=scroll offset=] changed, or on which
+    [[#held]] treats it as scrolled.
 
 1. [=Synchronize scroll sync groups=] from |source|, given |moved|.
 
 This includes scrolls by the user, by script, by each step of a smooth scroll, by fragment navigation and
-{{Element/scrollIntoView()}}, by focus, by find-in-page, and by layout changes that clamp the
-scroll position.
+{{Element/scrollIntoView()}}, by focus, and by find-in-page. A [=layout scroll=] is left to [[#joining]].
 
 User agents must show every [=synced box=] in a [=scroll sync group=] at its updated position in the same frame: no
 frame may show the source at its new position and a target at its old one.
 
-Note: The steps run while the source is scrolled, so a page's script never sees a group out of step. User agents that
-scroll on a separate thread need to move the whole group on that thread, or they would draw the frame-behind wobble
-that this specification exists to remove.
+Note: The steps run while the source is scrolled, so a page's script never sees a scroll that has moved only part of a
+group. The targets are scrolled first, so their <code>scroll</code> events are queued, in tree order, before the
+source's. User agents that scroll on a separate thread need to move the whole group on that thread, or they would draw
+the frame-behind wobble that this specification exists to remove.
 
 Note: User agents that can't scroll some member on that thread, for example because of a non-passive listener or a
 main-thread scroll-driven effect, are expected to scroll the whole group on the main thread. Splitting a group between
@@ -474,35 +508,50 @@ threads is what causes the wobble.
 
 <h3 id=joining>Joining a group, and layout changes</h3>
 
-The <dfn>leader</dfn> of a set of elements on an axis is the one that was most recently the |source| of a
-[=synchronize scroll sync groups=] run that wasn't a resync and had that axis in |moved|. If none of them has been,
-it is the first of them in [=tree order=].
+The <dfn>leader</dfn> of a set of elements on an axis is the one whose [=synced box=] was most recently scrolled on that
+axis, whether or not it was in a group then, other than by a [=layout scroll=] or by the steps of this specification.
+Elements whose [=synced box=] has a [=maximum scroll offset=] of 0 on that axis are passed over, unless all of them have.
+If none of the elements has been scrolled, the leader is the first of them in [=shadow-including tree order=].
 
-When the user agent updates the rendering, after it has updated style and layout and before it runs the scroll steps,
-it must run these steps once:
+When the user agent updates the rendering, after the last time that it updates style and layout for a document in that
+update, resize observations included, and before it draws the document, it must run these steps once:
+
+1. Set the document's [=Document/synchronizing scroll=] to true.
 
 1. Let |changed| be an empty list of pairs of an element and an axis.
 
-1. For each element |el| with a [=synced box=], in [=tree order=], and each axis |axis|:
+1. For each element |el| with a [=synced box=], in [=shadow-including tree order=], and each axis |axis|:
 
-    1. Let |peers| be the elements that |el| is [=synced on=] |axis| with.
+    1. If |el|'s [=maximum scroll offset=] on |axis| changed since these steps last ran, and its [=held offset=] on
+        |axis| was not none before the change, then [=perform a scroll=] of |el|'s [=synced box=] to the position at
+        which its [=scroll offset=] on |axis| is the smaller of that [=held offset=] and the new
+        [=maximum scroll offset=], as [=move a member=] does.
 
-    1. If |peers| is empty, then continue.
+    1. Let |group| be |el| and the elements that |el| is [=synced on=] |axis| with. If |group| contains only |el|, then
+        continue.
 
-    1. If |el| was not [=synced on=] |axis| with some element of |peers| the last time these steps ran, then |el| has
-        joined. Let |settled| be the elements of |peers| that haven't joined. Append the pair of the [=leader=] of
-        |settled| on |axis|, or if |settled| is empty, of the [=leader=] of |peers| and |el| together, and |axis|.
+    1. If |el| hasn't [=joined=] a group on |axis|, and its [=maximum scroll offset=] on |axis| hasn't changed since these
+        steps last ran, then continue.
 
-    1. Otherwise, if the [=maximum scroll offset=] of |el|'s [=synced box=] on |axis| changed since these steps last
-        ran, then append the pair of the [=leader=] of |peers| and |el| together, and |axis|.
+    1. Let |settled| be the elements of |group| that haven't [=joined=] a group on |axis|, or if there are none, |group|.
+        Append the pair of the [=leader=] of |settled| on |axis|, and |axis|, to |changed|.
 
-1. For each distinct pair of |leader| and |axis| in |changed|: [=synchronize scroll sync groups=] from |leader|, given
-    a set that contains only |axis|, with <var ignore>resync</var> set to true.
+1. For each distinct pair of |leader| and |axis| in |changed|, for each element |target| other than |leader| whose
+    [=Node/node document=] is the document, in [=shadow-including tree order=], [=move a member|move=] |target| to match
+    |leader|, given a [=map=] that contains only |axis|, with the [=group position=] of |leader|'s [=synced box=] on
+    |axis| as its value.
+
+1. Set the document's [=Document/synchronizing scroll=] to false.
+
+An element <dfn lt="joined">joined</dfn> a group on an axis if it has a [=synced box=] and a [=group name=] on that axis,
+and when these steps last ran, it had no [=synced box=], or had another [=group name=] on that axis or another
+[=sync scope=] for that name. An element that wasn't in the document then had no [=synced box=].
 
 <div class=note>
     An element that joins a group, for example when a media query turns syncing on, is moved to the group's position
-    before the next frame is drawn. If the whole group forms at once, its first member in tree order stays where it is
-    and the others move to it.
+    before the next frame is drawn, even if it was itself scrolled more recently. If the whole group forms at once, the
+    member that was scrolled most recently stays where it is, or if none has been scrolled, the first in tree order, and
+    the others move to it.
 
     When a pane's content grows or shrinks, the pane that was scrolled most recently stays still, since that is the
     one the user is most likely reading, and the others are lined up with it again. This matters most with
@@ -517,9 +566,10 @@ it must run these steps once:
 A [=synced box=] whose element is [=synced on=] an axis with another element is a <dfn>following box</dfn> on that
 axis unless its element is the [=leader=], on that axis, of itself and the elements it is synced with.
 
-* The user agent must not snap a [=following box=] on that axis: not at the end of a scroll, and not when
-    [[CSS-SCROLL-SNAP-1]] has a snap container re-snap after its content or its size changes. A box that the user or a
-    script scrolls becomes the leader, so it snaps as usual, and the others follow its snapped position.
+* The user agent must not snap a [=following box=], or a box whose [=held offset=] isn't none, on that axis: not at the
+    end of a scroll, and not when [[CSS-SCROLL-SNAP-1]] has a snap container re-snap after its content or its size
+    changes. A box that the user or a script scrolls becomes the leader, so it snaps as usual, and the others follow its
+    snapped position.
 
 * The user agent must not run scroll anchoring [[CSS-SCROLL-ANCHORING-1]] in a [=synced box=] whose element is
     [=synced on=] its [=block axis=] with another element, as if it had <code>overflow-anchor: none</code> on its
@@ -527,7 +577,8 @@ axis unless its element is the [=leader=], on that axis, of itself and the eleme
 
 Note: A scroll anchoring adjustment moves one pane to keep its content still. The other panes' content didn't change,
 so moving them with it would be wrong, and not moving them would leave the group out of step until the next scroll
-pulled it back with a jump. Leaving the adjustment out keeps "the same offset" true at all times.
+pulled it back with a jump. Leaving the adjustment out keeps "the same offset" true at all times. The cost is that
+content added above what the user is reading in a synced pane, or in a synced [=viewport=], pushes it down.
 
 <h3 id=other-features>Interaction with other features</h3>
 
@@ -541,6 +592,10 @@ pulled it back with a jump. Leaving the adjustment out keeps "the same offset" t
 : Scroll snapping
 :: Targets aren't snapped, since that would pull them away from the source. Snapping the source still works, and the
     targets follow it. See [[#snap-and-anchor]].
+: Scroll anchoring
+:: Panes that are synced on their [=block axis=] aren't anchored. See [[#snap-and-anchor]].
+: Content that changes size
+:: The pane that was scrolled last stays still, and the others line up with it again. See [[#joining]].
 : Style changes
 :: A change to these properties, for example from a media query, takes effect at the next frame. An element that
     joins a group is moved to the group's position then. See [[#joining]].
@@ -559,12 +614,12 @@ pulled it back with a jump. Leaving the adjustment out keeps "the same offset" t
 
 The <a href="https://arronei.github.io/HTML-Additions/scrollsync-attribute/spec/"><code>scrollsync</code> attribute</a>
 [[HTML-SCROLLSYNC]] is the same idea written in HTML, and its spec's
-<a href="https://arronei.github.io/HTML-Additions/scrollsync-attribute/spec/#alt-css">"A CSS property"</a> section
-points back here. Both have the same behavior: the same [=scroll offsets=], the same synchronizing algorithm, the same
-hook into scrolling, and the same rules for events, smooth scrolling, and snapping. They differ in how a group is
-written. Their demos show the difference: the
+<a href="https://arronei.github.io/HTML-Additions/scrollsync-attribute/spec/#alt-css">"CSS properties"</a> section points
+back here. Their demos show the difference: the
 <a href="https://arronei.github.io/HTML-Additions/scrollsync-attribute/polyfill/demo.html">attribute's demo</a> and
 <a href="../polyfill/demo.html">this one</a>.
+
+They differ in how a group is written:
 
 <table class=data>
     <thead>
@@ -573,11 +628,11 @@ written. Their demos show the difference: the
         <tr>
             <th>A diff
             <td><code>.diff pre { scroll-sync: --diff; }</code>
-            <td><code>&lt;pre scrollsync="diff"></code> on each pane
+            <td><code>&lt;div scrollsync="diff"></code> around the panes, and <code>&lt;pre name="diff"></code> for each
         <tr>
             <th>Group names
             <td><<dashed-ident>>, which can't clash with a keyword
-            <td>Any string without whitespace
+            <td>Any string without whitespace, in the wrapper's <code>scrollsync</code> and the panes' <code>name</code>
         <tr>
             <th>Axes
             <td>''scroll-sync-axis/block'', ''scroll-sync-axis/inline'', ''scroll-sync-axis/x'', ''scroll-sync-axis/y'',
@@ -594,7 +649,12 @@ written. Their demos show the difference: the
         <tr>
             <th>The same name in repeated components
             <td>'scroll-sync-scope' keeps each one apart
-            <td>Each component needs its own name
+            <td>Each pane belongs to the nearest wrapper with its name
+        <tr>
+            <th>Mixed settings in a group
+            <td>Each member has its own axis and mode. A pair uses ''scroll-sync-mode/proportional'' only if both members
+                do, and keeps an axis in step only if both sync it
+            <td>Not possible: the axis and mode are written once, on the wrapper
         <tr>
             <th>Shadow trees
             <td>[=Tree-scoped names=]: a component's names stay inside it, and <code>::part()</code> can join a pane to
@@ -603,21 +663,77 @@ written. Their demos show the difference: the
         <tr>
             <th>The viewport
             <td>The values on the root element
-            <td>The attribute on <code>&lt;html></code>
+            <td><code>&lt;html></code> is the wrapper and one of its own panes
         <tr>
             <th>Script
             <td>The CSSOM, as for any property
             <td><code>scrollSync</code>, <code>scrollSyncMode</code>, and <code>scrollSyncAxis</code> IDL attributes
+</table>
+
+When a pane that isn't at its end is scrolled, the two do the same: they share the [=scroll offsets=], the mappings, the
+axes that are copied, and the rules for events and smooth scrolling. A single pane that joins a group is lined up with it
+in both. They differ on purpose in what else moves a group:
+
+<table class=data>
+    <thead>
+        <tr><th><th>This specification<th><code>scrollsync</code> attribute<th>Why this specification differs
+    <tbody>
         <tr>
-            <th>Mixed settings in a group
-            <td colspan=2>The same rule: each pair uses ''scroll-sync-mode/proportional'' only if both members do, and
-                keeps an axis in step only if both sync it
+            <th>A pane's content or size changes
+            <td>The group lines up again with the pane that was scrolled last. That pane stays still
+            <td>Nothing moves until the next scroll. If a pane has to scroll back because its content got shorter, the
+                others follow it
+            <td>Whether the panes match should not wait for a scroll, and the pane that stays still is the one that the
+                user is most likely reading. The attribute puts first that no pane moves when nothing was scrolled
+        <tr>
+            <th>A whole group forms at once
+            <td>The others move to the pane that was scrolled last, or else to the first
+            <td>Each pane stays where it is until one is scrolled
+            <td>A media query can turn a group on after its panes were scrolled on their own, and they should be in step
+                as soon as they are side by side. With the attribute, a whole group mostly forms when the page loads and
+                every pane is at its start
+        <tr>
+            <th>Scroll anchoring
+            <td>Off in panes that are synced on their [=block axis=]
+            <td>On, and the others follow the adjustment
+            <td>The group is lined up after every layout change here, which would undo the adjustment of a pane that
+                follows. The attribute treats every scroll alike
+        <tr>
+            <th>A pane that is stopped at its end
+            <td>Keeps the [=group position=], so the wheel over it moves the group by that distance
+            <td>The others jump to it when it is scrolled
+            <td>Any elements that a selector matches can be in a group here, often with very different lengths, and a wheel
+                over a short one shouldn't throw a long one back to meet it
+        <tr>
+            <th>The pane scrolled last
+            <td>One for each axis. A scroll that layout caused doesn't count, a scroll made before the pane was in the
+                group does, and a pane with nothing to scroll is passed over
+            <td>One for each wrapper, from any scroll of a pane in the group
+            <td>An element can be in a different group on each axis here, and this pane also decides where a group goes when
+                it forms or changes size
+        <tr>
+            <th>When a pane that joins is lined up
+            <td>In the frame in which it joins
+            <td>At the start of the next update of the rendering, so a pane added in an animation frame callback is drawn
+                once where it was
+            <td>Media and container queries are evaluated in the middle of that update
+        <tr>
+            <th>A pane that follows and has 'scroll-snap-type'
+            <td>Is never snapped, not even when its content changes
+            <td>Isn't snapped by the scroll that moves it. Nothing is said about later
+            <td>The panes and their snapping are set in the same style sheet, so this specification says how they work
+                together
+        <tr>
+            <th>Same-origin frames
+            <td>Not in a group
+            <td>Can be panes
+            <td>A style sheet applies to one document, so its names can't match elements of another
 </table>
 
 The argument for HTML is that which panes belong together is about the content, like <code>name</code> on radio
 buttons and <code>for</code> on labels. The argument for CSS is that whether they scroll together often depends on the
-layout: side-by-side panes should, stacked panes shouldn't. CSS also gets scoping for repeated components and
-per-axis groups for frozen headers, which the attribute can't express.
+layout: side-by-side panes should, stacked panes shouldn't. CSS also gets per-axis groups for frozen headers, which the
+attribute can't express.
 
 
 <h2 id=a11y>Accessibility considerations</h2>
@@ -628,8 +744,8 @@ an accessible name, such as "Before" and "After", so that keyboard and screen re
 A pane with <code>overflow: hidden</code> can't be scrolled or reached by the user, so authors shouldn't put content
 there that the user can only see by scrolling it.
 
-The panes that follow move only when the user, or the page, scrolls one of them, and in the same way, so a group
-introduces no motion of its own.
+The panes that follow move only when the user, or the page, scrolls one of them, and in the same way, or once when
+the group has to line up again after a change of style or layout.
 
 
 <h2 id=privacy>Privacy considerations</h2>
@@ -642,7 +758,7 @@ its document.
 
 A group is limited to one document, so it can't move scroll containers in another document, such as an
 <code>iframe</code>'s. [=Tree-scoped names=] keep a page's names from reaching into a shadow tree that doesn't expose a
-part. Each scroll moves each member of a group at most once, so a group can't make the user agent loop.
+part. Each scroll moves each other member of a group at most once, so a group can't make the user agent loop.
 
 
 <h2 id=more-examples>More examples</h2>
@@ -726,27 +842,12 @@ learn than one.
 Issue: <strong>Names.</strong> Are 'scroll-sync-name', 'scroll-sync-axis', 'scroll-sync-mode', and 'scroll-sync-scope'
 the right names? 'scroll-sync-mode' could also be <code>scroll-sync-type</code>.
 
-Issue: <strong>HTML or CSS.</strong> This specification and [[HTML-SCROLLSYNC]] are alternatives. Which should go
-forward, or should the attribute be a presentational hint for these properties? See [[#comparison]].
-
-Issue: <strong>Axes in mixed writing modes.</strong> Axes are matched by their logical names, so in a group whose
-members have different writing modes, ''scroll-sync-axis/x'' on one and ''scroll-sync-axis/x'' on another can cover
-different logical axes and not match. Should ''scroll-sync-axis/x'' and ''scroll-sync-axis/y'' match physically
-instead?
+Issue: <strong>HTML or CSS.</strong> This specification and [[HTML-SCROLLSYNC]] are alternatives, and each keeps its own
+behavior where [[#comparison]] says that they differ. Which should go forward, or should the attribute be a
+presentational hint for these properties? As a hint, it would take on the behavior of this specification.
 
 Issue: <strong>Two entries on one axis.</strong> The later entry wins. Should the earlier one win instead, or should
 the two groups be joined?
-
-Issue: <strong>Scrollbar thumbs on a held pane.</strong> Dragging the thumb of a pane that is stopped at its end is a
-[=scroll to a position=], so the rest of the group jumps to that position, as it would for a script. Should a thumb
-drag move the [=group position=] by the distance dragged instead? See [[#held]].
-
-Issue: <strong>Scroll anchoring.</strong> [[#snap-and-anchor]] turns scroll anchoring off in synced panes. For a group
-that includes the viewport, that is a real cost. Would it be better to keep anchoring and record the adjustment as a
-standing difference between the panes?
-
-Issue: <strong>The sibling specification.</strong> [[HTML-SCROLLSYNC]] shares this behavior, and needs the same
-changes for the [=group position=], joining, layout changes, snapping, and scroll anchoring.
 
 Issue: <strong>Across documents.</strong> Should groups be able to include the viewport of a same-origin
 <code>iframe</code>?

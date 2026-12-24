@@ -69,11 +69,14 @@
     }));
   }
 
+  // The style that gives an element's synced box its writing mode. The viewport's comes from the body.
+  const writing = (el) => css(el === document.documentElement && document.body ? document.body : el);
+
   // §2.2 x and y are whichever logical axis is horizontal or vertical.
   function coversAxis(el, keyword, axis) {
     if (keyword === 'both' || keyword === axis) return true;
     if (keyword !== 'x' && keyword !== 'y') return false;
-    const horizontal = css(el).writingMode === 'horizontal-tb'; // Its inline axis is horizontal.
+    const horizontal = writing(el).writingMode === 'horizontal-tb'; // Its inline axis is horizontal.
     return (keyword === 'x') === (horizontal ? axis === 'inline' : axis === 'block');
   }
 
@@ -94,19 +97,22 @@
   // §4.1 Scroll offsets, measured from the start edge of each logical axis. Right-to-left and vertical-rl boxes have
   // negative scrollLeft (and bottom-to-top ones negative scrollTop), so each axis carries a sign.
 
+  const AXES = ['block', 'inline'];
   const X = { property: 'scrollLeft', option: 'left', size: 'Width' };
   const Y = { property: 'scrollTop', option: 'top', size: 'Height' };
 
   function axes(el) {
-    const { writingMode, direction } = css(el);
+    const { writingMode, direction } = writing(el);
     const inlineSign = (direction === 'rtl') !== (writingMode === 'sideways-lr') ? -1 : 1;
     return writingMode === 'horizontal-tb'
       ? { block: [Y, 1], inline: [X, inlineSign] }
       : { block: [X, writingMode.endsWith('-rl') ? -1 : 1], inline: [Y, inlineSign] };
   }
 
-  // The synced box: the viewport for the root element.
-  const syncedBox = (el) => (el === document.documentElement ? document.scrollingElement : el);
+  // §3 The synced box: the viewport for the root element. Another element has one if its box is a scroll container.
+  const syncedBox = (el) => (el === document.documentElement ? document.scrollingElement ?? el : el);
+  const hasSyncedBox = (el) => el === document.documentElement ||
+    (!/visible|clip/.test(css(el).overflow) && el.getClientRects().length > 0);
 
   function scrollOffsets(el) {
     const box = syncedBox(el);
@@ -123,7 +129,7 @@
   const START = { block: { offset: 0 }, inline: { offset: 0 } };
   const lastSeen = new WeakMap();
 
-  let members = []; // Elements with sync entries, found again when the page changes.
+  let members = []; // Elements with sync entries and a synced box, found again when the page changes.
 
   // §4.2 The group position. A box that is stopped at its end remembers how far the group has gone.
   const held = new WeakMap(); // element -> { block, inline }, each undefined or a number above the box's maximum
@@ -131,6 +137,11 @@
     const entry = held.get(el) ?? {};
     entry[axis] = value;
     held.set(el, entry);
+  }
+  // The held offset, or undefined for none. It is dropped once the box can scroll that far.
+  function heldOffset(el, axis, max) {
+    const value = held.get(el)?.[axis];
+    return value > max ? value : undefined;
   }
 
   // A scroll by a distance: one that follows the wheel, a touch, or a key that isn't Home or End.
@@ -143,119 +154,149 @@
     }, { capture: true, passive: true });
   }
 
-  // §4.4 The leader: the most recent source on an axis, or the first in tree order.
-  const sourced = new WeakMap(); // element -> { block, inline }, each a count
-  let sources = 0;
-  const leader = (els, axis) => els.reduce((best, el) =>
-    ((sourced.get(el)?.[axis] ?? 0) > (sourced.get(best)?.[axis] ?? 0) ? el : best));
+  // §4.5 The leader: the one scrolled most recently on an axis, in a group or not, or the first in tree order. Those with
+  // nothing to scroll are passed over.
+  const scrolled = new WeakMap(); // element -> { block, inline }, each a count
+  let scrolls = 0;
+  const mark = (el, axis) => scrolled.set(el, { ...scrolled.get(el), [axis]: ++scrolls });
+  function leader(els, axis) {
+    const able = els.filter((el) => scrollOffsets(el)[axis].max > 0);
+    return (able.length ? able : els).reduce((best, el) =>
+      ((scrolled.get(el)?.[axis] ?? 0) > (scrolled.get(best)?.[axis] ?? 0) ? el : best));
+  }
 
   function syncedOn(a, b, axis) {
     const entry = entryFor(a, axis);
     const other = entryFor(b, axis);
     return entry && other?.name === entry.name && syncScope(a, entry.name) === syncScope(b, entry.name);
   }
+  const proportionalOn = (a, b, axis) =>
+    entryFor(a, axis).mode === 'proportional' && entryFor(b, axis).mode === 'proportional';
 
-  // §4.3 Synchronize scroll sync groups. `resync` is a list of axes to line up again without a scroll.
-  function synchronize(source, resync) {
-    let from = scrollOffsets(source);
+  // §4.2 The group range: how far the group can go, for a box stopped at its end.
+  const groupRange = (el, axis) => Math.max(...members
+    .filter((other) => other === el || (syncedOn(el, other, axis) && !proportionalOn(el, other, axis)))
+    .map((other) => scrollOffsets(other)[axis].max));
+
+  // §4.3 Move a member: `target`, to match `source`, given the group position on each axis.
+  function move(target, source, positions) {
+    if (!target.isConnected) return;
+    const from = scrollOffsets(source);
+    const to = scrollOffsets(target);
+    const options = {};
+    for (const [axis, position] of Object.entries(positions)) {
+      if (!syncedOn(source, target, axis)) continue;
+      const { offset, max } = from[axis];
+      const proportional = proportionalOn(source, target, axis);
+      const value = proportional ? (max ? offset / max : 0) * to[axis].max : Math.min(position, to[axis].max);
+      setHeld(target, axis, !proportional && position > to[axis].max ? position : undefined);
+      options[to[axis].physical.option] = value * to[axis].sign;
+    }
+    if (!Object.keys(options).length) return;
+    // TODO: arronei: a target with scroll-snap-type still snaps after this scroll; the spec says it must not.
+    syncedBox(target).scrollTo({ ...options, behavior: 'instant' });
+    lastSeen.set(target, scrollOffsets(target));
+  }
+
+  // §4.3 Synchronize scroll sync groups, from an element that got scrolled. One that is in no group only becomes the one
+  // scrolled last, in case it joins a group later.
+  function synchronize(source) {
+    const from = scrollOffsets(source);
     const before = lastSeen.get(source) ?? START;
     lastSeen.set(source, from);
-    // Only the axes that moved. This also skips the scroll events that this function's own scrolls fire.
-    const moved = (resync ?? ['block', 'inline'].filter((axis) => from[axis].offset !== before[axis].offset))
-      .map((axis) => [axis, entryFor(source, axis)])
-      .filter(([, entry]) => entry);
-    if (!moved.length) return;
-
-    const position = {};
+    const positions = {};
     const back = {};
-    for (const [axis] of moved) {
+    for (const axis of AXES) {
       const { offset, max, physical, sign } = from[axis];
-      const was = held.get(source)?.[axis];
-      position[axis] = offset;
-      if (resync) {
-        if (was !== undefined && offset === max) position[axis] = was;
+      // Only the axes that moved. This also skips the scroll events that this script's own scrolls fire.
+      if (offset === before[axis].offset) continue;
+      // A layout scroll: the box was clamped to the end of a smaller range, or scroll anchoring moved it by as much as its
+      // range changed. settle() lines the group up again.
+      // TODO: arronei: scroll anchoring stays on in synced panes, so the leader keeps its adjustment.
+      const grew = max - before[axis].max;
+      const distance = offset - before[axis].offset;
+      if ((grew < 0 && distance < 0 && offset >= max - 1) || (grew && distance === grew && offset < max - 1)) {
+        schedule();
         continue;
       }
-      setHeld(source, axis, undefined);
-      sourced.set(source, { ...sourced.get(source), [axis]: ++sources });
-      if (was === undefined || offset === 0 || before[axis].offset !== max || before[axis].max !== max ||
-        performance.now() > byDistanceUntil) continue;
-      position[axis] = was - (max - offset);
-      if (position[axis] > max) setHeld(source, axis, position[axis]);
-      back[physical.option] = Math.min(position[axis], max) * sign;
+      mark(source, axis);
+      if (!members.includes(source) || !entryFor(source, axis)) continue;
+      // Find the new group position.
+      const was = heldOffset(source, axis, max);
+      positions[axis] = offset;
+      if (was === undefined) continue;
+      if (performance.now() > byDistanceUntil) {
+        setHeld(source, axis, undefined);
+      } else {
+        // TODO: arronei: the distance is the one that the box moved by, so a scroll by more than its range moves the
+        // group by less than it should, and one that starts at the box's end isn't seen at all.
+        positions[axis] = Math.min(groupRange(source, axis), Math.max(0, was + distance));
+        setHeld(source, axis, positions[axis] > max ? positions[axis] : undefined);
+        back[physical.option] = Math.min(positions[axis], max) * sign;
+      }
     }
     if (Object.keys(back).length) {
       syncedBox(source).scrollTo({ ...back, behavior: 'instant' });
-      from = scrollOffsets(source);
-      lastSeen.set(source, from);
+      lastSeen.set(source, scrollOffsets(source));
     }
-
-    for (const target of members) {
-      if (target === source || !target.isConnected) continue;
-      const to = scrollOffsets(target);
-      const options = {};
-      for (const [axis, entry] of moved) {
-        if (!syncedOn(source, target, axis)) continue;
-        const { offset, max } = from[axis];
-        const proportional = entry.mode === 'proportional' && entryFor(target, axis).mode === 'proportional';
-        const value = proportional ? (max ? offset / max : 0) * to[axis].max : Math.min(position[axis], to[axis].max);
-        setHeld(target, axis, !proportional && position[axis] > to[axis].max ? position[axis] : undefined);
-        options[to[axis].physical.option] = value * to[axis].sign;
-      }
-      if (!Object.keys(options).length) continue;
-      // TODO: arronei: a target with scroll-snap-type still snaps after this scroll; the spec says it must not.
-      syncedBox(target).scrollTo({ ...options, behavior: 'instant' });
-      lastSeen.set(target, scrollOffsets(target));
-    }
+    for (const target of members) if (target !== source) move(target, source, positions);
   }
 
-  // §4.4 Joining a group, and layout changes: line the group up again from its leader.
+  // §4.5 Joining a group, and layout changes: line the group up again with its leader, when an element has a group name or
+  // a scope that it didn't have before, gets a box, or can scroll more or less far than before.
   // TODO: arronei: runs when the polyfill looks at the page again (a DOM change, a resize, or ScrollSync.update()),
-  // not at every frame, and doesn't turn scroll anchoring off.
-  let peersBefore = new Map(); // element -> { block: Set, inline: Set, max: { block, inline } }
+  // not in every frame.
+  let groupsBefore = new Map(); // element -> { block, inline }, each { name, scope, max }, with no name for no group
+  const sameGroup = (a, b) => a?.name && b?.name === a.name && b.scope === a.scope;
   function settle() {
-    const now = new Map();
-    const changed = new Map(); // leader -> Set of axes
-    for (const el of members) {
+    const before = groupsBefore;
+    groupsBefore = new Map(members.map((el) => {
       const offsets = scrollOffsets(el);
-      const entry = { max: {} };
-      for (const axis of ['block', 'inline']) {
-        entry[axis] = new Set(members.filter((other) => other !== el && syncedOn(el, other, axis)));
-        entry.max[axis] = offsets[axis].max;
-      }
-      now.set(el, entry);
-    }
-    for (const [el, entry] of now) {
-      const old = peersBefore.get(el);
-      for (const axis of ['block', 'inline']) {
-        const peers = [...entry[axis]];
-        if (!peers.length) continue;
-        const joined = (member) => {
-          const then = peersBefore.get(member)?.[axis];
-          return !then || [...now.get(member)[axis]].some((peer) => !then.has(peer));
-        };
-        let from;
-        if (joined(el)) {
-          const settled = peers.filter((peer) => !joined(peer));
-          from = leader(settled.length ? settled : members.filter((m) => m === el || entry[axis].has(m)), axis);
-        } else if (old.max[axis] !== entry.max[axis]) {
-          setHeld(el, axis, undefined);
-          from = leader(members.filter((m) => m === el || entry[axis].has(m)), axis);
+      return [el, Object.fromEntries(AXES.map((axis) => {
+        const name = entryFor(el, axis)?.name;
+        return [axis, { name, scope: name && syncScope(el, name), max: offsets[axis].max }];
+      }))];
+    }));
+    const joined = (el, axis) => groupsBefore.get(el)[axis].name && !sameGroup(before.get(el)?.[axis], groupsBefore.get(el)[axis]);
+    const resized = (el, axis) => before.has(el) && before.get(el)[axis].max !== groupsBefore.get(el)[axis].max;
+
+    const changed = { block: new Set(), inline: new Set() }; // The leaders to line their groups up with.
+    for (const el of members) {
+      for (const axis of AXES) {
+        const { max, physical, sign } = scrollOffsets(el)[axis];
+        if (!sameGroup(before.get(el)?.[axis], groupsBefore.get(el)[axis])) setHeld(el, axis, undefined);
+        const was = held.get(el)?.[axis];
+        if (was !== undefined && resized(el, axis)) {
+          syncedBox(el).scrollTo({ [physical.option]: Math.min(was, max) * sign, behavior: 'instant' });
+          if (was <= max) setHeld(el, axis, undefined);
+          lastSeen.set(el, scrollOffsets(el));
         }
-        if (from) changed.set(from, (changed.get(from) ?? new Set()).add(axis));
+        const seen = lastSeen.get(el)?.[axis];
+        if (seen && seen.offset === scrollOffsets(el)[axis].offset) seen.max = max; // Nothing scrolled.
+
+        if (!joined(el, axis) && !resized(el, axis)) continue;
+        const group = members.filter((other) => other === el || syncedOn(el, other, axis));
+        if (group.length < 2) continue;
+        const settled = group.filter((other) => !joined(other, axis));
+        changed[axis].add(leader(settled.length ? settled : group, axis));
       }
     }
-    peersBefore = now;
-    for (const [from, axes] of changed) synchronize(from, [...axes]);
+    for (const axis of AXES) {
+      for (const from of changed[axis]) {
+        const { offset, max } = scrollOffsets(from)[axis];
+        const positions = { [axis]: heldOffset(from, axis, max) ?? offset };
+        for (const target of members) if (target !== from) move(target, from, positions);
+      }
+    }
   }
 
-  // §4.5 When to synchronize. Scroll events don't bubble, but a capturing listener on the document sees each one
+  // §4.4 When to synchronize. Scroll events don't bubble, but a capturing listener on the document sees each one
   // outside shadow trees. The viewport's is fired at the document itself.
   // TODO: arronei: this runs when the scroll event fires, at the next frame, not while the source is scrolled. In
   // browsers that scroll on a separate thread, the targets are drawn a frame behind.
   document.addEventListener('scroll', (event) => {
     const source = event.target === document ? document.documentElement : event.target;
-    if (members.includes(source)) synchronize(source);
+    synchronize(source);
   }, { capture: true, passive: true });
 
   // ---------------------------------------------------------------------------------------------------------------
@@ -292,7 +333,7 @@
       const style = el.getAttribute('style');
       if (USES.test(style)) el.setAttribute('style', swap(style));
     }
-    members = [...document.querySelectorAll('*')].filter((el) => syncEntries(el).length);
+    members = [...document.querySelectorAll('*')].filter((el) => syncEntries(el).length && hasSyncedBox(el));
     settle();
     observer.takeRecords(); // Don't react to this script's own writes.
   }

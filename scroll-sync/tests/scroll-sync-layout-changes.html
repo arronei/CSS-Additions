@@ -1,0 +1,112 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>CSS Scroll Synchronization: lining up again when a range changes</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/scroll-sync/spec/#joining">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/scroll-sync/spec/#synchronizing">
+<meta name="assert" content="When a member's maximum scroll offset changes, the member that was scrolled last stays still and the others are lined up with it again, on that axis.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/fixture.js"></script>
+<body>
+<script>
+  'use strict';
+
+  const grow = (el, size) => Object.assign(el.firstElementChild.style, size);
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, member('a') + member('b', '--g', '', SHORT));
+    $('a').scrollTop = 300;
+    await frame();
+    assert_equals($('b').scrollTop, 100, 'precondition: #b stops at its end (#synchronizing)');
+    grow($('b'), { height: '350px' });
+    await frame();
+    assert_array_equals(tops($('a'), $('b')), [300, 250], '#b\'s range grew to 250, so the group lines up again with #a, and #b goes on to its new end (#joining)');
+    grow($('b'), { height: '1000px' });
+    await frame();
+    assert_array_equals(tops($('a'), $('b')), [300, 300], 'and once there is enough to scroll, #b is level with #a (#joining)');
+  }, 'a member stopped at its end catches up when its content grows');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, member('a', '--g block proportional') + member('b', '--g block proportional', '', TALL) + member('c', '--g block proportional'));
+    $('b').scrollTop = 500;
+    await frame();
+    assert_array_equals(tops($('a'), $('c')), [200, 200], 'precondition: every member is halfway (#synchronizing)');
+    grow($('b'), { height: '2100px' });
+    await frame();
+    assert_array_equals(tops($('a'), $('b'), $('c')), [100, 500, 100], '#b, scrolled last, stays still although it is the one that grew, and the others go to its new proportion, a quarter (#joining)');
+  }, 'when the member scrolled last grows, it stays still and the others line up with it');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, member('a', '--g block proportional') + member('b', '--g block proportional', '', TALL));
+    $('a').scrollTop = 200;
+    await frame();
+    assert_equals($('b').scrollTop, 500, 'precondition: #b is halfway too (#synchronizing)');
+    $('b').style.height = '300px'; // #b can now scroll 800px.
+    await frame();
+    assert_array_equals(tops($('a'), $('b')), [200, 400], 'the maximum scroll offset changes with the size of the scrollport too, so #b is lined up again, halfway (#joining, #scroll-offsets)');
+  }, 'a member whose own size changes is lined up again');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, member('a', '--g proportional') + member('b', '--g proportional'));
+    $('a').scrollTo({ top: 200, left: 100 });
+    await frame();
+    assert_array_equals(offsets($('b')).flat(), [200, 100], 'precondition: #b follows #a (#synchronizing)');
+    grow($('b'), { width: '900px' });
+    await frame();
+    assert_array_equals(offsets($('a'), $('b')).flat(), [200, 100, 200, 200], 'only the inline range changed, so only the inline axis is lined up again: a quarter of 800 (#joining)');
+  }, 'the group is lined up again on the axis whose range changed');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, member('a', '--g proportional') + member('row', '--g proportional', '', 'width: 500px; height: 50px'));
+    $('a').scrollTop = 200;
+    await frame();
+    $('row').scrollLeft = 100;
+    await frame();
+    assert_array_equals(offsets($('a')).flat(), [200, 100], 'precondition: #a follows #row, which can\'t scroll down, on the inline axis (#synchronizing)');
+    grow($('row'), { width: '900px' });
+    await frame();
+    assert_array_equals(offsets($('a')).flat(), [200, 50], '#row leads on the inline axis, whose range changed, and the group is lined up with it on that axis only, so #a isn\'t taken to #row\'s block position, the start (#joining: "a set that contains only axis")');
+  }, 'a member that leads on one axis doesn\'t line the group up on the other');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, member('a') + member('b'));
+    $('a').scrollTop = 100;
+    await frames(3);
+    assert_equals($('b').scrollTop, 100, 'precondition: #b follows #a (#synchronizing)');
+    let fired = 0;
+    for (const id of ['a', 'b']) $(id).addEventListener('scroll', () => fired++);
+    grow($('b'), { height: '900px' });
+    await frames(3);
+    assert_array_equals(tops($('a'), $('b')), [100, 100], 'the members are in step already, so none moves (#synchronizing)');
+    assert_equals(fired, 0, 'and none is scrolled, so no scroll event fires (#synchronizing: "If offsets differs")');
+  }, 'a change of range that leaves the group in step scrolls nothing');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, member('a') + member('b'));
+    await assert_group_moves($('a'), $('b'), 300);
+    $('b').firstElementChild.style.height = '250px';
+    await frame();
+    assert_array_equals(tops($('a'), $('b')), [300, 150], '#b\'s content shrank, so its position was clamped to 150. That isn\'t a scroll that moves the group: #a, scrolled last, stays still (#when-to-synchronize, #joining)');
+  }, 'a member that follows and is clamped moves no one');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, member('a') + member('b'));
+    await assert_group_moves($('a'), $('b'), 300);
+    $('a').firstElementChild.style.height = '50px';
+    await frame();
+    assert_array_equals(tops($('a'), $('b')), [0, 300], '#a, scrolled last, has nothing left to scroll, so it is passed over, and #b leads and stays (#joining)');
+  }, 'a leader with nothing to scroll is passed over');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, member('a', '--g block proportional') + member('b', '--g block proportional') + pane('m'));
+    await assert_group_moves($('a'), $('b'), 200);
+    $('m').scrollTop = 60;
+    await frame();
+    grow($('b'), { height: '900px' });
+    await frame();
+    assert_array_equals(tops($('a'), $('b')), [200, 400], 'precondition: #b grew, so the group lined up again with #a (#joining)');
+    for (const id of ['a', 'm']) setSync($(id), 'scroll-sync: --h block');
+    await frame();
+    assert_array_equals(tops($('a'), $('m')), [60, 60], 'the scrolls of these steps don\'t count, so of #a and #m, #m was scrolled last, and #a moves to it (#joining: leader)');
+  }, 'lining a group up doesn\'t count as a scroll of its leader');
+</script>

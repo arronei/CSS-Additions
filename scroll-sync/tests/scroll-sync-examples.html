@@ -1,0 +1,91 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>CSS Scroll Synchronization: the spec's examples</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/scroll-sync/spec/#example-intro">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/scroll-sync/spec/#example-scope">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/scroll-sync/spec/#example-shorthand">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/scroll-sync/spec/#example-editor-preview">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/scroll-sync/spec/#example-frozen">
+<meta name="assert" content="The style sheets in the spec's examples do what the examples say.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/fixture.js"></script>
+<body>
+<script>
+  'use strict';
+
+  const code = Array.from({ length: 80 }, (_, i) => `${String(i + 1).padStart(3)}  const value${i} = compute(${'x, '.repeat(20)}y);`).join('\n');
+  const DIFF = `<style>
+    .diff { display: flex; gap: 1rem; width: 400px; }
+    .diff pre { flex: 1; min-width: 0; height: 8em; margin: 0; }
+  </style>`;
+  const max = (el) => el.scrollHeight - el.clientHeight;
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, `${DIFF}<style>.diff pre { overflow: auto; scroll-sync: --diff; }</style>
+      <div class="diff"><pre id="before">${code}</pre><pre id="after">${code}</pre></div>`);
+    $('after').scrollTo({ top: 200, left: 50 });
+    await frame();
+    assert_array_equals(offsets($('before')).flat(), [200, 50], 'scrolling the After pane scrolls the Before pane to the same position, vertically and sideways (#example-intro)');
+    $('before').scrollTop = 120;
+    await frame();
+    assert_array_equals(offsets($('after')).flat(), [120, 50], '"Scrolling either pane … scrolls the other" (#example-intro)');
+  }, 'the side-by-side diff: either pane scrolls the other, both ways');
+
+  promise_test(async (t) => {
+    const file = (n) => `<div class="file-diff"><div class="diff"><pre id="before${n}">${code}</pre><pre id="after${n}">${code}</pre></div></div>`;
+    const $ = await fixture(t, `${DIFF}<style>
+        .file-diff { scroll-sync-scope: --diff; }
+        .file-diff pre { overflow: auto; scroll-sync: --diff; }
+      </style>${file(1)}${file(2)}`);
+    $('after1').scrollTop = 200;
+    await frame();
+    assert_equals($('before1').scrollTop, 200, 'the first file\'s Before pane has followed (#example-scope)');
+    assert_array_equals(tops($('before2'), $('after2')), [0, 0], 'the second file\'s panes, whose group has the same name in another scope, haven\'t moved (#example-scope)');
+    $('before2').scrollTop = 90;
+    await frame();
+    assert_array_equals(tops($('after2'), $('after1')), [90, 200], 'and scroll on their own (#example-scope)');
+  }, 'one diff for each changed file: the same name in every scope');
+
+  promise_test(async (t) => {
+    const source = Array.from({ length: 40 }, (_, i) => `## Section ${i}\n\nSome text ${'that is long '.repeat(12)}`).join('\n');
+    const $ = await fixture(t, `<style>
+        .editor, .preview { scroll-sync: --doc block proportional; }
+        .editor, .preview { width: 150px; height: 120px; box-sizing: border-box; margin: 0; overflow: auto; }
+      </style>
+      <textarea id="source" class="editor" wrap="off">${source}</textarea>
+      <div id="preview" class="preview"><div style="width: 600px; height: 6000px"></div></div>`);
+    assert_not_equals(max($('source')), max($('preview')), 'precondition: the preview is a different length from the source');
+    $('source').scrollTop = max($('source')) / 2;
+    await frame();
+    assert_approx_equals($('preview').scrollTop, max($('preview')) * ($('source').scrollTop / max($('source'))), 1, 'when the source is halfway down, so is the preview (#example-editor-preview)');
+    $('source').scrollTop = max($('source'));
+    await frame();
+    assert_approx_equals($('preview').scrollTop, max($('preview')), 1, 'and they reach their ends together (#example-editor-preview)');
+    $('source').scrollLeft = 100;
+    await frame();
+    assert_greater_than($('source').scrollLeft, 0, 'precondition: the source scrolled sideways');
+    assert_equals($('preview').scrollLeft, 0, 'only the block axis is kept in step (#example-editor-preview)');
+  }, 'the editor and preview: the same proportion, on the block axis only');
+
+  for (const [title, cells] of [
+    ['the shorthand', 'scroll-sync: --cols inline, --rows block;'],
+    ['the longhands', 'scroll-sync-name: --cols, --rows; scroll-sync-axis: inline, block; scroll-sync-mode: offset, offset;'],
+  ]) {
+    promise_test(async (t) => {
+      const $ = await fixture(t, `<style>
+          .sheet > div { width: 200px; height: 100px; }
+          .col-head { overflow: hidden; scroll-sync: --cols inline; }
+          .row-head { overflow: hidden; scroll-sync: --rows block; }
+          .cells    { overflow: auto; ${cells} }
+          .sheet > div > div { width: 800px; height: 700px; }
+        </style>
+        <div class="sheet"><div id="head" class="col-head"><div></div></div><div id="side" class="row-head"><div></div></div>
+        <div id="cells" class="cells"><div></div></div></div>`);
+      $('cells').scrollTo({ top: 80, left: 120 });
+      await frame();
+      assert_array_equals(offsets($('head'), $('side')).flat(), [0, 120, 80, 0],
+        'the header row follows sideways and the first column follows down: the cells are in a different group on each axis (#example-frozen, #example-shorthand)');
+    }, `the frozen header row and column, with ${title}`);
+  }
+</script>

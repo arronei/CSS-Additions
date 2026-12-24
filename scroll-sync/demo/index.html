@@ -1,0 +1,608 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scroll synchronization: native implementation demo</title>
+<!-- This page tests the browser's own implementation. It must never load the polyfill. -->
+<link rel="stylesheet" href="../../resources/native-demo.css">
+<script src="../../resources/native-demo.js"
+        data-feature="the scroll-sync properties"
+        data-native="CSS.supports('scroll-sync-name', '--a')"
+        data-flag="Enable CSS Additions"
+        data-polyfill-demo="../polyfill/demo.html"></script>
+<style>
+  :root { color-scheme: light dark; font-family: system-ui, sans-serif; line-height: 1.5; }
+  body { max-width: 56rem; margin: 0 auto; padding: 1rem; }
+  button { font: inherit; }
+  code { font-family: ui-monospace, monospace; }
+  h2 { margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid light-dark(#d1d9e0, #3d444d); }
+  .spec { color: light-dark(#59636e, #9198a1); }
+  .css { font: 0.8125rem/1.5 ui-monospace, monospace; background: #8881; padding: 0.5rem 0.75rem; border-radius: 0.375rem; overflow: auto; }
+  .example { padding: 0.75rem 1rem; border: 1px solid light-dark(#d1d9e0, #3d444d); border-radius: 0.375rem; margin-block-end: 0.75rem; }
+  .example > :first-child { margin-top: 0; }
+  .example > :last-child { margin-bottom: 0; }
+  .side-by-side { display: flex; gap: 0.75rem; }
+  .side-by-side > * { flex: 1; min-inline-size: 0; block-size: 14rem; overflow: auto; margin: 0; box-sizing: border-box;
+                      border: 1px solid #8886; border-radius: 0.375rem; padding: 0.5rem; }
+  .side-by-side > pre, textarea { font: 0.8125rem/1.5 ui-monospace, monospace; }
+  .small > * { block-size: 9rem; }
+  pre .del { background: #e3494833; }
+  pre .add { background: #1baf7a33; }
+  textarea { resize: none; }
+  .preview h3 { margin: 1rem 0 0.25rem; font-size: 1.125rem; }
+  .preview p { margin: 0 0 0.5rem; }
+  .sheet { display: grid; grid-template: 2rem 12rem / 4rem 1fr; border: 1px solid #8886; border-radius: 0.375rem; overflow: hidden; }
+  .sheet > div { overflow: hidden; }
+  .sheet .cells { overflow: auto; }
+  .sheet table { border-collapse: collapse; table-layout: fixed; }
+  .sheet td, .sheet th { inline-size: 7rem; min-inline-size: 7rem; block-size: 2rem; padding: 0 0.5rem; text-align: end;
+                         box-sizing: border-box; white-space: nowrap; }
+  .sheet .col-head, .sheet .row-head, .sheet .corner { background: #8882; font-weight: 600; }
+  .sheet .row-head td { inline-size: 4rem; min-inline-size: 4rem; }
+  .snapping { scroll-snap-type: y mandatory; }
+  .snapping > div { block-size: 6rem; border-block-end: 1px solid #888; scroll-snap-align: start; }
+  /* Words to search for are drawn by CSS, which find-in-page doesn't search, so the instructions don't match. */
+  [data-word]::after { content: attr(data-word); font-weight: 700; }
+  /* Fixtures for the automated checks and the probe: in the page and laid out, but not seen, and out of the way. */
+  .scratch { position: fixed; top: 0; left: 0; opacity: 0; pointer-events: none; }
+  .scratch .pane { overflow: hidden; inline-size: 100px; block-size: 100px; }
+
+  /* The proposal. */
+  #diff > *        { scroll-sync: --diff; }
+  .file-diff       { scroll-sync-scope: --diff; }
+  .file-diff pre   { scroll-sync: --diff; }
+  .doc > *         { scroll-sync: --doc block proportional; }
+  .sheet .col-head { scroll-sync: --cols inline; }
+  .sheet .row-head { scroll-sync: --rows block; }
+  .sheet .cells    { scroll-sync: --cols inline, --rows block; }
+  .uneven > *      { scroll-sync: --uneven block; }
+  .snap-pair > *   { scroll-sync: --snap block; }
+  .probe           { scroll-sync: --native-demo-probe; }
+  @media (width < 40rem) {
+    .side-by-side     { flex-direction: column; }
+    .side-by-side > * { flex: none; }
+    #diff > *         { scroll-sync: none; }
+  }
+</style>
+
+<div id="native-demo-banner"></div>
+<!-- The probe for the checks by eye: two panes in one group, which scroll together, before the scroll returns, while the
+     feature works. -->
+<div class="scratch" aria-hidden="true">
+  <div class="pane probe" id="probe-a"><div style="block-size: 500px"></div></div>
+  <div class="pane probe" id="probe-b"><div style="block-size: 500px"></div></div>
+</div>
+
+<header>
+  <h1>Scroll synchronization: native implementation demo</h1>
+  <p>
+    This page checks the browser’s own implementation of <code>scroll-sync-name</code>, <code>scroll-sync-axis</code>,
+    <code>scroll-sync-mode</code>, the <code>scroll-sync</code> shorthand, and <code>scroll-sync-scope</code> against the
+    <a href="../spec/index.html">CSS Scroll Synchronization spec</a>. It loads <strong>no polyfill</strong>. In a browser
+    without the feature, every check of the feature reads <strong>NOT SUPPORTED</strong>, the check of behavior the feature
+    must not change reads <strong>UNCHANGED</strong>, and the checks by eye are disabled. To see the behavior in any
+    browser, use the <a href="../polyfill/demo.html">polyfill demo</a>.
+  </p>
+  <p>
+    Rows marked <strong>PASS</strong>, <strong>FAIL</strong>, <strong>NOT SUPPORTED</strong>, or
+    <strong>UNCHANGED</strong> are checked by script when the page loads, on panes of their own that you don’t see, so
+    the examples you scroll aren’t moved. <strong>Run the checks again</strong> repeats them. A row that reads
+    <strong>PASSES WITHOUT THE FEATURE</strong> is a broken check: it passed in a browser that doesn’t have the feature,
+    so it doesn’t test it. Rows marked <strong>CHECK BY EYE</strong> are for you: follow the instruction and press Pass
+    or Fail. They are what script can’t see: how the panes move while you scroll them. Each row links to the part of the
+    spec it checks.
+  </p>
+</header>
+
+<main id="main">
+  <section aria-labelledby="diff-heading">
+    <h2 id="diff-heading">A side-by-side diff</h2>
+    <pre class="css">.diff pre { overflow: auto; scroll-sync: --diff; }
+@media (width &lt; 40rem) { .diff pre { scroll-sync: none; } }</pre>
+    <p class="spec">Scrolling either pane, by any means, scrolls the other to the same position, down and sideways, in the
+      same frame.</p>
+    <div class="example">
+      <div class="side-by-side" id="diff">
+        <pre id="before" tabindex="0" aria-label="Before"></pre>
+        <pre id="after" tabindex="0" aria-label="After"></pre>
+      </div>
+    </div>
+    <div id="diff-checks"></div>
+  </section>
+
+  <section aria-labelledby="scope-heading">
+    <h2 id="scope-heading">One diff for each file, all with the same name</h2>
+    <pre class="css">.file-diff { scroll-sync-scope: --diff; }
+.file-diff pre { overflow: auto; scroll-sync: --diff; }</pre>
+    <p class="spec">A name stays inside the nearest scope that lists it, so each file’s panes scroll together, and not with
+      the other file’s.</p>
+    <div class="example">
+      <div class="file-diff"><strong>table.js</strong>
+        <div class="side-by-side small"><pre tabindex="0" aria-label="table.js before"></pre><pre tabindex="0" aria-label="table.js after"></pre></div></div>
+      <div class="file-diff"><strong>import.js</strong>
+        <div class="side-by-side small"><pre tabindex="0" aria-label="import.js before"></pre><pre tabindex="0" aria-label="import.js after"></pre></div></div>
+    </div>
+    <div id="scope-checks"></div>
+  </section>
+
+  <section aria-labelledby="sheet-heading">
+    <h2 id="sheet-heading">A frozen header row and first column</h2>
+    <pre class="css">.col-head { overflow: hidden; scroll-sync: --cols inline; }
+.row-head { overflow: hidden; scroll-sync: --rows block; }
+.cells    { overflow: auto;   scroll-sync: --cols inline, --rows block; }</pre>
+    <p class="spec">The cells are in a different group on each axis. The header row and the first column can’t be scrolled by
+      you, but they are scroll containers, so they follow.</p>
+    <div class="example">
+      <div class="sheet">
+        <div class="corner"></div>
+        <div class="col-head"><table><tr id="months"></tr></table></div>
+        <div class="row-head"><table id="regions"></table></div>
+        <div class="cells" tabindex="0" role="region" aria-label="Monthly totals"><table id="cells"></table></div>
+      </div>
+    </div>
+    <div id="sheet-checks"></div>
+  </section>
+
+  <section aria-labelledby="editor-heading">
+    <h2 id="editor-heading">An editor and its preview</h2>
+    <pre class="css">.editor, .preview { scroll-sync: --doc block proportional; }</pre>
+    <p class="spec">The preview is longer than the source, so they keep the same proportion of their scroll range, and only the
+      block axis is kept in step.</p>
+    <div class="example">
+      <div class="side-by-side doc">
+        <textarea id="source" wrap="off" aria-label="Markdown source"></textarea>
+        <div id="preview" class="preview" role="region" aria-label="Preview" tabindex="0"></div>
+      </div>
+    </div>
+    <div id="editor-checks"></div>
+  </section>
+
+  <section aria-labelledby="held-heading">
+    <h2 id="held-heading">A pane that is stopped at its end</h2>
+    <pre class="css">.long, .short { overflow: auto; scroll-sync: --uneven block; }</pre>
+    <p class="spec">The short pane stops at its end while the long one goes on, and remembers how far the group has gone. Turning
+      the wheel over it, either way, moves the group by that distance, so the long pane doesn’t jump back to meet it.</p>
+    <div class="example">
+      <div class="side-by-side uneven">
+        <pre id="long" tabindex="0" aria-label="Long file"></pre>
+        <pre id="short" tabindex="0" aria-label="Short file"></pre>
+      </div>
+    </div>
+    <div id="held-checks"></div>
+  </section>
+
+  <section aria-labelledby="joining-heading">
+    <h2 id="joining-heading">Joining a group, and content that changes size</h2>
+    <p class="spec">A pane that joins a group, for example when a media query turns syncing on, is moved to the group’s position
+      before the next frame is drawn. When a whole group forms at once, the others line up with the pane that was scrolled
+      last. When a pane’s content grows or shrinks, the pane that was scrolled last stays still
+      and the others line up with it again.</p>
+    <div id="joining-checks"></div>
+  </section>
+
+  <section aria-labelledby="snap-heading">
+    <h2 id="snap-heading">Snapping, smooth scrolling, and scroll anchoring</h2>
+    <p class="spec">A pane that follows isn’t snapped or smoothed. The pane you scroll snaps as usual, and the others follow it.
+      Scroll anchoring is off in a synced pane. In this pair, only the right pane has
+      <code>scroll-snap-type: y mandatory</code>, with a snap position at each line across it.</p>
+    <div class="example">
+      <div class="side-by-side small snap-pair">
+        <pre id="snap-source" tabindex="0" aria-label="Free pane"></pre>
+        <div id="snap-follower" class="snapping" tabindex="0" role="region" aria-label="Snapping pane"></div>
+      </div>
+    </div>
+    <div id="snap-checks"></div>
+  </section>
+
+  <section aria-labelledby="groups-heading">
+    <h2 id="groups-heading">Axes, names, and groups</h2>
+    <p class="spec">Offsets are measured from the start edge of each logical axis, so right-to-left and vertical panes work, and
+      axes are matched by their logical names. Names are tree-scoped. The root element’s values apply to the viewport.</p>
+    <div id="groups-checks"></div>
+  </section>
+
+  <section aria-labelledby="properties-heading">
+    <h2 id="properties-heading">The properties</h2>
+    <p class="spec"><code>scroll-sync</code> sets <code>scroll-sync-name</code>, <code>scroll-sync-axis</code>, and
+      <code>scroll-sync-mode</code>. None of the properties is inherited.</p>
+    <div id="properties-checks"></div>
+  </section>
+</main>
+
+<script>
+  'use strict';
+  const D = NativeDemo;
+  const spec = (anchor) => `../spec/index.html#${anchor}`;
+  const $ = (id) => document.getElementById(id);
+
+  // The live examples' content.
+  const line = (n, cls = '') => `<span class="${cls}">${String(n).padStart(3)}  const total${n} = items.reduce((sum, item) => sum + item.price * item.quantity, ${n});</span>`;
+  const lines = (count, marked = 0, cls = '') => Array.from({ length: count }, (_, i) => line(i + 1, i + 1 === marked ? cls : '')).join('\n');
+  $('before').innerHTML = lines(60, 18, 'del');
+  $('after').innerHTML = lines(60, 18, 'add');
+  $('before').querySelector('.del').append('  // zebrafind'); // The only real copy of the word: the instruction draws it with CSS.
+  document.querySelectorAll('.file-diff pre').forEach((pre, i) => { pre.innerHTML = lines(40, 12, i % 2 ? 'add' : 'del'); });
+  $('long').innerHTML = lines(80);
+  $('short').innerHTML = lines(30);
+  $('snap-source').innerHTML = lines(60);
+  $('snap-follower').innerHTML = '<div></div>'.repeat(20);
+  $('source').value = Array.from({ length: 12 }, (_, i) =>
+    `## Section ${i + 1}\n\nThe text of section ${i + 1}, with a line long enough to scroll sideways in the source pane.\n`).join('\n');
+  $('preview').innerHTML = Array.from({ length: 12 }, (_, i) =>
+    `<h3>Section ${i + 1}</h3><p>The text of section ${i + 1}, with a line long enough to scroll sideways in the source pane.</p><p>${'More text. '.repeat(20)}</p>`).join('');
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  $('months').innerHTML = months.map((m) => `<th>${m}</th>`).join('');
+  $('regions').innerHTML = Array.from({ length: 24 }, (_, r) => `<tr><td>R${r + 1}</td></tr>`).join('');
+  $('cells').innerHTML = Array.from({ length: 24 }, (_, r) => `<tr>${months.map((_, c) => `<td>${((r + 3) * (c + 7) * 37) % 1000}</td>`).join('')}</tr>`).join('');
+
+  // Each automated check builds its panes in a box that isn't seen, and removes it once the check has finished. Its group
+  // names, such as --g, aren't those of the live examples, so the examples don't move. A pane is
+  // 100 by 100, with overflow: hidden, and content 500 by 500 unless the check says otherwise, so it can scroll 400px
+  // each way.
+  function scratch(html, fn) {
+    const box = document.createElement('div');
+    box.className = 'scratch';
+    box.setAttribute('aria-hidden', 'true');
+    box.innerHTML = html;
+    document.body.append(box);
+    let result;
+    try {
+      result = fn((id) => box.querySelector(`#${id}`), box);
+    } catch (error) {
+      box.remove();
+      throw error;
+    }
+    if (result instanceof Promise) return result.finally(() => box.remove());
+    box.remove();
+    return result;
+  }
+  const pane = (id, style = '', size = 'inline-size: 500px; block-size: 500px') =>
+    `<div id="${id}" class="pane" style="${style}"><div style="${size}"></div></div>`;
+  const member = (id, sync = '--g', style = '', size = undefined) => pane(id, `scroll-sync: ${sync}; ${style}`, size);
+  const TALL = 'inline-size: 500px; block-size: 1100px'; // Can scroll 1000px down.
+  const SHORT = 'inline-size: 500px; block-size: 200px'; // Can scroll 100px down.
+  const SNAPS = '<div style="block-size: 100px; scroll-snap-align: start"></div>'.repeat(5);
+  const PANE_STYLE = '.pane { overflow: hidden; inline-size: 100px; block-size: 100px; }';
+  // Two animation frames. The spec moves the group before the scroll returns, so waiting changes nothing for a native
+  // implementation; one check below checks that timing itself. Joining and layout changes take effect at a frame.
+  const frame = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  const at = (...els) => els.map((el) => `${el.id} ${Math.round(el.scrollTop)},${Math.round(el.scrollLeft)}`).join('; ');
+  const ended = (target, ms = 2000) => new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(false), ms);
+    target.addEventListener('scrollend', () => { clearTimeout(timer); resolve(true); }, { once: true });
+  });
+  // An automated check: its expected result is also what it is compared with.
+  const check = (where, label, anchor, expected, html, fn) => D.checkAsync(label, spec(anchor),
+    () => scratch(html, async (x, box) => {
+      await frame();
+      const actual = await fn(x, box);
+      return typeof actual === 'string' ? D.same(expected, actual) : actual;
+    }), { in: `#${where}-checks`, expected });
+
+  // What the checks by eye need: a scroll from script moves the other pane of a group before it returns.
+  const works = () => {
+    const a = $('probe-a');
+    const b = $('probe-b');
+    a.scrollTop = a.scrollTop === 100 ? 120 : 100;
+    const ok = b.scrollTop === a.scrollTop;
+    a.scrollTop = 0;
+    b.scrollTop = 0;
+    return ok || 'A scroll from script doesn’t move the other pane of its group before it returns here, as the spec requires.';
+  };
+  const look = (where, label, anchor, instruction, precondition = works) =>
+    D.look(label, spec(anchor), { in: `#${where}-checks`, precondition, instruction: `<p>${instruction}</p>` });
+
+  // A side-by-side diff.
+  check('diff', 'Scrolling one pane scrolls the other to the same offset, down and sideways', 'example-intro',
+    'a 200,50 | b 120,50', member('a') + member('b'), async (x) => {
+      x('b').scrollTop = 200;
+      x('b').scrollLeft = 50;
+      await frame();
+      const first = at(x('a'));
+      x('a').scrollTop = 120;
+      await frame();
+      return `${first} | ${at(x('b'))}`;
+    });
+  check('diff', 'The other pane has moved by the time the scroll returns', 'when-to-synchronize',
+    'b 120,0', member('a') + member('b'), (x) => {
+      x('a').scrollTop = 120;
+      return at(x('b'));
+    });
+  check('diff', 'Only the axis that moved is copied, and members don’t scroll each other back', 'synchronizing',
+    'a 100,0; b 100,200', member('a', '--g', '', 'inline-size: 50px; block-size: 500px') + member('b'), async (x) => {
+      x('b').scrollLeft = 200; // #a can't scroll sideways.
+      await frame();
+      x('a').scrollTop = 100;
+      await frame();
+      await frame();
+      return at(x('a'), x('b'));
+    });
+  look('diff', 'Both panes move together, in the same frame, however you scroll', 'when-to-synchronize',
+    'In a window at least 40rem wide, scroll the Before pane, then the After pane, quickly up and down with a mouse wheel or ' +
+    'touchpad, then sideways (Shift with the wheel). Drag a scrollbar. Click in a pane and press the arrow keys, Page Down, ' +
+    'End, and Home. On a touch screen, fling a pane. At every moment the line numbers on both sides should be level: the ' +
+    'other pane must never trail, wobble, or catch up a frame later. Line 18, red on the left and green on the right, ' +
+    'should always be side by side.');
+  look('diff', 'Find-in-page in one pane moves the other', 'when-to-synchronize',
+    'Scroll both panes to the top. Open the browser’s find bar (Ctrl+F or ⌘F) and search for ' +
+    '<strong data-word="zebrafind"></strong>, which is only on line 18 of the Before pane. The Before pane scrolls to show ' +
+    'it, and the After pane should follow, so line 18 is level on both sides.');
+  look('diff', 'A media query turns syncing off, and on again', 'joining',
+    'Scroll a pane to the middle, then make the window narrower than 40rem (or zoom in), so the panes stack: each now ' +
+    'scrolls on its own. Scroll them to different places, and widen the window again. The pane that you scrolled last should ' +
+    'stay where it is, and the other should be level with it in the first frame in which they are side by side.');
+
+  // Scopes.
+  check('scope', 'The same name in two scopes makes two groups, and a third outside them', 'example-scope',
+    'b 100,0; c 0,0; d 0,0; e 0,0', `<div style="scroll-sync-scope: --g">${member('a')}${member('b')}</div>` +
+      `<div style="scroll-sync-scope: all">${member('c')}${member('d')}</div>${member('e')}`, async (x) => {
+      x('a').scrollTop = 100;
+      await frame();
+      return at(x('b'), x('c'), x('d'), x('e'));
+    });
+  check('scope', 'A scope that lists only another name doesn’t scope this one', 'scroll-sync-scope',
+    'b 100,0', `<div style="scroll-sync-scope: --other">${member('a')}</div>${member('b')}`, async (x) => {
+      x('a').scrollTop = 100;
+      await frame();
+      return at(x('b'));
+    });
+  look('scope', 'Each file’s panes scroll together, and not with the other file’s', 'example-scope',
+    'Scroll one of table.js’s panes: the other table.js pane should follow, and import.js’s panes shouldn’t move. Then scroll ' +
+    'an import.js pane.');
+
+  // A frozen header row and column.
+  check('sheet', 'The header row follows sideways and the first column follows down', 'example-frozen',
+    'head 0,300; side 100,0', member('head', '--c inline') + member('side', '--r block') + member('cells', '--c inline, --r block'), async (x) => {
+      x('cells').scrollTo({ top: 100, left: 300 });
+      await frame();
+      return at(x('head'), x('side'));
+    });
+  check('sheet', 'The later of two entries wins an axis that both cover', 'groups',
+    'one 0,60; two 100,0', member('a', '--one, --two block') + member('one', '--one') + member('two', '--two'), async (x) => {
+      x('a').scrollTo({ top: 100, left: 60 });
+      await frame();
+      return at(x('one'), x('two'));
+    });
+  look('sheet', 'Each month stays above its column, and each row name beside its row', 'example-frozen',
+    'Scroll the cells down and sideways with a wheel, a touchpad, the scrollbars, or the arrow keys, diagonally too if you ' +
+    'can. The header row should move sideways with them and the first column down, at every moment, with no wobble.');
+
+  // An editor and its preview.
+  check('editor', 'Two proportional panes keep the same proportion of their scroll ranges', 'scroll-sync-mode',
+    'b 500,0 | b 1000,0', member('a', '--g block proportional') + member('b', '--g block proportional', '', TALL), async (x) => {
+      x('a').scrollTop = 200;
+      await frame();
+      const half = at(x('b'));
+      x('a').scrollTop = 400;
+      await frame();
+      return `${half} | ${at(x('b'))}`;
+    });
+  check('editor', 'With only one of the two proportional, they keep the same offset', 'groups',
+    'both 500,0; one 200,0', member('a', '--g block proportional') + member('both', '--g block proportional', '', TALL) + member('one', '--g block', '', TALL), async (x) => {
+      x('a').scrollTop = 200;
+      await frame();
+      return at(x('both'), x('one'));
+    });
+  look('editor', 'The source and the preview reach their ends together', 'example-editor-preview',
+    'Scroll the Markdown source to the middle: the preview, which is longer, should be at the middle of its own range, at ' +
+    'about the same section. Scroll the source to its end: the preview should reach its end at the same moment. Scroll ' +
+    'the source sideways along a long line: the preview shouldn’t move.');
+
+  // The group position.
+  check('held', 'A pane with less to scroll stops at its end, and doesn’t move the others back', 'synchronizing',
+    'a 300,0; short 100,0; c 300,0', member('a') + member('short', '--g', '', SHORT) + member('c'), async (x) => {
+      x('a').scrollTop = 300;
+      for (let i = 0; i < 3; i++) await frame();
+      return at(x('a'), x('short'), x('c'));
+    });
+  check('held', 'It remembers the group’s position: a pane that joins once the long one has gone lines up there', 'held',
+    'short 100,0; late 800,0', member('long', '--g', '', TALL) + member('short', '--g', '', SHORT) + pane('late', '', TALL), async (x) => {
+      x('long').scrollTop = 800;
+      await frame();
+      x('long').style.setProperty('scroll-sync', 'none');
+      await frame();
+      x('late').style.setProperty('scroll-sync', '--g');
+      await frame();
+      return at(x('short'), x('late'));
+    });
+  check('held', 'A scroll from script on it is a scroll to a position, and puts the group there', 'held',
+    'long 60,0', member('long', '--g', '', TALL) + member('short', '--g', '', SHORT), async (x) => {
+      x('long').scrollTop = 800;
+      await frame();
+      x('short').scrollBy(0, -40);
+      await frame();
+      return at(x('long'));
+    });
+  look('held', 'The wheel, a finger, or an arrow key over the short pane moves the group by that distance', 'example-held',
+    'Scroll the Long file to about line 65: the Short file, with 30 lines, stops at its end. Now turn the wheel back one notch over the ' +
+    'Short file. The Long file should move back by that notch, a few lines, and not jump to where the Short file is. The Short file ' +
+    'stays at its end. Turn the wheel forward over the Short file: the Long file should go on, and this page should scroll only ' +
+    'once the Long file is at its end. Then turn it back again: once the Long file is level with the Short file’s end, both move together. Try it with a ' +
+    'touchpad, a finger, and, with the Short file focused, the Up arrow and Page Up. Home should take both to the top.');
+
+  // Joining, and layout changes.
+  check('joining', 'A pane that joins lines up with the group, and the others don’t move', 'joining',
+    'a 90,0; late 90,0; c 90,0', member('a') + pane('late') + member('c'), async (x) => {
+      x('a').scrollTop = 90;
+      await frame();
+      x('late').scrollTop = 20;
+      x('late').style.setProperty('scroll-sync', '--g');
+      await frame();
+      return at(x('a'), x('late'), x('c'));
+    });
+  check('joining', 'A group that forms all at once lines up with the pane that was scrolled last', 'joining',
+    'a 70,0; b 70,0; c 70,0', pane('a') + pane('b') + pane('c'), async (x) => {
+      x('a').scrollTop = 30;
+      x('c').scrollTop = 110;
+      x('b').scrollTop = 70;
+      await frame();
+      for (const id of ['a', 'b', 'c']) x(id).style.setProperty('scroll-sync', '--g');
+      await frame();
+      return at(x('a'), x('b'), x('c'));
+    });
+  check('joining', 'When a pane’s content grows, the pane scrolled last stays still and the other lines up again', 'joining',
+    'a 200,0; b 500,0 | a 200,0; b 1000,0', member('a', '--g block proportional') + member('b', '--g block proportional', '', TALL), async (x) => {
+      x('a').scrollTop = 200;
+      await frame();
+      const before = at(x('a'), x('b'));
+      x('b').firstElementChild.style.blockSize = '2100px';
+      await frame();
+      return `${before} | ${at(x('a'), x('b'))}`;
+    });
+  check('joining', 'When a pane that follows gets shorter, the pane scrolled last stays still', 'joining',
+    'a 300,0; b 300,0 | a 300,0; b 150,0', member('a') + member('b'), async (x) => {
+      x('a').scrollTop = 300;
+      await frame();
+      const before = at(x('a'), x('b'));
+      x('b').firstElementChild.style.blockSize = '250px';
+      await frame();
+      return `${before} | ${at(x('a'), x('b'))}`;
+    });
+  check('joining', 'A pane that was stopped at its end catches up when its content grows', 'joining',
+    'short 100,0 | short 300,0', member('a') + member('short', '--g', '', SHORT), async (x) => {
+      x('a').scrollTop = 300;
+      await frame();
+      const before = at(x('short'));
+      x('short').firstElementChild.style.blockSize = '500px';
+      await frame();
+      return `${before} | ${at(x('short'))}`;
+    });
+
+  // Snapping, smooth scrolling, and scroll anchoring.
+  check('snap', 'A pane that follows isn’t smoothed or snapped', 'synchronizing',
+    'smooth 150,0; snap 150,0', member('a') + member('smooth', '--g', 'scroll-behavior: smooth') +
+      `<div id="snap" class="pane" style="scroll-sync: --g; scroll-snap-type: y mandatory">${SNAPS}</div>`, async (x) => {
+      x('a').scrollTop = 150;
+      await frame();
+      return at(x('smooth'), x('snap'));
+    });
+  check('snap', 'A pane that is scrolled itself snaps, and the others follow its snapped position', 'snap-and-anchor',
+    'snap 100,0; a 100,0', member('a') + `<div id="snap" class="pane" style="scroll-sync: --g; scroll-snap-type: y mandatory">${SNAPS}</div>`, async (x) => {
+      x('snap').scrollTop = 140;
+      await frame();
+      await frame();
+      return at(x('snap'), x('a'));
+    });
+  check('snap', 'Each step of a smooth scroll moves the others', 'when-to-synchronize',
+    'every step level; end: b 300,0', member('a') + member('b'), async (x) => {
+      const steps = [];
+      let sampling = true;
+      const sample = () => {
+        if (!sampling) return;
+        const a = Math.round(x('a').scrollTop);
+        if (a > 0 && a < 300) steps.push(a === Math.round(x('b').scrollTop));
+        requestAnimationFrame(sample);
+      };
+      const done = ended(x('a'));
+      x('a').scrollTo({ top: 300, behavior: 'smooth' });
+      requestAnimationFrame(sample);
+      await done;
+      sampling = false;
+      await frame();
+      if (!steps.length && x('b').scrollTop) return { skip: 'The smooth scroll finished in one frame here, so there were no steps to check.' };
+      const level = steps.length > 0 && steps.every(Boolean);
+      return `${level ? 'every step level' : `${steps.filter(Boolean).length} of ${steps.length} steps level`}; end: ${at(x('b'))}`;
+    });
+  check('snap', 'A pane that follows fires scroll and scrollend', 'other-features',
+    'scroll, scrollend', member('a') + member('b'), async (x) => {
+      const events = [];
+      x('b').addEventListener('scroll', () => { if (!events.includes('scroll')) events.push('scroll'); });
+      x('b').addEventListener('scrollend', () => events.push('scrollend'), { once: true });
+      const done = ended(x('b')); // After the listener above, so the event is recorded before the check goes on.
+      x('a').scrollTop = 100;
+      await done;
+      return events.join(', ');
+    });
+  check('snap', 'Content added above doesn’t move a synced pane: scroll anchoring is off in it', 'snap-and-anchor',
+    'b 150,0 | a 150,0; b 150,0', ['a', 'b'].map((id) =>
+      `<div id="${id}" class="pane" style="scroll-sync: --g"><div class="above" style="block-size: 100px"></div><div style="block-size: 700px">text</div></div>`).join(''), async (x) => {
+      x('a').scrollTop = 150;
+      await frame();
+      const before = at(x('b'));
+      for (const id of ['a', 'b']) x(id).querySelector('.above').style.blockSize = '130px';
+      await frame();
+      await frame();
+      return `${before} | ${at(x('a'), x('b'))}`;
+    });
+  look('snap', 'The snapping pane is free while you scroll the other one', 'snap-and-anchor',
+    'Scroll the left pane slowly with the wheel or a touchpad and stop anywhere: the right pane should stay exactly level ' +
+    'with it, between its lines, and not jump to one. Then scroll the right pane: it snaps to a line, and the left pane ' +
+    'goes with it.');
+
+  // Axes, names, and groups.
+  check('groups', 'Right-to-left and vertical panes are measured from their start edges', 'scroll-offsets',
+    'rtl 50,-100; vertical 100,-50', member('a') + member('rtl', '--g', 'direction: rtl') + member('vertical', '--g', 'writing-mode: vertical-rl'), async (x) => {
+      x('a').scrollTo({ top: 50, left: 100 });
+      await frame();
+      return at(x('rtl'), x('vertical'));
+    });
+  check('groups', 'x and y are the horizontal and vertical axes', 'scroll-sync-axis',
+    'b 0,60; d 100,0; upright 0,-60', member('a', '--g x') + member('b', '--g x') + member('c', '--h y') + member('d', '--h y') +
+      member('flat', '--i x', 'writing-mode: vertical-rl') + member('upright', '--i block', 'writing-mode: vertical-rl'), async (x) => {
+      x('a').scrollTo({ top: 100, left: 60 });
+      x('c').scrollTo({ top: 100, left: 60 });
+      x('flat').scrollTo({ top: 100, left: -60 });
+      await frame();
+      return at(x('b'), x('d'), x('upright'));
+    });
+  check('groups', 'Only elements with the same name and a scroll container box follow', 'groups',
+    'same 100,0; other 0,0; none 0,0; visible 0,0; clip 0,0', member('a') + member('other', '--h') + pane('none') +
+      member('visible', '--g', 'overflow: visible') + member('clip', '--g', 'overflow: clip') + member('same'), async (x) => {
+      x('a').scrollTop = 100;
+      await frame();
+      return at(x('same'), x('other'), x('none'), x('visible'), x('clip'));
+    });
+  check('groups', 'A shadow tree’s names are its own, and ::part() puts a pane in the page’s group', 'groups',
+    'part 100,0; inner 0,0', '<style>#host::part(pane) { scroll-sync: --g; }</style><div id="host"></div>' + member('a'), async (x) => {
+      const shadow = x('host').attachShadow({ mode: 'open' });
+      shadow.innerHTML = `<style>${PANE_STYLE} #inner { scroll-sync: --g; }</style>` +
+        '<div id="part" part="pane" class="pane"><div style="block-size: 500px"></div></div>' +
+        '<div id="inner" class="pane"><div style="block-size: 500px"></div></div>';
+      await frame();
+      x('a').scrollTop = 100;
+      await frame();
+      return at(shadow.getElementById('part'), shadow.getElementById('inner'));
+    });
+  // The check scrolls the viewport of a document of its own, in an iframe, so this page doesn't move.
+  check('groups', 'The root element’s values apply to the viewport', 'groups',
+    'outline 100,0 | page at 40', '<iframe id="doc" width="200" height="200" title="A page for one check"></iframe>', async (x) => {
+      const done = new Promise((resolve) => x('doc').addEventListener('load', resolve, { once: true }));
+      x('doc').srcdoc = '<!doctype html><html style="scroll-sync: --page"><body style="margin: 0">' +
+        '<div id="outline" style="scroll-sync: --page; position: fixed; overflow: hidden; inline-size: 100px; block-size: 100px">' +
+        '<div style="block-size: 5000px"></div></div><div style="block-size: 5000px"></div></body></html>';
+      await done;
+      const win = x('doc').contentWindow;
+      if (D.supported && !win.CSS.supports('scroll-sync-name', '--a')) {
+        return { skip: 'The properties are in this page but not in a new document, so a script added to this page, not the browser, provides them.' };
+      }
+      await frame();
+      const outline = win.document.getElementById('outline');
+      win.scrollTo(0, 100);
+      await frame();
+      const fromPage = at(outline);
+      outline.scrollTop = 40;
+      await frame();
+      return `${fromPage} | page at ${Math.round(win.scrollY)}`;
+    });
+  D.checkAsync('Panes with no name scroll on their own', spec('scroll-sync-name'),
+    () => scratch(pane('a') + pane('b'), async (x) => {
+      x('a').scrollTop = 100;
+      await frame();
+      return D.same('a 100,0; b 0,0', at(x('a'), x('b')));
+    }), { in: '#groups-checks', expected: 'a 100,0; b 0,0', unchanged: true });
+
+  // The properties.
+  check('properties', 'The shorthand sets the three longhands, with both and offset for what is left out', 'scroll-sync-shorthand',
+    'name: --cols, --rows; axis: inline, both; mode: offset, proportional', '<div id="el" style="scroll-sync: --cols inline, --rows proportional"></div>', (x) => {
+      const style = getComputedStyle(x('el'));
+      return ['name', 'axis', 'mode'].map((part) => `${part}: ${style.getPropertyValue(`scroll-sync-${part}`)}`).join('; ');
+    });
+  check('properties', 'The properties aren’t inherited', 'properties',
+    'parent: --a, block, proportional, all; child: none, both, offset, none',
+    '<div id="parent" style="scroll-sync: --a block proportional; scroll-sync-scope: all"><div id="child"></div></div>', (x) =>
+      ['parent', 'child'].map((id) => `${id}: ${['name', 'axis', 'mode', 'scope']
+        .map((part) => getComputedStyle(x(id)).getPropertyValue(`scroll-sync-${part}`)).join(', ')}`).join('; '));
+  check('properties', 'Values outside the grammar are dropped, and an earlier value stays', 'scroll-sync-shorthand',
+    '--kept block', '<div id="el" style="scroll-sync: --kept block; scroll-sync: diff; scroll-sync: --a none; scroll-sync: none, --a; scroll-sync: --a offset block"></div>',
+    (x) => x('el').style.getPropertyValue('scroll-sync'));
+</script>

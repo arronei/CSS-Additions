@@ -25,4 +25,66 @@
     await frame();
     assert_equals(window.scrollY, 80, 'from the outline');
   }, 'the values on the root element apply to the viewport');
+
+  // Added: what a viewport does as a member that follows, and when it leaves.
+  const outline = document.getElementById('outline');
+  const toTop = async () => {
+    outline.scrollTop = 0;
+    window.scrollTo(0, 0);
+    await frames(2);
+  };
+
+  promise_test(async (t) => {
+    await toTop();
+    let fired = 0;
+    const listener = () => fired++;
+    document.addEventListener('scroll', listener);
+    t.add_cleanup(() => document.removeEventListener('scroll', listener));
+    outline.scrollTop = 150;
+    await frames(3);
+    assert_equals(window.scrollY, 150, 'the viewport follows the outline (#groups)');
+    assert_greater_than(fired, 0, 'and fires its scroll event at the document, as for any other scroll of the viewport (#synchronizing: perform a scroll)');
+  }, 'a viewport that follows fires its scroll event at the document');
+
+  promise_test(async (t) => {
+    await toTop();
+    document.documentElement.style.scrollBehavior = 'smooth';
+    t.add_cleanup(() => { document.documentElement.style.scrollBehavior = ''; });
+    await frame();
+    outline.scrollTop = 300;
+    await frame();
+    assert_equals(window.scrollY, 300, 'the scroll that the group makes is "instant", whatever the root\'s scroll-behavior (#synchronizing)');
+  }, 'the viewport follows at once, even with scroll-behavior: smooth on the root');
+
+  promise_test(async (t) => {
+    assert_implements_optional(CSS.supports('overflow-anchor', 'auto'), 'scroll anchoring (overflow-anchor) is supported');
+    await toTop();
+    const text = document.createElement('div');
+    text.textContent = 'text';
+    text.style.height = '1500px';
+    const above = document.createElement('div');
+    above.style.height = '100px';
+    document.body.append(above, text);
+    t.add_cleanup(() => { above.remove(); text.remove(); });
+    await frame();
+    window.scrollTo(0, 300);
+    await frame();
+    assert_equals(outline.scrollTop, 300, 'precondition: the outline follows the page (#synchronizing)');
+    above.style.height = '150px';
+    await frames(2);
+    assert_array_equals([window.scrollY, outline.scrollTop], [300, 300], 'scroll anchoring doesn\'t run in the viewport either while it is synced on its block axis (#snap-and-anchor)');
+  }, 'scroll anchoring doesn\'t move a synced viewport');
+
+  promise_test(async (t) => {
+    await toTop();
+    window.scrollTo(0, 120);
+    await frame();
+    assert_equals(outline.scrollTop, 120, 'precondition: the outline follows the page (#synchronizing)');
+    setSync(document.documentElement, 'scroll-sync: none');
+    t.add_cleanup(() => document.documentElement.removeAttribute('style'));
+    await frame();
+    window.scrollTo(0, 500);
+    await frame();
+    assert_equals(outline.scrollTop, 120, 'with none on the root element, the viewport is in no group, and the outline stays (#scroll-sync-name)');
+  }, 'the viewport leaves its group when the root element\'s name goes');
 </script>

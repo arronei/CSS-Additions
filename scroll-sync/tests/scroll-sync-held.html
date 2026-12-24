@@ -1,0 +1,146 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>CSS Scroll Synchronization: the group position</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/scroll-sync/spec/#held">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/scroll-sync/spec/#synchronizing">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/scroll-sync/spec/#joining">
+<meta name="assert" content="A member stopped at its end remembers the group's position, on each axis. A scroll by a distance on it, with the wheel or the keyboard, moves the group by that distance, and any other scroll puts the group at its new offset. The held offset is dropped when the member's range reaches it, and when its group name, its sync scope, or its box changes.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/fixture.js"></script>
+<body>
+<script>
+  'use strict';
+
+  // #long can scroll 1000px down, and the others 400px, so when #long is at 800 they are at their ends, 400, and hold 800.
+  // What a member holds shows when #long has left the group and another long pane joins it: with no member of the group
+  // ever scrolled, the first in tree order is the leader (#joining), and the newcomer goes to its group position.
+  const settle = async ($, long, ...followers) => {
+    $(long).scrollTop = 800;
+    await frame();
+    assert_array_equals(tops($(long), ...followers.map($)), [800, ...followers.map(() => 400)], 'precondition: the members with less to scroll stop at their ends (#synchronizing)');
+    setSync($(long), 'scroll-sync: none');
+    await frame();
+  };
+  const join = async (el, value = '--g') => {
+    setSync(el, `scroll-sync: ${value}`);
+    await frame();
+  };
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, member('long', '--g', '', TALL) + member('one') + member('two') + pane('late', '', TALL));
+    await settle($, 'long', 'one', 'two');
+    await join($('late'));
+    assert_equals($('late').scrollTop, 800, '#one is at its end, 400, but holds the group\'s position, 800, and a pane that joins goes there (#held: group position)');
+    assert_array_equals(tops($('one'), $('two')), [400, 400], 'and the others stay at their ends (#synchronizing)');
+  }, 'a member stopped at its end remembers the group\'s position');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, member('long', '--g', '', TALL) + member('short', '--g', '', 'width: 300px; height: 500px') + pane('late', '', TALL));
+    $('long').scrollTo({ top: 800, left: 300 });
+    await frame();
+    assert_array_equals(offsets($('short')).flat(), [400, 200], 'precondition: #short stops at its end on both axes (#synchronizing)');
+    $('short').scrollLeft = 50;
+    await frame();
+    assert_array_equals(offsets($('long')).flat(), [800, 50], 'the scroll to a position on the inline axis moves the group there on that axis only (#held)');
+    setSync($('long'), 'scroll-sync: none');
+    await frame();
+    await join($('late'));
+    assert_array_equals(offsets($('late')).flat(), [800, 50], '#short still holds 800 on the block axis: the held offset is one for each axis (#held)');
+  }, 'the held offset is kept for each axis');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, member('long', '--g', '', TALL) + member('short'));
+    $('long').scrollTop = 800;
+    await frame();
+    assert_equals($('short').scrollTop, 400, 'precondition: #short stops at its end (#synchronizing)');
+    $('short').scrollBy(0, -40);
+    await frame();
+    assert_array_equals(tops($('short'), $('long')), [360, 360],
+      'a scroll by a distance is only one by the user\'s wheel, touch, or keys; a scroll from a script, scrollBy() too, is a scroll to a position, so the group goes to #short\'s new offset (#held)');
+  }, 'scrollBy() on a member stopped at its end is a scroll to a position');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, member('long', '--g proportional', '', TALL) + member('short', '--g proportional', '', SHORT) + pane('late', '', TALL));
+    $('long').scrollTop = 1000;
+    await frame();
+    assert_equals($('short').scrollTop, 100, 'precondition: both are at their ends (#scroll-sync-mode)');
+    setSync($('long'), 'scroll-sync: none');
+    await frame();
+    await join($('late'));
+    assert_equals($('late').scrollTop, 100, 'the proportional mapping sets the target\'s held offset to none, so #short\'s group position is its offset (#synchronizing, #held)');
+  }, 'a proportional member holds no offset');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, member('long', '--g', '', TALL) + member('leaves') + member('stays') + pane('late1', '', TALL) + pane('late2', '', TALL));
+    await settle($, 'long', 'leaves', 'stays');
+    setSync($('leaves'), 'scroll-sync: --h');
+    await join($('late1'), '--h');
+    await join($('late2'));
+    assert_equals($('late2').scrollTop, 800, 'precondition: #stays, whose group name hasn\'t changed, still holds 800 (#held)');
+    assert_equals($('late1').scrollTop, 400, 'the held offset is set to none when the element\'s group name on the axis changes, so #leaves\'s position is its offset, 400 (#held)');
+  }, 'the held offset is dropped when the group name changes');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, member('long', '--g', '', TALL) + member('short') + pane('late', '', TALL) + pane('last', '', TALL));
+    await settle($, 'long', 'short');
+    $('short').firstElementChild.style.height = '550px'; // #short can now scroll 450px.
+    await join($('late'));
+    assert_array_equals(tops($('short'), $('late')), [450, 800], '#short\'s range grew, but not as far as the position it holds, so it goes to its new end and still holds 800 (#held, #joining)');
+    $('short').firstElementChild.style.height = '1100px'; // #short can now scroll 1000px.
+    await frame();
+    assert_array_equals(tops($('short'), $('late')), [800, 800], 'once its range reaches 800, it goes there (#held, #joining)');
+    setSync($('late'), 'scroll-sync: none');
+    await frame();
+    $('short').firstElementChild.style.height = '700px'; // #short can now scroll 600px.
+    await frame();
+    await join($('last'));
+    assert_array_equals(tops($('short'), $('last')), [600, 600], 'and holds nothing, so when it is clamped to 600, that is its position (#held)');
+  }, 'the held offset is kept until the member\'s range reaches it');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, member('long', '--g', '', TALL) + member('short') + pane('late', '', TALL));
+    $('long').scrollTop = 800;
+    await frame();
+    assert_equals($('short').scrollTop, 400, 'precondition: #short stops at its end (#synchronizing)');
+    $('short').firstElementChild.style.height = '300px'; // #short can now scroll 200px.
+    await frames(2);
+    assert_array_equals(tops($('long'), $('short')), [800, 200], '#short\'s position is clamped to its new end, a layout scroll, so the group stays at the position that #short holds (#held)');
+    setSync($('long'), 'scroll-sync: none');
+    await frame();
+    $('short').firstElementChild.style.height = '250px';
+    await frame();
+    assert_equals($('short').scrollTop, 150, 'precondition: #short is clamped again, now with no other member');
+    await join($('late'));
+    assert_equals($('late').scrollTop, 800, 'and it still holds that position (#held)');
+  }, 'a member stopped at its end moves no one when its content shrinks');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, member('long1', '--g', '', TALL) + member('hides') + pane('late1', '', TALL) +
+      member('long2', '--h', '', TALL) + member('stays', '--h') + pane('late2', '', TALL));
+    await settle($, 'long1', 'hides');
+    await settle($, 'long2', 'stays');
+    $('hides').style.display = 'none';
+    await frame();
+    $('hides').style.display = '';
+    await frame();
+    await join($('late1'));
+    await join($('late2'), '--h');
+    assert_equals($('late2').scrollTop, 800, 'precondition: #stays, which was rendered throughout, still holds 800 (#held)');
+    assert_equals($('late1').scrollTop, $('hides').scrollTop, 'the held offset is set to none when the box stops being a synced box, so #hides\'s position is its offset (#held)');
+    assert_less_than_equal($('late1').scrollTop, 400, 'which is in its range (#held)');
+  }, 'the held offset is dropped when the member stops being rendered');
+
+  promise_test(async (t) => {
+    const scope = (n, inner) => `<div id="s${n}" style="scroll-sync-scope: ${n === 1 ? '--g' : 'none'}">${inner}</div>`;
+    const $ = await fixture(t, scope(1, member('long', '--g', '', TALL) + member('short')) + pane('late', '', TALL) + member('stays', '--h') + member('long2', '--h', '', TALL) + pane('late2', '', TALL));
+    await settle($, 'long', 'short');
+    await settle($, 'long2', 'stays');
+    setSync($('s1'), 'scroll-sync-scope: none');
+    await frame();
+    await join($('late'));
+    await join($('late2'), '--h');
+    assert_equals($('late2').scrollTop, 800, 'precondition: #stays, whose scope hasn\'t changed, still holds 800 (#held)');
+    assert_equals($('late').scrollTop, 400, 'the held offset is set to none when the sync scope for the element\'s group name changes, since it is then in another group, so #short\'s position is its offset, 400 (#held)');
+  }, 'the held offset is dropped when the sync scope changes');
+</script>

@@ -30,9 +30,9 @@
 
   promise_test(async (t) => {
     const $ = await fixture(t, pane('a', 'scroll-sync: --g') + pane('other', 'scroll-sync: --h') +
-      pane('none', 'scroll-sync: none') + pane('plain'));
-    $('a').scrollTop = 100;
-    await frame();
+      pane('none', 'scroll-sync: none') + pane('plain') + pane('same', 'scroll-sync: --g'));
+    // Added precondition (see REQUIREMENTS.md, "Changes to existing subtests").
+    await assert_group_moves($('a'), $('same'));
     assert_array_equals([$('other'), $('none'), $('plain')].map((p) => p.scrollTop), [0, 0, 0]);
   }, 'elements with another name, or none, don\'t follow');
 
@@ -132,20 +132,20 @@
 
   promise_test(async (t) => {
     const $ = await fixture(t, '<style>#b { scroll-sync: --g; } @media (min-width: 1px) { #b { scroll-sync: none; } }</style>' +
-      pane('a', 'scroll-sync: --g') + `<div id="b" class="pane"><div style="height: 500px"></div></div>`);
-    $('a').scrollTop = 100;
-    await frame();
+      pane('a', 'scroll-sync: --g') + `<div id="b" class="pane"><div style="height: 500px"></div></div>` + pane('same', 'scroll-sync: --g'));
+    // Added precondition (see REQUIREMENTS.md, "Changes to existing subtests").
+    await assert_group_moves($('a'), $('same'));
     assert_equals($('b').scrollTop, 0);
   }, 'a media query can take an element out of its group');
 
   promise_test(async (t) => {
-    const $ = await fixture(t, pane('a', 'scroll-sync: --g') + '<div id="host"></div>');
+    const $ = await fixture(t, pane('a', 'scroll-sync: --g') + '<div id="host"></div>' + pane('same', 'scroll-sync: --g'));
     const shadow = $('host').attachShadow({ mode: 'open' });
     shadow.innerHTML = `<style>.pane { overflow: hidden; width: 100px; height: 100px; scroll-sync: --g; }</style>
       <div class="pane" id="inner"><div style="height: 500px"></div></div>`;
     await frame();
-    $('a').scrollTop = 100;
-    await frame();
+    // Added precondition (see REQUIREMENTS.md, "Changes to existing subtests").
+    await assert_group_moves($('a'), $('same'));
     assert_equals(shadow.getElementById('inner').scrollTop, 0);
   }, 'a name from a shadow tree\'s style sheet doesn\'t match the same name in the page');
 
@@ -160,4 +160,12 @@
     await frame();
     assert_equals(shadow.querySelector('[part]').scrollTop, 100);
   }, 'a name given through ::part() joins a pane in a shadow tree to the page\'s group');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, member('a', '--Group') + member('b', '--Group') + member('c', '--group') +
+      `<div style="scroll-sync-scope: --GROUP">${member('d', '--Group')}</div>`);
+    await assert_group_moves($('a'), $('b'));
+    assert_equals($('c').scrollTop, 0, 'dashed idents are case-sensitive, so --group isn\'t --Group (#scroll-sync-name)');
+    assert_equals($('d').scrollTop, 100, 'and a scope for --GROUP doesn\'t scope --Group (#scroll-sync-scope)');
+  }, 'names are case-sensitive');
 </script>

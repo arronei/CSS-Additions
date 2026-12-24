@@ -53,4 +53,45 @@
   test_invalid_value('scroll-sync', 'none, --a');
   test_invalid_value('scroll-sync', '--a none');
   test_invalid_value('scroll-sync', 'diff');
+
+  // Added: more of the grammars.
+  test_valid_value('scroll-sync-name', '--Diff, --diff, --Diff');
+  test_valid_value('scroll-sync-scope', 'ALL', 'all');
+  test_valid_value('scroll-sync', 'NONE', 'none');
+  test_valid_value('scroll-sync', '--doc Y Proportional', '--doc y proportional');
+  test_valid_value('scroll-sync', '--doc x offset', '--doc x');
+  test_valid_value('scroll-sync', '--doc both proportional', '--doc proportional');
+  test_valid_value('scroll-sync', '--a, --b both, --c block offset, --d proportional', '--a, --b, --c block, --d proportional');
+
+  // The invalid values above and more, after a valid one: the valid value stays. A browser without the properties has
+  // no valid value to keep, so unlike the subtests of test_invalid_value(), these fail there.
+  for (const [property, valid, invalid] of [
+    ['scroll-sync-name', '--kept', ['diff', '--a --b', 'none, --a', '--a, none', 'none none', '"diff"', '1', '--a,', ', --a', 'all', 'auto', '--a block']],
+    ['scroll-sync-axis', 'inline, y', ['horizontal', 'block inline', 'none', 'auto', 'block,', 'block, none', '--a', '1']],
+    ['scroll-sync-mode', 'proportional, offset', ['percent', 'offset proportional', 'none', 'auto', 'offset,', '50%', '--a']],
+    ['scroll-sync-scope', '--kept', ['all, --a', '--a, all', 'none, --a', '--a, none', 'diff', 'all none', '--a --b', '--a,', '"diff"']],
+    ['scroll-sync', '--kept block proportional', ['block --doc', 'proportional --doc', '--doc proportional block', '--doc block inline', '--doc offset proportional',
+      '--a --b', 'none, --a', '--a, none', '--a none', 'none block', 'block', 'proportional', 'diff', '--a,', '--a, block', 'all']],
+  ]) {
+    test(() => {
+      const { style } = document.createElement('div');
+      for (const value of invalid) {
+        style.setProperty(property, valid);
+        assert_equals(style.getPropertyValue(property), valid, `precondition: ${property}: ${valid} is valid (#properties)`);
+        style.setProperty(property, value);
+        assert_equals(style.getPropertyValue(property), valid, `${property}: ${value} doesn't match the grammar, so the earlier value stays (#${property})`);
+        assert_false(CSS.supports(property, value), `CSS.supports() says that ${property}: ${value} isn't valid (#${property})`);
+      }
+    }, `invalid values of ${property} leave an earlier valid value in place`);
+  }
+
+  test(() => {
+    for (const [property, value] of [['scroll-sync-name', '--a, --b'], ['scroll-sync-axis', 'x, block'], ['scroll-sync-mode', 'proportional'],
+      ['scroll-sync-scope', 'all'], ['scroll-sync', '--a block, --b proportional']]) {
+      assert_true(CSS.supports(property, value), `CSS.supports('${property}', '${value}') (#properties)`);
+      assert_true(CSS.supports(`${property}: ${value}`), `CSS.supports('${property}: ${value}') (#properties)`);
+      const name = property.replace(/-(\w)/g, (_, letter) => letter.toUpperCase());
+      assert_true(name in document.createElement('div').style, `the ${name} attribute is on a style declaration, as for any property (#comparison, Script)`);
+    }
+  }, 'CSS.supports() and the CSSOM know the properties');
 </script>

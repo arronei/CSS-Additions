@@ -1,0 +1,146 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="timeout" content="long">
+<title>CSS Scroll Synchronization: user scrolls on a member stopped at its end</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/scroll-sync/spec/#held">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/scroll-sync/spec/#example-held">
+<meta name="assert" content="The wheel, the arrow keys, and the page keys on a member stopped at its end move the group by the distance scrolled, either way, up to the end of the longest member. The Home key puts the group at the start.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="support/fixture.js"></script>
+<body>
+<script>
+  'use strict';
+
+  const userPane = (id, size) => pane(id, 'scroll-sync: --g block; overflow: auto; scrollbar-width: none', size).replace('class', 'tabindex="0" class');
+
+  // #long can scroll 1000px, and #short 500px, as in #example-held.
+  async function setup(t, at) {
+    const $ = await fixture(t, member('long', '--g block', '', TALL) + userPane('short', 'width: 50px; height: 600px') + member('third', '--g block', '', TALL));
+    t.add_cleanup(() => $('short')?.blur());
+    $('long').scrollTop = at;
+    await frame();
+    assert_array_equals(tops($('short'), $('long')), [500, at], 'precondition: #short stops at its end, 500 (#synchronizing)');
+    return $;
+  }
+  async function wheel($, deltaY) {
+    const rect = $('short').getBoundingClientRect();
+    const settled = moved_and_settled([$('short'), $('long')]);
+    await new test_driver.Actions().scroll(Math.round(rect.left + 50), Math.round(rect.top + 50), 0, deltaY).send();
+    await settled;
+  }
+  async function press($, key) {
+    const settled = moved_and_settled([$('short'), $('long')]);
+    await test_driver.send_keys($('short'), key);
+    await settled;
+  }
+
+  promise_test(async (t) => {
+    const $ = await setup(t, 800);
+    await wheel($, -40);
+    assert_equals($('short').scrollTop, 500, '#short goes back to its end, where position 760 puts it (#example-held)');
+    assert_approx_equals($('long').scrollTop, 760, 2, 'the group moves by the 40px that the wheel scrolled, from 800 to 760, and doesn\'t jump to #short\'s offset (#example-held)');
+    assert_equals($('third').scrollTop, $('long').scrollTop, 'every other member goes to the same group position (#synchronizing)');
+  }, 'the spec\'s example: one wheel notch over the pane at its end moves the group 40px');
+
+  promise_test(async (t) => {
+    const $ = await setup(t, 560);
+    let last = 560;
+    for (let i = 0; i < 4; i++) {
+      await wheel($, -30);
+      const position = $('long').scrollTop;
+      assert_less_than(position, last, 'each turn of the wheel moves the group back (#held)');
+      assert_greater_than(position, last - 60, 'by about the distance scrolled (#held)');
+      assert_approx_equals($('short').scrollTop, Math.min(position, 500), 1, '#short is at its end until the group is back within its range, and moves with it from there (#held, #example-held)');
+      last = position;
+    }
+    assert_less_than($('short').scrollTop, 500, 'precondition: the group went back into #short\'s range');
+  }, 'a member stopped at its end moves again once the group is back within its range');
+
+  promise_test(async (t) => {
+    const $ = await setup(t, 900);
+    await press($, '\uE013'); // Arrow up
+    const arrow = $('long').scrollTop;
+    assert_less_than(arrow, 900, 'the Up arrow key moves the group back (#held: scroll by a distance)');
+    assert_greater_than(arrow, 700, 'by the distance it scrolls, not to #short\'s offset (#held)');
+    await press($, '\uE00E'); // Page up
+    assert_less_than($('long').scrollTop, arrow, 'and Page Up does too (#held)');
+    assert_greater_than($('long').scrollTop, arrow - 110, 'by no more than a page, 100px (#held)');
+    assert_equals($('short').scrollTop, 500, '#short stays at its end (#held)');
+  }, 'the arrow and page keys on a member stopped at its end move the group by their distance');
+
+  promise_test(async (t) => {
+    const $ = await setup(t, 900);
+    await press($, '\uE011'); // Home
+    assert_array_equals(tops($('short'), $('long'), $('third')), [0, 0, 0], 'the Home key is a scroll to a position, the start, so the whole group goes there (#held)');
+  }, 'the Home key on a member stopped at its end moves the group to the start');
+
+  promise_test(async (t) => {
+    const $ = await setup(t, 800);
+    await wheel($, 40);
+    assert_array_equals(tops($('short'), $('third')), [500, $('long').scrollTop], '#short stays at its end, and #third goes with #long (#synchronizing)');
+    assert_approx_equals($('long').scrollTop, 840, 2, 'the group can go further than #short, so a wheel turned down over #short moves it on by that distance, 40px (#held)');
+    await wheel($, 300);
+    assert_array_equals(tops($('short'), $('long')), [500, 1000], 'up to the end of the member with the most to scroll (#held: group range)');
+    await wheel($, -40);
+    assert_approx_equals($('long').scrollTop, 960, 2, 'and nothing past that end is remembered (#held: the position is limited to the group range)');
+  }, 'the wheel on a member at its end moves the group on, up to the group\'s range');
+
+  promise_test(async (t) => {
+    const $ = await setup(t, 500);
+    await wheel($, 40);
+    assert_approx_equals($('long').scrollTop, 540, 2, '#short is at its end with no held offset, and the group still has further to go, so the wheel moves the others on (#held)');
+    assert_equals($('short').scrollTop, 500, 'and #short stays');
+    await press($, '\uE015'); // Arrow down
+    assert_greater_than($('long').scrollTop, 560, 'the Down arrow key does too (#held)');
+    assert_less_than($('long').scrollTop, 700, 'by the distance it scrolls (#held)');
+  }, 'a user scroll that starts at the end of a member moves the others on');
+
+  promise_test(async (t) => {
+    const outer = (inner) => `<div id="outer" style="overflow: auto; width: 300px; height: 150px; scrollbar-width: none">${inner}<div style="height: 1000px"></div></div>`;
+    const $ = await fixture(t, outer(userPane('short', 'width: 50px; height: 200px')) + member('long', '--g block'));
+    const wheelOnShort = async () => {
+      const rect = $('short').getBoundingClientRect();
+      const settled = moved_and_settled([$('outer'), $('long')]);
+      await new test_driver.Actions().scroll(Math.round(rect.left + 50), Math.round(rect.top + 50), 0, 40).send();
+      await settled;
+    };
+    $('long').scrollTop = 200;
+    await frame();
+    assert_equals($('short').scrollTop, 100, 'precondition: #short stops at its end (#synchronizing)');
+    await wheelOnShort();
+    assert_approx_equals($('long').scrollTop, 240, 2, 'precondition: the group goes on (#held)');
+    assert_equals($('outer').scrollTop, 0, 'while the group can go on, the distance isn\'t passed on to the scroll container around #short (#held)');
+    $('long').scrollTop = 400;
+    await frames(30); // So that the next turn of the wheel is a gesture of its own.
+    await wheelOnShort();
+    assert_equals($('long').scrollTop, 400, 'the group is at its end');
+    assert_greater_than($('outer').scrollTop, 0, 'so now the distance is passed on (#held)');
+  }, 'the container around a member at its end scrolls only once the whole group is at its end');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, member('long', '--g block', '', TALL) + userPane('short', 'width: 50px; height: 120px'));
+    $('long').scrollTop = 800;
+    await frame();
+    assert_equals($('short').scrollTop, 20, 'precondition: #short, which can scroll only 20px, stops at its end (#synchronizing)');
+    await wheel($, -40);
+    assert_approx_equals($('long').scrollTop, 760, 2, 'the group moves by the distance that the user asked for, 40px, although #short has only 20px to scroll, and doesn\'t go to the start (#held: "or would if box\'s range had no ends")');
+    assert_equals($('short').scrollTop, 20, 'and #short stays at its end (#held)');
+  }, 'a scroll by more than the range of a member stopped at its end moves the group by the whole distance');
+
+  promise_test(async (t) => {
+    const blocks = '<div style="height: 80px; scroll-snap-align: start"></div>'.repeat(2);
+    const $ = await fixture(t, member('long', '--g block', '', TALL) +
+      `<div id="short" class="pane" style="scroll-sync: --g block; overflow: auto; scrollbar-width: none; scroll-snap-type: y mandatory">${blocks}<div style="height: 90px"></div></div>`);
+    $('long').scrollTop = 800;
+    await frame();
+    assert_equals($('short').scrollTop, 150, 'precondition: #short stops at its end, 150, past its last snap position, 80 (#synchronizing)');
+    await wheel($, -40);
+    await frames(20);
+    assert_approx_equals($('long').scrollTop, 760, 2, 'the group moves by 40px (#held)');
+    assert_equals($('short').scrollTop, 150, '#short, which now leads, isn\'t snapped while it holds an offset (#snap-and-anchor)');
+  }, 'a member stopped at its end isn\'t snapped when the user scrolls it');
+</script>

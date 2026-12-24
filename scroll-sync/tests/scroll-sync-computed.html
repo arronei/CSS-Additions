@@ -23,6 +23,8 @@
     test(() => {
       // `parent` alone is window.parent, not the element.
       const parent = document.getElementById('parent');
+      // Added (see REQUIREMENTS.md, "Changes to existing subtests"): test_computed_value() leaves its value on the target.
+      target.style.removeProperty(property);
       parent.style.setProperty(property, value);
       assert_equals(getComputedStyle(target).getPropertyValue(property), initial);
       parent.style.removeProperty(property);
@@ -38,4 +40,54 @@
   test_shorthand_value('scroll-sync', '--cols inline, --rows', {
     'scroll-sync-name': '--cols, --rows', 'scroll-sync-axis': 'inline, both', 'scroll-sync-mode': 'offset, offset',
   });
+
+  // Added: the initial values, lists of different lengths, case, and what the shorthand resets.
+  test(() => {
+    target.removeAttribute('style'); // test_computed_value() leaves its value on the target.
+    const style = getComputedStyle(target);
+    for (const [property, initial] of [['scroll-sync-name', 'none'], ['scroll-sync-axis', 'both'], ['scroll-sync-mode', 'offset'], ['scroll-sync-scope', 'none']]) {
+      assert_equals(style.getPropertyValue(property), initial, `the initial value of ${property} is ${initial} (#${property})`);
+    }
+  }, 'the initial values');
+
+  test_computed_value('scroll-sync-name', '--A, --a, --A');
+  test_computed_value('scroll-sync-axis', 'BLOCK, Inline', 'block, inline');
+  test_computed_value('scroll-sync-scope', 'none');
+
+  test((t) => {
+    t.add_cleanup(() => target.removeAttribute('style'));
+    target.style.cssText = 'scroll-sync-name: --a; scroll-sync-axis: block, x, inline; scroll-sync-mode: proportional, offset';
+    const style = getComputedStyle(target);
+    assert_equals(style.getPropertyValue('scroll-sync-name'), '--a', 'the name list as specified (#scroll-sync-name)');
+    assert_equals(style.getPropertyValue('scroll-sync-axis'), 'block, x, inline', 'coordinating the lists changes the used values only: the longer axis list isn\'t cut, and x stays x (#scroll-sync-axis: computed value)');
+    assert_equals(style.getPropertyValue('scroll-sync-mode'), 'proportional, offset', 'nor is the mode list (#scroll-sync-mode: computed value)');
+  }, 'lists of different lengths are computed as specified');
+
+  test((t) => {
+    t.add_cleanup(() => target.removeAttribute('style'));
+    target.style.cssText = 'scroll-sync: --a block proportional, --b x; scroll-sync-scope: --a; scroll-sync: --c';
+    const style = getComputedStyle(target);
+    assert_equals(style.getPropertyValue('scroll-sync-name'), '--c', 'the later shorthand sets the name (#scroll-sync-shorthand)');
+    assert_equals(style.getPropertyValue('scroll-sync-axis'), 'both', 'and an omitted axis is both (#scroll-sync-shorthand)');
+    assert_equals(style.getPropertyValue('scroll-sync-mode'), 'offset', 'and an omitted mode is offset (#scroll-sync-shorthand)');
+    assert_equals(style.getPropertyValue('scroll-sync-scope'), '--a', 'the shorthand doesn\'t set scroll-sync-scope (#scroll-sync-shorthand)');
+    target.style.cssText = 'scroll-sync-name: --a; scroll-sync-axis: block; scroll-sync-mode: proportional; scroll-sync: none';
+    assert_equals(style.getPropertyValue('scroll-sync-name'), 'none', 'none sets the name to none (#scroll-sync-shorthand)');
+    assert_equals(style.getPropertyValue('scroll-sync-axis'), 'both', 'and the axis to its initial value (#scroll-sync-shorthand)');
+    assert_equals(style.getPropertyValue('scroll-sync-mode'), 'offset', 'and the mode to its initial value (#scroll-sync-shorthand)');
+  }, 'the shorthand resets the longhands it covers, and not scroll-sync-scope');
+
+  test((t) => {
+    t.add_cleanup(() => target.removeAttribute('style'));
+    for (const [text, expected] of [
+      ['scroll-sync-name: --a, --b; scroll-sync-axis: block, both; scroll-sync-mode: offset, proportional', '--a block, --b proportional'],
+      ['scroll-sync-name: none; scroll-sync-axis: both; scroll-sync-mode: offset', 'none'],
+      ['scroll-sync-name: --a, --b; scroll-sync-axis: block; scroll-sync-mode: offset, offset', ''],
+      ['scroll-sync-name: none; scroll-sync-axis: block; scroll-sync-mode: offset', ''],
+    ]) {
+      target.style.cssText = text;
+      assert_equals(target.style.getPropertyValue('scroll-sync'), expected,
+        `"${text}" gives the shorthand "${expected}": it is the empty string when no value of the shorthand sets those longhands (#scroll-sync-shorthand, CSSOM "serialize a CSS value")`);
+    }
+  }, 'the shorthand is serialized from the longhands, or is empty when it can\'t give them');
 </script>

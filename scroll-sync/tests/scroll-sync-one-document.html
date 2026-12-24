@@ -1,0 +1,29 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>CSS Scroll Synchronization: groups stay inside one document</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/scroll-sync/spec/#synchronizing">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/scroll-sync/spec/#security">
+<meta name="assert" content="A group contains elements of one document. A pane, or the page, in a frame with the same name takes no part.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/fixture.js"></script>
+<body>
+<script>
+  'use strict';
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, member('a') + '<iframe id="frame" width="200" height="200" title="A framed page"></iframe>' + member('b'));
+    const loaded = new Promise((resolve) => $('frame').addEventListener('load', resolve, { once: true }));
+    $('frame').srcdoc = `<!doctype html><style>:root { scroll-sync: --g; }</style><body style="height: 3000px">${member('inner', '--g', 'overflow: hidden; width: 100px; height: 100px')}`;
+    await loaded;
+    await frame();
+    await assert_group_moves($('a'), $('b'));
+    const inner = $('frame').contentDocument.getElementById('inner');
+    const page = $('frame').contentWindow;
+    assert_array_equals([inner.scrollTop, page.scrollY], [0, 0], 'the targets are elements in the source\'s document, so nothing in the frame follows (#synchronizing, #security)');
+    page.scrollTo(0, 60);
+    inner.scrollTop = 60;
+    await frame();
+    assert_array_equals(tops($('a'), $('b')), [100, 100], 'and nothing in the frame moves the page\'s group (#security)');
+  }, 'elements in another document aren\'t in the group');
+</script>

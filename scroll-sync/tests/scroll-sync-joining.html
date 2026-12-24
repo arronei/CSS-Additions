@@ -1,0 +1,255 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>CSS Scroll Synchronization: joining a group, and the leader</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/scroll-sync/spec/#joining">
+<meta name="assert" content="At the next rendering update after an element joins a group, it is moved to the group's position, which the leader gives: the member scrolled most recently on that axis, or the first in tree order. The scroll that lines the group up doesn't change the leader.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/fixture.js"></script>
+<body>
+<script>
+  'use strict';
+
+  const set = (el, value) => setSync(el, `scroll-sync: ${value}`);
+
+  // Runs a callback once the rendering update that is running has ended: a message is a task of its own.
+  const afterThisUpdate = () => new Promise((resolve) => {
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = resolve;
+    port2.postMessage(null);
+  });
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, member('a') + member('b') + pane('c'));
+    await assert_group_moves($('a'), $('b'));
+    set($('c'), '--g');
+    assert_equals($('c').scrollTop, 0, 'an element that joins isn\'t moved at once, but when the rendering is updated (#joining)');
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    await afterThisUpdate();
+    assert_equals($('c').scrollTop, 100, 'by the end of that update it is at the group\'s position, so no frame is drawn with it out of step (#joining: "before it draws the document")');
+  }, 'an element that joins is lined up in the next rendering update');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, member('a') + member('b') + pane('c'));
+    await assert_group_moves($('a'), $('b'));
+    await new Promise((resolve) => requestAnimationFrame(() => {
+      set($('c'), '--g');
+      resolve();
+    }));
+    await afterThisUpdate();
+    assert_equals($('c').scrollTop, 100, 'the steps run after the last time that the update brings style and layout up to date, so an element that joins in an animation frame callback is lined up in the same frame (#joining)');
+  }, 'an element that joins in an animation frame callback is lined up in that frame');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, `<div id="w">${member('a')}${member('b')}</div>`);
+    await assert_group_moves($('a'), $('b'));
+    $('w').insertAdjacentHTML('beforeend', member('c'));
+    await frame();
+    assert_array_equals(tops($('a'), $('b'), $('c')), [100, 100, 100], 'an element that is inserted joins the group, and is moved to its position (#joining)');
+  }, 'an element inserted into a scrolled group lines up');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, member('a') + member('b') + pane('c'));
+    await assert_group_moves($('a'), $('b'), 90);
+    $('c').scrollTop = 20;
+    set($('c'), '--h');
+    await frame();
+    $('c').scrollTop = 30; // #c is now the source of the latest scroll of all, in its own group.
+    await frame();
+    set($('c'), '--g');
+    await frame();
+    assert_array_equals(tops($('a'), $('b'), $('c')), [90, 90, 90],
+      '#c joined, and #a and #b, which were synced with each other already, haven\'t, so the leader is one of those, although #c was scrolled after them: "settled" is the elements that didn\'t join (#joining)');
+  }, 'an element that was scrolled more recently than the group still goes to the group\'s position');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, member('a') + member('b') + pane('c'));
+    await assert_group_moves($('a'), $('b'), 90);
+    $('c').scrollTop = 20;
+    set($('c'), '--g');
+    $('a').firstElementChild.style.height = '900px';
+    await frame();
+    assert_array_equals(tops($('a'), $('b'), $('c')), [90, 90, 90],
+      '#a\'s range changed in the frame in which #c joined. #c was scrolled last, but it isn\'t settled, so it doesn\'t lead: it goes to the others\' position (#joining)');
+  }, 'an element that joins as another member\'s content grows still goes to the group\'s position');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, pane('c') + member('a') + member('b'));
+    await assert_group_moves($('b'), $('a'), 90);
+    set($('c'), '--g');
+    await frame();
+    assert_array_equals(tops($('a'), $('b'), $('c')), [90, 90, 90], '#c, the first in tree order, joined, so it moves and the others don\'t (#joining)');
+  }, 'an element that joins before the others in tree order still goes to the group\'s position');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, member('a') + member('b', '--g', '', SHORT) + pane('c', '', TALL));
+    $('a').scrollTop = 300;
+    await frame();
+    $('b').scrollLeft = 10;
+    await frame();
+    assert_array_equals(offsets($('a'), $('b')).flat(), [300, 10, 100, 10], 'precondition: #a was scrolled last on the block axis, and #b on the inline axis (#synchronizing)');
+    set($('c'), '--g');
+    await frame();
+    assert_array_equals(offsets($('c')).flat(), [300, 10], 'the group\'s position is found on each axis, so #c isn\'t at #b\'s block offset, 100 (#joining: "the leader … on an axis")');
+  }, 'the leader is found for each axis');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, member('a') + member('b') + pane('short', '', SHORT) + pane('d'));
+    $('a').scrollTop = 50;
+    await frame();
+    $('b').scrollTop = 300;
+    await frame();
+    assert_equals($('a').scrollTop, 300, 'precondition: #a follows #b, scrolled last (#synchronizing)');
+    set($('short'), '--g');
+    await frames(2);
+    assert_array_equals(tops($('a'), $('b'), $('short')), [300, 300, 100], '#short lines up and stops at its end, and moves no other member (#joining, #synchronizing)');
+    set($('d'), '--g');
+    await frame();
+    assert_equals($('d').scrollTop, 300, 'and #b is still the leader, so #d goes to 300 (#joining)');
+  }, 'an element that joins moves no other member, and doesn\'t become the leader');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, member('p', '--h') + member('q', '--h') + pane('a') + pane('b') + pane('c'));
+    await assert_group_moves($('p'), $('q'));
+    $('a').scrollTop = 30;
+    $('c').scrollTop = 110;
+    $('b').scrollTop = 70;
+    for (const id of ['c', 'b', 'a']) set($(id), '--g');
+    await frame();
+    assert_array_equals(tops($('a'), $('b'), $('c')), [70, 70, 70], 'the whole group forms at once, so the member scrolled most recently, #b, stays and the others move to it (#joining)');
+  }, 'a group of three that forms at once lines up with the member scrolled last');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, member('a') + member('b'));
+    await assert_group_moves($('a'), $('b'));
+    for (const id of ['a', 'b']) set($(id), 'none');
+    await frame();
+    $('b').scrollTop = 10;
+    await frame();
+    assert_equals($('a').scrollTop, 100, 'precondition: #a and #b scroll on their own');
+    for (const id of ['a', 'b']) set($(id), '--g');
+    await frame();
+    assert_array_equals(tops($('a'), $('b')), [10, 10],
+      'both joined, so the leader is the one that was scrolled most recently, #b, although it was in no group then, and not the first in tree order (#joining)');
+  }, 'a group that forms again lines up with the member scrolled last');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, member('a') + member('b') + pane('c', '', TALL) + pane('d', '', TALL));
+    setSync($('c'), 'scroll-sync: --g');
+    await frame();
+    $('c').scrollTop = 700;
+    await frame();
+    assert_array_equals(tops($('a'), $('b')), [400, 400], 'precondition: #a and #b follow #c to their ends (#synchronizing)');
+    $('b').scrollTop = 250;
+    await frame();
+    assert_array_equals(tops($('a'), $('c')), [250, 250], 'precondition: #b is now the leader');
+    set($('b'), 'none');
+    $('b').scrollTop = 0;
+    await frame();
+    set($('d'), '--g');
+    await frame();
+    assert_equals($('d').scrollTop, 250, '#b has left, so the leader is one of the others, and #d goes to their position (#joining)');
+  }, 'when the member scrolled last has left, another one leads');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, member('a') + member('b'));
+    await assert_group_moves($('a'), $('b'));
+    set($('b'), 'none');
+    await frame();
+    $('a').scrollTop = 250;
+    await frame();
+    assert_equals($('b').scrollTop, 100, '#b has left, so it doesn\'t follow (#groups)');
+    set($('b'), '--g');
+    await frame();
+    assert_array_equals(tops($('a'), $('b')), [250, 250], 'when it joins again, it is moved to the group\'s position again (#joining)');
+  }, 'an element that leaves and joins again lines up again');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, member('a') + member('hidden', '--g', 'display: none') + member('visible', '--g', 'overflow: visible') + member('b'));
+    await assert_group_moves($('a'), $('b'));
+    $('hidden').style.display = '';
+    $('visible').style.overflow = 'hidden';
+    await frame();
+    assert_array_equals(tops($('hidden'), $('visible')), [100, 100], 'an element that gets a synced box is synced with the others for the first time, so it joins (#groups, #joining)');
+    $('visible').scrollTop = 60;
+    await frame();
+    assert_array_equals(tops($('a'), $('b'), $('hidden')), [60, 60, 60], 'and takes part (#groups: "takes no part until it has one")');
+  }, 'an element that gets a scroll container box joins');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, member('a', '--g block proportional') + member('b', '--g block proportional') + pane('c', '', TALL));
+    $('a').scrollTo({ top: 200, left: 70 });
+    await frame();
+    assert_array_equals(offsets($('b')).flat(), [200, 0], 'precondition: #b follows #a on the block axis (#synchronizing)');
+    set($('c'), '--g block proportional');
+    await frame();
+    assert_array_equals(offsets($('c')).flat(), [500, 0], '#c is moved by the same algorithm: the same proportion, on the axis it is synced on (#joining, #synchronizing)');
+  }, 'an element that joins uses the group\'s mode and axes');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, member('a') + member('b') + pane('c') + pane('d'));
+    await assert_group_moves($('a'), $('b'));
+    set($('c'), '--g');
+    set($('d'), '--g');
+    set($('c'), 'none');
+    await frame();
+    assert_equals($('d').scrollTop, 100, 'precondition: #d joined, and lined up (#joining)');
+    assert_equals($('c').scrollTop, 0, 'the steps look at the styles once for each rendering update, so #c, which joined and left before it, isn\'t moved (#joining)');
+  }, 'an element that leaves before the rendering update isn\'t moved');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, `<style>
+        #box { container-type: inline-size; width: 300px; }
+        #a, #b { scroll-sync: --g; }
+        @container (width < 400px) { #a, #b { scroll-sync: none; } }
+      </style>${PROBE}<div id="box">${pane('a')}${pane('b')}</div>`);
+    await assert_probe($);
+    $('a').scrollTop = 100;
+    await frame();
+    assert_equals($('b').scrollTop, 0, 'in the narrow container the panes scroll on their own (#other-features, Style changes)');
+    $('box').style.width = '500px';
+    await frame();
+    assert_array_equals(tops($('a'), $('b')), [100, 100], 'in the wide one they are a group, and #b lines up with #a (#joining)');
+    $('a').scrollTop = 150;
+    await frame();
+    assert_equals($('b').scrollTop, 150, 'and #b follows (#synchronizing)');
+  }, 'a container query that turns syncing on lines the group up');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, member('a') + member('b') + snapper('c', ''));
+    await assert_group_moves($('a'), $('b'), 150);
+    set($('c'), '--g');
+    await frame();
+    assert_equals($('c').scrollTop, 150, '#c, a snap container, is lined up between its snap positions: the user agent must not snap the scroll that moves it (#synchronizing, #snap-and-anchor)');
+  }, 'an element that joins isn\'t snapped when it lines up');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, member('a') + pane('b'));
+    $('a').scrollTop = 100;
+    await frame();
+    assert_equals($('b').scrollTop, 0, 'precondition: #a is alone in its group');
+    $('b').scrollTop = 30;
+    set($('b'), '--g');
+    await frame();
+    assert_array_equals(tops($('a'), $('b')), [100, 100], '#a had this group name already, so it hasn\'t joined: #b joins it and lines up with it, although #a was alone and #b was scrolled last (#joining)');
+  }, 'an element that joins one that was alone in its group lines up with it');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, member('a') + member('b') + `<div id="s" style="scroll-sync-scope: --g">${member('c')}${member('d')}</div>`);
+    await assert_group_moves($('a'), $('b'));
+    await assert_group_moves($('c'), $('d'), 40);
+    setSync($('s'), 'scroll-sync-scope: none');
+    await frame();
+    assert_array_equals(tops($('a'), $('b'), $('c'), $('d')), [100, 100, 100, 100],
+      'once the scope is gone, #c and #d have another sync scope, the document, so they join the group of #a and #b, and line up with it although #c was scrolled later (#joining)');
+  }, 'when a scope goes, its elements join the group outside it and line up');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, member('a') + member('b') + pane('c'));
+    await assert_group_moves($('a'), $('b'));
+    set($('b'), 'none');
+    set($('c'), '--g');
+    await frame();
+    assert_array_equals(tops($('a'), $('c')), [100, 100], 'when one element leaves as another joins, #a, whose group name hasn\'t changed, hasn\'t joined, so #c lines up with it (#joining)');
+  }, 'an element that joins as another leaves lines up');
+</script>

@@ -1,0 +1,99 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>CSS Scroll Synchronization: offset and proportional</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/scroll-sync/spec/#scroll-sync-mode">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/scroll-sync/spec/#groups">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/scroll-sync/spec/#synchronizing">
+<meta name="assert" content="Two members keep the same proportion of their scroll ranges only if the entries that give each its group name on that axis are both proportional. Otherwise they keep the same offset.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/fixture.js"></script>
+<body>
+<script>
+  'use strict';
+
+  const PROPORTIONAL = '--g proportional';
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, member('a', PROPORTIONAL) + member('b', PROPORTIONAL, '', TALL));
+    $('a').scrollTop = 200;
+    await frame();
+    assert_equals($('b').scrollTop, 500, 'halfway (#scroll-sync-mode)');
+    $('b').scrollTop = 250;
+    await frame();
+    assert_equals($('a').scrollTop, 100, 'a quarter of the way, from the longer pane (#scroll-sync-mode)');
+    $('a').scrollTop = 400;
+    await frame();
+    assert_equals($('b').scrollTop, 1000, 'they reach their ends together (#scroll-sync-mode)');
+    $('a').scrollTop = 0;
+    await frame();
+    assert_equals($('b').scrollTop, 0, 'and their starts (#scroll-sync-mode)');
+  }, 'a proportional group keeps the same proportion of each member\'s scroll range');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, member('a', PROPORTIONAL) + member('b', PROPORTIONAL, 'direction: rtl', 'width: 1100px; height: 50px'));
+    $('a').scrollLeft = 100;
+    await frame();
+    assert_equals($('b').scrollLeft, -250, 'a quarter of #a\'s inline range is a quarter of #b\'s, from #b\'s right edge (#scroll-offsets: scroll proportion)');
+  }, 'proportional works on the inline axis, and from the start edge of a right-to-left pane');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, member('a', '--g') + member('b', PROPORTIONAL, '', TALL) + member('c', PROPORTIONAL));
+    $('b').scrollTop = 500;
+    await frame();
+    assert_equals($('c').scrollTop, 200, 'precondition: #b and #c are both proportional, so #c is halfway too (#groups)');
+    assert_equals($('a').scrollTop, 400, '#a is offset, so it and #b keep the same offset, and #a stops at its end (#groups)');
+    $('a').scrollTop = 100;
+    await frame();
+    assert_array_equals(tops($('b'), $('c')), [100, 100], 'from the offset member, everyone keeps the same offset (#groups)');
+  }, 'each pair of members decides its mapping on its own, whichever is scrolled');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, member('a', '--g offset, --g block proportional') + member('b', '--g inline, --g block proportional', '', 'width: 900px; height: 1100px'));
+    $('a').scrollTo({ top: 200, left: 100 });
+    await frame();
+    assert_array_equals(offsets($('b')).flat(), [500, 100],
+      'the mode on an axis is that of the entry that gives the group name on that axis: proportional down, offset sideways (#groups)');
+  }, 'the mode comes from the entry that gives the group name on the axis');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, pane('a', 'scroll-sync-name: --x, --y, --g; scroll-sync-axis: inline, inline, block; scroll-sync-mode: proportional, offset') +
+      member('b', PROPORTIONAL, '', TALL) + pane('c', 'scroll-sync-name: --h; scroll-sync-mode: offset, proportional') + member('d', '--h proportional', '', TALL));
+    $('a').scrollTop = 200;
+    $('c').scrollTop = 200;
+    await frame();
+    assert_equals($('b').scrollTop, 500, 'the mode list is repeated to the length of the name list, so the third entry is proportional (#scroll-sync-name: a coordinating list property group)');
+    assert_equals($('d').scrollTop, 200, 'and a mode past the end of the name list isn\'t used, so #c is offset (#scroll-sync-name)');
+  }, 'the mode list is repeated or cut to the length of the name list');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, member('a', PROPORTIONAL) + member('still', PROPORTIONAL, '', 'width: 50px; height: 50px') + member('c', PROPORTIONAL, '', TALL));
+    $('a').scrollTop = 200;
+    await frame();
+    assert_equals($('c').scrollTop, 500, 'precondition: #c follows #a halfway (#synchronizing)');
+    assert_equals($('still').scrollTop, 0, 'a member that can\'t scroll has a maximum of 0, so it stays at its start (#scroll-offsets)');
+  }, 'a proportional member that can\'t scroll stays at its start');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, member('a', PROPORTIONAL) + member('b', PROPORTIONAL, '', TALL));
+    $('a').scrollTop = 200;
+    await frame();
+    assert_equals($('b').scrollTop, 500, 'precondition: #b follows #a halfway (#synchronizing)');
+    $('a').firstElementChild.style.height = '50px';
+    await frame();
+    assert_equals($('a').scrollTop, 0, 'precondition: #a, the member scrolled last, can no longer scroll, so its position was clamped to 0');
+    assert_equals($('b').scrollTop, 500, 'and it is passed over as the leader, so #b stays (#joining)');
+  }, 'a proportional group stays when its last source can no longer scroll');
+
+  promise_test(async (t) => {
+    const $ = await fixture(t, member('a') + member('b', '--g', '', TALL));
+    $('a').scrollTop = 100;
+    await frame();
+    assert_equals($('b').scrollTop, 100, 'precondition: with offset, #b keeps #a\'s offset (#scroll-sync-mode)');
+    for (const id of ['a', 'b']) setSync($(id), 'scroll-sync: --g proportional');
+    await frame();
+    $('a').scrollTop = 200;
+    await frame();
+    assert_equals($('b').scrollTop, 500, 'once both change to proportional, #b keeps #a\'s proportion (#other-features, Style changes)');
+  }, 'a change to the mode takes effect');
+</script>
