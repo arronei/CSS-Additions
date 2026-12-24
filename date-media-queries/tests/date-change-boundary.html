@@ -1,0 +1,184 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Date and time media queries: styles and events at a boundary</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/date-media-queries/spec/#now">
+<meta name="assert" content="When the current instant passes a boundary, the rules and MediaQueryLists of every query with that boundary change, not before it and within about a second after it, and queries about one moment never disagree.">
+<meta name="timeout" content="long">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/now.js"></script>
+<style id="attribute">:root { --attribute: yes; }</style>
+<body>
+<div id="pairs"></div>
+<script>
+  // "It should do so within one second" (#now), and up to a second more for a slow computer.
+  const LATEST = 2000;
+  // One set of queries is watched from before a boundary until some seconds after it, for all of the subtests.
+  const QUERIES = {
+    'an instant': (at) => `(date >= "${at.toInstant()}")`,
+    'an instant in a time zone': (at) => `(date >= "${at.withTimeZone('Asia/Tokyo')}")`,
+    'a local date-time': (at) => `(date >= "${at.toPlainDateTime()}")`,
+    'a time': (at) => `(time >= "${at.toPlainTime()}")`,
+    // The current instant is a whole second (#now), so these change one second, and half a second, after what is written.
+    'a comparison that leaves out its bound': (at) => `(date > "${at.toInstant().subtract({ seconds: 1 })}")`,
+    'a string with a fraction of a second': (at) => `(date >= "${at.toInstant().subtract({ milliseconds: 500 })}")`,
+    'a query that stops matching': (at) => `(time < "${at.toPlainTime()}")`,
+    'a query with not': (at) => `not (date < "${at.toInstant()}")`,
+    // Whether or not this range wraps, it starts at the boundary.
+    'a range of times': (at) => `("${at.toPlainTime()}" <= time < "${at.toPlainTime().subtract({ hours: 2 })}")`,
+    'a query in calendar()': (at) => `calendar(hebrew, (day >= 1) and (time >= "${at.toPlainTime()}"))`,
+    'a query with another feature': (at) => `(min-width: 0px) and (date >= "${at.toPlainDateTime()}")`,
+  };
+  const STOPS = 'a query that stops matching';
+
+  const elapsed = (at) => Temporal.Now.instant().since(at.toInstant()).total('milliseconds');
+
+  const observed = (async () => {
+    await loaded;
+    // Without the feature nothing changes, and every subtest fails at its precondition.
+    const probe = new RuleSheet();
+    const works = probe.add('(date >= "0001-01-01")');
+    const first = probe.write();
+    await wait(1100);
+    const supported = works();
+    first.remove();
+    if (!supported) return { supported };
+
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const now = await inside_a_minute(0, 14);
+      const at = now.add({ seconds: 5 });
+      const window_end = at.add({ seconds: 3 });
+      const results = { supported, at, samples: [], events: {}, lists: {}, unchanged: 0 };
+      const sheet = new RuleSheet();
+      const names = Object.keys(QUERIES);
+      const rules = names.map((name) => sheet.add(QUERIES[name](at)));
+      const during = sheet.add(`("${at.toInstant()}" <= date < "${window_end.toInstant()}")`);
+      // Pairs of queries that split time at the same moment, written in different ways. One declaration adds up the
+      // rules that apply, so one computed value says whether each pair has exactly one rule that applies: the least
+      // and the greatest number are both 1.
+      const pairs = [];
+      for (let i = 0; i < 25; i++) {
+        for (const [before, after] of [
+          [`(date < "${at.toInstant()}")`, `(date >= "${at.withTimeZone('America/New_York')}")`],
+          [`(date < "${at.toPlainDateTime()}")`, `(time >= "${at.toPlainTime()}")`],
+        ]) {
+          const n = pairs.length;
+          sheet.rules.push(`@media ${before} { #pairs { --before-${n}: 1; } }`, `@media ${after} { #pairs { --after-${n}: 1; } }`);
+          pairs.push(`(var(--before-${n}, 0) + var(--after-${n}, 0))`);
+        }
+      }
+      sheet.rules.push(`#pairs { width: calc(1000px * max(${pairs.join()}) + 1px * min(${pairs.join()})); }`);
+      const element = sheet.write();
+      document.getElementById('attribute').media = QUERIES['a local date-time'](at);
+
+      const listen = (name, query) => {
+        const list = matchMedia(query);
+        results.lists[name] = list;
+        results.events[name] = [];
+        results.early ??= {};
+        results.early[name] = list.matches;
+        list.addEventListener('change', (event) => {
+          results.events[name].push({ late: elapsed(at), matches: event.matches, media: event.media, current: list.matches });
+        });
+      };
+      for (const name of names) listen(name, QUERIES[name](at));
+      listen('during', `("${at.toInstant()}" <= date < "${window_end.toInstant()}")`);
+      const always = matchMedia('(date >= "0001-01-01")');
+      always.addEventListener('change', () => results.unchanged++);
+      results.always = always;
+
+      if (elapsed(at) > -3000) { // The set-up took too long; start again with a later boundary.
+        element.remove();
+        continue;
+      }
+      // Whether rules apply at once when they are added is checked in date-rules.html.
+      await wait(-elapsed(at) - 1500);
+      while (elapsed(at) < 3000 + LATEST + 200) {
+        const from = elapsed(at);
+        const values = Object.fromEntries(names.map((name, i) => [name, rules[i]()]));
+        const more = {
+          during: during(),
+          attribute: getComputedStyle(document.documentElement).getPropertyValue('--attribute').trim() === 'yes',
+          pairs: getComputedStyle(document.getElementById('pairs')).width,
+        };
+        results.samples.push({ from, to: elapsed(at), ...values, ...more });
+        await wait(20);
+      }
+      element.remove();
+      return results;
+    }
+    return { supported, slow: true };
+  })();
+
+  async function get_results() {
+    const results = await observed;
+    assert_true(results.supported, 'precondition: a rule in @media (date >= "0001-01-01") applies, so the feature is implemented');
+    assert_false(!!results.slow, 'precondition: the queries were set up in time');
+    return results;
+  }
+
+  // A value that is `before` until the boundary, `start` ms after `at`, and `after` it, by LATEST at the latest.
+  function assert_changes(samples, key, before, start = 0, end = Infinity) {
+    const early = samples.filter((sample) => sample.to < start && sample.from >= start - 1500);
+    assert_greater_than(early.length, 0, 'precondition: there are samples before the boundary');
+    for (const sample of early) assert_equals(sample[key], before, `${sample.to} ms after the boundary (negative is before it): the current instant hasn't reached the boundary`);
+    const late = samples.filter((sample) => sample.from >= start + LATEST && sample.to < end);
+    assert_greater_than(late.length, 0, 'precondition: there are samples after the boundary');
+    for (const sample of late) assert_equals(sample[key], !before, `${sample.from} ms after the boundary: the user agent should restyle within one second (#now)`);
+  }
+
+  for (const name of Object.keys(QUERIES)) {
+    const before = name === STOPS;
+    promise_test(async () => {
+      const { samples } = await get_results();
+      assert_changes(samples, name, before);
+    }, `styles change at the boundary: ${name}`);
+
+    promise_test(async () => {
+      const { events, early, lists } = await get_results();
+      assert_equals(early[name], before, 'the list\'s matches before the boundary');
+      assert_equals(events[name].length, 1, 'one change event fires at the MediaQueryList (#now)');
+      const [event] = events[name];
+      assert_equals(event.matches, !before, 'the event\'s matches');
+      assert_equals(event.current, !before, 'the list\'s matches when the event fires');
+      assert_equals(event.media, lists[name].media, 'the event\'s media');
+      assert_greater_than_equal(event.late, 0, 'the event isn\'t before the boundary');
+      assert_less_than(event.late, LATEST, 'the event should fire within one second of the boundary (#now)');
+    }, `a change event fires at the boundary: ${name}`);
+  }
+
+  promise_test(async () => {
+    const { samples } = await get_results();
+    assert_changes(samples, 'attribute', false);
+  }, 'styles change at the boundary: a style element with a media attribute');
+
+  promise_test(async () => {
+    const { samples } = await get_results();
+    assert_changes(samples, 'during', false, 0, 3000);
+    const late = samples.filter((sample) => sample.from >= 3000 + LATEST);
+    assert_greater_than(late.length, 0, 'precondition: there are samples after the range');
+    for (const sample of late) assert_false(sample.during, `${sample.from} ms after the start of a 3 second range`);
+  }, 'styles change at both ends of a range');
+
+  promise_test(async () => {
+    const { events } = await get_results();
+    assert_array_equals(events.during.map((event) => event.matches), [true, false], 'a change event at each end of the range (#now)');
+    assert_greater_than_equal(events.during[1].late, 3000, 'the second event isn\'t before the end of the range');
+    assert_less_than(events.during[1].late, 3000 + LATEST, 'the second event should fire within one second of the end of the range');
+  }, 'change events fire at both ends of a range');
+
+  promise_test(async () => {
+    const { samples } = await get_results();
+    assert_changes(samples, 'an instant', false);
+    for (const sample of samples) {
+      assert_equals(sample.pairs, '1001px', `${sample.from} ms after the boundary: of two queries that split time at one moment, exactly one is true (#now: "it uses one current instant for all of them"), so the greatest and least number of rules in a pair are both 1`);
+    }
+  }, 'queries about the same moment never disagree');
+
+  promise_test(async () => {
+    const { events, unchanged, always } = await get_results();
+    assert_equals(events['an instant'].length, 1, 'precondition: a change event fired for a query whose result changed');
+    assert_true(always.matches, 'the other query still matches');
+    assert_equals(unchanged, 0, 'no change event fires when the result stays the same (#now: "at the affected MediaQueryList objects")');
+  }, 'no change event fires at a list whose result stays the same');
+</script>

@@ -5,10 +5,12 @@
 <link rel="help" href="https://arronei.github.io/CSS-Additions/date-media-queries/spec/#strings">
 <link rel="help" href="https://arronei.github.io/CSS-Additions/date-media-queries/spec/#media-features">
 <link rel="help" href="https://arronei.github.io/CSS-Additions/date-media-queries/spec/#functions">
+<link rel="help" href="https://drafts.csswg.org/mediaqueries-5/#evaluating">
 <meta name="assert" content="Valid date and time features and functions are known; invalid strings, values, and calendars make the query unknown. A range of month-days or times parses whichever bound is first.">
 <script src="/resources/testharness.js"></script>
 <script src="/resources/testharnessreport.js"></script>
 <script src="../../support/media-queries.js"></script>
+<script src="support/date-queries.js"></script>
 <body>
 <script>
   const KNOWN = [
@@ -103,10 +105,47 @@
   ];
 
   KNOWN.forEach(query_should_be_known);
-  UNKNOWN.forEach(query_should_be_unknown);
+  for (const queries of Object.values(VALID_QUERIES)) queries.forEach(query_should_be_known);
+
+  // Every date query is unknown to a user agent without the feature, so each subtest first checks that a valid query
+  // with the same feature or function is known.
+  function should_be_unknown(query) {
+    test(() => {
+      const valid = valid_counterpart(query);
+      assert_true(query_is_known(valid), `precondition: ${valid} is known`);
+      assert_false(query_is_known(query), 'an invalid value, or a form the grammar doesn\'t have, makes the query unknown');
+    }, `${query} is unknown`);
+  }
+  UNKNOWN.forEach(should_be_unknown);
+  for (const queries of Object.values(INVALID_QUERIES)) queries.forEach(should_be_unknown);
 
   test(() => {
+    assert_true(query_is_known('(date = "2026-09-09")'), 'precondition: a valid date query is known');
     assert_true(matchMedia('(date = "nope") or (min-width: 0px)').matches, 'or');
     assert_true(matchMedia('(date = "nope"), all').matches, 'list');
   }, 'an unknown date query doesn\'t stop the rest of the query from matching');
+
+  test(() => {
+    for (const feature of ['date', 'time', 'weekday', 'month', 'day']) {
+      assert_true(matchMedia(`(${feature})`).matches, `(${feature}) is true (#media-features: the features have a value at all times)`);
+      assert_false(matchMedia(`not all and (${feature})`).matches, `not (${feature}) is false`);
+    }
+  }, 'each feature is always true in a boolean context');
+
+  test(() => {
+    for (const query of ['(date >= "2026-09-09T10:30[America/New_York]")', '("--12-20" <= date <= "--01-05")', '(time < "18:00")',
+      '(weekday >= saturday)', '(month > M05L)', 'calendar(hebrew, (month: M07) and (day <= 15))']) {
+      assert_true(query_is_known(query), `precondition: ${query} is known`);
+      const { media } = matchMedia(query);
+      assert_true(query_is_known(media), `${query} serializes to a valid query (CSSOM): ${media}`);
+    }
+  }, 'date queries serialize to valid queries');
+
+  test(() => {
+    // <mf-value> gains <string>, but the features of Media Queries 5 don't accept one (#syntax).
+    for (const query of ['(width: "100px")', '(min-width: "0px")', '(width >= "0px")', '(color: "1")', '(orientation: "portrait")']) {
+      assert_false(query_is_known(query), `${query} is unknown (#syntax: "The media features in Media Queries 5 don't accept strings")`);
+    }
+    assert_true(query_is_known('(width: 100px)'), '(width: 100px) is known');
+  }, 'the features of Media Queries still don\'t accept strings');
 </script>

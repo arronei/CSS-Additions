@@ -1,0 +1,105 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Date and time media queries: ranges that wrap</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/date-media-queries/spec/#wrapping">
+<meta name="assert" content="A range of month-days, or of times, whose lower bound is after its upper bound is true on or after the lower bound or on or before the upper one, with each comparison strict or not as written. No other range wraps.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/now.js"></script>
+<body>
+<script>
+  // Every pair of month-days from around today and around the ends of the year and of February.
+  test(() => on_one_second((now) => {
+    const today = in_1972(now.toPlainDate());
+    const dates = [-2, -1, 0, 1, 2].map((days) => in_1972(now.toPlainDate().add({ days })))
+      .concat(['1972-01-01', '1972-02-28', '1972-02-29', '1972-03-01', '1972-07-01', '1972-12-31'].map((s) => Temporal.PlainDate.from(s)));
+    for (const low of dates) {
+      for (const high of dates) {
+        expect_matches(range_cases('date', `"--${month_day(low)}"`, `"${month_day(high)}"`,
+          Temporal.PlainDate.compare(today, low), Temporal.PlainDate.compare(today, high), Temporal.PlainDate.compare(low, high) > 0));
+      }
+    }
+  }), 'a range of month-days wraps exactly when its lower bound is after its upper bound');
+
+  test(() => on_one_second((now) => {
+    const time = now.toPlainTime();
+    const times = [-7200, -1, 0, 1, 7200].map((seconds) => time.add({ seconds }))
+      .concat(['00:00', '06:00', '12:00', '22:00', '23:59:59'].map((s) => Temporal.PlainTime.from(s)));
+    for (const low of times) {
+      for (const high of times) {
+        expect_matches(range_cases('time', `"${low}"`, `"T${high}"`,
+          Temporal.PlainTime.compare(time, low), Temporal.PlainTime.compare(time, high), Temporal.PlainTime.compare(low, high) > 0));
+      }
+    }
+  }), 'a range of times wraps exactly when its lower bound is after its upper bound');
+
+  test(() => {
+    // These wrap around the whole year or day, so they are true at every moment.
+    expect_matches([
+      ['("--07-02" <= date <= "--07-01")', true],
+      ['("--07-01" >= date >= "--07-02")', true],
+      // February 29 is the day before March 1 and the day after February 28, in every year (#date-strings).
+      ['("--03-01" <= date <= "--02-29")', true],
+      ['("--02-29" <= date <= "--02-28")', true],
+      ['("12:00" <= time < "11:59:59")', true],
+      ['("12:00:00" <= time <= "11:59:59")', true],
+      ['not ("--07-02" <= date <= "--07-01")', false],
+    ]);
+  }, 'a wrapping range whose bounds meet is true at every moment');
+
+  test(() => {
+    assert_true(matchMedia('("--07-02" <= date <= "--07-01")').matches, 'precondition: a range of month-days wraps');
+    assert_true(matchMedia('("12:00" <= time <= "11:59:59")').matches, 'precondition: a range of times wraps');
+    expect_matches([
+      // Only a range with two comparisons wraps: two features don't.
+      ['(date >= "--07-02") and (date <= "--07-01")', false],
+      ['(min-date: "--07-02") and (max-date: "--07-01")', false],
+      ['(time >= "12:00:01") and (time <= "12:00")', false],
+      ['(min-time: "12:00:01") and (max-time: "12:00")', false],
+      // Equal bounds: the lower one isn't after the upper one.
+      ['("--07-01" < date < "--07-01")', false],
+      ['("--07-01" <= date < "--07-01")', false],
+      ['("12:00" < time <= "12:00")', false],
+    ]);
+  }, 'two conditions, and a range with equal bounds, don\'t wrap');
+
+  test(() => on_one_second((now) => {
+    assert_true(matchMedia('("--07-02" <= date <= "--07-01")').matches, 'precondition: a range of month-days wraps');
+    const today = now.toPlainDate();
+    const tomorrow = today.add({ days: 1 });
+    const yesterday = today.subtract({ days: 1 });
+    const local = now.toPlainDateTime();
+    const { year } = today;
+    expect_matches([
+      // Dates, date-times, and instants whose lower bound is after the upper one: no moment is in the range. If they
+      // wrapped, the first of each pair would be true today.
+      [`("${yesterday}" <= date <= "${yesterday.subtract({ days: 1 })}")`, false],
+      [`("${tomorrow.add({ days: 1 })}" <= date <= "${tomorrow}")`, false],
+      [`(${quoted(local)} <= date <= ${quoted(local.subtract({ hours: 1 }))})`, false],
+      [`("${now.toInstant()}" <= date <= "${now.toInstant().subtract({ hours: 1 })}")`, false],
+      [`("${now.toInstant().add({ hours: 1 })}" <= date <= "${now.toInstant()}")`, false],
+      // A date and a month-day, in either place.
+      [`("${year + 1}-01-01" <= date <= "--12-31")`, false],
+      [`("--01-01" <= date <= "${year - 1}-12-31")`, false],
+      [`("--${month_day(today)}" <= date <= "${yesterday}")`, false],
+      [`("${tomorrow}" <= date <= "--${month_day(today)}")`, false],
+    ]);
+  }), 'a range with a year in either bound doesn\'t wrap');
+
+  test(() => on_one_second((now) => {
+    // Each bound is compared as its own kind of string (#date-feature), so the time in one of them counts.
+    const today = now.toPlainDate();
+    const local = now.toPlainDateTime();
+    const instant = now.toInstant();
+    const month_day_today = `--${month_day(today)}`;
+    for (const start of [`${today}`, month_day_today]) {
+      for (const [end, order] of [
+        [quoted(local), 0], [quoted(local.add({ seconds: 1 })), -1], [quoted(local.subtract({ seconds: 1 })), 1],
+        [`"${instant}"`, 0], [`"${instant.add({ seconds: 1 })}"`, -1], [`"${instant.subtract({ seconds: 1 })}"`, 1],
+      ]) {
+        expect_matches(range_cases('date', `"${start}"`, end, 0, order, false));
+        expect_matches(range_cases('date', end, `"${start}"`, order, 0, false));
+      }
+    }
+  }), 'each bound of a range is compared as its own kind of string');
+</script>

@@ -1,0 +1,97 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Date and time media queries: documents that can't read the clock from script</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/date-media-queries/spec/#reduced">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/date-media-queries/spec/#now">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/date-media-queries/spec/#privacy">
+<meta name="assert" content="In a sandboxed frame without allow-scripts, the current time zone is UTC and the current instant is rounded down to a whole minute. A frame that can run script gets the local time zone, to the second.">
+<meta name="timeout" content="long">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="../../support/media-queries.js"></script>
+<script src="support/now.js"></script>
+<body>
+<script>
+  // Script is disabled in the frame, but it has the page's origin, so the page can read its styles.
+  const NO_SCRIPT = { sandbox: 'allow-same-origin' };
+  const SCRIPT = { sandbox: 'allow-same-origin allow-scripts' };
+
+  // Asserts that a rule for each [query, expected] pair applies, or doesn't, in the frame's document.
+  function expect_in_frame(frame, cases) {
+    for (const [query, expected] of cases) {
+      assert_equals(rule_matches(query, frame.contentDocument), expected, `@media ${query} in the frame (#reduced)`);
+    }
+  }
+
+  const minute_of = (now) => now.round({ smallestUnit: 'minute', roundingMode: 'floor' });
+
+  promise_test(async (t) => {
+    const frame = await add_frame(t, NO_SCRIPT);
+    const now = await inside_a_minute(2, 3);
+    const minute = minute_of(now).toInstant();
+    assert_true(matchMedia(`(date > "${minute}")`).matches, 'precondition: in this page, which runs script, the current instant is after the start of the minute');
+    expect_in_frame(frame, [
+      ...comparison_cases('date', `"${minute}"`, 0),
+      ...comparison_cases('date', `"${minute.toZonedDateTimeISO('Asia/Tokyo')}"`, 0),
+      ...comparison_cases('date', `"${minute.add({ seconds: 1 })}"`, -1),
+      ...comparison_cases('date', `"${minute.add({ minutes: 1 })}"`, -1),
+      ...comparison_cases('date', `"${minute.subtract({ seconds: 1 })}"`, 1),
+    ]);
+  }, 'without script, the current instant is rounded down to a whole minute');
+
+  promise_test(async (t) => {
+    const frame = await add_frame(t, NO_SCRIPT);
+    const now = await inside_a_minute(2, 3);
+    const utc = minute_of(now).withTimeZone('UTC');
+    const date = utc.toPlainDate();
+    expect_in_frame(frame, [
+      ...comparison_cases('date', `"${date}"`, 0),
+      ...comparison_cases('date', `"${date.add({ days: 1 })}"`, -1),
+      ...comparison_cases('date', `"${date.subtract({ days: 1 })}"`, 1),
+      ...comparison_cases('date', `"--${month_day(date)}"`, 0),
+      ...comparison_cases('date', `"${utc.toPlainDateTime()}"`, 0),
+      ...comparison_cases('time', `"${utc.toPlainTime()}"`, 0),
+      [`(weekday: ${WEEKDAYS[utc.dayOfWeek - 1]}) and (month: ${utc.monthCode}) and (day: ${utc.day})`, true],
+      [`calendar(hebrew, (month: ${utc.withCalendar('hebrew').monthCode}) and (day: ${utc.withCalendar('hebrew').day}))`, true],
+    ]);
+    // On a computer whose time zone is UTC, or the same as UTC now, the local date and time are these too.
+    if (now.offsetNanoseconds !== 0) {
+      expect_in_frame(frame, [
+        [`(time = ${quoted(minute_of(now).toPlainTime())})`, false],
+        [`(date = ${quoted(minute_of(now).toPlainDateTime())})`, false],
+      ]);
+    }
+  }, 'without script, the current date and time are in UTC');
+
+  promise_test(async (t) => {
+    const frame = await add_frame(t, NO_SCRIPT);
+    const now = await inside_a_minute(2, 3);
+    const utc = minute_of(now).withTimeZone('UTC');
+    const instant = minute_of(now).toInstant();
+    const view = frame.contentWindow;
+    const cases = [
+      ...comparison_cases('date', `"${instant}"`, 0),
+      ...comparison_cases('date', `"${utc.toPlainDateTime()}"`, 0),
+      ...comparison_cases('time', `"${utc.toPlainTime()}"`, 0),
+    ];
+    for (const [query, expected] of cases) {
+      assert_equals(view.matchMedia(query).matches, expected, `matchMedia(${query}) of the frame's window: the clock is the frame's document's (#reduced)`);
+    }
+  }, 'without script, the frame\'s matchMedia() uses the reduced clock too');
+
+  promise_test(async (t) => {
+    const frame = await add_frame(t, SCRIPT);
+    const now = await inside_a_minute(2, 3);
+    const minute = minute_of(now);
+    const next = minute.toInstant().add({ minutes: 1 });
+    // The next minute by the local clock's face, which isn't `next` when clocks go back then.
+    const local_next = minute.toPlainDateTime().add({ minutes: 1 });
+    expect_in_frame(frame, [
+      [`("${minute.toInstant()}" < date < "${next}")`, true],
+      [`(${quoted(minute.toPlainDateTime())} < date < ${quoted(local_next)})`, true],
+      [`(time > ${quoted(minute.toPlainTime())})`, true],
+      [`(weekday: ${WEEKDAYS[now.dayOfWeek - 1]}) and (month: ${now.month}) and (day: ${now.day})`, true],
+      [`(date = "${now.toPlainDate()}")`, true],
+    ]);
+  }, 'a sandboxed frame with allow-scripts has the local time zone, to the second');
+</script>

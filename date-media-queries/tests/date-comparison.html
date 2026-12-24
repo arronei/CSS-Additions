@@ -1,0 +1,192 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Date and time media queries: every comparison</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/date-media-queries/spec/#now">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/date-media-queries/spec/#date-strings">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/date-media-queries/spec/#time-strings">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/date-media-queries/spec/#media-features">
+<meta name="assert" content="Each feature compares with values around the current date and time as Temporal compares them, with every operator, in both orders, and with min- and max-. The current instant is rounded down to a whole second, and an instant string is the same moment however it is written.">
+<meta name="timeout" content="long">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/now.js"></script>
+<body>
+<script>
+  // Every comparison of a feature with each [value, order], where order is the current value's order against it.
+  const expect_orders = (feature, values) =>
+    expect_matches(values.flatMap(([value, order]) => comparison_cases(feature, value, order)));
+
+  test(() => on_one_second((now) => {
+    const today = now.toPlainDate();
+    const dates = [
+      today,
+      ...[{ days: 1 }, { weeks: 1 }, { months: 1 }, { years: 1 }, { years: 400 }].flatMap((d) => [today.add(d), today.subtract(d)]),
+      ...['-271821-04-19', '0001-01-01', '1970-01-01', '1999-12-31', '9999-12-31', '+275760-09-13'].map((s) => Temporal.PlainDate.from(s)),
+    ];
+    expect_orders('date', dates.map((date) => [`"${date}"`, Temporal.PlainDate.compare(today, date)]));
+  }), 'date compares with a date by its year, month, and day');
+
+  test(() => on_one_second((now) => {
+    const local = now.toPlainDateTime();
+    const today = now.toPlainDate();
+    const midnight = today.toPlainDateTime();
+    const moments = [
+      local,
+      ...[{ nanoseconds: 1 }, { milliseconds: 500 }, { seconds: 1 }, { hours: 1 }, { days: 1 }, { years: 1 }].flatMap((d) => [local.add(d), local.subtract(d)]),
+      midnight, midnight.add({ days: 1 }), midnight.subtract({ seconds: 1 }),
+      today.toPlainDateTime('23:59:59'), today.toPlainDateTime('12:00'),
+    ];
+    expect_orders('date', moments.map((moment) => [quoted(moment), Temporal.PlainDateTime.compare(local, moment)]));
+  }), 'date compares with a date-time to the second, in the current time zone');
+
+  test(() => on_one_second((now) => {
+    const instant = now.toInstant();
+    const moments = [
+      instant,
+      ...[{ nanoseconds: 1 }, { milliseconds: 500 }, { seconds: 1 }, { hours: 1 }, { hours: 24 }].flatMap((d) => [instant.add(d), instant.subtract(d)]),
+    ];
+    for (const moment of moments) {
+      const order = Temporal.Instant.compare(instant, moment);
+      const strings = [moment.toString(), moment.toString().replace('Z', 'z').replace('T', ' '), moment.toString({ timeZone: '+05:30' })];
+      for (const zone of ['America/New_York', 'Asia/Tokyo', 'Asia/Kathmandu', 'Pacific/Kiritimati', '-12:00']) {
+        const zoned = moment.toZonedDateTimeISO(zone);
+        strings.push(
+          zoned.toString(), // 2026-11-27T09:00:00-05:00[America/New_York]
+          zoned.toString({ timeZoneName: 'never' }), // 2026-11-27T09:00:00-05:00
+          `${moment}[${zone}]`, // 2026-11-27T14:00:00Z[America/New_York]
+        );
+      }
+      expect_orders('date', strings.map((string) => [`"${string}"`, order]));
+    }
+  }), 'date compares with an instant string as the same moment however it is written');
+
+  test(() => on_one_second((now) => {
+    // With no offset, a time that clocks repeat when they go back is the first of the two moments, as Temporal's
+    // "compatible" disambiguation says. from() resolves the string that way for the expected result too.
+    const instant = now.toInstant();
+    for (const zone of ['America/New_York', 'Asia/Tokyo', 'Australia/Lord_Howe', 'Pacific/Kiritimati', 'Pacific/Pago_Pago']) {
+      for (const seconds of [-3600, -1, 0, 1, 3600]) {
+        const string = `${instant.add({ seconds }).toZonedDateTimeISO(zone).toPlainDateTime()}[${zone}]`;
+        const order = Temporal.Instant.compare(instant, Temporal.ZonedDateTime.from(string).toInstant());
+        expect_orders('date', [[`"${string}"`, order]]);
+      }
+    }
+  }), 'date compares with a date-time in a time zone as a moment in that time zone, not in the current one');
+
+  test(() => on_one_second((now) => {
+    // 26 hours apart, so the date in at least one of these time zones isn't the local date.
+    const zones = ['Pacific/Kiritimati', '-12:00'];
+    const there = zones.map((zone) => now.withTimeZone(zone).toPlainDate());
+    assert_false(there[0].equals(there[1]), 'precondition: the time zones have different dates');
+    zones.forEach((zone, i) => {
+      expect_orders('date', [
+        [`"${there[i]}[${zone}]"`, Temporal.Instant.compare(now.toInstant(), there[i].toZonedDateTime(zone).toInstant())],
+        [`"${there[i].add({ days: 1 })}[${zone}]"`, -1],
+        [`"${there[i].subtract({ days: 1 })}[${zone}]"`, 1],
+      ]);
+    });
+  }), 'a date with a time zone and no time is the start of that day there');
+
+  test(() => on_one_second((now) => {
+    const today = now.toPlainDate();
+    const start = Temporal.PlainDate.from('1972-01-01');
+    for (let i = 0; i < 366; i++) {
+      const date = start.add({ days: i });
+      const order = Temporal.PlainDate.compare(in_1972(today), date);
+      expect_orders('date', [[`"--${month_day(date)}"`, order]]);
+      if (date.day === 1 || order === 0) expect_orders('date', [[`"${month_day(date)}"`, order], [`"${month_day(date).replace('-', '')}"`, order]]);
+    }
+  }), 'date compares with each of the 366 month-days by month and then day');
+
+  test(() => on_one_second((now) => {
+    const today = now.toPlainDate();
+    const string = `--${month_day(today)}`;
+    for (const zone of ['Pacific/Kiritimati', '-12:00', 'UTC']) expect_orders('date', [[`"${string}[${zone}]"`, 0]]);
+    expect_orders('date', [[`"${string}[u-ca=iso8601]"`, 0]]);
+  }), 'a time zone annotation on a month-day has no effect');
+
+  test(() => on_one_second((now) => {
+    // The fields of a string are ISO 8601 fields, whatever calendar it names (#date-strings).
+    const today = now.toPlainDate();
+    for (const calendar of ['hebrew', 'buddhist', 'gregory', 'chinese']) {
+      expect_orders('date', [today, today.add({ days: 1 }), today.subtract({ days: 1 })]
+        .map((date) => [`"${date}[u-ca=${calendar}]"`, Temporal.PlainDate.compare(today, date)]));
+      expect_orders('date', [[`"${now.toInstant()}[u-ca=${calendar}]"`, 0], [`"${now.toPlainDateTime()}[u-ca=${calendar}]"`, 0]]);
+    }
+  }), 'a calendar annotation doesn\'t change the date');
+
+  test(() => on_one_second((now) => {
+    const time = now.toPlainTime();
+    const times = [
+      time,
+      // These wrap around midnight as times do, and their order is worked out after that.
+      ...[{ nanoseconds: 1 }, { milliseconds: 500 }, { seconds: 1 }, { minutes: 1 }, { hours: 1 }].flatMap((d) => [time.add(d), time.subtract(d)]),
+      ...['00:00', '06:00', '12:00', '18:00', '23:59:59', '23:59:59.999999999'].map((s) => Temporal.PlainTime.from(s)),
+    ];
+    expect_orders('time', times.flatMap((t) => {
+      const order = Temporal.PlainTime.compare(time, t);
+      return [`"${t}"`, `"T${t}"`, `"t${t}"`, `"${t.toString().replaceAll(':', '')}"`].map((value) => [value, order]);
+    }));
+    for (let hour = 0; hour < 24; hour++) {
+      expect_orders('time', [[`"${pad(hour)}"`, Temporal.PlainTime.compare(time, Temporal.PlainTime.from({ hour }))]]);
+    }
+    expect_orders('time', [['"23:59:60"', Temporal.PlainTime.compare(time, '23:59:59')]]); // A leap second is second 59.
+  }), 'time compares with a time of day to the second, in the current time zone');
+
+  promise_test(async () => {
+    assert_date_queries_supported();
+    // Half a second into a second, to see that the fraction of the current time doesn't count (#now).
+    let seen;
+    for (let attempt = 0; attempt < 20 && !seen; attempt++) {
+      await wait((1000 + 700 - Temporal.Now.plainTimeISO().millisecond) % 1000);
+      const before = Temporal.Now.instant();
+      const second = before.round({ smallestUnit: 'second', roundingMode: 'floor' });
+      const local = second.toZonedDateTimeISO(Temporal.Now.timeZoneId());
+      const results = [
+        `(date > "${second}")`, `(date >= "${second.add({ milliseconds: 500 })}")`,
+        `(date > ${quoted(local.toPlainDateTime())})`, `(date >= ${quoted(local.toPlainDateTime().add({ milliseconds: 500 }))})`,
+        `(time > ${quoted(local.toPlainTime())})`, `(time >= ${quoted(local.toPlainTime().add({ milliseconds: 500 }))})`,
+      ].map((query) => [query, matchMedia(query).matches]);
+      const equal = matchMedia(`(date = "${second}")`).matches;
+      const after = Temporal.Now.instant();
+      const half = second.add({ milliseconds: 500 });
+      if (Temporal.Instant.compare(before, half) >= 0 && Temporal.Instant.compare(after, second.add({ seconds: 1 })) < 0) seen = { results, equal };
+    }
+    assert_true(!!seen, 'precondition: the queries were evaluated in the second half of a second');
+    assert_true(seen.equal, 'the current instant is the start of the second');
+    for (const [query, matches] of seen.results) assert_false(matches, `${query}: the current instant is rounded down to a whole second (#now)`);
+  }, 'the fraction of the current second doesn\'t count for instants, date-times, or times');
+
+  test(() => on_one_second((now) => {
+    expect_orders('weekday', WEEKDAYS.map((name, i) => [name, Math.sign(now.dayOfWeek - (i + 1))]));
+    expect_matches(WEEKDAYS.flatMap((low, i) => WEEKDAYS.flatMap((high, j) =>
+      range_cases('weekday', low, high, now.dayOfWeek - (i + 1), now.dayOfWeek - (j + 1), false))));
+  }), 'weekday compares with each day as a number from 1 (monday) to 7 (sunday), and its ranges don\'t wrap');
+
+  test(() => on_one_second((now) => {
+    const codes = Array.from({ length: 13 }, (_, i) => [`M${pad(i + 1)}`, `M${pad(i + 1)}L`]).flat();
+    const order = (code) => (now.monthCode < code ? -1 : now.monthCode > code ? 1 : 0);
+    expect_orders('month', ['M00L', ...codes, 'M99', 'M99L'].map((code) => [code, order(code)]));
+    expect_orders('month', [...Array.from({ length: 13 }, (_, i) => i + 1), 99].map((n) => [n, order(`M${pad(n)}`)]));
+    expect_orders('day', [...Array.from({ length: 32 }, (_, i) => i + 1), 1000000].map((n) => [n, Math.sign(now.day - n)]));
+    // Ranges of months and days don't wrap either (#wrapping).
+    expect_matches([
+      ...range_cases('month', '12', '1', now.month - 12, now.month - 1, false),
+      ...range_cases('month', '1', '12', now.month - 1, now.month - 12, false),
+      ...range_cases('day', '20', '10', now.day - 20, now.day - 10, false),
+      ...range_cases('day', '1', '31', now.day - 1, now.day - 31, false),
+    ]);
+  }), 'month and day compare with each month code, month number, and day, and their ranges don\'t wrap');
+
+  test(() => on_one_second((now) => {
+    // "The nth weekday of the month" in #day-feature, for today.
+    const last = now.day + ((7 - (now.day % 7)) % 7);
+    const today = `(month: ${now.month}) and (weekday: ${WEEKDAYS[now.dayOfWeek - 1]})`;
+    expect_matches([
+      [`${today} and (${last - 6} <= day <= ${last})`, true],
+      [`${today} and (day > ${last})`, false],
+      [`${today} and (day < ${Math.max(1, last - 6)})`, false],
+      [`not ((month: ${now.month}) and (weekday: ${WEEKDAYS[now.dayOfWeek % 7]}))`, true],
+    ]);
+  }), 'month, weekday, and day together describe the nth weekday of a month');
+</script>

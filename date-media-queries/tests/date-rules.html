@@ -1,0 +1,214 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Date and time media queries: style sheets and media attributes</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/date-media-queries/spec/#intro">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/date-media-queries/spec/#syntax">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/date-media-queries/spec/#media-features">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/date-media-queries/spec/#wrapping">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/date-media-queries/spec/#calendar-function">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/date-media-queries/spec/#alt-home">
+<meta name="assert" content="@media rules know the same queries as matchMedia() and apply when the query is true at the current date and time, and so do @import, the media attributes of link, style, and source, and if().">
+<meta name="timeout" content="long">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/now.js"></script>
+<script src="support/date-queries.js"></script>
+<style>
+  @import url("data:text/css,:root{--import-past:yes}") (date >= "0001-01-01");
+  @import url("data:text/css,:root{--import-future:yes}") (date > "9999-12-30");
+  @import url("data:text/css,:root{--import-calendar:yes}") calendar(hebrew, (day >= 1));
+</style>
+<link rel="stylesheet" media='(date >= "0001-01-01")' href="data:text/css,:root{--link-past:yes}">
+<link rel="stylesheet" media='(date > "9999-12-30")' href="data:text/css,:root{--link-future:yes}">
+<style media='(date >= "0001-01-01")'>:root { --style-past: yes; }</style>
+<style media='(date > "9999-12-30")'>:root { --style-future: yes; }</style>
+<style media='not (date > "9999-12-30")'>:root { --style-not-future: yes; }</style>
+<style>
+  :root { --if-past: no; --if-future: yes; }
+  :root { --if-past: if(media((date >= "0001-01-01")): yes; else: no); }
+  :root { --if-future: if(media((date > "9999-12-30")): yes; else: no); }
+</style>
+<body>
+<picture>
+  <source media='(date > "9999-12-30")' srcset="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20id='future'/%3E">
+  <source media='(date >= "0001-01-01")' srcset="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20id='past'/%3E">
+  <img id="image" alt="" src="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20id='fallback'/%3E">
+</picture>
+<script>
+  // The rules are written while the page is parsed and checked after it has loaded.
+  const sheet = new RuleSheet();
+  const add_known = (query) => sheet.add(`(${query}), not all and (${query})`);
+  const root_has = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() === 'yes';
+
+  for (const [kind, queries] of Object.entries(VALID_QUERIES)) {
+    const known = queries.map(add_known);
+    promise_test(async () => {
+      await loaded;
+      queries.forEach((query, i) => assert_true(known[i](), `${query} is known`));
+    }, `@media rules know valid queries: ${kind}`);
+  }
+
+  for (const [kind, queries] of Object.entries(INVALID_QUERIES)) {
+    const known = queries.map((query) => [add_known(valid_counterpart(query)), add_known(query)]);
+    promise_test(async () => {
+      await loaded;
+      queries.forEach((query, i) => {
+        assert_true(known[i][0](), `precondition: ${valid_counterpart(query)} is known`);
+        assert_false(known[i][1](), `${query} is unknown`);
+      });
+    }, `@media rules don't know invalid queries: ${kind}`);
+  }
+
+  // Tests that a rule for each query applies when it should. `cases(now)` returns [query, expected] pairs whose
+  // queries don't depend on `now`, only their expected results. Every boundary in them is at the start of a minute,
+  // so they are checked away from one.
+  function rules_test(cases, name) {
+    const applies = cases(now_in_seconds()).map(([query]) => [query, sheet.add(query)]);
+    promise_test(async () => {
+      await loaded;
+      const now = await inside_a_minute(3, 3);
+      const expected = cases(now);
+      applies.forEach(([query, rule], i) => {
+        assert_equals(query, expected[i][0], 'the queries stay the same');
+        assert_equals(rule(), expected[i][1], `@media ${query}`);
+      });
+    }, name);
+  }
+
+  const start = now_in_seconds();
+  const today = start.toPlainDate();
+  const { compare: compare_dates } = Temporal.PlainDate;
+  const { compare: compare_times } = Temporal.PlainTime;
+  const { compare: compare_instants } = Temporal.Instant;
+
+  const days = [-366, -2, -1, 0, 1, 2, 366].map((n) => today.add({ days: n }));
+  rules_test((now) => days.flatMap((day) => comparison_cases('date', `"${day}"`, compare_dates(now.toPlainDate(), day))),
+    '@media rules with date follow the current date');
+
+  const hours = [-25, -2, -1, 0, 1, 2, 25].map((n) => start.toInstant().round({ smallestUnit: 'hour', roundingMode: 'floor' }).add({ hours: n }));
+  rules_test((now) => hours.flatMap((hour) => [hour.toString(), hour.toZonedDateTimeISO('Asia/Tokyo').toString(),
+    hour.toZonedDateTimeISO('America/New_York').toString({ timeZoneName: 'never' })]
+    .flatMap((string) => comparison_cases('date', `"${string}"`, compare_instants(now.toInstant(), hour)))),
+    '@media rules with an instant follow the current instant');
+
+  const locals = [-26, -2, -1, 0, 1, 2, 26].map((n) => start.toPlainDateTime().round({ smallestUnit: 'hour', roundingMode: 'floor' }).add({ hours: n }));
+  rules_test((now) => locals.flatMap((local) => comparison_cases('date', `"${local}"`, Temporal.PlainDateTime.compare(now.toPlainDateTime(), local))),
+    '@media rules with a date-time follow the current date-time');
+
+  rules_test((now) => days.flatMap((day) => comparison_cases('date', `"--${month_day(day)}"`, compare_dates(in_1972(now.toPlainDate()), in_1972(day)))),
+    '@media rules with a month-day compare month and day');
+
+  const zoned = month_day(today);
+  rules_test((now) => comparison_cases('date', `"--${zoned}[Pacific/Kiritimati]"`,
+    compare_dates(in_1972(now.toPlainDate()), Temporal.PlainDate.from(`1972-${zoned}`))),
+    '@media rules with a month-day ignore a time zone annotation on it');
+
+  const clock = Array.from({ length: 24 }, (_, hour) => Temporal.PlainTime.from({ hour }));
+  rules_test((now) => clock.flatMap((time) => comparison_cases('time', `"${time}"`, compare_times(now.toPlainTime(), time))),
+    '@media rules with time follow the current time');
+
+  rules_test((now) => {
+    const date = in_1972(now.toPlainDate());
+    const year = [...days.slice(1, -1).map(in_1972), ...['1972-01-01', '1972-02-28', '1972-02-29', '1972-03-01', '1972-12-31'].map((s) => Temporal.PlainDate.from(s))];
+    const time = now.toPlainTime();
+    const day = [0, 6, 11, 17, 23].map((hour) => clock[hour]);
+    return [
+      ...year.flatMap((low) => year.flatMap((high) => range_cases('date', `"--${month_day(low)}"`, `"--${month_day(high)}"`,
+        compare_dates(date, low), compare_dates(date, high), compare_dates(low, high) > 0))),
+      ...day.flatMap((low) => day.flatMap((high) => range_cases('time', `"${low}"`, `"${high}"`,
+        compare_times(time, low), compare_times(time, high), compare_times(low, high) > 0))),
+    ];
+  }, '@media rules: ranges of month-days and times wrap when the lower bound is after the upper one');
+
+  rules_test((now) => [
+    ...WEEKDAYS.flatMap((name, i) => comparison_cases('weekday', name, Math.sign(now.dayOfWeek - (i + 1)))),
+    ...Array.from({ length: 13 }, (_, i) => `M${pad(i + 1)}`).flatMap((code) => [code, `${code}L`]
+      .flatMap((c) => comparison_cases('month', c, now.monthCode < c ? -1 : now.monthCode > c ? 1 : 0))),
+    ...Array.from({ length: 13 }, (_, i) => comparison_cases('month', i + 1, Math.sign(now.month - (i + 1)))).flat(),
+    ...Array.from({ length: 32 }, (_, i) => comparison_cases('day', i + 1, Math.sign(now.day - (i + 1)))).flat(),
+  ], '@media rules with weekday, month, and day follow the current date');
+
+  for (const calendar of ['hebrew', 'chinese', 'islamic-civil', 'buddhist']) {
+    const { monthCode, day } = start.withCalendar(calendar);
+    rules_test((now) => {
+      const there = now.withCalendar(calendar);
+      return [
+        ...comparison_cases('month', monthCode, there.monthCode < monthCode ? -1 : there.monthCode > monthCode ? 1 : 0),
+        ...comparison_cases('day', day, Math.sign(there.day - day)),
+        ...comparison_cases('date', `"${today}"`, compare_dates(now.toPlainDate(), today)),
+      ].map(([query, expected]) => [`calendar(${calendar}, ${query})`, expected]).concat([
+        [`calendar(${calendar}, (month: ${monthCode}) and (day: ${day})) and (day: ${start.day})`,
+          there.monthCode === monthCode && there.day === day && now.day === start.day],
+        [`calendar(gregory, calendar(${calendar}, (month: ${monthCode}) and (day: ${day})))`, there.monthCode === monthCode && there.day === day],
+      ]);
+    }, `@media rules with calendar(${calendar}) follow the date in that calendar`);
+  }
+
+  // A <media-condition> of features that the browser knew before, joined to features of this specification.
+  rules_test(() => [
+    ['(date >= "0001-01-01") and (min-width: 0px)', true],
+    ['screen and (date >= "0001-01-01"), print and (date >= "0001-01-01")', true],
+    ['(date > "9999-12-30") or (min-width: 0px)', true],
+    ['not (date > "9999-12-30")', true],
+    ['not ((date > "9999-12-30") or (date = "nope"))', false],
+    ['(date = "nope") or (date >= "0001-01-01")', true],
+    ['(date) and (time) and (weekday) and (month) and (day)', true],
+    ['calendar(hebrew, (min-width: 0px)) and (day >= 1)', true],
+    ['calendar(klingon, (day >= 1)), not calendar(klingon, (day >= 1))', false],
+    ['calendar(hebrew, (day >= 1)) or calendar(klingon, (day >= 1))', true],
+  ], '@media rules combine date queries with and, or, not, and other features');
+
+  sheet.write();
+
+  promise_test(async () => {
+    await loaded;
+    assert_true(root_has('--link-past'), '<link media> with a query that is true applies (#intro: "they also work in HTML\'s media attributes")');
+    assert_false(root_has('--link-future'), '<link media> with a query that is false doesn\'t apply');
+  }, '<link media> uses date queries');
+
+  promise_test(async () => {
+    await loaded;
+    assert_true(root_has('--style-past'), '<style media> with a query that is true applies (#intro)');
+    assert_true(root_has('--style-not-future'), '<style media> with not and a query that is false applies');
+    assert_false(root_has('--style-future'), '<style media> with a query that is false doesn\'t apply');
+  }, '<style media> uses date queries');
+
+  promise_test(async () => {
+    await loaded;
+    assert_true(root_has('--import-past'), '@import with a query that is true applies');
+    assert_true(root_has('--import-calendar'), '@import with calendar() applies');
+    assert_false(root_has('--import-future'), '@import with a query that is false doesn\'t apply');
+  }, '@import uses date queries');
+
+  promise_test(async (t) => {
+    await loaded;
+    const image = document.getElementById('image');
+    // An image is chosen in a task of its own.
+    await t.step_wait(() => image.currentSrc.includes('past'), 'the first <source> whose media is true is used (#example-intro-html)', 3000);
+  }, 'the first <source> whose date query is true is chosen');
+
+  promise_test(async () => {
+    assert_implements_optional(CSS.supports('width', 'if(media(min-width: 0px): 1px; else: 2px)'), 'if() with media()');
+    await loaded;
+    assert_true(root_has('--if-past'), 'if(media()) with a query that is true (#alt-home: the features work unchanged inside if())');
+    assert_false(root_has('--if-future'), 'if(media()) with a query that is false');
+  }, 'if(media()) uses date queries');
+
+  promise_test(async (t) => {
+    await loaded;
+    const style = document.createElement('style');
+    style.textContent = '@media (date >= "0001-01-01") { :root { --dynamic: yes; } }';
+    document.head.append(style);
+    t.add_cleanup(() => style.remove());
+    const [rule] = style.sheet.cssRules;
+    assert_true(root_has('--dynamic'), 'a rule added after the page has loaded applies');
+    rule.media.mediaText = '(date > "9999-12-30")';
+    assert_false(root_has('--dynamic'), 'the rule stops applying when its media changes to a query that is false');
+    rule.media.mediaText = 'calendar(hebrew, (day >= 1))';
+    assert_true(root_has('--dynamic'), 'the rule applies when its media changes to a query that is true');
+    style.media = '(date > "9999-12-30")';
+    assert_false(root_has('--dynamic'), 'the rule stops applying when the media attribute changes to a query that is false');
+    style.media = '(date <= "9999-12-30")';
+    assert_true(root_has('--dynamic'), 'the rule applies when the media attribute changes to a query that is true');
+  }, 'rules follow changes that script makes to a date query');
+</script>

@@ -1,0 +1,502 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Date and time media queries: native implementation demo</title>
+<!-- This page tests the browser's own implementation. It must never load the polyfill. -->
+<link rel="stylesheet" href="../../resources/native-demo.css">
+<script src="../../resources/native-demo.js"
+        data-feature="date and time media queries"
+        data-native="matchMedia('(date)').matches"
+        data-flag="Enable CSS Additions"
+        data-polyfill-demo="../polyfill/demo.html"></script>
+<style>
+  :root { color-scheme: light dark; font-family: system-ui, sans-serif; line-height: 1.5; }
+  body { max-width: 56rem; margin: 0 auto; padding: 1rem; }
+  button { font: inherit; }
+  code { font-family: ui-monospace, monospace; }
+  h2 { margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid light-dark(#d1d9e0, #3d444d); }
+  .spec { color: light-dark(#59636e, #9198a1); }
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; }
+  th, td { text-align: start; vertical-align: top; padding: 0.3rem 0.9rem 0.3rem 0; border-bottom: 1px solid light-dark(#d1d9e0, #3d444d); }
+  .clock { font-size: 1.5rem; font-variant-numeric: tabular-nums; padding: 0.75rem 1rem; border: 2px solid light-dark(#8c959f, #6e7681); border-radius: 0.5rem; }
+  /* What the rules that apply say. Without the feature no rule applies. */
+  .css-day::before { content: var(--css-day, "no rule applies"); }
+  .css-time::before { content: var(--css-time, "no rule applies"); }
+  .answer::before { content: "no"; }
+  .fuse { display: flex; gap: 0.5rem; margin: 0.75rem 0; padding: 0; list-style: none; }
+  .fuse li { width: 3rem; height: 3rem; display: grid; place-items: center; border: 2px solid light-dark(#8c959f, #6e7681); border-radius: 0.25rem; }
+  #frame { width: 100%; max-width: 24rem; height: 5rem; border: 2px dashed light-dark(#8c959f, #6e7681); }
+</style>
+<!-- Media attributes, with one date long past and one far ahead. -->
+<link rel="stylesheet" media='(date >= "0001-01-01")' href="data:text/css,:root{--link-past:yes}">
+<link rel="stylesheet" media='(date > "9999-12-30")' href="data:text/css,:root{--link-future:yes}">
+<style media='(date >= "0001-01-01")'>:root { --style-past: yes; }</style>
+<style media='(date > "9999-12-30")'>:root { --style-future: yes; }</style>
+<style>:root { --if-past: if(media((date >= "0001-01-01")): yes; else: no); --if-future: if(media((date > "9999-12-30")): yes; else: no); }</style>
+
+<div id="native-demo-banner"></div>
+
+<header>
+  <h1>Date and time media queries: native implementation demo</h1>
+  <p>
+    This page checks the browser’s own implementation of <code>date</code>, <code>time</code>, <code>weekday</code>,
+    <code>month</code>, <code>day</code>, and <code>calendar()</code> in media queries against the
+    <a href="../spec/index.html">Date and Time Media Queries spec</a>. It loads <strong>no polyfill</strong>. In a
+    browser without the feature, every check of the feature reads <strong>NOT SUPPORTED</strong>, checks of behavior
+    the feature must not change read <strong>UNCHANGED</strong>, and the checks by eye are disabled. To see the
+    behavior in any browser, use the <a href="../polyfill/demo.html">polyfill demo</a>.
+  </p>
+  <p>
+    The checks use the date and time on this computer, so different days test different things. Script works out what
+    each query should give with <code>Temporal</code>, and compares. <strong>Run the checks again</strong> repeats
+    them. Rows marked <strong>CHECK BY EYE</strong> ask you to look and press Pass or Fail. Each row links to the part
+    of the spec it checks.
+  </p>
+</header>
+
+<main>
+  <section aria-labelledby="now-heading">
+    <h2 id="now-heading">A clock made of style rules</h2>
+    <p class="spec">This text comes from the <code>@media</code> rule that applies: one rule for each quarter of an
+      hour, such as <code>("14:15" &lt;= time &lt; "14:30")</code>, one for each weekday, month, and day.</p>
+    <p class="clock"><span class="css-day"></span>, <span class="css-time"></span></p>
+    <div id="now-checks"></div>
+  </section>
+
+  <section aria-labelledby="date-heading">
+    <h2 id="date-heading">Dates, moments, and times</h2>
+    <p class="spec">A string is a date (<code>"2026-09-09"</code>), a date and time, a moment when it has a time zone or
+      an offset (<code>"2026-11-27T09:00[America/New_York]"</code>), or a month and day of every year
+      (<code>"--12-25"</code>). The current moment is rounded down to a whole second.</p>
+    <div id="date-checks"></div>
+  </section>
+
+  <section aria-labelledby="examples-heading">
+    <h2 id="examples-heading">The spec’s examples</h2>
+    <p class="spec">Each row is a real <code>@media</code> rule. The second column is written by the rule, and the
+      third by script. A range of month-days or times whose lower bound is after its upper bound goes around the end of
+      the year or midnight.</p>
+    <div class="scroll"><table>
+      <thead><tr><th scope="col">Query</th><th scope="col">Applies</th><th scope="col">Should apply</th></tr></thead>
+      <tbody id="examples"></tbody>
+    </table></div>
+    <div id="examples-checks"></div>
+  </section>
+
+  <section aria-labelledby="wrap-heading">
+    <h2 id="wrap-heading">Ranges that wrap</h2>
+    <p class="spec"><code>("--12-20" &lt;= date &lt;= "--01-05")</code> is true from December 20 through January 5.
+      Ranges of dates with years, of weekdays, of months, and of days never wrap.</p>
+    <div id="wrap-checks"></div>
+  </section>
+
+  <section aria-labelledby="calendar-heading">
+    <h2 id="calendar-heading">Other calendars</h2>
+    <p class="spec">Inside <code>calendar(hebrew, …)</code>, <code>month</code> and <code>day</code> are those of the
+      Hebrew calendar. The second column is written by the rules that apply.</p>
+    <div class="scroll"><table>
+      <thead><tr><th scope="col">Calendar</th><th scope="col">Month and day by the rules</th><th scope="col">By script</th></tr></thead>
+      <tbody id="calendars"></tbody>
+    </table></div>
+    <div id="calendar-checks"></div>
+  </section>
+
+  <section aria-labelledby="change-heading">
+    <h2 id="change-heading">While the page is open</h2>
+    <p class="spec">When a moment written in a query passes, the browser restyles the page and fires a
+      <code>change</code> event at the query’s <code>MediaQueryList</code>, within about a second. Press the button: each
+      box has a rule that starts to apply one second after the box before it. Script changes nothing on the page in the 8 seconds after the press.</p>
+    <p><button type="button" id="light">Light the boxes</button></p>
+    <ol class="fuse" id="fuse"><li>1</li><li>2</li><li>3</li><li>4</li><li>5</li></ol>
+    <div id="change-checks"></div>
+  </section>
+
+  <section aria-labelledby="places-heading">
+    <h2 id="places-heading">Everywhere media queries go</h2>
+    <p class="spec">The queries also work in the <code>media</code> attributes of <code>&lt;link></code>,
+      <code>&lt;style></code>, and <code>&lt;source></code>, in <code>matchMedia()</code>, and in <code>if()</code>.</p>
+    <picture>
+      <source media='(date > "9999-12-30")' srcset="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='200'%20height='40'%20id='future'%3E%3Ctext%20x='4'%20y='26'%20fill='gray'%3Ethe%20year%209999%3C/text%3E%3C/svg%3E">
+      <source media='(date >= "0001-01-01")' srcset="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='200'%20height='40'%20id='past'%3E%3Ctext%20x='4'%20y='26'%20fill='gray'%3Etoday%3C/text%3E%3C/svg%3E">
+      <img id="image" alt="A picture whose source depends on the date" src="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='200'%20height='40'%20id='fallback'%3E%3Ctext%20x='4'%20y='26'%20fill='gray'%3Eno%20source%20matches%3C/text%3E%3C/svg%3E">
+    </picture>
+    <div id="places-checks"></div>
+  </section>
+
+  <section aria-labelledby="reduced-heading">
+    <h2 id="reduced-heading">A document without script</h2>
+    <p class="spec">Script is turned off in this frame, so its queries see the time in UTC, to the minute, and not this
+      computer’s time zone.</p>
+    <iframe id="frame" sandbox="allow-same-origin" title="A document without script"></iframe>
+    <div id="reduced-checks"></div>
+  </section>
+
+  <section aria-labelledby="unknown-heading">
+    <h2 id="unknown-heading">Mistakes, and unchanged behavior</h2>
+    <p class="spec">A string that isn’t a date, a weekday that isn’t one, and a calendar the browser doesn’t have make a
+      query unknown, so neither it nor its negation matches. Other media features work as before.</p>
+    <div id="unknown-checks"></div>
+  </section>
+</main>
+
+<script>
+  'use strict';
+  const D = NativeDemo;
+  const spec = (anchor) => `../spec/index.html#${anchor}`;
+  const $ = (id) => document.getElementById(id);
+  const WEEKDAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
+  const pad = (n) => String(n).padStart(2, '0');
+  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const property = (name, doc = document) =>
+    doc.defaultView.getComputedStyle(doc.documentElement).getPropertyValue(name).trim().replace(/^["']|["']$/g, '');
+
+  // The current date-time, rounded down to a second. Every expected result comes from it.
+  const current = () => Temporal.Now.zonedDateTimeISO().round({ smallestUnit: 'second', roundingMode: 'floor' });
+
+  // Checks queries with matchMedia(): cases(now) returns [query, expected] pairs. The check runs again if the clock
+  // moved to the next second while it ran, so a result is always for the moment it was worked out for.
+  function matching(cases) {
+    let now;
+    let results;
+    let attempts = 0;
+    do {
+      now = current();
+      results = cases(now).map(([query, expected]) => [query, expected, matchMedia(query).matches]);
+    } while (++attempts < 20 && !now.equals(current()));
+    const wrong = results.filter(([, expected, actual]) => expected !== actual);
+    return {
+      pass: wrong.length === 0,
+      expected: results.length > 8 ? `${results.length} queries give the result Temporal gives, such as ${results[0][0]}: ${results[0][1]}`
+        : results.map(([query, expected]) => `${query}: ${expected}`).join('; '),
+      actual: wrong.length ? `${wrong.length} of ${results.length} differ: ${wrong.slice(0, 5).map(([query, , actual]) => `${query}: ${actual}`).join('; ')}` : 'the same',
+    };
+  }
+
+  // Waits for a moment when no rule on this page has changed in the last second and a half, or will in the next. All of
+  // the rules change at the start of a minute, and the browser has about a second to follow.
+  async function steady() {
+    for (;;) {
+      const t = Temporal.Now.plainTimeISO();
+      const s = t.second + t.millisecond / 1000;
+      if (s >= 1.5 && s <= 58.5) return current();
+      await wait(50);
+    }
+  }
+  const compare = (feature, value, order) => [
+    [`(${feature} < ${value})`, order < 0], [`(${feature} <= ${value})`, order <= 0], [`(${feature} = ${value})`, order === 0],
+    [`(${feature} >= ${value})`, order >= 0], [`(${value} < ${feature})`, order > 0], [`(${feature}: ${value})`, order === 0],
+    [`(min-${feature}: ${value})`, order >= 0], [`(max-${feature}: ${value})`, order <= 0],
+  ];
+  const in1972 = (date) => Temporal.PlainDate.from({ year: 1972, month: date.month, day: date.day });
+  const monthDay = (date) => `--${pad(date.month)}-${pad(date.day)}`;
+  const known = (query) => matchMedia(`(${query}), not all and (${query})`).matches;
+  // Expected results that are "doesn't match" prove nothing without the feature.
+  const works = () => matchMedia('(date >= "0001-01-01")').matches;
+  const needs = (result) => (works() ? result : { ...result, pass: false, actual: '(date >= "0001-01-01") doesn’t match here, so this proves nothing' });
+
+  // The rules of the page.
+  const rules = [];
+  const quarters = Array.from({ length: 96 }, (_, i) => `${pad(Math.floor(i / 4))}:${pad((i % 4) * 15)}`);
+  quarters.forEach((quarter, i) => {
+    const query = i === 95 ? '(time >= "23:45")' : `("${quarter}" <= time < "${quarters[i + 1]}")`;
+    rules.push(`@media ${query} { :root { --css-time: "${quarter} to ${quarters[i + 1] ?? '24:00'}"; } }`);
+  });
+  WEEKDAYS.forEach((day) => rules.push(`@media (weekday: ${day}) { :root { --css-weekday: ${day}; } }`));
+  for (let i = 1; i <= 12; i++) rules.push(`@media (month: ${i}) { :root { --css-month: ${i}; } }`);
+  for (let i = 1; i <= 31; i++) rules.push(`@media (day: ${i}) { :root { --css-date: ${i}; } }`);
+  // The words for the clock, from the same features.
+  const names = (list, style, make) => Array.from({ length: list }, (_, i) => make(i).toLocaleDateString('en', { ...style, timeZone: 'UTC' }));
+  const monthNames = names(12, { month: 'long' }, (i) => new Date(Date.UTC(2024, i, 1)));
+  WEEKDAYS.forEach((day, i) => {
+    const word = day[0].toUpperCase() + day.slice(1);
+    for (let m = 1; m <= 12; m++) {
+      rules.push(`@media (weekday: ${day}) and (month: ${m}) { :root { --css-words: "${word}, ${monthNames[m - 1]} "; } }`);
+    }
+  });
+  for (let i = 1; i <= 31; i++) rules.push(`@media (day: ${i}) { .css-day::before { content: var(--css-words) "${i}"; } }`);
+
+  // The spec's examples: a query, and whether it should apply at `now`.
+  const at = (string) => Temporal.Instant.from(string);
+  const since = (now, md) => Temporal.PlainDate.compare(in1972(now), Temporal.PlainDate.from(`1972-${md}`)) >= 0;
+  const until = (now, md) => Temporal.PlainDate.compare(in1972(now), Temporal.PlainDate.from(`1972-${md}`)) <= 0;
+  const examples = [
+    ['("2026-09-09" <= date <= "2026-09-15")', (now) => `${now.toPlainDate()}` >= '2026-09-09' && `${now.toPlainDate()}` <= '2026-09-15'],
+    ['(date >= "--12-20"), (date <= "--01-05")', (now) => since(now, '12-20') || until(now, '01-05')],
+    ['("--12-20" <= date <= "--01-05")', (now) => since(now, '12-20') || until(now, '01-05')],
+    ['(date = "--12-25")', (now) => now.month === 12 && now.day === 25],
+    ['(date >= "2026-11-27T09:00[America/New_York]")', (now) => Temporal.Instant.compare(now.toInstant(), at('2026-11-27T14:00Z')) >= 0],
+    ['(time >= "18:00")', (now) => now.hour >= 18],
+    ['("22:00" <= time < "06:00")', (now) => now.hour >= 22 || now.hour < 6],
+    ['(weekday >= saturday)', (now) => now.dayOfWeek >= 6],
+    ['(month: 11) and (weekday: thursday) and (22 <= day <= 28)', (now) => now.month === 11 && now.dayOfWeek === 4 && now.day >= 22 && now.day <= 28],
+    ['(month: 5) and (weekday: monday) and (day >= 25)', (now) => now.month === 5 && now.dayOfWeek === 1 && now.day >= 25],
+    ['calendar(hebrew, (month: M07) and (15 <= day <= 22))', (now) => { const h = now.withCalendar('hebrew'); return h.monthCode === 'M07' && h.day >= 15 && h.day <= 22; }],
+    ['calendar(chinese, (month: M01) and (day <= 15))', (now) => { const c = now.withCalendar('chinese'); return c.monthCode === 'M01' && c.day <= 15; }],
+    // The rest of each pair: one of the two always applies.
+    ['not ("22:00" <= time < "06:00")', (now) => now.hour < 22 && now.hour >= 6],
+    ['(monday <= weekday <= friday)', (now) => now.dayOfWeek <= 5],
+    ['("--01-06" <= date < "--12-20")', (now) => since(now, '01-06') && !since(now, '12-20')],
+  ];
+  examples.forEach(([query], i) => {
+    const row = $('examples').insertRow();
+    row.id = `example-${i}`;
+    row.insertCell().append(Object.assign(document.createElement('code'), { textContent: query }));
+    row.insertCell().className = 'answer';
+    row.insertCell().className = 'expected';
+    rules.push(`@media ${query} { #example-${i} { --applies: yes; } #example-${i} .answer::before { content: "yes"; font-weight: bold; } }`);
+  });
+
+  // Calendars: rules for each month code and day.
+  const CALENDARS = ['hebrew', 'chinese', 'islamic-umalqura', 'persian', 'ethiopic', 'buddhist'];
+  const codes = Array.from({ length: 13 }, (_, i) => [`M${pad(i + 1)}`, `M${pad(i + 1)}L`]).flat();
+  for (const calendar of CALENDARS) {
+    const row = $('calendars').insertRow();
+    row.id = `calendar-${calendar}`;
+    row.insertCell().append(Object.assign(document.createElement('code'), { textContent: calendar }));
+    row.insertCell().className = 'by-rules';
+    row.insertCell().className = 'by-script';
+    for (const code of codes) rules.push(`@media calendar(${calendar}, (month: ${code})) { #${row.id} { --month: "${code}"; } }`);
+    for (let day = 1; day <= 31; day++) rules.push(`@media calendar(${calendar}, (day: ${day})) { #${row.id} { --day: "${day}"; } }`);
+    rules.push(`#${row.id} .by-rules::before { content: var(--month, "no rule applies") " " var(--day, ""); }`);
+  }
+  const pageRules = document.createElement('style');
+  pageRules.textContent = rules.join('\n');
+  document.head.append(pageRules);
+
+  // What script expects, kept current.
+  let quiet = 0; // No changes until then, so the boxes light by the queries alone.
+  function showExpected() {
+    if (performance.now() < quiet) return;
+    const now = current();
+    examples.forEach(([, expected], i) => { $(`example-${i}`).querySelector('.expected').textContent = expected(now) ? 'yes' : 'no'; });
+    for (const calendar of CALENDARS) {
+      const { monthCode, day } = now.withCalendar(calendar);
+      $(`calendar-${calendar}`).querySelector('.by-script').textContent = `${monthCode} ${day}`;
+    }
+  }
+  showExpected();
+  setInterval(showExpected, 1000);
+
+  // A clock made of style rules.
+  const cssClock = () => `${property('--css-weekday')} ${property('--css-month')}-${property('--css-date')} ${property('--css-time')}`;
+  const scriptClock = (now) => {
+    const i = now.hour * 4 + Math.floor(now.minute / 15);
+    return `${WEEKDAYS[now.dayOfWeek - 1]} ${now.month}-${now.day} ${quarters[i]} to ${quarters[i + 1] ?? '24:00'}`;
+  };
+  D.check('The rules that apply are the ones for the date and time now', spec('media-features'), async () => {
+    const now = await steady();
+    return D.same(scriptClock(now), cssClock());
+  }, { in: '#now-checks' });
+  D.check('Each feature is true on its own, with no value', spec('media-features'), () =>
+    matching(() => ['date', 'time', 'weekday', 'month', 'day'].map((feature) => [`(${feature})`, true])), { in: '#now-checks' });
+  D.look('The clock above shows this computer’s day and time', spec('now'), {
+    in: '#now-checks',
+    precondition: () => property('--css-time') !== '' || 'No rule for the time of day applies.',
+    instruction: '<p>Compare the box above with the clock of your computer. The weekday, the month, the day, and the ' +
+      'quarter of an hour should be right. If you can wait for the next quarter of an hour, the text changes by itself. ' +
+      'To test a change of the clock or the time zone while a page is open, use the ' +
+      '<a href="../tests/date-clock-change-manual.html">manual test</a>.</p>',
+  });
+
+  // Dates, moments, and times.
+  D.check('date compares with days around today, in this time zone', spec('date-feature'), () => matching((now) => {
+    const today = now.toPlainDate();
+    return [0, 1, -1, 30, -30, 365, -365].flatMap((days) => {
+      const date = today.add({ days });
+      return compare('date', `"${date}"`, Temporal.PlainDate.compare(today, date));
+    });
+  }), { in: '#date-checks' });
+  D.check('date compares with a local date and time to the second', spec('date-strings'), () => matching((now) => {
+    const local = now.toPlainDateTime();
+    return [0, 1, -1, 3600].flatMap((seconds) => compare('date', `"${local.add({ seconds })}"`, -Math.sign(seconds)));
+  }), { in: '#date-checks' });
+  D.check('A string with a time zone or an offset is one moment, however it is written', spec('date-strings'), () => matching((now) => {
+    const instant = now.toInstant();
+    return [0, 1, -1].flatMap((seconds) => {
+      const moment = instant.add({ seconds });
+      return [`${moment}`, ...['America/New_York', 'Asia/Tokyo', 'Pacific/Kiritimati'].flatMap((zone) => {
+        const there = moment.toZonedDateTimeISO(zone);
+        return [`${there}`, there.toString({ timeZoneName: 'never' })];
+      })].flatMap((string) => compare('date', `"${string}"`, -Math.sign(seconds)));
+    });
+  }), { in: '#date-checks' });
+  D.check('date compares with every month and day, in any year', spec('date-strings'), () => matching((now) =>
+    Array.from({ length: 366 }, (_, i) => Temporal.PlainDate.from('1972-01-01').add({ days: i }))
+      .flatMap((date) => compare('date', `"${monthDay(date)}"`, Temporal.PlainDate.compare(in1972(now), date)))), { in: '#date-checks' });
+  D.check('time compares with every hour and with this second', spec('time-feature'), () => matching((now) => {
+    const time = now.toPlainTime();
+    return [...Array.from({ length: 24 }, (_, hour) => Temporal.PlainTime.from({ hour })), time]
+      .flatMap((t) => compare('time', `"${t}"`, Temporal.PlainTime.compare(time, t)));
+  }), { in: '#date-checks' });
+  D.check('weekday, month, and day compare with every value they have', spec('weekday-feature'), () => matching((now) => [
+    ...WEEKDAYS.flatMap((day, i) => compare('weekday', day, Math.sign(now.dayOfWeek - i - 1))),
+    ...Array.from({ length: 12 }, (_, i) => compare('month', i + 1, Math.sign(now.month - i - 1))).flat(),
+    ...codes.flatMap((code) => compare('month', code, now.monthCode < code ? -1 : now.monthCode > code ? 1 : 0)),
+    ...Array.from({ length: 31 }, (_, i) => compare('day', i + 1, Math.sign(now.day - i - 1))).flat(),
+  ]), { in: '#date-checks' });
+
+  // The examples.
+  D.check('Each example applies when it should', spec('example-intro'), async () => {
+    const now = await steady();
+    const expected = examples.map(([, should]) => should(now));
+    const actual = examples.map((_, i) => getComputedStyle($(`example-${i}`)).getPropertyValue('--applies').trim() === 'yes');
+    const wrong = examples.filter((_, i) => expected[i] !== actual[i]).map(([query]) => query);
+    return { pass: wrong.length === 0, expected: `${expected.filter(Boolean).length} of ${examples.length} apply now`,
+      actual: wrong.length ? `wrong: ${wrong.join('; ')}` : 'the same ones' };
+  }, { in: '#examples-checks' });
+
+  // Ranges that wrap.
+  D.check('A range of month-days or times that goes all the way around is always true', spec('wrapping'), () => matching(() => [
+    ['("--07-02" <= date <= "--07-01")', true],
+    ['("--07-01" >= date >= "--07-02")', true],
+    ['("--03-01" <= date <= "--02-29")', true],
+    ['("12:00" <= time < "11:59:59")', true],
+  ]), { in: '#wrap-checks' });
+  D.check('Ranges around today wrap when their lower bound is after their upper bound', spec('wrapping'), () => matching((now) => {
+    const today = in1972(now);
+    const days = [-1, 0, 1].map((n) => in1972(now.toPlainDate().add({ days: n })));
+    const order = Temporal.PlainDate.compare;
+    return days.flatMap((low) => days.flatMap((high) => {
+      const wraps = order(low, high) > 0;
+      const both = (a, b) => (wraps ? a || b : a && b);
+      return [
+        [`("${monthDay(low)}" <= date <= "${monthDay(high)}")`, both(order(today, low) >= 0, order(today, high) <= 0)],
+        [`("${monthDay(high)}" > date > "${monthDay(low)}")`, both(order(today, low) > 0, order(today, high) < 0)],
+      ];
+    }));
+  }), { in: '#wrap-checks' });
+  D.check('Ranges with years, two joined conditions, weekdays, and equal bounds don’t wrap', spec('wrapping'), () => needs(matching((now) => {
+    const { year } = now;
+    return [
+      [`("${year}-12-20" <= date <= "${year}-01-05")`, false],
+      [`("${year + 1}-01-01" <= date <= "--12-31")`, false],
+      ['(date >= "--07-02") and (date <= "--07-01")', false],
+      ['(tuesday <= weekday <= monday)', false],
+      ['("--07-01" < date < "--07-01")', false],
+    ];
+  })), { in: '#wrap-checks' });
+
+  // Calendars.
+  D.check('The rules for each calendar give the month and day that Temporal gives', spec('calendar-function'), async () => {
+    const now = await steady();
+    const text = (get) => CALENDARS.map((calendar) => `${calendar} ${get(calendar)}`).join(', ');
+    return D.same(text((calendar) => { const c = now.withCalendar(calendar); return `${c.monthCode} ${c.day}`; }), text((calendar) => {
+      const style = getComputedStyle($(`calendar-${calendar}`));
+      return ['--month', '--day'].map((name) => style.getPropertyValue(name).trim().replace(/["']/g, '') || 'none').join(' ');
+    }));
+  }, { in: '#calendar-checks' });
+  D.check('calendar() changes only month and day, and the innermost calendar wins', spec('calendar-function'), () => matching((now) => {
+    const hebrew = now.withCalendar('hebrew');
+    return [
+      [`calendar(hebrew, (date = "${now.toPlainDate()}") and (weekday: ${WEEKDAYS[now.dayOfWeek - 1]}))`, true],
+      [`calendar(hebrew, (day: ${hebrew.day})) and (day: ${now.day})`, true],
+      [`calendar(chinese, calendar(hebrew, (month: ${hebrew.monthCode}) and (day: ${hebrew.day})))`, true],
+      [`calendar(hebrew, calendar(iso8601, (month: ${now.month}) and (day: ${now.day})))`, true],
+    ];
+  }), { in: '#calendar-checks' });
+
+  // While the page is open.
+  D.check('A change event fires when a moment passes, and the page is restyled', spec('now'), async () => {
+    if (!works()) return { pass: false, actual: '(date >= "0001-01-01") doesn’t match here' };
+    const boundary = Temporal.Now.instant().round({ smallestUnit: 'second', roundingMode: 'ceil' }).add({ seconds: 1 });
+    const query = `(date >= "${boundary}")`;
+    const style = document.createElement('style');
+    style.textContent = `@media ${query} { :root { --passed: yes; } }`;
+    document.head.append(style);
+    try {
+      const list = matchMedia(query);
+      const before = `${list.matches}, ${property('--passed') || 'no'}`;
+      const late = await Promise.race([
+        new Promise((resolve) => list.addEventListener('change', () => resolve(Temporal.Now.instant().since(boundary).total('milliseconds')), { once: true })),
+        wait(4200).then(() => null),
+      ]);
+      const after = `${list.matches}, ${property('--passed') || 'no'}`;
+      return { pass: before === 'false, no' && late !== null && late >= 0 && late < 2000 && after === 'true, yes',
+        actual: `matches and styled: ${before} before; ${late === null ? 'no event' : `an event after ${Math.round(late)} ms`}; ${after} after` };
+    } finally {
+      style.remove();
+    }
+  }, { in: '#change-checks', expected: 'matches and styled: false, no before; an event within about 1000 ms, not before the moment; true, yes after' });
+  const fuse = document.createElement('style');
+  document.head.append(fuse);
+  $('light').addEventListener('click', () => {
+    quiet = performance.now() + 8000;
+    const start = Temporal.Now.instant().round({ smallestUnit: 'second', roundingMode: 'ceil' });
+    fuse.textContent = [1, 2, 3, 4, 5].map((n) =>
+      `@media (date >= "${start.add({ seconds: n })}") { #fuse li:nth-child(${n}) { background: #1a7f37; color: #fff; } }`).join('\n');
+  });
+  D.look('The boxes turn green one after another, a second apart', spec('now'), {
+    in: '#change-checks',
+    precondition: () => works() || '(date >= "0001-01-01") doesn’t match here.',
+    instruction: '<p>Press “Light the boxes”, and don’t touch the page after that. From one or two seconds later, box 1 ' +
+      'turns green, then 2, 3, 4, and 5, about one each second. All five end up green, as in the reference.</p>',
+    reference: '<ol style="display: flex; gap: 0.5rem; margin: 0; padding: 0; list-style: none; font: 16px system-ui, sans-serif">' +
+      [1, 2, 3, 4, 5].map((n) => `<li style="width: 3rem; height: 3rem; display: grid; place-items: center; border: 2px solid gray; border-radius: 0.25rem; background: #1a7f37; color: #fff">${n}</li>`).join('') + '</ol>',
+    referenceCaption: 'Reference: how the boxes end up',
+  });
+
+  // Everywhere media queries go.
+  D.check('link media and style media', spec('intro'), () => {
+    const got = ['--link-past', '--link-future', '--style-past', '--style-future'].map((name) => property(name) || 'no').join(', ');
+    return D.same('yes, no, yes, no', got);
+  }, { in: '#places-checks' });
+  D.check('The picture uses the source whose date query is true', spec('example-intro-html'), () => {
+    const src = $('image').currentSrc;
+    return D.same('past', ['past', 'future', 'fallback'].find((id) => src.includes(`'${id}'`)) ?? 'none');
+  }, { in: '#places-checks' });
+  D.check('if(media()) in a property', spec('alt-home'), () => {
+    if (!CSS.supports('width', 'if(media(min-width: 0px): 1px; else: 2px)')) return { skip: 'This browser doesn’t support if() with media().' };
+    const result = D.same('yes, no', `${property('--if-past')}, ${property('--if-future')}`);
+    return result;
+  }, { in: '#places-checks' });
+
+  // A document without script.
+  const frame = $('frame');
+  const frameHours = Array.from({ length: 24 }, (_, i) => `${pad(i)}:00`);
+  const loadedAt = Temporal.Now.instant().round({ smallestUnit: 'minute', roundingMode: 'floor' });
+  // The minutes from one before to 15 after the page loads. Later, only the hour is shown.
+  const minutes = Array.from({ length: 17 }, (_, i) => loadedAt.add({ minutes: i - 1 }));
+  const utc = (instant) => instant.toZonedDateTimeISO('UTC');
+  frame.srcdoc = `<!doctype html><html lang="en"><meta charset="utf-8"><title>No script</title><style>
+    :root { color-scheme: light dark; font: 18px/1.4 system-ui, sans-serif; } body { margin: 0.5rem; } p { margin: 0; }
+    p::before { content: "The hour here: " var(--hour, "no rule applies"); }
+    ${frameHours.map((hour, i) => `@media ${i === 23 ? '(time >= "23:00")' : `("${hour}" <= time < "${frameHours[i + 1]}")`} { :root { --hour: "${hour}"; } }`).join('\n')}
+    ${minutes.map((m) => `@media (date = "${m}") { :root { --minute: "${utc(m).toPlainTime().toString({ smallestUnit: 'minute' })}"; } }`).join('\n')}
+    </style><p></p>`;
+  const frameReady = new Promise((resolve) => frame.addEventListener('load', resolve, { once: true }));
+  D.check('In the frame, the time is UTC', spec('reduced'), async () => {
+    await frameReady;
+    const now = utc((await steady()).toInstant());
+    return D.same(`${pad(now.hour)}:00`, property('--hour', frame.contentDocument) || 'no rule applies');
+  }, { in: '#reduced-checks' });
+  D.check('In the frame, the moment is the start of the minute, for the whole minute', spec('reduced'), async () => {
+    await frameReady;
+    const now = await steady();
+    const minute = now.toInstant().round({ smallestUnit: 'minute', roundingMode: 'floor' });
+    if (Temporal.Instant.compare(minute, minutes.at(-1)) > 0) {
+      return { skip: 'The frame has rules for the first 15 minutes after the page loads. Reload to run this check.' };
+    }
+    return D.same(utc(minute).toPlainTime().toString({ smallestUnit: 'minute' }), property('--minute', frame.contentDocument) || 'no rule applies');
+  }, { in: '#reduced-checks' });
+
+  // Mistakes.
+  D.check('A mistake makes a query unknown: neither it nor its negation matches', spec('syntax'), () => {
+    const mistakes = ['(date = "2026-02-30")', '(date = "2026-07-01T09:00[Mars/Olympus]")', '(date = 20260909)', '(time = "24:00")',
+      '(time = "10:30Z")', '(weekday: mon)', '(month: 13th)', '(month: 0)', '(day: 1.5)', 'calendar(klingon, (day >= 1))', 'calendar(hebrew, day: 1)'];
+    const valid = ['(date = "2026-02-28")', '(date = "2026-07-01T09:00[Asia/Tokyo]")', '(time = "23:00")', '(weekday: monday)', '(month: 13)', '(day: 1)', 'calendar(hebrew, (day: 1))'];
+    const unknownValid = valid.filter((query) => !known(query));
+    const knownMistakes = mistakes.filter(known);
+    return { pass: !unknownValid.length && !knownMistakes.length, expected: `${valid.length} valid queries are known, and ${mistakes.length} with mistakes are unknown`,
+      actual: [unknownValid.length ? `unknown though valid: ${unknownValid.join('; ')}` : '', knownMistakes.length ? `known though mistaken: ${knownMistakes.join('; ')}` : ''].filter(Boolean).join('. ') || 'the same' };
+  }, { in: '#unknown-checks' });
+  D.check('Other media features still don’t accept strings', spec('syntax'), () => {
+    const got = ['(width: "100px")', '(orientation: "portrait")', '(width: 100px)'].map(known).join(', ');
+    return D.same('false, false, true', got);
+  }, { in: '#unknown-checks', unchanged: true });
+  D.check('Queries without dates work as before', spec('syntax'), () =>
+    matching(() => [['(min-width: 0px)', true], ['not all', false], ['(max-width: 0px)', false], ['(no-such-feature) or (min-width: 0px)', true]]),
+  { in: '#unknown-checks', unchanged: true });
+</script>
+</html>

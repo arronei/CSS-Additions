@@ -44,10 +44,105 @@
   }), 'the innermost calendar() wins, and a condition outside calendar() uses the ISO calendar');
 
   test(() => {
+    assert_true(matchMedia('calendar(hebrew, (day >= 1))').matches, 'precondition: calendar() with a supported calendar matches');
     expect_matches([
       ['calendar(klingon, (month: 1))', false],
       ['not calendar(klingon, (month: 1))', false],
       ['calendar(klingon, (month: 1)) or (min-width: 0px)', true],
     ]);
   }, 'an unsupported calendar makes calendar() unknown');
+
+  // Every month code and day, compared with the current date in each calendar (#month-feature, #day-feature).
+  const MONTH_CODES = ['M00L', ...Array.from({ length: 13 }, (_, i) => [`M${pad(i + 1)}`, `M${pad(i + 1)}L`]).flat(), 'M99'];
+  const order = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+
+  for (const calendar of CALENDARS) {
+    test(() => {
+      assert_implements_optional(Intl.supportedValuesOf('calendar').includes(calendar), calendar);
+      on_one_second((now) => {
+        const { monthCode, day } = now.withCalendar(calendar);
+        expect_matches([
+          ...MONTH_CODES.flatMap((code) => comparison_cases('month', code, order(monthCode, code))),
+          ...Array.from({ length: 13 }, (_, i) => comparison_cases('month', i + 1, order(monthCode, `M${pad(i + 1)}`))).flat(),
+          ...Array.from({ length: 32 }, (_, i) => comparison_cases('day', i + 1, Math.sign(day - (i + 1)))).flat(),
+        ].map(([query, expected]) => [`calendar(${calendar}, ${query})`, expected]));
+      });
+    }, `calendar(${calendar}): month and day compare with every month code and day`);
+  }
+
+  test(() => on_one_second((now) => {
+    const hebrew = now.withCalendar('hebrew');
+    const { day } = now;
+    const month = now.monthCode;
+    const both = `(month: ${month}) and (day: ${day})`;
+    expect_matches([
+      [`calendar(hebrew, (month: ${hebrew.monthCode}) and (day: ${hebrew.day}))`, true],
+      [`calendar(iso8601, ${both})`, true],
+      [`calendar(ISO8601, ${both})`, true],
+      [`calendar(hebrew, calendar(iso8601, ${both}))`, true],
+      [`calendar(hebrew, (day: ${hebrew.day}) and calendar(iso8601, (day: ${day})) and (month: ${hebrew.monthCode}))`, true],
+      // The Gregorian calendar has the months and days of the ISO calendar.
+      [`calendar(hebrew, calendar(gregory, ${both}))`, true],
+      [`calendar(hebrew, not calendar(iso8601, ${both}))`, false],
+      [`${both} and calendar(hebrew, (day: ${hebrew.day})) and ${both}`, true],
+    ]);
+  }), 'calendar(iso8601) is the default calendar, and can be nested in another');
+
+  test(() => on_one_second((now) => {
+    const today = now.toPlainDate();
+    const instant = now.toInstant();
+    for (const calendar of ['hebrew', 'chinese', 'buddhist', 'islamic-civil']) {
+      const other = now.withCalendar(calendar);
+      const cases = [
+        [`(month: ${other.monthCode}) and (day: ${other.day})`, true],
+        ...comparison_cases('date', `"${today}"`, 0),
+        ...comparison_cases('date', `"${today}[u-ca=${calendar}]"`, 0),
+        ...comparison_cases('date', `"--${month_day(today)}"`, 0),
+        ...comparison_cases('date', `"${instant}"`, 0),
+        ...comparison_cases('time', quoted(now.toPlainTime()), 0),
+        ...WEEKDAYS.flatMap((name, i) => comparison_cases('weekday', name, Math.sign(now.dayOfWeek - (i + 1)))),
+        ['("--07-02" <= date <= "--07-01")', true],
+      ];
+      expect_matches(cases.map(([query, expected]) => [`calendar(${calendar}, ${query})`, expected]));
+    }
+  }), 'date, time, and weekday are the same in every calendar');
+
+  test(() => {
+    expect_matches([
+      ['calendar(hebrew, (min-width: 0px))', true],
+      ['calendar(hebrew, (min-width: 0px) and (day >= 1))', true],
+      ['calendar(hebrew, not (min-width: 0px))', false],
+      ['calendar(hebrew, (day > 31) or (min-width: 0px))', true],
+      ['(min-width: 0px) and calendar(hebrew, (day >= 1)) and (min-height: 0px)', true],
+      ['screen and calendar(hebrew, (day >= 1)), print and calendar(hebrew, (day >= 1))', matchMedia('screen, print').matches],
+      ['not calendar(hebrew, (day >= 1))', false],
+      ['not calendar(hebrew, (day > 31))', true],
+    ]);
+  }, 'calendar() takes any media condition, and combines with other queries');
+
+  test(() => {
+    assert_true(matchMedia('calendar(hebrew, (day >= 1))').matches, 'precondition: calendar() with a supported calendar matches');
+    // CanonicalizeCalendar() accepts the aliases of calendar types too (#calendar-function).
+    for (const [alias, calendar] of [['islamicc', 'islamic-civil'], ['ethiopic-amete-alem', 'ethioaa']]) {
+      if (!Intl.supportedValuesOf('calendar').includes(calendar)) continue;
+      on_one_second((now) => {
+        const { monthCode, day } = now.withCalendar(calendar);
+        assert_true(matchMedia(`calendar(${alias}, (month: ${monthCode}) and (day: ${day}))`).matches, `calendar(${alias}) is calendar(${calendar})`);
+      });
+    }
+  }, 'calendar() accepts an alias of a calendar type');
+
+  test(() => {
+    assert_true(matchMedia('calendar(hebrew, (day >= 1))').matches, 'precondition: calendar() with a supported calendar matches');
+    expect_matches([
+      ['calendar(hebrew, (date = "nope"))', false],
+      ['not calendar(hebrew, (date = "nope"))', false],
+      ['calendar(hebrew, (day >= 1) or (date = "nope"))', true],
+      ['calendar(hebrew, (day > 31) or (date = "nope"))', false],
+      ['not calendar(hebrew, (day > 31) or (date = "nope"))', false],
+      ['not calendar(hebrew, (day > 31) and (date = "nope"))', true],
+      ['calendar(hebrew, (day >= 1) or calendar(klingon, (day >= 1)))', true],
+      ['not calendar(hebrew, calendar(klingon, (day >= 1)))', false],
+    ]);
+  }, 'the result of calendar() is the result of its condition, also when that is unknown');
 </script>
