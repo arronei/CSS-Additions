@@ -1,0 +1,81 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Accessibility preference media features: values, discrete type, and combining conditions</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/accessibility-preferences/spec/#features">
+<link rel="help" href="https://drafts.csswg.org/mediaqueries-5/#evaluating">
+<link rel="help" href="https://drafts.csswg.org/cssom/#serializing-media-queries">
+<meta name="assert" content="Each feature is discrete, with two values. Every other value, and range syntax, is unknown.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="../../../support/media-queries.js"></script>
+<script src="support/helpers.js"></script>
+<body>
+<script>
+  'use strict';
+  // Each subtest looks at all five features, and names the one that is wrong.
+  function assert_all_unknown({ name, inactive }, conditions, why) {
+    assert_true(query_is_known(inactive), `precondition: ${inactive} is known`);
+    for (const condition of conditions) assert_false(query_is_known(condition), `${condition} should be unknown: ${why}`);
+  }
+
+  test(() => {
+    for (const feature of FEATURES) {
+      const { name, on } = feature;
+      assert_all_unknown(feature, [`(${name} = ${on})`, `(${on} = ${name})`, `(${name} > ${NONE})`, `(${name} >= ${on})`,
+        `(${name} < ${on})`, `(${name} <= ${on})`, `(${NONE} <= ${name})`, `(${NONE} <= ${name} <= ${on})`], 'the type is discrete (#features)');
+    }
+  }, 'the features are discrete, so range syntax is unknown');
+
+  test(() => {
+    const all = ['bold', 'show', 'differentiate', 'reduce', 'more', 'less', 'none', 'on', 'off', 'always', 'custom', 'hide', 'no',
+      'true', 'normal', 'slow', 'bolder', 'unknown', 'private', 'shared'];
+    for (const feature of FEATURES) {
+      assert_all_unknown(feature, all.filter((value) => value !== feature.on).map((value) => `(${feature.name}: ${value})`),
+        `the values are ${NONE} and ${feature.on} only (#features)`);
+    }
+  }, "the features take no other feature's value, and none that says whether a setting is shared");
+
+  test(() => {
+    for (const feature of FEATURES) {
+      const { name, on } = feature;
+      const other = ['inherit', 'initial', 'unset', 'revert', 'revert-layer', 'auto', '1', '1px', '50%', '700', 'calc(1)', `${on}()`,
+        `'${on}'`, `url(${on})`, `${on}, ${NONE}`, `${on} / ${NONE}`, ''];
+      assert_all_unknown(feature, other.map((value) => `(${name}: ${value})`), `the value is the keyword ${NONE} or ${on} (#features)`);
+    }
+  }, 'the features take no CSS-wide keywords, numbers, strings, functions, or lists');
+
+  test(() => {
+    for (const { name, active, inactive } of FEATURES) {
+      assert_true(query_is_known(inactive), `precondition: ${inactive} is known`);
+      const [T, F] = matchMedia(inactive).matches ? [inactive, active] : [active, inactive];
+      const U = `(${name}: no-such-value)`;
+      const cases = [
+        [`not ${T}`, false], [`not ${F}`, true], [`${T} and ${F}`, false], [`${F} or ${T}`, true], [`${F}, ${T}`, true],
+        [`not all and ${T}`, false], [`all and ${T}`, true], [`${T} and (not ${F})`, true],
+        // An unknown value is neither true nor false (Media Queries 5, "Evaluating Media Queries").
+        [`${U} or ${T}`, true], [`${U}, ${T}`, true], [`${U} and ${T}`, false], [`not (${U} and ${T})`, false],
+        [`not (${U} and ${F})`, true], [`not (${U} or ${F})`, false],
+      ];
+      for (const [query, expected] of cases) assert_equals(matchMedia(query).matches, expected, query);
+    }
+  }, 'the features combine with not, and, or, and lists, also with an unknown value');
+
+  test(() => {
+    for (const { name, on, active, boolean } of FEATURES) {
+      assert_true(query_is_known(active), `precondition: ${active} is known`);
+      const mixed = `(${name.toUpperCase()}  :  ${on.toUpperCase()} )`;
+      assert_equals(matchMedia(mixed).matches, matchMedia(active).matches, `${mixed} matches as ${active} does`);
+      assert_equals(matchMedia(`(${name[0].toUpperCase()}${name.slice(1)})`).matches, matchMedia(boolean).matches,
+        `${name}: the name is case-insensitive in a boolean context`);
+    }
+  }, 'the features and their values are case-insensitive');
+
+  test(() => {
+    for (const { name, on, active, boolean } of FEATURES) {
+      assert_true(query_is_known(active), `precondition: ${active} is known`);
+      assert_equals(matchMedia(`(${name.toUpperCase()}:${on.toUpperCase()})`).media, active,
+        'a known feature serializes as its lowercase name, a colon, a space, and its value (CSSOM, "serialize a media feature")');
+      assert_equals(matchMedia(`( ${name} )`).media, boolean, 'in a boolean context, only the name');
+    }
+  }, 'the features serialize as other features do');
+</script>

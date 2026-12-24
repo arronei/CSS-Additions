@@ -45,7 +45,7 @@ feature is a **protected media feature**, with a sharing choice in the browser:
 | Resource loading and layout | Unchanged | Can differ |
 | Cross-origin frames | Protected | Protected, unless the embedder allows `accessibility-preferences` |
 | Private browsing, documents without script | Protected | Protected |
-| Changes to the setting | Painted immediately; not observable | Delayed change delivery |
+| Changes to the setting | Painted without a delay, the next time the elements are painted; not observable | Delayed change delivery |
 
 The features that already exist, such as `prefers-reduced-motion` and `prefers-contrast`, stay as they are: every
 page can read them, pages depend on that, and their adaptations aren't paint-only. The spec says why the new ones
@@ -57,8 +57,9 @@ avoid fingerprinting. None of the features may be derived from whether assistive
 | Folder | Contents |
 | --- | --- |
 | [spec/](spec/) | The specification. [index.bs](spec/index.bs) is the Bikeshed source, and [index.html](spec/index.html) is the rendered spec. |
-| [polyfill/](polyfill/) | A JavaScript implementation, a demo, tests, and notes on where it differs from the spec. |
-| [tests/](tests/) | Conformance tests in [web-platform-tests](https://web-platform-tests.org/) format, with a page that says what each one checks and how to run it. |
+| [demo/](demo/) | The [Native demo (no polyfill)](demo/): checks a browser's own implementation, with automated checks and checks by eye. |
+| [polyfill/](polyfill/) | A JavaScript implementation, the [Polyfill demo](polyfill/demo.html), tests, and notes on where it differs from the spec. |
+| [tests/](tests/) | Conformance tests in [web-platform-tests](https://web-platform-tests.org/) format, with a page that says what each one checks and how to run it, and [REQUIREMENTS.md](tests/REQUIREMENTS.md), every testable requirement of the spec and the subtests that check it. |
 
 Browsers don't expose these settings to script, so the polyfill can't read them. It lets a page pretend them, to try
 its styles, and implements protected evaluation, sharing, and delayed change delivery.

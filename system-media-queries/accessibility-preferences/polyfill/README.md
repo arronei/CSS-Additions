@@ -12,8 +12,11 @@ setting, and shared settings delivered with a delay, from [Privacy Protections](
 | File | What it is |
 | --- | --- |
 | [accessibility-preference-media-queries.js](accessibility-preference-media-queries.js) | The polyfill. Needs [media-feature-privacy.js](../../privacy-protections/polyfill/media-feature-privacy.js), loaded first. It does nothing when the browser supports the features natively. |
-| [demo.html](demo.html) | A checkbox for each setting and for sharing, with an example of each feature that responds. |
+| [demo.html](demo.html) | The Polyfill demo: a checkbox for each setting and for sharing, with an example of each feature that responds. |
 | [test.html](test.html) | Self-checking tests. Open the page and it prints `PASS`/`FAIL` lines. |
+| [expected-failures.json](expected-failures.json) | The [conformance tests](../tests/) that the polyfill can't pass. |
+
+To check a browser's own implementation, open the [Native demo (no polyfill)](../demo/).
 
 ## Use it
 
@@ -57,6 +60,14 @@ All 5 tests pass in Chrome 158.
    embedding page allows `accessibility-preferences`.
 3. The engine's limits apply too: only `@media` rules, and the painted copy is visible to script. See its
    [README](../../privacy-protections/polyfill/README.md).
+4. **Only the page that loads it.** Frames keep the browser's own behavior, unless they load the polyfill themselves. Script
+   could reach same-origin frames, also ones without script. `matchMedia()` isn't replaced, so a page can't read a shared
+   setting with it, and the policy-controlled feature `accessibility-preferences` doesn't exist.
+
+Nearly every conformance test reads `matchMedia()`, at least to prove that the browser knows the features, and all of them
+fail with the polyfill, and are listed in [expected-failures.json](expected-failures.json). The nine subtests with frames of
+another origin are a **limit of script** (2). The others are a **polyfill gap**: a script could do it, but this one doesn't
+(3 and 4).
 
 ## Notes for browser engines
 

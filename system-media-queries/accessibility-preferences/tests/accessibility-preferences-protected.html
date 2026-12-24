@@ -1,0 +1,208 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Accessibility preference media features: what a page can observe in protected evaluation</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/accessibility-preferences/spec/#which-evaluation">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/privacy-protections/spec/#two-styles">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/privacy-protections/spec/#paint-only">
+<meta name="assert" content="In protected evaluation, computed style, layout, hit testing, focus, resources, transitions, source selection, and pixels that script can read all follow no-preference.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="../../../support/media-queries.js"></script>
+<script src="support/helpers.js"></script>
+<body>
+<script>
+  'use strict';
+  // These hold whatever settings the user has and shares. A computer with every setting off can show a browser that treats
+  // the features as always on, or leaves out what the observable style needs. To find one that reveals a setting, run them
+  // again with the settings on: REQUIREMENTS.md says how.
+  const STYLE = '#two-styles';
+  const insert_rule = (win, text) => {
+    const style = win.document.createElement('style');
+    style.textContent = text;
+    win.document.head.append(style);
+  };
+
+  // The paint-only properties (#paint-only): a value for every sample, and another one under the features.
+  const PAINT_ONLY = {
+    'color': ['rgb(1, 2, 3)', 'rgb(200, 100, 50)'],
+    'background-color': ['rgb(1, 2, 3)', 'rgb(200, 100, 50)'],
+    'background-image': ['none', 'linear-gradient(red, blue)'],
+    'border-top-color': ['rgb(1, 2, 3)', 'rgb(200, 100, 50)'],
+    'border-right-color': ['rgb(1, 2, 3)', 'rgb(200, 100, 50)'],
+    'border-bottom-color': ['rgb(1, 2, 3)', 'rgb(200, 100, 50)'],
+    'border-left-color': ['rgb(1, 2, 3)', 'rgb(200, 100, 50)'],
+    'outline-color': ['rgb(1, 2, 3)', 'rgb(200, 100, 50)'],
+    'outline-style': ['solid', 'dashed'],
+    'outline-width': ['1px', '4px'],
+    'outline-offset': ['0px', '3px'],
+    'box-shadow': ['none', 'rgb(1, 2, 3) 0px 0px 5px 0px'],
+    'text-shadow': ['none', 'rgb(1, 2, 3) 1px 1px 1px'],
+    'text-decoration-line': ['none', 'underline'],
+    'text-decoration-style': ['solid', 'wavy'],
+    'text-decoration-color': ['rgb(1, 2, 3)', 'rgb(200, 100, 50)'],
+    'text-decoration-thickness': ['auto', '3px'],
+    'text-underline-offset': ['auto', '4px'],
+    'text-underline-position': ['auto', 'under'],
+    '-webkit-text-stroke-color': ['rgb(1, 2, 3)', 'rgb(200, 100, 50)'],
+    '-webkit-text-stroke-width': ['0px', '2px'],
+    'column-rule-color': ['rgb(1, 2, 3)', 'rgb(200, 100, 50)'],
+    'caret-color': ['rgb(1, 2, 3)', 'rgb(200, 100, 50)'],
+    'caret-animation': ['auto', 'manual'],
+    'caret-shape': ['auto', 'block'],
+    'accent-color': ['rgb(1, 2, 3)', 'rgb(200, 100, 50)'],
+    'scrollbar-color': ['auto', 'rgb(1, 2, 3) rgb(200, 100, 50)'],
+    'fill': ['rgb(1, 2, 3)', 'rgb(200, 100, 50)'],
+    'fill-opacity': ['1', '0.5'],
+    'stroke': ['none', 'rgb(200, 100, 50)'],
+    'stroke-opacity': ['1', '0.5'],
+    'stroke-width': ['1px', '4px'],
+    'stroke-dasharray': ['none', '6px, 3px'],
+    'stroke-dashoffset': ['0px', '2px'],
+    'opacity': ['1', '0.5'],
+    'filter': ['none', 'blur(2px)'],
+  };
+
+  for (const [description, attributes] of PROTECTED) {
+    promise_test(async (t) => {
+      const names = Object.keys(PAINT_ONLY).filter((name) => CSS.supports(name, PAINT_ONLY[name][1]));
+      assert_in_array('outline-style', names, 'precondition: the list of properties');
+      const block = (which) => names.map((name) => `${name}: ${PAINT_ONLY[name][which]};`).join(' ');
+      // will-change: filter makes each sample a stable paint group, where opacity and filter are paint-only too.
+      const win = await add_protected_frame(t, attributes,
+        `<p class="sample" id="reference">text</p><p class="sample" id="on">text</p>${FEATURES.map((_, i) => `<p class="sample" id="f${i}">text</p>`).join('')}`,
+        `.sample { will-change: filter; border: 1px solid; column-rule-style: solid; --custom: base; ${block(0)} } #on { ${block(1)} }
+        ${FEATURES.map(({ active, inactive, boolean }, i) => `@media ${active} { #f${i} { ${block(1)} --custom: active; } }
+          @media ${boolean} { #f${i} { --boolean: active; } } @media ${inactive} { #f${i} { --observable: applied; } }`).join('\n')}`);
+      const style = (id) => win.getComputedStyle(win.document.getElementById(id));
+      const typed = (id, name) => String(win.document.getElementById(id).computedStyleMap?.().get(name) ?? '');
+      for (const name of names) {
+        const base = style('reference').getPropertyValue(name);
+        assert_not_equals(style('on').getPropertyValue(name), base, `precondition: ${name}: ${PAINT_ONLY[name][1]} differs from ${base}`);
+        FEATURES.forEach(({ active }, i) => {
+          assert_equals(style(`f${i}`).getPropertyValue(name), base, `getComputedStyle(): ${name} under ${active} (${STYLE})`);
+          assert_equals(typed(`f${i}`, name), typed('reference', name), `computedStyleMap(): ${name} under ${active} (${STYLE})`);
+        });
+      }
+      FEATURES.forEach(({ active, inactive, boolean }, i) => {
+        assert_equals(style(`f${i}`).getPropertyValue('--observable').trim(), 'applied', `rules under ${inactive} apply in the observable style`);
+        assert_equals(style(`f${i}`).getPropertyValue('--custom').trim(), 'base', `a custom property under ${active}`);
+        assert_equals(style(`f${i}`).getPropertyValue('--boolean').trim(), '', `a custom property under ${boolean}`);
+      });
+    }, `${description}: the APIs that return styles return the observable style`);
+
+    promise_test(async (t) => {
+      const win = await add_protected_frame(t, attributes,
+        FEATURES.map((_, i) => `<div class="row"><button id="b${i}">button</button> after</div>`).join(''), 'button { width: 100px; }');
+      const { document: doc } = win;
+      const look = () => FEATURES.map((_, i) => {
+        const button = doc.getElementById(`b${i}`);
+        const { x, y, width, height } = button.getBoundingClientRect();
+        doc.activeElement?.blur();
+        button.focus();
+        const row = button.parentNode.getBoundingClientRect();
+        const hit = doc.elementFromPoint(row.x + 10, row.y + row.height / 2);
+        return `${x},${y} ${width}x${height}; row ${row.height}; focusable ${doc.activeElement === button}; hit ${hit?.id}; scroll height ${doc.documentElement.scrollHeight}`;
+      });
+      const changes = 'width: 200px; padding: 20px; border-width: 9px; font-weight: 900; font-size: 40px; visibility: hidden; pointer-events: none; margin: 30px;';
+      const before = look();
+      assert_true(before[0].includes('focusable true; hit b0'), `precondition: the button can be focused and hit: ${before[0]}`);
+      insert_rule(win, FEATURES.map(({ active }, i) => `@media ${active} { #b${i} { ${changes} } #b${i}::before { content: "more"; } }`).join('\n'));
+      assert_array_equals(look(), before, `boxes, layout, focus, and hit testing use the observable style (${STYLE})`);
+      insert_rule(win, FEATURES.map(({ inactive }, i) => `@media ${inactive} { #b${i} { ${changes} } }`).join('\n'));
+      const after = look();
+      before.forEach((text, i) => assert_not_equals(after[i], text, `the same rules under ${FEATURES[i].inactive} apply`));
+    }, `${description}: layout, focus, and hit testing use the observable style`);
+
+    promise_test(async (t) => {
+      const win = await add_protected_frame(t, attributes, FEATURES.map((_, i) => `<p id="t${i}">text</p>`).join(''),
+        `p { color: rgb(1, 2, 3); background-color: rgb(1, 2, 3); transition: color 100s, background-color 100s; }
+        @keyframes move { from { margin-left: 0; } to { margin-left: 100px; } }`);
+      const { document: doc } = win;
+      const elements = FEATURES.map((_, i) => doc.getElementById(`t${i}`));
+      const running = () => elements.map((element) => element.getAnimations().length);
+      const none = elements.map(() => 0);
+      for (const element of elements) assert_equals(win.getComputedStyle(element).color, 'rgb(1, 2, 3)', 'precondition: the style before the change');
+      assert_array_equals(running(), none, 'precondition: nothing runs yet');
+      insert_rule(win, FEATURES.map(({ active }, i) =>
+        `@media ${active} { #t${i} { color: rgb(200, 100, 50); background-color: rgb(200, 100, 50); animation: move 100s; } }`).join('\n'));
+      for (const element of elements) assert_equals(win.getComputedStyle(element).color, 'rgb(1, 2, 3)', 'the observable color didn\'t change');
+      assert_array_equals(running(), none, `a difference in the painted style never starts a transition or an animation (${STYLE})`);
+      await next_frame();
+      await next_frame();
+      assert_array_equals(running(), none, 'nor in a later frame');
+      insert_rule(win, FEATURES.map(({ inactive }, i) => `@media ${inactive} { #t${i} { color: rgb(9, 9, 9); } }`).join('\n'));
+      for (const element of elements) win.getComputedStyle(element).color;
+      assert_array_equals(running(), elements.map(() => 1), 'the same kind of rule under no-preference starts a transition');
+    }, `${description}: transitions and animations start only from the observable style`);
+
+    promise_test(async (t) => {
+      const id = String(Math.random()).slice(2);
+      const url = (name) => new URL(`support/sheet.css?${id}-${name}`, location.href).href;
+      const sheets = FEATURES.flatMap(({ name, active, inactive }) => [[`${name}-link-active`, active], [`${name}-link-inactive`, inactive]]);
+      const imports = FEATURES.flatMap(({ name, active, inactive }) => [[`${name}-import-active`, active], [`${name}-import-inactive`, inactive]]);
+      const win = await add_protected_frame(t, attributes,
+        sheets.map(([name, media]) => `<link rel="stylesheet" media="${media}" href="${url(name)}">`).join('')
+        + `<style>${imports.map(([name, media]) => `@import url("${url(name)}") ${media};`).join('\n')}</style>`);
+      const expected = [...sheets, ...imports].map(([name]) => url(name)).sort();
+      const fetched = () => [...new Set(win.performance.getEntriesByType('resource').map(({ name }) => name).filter((name) => name.includes(id)))].sort();
+      for (let i = 0; i < 40 && fetched().length < expected.length; i++) await new Promise((resolve) => t.step_timeout(resolve, 50));
+      assert_array_equals(fetched(), expected, `a style sheet whose media query list uses a feature is fetched whether or not the query matches (${STYLE})`);
+    }, `${description}: a style sheet whose media query uses a feature is fetched either way`);
+
+    promise_test(async (t) => {
+      const id = String(Math.random()).slice(2);
+      const url = (name) => new URL(`support/probe.svg?${id}-${name}`, location.href).href;
+      const RULES = {
+        'background-image': (u) => `background-image: url("${u}")`,
+        'background-image-layers': (u) => `background-image: linear-gradient(red, blue), url("${u}")`,
+        'list-style-image': (u) => `list-style-image: url("${u}")`,
+        'border-image': (u) => `border: 5px solid; border-image: url("${u}") 1`,
+        'content': (u) => `content: url("${u}")`,
+        'fill': (u) => `fill: url("${u}#paint")`,
+        'filter': (u) => `filter: url("${u}#filter")`,
+        'font-family': (u, i) => `font-family: "Probe ${i}"`,
+      };
+      const kinds = Object.keys(RULES);
+      const win = await add_protected_frame(t, attributes,
+        `<ul>${FEATURES.map((_, i) => kinds.map((kind) => `<li id="${kind}-${i}">text</li>`).join('')).join('')}</ul><p id="control">text</p>`,
+        `${FEATURES.map(({ active }, i) => `@font-face { font-family: "Probe ${i}"; src: url("${url(`font-${i}`)}"); }
+          ${kinds.map((kind) => `@media ${active} { #${kind}-${i} { ${RULES[kind](url(`${kind}-${i}`), i)}; } }`).join('\n')}`).join('\n')}
+        @media ${FEATURES[0].inactive} { #control { background-image: url("${url('control')}"); } }`);
+      const fetched = () => win.performance.getEntriesByType('resource').map(({ name }) => name).filter((name) => name.includes(id));
+      for (let i = 0; i < 100 && !fetched().length; i++) await new Promise((resolve) => t.step_timeout(resolve, 50));
+      await new Promise((resolve) => t.step_timeout(resolve, 250));
+      assert_array_equals(fetched(), [url('control')], `only the image that no-preference needs is fetched (${STYLE})`);
+    }, `${description}: no image or font is fetched for a rule under a preference`);
+
+    promise_test(async (t) => {
+      const id = String(Math.random()).slice(2);
+      const url = (name) => new URL(`support/probe.svg?${id}-${name}`, location.href).href;
+      const win = await add_protected_frame(t, attributes, FEATURES.map(({ active, inactive }, i) => `<picture>
+        <source media="${active}" srcset="${url(`active-${i}`)}"><source media="${inactive}" srcset="${url(`inactive-${i}`)}">
+        <img alt="" src="${url(`img-${i}`)}"></picture>`).join(''));
+      const images = [...win.document.images];
+      for (let i = 0; i < 100 && !images.every(({ currentSrc }) => currentSrc); i++) await new Promise((resolve) => t.step_timeout(resolve, 20));
+      const chosen = images.map(({ currentSrc }) => currentSrc);
+      assert_array_equals(chosen, FEATURES.map((_, i) => url(`inactive-${i}`)), `media attributes use the observable value (${STYLE})`);
+      const fetched = win.performance.getEntriesByType('resource').map(({ name }) => name).filter((name) => name.includes(`${id}-active`));
+      assert_array_equals(fetched, [], 'the image of the other value isn\'t fetched');
+    }, `${description}: a source element is chosen by the observable value`);
+  }
+
+  promise_test(async () => {
+    preferences((condition) => matchMedia(condition).matches);
+    // An SVG image is a document without script, so it uses protected evaluation, and a canvas makes its pixels readable.
+    const css = FEATURES.map(({ active, inactive }, i) =>
+      `@media ${inactive} { #r${i} { fill: rgb(0, 255, 0); } } @media ${active} { #r${i} { fill: rgb(0, 0, 255); } }`).join('\n');
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="50" height="10"><style>rect { fill: rgb(255, 0, 0); } ${css}</style>
+      ${FEATURES.map((_, i) => `<rect id="r${i}" x="${i * 10}" width="10" height="10"/>`).join('')}</svg>`;
+    const image = new Image();
+    image.src = `data:image/svg+xml,${encodeURIComponent(svg)}`;
+    await image.decode();
+    const canvas = Object.assign(document.createElement('canvas'), { width: 50, height: 10 });
+    const context = canvas.getContext('2d');
+    context.drawImage(image, 0, 0);
+    const pixels = FEATURES.map((_, i) => [...context.getImageData(i * 10 + 5, 5, 1, 1).data].join());
+    assert_array_equals(pixels, FEATURES.map(() => '0,255,0,255'), `pixels that script can read show the observable style (${STYLE})`);
+  }, 'an SVG image drawn into a canvas shows the observable style');
+</script>

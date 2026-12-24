@@ -1,0 +1,49 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Accessibility preference media features: a page that uses protected evaluation because of its Permissions-Policy header</title>
+<!-- accessibility-preferences-policy-header.html.headers sends Permissions-Policy: accessibility-preferences=(). -->
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/accessibility-preferences/spec/#which-evaluation">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/privacy-protections/spec/#frame-scoped">
+<meta name="assert" content="With Permissions-Policy: accessibility-preferences=(), a top-level document and all of its frames use protected evaluation.">
+<script src="/common/get-host-info.sub.js"></script>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="../../../support/media-queries.js"></script>
+<script src="support/helpers.js"></script>
+<body>
+<script>
+  'use strict';
+  const here = (condition) => matchMedia(condition).matches;
+  async function assert_header_sent() {
+    const header = (await fetch(location.href, { method: 'HEAD' })).headers.get('Permissions-Policy');
+    assert_equals(header, 'accessibility-preferences=()', 'precondition: the server sends the .headers file');
+  }
+
+  promise_test(async () => {
+    const values = preferences(here);
+    await assert_header_sent();
+    assert_array_equals(values, ALL_NONE, 'the page uses protected evaluation, and sees the observable values (#which-evaluation)');
+    for (const { active } of FEATURES) assert_false(rule_matches(active), `a style rule under ${active} sets no custom property`);
+  }, 'a page whose Permissions-Policy header turns accessibility-preferences off sees no-preference');
+
+  promise_test(async (t) => {
+    preferences(here);
+    await assert_header_sent();
+    for (const [name, options] of [
+      ['a same-origin frame', {}],
+      ['a cross-origin frame that the page delegates it to, though it doesn\'t have it',
+        { origin: get_host_info().HTTP_NOTSAMESITE_ORIGIN, attributes: { allow: 'accessibility-preferences' } }],
+    ]) {
+      const frame = await evaluate_in_frame(t, options);
+      assert_array_equals(preferences(frame.matches), ALL_NONE, `${name} uses protected evaluation (#which-evaluation)`);
+    }
+  }, 'the frames of that page see no-preference, whatever their allow attribute');
+
+  test(() => {
+    preferences(here);
+    const policy = document.permissionsPolicy ?? document.featurePolicy;
+    assert_implements_optional(policy, 'this browser has no API that shows a document\'s policy');
+    assert_in_array('accessibility-preferences', policy.features(), 'precondition: it is a policy-controlled feature');
+    assert_false(policy.allowsFeature('accessibility-preferences'), 'the header turns it off for the page (Privacy Protections, #frame-scoped)');
+  }, 'the Permissions-Policy header turns the policy-controlled feature off');
+</script>

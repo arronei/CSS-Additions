@@ -1,0 +1,60 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Accessibility preference media features in frames</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/accessibility-preferences/spec/#which-evaluation">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/accessibility-preferences/spec/#privacy-third-party">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/privacy-protections/spec/#frame-scoped">
+<meta name="assert" content="A frame that isn't allowed accessibility-preferences sees no-preference for every feature. One that is allowed sees what the page sees.">
+<script src="/common/get-host-info.sub.js"></script>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="../../../support/media-queries.js"></script>
+<script src="support/helpers.js"></script>
+<body>
+<script>
+  'use strict';
+  // Where no setting is on, or none is shared, every document sees no-preference, and these can't tell a frame that is
+  // allowed from one that isn't. They can on a computer or a phone where a setting is on and shared.
+  const REMOTE = get_host_info().HTTP_NOTSAMESITE_ORIGIN;
+  const POLICY = 'accessibility-preferences';
+  const here = (condition) => matchMedia(condition).matches;
+
+  for (const [title, options, origin] of [
+    ['a cross-origin frame with no allow attribute', { origin: REMOTE }, REMOTE],
+    ['a cross-origin frame whose allow attribute names other features',
+      { origin: REMOTE, attributes: { allow: `${FEATURES.map(({ name }) => name).join('; ')}; fullscreen` } }, REMOTE],
+    ['a cross-origin frame allowed only for another origin', { origin: REMOTE, attributes: { allow: `${POLICY} ${location.origin}` } }, REMOTE],
+    ['a sandboxed frame with an opaque origin', { attributes: { sandbox: 'allow-scripts' } }, 'null'],
+    ["a frame with the page's own origin inside a cross-origin frame that isn't allowed", { outer: REMOTE }, location.origin],
+  ]) {
+    promise_test(async (t) => {
+      const frame = await evaluate_in_frame(t, options);
+      assert_equals(frame.origin, origin, 'precondition: the frame\'s origin');
+      assert_array_equals(preferences(frame.matches), ALL_NONE, 'a document that isn\'t allowed uses protected evaluation (#which-evaluation)');
+    }, `${title} sees no-preference`);
+  }
+
+  for (const [title, options, origin] of [
+    ['a same-origin frame', {}, location.origin],
+    ['a cross-origin frame that the allow attribute names', { origin: REMOTE, attributes: { allow: POLICY } }, REMOTE],
+    ['a cross-origin frame allowed by its origin', { origin: REMOTE, attributes: { allow: `${POLICY} ${REMOTE}` } }, REMOTE],
+    ['a sandboxed frame allowed with *', { attributes: { sandbox: 'allow-scripts', allow: `${POLICY} *` } }, 'null'],
+    ['a same-origin frame inside a cross-origin frame that is allowed', { origin: REMOTE, outer: REMOTE, outerAllow: POLICY }, REMOTE],
+  ]) {
+    promise_test(async (t) => {
+      const frame = await evaluate_in_frame(t, options);
+      assert_equals(frame.origin, origin, 'precondition: the frame\'s origin');
+      assert_array_equals(preferences(frame.matches), preferences(here), 'the same evaluation as the page, so the same values (#which-evaluation)');
+    }, `${title} sees what the page sees`);
+  }
+
+  test((t) => {
+    const frame = document.createElement('iframe'); // Its document is the initial about:blank.
+    document.body.append(frame);
+    t.add_cleanup(() => frame.remove());
+    const win = frame.contentWindow;
+    assert_equals(win.document.URL, 'about:blank', 'precondition: the initial about:blank document');
+    assert_array_equals(preferences((condition) => win.matchMedia(condition).matches), preferences(here), 'about:blank has the page\'s origin, so it is allowed');
+    for (const { active } of FEATURES) assert_equals(rule_matches(active, win.document), here(active), `a style rule under ${active}`);
+  }, 'the features work in an about:blank frame');
+</script>

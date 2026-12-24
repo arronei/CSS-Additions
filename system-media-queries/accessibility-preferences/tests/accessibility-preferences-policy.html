@@ -1,0 +1,50 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>accessibility-preferences is a policy-controlled feature</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/accessibility-preferences/spec/#which-evaluation">
+<link rel="help" href="https://w3c.github.io/webappsec-permissions-policy/#introspection">
+<meta name="assert" content="accessibility-preferences is a policy-controlled feature whose default allowlist is 'self'.">
+<script src="/common/get-host-info.sub.js"></script>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="../../../support/media-queries.js"></script>
+<script src="support/helpers.js"></script>
+<body>
+<script>
+  'use strict';
+  // Where no setting is on, or none is shared, every document sees no-preference, so only the policy itself shows whether a
+  // frame is allowed. The Permissions Policy spec calls the API permissionsPolicy; Chromium has featurePolicy.
+  const POLICY = 'accessibility-preferences';
+  const REMOTE = get_host_info().HTTP_NOTSAMESITE_ORIGIN;
+  const policy_of = (target) => target.permissionsPolicy ?? target.featurePolicy;
+  const precondition = () => {
+    preferences((condition) => matchMedia(condition).matches);
+    assert_implements_optional(policy_of(document), 'this browser has no API that shows a document\'s policy');
+  };
+
+  test(() => {
+    precondition();
+    assert_in_array(POLICY, policy_of(document).features(), `"${POLICY}" is a policy-controlled feature (#which-evaluation)`);
+    assert_true(policy_of(document).allowsFeature(POLICY), 'a top-level document is allowed to use it (#which-evaluation)');
+  }, 'accessibility-preferences is a policy-controlled feature that a page may use');
+
+  test((t) => {
+    precondition();
+    for (const [name, src, attributes, expected] of [
+      ['a same-origin frame', location.origin, {}, true],
+      ['a cross-origin frame', REMOTE, {}, false],
+      ['a cross-origin frame that the allow attribute names', REMOTE, { allow: POLICY }, true],
+      ['a cross-origin frame allowed by its origin', REMOTE, { allow: `${POLICY} ${REMOTE}` }, true],
+      ['a cross-origin frame allowed only for another origin', REMOTE, { allow: `${POLICY} ${location.origin}` }, false],
+      ["a same-origin frame with 'none'", location.origin, { allow: `${POLICY} 'none'` }, false],
+      ['a sandboxed frame with an opaque origin', location.origin, { sandbox: 'allow-scripts' }, false],
+    ]) {
+      const frame = document.createElement('iframe');
+      for (const [attribute, value] of Object.entries(attributes)) frame.setAttribute(attribute, value);
+      frame.src = `${src}/common/blank.html`;
+      document.body.append(frame);
+      t.add_cleanup(() => frame.remove());
+      assert_equals(policy_of(frame).allowsFeature(POLICY), expected, `${name}: the default allowlist is 'self' (#which-evaluation)`);
+    }
+  }, "the default allowlist of accessibility-preferences is 'self'");
+</script>

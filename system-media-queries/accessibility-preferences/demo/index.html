@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Accessibility preference media queries: native implementation demo</title>
+<!-- This page tests the browser's own implementation. It must never load the polyfill. -->
+<link rel="stylesheet" href="../../../resources/native-demo.css">
+<script src="../../../resources/native-demo.js"
+        data-feature="the accessibility preference media features"
+        data-native="matchMedia('(prefers-bold-text: no-preference), (prefers-bold-text: bold)').matches"
+        data-flag="Enable CSS Additions"
+        data-polyfill-demo="../polyfill/demo.html"></script>
+<style>
+  :root { color-scheme: light dark; font-family: system-ui, sans-serif; line-height: 1.5; }
+  body { max-width: 56rem; margin: 0 auto; padding: 1rem 1rem 4rem; }
+  button, input { font: inherit; }
+  code { font-family: ui-monospace, monospace; }
+  h2 { margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid light-dark(#d1d9e0, #3d444d); }
+  .spec { color: light-dark(#59636e, #9198a1); }
+  .example { padding: 0.75rem 1rem; border: 1px solid light-dark(#d1d9e0, #3d444d); border-radius: 0.375rem; }
+  .example > :first-child { margin-top: 0; }
+  .example > :last-child { margin-bottom: 0; }
+  iframe { inline-size: 100%; block-size: 3.5rem; border: 1px solid light-dark(#d1d9e0, #3d444d); }
+  #protected { position: absolute; inline-size: 300px; block-size: 200px; visibility: hidden; }
+  #typed { text-transform: uppercase; }
+</style>
+<!-- What a sample looks like with no setting on. The transitions must not run when a painted style changes. -->
+<style id="sample-style">
+  .sample { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; }
+  .sample *, .sample *::before { transition: all 3s; }
+  .heading { font: 700 1.25rem Arial, sans-serif; }
+  .link { color: light-dark(#0b57d0, #a8c7fa); text-decoration: none; }
+  .icon { padding: 0 0.5rem; }
+  .switch { display: inline-flex; inline-size: 3.5rem; padding: 0.1rem 0.6rem; border-radius: 1rem; background-color: #0a6b2e; color: white; }
+  .glyph { color: transparent; }
+  .series { fill: none; stroke: light-dark(#a3123a, #ff9db5); stroke-width: 4; }
+  .editor { inline-size: 9rem; font: inherit; }
+  .code { position: relative; display: inline-block; inline-size: 2.2em; block-size: 1.5em; font: bold 1.1rem/1.5 ui-monospace, monospace; user-select: none; }
+  .code span { position: absolute; inset: 0; color: transparent; }
+  .wide { inline-size: 3rem; block-size: 0.75rem; background-color: light-dark(#59636e, #9198a1); }
+</style>
+<!-- The rules this page is about. In each sample, the first code is painted while its setting is on, and the second while
+     it's off. The last rule of each isn't paint-only, so it applies only if you let websites detect the setting. -->
+<style>
+  @media (prefers-bold-text: bold) {
+    #bold .heading { -webkit-text-stroke: 0.08em currentcolor; }
+    #bold .code :first-child { color: CanvasText; }
+    #bold .wide { inline-size: 9rem; }
+  }
+  @media (prefers-bold-text: no-preference) { #bold .code :last-child { color: CanvasText; } }
+
+  @media (prefers-button-shapes: show) {
+    #shapes .link { text-decoration-line: underline; }
+    #shapes .icon { outline: 2px solid currentcolor; outline-offset: 2px; }
+    #shapes .code :first-child { color: CanvasText; }
+    #shapes .wide { inline-size: 9rem; }
+  }
+  @media (prefers-button-shapes: no-preference) { #shapes .code :last-child { color: CanvasText; } }
+
+  @media (prefers-differentiate-without-color: differentiate) {
+    #color .series { stroke-dasharray: 10 6; }
+    #color .code :first-child { color: CanvasText; }
+    #color .wide { inline-size: 9rem; }
+  }
+  @media (prefers-differentiate-without-color: no-preference) { #color .code :last-child { color: CanvasText; } }
+
+  @media (prefers-on-off-labels: show) {
+    #labels .glyph { color: inherit; }
+    #labels .code :first-child { color: CanvasText; }
+    #labels .wide { inline-size: 9rem; }
+  }
+  @media (prefers-on-off-labels: no-preference) { #labels .code :last-child { color: CanvasText; } }
+
+  @media (prefers-reduced-caret-blink: reduce) {
+    #caret .editor { caret-animation: manual; caret-color: red; }
+    #caret .code :first-child { color: CanvasText; }
+    #caret .wide { inline-size: 9rem; }
+  }
+  @media (prefers-reduced-caret-blink: no-preference) { #caret .code :last-child { color: CanvasText; } }
+</style>
+<div id="native-demo-banner"></div>
+
+<header>
+  <h1>Accessibility preference media queries: native implementation demo</h1>
+  <p>
+    This page checks the browser’s own implementation of <code>prefers-bold-text</code>,
+    <code>prefers-button-shapes</code>, <code>prefers-differentiate-without-color</code>,
+    <code>prefers-on-off-labels</code>, and <code>prefers-reduced-caret-blink</code> against the
+    <a href="../spec/index.html">Accessibility Preference Media Queries spec</a>. It loads <strong>no polyfill</strong>. In a
+    browser without the features, every check of them reads <strong>NOT SUPPORTED</strong> and the checks by eye are
+    disabled. To see the behavior in any browser, use the <a href="../polyfill/demo.html">polyfill demo</a>.
+  </p>
+  <p>
+    Until you let websites detect these settings, a page can use them to change its colors, underlines, and outlines, and
+    can’t find out that it did. So script can check only that it sees <code>no-preference</code>, in the rows marked
+    <strong>PASS</strong> or <strong>FAIL</strong>. The rows marked <strong>CHECK BY EYE</strong> are for you: they need a
+    device where you can turn a setting on, and they stay disabled until you have typed the code that a sample
+    shows with the setting on. A setting that your system doesn’t have stays off, and that is right.
+  </p>
+</header>
+
+<main>
+  <section aria-labelledby="values-heading">
+    <h2 id="values-heading">Values</h2>
+    <p class="spec">Each feature is <code>no-preference</code> or one other value, and <code>no-preference</code> is false when a query
+      names only the feature.</p>
+    <div id="values-checks"></div>
+  </section>
+
+  <section aria-labelledby="painted-heading">
+    <h2 id="painted-heading">What is painted</h2>
+    <p class="spec">Colors, underlines, outlines, text strokes, dashes, and the caret follow your settings, whatever you share. Rules under a
+      setting that change anything else are ignored until you let websites detect it.</p>
+    <div class="example">
+      <p><label for="typed">Turn a setting on in the operating system, find its sample below, and type the code in it:</label>
+        <input id="typed" size="4" autocomplete="off" autocapitalize="characters" spellcheck="false"></p>
+      <p id="typed-result" role="status">No code typed yet.</p>
+      <p>The code tells this page what you see, because it can’t find out by itself. It keeps that in this tab only.</p>
+    </div>
+    <div id="samples" hidden>
+      <div class="sample" id="bold"><span class="heading">Heading</span></div>
+      <div class="sample" id="shapes"><span class="link">Release notes</span> <span class="icon">⚙</span></div>
+      <div class="sample" id="color"><svg width="120" height="30" role="img" aria-label="A line of a chart"><path class="series" d="M0 25 L120 5"/></svg></div>
+      <div class="sample" id="labels"><span class="switch"><span class="glyph" aria-hidden="true">I</span></span></div>
+      <div class="sample" id="caret"><input class="editor" value="Click here" aria-label="A text field to click"></div>
+    </div>
+    <div id="painted-checks"></div>
+  </section>
+
+  <section aria-labelledby="private-heading">
+    <h2 id="private-heading">What the page can find out</h2>
+    <p class="spec">Nothing, by default. You can choose to let websites detect the settings, and then the page can change its layout too.
+      You can also turn the features off for the web.</p>
+    <div class="example">
+      <p>Script in this page sees: <strong id="script-sees"></strong></p>
+    </div>
+    <div id="private-checks"></div>
+  </section>
+
+  <section aria-labelledby="frames-heading">
+    <h2 id="frames-heading">Frames</h2>
+    <p class="spec">A cross-origin frame can detect what the page can only if the page allows it
+      <code>accessibility-preferences</code>. A document without script never can. All of them are painted with your settings.</p>
+    <div class="example">
+      <p>A cross-origin frame that this page allows:</p>
+      <div id="allowed-frame"></div>
+      <p>A cross-origin frame that it doesn’t:</p>
+      <div id="blocked-frame"></div>
+      <p>A frame without script:</p>
+      <div id="scriptless-frame"></div>
+    </div>
+    <div id="frames-checks"></div>
+  </section>
+
+  <section aria-labelledby="unchanged-heading">
+    <h2 id="unchanged-heading">Unchanged behavior</h2>
+    <p class="spec">Other media features, and features that nobody defines, work as before.</p>
+    <div id="unchanged-checks"></div>
+  </section>
+</main>
+
+<script>
+  'use strict';
+  const D = NativeDemo;
+  const spec = (anchor) => `../spec/index.html#${anchor}`;
+  const privacy = (anchor) => `../../privacy-protections/spec/index.html#${anchor}`;
+  const $ = (id) => document.getElementById(id);
+  const NONE = 'no-preference';
+  const FEATURES = [
+    { id: 'bold', name: 'prefers-bold-text', on: 'bold', setting: 'Bold Text' },
+    { id: 'shapes', name: 'prefers-button-shapes', on: 'show', setting: 'Button Shapes' },
+    { id: 'color', name: 'prefers-differentiate-without-color', on: 'differentiate', setting: 'Differentiate Without Color' },
+    { id: 'labels', name: 'prefers-on-off-labels', on: 'show', setting: 'On/Off Labels' },
+    { id: 'caret', name: 'prefers-reduced-caret-blink', on: 'reduce', setting: 'a cursor that doesn’t blink' },
+  ];
+  for (const feature of FEATURES) {
+    feature.active = `(${feature.name}: ${feature.on})`;
+    feature.inactive = `(${feature.name}: ${NONE})`;
+  }
+  const known = (condition) => matchMedia(`(${condition}), not all and (${condition})`).matches;
+  const all_known = () => FEATURES.every(({ active, inactive }) => known(active) && known(inactive));
+  // Each feature's value, from a function that says whether a condition matches.
+  const values = (matches) => FEATURES.map(({ on, active, inactive }) =>
+    [on, NONE].filter((_, i) => matches([active, inactive][i])).join(' and ') || 'neither value');
+  const here = (condition) => matchMedia(condition).matches;
+  const one_each = (list) => list.every((value, i) => value === NONE || value === FEATURES[i].on);
+  const describe = (list) => (list.every((value) => value === list[0]) ? `${list[0]}, five times` : FEATURES.map(({ name }, i) => `${name}: ${list[i]}`).join('; '));
+  const ALL_NONE = FEATURES.map(() => NONE);
+
+  // The codes, all different: each sample has one for "on" and one for "off".
+  const LETTERS = 'ACDEFHJKLMNPRTUVWXY34679'; // None that look alike.
+  const codes = {};
+  function make_code(sample, state) {
+    let code;
+    do code = LETTERS[Math.floor(Math.random() * LETTERS.length)] + LETTERS[Math.floor(Math.random() * LETTERS.length)]; while (codes[code]);
+    codes[code] = { sample, state };
+    return code;
+  }
+  const code_html = (sample) => `<span class="code"><span>${make_code(sample, 'on')}</span><span>${make_code(sample, 'off')}</span></span>`;
+  for (const { id } of FEATURES) $(id).insertAdjacentHTML('beforeend', `${code_html(id)}<span class="wide"></span>`);
+
+  // Frames. Two are sandboxed without allow-same-origin, so their origins are opaque and they are cross-origin. An opaque
+  // origin needs the * to be allowed. The last two have the page's origin, so that the page can look into them.
+  const FRAME_STYLE = `<style>:root { color-scheme: light dark; } body { margin: 0.5rem; font: 16px system-ui, sans-serif; } ${$('sample-style').textContent}
+    @media ${FEATURES.map(({ active }) => active).join(', ')} { .code :first-child { color: CanvasText; } }
+    @media ${FEATURES.map(({ inactive }) => inactive).join(' and ')} { .code :last-child { color: CanvasText; } }</style>`;
+  const FRAME_SCRIPT = () => {
+    addEventListener('message', ({ data }) => {
+      if (Array.isArray(data)) parent.postMessage({ answer: data.map((condition) => matchMedia(condition).matches) }, '*');
+    });
+  };
+  function add_frame(id, container, attributes, body) {
+    const frame = document.createElement('iframe');
+    frame.id = id;
+    for (const [name, value] of Object.entries(attributes)) frame.setAttribute(name, value);
+    frame.srcdoc = `<!doctype html><title>frame</title>${body}`;
+    container.append(frame);
+  }
+  const frame_body = (id) => `${FRAME_STYLE}<div class="sample">With any of the five settings on, this code changes: ${code_html(id)}</div>`;
+  for (const [id, title, allow] of [
+    ['allowed', 'A cross-origin frame that is allowed accessibility-preferences', 'accessibility-preferences *'],
+    ['blocked', 'A cross-origin frame that isn’t allowed accessibility-preferences', ''],
+  ]) add_frame(id, $(`${id}-frame`), { title, allow, sandbox: 'allow-scripts' }, `${frame_body(id)}<script>(${FRAME_SCRIPT})();<\/script>`);
+  add_frame('scriptless', $('scriptless-frame'), { title: 'A frame without script', sandbox: 'allow-same-origin' }, frame_body('scriptless'));
+  const image = (color) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"><rect fill="${color}" width="9" height="9"/></svg>`)}`;
+  add_frame('protected', $('frames-checks'), { title: 'A frame for the checks', 'aria-hidden': 'true', tabindex: '-1', allow: "accessibility-preferences 'none'" }, `<style>
+    p { width: 100px; color: rgb(1, 2, 3); --seen: neither; }
+    ${FEATURES.map(({ active, inactive }, i) => `@media ${active} { #p${i} { width: 200px; color: rgb(200, 0, 0); --seen: preference; } } @media ${inactive} { #p${i} { --seen: none; } }`).join('\n')}</style>
+    ${FEATURES.map(({ active, inactive }, i) => `<p id="p${i}">text</p><picture><source media="${active}" srcset="${image('red')}"><source media="${inactive}" srcset="${image('green')}"><img alt="" src="${image('gray')}"></picture>`).join('')}`);
+  const answers = {};
+  addEventListener('message', ({ data, source }) => {
+    const id = ['allowed', 'blocked'].find((one) => $(one).contentWindow === source);
+    if (id && data.answer) answers[id]?.(data.answer);
+  });
+  async function ask(id) {
+    const conditions = FEATURES.flatMap(({ active, inactive }) => [active, inactive]);
+    const answer = await new Promise((resolve) => { answers[id] = resolve; $(id).contentWindow.postMessage(conditions, '*'); });
+    return values((condition) => answer[conditions.indexOf(condition)]);
+  }
+
+  // What the reader has told the page, and what script has seen, in this tab.
+  const KEY = 'accessibility-preferences-demo';
+  let seen = {};
+  try { seen = JSON.parse(sessionStorage.getItem(KEY) ?? '{}'); } catch {}
+  function remember(change) {
+    Object.assign(seen, change);
+    try { sessionStorage.setItem(KEY, JSON.stringify(seen)); } catch {}
+  }
+  $('typed').disabled = !D.supported;
+  $('typed').oninput = () => {
+    const code = $('typed').value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (code.length < 2) return;
+    const found = codes[code];
+    $('typed').value = '';
+    const feature = FEATURES.find(({ id }) => id === found?.sample);
+    const name = feature?.setting ?? { allowed: 'the frame that is allowed', blocked: 'the frame that isn’t allowed', scriptless: 'the frame without script' }[found?.sample];
+    $('typed-result').textContent = found ? `${code}: you see ${found.state === 'on' ? 'the setting on' : 'no setting on'} in the sample for ${name}.` : `No sample has the code ${code}. If you see it, two codes are painted at once, or none.`;
+    if (!found) return;
+    const change = { [`${found.sample}-${found.state}`]: true };
+    if (feature && found.state === 'on' && !here(feature.active)) change.private = true;
+    if (feature && found.state === 'off' && seen[`${found.sample}-on`]) change.off = true;
+    remember(change);
+    D.rerun();
+  };
+  let last_change = null;
+  function look() {
+    const list = values(here);
+    $('script-sees').textContent = !D.supported ? 'nothing: the browser doesn’t know the features'
+      : list.every((value) => value === NONE) ? 'no preference' : FEATURES.filter((_, i) => list[i] !== NONE).map(({ active }) => active).join(' ');
+    if (D.supported && one_each(list) && list.some((value) => value !== NONE)) remember({ shared: true });
+  }
+  look();
+  for (const { active } of FEATURES) {
+    matchMedia(active).addEventListener('change', () => {
+      last_change = Date.now();
+      look();
+      D.rerun();
+    });
+  }
+
+  // Values
+  D.check('Every value of the five features is known, and exactly one of each matches', spec('features'), () => {
+    const list = values(here);
+    return { pass: all_known() && one_each(list), expected: 'all ten values known; one of each feature matches', actual: all_known() ? describe(list) : 'some value is unknown' };
+  }, { in: '#values-checks' });
+  D.check('A query with only the feature’s name is false for no-preference, and true otherwise', spec('features'), () => {
+    const list = values(here);
+    const wrong = FEATURES.filter(({ name }, i) => here(`(${name})`) !== (list[i] !== NONE));
+    return { pass: all_known() && known(`(${FEATURES[0].name})`) && !wrong.length, expected: 'the features are known, and each agrees with its value',
+      actual: !all_known() ? 'the features are unknown' : wrong.length ? `wrong: ${wrong.map(({ name }) => name).join(', ')}` : 'each agrees' };
+  }, { in: '#values-checks' });
+  D.check('There are no other values, and no range syntax', spec('features'), () => {
+    const wrong = FEATURES.flatMap(({ name, on }) => [`(${name}: none)`, `(${name}: ${on === 'reduce' ? 'show' : 'reduce'})`, `(${name}: private)`, `(${name}: 1)`, `(${name} = ${on})`, `(min-${name}: ${on})`]).filter(known);
+    return { pass: all_known() && !wrong.length, expected: 'the features are known; another feature’s value, none, private, a number, = and min- are unknown',
+      actual: !all_known() ? 'the features are unknown' : wrong.length ? `known: ${wrong.join(' ')}` : 'all of those are unknown' };
+  }, { in: '#values-checks' });
+
+  // What is painted. The references are the samples, with the setting's rules written out.
+  const type_first = (id, setting) => () => seen[`${id}-on`] || `You haven’t typed the code that this sample shows with the setting on (${setting}).`;
+  const reference = (id, css) => {
+    const clone = $(id).cloneNode(true);
+    clone.querySelector('.code').remove();
+    clone.removeAttribute('id');
+    return `<style>${$('sample-style').textContent} ${css}</style>${clone.outerHTML}`;
+  };
+  for (const [id, label, where, instruction, css] of [
+    ['bold', 'Bold Text: the heading gets a heavier stroke', 'iOS, iPadOS, or Android', 'The heading is as heavy as the reference.', '.heading { -webkit-text-stroke: 0.08em currentcolor; }'],
+    ['shapes', 'Button Shapes: the link gets an underline, and the button an outline', 'iOS, iPadOS, or macOS, or a browser setting that always underlines links', 'The link is underlined and the gear has an outline, as in the reference.', '.link { text-decoration-line: underline; } .icon { outline: 2px solid currentcolor; outline-offset: 2px; }'],
+    ['color', 'Differentiate Without Color: the line of the chart is dashed', 'iOS, iPadOS, or macOS', 'The line is dashed, as in the reference.', '.series { stroke-dasharray: 10 6; }'],
+    ['labels', 'On/Off Labels: the switch shows its label', 'iOS or iPadOS', 'The switch shows a white “I”, as in the reference.', '.glyph { color: inherit; }'],
+    ['caret', 'A cursor that doesn’t blink: the caret is red', 'Windows, macOS, or GNOME', 'Click into both text fields in turn. The caret is red in both, and doesn’t blink.', '.editor { caret-animation: manual; caret-color: red; }'],
+  ]) {
+    const { setting } = FEATURES.find((feature) => feature.id === id);
+    D.look(label, spec({ bold: 'bold-text', shapes: 'button-shapes', color: 'differentiate-without-color', labels: 'on-off-labels', caret: 'reduced-caret-blink' }[id]), {
+      in: '#painted-checks',
+      precondition: type_first(id, setting),
+      instruction: `<p>Turn on ${setting}, on ${where}, and type the code. ${instruction} The bar at the end is short unless you let websites detect the setting.</p>`,
+      live: `#${id}`,
+      reference: reference(id, css),
+      referenceCaption: 'Reference: the same sample with the setting on',
+    });
+  }
+  const any_on = () => FEATURES.some(({ id }) => seen[`${id}-on`]) || 'You haven’t typed the code of any sample with its setting on.';
+  D.look('A change of the setting is painted in one step, with no fade', privacy('two-styles'), {
+    in: '#painted-checks',
+    precondition: () => (seen.private ? true : seen.shared ? 'Do this while websites can’t detect the setting: then type a code that a sample shows with the setting on.' : any_on()),
+    instruction: '<p>Don’t let websites detect the settings. Put this window beside the system’s settings, if you can, and turn a setting off and on. ' +
+      'Every property and the code in the sample switch together, though a browser may wait until it next paints the sample: if nothing changes, ' +
+      'make the window a little narrower. None fades, although the samples have a transition of 3 seconds on every property.</p>',
+  });
+
+  // What the page can find out
+  D.look('Until you share a setting, the page can’t detect it', spec('which-evaluation'), {
+    in: '#private-checks',
+    precondition: () => seen.private || 'You haven’t typed the code of a sample with its setting on while script sees no preference for it.',
+    instruction: '<p>In a new profile, or after you stop letting websites detect the settings, turn one on. Its sample changes, and still the line ' +
+      'above says that script sees no preference, and the bar in the sample stays short. The same is true in a private window, ' +
+      'even if you share the setting.</p>',
+  });
+  D.look('When you share a setting, the page can change its layout', spec('sharing'), {
+    in: '#private-checks',
+    precondition: () => seen.shared || 'Script hasn’t seen a setting in this tab. Turn one on, and let websites detect it in the browser’s settings.',
+    instruction: '<p>Turn a setting on, let websites detect it in the browser’s settings, and reload. The line above names the setting, and the bar in its ' +
+      'sample is three times as long. Take that back, and don’t reload: at once the line says “no preference”, and the bar is short. The ' +
+      'rest of the sample stays as it was. Share it again, and don’t reload: nothing changes until you do.</p>',
+  });
+  D.look('You can turn the features off for the web', spec('user-control'), {
+    in: '#private-checks',
+    precondition: () => seen.off || 'Type the code of a sample with its setting on, and then the one that it shows after you turn the feature off in the browser.',
+    instruction: '<p>Turn a setting on in the operating system and type the code. Leave the setting on, and turn the feature off in the browser’s own ' +
+      'settings. Without a reload, the sample looks as it does without the setting, in this page and in the frames. (If it doesn’t, make ' +
+      'the window a little narrower, so that the browser paints it.) Type its code again.</p>',
+  });
+
+  // Frames
+  const restricted = (label, id, read) => D.check(label, spec('which-evaluation'), async () => {
+    const list = await read();
+    return { pass: list.every((value) => value === NONE), expected: 'no-preference, five times', actual: describe(list) };
+  }, { in: '#frames-checks' });
+  restricted('The cross-origin frame that isn’t allowed sees no-preference', 'blocked', () => ask('blocked'));
+  restricted('The frame without script sees no-preference', 'scriptless', () => values((condition) => $('scriptless').contentWindow.matchMedia(condition).matches));
+  D.check('The cross-origin frame that is allowed sees what this page sees', spec('which-evaluation'), async () => {
+    const [list, own] = [await ask('allowed'), values(here)];
+    // Each document gets a change at its own moment, so for some minutes the two can differ.
+    if (one_each(own) && String(list) !== String(own) && last_change) return { skip: 'A setting changed. Each document learns of it at its own moment. Reload the page to check again.' };
+    return { pass: one_each(own) && String(list) === String(own), expected: one_each(own) ? describe(own) : 'this page’s values', actual: describe(list) };
+  }, { in: '#frames-checks' });
+  D.check('In a frame that isn’t allowed, computed style and layout use no-preference', privacy('two-styles'), () => {
+    const win = $('protected').contentWindow;
+    const read = FEATURES.map((_, i) => {
+      const element = win.document.getElementById(`p${i}`);
+      const style = win.getComputedStyle(element);
+      return `${style.getPropertyValue('--seen').trim()}, ${style.color}, ${element.getBoundingClientRect().width}px`;
+    });
+    const expected = 'none, rgb(1, 2, 3), 100px';
+    return { pass: read.every((text) => text === expected), expected: `${expected}, five times`, actual: read.every((text) => text === read[0]) ? `${read[0]}, five times` : read.join('; ') };
+  }, { in: '#frames-checks' });
+  D.check('In that frame, a <source> element is chosen by no-preference', privacy('two-styles'), async () => {
+    const images = [...$('protected').contentDocument.images];
+    await Promise.all(images.map((img) => img.decode()));
+    const names = { [image('green')]: 'the no-preference image', [image('red')]: 'the preference’s image', [image('gray')]: 'neither source' };
+    const read = images.map(({ currentSrc }) => names[currentSrc] ?? currentSrc);
+    return { pass: read.every((text) => text === 'the no-preference image'), expected: 'the no-preference image, five times', actual: read.every((text) => text === read[0]) ? `${read[0]}, five times` : read.join('; ') };
+  }, { in: '#frames-checks' });
+  D.look('Frames that can’t detect a setting are painted with it', spec('privacy-third-party'), {
+    in: '#frames-checks',
+    precondition: () => (seen['blocked-on'] && seen['scriptless-on']) || 'Turn a setting on, and type the codes that the second and the third frame show, one after the other, into the field above.',
+    instruction: '<p>Turn a setting on, and compare the codes in the three frames with the ones before. All three change. The checks above ' +
+      'still say that the second and third frame see no preference.</p>',
+  });
+
+  // Unchanged
+  D.check('Viewport queries and prefers-reduced-motion still match, and an undefined feature is still unknown', 'https://drafts.csswg.org/mediaqueries-5/#evaluating', () => {
+    const motion = ['no-preference', 'reduce'].filter((value) => here(`(prefers-reduced-motion: ${value})`)).length;
+    return D.same('(min-width: 0px) matches; one value of prefers-reduced-motion matches; (no-such-feature: none) is unknown',
+      `(min-width: 0px) ${here('(min-width: 0px)') ? 'matches' : 'doesn’t match'}; ${motion === 1 ? 'one value' : `${motion} values`} of prefers-reduced-motion ${motion === 1 ? 'matches' : 'match'}; (no-such-feature: none) is ${known('(no-such-feature: none)') ? 'known' : 'unknown'}`);
+  }, { in: '#unchanged-checks', unchanged: true });
+</script>
+</html>

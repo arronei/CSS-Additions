@@ -1,0 +1,278 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Accessibility preferences: sharing a setting, and turning a feature off (manual)</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/accessibility-preferences/spec/#sharing">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/accessibility-preferences/spec/#which-evaluation">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/accessibility-preferences/spec/#changes">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/accessibility-preferences/spec/#user-control">
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 56rem; margin: 2rem auto; padding: 0 1rem; background: white; color: black; }
+  button, input { font: inherit; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { border: 1px solid #ccc; padding: .25rem .5rem; text-align: start; }
+  iframe { display: block; border: 0; width: 100%; height: 3rem; }
+  .status { font-weight: bold; }
+  #log { font: 13px ui-monospace, monospace; white-space: pre-wrap; background: #eee; padding: .5rem; }
+</style>
+<h1>Accessibility preferences: sharing a setting, and turning a feature off</h1>
+<p>The browser must let you choose whether websites can detect these settings. It must also let you turn the features off
+  for the web, without changing the settings. Use a window that isn't private.</p>
+<table>
+  <thead><tr><th>Document</th><th>What it can see</th><th>What is painted</th></tr></thead>
+  <tbody id="documents"></tbody>
+</table>
+<p>Each box in the last column is <b>green</b> while a preference is painted, and <b>gray</b> while none is. It is <b>wide</b>
+  while the page's layout follows the preference too, and else <b>narrow</b>. In the box is a <strong>code of two letters or
+  digits</strong>. It depends on what is painted, so by typing the four codes, from top to bottom, you tell the script what you
+  see. For example, if you see K7, PM, 3X, and AC, type K7 PM 3X AC.</p>
+<p>Open the browser's settings in another window, if you can, and don't reload this page unless a step says so.</p>
+<ol>
+  <li><strong>Share.</strong> Turn on one of the settings in the operating system: Bold Text, Button Shapes, Differentiate
+    Without Color, On/Off Labels, or a text cursor that doesn't blink. Keep the other four off. In the browser, let websites
+    detect the setting. Reload this page.
+    The first two rows see the preference, and their boxes are green and wide. The other two see nothing, and their boxes are green and
+    narrow.</li>
+  <li><strong>Stop sharing.</strong> Leave the operating system's setting on. In the browser, stop letting websites detect it. Come
+    back here without reloading, and press <button type="button" id="stopped" disabled>I stopped sharing</button>. No row sees
+    anything any more, and every box is green and narrow. If so, type the four codes:
+    <input id="private" size="12" autocomplete="off" autocapitalize="characters" spellcheck="false" disabled aria-label="The four codes in step 2"></li>
+  <li><strong>Share again.</strong> In the browser, let websites detect the setting again. Come back here without reloading, and
+    press <button type="button" id="again" disabled>I shared it again</button>. Nothing changes: a page that is open learns
+    nothing until it is loaded again. When the script says so, reload this page. Everything is as in step 1.</li>
+  <li><strong>Turn the features off.</strong> Leave the operating system's setting on. In the browser, turn the features off. Come back
+    here without reloading, and press <button type="button" id="turned-off" disabled>I turned them off</button>. No row sees
+    anything, and every box is gray and narrow. If so, type the four codes:
+    <input id="off" size="12" autocomplete="off" autocapitalize="characters" spellcheck="false" disabled aria-label="The four codes in step 4"></li>
+</ol>
+<p id="hint" class="status" role="status"></p>
+<p>Then set the browser as it was. Press Fail if the browser has no such choices. It may offer one choice for all five features, or one
+  for each.</p>
+<ul id="checks"></ul>
+<p><button type="button" id="pass" disabled>Pass</button> <button type="button" id="fail" disabled>Fail</button>
+  <button type="button" id="restart">Start again</button> <span id="result" class="status" role="status"></span></p>
+<p>A browser may choose to share a setting by default only if at least one in sixteen of its users on that kind of device
+  has it on, by figures that it could publish. Otherwise the default should be not to. Check it in a new profile.</p>
+<pre id="log"></pre>
+<script>
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const log = (text) => { $('log').textContent += `${new Date().toISOString()} ${text}\n`; };
+  const FEATURES = [
+    ['prefers-bold-text', 'bold'], ['prefers-button-shapes', 'show'], ['prefers-differentiate-without-color', 'differentiate'],
+    ['prefers-on-off-labels', 'show'], ['prefers-reduced-caret-blink', 'reduce'],
+  ];
+  const known = FEATURES.every(([name]) => matchMedia(`(${name}: no-preference), (${name})`).matches);
+  const ANY = FEATURES.map(([name, on]) => `(${name}: ${on})`).join(', ');
+  const STYLE = `.sample { display: inline-block; box-sizing: border-box; width: 80px; height: 30px; background-color: rgb(200 200 200); border: 2px solid gray; position: relative; user-select: none; }
+    .sample span { position: absolute; inset: 0; color: transparent; font: bold 16px/26px monospace; text-align: center; }
+    @media ${ANY} { .sample { background-color: rgb(0 110 0); width: 240px; } .sample :first-child { color: white; } }
+    @media not (${ANY.replaceAll(', ', ' or ')}) { .sample :last-child { color: black; } }`;
+  // Each document's [code while a preference is painted, code while none is].
+  const LETTERS = 'ACDEFHJKLMNPRTUVWXY34679'; // None that look alike.
+  const code = () => LETTERS[Math.floor(Math.random() * LETTERS.length)] + LETTERS[Math.floor(Math.random() * LETTERS.length)];
+  const codes = [0, 1, 2, 3].map(() => {
+    const on = code();
+    let off = code();
+    while (off === on) off = code();
+    return [on, off];
+  });
+  const sample = (doc) => `<span class="sample"><span>${codes[doc][0]}</span><span>${codes[doc][1]}</span></span>`;
+
+  // What a document can see: the features that match, and whether the sample is wide.
+  const read = (win, features) => ({
+    seen: features.filter(([name, on]) => win.matchMedia(`(${name}: ${on})`).matches).map(([name, on]) => `${name}: ${on}`),
+    wide: win.document.querySelector('.sample').getBoundingClientRect().width > 100,
+  });
+
+  const documents = [
+    { name: 'This page' },
+    { name: 'A cross-origin frame that is allowed accessibility-preferences', sandbox: 'allow-scripts', allow: 'accessibility-preferences *' },
+    { name: 'A cross-origin frame that isn\'t', sandbox: 'allow-scripts' },
+    { name: 'A frame without script', sandbox: 'allow-same-origin' },
+  ];
+  const style = document.createElement('style');
+  style.textContent = STYLE;
+  document.head.append(style);
+
+  const KEY = 'accessibility-preferences-sharing-manual'; // What this tab has seen, kept while the page is reloaded.
+  // The steps in order. Each is true once it is done.
+  let state = { shared: false, hidden: false, private: false, kept: false, again: false, removed: false, off: false, wrong: [] };
+  try { Object.assign(state, JSON.parse(sessionStorage.getItem(KEY))); } catch {}
+  const save = () => { try { sessionStorage.setItem(KEY, JSON.stringify(state)); } catch {} };
+  const fail = (why) => {
+    if (state.wrong.includes(why)) return;
+    log(`FAILED: ${why}`);
+    state.wrong.push(why);
+    save();
+  };
+
+  function render() {
+    for (const doc of documents) doc.cell.textContent = !doc.now ? '' : `${doc.now.seen.join(', ') || 'no preference'}${doc.now.wide ? ', and a wide box' : ''}`;
+    const items = [
+      [state.shared, 'Step 1: the page, and the frame that is allowed, saw a setting. The other two didn\'t.'],
+      [state.hidden, 'Step 2: the same documents stopped seeing it, all of them at once.'],
+      [state.private, 'Step 2: you saw four green boxes.'],
+      [state.kept, `Step 3: for ${KEEP} seconds after you shared it again, the open documents saw nothing.`],
+      [state.again, 'Step 3: after a reload, the page and the frame that is allowed saw it again.'],
+      [state.removed, 'Step 4: the same documents stopped seeing it, all of them at once.'],
+      [state.off, 'Step 4: you saw four gray boxes.'],
+    ];
+    $('checks').replaceChildren(...items.map(([ok, text]) => Object.assign(document.createElement('li'), { textContent: `${ok ? 'ok' : 'waiting'}: ${text}` })),
+      ...state.wrong.map((text) => Object.assign(document.createElement('li'), { textContent: `FAILED: ${text}` })));
+    const nothing = documents.every(({ now }) => now && !now.seen.length);
+    // The page can notice that sharing stopped before the tester presses the button, which stays enabled until the step is done.
+    $('stopped').disabled = !known || !state.shared || state.private || !(saw_at_load || state.hidden) || waiting !== null;
+    $('private').disabled = !known || !state.hidden || state.private || !nothing;
+    $('again').disabled = !known || !state.private || state.kept || !nothing || waiting !== null;
+    $('turned-off').disabled = !known || !state.again || state.off || !(saw_at_load || state.removed) || waiting !== null;
+    $('off').disabled = !known || !state.removed || state.off || !nothing;
+    $('pass').disabled = !known || !items.every(([ok]) => ok) || state.wrong.length > 0;
+    $('fail').disabled = !known;
+  }
+
+  const KEEP = 10; // Seconds that step 3 watches.
+  const AT_ONCE = 5; // Seconds: more than a busy browser needs, and much less than the delay for a change of the setting itself.
+  let saw_at_load = false; // Whether this load of the page saw a setting, and still does. Only then can it show what happens to an open document.
+  let waiting = null; // { step, time }: the button of a step was pressed, and its result isn't there yet.
+  let differ = 0; // Seconds, while this page is visible, that it and the allowed frame have been different.
+
+  // The values that each document has when it is created, when no delay applies (#changes).
+  function first_look() {
+    const [page, allowed] = documents.map(({ now }) => now);
+    log(`at the start: ${documents.map(({ name, now }) => `${name}: ${now.seen.join(', ') || 'no preference'}`).join('; ')}`);
+    saw_at_load = page.seen.length > 0;
+    if (page.seen.join() !== allowed.seen.join()) fail('The page and the frame that is allowed don\'t see the same settings.');
+    else if (saw_at_load && !state.shared) state.shared = true;
+    else if (saw_at_load && state.kept) state.again = true;
+    else if (saw_at_load && state.private) hint('This page was loaded after you shared the setting again, and before the button of step 3. Stop sharing it, reload, and do step 3 again.');
+    else if (!saw_at_load && ((state.shared && !state.hidden) || (state.again && !state.removed))) {
+      hint('This page was reloaded, and sees nothing now, so it can\'t show what happens to a page that is open. Let websites detect the setting (and turn the features on), reload, and do the step again.');
+    }
+    save();
+  }
+  function hint(text) {
+    $('hint').textContent = text;
+  }
+  // Steps 2 and 4: a document that saw the setting stops seeing it at once, without the delay of a change (#changes).
+  function look_at_stop(step, done) {
+    const [page, allowed] = documents.map(({ now }) => now.seen.length > 0);
+    if (!page && !allowed) {
+      log(`step ${step}: no document sees anything now`);
+      state[done] = true;
+      saw_at_load = false;
+      waiting = null;
+      hint('');
+      save();
+      return;
+    }
+    if (waiting && document.visibilityState === 'hidden') waiting.time = Date.now();
+    if (waiting && Date.now() - waiting.time > AT_ONCE * 1000) {
+      fail(`Step ${step}: ${AT_ONCE} seconds after you pressed the button, ${page ? 'this page' : 'the frame that is allowed'} still sees the setting. It must stop at once, without a delay.`);
+      waiting = null;
+    }
+  }
+  // These hold at every moment.
+  function look() {
+    documents.forEach(({ name, now }, i) => {
+      if (i > 1 && now.seen.length) fail(`"${name}" sees ${now.seen.join(', ')}. It uses protected evaluation, whatever is shared.`);
+      if (now.wide !== now.seen.length > 0) wide_wrong[i] = (wide_wrong[i] ?? 0) + 1;
+      else wide_wrong[i] = 0;
+      if (wide_wrong[i] > 8) fail(`"${name}" sees ${now.seen.join(', ') || 'no preference'}, and its layout says otherwise.`);
+    });
+    const [page, allowed] = documents.map(({ now }) => now.seen);
+    differ = document.visibilityState === 'hidden' || !page.length === !allowed.length ? 0 : differ + 0.25;
+    if (differ > AT_ONCE) fail('The page and the frame that is allowed stopped seeing the setting at different moments. Both must stop at once.');
+    if (saw_at_load && state.shared && !state.hidden) look_at_stop(2, 'hidden');
+    else if (saw_at_load && state.again && !state.removed) look_at_stop(4, 'removed');
+    else if (saw_at_load && !page.length && !allowed.length) saw_at_load = false;
+    else if (!saw_at_load && page.length + allowed.length > 0) {
+      fail('An open document began to see a setting that you hadn\'t shared when it was loaded. It must see nothing until it is loaded again.');
+    }
+    if (waiting?.step === 3) {
+      if (document.visibilityState === 'hidden') waiting.time = Date.now();
+      const left = Math.ceil(KEEP - (Date.now() - waiting.time) / 1000);
+      hint(left > 0 ? `Step 3: ${left} seconds to go.` : 'Step 3: now reload this page.');
+      if (left <= 0) {
+        state.kept = true;
+        waiting = null;
+        save();
+      }
+    }
+    render();
+  }
+  const wide_wrong = [];
+
+  // Gives the browser a reason to paint every box: it may wait for one before it shows a change (Privacy Protections, #constant-work).
+  const nudge = (element) => { element.style.marginLeft = element.style.marginLeft === '1px' ? '2px' : '1px'; };
+  documents.forEach((doc, i) => {
+    const row = $('documents').insertRow();
+    row.insertCell().textContent = doc.name;
+    doc.cell = row.insertCell();
+    const cell = row.insertCell();
+    if (!doc.sandbox) {
+      cell.innerHTML = sample(i);
+      return;
+    }
+    const frame = doc.frame = document.createElement('iframe');
+    Object.assign(frame, { title: doc.name, sandbox: doc.sandbox });
+    if (doc.allow) frame.allow = doc.allow;
+    const script = doc.sandbox === 'allow-scripts'
+      ? `<script>const read = ${read}; setInterval(() => parent.postMessage(read(window, ${JSON.stringify(FEATURES)}), '*'), 250);
+        const nudge = ${nudge}; addEventListener('message', () => nudge(document.body));<\/script>` : '';
+    frame.srcdoc = `<!doctype html><title>frame</title><style>body { margin: 4px; background: white; } ${STYLE}</style>${sample(i)}${script}`;
+    cell.append(frame);
+  });
+  for (const id of ['pass', 'fail']) $(id).onclick = () => { $('result').textContent = `Result: ${id.toUpperCase()}`; };
+  $('restart').onclick = () => {
+    try { sessionStorage.removeItem(KEY); } catch {}
+    location.reload();
+  };
+  for (const [id, step] of [['stopped', 2], ['again', 3], ['turned-off', 4]]) {
+    $(id).onclick = () => {
+      if (step === 3 || saw_at_load) waiting = { step, time: Date.now() };
+      nudge(document.querySelector('.sample'));
+      for (const { frame, sandbox } of documents) {
+        if (!frame) continue;
+        if (sandbox === 'allow-scripts') frame.contentWindow.postMessage('paint', '*');
+        else nudge(frame.contentDocument.body);
+      }
+      render();
+    };
+  }
+  for (const id of ['private', 'off']) {
+    $(id).oninput = () => {
+      const text = $(id).value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+      const expected = (which) => codes.map((pair) => pair[which]).join('');
+      const [right, other] = id === 'private' ? [expected(0), expected(1)] : [expected(1), expected(0)];
+      $('hint').textContent = text === other
+        ? `Those are the codes of ${id === 'off' ? 'green' : 'gray'} boxes. If you did step ${id === 'off' ? 4 : 2} and they stay, this is a failure: press Fail.`
+        : text.length >= 8 && text !== right ? 'Those aren\'t the right codes. Read them again, from top to bottom. If you typed what you see, this is a failure: press Fail.' : '';
+      if (text !== right) return;
+      state[id] = true;
+      $(id).value = '';
+      log(id === 'off' ? 'you saw that every box is gray' : 'you saw that every box is green');
+      save();
+      render();
+    };
+  }
+  render();
+  if (!known) {
+    $('result').textContent = 'This browser doesn\'t know these media features, so it can\'t pass this test. The buttons are disabled.';
+  } else {
+    addEventListener('message', ({ data, source }) => {
+      const doc = documents.find(({ frame }) => frame?.contentWindow === source);
+      if (doc && Array.isArray(data?.seen)) doc.now = data;
+    });
+    let looked = false;
+    setInterval(() => {
+      documents[0].now = read(window, FEATURES);
+      const no_script = documents[3].frame;
+      if (no_script.contentDocument?.title === 'frame' && no_script.contentDocument.querySelector('.sample')) documents[3].now = read(no_script.contentWindow, FEATURES);
+      if (documents.some(({ now }) => !now)) return;
+      if (!looked) first_look();
+      looked = true;
+      look();
+    }, 250);
+  }
+</script>
