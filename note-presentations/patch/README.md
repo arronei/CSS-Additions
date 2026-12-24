@@ -44,6 +44,8 @@ Adds `float: sidenote` and `float: popover` behind the NotePresentations runtime
 - A note with `display: none` keeps the popover state it had.
 - The 'For later' section (choosing a sidenote's side) has no code.
 - Nothing here was compiled or run: everything was checked by reading. Unverified by reading alone: that changing only an earlier sidenote's height re-runs the out-of-flow layout of every later sidenote (it relies on the containing block's simplified layout re-collecting all out-of-flow descendants), that the call pseudo-element works as an implicit anchor for `position-area`, and that `::footnote-call` and `::footnote-marker` are restyled when a note changes between presentations.
+- If a note's call is recreated while the note is open, anchoring falls back until the note is shown again.
+- A note that hasn't been styled yet when a fragment is followed isn't shown.
 
 ## Before you start
 
