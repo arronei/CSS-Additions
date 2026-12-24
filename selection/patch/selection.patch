@@ -1,4 +1,4 @@
-From 4df0b5be4d183a70612b394bb1105866f5b2c433 Mon Sep 17 00:00:00 2001
+From 3d5f7ba9b03c9c6f1c94c1fe7d84b3636267283b Mon Sep 17 00:00:00 2001
 From: Arron Eicholz <arronei@me.com>
 Date: Thu, 17 Dec 2026 00:04:19 -0800
 Subject: [PATCH] [Project Incubator] selection: what a selection holds
@@ -21,21 +21,26 @@ Not upstreamed: an experiment published by Project Incubator.
  .../core/css/css_value_keywords.json5         |   8 +
  .../properties/longhands/longhands_custom.cc  |  10 +
  .../blink/renderer/core/editing/build.gni     |   2 +
- .../commands/delete_selection_command.cc      |  11 +
- .../editing/commands/insert_text_command.cc   |   9 +
+ .../commands/delete_selection_command.cc      |  14 +
+ .../commands/delete_selection_options.cc      |  11 +
+ .../commands/delete_selection_options.h       |   4 +
+ .../editing/commands/insert_text_command.cc   |  16 +
+ .../commands/replace_selection_command.cc     |   2 +
+ .../core/editing/commands/typing_command.cc   |   1 +
  .../renderer/core/editing/dom_selection.cc    |  10 +
+ .../blink/renderer/core/editing/editor.cc     |   1 +
  .../renderer/core/editing/frame_selection.cc  |  47 +
  .../renderer/core/editing/layout_selection.cc |  44 +
- .../core/editing/selection_controller.cc      |  40 +
+ .../core/editing/selection_controller.cc      |  42 +
  .../core/editing/selection_controller.h       |   7 +
  .../core/editing/selection_modifier.cc        |  65 ++
- .../core/editing/selection_property.cc        | 825 ++++++++++++++++++
+ .../core/editing/selection_property.cc        | 832 ++++++++++++++++++
  .../core/editing/selection_property.h         | 130 +++
  .../platform/runtime_enabled_features.json5   |  14 +
  .../wpt_internal/selection/README.md          |  65 ++
  .../wpt_internal/selection/REQUIREMENTS.md    | 279 ++++++
  .../selection/baseline-passes.json            |  11 +
- .../wpt_internal/selection/edge-cases.html    | 151 ++++
+ .../wpt_internal/selection/edge-cases.html    | 168 ++++
  .../selection/selection-animation.html        |  48 +
  .../selection/selection-atomic-editing.html   | 201 +++++
  .../selection/selection-atomic-geometry.html  | 217 +++++
@@ -71,7 +76,7 @@ Not upstreamed: an experiment published by Project Incubator.
  .../selection/support/selection.js            | 157 ++++
  tools/metrics/histograms/enums.xml            |   2 +
  .../histograms/metadata/blink/enums.xml       |   1 +
- 59 files changed, 5139 insertions(+)
+ 64 files changed, 5194 insertions(+)
  create mode 100644 third_party/blink/renderer/core/editing/selection_property.cc
  create mode 100644 third_party/blink/renderer/core/editing/selection_property.h
  create mode 100644 third_party/blink/web_tests/wpt_internal/selection/README.md
@@ -267,7 +272,7 @@ index 53401d57750f3..0718dc6da9b19 100644
    "selection_template.cc",
    "selection_template.h",
 diff --git a/third_party/blink/renderer/core/editing/commands/delete_selection_command.cc b/third_party/blink/renderer/core/editing/commands/delete_selection_command.cc
-index d7003a3fa51fd..5d862cbcb171c 100644
+index d7003a3fa51fd..373f486167b39 100644
 --- a/third_party/blink/renderer/core/editing/commands/delete_selection_command.cc
 +++ b/third_party/blink/renderer/core/editing/commands/delete_selection_command.cc
 @@ -41,6 +41,7 @@
@@ -278,15 +283,18 @@ index d7003a3fa51fd..5d862cbcb171c 100644
  #include "third_party/blink/renderer/core/editing/selection_template.h"
  #include "third_party/blink/renderer/core/editing/visible_position.h"
  #include "third_party/blink/renderer/core/editing/visible_units.h"
-@@ -1348,6 +1349,16 @@ void DeleteSelectionCommand::DoApply(EditingState* editing_state) {
+@@ -1348,6 +1349,19 @@ void DeleteSelectionCommand::DoApply(EditingState* editing_state) {
      return;
    }
  
 +  // Project Incubator: deleting, cutting, typing over or pasting over a
 +  // selection removes the whole of each atomic unit that its range holds part
-+  // of, because the whole unit is what is highlighted and copied.
++  // of, because the whole unit is what is highlighted and copied. Only the
++  // user's own deletes widen: a command's internal delete (moving a paragraph
++  // for indent or a list) removes just what it copied.
 +  // https://arronei.github.io/CSS-Additions/selection/spec/#atomic-editing
-+  if (RuntimeEnabledFeatures::SelectionPropertyEnabled()) {
++  if (RuntimeEnabledFeatures::SelectionPropertyEnabled() &&
++      options_.IsExpandForAtomicUnits()) {
 +    GetDocument().UpdateStyleAndLayout(DocumentUpdateReason::kEditing);
 +    selection_to_delete_ =
 +        ExpandSelectionToDeleteForSelectionProperty(selection_to_delete_);
@@ -295,8 +303,78 @@ index d7003a3fa51fd..5d862cbcb171c 100644
    RelocatablePosition* relocatable_reference_position =
        MakeGarbageCollected<RelocatablePosition>(reference_move_position_);
  
+diff --git a/third_party/blink/renderer/core/editing/commands/delete_selection_options.cc b/third_party/blink/renderer/core/editing/commands/delete_selection_options.cc
+index d3dda68098338..e63710e3593ae 100644
+--- a/third_party/blink/renderer/core/editing/commands/delete_selection_options.cc
++++ b/third_party/blink/renderer/core/editing/commands/delete_selection_options.cc
+@@ -22,6 +22,9 @@ bool DeleteSelectionOptions::IsSanitizeMarkup() const {
+ bool DeleteSelectionOptions::IsSmartDelete() const {
+   return is_smart_delete_;
+ }
++bool DeleteSelectionOptions::IsExpandForAtomicUnits() const {
++  return is_expand_for_atomic_units_;
++}
+ 
+ // static
+ DeleteSelectionOptions DeleteSelectionOptions::NormalDelete() {
+@@ -29,6 +32,7 @@ DeleteSelectionOptions DeleteSelectionOptions::NormalDelete() {
+       .SetMergeBlocksAfterDelete(true)
+       .SetExpandForSpecialElements(true)
+       .SetSanitizeMarkup(true)
++      .SetExpandForAtomicUnits(true)
+       .Build();
+ }
+ 
+@@ -38,6 +42,7 @@ DeleteSelectionOptions DeleteSelectionOptions::SmartDelete() {
+       .SetMergeBlocksAfterDelete(true)
+       .SetExpandForSpecialElements(true)
+       .SetSanitizeMarkup(true)
++      .SetExpandForAtomicUnits(true)
+       .Build();
+ }
+ 
+@@ -72,4 +77,10 @@ DeleteSelectionOptions::Builder::SetSmartDelete(bool value) {
+   return *this;
+ }
+ 
++DeleteSelectionOptions::Builder&
++DeleteSelectionOptions::Builder::SetExpandForAtomicUnits(bool value) {
++  options_.is_expand_for_atomic_units_ = value;
++  return *this;
++}
++
+ }  //  namespace blink
+diff --git a/third_party/blink/renderer/core/editing/commands/delete_selection_options.h b/third_party/blink/renderer/core/editing/commands/delete_selection_options.h
+index c1b6ae495d5f9..ce845f1304531 100644
+--- a/third_party/blink/renderer/core/editing/commands/delete_selection_options.h
++++ b/third_party/blink/renderer/core/editing/commands/delete_selection_options.h
+@@ -23,6 +23,8 @@ class CORE_EXPORT DeleteSelectionOptions final {
+   bool IsMergeBlocksAfterDelete() const;
+   bool IsSanitizeMarkup() const;
+   bool IsSmartDelete() const;
++  // Project Incubator: selection. Set for a delete the user asked for.
++  bool IsExpandForAtomicUnits() const;
+ 
+   static DeleteSelectionOptions NormalDelete();
+   static DeleteSelectionOptions SmartDelete();
+@@ -34,6 +36,7 @@ class CORE_EXPORT DeleteSelectionOptions final {
+   bool is_merge_blocks_after_delete_ = false;
+   bool is_sanitize_markup_ = false;
+   bool is_smart_delete_ = false;
++  bool is_expand_for_atomic_units_ = false;
+ };
+ 
+ // Build |DeleteSelectionCommand::Options|.
+@@ -51,6 +54,7 @@ class CORE_EXPORT DeleteSelectionOptions::Builder final {
+   Builder& SetMergeBlocksAfterDelete(bool);
+   Builder& SetSanitizeMarkup(bool);
+   Builder& SetSmartDelete(bool);
++  Builder& SetExpandForAtomicUnits(bool);
+ 
+  private:
+   DeleteSelectionOptions options_;
 diff --git a/third_party/blink/renderer/core/editing/commands/insert_text_command.cc b/third_party/blink/renderer/core/editing/commands/insert_text_command.cc
-index 54da05a139fa7..a3f09c9906cee 100644
+index 54da05a139fa7..f7596a79a30ea 100644
 --- a/third_party/blink/renderer/core/editing/commands/insert_text_command.cc
 +++ b/third_party/blink/renderer/core/editing/commands/insert_text_command.cc
 @@ -33,6 +33,7 @@
@@ -307,7 +385,15 @@ index 54da05a139fa7..a3f09c9906cee 100644
  #include "third_party/blink/renderer/core/editing/selection_template.h"
  #include "third_party/blink/renderer/core/editing/visible_position.h"
  #include "third_party/blink/renderer/core/editing/visible_units.h"
-@@ -384,6 +385,14 @@ void InsertTextCommand::DoApply(EditingState* editing_state) {
+@@ -272,6 +273,7 @@ void InsertTextCommand::DoApply(EditingState* editing_state) {
+     }
+     if (!DeleteSelection(editing_state, DeleteSelectionOptions::Builder()
+                                             .SetMergeBlocksAfterDelete(true)
++                                            .SetExpandForAtomicUnits(true)
+                                             .Build()))
+       return;
+     // deleteSelection eventually makes a new endingSelection out of a Position.
+@@ -384,6 +386,20 @@ void InsertTextCommand::DoApply(EditingState* editing_state) {
    if (editing_state->IsAborted())
      return;
  
@@ -316,12 +402,43 @@ index 54da05a139fa7..a3f09c9906cee 100644
 +  // https://arronei.github.io/CSS-Additions/selection/spec/#atomic-editing
 +  if (RuntimeEnabledFeatures::SelectionPropertyEnabled()) {
 +    GetDocument().UpdateStyleAndLayout(DocumentUpdateReason::kEditing);
-+    start_position = PositionToInsertTextForSelectionProperty(start_position);
++    const Position outside =
++        PositionToInsertTextForSelectionProperty(start_position);
++    // The <br> that holds an empty unit open stays: the text isn't in it.
++    if (outside != start_position) {
++      placeholder = Position();
++    }
++    start_position = outside;
 +  }
 +
    Position end_position;
  
    if (text_ == "\t" && IsRichlyEditablePosition(start_position)) {
+diff --git a/third_party/blink/renderer/core/editing/commands/replace_selection_command.cc b/third_party/blink/renderer/core/editing/commands/replace_selection_command.cc
+index 4c4e84321efc1..4e4af3375ffb5 100644
+--- a/third_party/blink/renderer/core/editing/commands/replace_selection_command.cc
++++ b/third_party/blink/renderer/core/editing/commands/replace_selection_command.cc
+@@ -1583,6 +1583,8 @@ void ReplaceSelectionCommand::InsertParagraphSeparatorIfNeeds(
+     if (!DeleteSelection(editing_state, DeleteSelectionOptions::Builder()
+                                             .SetMergeBlocksAfterDelete(
+                                                 merge_blocks_after_delete)
++                                            .SetExpandForAtomicUnits(
++                                                !moving_paragraph_)
+                                             .SetSanitizeMarkup(true)
+                                             .Build()))
+       return;
+diff --git a/third_party/blink/renderer/core/editing/commands/typing_command.cc b/third_party/blink/renderer/core/editing/commands/typing_command.cc
+index e70ebf9854e9d..dabbaadc4ed77 100644
+--- a/third_party/blink/renderer/core/editing/commands/typing_command.cc
++++ b/third_party/blink/renderer/core/editing/commands/typing_command.cc
+@@ -286,6 +286,7 @@ void TypingCommand::DeleteSelectionIfRange(
+                          .SetMergeBlocksAfterDelete(true)
+                          .SetExpandForSpecialElements(expand_for_special)
+                          .SetSanitizeMarkup(true)
++                         .SetExpandForAtomicUnits(true)
+                          .Build()),
+       editing_state);
+ }
 diff --git a/third_party/blink/renderer/core/editing/dom_selection.cc b/third_party/blink/renderer/core/editing/dom_selection.cc
 index 4e163f758117e..a2398139f9994 100644
 --- a/third_party/blink/renderer/core/editing/dom_selection.cc
@@ -350,6 +467,18 @@ index 4e163f758117e..a2398139f9994 100644
    return PlainText(range, behavior_builder.Build());
  }
  
+diff --git a/third_party/blink/renderer/core/editing/editor.cc b/third_party/blink/renderer/core/editing/editor.cc
+index c55c86cc5f7a8..bf108baa9cb06 100644
+--- a/third_party/blink/renderer/core/editing/editor.cc
++++ b/third_party/blink/renderer/core/editing/editor.cc
+@@ -281,6 +281,7 @@ void Editor::DeleteSelectionWithSmartDelete(
+           .SetMergeBlocksAfterDelete(true)
+           .SetExpandForSpecialElements(true)
+           .SetSanitizeMarkup(true)
++          .SetExpandForAtomicUnits(true)
+           .Build(),
+       input_type, reference_move_position)
+       ->Apply();
 diff --git a/third_party/blink/renderer/core/editing/frame_selection.cc b/third_party/blink/renderer/core/editing/frame_selection.cc
 index 805758cdc3c2b..693fd426517b9 100644
 --- a/third_party/blink/renderer/core/editing/frame_selection.cc
@@ -521,7 +650,7 @@ index dedc67767ec71..dfa8eb73c3731 100644
      if (!start_node) {
        DCHECK(!end_node);
 diff --git a/third_party/blink/renderer/core/editing/selection_controller.cc b/third_party/blink/renderer/core/editing/selection_controller.cc
-index 25f82571eaedb..f0b699f05170b 100644
+index 25f82571eaedb..8b05f2107689b 100644
 --- a/third_party/blink/renderer/core/editing/selection_controller.cc
 +++ b/third_party/blink/renderer/core/editing/selection_controller.cc
 @@ -46,6 +46,7 @@
@@ -551,7 +680,7 @@ index 25f82571eaedb..f0b699f05170b 100644
  
    // TODO(editing-dev): Use of UpdateStyleAndLayout
    // needs to be audited.  See http://crbug.com/590369 for more details.
-@@ -1023,6 +1029,28 @@ void SelectionController::SetNonDirectionalSelectionIfNeeded(
+@@ -1023,6 +1029,30 @@ void SelectionController::SetNonDirectionalSelectionIfNeeded(
      EndPointsAdjustmentMode endpoints_adjustment_mode) {
    DCHECK(!GetDocument().NeedsLayoutTreeUpdate());
  
@@ -561,7 +690,9 @@ index 25f82571eaedb..f0b699f05170b 100644
 +  // https://arronei.github.io/CSS-Additions/selection/spec/#atomic
 +  // https://arronei.github.io/CSS-Additions/selection/spec/#skip
 +  if (RuntimeEnabledFeatures::SelectionPropertyEnabled() &&
-+      selection_property_press_node_ && !selection_property_adjusting_) {
++      selection_property_press_node_ &&
++      &selection_property_press_node_->GetDocument() == &GetDocument() &&
++      !selection_property_adjusting_) {
 +    const SelectionInFlatTree property_selection =
 +        AdjustMouseSelectionForSelectionProperty(
 +            new_selection, *selection_property_press_node_,
@@ -580,7 +711,7 @@ index 25f82571eaedb..f0b699f05170b 100644
    // TODO(editing-dev): We should use |PositionWithAffinity| to pass affinity
    // to |CreateVisiblePosition()| for |original_anchor|.
    const PositionInFlatTree& anchor_position =
-@@ -1228,6 +1256,15 @@ bool SelectionController::HandleMousePressEvent(
+@@ -1228,6 +1258,15 @@ bool SelectionController::HandleMousePressEvent(
      const MouseEventWithHitTestResults& event) {
    TRACE_EVENT0("blink", "SelectionController::handleMousePressEvent");
  
@@ -596,7 +727,7 @@ index 25f82571eaedb..f0b699f05170b 100644
    // If we got the event back, that must mean it wasn't prevented,
    // so it's allowed to start a drag or selection if it wasn't in a scrollbar.
    mouse_down_may_start_select_ = (CanMouseDownStartSelect(event.InnerNode()) ||
-@@ -1314,6 +1351,9 @@ bool SelectionController::HandleMouseReleaseEvent(
+@@ -1314,6 +1353,9 @@ bool SelectionController::HandleMouseReleaseEvent(
      const PhysicalOffset& drag_start_pos) {
    TRACE_EVENT0("blink", "SelectionController::handleMouseReleaseEvent");
  
@@ -713,10 +844,10 @@ index 93c4ff1556b52..32ea255422913 100644
          position.DeepEquivalent() == original_start_position.DeepEquivalent())
 diff --git a/third_party/blink/renderer/core/editing/selection_property.cc b/third_party/blink/renderer/core/editing/selection_property.cc
 new file mode 100644
-index 0000000000000..5dce20d58fe6a
+index 0000000000000..3022d32708c24
 --- /dev/null
 +++ b/third_party/blink/renderer/core/editing/selection_property.cc
-@@ -0,0 +1,825 @@
+@@ -0,0 +1,832 @@
 +// Copyright 2026 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -1035,6 +1166,13 @@ index 0000000000000..5dce20d58fe6a
 +      skipped_block = true;
 +    }
 +    segment_start = PositionType::AfterNode(*node);
++    // The skipped node holds the range's end, which happens for a DOM range
++    // whose end is in a light child, not in the flat tree, of a shadow host
++    // slotted into a skipped element. Skipping its children would go past
++    // `past_last` and add text from after the range.
++    if (!(segment_start < end)) {
++      break;
++    }
 +    node = Strategy::NextSkippingChildren(*node);
 +  }
 +  if (segment_start < end) {
@@ -2085,15 +2223,15 @@ index 0000000000000..65d9d7cbb4b99
 +}
 diff --git a/third_party/blink/web_tests/wpt_internal/selection/edge-cases.html b/third_party/blink/web_tests/wpt_internal/selection/edge-cases.html
 new file mode 100644
-index 0000000000000..a1e2437aae738
+index 0000000000000..6b0d46a765c1f
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/selection/edge-cases.html
-@@ -0,0 +1,151 @@
+@@ -0,0 +1,168 @@
 +<!doctype html>
 +<meta charset="utf-8">
 +<title>selection: edge cases</title>
 +<link rel="help" href="https://arronei.github.io/CSS-Additions/selection/spec/">
-+<meta name="assert" content="Changing, removing, and nesting selection values; removing a unit while a selection ends in it; collapsed selections; user-select together with skip; the range is unchanged; extending by character past a skipped element; text inserted at the edges of a unit with no text beside it; deleting part of a unit with execCommand.">
++<meta name="assert" content="Changing, removing, and nesting selection values; removing a unit while a selection ends in it; collapsed selections; user-select together with skip; the range is unchanged; extending by character past a skipped element; text inserted at the edges of a unit with no text beside it; deleting part of a unit with execCommand; indenting or listing paragraphs that cut through a unit.">
 +<script src="/resources/testharness.js"></script>
 +<script src="/resources/testharnessreport.js"></script>
 +<script src="/resources/testdriver.js"></script>
@@ -2116,6 +2254,7 @@ index 0000000000000..a1e2437aae738
 +<p id="keys">ab<span id="inline-skip" class="skip">XYZ</span>cd</p>
 +<div id="bare-editor" contenteditable><span id="bare-unit" class="unit">@A</span></div>
 +<div id="delete-editor" contenteditable>To <span id="delete-unit" class="unit">@Dana</span> bye</div>
++<div id="move-editor" contenteditable></div>
 +<script>
 +  const sel = getSelection();
 +  const $ = (id) => document.getElementById(id);
@@ -2239,6 +2378,22 @@ index 0000000000000..a1e2437aae738
 +    assert_equals(editor.textContent.replaceAll('\u00a0', ' '), 'To ye', 'the whole unit goes with the part of it in the range');
 +    assert_equals($('delete-unit'), null, 'the unit is removed');
 +  }, 'execCommand("delete") over part of a unit removes the whole unit');
++
++  test((t) => {
++    clear_selection(t);
++    const editor = $('move-editor');
++    const markup = '<p>Intro</p><div class="unit"><p>first</p><p>second</p></div>';
++    t.add_cleanup(() => { editor.innerHTML = ''; });
++    for (const command of ['indent', 'insertUnorderedList']) {
++      editor.innerHTML = markup;
++      editor.focus();
++      sel.setBaseAndExtent(editor.firstChild.firstChild, 0, editor.querySelector('.unit p').firstChild, 5);
++      document.execCommand(command);
++      for (const text of ['Intro', 'first', 'second']) {
++        assert_true(editor.textContent.includes(text), `${command} keeps "${text}": ${editor.innerHTML}`);
++      }
++    }
++  }, 'indenting or listing paragraphs that cut through a unit loses none of its text');
 +</script>
 diff --git a/third_party/blink/web_tests/wpt_internal/selection/selection-animation.html b/third_party/blink/web_tests/wpt_internal/selection/selection-animation.html
 new file mode 100644

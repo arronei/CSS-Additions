@@ -90,8 +90,13 @@ The patch changes these files:
 - `third_party/blink/renderer/core/css/properties/longhands/longhands_custom.cc`
 - `third_party/blink/renderer/core/editing/build.gni`
 - `third_party/blink/renderer/core/editing/commands/delete_selection_command.cc`
+- `third_party/blink/renderer/core/editing/commands/delete_selection_options.cc`
+- `third_party/blink/renderer/core/editing/commands/delete_selection_options.h`
 - `third_party/blink/renderer/core/editing/commands/insert_text_command.cc`
+- `third_party/blink/renderer/core/editing/commands/replace_selection_command.cc`
+- `third_party/blink/renderer/core/editing/commands/typing_command.cc`
 - `third_party/blink/renderer/core/editing/dom_selection.cc`
+- `third_party/blink/renderer/core/editing/editor.cc`
 - `third_party/blink/renderer/core/editing/frame_selection.cc`
 - `third_party/blink/renderer/core/editing/layout_selection.cc`
 - `third_party/blink/renderer/core/editing/selection_controller.cc`
@@ -188,6 +193,7 @@ vpython3 third_party/blink/tools/run_web_tests.py -t Default --additional-driver
 ## Changes since the last patch
 
 Brought up to the reviewed spec and its rewritten tests (170 subtests). atomic now excludes only input and textarea (a button can be a unit); every ancestor walk uses the flat tree and the atomic walk stops at an editing host, so units in a host count whatever the host's value and an editing host or input in a unit works as usual; skip is off anywhere inside an editing host (contenteditable=false and design mode included). The nearer edge follows the direction and writing mode of the text around the unit, also in right-to-left vertical text. New: extending past a skipped element takes the next character or word in the same step; word boundaries at unit edges for the keyboard and modify(); moving and extending by line to the nearer edge; whole-unit removal for delete, Backspace, Delete, cut, typing over and pasting over (in DeleteSelectionCommand); typed text at a unit's edge goes outside it (InsertTextCommand); double-click word boundaries and triple-click rules for skip; a drag that starts just after a skipped element isn't anchored in it; Select All isn't anchored in a leading skipped element; images count as part of a unit; the whole unit is painted when script ends a selection inside it; a skipped phrase leaves one space and a skipped block a paragraph break. Mouse adjustments now happen in one place, SelectionController::SetNonDirectionalSelectionIfNeeded, from the press node, pointer and click count recorded on the press. Every edit to a shared file is now a pure insertion (the earlier edits to selection_controller.cc, layout_selection.cc and typing_command.cc were rewritten; typing_command.cc is no longer touched). Tests resynced from the proposal; edge-cases.html's last test now expects the step past a skipped element to take the next character, and it gains tests for typing beside a unit with no text next to it and execCommand('delete') over part of a unit.
+- Only the user's own delete, cut, type-over and paste-over widen to whole units; deletes inside other editing commands don't, so indenting or listing through a unit loses nothing. Typing beside an empty unit keeps its line break.
 
 ## Feedback
 
