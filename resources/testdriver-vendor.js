@@ -41,6 +41,7 @@
     return call(command, id).finally(() => targets.delete(id));
   }
 
+  test_driver_internal.bidi.emulation.set_locale_override = ({ locale }) => call('locale', { locale });
   Object.assign(test_driver_internal, {
     in_automation: true,
     click: (element, coords) => call('click', coords),

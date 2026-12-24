@@ -67,7 +67,8 @@ removes the class. With `--polyfill`, the polyfill is put at the start of the te
 
 The window is 800 by 600 pixels, as wptrunner's, with scrollbars showing, as in WPT's Chrome, and the page is told it's on a computer with a mouse, `(pointer:
 fine)` and `(hover: hover)`. Tests that use `testdriver.js` get real input over the DevTools protocol: clicks, key
-presses, pointer and wheel actions, `bless()`, `set_permission()`, and the computed role and label.
+presses, pointer and wheel actions, `bless()`, `set_permission()`, the computed role and
+label, and `test_driver.bidi.emulation.set_locale_override()`.
 
 Each file starts clean: permissions are reset, held keys and mouse buttons are released, and the cookies and storage of
 every origin the server saw are cleared. A file that times out can't load pages under the next one.
@@ -97,7 +98,8 @@ proposal's `polyfill/test.html` loads, in order. That's the polyfill, plus any p
 - `*.sub.*` files get WPT's `{{host}}`, `{{domains[…]}}`, `{{hosts[alt][…]}}` and `{{ports[…][…]}}` filled in.
   `ports` knows `http` and `https` (and their `-private` and `-public` forms and `h2`); there are no WebSocket
   servers, so `{{ports[ws][…]}}`, like any other template it can't fill in, gets a 500.
-- A file's `<name>.headers` file adds its headers, as in wptserve; a name given twice is sent twice.
+- A file's `<name>.headers` file adds its headers, as in wptserve; a name given twice is sent twice. A
+  `<name>.sub.headers` file is used instead when there is one, with its `{{…}}` filled in.
 - It answers only the host names above, and serves nothing under a dot folder or file, such as `.git`.
 - `external-queries/tests/support/answer.py`, a wptserve Python handler, is answered by a JavaScript copy of it in
   `test-server.mjs` (keep the two in step). Any other `*.py` gets a 501 that says it needs wptserve; `.py` sources are

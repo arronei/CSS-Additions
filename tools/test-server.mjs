@@ -154,7 +154,9 @@ export async function startServer(root) {
       }
       const headers = { 'content-type': TYPES[extname(file).toLowerCase()] ?? 'application/octet-stream', 'cache-control': 'no-store' };
       if (/\.sub\.[^/]+$/.test(file)) body = Buffer.from(substitute(body.toString('utf8')));
-      Object.assign(headers, parseHeaders(await readFile(`${file}.headers`, 'utf8').catch(() => '')));
+      // As in wptserve: a .sub.headers file, whose {{…}} is filled in, is used instead of a .headers file.
+      const templated = await readFile(`${file}.sub.headers`, 'utf8').catch(() => null);
+      Object.assign(headers, parseHeaders(templated === null ? await readFile(`${file}.headers`, 'utf8').catch(() => '') : substitute(templated)));
       // A reftest loads no harness, so with ?polyfill the polyfill goes at the start of the page here. A second
       // doctype is ignored, so the page stays in standards mode.
       const rel = relative(root, file).split(sep).join('/');

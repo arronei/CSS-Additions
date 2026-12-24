@@ -144,6 +144,8 @@ const mouse = (type, extra = {}) =>
 // button names and `buttons` bits. An action without a button is the left one.
 const BUTTONS = [['left', 1], ['middle', 4], ['right', 2], ['back', 8], ['forward', 16]];
 
+let localeOverridden = false;
+const browserLanguages = await evaluate('navigator.languages.join()');
 const commands = {
   async click({ x, y }) {
     pointer = { x, y, buttons: 0 };
@@ -202,6 +204,14 @@ const commands = {
     // Headless Chrome only lets writeText() through with this flag.
     const permission = descriptor.name === 'clipboard-write' ? { ...descriptor, allowWithoutSanitization: true } : descriptor;
     await send('Browser.setPermission', { permission, setting: state, origin: pageOrigin });
+  },
+  // WebDriver BiDi's emulation.setLocaleOverride: Intl's default locale, and the languages the browser asks for. A null
+  // locale goes back to the browser's own.
+  async locale({ locale }) {
+    await send('Emulation.setLocaleOverride', {}); // Chrome refuses to replace one override with another.
+    if (locale) await send('Emulation.setLocaleOverride', { locale });
+    await send('Emulation.setUserAgentOverride', { userAgent: await evaluate('navigator.userAgent'), acceptLanguage: locale ?? browserLanguages });
+    localeOverridden = !!locale;
   },
   role: async (id) => (await axNode(id)).role?.value ?? '',
   label: async (id) => (await axNode(id)).name?.value ?? '',
@@ -364,9 +374,10 @@ let baselineWarnings = 0;
 // Files whose harness didn't finish OK, which --update-expectations leaves alone.
 const unfinished = [];
 
-// Before each file: the previous file's permissions, held keys and buttons, cookies and storage are cleared.
+// Before each file: the previous file's permissions, locale, held keys and buttons, cookies and storage are cleared.
 async function reset() {
   await send('Browser.resetPermissions');
+  if (localeOverridden) await commands.locale({ locale: null });
   if (pointer.buttons) await mouse('mouseReleased', { clickCount: 1 });
   for (const [name, bit] of Object.entries(MODIFIER_BITS)) {
     if (modifiers & bit) await key('keyUp', Object.keys(KEYS).find((value) => KEYS[value][0] === name));
