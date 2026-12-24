@@ -1,4 +1,4 @@
-From 03b5cb9a16afe6d3a678e98a00361b037ad1021b Mon Sep 17 00:00:00 2001
+From c763ce59c73264e19270a5f5d207ae0f10b0a734 Mon Sep 17 00:00:00 2001
 From: Arron Eicholz <arronei@me.com>
 Date: Thu, 17 Dec 2026 00:03:45 -0800
 Subject: [PATCH] [Project Incubator] Date and time media queries
@@ -22,7 +22,7 @@ Not upstreamed: an experiment published by Project Incubator.
  third_party/blink/renderer/core/css/DEPS      |    7 +
  third_party/blink/renderer/core/css/build.gni |    2 +
  .../core/css/css_value_keywords.json5         |   11 +
- .../renderer/core/css/date_media_query.cc     | 1606 +++++++++++++++++
+ .../renderer/core/css/date_media_query.cc     | 1610 +++++++++++++++++
  .../renderer/core/css/date_media_query.h      |  146 ++
  .../core/css/media_feature_names.json5        |   17 +
  .../core/css/media_query_evaluator.cc         |   21 +
@@ -54,7 +54,7 @@ Not upstreamed: an experiment published by Project Incubator.
  .../support/media-queries.js                  |   81 +
  .../date-media-queries/support/now.js         |  132 ++
  tools/metrics/histograms/enums.xml            |    2 +
- 39 files changed, 4556 insertions(+), 1 deletion(-)
+ 39 files changed, 4560 insertions(+), 1 deletion(-)
  create mode 100644 third_party/blink/renderer/core/css/date_media_query.cc
  create mode 100644 third_party/blink/renderer/core/css/date_media_query.h
  create mode 100644 third_party/blink/web_tests/inspector-protocol/emulation/set-date-media-query-instant-expected.txt
@@ -200,10 +200,10 @@ index 48c5f467d22d4..606eb1437cee6 100644
  }
 diff --git a/third_party/blink/renderer/core/css/date_media_query.cc b/third_party/blink/renderer/core/css/date_media_query.cc
 new file mode 100644
-index 0000000000000..2b5df91bbe24f
+index 0000000000000..5fe16c508b7a7
 --- /dev/null
 +++ b/third_party/blink/renderer/core/css/date_media_query.cc
-@@ -0,0 +1,1606 @@
+@@ -0,0 +1,1610 @@
 +// Copyright 2026 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -224,6 +224,7 @@ index 0000000000000..2b5df91bbe24f
 +
 +#include "base/no_destructor.h"
 +#include "base/time/time.h"
++#include "third_party/blink/public/common/css/scripting.h"
 +#include "third_party/blink/public/platform/task_type.h"
 +#include "third_party/blink/renderer/core/css/css_custom_ident_value.h"
 +#include "third_party/blink/renderer/core/css/css_numeric_literal_value.h"
@@ -562,21 +563,24 @@ index 0000000000000..2b5df91bbe24f
 +// the emulated instant of its page if there is one, or else the system clock,
 +// rounded down to a whole second, or to a whole minute in UTC in a reduced
 +// clock context. Without a document (the preload scanner's cached values),
-+// the system clock in the system time zone.
++// the system clock, with the reduced clock context that the cached values'
++// scripting state (copied from the document) gives, so that a speculative
++// fetch can't reveal more of the clock than the document's own queries do.
 +Now CurrentDateTime(const MediaValues& media_values) {
 +  bool reduced = false;
 +  std::optional<int64_t> emulated;
-+  if (IsMainThread()) {
-+    if (Document* document = media_values.GetDocument()) {
-+      reduced = IsReducedClockContext(*document);
-+      if (Page* page = document->GetPage()) {
-+        EmulatedInstantMap& emulated_instants = EmulatedInstants();
-+        auto it = emulated_instants.find(page);
-+        if (it != emulated_instants.end()) {
-+          emulated = it->value;
-+        }
++  Document* document = IsMainThread() ? media_values.GetDocument() : nullptr;
++  if (document) {
++    reduced = IsReducedClockContext(*document);
++    if (Page* page = document->GetPage()) {
++      EmulatedInstantMap& emulated_instants = EmulatedInstants();
++      auto it = emulated_instants.find(page);
++      if (it != emulated_instants.end()) {
++        emulated = it->value;
 +      }
 +    }
++  } else {
++    reduced = media_values.GetScripting() != Scripting::kEnabled;
 +  }
 +  int64_t epoch_seconds = emulated ? *emulated : SystemEpochSeconds();
 +  if (reduced) {

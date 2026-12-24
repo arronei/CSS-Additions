@@ -44,6 +44,7 @@ Implements the date and time media queries in Blink's media query parser and eva
 - moon-phase, season and holiday() moved to the astronomy-holiday-media-queries proposal and are no longer in this patch.
 - Not verified by a build: the new ICU calls (TimeZone::createTimeZoneIDEnumeration, StringEnumeration::snext, TimeZone::getCanonicalID with isSystemID, TimeZone::getGMT), the HeapHashMap<WeakMember<Page>, int64_t>, the generated protocol handler signature for setDateMediaQueryInstant, and LocalDOMWindow::CanExecuteScripts from style code were checked by reading only.
 - The tests need Temporal in V8 (Temporal.Now), as the proposal's tests do. date-clock-change-manual.html is a manual test, which run_web_tests.py doesn't run.
+- Date strings are re-parsed on every evaluation, and a [time zone] name not in the database's own case scans ICU's zone list; with the once-a-second re-evaluation, a page with thousands of such queries only slows itself.
 
 ## Before you start
 
