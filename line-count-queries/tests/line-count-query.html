@@ -1,0 +1,192 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>line-count(): evaluation, unknown queries, and which container is asked</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/line-count-queries/spec/#query">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/line-count-queries/spec/#container-type">
+<meta name="assert" content="line-count() has the grammar of scroll-state(), and one feature, lines, an integer range. A query for a container that isn’t a block container is unknown, so neither it nor its negation matches.">
+<link rel="stylesheet" href="/fonts/ahem.css">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script src="support/helpers.js"></script>
+<script>
+  promise_setup(load_ahem);
+
+  // Checks conditions in a container with three lines, and that `not` gives the opposite, so that a condition that is
+  // expected to be false is proved to be false, and not unknown or unsupported.
+  const three_lines = (name, expectations) => promise_test(async (t) => {
+    const container = add_html(t, '<div class="lc"><p>aa</p><p>bb<br>cc</p></div>');
+    const conditions = Object.keys(expectations);
+    const result = await matching(t, container, conditions.flatMap((c) => [`line-count(${c})`, `not line-count(${c})`]));
+    for (const c of conditions) {
+      assert_equals(result[`line-count(${c})`], expectations[c], `three lines: line-count(${c}) (#query)`);
+      assert_equals(result[`not line-count(${c})`], !expectations[c], `three lines: not line-count(${c}) (#query)`);
+    }
+  }, name);
+
+  three_lines('a comparison after the name', {
+    'lines = 3': true, 'lines = 2': false, 'lines > 2': true, 'lines > 3': false, 'lines >= 3': true, 'lines >= 4': false,
+    'lines < 4': true, 'lines < 3': false, 'lines <= 3': true, 'lines <= 2': false,
+  });
+  three_lines('a comparison before the name', { '3 = lines': true, '2 < lines': true, '3 < lines': false, '3 <= lines': true, '4 > lines': true, '3 > lines': false, '3 >= lines': true });
+  three_lines('two comparisons', { '2 < lines < 4': true, '3 < lines < 9': false, '3 <= lines <= 3': true, '4 > lines > 2': true, '9 >= lines > 3': false });
+  three_lines('a value, and the min- and max- forms', { 'lines: 3': true, 'lines: 2': false, 'min-lines: 3': true, 'min-lines: 4': false, 'max-lines: 3': true, 'max-lines: 2': false });
+  three_lines('and, or, and not in the parentheses', {
+    '(lines > 1) and (lines < 5)': true, '(lines > 1) and (lines > 5)': false, '(lines > 5) or (lines = 3)': true, '(lines > 5) or (lines < 3)': false,
+    'not (lines > 5)': true, 'not (lines = 3)': false, '((lines > 5) or (lines = 3)) and (not (lines = 4))': true, '(lines > 1) and (lines > 2) and (lines > 3)': false,
+  });
+  three_lines('integers: negative, signed, zero, and calc()', { 'lines > -1': true, 'lines < -1': false, 'lines = +3': true, 'lines > 0': true, 'lines = 0': false, 'lines = calc(1 + 2)': true });
+
+  promise_test(async (t) => {
+    const queries = ['line-count(lines)', 'not line-count(lines)', 'line-count(not (lines))', 'line-count(lines = 0)', 'line-count(lines < 1)', 'line-count(lines > 0)'];
+    const some = await matching(t, add_html(t, '<div class="lc"><p>aa</p></div>'), queries);
+    const none = await matching(t, add_html(t, '<div class="lc"><p></p></div>'), queries);
+    assert_array_equals(queries.map((q) => some[q]), [true, false, false, false, false, true], `one line: ${queries.join(', ')} (#query)`);
+    assert_array_equals(queries.map((q) => none[q]), [false, true, true, true, true, false], `no lines: 0 is false in a boolean context, and a number otherwise: ${queries.join(', ')} (#query)`);
+  }, 'line-count(lines) is true unless there are 0 lines');
+
+  promise_test(async (t) => {
+    const container = add_html(t, '<div class="lc"><p>aa</p><p>bb<br>cc</p></div>');
+    const queries = ['LINE-COUNT(LINES > 2)', 'Line-Count(MIN-Lines: 3)'];
+    const result = await matching(t, container, queries);
+    for (const query of queries) assert_true(result[query], `${query}: names are ASCII case-insensitive (#query)`);
+  }, 'the names are case-insensitive');
+
+  promise_test(async (t) => {
+    const container = add_html(t, '<div class="lc"><p>aa</p><p>bb<br>cc</p></div>');
+    const wrong = ['line-count(lines > 1.5)', 'line-count(lines > 1px)', 'line-count(lines > one)', 'line-count(lines > 50%)', 'line-count(words > 1)',
+      'line-count(min-lines)', 'line-count(min-lines > 1)', 'line-count(lines == 3)', 'line-count(1 < lines > 1)', 'line-count(1)', 'line-count()',
+      'line-count((lines > 1) and (lines > 2) or (lines > 1))',
+      '(lines > 1)', '(lines: 3)', 'scroll-state(lines > 1)', 'line-count((words > 1) or (lines > 1))'];
+    const right = 'line-count(lines > 1)';
+    const result = await matching(t, container, [right, ...wrong, ...wrong.map((query) => `(not ${query})`)]);
+    assert_true(result[right], 'precondition: line-count(lines > 1) matches three lines (#query)');
+    for (const query of wrong) {
+      assert_false(result[query], `${query} isn’t in the grammar or has an unknown feature, so it is unknown (#query)`);
+      assert_false(result[`(not ${query})`], `(not ${query}): the negation of an unknown query is unknown too (#query)`);
+    }
+  }, 'conditions that aren’t in the grammar, and their negations, don’t match');
+
+  promise_test(async (t) => {
+    const container = add_html(t, '<div class="lc" style="container-type: inline-size line-count; --card: big"><p>aa</p><p>bb<br>cc</p></div>');
+    const expected = {
+      'line-count(lines = 3) and (width = 200px)': true, 'line-count(lines = 3) and (width > 200px)': false,
+      'line-count(lines = 4) or (width = 200px)': true, 'line-count(lines = 4) or (width > 200px)': false,
+      '(not line-count(lines = 4)) and (width = 200px)': true, 'not (line-count(lines = 3) and (width = 200px))': false,
+      '(width = 200px) and line-count(lines = 3) and style(--card: big)': true, 'style(--card: small) or line-count(lines = 3)': true,
+    };
+    const result = await matching(t, container, Object.keys(expected));
+    for (const [query, value] of Object.entries(expected)) assert_equals(result[query], value, `${query}, with three lines in a 200px wide container (#query)`);
+  }, 'line-count() with size and style queries in one condition');
+
+  promise_test(async (t) => {
+    assert_implements_optional(CSS.supports('container-type', 'scroll-state'), 'container-type: scroll-state isn’t supported');
+    const container = add_html(t, '<div class="lc" style="container-type: scroll-state line-count; height: 40px; overflow: auto"><p>aa</p><p>bb<br>cc</p></div>');
+    const expected = {
+      'line-count(lines = 3) and scroll-state(scrollable: bottom)': true, 'line-count(lines = 3) and scroll-state(scrollable: top)': false,
+      'line-count(lines = 4) or scroll-state(scrollable: bottom)': true, 'line-count(lines = 4) or scroll-state(scrollable: top)': false,
+    };
+    const result = await matching(t, container, Object.keys(expected));
+    for (const [query, value] of Object.entries(expected)) assert_equals(result[query], value, `${query}, with three lines, scrolled to the top (#query)`);
+  }, 'line-count() with a scroll-state query in one condition');
+
+  // Which container is asked.
+  promise_test(async (t) => {
+    const outer = add_html(t, `<div class="lc" style="container-name: far both">aa<br>bb<div class="lc" style="container-name: near both"><p>cc</p></div></div>`);
+    const queries = ['line-count(lines = 1)', 'near line-count(lines = 1)', 'far line-count(lines = 3)', 'both line-count(lines = 1)', 'far line-count(lines = 1)', 'other line-count(lines > 0)', 'other not line-count(lines > 9)', 'near not line-count(lines > 9)'];
+    const result = await matching(t, outer.querySelector('.lc'), queries);
+    assert_array_equals(queries.map((q) => result[q]), [true, true, true, true, false, false, false, true],
+      `the nearest line-count container with the name is asked, and with no such container neither a query nor its negation matches: ${queries.join(', ')} (#query)`);
+  }, 'the nearest container is asked, or the nearest with the name');
+
+  promise_test(async (t) => {
+    const outer = add_html(t, '<div class="lc">aa<br>bb<div class="sizes" style="container-type: inline-size; width: 100px"><p>cc</p></div></div>');
+    const queries = ['line-count(lines = 3)', '(width = 100px)', '(width > 1px) and line-count(lines > 1)', '(width > 1px) or line-count(lines > 1)'];
+    const result = await matching(t, outer.querySelector('.sizes'), queries);
+    assert_true(result[queries[0]], 'a container that is only inline-size is skipped by a line-count query (#container-type)');
+    assert_true(result[queries[1]], 'precondition: the inner container answers size queries');
+    assert_false(result[queries[2]], 'one container has to answer the whole condition, and neither of these is of both types (#query)');
+    assert_false(result[queries[3]], 'the same with `or` (#query)');
+  }, 'only containers with line-count answer, and one container answers the whole condition');
+
+  promise_test(async (t) => {
+    const container = add_html(t, '<div class="lc"><p>aa</p><p>bb<br>cc</p></div>');
+    const expected = {
+      'line-count(lines = 1), line-count(lines = 3)': true, 'line-count(lines = 1), line-count(lines = 2)': false,
+      '(width > 9999px), line-count(lines = 3)': true, 'line-count(words = 3), line-count(lines = 3)': true,
+    };
+    const result = await matching(t, container, Object.keys(expected));
+    for (const [query, value] of Object.entries(expected)) assert_equals(result[query], value, `${query}: a list matches if one of its conditions does (#query)`);
+  }, 'a list of conditions');
+
+  promise_test(async (t) => {
+    add_css(t, `@container line-count(lines = 2) { #self { --self: yes; } #child { --child: yes; } #self::before { --before: yes; } #child::before { --before: yes; } }
+      #self::before, #child::before { content: ""; position: absolute; }`);
+    const container = add_html(t, '<div class="lc" id="self"><p id="child">aa<br>bb</p></div>');
+    await settled();
+    const read = (el, name, pseudo) => getComputedStyle(el, pseudo).getPropertyValue(name).trim();
+    assert_equals(read(container.firstElementChild, '--child'), 'yes', 'the rules apply to what is inside the container (#query)');
+    assert_equals(read(container, '--self'), '', 'and not to the container itself (#query)');
+    assert_equals(read(container, '--before', '::before'), 'yes', 'a pseudo-element of the container asks the container (#query)');
+    assert_equals(read(container.firstElementChild, '--before', '::before'), 'yes', 'and so does one of an element inside it (#query)');
+  }, 'the rules apply inside the container, and to its pseudo-elements, not to the container itself');
+
+  promise_test(async (t) => {
+    add_css(t, `@container line-count(lines = 2) { @container line-count(lines > 1) { .both { --both: yes; } } @container line-count(lines > 2) { .both { --second: yes; } }
+        @media (width > 0px) { .both { --media: yes; } } }`);
+    const container = add_html(t, '<div class="lc"><p class="both">aa<br>bb</p></div>');
+    await settled();
+    const read = (name) => getComputedStyle(container.firstElementChild).getPropertyValue(name).trim();
+    assert_equals(read('--both'), 'yes', 'a rule in two queries applies if both match (#query)');
+    assert_equals(read('--second'), '', 'and not if one doesn’t (#query)');
+    assert_equals(read('--media'), 'yes', 'other conditional rules can be inside (#query)');
+  }, 'nested @container rules');
+
+  // A container that isn’t a block container.
+  const QUERIES = ['line-count(lines)', 'not line-count(lines)', 'line-count(lines >= 0)', 'not line-count(lines >= 0)', 'line-count(not (lines > 0))'];
+  for (const [name, inner] of [
+    ['a flex container', (html) => `<div class="type" style="display: flex">${html}</div>`],
+    ['an inline flex container', (html) => `<span class="type" style="display: inline-flex; width: 100px">${html}</span>`],
+    ['an inline grid container', (html) => `<span class="type" style="display: inline-grid; width: 100px">${html}</span>`],
+    ['a grid container', (html) => `<div class="type" style="display: grid">${html}</div>`],
+    ['an inline box', (html) => `<span class="type">${html}</span>`],
+    ['a display: contents element', (html) => `<div class="type" style="display: contents">${html}</div>`],
+    ['a display: none element', (html) => `<div class="type" style="display: none">${html}</div>`],
+    ['a table row', (html) => `<div style="display: table"><div class="type" style="display: table-row"><div style="display: table-cell">${html}</div></div></div>`],
+  ]) {
+    promise_test(async (t) => {
+      add_css(t, '.type { container-type: line-count; }');
+      const block = add_html(t, '<div class="lc"><p>aa</p></div>');
+      const outer = add_html(t, `<div class="lc"><p>aa</p>${inner('<p>bb</p>')}</div>`);
+      const active = await matching(t, block, QUERIES);
+      assert_array_equals(QUERIES.map((q) => active[q]), [true, false, true, false, false], 'precondition: a block container with one line answers (#query)');
+      const result = await matching(t, outer.querySelector('.type'), QUERIES);
+      for (const query of QUERIES) {
+        assert_false(result[query], `${name}: ${query} is unknown, and the block container around it isn’t asked instead (#query)`);
+      }
+    }, `${name} isn’t a block container, so neither a query nor its negation matches`);
+  }
+
+  promise_test(async (t) => {
+    const flex = add_html(t, '<div class="lc" style="container-type: inline-size line-count; display: flex"><p>aa</p></div>');
+    const expected = {
+      'line-count(lines >= 0) or (width = 200px)': true, '(not line-count(lines >= 0)) or (width = 200px)': true,
+      'line-count(lines >= 0) and (width = 200px)': false, 'not (line-count(lines >= 0) and (width = 200px))': false,
+      'not (line-count(lines >= 0) and (width = 1px))': true,
+    };
+    const before = await matching(t, flex, Object.keys(expected));
+    for (const [query, value] of Object.entries(expected)) assert_equals(before[query], value, `a flex container: line-count() is unknown, and \`or\`, \`and\`, and \`not\` combine it as in every container query: ${query} (#query)`);
+    flex.style.display = 'block';
+    await settled();
+    assert_equals(answer_of(flex), 1, 'the same element has a line count once it is a block container (#query)');
+    flex.style.display = 'flex';
+    await settled();
+    assert_equals(answer_of(flex), 'none', 'and none once it is a flex container again (#query)');
+  }, 'an unknown line-count() combined with a size query, and a container that changes display');
+
+  // A block container needn’t be block-level.
+  for (const style of ['display: flow-root', 'display: list-item', 'display: inline-block', 'float: left', 'position: absolute', 'overflow: auto']) {
+    lines_test('<p>aaaa aaaaaa</p>bb', 3, `a container that is a block container answers: ${style}`, { style, why: '#query, #counting' });
+  }
+</script>
+</body>

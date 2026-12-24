@@ -35,8 +35,9 @@ count lines in script. This proposal adds a container query for the number of li
 | Folder | Contents |
 | --- | --- |
 | [spec/](spec/) | The specification. [index.bs](spec/index.bs) is the Bikeshed source, and [index.html](spec/index.html) is the rendered spec. |
+| [demo/](demo/) | The [Native demo (no polyfill)](demo/): checks a browser's own implementation, with automated checks and checks by eye. |
 | [polyfill/](polyfill/) | A polyfill, [line-count-queries.js](polyfill/line-count-queries.js); the [Polyfill demo](polyfill/demo.html), with "Show more" buttons, a headline that gets smaller, and a message to type; self-checking tests, [test.html](polyfill/test.html); and [expected-failures.json](polyfill/expected-failures.json), the conformance subtests it can't pass. |
-| [tests/](tests/) | Conformance tests in [web-platform-tests](https://web-platform-tests.org/) format, with a page that says what each one checks and how to run it. |
+| [tests/](tests/) | Conformance tests in [web-platform-tests](https://web-platform-tests.org/) format and a [manual test page](tests/line-count-manual.html), with a page that says what each one checks and how to run it, and [REQUIREMENTS.md](tests/REQUIREMENTS.md), every testable requirement of the spec and the subtests that check it. |
 
 ## Polyfill
 
@@ -57,18 +58,34 @@ node tools/run-polyfill-tests.mjs line-count-queries
 All 7 tests pass in Chrome 159.
 
 The conformance tests in [tests/](tests/) also run against it: `node tools/run-tests.mjs --polyfill
-line-count-queries`. 33 of their 36 subtests pass. The other 3 are in
-[expected-failures.json](polyfill/expected-failures.json), all of them in the parsing test, which needs the real
-feature.
+line-count-queries`. 169 of their 221 subtests pass. The other 52 are in
+[expected-failures.json](polyfill/expected-failures.json), and
+[tests/REQUIREMENTS.md](tests/REQUIREMENTS.md#polyfill-expected-failures) says why each one fails.
 
-Limits:
+To try the demos, serve the repository over HTTP (for example `python -m http.server`) and open
+`line-count-queries/polyfill/demo.html` (the Polyfill demo) or `line-count-queries/demo/` (the Native demo, no polyfill, for
+a browser that implements the feature).
 
-- It needs a browser with range syntax in style queries, such as Chrome 142 or later.
-- Text in `::before` and `::after` isn't counted, unless it's on a line with other text.
-- A transition that is started by a query's rule can affect the count while it runs.
-- `line-clamp` itself isn't polyfilled. Use the `-webkit-line-clamp` form in browsers without it, as the demo does.
-- Properties and rules are only read from style sheets and `style` attributes in the page. `el.style`, `CSS.supports()`, shadow trees, `@import`ed
-  sheets, and constructed style sheets don't work.
+Differences from the spec. None is a limit of script: a "gap" isn't done, and a "bug" is wrong.
+
+1. It needs a browser with range syntax in style queries, such as Chrome 142 or later.
+2. Gap: text in `::before` and `::after` isn't counted, unless it's on a line with other text. Neither is text in shadow trees, or a line
+   that holds only an empty box.
+3. Gap: a transition or animation that a query's rule starts can affect the count while it runs, or start over. An animation that script
+   moves doesn't make it count again. A transition in the base styles can run when the lines are counted.
+4. `line-clamp` itself isn't polyfilled. Use the `-webkit-line-clamp` form in browsers without it, as the demo does.
+5. Gap: properties and rules are only read from style sheets and `style` attributes in the page. `el.style`, `getComputedStyle()`,
+   `CSS.supports()`, `@supports`, shadow trees, `@import`ed sheets, and constructed style sheets don't work.
+6. Gap: the answer comes at the next frame, not in the same layout, so script that reads a style right after a change gets the old one, and a
+   change made late in a frame can show the base styles for that frame.
+7. Bug: a query that should be unknown is false, so its negation matches: `not line-count(lines > 1)` in a flex container, and in the base
+   styles, where the rules of a negated query then affect the count.
+8. Bug: `line-count(lines > 1.5)` is accepted.
+9. Bug: a line-count container also answers size queries, and a size container inside it passes on its answer, because the polyfill makes it
+   an `inline-size` container.
+10. Bug: in a container that is broken over columns, most lines after the first column aren't counted.
+11. Bug: a container is counted before the ones inside it, whose answers are then still missing or those of the update before.
+12. Bug: lines with no height, text scaled to nothing, and `display: table-cell` with no table around it are counted wrong.
 
 ## License
 

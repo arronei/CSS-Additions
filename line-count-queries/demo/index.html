@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CSS Line Count Queries: native implementation demo</title>
+<!-- This page tests the browser's own implementation. It must never load the polyfill. -->
+<link rel="stylesheet" href="../../resources/native-demo.css">
+<script src="../../resources/native-demo.js"
+        data-feature="container-type: line-count"
+        data-native="CSS.supports('container-type', 'line-count')"
+        data-flag="Enable CSS Additions"
+        data-polyfill-demo="../polyfill/demo.html"></script>
+<style>
+  :root { color-scheme: light dark; font-family: system-ui, sans-serif; line-height: 1.5; }
+  body { max-width: 56rem; margin: 0 auto; padding: 1rem; }
+  code { font-family: ui-monospace, monospace; }
+  h2 { margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid light-dark(#d1d9e0, #3d444d); }
+  .spec { color: light-dark(#59636e, #9198a1); }
+  .example { display: flex; flex-wrap: wrap; align-items: start; gap: 1rem; padding: 0.75rem 1rem; border: 1px solid light-dark(#d1d9e0, #3d444d); border-radius: 0.375rem; }
+  .example figure { margin: 0; min-width: 0; }
+  .example figcaption { font-size: 0.8125rem; color: light-dark(#59636e, #9198a1); }
+
+  /* Measured samples: 10 characters and a half to a line, so “aaaa aaaaa” fits on one and “aaaa aaaaaa” takes two. */
+  .c { container-type: line-count; width: 10.5ch; font: 16px/20px ui-monospace, monospace; outline: 1px dashed light-dark(#8c959f, #6e7681); }
+  .c p, .c ul, .c li { margin: 0; padding: 0; }
+  .c .c { outline-color: light-dark(#0550ae, #79c0ff); }
+
+  /* The answer: --n is the N of the one `lines = N` query that matches, or none. */
+  .n { position: absolute; --n: none; }
+  @container line-count(lines = 0) { .n { --n: 0; } }
+  @container line-count(lines = 1) { .n { --n: 1; } }
+  @container line-count(lines = 2) { .n { --n: 2; } }
+  @container line-count(lines = 3) { .n { --n: 3; } }
+  @container line-count(lines = 4) { .n { --n: 4; } }
+  @container line-count(lines = 5) { .n { --n: 5; } }
+  @container line-count(lines = 6) { .n { --n: 6; } }
+  @container line-count(lines = 7) { .n { --n: 7; } }
+  @container line-count(lines = 8) { .n { --n: 8; } }
+  @container line-count(lines = 9) { .n { --n: 9; } }
+  @container line-count(lines = 10) { .n { --n: 10; } }
+  @container line-count(lines = 11) { .n { --n: 11; } }
+  @container line-count(lines = 12) { .n { --n: 12; } }
+
+  .clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .columns { columns: 3; column-gap: 0; column-fill: auto; width: 31.5ch; height: 40px; orphans: 1; widows: 1; font: 16px/20px ui-monospace, monospace; }
+
+  @container line-count(lines > 2) { .f1 { --hit: yes; } }
+  @container line-count(3 >= lines) { .f2 { --hit: yes; } }
+  @container line-count(1 < lines < 4) { .f3 { --hit: yes; } }
+  @container line-count(lines: 3) { .f4 { --hit: yes; } }
+  @container line-count(min-lines: 3) { .f5 { --hit: yes; } }
+  @container line-count(lines) { .f6 { --hit: yes; } }
+  @container line-count((lines > 1) and (not (lines > 3))) { .f7 { --hit: yes; } }
+  @container not line-count(lines = 3) { .f8 { --hit: yes; } }
+  @container line-count(lines > 3) { .f9 { --hit: yes; } }
+  @container line-count(lines >= 0) { .u1 { --hit: yes; } }
+  @container not line-count(lines >= 0) { .u2 { --hit: yes; } }
+
+  @container line-count(lines > 1) { .shrink p { font-size: 8px; line-height: 10px; } }
+  @container line-count(lines > 1) { .hide p + p { display: none; } }
+  .add b { display: none; }
+  @container line-count(lines = 2) { .add b { display: block; } }
+  @container not line-count(lines > 1) { .grow p { font-size: 32px; line-height: 40px; } }
+  @container (width > 1px) { .both p + p { display: none; } }
+  @container inner line-count(lines = 2) { .in p + p { display: none; } }
+  @container line-count(lines = 2) { .slow p { font-size: 32px; line-height: 40px; transition: font-size 1000s -500s linear; } }
+
+  /* For the checks by eye. */
+  .eye-more { container: eye-more / line-count; font: 1rem/1.5 system-ui, sans-serif; }
+  .eye-more p { margin: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+  .eye-more button { display: none; font: inherit; margin-top: 0.5rem; }
+  @container eye-more line-count(lines > 3) { .eye-more button { display: block; } }
+  .eye-cards { display: grid; gap: 1rem; resize: horizontal; overflow: auto; width: 16rem; max-width: 100%; padding: 0.5rem; border: 1px solid; box-sizing: border-box; }
+
+  .eye-type { container: eye-type / line-count; width: 14rem; border: 1px solid; margin-top: 0.5rem; }
+  .eye-type p { margin: 0; padding: 0.25rem; font: 24px/1.25 system-ui, sans-serif; overflow-wrap: anywhere; }
+  @container eye-type line-count(lines > 1) { .eye-type p { font-size: 12px; background: light-dark(#cfe8ff, #0c2d48); } }
+</style>
+
+<div id="native-demo-banner"></div>
+
+<header>
+  <h1>CSS Line Count Queries: native implementation demo</h1>
+  <p>
+    This page checks the browser’s own implementation of <code>container-type: line-count</code> and
+    <code>@container line-count()</code> against the <a href="../spec/index.html">CSS Line Count Queries spec</a>. It
+    loads <strong>no polyfill</strong>. In a browser without the feature, every check of the feature reads
+    <strong>NOT SUPPORTED</strong>, checks of behavior the feature must not change read <strong>UNCHANGED</strong>, and
+    the checks by eye are disabled. To see the idea in today’s browsers, use the
+    <a href="../polyfill/demo.html">polyfill demo</a>.
+  </p>
+  <p>
+    Rows marked <strong>PASS</strong>, <strong>FAIL</strong>, <strong>NOT SUPPORTED</strong>, or
+    <strong>UNCHANGED</strong> are checked by script when the page loads; <strong>Run the checks again</strong> repeats
+    them. A row that reads <strong>PASSES WITHOUT THE FEATURE</strong> is a broken check. Rows marked
+    <strong>CHECK BY EYE</strong> are for you: compare the live element with the reference and press Pass or Fail.
+    Each row links to the part of the spec it checks. The dashed boxes are containers that hold ten characters to a line.
+  </p>
+</header>
+
+<main>
+  <section aria-labelledby="query-heading">
+    <h2 id="query-heading">The container and the query</h2>
+    <p class="spec"><code>container-type: line-count</code> makes a block container answer <code>line-count()</code> queries
+      about the number of lines it has. Its width can’t depend on its text. A box that isn’t a block container has no
+      answer, so neither a query nor its negation matches.</p>
+    <div class="example" id="query-example"></div>
+    <div id="query-checks"></div>
+  </section>
+
+  <section aria-labelledby="counting-heading">
+    <h2 id="counting-heading">Which lines count</h2>
+    <p class="spec">The container’s own lines, and those of the blocks in it, at every depth, whether they show or not. Not
+      those in floats, positioned boxes, inline blocks, tables, and flex and grid containers.</p>
+    <div class="example" id="counting-example"></div>
+    <div id="counting-checks"></div>
+  </section>
+
+  <section aria-labelledby="base-heading">
+    <h2 id="base-heading">The base line count</h2>
+    <p class="spec">The lines are counted as they would be if no line-count query on the container matched, so what a
+      query’s rules do can’t change its answer.</p>
+    <div class="example" id="base-example"></div>
+    <div id="base-checks"></div>
+  </section>
+
+  <section aria-labelledby="look-heading">
+    <h2 id="look-heading">Checks by eye</h2>
+    <p class="spec">That no frame shows the wrong layout while you type or resize is for you to see.</p>
+    <div id="look-checks"></div>
+  </section>
+
+  <section aria-labelledby="unchanged-heading">
+    <h2 id="unchanged-heading">Unchanged behavior</h2>
+    <p class="spec">Size containers work as before.</p>
+    <div class="example" id="unchanged-example"></div>
+    <div id="unchanged-checks"></div>
+  </section>
+</main>
+
+<script>
+  'use strict';
+  const D = NativeDemo;
+  const spec = (anchor) => `../spec/index.html#${anchor}`;
+  const $ = (id) => document.getElementById(id);
+  const frame = () => new Promise((resolve) => requestAnimationFrame(() => resolve()));
+  const settled = async () => { await document.fonts.ready; for (let i = 0; i < 4; i++) await frame(); };
+  const answer = (id) => getComputedStyle($(id).querySelector(':scope > .n')).getPropertyValue('--n').trim() || 'none';
+  const hits = (id) => [...$(id).querySelectorAll('[class^="f"], [class^="u"]')]
+    .map((el) => (getComputedStyle(el).getPropertyValue('--hit').trim() === 'yes' ? 'yes' : 'no')).join(' ');
+  const height = (el) => Math.round(el.getBoundingClientRect().height);
+
+  // Adds a sample: a container with this content, a caption, and the element that reads its answer.
+  function sample(section, id, caption, html, style = '') {
+    const figure = document.createElement('figure');
+    figure.innerHTML = html.includes('id="') ? html : `<div class="c" id="${id}" style="${style}">${html}</div>`;
+    figure.append(Object.assign(document.createElement('figcaption'), { textContent: caption }));
+    for (const el of figure.querySelectorAll('.c')) el.insertAdjacentHTML('beforeend', '<i class="n"></i>');
+    $(`${section}-example`).append(figure);
+  }
+  // A check that a sample's line count is what the spec says.
+  function counts(section, anchor, id, label, expected, html, style) {
+    sample(section, id, `${label}: ${expected}`, html, style);
+    D.check(label, spec(anchor), async () => {
+      await settled();
+      return D.same(`${expected} ${expected === 1 ? 'line' : 'lines'}`, `${answer(id)} ${answer(id) === '1' ? 'line' : 'lines'}`);
+    }, { in: `#${section}-checks` });
+  }
+
+  // The container and the query.
+  D.check('CSS.supports() knows container-type: line-count, alone and combined', spec('container-type'), () => D.same('true true true true',
+    ['line-count', 'inline-size line-count', 'size line-count', 'scroll-state line-count'].map((value) => CSS.supports('container-type', value)).join(' ')), { in: '#query-checks' });
+  counts('query', 'query', 'q-three', 'Three lines', 3, '<p>aa</p><p>aaaa aaaaaa</p>');
+  sample('query', 'forms', 'Three lines, asked in nine ways', `<p>aa</p><p>bb<br>cc</p>${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<i class="f${n}"></i>`).join('')}`);
+  D.check('Comparisons, a plain value, min-, a boolean, and, and not', spec('query'), async () => {
+    await settled();
+    return D.same('yes yes yes yes yes yes yes no no', hits('forms'));
+  }, { in: '#query-checks' });
+  sample('query', 'q-flex', 'A flex container: no answer', '<p>aa</p><i class="u1"></i><i class="u2"></i>', 'display: flex');
+  D.check('A flex container has no line count: lines >= 0 and its negation both don’t match', spec('query'), async () => {
+    await settled();
+    const active = answer('q-three') === '3' ? '' : 'A block container doesn’t answer here, so this proves nothing. ';
+    return { pass: !active && hits('q-flex') === 'no no', expected: 'no no', actual: `${active}${hits('q-flex')}` };
+  }, { in: '#query-checks' });
+  sample('query', 'q-float', 'A float with no width set', 'aaaa', 'float: left; width: auto');
+  D.check('The text doesn’t decide the container’s width (inline-size containment)', spec('container-type'),
+    () => D.same('0px wide', `${Math.round($('q-float').getBoundingClientRect().width)}px wide`), { in: '#query-checks' });
+
+  // Which lines count.
+  counts('counting', 'counting', 'n-blocks', 'Text, blocks, and nested blocks', 5, 'aa<div><p>bb</p>cc<ul><li>dd</li></ul></div>ee');
+  counts('counting', 'counting', 'n-inline', 'Before, in, and after a block in an inline box', 3, '<span>aa<div>bb</div>cc</span>');
+  counts('counting', 'counting', 'n-phantom', 'An empty paragraph, and one with an empty span, add none', 1, '<p>aa</p><p></p><p><span></span></p>');
+  counts('counting', 'counting', 'n-out', 'Floats and positioned boxes add none', 1, 'aa<div style="float: right">b<br>b</div><div style="position: absolute; visibility: hidden">c<br>c</div>');
+  counts('counting', 'counting', 'n-ib', 'A line with a two-line inline block counts once', 1, 'aa <span style="display: inline-block">b<br>b</span>');
+  counts('counting', 'counting', 'n-flex', 'Flex, grid, and table contents add none', 1, 'aa<div style="display: flex">b</div><div style="display: grid">c</div><table><tr><td>d</td></tr></table>');
+  counts('counting', 'counting', 'n-clip', 'Lines that overflow clips', 3, '<p style="height: 20px; overflow: hidden">aa<br>bb<br>cc</p>');
+  counts('counting', 'interaction', 'n-clamp', 'Lines after the clamp point', 4, '<p class="clamp">aa<br>bb<br>cc<br>dd</p>');
+  counts('counting', 'interaction', 'n-vertical', 'Vertical text', 2, 'aaaa aaaaaa', 'writing-mode: vertical-rl; width: auto; height: 10.5ch; text-orientation: sideways');
+  counts('counting', 'counting', 'n-columns', 'A container broken over three columns', 6, '<div class="columns"><div class="c" id="n-columns">aa<br>bb<br>cc<br>dd<br>ee<br>ff</div></div>');
+
+  // The base line count.
+  const base = (id, label, caption, html, expected, actual, style, anchor = 'base') => {
+    sample('base', id, caption, html, style);
+    D.check(label, spec(anchor), async () => { await settled(); return D.same(expected, actual()); }, { in: '#base-checks' });
+  };
+  base('b-shrink', 'Text that a query makes small enough for one line still has two', 'Two lines, made small',
+    '<div class="shrink"><p>aaaa aaaaaa</p></div>', 'one 10px line shows, 2 count', () => `${height($('b-shrink')) === 10 ? 'one 10px line shows' : `${height($('b-shrink'))}px show`}, ${answer('b-shrink')} count`);
+  base('b-hide', 'Lines that a query hides count', 'Two lines, one hidden', '<div class="hide"><p>aa</p><p>bb</p></div>',
+    '20px tall, 2 lines', () => `${height($('b-hide'))}px tall, ${answer('b-hide')} lines`);
+  base('b-add', 'Lines that a query adds don’t count', 'Two lines, one added', '<div class="add"><p>aa<br>bb</p><b>cc</b></div>',
+    '60px tall, 2 lines', () => `${height($('b-add'))}px tall, ${answer('b-add')} lines`);
+  base('b-grow', 'A negated query isn’t part of the base styles either', 'One line, made to wrap', '<div class="grow"><p>aaaa aaaa</p></div>',
+    '80px tall, 1 line', () => `${height($('b-grow'))}px tall, ${answer('b-grow')} line`);
+  base('b-size', 'A size query on the same container is part of the base styles', 'One of two shows, by a size query', '<div class="both"><p>aa</p><p>bb</p></div>',
+    '20px tall, 1 line', () => `${height($('b-size'))}px tall, ${answer('b-size')} line`, 'container-type: inline-size line-count');
+  base('b-outer', 'A container in another: the inner one’s own query hides a line from the outer count', 'One line, and an inner container with two, one of them hidden',
+    '<div class="c" id="b-outer">aa<div class="c in" id="b-inner" style="container-name: inner"><p>bb</p><p>cc</p></div></div>',
+    'outer 2, inner 2', () => `outer ${answer('b-outer')}, inner ${answer('b-inner')}`);
+  sample('base', 'b-slow', 'Two lines, shown on three during a transition to a larger font', '<div class="slow"><p>aaaa aaaa aaaa</p></div>');
+  D.check('A transition in a query’s rule doesn’t change the count', spec('base'), async () => {
+    const p = $('b-slow').querySelector('p');
+    p.textContent = 'aa';
+    await settled();
+    p.textContent = 'aaaa aaaa aaaa';
+    await settled();
+    const running = p.getAnimations().some((animation) => animation instanceof CSSTransition);
+    return D.same('in transition, 3 lines show, 2 count',
+      `${running ? 'in transition' : 'no transition'}, ${Math.round(height(p) / 40)} lines show, ${answer('b-slow')} count`);
+  }, { in: '#base-checks' });
+  sample('base', 'b-sync', 'Changed by the check below', '<div class="shrink"><p>aa</p></div>');
+  D.check('The answer is there in the same layout as a change, not a frame later, and doesn’t depend on the text before', spec('base'), async () => {
+    const p = $('b-sync').querySelector('p');
+    const seen = [];
+    for (const text of ['aa', 'aaaa aaaaaa', 'aaaa aaaaaa aaaaaa', 'aaaa aaaaaa', 'aa']) {
+      p.textContent = text;
+      seen.push(`${answer('b-sync')} at ${getComputedStyle(p).fontSize}`);
+    }
+    return D.same('1 at 16px, 2 at 8px, 3 at 8px, 2 at 8px, 1 at 16px', seen.join(', '));
+  }, { in: '#base-checks' });
+
+  // Checks by eye.
+  const LONG = 'The harbor opens at six. Boats leave from the north pier, and the ferry leaves from the old dock every hour until ten.';
+  // The look's query is answered: a long text in its container matches.
+  const answered = (id, property, value) => () => {
+    const p = $(id).querySelector('p');
+    const was = p.textContent;
+    p.textContent = LONG.repeat(3);
+    const target = $(id).querySelector('button') ?? p;
+    const ok = getComputedStyle(target)[property] === value;
+    p.textContent = was;
+    return ok || `The query on #${id} doesn’t match a long text here.`;
+  };
+  D.look('“Show more” shows only when something is cut off', spec('example-intro'), {
+    in: '#look-checks', precondition: answered('eye-long', 'display', 'block'),
+    instruction: '<p>Drag the lower right corner of the frame to make it wider and narrower. Each text shows three lines at most, and ends with “…” when it is cut off. A <strong>Show more</strong> button shows under a text exactly when it ends with “…”, and nothing flickers as you drag.</p>',
+    live: `<div class="eye-cards"><div class="eye-more" id="eye-long"><p>${LONG}</p><button type="button">Show more</button></div>
+      <div class="eye-more"><p>The lighthouse is open on Sundays, from noon until four.</p><button type="button">Show more</button></div></div>`,
+    reference: `<div style="width: 15rem; font: 1rem/1.5 system-ui, sans-serif"><p style="margin: 0">The harbor opens at six. Boats leave from the north pier, and the ferry…</p><button type="button" style="font: inherit; margin: 0.5rem 0 1rem">Show more</button><p style="margin: 0">The lighthouse is open on Sundays, from noon until four.</p></div>`,
+    referenceCaption: 'Reference: the longer text is cut off and has the button. The line breaks can differ',
+  });
+  D.look('Typing never flickers between two sizes', spec('base'), {
+    in: '#look-checks', precondition: answered('eye-type', 'fontSize', '12px'),
+    instruction: '<p>Type in the field until the message is too long for one line. It turns small on a blue background, and stays so as you type on, although it then fits on one line. Delete letters and it turns large again, in one step. Hold a key down, then Backspace: the text never flashes between the two sizes.</p>',
+    live: '<div><label>Message: <input id="eye-input" value="See you"></label><div class="eye-type" id="eye-type"><p>See you</p></div></div>',
+    reference: '<div style="width: 14rem; border: 1px solid"><p style="margin: 0; padding: 0.25rem; font: 12px/1.25 system-ui, sans-serif; background: light-dark(#cfe8ff, #0c2d48)">See you at the north pier</p></div>',
+    referenceCaption: 'Reference: a message that is too long at the large size',
+  });
+  document.addEventListener('input', (event) => {
+    if (event.target.id === 'eye-input') $('eye-type').firstElementChild.textContent = event.target.value;
+  });
+
+  // Unchanged.
+  $('unchanged-example').innerHTML = '<div style="container-type: inline-size; width: 200px"><i class="both"><p>A size container</p><p id="u-second">Hidden by a size query</p></i></div>';
+  D.check('A size query on a container with container-type: inline-size matches', spec('container-type'),
+    () => D.same('none', getComputedStyle($('u-second')).display), { in: '#unchanged-checks', unchanged: true });
+  D.check('container-type is normal by default, and values outside the grammar are invalid', spec('container-type'),
+    () => D.same('normal, false, false', `${getComputedStyle(document.body).containerType}, ${CSS.supports('container-type', 'line-count line-count')}, ${CSS.supports('container-type', 'normal line-count')}`),
+    { in: '#unchanged-checks', unchanged: true });
+</script>
+</html>

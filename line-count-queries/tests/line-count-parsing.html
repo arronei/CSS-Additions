@@ -8,6 +8,7 @@
 <script src="/css/support/parsing-testcommon.js"></script>
 <script src="/css/support/computed-testcommon.js"></script>
 <script src="/css/support/inheritance-testcommon.js"></script>
+<script src="support/helpers.js"></script>
 <body>
 <div id="container"><div id="target"></div></div>
 <script>
@@ -18,12 +19,85 @@
   test_invalid_value('container-type', 'normal line-count');
   test_invalid_value('container-type', 'lines');
 
-  test(() => {
+  promise_test(async (t) => {
+    // An unknown condition keeps its text too, so first prove that this one is understood.
+    await assert_feature_active(t);
     const style = document.head.appendChild(document.createElement('style'));
     style.textContent = '@container line-count(lines > 1) {} @container title line-count((lines >= 2) and (lines < 5)) {}';
-    assert_equals(style.sheet.cssRules.length, 2);
-    assert_equals(style.sheet.cssRules[0].containerQuery, 'line-count(lines > 1)');
+    assert_equals(style.sheet.cssRules.length, 2, 'both rules are kept (#query)');
+    assert_equals(style.sheet.cssRules[0].containerQuery, 'line-count(lines > 1)', 'the condition is serialized as it was written (#query)');
     style.remove();
   }, '@container line-count() is parsed and serialized');
+
+  test_valid_value('container-type', 'size line-count');
+  test_valid_value('container-type', 'LINE-COUNT', 'line-count');
+  test_computed_value('container-type', 'line-count');
+  test_computed_value('container-type', 'inline-size line-count');
+  assert_not_inherited('container-type', 'normal', 'line-count');
+
+  // The keywords can come in any order, so every order serializes the same, in the order of the grammar.
+  test(() => {
+    const el = document.createElement('div');
+    const serialize = (value) => { el.style.containerType = ''; el.style.containerType = value; return el.style.containerType; };
+    for (const orders of [['inline-size line-count', 'line-count inline-size'], ['scroll-state line-count', 'line-count scroll-state'],
+      ['size scroll-state line-count', 'size line-count scroll-state', 'scroll-state size line-count', 'scroll-state line-count size', 'line-count size scroll-state', 'line-count scroll-state size']]) {
+      const results = orders.map(serialize);
+      for (const [i, result] of results.entries()) {
+        assert_array_equals(result.split(' ').sort(), orders[i].split(' ').sort(), `container-type: ${orders[i]} is valid, and keeps its keywords (#container-type)`);
+        assert_equals(result, results[0], `container-type: ${orders[i]} serializes as ${orders[0]} does (#container-type)`);
+      }
+    }
+  }, 'container-type: line-count combines with the other types in any order');
+
+  test(() => {
+    const el = document.createElement('div');
+    for (const value of ['line-count size inline-size', 'size inline-size line-count', 'none line-count', 'line-count normal', 'line-count, inline-size', 'line-count / size', 'line-count(3)', 'line-count 3',
+      'line-count inline-size line-count', 'lines-count', 'inline-size block-size line-count']) {
+      el.style.containerType = 'line-count';
+      assert_equals(el.style.containerType, 'line-count', 'precondition: container-type: line-count is valid (#container-type)');
+      el.style.containerType = value;
+      assert_equals(el.style.containerType, 'line-count', `container-type: ${value} is invalid: only scroll-state, and one of size and inline-size, combine with line-count (#container-type)`);
+    }
+  }, 'container-type: line-count doesn’t combine with normal, with both size types, or with itself');
+
+  test(() => {
+    const el = document.getElementById('target');
+    for (const [value, name, type] of [['title / line-count', 'title', 'line-count'], ['a b / inline-size line-count', 'a b', 'inline-size line-count'], ['title', 'title', 'normal']]) {
+      el.style.container = 'x / line-count';
+      assert_equals(el.style.containerType, 'line-count', 'precondition: container: x / line-count is valid (#container-type)');
+      el.style.container = value;
+      assert_equals(getComputedStyle(el).containerName, name, `container: ${value} sets container-name (#container-type)`);
+      assert_equals(getComputedStyle(el).containerType, type, `container: ${value} sets container-type (#container-type)`);
+      if (type !== 'normal') assert_equals(el.style.container, value, `container: ${value} serializes (#container-type)`);
+      el.style.container = '';
+    }
+  }, 'line-count in the container shorthand');
+
+  test((t) => {
+    add_css(t, `@supports (container-type: line-count) { #target { --yes: yes; } } @supports not (container-type: line-count) { #target { --no: yes; } }`);
+    assert_true(CSS.supports('container-type', 'line-count'), 'CSS.supports() (#container-type)');
+    assert_true(CSS.supports('(container-type: size line-count)'), 'CSS.supports() with a condition (#container-type)');
+    const style = getComputedStyle(document.getElementById('target'));
+    assert_equals(style.getPropertyValue('--yes').trim() + style.getPropertyValue('--no').trim(), 'yes', '@supports (container-type: line-count) applies, and its negation doesn’t (#container-type)');
+  }, 'line-count in @supports and CSS.supports()');
+
+  // CSSOM keeps the condition as it was written, except for white space, so that it evaluates to the same result. The text alone
+  // doesn't show that line-count() was understood, because an unknown condition keeps its text too; its answers do.
+  promise_test(async (t) => {
+    const container = add_html(t, '<div class="lc"><p>one</p><p>two<br>three</p></div>');
+    const conditions = {
+      'line-count(lines > 2)': true, 'not line-count(lines > 2)': false, 'line-count((lines >= 2) and (lines < 5))': true, 'line-count(not (lines: 3))': false,
+      'line-count(lines)': true, 'line-count(2 < lines <= 3)': true, 'title line-count(lines = 3)': false,
+    };
+    const sheet = add_css(t, Object.keys(conditions).map((c) => `@container ${c} { p { color: red; } }`).join('\n')).sheet;
+    const texts = [...sheet.cssRules].map((rule) => rule.conditionText);
+    assert_equals(texts.length, Object.keys(conditions).length, 'every rule is kept (#query)');
+    sheet.disabled = true;
+    const result = await matching(t, container, texts);
+    for (const [i, [condition, matches]] of Object.entries(conditions).entries()) {
+      assert_equals(texts[i].replace(/\s/g, ''), condition.replace(/\s/g, ''), `the text of @container ${condition} is what was written, except for white space (#query)`);
+      assert_equals(result[texts[i]], matches, `the serialized condition “${texts[i]}” gives the same answer with three lines (#query)`);
+    }
+  }, 'a serialized line-count() condition gives the same answer as the original');
 </script>
 </body>

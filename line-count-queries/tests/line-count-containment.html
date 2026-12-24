@@ -1,0 +1,128 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>container-type: line-count: what it establishes</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/line-count-queries/spec/#container-type">
+<meta name="assert" content="container-type: line-count applies style containment and inline-size containment, establishes an independent formatting context, and nothing more. It is a container for line-count queries only.">
+<link rel="stylesheet" href="/fonts/ahem.css">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script src="support/helpers.js"></script>
+<style>
+  .outer { width: 400px; font: 20px/20px Ahem; }
+  .type { container-type: line-count; }
+</style>
+<script>
+  promise_setup(load_ahem);
+
+  // The values that include line-count. Each one gives the containments of line-count; size adds size containment.
+  const TYPES = ['line-count', 'inline-size line-count', 'scroll-state line-count', 'inline-size scroll-state line-count'];
+  const ALL_TYPES = [...TYPES, 'size line-count', 'size scroll-state line-count'];
+
+  promise_test(async (t) => {
+    for (const type of TYPES) {
+      const outer = add_html(t, `<div class="outer"><div id="box" style="container-type: ${type}; float: left">aaaa bbbb<br>cc</div></div>`);
+      const box = outer.firstElementChild;
+      await settled();
+      assert_equals(box.offsetWidth, 0, `${type}: a float is 0px wide, because its content doesn’t count toward its inline size (#container-type)`);
+      box.style.width = 'max-content';
+      assert_equals(box.offsetWidth, 0, `${type}: max-content is 0px (#container-type)`);
+      box.style.width = '200px';
+      assert_equals(box.offsetHeight, 40, `${type}: only the inline size is contained: the block size comes from the lines (#container-type)`);
+    }
+  }, 'inline-size containment, and no size containment in the block axis');
+
+  promise_test(async (t) => {
+    const outer = add_html(t, '<div class="outer"><div class="type" style="writing-mode: vertical-rl; float: left">aaaa<br>bb</div></div>');
+    await settled();
+    assert_equals(outer.firstElementChild.offsetHeight, 0, 'in vertical text, the height is the inline size, and is contained (#container-type)');
+    assert_equals(outer.firstElementChild.offsetWidth, 40, 'and the width comes from the lines (#container-type)');
+  }, 'inline-size containment is on the container’s own inline axis');
+
+  promise_test(async (t) => {
+    const outer = add_html(t, '<div class="outer"><div style="container-type: size line-count">aa<br>bb</div></div>');
+    await settled();
+    assert_equals(outer.firstElementChild.offsetHeight, 0, 'size adds size containment in the block axis (#container-type)');
+    assert_equals(outer.firstElementChild.offsetWidth, 400, 'a block still fills its container');
+  }, 'size line-count applies size containment');
+
+  promise_test(async (t) => {
+    for (const type of ALL_TYPES) {
+      const container = add_html(t, `<div class="lc" style="container-type: ${type}; height: 30px"><p>aaaa aaaaaa</p><p>bb</p></div>`);
+      await settled();
+      assert_equals(answer_of(container), 3, `${type}: it can be combined, and answers line-count queries: three lines (#container-type)`);
+    }
+  }, 'each combination with line-count answers line-count queries');
+
+  promise_test(async (t) => {
+    add_css(t, `.count-in { counter-increment: c; } .count-out { counter-reset: c 9; }
+      .show-counter { display: inline-block; } .show-counter::before { content: counter(c); }`);
+    for (const type of ALL_TYPES) {
+      const outer = add_html(t, `<div class="outer count-out"><div style="container-type: ${type}"><b class="count-in"></b><i class="show-counter"></i></div><i class="show-counter"></i></div>`);
+      await settled();
+      const [inside, outside] = outer.querySelectorAll('.show-counter');
+      assert_equals(inside.offsetWidth, 20, `${type}: style containment: an increment in the container makes a new counter there, which is 1, and not 10 (#container-type)`);
+      assert_equals(outside.offsetWidth, 20, `${type}: the counter outside isn’t incremented: it is still 9, and not 10, after the container (#container-type)`);
+    }
+  }, 'style containment: counters');
+
+  promise_test(async (t) => {
+    add_css(t, `.quotes { quotes: "a" "a" "bb" "bb"; } .open::before { content: open-quote; }
+      .show-quote { display: inline-block; } .show-quote::before { content: open-quote; }`);
+    const outer = add_html(t, '<div class="outer quotes"><div class="type"><b class="open"></b><i class="show-quote"></i></div><i class="show-quote"></i></div>');
+    await settled();
+    const [inside, outside] = outer.querySelectorAll('.show-quote');
+    assert_equals(inside.offsetWidth, 40, 'precondition: the second open-quote in the container is at the second level');
+    assert_equals(outside.offsetWidth, 20, 'style containment: the quotes opened in the container don’t count after it (#container-type)');
+  }, 'style containment: quotes');
+
+  promise_test(async (t) => {
+    const outer = add_html(t, `<div class="outer"><div style="float: left; width: 100px; height: 100px"></div>
+      <div class="type"><p style="margin: 10px 0">aa</p><div style="float: left; width: 10px; height: 70px"></div></div></div>`);
+    const box = outer.lastElementChild;
+    await settled();
+    assert_equals(box.offsetHeight, 110, 'the container holds its own float (70px, after 40px), and its child’s margins stay inside it (#container-type)');
+    assert_equals(box.offsetLeft - outer.offsetLeft, 100, 'the container goes beside a float before it, and doesn’t go under it (#container-type)');
+  }, 'the container establishes an independent formatting context');
+
+  promise_test(async (t) => {
+    const outer = add_html(t, `<div class="outer" style="position: relative; height: 200px"><div class="type" style="margin-top: 50px; float: left; height: 50px">aaaa
+      <i style="position: absolute; top: 0; left: 0; width: 30px; height: 30px"></i></div></div>`);
+    const box = outer.firstElementChild;
+    await settled();
+    assert_equals(box.offsetWidth, 0, 'precondition: the container has inline-size containment (#container-type)');
+    assert_equals(box.firstElementChild.getBoundingClientRect().top, outer.getBoundingClientRect().top,
+      'there is no layout containment, so the container isn’t the containing block of an absolutely positioned box in it (#container-type)');
+    assert_equals(document.elementFromPoint(outer.getBoundingClientRect().left + 5, outer.getBoundingClientRect().top + 5), box.firstElementChild,
+      'and there is no paint containment, so a box outside the container is drawn (#container-type)');
+  }, 'the container has no layout or paint containment');
+
+  promise_test(async (t) => {
+    add_css(t, `@container (width < 300px) { .narrow { --narrow: yes; } } @container (width > 300px) { .narrow { --wide: yes; } }
+      @container line-count(lines = 1) { .narrow { --one: yes; } }`);
+    const outer = add_html(t, '<div class="outer" style="container-type: inline-size"><div class="type" style="width: 200px">aa<i class="narrow" style="position: absolute; width: 50cqi; height: 1px"></i></div></div>');
+    await settled();
+    const probe = outer.querySelector('.narrow');
+    const has = (name) => getComputedStyle(probe).getPropertyValue(name).trim() === 'yes';
+    assert_true(has('--one'), 'precondition: the inner element is a container for line-count queries (#container-type)');
+    assert_true(has('--wide'), 'a size query skips a container that is only line-count, and asks the 400px wide one around it (#container-type)');
+    assert_false(has('--narrow'), 'the 200px wide line-count container doesn’t answer a size query (#container-type)');
+    assert_equals(probe.offsetWidth, 200, '50cqi is half of the size container’s 400px (#container-type)');
+  }, 'line-count alone isn’t a container for size queries');
+
+  promise_test(async (t) => {
+    assert_implements_optional(CSS.supports('container-type', 'scroll-state'), 'container-type: scroll-state isn’t supported');
+    add_css(t, `@container scroll-state(scrollable: bottom) { .state { --scrollable: yes; } } @container line-count(lines = 5) { .state { --five: yes; } }`);
+    const text = 'aa<br>bb<br>cc<br>dd<br>ee<i class="state" style="position: absolute"></i>';
+    const html = (type) => `<div class="outer"><div style="container-type: ${type}; height: 40px; overflow: auto">${text}</div></div>`;
+    const only = add_html(t, html('line-count')).querySelector('.state');
+    const both = add_html(t, html('scroll-state line-count')).querySelector('.state');
+    await settled();
+    const has = (el, name) => getComputedStyle(el).getPropertyValue(name).trim() === 'yes';
+    assert_true(has(only, '--five'), 'precondition: line-count alone answers a line-count query (#container-type)');
+    assert_false(has(only, '--scrollable'), 'line-count alone doesn’t answer a scroll-state query (#container-type)');
+    assert_true(has(both, '--five'), 'scroll-state line-count answers a line-count query (#container-type)');
+    assert_true(has(both, '--scrollable'), 'and a scroll-state query (#container-type)');
+  }, 'line-count alone isn’t a container for scroll-state queries, and scroll-state line-count is one for both');
+</script>
+</body>

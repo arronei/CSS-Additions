@@ -1,0 +1,151 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>line-count(lines): changes to the page, and the page’s history</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/line-count-queries/spec/#base">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/line-count-queries/spec/#interaction">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/line-count-queries/spec/#query">
+<meta name="assert" content="A container has one base line count in each layout, and it doesn’t depend on what the page looked like before. It is found in the same layout, not a frame later.">
+<link rel="stylesheet" href="/fonts/ahem.css">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script src="support/helpers.js"></script>
+<script>
+  promise_setup(load_ahem);
+
+  const ONE = 'aaaa aaaa'; // One line at 20px.
+  const TWO = 'aaaa aaaaaa'; // Two lines at 20px, one at 10px.
+  const THREE = 'aaaa aaaaaa aaaaaaa'; // Three lines at 20px, one at 10px.
+  const SHRINK = '@container line-count(lines > 1) { .shrink p { font-size: 10px; line-height: 10px; } }';
+
+  // In one task: no frame is drawn between a change and its answer.
+  test_sync('the answer is there in the same layout as the content', (t, container) => {
+    assert_equals(getComputedStyle(container.firstElementChild).fontSize, '10px', 'the query matches two lines in the first layout (#base)');
+    assert_equals(container.offsetHeight, 10, 'and the contents are laid out again with its rules (#base)');
+    assert_equals(answer_of(container), 2, 'the base line count is 2 (#base)');
+  });
+  test_sync('the answer follows each change in the same layout', (t, container) => {
+    const p = container.firstElementChild;
+    assert_equals(answer_of(container), 2, 'at first (#base)');
+    for (const [what, change, expected, height] of [
+      ['less text', () => { p.textContent = ONE; }, 1, 20],
+      ['more text', () => { p.textContent = THREE; }, 3, 10],
+      ['a narrower container', () => { container.style.width = '100px'; }, 3],
+      ['a wider container', () => { container.style.width = '400px'; }, 1, 20],
+      ['a larger font', () => { container.style.fontSize = '40px'; }, 3],
+      ['another block', () => { p.after(document.createElement('p')); container.children[1].textContent = 'aa'; }, 4],
+      ['a block that goes away', () => { p.remove(); }, 1, 20],
+    ]) {
+      change();
+      assert_equals(answer_of(container), expected, `${what} (#base)`);
+      if (height !== undefined) {
+        assert_equals(container.offsetHeight, height, `${what}: the height, with the query’s rules if it matches (#base)`);
+      }
+    }
+  });
+  function test_sync(name, check) {
+    promise_test(async (t) => {
+      await settled();
+      add_css(t, SHRINK);
+      check(t, add_html(t, `<div class="lc shrink"><p>${TWO}</p></div>`));
+    }, name);
+  }
+
+  promise_test(async (t) => {
+    add_css(t, SHRINK);
+    const seen = new Set();
+    const container = add_html(t, `<div class="lc shrink"><p>${TWO}</p></div>`);
+    const p = container.firstElementChild;
+    // A resize observer is called after layout and before the frame is drawn, first with the size at the first layout.
+    const observer = new ResizeObserver((entries) => { for (const { contentRect } of entries) seen.add(contentRect.height); });
+    t.add_cleanup(() => observer.disconnect());
+    observer.observe(p);
+    for (let i = 0; i < 10; i++) {
+      container.style.paddingBottom = `${i}px`;
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      seen.add(p.offsetHeight);
+    }
+    assert_array_equals([...seen], [10], 'every frame, from the first, has the query’s 10px line, never the two 20px lines of the base styles (#base)');
+  }, 'no frame shows the base styles of a query that matches');
+
+  // Each state gives the answer that a new container in that state gives, however the page got there.
+  promise_test(async (t) => {
+    add_css(t, SHRINK);
+    const container = add_html(t, `<div class="lc shrink"><p>${ONE}</p></div>`);
+    const p = container.firstElementChild;
+    const states = [ONE, TWO, THREE, TWO, ONE, THREE, ONE, TWO];
+    const expected = { [ONE]: [1, '20px'], [TWO]: [2, '10px'], [THREE]: [3, '10px'] };
+    for (const [i, text] of states.entries()) {
+      p.textContent = text;
+      await settled();
+      const from = i ? `after "${states[i - 1]}"` : 'at first';
+      assert_equals(answer_of(container), expected[text][0], `"${text}" ${from}: the count depends only on the text there is now (#base)`);
+      assert_equals(getComputedStyle(p).fontSize, expected[text][1], `"${text}" ${from}: and so does the query (#base)`);
+    }
+  }, 'the answer doesn’t depend on the text there was before');
+
+  promise_test(async (t) => {
+    add_css(t, SHRINK);
+    const container = add_html(t, `<div class="lc shrink"><p>${THREE}</p></div>`); // 19 characters.
+    const expected = [[120, 3], [260, 2], [380, 1], [500, 1], [380, 1], [260, 2], [190, 3], [120, 3], [380, 1], [120, 3]];
+    for (const [width, count] of expected) {
+      container.style.width = `${width}px`;
+      await settled();
+      assert_equals(answer_of(container), count, `${width}px wide: the same answer whether the container grew or shrank to it (#base)`);
+      assert_equals(getComputedStyle(container.firstElementChild).fontSize, count > 1 ? '10px' : '20px', `${width}px wide: and the same styles (#base)`);
+    }
+  }, 'the answer doesn’t depend on the width there was before');
+
+  promise_test(async (t) => {
+    // With a rule that hides everything that counts, nothing that shows says how many lines there are.
+    add_css(t, '@container line-count(lines > 1) { .gone p { display: none; } }');
+    const container = add_html(t, `<div class="lc gone"><p>${TWO}</p></div>`);
+    const p = container.firstElementChild;
+    for (const [text, count] of [[TWO, 2], [THREE, 3], [ONE, 1], [THREE, 3], [ONE, 1]]) {
+      p.textContent = text;
+      await settled();
+      assert_equals(answer_of(container), count, `"${text}": the text is counted although the query’s own rule hides it (#base)`);
+      assert_equals(getComputedStyle(p).display, count > 1 ? 'none' : 'block', `"${text}": and shows again once the query doesn’t match (#base)`);
+    }
+  }, 'text that the query’s rule hides is still counted, and comes back');
+
+  promise_test(async (t) => {
+    const container = add_html(t, `<div class="lc late"><p>${TWO}</p></div>`);
+    const p = container.firstElementChild;
+    await settled();
+    assert_equals(answer_of(container), 2, 'the container has two lines');
+    const sheet = add_css(t, '@container line-count(lines = 2) { .late p { font-size: 10px; } }');
+    await settled();
+    assert_equals(getComputedStyle(p).fontSize, '10px', 'a rule that is added later is given the same count (#base)');
+    sheet.remove();
+    await settled();
+    assert_equals(getComputedStyle(p).fontSize, '20px', 'and its styles go when it is removed (#base)');
+    container.style.containerType = 'normal';
+    await settled();
+    assert_equals(answer_of(container), 'none', 'an element that is no longer a container has no line count (#query)');
+    container.style.containerType = '';
+    container.hidden = true;
+    await settled();
+    assert_equals(answer_of(container), 'none', 'nor has a container with no box (#query)');
+    container.hidden = false;
+    await settled();
+    assert_equals(answer_of(container), 2, 'the count is back with the container (#base)');
+  }, 'rules, the container type, and the container’s box come and go');
+
+  promise_test(async (t) => {
+    // The text fits in the fallback font, whose characters are narrower than Ahem’s, which are as wide as the font size.
+    const container = add_html(t, '<div class="lc" style="width: 1000px; font-family: LateAhem, monospace"><p><span>aaaaaaaa aaaaaaaa</span></p></div>');
+    const span = container.querySelector('span');
+    container.style.width = `${Math.ceil(span.getBoundingClientRect().width) + 5}px`;
+    await settled();
+    assert_equals(answer_of(container), 1, 'the text fits on one line in the fallback font');
+    const font = new FontFace('LateAhem', 'url(/fonts/Ahem.ttf)');
+    await font.load();
+    document.fonts.add(font);
+    t.add_cleanup(() => { document.fonts.delete(font); });
+    await settled();
+    assert_equals(container.offsetHeight, 40, 'precondition: the text wraps in the new font');
+    assert_equals(answer_of(container), 2, 'when a font loads, the text is laid out again, and the count changes (#interaction)');
+  }, 'the count follows a font that loads');
+</script>
+</body>

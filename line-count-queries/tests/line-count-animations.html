@@ -1,0 +1,137 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>line-count(lines): transitions and animations</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/line-count-queries/spec/#base">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/line-count-queries/spec/#cssom">
+<meta name="assert" content="Transitions and animations started by a line-count query’s rules don’t affect the base line count. An animation that runs in the base styles does, at its current value.">
+<link rel="stylesheet" href="/fonts/ahem.css">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script src="support/helpers.js"></script>
+<style>
+  @keyframes grow { from { font-size: 20px; } to { font-size: 40px; } }
+  /* Ten characters to a line at 20px, six at 30px, five at 40px. */
+  .lc p { line-height: 1; }
+  @property --shown { syntax: "<integer>"; inherits: false; initial-value: 0; }
+</style>
+<script>
+  promise_setup(load_ahem);
+
+  const TEXT = 'aaaa aaaa aaaa'; // Two lines at 20px; three at 30px and at 40px.
+  const size_of = (el) => getComputedStyle(el).fontSize;
+
+  promise_test(async (t) => {
+    add_css(t, '@container line-count(lines = 2) { .eased p { font-size: 40px; transition: font-size 1000s linear; } }');
+    const container = add_html(t, '<div class="lc eased"><p>aaaa</p></div>');
+    const p = container.firstElementChild;
+    await settled();
+    assert_equals(size_of(p), '20px', 'the query doesn’t match one line');
+    p.textContent = TEXT;
+    await settled();
+    const [transition] = p.getAnimations();
+    assert_true(transition instanceof CSSTransition, 'the query matches two lines, and its rule starts a transition (#base)');
+    transition.pause();
+    for (const [time, size, lines] of [[500_000, '30px', 3], [900_000, '38px', 3], [100_000, '22px', 2]]) {
+      transition.currentTime = time;
+      container.style.paddingBottom = `${time / 100_000}px`; // Something else to lay out.
+      await settled();
+      assert_equals(size_of(p), size, 'the transition runs on: the query still matches (#base)');
+      assert_equals(p.offsetHeight, lines * parseInt(size, 10), `precondition: at ${size}, the text shows ${lines} lines`);
+      assert_equals(answer_of(container), 2, `at ${size}: a transition started by the query’s rule doesn’t affect the base line count (#base)`);
+    }
+  }, 'a transition that a query’s rule starts doesn’t affect the count');
+
+  promise_test(async (t) => {
+    add_css(t, '@container line-count(lines = 2) { .animated p { animation: grow 1000s -500s linear paused both; } }');
+    const container = add_html(t, `<div class="lc animated"><p>${TEXT}</p></div>`);
+    const p = container.firstElementChild;
+    for (let i = 0; i < 3; i++) {
+      container.style.paddingBottom = `${i}px`;
+      await settled();
+      assert_equals(size_of(p), '30px', 'the query matches two lines, and its rule’s animation is halfway (#base)');
+      assert_equals(p.offsetHeight, 90, 'precondition: at 30px, the text shows three lines');
+      assert_equals(answer_of(container), 2, 'an animation started by the query’s rule doesn’t affect the base line count (#base)');
+    }
+  }, 'an animation that a query’s rule starts doesn’t affect the count');
+
+  // Derived from css-animations: animation-name is the same in the computed style before and after each layout, so the
+  // animation isn't cancelled and started again. The base styles, which don't have it, are never the computed style.
+  promise_test(async (t) => {
+    add_css(t, '@container line-count(lines = 2) { .running p { animation: grow 1000s linear both; } }');
+    const container = add_html(t, `<div class="lc running"><p>${TEXT}</p></div>`);
+    const p = container.firstElementChild;
+    await settled();
+    const [animation] = p.getAnimations();
+    assert_true(animation instanceof CSSAnimation, 'the query matches two lines, and its rule starts an animation (#base)');
+    animation.pause();
+    animation.currentTime = 500_000;
+    for (let i = 1; i <= 3; i++) {
+      container.style.paddingBottom = `${i}px`;
+      await settled();
+      assert_equals(p.getAnimations()[0], animation, 'counting the lines again doesn’t replace the animation (#base)');
+      assert_equals(size_of(p), '30px', 'or start it again: it is still halfway (#base)');
+      assert_equals(answer_of(container), 2, 'and it doesn’t affect the base line count (#base)');
+    }
+  }, 'an animation that a query’s rule starts isn’t restarted when the lines are counted again');
+
+  promise_test(async (t) => {
+    add_css(t, '.moving p { animation: grow 1000s linear paused both; }');
+    const container = add_html(t, `<div class="lc moving"><p>${TEXT}</p></div>`);
+    const p = container.firstElementChild;
+    for (const [delay, size, lines] of [['0s', '20px', 2], ['-500s', '30px', 3], ['0s', '20px', 2], ['-1000s', '40px', 3]]) {
+      p.style.animationDelay = delay;
+      await settled();
+      assert_equals(size_of(p), size, 'precondition: the animation is at its delay');
+      assert_equals(answer_of(container), lines, `at ${size}: an animation that runs in the base styles affects the count, at its current value (#base)`);
+    }
+  }, 'an animation in the base styles affects the count');
+
+  promise_test(async (t) => {
+    add_css(t, '@container line-count(lines = 3) { .scripted p { display: none; } }');
+    const container = add_html(t, `<div class="lc scripted"><p>${TEXT}</p></div>`);
+    const p = container.firstElementChild;
+    const animation = p.animate({ fontSize: ['20px', '40px'] }, { duration: 1000, fill: 'both' });
+    animation.pause();
+    for (const [time, lines, display] of [[0, 2, 'block'], [500, 3, 'none'], [0, 2, 'block']]) {
+      animation.currentTime = time;
+      await settled();
+      assert_equals(answer_of(container), lines, `at ${time}ms of 1000ms: an animation that script starts runs in the base styles, and affects the count (#base)`);
+      assert_equals(getComputedStyle(p).display, display, `the query for three lines ${display === 'none' ? 'matches' : 'doesn’t match'} (#base)`);
+    }
+  }, 'an animation that script starts affects the count');
+
+  promise_test(async (t) => {
+    add_css(t, '.quiet p { transition: font-size 100ms; } @container line-count(lines = 2) { .quiet p { font-size: 10px; } }');
+    const container = add_html(t, `<div class="lc quiet"><p>${TEXT}</p></div>`);
+    const p = container.firstElementChild;
+    const events = [];
+    for (const type of ['transitionrun', 'transitionstart', 'transitionend', 'transitioncancel']) p.addEventListener(type, () => events.push(type));
+    await settled();
+    assert_equals(size_of(p), '10px', 'the query matches two lines (#base)');
+    for (let i = 1; i < 6; i++) {
+      container.style.paddingBottom = `${i}px`; // Lay the container out again, which counts its lines again.
+      assert_equals(size_of(p), '10px', 'the smaller font stays: the base styles are never the element’s computed style (#base)');
+      await settled();
+    }
+    assert_equals(p.getAnimations().length, 0, 'finding the base line count starts no transition (#base)');
+    assert_array_equals(events, [], 'and fires no event (#base)');
+  }, 'finding the base line count starts no transitions');
+
+  promise_test(async (t) => {
+    add_css(t, '.watched p { transition: --shown 1ms; } @container line-count(lines > 1) { .watched p { --shown: 1; } }');
+    const container = add_html(t, '<div class="lc watched"><p>aaaa</p></div>');
+    const p = container.firstElementChild;
+    await settled();
+    const names = [];
+    p.addEventListener('transitionrun', (event) => names.push(event.propertyName));
+    p.textContent = TEXT;
+    await settled();
+    assert_equals(getComputedStyle(p).getPropertyValue('--shown').trim(), '1', 'the query matches two lines (#base)');
+    assert_array_equals(names, ['--shown'], 'a script hears of the change, once, from a transition of a custom property that the query sets (#cssom)');
+    p.textContent = 'aaaa';
+    await settled();
+    assert_array_equals(names, ['--shown', '--shown'], 'and again when the query stops matching (#cssom)');
+  }, 'a script can listen for a change with a transition of a custom property');
+</script>
+</body>

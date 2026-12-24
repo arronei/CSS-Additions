@@ -1,0 +1,92 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>line-count(lines): which boxes’ lines count</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/line-count-queries/spec/#counting">
+<meta name="assert" content="The line count is the container’s own line boxes and those of its in-flow, block-level, block container children, recursively. Phantom line boxes don’t count.">
+<link rel="stylesheet" href="/fonts/ahem.css">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script src="support/helpers.js"></script>
+<script>
+  promise_setup(load_ahem);
+
+  // Phantom line boxes: https://drafts.csswg.org/css-inline-3/#invisible-line-boxes
+  lines_test('<p>aa</p><p><span></span></p>', 1, 'a line with only an empty inline box is a phantom line box');
+  lines_test('<p>aa</p><p><i style="position: absolute">bb</i></p>', 1, 'a line with only an absolutely positioned box is a phantom line box');
+  lines_test('<p>aa</p><p><i style="float: left">bb</i></p>', 1, 'a line with only a float is a phantom line box');
+  lines_test('<p>aa</p><p>  \n  </p>', 1, 'a line with only collapsed white space is a phantom line box');
+  lines_test('aa<br><span></span>', 1, 'an empty inline box after a forced break is on a phantom line box');
+  lines_test('<span></span>', 0, 'a container with only a phantom line box has 0 lines');
+  lines_test('<p><span style="padding-left: 1px"></span></p>', 1, 'an empty inline box with inline padding makes a line that counts');
+  lines_test('<br>', 1, 'a line with only a forced break counts');
+  lines_test('aa<br><br>bb', 3, 'an empty line between two forced breaks counts');
+  lines_test('<div style="white-space: pre">aa\n</div>', 1, 'a preserved newline at the end adds no line');
+  lines_test('<div style="white-space: pre"> </div>', 1, 'a line with only preserved white space counts');
+
+  // A line that holds an atomic inline counts once.
+  for (const display of ['inline-block', 'inline-flex', 'inline-grid', 'inline-table']) {
+    lines_test(`<p>aa <span style="display: ${display}">b<br>c</span></p><p><span style="display: ${display}">b<br>c</span></p>`, 2,
+      `a line that holds an ${display} box counts once, and the lines in the box don’t count`);
+  }
+  lines_test('<p><span style="display: inline-block"></span></p>', 1, 'a line that holds only an empty inline-block counts');
+  lines_test('<p>aa <iframe srcdoc="b<br>c" style="width: 20px; height: 60px"></iframe></p>', 1,
+    'a line that holds a frame counts once, and the lines in the frame don’t count', { why: '#counting, #privacy' });
+  lines_test('<p><ruby>aa<rt>b</rt></ruby></p>', 1, 'a ruby annotation is part of its line');
+
+  // Block in inline.
+  lines_test('<span>aa<div>bb<br>cc</div>dd</span>', 4, 'the lines before, in, and after a block in an inline box count');
+  lines_test('<span><div>aa</div></span>', 1, 'a block in an inline box isn’t itself a line');
+  lines_test('<b>aa<i>bb<div>cc</div><div>dd</div>ee</i>ff</b>', 4, 'two blocks in nested inline boxes');
+  lines_test('<span>aa<div style="display: flow-root">bb<br>cc</div></span>', 3, 'a block in an inline box that establishes a formatting context');
+  lines_test('<span>aa<div style="display: flex">bb</div>cc</span>', 2, 'a flex container in an inline box adds no line');
+  lines_test('<span>aa<div style="float: left">b<br>b</div>cc</span>', 1, 'a float in an inline box adds no line');
+
+  // Which boxes are block-level block containers.
+  lines_test('aa<div><div>bb</div>cc<div>dd</div></div>ee', 5, 'lines in anonymous blocks count, at every depth');
+  lines_test('<ul><li>aa</li><li>bb<br>cc</li></ul>', 3, 'list items count');
+  lines_test('<p>aa</p><p style="position: relative; top: 100px">bb</p><p style="position: sticky; top: 0">cc</p>', 3,
+    'relatively and sticky positioned boxes are in flow, so their lines count');
+  lines_test('<p>aa</p><div style="position: fixed"><p>bb</p></div>', 1, 'a fixed box is out of flow, so its lines don’t count');
+  lines_test('<p>aa</p><div style="float: right"><div><p>bb</p></div></div>', 1, 'blocks nested in a float don’t count');
+  lines_test('<p>aa</p><div style="display: flex"><div><p>bb</p></div>cc</div><div style="display: grid"><div><p>bb</p></div>cc</div>', 1,
+    'blocks and text in a flex or grid container don’t count, at any depth');
+  lines_test('<p>aa</p><table><tr><td>cc<p>dd</p></td></tr></table>', 1, 'lines in a table don’t count');
+  // "Lines in … tables … don't count." The definition above that sentence would count a caption: see Ambiguities in REQUIREMENTS.md.
+  lines_test('<p>aa</p><table><caption>bb</caption><tr><td>cc</td></tr></table>', 1, 'lines in a table’s caption don’t count');
+  lines_test('<p>aa</p><div style="display: table-cell">bb</div>', 1, 'lines in a table cell with no table around it don’t count');
+  lines_test('<p>aa</p><img alt="" style="display: block; width: 20px; height: 60px"><iframe srcdoc="b<br>c" style="display: block; width: 20px; height: 60px"></iframe>', 1,
+    'a block-level replaced element has no lines', { why: '#counting, #privacy' });
+  lines_test('<p>aa</p><button style="display: block">bb</button>', 2, 'the line of a button that is a block counts', { why: '#base' });
+  for (const style of ['display: flow-root', 'overflow: auto', 'contain: layout', 'container-type: inline-size', 'container-type: line-count',
+    'contain: size; height: 5px']) {
+    lines_test(`<p>aa</p><div style="${style}">bb<p>cc</p></div>`, 3, `a child that establishes a formatting context counts: ${style}`);
+  }
+  lines_test('aa<div style="display: contents"><p>bb</p>cc</div>', 3, 'the children of a display: contents element count');
+
+  promise_test(async (t) => {
+    const container = add_html(t, '<div class="lc"><p>aa</p><div></div></div>');
+    const root = container.querySelector('div').attachShadow({ mode: 'open' });
+    root.innerHTML = '<div>bb<br>cc</div><slot></slot>';
+    container.querySelector('div').innerHTML = '<div>dd</div>';
+    await settled();
+    assert_equals(answer_of(container), 4, 'lines in a shadow tree and in a slot: boxes in the flat tree count (#counting)');
+  }, 'lines in a shadow tree and its slotted content count');
+
+  promise_test(async (t) => {
+    add_css(t, '.blocks p::before { content: "bb"; display: block; } .blocks p::after { content: "cc\\a dd"; display: block; white-space: pre; }');
+    const container = add_html(t, '<div class="lc blocks"><p>aa</p></div>');
+    await settled();
+    assert_equals(answer_of(container), 4, 'block-level ::before (1 line) and ::after (2 lines) are block containers, as an element’s box is (#counting)');
+  }, 'lines in generated content that is block-level count');
+
+  promise_test(async (t) => {
+    add_css(t, '.inline p::before { content: "bb "; } .only p::before { content: "bb"; }');
+    const container = add_html(t, '<div class="lc inline"><p>aa</p></div>');
+    const only = add_html(t, '<div class="lc only"><p></p></div>');
+    await settled();
+    assert_equals(answer_of(container), 1, 'inline generated content is on the paragraph’s line (#counting)');
+    assert_equals(answer_of(only), 1, 'a line that holds only generated text counts (#counting)');
+  }, 'inline generated content is part of its line, and makes one alone');
+</script>
+</body>

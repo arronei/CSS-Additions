@@ -1,0 +1,104 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>line-count(lines): no flicker, pages, and the user’s text size (manual)</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/line-count-queries/spec/#base">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/line-count-queries/spec/#counting">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/line-count-queries/spec/#a11y">
+<meta name="assert" content="A page never flickers between a query's styles and the base styles. The lines of a container that is broken over printed pages all count. The query answers for the user's own text size.">
+<script src="/resources/testharness.js"></script>
+<script>setup({ explicit_timeout: true, explicit_done: true });</script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script src="support/helpers.js"></script>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; }
+  .step { border: 1px solid #8886; border-radius: 6px; margin: 1rem 0; padding: .5rem 1rem 1rem; }
+  .step button { font: inherit; margin-inline-end: .5em; }
+  .precondition { font-weight: bold; color: #a40e26; }
+  .answer { font-style: italic; }
+  h2 { font-size: 1.05rem; margin: .25rem 0; }
+  textarea, input { font: inherit; box-sizing: border-box; width: 100%; }
+
+  .message { container: message / line-count; width: 300px; border: 1px solid; margin-block: .5rem; }
+  .message p { margin: 0; padding: 4px; font: 24px/1.25 system-ui, sans-serif; overflow-wrap: anywhere; }
+  @container message line-count(lines > 1) { .message p { font-size: 12px; background: #cfe8ff; color: black; } }
+
+  .pages { container: pages / line-count; border-inline-start: 4px solid #2563eb; padding-inline-start: .75rem; height: 8rem; overflow: auto; }
+  .pages .note { margin: 0; font-weight: bold; color: #a40e26; }
+  .pages .note::before { content: "Not 101 lines"; }
+  @container pages line-count(lines = 101) { .pages .note { color: #116329; } .pages .note::before { content: "101 lines"; } }
+  @media print { .pages { height: auto; overflow: visible; } }
+
+  .sized { container: sized / line-count; border: 1px solid; font-size: 1rem; width: 300px; }
+  .sized p { margin: 0; }
+  .sized .more { display: none; }
+  @container sized line-count(lines > 1) { .sized .more { display: block; } }
+</style>
+<h1>line-count(lines): no flicker, pages, and the user’s text size</h1>
+<p>Each step says what to do and what you should see; press Pass or Fail. Before its buttons work, each step checks by
+  script that its query is answered here. If not, the step fails at once and its buttons are disabled.</p>
+
+<div class="step" data-step="flicker">
+  <h2>1. Typing doesn’t flicker</h2>
+  <p><label>Message: <input id="text" value="Hi"></label></p>
+  <div class="message" id="message"><p>Hi</p></div>
+  <p>The box shows what you type, in large text. Type slowly until the message no longer fits on one line. The text
+    then gets small and its background blue, and stays so as you go on typing, although the small text fits on one
+    line. Delete some letters: it becomes large and white again in one step. Hold a key down, and then Backspace: at
+    no time does the text flash between the two sizes.</p>
+</div>
+
+<div class="step" data-step="pages">
+  <h2>2. A container that is broken over printed pages</h2>
+  <div class="pages" id="pages"><p class="note"></p><div id="hundred"></div></div>
+  <p>The box says “101 lines” in green: its own line, and a hundred more. Open the print preview. The box is now as
+    tall as its text and is broken over two or more pages, and it still says “101 lines”, in dark text or green, not
+    “Not 101 lines”.</p>
+</div>
+
+<div class="step" data-step="sized">
+  <h2>3. The user’s text size</h2>
+  <div class="sized" id="sized"><p>Boats leave at six.</p><span class="more">More than one line</span></div>
+  <p>The box holds one line. In the browser’s settings, make the font size as large as it goes (in Chrome, Settings,
+    Appearance, Customize fonts), or in Firefox zoom the text only, until “Boats leave at six.” wraps. “More than one
+    line” then shows under it. Set the size back, and it goes away.</p>
+</div>
+
+<script>
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  $('hundred').innerHTML = Array.from({ length: 100 }, (_, i) => i + 1).join('<br>');
+  $('text').addEventListener('input', () => { $('message').firstElementChild.textContent = $('text').value; });
+  addEventListener('load', async () => {
+    const active = async () => { let steps = []; try { await assert_feature_active({ add_cleanup: (f) => steps.push(f) }); } finally { steps.forEach((f) => f()); } };
+    await run_manual_steps({
+      flicker: async () => {
+        await active();
+        const p = $('message').firstElementChild;
+        p.textContent = 'Hello '.repeat(12);
+        await settled();
+        const size = getComputedStyle(p).fontSize;
+        p.textContent = $('text').value;
+        await settled();
+        assert_equals(size, '12px', 'precondition: the query matches a long message (#base)');
+        assert_equals(getComputedStyle(p).fontSize, '24px', 'precondition: the query doesn’t match a short message (#base)');
+      },
+      pages: async () => {
+        await active();
+        assert_equals(getComputedStyle($('pages').firstElementChild, '::before').content, '"101 lines"', 'precondition: the box has 101 lines on the screen (#counting)');
+      },
+      sized: async () => {
+        await active();
+        const p = $('sized').firstElementChild;
+        p.style.fontSize = '60px';
+        await settled();
+        const shown = getComputedStyle($('sized').lastElementChild).display;
+        p.style.fontSize = '';
+        await settled();
+        assert_equals(shown, 'block', 'precondition: the query matches a larger text (#a11y)');
+      },
+    });
+    done();
+  });
+</script>
+</body>

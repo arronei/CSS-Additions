@@ -1,0 +1,109 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>line-count(lines): the size, the direction, and the visibility of a line don’t matter</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/line-count-queries/spec/#counting">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/line-count-queries/spec/#interaction">
+<meta name="assert" content="Lines are counted as they are laid out, whether or not they show, in every writing mode, and not worked out from heights.">
+<link rel="stylesheet" href="/fonts/ahem.css">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script src="support/helpers.js"></script>
+<script>
+  promise_setup(load_ahem);
+
+  // A count that comes from dividing a height by a line height is wrong for each of these.
+  lines_test('<p style="margin: 50px 0; padding: 30px 0; border: 5px solid">aa</p><p style="min-height: 200px">bb</p>', 2,
+    'margins, borders, padding, and min-height add no lines');
+  lines_test('<p style="font-size: 10px; line-height: 5">aa</p><p style="font-size: 40px; line-height: 0.5">bb<br>cc</p>', 3, 'different line heights');
+  lines_test('<p style="line-height: 0">aa<br>bb</p>', 2, 'lines with no height count');
+  lines_test('<p>aa<span style="font-size: 60px; vertical-align: super">b</span>c</p>', 1, 'a line made tall by its content counts once');
+  lines_test('<p>aa<br>bb</p>', 2, 'the container’s own height doesn’t matter', { style: 'height: 300px; padding: 40px' });
+  lines_test('aa<br>'.repeat(20), 20, 'twenty lines');
+  promise_test(async (t) => {
+    const container = add_html(t, `<div class="lc">${'aa<br>'.repeat(300)}</div>`);
+    const result = await matching(t, container, ['line-count(lines = 300)', 'line-count(lines > 300)']);
+    assert_true(result['line-count(lines = 300)'], '300 lines: every one counts (#counting)');
+    assert_false(result['line-count(lines > 300)'], '300 lines, and no more (#counting)');
+  }, 'a container with 300 lines');
+
+  // Wrapping, ten characters to a line.
+  lines_test('<p>aaaa aaaaa aaaa</p>', 2, 'a line that is exactly as wide as the container doesn’t wrap');
+  lines_test('<p>aaaa aaaaaa aaaa</p>', 3, 'text wraps where the container’s content box ends', { style: 'padding: 0 40px' });
+  lines_test('<p style="white-space: nowrap">aaaa aaaaaa aaaa</p>', 1, 'white-space: nowrap');
+  lines_test('<p style="overflow-wrap: anywhere">aaaaaaaaaaaaaaaaaaaaaaaaa</p>', 3, 'a word that breaks over three lines');
+  lines_test('<p dir="rtl">aaaa aaaaaa aaaa</p>', 3, 'direction: rtl', { style: 'width: 180px' });
+
+  // Lines that don’t show.
+  for (const style of ['visibility: hidden', 'opacity: 0', 'height: 0; overflow: clip', 'height: 20px; overflow: scroll', 'clip-path: inset(50%)', 'transform: scale(0)']) {
+    lines_test(`<p style="${style}">aa<br>bb<br>cc</p>`, 3, `lines that aren’t shown count: ${style}`);
+  }
+  lines_test('aa<br>bb<br>cc', 3, 'lines that the container clips count', { style: 'height: 20px; overflow: hidden' });
+  lines_test('<p>aa</p><p hidden>bb</p>', 1, 'an element with no box has no lines');
+
+  // The clamp point. -webkit-line-clamp is css-overflow-4’s legacy form of line-clamp, and makes the box a block container.
+  const legacy = (n) => `display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: ${n}; overflow: hidden`;
+  for (const [name, clamp, supported] of [
+    ['-webkit-line-clamp', legacy, () => CSS.supports('-webkit-line-clamp', '2')],
+    ['line-clamp', (n) => `line-clamp: ${n}`, () => CSS.supports('line-clamp', '2')],
+  ]) {
+    promise_test(async (t) => {
+      assert_implements_optional(supported(), `${name} isn’t supported`);
+      const text = 'aaaa aaaaaa aaaaaaa aaaa aaaa'; // aaaa / aaaaaa / aaaaaaa / aaaa aaaa
+      const none = add_html(t, `<div class="lc"><p style="line-height: 20px">${text}</p></div>`);
+      const cut = add_html(t, `<div class="lc"><p style="${clamp(2)}">${text}</p></div>`);
+      const fits = add_html(t, `<div class="lc"><p style="${clamp(4)}">${text}</p></div>`);
+      await settled();
+      assert_equals(none.offsetHeight, 80, 'precondition: the text has four lines');
+      assert_equals(cut.offsetHeight, 40, `precondition: ${name}: 2 shows two of them`);
+      assert_equals(answer_of(cut), 4, 'the lines after the clamp point count (#counting)');
+      assert_equals(answer_of(fits), 4, 'a clamp that cuts nothing off leaves four lines (#counting)');
+      const queries = ['line-count(lines > 2)', 'line-count(lines > 4)'];
+      assert_true((await matching(t, cut, queries))['line-count(lines > 2)'], '`lines > 2` with a clamp at 2 means that something is cut off (#interaction)');
+      assert_false((await matching(t, fits, queries))['line-count(lines > 4)'], '`lines > 4` with a clamp at 4 is false when nothing is cut off (#interaction)');
+    }, `${name} on a child: the lines after the clamp point count`);
+
+    promise_test(async (t) => {
+      assert_implements_optional(supported(), `${name} isn’t supported`);
+      const container = add_html(t, `<div class="lc"><div style="${clamp(2)}"><p>aa</p><p>bb<br>cc</p><p>dd</p></div></div>`);
+      await settled();
+      assert_equals(container.offsetHeight, 40, `precondition: ${name}: 2 shows two lines`);
+      assert_equals(answer_of(container), 4, 'the lines after the clamp point count, in blocks that are wholly or partly cut off (#counting)');
+    }, `${name} on a child with blocks in it: the lines after the clamp point count`);
+
+    promise_test(async (t) => {
+      assert_implements_optional(supported(), `${name} isn’t supported`);
+      const container = add_html(t, `<div class="lc" style="${clamp(2)}"><p>aa</p><p>bb<br>cc</p><p>dd</p></div>`);
+      await settled();
+      assert_equals(container.offsetHeight, 40, `precondition: ${name}: 2 shows two lines`);
+      assert_equals(answer_of(container), 4, 'the clamp is on the container itself: its lines after the clamp point count too (#counting, #interaction)');
+    }, `${name} on the container itself: the lines after the clamp point count`);
+  }
+
+  // Writing modes.
+  for (const mode of ['vertical-rl', 'vertical-lr', 'sideways-rl', 'sideways-lr']) {
+    promise_test(async (t) => {
+      assert_implements_optional(CSS.supports('writing-mode', mode), `writing-mode: ${mode} isn’t supported`);
+      const container = add_html(t, `<div class="lc" style="writing-mode: ${mode}; width: auto; height: 200px"><p>aaaa aaaaaa aaaaaaa</p><p>bb</p></div>`);
+      await settled();
+      assert_equals(answer_of(container), 4, `${mode}: text wraps at the container’s height, and line boxes are counted in the same way (#interaction)`);
+    }, `writing-mode: ${mode}`);
+  }
+  lines_test('<p>aa</p><div style="writing-mode: vertical-rl; height: 100px">bbbb bbbb<br>cc</div>', 4,
+    'a child with another writing mode counts', { why: '#counting, #interaction' });
+
+  // text-wrap. How the lines are balanced is up to the browser, so the expected number is read from the text itself.
+  for (const value of ['balance', 'pretty', 'stable']) {
+    promise_test(async (t) => {
+      assert_implements_optional(CSS.supports('text-wrap', value), `text-wrap: ${value} isn’t supported`);
+      const container = add_html(t, `<div class="lc"><p style="text-wrap: ${value}">aaa aa aaa aaaa a aaa aa aaaa a aaaa aaa aa a</p></div>`);
+      await settled();
+      const range = document.createRange();
+      range.selectNodeContents(container.querySelector('p'));
+      const laidOut = new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
+      assert_greater_than(laidOut, 3, 'precondition: the text wraps');
+      assert_equals(answer_of(container), laidOut, `text-wrap: ${value}: the lines are counted as they are laid out (#interaction)`);
+    }, `text-wrap: ${value}: the lines are counted as they are laid out`);
+  }
+</script>
+</body>

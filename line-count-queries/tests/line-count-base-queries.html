@@ -1,0 +1,194 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>line-count(lines): the base styles, other queries, and nested containers</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/line-count-queries/spec/#base">
+<meta name="assert" content="The base line count uses the styles the contents have if every line-count query on the container is unknown, with every other query, including line-count queries on containers around and inside it, evaluated as usual, at the container’s final inline size.">
+<link rel="stylesheet" href="/fonts/ahem.css">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script src="support/helpers.js"></script>
+<script>
+  promise_setup(load_ahem);
+
+  // In a 200px wide container, with ten characters to a line.
+  const TWO = 'aaaa aaaaaa'; // aaaa / aaaaaa. One line at 10px.
+  const style_of = (el, name) => getComputedStyle(el).getPropertyValue(name).trim();
+
+  promise_test(async (t) => {
+    add_css(t, `@container line-count(lines = 3) { .several p { font-size: 5px; line-height: 5px; } }
+      @container line-count(lines = 1) { .several p { --one: yes; display: none; } }
+      @container line-count(lines > 2) { .several p { --more: yes; } }
+      @container line-count(lines < 3) { .several p { --fewer: yes; } }`);
+    const container = add_html(t, '<div class="lc several"><p>aaaa aaaaaa aaaaaaa</p></div>');
+    await settled();
+    const p = container.firstElementChild;
+    assert_equals(p.offsetHeight, 5, 'the first query matches three lines, and its rule makes the text one 5px line (#base)');
+    assert_equals(style_of(p, '--more'), 'yes', 'another query on the container is given the same count, 3 (#base)');
+    assert_equals(style_of(p, '--one') + style_of(p, '--fewer'), '', 'no query is given the count of the text as it is now, 1 (#base)');
+    assert_equals(answer_of(container), 3, 'the container has one base line count (#base)');
+  }, 'every query on a container is given the same base line count');
+
+  for (const query of ['not line-count(lines > 1)', 'line-count(not (lines > 1))', 'line-count(lines < 2)', 'not (line-count(lines > 1) or line-count(lines > 2))']) {
+    promise_test(async (t) => {
+      add_css(t, `@container ${query} { .negated p { font-size: 40px; line-height: 40px; } }`);
+      const container = add_html(t, '<div class="lc negated"><p>aaaa aaaa</p></div>');
+      await settled();
+      assert_equals(container.firstElementChild.offsetHeight, 80, `${query} matches one line, and its rule makes the text two 40px lines (#base)`);
+      assert_equals(answer_of(container), 1, 'a negated query is unknown in the base styles too, so its rule doesn’t apply there (#base)');
+    }, `the base styles don’t have the rules of a query that matches few lines: ${query}`);
+  }
+
+  promise_test(async (t) => {
+    add_css(t, `@container line-count(lines > 9) or (width > 1px) { .or p + p { display: none; } }
+      @container line-count(lines > 1) and (width > 1px) { .and p + p { display: none; } }
+      @container not (line-count(lines > 9) and (width > 1px)) { .not p + p { display: none; } }`);
+    const make = (name) => add_html(t, `<div class="lc ${name}" style="container-type: inline-size line-count"><p>aa</p><p>bb</p></div>`);
+    const [or, and, not] = ['or', 'and', 'not'].map(make);
+    await settled();
+    for (const el of [or, and, not]) assert_equals(el.offsetHeight, 20, `precondition: the rule hides the second paragraph (${el.className})`);
+    assert_equals(answer_of(or), 1, '`unknown or true` is true, so the rule is part of the base styles, and hides a line from the count (#base)');
+    assert_equals(answer_of(and), 2, '`unknown and true` is unknown, so the rule isn’t part of the base styles (#base)');
+    assert_equals(answer_of(not), 2, '`not (unknown and true)` is unknown too (#base)');
+  }, 'a line-count query is unknown in the base styles, and a condition that is true all the same applies there');
+
+  // Every other query is evaluated as usual.
+  for (const [name, condition, style] of [
+    ['a size query on the container', '@container (width < 300px)', 'container-type: inline-size line-count'],
+    ['a style query on the container', '@container style(--card: small)', '--card: small'],
+    ['a media query', '@media (width > 0px)', ''],
+  ]) {
+    promise_test(async (t) => {
+      add_css(t, `${condition} { .other p + p { display: none; } }`);
+      const container = add_html(t, `<div class="lc other" style="${style}"><p>aa</p><p>bb</p></div>`);
+      await settled();
+      assert_equals(container.offsetHeight, 20, `precondition: ${condition} matches, and hides the second paragraph`);
+      assert_equals(answer_of(container), 1, `${name} is evaluated as usual, so its rule is part of the base styles (#base)`);
+    }, `the base styles have the rules of ${name}`);
+  }
+
+  promise_test(async (t) => {
+    add_css(t, `@container line-count(lines > 1) { .chain .wrap { --small: yes; } }
+      @container style(--small: yes) { .chain p { font-size: 10px; line-height: 10px; } }`);
+    const container = add_html(t, `<div class="lc chain"><div class="wrap"><p>${TWO}</p></div></div>`);
+    await settled();
+    assert_equals(container.offsetHeight, 10, 'the line-count query matches, its custom property makes a style query match, and that makes the text one 10px line (#base)');
+    assert_equals(answer_of(container), 2, 'in the base styles the custom property isn’t set, so the style query doesn’t match there (#base)');
+  }, 'a style query that depends on a line-count query’s rule');
+
+  // What the rules can set.
+  for (const [property, value] of [['display', 'none'], ['font-size', '5px'], ['padding-left', '160px'], ['white-space-collapse', 'preserve'], ['text-wrap-mode', 'nowrap'], ['writing-mode', 'vertical-rl'],
+    ['float', 'left'], ['position', 'absolute'], ['width', '40px'], ['letter-spacing', '30px'], ['line-height', '0px'], ['container-type', 'size']]) {
+    promise_test(async (t) => {
+      add_css(t, `@container line-count(lines = 2) { .any .text { ${property}: ${value}; } }`);
+      const container = add_html(t, `<div class="lc any"><div class="text">${TWO}</div></div>`);
+      for (let i = 0; i < 3; i++) {
+        await settled();
+        assert_equals(style_of(container.firstElementChild, property), value, `the query matches two lines, and its rule applies and stays applied: ${property}: ${value} (#base)`);
+        assert_equals(answer_of(container), 2, `the count is still that of the base styles (#base)`);
+      }
+    }, `a query’s rules can set ${property}`);
+  }
+
+  promise_test(async (t) => {
+    add_css(t, `@container line-count(lines = 2) { .add p::after { content: "bb"; display: block; } .add p::before { content: "a "; } }`);
+    const container = add_html(t, `<div class="lc add"><p>${TWO}</p></div>`);
+    await settled();
+    assert_equals(container.offsetHeight, 60, 'the query matches, and its rules add a line of generated content (#base)');
+    assert_equals(answer_of(container), 2, 'the added line doesn’t count (#base)');
+  }, 'a query’s rules can add generated content');
+
+  // Nested containers.
+  promise_test(async (t) => {
+    add_css(t, `@container inner line-count(lines = 2) { .less p + p { display: none; } }
+      @container inner line-count(lines = 1) { .more p::after { content: "bb"; display: block; } }`);
+    const less = add_html(t, '<div class="lc">aa<div class="lc less" style="container-name: inner"><p>bb</p><p>cc</p></div></div>');
+    const more = add_html(t, '<div class="lc">aa<div class="lc more" style="container-name: inner"><p>bb</p></div></div>');
+    await settled();
+    assert_equals(answer_of(less.querySelector('.less')), 2, 'the inner container has two lines in its base styles (#base)');
+    assert_equals(less.offsetHeight, 40, 'its query matches, and hides one');
+    assert_equals(answer_of(less), 2, 'for the outer container, the inner one’s query is evaluated as usual: one line of its own, and one that shows in the inner container (#base)');
+    assert_equals(answer_of(more.querySelector('.more')), 1, 'the inner container has one line in its base styles (#base)');
+    assert_equals(more.offsetHeight, 60, 'its query matches, and adds one');
+    assert_equals(answer_of(more), 3, 'for the outer container, the added line counts (#base)');
+  }, 'the outer container’s base styles have the rules of queries on a container inside it');
+
+  promise_test(async (t) => {
+    add_css(t, '@container outer line-count(lines = 3) { .inner p { font-size: 10px; line-height: 10px; } }');
+    const outer = add_html(t, `<div class="lc" style="container-name: outer">aa<div class="lc inner"><p>${TWO}</p></div></div>`);
+    await settled();
+    assert_equals(outer.offsetHeight, 30, 'the query on the outer container matches three lines, and makes the inner container’s text one 10px line (#base)');
+    assert_equals(answer_of(outer), 3, 'the outer container’s base line count is without its own query’s rules (#base)');
+    assert_equals(answer_of(outer.querySelector('.inner')), 1, 'the inner container’s is with them: queries on containers around it are evaluated as usual (#base)');
+  }, 'the inner container’s base styles have the rules of queries on a container around it');
+
+  promise_test(async (t) => {
+    add_css(t, `@container outer line-count(lines = 2) { .narrowed { width: 100px !important; } }
+      @container inner line-count(lines = 2) { .narrowed p { --two: yes; } .narrowed p::after { content: "cc"; display: block; } }`);
+    const outer = add_html(t, '<div class="lc" style="container-name: outer">aa<div class="lc narrowed" style="container-name: inner"><p>bbbb bbbb</p></div></div>');
+    const inner = outer.querySelector('.narrowed');
+    await settled();
+    assert_equals(inner.offsetWidth, 100, 'the query on the outer container matches two lines, and makes the inner one narrower (#base)');
+    assert_equals(answer_of(inner), 2, 'the inner container’s lines are counted at its final width, 100px (#base)');
+    assert_equals(style_of(inner.firstElementChild, '--two'), 'yes', 'so its query for two lines matches (#base)');
+    assert_equals(inner.offsetHeight, 60, 'and adds a third line');
+    assert_equals(answer_of(outer), 2, 'the outer container’s count is from its base styles, where the inner container is 200px wide, has one line, and adds none (#base)');
+  }, 'an outer query changes the inner container’s width, and the inner query adds a line');
+
+  promise_test(async (t) => {
+    add_css(t, `@container c line-count(lines = 2) { .hide-in-c p + p { display: none; } }
+      @container b line-count(lines = 1) { .add-in-b { display: block !important; } }`);
+    const a = add_html(t, `<div class="lc" style="container-name: a"><div class="lc" id="b" style="container-name: b">
+      <div class="lc hide-in-c" id="c" style="container-name: c"><p>aa</p><p>bb</p></div><div class="add-in-b" style="display: none">cc<br>dd</div></div></div>`);
+    await settled();
+    assert_equals(answer_of(a.querySelector('#c')), 2, 'the innermost container has two lines, and its query hides one (#base)');
+    assert_equals(answer_of(a.querySelector('#b')), 1, 'so the middle one has one, and its query adds two (#base)');
+    assert_equals(answer_of(a), 3, 'so the outermost one has three (#base)');
+  }, 'three nested containers, each with an answer that depends on the one inside');
+
+  promise_test(async (t) => {
+    add_css(t, '@container line-count(lines = 3) { .maker .made { container-type: line-count; } }');
+    const outer = add_html(t, `<div class="lc maker">aa<div class="made">bb<br>cc${ANSWER}</div></div>`);
+    await settled();
+    assert_equals(answer_of(outer), 3, 'the outer container has three lines (#base)');
+    assert_equals(answer_of(outer.querySelector('.made')), 2, 'its query makes the inner element a container, which has its own base line count, 2 (#base)');
+  }, 'a query’s rules can make an element inside a line-count container');
+
+  // The final inline size.
+  for (const [name, html] of [
+    ['a flex item that gets the space that is left', '<div style="display: flex; width: 500px"><div class="lc" style="flex: 1; width: auto">aaaa aaaaaa</div><div style="width: 300px"></div></div>'],
+    ['a flex item that shrinks', '<div style="display: flex; width: 300px"><div class="lc" style="flex: 0 1 300px">aaaa aaaaaa</div><div style="flex: none; width: 100px"></div></div>'],
+    ['a grid item', '<div style="display: grid; grid-template-columns: 1fr 300px; width: 500px"><div class="lc" style="width: auto">aaaa aaaaaa</div></div>'],
+    ['a percentage', '<div style="width: 400px"><div class="lc" style="width: 50%">aaaa aaaaaa</div></div>'],
+    ['a max-width', '<div style="width: 400px"><div class="lc" style="width: auto; max-width: 200px">aaaa aaaaaa</div></div>'],
+    ['a table cell’s content', '<table style="table-layout: fixed; width: 200px; border-spacing: 0"><tr><td style="padding: 0"><div class="lc" style="width: auto">aaaa aaaaaa</div></td></tr></table>'],
+  ]) {
+    promise_test(async (t) => {
+      const parent = add_html(t, html);
+      const container = parent.querySelector('.lc');
+      await settled();
+      assert_equals(container.offsetWidth, 200, 'precondition: the container is 200px wide');
+      assert_equals(answer_of(container), 2, `${name}: the lines are counted at the container’s final inline size (#base)`);
+    }, `the container’s final inline size: ${name}`);
+  }
+
+  promise_test(async (t) => {
+    add_css(t, '@container page (width > 300px) { .sized { width: 100px !important; } }');
+    const page = add_html(t, '<div style="container: page / inline-size; width: 400px"><div class="lc sized">aaaa aaaa</div></div>');
+    await settled();
+    assert_equals(page.firstElementChild.offsetWidth, 100, 'precondition: the size query makes the container 100px wide');
+    assert_equals(answer_of(page.firstElementChild), 2, 'the lines are counted at the final width, after a size query on another container (#base)');
+  }, 'the container’s final inline size: set by a size query on a container around it');
+
+  promise_test(async (t) => {
+    const scroller = add_html(t, '<div style="width: 200px; height: 100px; overflow: auto"><div class="lc" style="width: auto">aaaaa aaaa</div><div style="height: 300px"></div></div>');
+    const container = scroller.firstElementChild;
+    await settled();
+    assert_greater_than(scroller.scrollHeight, 200, 'precondition: the content overflows');
+    // Ten characters, 200px: one line, unless a scrollbar takes space, which is only known after the content is laid out.
+    const expected = container.clientWidth < 200 ? 2 : 1;
+    assert_equals(container.offsetHeight, expected * 20, 'precondition: the text wraps if the scrollbar takes space');
+    assert_equals(answer_of(container), expected, `the lines are counted at the final width, ${container.clientWidth}px, with the scrollbar around the container (#base)`);
+  }, 'the container’s final inline size: beside a scrollbar');
+</script>
+</body>
