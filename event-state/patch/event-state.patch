@@ -1,4 +1,4 @@
-From 9b7b1744e84b705bf2f4e4b78558ea6937bbe678 Mon Sep 17 00:00:00 2001
+From 558c06d6e2196095a182e72046e942dd475d29fc Mon Sep 17 00:00:00 2001
 From: Arron Eicholz <arronei@me.com>
 Date: Wed, 23 Dec 2026 17:29:59 -0800
 Subject: [PATCH] [Project Incubator] CSS event-attribute and event-fire
@@ -17,8 +17,8 @@ Not upstreamed: an experiment published by Project Incubator.
  chrome/browser/flag_descriptions.h            |   6 +
  .../use_counter/metrics/css_property_id.mojom |   3 +
  third_party/blink/renderer/core/css/build.gni |   2 +
- .../renderer/core/css/css_event_state.cc      | 515 ++++++++++++++++++
- .../blink/renderer/core/css/css_event_state.h |  47 ++
+ .../renderer/core/css/css_event_state.cc      | 526 ++++++++++++++++++
+ .../blink/renderer/core/css/css_event_state.h |  48 ++
  .../renderer/core/css/css_properties.json5    |  34 ++
  .../core/css/css_property_equality.cc         |   6 +
  .../core/css/css_value_keywords.json5         |   5 +
@@ -45,7 +45,7 @@ Not upstreamed: an experiment published by Project Incubator.
  .../event-state/support/manual.js             |  45 ++
  tools/metrics/histograms/enums.xml            |   2 +
  .../histograms/metadata/blink/enums.xml       |   2 +
- 33 files changed, 3131 insertions(+)
+ 33 files changed, 3143 insertions(+)
  create mode 100644 third_party/blink/renderer/core/css/css_event_state.cc
  create mode 100644 third_party/blink/renderer/core/css/css_event_state.h
  create mode 100644 third_party/blink/web_tests/wpt_internal/event-state/README.md
@@ -146,10 +146,10 @@ index 87650322a40b3..bedd7b47da1f7 100644
    "css_font_face.cc",
 diff --git a/third_party/blink/renderer/core/css/css_event_state.cc b/third_party/blink/renderer/core/css/css_event_state.cc
 new file mode 100644
-index 0000000000000..259ab796f9b62
+index 0000000000000..c5dd134cbfb49
 --- /dev/null
 +++ b/third_party/blink/renderer/core/css/css_event_state.cc
-@@ -0,0 +1,515 @@
+@@ -0,0 +1,526 @@
 +// Copyright 2026 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -186,6 +186,7 @@ index 0000000000000..259ab796f9b62
 +#include "third_party/blink/renderer/core/dom/tree_scope.h"
 +#include "third_party/blink/renderer/core/event_type_names.h"
 +#include "third_party/blink/renderer/core/events/keyboard_event.h"
++#include "third_party/blink/renderer/core/frame/local_frame_view.h"
 +#include "third_party/blink/renderer/core/html/forms/html_button_element.h"
 +#include "third_party/blink/renderer/core/html/forms/html_input_element.h"
 +#include "third_party/blink/renderer/core/html/forms/html_label_element.h"
@@ -225,8 +226,7 @@ index 0000000000000..259ab796f9b62
 +      : Supplement<Document>(document) {}
 +
 +  static bool IsUsed(const Document& document) {
-+    return Supplement<Document>::From<CSSEventStateUsage>(document) !=
-+           nullptr;
++    return Supplement<Document>::From<CSSEventStateUsage>(document) != nullptr;
 +  }
 +
 +  static void MarkUsed(Document& document) {
@@ -249,7 +249,7 @@ index 0000000000000..259ab796f9b62
 +constexpr std::array<const char*, 3> kEventStateActions = {"set", "clear",
 +                                                           "toggle"};
 +constexpr std::array<const char*, 7> kEventStateEvents = {
-+    "click",   "dblclick",     "change",      "focusin",
++    "click",    "dblclick",     "change",      "focusin",
 +    "focusout", "pointerenter", "pointerleave"};
 +constexpr std::array<const char*, 11> kEventStateKeys = {
 +    "enter",      "escape", "tab", "arrowup", "arrowdown", "arrowleft",
@@ -446,9 +446,13 @@ index 0000000000000..259ab796f9b62
 +  Node& target = path[0].GetNode();
 +  Document& document = target.GetDocument();
 +  // A document that isn't fully active changes nothing. Read styles only where
-+  // getComputedStyle() could.
-+  if (!document.IsActive() || !document.GetFrame() ||
++  // getComputedStyle() could. IsScriptForbidden() leaves out the lifecycle
++  // scope in release builds, and UpdateStyleAndLayoutTree() CHECKs that no
++  // intersections are being computed, so test both here.
++  if (!document.IsActive() || !document.GetFrame() || !document.View() ||
 +      ScriptForbiddenScope::IsScriptForbidden() ||
++      ScriptForbiddenScope::WillBeScriptForbidden() ||
++      document.View()->IsComputingIntersections() ||
 +      !document.Lifecycle().StateAllowsTreeMutations()) {
 +    return;
 +  }
@@ -488,7 +492,11 @@ index 0000000000000..259ab796f9b62
 +  bool after_control = false;
 +  for (wtf_size_t i = 0; i < path.size(); ++i) {
 +    auto* element = DynamicTo<Element>(path[i].GetNode());
-+    if (!element) {
++    // The event's path as the page sees it has no element of a user-agent
++    // shadow tree: their style isn't the page's to read, nor are their
++    // attributes its to change, and a control in one (a media control's
++    // button) doesn't keep the event from its host.
++    if (!element || element->IsInUserAgentShadowRoot()) {
 +      continue;
 +    }
 +    const bool in_control = after_control && kept_by_control;
@@ -563,6 +571,8 @@ index 0000000000000..259ab796f9b62
 +  }
 +}
 +
++CSSEventStateChanges::~CSSEventStateChanges() = default;
++
 +// https://arronei.github.io/CSS-Additions/event-state/spec/#apply-attribute-changes
 +void CSSEventStateChanges::Apply(const Event& event) {
 +  if (elements_.empty() || event.defaultPrevented()) {
@@ -586,10 +596,9 @@ index 0000000000000..259ab796f9b62
 +
 +namespace css_longhand {
 +
-+const CSSValue* EventAttribute::ParseSingleValue(
-+    CSSParserTokenStream& stream,
-+    const CSSParserContext&,
-+    CSSParserLocalContext&) const {
++const CSSValue* EventAttribute::ParseSingleValue(CSSParserTokenStream& stream,
++                                                 const CSSParserContext&,
++                                                 CSSParserLocalContext&) const {
 +  if (stream.Peek().Id() == CSSValueID::kNone) {
 +    return css_parsing_utils::ConsumeIdent(stream);
 +  }
@@ -631,8 +640,10 @@ index 0000000000000..259ab796f9b62
 +  // A value other than none, parsed for a document: events there collect from
 +  // now on. The context's Document is const only because the context is
 +  // shared; the document itself isn't.
-+  if (const Document* document = context.GetDocument();
-+      document && IsMainThread()) {
++  // Test the thread first: off the main thread, don't even read the context's
++  // document.
++  if (const Document* document =
++          IsMainThread() ? context.GetDocument() : nullptr) {
 +    CSSEventStateUsage::MarkUsed(const_cast<Document&>(*document));
 +  }
 +  return list;
@@ -667,10 +678,10 @@ index 0000000000000..259ab796f9b62
 +}  // namespace blink
 diff --git a/third_party/blink/renderer/core/css/css_event_state.h b/third_party/blink/renderer/core/css/css_event_state.h
 new file mode 100644
-index 0000000000000..01d0eaa071703
+index 0000000000000..a490694eed305
 --- /dev/null
 +++ b/third_party/blink/renderer/core/css/css_event_state.h
-@@ -0,0 +1,47 @@
+@@ -0,0 +1,48 @@
 +// Copyright 2026 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -701,6 +712,7 @@ index 0000000000000..01d0eaa071703
 +
 + public:
 +  explicit CSSEventStateChanges(Event&);
++  ~CSSEventStateChanges();
 +  CSSEventStateChanges(const CSSEventStateChanges&) = delete;
 +  CSSEventStateChanges& operator=(const CSSEventStateChanges&) = delete;
 +
