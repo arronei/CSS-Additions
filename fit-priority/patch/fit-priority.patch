@@ -1,4 +1,4 @@
-From d87b7a714e88cd39d20239e356d33832d2e11225 Mon Sep 17 00:00:00 2001
+From 6b57c0c50e4b0749de640f43edbd22a9b24a6a22 Mon Sep 17 00:00:00 2001
 From: Arron Eicholz <arronei@me.com>
 Date: Thu, 24 Dec 2026 02:24:54 -0800
 Subject: [PATCH] [Project Incubator] CSS fit-priority and overflow-items
@@ -37,7 +37,7 @@ Not upstreamed: an experiment published by Project Incubator.
  .../blink/renderer/core/layout/build.gni      |   2 +
  .../renderer/core/layout/flex/fit_priority.cc | 495 ++++++++++++++++++
  .../renderer/core/layout/flex/fit_priority.h  |  98 ++++
- .../core/layout/flex/flex_layout_algorithm.cc | 155 ++++++
+ .../core/layout/flex/flex_layout_algorithm.cc | 164 ++++++
  .../core/layout/flex/flex_layout_algorithm.h  |   6 +
  .../core/paint/box_fragment_painter.cc        |  14 +
  .../core/paint/pre_paint_tree_walk.cc         |   9 +
@@ -68,7 +68,7 @@ Not upstreamed: an experiment published by Project Incubator.
  .../fit-priority/support/helpers.js           | 117 +++++
  tools/metrics/histograms/enums.xml            |   2 +
  .../histograms/metadata/blink/enums.xml       |   2 +
- 57 files changed, 3452 insertions(+)
+ 57 files changed, 3461 insertions(+)
  create mode 100644 third_party/blink/renderer/core/css/properties/longhands/fit_priority_longhands.cc
  create mode 100644 third_party/blink/renderer/core/layout/flex/fit_priority.cc
  create mode 100644 third_party/blink/renderer/core/layout/flex/fit_priority.h
@@ -1479,7 +1479,7 @@ index 0000000000000..b5a497e9c5d81
 +
 +#endif  // THIRD_PARTY_BLINK_RENDERER_CORE_LAYOUT_FLEX_FIT_PRIORITY_H_
 diff --git a/third_party/blink/renderer/core/layout/flex/flex_layout_algorithm.cc b/third_party/blink/renderer/core/layout/flex/flex_layout_algorithm.cc
-index e90c65f646e15..3d4f2edd94e59 100644
+index e90c65f646e15..e532c1100d16f 100644
 --- a/third_party/blink/renderer/core/layout/flex/flex_layout_algorithm.cc
 +++ b/third_party/blink/renderer/core/layout/flex/flex_layout_algorithm.cc
 @@ -11,6 +11,7 @@
@@ -1498,7 +1498,23 @@ index e90c65f646e15..3d4f2edd94e59 100644
  #include "third_party/blink/renderer/core/layout/flex/flex_child_iterator.h"
  #include "third_party/blink/renderer/core/layout/flex/flex_gap_accumulator.h"
  #include "third_party/blink/renderer/core/layout/flex/flex_item_iterator.h"
-@@ -1466,6 +1468,83 @@ void FlexLayoutAlgorithm::PlaceFlexItems(
+@@ -349,6 +351,15 @@ ItemPosition FlexLayoutAlgorithm::ResolvedAlignSelf(
+ LayoutUnit FlexLayoutAlgorithm::MainAxisContentExtent(
+     LayoutUnit sum_hypothetical_main_size) const {
+   if (is_column_) {
++    // Project Incubator: fit-priority. A column that hides items keeps the
++    // size its max-content size gives it, so its line is flexed in that size
++    // too, not in the size of the items that are left.
++    // https://arronei.github.io/CSS-Additions/fit-priority/spec/#algorithm
++    if (fit_priority_column_max_content_ != kIndefiniteSize &&
++        sum_hypothetical_main_size != kIndefiniteSize) {
++      sum_hypothetical_main_size = std::max(sum_hypothetical_main_size,
++                                            fit_priority_column_max_content_);
++    }
+     const LayoutUnit border_scrollbar_padding =
+         BorderScrollbarPadding().BlockSum();
+ 
+@@ -1466,6 +1477,83 @@ void FlexLayoutAlgorithm::PlaceFlexItems(
    DCHECK(oof_children || phase != Phase::kLayout);
    ConstructAndAppendFlexItems(phase, oof_children);
  
@@ -1582,7 +1598,7 @@ index e90c65f646e15..3d4f2edd94e59 100644
    const LayoutUnit line_break_size = MainAxisContentExtent();
    const FlexLineBreakerResult result = BreakFlexItemsIntoLines(
        base::span(flex_items_), line_break_size, gap_between_items_,
-@@ -1654,6 +1733,21 @@ void FlexLayoutAlgorithm::PlaceFlexItems(
+@@ -1654,6 +1742,21 @@ void FlexLayoutAlgorithm::PlaceFlexItems(
                                       size);
      })();
    }
@@ -1604,7 +1620,7 @@ index e90c65f646e15..3d4f2edd94e59 100644
  }
  
  void FlexLayoutAlgorithm::ApplyReversals(FlexLineVector* flex_lines) {
-@@ -2929,6 +3023,67 @@ MinMaxSizesResult FlexLayoutAlgorithm::ComputeMinMaxSizeOfRowContainer(
+@@ -2929,6 +3032,67 @@ MinMaxSizesResult FlexLayoutAlgorithm::ComputeMinMaxSizeOfRowContainer(
    // the flex basis is not definite.
    ConstructAndAppendFlexItems(Phase::kRowIntrinsicSize);
  

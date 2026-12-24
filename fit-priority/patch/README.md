@@ -44,7 +44,6 @@ overflow-items: hide makes a single-line flex container hide the items that don'
 - A fit-state snapshot change restyles the container's whole subtree rather than only the elements that query it.
 - `visibility: collapse` items aren't supported by Chrome, so the collapse subtests stay PRECONDITION_FAILED.
 - An absolutely positioned row container gets a fixed inline size, so it counts as having a definite size: with room for its max-content size, percentage gaps that overflow it still hide items.
-- In a column that keeps its max-height size after hiding items, the shown items are flexed and justified within their own total size, not within that height.
 - A row whose width comes from its contents asks for its own max-content size during layout (cached, but not free).
 
 ## Before you start
