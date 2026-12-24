@@ -1,0 +1,133 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>fit-priority: dragging, zooming with focus, printing, and screen readers (manual)</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/fit-priority/spec/#algorithm">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/fit-priority/spec/#query">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/fit-priority/spec/#focus">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/fit-priority/spec/#interaction">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/fit-priority/spec/#hidden-items">
+<meta name="assert" content="While a container is resized, no frame shows an item that is cut off, or a menu that doesn't list the hidden items. A focused item stays when the page is zoomed. Items are hidden in print as on screen, and a screen reader doesn't say them.">
+<script src="/resources/testharness.js"></script>
+<script>setup({ explicit_timeout: true, explicit_done: true });</script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script src="support/helpers.js"></script>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 46rem; margin: 1rem auto; padding: 0 1rem; }
+  .step { border: 1px solid #8886; border-radius: 6px; margin: 1rem 0; padding: .5rem 1rem 1rem; }
+  .step > button { font: inherit; margin-inline-end: .5em; }
+  .precondition { font-weight: bold; color: #a40e26; }
+  h2 { font-size: 1.05rem; margin: .25rem 0; }
+
+  /* Five buttons of 80px, a "More" of 50px, and gaps of 10px. Everything: 440px. With More, and without History: 410px; without
+     Export 320px; without Print 230px; without Share 140px. */
+  .tools { position: relative; display: flex; gap: 10px; overflow-items: hide; container-type: fit-state; font: 14px/28px system-ui, sans-serif; }
+  .tools > button { box-sizing: border-box; flex: none; width: 80px; height: 30px; padding: 0; font: inherit; }
+  .tools > button:focus { outline: 3px solid #0550ae; }
+  .tools > :nth-child(1) { fit-priority: always; }
+  .tools > :nth-child(2) { fit-priority: 4; }
+  .tools > :nth-child(3) { fit-priority: 3; }
+  .tools > :nth-child(4) { fit-priority: 2; }
+  .tools > :nth-child(5) { fit-priority: 1; }
+  .tools > .more { fit-priority: when-hidden; width: 50px; }
+
+  .frame { box-sizing: border-box; resize: horizontal; overflow: hidden; width: 470px; max-width: 100%; min-width: 165px; height: 180px; padding: 8px; border: 1px solid #888; }
+  .menu { position: absolute; left: 0; top: 36px; }
+  .menu span { display: none; }
+  @container fit-state(hidden-items >= 4) { .menu .share { display: block; } }
+  @container fit-state(hidden-items >= 3) { .menu .print { display: block; } }
+  @container fit-state(hidden-items >= 2) { .menu .export { display: block; } }
+  @container fit-state(hidden-items >= 1) { .menu .history { display: block; } }
+
+  .wide > button { width: 120px; }
+  .fixed { width: 330px; margin-block: 8px; outline: 1px dashed #888; }
+  @media print { .all { overflow-items: show; flex-wrap: wrap; } }
+</style>
+<h1>fit-priority: dragging, zooming with focus, printing, and screen readers</h1>
+<p>Each step says what to do and what you should see; press Pass or Fail. Before its buttons work, each step checks by script
+  that this browser hides the items that don’t fit. If it doesn’t, the step fails at once and its buttons are disabled.</p>
+
+<div class="step" data-step="drag">
+  <h2>1. Dragging</h2>
+  <div class="frame"><div class="tools" id="dragged"></div></div>
+  <p>Drag the lower right corner of the frame to the left, slowly, then fast, and back. “History” goes first, then “Export”, “Print”, and
+    “Share”. “Save” stays. “More” appears when “History” goes. The list under the bar always has exactly the buttons that are gone. At
+    no time is a button cut off, is a button both in the bar and in the list, or does anything flicker.</p>
+</div>
+
+<div class="step" data-step="zoom">
+  <h2>2. Zooming while a button has focus</h2>
+  <div class="tools wide" id="zoomed"></div>
+  <p>Zoom the page to 100%, and make the window wide enough to show “History”. Click “History”, or move to it with the Tab key, so that it has a blue outline. Zoom in (Ctrl or ⌘ and +), step by
+    step, until buttons go. “Export” goes first, and “History” stays and keeps its outline, although it has the lowest priority. Then press Tab: focus moves
+    to “More”, and “History” goes. A button that went just before may come back in its place.</p>
+</div>
+
+<div class="step" data-step="print">
+  <h2>3. Printing</h2>
+  <div class="tools fixed" id="printed"></div>
+  <div class="tools fixed all"></div>
+  <p>Both bars have “Save”, “Share”, “Print”, and “More”. Open the print preview. The first bar has the same four
+    buttons there. The second has all six, on two or more lines, because its style sheet asks for that in print.</p>
+</div>
+
+<div class="step" data-step="reader">
+  <h2>4. A screen reader</h2>
+  <div class="tools fixed" id="read"></div>
+  <p>Read this bar with a screen reader: line by line, with the Tab key, and in its list of buttons. It has “Save”, “Share”, “Print”, and
+    “More”, and “Export” and “History” aren’t there.</p>
+</div>
+
+<script>
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  for (const bar of document.querySelectorAll('.tools')) {
+    bar.innerHTML = ['Save', 'Share', 'Print', 'Export', 'History'].map((name) => `<button type="button">${name}</button>`).join('') + '<button type="button" class="more">More</button>';
+    // Some browsers don't focus a button that is clicked.
+    bar.addEventListener('click', (event) => event.target.closest('button')?.focus());
+  }
+  $('dragged').insertAdjacentHTML('beforeend', '<div class="menu"><span class="share">Share</span><span class="print">Print</span><span class="export">Export</span><span class="history">History</span></div>');
+
+  const names = (id) => [...$(id).querySelectorAll(':scope > button')].filter((el) => el.getClientRects().length).map((el) => el.textContent).join(' ');
+  const hides = async () => {
+    await settled();
+    assert_equals(names('printed'), 'Save Share Print More', 'precondition: a 330px wide bar hides Export and History (#algorithm)');
+  };
+  // Turns each step into a subtest with Pass and Fail buttons, once its precondition holds. The first press is the answer.
+  const checks = {
+    zoom: hides, print: hides, reader: hides,
+    async drag() {
+      await hides();
+      const frame = $('dragged').parentElement;
+      frame.style.width = '340px';
+      await settled();
+      const listed = [...$('dragged').querySelectorAll('.menu span')].filter((el) => el.getClientRects().length).map((el) => el.textContent).join(' ');
+      frame.style.width = '';
+      assert_equals(listed, 'Export History', 'precondition: the list has the two buttons that are hidden (#query)');
+    },
+  };
+  addEventListener('load', async () => {
+    let left = document.querySelectorAll('[data-step]').length;
+    add_result_callback(() => { if (--left === 0) done(); });
+    for (const step of document.querySelectorAll('[data-step]')) {
+      const note = (className, text) => step.append(Object.assign(document.createElement('p'), { className, textContent: text }));
+      const buttons = ['Pass', 'Fail'].map((textContent) => Object.assign(document.createElement('button'), { textContent, disabled: true }));
+      step.append(...buttons);
+      let problem = null;
+      await checks[step.dataset.step]().catch((error) => { problem = error; });
+      const answer = new Promise((resolve, reject) => {
+        buttons.forEach((button, i) => {
+          button.disabled = !!problem;
+          button.onclick = () => {
+            buttons.forEach((b) => { b.disabled = true; });
+            note('answer', `You answered: ${button.textContent}.`);
+            if (i === 0) resolve(); else reject(new Error('the tester saw something else than the step describes'));
+          };
+        });
+      });
+      if (problem) note('precondition', `Failed before you could check it: ${problem.message}`);
+      promise_test(async () => { if (problem) throw problem; await answer; }, step.querySelector('h2').textContent.replace(/^\d+\.\s*/, ''));
+    }
+  });
+</script>
+</body>

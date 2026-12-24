@@ -1,0 +1,79 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Intrinsic sizes of a container that hides items</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/fit-priority/spec/#intrinsic">
+<meta name="assert" content="The max-content main size leaves out the indicator items. The min-content main size has only the always items and the indicator items.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script src="support/helpers.js"></script>
+<script>
+  const W = 'when-hidden';
+  const A = 'always';
+  const items = [item(A, 60), item(0, 100), item(1, 70), item(W, 40)];
+
+  promise_test(async (t) => {
+    const bar = await add_bar(t, items, { style: 'width: max-content; gap: 10px' });
+    assert_equals(bar.offsetWidth, 250, '60 + 100 + 70 and two gaps, “every item except the indicator items” (#intrinsic)');
+    assert_shown(bar, [0, 1, 2], 'and at that width nothing but the indicator is hidden (#algorithm)');
+  }, 'the max-content size leaves out the indicator items and their gaps');
+  promise_test(async (t) => {
+    const bar = await add_bar(t, items, { style: 'width: min-content; gap: 10px' });
+    assert_equals(bar.offsetWidth, 110, '60 + 40 and one gap, “only the always items and the indicator items” (#intrinsic)');
+  }, 'the min-content size has only the always items and the indicator items');
+  promise_test(async (t) => {
+    const bar = await add_bar(t, [0, 0, 0], { style: 'width: min-content; padding: 0 5px; gap: 10px' });
+    assert_equals(bar.offsetWidth, 10, 'with candidate items only, just the padding: there are no items to make a gap (#intrinsic)');
+  }, 'the min-content size of a container with only candidate items is 0');
+  promise_test(async (t) => {
+    const content = '<b style="display: inline-block; width: 60px"></b> <b style="display: inline-block; width: 40px"></b>';
+    const bar = await add_bar(t, [item(A, 0, 'width: auto; flex: 0 1 auto; font-size: 0', content), item(0, 100)], { style: 'width: min-content' });
+    assert_equals(bar.offsetWidth, 60, 'an always item that can wrap is counted with its min-content contribution (#intrinsic, css-flexbox-1 #intrinsic-main-sizes)');
+    await restyle(bar, 'width: max-content');
+    assert_equals(bar.offsetWidth, 200, 'and in the max-content size with its max-content contribution, beside the candidate (#intrinsic)');
+  }, 'the items that count do so with their own min-content or max-content contributions');
+  promise_test(async (t) => {
+    const bar = await add_bar(t, items, { style: 'display: inline-flex; width: auto' });
+    assert_equals(bar.offsetWidth, 230, 'an inline-level container with room around it is as wide as its max-content size (#intrinsic)');
+    assert_shown(bar, [0, 1, 2], 'and only the indicator is hidden (#intrinsic)');
+  }, 'an inline-flex container with room around it is as wide as its items without the indicators');
+  promise_test(async (t) => {
+    const outer = await add_html(t, `<div style="display: flex; width: 170px">${bar_html(items, { style: 'width: auto' })}</div>`);
+    const bar = outer.firstChild;
+    assert_equals(bar.offsetWidth, 170, 'the container shrinks to the outer one (#intrinsic)');
+    assert_shown(bar, [0, 2, 3], '60 + 70 + 40 fit in 170px (#algorithm)');
+    outer.style.width = '50px';
+    await settled();
+    assert_equals(bar.offsetWidth, 100, 'its automatic minimum size is its min-content size, 60 + 40 (#intrinsic)');
+    assert_shown(bar, [0, 3], 'the always item and the indicator are left (#algorithm)');
+  }, 'the automatic minimum size of the container has the always items and the indicator items');
+  promise_test(async (t) => {
+    const outer = await add_html(t, `<div style="display: grid; grid-template-columns: 1fr 100px; width: 300px">${bar_html([0, 0, 0, item(W, 50)], { style: 'width: auto' })}<b></b></div>`);
+    assert_equals(outer.firstChild.offsetWidth, 200, 'a 1fr track isn’t held open by items that can be hidden (#intrinsic)');
+    assert_shown(outer.firstChild, [0, 3], 'and the container hides what doesn’t fit in it (#algorithm)');
+  }, 'a 1fr grid track can be narrower than the items');
+  promise_test(async (t) => {
+    const tall = (priority, height) => `<div style="fit-priority: ${priority}; width: 50px; height: ${height}px"></div>`;
+    const outer = await add_html(t, `<div style="display: flex; flex-direction: column; height: 100px">${bar_html([tall(A, 20), tall(0, 50), tall(1, 50), tall(W, 10)], { style: 'flex-direction: column; width: 50px' })}</div>`);
+    const bar = outer.firstChild;
+    assert_equals(bar.offsetHeight, 100, 'a column container in a 100px column shrinks to it: its min-content main size has only the always and indicator items (#intrinsic)');
+    assert_shown(bar, [0, 2, 3], '20 + 50 + 10 fit in 100px (#algorithm)');
+  }, 'the automatic minimum height of a column');
+  promise_test(async (t) => {
+    const tall = (priority, height) => `<div style="fit-priority: ${priority}; width: 50px; height: ${height}px"></div>`;
+    const bar = await add_bar(t, [tall(A, 20), tall(0, 50), tall(1, 50), tall(W, 10)], { style: 'flex-direction: column; width: 50px' });
+    assert_equals(bar.offsetHeight, 120, 'with height: auto it is as tall as its items without the indicator (#intrinsic)');
+    assert_shown(bar, [0, 1, 2], 'and only the indicator is hidden (#intrinsic)');
+  }, 'the automatic height of a column');
+  promise_test(async (t) => {
+    const width = async (style) => (await add_bar(t, items, { style })).offsetWidth;
+    assert_equals(await width('width: min-content'), 100, 'control: with hide, the min-content size is 60 + 40 (#intrinsic)');
+    for (const size of ['min-content', 'max-content']) {
+      assert_equals(await width(`width: ${size}; overflow-items: show`), 270, `with show, ${size} has every item, as without this specification (#overflow-items)`);
+    }
+    const two = async (style) => (await add_bar(t, [item(A, 60), item(0, 100)], { style: `width: min-content; ${style}` })).offsetWidth;
+    assert_equals(await two(''), 60, 'control: a single-line container is as wide as its always item (#intrinsic)');
+    assert_equals(await two('flex-wrap: wrap'), 100, 'a multi-line container is as wide as its widest item, since hide has no effect (#overflow-items)');
+  }, 'the intrinsic sizes of other containers don’t change');
+</script>
+</body>

@@ -1,0 +1,92 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>What is hidden follows every change that matters, in the same layout</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/fit-priority/spec/#algorithm">
+<meta name="assert" content="The items to hide are found each time the container is laid out, so a change to a size, a priority, or the items shows in the same layout.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script src="support/helpers.js"></script>
+<script>
+  const W = 'when-hidden';
+
+  // Four 100px candidates and a 50px indicator. In 450px, all four fit. In 300px, two do, with the indicator.
+  const change_test = (name, width, change, expected, why) => promise_test(async (t) => {
+    const bar = await add_bar(t, [0, 0, 0, 0, item(W, 50)], { style: `width: ${width}px` });
+    assert_shown(bar, width === 450 ? [0, 1, 2, 3] : [0, 1, 4], `before the change, in ${width}px (#algorithm)`);
+    await change(bar);
+    await settled();
+    assert_shown(bar, expected, `${why} (#algorithm)`);
+  }, name);
+
+  change_test('the container’s width changes', 450, (bar) => restyle(bar, 'width: 300px'), [0, 1, 4], '400px don’t fit in 300px, and 200px and the indicator do');
+  change_test('the container’s padding changes', 450, (bar) => restyle(bar, 'box-sizing: border-box; padding: 0 30px'), [0, 1, 2, 4], '390px are left');
+  change_test('the container’s gap changes', 450, (bar) => restyle(bar, 'gap: 20px'), [0, 1, 2, 4], '400px and three gaps are 460px');
+  change_test('an item’s width changes', 450, (bar) => restyle(bar.children[0], 'width: 200px'), [0, 1, 2, 4], 'the items are 500px wide');
+  change_test('an item’s margin changes', 450, (bar) => restyle(bar.children[1], 'margin-left: 60px'), [0, 1, 2, 4], 'the items take 460px');
+  change_test('an item’s contents change', 450, async (bar) => {
+    await restyle(bar.children[1], 'width: auto; min-width: 100px');
+    assert_shown(bar, [0, 1, 2, 3], 'an empty item with an automatic width is still 100px wide (#algorithm)');
+    bar.children[1].innerHTML = '<div style="width: 200px"></div>';
+  }, [0, 1, 2, 4], 'the items are 500px wide');
+  change_test('an item is added', 450, (bar) => bar.prepend(document.createRange().createContextualFragment(item(0))), [0, 1, 2, 3, 5], 'the items are 500px wide, and one is hidden');
+  change_test('items are removed', 300, (bar) => { bar.children[0].remove(); bar.children[0].remove(); }, [0, 1], 'the other two fit');
+  change_test('an item gets display: none', 300, (bar) => restyle(bar.children[0], 'display: none'), [1, 2, 3], 'the other three fit');
+  change_test('an item becomes absolutely positioned', 300, (bar) => restyle(bar.children[0], 'position: absolute'), [0, 1, 2, 3], 'the other three fit, and it isn’t an item');
+  change_test('fit-priority changes to a higher number', 300, (bar) => restyle(bar.children[3], 'fit-priority: 5'), [0, 3, 4], 'the last item outranks the others');
+  change_test('fit-priority changes to always', 300, (bar) => restyle(bar.children[3], 'fit-priority: always'), [0, 3, 4], 'the last item stays');
+  change_test('fit-priority changes from when-hidden to a number', 300, (bar) => restyle(bar.children[4], 'fit-priority: 0'), [0, 1, 2], 'it is a candidate now, and the first to go, and there is no indicator');
+  change_test('order changes', 300, (bar) => restyle(bar.children[0], 'order: 1'), [1, 2, 4], 'item 0 is now the last');
+  change_test('flex-shrink and min-width change', 300, (bar) => restyle(bar.children[0], 'flex-shrink: 1; min-width: 0'), [0, 1, 2, 3], 'item 0 can shrink, so all four fit');
+  change_test('overflow-items changes', 300, (bar) => restyle(bar, 'overflow-items: show'), [0, 1, 2, 3, 4], 'nothing is hidden with show');
+  change_test('flex-direction changes', 300, (bar) => restyle(bar, 'flex-direction: column'), [0, 1, 2, 3], 'the height is indefinite, so only the indicator is hidden');
+  change_test('display changes to block', 300, (bar) => restyle(bar, 'display: block'), [0, 1, 2, 3, 4], 'it isn’t a flex container any more');
+  promise_test(async (t) => {
+    const bar = await add_bar(t, [0, 0, 0, 0]);
+    assert_shown(bar, [0, 1, 2], 'control, with nowrap (#algorithm)');
+    await restyle(bar, 'flex-wrap: wrap');
+    assert_shown(bar, [0, 1, 2, 3], 'a multi-line container hides nothing (#overflow-items)');
+    await restyle(bar, 'flex-wrap: nowrap');
+    assert_shown(bar, [0, 1, 2], 'and a single-line one does again (#overflow-items)');
+  }, 'flex-wrap changes and changes back');
+  promise_test(async (t) => {
+    const holder = await add_html(t, `<div style="width: 400px">${bar_html([0, 0, 0, 0, W], { style: 'width: auto' })}</div>`);
+    assert_shown(holder.firstChild, [0, 1, 2, 3], 'in 400px, everything fits (#algorithm)');
+    holder.style.width = '399px';
+    await settled();
+    assert_shown(holder.firstChild, [0, 1, 4], 'the element around the container is narrower, and so is the container (#algorithm)');
+  }, 'the width of an element around the container changes');
+
+  // "Finds its fit-hidden items before it lays out the line": the layout that a script reads right after a change has the answer.
+  promise_test(async (t) => {
+    const bar = await add_bar(t, [0, 0, 0, 0, W], { style: 'width: 400px' });
+    assert_shown(bar, [0, 1, 2, 3], 'in 400px, everything fits (#algorithm)');
+    bar.style.width = '300px';
+    assert_shown(bar, [0, 1, 4], 'right after the container changed: “in one pass” (#algorithm)');
+    bar.children[0].style.width = '20px';
+    assert_shown(bar, [0, 1, 4], 'right after an item changed: 320px don’t fit, and 120px and the indicator do (#algorithm)');
+    bar.children[1].style.width = '80px';
+    assert_shown(bar, [0, 1, 2, 3], 'right after another item changed: 20 + 80 + 100 + 100 fit (#algorithm)');
+    bar.children[0].remove();
+    bar.append(document.createRange().createContextualFragment(item(1, 200)));
+    assert_shown(bar, [3, 4], 'right after an item was added: 200px and the indicator fit in 300px (#algorithm)');
+  }, 'the items to hide are found in the same layout as the change');
+  promise_test(async (t) => {
+    const bar = await add_bar(t, [0, 0, 0, 0, W], { style: 'width: 400px' });
+    let seen;
+    const observed = new Promise((resolve) => {
+      const observer = new ResizeObserver(() => {
+        if (bar.offsetWidth === 400) return;
+        seen = shown_items(bar);
+        observer.disconnect();
+        resolve();
+      });
+      observer.observe(bar);
+    });
+    await settled();
+    bar.style.width = '300px';
+    await observed;
+    assert_array_equals(seen, [0, 1, 4], 'a ResizeObserver, which runs after layout and before painting, sees the items that fit the new size, so no frame shows the old ones (#algorithm)');
+  }, 'no frame is painted with the old items');
+</script>
+</body>

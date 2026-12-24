@@ -1,0 +1,118 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>overflow-items, fit-priority, and fit-state: computed values, the cascade, and animation</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/fit-priority/spec/#overflow-items">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/fit-priority/spec/#fit-priority">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/fit-priority/spec/#query">
+<meta name="assert" content="The properties compute to the specified keyword or integer, aren't inherited, and animate discretely. fit-state combines with the other container types.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/css/support/computed-testcommon.js"></script>
+<body>
+<script src="support/helpers.js"></script>
+<div id="target"></div>
+<script>
+  const target = document.getElementById('target');
+  const computed = (name, el = target) => getComputedStyle(el).getPropertyValue(name);
+
+  test_computed_value('overflow-items', 'hide');
+  test_computed_value('fit-priority', '-3');
+  test_computed_value('fit-priority', '+5', '5');
+  test_computed_value('fit-priority', 'calc(1 + 2)', '3');
+  test_computed_value('fit-priority', 'always');
+  test_computed_value('fit-priority', 'when-hidden');
+  test_computed_value('container-type', 'fit-state');
+
+  test((t) => {
+    const style = add_css(t, '#target { overflow-items: hide; overflow-items: hidden; FIT-PRIORITY: When-Hidden; fit-priority: 1.5; }');
+    const rule = style.sheet.cssRules[0];
+    assert_equals(rule.style.length, 2, 'the rule keeps the two valid declarations, and drops the two that aren’t (#overflow-items, #fit-priority)');
+    assert_equals(rule.style.getPropertyValue('overflow-items'), 'hide', 'overflow-items in a rule (#overflow-items)');
+    assert_equals(rule.style.getPropertyValue('fit-priority'), 'when-hidden', 'fit-priority in a rule, in lower case (#fit-priority)');
+    assert_equals(computed('overflow-items') + ' ' + computed('fit-priority'), 'hide when-hidden', 'the rule applies (#overflow-items, #fit-priority)');
+  }, 'a style rule keeps the properties');
+
+  test((t) => {
+    const parent = document.createElement('div');
+    parent.innerHTML = '<div></div>';
+    document.body.append(parent);
+    t.add_cleanup(() => parent.remove());
+    const child = parent.firstChild;
+    parent.setAttribute('style', 'overflow-items: hide; fit-priority: 4');
+    const both = () => `${computed('overflow-items', child)} ${computed('fit-priority', child)}`;
+    for (const [style, expected] of [
+      ['overflow-items: inherit; fit-priority: inherit', 'hide 4'],
+      ['overflow-items: initial; fit-priority: initial', 'show 0'],
+      ['overflow-items: unset; fit-priority: unset', 'show 0'],
+      ['overflow-items: hide; fit-priority: always; all: initial', 'show 0'],
+      ['--p: when-hidden; overflow-items: hide; fit-priority: var(--p)', 'hide when-hidden'],
+    ]) {
+      child.setAttribute('style', style);
+      assert_equals(both(), expected, `${style}: not inherited, and the initial values are show and 0 (#overflow-items, #fit-priority)`);
+    }
+  }, 'the CSS-wide keywords, all, and var()');
+
+  // Discrete: the first value until half way, then the second.
+  const animates_discretely = (property, from, to) => test((t) => {
+    const name = property.replace(/-(.)/g, (_, c) => c.toUpperCase());
+    const animation = target.animate([{ [name]: from }, { [name]: to }], { duration: 1000, easing: 'linear' });
+    t.add_cleanup(() => animation.cancel());
+    animation.pause();
+    for (const [time, expected] of [[0, from], [250, from], [490, from], [500, to], [750, to]]) {
+      animation.currentTime = time;
+      assert_equals(computed(property), expected, `${property} from ${from} to ${to}, at ${time / 10}%: animation type discrete (#${property})`);
+    }
+  }, `${property} animates discretely, from ${from} to ${to}`);
+  animates_discretely('overflow-items', 'show', 'hide');
+  animates_discretely('fit-priority', '0', '10');
+  animates_discretely('fit-priority', 'always', '3');
+
+  promise_test(async (t) => {
+    const bar = await add_bar(t, [5, 0, 0, 0]);
+    assert_shown(bar, [0, 1, 2], 'precondition: the last item is hidden (#algorithm)');
+    const animation = bar.children[0].animate([{ fitPriority: '5' }, { fitPriority: '-5' }], { duration: 1000 });
+    animation.pause();
+    animation.currentTime = 450;
+    await settled();
+    assert_shown(bar, [0, 1, 2], 'at 45% the item still has priority 5, and isn’t interpolated to 0.5 or so (#fit-priority)');
+    animation.currentTime = 550;
+    await settled();
+    assert_shown(bar, [1, 2, 3], 'at 55% the item has priority -5 and goes first (#fit-priority)');
+  }, 'an animation of fit-priority changes what is hidden');
+
+  // The order in which the keywords are serialized isn't defined, so only the set is checked.
+  test(() => {
+    const el = document.createElement('div');
+    for (const value of ['fit-state', 'size fit-state', 'fit-state inline-size', 'scroll-state fit-state', 'fit-state scroll-state', 'inline-size scroll-state fit-state', 'fit-state size scroll-state']) {
+      el.style.containerType = '';
+      el.style.containerType = value;
+      assert_array_equals(el.style.containerType.split(' ').sort(), value.split(' ').sort(), `container-type: ${value}: fit-state “can be combined with the other values” (#query)`);
+    }
+  }, 'container-type: fit-state combines with the other types');
+
+  test(() => {
+    const el = document.createElement('div');
+    for (const value of ['normal fit-state', 'size inline-size fit-state', 'none fit-state', 'fit-state, size', 'fit-state()', 'fit-state 2']) {
+      el.style.containerType = 'fit-state';
+      assert_equals(el.style.containerType, 'fit-state', 'precondition: container-type: fit-state is valid (#query)');
+      el.style.containerType = value;
+      assert_equals(el.style.containerType, 'fit-state', `container-type: ${value} is invalid: normal stands alone, and size and inline-size exclude each other (#query)`);
+    }
+  }, 'container-type: fit-state doesn’t combine with normal, or with both size types');
+
+  test((t) => {
+    target.style.container = 'title / fit-state';
+    t.add_cleanup(() => { target.style.container = ''; });
+    assert_equals(computed('container-name'), 'title', 'container: title / fit-state sets container-name (#query)');
+    assert_equals(computed('container-type'), 'fit-state', 'container: title / fit-state sets container-type (#query)');
+  }, 'fit-state in the container shorthand');
+
+  test((t) => {
+    add_css(t, `@supports (overflow-items: hide) and (fit-priority: when-hidden) and (container-type: fit-state) { #target { --a: yes; } }
+      @supports (overflow-items: hidden) or (fit-priority: 1.5) { #target { --b: yes; } }`);
+    assert_equals(computed('--a').trim(), 'yes', '@supports knows the properties and values (#overflow-items, #fit-priority, #query)');
+    assert_equals(computed('--b').trim(), '', '@supports knows which values are invalid (#overflow-items, #fit-priority)');
+    assert_true(CSS.supports('fit-priority', '-1'), 'CSS.supports() (#fit-priority)');
+  }, '@supports and CSS.supports()');
+</script>
+</body>

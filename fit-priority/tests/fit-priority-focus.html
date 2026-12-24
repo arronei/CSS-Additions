@@ -1,0 +1,153 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>An item with focus in it isn't hidden</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/fit-priority/spec/#focus">
+<meta name="assert" content="A candidate or indicator item that is focused, or has a focused shadow-including descendant, is treated as always until focus leaves it.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script src="support/helpers.js"></script>
+<script>
+  const W = 'when-hidden';
+  const A = 'always';
+  const focusable = (priority, content = '') => item(priority, 100, '', content).replace('<div', '<div tabindex="-1"');
+  const focus = async (el) => { el.focus(); await settled(); };
+  const assert_focused = (el) => assert_equals(el.getRootNode().activeElement, el, 'precondition: the element has focus');
+
+  promise_test(async (t) => {
+    const bar = await add_bar(t, [2, 1, focusable(0)]);
+    const last = bar.children[2];
+    await focus(last);
+    assert_focused(last);
+    await restyle(bar, 'width: 200px');
+    assert_shown(bar, [0, 2], 'the focused item has the lowest priority, and the next one goes instead (#focus)');
+    await restyle(bar, 'width: 100px');
+    assert_shown(bar, [2], 'the most important item goes before the focused one, which is treated as always (#focus)');
+    await restyle(bar, 'width: 50px');
+    assert_shown(bar, [2], 'it is never hidden for lack of room (#focus)');
+    assert_focused(last);
+    last.blur();
+    await restyle(bar, 'width: 200px');
+    assert_shown(bar, [0, 1], '“until focus leaves it” (#focus)');
+  }, 'an item that is focused itself is treated as always');
+  promise_test(async (t) => {
+    const bar = await add_bar(t, [2, 1, focusable(0)]);
+    bar.children[2].focus({ focusVisible: false });
+    await restyle(bar, 'width: 200px');
+    assert_focused(bar.children[2]);
+    assert_shown(bar, [0, 2], 'the item “is focused”, whether or not that is shown (#focus)');
+  }, 'an item that is focused without a focus ring is treated as always');
+
+  promise_test(async (t) => {
+    const bar = await add_bar(t, [0, focusable(0), 0, focusable(0)], { style: 'width: 400px' });
+    await focus(bar.children[3]);
+    await restyle(bar, 'width: 300px');
+    assert_shown(bar, [0, 1, 3], 'the focused item stays, and the last of the others goes (#focus)');
+    await focus(bar.children[1]);
+    assert_shown(bar, [0, 1, 2], 'when focus moves to another item, the first one can be hidden (#focus)');
+  }, 'moving focus to another item changes which one is kept');
+
+  promise_test(async (t) => {
+    const bar = await add_bar(t, [0, 0, item(0, 100, '', '<button>b</button>')]);
+    await focus(bar.querySelector('button'));
+    await restyle(bar, 'width: 200px');
+    assert_shown(bar, [0, 2], 'the item with the focused button is kept (#focus)');
+    bar.querySelector('button').remove();
+    await settled();
+    assert_shown(bar, [0, 1], 'removing the button moves focus out of the item (#focus)');
+  }, 'an item is kept until its focused descendant is removed');
+
+  promise_test(async (t) => {
+    const bar = await add_bar(t, [0, 0, 0]);
+    const outer = bar.children[2].appendChild(document.createElement('div')).attachShadow({ mode: 'open' });
+    outer.innerHTML = '<div></div>';
+    const inner = outer.firstChild.attachShadow({ mode: 'closed' });
+    inner.innerHTML = '<button>b</button>';
+    await focus(inner.firstChild);
+    assert_equals(inner.activeElement, inner.firstChild, 'precondition: the button has focus');
+    await restyle(bar, 'width: 200px');
+    assert_shown(bar, [0, 2], 'the button is in a shadow tree in a shadow tree in the item: “shadow-including descendants” (#focus)');
+    inner.firstChild.blur();
+    await settled();
+    assert_shown(bar, [0, 1], 'and the item goes when focus leaves it (#focus)');
+  }, 'focus in a shadow tree in an item keeps the item');
+
+  promise_test(async (t) => {
+    const bar = await add_bar(t, [focusable(0), A, A, A, item(W, 50)], { style: 'width: 400px' });
+    await focus(bar.children[0]);
+    await restyle(bar, 'width: 300px');
+    assert_shown(bar, [0, 1, 2, 3], 'the only candidate is treated as always, so there are no candidate items, and the indicator stays hidden (#focus, #algorithm)');
+    bar.children[0].blur();
+    await settled();
+    assert_shown(bar, [1, 2, 3, 4], 'without focus the candidate goes and the indicator shows (#algorithm)');
+  }, 'a focused item isn’t a candidate, so it doesn’t bring up the indicator');
+
+  promise_test(async (t) => {
+    const bar = await add_bar(t, [0, 0, 0, 0, focusable(W)]);
+    const more = bar.children[4];
+    assert_shown(bar, [0, 1, 4], 'precondition: the indicator is shown, for two hidden items (#algorithm)');
+    await focus(more);
+    await restyle(bar, 'width: 500px');
+    assert_shown(bar, [0, 1, 2, 3, 4], 'with room for everything, a focused indicator is “treated as always” and stays (#focus)');
+    await restyle(bar, 'width: 400px');
+    assert_shown(bar, [0, 1, 2, 4], 'it takes up room, so one candidate goes (#focus)');
+    more.blur();
+    await settled();
+    assert_shown(bar, [0, 1, 2, 3], 'when focus leaves it, everything else fits and it goes (#focus)');
+  }, 'a focused indicator is treated as always');
+  promise_test(async (t) => {
+    const bar = await add_bar(t, [0, 0, 0, 0, item(W, 100, '', '<button>More</button><div popover="manual"><button>Print</button></div>')]);
+    bar.querySelector('[popover]').showPopover();
+    await focus(bar.querySelector('[popover] button'));
+    assert_focused(bar.querySelector('[popover] button'));
+    await restyle(bar, 'width: 500px');
+    assert_shown(bar, [0, 1, 2, 3, 4], 'focus is in a menu that is a descendant of the indicator, so the indicator stays (#focus)');
+    document.activeElement.blur();
+    await settled();
+    assert_shown(bar, [0, 1, 2, 3], 'and it goes when focus leaves it (#focus)');
+  }, 'focus in an open menu in the indicator keeps the indicator');
+
+  promise_test(async (t) => {
+    const bar = await add_bar(t, [0, 0, 0, 0], { attributes: 'tabindex="-1"' });
+    await focus(bar);
+    assert_focused(bar);
+    assert_shown(bar, [0, 1, 2], 'the container has focus, which isn’t in an item, so the last item is hidden as usual (#focus)');
+  }, 'focus on the container keeps no item');
+
+  promise_test(async (t) => {
+    const inner = bar_html([0, item(0, 100, '', '<button>b</button>')], { style: 'width: 200px; fit-priority: 0' });
+    const bar = await add_bar(t, [item(1, 150), inner], { style: 'width: 350px' });
+    await focus(bar.querySelector('button'));
+    await restyle(bar, 'width: 300px');
+    assert_shown(bar, [1], 'focus is in the inner container, so the outer one keeps it, and hides the more important item (#focus)');
+    await restyle(bar.children[1], 'width: 100px');
+    assert_shown(bar.children[1], [1], 'the inner container keeps the item with the button (#focus)');
+  }, 'focus keeps the item in each of two nested containers');
+
+  promise_test(async (t) => {
+    const bar = await add_bar(t, [0, 0, focusable(0)], { style: 'width: 200px; overflow-items: show' });
+    await focus(bar.children[2]);
+    await restyle(bar, 'overflow-items: hide');
+    assert_shown(bar, [0, 2], 'the item that had focus before the container started to hide items is kept (#focus)');
+  }, 'an item that is focused when overflow-items becomes hide is kept');
+
+  promise_test(async (t) => {
+    const bar = await add_bar(t, [focusable(0), item(A, 50), 0], { style: 'width: min-content' });
+    assert_equals(bar.offsetWidth, 50, 'precondition: only the always item counts (#intrinsic)');
+    bar.setAttribute('style', 'width: 250px');
+    await focus(bar.children[0]);
+    await restyle(bar, 'width: min-content');
+    assert_equals(bar.offsetWidth, 150, 'the focused item is “treated as always”, so it counts in the min-content size too (#focus, #intrinsic)');
+  }, 'a focused item counts in the min-content size');
+  promise_test(async (t) => {
+    const bar = await add_bar(t, [0, 0, 0, 0, item(W, 50).replace('<div', '<div tabindex="-1"')], { style: 'width: max-content' });
+    assert_equals(bar.offsetWidth, 400, 'precondition: the indicator doesn’t count (#intrinsic)');
+    bar.setAttribute('style', 'width: 300px');
+    await settled();
+    await focus(bar.children[4]);
+    assert_focused(bar.children[4]);
+    await restyle(bar, 'width: max-content');
+    assert_equals(bar.offsetWidth, 450, 'the focused indicator is “treated as always”, so it counts in the max-content size (#focus, #intrinsic)');
+  }, 'a focused indicator counts in the max-content size');
+</script>
+</body>

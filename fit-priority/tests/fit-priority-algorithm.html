@@ -1,0 +1,218 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Which items are hidden: ranks, indicator items, and what an item is</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/fit-priority/spec/#algorithm">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/fit-priority/spec/#overflow-items">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/fit-priority/spec/#interaction">
+<meta name="assert" content="Candidate items are removed strictly by rank, one at least once the indicator items are added. Every flex item takes part, whatever makes it one, and nothing else does.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script src="support/helpers.js"></script>
+<script>
+  const W = 'when-hidden';
+  const A = 'always';
+
+  // Ranks.
+  promise_test(async (t) => {
+    const bar = await add_bar(t, [3, -1, 0, 7, 0], { style: 'width: 500px' });
+    // Lowest first, and the last of the two with 0 first: item 1, then 4, 2, 0, 3.
+    for (const [width, expected] of [[500, [0, 1, 2, 3, 4]], [400, [0, 2, 3, 4]], [300, [0, 2, 3]], [200, [0, 3]], [100, [3]], [50, []]]) {
+      await restyle(bar, `width: ${width}px`);
+      assert_shown(bar, expected, `priorities 3, -1, 0, 7, 0 at ${width}px: the lowest goes first, and of two that are equal the last (#algorithm)`);
+    }
+  }, 'items go in the order of their priority as the container gets narrower');
+
+  // always 50px, 2: 90px, 1: 120px, 2: 40px, when-hidden 30px, 1: 60px, and gaps of 10px. Items go in the order 5, 2, 3, 1.
+  //   without the indicator, everything: 360 + 4 gaps = 400
+  //   with it, without 5: 330 + 4 gaps = 370;  without 2 too: 210 + 3 gaps = 240;  without 3 too: 170 + 2 gaps = 190
+  // At 369px, item 5 would fit beside the ones that are left (240 + 70), but it isn't brought back.
+  const SWEEP = [[400, [0, 1, 2, 3, 5]], [399, [0, 1, 2, 3, 4]], [370, [0, 1, 2, 3, 4]], [369, [0, 1, 3, 4]], [240, [0, 1, 3, 4]], [239, [0, 1, 4]],
+    [190, [0, 1, 4]], [189, [0, 4]], [90, [0, 4]], [40, [0, 4]]];
+  const sweep_items = [item(A, 50), item(2, 90), item(1, 120), item(2, 40), item(W, 30), item(1, 60)];
+  promise_test(async (t) => {
+    const bar = await add_bar(t, sweep_items, { style: 'gap: 10px' });
+    for (const [width, expected] of SWEEP) {
+      await restyle(bar, `width: ${width}px`);
+      assert_shown(bar, expected, `at ${width}px, getting narrower: the most important items that fit with the indicator and the gaps, strictly by rank (#algorithm)`);
+    }
+    for (const [width, expected] of SWEEP.toReversed()) {
+      await restyle(bar, `width: ${width}px`);
+      assert_shown(bar, expected, `at ${width}px, getting wider: the same as when it got narrower (#algorithm)`);
+    }
+  }, 'items of different sizes with gaps, an indicator, and always, at the widths where the answer changes');
+
+  promise_test(async (t) => {
+    // Six candidates of very different sizes. Their sum is 420px.
+    const bar = await add_bar(t, [item(1, 150), item(4, 20), item(2, 10), item(1, 90), item(3, 120), item(2, 30)], { style: 'width: 420px' });
+    // Item 3 goes first, then 0, 5, 2, 4, and 1.
+    const rank = [1, 4, 2, 5, 0, 3]; // From the most important.
+    let last = 6;
+    for (let width = 420; width >= 0; width -= 15) {
+      await restyle(bar, `width: ${width}px`);
+      const shown = shown_items(bar);
+      assert_less_than_equal(shown.length, last, `at ${width}px, no more items than at a greater width: “making the container narrower never brings an item back” (#algorithm)`);
+      assert_array_equals(shown, rank.slice(0, shown.length).sort(), `at ${width}px, “the visible items are always the most important ones” (#algorithm)`);
+      last = shown.length;
+    }
+    assert_equals(last, 0, 'at 0px every item is hidden (#algorithm)');
+  }, 'the items that are shown are always the most important ones, and a narrower container brings none back');
+
+  bars_test('removal goes on when it makes things worse', [
+    // 200 - 50 + 170 = 320. Without the item with the negative margin 370, and without the next one 200.
+    ['a candidate whose margin box is -50px wide', [item(A, 200), item(0, 100, 'margin-left: -150px'), item(1, 170)], {}, [0], 'the lowest rank goes first, and then the next, until the rest fits (#algorithm)'],
+  ]);
+
+  // Order.
+  bars_test('order breaks ties in order-modified document order', [
+    ['order 1, 0, 1, 0', [item(0, 100, 'order: 1'), 0, item(0, 100, 'order: 1'), 0], {}, [0, 1, 3], 'items 1, 3, 0, 2 in order-modified document order, so 2 goes first (#algorithm)'],
+    ['order 1, 0, 1, 0 in 200px', [item(0, 100, 'order: 1'), 0, item(0, 100, 'order: 1'), 0], { style: 'width: 200px' }, [1, 3], 'then 0 goes (#algorithm)'],
+    ['order -1 on the last item', [0, 0, 0, item(0, 100, 'order: -1')], {}, [0, 1, 3], 'item 3 is the first, so 2 goes (#algorithm)'],
+  ]);
+  bars_test('fit-priority comes before order', [
+    ['order -1 on the item with the lowest priority', [1, item(0, 100, 'order: -1'), 1, 1], {}, [0, 2, 3], '“order only breaks ties” (#interaction)'],
+    ['order 1 on the item with the highest', [0, 0, item(1, 100, 'order: 1'), 0], {}, [0, 1, 2], '“order only breaks ties” (#interaction)'],
+  ]);
+  promise_test(async (t) => {
+    const bar = await add_bar(t, [item(1, 100, 'order: 2'), item(-1, 100, 'order: 1'), item(1, 70, 'order: 1'), item(1, 80)]);
+    assert_shown(bar, [0, 2, 3], 'the item with priority -1 is hidden (#algorithm)');
+    assert_places(bar, { 3: [0, 80], 2: [80, 70], 0: [150, 100] }, '“the items that are shown keep their order” (#interaction)');
+  }, 'the items that are shown keep their order');
+  bars_test('the end of the document order goes first, also where that is on the left', [
+    ['flex-direction: row-reverse', [0, 0, 0, 0, 0], { style: 'flex-direction: row-reverse' }, [0, 1, 2], 'ties go by order-modified document order, not by place (#algorithm)'],
+    ['direction: rtl', [0, 0, 0, 0, 0], { style: 'direction: rtl' }, [0, 1, 2], 'ties go by order-modified document order, not by place (#algorithm)'],
+  ]);
+
+  bars_test('large priorities are compared as they are', [
+    ['99999 to 100002', [100000, 100001, 99999, 100002], {}, [0, 1, 3], '99999 is the lowest (#fit-priority)'],
+  ]);
+  bars_test('an item without a width goes in its turn', [
+    ['0px, 200px, and 10px, beside 100px and an indicator', [item(A, 100), item(0, 0), item(1, 200), item(1, 10), W], {}, [0, 4], 'the 0px item goes first, though that frees no room; without the 10px item there are 400px; without the 200px one the rest fit (#algorithm)'],
+  ]);
+
+  // Indicator items.
+  bars_test('one item is always removed once an indicator is added', [
+    // 400px of items in 350px. With the indicator, whose margin box is -60px wide, they'd fit.
+    ['an indicator with a negative margin', [0, 0, 0, 0, item(W, 40, 'margin-left: -100px')], { style: 'width: 350px' }, [0, 1, 2, 4], 'step 4 comes before the test in step 5 (#algorithm)'],
+  ]);
+  bars_test('an indicator that is wide', [
+    ['250px of 300px', [0, 0, 0, 0, item(W, 250)], {}, [4], 'every candidate goes, since none fits beside it (#algorithm)'],
+    ['350px in 300px', [0, 0, 0, 0, item(W, 350)], {}, [4], 'it isn’t hidden for lack of room while something else is hidden (#fit-priority)'],
+    ['350px, and everything else fits', [0, 0, 0, item(W, 350)], {}, [0, 1, 2], 'its size doesn’t count in the first test (#algorithm)'],
+  ]);
+  bars_test('several indicators appear and disappear together', [
+    ['four items and two 50px indicators', [item(W, 50), 0, 0, item(W, 50), 0, 0], {}, [0, 1, 2, 3], 'both are shown, and both take up room (#algorithm)'],
+    ['three items and two indicators', [item(W, 50), 0, 0, item(W, 50), 0], {}, [1, 2, 4], 'both are hidden (#algorithm)'],
+  ]);
+  promise_test(async (t) => {
+    const bar = await add_bar(t, [0, item(W, 60), 0, 0, 0]);
+    assert_shown(bar, [0, 1, 2], 'an indicator in the middle (#algorithm)');
+    assert_places(bar, { 0: [0, 100], 1: [100, 60], 2: [160, 100] }, 'the line is laid out with the items that are shown, in their order (#algorithm)');
+  }, 'an indicator is laid out at its own place');
+  bars_test('an indicator doesn’t stand for always items', [
+    ['always items overflow, and there are candidates', [A, A, A, A, 0, W], {}, [0, 1, 2, 3, 5], 'the candidate goes, so the indicator shows (#algorithm)'],
+    ['a candidate that isn’t displayed', [A, A, A, A, item(0, 100, 'display: none'), W], {}, [0, 1, 2, 3], 'an element without a box isn’t a flex item, so there are no candidates, and the indicator is hidden (#algorithm)'],
+    ['an absolutely positioned candidate', [A, A, A, A, item(0, 100, 'position: absolute'), W], {}, [0, 1, 2, 3, 4], 'it isn’t a flex item, so there are no candidates, and the indicator is hidden (#interaction)'],
+  ]);
+
+  // Absolutely positioned children.
+  for (const position of ['absolute', 'fixed']) {
+    bars_test(`position: ${position} children are never hidden and take no room`, [
+      ['the last child, with the lowest priority', [0, 0, 0, 0, item(-1, 100, `position: ${position}`)], {}, [0, 1, 2, 4], 'it isn’t a flex item (#interaction)'],
+      ['a child with when-hidden, while everything fits, beside an item with when-hidden', [0, 0, 0, W, item(W, 100, `position: ${position}`)], {}, [0, 1, 2, 4], 'fit-priority doesn’t apply to it (#interaction)'],
+    ]);
+  }
+
+  // Containers the property has no effect in. The first case in each is the control.
+  const hides = [0, 1, 4];
+  bars_test('overflow-items: show ignores fit-priority', [
+    ['control, with hide', [0, 0, 0, 0, W], {}, hides, 'two items go (#algorithm)'],
+    ['overflow-items: show, items overflow', [0, 0, 0, 0, W], { style: 'overflow-items: show' }, [0, 1, 2, 3, 4], 'fit-priority has no effect (#fit-priority)'],
+    ['overflow-items: show, items fit', [0, W], { style: 'overflow-items: show' }, [0, 1], 'an item with when-hidden shows like any other (#fit-priority)'],
+  ]);
+  bars_test('a multi-line container wraps its items and hides none', [
+    ['control, with flex-wrap: nowrap', [0, 0, 0, 0], { style: 'flex-wrap: nowrap' }, [0, 1, 2], 'one item goes (#algorithm)'],
+    ['flex-wrap: wrap', [0, 0, 0, 0], { style: 'flex-wrap: wrap' }, [0, 1, 2, 3], 'hide has no effect in a multi-line container (#overflow-items)'],
+    ['flex-wrap: wrap-reverse', [0, 0, 0, 0], { style: 'flex-wrap: wrap-reverse' }, [0, 1, 2, 3], 'hide has no effect in a multi-line container (#overflow-items)'],
+    ['flex-wrap: wrap, each item wider than the line', [0, 0], { style: 'flex-wrap: wrap; width: 50px' }, [0, 1], 'hide has no effect in a multi-line container (#overflow-items)'],
+  ]);
+  for (const display of ['block', 'inline-block', 'grid', 'flow-root', 'table']) {
+    bars_test(`display: ${display} isn’t a flex container, so nothing is hidden`, [
+      ['control, with display: flex', [0, 0, 0, 0, W], {}, hides, 'two items go (#algorithm)'],
+      [`display: ${display}`, [0, 0, 0, 0, W], { style: `display: ${display}; grid-auto-flow: column` }, [0, 1, 2, 3, 4], 'the properties apply to flex containers and flex items only (#overflow-items, #fit-priority)'],
+    ]);
+  }
+  bars_test('display: inline-flex with a definite width hides items', [
+    ['inline-flex, 300px', [0, 0, 0, 0, W], { style: 'display: inline-flex' }, hides, 'an inline-level flex container is a flex container (#overflow-items)'],
+  ]);
+
+  // Containers in containers.
+  promise_test(async (t) => {
+    const bar = await add_bar(t, [item(0, 100, 'display: flex', '<b style="flex: none; width: 80px">1</b><b style="flex: none; width: 80px">2</b>'), 0, 0, 0]);
+    assert_shown(bar, [0, 1, 2], 'precondition: the outer container hides its last item (#algorithm)');
+    assert_equals(bar.querySelectorAll('b')[1].getClientRects().length, 1, 'a flex container in it shows an item that overflows: overflow-items isn’t inherited (#overflow-items)');
+  }, 'a flex container in an item isn’t affected');
+  promise_test(async (t) => {
+    const inner = (width) => bar_html([0, 0], { style: `width: ${width}px` });
+    const bar = await add_bar(t, [inner(150), inner(200), 0]);
+    assert_shown(bar, [0], '150px, 200px, and 100px in 300px: the last two go (#algorithm)');
+    assert_shown(bar.children[0], [0], 'the first item is a container too, and hides its own last item (#algorithm)');
+    await restyle(bar, 'width: 450px');
+    assert_shown(bar, [0, 1, 2], 'everything fits in 450px (#algorithm)');
+    assert_shown(bar.children[1], [0, 1], 'and the second inner container has room for both of its items (#algorithm)');
+  }, 'an item that is such a container itself');
+
+  // Everything that makes a flex item.
+  promise_test(async (t) => {
+    const bar = await add_html(t, '<div class="fp" style="width: 105px"><i style="fit-priority: always; width: 100px"></i>Unbreakable</div>');
+    const range = document.createRange();
+    range.selectNode(bar.lastChild);
+    assert_equals(range.getClientRects().length, 0, 'text in the container is an anonymous flex item with the initial priority, 0, so it is hidden when it doesn’t fit (#algorithm)');
+    assert_shown(bar, [0], 'and the always item stays (#algorithm)');
+    await restyle(bar, 'width: 400px');
+    assert_greater_than(range.getClientRects().length, 0, 'the text shows when there is room (#algorithm)');
+  }, 'text directly in the container is a candidate item');
+  promise_test(async (t) => {
+    // The pseudo-element comes first, so the place of item 0 says whether it is there.
+    add_css(t, '.pseudo-indicator::after { content: ""; order: -1; width: 50px; height: 20px; flex: none; fit-priority: when-hidden; }');
+    const bar = await add_bar(t, [0, 0, 0, 0], { className: 'pseudo-indicator' });
+    assert_shown(bar, [0, 1], '400px of items in 300px, and a 50px ::after with when-hidden: two go (#algorithm)');
+    assert_places(bar, { 0: [50, 100], 1: [150, 100] }, 'the ::after is shown (#algorithm)');
+    await restyle(bar, 'width: 400px');
+    assert_shown(bar, [0, 1, 2, 3], 'everything fits in 400px (#algorithm)');
+    assert_places(bar, { 0: [0, 100] }, 'the ::after is hidden (#algorithm)');
+  }, 'a pseudo-element can be an indicator item');
+  promise_test(async (t) => {
+    add_css(t, '.pseudo-candidate::before { content: ""; width: 100px; height: 20px; flex: none; fit-priority: -1; }');
+    const bar = await add_bar(t, [0, 0, 0], { className: 'pseudo-candidate' });
+    assert_shown(bar, [0, 1, 2], 'the three elements outrank the ::before (#algorithm)');
+    assert_places(bar, { 0: [0, 100] }, 'so the ::before is hidden, and item 0 is at the start (#algorithm)');
+    await restyle(bar, 'width: 400px');
+    assert_places(bar, { 0: [100, 100] }, 'with room, the ::before is shown (#algorithm)');
+  }, 'a pseudo-element can be a candidate item');
+  promise_test(async (t) => {
+    const bar = await add_html(t, `<div class="fp">${item(A)}<div style="display: contents; fit-priority: always">${item(1)}${item(0)}</div>${item(1)}</div>`);
+    for (const el of bar.querySelectorAll('div')) if (!el.children.length) el.style.cssText += '; height: 20px; flex: none';
+    await settled();
+    const shown = [...bar.querySelectorAll('div:not(:has(*))')].map((el) => el.getClientRects().length);
+    assert_array_equals(shown, [1, 1, 0, 1], 'children of an element with display: contents are flex items of the container, with their own priority (#algorithm)');
+  }, 'children of an element with display: contents are items');
+  promise_test(async (t) => {
+    const host = await add_html(t, `<div>${[1, 0, 1].map((p) => item(p, 100, 'height: 20px; flex: none')).join('')}</div>`);
+    host.attachShadow({ mode: 'open' }).innerHTML = `<div style="display: flex; width: 300px; overflow-items: hide"><slot></slot><b style="flex: none; width: 50px; height: 20px; fit-priority: when-hidden"></b></div>`;
+    await settled();
+    assert_array_equals([...host.children].map((el) => el.getClientRects().length), [1, 1, 1], 'three slotted items fit in 300px (#algorithm)');
+    assert_equals(host.shadowRoot.querySelector('b').getClientRects().length, 0, 'the indicator is hidden (#algorithm)');
+    host.shadowRoot.firstChild.style.width = '299px';
+    await settled();
+    assert_array_equals([...host.children].map((el) => el.getClientRects().length), [1, 0, 1], 'in 299px, the slotted item with the lowest priority goes (#algorithm)');
+    assert_equals(host.shadowRoot.querySelector('b').getClientRects().length, 1, 'and the indicator shows (#algorithm)');
+  }, 'slotted elements in a shadow tree’s container are items');
+  promise_test(async (t) => {
+    const button = await add_bar(t, [item(A, 60), item(0, 80)], { tag: 'button', style: 'width: 100px; padding: 0; border: 0' });
+    assert_shown(button, [0], 'a button that is a flex container drops its label and keeps its icon (#open: “That works here if the button is itself a flex container”)');
+    await restyle(button, 'width: 140px');
+    assert_shown(button, [0, 1], 'with room, both show (#algorithm)');
+  }, 'a button that is a flex container hides its items');
+</script>
+</body>

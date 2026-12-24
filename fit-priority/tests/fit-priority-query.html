@@ -1,0 +1,250 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>fit-state(hidden-items): evaluation, what is counted, and when</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/fit-priority/spec/#query">
+<link rel="help" href="https://drafts.csswg.org/css-conditional-5/#updating-scroll-state">
+<meta name="assert" content="fit-state() has the grammar of scroll-state(), and one feature, hidden-items, an integer range. It is the number of hidden candidate items, from a snapshot taken when that of scroll state is, and fit-state applies no containment.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script src="support/helpers.js"></script>
+<script>
+  const W = 'when-hidden';
+  const A = 'always';
+  // Two of five are hidden.
+  const two_hidden = (t, style = '') => add_bar(t, [0, 0, 0, 0, 0], { className: 'fp-query', style });
+
+  // Checks conditions in a container with two hidden items, and that `not` gives the opposite, so that a condition that is
+  // expected to be false is proved to be false, and not unknown or unsupported.
+  const with_two = (name, expectations) => promise_test(async (t) => {
+    const bar = await two_hidden(t);
+    const conditions = Object.keys(expectations);
+    const result = await matching(t, bar, conditions.flatMap((c) => [`fit-state(${c})`, `not fit-state(${c})`]));
+    for (const c of conditions) {
+      assert_equals(result[`fit-state(${c})`], expectations[c], `two hidden items: fit-state(${c}) (#query)`);
+      assert_equals(result[`not fit-state(${c})`], !expectations[c], `two hidden items: not fit-state(${c}) (#query)`);
+    }
+  }, name);
+  with_two('comparisons', {
+    'hidden-items = 2': true, 'hidden-items = 1': false, 'hidden-items > 1': true, 'hidden-items > 2': false, 'hidden-items >= 2': true, 'hidden-items >= 3': false,
+    'hidden-items < 3': true, 'hidden-items < 2': false, 'hidden-items <= 2': true, 'hidden-items <= 1': false,
+    '2 = hidden-items': true, '1 < hidden-items': true, '2 < hidden-items': false, '1 < hidden-items < 3': true, '2 < hidden-items <= 9': false, '3 > hidden-items >= 2': true,
+  });
+  with_two('a value, and the min- and max- forms', { 'hidden-items: 2': true, 'hidden-items: 3': false, 'min-hidden-items: 2': true, 'min-hidden-items: 3': false, 'max-hidden-items: 2': true, 'max-hidden-items: 1': false });
+  with_two('and, or, and not in the parentheses', {
+    '(hidden-items > 1) and (hidden-items < 5)': true, '(hidden-items > 1) and (hidden-items > 5)': false, '(hidden-items > 5) or (hidden-items = 2)': true,
+    'not (hidden-items = 2)': false, 'not (hidden-items > 5)': true, '((hidden-items > 5) or (hidden-items = 2)) and (not (hidden-items = 4))': true,
+  });
+  with_two('integers: negative, signed, zero, and calc()', { 'hidden-items > -1': true, 'hidden-items = +2': true, 'hidden-items > 0': true, 'hidden-items = 0': false, 'hidden-items = calc(1 + 1)': true });
+
+  promise_test(async (t) => {
+    const queries = ['fit-state(hidden-items)', 'not fit-state(hidden-items)', 'fit-state(not (hidden-items))', 'fit-state(hidden-items = 0)', 'fit-state(hidden-items >= 1)'];
+    const some = await matching(t, await two_hidden(t), queries);
+    const none = await matching(t, await add_bar(t, [0, 0, 0], { className: 'fp-query' }), queries);
+    assert_array_equals(queries.map((q) => some[q]), [true, false, false, false, true], `two hidden items: ${queries.join(', ')} (#query)`);
+    assert_array_equals(queries.map((q) => none[q]), [false, true, true, true, false], `none hidden: 0 is false in a boolean context, and a number otherwise: ${queries.join(', ')} (#query)`);
+  }, 'fit-state(hidden-items) is true unless the number is 0');
+
+  promise_test(async (t) => {
+    const bar = await two_hidden(t);
+    const wrong = ['fit-state(hidden-items > 1.5)', 'fit-state(hidden-items > 1px)', 'fit-state(hidden-items > one)', 'fit-state(items > 1)', 'fit-state(min-hidden-items)', 'fit-state(min-hidden-items > 1)',
+      'fit-state(hidden-items == 2)', 'fit-state(2)', 'fit-state()', 'fit-state((hidden-items > 0) and (hidden-items > 1) or (hidden-items > 1))', '(hidden-items > 1)', '(hidden-items: 2)', 'scroll-state(hidden-items > 1)'];
+    const right = ['fit-state(hidden-items > 1)', 'FIT-STATE(Hidden-Items > 1)'];
+    const result = await matching(t, bar, [...right, ...wrong, ...wrong.map((query) => `(not ${query})`)]);
+    for (const query of right) assert_true(result[query], `precondition: ${query} matches, in upper or lower case (#query)`);
+    for (const query of wrong) {
+      assert_false(result[query], `${query} isn’t in the grammar or has an unknown feature, so it is unknown (#query)`);
+      assert_false(result[`(not ${query})`], `(not ${query}): the negation of an unknown query is unknown too (#query)`);
+    }
+  }, 'conditions that aren’t in the grammar, and their negations, don’t match');
+
+  promise_test(async (t) => {
+    const conditions = { 'fit-state(hidden-items > 2)': false, 'not fit-state(hidden-items > 2)': true, 'fit-state((hidden-items >= 2) and (hidden-items < 5))': true, 'fit-state(1 < hidden-items <= 2)': true, 'fit-state(not (hidden-items: 2))': false };
+    const sheet = add_css(t, Object.keys(conditions).map((c) => `@container ${c} { p { color: red; } }`).join('\n')).sheet;
+    const texts = [...sheet.cssRules].map((rule) => rule.conditionText);
+    assert_equals(texts.length, Object.keys(conditions).length, 'every rule is kept (#query)');
+    sheet.disabled = true;
+    const result = await matching(t, await two_hidden(t), texts);
+    for (const [i, [condition, matches]] of Object.entries(conditions).entries()) {
+      assert_equals(texts[i].replace(/\s/g, ''), condition.replace(/\s/g, ''), `the text of @container ${condition} is what was written, except for white space (#query)`);
+      assert_equals(result[texts[i]], matches, `the serialized condition “${texts[i]}” gives the same answer (#query)`);
+    }
+  }, 'a serialized fit-state() condition gives the same answer as the original');
+
+  promise_test(async (t) => {
+    const expected = {
+      'fit-state(hidden-items = 2) and (width = 300px)': true, 'fit-state(hidden-items = 2) and (width > 300px)': false,
+      'fit-state(hidden-items = 9) or (width = 300px)': true, '(width = 300px) and fit-state(hidden-items = 2) and style(--card: big)': true,
+    };
+    const result = await matching(t, await two_hidden(t, 'container-type: inline-size fit-state; --card: big'), Object.keys(expected));
+    for (const [query, value] of Object.entries(expected)) assert_equals(result[query], value, `${query}, in a 300px wide container with both types (#query)`);
+  }, 'fit-state() with size and style queries in one condition');
+
+  promise_test(async (t) => {
+    const outer = await add_html(t, `<div class="fp fp-query" style="container-name: far both">${item(1, 300, 'container-type: inline-size; container-name: sizes', bar_html([0, 0, 0, 0], { className: 'fp-query', style: 'container-name: near both; width: 200px' }) + '<b></b>')}${item(0)}</div>`);
+    const near = outer.querySelector('.fp-query');
+    const queries = ['fit-state(hidden-items = 2)', 'far fit-state(hidden-items = 1)', 'both fit-state(hidden-items = 2)', 'other fit-state(hidden-items >= 0)', 'other not fit-state(hidden-items = 9)'];
+    const result = await matching(t, near, queries);
+    assert_array_equals(queries.map((q) => result[q]), [true, true, true, false, false],
+      `the nearest fit-state container with the name is asked, and with no such container neither a query nor its negation matches: ${queries.join(', ')} (#query)`);
+    const between = await matching(t, outer.querySelector('b'), ['fit-state(hidden-items = 1)', '(width = 300px)', 'sizes not fit-state(hidden-items = 9)']);
+    assert_array_equals(Object.values(between), [true, true, false], 'a container that is only inline-size is skipped by a fit-state query, and isn’t one for it when it is named (#query)');
+  }, 'the nearest container is asked, or the nearest with the name');
+
+  promise_test(async (t) => {
+    const bar = await two_hidden(t);
+    assert_equals(answer_of(bar), 2, 'precondition: two of five are hidden (#query)');
+    await restyle(bar, 'container-type: normal');
+    assert_shown(bar, [0, 1, 2], 'the items are still hidden (#algorithm)');
+    assert_equals(answer_of(bar), 'none', 'a container without container-type: fit-state doesn’t answer, not even with 0 (#query)');
+    await restyle(bar, 'container-type: fit-state');
+    assert_equals(answer_of(bar), 2, 'and answers again when it gets the type back (#query)');
+  }, 'only containers with container-type: fit-state answer');
+
+  // What is counted: [what, items, options, the number, why].
+  const count_test = (name, cases) => promise_test(async (t) => {
+    for (const [what, items, options, expected, why] of cases) {
+      const bar = await add_bar(t, items, { className: 'fp-query', ...options });
+      assert_equals(answer_of(bar), expected, `${what}: ${why}: hidden-items`);
+    }
+  }, name);
+  count_test('hidden candidate items are counted, and nothing else', [
+    ['four candidates and an indicator in 300px', [0, 0, 0, 0, W], {}, 2, 'two candidates are hidden (#query)'],
+    ['the same in 400px', [0, 0, 0, 0, W], { style: 'width: 400px' }, 0, 'the indicator is hidden, and it isn’t a candidate item (#query)'],
+    ['always items that overflow', [A, A, A, A, 0, 0], {}, 2, 'an item that overflows isn’t hidden (#query)'],
+    ['a child with display: none', [0, 0, 0, 0, item(0, 100, 'display: none')], {}, 1, 'it isn’t a flex item (#query)'],
+    ['an absolutely positioned child', [0, 0, 0, 0, item(0, 100, 'position: absolute')], {}, 1, 'it isn’t a flex item (#query)'],
+    ['a container in an item', [0, 0, bar_html([0, 0], { style: 'width: 100px' }), 0], {}, 1, 'the items of the inner container aren’t items of this one (#query)'],
+    ['text', [A, A, A, '<!-- -->Unbreakable'], {}, 1, 'text in the container is an anonymous flex item with the initial priority (#query)'],
+  ]);
+  promise_test(async (t) => {
+    const bar = await add_bar(t, [0, 0, 0, item(0, 100, '', '<button>b</button>')], { className: 'fp-query', style: 'width: 400px' });
+    bar.querySelector('button').focus();
+    await restyle(bar, 'width: 200px');
+    assert_shown(bar, [0, 3], 'precondition: the item with focus in it is kept (#focus)');
+    assert_equals(answer_of(bar), 2, 'items 1 and 2 are hidden (#query)');
+    await restyle(bar, 'width: 100px');
+    assert_equals(answer_of(bar), 3, 'items 0, 1, and 2 are hidden (#query)');
+  }, 'a focused item isn’t counted, because it isn’t hidden');
+  count_test('the number is 0 when the container can’t hide items', [
+    ['control', [0, 0, 0, 0], {}, 1, 'one item is hidden (#query)'],
+    ['overflow-items: show', [0, 0, 0, 0], { style: 'overflow-items: show' }, 0, '“0 if the container isn’t a flex container with overflow-items: hide” (#query)'],
+    ['a block container', [0, 0, 0, 0], { style: 'display: block' }, 0, '“0 if the container isn’t a flex container with overflow-items: hide” (#query)'],
+    ['a grid container', [0, 0, 0, 0], { style: 'display: grid; grid-auto-flow: column' }, 0, '“0 if the container isn’t a flex container with overflow-items: hide” (#query)'],
+    ['a multi-line container', [0, 0, 0, 0], { style: 'flex-wrap: wrap' }, 0, 'no item is hidden (#query)'],
+    ['a column with an indefinite height', [0, 0, 0, 0, W], { style: 'flex-direction: column' }, 0, 'no candidate item is hidden (#query)'],
+  ]);
+  promise_test(async (t) => {
+    const bar = await two_hidden(t);
+    for (const [style, expected] of [['overflow-items: show', 0], ['overflow-items: hide', 2], ['display: block', 0], ['display: flex', 2], ['width: 100px', 4], ['width: 500px', 0]]) {
+      await restyle(bar, style);
+      assert_equals(answer_of(bar), expected, `after ${style} (#query)`);
+    }
+  }, 'the number follows changes to the container');
+
+  // The example with a menu, in #example-menu.
+  promise_test(async (t) => {
+    add_css(t, `.menu b { display: none; }
+      @container fit-state(hidden-items >= 1) { .menu .print { display: block; } }
+      @container fit-state(hidden-items >= 2) { .menu .share { display: block; } }`);
+    const bar = await add_bar(t, [item(A), item(2, 100, '', 'Share'), item(1, 100, '', 'Print'),
+      item(W, 50), '<div popover="manual" class="menu"><b class="share">Share</b><b class="print">Print</b></div>'], { className: 'fp-query' });
+    const menu = bar.querySelector('.menu');
+    menu.showPopover();
+    for (const [width, expected] of [[300, []], [250, ['print']], [200, ['share', 'print']], [300, []]]) {
+      await restyle(bar, `width: ${width}px`);
+      const listed = [...menu.children].filter((el) => el.getClientRects().length).map((el) => el.className);
+      assert_array_equals(listed, expected, `at ${width}px, the open menu in the toolbar lists exactly the hidden items (#example-menu)`);
+    }
+  }, 'a menu in the top layer lists the hidden items');
+
+  // Containment.
+  promise_test(async (t) => {
+    const bar = await two_hidden(t, 'display: inline-flex; width: max-content; margin-top: 30px');
+    assert_equals(bar.offsetWidth, 500, 'no inline-size containment: the container is as wide as its items (#query)');
+    assert_equals(bar.offsetHeight, 20, 'no size containment: and as tall (#query)');
+    await restyle(bar, 'width: 300px');
+    assert_equals(answer_of(bar), 2, 'precondition: the container answers (#query)');
+    const fixed = document.createElement('b');
+    fixed.setAttribute('style', 'position: fixed; left: 0; top: 0; width: 10px; height: 10px');
+    const above = document.createElement('b');
+    above.setAttribute('style', 'position: relative; float: left; top: -25px; width: 10px; height: 10px');
+    bar.children[0].append(fixed, above);
+    await settled();
+    assert_equals(`${fixed.getBoundingClientRect().left},${fixed.getBoundingClientRect().top}`, '0,0', 'no layout or paint containment: the container isn’t the containing block of a fixed box (#query)');
+    const { left, top } = above.getBoundingClientRect();
+    assert_equals(document.elementFromPoint(left + 5, top + 5), above, 'no paint containment: a box that sticks out of the container isn’t clipped (#query)');
+  }, 'fit-state applies no size, layout, or paint containment');
+  promise_test(async (t) => {
+    // With style containment, a counter that is incremented in the container would keep its value outside it.
+    add_css(t, `@counter-style fp-marks-2 { system: symbolic; symbols: "x"; }
+      .count-in > .fp > * { counter-increment: fp2; } .count-in { counter-reset: fp2; }
+      .count-in .value { float: left; clear: left; font: 20px monospace; } .count-in .value::before { content: counter(fp2, fp-marks-2); }
+      .count-in .value:last-child { counter-reset: fp2 3; }`);
+    // The answer element, which is a child too, makes the third.
+    const root = await add_html(t, `<div class="count-in">${bar_html([A, item(A, 250)], { className: 'fp-query' })}<b class="value"></b><b class="value"></b></div>`);
+    assert_equals(answer_of(root.firstChild), 0, 'precondition: the container answers (#query)');
+    const [value, three] = [...root.querySelectorAll('.value')].map((el) => el.getBoundingClientRect().width);
+    assert_greater_than(three, 0, 'precondition: a counter with the value 3 is drawn');
+    assert_approx_equals(value, three, 0.5, 'three children of the container add 1 each to a counter outside it (#query)');
+  }, 'fit-state applies no style containment');
+
+  // The snapshot.
+  promise_test(async (t) => {
+    const bar = await two_hidden(t);
+    assert_equals(answer_of(bar), 2, 'precondition: two are hidden (#query)');
+    bar.style.width = '100px';
+    assert_shown(bar, [0], 'the layout after a change already hides four (#algorithm)');
+    assert_equals(answer_of(bar), 2, '“styles use that snapshot until the next one”: right after the change, the query still has the old number (#query)');
+    await settled();
+    assert_equals(answer_of(bar), 4, 'and the new one after the next snapshot (#query)');
+  }, 'the number is a snapshot, which a change in script doesn’t update at once');
+  promise_test(async (t) => {
+    assert_implements_optional(CSS.supports('container-type', 'scroll-state'), 'container-type: scroll-state isn’t supported');
+    add_css(t, `.scrolls { container-type: scroll-state; overflow: auto; width: 100px; height: 50px; }
+      .scrolls i { --scrolls: no; } @container scroll-state(scrollable: bottom) { .scrolls i { --scrolls: yes; } }`);
+    const scroller = await add_html(t, '<div class="scrolls"><i></i><div style="height: 10px"></div></div>');
+    const bar = await two_hidden(t);
+    const seen = [];
+    const look = (when) => seen.push([when, getComputedStyle(scroller.firstChild).getPropertyValue('--scrolls').trim() === 'yes', answer_of(bar) === 4]);
+    look('before the change');
+    assert_array_equals(seen[0].slice(1), [false, false], 'precondition: neither has changed');
+    const content = scroller.lastChild;
+    const observed = new Promise((resolve) => {
+      const observer = new ResizeObserver(() => {
+        if (content.offsetHeight !== 200) return;
+        look('in a ResizeObserver');
+        observer.disconnect();
+        resolve();
+      });
+      observer.observe(content);
+    });
+    requestAnimationFrame(() => {
+      content.style.height = '200px';
+      bar.style.width = '100px';
+      look('in the animation frame of the change');
+    });
+    await observed;
+    await new Promise((resolve) => t.step_timeout(resolve, 0));
+    look('in a task after that');
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    look('in the next animation frame');
+    await settled();
+    look('at the end');
+    assert_array_equals(seen.at(-1).slice(1), [true, true], 'precondition: both have changed in the end (#query)');
+    for (const [when, scroll, fit] of seen) assert_equals(fit, scroll, `${when}: hidden-items has changed exactly if scroll state has: “updated at the same time as scroll state” (#query)`);
+  }, 'the snapshot is taken when that of scroll state is');
+  promise_test(async (t) => {
+    add_css(t, '@container fit-state(hidden-items >= 1) { .grows { min-width: 150px; } }');
+    const bar = await add_bar(t, [0, 0, 0, 0], { className: 'fp-query', style: 'width: 400px' });
+    bar.children[0].className = 'grows';
+    await settled();
+    assert_shown(bar, [0, 1, 2, 3], 'in 400px everything fits (#algorithm)');
+    await restyle(bar, 'width: 300px');
+    // 400px in 300px: one is hidden. The rule then makes item 0 150px wide, and 350px in 300px hides another.
+    assert_places(bar, { 0: [0, 150] }, 'the rule applies (#query)');
+    assert_shown(bar, [0, 1], '“a rule that depends on the number can change the layout” (#query)');
+    assert_equals(answer_of(bar), 2, 'and the number follows (#query)');
+  }, 'a rule that depends on the number can change what is hidden');
+</script>
+</body>

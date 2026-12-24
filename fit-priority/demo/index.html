@@ -1,0 +1,420 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CSS Fit Priority: native implementation demo</title>
+<!-- This page tests the browser's own implementation. It must never load the polyfill. -->
+<link rel="stylesheet" href="../../resources/native-demo.css">
+<script src="../../resources/native-demo.js"
+        data-feature="overflow-items and fit-priority"
+        data-native="CSS.supports('overflow-items', 'hide') &amp;&amp; CSS.supports('fit-priority', 'when-hidden')"
+        data-flag="Enable CSS Additions"
+        data-polyfill-demo="../polyfill/demo.html"></script>
+<style>
+  :root { color-scheme: light dark; font-family: system-ui, sans-serif; line-height: 1.5; }
+  body { max-width: 56rem; margin: 0 auto; padding: 1rem; }
+  code { font-family: ui-monospace, monospace; }
+  h2 { margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid light-dark(#d1d9e0, #3d444d); }
+  .spec { color: light-dark(#59636e, #9198a1); }
+  :focus-visible { outline: 3px solid light-dark(#0550ae, #79c0ff); outline-offset: 2px; }
+
+  /* Small containers: a dashed outline is the container, yellow items are candidates, blue ones always show, and green ones
+     are indicators. Widths leave a few pixels of slack, so page zoom makes no difference. */
+  .cases { display: flex; flex-wrap: wrap; gap: 1rem 1.5rem; }
+  .cases figure { margin: 0; width: 240px; }
+  .cases figcaption { font-size: .875rem; line-height: 1.3; margin-top: .25rem; }
+  .bar { display: flex; overflow-items: hide; width: 170px; box-sizing: content-box; outline: 1px dashed light-dark(#59636e, #9198a1); font: 14px/24px system-ui, sans-serif; }
+  .bar > * { box-sizing: border-box; flex: none; width: 50px; height: 24px; text-align: center; border: 1px solid light-dark(#8a6d00, #d29922); background: light-dark(#fff3b0, #4d3800); }
+  .bar > .always { background: light-dark(#cfe8ff, #0c2d48); border-color: light-dark(#0550ae, #79c0ff); fit-priority: always; }
+  .bar > .more { background: light-dark(#dafbe1, #0f2d1a); border-color: light-dark(#116329, #3fb950); width: 30px; fit-priority: when-hidden; }
+  .bar > .answer, .bar > .out { position: absolute; border: 0; background: none; width: auto; }
+
+  .bar.asks, .tools { container-type: fit-state; }
+  .answer { --n: unknown; }
+  @container fit-state(hidden-items = 0) { .answer { --n: 0; } }
+  @container fit-state(hidden-items = 1) { .answer { --n: 1; } }
+  @container fit-state(hidden-items = 2) { .answer { --n: 2; } }
+  @container fit-state(hidden-items = 3) { .answer { --n: 3; } }
+  .answer { --some: no; }
+  @container fit-state(hidden-items) { .answer { --some: yes; } }
+
+  @keyframes pulse { from { opacity: .6; } to { opacity: 1; } }
+  .pulses { animation: pulse 1000s linear infinite; }
+  .dots::after { content: "…"; order: -1; box-sizing: border-box; flex: none; width: 30px; height: 24px; text-align: center; fit-priority: when-hidden; }
+
+  /* For the checks by eye. The live element is above the reference, so both have the width of the row. */
+  #keys { outline: 1px dashed light-dark(#59636e, #9198a1); outline-offset: 5px; margin: 6px; }
+  #look-checks .nd-compare { grid-template-columns: minmax(0, 1fr); }
+  .frame { resize: horizontal; overflow: hidden; box-sizing: border-box; width: 100%; max-width: 420px; min-width: 140px; padding: 8px 8px 40px; border: 1px solid light-dark(#59636e, #9198a1); }
+  .tools { position: relative; display: flex; gap: 4px; overflow-items: hide; font: 13px/28px system-ui, sans-serif; }
+  .tools > :is(button, a) { box-sizing: border-box; flex: none; width: 60px; height: 30px; padding: 0; border: 1px solid light-dark(#59636e, #9198a1); border-radius: 4px; font: inherit; text-align: center;
+                             background: light-dark(#f6f8fa, #22272e); color: light-dark(#1f2328, #e6edf3); }
+  .tools > button:focus { outline: 3px solid light-dark(#0550ae, #79c0ff); }
+  .tools > .save, .tools > .field { fit-priority: always; }
+  .tools > .share { fit-priority: 4; }
+  .tools > .print { fit-priority: 3; }
+  .tools > .export { fit-priority: 2; }
+  .tools > .history { fit-priority: 1; }
+  .tools > .menu { fit-priority: when-hidden; width: 40px; background: light-dark(#dafbe1, #0f2d1a); }
+  .tools > .field { box-sizing: border-box; flex: 1 1 160px; min-width: 80px; height: 30px; font: inherit; padding: 0 6px; }
+  .tools > .count { position: absolute; left: 0; top: 32px; }
+  .count::before { content: "0 hidden"; }
+  @container fit-state(hidden-items = 1) { .count::before { content: "1 hidden"; } }
+  @container fit-state(hidden-items = 2) { .count::before { content: "2 hidden"; } }
+  @container fit-state(hidden-items = 3) { .count::before { content: "3 hidden"; } }
+  @container fit-state(hidden-items = 4) { .count::before { content: "4 hidden"; } }
+  .painted > * { width: 60px; }
+  .painted > .red { background: red; color: red; border-color: red; outline: 3px solid red; box-shadow: 0 0 0 8px red; }
+  .painted .red b { visibility: visible; position: absolute; width: 20px; height: 20px; margin: 30px 0 0 10px; background: red; }
+</style>
+
+<div id="native-demo-banner"></div>
+
+<header>
+  <h1>CSS Fit Priority: native implementation demo</h1>
+  <p>
+    This page checks the browser’s own implementation of <code>overflow-items</code>, <code>fit-priority</code>, and
+    <code>fit-state()</code> against the <a href="../spec/index.html">CSS Fit Priority spec</a>. It loads
+    <strong>no polyfill</strong>. In a browser without the feature, every check of the feature reads
+    <strong>NOT SUPPORTED</strong>, checks of behavior the feature must not change read <strong>UNCHANGED</strong>, and
+    the checks by eye are disabled. To see the idea in today’s browsers, use the
+    <a href="../polyfill/demo.html">polyfill demo</a>.
+  </p>
+  <p>
+    Each dashed outline is a flex container. <strong>Yellow</strong> items can be hidden, <strong>blue</strong> ones have
+    <code>fit-priority: always</code>, and <strong>green</strong> ones <code>when-hidden</code>. Items are 50 pixels wide, the green
+    ones 30, and the containers 170, unless the caption says otherwise. Rows marked <strong>CHECK BY EYE</strong> are for you: do what
+    they say, compare, and press Pass or Fail. Each row links to the part of the spec it checks.
+  </p>
+</header>
+
+<main>
+  <section aria-labelledby="property-heading">
+    <h2 id="property-heading">The properties</h2>
+    <p class="spec"><code>overflow-items</code> is <code>show</code> or <code>hide</code>. <code>fit-priority</code> is an integer,
+      <code>always</code>, or <code>when-hidden</code>. Neither is inherited.</p>
+    <div id="computed-parent" style="overflow-items: hide; fit-priority: 7"><span id="computed-child"></span></div>
+    <div id="property-checks"></div>
+  </section>
+
+  <section aria-labelledby="which-heading">
+    <h2 id="which-heading">Which items are hidden</h2>
+    <p class="spec">The lowest number goes first, and of equal ones the last. Once one item has to go, the indicators appear, and their size counts.</p>
+    <div class="cases" id="which-cases"></div>
+    <div id="which-checks"></div>
+  </section>
+
+  <section aria-labelledby="fits-heading">
+    <h2 id="fits-heading">What fits</h2>
+    <p class="spec">Items fit if their outer sizes after flexing, and the gaps, are no more than the container’s inner main size.</p>
+    <div class="cases" id="fits-cases"></div>
+    <div id="fits-checks"></div>
+  </section>
+
+  <section aria-labelledby="hidden-heading">
+    <h2 id="hidden-heading">What a hidden item is</h2>
+    <p class="spec">It takes no space, isn’t painted, and can’t be hit or focused. Its computed style doesn’t change, and its counters and animations go on.
+      An item with focus in it isn’t hidden.</p>
+    <div class="cases" id="hidden-cases"></div>
+    <div id="hidden-checks"></div>
+  </section>
+
+  <section aria-labelledby="query-heading">
+    <h2 id="query-heading">Asking what is hidden</h2>
+    <p class="spec"><code>@container fit-state(hidden-items)</code> knows how many candidate items are hidden.</p>
+    <div class="cases" id="query-cases"></div>
+    <div id="query-checks"></div>
+  </section>
+
+  <section aria-labelledby="look-heading">
+    <h2 id="look-heading">Checks by eye</h2>
+    <p class="spec">What you see while a container changes its width, what is painted, and what a screen reader says.</p>
+    <div id="look-checks"></div>
+  </section>
+
+  <section aria-labelledby="unchanged-heading">
+    <h2 id="unchanged-heading">Unchanged behavior</h2>
+    <p class="spec">Without <code>overflow-items: hide</code>, and where it has no effect, flex containers work as before.</p>
+    <div class="cases" id="unchanged-cases"></div>
+    <div id="unchanged-checks"></div>
+  </section>
+</main>
+
+<script>
+  'use strict';
+  const D = NativeDemo;
+  const spec = (anchor) => `../spec/index.html#${anchor}`;
+  const $ = (id) => document.getElementById(id);
+  const settled = async () => { for (let i = 0; i < 4; i++) await new Promise((resolve) => requestAnimationFrame(resolve)); };
+
+  // An item with a label. A priority that is a number or missing makes a candidate.
+  const item = (label, priority = 0, style = '') => {
+    const name = { always: 'always', 'when-hidden': 'more' }[priority] ?? '';
+    return `<div class="${name}" style="${name ? '' : `fit-priority: ${priority}; `}${style}">${label}</div>`;
+  };
+  const MORE = item('…', 'when-hidden');
+  // Adds a container with a caption to a section.
+  function bar(section, id, caption, items, style = '', className = '') {
+    $(`${section}-cases`).insertAdjacentHTML('beforeend', `<figure><div class="bar ${className}" id="${id}" style="${style}">${items.join('')}</div><figcaption>${caption}</figcaption></figure>`);
+  }
+  // The labels of the items that are shown.
+  const shown = (id) => [...$(id).children].filter((el) => !el.matches('.answer') && el.getClientRects().length).map((el) => el.textContent.trim()).join(' ') || '(nothing)';
+  // A check of what is shown. When that is also what a browser without the feature shows, a control comes first: another container and what
+  // it has to show.
+  function check_shown(section, id, label, anchor, expected, control, options = {}) {
+    D.check(label, spec(anchor), async () => {
+      await settled();
+      const active = !control || shown(control[0]) === control[1];
+      return {
+        pass: active && shown(id) === expected, expected,
+        actual: `${active ? '' : `“${$(control[0]).parentElement.querySelector('figcaption').textContent}” shows ${shown(control[0])}, so this proves nothing. `}${shown(id)}`,
+      };
+    }, { in: `#${section}-checks`, ...options });
+  }
+
+  // The properties.
+  D.check('CSS.supports() knows the properties and their values', spec('fit-priority'), () =>
+    D.same('true true true true true', [['overflow-items', 'show'], ['overflow-items', 'hide'], ['fit-priority', '-2'], ['fit-priority', 'always'], ['fit-priority', 'when-hidden']].map((d) => CSS.supports(...d)).join(' ')), { in: '#property-checks' });
+  D.check('They compute to the specified values, and aren’t inherited', spec('fit-priority'), () =>
+    D.same('hide 7; show 0', ['computed-parent', 'computed-child'].map((id) => ['overflow-items', 'fit-priority'].map((name) => getComputedStyle($(id)).getPropertyValue(name) || '(nothing)').join(' ')).join('; ')), { in: '#property-checks' });
+  D.check('An animation goes from one value to the other half way', spec('fit-priority'), () => {
+    const el = $('computed-child');
+    const animation = el.animate([{ fitPriority: '0' }, { fitPriority: '10' }], 1000);
+    animation.pause();
+    try {
+      return D.same('0, 0, 10', [250, 450, 550].map((time) => { animation.currentTime = time; return getComputedStyle(el).getPropertyValue('fit-priority') || '(nothing)'; }).join(', '));
+    } finally {
+      animation.cancel();
+    }
+  }, { in: '#property-checks' });
+
+  // Which items are hidden.
+  const FIVE = ['A', 'B', 'C', 'D', 'E'];
+  bar('which', 'w-end', 'Five items with the initial priority', FIVE.map((l) => item(l)));
+  check_shown('which', 'w-end', 'Items with the same priority go from the end', 'algorithm', 'A B C');
+  bar('which', 'w-rank', 'Priorities 2, -1, 3, 1', [item('A', 2), item('B', -1), item('C', 3), item('D', 1)]);
+  check_shown('which', 'w-rank', 'The lowest priority goes first, wherever it is', 'algorithm', 'A C D');
+  bar('which', 'w-order', 'Four equal items, and A has order: 1', [item('A', 0, 'order: 1'), item('B'), item('C'), item('D')]);
+  check_shown('which', 'w-order', 'Ties go by the order on the line', 'interaction', 'B C D');
+  bar('which', 'w-more', 'Four items and an indicator', [...FIVE.slice(0, 4).map((l) => item(l)), MORE]);
+  check_shown('which', 'w-more', 'The indicator appears, and its size counts, so a second item goes', 'algorithm', 'A B …');
+  bar('which', 'w-fits', 'Three items and an indicator', [...FIVE.slice(0, 3).map((l) => item(l)), MORE]);
+  check_shown('which', 'w-fits', 'The indicator is hidden when everything else fits', 'algorithm', 'A B C');
+  bar('which', 'w-always', 'Four items with always, one with 0, and an indicator', [...FIVE.slice(0, 4).map((l) => item(l, 'always', 'width: 40px')), item('E'), MORE]);
+  check_shown('which', 'w-always', 'Items with always stay, even when they overflow', 'fit-priority', 'A B C D …');
+  bar('which', 'w-only-always', 'Four items with always, and an indicator', [...FIVE.slice(0, 4).map((l) => item(l, 'always')), MORE]);
+  check_shown('which', 'w-only-always', 'With no candidate item, the indicator never appears', 'algorithm', 'A B C D');
+  bar('which', 'w-small', 'A is 140px wide with priority 2. B is 100px with 1, and C is 20px with 0', [item('A', 2, 'width: 140px'), item('B', 1, 'width: 100px'), item('C', 0, 'width: 20px')]);
+  check_shown('which', 'w-small', 'A small item isn’t kept because it would fit beside a more important one', 'algorithm', 'A');
+  bar('which', 'w-negative', 'Three items of 60px, and an indicator with a margin of -90px', [...FIVE.slice(0, 3).map((l) => item(l, 0, 'width: 60px')), item('…', 'when-hidden', 'margin-left: -90px; opacity: .5')]);
+  check_shown('which', 'w-negative', 'One item at least goes once the indicator is added', 'algorithm', 'A B …');
+  bar('which', 'w-dots', 'Four items, and a ::after with when-hidden and order: -1', FIVE.slice(0, 4).map((l) => item(l)), '', 'dots');
+  D.check('A pseudo-element can be the indicator', spec('algorithm'), async () => {
+    await settled();
+    const before = $('w-dots').firstElementChild.getBoundingClientRect().left - $('w-dots').getBoundingClientRect().left > 10;
+    return D.same('A B, after the “…”', `${shown('w-dots')}, ${before ? 'after the “…”' : 'at the start'}`);
+  }, { in: '#which-checks' });
+
+  // What fits.
+  bar('fits', 'f-gap', 'Three items and gaps of 15px', FIVE.slice(0, 3).map((l) => item(l)), 'gap: 15px');
+  check_shown('fits', 'f-gap', 'Gaps count', 'algorithm', 'A B');
+  bar('fits', 'f-margin', 'Three items, and C has a margin of 30px', [item('A'), item('B'), item('C', 0, 'margin-left: 30px')]);
+  check_shown('fits', 'f-margin', 'Margins count', 'algorithm', 'A B');
+  bar('fits', 'f-shrink', 'Four items that can shrink to 30px', FIVE.slice(0, 4).map((l) => item(l, 0, 'flex-shrink: 1; min-width: 30px')));
+  check_shown('fits', 'f-shrink', 'Items shrink before any is hidden', 'algorithm', 'A B C D', ['w-end', 'A B C']);
+  bar('fits', 'f-shrink-more', 'Seven of them', ['A', 'B', 'C', 'D', 'E', 'F', 'G'].map((l) => item(l, 0, 'flex-shrink: 1; min-width: 30px')));
+  check_shown('fits', 'f-shrink-more', 'When they can’t shrink any more, items go', 'algorithm', 'A B C D E');
+  bar('fits', 'f-column', 'A column, 60px high', FIVE.slice(0, 3).map((l) => item(l)), 'flex-direction: column; height: 60px');
+  check_shown('fits', 'f-column', 'A column hides items by height', 'algorithm', 'A B');
+  bar('fits', 'f-auto', 'A column with height: auto, and an indicator', [...FIVE.slice(0, 3).map((l) => item(l)), MORE], 'flex-direction: column');
+  check_shown('fits', 'f-auto', 'Where the size isn’t fixed, only the indicator is hidden', 'intrinsic', 'A B C');
+  bar('fits', 'f-min', 'width: min-content', [item('A', 'always'), item('B'), item('C'), MORE], 'width: min-content');
+  D.check('The min-content width has only the always items and the indicators', spec('intrinsic'), async () => {
+    await settled();
+    return D.same('80px', `${$('f-min').offsetWidth}px`);
+  }, { in: '#fits-checks' });
+  bar('fits', 'f-max', 'width: max-content', [item('A', 'always'), item('B'), item('C'), MORE], 'width: max-content');
+  D.check('The max-content width leaves out the indicators', spec('intrinsic'), async () => {
+    await settled();
+    return D.same('150px, A B C', `${$('f-max').offsetWidth}px, ${shown('f-max')}`);
+  }, { in: '#fits-checks' });
+
+  // What a hidden item is.
+  bar('hidden', 'h-item', 'D is a hidden button with an animation', [item('A'), item('B'), item('C'), '<button type="button" class="pulses" style="font: inherit; padding: 0">D</button>']);
+  D.check('It has no client rectangles, and the last item can’t be hit where it would be', spec('hidden-items'), async () => {
+    const el = $('h-item').lastElementChild;
+    $('h-item').scrollIntoView({ block: 'center' });
+    await settled();
+    const r = $('h-item').children[2].getBoundingClientRect();
+    const hit = document.elementFromPoint(r.right + 25, r.top + r.height / 2);
+    return D.same('0 rectangles, not hit', `${el.getClientRects().length} rectangles, ${hit === el ? 'hit' : 'not hit'}`);
+  }, { in: '#hidden-checks' });
+  D.check('It can’t be focused', spec('hidden-items'), async () => {
+    await settled();
+    const el = $('h-item').lastElementChild;
+    el.focus({ preventScroll: true });
+    return D.same('not focused', document.activeElement === el ? 'focused' : 'not focused');
+  }, { in: '#hidden-checks' });
+  D.check('Its computed display and visibility don’t change', spec('hidden-items'), async () => {
+    await settled();
+    const el = $('h-item').lastElementChild;
+    const { display, visibility } = getComputedStyle(el);
+    const hidden = !el.getClientRects().length;
+    return { pass: hidden && display === 'block' && visibility === 'visible', expected: 'hidden, with display: block; visibility: visible', actual: `${hidden ? 'hidden' : 'shown'}, with display: ${display}; visibility: ${visibility}` };
+  }, { in: '#hidden-checks' });
+  D.check('Its animation goes on while it is hidden, and isn’t restarted', spec('hidden-items'), async () => {
+    await settled();
+    const [box, el] = [$('h-item'), $('h-item').lastElementChild];
+    const states = [];
+    const look = () => states.push(el.getClientRects().length ? 'shown' : 'hidden');
+    const before = el.getAnimations()[0];
+    look();
+    try {
+      box.style.width = '210px';
+      await settled();
+      look();
+      box.style.width = '';
+      await settled();
+      look();
+    } finally {
+      box.style.width = '';
+    }
+    const same = !!before && el.getAnimations()[0] === before && before.playState === 'running';
+    return D.same('hidden, shown, hidden: one animation', `${states.join(', ')}: ${same ? 'one animation' : 'the animation was lost or restarted'}`);
+  }, { in: '#hidden-checks' });
+  bar('hidden', 'h-text', 'The word is directly in the container, and A is 150px wide', [item('A', 'always', 'width: 150px'), 'Overflowing']);
+  D.check('Text directly in the container is an item too', spec('algorithm'), async () => {
+    await settled();
+    const range = document.createRange();
+    range.selectNode($('h-text').lastChild);
+    return D.same('hidden', range.getClientRects().length ? 'shown' : 'hidden');
+  }, { in: '#hidden-checks' });
+  bar('hidden', 'h-focus', 'Four items. The check puts focus in D while there is room for it', [item('A'), item('B'), item('C'), '<div><button type="button" style="font: inherit; padding: 0; border: 0; width: 100%; height: 100%">D</button></div>']);
+  D.check('An item with focus in it is kept, and another goes, until the focus leaves', spec('focus'), async () => {
+    const box = $('h-focus');
+    const states = [];
+    try {
+      box.style.width = '210px';
+      await settled();
+      box.querySelector('button').focus({ preventScroll: true });
+      box.style.width = '';
+      await settled();
+      states.push(shown('h-focus'));
+      document.activeElement.blur();
+      await settled();
+      states.push(shown('h-focus'));
+    } finally {
+      box.style.width = '';
+    }
+    return D.same('A B D, then A B C', states.join(', then '));
+  }, { in: '#hidden-checks' });
+
+  // The query.
+  const ANSWER = '<i class="answer"></i>';
+  const answer = (id) => getComputedStyle($(id).querySelector('.answer')).getPropertyValue('--n').trim();
+  const some = (id) => getComputedStyle($(id).querySelector('.answer')).getPropertyValue('--some').trim();
+  bar('query', 'q-two', 'Four items and an indicator', [...FIVE.slice(0, 4).map((l) => item(l)), MORE, ANSWER], '', 'asks');
+  bar('query', 'q-none', 'Three items and an indicator', [...FIVE.slice(0, 3).map((l) => item(l)), MORE, ANSWER], '', 'asks');
+  D.check('hidden-items is the number of hidden candidates, and an indicator isn’t one', spec('query'), async () => {
+    await settled();
+    return D.same('2; 0', `${answer('q-two')}; ${answer('q-none')}`);
+  }, { in: '#query-checks' });
+  D.check('Without a value, it is true unless the number is 0', spec('query'), async () => {
+    await settled();
+    return { pass: answer('q-none') === '0' && some('q-two') === 'yes' && some('q-none') === 'no', expected: '2: yes; 0: no', actual: `${answer('q-two')}: ${some('q-two')}; ${answer('q-none')}: ${some('q-none')}` };
+  }, { in: '#query-checks' });
+  bar('query', 'q-show', 'overflow-items: show', [...FIVE.slice(0, 4).map((l) => item(l)), ANSWER], 'overflow-items: show', 'asks');
+  bar('query', 'q-wrap', 'flex-wrap: wrap', [...FIVE.slice(0, 4).map((l) => item(l)), ANSWER], 'flex-wrap: wrap', 'asks');
+  D.check('It is 0 in a container that hides nothing', spec('query'), async () => {
+    await settled();
+    return D.same('0; 0', `${answer('q-show')}; ${answer('q-wrap')}`);
+  }, { in: '#query-checks' });
+  D.check('It is a snapshot: right after a change the items are right, and the number follows with the frame', spec('query'), async () => {
+    await settled();
+    const box = $('q-two');
+    const states = [`${shown('q-two')}: ${answer('q-two')}`];
+    try {
+      box.style.width = '100px';
+      states.push(`${shown('q-two')}: ${answer('q-two')}`);
+      await settled();
+      states.push(`${shown('q-two')}: ${answer('q-two')}`);
+    } finally {
+      box.style.width = '';
+    }
+    return D.same('A B …: 2, then A …: 2, then A …: 3', states.join(', then '));
+  }, { in: '#query-checks' });
+
+  // Checks by eye.
+  const works = () => shown('w-more') === 'A B …' || 'The indicator in “Four items and an indicator” doesn’t work here.';
+  const answers = () => works() === true && (answer('q-two') === '2' || 'The query in “Asking what is hidden” doesn’t answer here.');
+  const button = (name, label) => `<button type="button" class="${name}">${label}</button>`;
+  const TOOLS = button('save', 'Save') + button('share', 'Share') + button('print', 'Print') + button('export', 'Export') + button('history', 'History') + button('menu', 'More');
+  const drawn = (width, labels, note = '') => `<div style="box-sizing: border-box; width: ${width}px; max-width: 100%; margin-bottom: 8px; padding: 8px; border: 1px solid gray; overflow: hidden; font: 13px/28px system-ui, sans-serif">` +
+    `<div style="display: flex; gap: 4px">${labels.map(([label, w = 60]) => `<div style="box-sizing: border-box; flex: none; width: ${w}px; height: 30px; border: 1px solid gray; border-radius: 4px; text-align: center; white-space: nowrap; overflow: hidden">${label}</div>`).join('')}</div>${note}</div>`;
+  const MORE_DRAWN = ['More', 40];
+  // Five buttons and four gaps are 316px. Save, Share, Print, Export, and More are 296px; without Export 232px; without Print 168px; Save and More
+  // 104px. A frame has 18px of padding and borders.
+  D.look('Dragging: buttons go one by one, and none is ever cut off', spec('algorithm'), {
+    in: '#look-checks', precondition: answers,
+    instruction: `<p>In a window at least 500px wide, drag the lower right corner of the frame to the left, slowly, and back. “History” goes first, then “Export”, “Print”, and “Share”. “Save” never goes. “More” appears in the same
+      moment as “History” goes, and stays the last. The number under the bar is how many buttons are gone. No button is cut off or squeezed at any width, and nothing flickers.</p>`,
+    live: `<div class="frame"><div class="tools">${TOOLS}<span class="count"></span></div></div>`,
+    reference: drawn(350, [['Save'], ['Share'], ['Print'], ['Export'], ['History']], '0 hidden') + drawn(320, [['Save'], ['Share'], ['Print'], ['Export'], MORE_DRAWN], '1 hidden') +
+      drawn(280, [['Save'], ['Share'], ['Print'], MORE_DRAWN], '2 hidden') + drawn(200, [['Save'], ['Share'], MORE_DRAWN], '3 hidden') + drawn(140, [['Save'], MORE_DRAWN], '4 hidden'),
+    referenceCaption: 'Reference: the frame at 350, 320, 280, 200, and 140 pixels',
+  });
+  // The bar goes from 316px to 170px. History (60), Save (60), and More (40) with gaps are 168px, and so are Save, Share, and More.
+  D.look('The button with focus stays while the bar gets narrower', spec('focus'), {
+    in: '#look-checks', precondition: works,
+    instruction: `<p>Click “History”, or move to it with the Tab key: it gets a blue outline. Then hold down the left arrow key, which makes this bar narrower. “Export”, “Print”, and “Share” go, and “History” stays, although it has the lowest priority.
+      When the bar stops at the width of the reference, press Tab. Focus moves on to “More”, “History” goes, and “Share” comes back. The right arrow key makes the bar wider again.</p>`,
+    live: `<div class="tools" id="keys" style="width: 320px; container-type: normal">${TOOLS}</div>`,
+    reference: drawn(188, [['Save'], ['History'], MORE_DRAWN]) + drawn(188, [['Save'], ['Share'], MORE_DRAWN]),
+    referenceCaption: 'Reference: at the smallest width, before and after you press Tab',
+  });
+  // Three buttons and three gaps are 192px, so the field has its 80px down to 272px. Without Columns 208px, and without Sort 144px.
+  D.look('A field shrinks first, and then buttons go', spec('example-shrink'), {
+    in: '#look-checks', precondition: works,
+    instruction: `<p>Drag the lower right corner of the frame to the left. The search field gets shorter first, and the buttons keep their size. When the field can’t get shorter, “Columns” goes, the field gets its room, and it starts to get shorter again.
+      Then “Sort” goes in the same way, and then “Filter”.</p>`,
+    live: `<div class="frame" style="padding-bottom: 20px"><div class="tools"><input class="field" type="search" aria-label="Search" placeholder="Search">${button('', 'Filter')}${button('', 'Sort')}${button('', 'Columns')}</div></div>`,
+    reference: drawn(292, [['Search', 82], ['Filter'], ['Sort'], ['Columns']]) + drawn(286, [['Search', 140], ['Filter'], ['Sort']]),
+    referenceCaption: 'Reference: the frame at 292 pixels, just before “Columns” goes, and at 286, just after',
+  });
+  D.look('Nothing of a hidden item is painted', spec('hidden-items'), {
+    in: '#look-checks', precondition: works,
+    instruction: '<p>There is no red. Two items of this container are hidden, with red boxes, outlines, shadows, and a red square that hangs below.</p>',
+    live: `<div class="bar painted" style="width: 200px; margin: 12px 0 40px">${item('One')}<div class="red" style="fit-priority: -1">x<b></b></div>${item('Two')}${item('Three')}<div class="red" style="fit-priority: -1">x<b></b></div></div>`,
+    reference: `<div style="display: flex; width: 200px; margin: 12px 0 40px; outline: 1px dashed gray; font: 14px/24px system-ui, sans-serif">${['One', 'Two', 'Three'].map((l) => `<div style="box-sizing: border-box; width: 60px; height: 24px; text-align: center; border: 1px solid #8a6d00; background: #fff3b0; color: black">${l}</div>`).join('')}</div>`,
+  });
+  D.look('A screen reader doesn’t say hidden items', spec('hidden-items'), {
+    in: '#look-checks', precondition: works,
+    instruction: `<p>Read this bar with a screen reader, or look at it in the accessibility tree of the developer tools. It has three buttons: “Save”, “Share”, and “More”. “Print”, “Export”, and “History” aren’t there, neither when you
+      read on line by line, nor with the Tab key, nor in the screen reader’s list of buttons.</p>`,
+    live: `<div class="tools" role="group" aria-label="File" style="width: 200px">${TOOLS}</div>`,
+    reference: drawn(218, [['Save'], ['Share'], MORE_DRAWN]),
+  });
+  // The arrow keys of the second check by eye.
+  addEventListener('DOMContentLoaded', () => {
+    const box = $('keys');
+    box.addEventListener('click', (event) => event.target.closest('button')?.focus());
+    box.addEventListener('keydown', (event) => {
+      const step = { ArrowLeft: -6, ArrowRight: 6 }[event.key];
+      if (!step) return;
+      event.preventDefault();
+      box.style.width = `${Math.min(320, Math.max(170, parseFloat(box.style.width) + step))}px`;
+    });
+  });
+
+  // Unchanged.
+  bar('unchanged', 'u-show', 'overflow-items: show, the initial value, with an indicator', [...FIVE.slice(0, 4).map((l) => item(l)), MORE], 'overflow-items: show');
+  check_shown('unchanged', 'u-show', 'Items overflow, and fit-priority has no effect', 'fit-priority', 'A B C D …', null, { unchanged: true });
+  bar('unchanged', 'u-wrap', 'flex-wrap: wrap', FIVE.map((l) => item(l)), 'flex-wrap: wrap');
+  check_shown('unchanged', 'u-wrap', 'A multi-line container wraps its items', 'overflow-items', 'A B C D E', null, { unchanged: true });
+  bar('unchanged', 'u-grid', 'A grid container', FIVE.slice(0, 4).map((l) => item(l)), 'display: grid; grid-auto-flow: column; justify-content: start');
+  check_shown('unchanged', 'u-grid', 'A container that isn’t a flex container hides nothing', 'overflow-items', 'A B C D', null, { unchanged: true });
+  bar('unchanged', 'u-abspos', 'Three items, and an absolutely positioned D with priority -1', [item('A'), item('B'), item('C'), item('D', -1, 'position: absolute; margin-top: 30px')], 'position: relative; margin-bottom: 40px');
+  check_shown('unchanged', 'u-abspos', 'An absolutely positioned child isn’t an item, and is never hidden', 'interaction', 'A B C D', null, { unchanged: true });
+  D.check('Values outside the grammar stay invalid: hidden, 1.5, and low', spec('fit-priority'), () =>
+    D.same('false false false', [['overflow-items', 'hidden'], ['fit-priority', '1.5'], ['fit-priority', 'low']].map((d) => CSS.supports(...d)).join(' ')), { in: '#unchanged-checks', unchanged: true });
+</script>

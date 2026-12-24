@@ -1,0 +1,166 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>What a hidden item is: fragments, hit testing, focus, accessibility, counters, and animations</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/fit-priority/spec/#hidden-items">
+<meta name="assert" content="A fit-hidden item has no fragments, and it and its contents can't be hit or focused and aren't exposed. Its computed display and visibility stay, and its counters and animations go on.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<body>
+<script src="support/helpers.js"></script>
+<script>
+  const W = 'when-hidden';
+  const A = 'always';
+  const hits = (x, y, el) => document.elementsFromPoint(x, y).includes(el);
+  const center = (el) => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+
+  promise_test(async (t) => {
+    const bar = await add_bar(t, [0, 0, 0, item(0, 100, '', 'text'), W]);
+    for (const i of [2, 3]) {
+      const { width, height } = bar.children[i].getBoundingClientRect();
+      assert_equals(bar.children[i].getClientRects().length, 0, `item ${i} is hidden, so getClientRects() “returns an empty list for it” (#hidden-items)`);
+      assert_array_equals([width, height], [0, 0], `and the bounding rectangle of item ${i} is empty (#hidden-items)`);
+    }
+    await restyle(bar, 'width: 400px');
+    assert_equals(bar.children[4].getClientRects().length, 0, 'the indicator is hidden when everything fits, and has no fragments either (#hidden-items)');
+  }, 'hidden candidate and indicator items have no fragments');
+
+  promise_test(async (t) => {
+    // Items of different kinds, all hidden. A fit-hidden item keeps its computed display and visibility.
+    const bar = await add_bar(t, [item(A, 300), item(0, 50, 'display: grid'), item(0, 50, 'display: inline-block'), item(0, 50, 'display: flex; visibility: hidden')]);
+    assert_shown(bar, [0], 'precondition: only the always item is shown (#algorithm)');
+    const styles = [...bar.children].map((el) => `${getComputedStyle(el).display} ${getComputedStyle(el).visibility}`);
+    assert_array_equals(styles, ['block visible', 'grid visible', 'block visible', 'flex hidden'], '“its computed display and visibility don’t change” (#hidden-items)');
+    const fits = await add_bar(t, [A, W]);
+    assert_shown(fits, [0], 'precondition: the indicator is hidden (#algorithm)');
+    assert_equals(`${getComputedStyle(fits.children[1]).display} ${getComputedStyle(fits.children[1]).visibility}`, 'block visible', 'the same goes for a hidden indicator (#hidden-items)');
+  }, 'the computed display and visibility of hidden items don’t change');
+
+  promise_test(async (t) => {
+    // visibility: visible, so that an item that is only treated as visibility: hidden doesn't pass.
+    const inside = '<b style="visibility: visible; position: absolute; left: 0; top: 100px; width: 50px; height: 50px"></b>' +
+      '<b style="visibility: visible; position: fixed; left: 200px; top: 200px; width: 50px; height: 50px"></b>';
+    const bar = await add_bar(t, [0, 0, item(0, 100, '', inside)], { style: 'position: relative; width: 300px' });
+    const last = bar.children[2];
+    const [x, y] = center(last);
+    const points = [...last.children].map(center);
+    assert_true(hits(x, y, last), 'control: with room, the item can be hit');
+    points.forEach(([px, py], i) => assert_true(hits(px, py, last.children[i]), `control: so can its ${['absolutely positioned', 'fixed'][i]} child`));
+    await restyle(bar, 'width: 299px');
+    assert_shown(bar, [0, 1], 'precondition: the item is hidden (#algorithm)');
+    assert_false(hits(x, y, last), 'a hidden item “can’t be hit tested” (#hidden-items)');
+    points.forEach(([px, py], i) => assert_false(hits(px, py, last.children[i]),
+      `“and nor can anything inside it”: its ${['absolutely positioned', 'fixed'][i]} child, whose containing block is outside the item (#hidden-items)`));
+  }, 'a hidden item and its positioned descendants can’t be hit');
+  promise_test(async (t) => {
+    const bar = await add_bar(t, [0, 0, item(0, 100, '', '<b popover="manual" style="visibility: visible; inset: auto; left: 200px; top: 200px; width: 50px; height: 50px; margin: 0; border: 0"></b>')]);
+    const popover = bar.querySelector('[popover]');
+    popover.showPopover();
+    await settled();
+    assert_true(hits(225, 225, popover), 'control: with room, the open popover can be hit');
+    await restyle(bar, 'width: 299px');
+    assert_shown(bar, [0, 1], 'precondition: the item is hidden (#algorithm)');
+    assert_false(hits(225, 225, popover), '“can’t be hit tested, … and nor can anything inside it”: that includes a popover in the top layer (#hidden-items)');
+  }, 'an open popover in a hidden item can’t be hit');
+
+  promise_test(async (t) => {
+    const controls = '<button style="visibility: visible"></button><a href="#x">x</a><input><i tabindex="0">x</i>';
+    const bar = await add_bar(t, [item(A, 100, '', controls), item(0, 200, '', controls), item(0, 100, '', controls), item(W, 100, '', controls)]);
+    assert_shown(bar, [0, 3], 'precondition: 400px of items in 300px, two are hidden (#algorithm)');
+    for (const [i, focusable] of [[0, true], [1, false], [2, false], [3, true]]) {
+      for (const el of bar.children[i].children) {
+        document.activeElement.blur();
+        el.focus();
+        assert_equals(document.activeElement === el, focusable, `<${el.localName}> in item ${i}, which is ${focusable ? 'shown, can' : 'hidden, can’t'} be focused (#hidden-items)`);
+      }
+    }
+    document.activeElement.blur();
+    await restyle(bar, 'width: 400px');
+    assert_shown(bar, [0, 1, 2], 'with room, only the indicator is hidden (#algorithm)');
+    bar.children[3].firstChild.focus();
+    assert_equals(document.activeElement, document.body, 'a control in a hidden indicator can’t be focused (#hidden-items)');
+  }, 'nothing in a hidden item can be focused with focus()');
+  promise_test(async (t) => {
+    const button = (name) => `<button style="width: 100%" data-name="${name}"></button>`;
+    const bar = await add_bar(t, [item(1, 100, '', button('first')), item(0, 100, '', button('second')), item(1, 100, '', button('third')), item(0, 100, '', button('fourth')), item(W, 100, '', button('more'))]);
+    assert_shown(bar, [0, 2, 4], 'precondition: two items are hidden (#algorithm)');
+    const names = ['first'];
+    bar.querySelector('button').focus();
+    for (let i = 0; i < 2; i++) {
+      await test_driver.send_keys(document.activeElement, '\uE004');
+      names.push(document.activeElement.dataset.name);
+    }
+    assert_array_equals(names, ['first', 'third', 'more'], 'the Tab key skips the buttons in hidden items (#hidden-items)');
+  }, 'the Tab key skips hidden items');
+
+  promise_test(async (t) => {
+    // A heading's name comes from its contents, so it has the text of the items that are exposed.
+    const bar = await add_bar(t, [item(1, 100, '', 'one'), item(0, 100, '', 'two'), item(1, 100, '', 'three'), item(1, 100, '', 'four'), item(W, 10, '', 'more')], { tag: 'h2', style: 'width: 390px; margin: 0; font-size: 16px' });
+    const name = async () => (await test_driver.get_computed_label(bar)).replace(/\s+/g, ' ').trim();
+    assert_shown(bar, [0, 2, 3, 4], 'precondition: “two” is hidden (#algorithm)');
+    assert_equals(await name(), 'one three four more', 'a hidden item “isn’t exposed to assistive technology” (#hidden-items)');
+    await restyle(bar, 'width: 400px');
+    assert_shown(bar, [0, 1, 2, 3], 'precondition: “more” is hidden (#algorithm)');
+    assert_equals(await name(), 'one two three four', 'nor is a hidden indicator (#hidden-items)');
+  }, 'a hidden item isn’t exposed to assistive technology');
+
+  promise_test(async (t) => {
+    // A counter with the value N is drawn as N times “x”, so its width says what it is. The second one is set to 5 to compare with.
+    add_css(t, `@counter-style fp-marks { system: symbolic; symbols: "x"; }
+      .counts { counter-reset: fp; }
+      .counts .fp > * { counter-increment: fp; }
+      .counts .value { float: left; clear: left; font: 20px monospace; }
+      .counts .value::before { content: counter(fp, fp-marks); }
+      .counts .value:last-child { counter-reset: fp 5; }`);
+    const root = await add_html(t, `<div class="counts">${bar_html([0, 0, 0, 0, W])}<b class="value"></b><b class="value"></b></div>`);
+    const [value, five] = [...root.querySelectorAll('.value')].map((el) => () => el.getBoundingClientRect().width);
+    assert_shown(root.firstChild, [0, 1, 4], 'precondition: two of four candidates are hidden (#algorithm)');
+    assert_greater_than(five(), 0, 'precondition: a counter with the value 5 is drawn');
+    assert_approx_equals(value(), five(), 0.5, 'the counter is 5 after four candidates and an indicator, two of them hidden: “counters … go on” (#hidden-items)');
+    await restyle(root.firstChild, 'width: 400px');
+    assert_shown(root.firstChild, [0, 1, 2, 3], 'precondition: the indicator is hidden (#algorithm)');
+    assert_approx_equals(value(), five(), 0.5, 'the counter is still 5 when only the indicator is hidden (#hidden-items)');
+  }, 'counters go on in hidden items');
+
+  promise_test(async (t) => {
+    add_css(t, '@keyframes fp-fade { from { opacity: 0; } to { opacity: 1; } } .fades { animation: fp-fade 1000s linear; }');
+    const bar = await add_bar(t, [0, 0, 0]);
+    const last = bar.children[2];
+    last.className = 'fades';
+    const inner = last.appendChild(document.createElement('b'));
+    inner.className = 'fades';
+    await settled();
+    const events = [];
+    for (const type of ['animationstart', 'animationcancel', 'animationend']) bar.addEventListener(type, (event) => events.push(event.type));
+    const before = [last, inner].map((el) => el.getAnimations()[0]);
+    for (const animation of before) await animation.ready;
+    const starts = before.map((animation) => animation.startTime);
+    await settled();
+    events.length = 0;
+    await restyle(bar, 'width: 200px');
+    assert_shown(bar, [0, 1], 'precondition: the item is hidden (#algorithm)');
+    [last, inner].forEach((el, i) => {
+      assert_equals(el.getAnimations()[0], before[i], `the animation of ${['a hidden item', 'an element in a hidden item'][i]} is still there: “counters and animations go on” (#hidden-items)`);
+      assert_equals(before[i].playState, 'running', 'and is running (#hidden-items)');
+    });
+    await restyle(bar, 'width: 300px');
+    assert_shown(bar, [0, 1, 2], 'the item is shown again (#algorithm)');
+    [last, inner].forEach((el, i) => {
+      assert_equals(el.getAnimations()[0], before[i], 'the same animation goes on when the item is shown again (#hidden-items)');
+      assert_equals(before[i].startTime, starts[i], 'and it wasn’t restarted (#hidden-items)');
+    });
+    assert_array_equals(events, [], 'no animation was canceled or started (#hidden-items)');
+  }, 'animations go on in an item that is hidden and shown again');
+  promise_test(async (t) => {
+    add_css(t, '@keyframes fp-short { to { opacity: 0.5; } } .short { animation: fp-short 50ms forwards; }');
+    const bar = await add_bar(t, [0, 0, 0, 0]);
+    assert_shown(bar, [0, 1, 2], 'precondition: the last item is hidden (#algorithm)');
+    const last = bar.children[3];
+    const ended = new Promise((resolve) => { last.onanimationend = () => resolve('animationend'); });
+    last.className = 'short';
+    assert_equals(await Promise.race([ended, new Promise((resolve) => t.step_timeout(() => resolve('nothing'), 5000))]), 'animationend', 'an animation that starts in a hidden item runs and ends (#hidden-items)');
+    assert_equals(getComputedStyle(last).opacity, '0.5', 'and its last keyframe applies (#hidden-items)');
+  }, 'an animation starts and ends in a hidden item');
+</script>
+</body>

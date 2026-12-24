@@ -1,0 +1,174 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>What fits: outer sizes after flexing, gaps, and the container's inner main size</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/fit-priority/spec/#algorithm">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/fit-priority/spec/#intrinsic">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/fit-priority/spec/#interaction">
+<meta name="assert" content="A set of items fits if the sum of its outer main sizes after flexing, and the gaps, is no more than the inner main size, on either axis. The line is then laid out with the items that are shown.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script src="support/helpers.js"></script>
+<script>
+  const W = 'when-hidden';
+  const A = 'always';
+  const COLUMN = 'flex-direction: column; width: 100px;';
+  const tall = (priority, height = 40, style = '') => `<div style="fit-priority: ${priority}; width: 50px; height: ${height}px; ${style}"></div>`;
+
+  bars_test('items that fit exactly are shown, and an excess of less than a pixel hides one', [
+    ['three times 100px in 300px', [0, 0, 0, W], {}, [0, 1, 2], '“no more than” the inner main size (#algorithm)'],
+    ['100px, 100px, and 100.5px in 300px', [0, 0, item(0, 100.5)], {}, [0, 1], 'half a pixel too much (#algorithm)'],
+  ]);
+  bars_test('the container’s border and padding aren’t room for items', [
+    ['a 5px border in 300px', [0, 0, 0], { style: 'box-sizing: border-box; border: 5px solid' }, [0, 1], 'the inner main size is 290px (#algorithm)'],
+    ['a 5px border and padding around 300px', [0, 0, 0, W], { style: 'box-sizing: content-box; border: 5px solid; padding: 5px' }, [0, 1, 2], 'the inner main size is 300px (#algorithm)'],
+  ]);
+  bars_test('min-width, max-width, and max-height on the container limit the room', [
+    ['width: 500px and max-width: 300px', [0, 0, 0, 0, 0], { style: 'width: 500px; max-width: 300px' }, [0, 1, 2], 'the inner main size is 300px (#algorithm)'],
+    ['width: 100px and min-width: 300px', [0, 0, 0, W], { style: 'width: 100px; min-width: 300px' }, [0, 1, 2], 'the inner main size is 300px (#algorithm)'],
+    ['a column with height: 500px and max-height: 100px', [tall(0), tall(0), tall(0)], { style: `${COLUMN} height: 500px; max-height: 100px` }, [0, 1], 'the inner main size is 100px (#algorithm)'],
+  ]);
+  promise_test(async (t) => {
+    const bar = await add_bar(t, [0, 0, 0], { style: 'height: 40px; overflow-y: scroll' });
+    assert_implements_optional(bar.clientWidth < bar.offsetWidth, 'scrollbars that take up room');
+    assert_shown(bar, [0, 1], 'the inner main size is 300px less the scrollbar (#algorithm)');
+  }, 'the container’s scrollbar isn’t room for items');
+  bars_test('only the gap on the main axis counts', [
+    ['a row, with a row gap of 50px', [0, 0, 0, W], { style: 'gap: 50px 0' }, [0, 1, 2], 'row-gap isn’t between the items of a row (#algorithm)'],
+    ['a row, with a column gap of 5px', [0, 0, 0], { style: 'gap: 0 5px' }, [0, 1], '300px and two gaps (#algorithm)'],
+    ['a column, with a row gap of 10px', [tall(0), tall(0), tall(0)], { style: `${COLUMN} height: 130px; gap: 10px 0` }, [0, 1], '120px and two gaps in 130px (#algorithm)'],
+    ['a column, with a column gap of 50px', [tall(0), tall(0), tall(0), tall(W)], { style: `${COLUMN} height: 120px; gap: 0 50px` }, [0, 1, 2], 'column-gap isn’t between the items of a column (#algorithm)'],
+  ]);
+  promise_test(async (t) => {
+    // 4 x 90 + 3 x 10 = 390. Without one: 290, which fits. If the gap of the hidden item counted, it would be 300.
+    const bar = await add_bar(t, [item(1, 90), item(0, 90), item(1, 90), item(1, 90)], { style: 'gap: 10px; width: 290px' });
+    assert_shown(bar, [0, 2, 3], 'three 90px items and two gaps fit in 290px (#hidden-items)');
+    assert_places(bar, { 0: [0, 90], 2: [100, 90], 3: [200, 90] }, 'a hidden item “takes up no space and makes no gap” (#hidden-items)');
+  }, 'a hidden item makes no gap');
+  bars_test('percentages', [
+    ['three items of 40%', [0, 0, 0].map((p) => item(p, 0, 'width: 40%')), {}, [0, 1], '40% of 300px is 120px (#algorithm)'],
+    ['a margin of 5%', [0, 0, 0].map((p) => item(p, 80, 'margin-left: 5%')), {}, [0, 1, 2], 'three times 80px and 15px fit in 300px (#algorithm)'],
+    ['a gap of 10%', [0, 0, 0, 0].map((p) => item(p, 70)), { style: 'gap: 10%' }, [0, 1, 2], 'four times 70px fit in 300px, and not with three gaps of 30px (#algorithm)'],
+  ]);
+
+  // Margins.
+  bars_test('margins on both sides count, and negative ones make room', [
+    ['a 1px margin on the left of the last item', [0, 0, item(0, 100, 'margin-left: 1px')], {}, [0, 1], 'outer sizes include margins (#algorithm)'],
+    ['a 1px margin on the right of the last item', [0, 0, item(0, 100, 'margin-right: 1px')], {}, [0, 1], 'outer sizes include margins (#algorithm)'],
+    ['a margin of -100px, and an indicator', [0, 0, item(0, 100, 'margin-left: -100px'), 0, W], {}, [0, 1, 2, 3], 'the outer sizes add up to 300px (#algorithm)'],
+    ['a margin on the cross axis', [0, 0, item(0, 100, 'margin: 50px 0'), W], {}, [0, 1, 2], 'only main sizes count (#algorithm)'],
+  ]);
+  promise_test(async (t) => {
+    const bar = await add_bar(t, [item(0, 90), item(1, 90, 'margin-left: auto'), item(0, 90), item(0, 90), item(W, 40)]);
+    // 90 x 4 = 360. With the indicator, two go: 90 + 90 + 40 = 220, and 80px are left.
+    assert_shown(bar, [0, 1, 4], 'an auto margin takes no room in the test: 300px hold 90px, 90px, and 40px (#algorithm)');
+    assert_places(bar, { 0: [0, 90], 1: [170, 90], 4: [260, 40] }, 'auto margins “work on the items that are shown, after the hidden ones are gone” (#interaction)');
+  }, 'auto margins get the space that is left when the hidden items are gone');
+  promise_test(async (t) => {
+    const bar = await add_bar(t, [item(1, 60), item(0, 100), item(1, 60), item(1, 60)], { style: 'width: 260px; justify-content: space-between' });
+    assert_shown(bar, [0, 2, 3], '280px of items in 260px: the one with the lowest priority goes (#algorithm)');
+    assert_places(bar, { 0: [0, 60], 2: [100, 60], 3: [200, 60] }, 'justify-content “works on the items that are shown” (#interaction)');
+  }, 'justify-content spreads the items that are shown');
+
+  // Flexing.
+  promise_test(async (t) => {
+    const grow = 'flex: 1 1 0; width: auto; min-width: 100px';
+    const bar = await add_bar(t, [0, 0, 0, 0], { item_style: grow, style: 'width: 360px' });
+    assert_shown(bar, [0, 1, 2], 'four items of at least 100px in 360px: one goes (#algorithm)');
+    assert_places(bar, { 0: [0, 120], 1: [120, 120], 2: [240, 120] }, 'the line is laid out with the three items that are shown, which grow to fill it (#algorithm)');
+  }, 'the items that are shown grow into the room of the hidden ones');
+  promise_test(async (t) => {
+    await assert_hides_now(t);
+    const bar = await add_bar(t, [0, 0, 0, 0, 0, 0, 0, W], { item_style: 'flex: 1; width: auto', style: 'width: 100px' });
+    for (const width of [100, 101, 200.5, 299, 333.3]) {
+      await restyle(bar, `width: ${width}px`);
+      assert_shown(bar, [0, 1, 2, 3, 4, 5, 6], `seven items that share ${width}px fit, whatever their widths are rounded to (#algorithm)`);
+    }
+  }, 'growing items that fill the line in fractions of a pixel fit');
+  promise_test(async (t) => {
+    // Items of 100px whose contents are 80px wide, so they can shrink to 80px and no further.
+    const bar = await add_bar(t, [0, 0, 0, 0].map((p) => item(p, 100, 'flex-shrink: 1', '<div style="width: 80px"></div>')), { style: 'width: 320px' });
+    assert_shown(bar, [0, 1, 2, 3], 'four items shrink to 80px, their automatic minimum, and fit in 320px (#algorithm)');
+    assert_places(bar, { 0: [0, 80], 3: [240, 80] }, 'they are squeezed first (#algorithm)');
+    await restyle(bar, 'width: 310px');
+    assert_shown(bar, [0, 1, 2], 'in 310px one goes (#algorithm)');
+    assert_places(bar, { 0: [0, 100], 1: [100, 100], 2: [200, 100] }, 'and the others are 100px again: flexible lengths are resolved with “just those items” (#algorithm)');
+  }, 'items shrink to their automatic minimum size before one goes');
+  promise_test(async (t) => {
+    // #example-shrink: a search field of 200px that shrinks to 80px, and three buttons of 60px that don't shrink.
+    const bar = await add_bar(t, [item(A, 200, 'flex: 1 1 200px; width: auto; min-width: 80px'), item(0, 60), item(0, 60), item(0, 60)]);
+    for (const [width, field, expected] of [[400, 220, [0, 1, 2, 3]], [380, 200, [0, 1, 2, 3]], [260, 80, [0, 1, 2, 3]], [259, 139, [0, 1, 2]], [200, 80, [0, 1, 2]], [199, 139, [0, 1]], [100, 100, [0]], [50, 80, [0]]]) {
+      await restyle(bar, `width: ${width}px`);
+      assert_shown(bar, expected, `at ${width}px, “the search field gives up its spare width first” (#example-shrink)`);
+      assert_places(bar, { 0: [0, field], ...(expected.length > 1 && { 1: [field, 60] }) }, `at ${width}px, the buttons “are never squeezed” (#example-shrink)`);
+    }
+  }, 'a flexible field shrinks to its minimum before buttons with flex-shrink: 0 go');
+  bars_test('min-width and max-width clamp the sizes that are tested', [
+    ['max-width: 50px on items of 100px', [0, 0, 0, 0, 0, 0, W], { item_style: 'max-width: 50px' }, [0, 1, 2, 3, 4, 5], 'six times 50px fit in 300px (#algorithm)'],
+    ['min-width: 100px on items of 50px', [0, 0, 0, 0, 0, 0].map((p) => item(p, 50, 'min-width: 100px')), {}, [0, 1, 2], 'three times 100px fit in 300px (#algorithm)'],
+    ['flex-basis: 100px, and width: 10px', [0, 0, 0, 0].map((p) => item(p, 10, 'flex-basis: 100px')), {}, [0, 1, 2], 'the flex basis replaces the width (#algorithm)'],
+    ['box-sizing: content-box, with 10px of padding', [0, 0, 0].map((p) => item(p, 80, 'box-sizing: content-box; padding: 0 10px; border-right: 1px solid')), {}, [0, 1], 'outer sizes include padding and borders, 101px each (#algorithm)'],
+  ]);
+  promise_test(async (t) => {
+    await assert_hides_now(t);
+    const bar = await add_bar(t, [item(0, 100, 'transform: scale(2)'), item(0, 100, 'position: relative; left: 50px'), item(0, 100, 'outline: 10px solid; box-shadow: 0 0 0 10px'), W]);
+    assert_shown(bar, [0, 1, 2], 'transforms, relative offsets, outlines, and shadows aren’t part of the outer size (#algorithm)');
+  }, 'what doesn’t change an item’s outer size doesn’t count');
+  promise_test(async (t) => {
+    // The inner container's contents are 300px, and it can shrink to nothing, since its items can all be hidden (#intrinsic).
+    const inner = bar_html([0, 0, 0], { style: 'width: auto; flex: 0 1 auto' });
+    const bar = await add_bar(t, [inner, 1, W]);
+    assert_shown(bar, [0, 1], 'the inner container shrinks to 200px, so everything fits in the outer one (#algorithm)');
+    assert_places(bar, { 0: [0, 200], 1: [200, 100] }, 'the inner container is 200px wide (#intrinsic)');
+    assert_shown(bar.children[0], [0, 1], 'and hides its own last item (#algorithm)');
+  }, 'an inner container shrinks and hides its items before the outer one hides it');
+
+  // Columns and vertical text.
+  bars_test('a column hides items by height', [
+    ['three items of 40px in 119px', [tall(0), tall(0), tall(0), tall(W, 10)], { style: `${COLUMN} height: 119px` }, [0, 1, 3], 'the main axis is vertical (#algorithm)'],
+    ['three items of 40px in 120px', [tall(0), tall(0), tall(0), tall(W, 10)], { style: `${COLUMN} height: 120px` }, [0, 1, 2], 'everything fits (#algorithm)'],
+    ['items wider than the container', [tall(0, 40, 'width: 200px'), tall(0), tall(W)], { style: `${COLUMN} height: 100px` }, [0, 1], 'the cross size doesn’t count (#algorithm)'],
+    ['a margin at the bottom of the first', [tall(0, 40, 'margin-bottom: 1px'), tall(0), tall(0)], { style: `${COLUMN} height: 120px` }, [0, 1], 'outer sizes include margins (#algorithm)'],
+    ['column-reverse', [tall(0), tall(0), tall(0)], { style: `${COLUMN} flex-direction: column-reverse; height: 100px` }, [0, 1], 'the last in document order goes, not the one at the bottom (#algorithm)'],
+    ['a row with a small height', [0, 0, 0, W], { style: 'height: 5px' }, [0, 1, 2], 'the height of a row doesn’t count (#algorithm)'],
+  ]);
+  bars_test('in vertical writing modes, a row is vertical and a column horizontal', [
+    ['a row in vertical-rl, 100px high', [tall(0), tall(0), tall(0)], { style: 'writing-mode: vertical-rl; height: 100px; width: 300px' }, [0, 1], 'the main size is the height (#algorithm)'],
+    ['a column in vertical-lr, 300px wide', [0, 0, 0, 0], { style: 'writing-mode: vertical-lr; flex-direction: column; height: 5px' }, [0, 1, 2], 'the main size is the width (#algorithm)'],
+  ]);
+  promise_test(async (t) => {
+    const items = [tall(0), tall(0), tall(0), tall(W, 10)];
+    const percentage = await add_html(t, `<div style="height: 100px">${bar_html(items, { style: `${COLUMN} height: 100%` })}</div>`);
+    assert_shown(percentage.firstChild, [0, 1, 3], 'a percentage of a definite height is definite (#algorithm)');
+    const stretched = await add_html(t, `<div style="display: flex; height: 100px">${bar_html(items, { style: COLUMN })}</div>`);
+    assert_shown(stretched.firstChild, [0, 1, 3], 'a stretched item of a row with a definite height has a definite height (#algorithm, css-flexbox-1 #definite-sizes)');
+    const inset = await add_html(t, `<div style="position: relative; height: 100px">${bar_html(items, { style: `${COLUMN} position: absolute; top: 0; bottom: 0` })}</div>`);
+    assert_shown(inset.firstChild, [0, 1, 3], 'top and bottom make the height definite (#algorithm)');
+  }, 'a column whose height is definite without a length');
+  bars_test('with an indefinite main size only the indicator items are hidden', [
+    ['a column with a height, and one item too many', [tall(0), tall(0), tall(0), tall(W)], { style: `${COLUMN} height: 100px` }, [0, 3], 'control (#algorithm)'],
+    ['the same with height: auto', [tall(0), tall(0), tall(0), tall(W)], { style: COLUMN }, [0, 1, 2], '“nothing is hidden except the indicator items” (#intrinsic)'],
+    ['height: 50% in an element with height: auto', [tall(0), tall(0), tall(0), tall(W)], { style: `${COLUMN} height: 50%` }, [0, 1, 2], 'the percentage behaves as auto (#intrinsic)'],
+    ['height: auto, and no candidate items', [tall(A), tall(W)], { style: COLUMN }, [0], '“nothing is hidden except the indicator items” (#intrinsic)'],
+  ]);
+
+  // What the hidden items leave behind.
+  promise_test(async (t) => {
+    const bar = await add_bar(t, [0, 0, item(0, 100, 'height: 30px'), item(0, 100, 'height: 80px; margin: 10px 0'), item(W, 50, 'height: 90px')], { style: 'width: 400px' });
+    assert_equals(bar.offsetHeight, 100, 'at 400px everything but the indicator is shown: the line is as tall as item 3 and its margins (#hidden-items)');
+    await restyle(bar, 'width: 350px');
+    assert_shown(bar, [0, 1, 2, 4], 'at 350px item 3 goes (#algorithm)');
+    assert_equals(bar.offsetHeight, 90, 'the line is as tall as the indicator (#algorithm)');
+    await restyle(bar.children[4], 'height: 20px');
+    assert_equals(bar.offsetHeight, 30, 'a hidden item leaves no strut: “as if it weren’t in the container” (#hidden-items)');
+  }, 'hidden items don’t count in the cross size');
+  promise_test(async (t) => {
+    const bar = await add_bar(t, [0, item(A, 200), item(A, 200), 0, item(W, 50)], { style: 'overflow: auto' });
+    assert_shown(bar, [1, 2, 4], 'only always and indicator items are left (#algorithm)');
+    assert_equals(bar.scrollWidth, 450, 'they overflow, “and overflow says what happens”: 450px can be scrolled to, without the hidden items (#interaction)');
+    await restyle(bar, 'width: 450px');
+    assert_shown(bar, [1, 2, 4], 'they fit in 450px (#algorithm)');
+    assert_equals(bar.scrollWidth, 450, 'hidden items aren’t scrollable overflow (#hidden-items)');
+  }, 'always and indicator items that don’t fit overflow, and hidden items don’t');
+</script>
+</body>
