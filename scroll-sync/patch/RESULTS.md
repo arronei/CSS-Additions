@@ -82,10 +82,4 @@ This check is still running, or hasn't run yet for this version of the patch.
 
 The patch writer's review against Chromium's security guidelines.
 
-## Changes to tests
-
-After a test failed, these tests were changed instead of the code. Each says why, and quotes the spec where the old test disagreed with it.
-
-- `scroll-sync-computed.html`: The four 'is not inherited' tests get the #parent element with document.getElementById('parent') instead of the bare name `parent`. Harness bug: a bare `parent` in a window is window.parent (the window itself in a top-level document), not the element with id=parent, so parent.style was undefined and the tests threw before asserting anything.
-
 Config: [known failures on this PC](https://github.com/arronei/project-incubator/blob/main/config/known-failures.txt) · [how the checks work](https://github.com/arronei/project-incubator#quality-gates)

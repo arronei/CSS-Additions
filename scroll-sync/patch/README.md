@@ -30,20 +30,19 @@ them cover yet.
 
 ## What the patch implements
 
-Adds the scroll-sync-name (none | <dashed-ident>#, tree-scoped), scroll-sync-axis ([block | inline | x | y | both]#), scroll-sync-mode ([offset | proportional]#) and scroll-sync-scope (none | all | <dashed-ident>#) properties and the scroll-sync shorthand, with parsing, computed values and specified-value serialization (the shorthand drops an item's default axis and mode). The lists form a coordinating list group: axis and mode repeat to match the names, x/y resolve to a logical axis from the synced box's writing mode, and a later entry wins an axis. When a scroll container, or the viewport for the root element, changes its scroll offset for any reason that reaches PaintLayerScrollableArea::UpdateScrollOffset, every other scroll container in the document that is synced with it on a moved logical axis (same tree-scoped name, same sync scope found the way anchor-scope is) is scrolled synchronously, before the call returns, with an instant, unsnapped programmatic scroll, by offset from the start edge in CSS pixels or by proportion when both entries are proportional. A guard flag stops members from scrolling each other back. Each synced box keeps a held offset per axis (#held): with offset mode, a member stopped at its end remembers the group position, a user scroll by a distance (wheel, keys, touch, scrollbar buttons: a relative user or compositor scroll) on it moves the group by that distance, and any other scroll on it puts the group at its new offset. Once per rendering update, after layout, an element that joined a group, or whose maximum scroll offset changed, makes the group line up again with its leader (the member most recently scrolled, or the first in tree order) (#joining). A following member isn't re-snapped after layout, and scroll anchoring doesn't run in a pane synced on its block axis (#snap-and-anchor). Everything is gated on the ScrollSync runtime feature.
+Adds the scroll-sync-name (none | <dashed-ident>#, tree-scoped), scroll-sync-axis ([block | inline | x | y | both]#), scroll-sync-mode ([offset | proportional]#) and scroll-sync-scope (none | all | <dashed-ident>#) properties and the scroll-sync shorthand, with parsing, computed values, specified-value serialization (the shorthand drops an item's default axis and mode) and discrete animation (Blink's default path for non-interpolable properties). The lists form a coordinating list group: axis and mode repeat to match the names, x/y resolve to a logical axis from the synced box's writing mode, and a later entry wins an axis. When a scroll container, or the viewport for the root element, changes its scroll offset, PaintLayerScrollableArea::UpdateScrollOffset records the scroll for the leader (any synced box, in a group or not) and, before the box's own scroll event is queued, scrolls every other member synced with it on a moved logical axis (same tree-scoped name, same sync scope found the way anchor-scope is), in shadow-including tree order, with an instant, unsnapped programmatic scroll, by offset from the start edge in CSS pixels or by proportion when both entries are proportional. Clamping and scroll anchoring are layout scrolls: they neither move the group nor change the leader. A guard flag stops members from scrolling each other back. Each synced box keeps a held offset per axis (#held), dropped only when its range reaches it or its group name, sync scope or box changes. A scroll by a distance moves the group position by the distance, limited to the group range: on the main thread (arrow and page keys, through ScrollableArea::UserScroll) by the whole, unclamped distance, so keys on a member at its end move the group on and chain to an ancestor only at the group's end; for compositor scrolls by what the box moved. Once per rendering update, after the last style and layout update and resize observations and before paint (in LocalFrameView::UpdateLifecyclePhasesInternal), an element that joined a group on an axis (its name, scope or box changed) or whose maximum scroll offset changed lines the group up with the leader of the members that didn't join (the most recently scrolled one, passing over members with nothing to scroll, or the first in tree order); a held box first goes to its held offset or new end. ScrollableArea::PerformSnapping doesn't snap a box on an axis on which it holds an offset, or, after layout, on which it follows, and scroll anchoring doesn't run in a pane synced on its block axis. Everything is gated on the ScrollSync runtime feature.
 
 ### Not implemented yet
 
-- Same-frame guarantee for compositor-thread scrolls: a user or composited smooth scroll on the compositor reaches the main thread a frame later, so targets can lag a frame during a fling. Moving the group on the compositor thread is not implemented.
-- Scroll offset changes that happen during layout (clamping when content shrinks) don't move the group directly; the joining steps at the next rendering update line the group up with its leader.
-- The joining, layout-change, snapping and scroll-anchoring rules collect every scroll container of the frame for each check (no group index); the following-box check for re-snapping treats a box that follows on either axis as following on both.
+- Compositor-thread scrolls (wheel, touch, compositor-driven fling): the compositor doesn't tell the main thread the distance past the end of a box's range, and chains to the ancestor itself, so a wheel or touch scroll on a member at its end, or by more than a held member's own range, moves the group only by what the box moved, and the ancestor scrolls; the compositor also snaps a held box at the end of a gesture. Moving the group on the compositor thread (the same-frame guarantee for threaded scrolls) is not implemented either: targets can lag a frame during a fling.
+- Arrow and page keys handled for a member at its end or holding an offset move the group instantly, not as a smooth animation step by step. The viewport's key scrolls go through RootFrameViewport and aren't handled that way.
+- The joining, layout-change, snapping and scroll-anchoring rules, and each scroll of a member, collect every scroll container of the frame (no group index).
 - A scrollbar thumb drag counts as a scroll to a position only when Blink sees the thumb as pressed; compositor-thread thumb drags may count as scrolls by a distance.
 - Pinch zoom: the viewport group uses the layout viewport's offset, which is what the spec asks, but this wasn't checked.
-- Targets are found by walking every scroll container in the frame on each scroll of a member (no group index), and are visited in hash order rather than tree order, which only affects the order of their scroll events.
-- The properties are not animatable (the spec says discrete); Typed OM (attributeStyleMap) has no special handling for the tree-scoped 'all' of scroll-sync-scope.
+- Typed OM (attributeStyleMap) has no special handling for the tree-scoped 'all' of scroll-sync-scope beyond what anchor-scope gets.
 - webexposed css-property-listing expectations are not updated.
 - The make_computed_style_base.py ALIGNMENT_ORDER list gains 'Vector<CSSValueID>' for the axis and mode fields.
-- Not verified by building: the json5 generators (computed style base, property names, longhand and shorthand classes, value keywords, shorthands) were run on the patched files and the generated names and signatures were checked; the hand-written C++ was checked by reading headers.
+- Not verified by building: the hand-written C++ was checked by reading headers at the base revision; the joining step's extra lifecycle pass (scrolling after pre-paint and repeating the loop) and the discrete animation path weren't run.
 
 ## Before you start
 
@@ -101,15 +100,38 @@ The patch changes these files:
 - `third_party/blink/renderer/core/scroll/build.gni`
 - `third_party/blink/renderer/core/scroll/css_scroll_sync.cc`
 - `third_party/blink/renderer/core/scroll/css_scroll_sync.h`
+- `third_party/blink/renderer/core/scroll/scrollable_area.cc`
 - `third_party/blink/renderer/platform/runtime_enabled_features.json5`
 - `third_party/blink/web_tests/wpt_internal/scroll-sync/README.md`
+- `third_party/blink/web_tests/wpt_internal/scroll-sync/REQUIREMENTS.md`
+- `third_party/blink/web_tests/wpt_internal/scroll-sync/baseline-passes.json`
 - `third_party/blink/web_tests/wpt_internal/scroll-sync/edge-cases.html`
+- `third_party/blink/web_tests/wpt_internal/scroll-sync/scroll-sync-animation.html`
+- `third_party/blink/web_tests/wpt_internal/scroll-sync/scroll-sync-axes.html`
 - `third_party/blink/web_tests/wpt_internal/scroll-sync/scroll-sync-computed.html`
+- `third_party/blink/web_tests/wpt_internal/scroll-sync/scroll-sync-example-minimap.html`
+- `third_party/blink/web_tests/wpt_internal/scroll-sync/scroll-sync-examples.html`
 - `third_party/blink/web_tests/wpt_internal/scroll-sync/scroll-sync-group-position.html`
 - `third_party/blink/web_tests/wpt_internal/scroll-sync/scroll-sync-groups.html`
+- `third_party/blink/web_tests/wpt_internal/scroll-sync/scroll-sync-held-user-input.html`
+- `third_party/blink/web_tests/wpt_internal/scroll-sync/scroll-sync-held.html`
+- `third_party/blink/web_tests/wpt_internal/scroll-sync/scroll-sync-joining.html`
+- `third_party/blink/web_tests/wpt_internal/scroll-sync/scroll-sync-layout-changes.html`
+- `third_party/blink/web_tests/wpt_internal/scroll-sync/scroll-sync-modes.html`
+- `third_party/blink/web_tests/wpt_internal/scroll-sync/scroll-sync-one-document.html`
 - `third_party/blink/web_tests/wpt_internal/scroll-sync/scroll-sync-parsing.html`
+- `third_party/blink/web_tests/wpt_internal/scroll-sync/scroll-sync-scope.html`
+- `third_party/blink/web_tests/wpt_internal/scroll-sync/scroll-sync-snap-and-anchor.html`
+- `third_party/blink/web_tests/wpt_internal/scroll-sync/scroll-sync-synchronizing.html`
+- `third_party/blink/web_tests/wpt_internal/scroll-sync/scroll-sync-triggers.html`
+- `third_party/blink/web_tests/wpt_internal/scroll-sync/scroll-sync-user-scrolling-manual.html`
+- `third_party/blink/web_tests/wpt_internal/scroll-sync/scroll-sync-viewport-body.html`
+- `third_party/blink/web_tests/wpt_internal/scroll-sync/scroll-sync-viewport-joining.html`
+- `third_party/blink/web_tests/wpt_internal/scroll-sync/scroll-sync-viewport-quirks.html`
+- `third_party/blink/web_tests/wpt_internal/scroll-sync/scroll-sync-viewport-writing-mode.html`
 - `third_party/blink/web_tests/wpt_internal/scroll-sync/scroll-sync-viewport.html`
 - `third_party/blink/web_tests/wpt_internal/scroll-sync/support/fixture.js`
+- `third_party/blink/web_tests/wpt_internal/scroll-sync/support/reference-model.js`
 - `tools/metrics/histograms/enums.xml`
 - `tools/metrics/histograms/metadata/blink/enums.xml`
 
@@ -160,7 +182,7 @@ vpython3 third_party/blink/tools/run_web_tests.py -t Default --additional-driver
 
 ## Changes since the last patch
 
-Follows the spec's new group position (held offsets, scroll by a distance vs. to a position), joining and layout-change resync at each rendering update with the leader rule, no re-snapping of following boxes, and no scroll anchoring in panes synced on the block axis. Resynced the tests (new scroll-sync-group-position.html). In the patch's copy of scroll-sync-computed.html, the not-inherited tests look up #parent by id (see test_changes).
+Brought up to the reviewed spec and tests (CSS-Additions ac5984b). Scrolls of synced boxes in no group are recorded for the leader; clamping and anchoring no longer sync or change the leader; leaders with nothing to scroll are passed over. 'Joined' now means the element's name, scope or box changed; the held offset is dropped only when the range reaches it or on such a change, or when the element stops being a member, and a held box goes to its held offset or new end when its range changes. A scroll by a distance is the group position plus the distance limited to the group range, with a new main-thread hook in ScrollableArea::UserScroll for the unclamped key distance and chaining only at the group's end. Targets are moved in shadow-including tree order, before the source's scroll event is queued. The joining step moved from every style and layout update to once per rendering update after resize observations and before paint. Snap checks are per axis, for held boxes too, in ScrollableArea::PerformSnapping (replacing the whole-box skip in ExecutePendingSnapUpdates). Discrete animation needs no code (the properties are valid in keyframes and have equality cases). Re-synced every test file, including the new ones, and extended edge-cases.html; the test_changes entry for scroll-sync-computed.html is gone, since the proposal's test now fixes it.
 
 ## Feedback
 
