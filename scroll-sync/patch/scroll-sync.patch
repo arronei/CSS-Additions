@@ -1,4 +1,4 @@
-From f331d8756e54c3186dfb9dc169fbfcd9cd7f084e Mon Sep 17 00:00:00 2001
+From ac9b66dade240a803f376d898538a4455b2580c0 Mon Sep 17 00:00:00 2001
 From: Arron Eicholz <arronei@me.com>
 Date: Thu, 17 Dec 2026 09:45:53 -0800
 Subject: [PATCH] [Project Incubator] CSS Scroll Synchronization (scroll-sync)
@@ -23,15 +23,15 @@ Not upstreamed: an experiment published by Project Incubator.
  .../core/css/cssom/style_property_map.cc      |    2 +
  .../properties/longhands/longhands_custom.cc  |  103 ++
  .../shorthands/shorthands_custom.cc           |   88 ++
- .../css/resolver/style_builder_converter.cc   |   14 +
- .../css/resolver/style_builder_converter.h    |    4 +
+ .../css/resolver/style_builder_converter.cc   |   27 +
+ .../css/resolver/style_builder_converter.h    |    6 +
  .../core/css/style_property_serializer.cc     |   61 +
- .../renderer/core/frame/local_frame_view.cc   |   21 +
+ .../renderer/core/frame/local_frame_view.cc   |   36 +
  .../core/paint/paint_layer_scrollable_area.cc |   18 +
  .../blink/renderer/core/scroll/build.gni      |    2 +
- .../renderer/core/scroll/css_scroll_sync.cc   | 1092 +++++++++++++++++
- .../renderer/core/scroll/css_scroll_sync.h    |   74 ++
- .../renderer/core/scroll/scrollable_area.cc   |   25 +
+ .../renderer/core/scroll/css_scroll_sync.cc   | 1116 +++++++++++++++++
+ .../renderer/core/scroll/css_scroll_sync.h    |   80 ++
+ .../renderer/core/scroll/scrollable_area.cc   |   34 +
  .../platform/runtime_enabled_features.json5   |   14 +
  .../wpt_internal/scroll-sync/README.md        |   70 ++
  .../wpt_internal/scroll-sync/REQUIREMENTS.md  |  192 +++
@@ -53,7 +53,7 @@ Not upstreamed: an experiment published by Project Incubator.
  .../scroll-sync/scroll-sync-parsing.html      |   97 ++
  .../scroll-sync/scroll-sync-scope.html        |  144 +++
  .../scroll-sync-snap-and-anchor.html          |  101 ++
- .../scroll-sync-synchronizing.html            |  207 ++++
+ .../scroll-sync-synchronizing.html            |  207 +++
  .../scroll-sync/scroll-sync-triggers.html     |   94 ++
  .../scroll-sync-user-scrolling-manual.html    |  167 +++
  .../scroll-sync-viewport-body.html            |   37 +
@@ -65,7 +65,7 @@ Not upstreamed: an experiment published by Project Incubator.
  .../scroll-sync/support/reference-model.js    |  420 +++++++
  tools/metrics/histograms/enums.xml            |    2 +
  .../histograms/metadata/blink/enums.xml       |    5 +
- 53 files changed, 5066 insertions(+)
+ 53 files changed, 5135 insertions(+)
  create mode 100644 third_party/blink/renderer/core/scroll/css_scroll_sync.cc
  create mode 100644 third_party/blink/renderer/core/scroll/css_scroll_sync.h
  create mode 100644 third_party/blink/web_tests/wpt_internal/scroll-sync/README.md
@@ -178,7 +178,7 @@ index 03a0ed3e26c50..1ad38b95a5653 100755
      'Vector<TimelineAxis>',
      'Vector<TimelineInset>',
 diff --git a/third_party/blink/renderer/core/css/css_properties.json5 b/third_party/blink/renderer/core/css/css_properties.json5
-index 42f47399a9a99..ee17da71858fe 100644
+index 42f47399a9a99..f4c53108cf74e 100644
 --- a/third_party/blink/renderer/core/css/css_properties.json5
 +++ b/third_party/blink/renderer/core/css/css_properties.json5
 @@ -6035,6 +6035,64 @@
@@ -225,7 +225,7 @@ index 42f47399a9a99..ee17da71858fe 100644
 +      default_value: "nullptr",
 +      field_group: "*",
 +      field_template: "external",
-+      converter: "ConvertAnchorName",
++      converter: "ConvertScrollSyncName",
 +      keywords: ["none"],
 +      typedom_types: ["Keyword"],
 +    },
@@ -537,10 +537,18 @@ index dadfa2843072d..aef2e4236ba88 100644
      bool important,
      CSSParserTokenStream& stream,
 diff --git a/third_party/blink/renderer/core/css/resolver/style_builder_converter.cc b/third_party/blink/renderer/core/css/resolver/style_builder_converter.cc
-index 9e84e58881694..14bc57707f5fc 100644
+index 9e84e58881694..ea4c6e302cd82 100644
 --- a/third_party/blink/renderer/core/css/resolver/style_builder_converter.cc
 +++ b/third_party/blink/renderer/core/css/resolver/style_builder_converter.cc
-@@ -3973,6 +3973,20 @@ StyleBuilderConverter::ConvertOverflowClipMargin(StyleResolverState& state,
+@@ -88,6 +88,7 @@
+ #include "third_party/blink/renderer/core/frame/settings.h"
+ #include "third_party/blink/renderer/core/frame/web_feature.h"
+ #include "third_party/blink/renderer/core/layout/layout_theme.h"
++#include "third_party/blink/renderer/core/scroll/css_scroll_sync.h"
+ #include "third_party/blink/renderer/core/style/computed_style_constants.h"
+ #include "third_party/blink/renderer/core/style/coord_box_offset_path_operation.h"
+ #include "third_party/blink/renderer/core/style/geometry_box_clip_path_operation.h"
+@@ -3973,6 +3974,32 @@ StyleBuilderConverter::ConvertOverflowClipMargin(StyleResolverState& state,
    return StyleOverflowClipMargin(reference_box, margin);
  }
  
@@ -558,14 +566,26 @@ index 9e84e58881694..14bc57707f5fc 100644
 +  return keywords;
 +}
 +
++// Project Incubator: scroll-sync-name. Tells CSSScrollSync that the document
++// uses group names, so its per-frame steps run only where they can matter.
++ScopedCSSNameList* StyleBuilderConverter::ConvertScrollSyncName(
++    StyleResolverState& state,
++    const CSSValue& value) {
++  ScopedCSSNameList* names = ConvertAnchorName(state, value);
++  if (names) {
++    CSSScrollSync::DidResolveScrollSyncName(state.GetDocument());
++  }
++  return names;
++}
++
  Vector<TimelineAxis> StyleBuilderConverter::ConvertViewTimelineAxis(
      StyleResolverState& state,
      const CSSValue& value) {
 diff --git a/third_party/blink/renderer/core/css/resolver/style_builder_converter.h b/third_party/blink/renderer/core/css/resolver/style_builder_converter.h
-index c495371197c62..147f1dd84ff88 100644
+index c495371197c62..cf3e93aeccc09 100644
 --- a/third_party/blink/renderer/core/css/resolver/style_builder_converter.h
 +++ b/third_party/blink/renderer/core/css/resolver/style_builder_converter.h
-@@ -449,6 +449,10 @@ class StyleBuilderConverter {
+@@ -449,6 +449,12 @@ class StyleBuilderConverter {
        StyleResolverState&,
        const CSSValue&);
  
@@ -573,6 +593,8 @@ index c495371197c62..147f1dd84ff88 100644
 +  // https://arronei.github.io/CSS-Additions/scroll-sync/spec/
 +  static Vector<CSSValueID> ConvertScrollSyncKeywordList(StyleResolverState&,
 +                                                         const CSSValue&);
++  static ScopedCSSNameList* ConvertScrollSyncName(StyleResolverState&,
++                                                  const CSSValue&);
    static Vector<TimelineAxis> ConvertViewTimelineAxis(StyleResolverState&,
                                                        const CSSValue&);
    static Vector<TimelineInset> ConvertViewTimelineInset(StyleResolverState&,
@@ -656,7 +678,7 @@ index 7d691820597f3..2e0d9146534e0 100644
        return PageBreakPropertyValue(pageBreakAfterShorthand());
      case CSSPropertyID::kPageBreakBefore:
 diff --git a/third_party/blink/renderer/core/frame/local_frame_view.cc b/third_party/blink/renderer/core/frame/local_frame_view.cc
-index 436696005a5c5..4a5e456702c40 100644
+index 436696005a5c5..5c02c09c331ea 100644
 --- a/third_party/blink/renderer/core/frame/local_frame_view.cc
 +++ b/third_party/blink/renderer/core/frame/local_frame_view.cc
 @@ -172,6 +172,7 @@
@@ -667,27 +689,49 @@ index 436696005a5c5..4a5e456702c40 100644
  #include "third_party/blink/renderer/core/scroll/scroll_alignment.h"
  #include "third_party/blink/renderer/core/scroll/scroll_animator_base.h"
  #include "third_party/blink/renderer/core/style/computed_style.h"
-@@ -3018,6 +3019,19 @@ void LocalFrameView::UpdateLifecyclePhasesInternal(
+@@ -2843,6 +2844,10 @@ void LocalFrameView::UpdateLifecyclePhasesInternal(
+   // RunContainerQueryListSteps must not run more than once.
+   bool should_run_container_query_list_steps = true;
+ 
++  // Project Incubator: CSS Scroll Synchronization's joining steps run at most
++  // once per lifecycle update (see below).
++  bool should_run_scroll_sync_steps = true;
++
+   auto old_force_commit_criteria = ForceCommitCriteria();
+ 
+   // Runs `func` on every non-throttled local frame view, with script allowed.
+@@ -3018,6 +3023,30 @@ void LocalFrameView::UpdateLifecyclePhasesInternal(
        }
      }
  
 +    // Project Incubator: CSS Scroll Synchronization lines up the groups that an
 +    // element joined, or whose range changed, once per rendering update, after
 +    // its last style and layout update (resize observations included) and
-+    // before paint. Its scrolls need pre-paint again.
++    // before paint. Its scrolls need pre-paint again. Like the container query
++    // list steps, it runs once: a layout that depends on scroll offsets (such
++    // as anchor position fallbacks) could otherwise keep changing a member's
++    // range and repeat the lifecycle without end.
 +    // https://arronei.github.io/CSS-Additions/scroll-sync/spec/#joining
 +    if (RuntimeEnabledFeatures::ScrollSyncEnabled() &&
 +        target_state == DocumentLifecycle::kPaintClean &&
-+        run_with_script_allowed([](LocalFrameView& frame_view) {
-+          return CSSScrollSync::UpdateRendering(frame_view);
-+        })) {
-+      continue;
++        should_run_scroll_sync_steps) {
++      should_run_scroll_sync_steps = false;
++      if (run_with_script_allowed([](LocalFrameView& frame_view) {
++            return CSSScrollSync::UpdateRendering(frame_view);
++          })) {
++        // Scroll timelines snapshot the new offsets in this update, as after
++        // resize observations.
++        if (RuntimeEnabledFeatures::RunSnapshotPostLayoutStateStepsEnabled()) {
++          should_run_post_layout_snapshot_client_steps = true;
++        }
++        continue;
++      }
 +    }
 +
      // ViewTransition mutates the tree and mirrors post layout transform for
      // transitioning elements to UA created elements. This may dirty style,
      // layout, or paint properties requiring another lifecycle update.
-@@ -3573,6 +3587,13 @@ void LocalFrameView::PerformScrollAnchoringAdjustments() {
+@@ -3573,6 +3602,13 @@ void LocalFrameView::PerformScrollAnchoringAdjustments() {
          scroller->GetScrollAnchor()->CancelAdjustment();
          continue;
        }
@@ -759,10 +803,10 @@ index f2779ad1902d3..23ec7a5ae2e92 100644
    "scroll_alignment.cc",
 diff --git a/third_party/blink/renderer/core/scroll/css_scroll_sync.cc b/third_party/blink/renderer/core/scroll/css_scroll_sync.cc
 new file mode 100644
-index 0000000000000..698c949400b32
+index 0000000000000..cf96df661d8c4
 --- /dev/null
 +++ b/third_party/blink/renderer/core/scroll/css_scroll_sync.cc
-@@ -0,0 +1,1092 @@
+@@ -0,0 +1,1116 @@
 +// Copyright 2026 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -1112,6 +1156,10 @@ index 0000000000000..698c949400b32
 +
 +  uint64_t NextSequence() { return ++sequence_; }
 +
++  // Whether style resolution ever gave an element of this document a group
++  // name (see CSSScrollSync::DidResolveScrollSyncName()).
++  bool uses_scroll_sync_name = false;
++
 +  void Trace(Visitor* visitor) const override {
 +    visitor->Trace(elements_);
 +    Supplement<Document>::Trace(visitor);
@@ -1366,6 +1414,14 @@ index 0000000000000..698c949400b32
 +      GetAxisState(box, box.GetScrollOffset(), block);
 +  if (!by_distance) {
 +    state.held[axis] = std::nullopt;
++    return now.offset;
++  }
++  // Without a held offset the box moved by the whole distance and stays in
++  // its own range, so the group position is its offset. Returning here also
++  // keeps the box from being scrolled again, by a rounding difference, inside
++  // its own UpdateScrollOffset(), which would cancel a running scroll
++  // animation and leave its ScrollAnimator's current offset stale.
++  if (!state.held[axis]) {
 +    return now.offset;
 +  }
 +  const CSSScrollSyncAxisState before = GetAxisState(box, old_offset, block);
@@ -1659,6 +1715,11 @@ index 0000000000000..698c949400b32
 +}
 +
 +// static
++void CSSScrollSync::DidResolveScrollSyncName(Document& document) {
++  CSSScrollSyncDocumentState::From(document).uses_scroll_sync_name = true;
++}
++
++// static
 +bool CSSScrollSync::UpdateRendering(LocalFrameView& view) {
 +  if (g_css_scroll_sync_in_progress) {
 +    return false;
@@ -1667,12 +1728,16 @@ index 0000000000000..698c949400b32
 +  if (!document) {
 +    return false;
 +  }
-+  HeapVector<CSSScrollSyncMember> members = CollectMembers(view);
-+  if (members.empty() && !CSSScrollSyncDocumentState::Existing(*document)) {
++  // The fast path for the documents that don't use scroll-sync: DidScroll()
++  // gives a document its state on any scroll, but only style that names a
++  // group makes members (or leaves records to clear when they go).
++  CSSScrollSyncDocumentState* existing_state =
++      CSSScrollSyncDocumentState::Existing(*document);
++  if (!existing_state || !existing_state->uses_scroll_sync_name) {
 +    return false;
 +  }
-+  CSSScrollSyncDocumentState& state =
-+      CSSScrollSyncDocumentState::From(*document);
++  CSSScrollSyncDocumentState& state = *existing_state;
++  HeapVector<CSSScrollSyncMember> members = CollectMembers(view);
 +  // https://arronei.github.io/CSS-Additions/scroll-sync/spec/#joining
 +  // "Set the document's synchronizing scroll to true."
 +  base::AutoReset<bool> synchronizing(&g_css_scroll_sync_in_progress, true);
@@ -1845,8 +1910,11 @@ index 0000000000000..698c949400b32
 +  if (!element) {
 +    return false;
 +  }
++  // Only an element with a group name has peers; this runs for every
++  // scroller with a pending anchoring adjustment, on every page.
++  const ComputedStyle* style = element->GetComputedStyle();
 +  LocalFrameView* view = element->GetDocument().View();
-+  if (!view) {
++  if (!style || !style->ScrollSyncName() || !view) {
 +    return false;
 +  }
 +  HeapVector<CSSScrollSyncMember> members = CollectMembers(*view);
@@ -1857,10 +1925,10 @@ index 0000000000000..698c949400b32
 +}  // namespace blink
 diff --git a/third_party/blink/renderer/core/scroll/css_scroll_sync.h b/third_party/blink/renderer/core/scroll/css_scroll_sync.h
 new file mode 100644
-index 0000000000000..d65abbffad1d6
+index 0000000000000..e1ab225e0c5a9
 --- /dev/null
 +++ b/third_party/blink/renderer/core/scroll/css_scroll_sync.h
-@@ -0,0 +1,74 @@
+@@ -0,0 +1,80 @@
 +// Copyright 2026 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -1879,6 +1947,7 @@ index 0000000000000..d65abbffad1d6
 +
 +namespace blink {
 +
++class Document;
 +class LocalFrameView;
 +class PaintLayerScrollableArea;
 +class ScrollableArea;
@@ -1913,6 +1982,11 @@ index 0000000000000..d65abbffad1d6
 +                               const ScrollOffset& pixel_delta,
 +                               ScrollConsumption& result);
 +
++  // Called when style resolution gives an element of `document` a
++  // scroll-sync-name other than none. Until then, UpdateRendering() returns
++  // early: a document whose style never named a group has no members.
++  static void DidResolveScrollSyncName(Document& document);
++
 +  // The steps that run once per rendering update, after the last style and
 +  // layout update and before paint: an element that joined a group, or whose
 +  // maximum scroll offset changed, lines its group up again with the group's
@@ -1936,7 +2010,7 @@ index 0000000000000..d65abbffad1d6
 +
 +#endif  // THIRD_PARTY_BLINK_RENDERER_CORE_SCROLL_CSS_SCROLL_SYNC_H_
 diff --git a/third_party/blink/renderer/core/scroll/scrollable_area.cc b/third_party/blink/renderer/core/scroll/scrollable_area.cc
-index fb1d2e9b0f43a..0ded53f3e6e6b 100644
+index fb1d2e9b0f43a..68ebda2ad398f 100644
 --- a/third_party/blink/renderer/core/scroll/scrollable_area.cc
 +++ b/third_party/blink/renderer/core/scroll/scrollable_area.cc
 @@ -69,6 +69,7 @@
@@ -1970,7 +2044,23 @@ index fb1d2e9b0f43a..0ded53f3e6e6b 100644
    ScrollOffset scrollable_axis_delta(
        UserInputScrollable(kHorizontalScrollbar) ? pixel_delta.x() : 0,
        UserInputScrollable(kVerticalScrollbar) ? pixel_delta.y() : 0);
-@@ -1327,6 +1344,14 @@ bool ScrollableArea::PerformSnapping(const cc::SnapSelectionStrategy& strategy,
+@@ -658,6 +675,15 @@ void ScrollableArea::ScrollOffsetChanged(const ScrollOffset& offset,
+   }
+ 
+   GetScrollAnimator().SetCurrentOffset(offset);
++  // Project Incubator: CSS Scroll Synchronization can correct this box's
++  // offset inside UpdateScrollOffset (a box that holds an offset goes back to
++  // its end), after which `offset` is stale: give the animator the real one,
++  // so the next animated scroll starts from there.
++  // https://arronei.github.io/CSS-Additions/scroll-sync/spec/#held
++  if (RuntimeEnabledFeatures::ScrollSyncEnabled() &&
++      GetScrollOffset() != truncated_offset) [[unlikely]] {
++    GetScrollAnimator().SetCurrentOffset(GetScrollOffset());
++  }
+ }
+ 
+ mojom::blink::ScrollBehavior ScrollableArea::V8EnumToScrollBehavior(
+@@ -1327,6 +1353,14 @@ bool ScrollableArea::PerformSnapping(const cc::SnapSelectionStrategy& strategy,
    }
  
    std::optional<gfx::PointF> snap_point = GetSnapPositionAndSetTarget(strategy);
