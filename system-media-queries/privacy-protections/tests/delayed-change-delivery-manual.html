@@ -1,69 +1,96 @@
 <!doctype html>
+<html lang="en">
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Delayed change delivery (manual)</title>
-<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/privacy-protections/spec/#delayed-delivery">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/privacy-protections/spec/#delivery-definitions">
 <style>
-  body { font: 16px/1.5 system-ui, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; }
-  table { border-collapse: collapse; }
-  td, th { border: 1px solid #8886; padding: .2rem .5rem; text-align: start; }
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 48rem; margin: 2rem auto; padding: 0 1rem; }
+  button { font: inherit; }
   #log { font: 13px ui-monospace, monospace; white-space: pre-wrap; background: #8881; padding: .5rem; }
+  #result { font-weight: bold; }
+  /* In view, because browsers don't render frames that are scrolled out of view, so change events wait there. */
+  .frames { position: fixed; inset: auto .5rem .5rem auto; }
 </style>
 <h1>Delayed change delivery</h1>
-<p>These features use delayed change delivery. Pick one, and change the setting it reflects three times, as described
-  below. Each feature has its own maximum delay and minimum interval.</p>
-<table>
-  <thead><tr><th>Feature<th>Setting to change<th>Maximum delay<th>Minimum interval<th>Now
-  <tbody id="features"></tbody>
-</table>
+<p>When one of these settings changes, a page that is hidden learns of it as it is shown again, and a visible page learns of it after a
+  random delay, so that two sites can't match a user's visits by the moment of the change. The features below work that way. This page
+  tests one of them at a time, in five documents: itself, and four frames from other origins at the bottom right. Choose one that your
+  device has a setting for. The quickest is <code>keyboard</code>, on a tablet.</p>
+<ul id="features"></ul>
+<p>This page has <code><span class="name"></span>: <strong id="now"></strong></code>. The setting: <span id="where"></span></p>
+<p>The test takes about <span class="total"></span>. Use a window that isn't private, with the browser's own VPN, proxy, or relay off, and with
+  sharing of this feature on. Turn off the automatic screen lock, or set it to more than that time, because a page behind the lock screen
+  is hidden. If you have to leave the page to change the setting in step 2, come back to it before you press the button.</p>
 <ol>
-  <li><strong>Visible.</strong> Keep this page visible and change the setting. Note the time.</li>
-  <li><strong>Interval.</strong> Right after the change in step 1 is logged, change the setting back.</li>
-  <li><strong>Hidden.</strong> After the minimum interval has passed, switch to another tab, change the setting, wait a few
-    seconds, and switch back.</li>
+  <li><strong>Hidden.</strong> Change the setting so that this page says <code class="off"></code> when you reload it, and wait for the log to list
+    five documents. Switch to another tab, so this page is hidden. Change the setting to <code class="on"></code>, wait 10 seconds, and
+    switch back to this page.</li>
+  <li><strong>Visible.</strong> With this page visible, change the setting back to <code class="off"></code>, press
+    <button type="button" id="changed">I changed it back</button> at once. The button works when step 1 is done.
+    Then press <button type="button" id="window">Open another window</button> twice, and leave both windows visible, beside this page if you
+    can, until they close, which takes up to <span class="delay"></span>. On a phone or a tablet a window can cover this page: then open the
+    second one when the first has closed. Show this page again within <span class="interval"></span> of step 1, and leave it visible until it
+    has the change, at most <span class="last"></span> after step 1.</li>
 </ol>
-<p>The test passes if:</p>
-<ul>
-  <li>In step 1, the change is logged between 0 seconds and the maximum delay after you changed the setting. Repeat
-    step 1 in two windows side by side: they get the change at different times.</li>
-  <li>In step 2, the change isn't logged until the minimum interval has passed since the change in step 1.</li>
-  <li>In step 3, the change isn't logged while the page is hidden, and is logged within one frame of the
-    <code>visibilitychange</code> that shows the page (well under 100 ms after it).</li>
-  <li>A feature that is fixed for you, for example because you turned off sharing the setting or are in a private
-    browsing mode that counts as a reduced-exposure context, logs no change at all.</li>
-</ul>
+<p>The test passes if the page says <code class="off"></code> at the start, <code class="on"></code> as soon as you come back in step 1, and
+  <code class="off"></code> at the end, and each check below says "ok", or "skipped" for the one about windows.</p>
+<ul id="checks"></ul>
+<p>The page and its frames get a change together, and so do new frames, which this page adds and removes all the time. So only other windows can
+  show that the delay is random, and that each page has its own. That is why Pass needs two windows. If their delays are too much alike, which
+  can be chance, this page asks for two more. If you didn't open them before this page got the change, open them in the optional round below. If
+  the browser can't open windows, or keep them visible, this page says so, and Pass works without them.</p>
+<p>Optional, when every check above says "ok", or every one but the one about windows: change the setting to <code class="on"></code> once more, press
+  <button type="button" id="again">I changed it again</button>, switch to another tab and back within <span class="interval"></span>, and leave the page
+  visible for <span class="wait"></span> more. Showing the page must not bring the change early, and afterward all five documents get it at the
+  same moment, after a random delay.</p>
+<p>Optional: in step 1, instead of switching to another tab, open <a href="protected-evaluation-manual.https.html">another page</a> in this tab, change the setting,
+  and press Back. If the browser kept this page (the log still has its earlier lines), the result is the same.</p>
+<p><button type="button" id="pass">Pass</button> <button type="button" id="fail">Fail</button> <span id="result" role="status"></span></p>
 <pre id="log"></pre>
+<div class="frames" id="frames"></div>
+<script src="../../../support/delayed-delivery.js"></script>
 <script>
   'use strict';
-  const FEATURES = [
-    ['prefers-reduced-power', 'reduce', 'Low Power Mode, Battery Saver, or Energy Saver', 60, 600],
-    ['connection', 'metered', 'A metered network, or Low Data Mode', 60, 600],
-    ['keyboard', 'physical', 'Connect or disconnect a hardware keyboard', 10, 60],
-    ['prefers-bold-text', 'bold', 'Bold Text (shared with websites)', 60, 600],
-    ['prefers-button-shapes', 'show', 'Button Shapes (shared with websites)', 60, 600],
-    ['prefers-differentiate-without-color', 'differentiate', 'Differentiate Without Color (shared)', 60, 600],
-    ['prefers-on-off-labels', 'show', 'On/Off Labels (shared with websites)', 60, 600],
-    ['prefers-reduced-caret-blink', 'reduce', 'Caret blinking off (shared with websites)', 60, 600],
-  ];
-  const log = (text) => { document.getElementById('log').textContent += `${new Date().toISOString()} ${text}\n`; };
-  let shown = -Infinity;
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') shown = performance.now();
-    log(`visibilitychange: ${document.visibilityState}`);
-  });
-  for (const [name, value, setting, delay, interval] of FEATURES) {
-    const list = matchMedia(`(${name}: ${value})`);
-    const row = document.getElementById('features').insertRow();
-    for (const text of [name, setting, `${delay} s`, `${interval / 60} min`, '']) row.insertCell().textContent = text;
-    const now = row.cells[4];
-    const show = () => { now.textContent = list.matches ? value : 'not ' + value; };
-    show();
-    let last = performance.now();
-    list.addEventListener('change', () => {
-      show();
-      const t = performance.now();
-      log(`${name}: ${now.textContent}; ${Math.round((t - last) / 1000)} s since the last change or page load; ` +
-        `${Math.round(t - shown)} ms after the page was last shown`);
-      last = t;
-    });
+  // name: [value to change to, value to start with, the setting, maximum delay and minimum interval in seconds, the frames' allow attribute].
+  const FEATURES = {
+    'keyboard': ['physical', 'none', 'connect a hardware keyboard to a tablet, or unfold a laptop that folds into a tablet.', 10, 60, 'keyboard-state *'],
+    'connection': ['metered', 'unmetered', 'a metered network, or Low Data Mode.', 60, 600],
+    'prefers-reduced-power': ['reduce', 'no-preference', 'Low Power Mode, Battery Saver, or Energy Saver.', 60, 600],
+    'prefers-bold-text': ['bold', 'no-preference', 'Bold Text, shared with websites in the browser\'s settings.', 60, 600, 'accessibility-preferences *'],
+    'prefers-button-shapes': ['show', 'no-preference', 'Button Shapes, shared with websites.', 60, 600, 'accessibility-preferences *'],
+    'prefers-differentiate-without-color': ['differentiate', 'no-preference', 'Differentiate Without Color, shared with websites.', 60, 600, 'accessibility-preferences *'],
+    'prefers-on-off-labels': ['show', 'no-preference', 'On/Off Labels, shared with websites.', 60, 600, 'accessibility-preferences *'],
+    'prefers-reduced-caret-blink': ['reduce', 'no-preference', 'a text cursor that doesn\'t blink, shared with websites.', 60, 600, 'accessibility-preferences *'],
+  };
+  const names = Object.keys(FEATURES);
+  const known = (name) => matchMedia(`(${name}: ${FEATURES[name][0]}), not all and (${name}: ${FEATURES[name][0]})`).matches;
+  const asked = new URLSearchParams(location.search).get('feature');
+  const name = names.includes(asked) ? asked : names.find(known) ?? names[0];
+  const [on, off, where, maxDelay, minInterval, allow] = FEATURES[name];
+  for (const feature of names) {
+    const item = document.createElement('li');
+    const link = Object.assign(document.createElement('a'), { href: `?feature=${feature}`, textContent: feature });
+    if (feature === name) link.setAttribute('aria-current', 'page');
+    item.append(link, `${feature === name ? ' (this one)' : ''}${known(feature) ? '' : ': this browser doesn\'t know it'}`);
+    document.getElementById('features').append(item);
   }
+  const duration = (seconds) => (seconds <= 120 ? `${seconds} seconds` : `${seconds / 60} minutes`);
+  const fill = (selector, text) => { for (const element of document.querySelectorAll(selector)) element.textContent = text; };
+  fill('.name', name);
+  fill('code.on', on);
+  fill('code.off', off);
+  fill('#where', where);
+  fill('.interval', duration(minInterval));
+  fill('.delay', duration(maxDelay));
+  fill('.last', minInterval === 60 ? '70 seconds' : '11 minutes');
+  // Room for the time that the tester takes in step 1.
+  fill('.wait', minInterval === 60 ? '80 seconds' : '11 minutes');
+  fill('.total', minInterval === 60 ? '3 minutes' : '12 minutes');
+  const style = document.createElement('style');
+  style.textContent = `#now::before { content: "a value this browser doesn't know"; }
+    @media (${name}: ${off}) { #now::before { content: "${off}"; } } @media (${name}: ${on}) { #now::before { content: "${on}"; } }`;
+  document.head.append(style);
+  watch_delayed_delivery({ condition: `(${name}: ${on})`, on, off, maxDelay, minInterval, allow });
 </script>
+</html>

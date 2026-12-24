@@ -1,0 +1,310 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="timeout" content="long">
+<title>Protected evaluation: which properties the painted style changes</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/privacy-protections/spec/#two-styles">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/privacy-protections/spec/#paint-only">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/privacy-protections/spec/#paint-groups">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/privacy-protections/spec/#protected-definitions">
+<meta name="assert" content="In captured frames, a rule under the feature's actual value changes the paint-only properties, with the values and on the elements that the specification allows, and nothing else.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="../../../support/media-queries.js"></script>
+<script src="../../../support/capture.js"></script>
+<!-- Needs a runner that accepts a capture of the tab: ../../screen-capture/tests/README.md says how. -->
+<style>
+  body { margin: 0; }
+  /* Rows of three cells with the same content, at even positions, because video formats store colors for pairs of pixels. */
+  #stage { position: absolute; left: 0; top: 24px; width: 720px; height: 500px; background-color: white; }
+  /* Shows that the actual value is active in a captured frame. */
+  #proof { position: absolute; left: 740px; top: 24px; width: 40px; height: 40px; background-color: rgb(255, 0, 0); }
+  @media (screen-capture: active) { #proof { background-color: rgb(0, 160, 0); } }
+  .row { position: relative; height: 100px; }
+  .cell { position: absolute; top: 0; width: 230px; height: 100px; overflow: hidden; background-color: white; }
+  .off { left: 0; } .now { left: 240px; } .on { left: 480px; }
+  .x { color: rgb(60, 60, 60); }
+  .box { display: block; width: 60px; height: 30px; margin: 30px; border: 6px solid rgb(160, 160, 160); background-color: rgb(235, 235, 235); }
+  .text { display: block; width: 180px; margin: 24px 20px; font: 32px/1.5 Arial, sans-serif; }
+  .columns { columns: 2; column-gap: 40px; column-rule: 12px solid rgb(160, 160, 160); orphans: 1; widows: 1; }
+  .scroller { display: block; width: 100px; height: 80px; overflow: scroll; } .scroller i { display: block; width: 400px; height: 400px; }
+  input.x { display: block; width: 60px; height: 60px; margin: 16px; }
+  svg { display: block; width: 200px; height: 100px; }
+  img.x { display: block; width: 120px; height: 60px; margin: 20px; }
+  @keyframes fade { from { background-color: rgb(200, 200, 200); } to { background-color: rgb(150, 150, 150); } }
+  svg .x { fill: rgb(235, 235, 235); stroke: rgb(120, 120, 120); stroke-width: 8px; stroke-dasharray: 60px 20px; }
+</style>
+<svg style="position: absolute; width: 0; height: 0"><linearGradient id="gradient"><stop stop-color="yellow"/><stop offset="1" stop-color="red"/></linearGradient>
+  <filter id="flood"><feFlood flood-color="red"/></filter></svg>
+<body>
+<div id="stage"></div>
+<div id="proof"></div>
+<script>
+  'use strict';
+  const stage = document.getElementById('stage');
+  const PAINT = 'Privacy Protections, #paint-only';
+  const GROUPS = 'Privacy Protections, #paint-groups';
+  const box = '<b class="x box"></b>';
+  const text = '<b class="x text">Sample</b>';
+  const columns = '<b class="x text columns"><i style="display: block">a</i><i style="display: block">b</i></b>';
+  const shape = '<svg><rect class="x" x="20" y="20" width="140" height="50"/></svg>';
+  const IMAGE = `url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="99" height="99"><rect width="99" height="99" fill="red"/></svg>')}")`;
+  const SERVER = `url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg"><linearGradient id="g"><stop stop-color="red"/></linearGradient></svg>')}#g")`;
+
+  // How much the pixels of two cells differ. A runner can capture a page at 1.002 times its size, and then edges differ a little from cell to
+  // cell. So a pixel counts only as far as it is out of the range of the 3 by 3 pixels at its place in the other cell, for each color channel,
+  // and beyond the noise that a video format adds.
+  const WIDTH = 230;
+  function one_way(a, b) {
+    let sum = 0;
+    for (let i = 0; i < a.length; i++) {
+      if (a[i].every((value, c) => value === b[i][c])) continue;
+      const low = [255, 255, 255];
+      const high = [0, 0, 0];
+      for (const dy of [-WIDTH, 0, WIDTH]) {
+        for (const dx of [-1, 0, 1]) {
+          const near = b[i + dy + dx];
+          if (!near || Math.floor((i + dx) / WIDTH) !== Math.floor(i / WIDTH)) continue;
+          for (let c = 0; c < 3; c++) {
+            low[c] = Math.min(low[c], near[c]);
+            high[c] = Math.max(high[c], near[c]);
+          }
+        }
+      }
+      const distance = Math.hypot(...a[i].map((value, c) => Math.max(0, low[c] - value, value - high[c])));
+      if (distance > 24) sum += distance;
+    }
+    return sum;
+  }
+  const difference = (a, b) => one_way(a, b) + one_way(b, a);
+
+  // Every sample is a row of three cells: "off" without the declarations, "on" with `shown` applied to it by a rule without a media
+  // query, and "now" with `declarations` under the feature, which is active. "now" must look like "on", or like "off". Five rows
+  // share one captured frame, so that the file finishes in time. Optional: `rule`, the style sheet for a sample whose rules aren't
+  // that simple; `sheet`, how a sheet of a file gets its media query; `start`, called with the three cells once their first style is
+  // computed; and `running`, the number of transitions and animations that must then run in "now".
+  const ROWS = 5;
+  const samples = [];
+  let batch = null;
+  async function show(first, capture) {
+    const list = samples.slice(first, first + ROWS);
+    document.getElementById('batch')?.remove();
+    const style = Object.assign(document.createElement('style'), { id: 'batch' });
+    style.textContent = list.map(({ always = '', declarations, shown = declarations, rule = '' }, i) => {
+      const row = `.row${first + i}`;
+      const scoped = rule.replace(/\.(cell|off|now|on)(?=[ .])/g, `${row}.$1`);
+      return `${row} .x { ${always} } ${row}.on .x { ${shown} } ${rule ? scoped : `@media ${ACTIVE} { ${row}.now .x { ${declarations} } }`}`;
+    }).join('\n');
+    // Loaded and decoded before a style uses them, so that they can be in the first frame that shows the samples.
+    await Promise.all([...new Set(style.textContent.match(/data:image[^"]+/g))].map((url) => {
+      const image = new Image();
+      image.src = url;
+      return image.decode().catch(() => {});
+    }));
+    document.head.append(style);
+    await Promise.all(list.map(({ sheet }) => {
+      if (!sheet) return null;
+      const element = document.createElement(sheet === 'from-link' ? 'link' : 'style');
+      const loaded = new Promise((resolve) => { element.onload = resolve; });
+      if (sheet === 'from-link') Object.assign(element, { rel: 'stylesheet', media: ACTIVE, href: 'support/painted-link.css' });
+      else element.textContent = `@import url("support/painted-import.css") ${ACTIVE};`;
+      document.head.append(element);
+      return loaded;
+    }));
+    stage.innerHTML = list.map(({ markup, sheet = '' }, i) => `<div class="row">${['off', 'now', 'on']
+      .map((name) => `<div class="cell row${first + i} ${name} ${sheet}">${markup}</div>`).join('')}</div>`).join('');
+    await next_frame();
+    await Promise.all(list.map(({ start }, i) => start?.([...stage.children[i].children])));
+    // A slow browser can need more than one frame until everything is painted, so this waits for the samples without a media query.
+    let frame, rows;
+    for (let i = 0; i < 5; i++) {
+      frame = await capture.frame();
+      rows = [...stage.children].map((row) => [...row.children].map((cell) => frame.pixels(cell)));
+      if (rows.every(([off, , on]) => difference(on, off) > 2000)) break;
+    }
+    const running = [...stage.children].map((row) => row.querySelector('.now .x').getAnimations().length);
+    return { proof: frame.center(document.getElementById('proof')), rows, running };
+  }
+  function check(name, sample) {
+    const index = samples.push(sample) - 1;
+    const { expected, why, running: transitions = 0 } = sample;
+    capture_test(async (t, capture) => {
+      const first = index - index % ROWS;
+      if (batch?.first !== first) batch = { first, shown: show(first, capture) };
+      const { proof, rows, running } = await batch.shown;
+      assert_captured_color(proof, GREEN, [RED], 'precondition: active is the actual value in the captured frame');
+      if (transitions) assert_equals(running[index - first], transitions, 'precondition: the transitions and animations that run in the observable style');
+      const [off, now, on] = rows[index - first];
+      // Not all systems have scrollbars that always show, and not all browsers have all of the properties.
+      assert_implements_optional(difference(on, off) > 2000, 'precondition: the declarations change what the browser paints without a media query');
+      const [like, unlike] = expected === 'on' ? [on, off] : [off, on];
+      assert_less_than(difference(now, like) * 5, difference(now, unlike), `the sample under active looks like the one that ${expected === 'on' ? 'has' : 'doesn\'t have'} the declarations (${why})`);
+    }, name);
+  }
+
+  // [name, markup, declarations that every sample has, declarations under active, optional: what they must look like].
+  const COLOR = 'rgb(0, 110, 0)';
+  const PAINTED = [
+    ['color', text, '', 'color: rgb(255, 60, 60)'],
+    ['background-color', box, '', `background-color: ${COLOR}`],
+    ...['linear-gradient(90deg, yellow, red)', 'radial-gradient(yellow, red)', 'conic-gradient(yellow, red)', 'repeating-linear-gradient(red 0 5px, yellow 5px 10px)', 'none, linear-gradient(transparent, red), linear-gradient(blue, yellow)']
+      .map((value) => [`background-image: ${value}`, box, '', `background-image: ${value}`]),
+    ['background-image: none, over an image', box, `background-image: ${IMAGE}`, 'background-image: none'],
+    ...['top', 'right', 'bottom', 'left', 'block-start', 'block-end', 'inline-start', 'inline-end'].map((side) => [`border-${side}-color`, box, '', `border-${side}-color: ${COLOR}`]),
+    ['outline-color', box, 'outline: 6px solid silver', `outline-color: ${COLOR}`],
+    ['outline-style', box, 'outline: 8px none red', 'outline-style: double'],
+    ['outline-width', box, 'outline: 2px solid red', 'outline-width: 12px'],
+    ['outline-offset', box, 'outline: 4px solid red', 'outline-offset: 10px'],
+    ['box-shadow', box, '', 'box-shadow: 8px 8px 4px red, inset 0 0 0 6px blue'],
+    ['text-shadow', text, '', 'text-shadow: 6px 6px 0 red'],
+    ['text-decoration-line', text, 'text-decoration: none 4px', 'text-decoration-line: underline overline'],
+    ['text-decoration-style', text, 'text-decoration: underline 6px red', 'text-decoration-style: dotted'],
+    ['text-decoration-color', text, 'text-decoration: underline 6px red', 'text-decoration-color: blue'],
+    ['text-decoration-thickness', text, 'text-decoration: underline 2px red', 'text-decoration-thickness: 10px'],
+    ['text-underline-offset', text, 'text-decoration: underline 4px red', 'text-underline-offset: 14px'],
+    ['text-underline-position', text, 'text-decoration: underline 4px red', 'text-underline-position: under'],
+    ['-webkit-text-stroke-color', text, '-webkit-text-stroke: 3px black', '-webkit-text-stroke-color: red'],
+    ['-webkit-text-stroke-width', text, '-webkit-text-stroke: 0 red', '-webkit-text-stroke-width: 4px'],
+    ['-webkit-text-fill-color', text, '', '-webkit-text-fill-color: red'],
+    ['text-emphasis-color', text, 'text-emphasis: "■" silver', 'text-emphasis-color: red'],
+    ['column-rule-color', columns, '', 'column-rule-color: red'],
+    ['accent-color', '<input class="x" type="checkbox" checked>', 'accent-color: blue', 'accent-color: rgb(200, 0, 0)'],
+    ['fill', shape, '', `fill: ${COLOR}`],
+    ['fill: url() of an element in the same document', shape, '', 'fill: url(#gradient)'],
+    ['fill-opacity', shape, 'fill: red', 'fill-opacity: 0.2'],
+    ['stroke', shape, '', 'stroke: red'],
+    ['stroke: url() of an element in the same document', shape, '', 'stroke: url(#gradient)'],
+    ['stroke-opacity', shape, 'stroke: red', 'stroke-opacity: 0.2'],
+    ['stroke-width', shape, '', 'stroke-width: 22px'],
+    ['stroke-dasharray', shape, '', 'stroke-dasharray: 10px 6px'],
+    ['stroke-dashoffset', shape, '', 'stroke-dashoffset: 40px'],
+    // Shorthands set only the longhands that are paint-only.
+    ['the border shorthand sets only the color', box, '', `border: 14px dashed ${COLOR}`, `border-color: ${COLOR}`],
+    ['the border-color shorthand', box, '', `border-color: ${COLOR} red blue yellow`],
+    ['the outline shorthand', box, '', `outline: 8px dashed ${COLOR}`],
+    ['the background shorthand sets only the color and the image', box, 'background-size: 20px 20px', 'background: linear-gradient(red, yellow) 0 0 / 40px 7px no-repeat green', 'background-color: green; background-image: linear-gradient(red, yellow)'],
+    ['the text-decoration shorthand', text, '', 'text-decoration: underline wavy red 4px'],
+    ['the text-emphasis shorthand sets only the color', text, 'text-emphasis: "■" silver', 'text-emphasis: open triangle red', 'text-emphasis-color: red'],
+    ['the -webkit-text-stroke shorthand', text, '', '-webkit-text-stroke: 3px red'],
+    ['the column-rule shorthand sets only the color', columns, '', 'column-rule: 30px dotted red', 'column-rule-color: red'],
+    // "Custom properties and other properties still take part in the cascade of the painted style".
+    ['var() of a custom property that has another value under the feature', box, '--color: silver; background-color: var(--color)', `--color: ${COLOR}`],
+    ['currentcolor', box, 'background-color: currentcolor; border-color: currentcolor', 'color: red'],
+    ['a color that a child inherits', '<div class="x"><b class="text" style="color: inherit">Sample</b></div>', '', 'color: rgb(255, 60, 60)'],
+    ['em units of a font size that has another value under the feature', box, 'font-size: 5px; box-shadow: 1em 1em 0 red', 'font-size: 20px', 'box-shadow: 20px 20px 0 red'],
+    ['a declaration with !important', '<b class="x box" style="background-color: silver"></b>', '', `background-color: ${COLOR} !important`],
+  ];
+  // "a stable paint group": what makes the element one, for opacity and for filter.
+  const CONTEXT = ['isolation: isolate', 'position: relative; z-index: 0', 'will-change: opacity', 'mix-blend-mode: multiply', 'opacity: 0.9'];
+  const BLOCK = ['will-change: filter', 'contain: paint', 'transform: translateX(0)', 'filter: contrast(1)'];
+  const NEVER = [
+    ['width', box, '', 'width: 120px'],
+    ['height', box, '', 'height: 10px'],
+    ['display', box, '', 'display: none'],
+    ['visibility', box, '', 'visibility: hidden'],
+    ['margin', box, '', 'margin-left: 60px'],
+    ['position', box, '', 'position: relative; left: 50px'],
+    ['font-size', text, '', 'font-size: 16px'],
+    ['font-weight', text, 'font-weight: 400', 'font-weight: 900'],
+    ['font-style', text, '', 'font-style: italic'],
+    ['letter-spacing', text, '', 'letter-spacing: 8px'],
+    ['text-transform', text, '', 'text-transform: uppercase'],
+    ['border-width', box, '', 'border-width: 16px'],
+    ['border-style', box, '', 'border-style: double'],
+    ['border-radius', box, '', 'border-radius: 30px'],
+    ['border-image', box, '', 'border-image: linear-gradient(red, blue) 1'],
+    ['background-position', box, 'background: linear-gradient(red, red) 0 0 / 30px 30px no-repeat', 'background-position: 30px 0'],
+    ['background-size', box, 'background: linear-gradient(red, red) 0 0 / 30px 30px no-repeat', 'background-size: 60px 60px'],
+    ['transform', box, '', 'transform: rotate(45deg)'],
+    ['translate', box, '', 'translate: 40px'],
+    ['clip-path', box, '', 'clip-path: inset(10px)'],
+    ['mask-image', box, '', 'mask-image: linear-gradient(black, transparent)'],
+    ['mix-blend-mode', box, 'background-color: red', 'mix-blend-mode: difference'],
+    ['backdrop-filter', '<b class="box" style="position: absolute; background-color: blue"></b><b class="x box" style="position: absolute; background-color: transparent; border-color: transparent"></b>', '', 'backdrop-filter: invert(1)'],
+    ['text-emphasis-style', text, 'text-emphasis: none red', 'text-emphasis-style: filled circle'],
+    ['stroke-linecap', shape, '', 'stroke-linecap: square'],
+    ['background-image: url()', box, '', `background-image: ${IMAGE}`],
+    ['background-image: a gradient over a url()', box, '', `background-image: linear-gradient(yellow, transparent), ${IMAGE}`],
+    ['fill: url() of an element in another document', shape, '', `fill: ${SERVER} red`],
+    ['stroke: url() of an element in another document', shape, '', `stroke: ${SERVER} red`],
+  ];
+
+  for (const [name, markup, always, declarations, shown] of PAINTED) check(`painted: ${name}`, { markup, always, declarations, shown, expected: 'on', why: PAINT });
+  check('painted: a rule for a pseudo-element', {
+    markup: box, shown: '', expected: 'on', why: PAINT,
+    rule: `.cell .x::after { content: ""; display: block; height: 30px; background-color: silver; } .on .x::after { background-color: red; } @media ${ACTIVE} { .now .x::after { background-color: red; } }`,
+  });
+  for (const style of [...CONTEXT, ...BLOCK]) {
+    check(`painted: opacity, on an element with ${style}`, { markup: '<b class="x box" style="background-color: red"></b>', always: style, declarations: 'opacity: 0.2', expected: 'on', why: GROUPS });
+  }
+  for (const style of BLOCK) check(`painted: filter, on an element with ${style}`, { markup: text, always: style, declarations: 'filter: blur(6px)', expected: 'on', why: GROUPS });
+
+  for (const [name, markup, always, declarations] of NEVER) check(`not painted: ${name}`, { markup, always, declarations, expected: 'off', why: PAINT });
+  check('not painted: generated content', {
+    markup: text, shown: '', expected: 'off', why: PAINT, rule: `.on .x::before { content: "more "; } @media ${ACTIVE} { .now .x::before { content: "more "; } }`,
+  });
+  check('not painted: a gradient that loses the cascade to an image; the observable value is used', {
+    markup: box, shown: 'background-image: linear-gradient(red, yellow)', expected: 'off', why: PAINT,
+    rule: `@media ${ACTIVE} { .now .x { background-image: linear-gradient(red, yellow); } .cell.now .x { background-image: ${IMAGE}; } }`,
+  });
+  check('not painted: opacity, on an element that isn\'t a stacking context', { markup: box, always: 'background-color: red', declarations: 'opacity: 0.2', expected: 'off', why: GROUPS });
+  for (const style of ['position: static', ...CONTEXT]) {
+    check(`not painted: filter, on an element with ${style}, which isn't a containing block for fixed descendants`, { markup: text, always: style, declarations: 'filter: blur(6px)', expected: 'off', why: GROUPS });
+  }
+  for (const value of ['url(#flood)', 'blur(1px) url(#flood)']) {
+    check(`not painted: filter: ${value}, on a stable paint group`, { markup: text, always: 'will-change: filter', declarations: `filter: ${value}`, expected: 'off', why: PAINT });
+  }
+
+  // "A rule depends on a feature if …" (#protected-definitions): painted, however the rule gets its media query.
+  const HOW = 'Privacy Protections, #protected-definitions';
+  const RULE = 'background-color: rgb(0, 160, 0);';
+  for (const [how, sheet, rule] of [
+    ['of a <link> element', 'from-link'],
+    ['of an @import rule', 'from-import'],
+    ['of an outer @media rule', '', `@media ${ACTIVE} { @supports (color: red) { @media (min-width: 1px) { .now .x { ${RULE} } } } }`],
+    ['nested in a style rule', '', `.now .x { @media ${ACTIVE} { ${RULE} } }`],
+  ]) {
+    const name = `painted: a rule that has the media query ${how}`;
+    check(name, { markup: box, shown: RULE, sheet, rule: rule ?? '/* in the sheet */', expected: 'on', why: HOW });
+  }
+  // "Where a declaration in a rule that depends on a protected media feature wins the cascade of the painted style for a paint-only
+  // property, its value is painted even while a transition or an animation of the observable style runs on that property."
+  const STYLES = 'Privacy Protections, #two-styles';
+  const GRAY = 'background-color: rgb(200, 200, 200)';
+  const move = (cells) => cells.forEach((cell) => {
+    getComputedStyle(cell.querySelector('.x')).backgroundColor; // The style that the transition starts from.
+    cell.querySelector('.x').classList.add('moved');
+  });
+  check('painted: a declaration that wins, while a transition of the observable style runs on the property', {
+    markup: box, always: `${GRAY}; transition: background-color 1000s linear`, shown: `transition: none; background-color: ${COLOR}`, start: move, running: 1, expected: 'on', why: STYLES,
+    rule: `.off .moved, .now .moved { background-color: rgb(150, 150, 150); } @media ${ACTIVE} { .cell.now .x.moved { background-color: ${COLOR}; } }`,
+  });
+  check('painted: a declaration that wins, while an animation of the observable style runs on the property', {
+    markup: box, always: 'animation: fade 1000s linear', shown: `animation: none; background-color: ${COLOR}`, declarations: `background-color: ${COLOR}`, running: 1, expected: 'on', why: STYLES,
+  });
+  check('not painted: a declaration that loses the cascade, while a transition of the observable style runs on the property; the transition is painted', {
+    markup: box, always: `${GRAY}; transition: background-color 1000s linear`, shown: `transition: none; background-color: ${COLOR}`, start: move, running: 1, expected: 'off', why: STYLES,
+    rule: `.off .moved, .now .moved { background-color: rgb(0, 0, 200) !important; } @media ${ACTIVE} { .now .x { background-color: ${COLOR}; } }`,
+  });
+
+  // "A document that is shown as an image, such as an SVG image in an <img> element or a style sheet, is painted with its observable style."
+  const svg = (style) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="120" height="60"><style>rect { fill: rgb(255, 0, 0); } ${style}</style><rect width="120" height="60"/></svg>`)}`;
+  const IMAGES = {
+    off: svg('rect { fill: rgb(0, 200, 0); }'),
+    now: svg(`@media ${NONE} { rect { fill: rgb(0, 200, 0); } } @media ${ACTIVE} { rect { fill: rgb(0, 0, 255); } }`),
+    on: svg('rect { fill: rgb(0, 0, 255); }'),
+  };
+  check('not painted: a rule under the feature in an SVG image in an <img> element', {
+    markup: '<img class="x" alt="">', declarations: '', expected: 'off', why: STYLES,
+    start: (cells) => Promise.all(cells.map((cell, i) => {
+      const image = cell.querySelector('img');
+      image.src = Object.values(IMAGES)[i];
+      return image.decode();
+    })),
+  });
+  check('not painted: a rule under the feature in an SVG image in a style sheet', {
+    markup: box, shown: '', expected: 'off', why: STYLES, rule: Object.entries(IMAGES).map(([name, url]) => `.${name} .x { background-image: url("${url}"); }`).join(' '),
+  });
+  check('painted: scrollbar-color', { markup: '<b class="x scroller"><i></i></b>', declarations: 'scrollbar-color: red blue', expected: 'on', why: PAINT });
+</script>

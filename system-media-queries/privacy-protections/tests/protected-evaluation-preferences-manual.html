@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Protected evaluation of accessibility preferences (manual)</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/privacy-protections/spec/#two-styles">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/privacy-protections/spec/#protected-definitions">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/accessibility-preferences/spec/#which-evaluation">
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 48rem; margin: 2rem auto; padding: 1rem; background: white; color: black; }
+  button, input { font: inherit; }
+  li { margin-block: .4rem; }
+  #shared-box { box-sizing: border-box; width: 120px; padding: 4px; border: 2px solid gray; background-color: rgb(235 235 235); }
+</style>
+<h1>Protected evaluation of accessibility preferences</h1>
+<p>Until you let websites detect them, a page's colors, outlines, and underlines follow some of your settings, but nothing that a page can measure does. So
+  <strong>you type what you see</strong>. Each of the three samples below shows one code of two letters or digits while a setting is on, and another while all are off. Meanwhile, the
+  script watches for anything that changes where it shouldn't, and for requests.</p>
+<p>You need a device with at least one of these settings: Bold Text, Button Shapes, Differentiate Without Color, On/Off Labels (iOS, iPadOS, macOS, and Android have some of
+  them), or a text cursor that doesn't blink (Windows, macOS, and GNOME). The
+  <a href="../../accessibility-preferences/tests/accessibility-preferences-private-manual.html">test of accessibility preferences that the user doesn't share</a> has one sample for each setting, and one for
+  each property.</p>
+<ul>
+  <li><strong>All off</strong>, a sample is orange with a black code.</li>
+  <li><strong>A setting is on</strong>: it is blue with stripes, a white code, a dashed outline, a pale border around that, and a wavy underline. It stays in the same place, with the same size,
+    and keeps the words "Code 1".</li>
+</ul>
+<p>Type the three codes in the order 1, 2, 3. For example, if you see "Code 1: K7", "Code 2: PM", and "Code 3: 3X", type K7 PM 3X. After every right step the
+  samples get new codes.</p>
+<div id="samples"></div>
+<p><strong>Each test below has its own Pass and Fail.</strong> Pass works when every code was right and the script found nothing wrong. The browser may wait until it has another reason
+  to paint the page, so after each change of a setting, press "Paint again" above if the samples didn't change. Then they must.</p>
+<div id="protected">
+  <p>What the script checks in the first two tests:</p>
+  <ul id="checks"></ul>
+  <section class="test" id="this">
+    <h2>Test 1: not shared with websites</h2>
+    <ol>
+      <li>In the browser's settings, make sure that websites can't detect these settings, which is the usual default. Turn all five off in the operating system, and press "Start again" above. The samples are
+        orange. The codes: <input data-code="off"></li>
+      <li>Turn one of the settings on, and come back. The samples are blue. They change in one step, and not in a slow fade. The codes: <input data-code="on"></li>
+      <li>Turn the setting off, and come back. The samples are orange, again in one step. The codes: <input data-code="off"></li>
+    </ol>
+  </section>
+  <section class="test" id="private">
+    <h2>Test 2: a private window</h2>
+    <p>Open this page in a private window, and do the same there. The results must be the same.</p>
+    <ol>
+      <li>With all five settings off, the samples are orange. The codes: <input data-code="off"></li>
+      <li>Turn one of the settings on, and come back. The samples are blue, in one step. The codes: <input data-code="on"></li>
+      <li>Turn the setting off, and come back. The samples are orange, in one step. The codes: <input data-code="off"></li>
+    </ol>
+  </section>
+</div>
+<section id="shared">
+  <h2>Test 3: shared with websites</h2>
+  <p>For browsers that let you share one of the settings. Then this page has full evaluation: it can see the setting, so its layout and its requests follow it too.</p>
+  <p id="shared-state" role="status"></p>
+  <ol>
+    <li>In the browser's settings, let websites detect the setting. Turn it and the other four off in the operating system. Use a window that isn't private, and
+      <a href="?shared">open the page for this test</a>.</li>
+    <li>Turn the setting on, come back, press <button type="button" id="turned-on" disabled>I turned it on</button> at once, and leave the page visible for a minute. The change arrives after a random
+      delay of at most 60 seconds. (If the page was hidden, it arrives as you come back.) The gray box gets wide, bold, and green.
+      <div id="shared-box">Gray box</div></li>
+  </ol>
+  <ul id="shared-checks"></ul>
+  <p><button type="button" id="shared-pass" disabled>Pass</button> <button type="button" id="shared-fail" disabled>Fail</button> <span id="shared-result" role="status"></span></p>
+</section>
+<pre id="log"></pre>
+<script src="../../../support/capture-manual.js"></script>
+<script>
+  'use strict';
+  const NAMES = [['prefers-bold-text', 'bold'], ['prefers-button-shapes', 'show'], ['prefers-differentiate-without-color', 'differentiate'],
+    ['prefers-on-off-labels', 'show'], ['prefers-reduced-caret-blink', 'reduce']];
+  const ANY = NAMES.map(([name, value]) => `(${name}: ${value})`).join(' or ');
+  const $ = (id) => document.getElementById(id);
+  // A page that can see the settings can't be tested for not seeing them, so test 3 has an address of its own.
+  if (new URLSearchParams(location.search).has('shared')) {
+    for (const id of ['samples', 'protected']) $(id).hidden = true;
+    const image = `support/probe.svg?${Math.random()}`;
+    const style = document.createElement('style');
+    style.textContent = `@media ${ANY} { #shared-box { width: 300px; font-weight: 900; background-color: rgb(150 230 150); background-image: url("${image}"); } }`;
+    document.head.append(style);
+    const list = matchMedia(ANY);
+    const known = matchMedia(`(${ANY}), not all and (${ANY})`).matches;
+    const log = (text) => { $('log').textContent += `${new Date().toISOString().slice(11, 23)} ${text}\n`; };
+    let pressed = null;
+    let arrived = null;
+    const checks = [
+      ['The page starts without a setting that is on.', !list.matches],
+      ['A change event arrives at most 60 seconds after you turned the setting on.', null],
+      ['The box gets wide and bold.', null],
+      ['The image of the rule is requested.', null],
+    ];
+    const render = () => {
+      $('shared-checks').replaceChildren(...checks.map(([text, state]) => Object.assign(document.createElement('li'), { textContent: `${state === null ? 'waiting' : state ? 'ok' : 'FAILED'}: ${text}` })));
+      $('shared-pass').disabled = !known || !checks.every(([, state]) => state);
+      $('shared-fail').disabled = !known;
+      $('turned-on').disabled = !known || !checks[0][1] || pressed !== null;
+    };
+    const look = () => {
+      // A second for the time that a browser needs to fire the event and to draw.
+      if (pressed !== null && checks[1][1] === null && (arrived !== null || Date.now() - pressed > 61000)) checks[1][1] = arrived !== null && arrived - pressed <= 61000;
+      if (arrived !== null) {
+        const { width, fontWeight } = getComputedStyle($('shared-box'));
+        if (width === '300px' && fontWeight === '900') checks[2][1] = true;
+        if (location.protocol === 'file:' || performance.getEntriesByType('resource').some(({ name }) => name.endsWith(image))) checks[3][1] = true; // Browsers don't report requests for local files.
+      }
+      render();
+    };
+    list.addEventListener('change', () => {
+      log(`change event: ${list.matches ? 'a setting is on' : 'all settings are off'}`);
+      if (list.matches) arrived ??= Date.now();
+      look();
+    });
+    $('turned-on').onclick = () => {
+      pressed = Date.now();
+      log('you turned the setting on');
+      look();
+    };
+    for (const id of ['pass', 'fail']) $(`shared-${id}`).onclick = () => { $('shared-result').textContent = `Result: ${id.toUpperCase()}`; };
+    $('shared-state').textContent = !known ? 'This browser doesn\'t know these media features, so it can\'t pass this test. The buttons are disabled.'
+      : list.matches ? 'This page can see that a setting is on already. Turn all five off, and reload.' : 'This page is ready. Do step 2 of test 3.';
+    render();
+    setInterval(look, 500);
+  } else {
+    // A phone can discard the page while the settings are open, so the progress is remembered.
+    painted_codes({ on: ANY, off: `(not (${ANY}))`, when: ['a setting is on', 'all off'], remember: true });
+  }
+</script>
+</html>

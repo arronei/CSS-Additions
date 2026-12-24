@@ -10,6 +10,10 @@ exists to show that the spec's behavior can be built. It isn't meant as a produc
 | --- | --- |
 | [media-feature-privacy.js](media-feature-privacy.js) | The engine. One script, no dependencies, no build step. Load it before the feature polyfills that use it. |
 | [test.html](test.html) | Self-checking tests, with a made-up feature. Open the page and it prints `PASS`/`FAIL` lines. |
+| [expected-failures.json](expected-failures.json) | The [conformance subtests](../tests/) that fail with the polyfill: all of them, because it defines no feature. |
+
+To see the engine at work, open the polyfill demos of the three polyfills above. To check a browser's own implementation, use the
+[Native demo (no polyfill)](../demo/).
 
 ## Use it
 
@@ -58,7 +62,7 @@ All 8 tests pass in Chrome 158.
 
 1. **Only `@media` rules.** `matchMedia()`, `<link media>`, `<source media>`, and `@import … media` aren't handled,
    nor are cross-origin style sheets or style sheets in shadow roots. `matchMedia()` never matches a polyfilled
-   feature.
+   feature. This is a polyfill gap: script could do it, and this one doesn't. The conformance tests ask `matchMedia()` first, so all of them fail.
 2. **Script can see the painted copy.** The spec hides painted style from script. Here the painted copy is an ordinary
    rule, so `getComputedStyle()` and the CSSOM show it. The engine protects layout, not script.
 3. **Custom properties.** A custom property in a protected rule goes to the painted copy, so a `var()` that uses it in
@@ -67,6 +71,7 @@ All 8 tests pass in Chrome 158.
    with the observable value.
 5. **Rewritten rules.** The page's `@media` rules are replaced by copies, so a script holding a `CSSRule` from before
    holds a detached rule.
+6. **`opacity` and `filter`.** The spec paints them on a stable paint group. The engine can't check that for a rule, so it never paints them.
 
 ## Notes for browser engines
 

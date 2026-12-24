@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy protections for media features: native implementation demo</title>
+<!-- This page tests the browser's own implementation. It must never load the polyfill. -->
+<link rel="stylesheet" href="../../../resources/native-demo.css">
+<script src="../../../resources/native-demo.js"
+        data-feature="protected evaluation, with the screen-capture media feature"
+        data-native="matchMedia('(screen-capture: none)').matches"
+        data-flag="Enable CSS Additions"
+        data-polyfill-demo="../../screen-capture/polyfill/demo.html"></script>
+<style>
+  :root { color-scheme: light dark; font-family: system-ui, sans-serif; line-height: 1.5; }
+  body { max-width: 56rem; margin: 0 auto; padding: 1rem; }
+  button { font: inherit; }
+  code { font-family: ui-monospace, monospace; }
+  h2 { margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid light-dark(#d1d9e0, #3d444d); }
+  .spec { color: light-dark(#59636e, #9198a1); }
+  .bar { position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px; background: Canvas; border: 1px solid #9ca3af; }
+  .times { white-space: pre-line; }
+
+  /* What a snooping page would try. A transition of 5 seconds would show if the change could start one. */
+  #snoop { box-sizing: border-box; width: 300px; height: 90px; padding: 12px; background-color: #fee2e2; color: #111827; color-scheme: light; font: 16px/24px Arial, sans-serif; transition: all 5s; }
+  @media (screen-capture: active) {
+    #snoop { background-color: #bbf7d0; width: 100px; height: 300px; font-weight: 900; }
+    #snoop::after { content: " Captured!"; }
+  }
+
+  /* One property a row: a sample that would change by itself, if the browser paints the property. */
+  .samples { display: grid; grid-template-columns: minmax(0, 1fr) 84px; gap: 10px 12px; align-items: center; color: #111827; background: white; padding: 12px; color-scheme: light; font: 14px/20px Arial, sans-serif; }
+  .samples b { box-sizing: border-box; width: 80px; height: 28px; padding: 2px 6px; background-color: #e5e7eb; border: 2px solid #6b7280; }
+  #c4 { background-color: var(--fill, #e5e7eb); }
+  #c5 { border-color: currentcolor; }
+  @media (screen-capture: active) {
+    #c0 { background-image: linear-gradient(90deg, yellow, #dc2626); }
+    #c1 { box-shadow: 0 0 0 5px #93c5fd; }
+    #c2 { text-decoration: underline wavy #dc2626 2px; }
+    #c3 { border: 8px dotted #dc2626; }
+    #c4 { --fill: #93c5fd; }
+    #c5 { color: #dc2626; }
+    #n0 { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Crect width='99' height='99' fill='red'/%3E%3C/svg%3E"); }
+    #n1 { background-image: linear-gradient(yellow, transparent), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Crect width='99' height='99' fill='red'/%3E%3C/svg%3E"); }
+    #n2 { font-weight: 400; }
+    #n3 { clip-path: circle(8px); }
+    #n4 { mix-blend-mode: difference; }
+  }
+
+  /* Two cards that overlap: the first would come to the front if opacity made it a stacking context. */
+  .stack { height: 110px; background: white; color: white; color-scheme: light; font: bold 14px/20px Arial, sans-serif; padding: 8px; }
+  .stack div { box-sizing: border-box; width: 110px; height: 60px; padding: 6px; }
+  .stack .behind { background-color: #1d4ed8; }
+  .stack .front { margin: -30px 0 0 40px; background-color: #b91c1c; }
+  .stack .group { isolation: isolate; }
+  @media (screen-capture: active) { .stack .behind { opacity: 0.4; } }
+  #focus-frames iframe { display: block; box-sizing: border-box; width: 260px; max-width: 100%; height: 44px; border: 1px solid #888; background: white; color-scheme: light; margin-bottom: 8px; }
+</style>
+
+<div id="native-demo-banner"></div>
+
+<header>
+  <h1>Privacy protections for media features: native implementation demo</h1>
+  <p>
+    This page checks the browser’s own implementation of the <a href="../spec/index.html">Privacy Protections for Media Features spec</a>. It loads
+    <strong>no polyfill</strong>. The spec has no media feature of its own, so the page uses other specs’ features, and mostly
+    <a href="../../screen-capture/"><code>screen-capture</code></a>, because you can change its value yourself: share this tab, and stop.
+    In a browser without that feature, every check reads <strong>NOT SUPPORTED</strong> and the checks by eye are disabled.
+  </p>
+  <p>
+    A style sheet can tell a server what it finds, without any script. So a page that adapts to something private must not be able to measure that it
+    did. Script checks that here, in rows marked <strong>PASS</strong>, <strong>FAIL</strong>, or <strong>NOT SUPPORTED</strong>. What is painted, only you
+    can see: rows marked <strong>CHECK BY EYE</strong> are for you. Follow the instruction, then press Pass or Fail. Each row links to the part of the
+    spec it checks.
+  </p>
+</header>
+
+<main>
+  <section aria-labelledby="measure-heading">
+    <h2 id="measure-heading">What a page can measure: nothing</h2>
+    <p class="spec">Each check runs now, and again when you share this tab below. The results must be the same.</p>
+    <div id="measure-checks"></div>
+  </section>
+
+  <section aria-labelledby="paint-heading">
+    <h2 id="paint-heading">What is painted</h2>
+    <p class="spec">Press <strong>Share this tab</strong> and choose this tab. The bar stays at the bottom of the window.</p>
+    <div id="paint-checks"></div>
+    <p class="bar"><button type="button" id="share">Share this tab</button> <button type="button" id="stop" disabled>Stop sharing</button> <span id="status" role="status">Not sharing.</span></p>
+  </section>
+
+  <section aria-labelledby="other-heading">
+    <h2 id="other-heading">The other protections</h2>
+    <p class="spec">Some features let a page see their value, but late, not in frames, or not in a private window. These rows need such a feature, and are disabled in a browser
+      that has only <code>screen-capture</code>.</p>
+    <div id="other-checks"></div>
+  </section>
+
+  <div id="snoop">Is this page being captured?</div>
+  <div class="samples" id="changes">
+    <span>background-image, a gradient</span><b id="c0">text</b>
+    <span>box-shadow</span><b id="c1">text</b>
+    <span>text-decoration</span><b id="c2">text</b>
+    <span>border: only its color</span><b id="c3">text</b>
+    <span>a color from a custom property</span><b id="c4">text</b>
+    <span>a border in currentcolor</span><b id="c5">text</b>
+  </div>
+  <div class="samples" id="stays">
+    <span>background-image, an image file</span><b id="n0">text</b>
+    <span>a gradient over an image file</span><b id="n1">text</b>
+    <span>font-weight</span><b id="n2">text</b>
+    <span>clip-path</span><b id="n3">text</b>
+    <span>mix-blend-mode</span><b id="n4">text</b>
+  </div>
+  <div id="stacks">
+    <div class="stack" id="ordinary"><div class="behind">ordinary</div><div class="front">in front</div></div>
+    <div class="stack" id="isolated"><div class="behind group">isolated</div><div class="front group">in front</div></div>
+  </div>
+  <div id="focus-frames"></div>
+</main>
+
+<script>
+  'use strict';
+  const D = NativeDemo;
+  const spec = (anchor) => `../spec/index.html#${anchor}`;
+  const $ = (id) => document.getElementById(id);
+  const ACTIVE = '(screen-capture: active)';
+  const NONE = '(screen-capture: none)';
+  const measured = { in: '#measure-checks' };
+  let stream = null;
+  const sharing = () => stream?.getVideoTracks()[0]?.readyState === 'live';
+  const none = () => matchMedia(NONE).matches && !matchMedia(ACTIVE).matches;
+  const unknown = { pass: false, actual: 'The browser doesn’t know the feature.' };
+  // Adds a style sheet while `read` runs.
+  async function withStyle(css, read) {
+    const style = document.createElement('style');
+    style.textContent = css;
+    document.head.append(style);
+    try { return await read(); } finally { style.remove(); }
+  }
+  const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const file = (name) => new URL(`../tests/support/${name}`, location.href).href;
+  const fetched = (id) => [...new Set(performance.getEntriesByType('resource').map(({ name }) => name).filter((name) => name.includes(id)).map((name) => name.split(`${id}-`)[1]))].sort();
+
+  D.check('Script sees one fixed value, the observable value', spec('two-styles'), () => ({
+    pass: none(), expected: 'none', actual: ['none', 'active'].filter((value) => matchMedia(`(screen-capture: ${value})`).matches).join(' and ') || 'nothing matches',
+  }), measured);
+  D.checkAsync('The attack from the introduction: a style sheet asks for an image only while the feature is active', spec('example-exfiltration'), async () => {
+    if (!D.supported) return unknown;
+    const id = Math.random().toString(36).slice(2);
+    // An element out of view, so that the images don't show.
+    const target = document.createElement('p');
+    target.id = 'tracked';
+    document.body.append(target);
+    return withStyle(`#tracked { position: absolute; left: -99px; width: 9px; height: 9px; }
+      @media ${ACTIVE} { #tracked { background-image: url("${file(`probe.svg?${id}-captured`)}"); } } @media ${NONE} { #tracked { background-image: url("${file(`probe.svg?${id}-none`)}"); } }`, async () => {
+      for (let i = 0; i < 60 && !fetched(id).length; i++) await pause(50);
+      await pause(200);
+      target.remove();
+      return { pass: fetched(id).join() === 'none', actual: `the server is asked for: ${fetched(id).join(' and ') || 'nothing'}` };
+    });
+  }, { ...measured, expected: 'the server is asked for: none' });
+  D.checkAsync('Style sheets are fetched whether or not their media query matches', spec('two-styles'), async () => {
+    if (!D.supported) return unknown;
+    const id = Math.random().toString(36).slice(2);
+    const links = [['active', ACTIVE], ['none', NONE]].map(([name, media]) => Object.assign(document.createElement('link'), { rel: 'stylesheet', media, href: file(`sheet.css?${id}-${name}`) }));
+    document.head.append(...links);
+    try {
+      for (let i = 0; i < 60 && fetched(id).length < 2; i++) await pause(50);
+      return { pass: fetched(id).join() === 'active,none', actual: fetched(id).join(' and ') || 'nothing' };
+    } finally {
+      for (const link of links) link.remove();
+    }
+  }, { ...measured, expected: 'active and none' });
+  D.check('getComputedStyle() returns the observable style', spec('two-styles'), () => {
+    const { backgroundColor, width, fontWeight, transitionDuration } = getComputedStyle($('snoop'));
+    const actual = `background-color: ${backgroundColor}; width: ${width}; font-weight: ${fontWeight}`;
+    const expected = 'background-color: rgb(254, 226, 226); width: 300px; font-weight: 400';
+    return { pass: none() && actual === expected && transitionDuration === '5s', expected, actual };
+  }, measured);
+  D.check('Layout doesn’t change, and no transition starts', spec('two-styles'), () => {
+    const actual = `${$('snoop').offsetWidth} by ${$('snoop').offsetHeight} pixels, ${$('snoop').getAnimations().length} transitions`;
+    return { pass: none() && actual === '300 by 90 pixels, 0 transitions', expected: '300 by 90 pixels, 0 transitions', actual };
+  }, measured);
+  D.check('A pointer hits the same card, even where opacity would reorder them', spec('paint-groups'), () => {
+    const hit = ['ordinary', 'isolated'].map((id) => {
+      const front = $(id).querySelector('.front');
+      front.scrollIntoView({ block: 'center' });
+      const { x, y } = front.getBoundingClientRect();
+      return document.elementFromPoint(x + 20, y + 8)?.className.split(' ')[0];
+    }).join(' and ');
+    return { pass: none() && hit === 'front and front', expected: 'front and front', actual: hit };
+  }, measured);
+  D.checkAsync('A picture element chooses its source by the observable value', spec('two-styles'), async () => {
+    if (!D.supported) return unknown;
+    const id = Math.random().toString(36).slice(2);
+    const picture = document.createElement('picture');
+    picture.innerHTML = `<source media="${ACTIVE}" srcset="${file(`probe.svg?${id}-active`)}"><source media="${NONE}" srcset="${file(`probe.svg?${id}-none`)}">`;
+    picture.style.cssText = 'position: absolute; opacity: 0';
+    document.body.append(picture);
+    await pause(50);
+    const image = document.createElement('img');
+    picture.append(image);
+    image.src = file(`probe.svg?${id}-other`);
+    try {
+      for (let i = 0; i < 60 && !image.currentSrc; i++) await pause(50);
+      const chosen = image.currentSrc.split(`${id}-`)[1] ?? 'nothing';
+      return { pass: chosen === 'none', actual: chosen };
+    } finally {
+      picture.remove();
+    }
+  }, { ...measured, expected: 'none' });
+  const events = [];
+  const watched = $('snoop');
+  for (const query of [ACTIVE, NONE]) matchMedia(query).addEventListener('change', () => events.push(`change event for ${query}`));
+  new ResizeObserver(() => { if (watched.offsetWidth !== 300) events.push('a resize'); }).observe(watched);
+  watched.addEventListener('transitionrun', () => events.push('a transition'));
+  D.check('The start of a capture causes no event', spec('two-styles'), () => {
+    if (D.supported && !sharing()) return { skip: 'This page isn’t being captured. Press “Share this tab” below.' };
+    return { pass: none() && !events.length, expected: 'no event', actual: events.join('; ') || 'no event' };
+  }, measured);
+
+  // The capture that the rows below need.
+  function state() {
+    $('share').disabled = sharing();
+    $('stop').disabled = !sharing();
+    $('status').textContent = sharing() ? 'Sharing. Look at the rows above.' : 'Not sharing.';
+    D.rerun();
+  }
+  $('share').onclick = async () => {
+    try {
+      stream = await navigator.mediaDevices.getDisplayMedia({ video: { displaySurface: 'browser' }, preferCurrentTab: true, selfBrowserSurface: 'include' });
+    } catch (error) {
+      $('status').textContent = navigator.mediaDevices?.getDisplayMedia ? `Not sharing: ${error.message}`
+        : 'This browser can’t share a tab with a page. Record the screen with your device, or share this tab into a video call.';
+      return;
+    }
+    stream.getVideoTracks()[0].addEventListener('ended', state);
+    state();
+  };
+  $('stop').onclick = () => {
+    stream?.getTracks().forEach((track) => track.stop());
+    state();
+  };
+
+  const rows = (list) => `<div style="display: grid; grid-template-columns: minmax(0, 1fr) 84px; gap: 10px 12px; align-items: center; color: #111827; background: white; padding: 12px; font: 14px/20px Arial, sans-serif">
+    ${list.map(([name, style]) => `<span>${name}</span><b style="box-sizing: border-box; width: 80px; height: 28px; padding: 2px 6px; background-color: #e5e7eb; border: 2px solid #6b7280; ${style}">text</b>`).join('')}</div>`;
+  const eye = (label, link, options) => D.look(label, link, { in: '#paint-checks', precondition: none, ...options });
+  const snoop = (color) => `<div style="box-sizing: border-box; width: 300px; max-width: 100%; height: 90px; padding: 12px; background: ${color}; color: #111827; font: 16px/24px Arial, sans-serif">Is this page being captured?</div>`;
+  eye('The color changes, and nothing that a page could measure does', spec('two-styles'), {
+    live: '#snoop',
+    instruction: `<p>Share this tab. The box turns from red to green at once, not in a fade of 5 seconds. Its rule also asks for another size, bold text, and the word “Captured!”, and
+      none of them happens. Stop, and it is red again. The browser may do that only when it paints the page for another reason, so scroll the page if it stays green.</p>`,
+    referenceCaption: 'Not shared, and shared',
+    reference: `${snoop('#fee2e2')}<div style="height: 8px"></div>${snoop('#bbf7d0')}`,
+  });
+  eye('These change while you share', spec('paint-only'), {
+    live: '#changes',
+    instruction: '<p>Share this tab. Each live sample looks like the one in the picture. The border in the fourth row changes its color, but doesn’t get wider or dotted. Stop, and they are all gray again.</p>',
+    referenceCaption: 'While you share',
+    reference: rows([['background-image, a gradient', 'background-image: linear-gradient(90deg, yellow, #dc2626)'], ['box-shadow', 'box-shadow: 0 0 0 5px #93c5fd'],
+      ['text-decoration', 'text-decoration: underline wavy #dc2626 2px'], ['border: only its color', 'border-color: #dc2626'],
+      ['a color from a custom property', 'background-color: #93c5fd'], ['a border in currentcolor', 'color: #dc2626; border-color: #dc2626']]),
+  });
+  eye('These don’t', spec('paint-only'), {
+    live: '#stays',
+    instruction: '<p>Share this tab. The live samples stay as they were: gray boxes with bold black text, as in the picture. An image file would have to be fetched, and the other properties change more than colors.</p>',
+    referenceCaption: 'Always',
+    reference: rows(['background-image, an image file', 'a gradient over an image file', 'font-weight', 'clip-path', 'mix-blend-mode'].map((name) => [name, ''])),
+  });
+  const stack = (name, opacity) => `<div style="height: 110px; box-sizing: content-box; background: white; color: white; font: bold 14px/20px Arial, sans-serif; padding: 8px">
+    <div style="box-sizing: border-box; width: 110px; height: 60px; padding: 6px; background: ${opacity === 1 ? '#1d4ed8' : '#a5b9ef'}">${name}</div>
+    <div style="box-sizing: border-box; width: 110px; height: 60px; padding: 6px; background: #b91c1c; margin: -30px 0 0 40px; position: relative">in front</div></div>`;
+  eye('Opacity is painted only where it can’t change what is in front', spec('paint-groups'), {
+    live: '#stacks',
+    instruction: '<p>Share this tab. The upper blue card stays solid. The lower one, which has <code>isolation: isolate</code>, fades. The red cards stay in front of both.</p>',
+    referenceCaption: 'While you share',
+    reference: stack('ordinary', 1) + stack('isolated', 0.4),
+  });
+
+  // The other three protections, each with the features of the family that this browser knows.
+  const known = (query) => matchMedia(`(${query}), not all and (${query})`).matches;
+  const DELAYED = [
+    ['keyboard', 'physical', 'connect or disconnect a tablet’s hardware keyboard', 10],
+    ['connection', 'metered', 'make the network metered, or unmetered', 60],
+    ['prefers-reduced-power', 'reduce', 'turn your device’s power saving on or off', 60],
+  ].filter(([name, value]) => known(`(${name}: ${value})`));
+  const changes = {};
+  function follow(where, read, queries) {
+    let before = read(queries);
+    setInterval(() => {
+      const now = read(queries);
+      if (now === before) return;
+      before = now;
+      changes[where] = `${new Date().toISOString().slice(11, 23)}, ${now}`;
+      render();
+    }, 100);
+  }
+  const read = (queries) => queries.map((query) => `${query}: ${matchMedia(query).matches}`).join(' ');
+  const PLACES = ['this page', 'the frame from another origin'];
+  let both = false;
+  const render = () => {
+    if ($('times')) $('times').textContent = PLACES.map((place) => `${place}: ${changes[place] ?? 'no change yet'}`).join('\n');
+    if (!both && PLACES.every((place) => changes[place])) {
+      both = true;
+      D.rerun(); // Enables the row's buttons.
+    }
+  };
+  const other = (label, link, options) => D.look(label, link, { in: '#other-checks', ...options });
+  other('A visible page learns of a change late, together with all of its frames', spec('delivery-definitions'), {
+    precondition: () => {
+      if (!DELAYED.length) return 'This browser has none of keyboard, connection, and prefers-reduced-power.';
+      return PLACES.every((place) => changes[place]) || 'Change a setting first: the two documents haven’t both had a change yet.';
+    },
+    instruction: `<p>Load this page and keep it visible. ${DELAYED.length ? `Then ${DELAYED.map(([name, , how, delay]) => `${how} (<code>${name}</code>, up to ${delay} seconds)`).join(', or ')}, and note the time.`
+      : 'Then change a setting that has a feature with a delay, such as power saving.'} The page gets the change after a random delay, and its frame gets it at
+      the same moment: the two times below differ by less than a second. If you open this page in a second window beside this one, that page has a delay of its own. The
+      <a href="../tests/delayed-change-delivery-manual.html">manual test</a> measures this, and what a hidden page gets.</p>`,
+    live: `<p class="times" id="times">${PLACES.map((place) => `${place}: no change yet`).join('\n')}</p>`,
+    liveCaption: 'When each document got its last change (UTC)',
+  });
+  if (DELAYED.length) {
+    const queries = DELAYED.map(([name, value]) => `(${name}: ${value})`);
+    follow('this page', read, queries);
+    const frame = document.createElement('iframe');
+    frame.setAttribute('sandbox', 'allow-scripts');
+    frame.allow = 'keyboard-state *';
+    frame.title = 'Frame that reports its changes';
+    frame.style.cssText = 'position: fixed; right: 0; bottom: 0; width: 4px; height: 4px; border: 0';
+    frame.srcdoc = `<!doctype html><title>frame</title><script>const read = ${read}, queries = ${JSON.stringify(queries)}; let before = read(queries);
+      setInterval(() => { const now = read(queries); if (now !== before) parent.postMessage({ change: before = now }, '*'); }, 100);<\/script>`;
+    addEventListener('message', ({ data, source }) => {
+      if (source !== frame.contentWindow || !data?.change) return;
+      changes['the frame from another origin'] = `${new Date().toISOString().slice(11, 23)}, ${data.change}`;
+      render();
+    });
+    document.body.append(frame);
+  }
+  for (const [name, allow] of [['not allowed', ''], ['allowed window-focus-state', 'window-focus-state *']]) {
+    const frame = document.createElement('iframe');
+    frame.setAttribute('sandbox', 'allow-scripts');
+    if (allow) frame.allow = allow;
+    frame.title = name;
+    frame.srcdoc = `<!doctype html><title>frame</title><style>body { margin: 10px; font: 14px/22px Arial, sans-serif; color: #111827; background: white; }
+      @media (window-focus: active) { body { background: #bbf7d0; } b::before { content: "active"; } } @media (window-focus: inactive) { b::before { content: "inactive"; } }</style>${name}: <b></b>`;
+    $('focus-frames').append(frame);
+  }
+  other('A frame from another origin sees less, unless the page allows more', spec('frame-scoped'), {
+    precondition: () => known('(window-focus: active)') || 'This browser doesn’t have the window-focus feature.',
+    live: '#focus-frames',
+    instruction: `<p>Click this text, so that the focus is in the page and not in a frame. The second frame, which the page allows to see it, says that the window is active and is green. The first says
+      inactive. Click another window: both say inactive.</p>`,
+    referenceCaption: 'After you click the text',
+    reference: [['not allowed', 'inactive', 'white'], ['allowed window-focus-state', 'active', '#bbf7d0']].map(([name, value, color]) => `<div style="box-sizing: border-box; width: 260px; max-width: 100%; height: 44px; border: 1px solid #888; padding: 10px; margin-bottom: 8px; background: ${color}; color: #111827; font: 14px/22px Arial, sans-serif">${name}: <b>${value}</b></div>`).join(''),
+  });
+  const FIXED = DELAYED.filter(([name]) => name !== 'keyboard'); // Its fixed value depends on the device.
+  other('A private window gives fixed values', spec('reduced-exposure'), {
+    precondition: () => FIXED.length > 0 || 'This browser has neither connection nor prefers-reduced-power.',
+    instruction: `<p>Turn on power saving, or use a metered network, and open this page in a private window of a browser that protects those against fingerprinting. The line below says false for
+      each feature, although the setting is on. In a browser whose private windows don’t protect against fingerprinting, turn the feature off in the settings instead.</p>`,
+    live: `<p>${FIXED.map(([name, value]) => `(${name}: ${value}): ${matchMedia(`(${name}: ${value})`).matches}`).join('<br>') || 'No such feature'}</p>`,
+    liveCaption: 'What this page sees',
+  });
+
+  D.ready.then(() => { events.length = 0; });
+</script>
+</html>

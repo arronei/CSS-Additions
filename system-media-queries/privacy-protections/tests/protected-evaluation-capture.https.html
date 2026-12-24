@@ -1,0 +1,87 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="timeout" content="long">
+<title>Protected evaluation: what a document can observe while its actual value differs</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/privacy-protections/spec/#two-styles">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/privacy-protections/spec/#paint-only">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/privacy-protections/spec/#paint-groups">
+<meta name="assert" content="While the tab is captured, so the painted style differs, everything that a document can observe still uses the observable style, and the start and end of the capture can't be observed.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="../../../support/media-queries.js"></script>
+<script src="../../../support/capture.js"></script>
+<script src="support/protected.js"></script>
+<!-- Needs a runner that accepts a capture of the tab: ../../screen-capture/tests/README.md says how. -->
+<style>
+  body { margin: 0; padding-top: 20px; }
+  #marker { width: 40px; height: 20px; background-color: rgb(255, 0, 0); }
+  @media (screen-capture: active) { #marker { background-color: rgb(0, 160, 0); } }
+</style>
+<body>
+<div id="marker"></div>
+<script>
+  'use strict';
+  const marker = document.getElementById('marker');
+  // Resolves once a captured frame shows the current page, and proves that the actual value is active in the page, and in the frame
+  // that the check looks into.
+  const painted_in = (capture) => async (win) => {
+    const element = win.frameElement;
+    if (element) {
+      insert_rule(win, `html { background-color: rgb(255, 0, 0); } @media ${ACTIVE} { html { background-color: rgb(0, 160, 0); } }`);
+      await next_frame();
+    }
+    const frame = await capture.frame();
+    assert_captured_color(frame.center(marker), GREEN, [RED], 'precondition: the page is painted as captured');
+    if (!element) return;
+    const box = element.getBoundingClientRect();
+    assert_captured_color(await capture.pixel_in_frame(box.right - 12, box.top + 6), GREEN, [RED], 'precondition: the frame is painted as captured');
+  };
+
+  // First, while no other capture runs.
+  capture_test(async (t) => {
+    const win = await add_document(t, {}, '<p id="target"><span id="inline">words</span></p><div id="after">after</div>', `
+      #target { color: rgb(1, 2, 3); width: 100px; transition: all 1s; }
+      @media ${ACTIVE} { #target { color: transparent; background-color: rgb(1, 2, 3); width: 200px; height: 90px; } #inline { display: none; } }`);
+    const { document: doc } = win;
+    const target = doc.getElementById('target');
+    const seen = [];
+    let observing = false; // From the time when what the frame did to load is over.
+    const see = (what) => { if (observing) seen.push(what); };
+    for (const query of [ACTIVE, NONE, '(screen-capture)']) win.matchMedia(query).addEventListener('change', () => see(`change event for ${query}`));
+    for (const type of ['transitionrun', 'animationstart', 'resize', 'scroll', 'visibilitychange']) win.addEventListener(type, () => see(type), true);
+    for (const name of ['ResizeObserver', 'IntersectionObserver']) {
+      const observer = new win[name](() => see(name));
+      for (const element of doc.querySelectorAll('p, span, div')) observer.observe(element);
+    }
+    // Entries that a different painted style could cause. LCP and paint entries from before the capture aren't counted.
+    const types = ['layout-shift', 'largest-contentful-paint', 'paint', 'element', 'resource'].filter((type) => win.PerformanceObserver?.supportedEntryTypes.includes(type));
+    const performance_observer = new win.PerformanceObserver((list) => {
+      for (const { entryType, name } of list.getEntries()) see(`performance entry: ${entryType} ${name}`);
+    });
+    for (const type of types) performance_observer.observe({ type });
+    await after(500);
+    observing = true;
+    const capture = await start_own_capture(t);
+    const box = win.frameElement.getBoundingClientRect();
+    const middle = target.getBoundingClientRect();
+    assert_captured_color(await capture.pixel_in_frame(box.x + middle.right - 3, box.y + middle.y + 3), 'rgb(1, 2, 3)', ['rgb(255, 255, 255)'], 'precondition: the frame is painted as captured');
+    await after(300);
+    assert_array_equals(seen, [], `the start of a capture causes no events, observer callbacks, or performance entries (${STYLES})`);
+    capture.stop();
+    await after(500);
+    assert_array_equals(seen, [], `nor does its end (${STYLES})`);
+    target.style.width = '150px';
+    await after(200);
+    assert_true(seen.includes('ResizeObserver') && seen.includes('transitionrun'), 'a change of the observable style causes them');
+  }, 'the start and the end of a capture cause no events, observer callbacks, or performance entries', { own: true });
+
+  for (const [description, attributes] of DOCUMENTS) {
+    for (const [name, check] of CHECKS) {
+      capture_test((t, capture) => check(t, attributes, painted_in(capture)), `${description}: ${name}, during a capture`);
+    }
+  }
+  capture_test((t, capture) => check_accessibility_tree(t, painted_in(capture)), 'the accessibility tree uses the observable style, during a capture');
+  capture_test((t, capture) => check_canvas_pixels(t, painted_in(capture)), 'an SVG image drawn into a canvas shows the observable style, during a capture');
+</script>
