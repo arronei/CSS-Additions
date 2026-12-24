@@ -15,8 +15,8 @@ Media features for whether the browser is online and whether the connection is m
 }
 ```
 
-- **`network`** is `online` or `offline`, exactly as `navigator.onLine` reports, changing in the same task as the
-  `online` and `offline` events. `(network)` means online.
+- **`network`** is `online` or `offline`, exactly as `navigator.onLine` reports at every moment, so the new
+  value is already there when the `online` or `offline` event fires. `(network)` means online.
 - **`connection`** is `metered` when the operating system reports the network as metered or constrained (cellular
   data, hotspots, networks marked as metered, Low Data Mode), and `unmetered` otherwise. It never reveals the network's
   type, speed, or name.
@@ -33,8 +33,9 @@ Media features for whether the browser is online and whether the connection is m
 | Folder | Contents |
 | --- | --- |
 | [spec/](spec/) | The specification. [index.bs](spec/index.bs) is the Bikeshed source, and [index.html](spec/index.html) is the rendered spec. |
-| [polyfill/](polyfill/) | A JavaScript implementation, a demo, tests, and notes on where it differs from the spec. |
-| [tests/](tests/) | Conformance tests in [web-platform-tests](https://web-platform-tests.org/) format, with a page that says what each one checks and how to run it. |
+| [demo/](demo/) | The [Native demo (no polyfill)](demo/): checks a browser's own implementation, with automated checks and checks by eye. |
+| [polyfill/](polyfill/) | A JavaScript implementation, the [Polyfill demo](polyfill/demo.html), tests, and notes on where it differs from the spec. |
+| [tests/](tests/) | Conformance tests in [web-platform-tests](https://web-platform-tests.org/) format, with a page that says what each one checks and how to run it, and [REQUIREMENTS.md](tests/REQUIREMENTS.md), every testable requirement of the spec and the subtests that check it. |
 
 ## License
 

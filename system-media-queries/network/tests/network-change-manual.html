@@ -4,25 +4,113 @@
 <link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/network/spec/#network-feature">
 <style>
   body { font: 16px/1.5 system-ui, sans-serif; max-width: 48rem; margin: 2rem auto; padding: 0 1rem; }
+  button { font: inherit; }
   #log { font: 13px ui-monospace, monospace; white-space: pre-wrap; background: #8881; padding: .5rem; }
+  #result { font-weight: bold; }
+  /* In view, because browsers don't render frames that are scrolled out of view, so change events wait there. */
+  .frames { position: fixed; inset: auto .5rem .5rem auto; }
 </style>
 <h1>network: changes</h1>
 <ol>
   <li>Turn the device's network off, for example with airplane mode, or use "Offline" in the developer tools.</li>
   <li>Turn it on again.</li>
 </ol>
-<p>The test passes if each <code>offline</code> and <code>online</code> event in the log says "matches: yes", and each
-  <code>network</code> change follows one of those events.</p>
+<p><code>network</code> always agrees with <code>navigator.onLine</code>. The browser changes both first, and fires the
+  <code>offline</code> or <code>online</code> event a moment later. So the log can show a <code>network</code> change before
+  its event, or after it, and both are right.</p>
+<p>The test passes if each event in the log says "network agrees with navigator.onLine: yes", and there is at least one
+  <code>network</code> change each way.</p>
+<p>The log covers three documents: this page, a frame without script, and a cross-origin frame. Script compares
+  both values of <code>network</code>, and style rules, with <code>navigator.onLine</code> in each of them, ten times a
+  second and at each event and change. It enables Pass when it has seen both events and no difference:</p>
+<ul id="checks"></ul>
+<p><button type="button" id="pass">Pass</button> <button type="button" id="fail">Fail</button> <span id="result" role="status"></span></p>
 <p>Changes to <code>connection</code> use delayed change delivery; test them with
+  <a href="connection-change-manual.html">connection: changes</a>, or with
   <a href="../../privacy-protections/tests/delayed-change-delivery-manual.html">the delayed change delivery test</a>.</p>
 <pre id="log"></pre>
+<div class="frames" id="frames"><iframe id="no-script" title="A frame without script" sandbox="allow-same-origin"
+  width="40" height="40" srcdoc="<!doctype html><title>frame</title>"></iframe></div>
 <script>
   'use strict';
-  const log = (text) => { document.getElementById('log').textContent += `${new Date().toISOString()} ${text}\n`; };
-  const online = matchMedia('(network: online)');
-  log(`start: ${online.matches ? 'online' : 'offline'}`);
-  for (const type of ['online', 'offline']) {
-    addEventListener(type, () => log(`${type} event; matches: ${online.matches === (type === 'online') ? 'yes' : 'NO'}`));
+  const $ = (id) => document.getElementById(id);
+  const log = (text) => { $('log').textContent += `${new Date().toISOString()} ${text}\n`; };
+  const known = matchMedia('(network: online), not all and (network: online)').matches;
+
+  // Watches one document, and reports [ok, text, event type or null] for each event, each network change, and each time
+  // that network and navigator.onLine differ.
+  function watch(win, report) {
+    const style = win.document.createElement('style');
+    style.textContent = '@media (network: online) { :root { --network: online; } } @media (network: offline) { :root { --network: offline; } }';
+    win.document.head.append(style);
+    const rule = () => win.getComputedStyle(win.document.documentElement).getPropertyValue('--network').trim();
+    const online = win.matchMedia('(network: online)');
+    const offline = win.matchMedia('(network: offline)');
+    const word = (value) => (value ? 'online' : 'offline');
+    // Reads everything in one task. navigator.onLine is read before and after: if it changed in between, this look
+    // can't say which one the others go with. (#network-feature: "The value always agrees with navigator.onLine".)
+    const agrees = () => {
+      for (let tries = 0; tries < 5; tries++) {
+        const before = win.navigator.onLine;
+        const seen = [online.matches, !offline.matches, rule() === 'online'];
+        if (win.navigator.onLine === before) return seen.every((value) => value === before);
+      }
+      return true;
+    };
+    let differed = false;
+    const look = () => {
+      const ok = agrees();
+      if (!ok && !differed) report(false, `network is ${word(online.matches)}, style rules say ${rule() || 'neither'}, and navigator.onLine is ${word(win.navigator.onLine)}`, null);
+      differed = !ok;
+      return ok;
+    };
+    report(true, `start: ${word(online.matches)}`, null);
+    look();
+    for (const type of ['online', 'offline']) {
+      win.addEventListener(type, () => {
+        const ok = agrees();
+        report(ok, `${type} event; network agrees with navigator.onLine: ${ok ? 'yes' : 'NO'}`, type);
+      });
+    }
+    // This can come before the event, or after it.
+    online.addEventListener('change', () => report(agrees(), `network change: ${word(online.matches)}`, 'change'));
+    setInterval(look, 100);
   }
-  online.addEventListener('change', () => log(`network change: ${online.matches ? 'online' : 'offline'}`));
+
+  const documents = ['this page', 'the frame without script', 'the cross-origin frame'];
+  const seen = documents.map(() => ({ online: 0, offline: 0, change: 0, failed: false }));
+  function render() {
+    $('checks').replaceChildren(...documents.map((name, i) => {
+      const item = document.createElement('li');
+      const { online, offline, change, failed } = seen[i];
+      item.textContent = `${failed ? 'FAILED' : ok(seen[i]) ? 'ok' : 'waiting'}: ${name}: ${offline} offline and ${online} online events, ${change} network changes`;
+      return item;
+    }));
+    $('pass').disabled = !known || !seen.every(ok);
+    $('fail').disabled = !known;
+  }
+  // Both events, and a change after each (two events between two frames can leave the value as it was).
+  const ok = ({ online, offline, change, failed }) => !failed && online > 0 && offline > 0 && change >= 2;
+  const receive = (i) => (passed, text, type) => {
+    log(`${documents[i]}: ${text}`);
+    if (type) seen[i][type]++;
+    if (!passed) seen[i].failed = true;
+    render();
+  };
+  for (const id of ['pass', 'fail']) $(id).onclick = () => { $('result').textContent = `Result: ${id.toUpperCase()}`; };
+  render();
+  if (!known) {
+    $('result').textContent = 'This browser doesn\'t know (network: online), so it can\'t pass this test. The buttons are disabled.';
+  } else {
+    watch(window, receive(0));
+    const frame = $('no-script');
+    if (frame.contentDocument?.title === 'frame') watch(frame.contentWindow, receive(1));
+    else frame.onload = () => watch(frame.contentWindow, receive(1));
+    addEventListener('message', ({ data, source }) => { if (source === $('cross-origin').contentWindow) receive(2)(...data); });
+    const cross = document.createElement('iframe');
+    Object.assign(cross, { id: 'cross-origin', title: 'A cross-origin frame', width: 40, height: 40 });
+    cross.sandbox = 'allow-scripts'; // An opaque origin.
+    cross.srcdoc = `<!doctype html><title>frame</title><script>(${watch})(window, (...m) => parent.postMessage(m, '*'));<\/script>`;
+    $('frames').append(cross);
+  }
 </script>

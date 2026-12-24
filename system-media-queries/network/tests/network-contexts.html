@@ -1,0 +1,141 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>network and connection: everywhere a media query can be written</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/network/spec/#network-feature">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/network/spec/#connection-feature">
+<meta name="assert" content="network and connection are media features, so they work in nested @media rules, @import, the media attributes, and media lists, and not in container queries.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="../../../support/media-queries.js"></script>
+<body>
+<script>
+  'use strict';
+  const FEATURES = [
+    { name: 'network', values: ['online', 'offline'], section: '#network-feature' },
+    { name: 'connection', values: ['unmetered', 'metered'], section: '#connection-feature' },
+  ];
+  // The conditions for the value the feature has and the value it doesn't have, after proving that it is known.
+  function conditions({ name, values: [a, b] }) {
+    const known = `(${name}: ${a})`;
+    assert_true(query_is_known(known), `precondition: ${known} is known`);
+    return matchMedia(known).matches ? { yes: known, no: `(${name}: ${b})` } : { yes: `(${name}: ${b})`, no: known };
+  }
+  const property = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  const loaded = (element) => new Promise((resolve, reject) => {
+    element.onload = resolve;
+    element.onerror = () => reject(new Error('the resource did not load'));
+  });
+  function add_style(t, text) {
+    const style = document.createElement('style');
+    style.textContent = text;
+    t.add_cleanup(() => style.remove());
+    return style;
+  }
+  const sheet_url = (name) => `data:text/css,${encodeURIComponent(`:root { ${name}: applied; }`)}`;
+
+  for (const feature of FEATURES) {
+    const { name, section } = feature;
+
+    promise_test(async (t) => {
+      const { yes, no } = conditions(feature);
+      const style = add_style(t, `@import url("${sheet_url('--import-yes')}") ${yes}; @import url("${sheet_url('--import-no')}") ${no};`);
+      const load = loaded(style);
+      document.head.append(style);
+      await load;
+      assert_equals(property('--import-yes'), 'applied', `@import … ${yes} applies (${section})`);
+      assert_equals(property('--import-no'), '', `@import … ${no} doesn't apply (${section})`);
+    }, `${name} in an @import rule`);
+
+    promise_test(async (t) => {
+      const { yes, no } = conditions(feature);
+      for (const [media, marker] of [[yes, '--link-yes'], [no, '--link-no']]) {
+        const link = document.createElement('link');
+        Object.assign(link, { rel: 'stylesheet', media, href: sheet_url(marker) });
+        t.add_cleanup(() => link.remove());
+        const load = loaded(link);
+        document.head.append(link);
+        await load;
+      }
+      assert_equals(property('--link-yes'), 'applied', `<link media="${yes}"> applies (${section})`);
+      assert_equals(property('--link-no'), '', `<link media="${no}"> doesn't apply (${section})`);
+    }, `${name} in the media attribute of a link element`);
+
+    promise_test(async (t) => {
+      const { yes, no } = conditions(feature);
+      const image = (width) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="10"/>`)}`;
+      const picture = document.createElement('picture');
+      for (const [media, width] of [[no, 10], [yes, 20]]) {
+        const source = document.createElement('source');
+        Object.assign(source, { media, srcset: image(width) });
+        picture.append(source);
+      }
+      const img = document.createElement('img');
+      picture.append(img);
+      const load = loaded(img);
+      img.src = image(30);
+      document.body.append(picture);
+      t.add_cleanup(() => picture.remove());
+      await load;
+      assert_equals(img.currentSrc, image(20), `the <source> with media="${yes}" is used, not the one with ${no} or the img's own (${section})`);
+    }, `${name} in the media attribute of a source element`);
+
+    test((t) => {
+      const { yes, no } = conditions(feature);
+      const style = add_style(t, `
+        @media ${yes} { @supports (color: red) { @media all { :root { --nested-yes: applied; } } } }
+        @media all { :root { @media ${yes} { --nested-in-style-rule: applied; } } }
+        @media ${yes} { @media ${no} { :root { --nested-no: applied; } } }
+        @media ${no} { @media ${yes} { :root { --nested-no: applied; } } }`);
+      document.head.append(style);
+      assert_equals(property('--nested-yes'), 'applied', `@media ${yes} applies to the rules nested in it`);
+      assert_equals(property('--nested-in-style-rule'), 'applied', `@media ${yes} applies when it is nested in other rules`);
+      assert_equals(property('--nested-no'), '', `a rule inside both @media ${yes} and @media ${no} doesn't apply`);
+    }, `${name} in nested rules`);
+
+    test((t) => {
+      const { yes, no } = conditions(feature);
+      const style = add_style(t, ':root { --media-attribute: applied; }');
+      style.media = no;
+      document.head.append(style);
+      assert_equals(property('--media-attribute'), '', `<style media="${no}"> doesn't apply`);
+      style.media = yes;
+      assert_equals(property('--media-attribute'), 'applied', `it applies once its media is ${yes}`);
+      style.sheet.media.mediaText = no;
+      assert_equals(property('--media-attribute'), '', `it doesn't apply once its media list is ${no}`);
+      style.sheet.media.appendMedium(yes);
+      assert_equals(property('--media-attribute'), 'applied', `it applies once ${yes} is added to its media list`);
+    }, `${name} in a media list that script changes`);
+
+    promise_test(async (t) => {
+      const { yes } = conditions(feature);
+      const outer = document.createElement('div');
+      outer.style.containerType = 'inline-size';
+      const inner = document.createElement('div');
+      outer.append(inner);
+      document.body.append(outer);
+      t.add_cleanup(() => outer.remove());
+      const style = add_style(t, `.inner { --container: none; } @container (min-width: 0px) { .inner { --size: applied; } }
+        @container ${yes} { .inner { --container: applied; } } @container not ${yes} { .inner { --container: applied; } }`);
+      inner.className = 'inner';
+      document.head.append(style);
+      assert_equals(getComputedStyle(inner).getPropertyValue('--size').trim(), 'applied', 'precondition: container queries work');
+      assert_equals(getComputedStyle(inner).getPropertyValue('--container').trim(), 'none',
+        `${name} is a feature for @media (${section}), so it is unknown in @container`);
+    }, `${name} is unknown in a container query`);
+  }
+
+  promise_test(async (t) => {
+    const { yes } = conditions(FEATURES[0]);
+    assert_equals(matchMedia('(network: online)').matches, navigator.onLine, 'network: online matches navigator.onLine');
+    const list = matchMedia('(network: online)');
+    list.addEventListener('change', t.unreached_func('network changed, but only script fired an event (#network-feature)'));
+    const before = navigator.onLine;
+    for (const type of ['offline', 'online', before ? 'offline' : 'online']) {
+      window.dispatchEvent(new Event(type));
+      assert_equals(navigator.onLine, before, 'precondition: navigator.onLine is unchanged');
+      assert_true(matchMedia(yes).matches, `after an ${type} event that script fired, network still has navigator.onLine's value (#network-feature)`);
+      assert_true(rule_matches(yes), `after an ${type} event that script fired, style rules agree`);
+    }
+    for (let i = 0; i < 3; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
+  }, 'online and offline events that script fires do not change network');
+</script>

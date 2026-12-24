@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Network media queries: native implementation demo</title>
+<!-- This page tests the browser's own implementation. It must never load the polyfill. -->
+<link rel="stylesheet" href="../../../resources/native-demo.css">
+<script src="../../../resources/native-demo.js"
+        data-feature="the network and connection media features"
+        data-native="matchMedia('(network: online), (network: offline)').matches"
+        data-flag="Enable CSS Additions"
+        data-polyfill-demo="../polyfill/demo.html"></script>
+<style>
+  :root { color-scheme: light dark; font-family: system-ui, sans-serif; line-height: 1.5; }
+  body { max-width: 56rem; margin: 0 auto; padding: 1rem; }
+  button { font: inherit; }
+  code { font-family: ui-monospace, monospace; }
+  h2 { margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid light-dark(#d1d9e0, #3d444d); }
+  .spec { color: light-dark(#59636e, #9198a1); }
+  .example { padding: 0.75rem 1rem; border: 1px solid light-dark(#d1d9e0, #3d444d); border-radius: 0.375rem; }
+  .example > :first-child { margin-top: 0; }
+  .example > :last-child { margin-bottom: 0; }
+  .now { font-size: 1.5rem; font-weight: 700; }
+  iframe { inline-size: 100%; block-size: 2.5rem; border: 1px solid light-dark(#d1d9e0, #3d444d); }
+  .times { margin: 0; font: 0.875rem ui-monospace, monospace; white-space: pre-wrap; }
+
+  /* The rules this page is about. Without the features, none of them applies. */
+  #network-now::before { content: "neither value"; }
+  @media (network: online) { #network-now::before { content: "online"; } }
+  @media (network: offline) { #network-now::before { content: "offline"; } }
+  #connection-now::before { content: "neither value"; }
+  @media (connection: unmetered) { #connection-now::before { content: "unmetered"; } }
+  @media (connection: metered) { #connection-now::before { content: "metered"; } }
+
+  .offline-banner { visibility: hidden; background: #fde68a; color: #1f2328; padding: 0.5rem 1rem; }
+  @media (network: offline) {
+    .offline-banner { visibility: visible; }
+    .needs-network { opacity: 0.5; pointer-events: none; }
+  }
+</style>
+<div id="native-demo-banner"></div>
+
+<header>
+  <h1>Network media queries: native implementation demo</h1>
+  <p>
+    This page checks the browser’s own implementation of the <code>network</code> and <code>connection</code> media
+    features against the <a href="../spec/index.html">Network Media Queries spec</a>. It loads <strong>no
+    polyfill</strong>. In a browser without the features, every check of them reads <strong>NOT SUPPORTED</strong> and
+    the checks by eye are disabled. To see the behavior in any browser, use the
+    <a href="../polyfill/demo.html">polyfill demo</a>.
+  </p>
+  <p>
+    Script runs the rows marked <strong>PASS</strong> or <strong>FAIL</strong> when the page loads, and again when the
+    browser goes offline or online. Rows marked <strong>CHECK BY EYE</strong> are for you: follow the instruction, and
+    press Pass or Fail. Some of them stay disabled until you have changed the network and the page has seen it.
+  </p>
+</header>
+
+<main>
+  <section aria-labelledby="network-heading">
+    <h2 id="network-heading"><code>network</code></h2>
+    <p class="spec"><code>network</code> is <code>online</code> or <code>offline</code>, exactly as
+      <code>navigator.onLine</code> says at every moment, so the new value is already there when the <code>online</code> or
+      <code>offline</code> event fires. <code>(network)</code> means online.</p>
+    <div class="example">
+      <p>This page has <code>network:</code> <span class="now" id="network-now"></span></p>
+      <p class="offline-banner">You’re offline. Saved drafts still work.</p>
+      <p><button type="button" class="needs-network">Sync now</button> <button type="button">Edit draft</button></p>
+    </div>
+    <div id="network-checks"></div>
+  </section>
+
+  <section aria-labelledby="connection-heading">
+    <h2 id="connection-heading"><code>connection</code></h2>
+    <p class="spec"><code>connection</code> is <code>metered</code> when the operating system says that the network costs
+      money for each amount of data, has a limit, or asks apps to use less, and <code>unmetered</code> otherwise.
+      <code>(connection)</code> means metered.</p>
+    <div class="example">
+      <p>This page has <code>connection:</code> <span class="now" id="connection-now"></span></p>
+    </div>
+    <div id="connection-checks"></div>
+  </section>
+
+  <section aria-labelledby="frames-heading">
+    <h2 id="frames-heading">Frames</h2>
+    <p class="spec">Both features have the same value in every document: in cross-origin frames, and in documents
+      without script.</p>
+    <div class="example">
+      <p>A frame from another origin:</p>
+      <iframe id="cross-origin" title="A cross-origin frame" sandbox="allow-scripts"></iframe>
+      <p>A frame where script is turned off:</p>
+      <iframe id="no-script" title="A frame without script" sandbox="allow-same-origin"></iframe>
+    </div>
+    <div id="frames-checks"></div>
+  </section>
+
+  <section aria-labelledby="unchanged-heading">
+    <h2 id="unchanged-heading">Unchanged behavior</h2>
+    <p class="spec">Other media features, and features that nobody defines, work as before.</p>
+    <div id="unchanged-checks"></div>
+  </section>
+</main>
+
+<script>
+  'use strict';
+  const D = NativeDemo;
+  const spec = (anchor) => `../spec/index.html#${anchor}`;
+  const $ = (id) => document.getElementById(id);
+  const known = (condition, win = window) => win.matchMedia(`(${condition}), not all and (${condition})`).matches;
+  const matching = (name, values, win = window) => values.filter((value) => win.matchMedia(`(${name}: ${value})`).matches).join(' and ') || 'neither value';
+  const VALUES = { network: ['online', 'offline'], connection: ['unmetered', 'metered'] };
+  // What the page's own style rules show, not what matchMedia() says.
+  const shown = (id) => getComputedStyle($(id), '::before').content.replaceAll('"', '');
+  const SEEN_METERED = 'network-demo:seen-metered'; // A sessionStorage key.
+  const both = { rerunOn: [[window, 'online'], [window, 'offline']] };
+
+  // Events and changes, watched from the start for the checks by eye.
+  const online = matchMedia('(network: online)');
+  const seen = { online: null, offline: null };
+  for (const type of ['online', 'offline']) {
+    addEventListener(type, () => {
+      // The network can change again before the event fires, so the values go with navigator.onLine, not with the event.
+      seen[type] = online.matches === navigator.onLine && shown('network-now') === (navigator.onLine ? 'online' : 'offline');
+    });
+  }
+
+  // The frame's own script and style rules, and, for the checks, the results it posts.
+  const FRAME_STYLE = `<!doctype html><title>frame</title><style>
+    :root { color-scheme: light dark; } body { margin: 0.5rem; font: 16px system-ui, sans-serif; }
+    b::before { content: "neither value"; }
+    @media (network: online) { #n::before { content: "online"; } } @media (network: offline) { #n::before { content: "offline"; } }
+    @media (connection: unmetered) { #c::before { content: "unmetered"; } } @media (connection: metered) { #c::before { content: "metered"; } }
+    </style>network: <b id="n"></b>; connection: <b id="c"></b>`;
+  const FRAME_SCRIPT = () => {
+    const rule = (id) => getComputedStyle(document.getElementById(id), '::before').content.replaceAll('"', '');
+    const matching = (name, values) => values.filter((value) => matchMedia(`(${name}: ${value})`).matches).join(' and ') || 'neither value';
+    addEventListener('message', () => parent.postMessage({ onLine: navigator.onLine,
+      network: [matching('network', ['online', 'offline']), rule('n')], connection: [matching('connection', ['unmetered', 'metered']), rule('c')] }, '*'));
+    // Looked at on a timer, because browsers don't render frames that are out of view, and change events wait for that.
+    let metered = matchMedia('(connection: metered)').matches;
+    setInterval(() => {
+      if (matchMedia('(connection: metered)').matches === metered) return;
+      metered = !metered;
+      parent.postMessage({ changed: true }, '*');
+    }, 250);
+  };
+  $('no-script').srcdoc = FRAME_STYLE;
+  $('cross-origin').srcdoc = `${FRAME_STYLE}<script>(${FRAME_SCRIPT})();<\/script>`;
+  let answer = null;
+  const count = { 'this page': 0, 'the cross-origin frame': 0 };
+  const changes = { 'this page': null, 'the cross-origin frame': null };
+  const changed = (name) => {
+    changes[name] = new Date();
+    count[name]++;
+    $('times').textContent = Object.entries(changes).map(([doc, time]) => `${doc}: ${time ? time.toISOString().slice(11, 23) : 'no change yet'}`).join('\n');
+    D.rerun();
+  };
+  addEventListener('message', ({ data, source }) => {
+    if (source !== $('cross-origin').contentWindow) return;
+    if (data.changed) changed('the cross-origin frame');
+    else answer?.(data);
+  });
+  const ask = () => new Promise((resolve) => { answer = resolve; $('cross-origin').contentWindow.postMessage('?', '*'); });
+
+  // network
+  D.check('Every value of network is known, and the one navigator.onLine says matches', spec('network-feature'), () => {
+    const expected = navigator.onLine ? 'online' : 'offline';
+    const actual = matching('network', VALUES.network);
+    return { pass: known('(network: online)') && known('(network: offline)') && actual === expected,
+      expected: `both known; ${expected} matches`, actual: known('(network: online)') ? `${actual} matches` : 'the feature is unknown' };
+  }, { in: '#network-checks', ...both });
+  D.check('Style rules under network agree', spec('network-feature'),
+    () => D.same(navigator.onLine ? 'online' : 'offline', shown('network-now')), { in: '#network-checks' });
+  D.check('(network) means online', spec('network-feature'), () => {
+    const actual = `(network) ${matchMedia('(network)').matches}, not (network) ${matchMedia('not (network)').matches}`;
+    return D.same(`(network) ${navigator.onLine}, not (network) ${!navigator.onLine}`, actual);
+  }, { in: '#network-checks' });
+  D.look('The page changes the moment it goes offline, and back', spec('network-feature'), {
+    in: '#network-checks',
+    precondition: () => {
+      if (seen.offline === null || seen.online === null) return 'Turn the network off and on again first: this page hasn’t seen both an offline and an online event.';
+      return (seen.offline && seen.online) || 'When an online or offline event fired, network didn’t agree with navigator.onLine.';
+    },
+    instruction: '<p>Turn the device’s network off, for example with airplane mode, or choose “Offline” in the developer tools. ' +
+      'In the example above, at once and together: the value becomes “offline”, the yellow message appears, and “Sync now” dims. ' +
+      'Turn the network on again: all three go back at once.</p>',
+  });
+
+  // connection
+  D.check('Every value of connection is known, and exactly one matches', spec('connection-feature'), () => {
+    const actual = matching('connection', VALUES.connection);
+    return { pass: known('(connection: unmetered)') && known('(connection: metered)') && VALUES.connection.includes(actual),
+      expected: 'both known; unmetered or metered matches', actual: known('(connection: metered)') ? `${actual} matches` : 'the feature is unknown' };
+  }, { in: '#connection-checks' });
+  D.check('(connection) means metered, and style rules agree', spec('connection-feature'), () => {
+    const value = matching('connection', VALUES.connection);
+    const actual = `(connection) ${matchMedia('(connection)').matches}; the rules show ${shown('connection-now')}`;
+    return { pass: VALUES.connection.includes(value) && actual === `(connection) ${value === 'metered'}; the rules show ${value}`,
+      expected: known('(connection)') ? `(connection) ${value === 'metered'}; the rules show ${value}` : '(connection) true for metered and false for unmetered; the rules show the value', actual };
+  }, { in: '#connection-checks' });
+  D.check('The type and speed of the network are not values, and neither feature takes range syntax', spec('connection-feature'), () => {
+    const conditions = ['(connection: cellular)', '(connection: wifi)', '(connection: slow)', '(network: cellular)', '(network: wifi)',
+      '(network = online)', '(connection >= metered)'];
+    const wrong = conditions.filter((condition) => known(condition));
+    const ready = known('(network: online)') && known('(connection: metered)');
+    return { pass: ready && !wrong.length, expected: 'the features are known, and all of these are unknown: ' + conditions.join(' '),
+      actual: !ready ? 'the features themselves are unknown' : wrong.length ? `known: ${wrong.join(' ')}` : 'all unknown' };
+  }, { in: '#connection-checks' });
+  D.look('A network that the operating system treats as metered gives “metered”', spec('connection-feature'), {
+    in: '#connection-checks',
+    precondition: () => matchMedia('(connection: metered)').matches ||
+      'This page has connection: unmetered. Make the network metered, and reload the page. If it still says unmetered, that is a failure, unless you turned the feature off, use a private window, or use the browser’s own VPN, proxy, or relay.',
+    instruction: '<p>Make the network metered (Windows: the network’s properties, “Metered connection”. Android: the network’s ' +
+      'settings, “Treat as metered”. macOS and iOS: Low Data Mode), with the browser’s own VPN, proxy, or relay off, and with sharing ' +
+      'of this feature on. Reload this page. The example should say “metered” as ' +
+      'soon as the page loads. Then make the network unmetered and reload: it should say “unmetered”.</p>',
+  });
+  D.look('A page that is open gets a change late, and each document at its own moment', spec('connection-changes'), {
+    in: '#connection-checks',
+    precondition: () => Object.values(changes).every(Boolean) || 'Change the network first: the two documents haven’t both had a change yet.',
+    instruction: '<p>Load this page, and keep it visible. Make the network metered, or unmetered if it was metered, and note the time. ' +
+      'Each document should get the change up to 60 seconds later, and the two times below should differ. (A second change ' +
+      'within 10 minutes waits until the 10 minutes are over. The <a href="../tests/connection-change-manual.html">manual ' +
+      'test</a> checks that, and what a hidden page gets.)</p>',
+    live: '<p class="times" id="times">this page: no change yet\nthe cross-origin frame: no change yet</p>',
+    liveCaption: 'When each document got its last change of connection (UTC)',
+  });
+  let metered = matchMedia('(connection: metered)').matches;
+  setInterval(() => {
+    if (matchMedia('(connection: metered)').matches === metered) return;
+    metered = !metered;
+    changed('this page');
+  }, 250);
+  D.look('The browser has a setting that stops exposing the feature', spec('connection-reduced-exposure'), {
+    in: '#connection-checks',
+    precondition: () => {
+      let metered = false;
+      try { metered = sessionStorage.getItem(SEEN_METERED) === 'yes'; } catch {}
+      if (!metered) return 'Make the network metered first: this page hasn’t had connection: metered in this tab.';
+      return matchMedia('(connection: unmetered)').matches || 'This page has connection: metered, so exposure isn’t turned off.';
+    },
+    instruction: '<p>On a metered network, where the example says “metered”, find the browser’s setting that stops sharing this ' +
+      'with websites, turn it on, and reload. The example should say “unmetered”.</p>',
+  });
+
+  // For the check of the setting: whether this tab has had connection: metered, also before a reload.
+  const remember = () => { if (matchMedia('(connection: metered)').matches) try { sessionStorage.setItem(SEEN_METERED, 'yes'); } catch {} };
+  remember();
+  matchMedia('(connection: metered)').addEventListener('change', remember);
+
+  // Frames
+  D.check('In a cross-origin frame, network is its navigator.onLine, and connection is the same as in this page', spec('privacy-third-party'), async () => {
+    const data = await ask();
+    // Each document gets a change of connection at its own moment, so for a minute the two can differ.
+    if (known('(connection: metered)') && matching('connection', VALUES.connection) !== data.connection[0] && count['this page'] + count['the cross-origin frame'] > 0) {
+      return { skip: 'One document has the last change of connection and the other doesn’t yet. This check runs again when it does.' };
+    }
+    // Two documents can learn that the network changed a moment apart, so network goes with the frame's own navigator.onLine.
+    const [network, connection] = [data.onLine ? 'online' : 'offline', matching('connection', VALUES.connection)];
+    const expected = `matchMedia(): ${network}, ${connection}; style rules: ${network}, ${connection}`;
+    const actual = `matchMedia(): ${data.network[0]}, ${data.connection[0]}; style rules: ${data.network[1]}, ${data.connection[1]}`;
+    return { pass: known('(network: online)') && known('(connection: metered)') && actual === expected,
+      expected: known('(network: online)') ? expected : 'the frame’s navigator.onLine, and this page’s connection', actual };
+  }, { in: '#frames-checks' });
+  D.check('network matches navigator.onLine in a frame without script', spec('network-feature'), () => {
+    const win = $('no-script').contentWindow;
+    const expected = win.navigator.onLine ? 'online' : 'offline';
+    const rule = win.getComputedStyle(win.document.getElementById('n'), '::before').content.replaceAll('"', '');
+    return D.same(`matchMedia(): ${expected}; style rules: ${expected}`, `matchMedia(): ${matching('network', VALUES.network, win)}; style rules: ${rule}`);
+  }, { in: '#frames-checks' });
+
+  // Unchanged
+  D.check('Viewport queries still match, and an undefined feature is still unknown', 'https://drafts.csswg.org/mediaqueries-5/#evaluating', () =>
+    D.same('(min-width: 0px) matches; (no-such-feature: online) is unknown',
+      `(min-width: 0px) ${matchMedia('(min-width: 0px)').matches ? 'matches' : 'doesn’t match'}; (no-such-feature: online) is ${known('(no-such-feature: online)') ? 'known' : 'unknown'}`),
+  { in: '#unchanged-checks', unchanged: true });
+</script>
+</html>

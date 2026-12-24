@@ -6,8 +6,11 @@ behavior can be built and is useful. It isn't meant as a production library.
 | File | What it is |
 | --- | --- |
 | [network-media-queries.js](network-media-queries.js) | The polyfill. One script, no dependencies, no build step. It does nothing when the browser supports the features natively. |
-| [demo.html](demo.html) | An offline banner, a control that needs the network, and a hero video that becomes a still image on a metered connection, with controls to pretend. |
+| [demo.html](demo.html) | The Polyfill demo: an offline banner, a control that needs the network, and a hero video that becomes a still image on a metered connection, with controls to pretend. |
 | [test.html](test.html) | Self-checking tests. Open the page and it prints `PASS`/`FAIL` lines. |
+| [expected-failures.json](expected-failures.json) | The [conformance tests](../tests/) that the polyfill can't pass. |
+
+To check a browser's own implementation, open the [Native demo (no polyfill)](../demo/).
 
 ## Use it
 
@@ -55,6 +58,12 @@ All 5 tests pass in Chrome 152.
    knows whatever it reads.
 3. **Only `@media` rules.** Queries in `<link media>`, `<source media>`, `@import … media`, and `matchMedia()` aren't
    handled. Neither are cross-origin style sheets, which script can't read.
+4. **Only the page that loads it.** Frames keep the browser's own behavior. Script could reach same-origin frames, but
+   not frames from another origin.
+
+Nearly every conformance test reads `matchMedia()`, at least to prove that the browser knows the features, and all of them fail with
+the polyfill, and are listed in [expected-failures.json](expected-failures.json). The eight subtests with cross-origin
+frames are a **limit of script** (4). The others are a **polyfill gap**: a script could do it, but this one doesn't (3 and 4).
 
 ## Notes for browser engines
 

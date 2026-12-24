@@ -1,0 +1,31 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Evaluates media conditions for the page that embeds it</title>
+<!-- Posts { onLine, results } to the top-level page once it loads. results maps each `condition` parameter to
+     { known, matches, rule }: whether this document knows it, whether matchMedia() matches it, and whether a style
+     rule under it applies. With ?nest, the page embeds itself without that parameter, and only the inner page posts. -->
+<body>
+<script>
+  'use strict';
+  const params = new URLSearchParams(location.search);
+  if (params.has('nest')) {
+    params.delete('nest');
+    const frame = document.createElement('iframe');
+    frame.src = `${location.pathname}?${params}`;
+    document.body.append(frame);
+  } else {
+    const results = {};
+    for (const condition of params.getAll('condition')) {
+      const style = document.createElement('style');
+      style.textContent = `@media ${condition} { :root { --applies: yes; } }`;
+      document.head.append(style);
+      results[condition] = {
+        known: matchMedia(`(${condition}), not all and (${condition})`).matches,
+        matches: matchMedia(condition).matches,
+        rule: getComputedStyle(document.documentElement).getPropertyValue('--applies').trim() === 'yes',
+      };
+      style.remove();
+    }
+    top.postMessage({ onLine: navigator.onLine, results }, '*');
+  }
+</script>
