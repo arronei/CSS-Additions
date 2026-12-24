@@ -34,14 +34,13 @@ Adds connector(), a basic shape that is a line from one anchor element to anothe
 
 ### Not implemented yet
 
-- Open spec questions (review notes, Ambiguities 4, 5, 6, 8, 9) are built on the current spec text: "the gaps leave nothing" is read as "the ends meet or have passed each other along the line" (so overlapping centers whose line would run backward give an empty path), a curve with a reach and one without interpolate discretely, and the elbow reach is always explicit in the computed value (16px, dropped from serialization).
+- Open spec questions (review notes, Ambiguities 4, 6, 8, 9) are built on the current spec text: "the gaps leave nothing" is read as "the ends meet or have passed each other along the line", a curve with a reach and one without interpolate discretely, and the elbow reach is always explicit in the computed value (16px, dropped from serialization). Overlapping or touching boxes with two center ends, given or automatic, now give an empty path in every route, as settled on 2026-12-24.
 - Scrolling: anchors inside a scroll container between them and the containing block are placed at their unscrolled positions; anchor() follows such scrolling through the default anchor, and connector() doesn't yet (the "anchor in another scroll container that is already scrolled" test fails).
 - Block fragmentation: a box laid out inside a fragmentation context (columns, printing) gets an empty path.
 - Running compositor transform animations of an anchor aren't followed between main-thread frames.
 - A transform on the box itself (other than offset-path) moves the path with the box, though the spec puts the path on the page.
 - border-shape: the box isn't hit by the pointer (its border-shape path is empty for hit testing, so the box and its contents aren't hit), outline and backdrop-filter bounds use the empty shape, and double, groove, ridge, inset and outset borders are stroked solid. A border-radius overflow clip isn't rounded while a connector() border-shape is set. On a replaced element the contents are clipped away.
 - Names in a border-shape connector() that has a reference box (a CSSValuePair) and names in keyframes aren't populated with their style sheet's tree scope: they use the element's tree scope.
-- A box shadow under a connector() is painted from a copy of the style made for each paint.
 - Not verified by a build: the whole patch was written without compiling, so any API mismatch is unconfirmed. A composited clip-path animation of a connector would clip everything for its duration, because the compositor path reads the empty shape.
 
 ## Before you start
@@ -205,7 +204,7 @@ vpython3 third_party/blink/tools/run_web_tests.py -t Default --additional-driver
 
 ## Changes since the last patch
 
-First patch.
+The spec now settles boxes that overlap: while the two anchor boxes overlap or touch and both ends are center, given or automatic, the path is empty in every route (before, only a line that would run backward was empty). A center end whose other end is inside its box still gives an empty path. The tests are re-synced from the proposal, with nine new subtests in connector-sides.html.
 
 ## Feedback
 

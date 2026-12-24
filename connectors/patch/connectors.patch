@@ -1,4 +1,4 @@
-From 91c813353aa87daacd2fc88bd3c0fcfdcced8270 Mon Sep 17 00:00:00 2001
+From 226e9c04c7573df94e96138814f8f6d90f352503 Mon Sep 17 00:00:00 2001
 From: Arron Eicholz <arronei@me.com>
 Date: Thu, 24 Dec 2026 04:33:40 -0800
 Subject: [PATCH] [Project Incubator] connector(), a line between two anchors
@@ -27,7 +27,7 @@ Not upstreamed: an experiment published by Project Incubator.
  .../properties/longhands/longhands_custom.cc  |  23 +
  .../css/resolver/style_builder_converter.cc   |  21 +
  .../blink/renderer/core/layout/build.gni      |   2 +
- .../renderer/core/layout/connector_path.cc    | 541 ++++++++++++++++++
+ .../renderer/core/layout/connector_path.cc    | 549 ++++++++++++++++++
  .../renderer/core/layout/connector_path.h     |  79 +++
  .../blink/renderer/core/layout/layout_box.cc  |  18 +
  .../blink/renderer/core/layout/layout_box.h   |  13 +
@@ -79,15 +79,15 @@ Not upstreamed: an experiment published by Project Incubator.
  .../connector-paint-transform-ref.html        |  16 +
  .../connectors/connector-paint-transform.html |  26 +
  .../connectors/connector-parsing.html         |  65 +++
- .../connectors/connector-placement.html       | 129 +++++
+ .../connectors/connector-placement.html       | 129 ++++
  .../connectors/connector-routes.html          |  51 ++
- .../connectors/connector-sides.html           | 132 +++++
+ .../connectors/connector-sides.html           | 169 ++++++
  .../connectors/connector-values.html          |  66 +++
  .../wpt_internal/connectors/edge-cases.html   | 141 +++++
  .../wpt_internal/connectors/support/chart.js  | 103 ++++
  .../connectors/support/helpers.js             |   6 +
  tools/metrics/histograms/enums.xml            |   2 +
- 76 files changed, 3992 insertions(+), 4 deletions(-)
+ 76 files changed, 4037 insertions(+), 4 deletions(-)
  create mode 100644 third_party/blink/renderer/core/layout/connector_path.cc
  create mode 100644 third_party/blink/renderer/core/layout/connector_path.h
  create mode 100644 third_party/blink/web_tests/wpt_internal/connectors/README.md
@@ -1105,10 +1105,10 @@ index 29dad2484e7e1..5db0836395db9 100644
    "constraint_space_builder.h",
 diff --git a/third_party/blink/renderer/core/layout/connector_path.cc b/third_party/blink/renderer/core/layout/connector_path.cc
 new file mode 100644
-index 0000000000000..7e56221239fc1
+index 0000000000000..99f251f928ef2
 --- /dev/null
 +++ b/third_party/blink/renderer/core/layout/connector_path.cc
-@@ -0,0 +1,541 @@
+@@ -0,0 +1,549 @@
 +// Copyright 2026 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -1311,9 +1311,11 @@ index 0000000000000..7e56221239fc1
 +          unit, ConnectorDistanceToEdge(b, unit) + connector.EndGap());
 +    }
 +  }
-+  // "If the gaps leave nothing, the path is empty."
++  // "If the gaps leave nothing, the path is empty", and from a center, "if it
++  // doesn't cross the edge, because the other end is inside the box, the path
++  // is empty": the start is then past the end.
 +  // TODO: arronei: the spec doesn't say what "leave nothing" is; this is "the
-+  // ends have passed each other, or meet" (review Ambiguity 4, 5).
++  // ends have passed each other, or meet" (review Ambiguity 4).
 +  if (ConnectorDot(e - s, end_point - start_point) <= kConnectorEpsilon) {
 +    return Path();
 +  }
@@ -1434,11 +1436,17 @@ index 0000000000000..7e56221239fc1
 +  if (end == ConnectorSide::kAuto) {
 +    end = automatic.end;
 +  }
++  // "If the boxes overlap, as in step 2 above, and both ends are center, given
++  // or chosen, the path is empty in every route."
++  if (automatic.overlap && start == ConnectorSide::kCenter &&
++      end == ConnectorSide::kCenter) {
++    return Path();
++  }
 +  const bool has_center =
 +      start == ConnectorSide::kCenter || end == ConnectorSide::kCenter;
 +  // "With an elbow or curve route, a center end uses the direction of the side
-+  // that choose automatic sides would give it, or, if the boxes overlap, the
-+  // path is straight."
++  // that choose automatic sides would give it, or, if the boxes overlap and
++  // the other end has a side, the path is straight."
 +  if (connector.GetRoute() == ConnectorRoute::kStraight ||
 +      (has_center && automatic.overlap)) {
 +    return ConnectorStraightPath(connector, a, start, b, end);
@@ -2287,7 +2295,7 @@ index 89014c92ad338..a8361d1a2dee8 100644
      {
 diff --git a/third_party/blink/web_tests/wpt_internal/connectors/README.md b/third_party/blink/web_tests/wpt_internal/connectors/README.md
 new file mode 100644
-index 0000000000000..7dcc890557638
+index 0000000000000..a784d46d75d4a
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/connectors/README.md
 @@ -0,0 +1,56 @@
@@ -2304,7 +2312,7 @@ index 0000000000000..7dcc890557638
 +  mutation check, and the spec's ambiguities.
 +- [baseline-passes.json](baseline-passes.json) lists the only subtests that pass in a browser without the feature: values that must stay invalid. If another one does, that
 +  subtest is broken: `node tools/run-tests.mjs --baseline connectors`, in a stock Chrome, fails and names it.
-+- With the polyfill (`--polyfill`), 107 of the 339 subtests fail, as [polyfill/expected-failures.json](../polyfill/expected-failures.json) lists.
++- With the polyfill (`--polyfill`), 107 of the 348 subtests fail, as [polyfill/expected-failures.json](../polyfill/expected-failures.json) lists.
 +  [REQUIREMENTS.md](REQUIREMENTS.md#polyfill-expected-failures) labels each one a polyfill gap or a polyfill bug.
 +
 +| Demo | What it shows |
@@ -2349,7 +2357,7 @@ index 0000000000000..7dcc890557638
 +`support/helpers.js` and `support/chart.js` have the helpers these share.
 diff --git a/third_party/blink/web_tests/wpt_internal/connectors/REQUIREMENTS.md b/third_party/blink/web_tests/wpt_internal/connectors/REQUIREMENTS.md
 new file mode 100644
-index 0000000000000..873588b493867
+index 0000000000000..88294dedc2ddf
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/connectors/REQUIREMENTS.md
 @@ -0,0 +1,189 @@
@@ -2367,7 +2375,7 @@ index 0000000000000..873588b493867
 +
 +Summary: 76 requirements. **72 covered**, **1 partly** (it names the ambiguity that leaves the rest open), **no gaps**, **3 n/a** (non-normative).
 +
-+Before this work there were 70 subtests in 5 files, and 23 of them passed without the feature. Now there are 339 in 25 files, and a manual page with 3 steps. The 54 that pass without the feature are the guards in
++Before this work there were 70 subtests in 5 files, and 23 of them passed without the feature. Now there are 348 in 25 files, and a manual page with 3 steps. The 54 that pass without the feature are the guards in
 +[baseline-passes.json](baseline-passes.json), and each is a value that must stay invalid. Every subtest that says that a path is empty, or that something has no effect, first shows a box that is on a path
 +or a line that is drawn, usually in the same chart with only the condition under test changed.
 +
@@ -2404,17 +2412,17 @@ index 0000000000000..873588b493867
 +| CN-27 | [#ends](https://arronei.github.io/CSS-Additions/connectors/spec/#ends) | It follows "anchors broken over pages in the same way". | placement.html: "an anchor that is broken over columns is where anchor() says it is", "an inline anchor on several lines is where anchor() says it is" | automated | covered with columns and lines (compared with a probe; an element inside the columns, and pages, aren't tested) |
 +| CN-28 | [#ends](https://arronei.github.io/CSS-Additions/connectors/spec/#ends) | `top`, `right`, `bottom`, `left`: "the middle of that side", with no rounding. | sides.html: "top: the middle of that side, without rounding" (and right, bottom, left); ends.html: "named sides" | automated | covered |
 +| CN-29 | [#ends](https://arronei.github.io/CSS-Additions/connectors/spec/#ends) | `block-start` and the other logical sides are found "from the writing mode of the containing block of the element". | sides.html: "logical sides in horizontal-tb ltr" and the 9 other modes, "logical sides don't use the writing mode of the element, its parent, or the anchors"; ends.html: "logical sides" | automated | covered |
-+| CN-30 | [#ends](https://arronei.github.io/CSS-Additions/connectors/spec/#ends) | `center`: in a straight route "the path from a center starts where the line crosses the edge of the anchor box". | sides.html: "center: the line aims at the centers and stops at the left and right edges", "… at the top and bottom edges", "center at one end and a side at the other", "center of an anchor with no size", "center: the line stops at the box, not at its rounded corner"; ends.html: "a straight line between centers stops at the boxes", "a center end aims from the center" | automated | covered |
++| CN-30 | [#ends](https://arronei.github.io/CSS-Additions/connectors/spec/#ends) | `center`: in a straight route "the path from a center starts where the line crosses the edge of the anchor box". | sides.html: "center: the line aims at the centers and stops at the left and right edges", "… at the top and bottom edges", "center at one end and a side at the other", "center of an anchor with no size", "center: if the other end is inside the box, the path is empty", "center: the line stops at the box, not at its rounded corner"; ends.html: "a straight line between centers stops at the boxes", "a center end aims from the center" | automated | covered |
 +| CN-31 | [#ends](https://arronei.github.io/CSS-Additions/connectors/spec/#ends) | `auto` is the default side. | sides.html: "auto written out is the default"; ends.html: "auto: …" (4) | automated | covered |
 +| CN-32 | [#ends](https://arronei.github.io/CSS-Additions/connectors/spec/#ends) | Automatic sides, 1 and 3: the distances between the boxes, negative for an overlap, are compared; the larger decides, and "the box further to the left uses right". | sides.html: "auto: the distance between the boxes counts, not between their centers", "auto: an overlap is smaller than any distance, above and below", "… side by side"; "gaps don't count when sides are chosen"; ends.html: "auto: …" (4) | automated | covered |
 +| CN-33 | [#ends](https://arronei.github.io/CSS-Additions/connectors/spec/#ends) | Automatic sides, 3: only a larger horizontal distance gives left and right: "Otherwise, the box further up uses bottom". | sides.html: "auto: when both distances are the same, the ends are bottom and top" | automated | covered |
-+| CN-34 | [#ends](https://arronei.github.io/CSS-Additions/connectors/spec/#ends) | Automatic sides, 2: "If neither is positive, the boxes overlap. Each automatic side is center." | sides.html: "auto: when the boxes overlap, the end is the center", "auto: when the boxes touch, the end is the center", "auto: when only the corners touch, the end is the center" | automated | covered with a side at the other end (Ambiguity 5) |
++| CN-34 | [#ends](https://arronei.github.io/CSS-Additions/connectors/spec/#ends) | Automatic sides, 2: "If neither is positive, the boxes overlap. Each automatic side is center." | sides.html: "auto: when the boxes overlap, the end is the center", "auto: when the boxes touch, the end is the center", "auto: when only the corners touch, the end is the center", "boxes that touch at a corner: the path between two centers is empty" | automated | covered |
 +| CN-35 | [#ends](https://arronei.github.io/CSS-Additions/connectors/spec/#ends) | "Each end that isn't automatic keeps the side it was given." | sides.html: "auto at the first end isn't changed by a side given to the second", "auto at the second end isn't changed by a side given to the first" | automated | covered |
 +| CN-36 | [#ends](https://arronei.github.io/CSS-Additions/connectors/spec/#ends) | The attachment point is "the point on the side, moved in the side's direction by the gap". | sides.html: "gap moves the end out from its side, not along the line"; elbow.html: "the reach of an elbow starts after the gap" | automated | covered |
 +| CN-37 | [#ends](https://arronei.github.io/CSS-Additions/connectors/spec/#ends) | "For center the gap is taken along the path in a straight route, from the edge of the anchor box." | sides.html: "gap from a center is taken along the line, from the edge of the box", "gap from a center when the other end has a side and a gap"; elbow.html: "boxes that overlap: the gap of a center counts, since the route is straight" | automated | covered |
 +| CN-38 | [#ends](https://arronei.github.io/CSS-Additions/connectors/spec/#ends) | For `center` the gap "is ignored in the others". | elbow.html: "center: the gap is ignored in an elbow"; curve.html: "curve: from center to center" | automated | covered |
 +| CN-39 | [#routes](https://arronei.github.io/CSS-Additions/connectors/spec/#routes) | "With an elbow or curve route, a center end uses the direction of the side that choose automatic sides would give it", and starts at the center. | elbow.html: "center: an elbow starts at the center, in the direction of the automatic side", "center: an elbow between boxes above each other"; curve.html: "curve: from center to center" | automated | covered |
-+| CN-40 | [#routes](https://arronei.github.io/CSS-Additions/connectors/spec/#routes) | With a `center` end, "if the boxes overlap, the path is straight". With two named sides it isn't. | elbow.html: "boxes that overlap: an elbow from a center is straight" (2), "opposite sides: boxes that overlap, with named sides, still have an elbow"; curve.html: "curve: from a center, between boxes that overlap, is straight" | automated | covered |
++| CN-40 | [#routes](https://arronei.github.io/CSS-Additions/connectors/spec/#routes) | If the boxes overlap: with two `center` ends, "given or chosen, the path is empty in every route" (#ends). With one, "the path is straight". With two named sides it isn't. | sides.html: "boxes that overlap: the path between two centers is empty" (5), "from an element to itself, with automatic sides, the path is empty", "the line disappears while the boxes overlap, and comes back when they part"; elbow.html: "boxes that overlap: an elbow from a center is straight" (2), "opposite sides: boxes that overlap, with named sides, still have an elbow"; curve.html: "curve: from a center, between boxes that overlap, is straight" | automated | covered |
 +| CN-41 | [#routes](https://arronei.github.io/CSS-Additions/connectors/spec/#routes) | `straight`: "the segment from S to E". | routes.html: "straight"; curve.html: "straight: sides that face away are joined through the boxes" | automated | covered |
 +| CN-42 | [#routes](https://arronei.github.io/CSS-Additions/connectors/spec/#routes) | `straight`: "If the gaps leave nothing, the path is empty." | sides.html: "gaps that leave nothing between centers make the path empty", "gaps that leave nothing between sides that face each other make the path empty" | automated | covered for ends in one line (Ambiguity 4) |
 +| CN-43 | [#routes](https://arronei.github.io/CSS-Additions/connectors/spec/#routes) | `curve`: "from S to E with control points P and Q". | curve.html: "curve: …" (10); paint-routes.html | automated | covered |
@@ -2465,7 +2473,7 @@ index 0000000000000..873588b493867
 +
 +## Polyfill expected failures
 +
-+With the polyfill, 232 of 339 subtests pass. The other 107 are in [polyfill/expected-failures.json](../polyfill/expected-failures.json). None is a **limit of script**: the script reference model described below passes
++With the polyfill, 241 of 348 subtests pass. The other 107 are in [polyfill/expected-failures.json](../polyfill/expected-failures.json). None is a **limit of script**: the script reference model described below passes
 +all of them. A **polyfill gap** is possible and not done; a **polyfill bug** gives a wrong result. Numbers are the differences in the [proposal README](../README.md#polyfill).
 +
 +| Subtests | Label | Why |
@@ -2487,12 +2495,12 @@ index 0000000000000..873588b493867
 +## Mutation check
 +
 +The polyfill fails too many subtests to be mutated, so the tests were run against a reference model in script, kept out of the repository. It follows the spec's text, asks the browser where `anchor()` puts
-+the sides of an anchor, and draws the line as an SVG image. It passes all 339 subtests in Chrome 159. Of 119 wrong variants, 118 fail at least one subtest:
++the sides of an anchor, and draws the line as an SVG image. It passes all 348 subtests in Chrome 159. Of 122 wrong variants, 121 fail at least one subtest:
 +
 +- **Value:** percentages allowed; anything in `connector()` allowed; keywords only in lower case; names in lower case; the parts of a route only in the order of the grammar, or serialized as written; computed lengths
 +  as specified; logical sides computed to physical ones; `straight` always shown; defaults kept if they are written; a `calc()` below zero invalid.
 +- **Interpolation:** never; only if both values have the same lengths written; with different names, sides, or routes; the gap only; negative lengths not clamped.
-+- **Automatic sides:** by the centers; by the vertical axis first; by the size of the overlap; right and left on a tie; boxes that touch don't overlap; no center for boxes that overlap; both ends automatic if one is; with the gaps taken off the distances.
++- **Automatic sides:** by the centers; by the vertical axis first; by the size of the overlap; right and left on a tie; boxes that touch don't overlap; no center for boxes that overlap; a line between the centers of boxes that overlap, always, only for elbows and curves, or only if a center is given; both ends automatic if one is; with the gaps taken off the distances.
 +- **Logical sides:** from the writing mode of the element, or of its parent; `sideways-lr` as `vertical-lr`; `direction` ignored.
 +- **Gaps and centers:** gaps exchanged, only at the first end, or only one length used; a center's gap ignored, measured from the center, or used in an elbow; the line aimed at the side without its gap; a line from the
 +  center itself; an elbow from the edge; a line that runs backward if the gaps leave nothing; an elbow or a curve from a center of boxes that overlap; every route straight if they overlap; no gap when overlap makes a route straight.
@@ -2511,7 +2519,7 @@ index 0000000000000..873588b493867
 +
 +## Ambiguities and possible problems in the spec
 +
-+The tests don't assert what the spec leaves open here. 4, 5, and 8 matter most to an implementation.
++The tests don't assert what the spec leaves open here. 4 and 8 matter most to an implementation.
 +
 +1. **#example-arrow, pseudo-elements.** Settled: the example had its arrowhead on a pseudo-element of the positioned `.edge`, for which the steps aren't acceptable anchor elements (css-anchor-position-1 #target), so it
 +   couldn't work. The arrowhead is now an element after the line. The tests, the manual page, and the native demo put pseudo-elements in an element that isn't positioned, which works too.
@@ -2519,8 +2527,8 @@ index 0000000000000..873588b493867
 +3. **#computed, interpolation.** A length that isn't written is its default, which #computed now says. The default reach of a `curve` isn't a fixed length, so it isn't clear whether `curve` and `curve 40px` interpolate.
 +4. **#routes, "if the gaps leave nothing".** Clear when the ends face each other in one line. For other sides the gaps can move the ends past each other, and there is still a segment between them. With a center at one end or both, the
 +   line may run backward, which the tests take as "nothing" only where it is in one line.
-+5. **#ends, centers of boxes that overlap.** The line "starts where the line crosses the edge", but if the center of one box is inside the other, the line may not cross that edge, or it leaves the first box after it has entered the second and
-+   would run backward. Two automatic ends of boxes that overlap are always this case, and so is one element with two automatic ends. The tests use a side at the other end, outside the box.
++5. **#ends, centers of boxes that overlap.** Settled by the author (2026-12-24): nothing is drawn between two centers, given or automatic, while the boxes overlap. #ends says so now, and also that the path is empty if a line from a center
++   doesn't cross the edge of its box because the other end is inside it.
 +6. **#routes, elbows that turn back.** With the same side at both ends and both level, or with sides that face away and are level, the path goes out and returns over itself. Is the turn "in a row on one line", and so joined, and
 +   what is a quarter circle there?
 +7. **#using, "placed on the page, not in the box".** That is about the box's position and its reference box. By css-transforms-1, a `transform` on the element still moves the line that its `border-shape` draws, and its clip. One sentence
@@ -4472,10 +4480,10 @@ index 0000000000000..6aedad02952dc
 +</script>
 diff --git a/third_party/blink/web_tests/wpt_internal/connectors/connector-sides.html b/third_party/blink/web_tests/wpt_internal/connectors/connector-sides.html
 new file mode 100644
-index 0000000000000..dad62fb2ec77f
+index 0000000000000..0b94719860c2a
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/connectors/connector-sides.html
-@@ -0,0 +1,132 @@
+@@ -0,0 +1,169 @@
 +<!doctype html>
 +<meta charset="utf-8">
 +<meta name="timeout" content="long">
@@ -4520,6 +4528,43 @@ index 0000000000000..dad62fb2ec77f
 +  // dx = dy = 0. From (50, 40) to (140, 80) the line crosses x = 80 at y = 40 + 40 / 3.
 +  path_test('auto: when only the corners touch, the end is the center', {
 +    a: [20, 20], b: [80, 60], value: 'connector(--a, --b right)', path: 'M 80 53.333 L 140 80', why: 'a distance of 0 isn’t positive (#ends)' });
++
++  // Nothing is drawn between the centers of boxes that overlap. --a is tall and --b is wide, and they overlap from (30, 130) to
++  // (40, 140). The line between their centers, (30, 80) and (110, 140), leaves --a at (40, 87.5) and enters --b only at
++  // (96.667, 130), so there is a line that would be drawn. In the control, the line to (190, 140) leaves --a at y = 80 + 60 / 16.
++  const CROSS = anchor('--a', [20, 20, 20, 120]) + anchor('--b', [30, 130, 160, 20]);
++  const empty_test = (name, options) => promise_test((t) => assert_only_control_moves(t, options), name);
++  for (const [ends, route] of [['--a, --b', ''], ['--a center, --b center', ''], ['--a, --b center', ''], ['--a, --b', ', elbow'], ['--a center, --b center', ', curve 60px']]) {
++    empty_test(`boxes that overlap: the path between two centers is empty (${ends}${route})`, {
++      control: CROSS + box(`connector(--a center, --b right${route})`), control_point: [40, 83.75], control_why: 'with a side at the other end there is a line',
++      html: CROSS + box(`connector(${ends}${route})`), why: 'if the boxes overlap and both ends are center, the path is empty in every route, so the box isn’t moved (#ends)' });
++  }
++  // They share only the point (40, 140). In the control, the line from (30, 80) to (200, 150) leaves --a at y = 80 + 70 / 17.
++  const CORNER = anchor('--a', [20, 20, 20, 120]) + anchor('--b', [40, 140, 160, 20]);
++  empty_test('boxes that touch at a corner: the path between two centers is empty', {
++    control: CORNER + box('connector(--a, --b right)'), control_point: [40, 84.118], control_why: 'with a side at the other end there is a line',
++    html: CORNER + box('connector(--a, --b)'), why: 'a distance of 0 isn’t positive, so the boxes overlap and both ends are center (#ends)' });
++  empty_test('from an element to itself, with automatic sides, the path is empty', {
++    control: anchor('--a', [20, 20]) + box('connector(--a top, --a right)'), control_point: [50, 20], control_why: 'with sides there is a line',
++    html: anchor('--a', [20, 20]) + box('connector(--a, --a)'), why: 'a box overlaps itself (#ends)' });
++  // --a is from (20, 20) to (120, 80) with its center at (70, 50). The left of --b, (90, 50), is in it, and its right, (250, 50), isn't.
++  const INSIDE = anchor('--a', [20, 20, 100, 60]) + anchor('--b', [90, 30, 160, 40]);
++  empty_test('center: if the other end is inside the box, the path is empty', {
++    control: INSIDE + box('connector(--a center, --b right)'), control_point: [120, 50], control_why: 'the line to the other side crosses the edge',
++    html: INSIDE + box('connector(--a center, --b left)'), why: 'the line doesn’t cross the edge of the box (#ends)' });
++  promise_test(async (t) => {
++    const chart = await show(t, anchor('--a', [20, 20, 20, 120]) + anchor('--b', [130, 130, 160, 20]) + box('connector(--a, --b)'));
++    const [x, y] = position(chart);
++    const [, b, el] = chart.children;
++    // dx = 90 and dy = -10, so right, (40, 80), and left.
++    assert_point(middle(el), [x + 40, y + 80], 'precondition: the boxes are apart, and the line starts at the right of --a');
++    b.style.left = '30px';
++    await settled();
++    assert_point(middle(el), [x + 180, y + 260], 'the boxes overlap, so the path is empty and the box isn’t moved (#ends)');
++    b.style.left = '130px';
++    await settled();
++    assert_point(middle(el), [x + 40, y + 80], 'the line is back when the boxes part (#ends)');
++  }, 'the line disappears while the boxes overlap, and comes back when they part');
 +
 +  // Named sides, with sizes that aren't whole pixels. The box is from (20.5, 30.25) to (81.75, 71).
 +  for (const [side, point] of Object.entries({ top: '51.125 30.25', right: '81.75 50.625', bottom: '51.125 71', left: '20.5 50.625' })) {
