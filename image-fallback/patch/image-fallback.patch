@@ -1,4 +1,4 @@
-From 9983734cce9b0c82e2c8aab44d970a1b46f0ad30 Mon Sep 17 00:00:00 2001
+From 46b62724396704a7783eac2e0b8056e0a51d8539 Mon Sep 17 00:00:00 2001
 From: Arron Eicholz <arronei@me.com>
 Date: Wed, 16 Dec 2026 17:33:10 -0800
 Subject: [PATCH] [Project Incubator] image-fallback: :broken and ::fallback
@@ -17,13 +17,13 @@ Not upstreamed: an experiment published by Project Incubator.
  chrome/browser/flag-metadata.json             |   7 +
  chrome/browser/flag_descriptions.h            |   6 +
  .../public/devtools_protocol/domains/DOM.pdl  |   1 +
- .../blink/renderer/core/css/css_selector.cc   |  19 ++
+ .../blink/renderer/core/css/css_selector.cc   |  31 +++
  .../blink/renderer/core/css/css_selector.h    |   6 +
  .../renderer/core/css/css_test_helpers.cc     |   2 +
- .../rule_invalidation_data_visitor.cc         |   2 +
- .../core/css/parser/css_selector_parser.cc    |   2 +
- .../blink/renderer/core/css/rule_set.cc       |   2 +
- .../renderer/core/css/selector_checker.cc     |  17 ++
+ .../rule_invalidation_data_visitor.cc         |   4 +
+ .../core/css/parser/css_selector_parser.cc    |   4 +
+ .../blink/renderer/core/css/rule_set.cc       |  12 +
+ .../renderer/core/css/selector_checker.cc     |  19 ++
  .../blink/renderer/core/dom/element.cc        |   1 +
  .../core/html/forms/image_input_type.cc       |  18 +-
  .../renderer/core/html/html_image_element.cc  |  20 ++
@@ -61,7 +61,7 @@ Not upstreamed: an experiment published by Project Incubator.
  .../image-fallback/support/photo.svg          |   5 +
  .../image-fallback/support/reftest-wait.js    |  33 +++
  tools/metrics/histograms/enums.xml            |   2 +
- 48 files changed, 1868 insertions(+), 5 deletions(-)
+ 48 files changed, 1896 insertions(+), 5 deletions(-)
  create mode 100644 third_party/blink/web_tests/wpt_internal/image-fallback/README.md
  create mode 100644 third_party/blink/web_tests/wpt_internal/image-fallback/edge-cases.html
  create mode 100644 third_party/blink/web_tests/wpt_internal/image-fallback/fallback-accessibility.html
@@ -148,7 +148,7 @@ index 90e370172ce08..40af82dddc0f5 100644
    # Shadow root type.
    type ShadowRootType extends string
 diff --git a/third_party/blink/renderer/core/css/css_selector.cc b/third_party/blink/renderer/core/css/css_selector.cc
-index 79f07052f9900..2033edf720d58 100644
+index 79f07052f9900..45767c398918b 100644
 --- a/third_party/blink/renderer/core/css/css_selector.cc
 +++ b/third_party/blink/renderer/core/css/css_selector.cc
 @@ -451,6 +451,8 @@ PseudoId CSSSelector::GetPseudoId(PseudoType type) {
@@ -160,15 +160,16 @@ index 79f07052f9900..2033edf720d58 100644
      case kPseudoFileSelectorButton:
        return kPseudoIdFileSelectorButton;
      case kPseudoDetailsContent:
-@@ -491,6 +493,7 @@ PseudoId CSSSelector::GetPseudoId(PseudoType type) {
+@@ -491,6 +493,8 @@ PseudoId CSSSelector::GetPseudoId(PseudoType type) {
      case kPseudoAutofillPreviewed:
      case kPseudoAutofillSelected:
      case kPseudoBlinkInternalElement:
 +    case kPseudoBroken:
++      return kPseudoIdNone;
      case kPseudoBuffering:
      case kPseudoChecked:
      case kPseudoCornerPresent:
-@@ -708,6 +711,7 @@ constexpr static NameToPseudoStruct kPseudoTypeWithoutArgumentsMap[] = {
+@@ -708,6 +712,7 @@ constexpr static NameToPseudoStruct kPseudoTypeWithoutArgumentsMap[] = {
      {"autofill", CSSSelector::kPseudoAutofill},
      {"backdrop", CSSSelector::kPseudoBackdrop},
      {"before", CSSSelector::kPseudoBefore},
@@ -176,7 +177,7 @@ index 79f07052f9900..2033edf720d58 100644
      {"buffering", CSSSelector::kPseudoBuffering},
      {"checked", CSSSelector::kPseudoChecked},
      {"checkmark", CSSSelector::kPseudoCheckMark},
-@@ -725,6 +729,7 @@ constexpr static NameToPseudoStruct kPseudoTypeWithoutArgumentsMap[] = {
+@@ -725,6 +730,7 @@ constexpr static NameToPseudoStruct kPseudoTypeWithoutArgumentsMap[] = {
      {"enabled", CSSSelector::kPseudoEnabled},
      {"end", CSSSelector::kPseudoEnd},
      {"expand-icon", CSSSelector::kPseudoExpandIcon},
@@ -184,7 +185,7 @@ index 79f07052f9900..2033edf720d58 100644
      {"file-selector-button", CSSSelector::kPseudoFileSelectorButton},
      {"filtered", CSSSelector::kPseudoFiltered},
      {"first", CSSSelector::kPseudoFirstPage},
-@@ -970,6 +975,14 @@ CSSSelector::PseudoType CSSSelector::NameToPseudoType(
+@@ -970,6 +976,14 @@ CSSSelector::PseudoType CSSSelector::NameToPseudoType(
      return CSSSelector::kPseudoUnknown;
    }
  
@@ -199,23 +200,31 @@ index 79f07052f9900..2033edf720d58 100644
    return static_cast<CSSSelector::PseudoType>(match->type);
  }
  
-@@ -1055,6 +1068,7 @@ void CSSSelector::UpdatePseudoType(AtomicString value,
+@@ -1055,6 +1069,11 @@ void CSSSelector::UpdatePseudoType(AtomicString value,
      case kPseudoMarker:
      case kPseudoPart:
      case kPseudoPlaceholder:
 +    case kPseudoFallback:
++      if (Match() != kPseudoElement) {
++        bits_.set<PseudoTypeField>(kPseudoUnknown);
++      }
++      break;
      case kPseudoFileSelectorButton:
      case kPseudoResizer:
      case kPseudoScrollbar:
-@@ -1130,6 +1144,7 @@ void CSSSelector::UpdatePseudoType(AtomicString value,
+@@ -1130,6 +1149,11 @@ void CSSSelector::UpdatePseudoType(AtomicString value,
      case kPseudoAutofill:
      case kPseudoAutofillPreviewed:
      case kPseudoAutofillSelected:
 +    case kPseudoBroken:
++      if (Match() != kPseudoClass) {
++        bits_.set<PseudoTypeField>(kPseudoUnknown);
++      }
++      break;
      case kPseudoBuffering:
      case kPseudoChecked:
      case kPseudoCornerPresent:
-@@ -1862,6 +1877,7 @@ bool CSSSelector::IsTreeAbidingPseudoElement() const {
+@@ -1862,6 +1886,7 @@ bool CSSSelector::IsTreeAbidingPseudoElement() const {
            GetPseudoType() == kPseudoMarker ||
            GetPseudoType() == kPseudoPlaceholder ||
            GetPseudoType() == kPseudoFileSelectorButton ||
@@ -223,27 +232,30 @@ index 79f07052f9900..2033edf720d58 100644
            GetPseudoType() == kPseudoBackdrop ||
            GetPseudoType() == kPseudoViewTransition ||
            GetPseudoType() == kPseudoViewTransitionGroup ||
-@@ -1905,6 +1921,7 @@ bool CSSSelector::IsAllowedAfterPart() const {
+@@ -1905,6 +1930,8 @@ bool CSSSelector::IsAllowedAfterPart() const {
      case kPseudoPickerIcon:
      case kPseudoInterestButton:
      case kPseudoPlaceholder:
 +    case kPseudoFallback:
++      return true;
      case kPseudoFileSelectorButton:
      case kPseudoFirstLine:
      case kPseudoFirstLetter:
-@@ -1968,6 +1985,7 @@ bool CSSSelector::IsAllowedAfterPart() const {
+@@ -1968,6 +1995,8 @@ bool CSSSelector::IsAllowedAfterPart() const {
      case kPseudoActiveViewTransition:
      case kPseudoActiveViewTransitionType:
      case kPseudoAnyLink:
 +    case kPseudoBroken:
++      return true;
      case kPseudoBuffering:
      case kPseudoChecked:
      case kPseudoDefault:
-@@ -2311,6 +2329,7 @@ bool CSSSelector::SupportsPseudoStateChange(PseudoType type) {
+@@ -2311,6 +2340,8 @@ bool CSSSelector::SupportsPseudoStateChange(PseudoType type) {
      case CSSSelector::kPseudoAutofill:
      case CSSSelector::kPseudoAutofillPreviewed:
      case CSSSelector::kPseudoAutofillSelected:
 +    case CSSSelector::kPseudoBroken:
++      return true;
      case CSSSelector::kPseudoBuffering:
      case CSSSelector::kPseudoChecked:
      case CSSSelector::kPseudoDefault:
@@ -285,86 +297,102 @@ index 7a1d01a4e2591..2c45a310c9040 100644
        return "kAfterLastInternalPseudoId";
      case kPseudoIdOverscrollAreaParent:
 diff --git a/third_party/blink/renderer/core/css/invalidation/rule_invalidation_data_visitor.cc b/third_party/blink/renderer/core/css/invalidation/rule_invalidation_data_visitor.cc
-index e363eba9e8107..f48831d1da19b 100644
+index e363eba9e8107..993d60df89722 100644
 --- a/third_party/blink/renderer/core/css/invalidation/rule_invalidation_data_visitor.cc
 +++ b/third_party/blink/renderer/core/css/invalidation/rule_invalidation_data_visitor.cc
-@@ -112,6 +112,7 @@ bool SupportsInvalidation(CSSSelector::PseudoType type) {
+@@ -112,6 +112,8 @@ bool SupportsInvalidation(CSSSelector::PseudoType type) {
      case CSSSelector::kPseudoPlaceholder:
      case CSSSelector::kPseudoDetailsContent:
      case CSSSelector::kPseudoPermissionIcon:
 +    case CSSSelector::kPseudoFallback:
++      return true;
      case CSSSelector::kPseudoFileSelectorButton:
      case CSSSelector::kPseudoResizer:
      case CSSSelector::kPseudoRoot:
-@@ -199,6 +200,7 @@ bool SupportsInvalidation(CSSSelector::PseudoType type) {
+@@ -199,6 +201,8 @@ bool SupportsInvalidation(CSSSelector::PseudoType type) {
      case CSSSelector::kPseudoPlaying:
      case CSSSelector::kPseudoPaused:
      case CSSSelector::kPseudoSeeking:
 +    case CSSSelector::kPseudoBroken:
++      return true;
      case CSSSelector::kPseudoBuffering:
      case CSSSelector::kPseudoStalled:
      case CSSSelector::kPseudoMuted:
 diff --git a/third_party/blink/renderer/core/css/parser/css_selector_parser.cc b/third_party/blink/renderer/core/css/parser/css_selector_parser.cc
-index 360de6c415ae8..1d78ba72d3567 100644
+index 360de6c415ae8..b0c55357a594e 100644
 --- a/third_party/blink/renderer/core/css/parser/css_selector_parser.cc
 +++ b/third_party/blink/renderer/core/css/parser/css_selector_parser.cc
-@@ -72,6 +72,7 @@ CSSSelector::RelationType GetImplicitCombinatorForMatching(
+@@ -72,6 +72,8 @@ CSSSelector::RelationType GetImplicitCombinatorForMatching(
      case CSSSelector::PseudoType::kPseudoCue:
      case CSSSelector::PseudoType::kPseudoDetailsContent:
      case CSSSelector::PseudoType::kPseudoPlaceholder:
 +    case CSSSelector::PseudoType::kPseudoFallback:
++      return CSSSelector::RelationType::kUAShadow;
      case CSSSelector::PseudoType::kPseudoFileSelectorButton:
      case CSSSelector::PseudoType::kPseudoPicker:
      case CSSSelector::PseudoType::kPseudoPermissionIcon:
-@@ -1179,6 +1180,7 @@ bool IsPseudoClassValidAfterPseudoElement(
+@@ -1179,6 +1181,8 @@ bool IsPseudoClassValidAfterPseudoElement(
        return pseudo_class == CSSSelector::kPseudoWindowInactive;
      case CSSSelector::kPseudoWebKitCustomElement:
      case CSSSelector::kPseudoBlinkInternalElement:
 +    case CSSSelector::kPseudoFallback:
++      return IsUserActionPseudoClass(pseudo_class);
      case CSSSelector::kPseudoFileSelectorButton:
        return IsUserActionPseudoClass(pseudo_class);
      case CSSSelector::kPseudoViewTransitionGroup:
 diff --git a/third_party/blink/renderer/core/css/rule_set.cc b/third_party/blink/renderer/core/css/rule_set.cc
-index e38820b414b23..e85ae9391cc51 100644
+index e38820b414b23..6611d3c32d954 100644
 --- a/third_party/blink/renderer/core/css/rule_set.cc
 +++ b/third_party/blink/renderer/core/css/rule_set.cc
-@@ -314,6 +314,7 @@ bool ShouldStopExtractingAtPseudoElement(
+@@ -314,6 +314,8 @@ bool ShouldStopExtractingAtPseudoElement(
      case CSSSelector::kPseudoSpellingError:
      case CSSSelector::kPseudoGrammarError:
      case CSSSelector::kPseudoPlaceholder:
 +    case CSSSelector::kPseudoFallback:
++      return false;
      case CSSSelector::kPseudoFileSelectorButton:
      case CSSSelector::kPseudoDetailsContent:
      case CSSSelector::kPseudoPermissionIcon:
-@@ -406,6 +407,7 @@ static bool ExtractBucketingValues(const CSSSelector* selector,
+@@ -406,6 +408,16 @@ static bool ExtractBucketingValues(const CSSSelector* selector,
          case CSSSelector::kPseudoPlaceholder:
          case CSSSelector::kPseudoDetailsContent:
          case CSSSelector::kPseudoPermissionIcon:
 +        case CSSSelector::kPseudoFallback:
++          // Pseudo elements; do not overwrite a pseudo class
++          // (in particular, :host).
++          if (values.pseudo_type == CSSSelector::kPseudoUnknown) {
++            values.pseudo_type = selector->GetPseudoType();
++            values.ua_shadow_pseudo =
++                shadow_element_utils::StringForUAShadowPseudoId(
++                    CSSSelector::GetPseudoId(values.pseudo_type));
++          }
++          break;
          case CSSSelector::kPseudoFileSelectorButton:
          case CSSSelector::kPseudoSelectListbox:
          case CSSSelector::kPseudoScrollbarButton:
 diff --git a/third_party/blink/renderer/core/css/selector_checker.cc b/third_party/blink/renderer/core/css/selector_checker.cc
-index 500caedb2719f..e0b22cf8e7cbf 100644
+index 500caedb2719f..ba1b9a547117e 100644
 --- a/third_party/blink/renderer/core/css/selector_checker.cc
 +++ b/third_party/blink/renderer/core/css/selector_checker.cc
-@@ -696,6 +696,7 @@ SelectorChecker::FeaturelessMatch SelectorChecker::MatchShadowHost(
+@@ -696,6 +696,8 @@ SelectorChecker::FeaturelessMatch SelectorChecker::MatchShadowHost(
      case CSSSelector::kPseudoAutofillSelected:
      case CSSSelector::kPseudoBackdrop:
      case CSSSelector::kPseudoBefore:
 +    case CSSSelector::kPseudoBroken:
++      return kFeaturelessUnknown;
      case CSSSelector::kPseudoBuffering:
      case CSSSelector::kPseudoCheckMark:
      case CSSSelector::kPseudoChecked:
-@@ -712,6 +713,7 @@ SelectorChecker::FeaturelessMatch SelectorChecker::MatchShadowHost(
+@@ -712,6 +714,8 @@ SelectorChecker::FeaturelessMatch SelectorChecker::MatchShadowHost(
      case CSSSelector::kPseudoEnabled:
      case CSSSelector::kPseudoEnd:
      case CSSSelector::kPseudoExpandIcon:
 +    case CSSSelector::kPseudoFallback:
++      return kFeaturelessUnknown;
      case CSSSelector::kPseudoFileSelectorButton:
      case CSSSelector::kPseudoFiltered:
      case CSSSelector::kPseudoFirstChild:
-@@ -3085,6 +3087,16 @@ bool SelectorChecker::CheckPseudoClass(const SelectorCheckingContext& context,
+@@ -3085,6 +3089,16 @@ bool SelectorChecker::CheckPseudoClass(const SelectorCheckingContext& context,
        auto* media_element = DynamicTo<HTMLMediaElement>(element);
        return media_element && media_element->seeking();
      }
@@ -381,7 +409,7 @@ index 500caedb2719f..e0b22cf8e7cbf 100644
      case CSSSelector::kPseudoBuffering: {
        probe::ForcePseudoState(&element, CSSSelector::kPseudoBuffering,
                                &force_pseudo_state);
-@@ -3380,6 +3392,11 @@ bool SelectorChecker::CheckPseudoElement(const SelectorCheckingContext& context,
+@@ -3380,6 +3394,11 @@ bool SelectorChecker::CheckPseudoElement(const SelectorCheckingContext& context,
          }
        }
        return true;

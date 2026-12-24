@@ -1,4 +1,4 @@
-From 9c352b692c4fab42912ee02b8f483f5d1d034d07 Mon Sep 17 00:00:00 2001
+From 13fda494b15f4cfa0068f7fbaf7d5d134592bae3 Mon Sep 17 00:00:00 2001
 From: Arron Eicholz <arronei@me.com>
 Date: Thu, 17 Dec 2026 00:16:05 -0800
 Subject: [PATCH] [Project Incubator] z-index: top-most, bottom-most and
@@ -15,25 +15,25 @@ Not upstreamed: an experiment published by Project Incubator.
  chrome/browser/about_flags.cc                 |   3 +
  chrome/browser/flag-metadata.json             |   7 +
  chrome/browser/flag_descriptions.h            |   6 +
- .../animation/number_property_functions.cc    |   6 +-
+ .../animation/number_property_functions.cc    |   6 +
  .../renderer/core/css/css_function_value.cc   |  11 +
  .../renderer/core/css/css_function_value.h    |   7 +
  .../renderer/core/css/css_properties.json5    |   9 +-
- .../core/css/css_property_equality.cc         |   6 +-
+ .../core/css/css_property_equality.cc         |   6 +
  .../blink/renderer/core/css/css_value.cc      |   3 +
  .../core/css/css_value_keywords.json5         |   6 +
  .../properties/longhands/longhands_custom.cc  | 151 ++++++
- .../core/css/resolver/style_adjuster.cc       |  11 +-
+ .../core/css/resolver/style_adjuster.cc       |  13 +
  .../renderer/core/layout/layout_object.cc     |  17 +
- .../renderer/core/layout/layout_object.h      |   9 +-
+ .../renderer/core/layout/layout_object.h      |  10 +
  .../blink/renderer/core/paint/paint_layer.h   |  12 +
- .../core/paint/paint_layer_stacking_node.cc   | 477 +++++++++++++++++-
+ .../core/paint/paint_layer_stacking_node.cc   | 481 +++++++++++++++++-
  .../renderer/core/style/computed_style.h      |   6 +
  .../style/computed_style_extra_fields.json5   |  23 +
  .../platform/runtime_enabled_features.json5   |  14 +
  .../web_tests/wpt_internal/z-index/README.md  |  53 ++
  .../wpt_internal/z-index/edge-cases.html      | 295 +++++++++++
- .../wpt_internal/z-index/support/helpers.js   | 141 ++++++
+ .../wpt_internal/z-index/support/helpers.js   | 141 +++++
  .../z-index-relative-anchor-top-layer.html    | 119 +++++
  .../z-index/z-index-relative-animation.html   |  69 +++
  .../z-index/z-index-relative-applies.html     | 101 ++++
@@ -45,9 +45,9 @@ Not upstreamed: an experiment published by Project Incubator.
  .../z-index/z-index-relative-paint-ref.html   |  17 +
  .../z-index/z-index-relative-paint.html       |  35 ++
  .../z-index/z-index-relative-parsing.html     |  91 ++++
- .../z-index/z-index-relative-stack.html       | 367 ++++++++++++++
+ .../z-index/z-index-relative-stack.html       | 367 +++++++++++++
  tools/metrics/histograms/enums.xml            |   2 +
- 35 files changed, 2388 insertions(+), 11 deletions(-)
+ 35 files changed, 2400 insertions(+), 6 deletions(-)
  create mode 100644 third_party/blink/web_tests/wpt_internal/z-index/README.md
  create mode 100644 third_party/blink/web_tests/wpt_internal/z-index/edge-cases.html
  create mode 100644 third_party/blink/web_tests/wpt_internal/z-index/support/helpers.js
@@ -114,22 +114,22 @@ index 9d7bff4c1477c..e159b0d28eb04 100644
      "Experimental Web Platform features";
  inline constexpr char kExperimentalWebPlatformFeaturesDescription[] =
 diff --git a/third_party/blink/renderer/core/animation/number_property_functions.cc b/third_party/blink/renderer/core/animation/number_property_functions.cc
-index ce5f425200e02..6e9d1b82e8220 100644
+index ce5f425200e02..928d0b8cdd39c 100644
 --- a/third_party/blink/renderer/core/animation/number_property_functions.cc
 +++ b/third_party/blink/renderer/core/animation/number_property_functions.cc
-@@ -56,7 +56,11 @@ std::optional<double> NumberPropertyFunctions::GetNumber(
+@@ -56,6 +56,12 @@ std::optional<double> NumberPropertyFunctions::GetNumber(
        }
        return style.ColumnCount();
      case CSSPropertyID::kZIndex:
--      if (style.HasAutoZIndex()) {
 +      // Project Incubator: a relative z-index (top-most, bottom-most or
 +      // stack()) isn't a number, so it animates discretely, like auto.
 +      // https://arronei.github.io/CSS-Additions/z-index/spec/#property
-+      if (style.HasAutoZIndex() ||
-+          style.ZIndexRelative() != EZIndexRelative::kNone) {
++      if (style.ZIndexRelative() != EZIndexRelative::kNone) {
++        return std::optional<double>();
++      }
+       if (style.HasAutoZIndex()) {
          return std::optional<double>();
        }
-       return style.ZIndex();
 diff --git a/third_party/blink/renderer/core/css/css_function_value.cc b/third_party/blink/renderer/core/css/css_function_value.cc
 index a8480b731acb7..a20b70f76ff80 100644
 --- a/third_party/blink/renderer/core/css/css_function_value.cc
@@ -195,23 +195,22 @@ index 42f47399a9a99..0862cf07ef1a2 100644
  
      // CSS logical props
 diff --git a/third_party/blink/renderer/core/css/css_property_equality.cc b/third_party/blink/renderer/core/css/css_property_equality.cc
-index 1bcbb14bda6f1..061b145ca9c06 100644
+index 1bcbb14bda6f1..0ff18a51cbbba 100644
 --- a/third_party/blink/renderer/core/css/css_property_equality.cc
 +++ b/third_party/blink/renderer/core/css/css_property_equality.cc
-@@ -1157,8 +1157,12 @@ bool CSSPropertyEquality::PropertiesEqual(const PropertyHandle& property,
+@@ -1157,6 +1157,12 @@ bool CSSPropertyEquality::PropertiesEqual(const PropertyHandle& property,
      case CSSPropertyID::kRy:
        return ValueEquals(a.Ry(), b.Ry());
      case CSSPropertyID::kZIndex:
 +      // Project Incubator: also compare the relative z-index.
 +      // https://arronei.github.io/CSS-Additions/z-index/
++      if (!ValueEquals(a.ZIndexRelative(), b.ZIndexRelative()) ||
++          !base::ValuesEquivalent(a.ZIndexStackName(), b.ZIndexStackName())) {
++        return false;
++      }
        return ValueEquals(a.HasAutoZIndex(), b.HasAutoZIndex()) &&
--             (a.HasAutoZIndex() || ValueEquals(a.ZIndex(), b.ZIndex()));
-+             (a.HasAutoZIndex() || ValueEquals(a.ZIndex(), b.ZIndex())) &&
-+             ValueEquals(a.ZIndexRelative(), b.ZIndexRelative()) &&
-+             base::ValuesEquivalent(a.ZIndexStackName(), b.ZIndexStackName());
+              (a.HasAutoZIndex() || ValueEquals(a.ZIndex(), b.ZIndex()));
      case CSSPropertyID::kContainIntrinsicWidth:
-       return ValueEquals(a.ContainIntrinsicWidth(), b.ContainIntrinsicWidth());
-     case CSSPropertyID::kContainIntrinsicHeight:
 diff --git a/third_party/blink/renderer/core/css/css_value.cc b/third_party/blink/renderer/core/css/css_value.cc
 index 1654657dab64e..cb3c125d4c2c8 100644
 --- a/third_party/blink/renderer/core/css/css_value.cc
@@ -424,14 +423,13 @@ index d9e80a994ea67..d45bc2adf34e6 100644
      CSSParserTokenStream& stream,
      const CSSParserContext& context,
 diff --git a/third_party/blink/renderer/core/css/resolver/style_adjuster.cc b/third_party/blink/renderer/core/css/resolver/style_adjuster.cc
-index 2f5e232ab8214..0ae6fa1a2f214 100644
+index 2f5e232ab8214..a05de6777cebb 100644
 --- a/third_party/blink/renderer/core/css/resolver/style_adjuster.cc
 +++ b/third_party/blink/renderer/core/css/resolver/style_adjuster.cc
-@@ -1443,7 +1443,16 @@ void StyleAdjuster::AdjustComputedStyle(StyleResolverState& state,
+@@ -1443,9 +1443,22 @@ void StyleAdjuster::AdjustComputedStyle(StyleResolverState& state,
    if (builder.GetPosition() != EPosition::kStatic ||
        layout_parent_style.AllowsZIndexOnChildren()) {
      builder.SetAllowsZIndex(true);
--    if (!builder.HasAutoZIndex()) {
 +    // Project Incubator: stack() on a positioned box makes a stacking context
 +    // only if it doesn't resolve to auto, which is found with the layers
 +    // (LayoutObject::IsStackingContext() and PaintLayerStackingNode). On a
@@ -441,10 +439,16 @@ index 2f5e232ab8214..0ae6fa1a2f214 100644
 +        builder.GetPosition() != EPosition::kStatic &&
 +        (builder.ZIndexRelative() == EZIndexRelative::kStack ||
 +         builder.ZIndexRelative() == EZIndexRelative::kStackWithInteger);
-+    if (!builder.HasAutoZIndex() && !is_positioned_stack) {
++    const bool forced_stacking_context = builder.ForcesStackingContext();
+     if (!builder.HasAutoZIndex()) {
        builder.SetForcesStackingContext(true);
      }
++    if (is_positioned_stack && !forced_stacking_context) {
++      builder.SetForcesStackingContext(false);
++    }
    } else {
+     builder.SetAllowsZIndex(false);
+   }
 diff --git a/third_party/blink/renderer/core/layout/layout_object.cc b/third_party/blink/renderer/core/layout/layout_object.cc
 index 9a3789486d8e9..9cf6820e9be19 100644
 --- a/third_party/blink/renderer/core/layout/layout_object.cc
@@ -474,17 +478,22 @@ index 9a3789486d8e9..9cf6820e9be19 100644
    NOT_DESTROYED();
    if (IsViewTransitionRoot()) {
 diff --git a/third_party/blink/renderer/core/layout/layout_object.h b/third_party/blink/renderer/core/layout/layout_object.h
-index 65cd5e075903f..b6c98f239aaee 100644
+index 65cd5e075903f..21ef73f13909c 100644
 --- a/third_party/blink/renderer/core/layout/layout_object.h
 +++ b/third_party/blink/renderer/core/layout/layout_object.h
-@@ -752,9 +752,16 @@ class CORE_EXPORT LayoutObject : public GarbageCollected<LayoutObject>,
+@@ -749,12 +749,22 @@ class CORE_EXPORT LayoutObject : public GarbageCollected<LayoutObject>,
+     //  IsOverscrollAreaParent()`
+     // The reason it is inlined is that the containment checks share
+     // common logic, which is extracted here to avoid repeated computation.
++    // Project Incubator: a relative z-index (see below).
++    if (style.ZIndexRelative() != EZIndexRelative::kNone &&
++        IsStackingContextForRelativeZIndex(style)) {
++      return true;
++    }
      return style.IsStackingContextWithoutContainment() ||
             ((style.ContainsLayout() || style.ContainsPaint()) &&
              IsEligibleForPaintOrLayoutContainment()) ||
--           IsOverscrollAreaParent();
-+           IsOverscrollAreaParent() ||
-+           (style.ZIndexRelative() != EZIndexRelative::kNone &&
-+            IsStackingContextForRelativeZIndex(style));
+            IsOverscrollAreaParent();
    }
  
 +  // Project Incubator: whether a positioned box with z-index: stack() makes a
@@ -526,7 +535,7 @@ index 3910919a00657..0d2ccf53908a1 100644
    mutable unsigned layer_list_mutation_allowed_ : 1;
    bool is_destroyed_ = false;
 diff --git a/third_party/blink/renderer/core/paint/paint_layer_stacking_node.cc b/third_party/blink/renderer/core/paint/paint_layer_stacking_node.cc
-index d5ca9d5e6f26c..804576b06ec21 100644
+index d5ca9d5e6f26c..0ebd5fe57c330 100644
 --- a/third_party/blink/renderer/core/paint/paint_layer_stacking_node.cc
 +++ b/third_party/blink/renderer/core/paint/paint_layer_stacking_node.cc
 @@ -48,12 +48,23 @@
@@ -1022,11 +1031,10 @@ index d5ca9d5e6f26c..804576b06ec21 100644
        list.push_back(paint_layer);
      }
    }
-@@ -418,7 +867,23 @@ bool PaintLayerStackingNode::StyleDidChange(PaintLayer& paint_layer,
+@@ -418,6 +867,28 @@ bool PaintLayerStackingNode::StyleDidChange(PaintLayer& paint_layer,
    bool should_be_stacking_context =
        paint_layer.GetLayoutObject().IsStackingContext();
    bool should_be_stacked = paint_layer.GetLayoutObject().IsStacked();
--  if (should_be_stacking_context == was_stacking_context &&
 +  // Project Incubator: a relative z-index's level depends on other style of
 +  // the box, such as position-anchor, so any style change rebuilds the lists,
 +  // and so does a change to the anchor-name that stack() refers to, or to an
@@ -1042,11 +1050,16 @@ index d5ca9d5e6f26c..804576b06ec21 100644
 +                      !base::ValuesEquivalent(old_style->AnchorName(),
 +                                              new_style.AnchorName()) ||
 +                      old_style->AnchorScope() != new_style.AnchorScope())));
-+  if (!may_change_relative_z_index &&
-+      should_be_stacking_context == was_stacking_context &&
++  if (may_change_relative_z_index) {
++    paint_layer.DirtyStackingContextZOrderLists();
++    if (paint_layer.StackingNode()) {
++      paint_layer.StackingNode()->DirtyZOrderLists();
++    }
++    return true;
++  }
+   if (should_be_stacking_context == was_stacking_context &&
        was_stacked == should_be_stacked &&
        old_z_index == new_style.EffectiveZIndex() &&
-       old_order == new_style.Order()) {
 diff --git a/third_party/blink/renderer/core/style/computed_style.h b/third_party/blink/renderer/core/style/computed_style.h
 index 3adc84a9a8927..447880527c538 100644
 --- a/third_party/blink/renderer/core/style/computed_style.h

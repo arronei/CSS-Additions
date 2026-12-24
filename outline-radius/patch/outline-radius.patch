@@ -1,4 +1,4 @@
-From 36fc0cd0ce56341cc573adc8d0bdcee479e45830 Mon Sep 17 00:00:00 2001
+From 58679474783bdc762032a2720488e43d6b198cdf Mon Sep 17 00:00:00 2001
 From: Arron Eicholz <arronei@me.com>
 Date: Wed, 16 Dec 2026 17:06:53 -0800
 Subject: [PATCH] [Project Incubator] outline-radius: an outline's own corner
@@ -17,7 +17,7 @@ Not upstreamed: an experiment published by Project Incubator.
  chrome/browser/flag_descriptions.h            |   6 +
  .../use_counter/metrics/css_property_id.mojom |   2 +
  .../core/animation/interpolation_types_map.cc |  59 +++++
- .../length_list_property_functions.cc         |  23 ++
+ .../length_list_property_functions.cc         |  33 +++
  .../renderer/core/css/css_properties.json5    |  16 ++
  .../core/css/css_property_equality.cc         |   6 +
  .../properties/longhands/longhands_custom.cc  | 149 ++++++++++++
@@ -26,7 +26,7 @@ Not upstreamed: an experiment published by Project Incubator.
  .../core/paint/contoured_border_geometry.cc   |  91 ++++++++
  .../core/paint/contoured_border_geometry.h    |  14 ++
  .../renderer/core/paint/outline_painter.cc    |  26 ++-
- .../renderer/core/style/computed_style.h      |  12 +-
+ .../renderer/core/style/computed_style.h      |  10 +
  .../style/computed_style_extra_fields.json5   |  39 ++++
  .../platform/runtime_enabled_features.json5   |  14 ++
  .../wpt_internal/outline-radius/README.md     |  76 ++++++
@@ -88,7 +88,7 @@ Not upstreamed: an experiment published by Project Incubator.
  .../outline-radius/support/reftest-wait.js    |  10 +
  tools/metrics/histograms/enums.xml            |   2 +
  .../histograms/metadata/blink/enums.xml       |   1 +
- 76 files changed, 2189 insertions(+), 23 deletions(-)
+ 76 files changed, 2198 insertions(+), 22 deletions(-)
  create mode 100644 third_party/blink/web_tests/wpt_internal/outline-radius/README.md
  create mode 100644 third_party/blink/web_tests/wpt_internal/outline-radius/edge-cases.html
  create mode 100644 third_party/blink/web_tests/wpt_internal/outline-radius/outline-radius-animation.html
@@ -296,18 +296,19 @@ index 60c1f9543da3c..9c3748fc558ad 100644
          applicable_types->push_back(
              MakeGarbageCollected<CSSTranslateInterpolationType>(property));
 diff --git a/third_party/blink/renderer/core/animation/length_list_property_functions.cc b/third_party/blink/renderer/core/animation/length_list_property_functions.cc
-index 4571d92ec38af..1cbe6e9bc3342 100644
+index 4571d92ec38af..5d6919d5d0bc2 100644
 --- a/third_party/blink/renderer/core/animation/length_list_property_functions.cc
 +++ b/third_party/blink/renderer/core/animation/length_list_property_functions.cc
-@@ -89,6 +89,7 @@ Length::ValueRange LengthListPropertyFunctions::GetValueRange(
-     case CSSPropertyID::kBorderBottomRightRadius:
-     case CSSPropertyID::kBorderTopLeftRadius:
-     case CSSPropertyID::kBorderTopRightRadius:
-+    case CSSPropertyID::kOutlineRadius:
-     case CSSPropertyID::kColumnRuleWidth:
+@@ -93,6 +93,8 @@ Length::ValueRange LengthListPropertyFunctions::GetValueRange(
      case CSSPropertyID::kRowRuleWidth:
      case CSSPropertyID::kStrokeDasharray:
-@@ -155,6 +156,16 @@ bool LengthListPropertyFunctions::GetLengthList(const CSSProperty& property,
+       return Length::ValueRange::kNonNegative;
++    case CSSPropertyID::kOutlineRadius:
++      return Length::ValueRange::kNonNegative;
+ 
+     default:
+       NOTREACHED();
+@@ -155,6 +157,16 @@ bool LengthListPropertyFunctions::GetLengthList(const CSSProperty& property,
        return AppendToVector(style.BorderTopLeftRadius(), result);
      case CSSPropertyID::kBorderTopRightRadius:
        return AppendToVector(style.BorderTopRightRadius(), result);
@@ -324,12 +325,21 @@ index 4571d92ec38af..1cbe6e9bc3342 100644
      case CSSPropertyID::kTransformOrigin:
        return AppendToVector(style.GetTransformOrigin(), result);
  
-@@ -235,6 +246,18 @@ void LengthListPropertyFunctions::SetLengthList(const CSSProperty& property,
+@@ -235,6 +247,27 @@ void LengthListPropertyFunctions::SetLengthList(const CSSProperty& property,
      case CSSPropertyID::kBorderTopRightRadius:
        builder.SetBorderTopRightRadius(SizeFromVector(length_list));
        return;
 +    case CSSPropertyID::kOutlineRadius:
-+      // Project Incubator: see GetLengthList().
++      // Project Incubator: see GetLengthList(). An empty list is auto, which
++      // an animation between two auto values (initial, inherit) can apply.
++      if (length_list.empty()) {
++        const LengthSize auto_radius(Length::Auto(), Length::Auto());
++        builder.SetOutlineTopLeftRadius(auto_radius);
++        builder.SetOutlineTopRightRadius(auto_radius);
++        builder.SetOutlineBottomRightRadius(auto_radius);
++        builder.SetOutlineBottomLeftRadius(auto_radius);
++        return;
++      }
 +      DCHECK_EQ(length_list.size(), 8u);
 +      builder.SetOutlineTopLeftRadius(
 +          LengthSize(length_list[0], length_list[1]));
@@ -880,22 +890,20 @@ index 9d4fc8820c9ee..42cb5135a7c57 100644
    }
  
 diff --git a/third_party/blink/renderer/core/style/computed_style.h b/third_party/blink/renderer/core/style/computed_style.h
-index 3adc84a9a8927..cde417a370ad8 100644
+index 3adc84a9a8927..7b9de1b44c592 100644
 --- a/third_party/blink/renderer/core/style/computed_style.h
 +++ b/third_party/blink/renderer/core/style/computed_style.h
-@@ -685,7 +685,11 @@ class ComputedStyle final : public ComputedStyleBase {
+@@ -685,6 +685,10 @@ class ComputedStyle final : public ComputedStyleBase {
                                              other.UsedColorScheme()) &&
             OutlineStyle() == other.OutlineStyle() &&
             OutlineOffset() == other.OutlineOffset() &&
--           OutlineStyleIsAuto() == other.OutlineStyleIsAuto();
-+           OutlineStyleIsAuto() == other.OutlineStyleIsAuto() &&
 +           OutlineTopLeftRadius() == other.OutlineTopLeftRadius() &&
 +           OutlineTopRightRadius() == other.OutlineTopRightRadius() &&
 +           OutlineBottomRightRadius() == other.OutlineBottomRightRadius() &&
-+           OutlineBottomLeftRadius() == other.OutlineBottomLeftRadius();
++           OutlineBottomLeftRadius() == other.OutlineBottomLeftRadius() &&
+            OutlineStyleIsAuto() == other.OutlineStyleIsAuto();
    }
  
-   // For history and compatibility reasons, we draw outline:auto (for focus
 @@ -1560,6 +1564,12 @@ class ComputedStyle final : public ComputedStyleBase {
      }
      return OutlineStyle() > EBorderStyle::kHidden;

@@ -1,4 +1,4 @@
-From 6ecd66fffb3754ae8d3ee884c4138c600bb29c11 Mon Sep 17 00:00:00 2001
+From f522b6733f1b952a36e9317ee1197ef8f6d15871 Mon Sep 17 00:00:00 2001
 From: Arron Eicholz <arronei@me.com>
 Date: Thu, 17 Dec 2026 09:46:43 -0800
 Subject: [PATCH] [Project Incubator] ::tooltip pseudo-element
@@ -21,11 +21,11 @@ Not upstreamed: an experiment published by Project Incubator.
  .../templates/css_properties.h.tmpl           |   1 +
  .../core/css/css_default_style_sheets.cc      |  21 ++
  .../core/css/css_default_style_sheets.h       |   5 +
- .../blink/renderer/core/css/css_selector.cc   |  16 +
+ .../blink/renderer/core/css/css_selector.cc   |  17 +
  .../blink/renderer/core/css/css_selector.h    |   4 +
  .../renderer/core/css/css_test_helpers.cc     |   2 +
  .../core/css/css_value_keywords.json5         |   5 +
- .../rule_invalidation_data_visitor.cc         |   1 +
+ .../rule_invalidation_data_visitor.cc         |   2 +
  .../core/css/parser/css_parser_fast_paths.cc  |   6 +
  .../css/properties/computed_style_utils.cc    |  15 +-
  .../core/css/properties/css_parsing_utils.cc  |   7 +
@@ -34,16 +34,16 @@ Not upstreamed: an experiment published by Project Incubator.
  .../core/css/resolver/cascade_expansion.cc    |   8 +
  .../core/css/resolver/style_adjuster.cc       |   5 +
  .../core/css/resolver/style_cascade.cc        |  12 +
- .../core/css/resolver/style_resolver.cc       |   1 +
- .../blink/renderer/core/css/rule_set.cc       |   5 +
- .../renderer/core/css/selector_checker.cc     |   1 +
- .../blink/renderer/core/css/style_color.cc    |   2 +
+ .../core/css/resolver/style_resolver.cc       |   2 +
+ .../blink/renderer/core/css/rule_set.cc       |   6 +
+ .../renderer/core/css/selector_checker.cc     |   2 +
+ .../blink/renderer/core/css/style_color.cc    |   3 +
  .../blink/renderer/core/css/tooltip.css       |  31 ++
  .../renderer/core/css/valid_property_filter.h |   5 +
  .../blink/renderer/core/dom/element.cc        |  65 +++-
  third_party/blink/renderer/core/dom/element.h |   3 +
  .../core/inspector/inspector_dom_agent.cc     |   5 +
- .../renderer/core/layout/layout_theme.cc      |   8 +
+ .../renderer/core/layout/layout_theme.cc      |  18 +
  .../core/style/computed_style_constants.h     |   3 +
  .../platform/runtime_enabled_features.json5   |  14 +
  .../wpt_internal/tooltip-pseudo/README.md     |  64 ++++
@@ -62,7 +62,7 @@ Not upstreamed: an experiment published by Project Incubator.
  .../tooltip-pseudo/tooltip-properties.html    | 241 ++++++++++++
  .../tooltip-pseudo/tooltip-system-colors.html |  56 +++
  tools/metrics/histograms/enums.xml            |   2 +
- 51 files changed, 2303 insertions(+), 6 deletions(-)
+ 51 files changed, 2319 insertions(+), 6 deletions(-)
  create mode 100644 third_party/blink/renderer/core/css/tooltip.css
  create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-pseudo/README.md
  create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-pseudo/REQUIREMENTS.md
@@ -372,7 +372,7 @@ index 43a09db6bec47..004634207a85e 100644
  
    // This is used by StyleResolver to avoid building up MatchRequests
 diff --git a/third_party/blink/renderer/core/css/css_selector.cc b/third_party/blink/renderer/core/css/css_selector.cc
-index 79f07052f9900..181a06dcd6bd5 100644
+index 79f07052f9900..aeba2a09b8526 100644
 --- a/third_party/blink/renderer/core/css/css_selector.cc
 +++ b/third_party/blink/renderer/core/css/css_selector.cc
 @@ -480,6 +480,8 @@ PseudoId CSSSelector::GetPseudoId(PseudoType type) {
@@ -418,14 +418,15 @@ index 79f07052f9900..181a06dcd6bd5 100644
      case kPseudoHasDatalist:
      case kPseudoHasOpenMenuitem:
      case kPseudoHostHasNonAutoAppearance:
-@@ -1942,6 +1957,7 @@ bool CSSSelector::IsAllowedAfterPart() const {
-     case kPseudoViewTransitionOld:
+@@ -1943,6 +1958,8 @@ bool CSSSelector::IsAllowedAfterPart() const {
      case kPseudoOverscrollAreaParent:
      case kPseudoSkeleton:
-+    case kPseudoTooltip:
        return true;
++    case kPseudoTooltip:
++      return true;
  
      // It's possible that we should support ::slotted() after ::part().
+     // (WebKit accepts it at parse time but it doesn't appear to work;
 diff --git a/third_party/blink/renderer/core/css/css_selector.h b/third_party/blink/renderer/core/css/css_selector.h
 index 3390bef3e9234..70d91b65efc53 100644
 --- a/third_party/blink/renderer/core/css/css_selector.h
@@ -471,17 +472,18 @@ index 48c5f467d22d4..2851a136150d9 100644
      "window",
      "windowframe",
 diff --git a/third_party/blink/renderer/core/css/invalidation/rule_invalidation_data_visitor.cc b/third_party/blink/renderer/core/css/invalidation/rule_invalidation_data_visitor.cc
-index e363eba9e8107..8d15dd25bdb80 100644
+index e363eba9e8107..eebcf1c2fe96e 100644
 --- a/third_party/blink/renderer/core/css/invalidation/rule_invalidation_data_visitor.cc
 +++ b/third_party/blink/renderer/core/css/invalidation/rule_invalidation_data_visitor.cc
-@@ -206,6 +206,7 @@ bool SupportsInvalidation(CSSSelector::PseudoType type) {
-     case CSSSelector::kPseudoToolFormActive:
+@@ -207,6 +207,8 @@ bool SupportsInvalidation(CSSSelector::PseudoType type) {
      case CSSSelector::kPseudoToolSubmitActive:
      case CSSSelector::kPseudoSkeleton:
-+    case CSSSelector::kPseudoTooltip:
        return true;
++    case CSSSelector::kPseudoTooltip:
++      return true;
      case CSSSelector::kPseudoUnknown:
      case CSSSelector::kPseudoLeftPage:
+     case CSSSelector::kPseudoRightPage:
 diff --git a/third_party/blink/renderer/core/css/parser/css_parser_fast_paths.cc b/third_party/blink/renderer/core/css/parser/css_parser_fast_paths.cc
 index ab705f8d7d581..e116d3a5f914c 100644
 --- a/third_party/blink/renderer/core/css/parser/css_parser_fast_paths.cc
@@ -633,19 +635,20 @@ index 5bee88b01d34b..f850913568720 100644
            }
          });
 diff --git a/third_party/blink/renderer/core/css/resolver/style_resolver.cc b/third_party/blink/renderer/core/css/resolver/style_resolver.cc
-index c7644e57904c7..94000e13b69af 100644
+index c7644e57904c7..0a2bb8c2b00ee 100644
 --- a/third_party/blink/renderer/core/css/resolver/style_resolver.cc
 +++ b/third_party/blink/renderer/core/css/resolver/style_resolver.cc
-@@ -172,6 +172,7 @@ bool IsPseudoElementWithUAStyle(PseudoId pseudo_id) {
-     case kPseudoIdViewTransitionOld:
+@@ -173,6 +173,8 @@ bool IsPseudoElementWithUAStyle(PseudoId pseudo_id) {
      case kPseudoIdViewTransitionNew:
      case kPseudoIdSkeleton:
-+    case kPseudoIdTooltip:
        return true;
++    case kPseudoIdTooltip:
++      return true;
      default:
        return false;
+   }
 diff --git a/third_party/blink/renderer/core/css/rule_set.cc b/third_party/blink/renderer/core/css/rule_set.cc
-index e38820b414b23..84be5ab11ef1b 100644
+index e38820b414b23..939d45b422c2f 100644
 --- a/third_party/blink/renderer/core/css/rule_set.cc
 +++ b/third_party/blink/renderer/core/css/rule_set.cc
 @@ -104,6 +104,10 @@ static inline ValidPropertyFilter DetermineValidPropertyFilter(
@@ -659,36 +662,39 @@ index e38820b414b23..84be5ab11ef1b 100644
        case CSSSelector::kPseudoSelection:
        case CSSSelector::kPseudoSearchText:
        case CSSSelector::kPseudoTargetText:
-@@ -321,6 +325,7 @@ bool ShouldStopExtractingAtPseudoElement(
-     case CSSSelector::kPseudoSelectListbox:
+@@ -322,6 +326,8 @@ bool ShouldStopExtractingAtPseudoElement(
      case CSSSelector::kPseudoWebKitCustomElement:
      case CSSSelector::kPseudoBlinkInternalElement:
-+    case CSSSelector::kPseudoTooltip:
        return false;
++    case CSSSelector::kPseudoTooltip:
++      return false;
      default:
        NOTREACHED()
+           << "Don't forget to add new pseudo-element type in this switch "
 diff --git a/third_party/blink/renderer/core/css/selector_checker.cc b/third_party/blink/renderer/core/css/selector_checker.cc
-index 500caedb2719f..0e30dbed13953 100644
+index 500caedb2719f..5ae8aa95333b3 100644
 --- a/third_party/blink/renderer/core/css/selector_checker.cc
 +++ b/third_party/blink/renderer/core/css/selector_checker.cc
-@@ -847,6 +847,7 @@ SelectorChecker::FeaturelessMatch SelectorChecker::MatchShadowHost(
-     case CSSSelector::kPseudoSelectContainsInput:
-     case CSSSelector::kPseudoSelectHasSlottedButton:
-     case CSSSelector::kPseudoSkeleton:
-+    case CSSSelector::kPseudoTooltip:
-       // These pseudos are not allowed to match featureless elements. When
+@@ -851,6 +851,8 @@ SelectorChecker::FeaturelessMatch SelectorChecker::MatchShadowHost(
        // adding new pseudos here, they would typically be allowed if they are
        // logical pseudos which take selector arguments.
+       return kFeaturelessUnknown;
++    case CSSSelector::kPseudoTooltip:
++      return kFeaturelessUnknown;
+   }
+ }
+ 
 diff --git a/third_party/blink/renderer/core/css/style_color.cc b/third_party/blink/renderer/core/css/style_color.cc
-index c1e34b6c886fe..a22444f9186bb 100644
+index c1e34b6c886fe..d5d3835206175 100644
 --- a/third_party/blink/renderer/core/css/style_color.cc
 +++ b/third_party/blink/renderer/core/css/style_color.cc
-@@ -642,6 +642,8 @@ bool StyleColor::IsSystemColor(CSSValueID id) {
+@@ -642,6 +642,9 @@ bool StyleColor::IsSystemColor(CSSValueID id) {
      case CSSValueID::kMarktext:
      case CSSValueID::kSelecteditem:
      case CSSValueID::kSelecteditemtext:
 +    case CSSValueID::kTooltipbackground:
 +    case CSSValueID::kTooltiptext:
++      return true;
      case CSSValueID::kVisitedtext:
        return true;
      default:
@@ -880,36 +886,44 @@ index 7ac2c1b74cc27..15b8306b20370 100644
    // string sent by the client.
    return kPseudoIdInvalid;
 diff --git a/third_party/blink/renderer/core/layout/layout_theme.cc b/third_party/blink/renderer/core/layout/layout_theme.cc
-index d04aed6266d73..d3032e84c1530 100644
+index d04aed6266d73..1b8085ef10dcd 100644
 --- a/third_party/blink/renderer/core/layout/layout_theme.cc
 +++ b/third_party/blink/renderer/core/layout/layout_theme.cc
-@@ -682,10 +682,15 @@ Color LayoutTheme::DefaultSystemColor(CSSValueID css_value_id,
-     case CSSValueID::kButtonhighlight:
-     case CSSValueID::kButtonshadow:
-     case CSSValueID::kThreedface:
-+    // Project Incubator: TooltipBackground falls back to ButtonFace.
-+    // https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#system-colors
-+    case CSSValueID::kTooltipbackground:
+@@ -685,10 +685,21 @@ Color LayoutTheme::DefaultSystemColor(CSSValueID css_value_id,
        return color_scheme == mojom::blink::ColorScheme::kDark
                   ? Color::FromRGBA32(0xFF6B6B6B)
                   : Color::FromRGBA32(0xFFEFEFEF);
++    // Project Incubator: TooltipBackground falls back to ButtonFace.
++    // https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#system-colors
++    case CSSValueID::kTooltipbackground:
++      return color_scheme == mojom::blink::ColorScheme::kDark
++                 ? Color::FromRGBA32(0xFF6B6B6B)
++                 : Color::FromRGBA32(0xFFEFEFEF);
      case CSSValueID::kButtontext:
-+    // Project Incubator: TooltipText falls back to ButtonText.
-+    case CSSValueID::kTooltiptext:
        return color_scheme == mojom::blink::ColorScheme::kDark
                   ? Color::FromRGBA32(0xFFFFFFFF)
                   : Color::FromRGBA32(0xFF000000);
-@@ -805,10 +810,13 @@ Color LayoutTheme::SystemColorFromColorProvider(
-     case CSSValueID::kButtonhighlight:
-     case CSSValueID::kButtonshadow:
++    // Project Incubator: TooltipText falls back to ButtonText.
++    case CSSValueID::kTooltiptext:
++      return color_scheme == mojom::blink::ColorScheme::kDark
++                 ? Color::FromRGBA32(0xFFFFFFFF)
++                 : Color::FromRGBA32(0xFF000000);
+     case CSSValueID::kCanvas:
+     // The following system colors were deprecated to default to Canvas.
+     case CSSValueID::kActivecaption:
+@@ -807,8 +818,15 @@ Color LayoutTheme::SystemColorFromColorProvider(
      case CSSValueID::kThreedface:
-+    // Project Incubator: tooltip system colors use the button colors.
-+    case CSSValueID::kTooltipbackground:
        system_theme_color = color_provider->GetColor(ui::kColorCssSystemBtnFace);
        break;
++    // Project Incubator: tooltip system colors use the button colors.
++    case CSSValueID::kTooltipbackground:
++      system_theme_color = color_provider->GetColor(ui::kColorCssSystemBtnFace);
++      break;
      case CSSValueID::kButtonborder:
      case CSSValueID::kButtontext:
 +    case CSSValueID::kTooltiptext:
++      system_theme_color = color_provider->GetColor(ui::kColorCssSystemBtnText);
++      break;
      // Deprecated colors, see DefaultSystemColor().
      case CSSValueID::kActiveborder:
      case CSSValueID::kInactiveborder:
