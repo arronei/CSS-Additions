@@ -82,12 +82,12 @@ None was renamed, and no assertion was removed or loosened.
 | events: "a press outside it" | Checked that a click outside the area goes to the ancestor. | First checks that the button has an area. The assertion has a message. | As above. |
 | size: "no effect on geometry or overflow" | Checked the box's width and the parent's `scrollWidth`. | First checks that the element has an area. | As above. The area it uses doesn't reach outside the parent, so the overflow part can't fail; unchanged: "the area adds no scrollable overflow" checks that. |
 
-Proposed, and not done, because they change an existing check:
+Arron approved these two on 2026-12-23. Their expected values are the same:
 
-| Subtest | Problem | Change |
-| --- | --- | --- |
-| events: "the event is trusted, and its offset is from the box" | It reads `offsetX` after the event was dispatched. By cssom-view-1 it is then `pageX`, so a browser that follows that fails. Chrome returns the offset. | Read it in the listener, and expect the same value. |
-| events: "a press in the extended area" | It expects a click to focus the button. The spec doesn't promise that, and Safari on macOS doesn't focus buttons on a click. | Take the focus assertion out, or use an element with `tabindex`. |
+| Subtest | Old behavior | New behavior | Why |
+| --- | --- | --- | --- |
+| events: "the event is trusted, and its offset is from the box" | Read `offsetX` after the event was dispatched. | Reads it in the listener. | By cssom-view-1 it is `pageX` after the dispatch, so a browser that follows that would fail. |
+| events: "a press in the extended area" | Expected a click to focus a `button`. | Uses a `div` with `tabindex`, and expects the same. | The spec doesn't promise focus for a button, and Safari on macOS doesn't focus one on a click. |
 
 ## Polyfill expected failures
 
