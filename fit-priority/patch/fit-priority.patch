@@ -1,4 +1,4 @@
-From db0e2e372eb54767df573dbb43ec170a6192ff50 Mon Sep 17 00:00:00 2001
+From a9ecaeb07fa66cf84176d81f8b94793dd1bc7d78 Mon Sep 17 00:00:00 2001
 From: Arron Eicholz <arronei@me.com>
 Date: Thu, 24 Dec 2026 02:24:54 -0800
 Subject: [PATCH] [Project Incubator] CSS fit-priority and overflow-items
@@ -35,39 +35,39 @@ Not upstreamed: an experiment published by Project Incubator.
  .../blink/renderer/core/dom/document.cc       |   8 +
  .../blink/renderer/core/dom/element.cc        |  12 +
  .../blink/renderer/core/layout/build.gni      |   2 +
- .../renderer/core/layout/flex/fit_priority.cc | 428 ++++++++++++++++++
- .../renderer/core/layout/flex/fit_priority.h  |  91 ++++
- .../core/layout/flex/flex_layout_algorithm.cc | 106 +++++
+ .../renderer/core/layout/flex/fit_priority.cc | 472 ++++++++++++++++++
+ .../renderer/core/layout/flex/fit_priority.h  |  92 ++++
+ .../core/layout/flex/flex_layout_algorithm.cc | 106 ++++
  .../core/paint/box_fragment_painter.cc        |  14 +
  .../core/paint/pre_paint_tree_walk.cc         |   9 +
  .../renderer/core/style/computed_style.cc     |   4 +
- .../style/computed_style_extra_fields.json5   |  27 ++
- .../modules/accessibility/ax_object.cc        |   7 +
+ .../style/computed_style_extra_fields.json5   |  27 +
+ .../modules/accessibility/ax_object.cc        |  10 +
  .../platform/runtime_enabled_features.json5   |  14 +
- .../wpt_internal/fit-priority/README.md       |  55 +++
- .../wpt_internal/fit-priority/REQUIREMENTS.md | 187 ++++++++
+ .../wpt_internal/fit-priority/README.md       |  55 ++
+ .../wpt_internal/fit-priority/REQUIREMENTS.md | 187 +++++++
  .../fit-priority/baseline-passes.json         |  18 +
  .../wpt_internal/fit-priority/edge-cases.html |  89 ++++
- .../fit-priority/fit-priority-algorithm.html  | 218 +++++++++
+ .../fit-priority/fit-priority-algorithm.html  | 218 ++++++++
  .../fit-priority/fit-priority-changes.html    |  92 ++++
  .../fit-priority/fit-priority-collapse.html   |  38 ++
  .../fit-priority/fit-priority-computed.html   | 118 +++++
  .../fit-priority/fit-priority-fit.html        |  64 +++
- .../fit-priority/fit-priority-focus.html      | 153 +++++++
- .../fit-priority-hidden-boxes.html            | 166 +++++++
+ .../fit-priority/fit-priority-focus.html      | 153 ++++++
+ .../fit-priority-hidden-boxes.html            | 166 ++++++
  .../fit-priority-hidden-items.html            |  75 +++
- .../fit-priority/fit-priority-intrinsic.html  |  79 ++++
- .../fit-priority/fit-priority-manual.html     | 133 ++++++
+ .../fit-priority/fit-priority-intrinsic.html  |  79 +++
+ .../fit-priority/fit-priority-manual.html     | 133 +++++
  .../fit-priority/fit-priority-order.html      |  74 +++
  .../fit-priority/fit-priority-paint-ref.html  |  17 +
- .../fit-priority/fit-priority-paint.html      |  27 ++
+ .../fit-priority/fit-priority-paint.html      |  27 +
  .../fit-priority/fit-priority-parsing.html    |  43 ++
  .../fit-priority/fit-priority-query.html      | 250 ++++++++++
  .../fit-priority/fit-priority-sizes.html      | 174 +++++++
  .../fit-priority/support/helpers.js           | 117 +++++
  tools/metrics/histograms/enums.xml            |   2 +
  .../histograms/metadata/blink/enums.xml       |   2 +
- 56 files changed, 3264 insertions(+)
+ 56 files changed, 3312 insertions(+)
  create mode 100644 third_party/blink/renderer/core/css/properties/longhands/fit_priority_longhands.cc
  create mode 100644 third_party/blink/renderer/core/layout/flex/fit_priority.cc
  create mode 100644 third_party/blink/renderer/core/layout/flex/fit_priority.h
@@ -874,10 +874,10 @@ index 29dad2484e7e1..d4d600a7633d4 100644
    "flex/flex_child_iterator.h",
 diff --git a/third_party/blink/renderer/core/layout/flex/fit_priority.cc b/third_party/blink/renderer/core/layout/flex/fit_priority.cc
 new file mode 100644
-index 0000000000000..43bc65ef44b32
+index 0000000000000..72d12a37c76c3
 --- /dev/null
 +++ b/third_party/blink/renderer/core/layout/flex/fit_priority.cc
-@@ -0,0 +1,428 @@
+@@ -0,0 +1,472 @@
 +// Copyright 2026 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -905,6 +905,7 @@ index 0000000000000..43bc65ef44b32
 +#include "third_party/blink/renderer/core/layout/physical_box_fragment.h"
 +#include "third_party/blink/renderer/core/style/computed_style.h"
 +#include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_map.h"
++#include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_set.h"
 +#include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 +#include "third_party/blink/renderer/platform/heap/member.h"
 +#include "third_party/blink/renderer/platform/heap/persistent.h"
@@ -917,6 +918,23 @@ index 0000000000000..43bc65ef44b32
 +bool FlexFitPriority::may_have_fit_hidden_items_ = false;
 +
 +namespace {
++
++// The documents in which a flex container that hides items has been laid out.
++// Weak, so it holds no document. The checks outside layout (focus, hit
++// testing, pre-paint, script, accessibility) cost nothing in a document that
++// isn't in it, even after another document in this process used the feature.
++using FitPriorityDocumentSet = HeapHashSet<WeakMember<Document>>;
++
++FitPriorityDocumentSet& DocumentsThatHideItems() {
++  static base::NoDestructor<Persistent<FitPriorityDocumentSet>> documents(
++      MakeGarbageCollected<FitPriorityDocumentSet>());
++  return **documents;
++}
++
++bool DocumentMayHaveFitHiddenItems(Document& document) {
++  return FlexFitPriority::MayHaveFitHiddenItems() &&
++         DocumentsThatHideItems().Contains(&document);
++}
 +
 +// The number of the candidate items of |container| that are fit-hidden.
 +// https://arronei.github.io/CSS-Additions/fit-priority/spec/#query
@@ -946,14 +964,19 @@ index 0000000000000..43bc65ef44b32
 + public:
 +  explicit FitStateQuerySnapshot(Element& container)
 +      : PostLayoutSnapshotClient(container.GetDocument().GetFrame()),
-+        container_(&container) {}
++        container_(&container),
++        document_(&container.GetDocument()) {}
 +
 +  int HiddenItems() const { return hidden_items_; }
++  // The snapshot is registered with the frame of this document only.
++  bool IsFor(const Element& container) const {
++    return document_.Get() == &container.GetDocument();
++  }
 +
 +  // PostLayoutSnapshotClient:
 +  bool UpdateSnapshot() override {
 +    Element* container = container_.Get();
-+    if (!container || !container->isConnected()) {
++    if (!container || !container->isConnected() || !IsFor(*container)) {
 +      return false;
 +    }
 +    const int hidden_items =
@@ -970,15 +993,24 @@ index 0000000000000..43bc65ef44b32
 +                                 style_change_reason::kScrollTimeline));
 +    return true;
 +  }
-+  bool ShouldScheduleNextService() override { return false; }
++  // A layout after UpdateSnapshot() (the one it asked for) can change the
++  // number again; another frame then takes the next snapshot.
++  bool ShouldScheduleNextService() override {
++    const Element* container = container_.Get();
++    return container && container->isConnected() && IsFor(*container) &&
++           CountHiddenCandidateItems(container->GetLayoutObject()) !=
++               hidden_items_;
++  }
 +
 +  void Trace(Visitor* visitor) const override {
 +    visitor->Trace(container_);
++    visitor->Trace(document_);
 +    PostLayoutSnapshotClient::Trace(visitor);
 +  }
 +
 + private:
 +  WeakMember<Element> container_;
++  WeakMember<Document> document_;
 +  // Ambiguity 10 in REQUIREMENTS.md: the number before the first snapshot
 +  // isn't given. It is 0.
 +  int hidden_items_ = 0;
@@ -1030,7 +1062,7 @@ index 0000000000000..43bc65ef44b32
 +  }
 +  document.GetTaskRunner(TaskType::kInternalDefault)
 +      ->PostTask(FROM_HERE, BindOnce(&NotifyAccessibilityOfFitHiddenChange,
-+                                     WrapPersistent(node)));
++                                     WrapWeakPersistent(node)));
 +}
 +
 +}  // namespace
@@ -1079,9 +1111,14 @@ index 0000000000000..43bc65ef44b32
 +  if (!count) {
 +    return;
 +  }
++  Document& document = items.front().block_node.GetDocument();
++  if (!may_have_fit_hidden_items_ ||
++      !DocumentsThatHideItems().Contains(&document)) {
++    DocumentsThatHideItems().insert(&document);
++    may_have_fit_hidden_items_ = true;
++  }
 +
-+  const Element* focused =
-+      items.front().block_node.GetDocument().FocusedElement();
++  const Element* focused = document.FocusedElement();
 +  Vector<ItemKind> kinds;
 +  kinds.reserve(count);
 +  bool has_candidate = false;
@@ -1155,6 +1192,11 @@ index 0000000000000..43bc65ef44b32
 +    // 4. Remove the candidate item with the lowest fit-priority, and of those
 +    //    with the same one, the last in order-modified document order.
 +    // 5. If shown doesn't fit and still holds a candidate item, go back to 4.
++    // Each pass flexes copies of the items and lays nothing out, so with n
++    // items this is at most n LineFlexer runs (O(n^2), O(n^3) in the worst
++    // case for LineFlexer's own freezing loop).
++    // TODO: arronei: find the victims by a binary search if fitting turns out
++    // to be monotonic in the number of items removed.
 +    do {
 +      wtf_size_t victim = kNotFound;
 +      for (wtf_size_t i = 0; i < count; ++i) {
@@ -1179,7 +1221,6 @@ index 0000000000000..43bc65ef44b32
 +  if (!has_hidden_item) {
 +    return;
 +  }
-+  may_have_fit_hidden_items_ = true;
 +
 +  // "The line is then laid out with shown as its only items." The flex
 +  // algorithm needs consecutive indices, so the items are made again.
@@ -1220,7 +1261,7 @@ index 0000000000000..43bc65ef44b32
 +
 +// static
 +bool FlexFitPriority::IsInsideFitHiddenItem(const LayoutObject& object) {
-+  if (!may_have_fit_hidden_items_) {
++  if (!DocumentMayHaveFitHiddenItems(object.GetDocument())) {
 +    return false;
 +  }
 +  for (const LayoutObject* ancestor = &object; ancestor;
@@ -1260,7 +1301,8 @@ index 0000000000000..43bc65ef44b32
 +void FlexFitPriority::FocusChanged(Element* old_focused,
 +                                   Element* new_focused) {
 +  for (Element* element : {old_focused, new_focused}) {
-+    if (!element || !element->isConnected()) {
++    if (!element || !element->isConnected() ||
++        !DocumentMayHaveFitHiddenItems(element->GetDocument())) {
 +      continue;
 +    }
 +    if (element->GetDocument().Lifecycle().GetState() ==
@@ -1283,7 +1325,7 @@ index 0000000000000..43bc65ef44b32
 +}
 +
 +// static
-+bool FlexFitPriority::IsHiddenItemsFeature(const String& feature) {
++bool FlexFitPriority::IsHiddenItemsFeature(const AtomicString& feature) {
 +  return feature == media_feature_names::kHiddenItemsMediaFeature ||
 +         feature == media_feature_names::kMinHiddenItemsMediaFeature ||
 +         feature == media_feature_names::kMaxHiddenItemsMediaFeature;
@@ -1297,21 +1339,23 @@ index 0000000000000..43bc65ef44b32
 +  }
 +  FitStateSnapshotMap& snapshots = FitStateSnapshots();
 +  auto it = snapshots.find(container);
-+  if (it != snapshots.end()) {
++  if (it != snapshots.end() && it->value->IsFor(*container)) {
 +    return it->value->HiddenItems();
 +  }
-+  snapshots.insert(container,
-+                   MakeGarbageCollected<FitStateQuerySnapshot>(*container));
++  // A container moved to another document gets a snapshot in that document's
++  // frame; insert() would keep the old one.
++  snapshots.Set(container,
++                MakeGarbageCollected<FitStateQuerySnapshot>(*container));
 +  return 0;
 +}
 +
 +}  // namespace blink
 diff --git a/third_party/blink/renderer/core/layout/flex/fit_priority.h b/third_party/blink/renderer/core/layout/flex/fit_priority.h
 new file mode 100644
-index 0000000000000..e685b4d75f2de
+index 0000000000000..9fdd974b1a404
 --- /dev/null
 +++ b/third_party/blink/renderer/core/layout/flex/fit_priority.h
-@@ -0,0 +1,91 @@
+@@ -0,0 +1,92 @@
 +// Copyright 2026 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -1324,7 +1368,7 @@ index 0000000000000..e685b4d75f2de
 +#include "third_party/blink/renderer/platform/geometry/layout_unit.h"
 +#include "third_party/blink/renderer/platform/heap/collection_support/heap_vector.h"
 +#include "third_party/blink/renderer/platform/wtf/allocator/allocator.h"
-+#include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
++#include "third_party/blink/renderer/platform/wtf/text/atomic_string.h"
 +
 +namespace blink {
 +
@@ -1380,8 +1424,9 @@ index 0000000000000..e685b4d75f2de
 +  static bool IsInsideFitHiddenItem(const LayoutObject& object);
 +  static bool IsInsideFitHiddenItem(const Node& node);
 +
-+  // A cheap check before the ones above: false until an item has been
-+  // fit-hidden in this process.
++  // A cheap check before the ones above: false until a flex container that
++  // hides items has been laid out in this process. The ones above also check
++  // that one was laid out in the object's document.
 +  static bool MayHaveFitHiddenItems() { return may_have_fit_hidden_items_; }
 +
 +  // Which items are kept depends on focus (#focus): lays out again the
@@ -1391,7 +1436,7 @@ index 0000000000000..e685b4d75f2de
 +  // fit-state(hidden-items): true for hidden-items, min-hidden-items and
 +  // max-hidden-items.
 +  // https://arronei.github.io/CSS-Additions/fit-priority/spec/#query
-+  static bool IsHiddenItemsFeature(const String& feature);
++  static bool IsHiddenItemsFeature(const AtomicString& feature);
 +  // The number of hidden candidate items of the query container in
 +  // |media_values|, from its last snapshot, or 0.
 +  static int HiddenItemsForQuery(const MediaValues& media_values);
@@ -1654,7 +1699,7 @@ index 5f1d029b537fd..757b41c34a685 100644
        name: "InlineBlockBaselineEdge",
        field_template: "keyword",
 diff --git a/third_party/blink/renderer/modules/accessibility/ax_object.cc b/third_party/blink/renderer/modules/accessibility/ax_object.cc
-index c36c7f95ba53c..3fd29c1bdb77f 100644
+index c36c7f95ba53c..91820c6d9bf7b 100644
 --- a/third_party/blink/renderer/modules/accessibility/ax_object.cc
 +++ b/third_party/blink/renderer/modules/accessibility/ax_object.cc
 @@ -118,6 +118,7 @@
@@ -1665,19 +1710,22 @@ index c36c7f95ba53c..3fd29c1bdb77f 100644
  #include "third_party/blink/renderer/core/layout/layout_box.h"
  #include "third_party/blink/renderer/core/layout/layout_box_model_object.h"
  #include "third_party/blink/renderer/core/layout/layout_embedded_content.h"
-@@ -5253,6 +5254,12 @@ bool AXObject::ComputeIsHiddenViaStyle(const ComputedStyle* style) {
+@@ -5251,6 +5252,15 @@ bool AXObject::ComputeIsHiddenViaStyle(const ComputedStyle* style) {
+     }
+   }
  
++  // Project Incubator: a fit-hidden flex item, and everything in it, isn't
++  // exposed to assistive technology. Kept clear of the lines below, which
++  // other patches change.
++  // https://arronei.github.io/CSS-Additions/fit-priority/spec/#hidden-items
++  if (style && GetLayoutObject() &&
++      FlexFitPriority::IsInsideFitHiddenItem(*GetLayoutObject())) {
++    return true;
++  }
++
    if (style) {
      if (GetLayoutObject()) {
-+      // Project Incubator: a fit-hidden flex item, and everything in it, isn't
-+      // exposed to assistive technology.
-+      // https://arronei.github.io/CSS-Additions/fit-priority/spec/#hidden-items
-+      if (FlexFitPriority::IsInsideFitHiddenItem(*GetLayoutObject())) {
-+        return true;
-+      }
        return style->Visibility() != EVisibility::kVisible;
-     }
- 
 diff --git a/third_party/blink/renderer/platform/runtime_enabled_features.json5 b/third_party/blink/renderer/platform/runtime_enabled_features.json5
 index 89014c92ad338..e6e9707aba3e3 100644
 --- a/third_party/blink/renderer/platform/runtime_enabled_features.json5
