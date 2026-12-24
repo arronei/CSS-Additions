@@ -1,0 +1,38 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Transitions and animations of grid decorations</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/grid-decoration/spec/#box">
+<meta name="assert" content="The transition and animation properties apply to grid decorations.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<body>
+<script>
+  const HTML = '<div class="grid"></div>';
+  const GRID = '.grid { display: grid; grid-template: ". a" 40px ". ." 40px / 40px 40px; }';
+  // Paused, or 50s into a linear change of 100s, so the clock makes no difference.
+  for (const pseudo of ['::grid-row(2)', '::grid-column(1)', '::grid-cell(2 / 2)', '::grid-area(a)']) {
+    promise_test(async (t) => {
+      const grid = await show(t, HTML, `${GRID} @keyframes half { from { background-color: rgb(0, 0, 0); } to { background-color: rgb(200, 100, 50); } }
+        .grid${pseudo} { animation: half 100s -50s linear paused; background-color: rgb(1, 1, 1); }`);
+      assert_equals(decoration(grid, pseudo, 'background-color'), 'rgb(100, 50, 25)', `an animation in the middle (#box)`);
+    }, `an animation on ${pseudo}`);
+  }
+  promise_test(async (t) => {
+    const grid = await show(t, HTML, `${GRID} @keyframes wide { from { inset: 0px; opacity: 0; } to { inset: -20px; opacity: 1; } }
+      .grid::grid-row(2) { animation: wide 100s -50s linear paused; }`);
+    assert_equals(decoration(grid, '::grid-row(2)', 'opacity'), '0.5', 'opacity is animated (#box)');
+    assert_equals(decoration(grid, '::grid-row(2)', 'top'), '-10px', 'inset is animated by its computed value (#box)');
+  }, 'an animation of inset and opacity');
+  promise_test(async (t) => {
+    const grid = await show(t, HTML, `${GRID} .grid::grid-row(2) { background-color: rgb(0, 0, 0); transition: background-color 100s -50s linear; }
+      .grid.on::grid-row(even) { background-color: rgb(200, 100, 50); }`);
+    assert_equals(decoration(grid, '::grid-row(2)', 'background-color'), 'rgb(0, 0, 0)', 'precondition: before the transition');
+    grid.classList.add('on');
+    const [red, green, blue] = decoration(grid, '::grid-row(2)', 'background-color').match(/\d+/g).map(Number);
+    // A linear transition that has started in the middle has run for a moment at most.
+    assert_between_inclusive(red, 100, 120, 'the red part is in the middle of the transition (#box)');
+    assert_between_inclusive(green, 50, 60, 'the green part (#box)');
+    assert_between_inclusive(blue, 25, 30, 'the blue part (#box)');
+  }, 'a transition, when another rule starts to match');
+</script>

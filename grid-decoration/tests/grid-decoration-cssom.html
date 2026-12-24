@@ -1,0 +1,68 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>getComputedStyle() for grid decorations</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/grid-decoration/spec/#cssom">
+<meta name="assert" content="The argument has to identify one pseudo-element: an integer with or without from-end, two of them, or a name. Anything else is an unknown pseudo-element.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<body>
+<script>
+  // Three rows and two columns. Every row, column, cell, and area has its own color.
+  const HTML = '<div class="grid"></div>';
+  const CSS_TEXT = `.grid { display: grid; grid-template: "a ." 10px ". ." 10px ". b" 10px / 10px 10px; color: rgb(9, 9, 9); }
+    ${[1, 2, 3].map((r) => `.grid::grid-row(${r}) { background-color: rgb(1, ${r}, 0); }
+      ${[1, 2].map((c) => `.grid::grid-cell(${r} / ${c}) { background-color: rgb(3, ${r}, ${c}); }`).join(' ')}`).join('\n')}
+    ${[1, 2].map((c) => `.grid::grid-column(${c}) { background-color: rgb(2, 0, ${c}); }`).join(' ')}
+    .grid::grid-area(a) { background-color: rgb(4, 1, 0); } .grid::grid-area(b) { background-color: rgb(4, 2, 0); }`;
+  const identifies = (pseudo, expected) => promise_test(async (t) => {
+    const grid = await show(t, HTML, CSS_TEXT);
+    assert_equals(getComputedStyle(grid, pseudo).backgroundColor, expected, `${pseudo} identifies one pseudo-element (#cssom)`);
+  }, `getComputedStyle(grid, "${pseudo}")`);
+  identifies('::grid-row(3)', 'rgb(1, 3, 0)');
+  identifies('::grid-row(1 from-end)', 'rgb(1, 3, 0)');
+  identifies('::grid-row(3 from-end)', 'rgb(1, 1, 0)');
+  identifies('::grid-row( +2 )', 'rgb(1, 2, 0)');
+  identifies('::GRID-ROW(1 FROM-END)', 'rgb(1, 3, 0)');
+  identifies('::grid-column(2)', 'rgb(2, 0, 2)');
+  identifies('::grid-column(2 from-end)', 'rgb(2, 0, 1)');
+  identifies('::grid-cell(3 / 1)', 'rgb(3, 3, 1)');
+  identifies('::grid-cell(3/1)', 'rgb(3, 3, 1)');
+  identifies('::grid-cell(1 from-end / 2)', 'rgb(3, 3, 2)');
+  identifies('::grid-cell(1 / 1 from-end)', 'rgb(3, 1, 2)');
+  identifies('::grid-area(b)', 'rgb(4, 2, 0)');
+
+  // "The same as for an unknown pseudo-element": an empty declaration block (cssom-1).
+  const unknown = (pseudo) => promise_test(async (t) => {
+    const grid = await show(t, HTML, CSS_TEXT);
+    assert_equals(getComputedStyle(grid, '::grid-row(1)').backgroundColor, 'rgb(1, 1, 0)', 'precondition: ::grid-row(1) identifies one');
+    const [actual, reference] = [getComputedStyle(grid, pseudo), getComputedStyle(grid, '::no-such-pseudo-element')];
+    assert_equals(actual.length, reference.length, `${pseudo}: as many properties as for an unknown pseudo-element (#cssom)`);
+    for (const property of ['background-color', 'color', 'display']) {
+      assert_equals(actual.getPropertyValue(property), reference.getPropertyValue(property), `${pseudo}: ${property} is the same as for an unknown pseudo-element (#cssom)`);
+    }
+  }, `getComputedStyle(grid, "${pseudo}") is unknown`);
+  for (const pseudo of ['::grid-row(n)', '::grid-row(2n+1)', '::grid-row(0n+2)', '::grid-row(n from-end)', '::grid-row()', '::grid-row', '::grid-row(1.0)', ':grid-row(1)',
+    '::grid-cell(1)', '::grid-cell(1 / n)', '::grid-area()', '::grid-area(1)', '::grid-area(a b)']) unknown(pseudo);
+
+  promise_test(async (t) => {
+    const grid = await show(t, HTML, `${CSS_TEXT} .grid::grid-row(2) { display: none; visibility: hidden; border: 3px dashed; }`);
+    const style = getComputedStyle(grid, '::grid-row(2)');
+    assert_equals(style.backgroundColor, 'rgb(1, 2, 0)', 'a decoration without a box has a style (#cssom)');
+    assert_equals(style.display, 'none', 'its display (#existence)');
+    assert_equals(style.visibility, 'hidden', 'its visibility (#box)');
+    assert_equals(style.borderTopStyle, 'dashed', 'its border (#box)');
+  }, 'the style of a decoration with display: none');
+  promise_test(async (t) => {
+    const grid = await show(t, HTML, `.grid { display: grid; width: 300px; grid-template: 10px / repeat(auto-fit, 60px); column-gap: 20px; } .grid::grid-column(3) { background-color: rgb(1, 2, 3); }`);
+    assert_equals(getComputedStyle(grid, '::grid-column(3)').backgroundColor, 'rgb(1, 2, 3)', 'a collapsed column keeps its number, and has a style but no box (#numbers, #cssom)');
+  }, 'the style of a collapsed column');
+  promise_test(async (t) => {
+    const grid = await show(t, HTML, CSS_TEXT);
+    assert_equals(getComputedStyle(grid, '::grid-row(2)').getPropertyValue('color'), 'rgb(9, 9, 9)', 'precondition: the row’s style has the inherited color');
+    const properties = ['top', 'right', 'bottom', 'left', 'border-top-left-radius', 'box-shadow', 'outline-style', 'opacity', 'mix-blend-mode', 'box-decoration-break', 'transition-duration', 'animation-name'];
+    const own = [...getComputedStyle(grid)];
+    const actual = new Set(getComputedStyle(grid, '::grid-row(2)'));
+    for (const property of properties.filter((name) => own.includes(name))) assert_true(actual.has(property), `${property} is in the resolved style (#cssom)`);
+  }, 'the style has the properties that apply');
+</script>

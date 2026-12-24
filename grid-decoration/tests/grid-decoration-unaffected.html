@@ -1,0 +1,121 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>What grid decorations don’t change</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/grid-decoration/spec/#box">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/grid-decoration/spec/#overflow">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/grid-decoration/spec/#hit">
+<meta name="assert" content="Decorations don't take part in placement or sizing, add no scrollable overflow, aren't hit tested, and aren't in the DOM.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="support/helpers.js"></script>
+<style>
+  .grid { display: grid; grid-template-columns: 40px 40px; grid-auto-rows: 20px; gap: 10px; width: 200px; }
+  body { margin: 8px; }
+  .count::before { content: counter(c); }
+</style>
+<body>
+<script>
+  // Decorations with everything that could make a box larger, in each group.
+  const LARGE = `.decorated::grid-row(n), .decorated::grid-row(n from-end), .decorated::grid-column(n), .decorated::grid-cell(n / n), .decorated::grid-area(a) {
+    content: "text"; border: 9px solid; padding: 50px; margin: 50px; width: 500px; height: 500px; min-width: 500px; min-height: 500px;
+    counter-increment: c 1000000; anchor-name: --a; }`;
+  const active = (grid, message = 'precondition: the grid has decorations') => {
+    for (const pseudo of ['::grid-row(1)', '::grid-column(1)', '::grid-cell(1 / 1)']) assert_equals(decoration(grid, pseudo, 'border-top-width'), '9px', `${message}, such as ${pseudo}`);
+  };
+  const rect = (el, from) => {
+    const [a, b] = [from.getBoundingClientRect(), el.getBoundingClientRect()];
+    return [b.left - a.left, b.top - a.top, b.width, b.height].map((n) => Math.round(n * 64) / 64).join(' ');
+  };
+  // The geometry of a grid, its items, and what follows it.
+  const geometry = (holder) => [...holder.querySelectorAll('*')].map((el) => rect(el, holder)).concat([rect(holder, holder)]).join(' | ');
+
+  // Two identical grids, and one of them has decorations.
+  const same_layout = (name, style, content) => promise_test(async (t) => {
+    const html = (name2) => `<div class="holder" style="width: 300px"><div class="${name2}" style="${style}">${content}</div>after</div>`;
+    const holders = await show(t, `<div>${html('grid decorated')}${html('grid')}</div>`, LARGE);
+    active(holders.querySelector('.decorated'));
+    assert_equals(geometry(holders.firstElementChild), geometry(holders.lastElementChild), `${name}: every box is where it is without decorations (#box)`);
+    const [a, b] = [...holders.querySelectorAll('.grid')].map((el) => getComputedStyle(el));
+    for (const property of ['grid-template-rows', 'grid-template-columns']) assert_equals(a.getPropertyValue(property), b.getPropertyValue(property), `${name}: the used ${property} (#box)`);
+  }, `layout: ${name}`);
+  same_layout('auto-placed items', '', items(5));
+  same_layout('dense placement around an item', 'grid-auto-flow: dense', '<i></i><i style="grid-column: 2"></i><i></i><i style="grid-area: 3 / 1"></i><i></i>');
+  same_layout('tracks sized by their contents, and a grid as wide as its tracks', 'grid-template-columns: auto max-content; grid-auto-rows: auto; width: max-content', '<i>one</i><i>two two</i><i>three</i>');
+  same_layout('an item with a counter, and one with an anchor', 'position: relative; grid-template-columns: max-content 40px; width: max-content',
+    '<i class="count"></i><i></i><b style="position: absolute; position-anchor: --a; top: 0; left: anchor(--a left, 13px); width: 5px; height: 5px"></b>');
+  same_layout('flexible tracks', 'grid-template: 1fr 2fr / 1fr 1fr; height: 100px', items(4));
+  same_layout('an empty explicit grid', 'grid-template: 20px 20px / 40px 40px', '');
+  same_layout('items before line 1, and an absolutely positioned child', 'position: relative; grid-template-rows: 20px', '<i style="grid-area: -3 / -4">x</i><i>y</i><b style="position: absolute; grid-area: 1 / 2; inset: 0">z</b>');
+
+  // Scrollable overflow. Every decoration reaches 60px out of the grid, and has a shadow.
+  const OUT = '.decorated::grid-row(n), .decorated::grid-column(n), .decorated::grid-cell(n / n) { border: 9px solid; inset: -60px; box-shadow: 40px 40px 5px; outline: 10px solid; }';
+  const scroll_size = (el) => [el.scrollWidth, el.scrollHeight].join(' by ');
+  for (const style of ['overflow: auto', 'overflow: auto; direction: rtl', 'overflow: auto; writing-mode: vertical-rl']) {
+    promise_test(async (t) => {
+      const both = await show(t, `<div><div class="grid decorated" style="${style}">${items(4)}</div><div class="grid" style="${style}">${items(4)}</div></div>`, OUT);
+      const [grid, plain] = both.children;
+      active(grid);
+      assert_equals(scroll_size(grid), scroll_size(plain), 'the decorations are ink overflow, so the grid scrolls no further (#overflow)');
+      grid.scrollTo(-500, 500);
+      assert_equals(`${grid.scrollLeft} ${grid.scrollTop}`, '0 0', 'it can’t be scrolled at all (#overflow)');
+      grid.scrollTo(500, 500);
+      assert_equals(`${grid.scrollLeft} ${grid.scrollTop}`, '0 0', 'it can’t be scrolled at all (#overflow)');
+    }, `no scrollable overflow in the grid: ${style}`);
+  }
+  promise_test(async (t) => {
+    const both = await show(t, `<div>${['decorated', ''].map((name) => `<div style="overflow: auto; width: 200px; height: 80px"><div class="grid ${name}" style="overflow: visible">${items(4)}</div></div>`).join('')}</div>`, OUT);
+    const [scroller, plain] = both.children;
+    active(scroller.firstElementChild);
+    assert_equals(scroll_size(scroller), scroll_size(plain), 'the scroller around the grid scrolls no further (#overflow)');
+  }, 'no scrollable overflow in a scroller around the grid');
+  promise_test(async (t) => {
+    const grid = await show(t, `<div class="grid decorated" style="position: absolute; right: 0; bottom: 0">${items(4)}</div>`, OUT);
+    active(grid);
+    const root = document.scrollingElement;
+    assert_equals(scroll_size(root), `${root.clientWidth} by ${root.clientHeight}`, 'the page scrolls no further (#overflow)');
+  }, 'no scrollable overflow in the page');
+
+  // Hit testing. The grid has items in cells 1 / 1 and 1 / 2; the row below is empty.
+  const HIT = '<div style="width: 300px; height: 90px; padding: 20px"><div class="grid decorated" style="width: 90px; grid-template-rows: 20px 20px"><i></i><i></i></div></div>';
+  const HIT_CSS = '.decorated::grid-row(n), .decorated::grid-column(n), .decorated::grid-cell(n / n) { background: green; border: 9px solid; pointer-events: auto; inset: -10px; }';
+  promise_test(async (t) => {
+    const around = await show(t, HIT, HIT_CSS);
+    const grid = around.firstElementChild;
+    active(grid);
+    const { left, top } = grid.getBoundingClientRect();
+    const hit = (x, y) => document.elementFromPoint(left + x, top + y);
+    assert_equals(hit(20, 40), grid, 'in an empty cell, the grid container is hit (#hit)');
+    assert_equals(hit(45, 10), grid, 'in a gutter, the grid container is hit (#hit)');
+    assert_equals(hit(20, 10), grid.firstElementChild, 'over an item, the item is hit (#hit)');
+    assert_equals(hit(20, 55), around, 'where a decoration reaches out of the grid, what is there is hit, not the grid (#hit)');
+    assert_equals(hit(-5, 10), around, 'where a decoration reaches out of the grid, what is there is hit, not the grid (#hit)');
+    assert_array_equals(document.elementsFromPoint(left + 20, top + 40).slice(0, 2), [grid, around], 'the grid container is in the list once (#hit)');
+  }, 'the pointer hits the grid container, or what is under a decoration outside it');
+  promise_test(async (t) => {
+    const around = await show(t, HIT, `${HIT_CSS} .decorated:hover::grid-row(2) { outline-color: rgb(1, 2, 3); }`);
+    const grid = around.firstElementChild;
+    active(grid);
+    const targets = [];
+    around.addEventListener('click', (event) => targets.push(`${event.target === grid ? 'the grid' : event.target.localName} ${event.offsetX},${event.offsetY}`));
+    const { left, top } = grid.getBoundingClientRect();
+    const click = (x, y) => new test_driver.Actions().pointerMove(Math.round(left + x), Math.round(top + y)).pointerDown().pointerUp().send();
+    await click(20, 40);
+    assert_array_equals(targets, ['the grid 20,40'], 'a click on a decoration in an empty cell goes to the grid container (#hit)');
+    assert_equals(decoration(grid, '::grid-row(2)', 'outline-color'), 'rgb(1, 2, 3)', ':hover matches the grid container there (#hit)');
+    await new test_driver.Actions().pointerMove(Math.round(left + 20), Math.round(top + 55)).send();
+    assert_false(grid.matches(':hover'), 'over a decoration outside the grid, the grid container isn’t hovered (#hit)');
+  }, 'a click and :hover');
+
+  // The DOM.
+  promise_test(async (t) => {
+    const grid = await show(t, '<div class="grid decorated"></div>', LARGE + ' .grid { grid-template-rows: 20px; } .decorated:empty { --empty: yes; }');
+    active(grid);
+    assert_equals(grid.childNodes.length, 0, 'no nodes are added (#box)');
+    assert_equals(getComputedStyle(grid).getPropertyValue('--empty').trim(), 'yes', ':empty still matches (#box)');
+    assert_equals(grid.innerText.trim(), '', 'decorations have no contents (#existence)');
+    assert_equals(grid.innerHTML, '', 'no markup is added (#box)');
+  }, 'an empty grid stays empty');
+</script>

@@ -1,0 +1,101 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Grid decorations: printing, forced colors, resizing, and screen readers (manual)</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/grid-decoration/spec/#fragmentation">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/grid-decoration/spec/#existence">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/grid-decoration/spec/#a11y">
+<meta name="assert" content="Decorations are broken with their tracks across printed pages, follow the grid while the window is resized, are replaced in forced colors mode as an element's background is, and aren't in the accessibility tree.">
+<script src="/resources/testharness.js"></script>
+<script>setup({ explicit_timeout: true, explicit_done: true });</script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 46rem; margin: 1rem auto; padding: 0 1rem; background: white; color: black; }
+  .step { border: 1px solid #8886; border-radius: 6px; margin: 1rem 0; padding: .5rem 1rem 1rem; }
+  .step > button { font: inherit; margin-inline-end: .5em; }
+  .precondition { font-weight: bold; color: #a40e26; }
+  h2 { font-size: 1.05rem; margin: .25rem 0; }
+
+  #resize { display: grid; grid-template-columns: repeat(auto-fill, minmax(6rem, 1fr)); }
+  #resize::grid-row(even) { background: #cfe3ff; }
+  #colors { display: grid; grid-template: 2rem 2rem / 12rem; align-items: center; color: white; }
+  #colors::grid-row(1) { background: #1e3a8a; }
+  #colors > :last-child { background: #1e3a8a; align-self: stretch; }
+  #read { display: grid; grid-template-columns: 8rem 8rem; }
+  #read::grid-row(n) { content: "decoration"; background: #cfe3ff; }
+  #pages { display: grid; grid-template-rows: repeat(6, 8rem); gap: 1rem; height: 6rem; overflow: hidden; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  #pages > span { padding: 12px 24px; }
+  #pages::grid-row(even) { background: #cfe3ff; inset: 10px; }
+  #pages::grid-column(1) { border: 6px solid #1e3a8a; border-radius: 30px; }
+  @media print { #pages { height: auto; overflow: visible; grid-template-rows: repeat(6, 40vh); } }
+</style>
+<body>
+<h1>Grid decorations: printing, forced colors, resizing, and screen readers</h1>
+<p>Each step says what to do and what you should see; press Pass or Fail. Before its buttons work, each step checks by script
+  that its grid has decorations here. If not, the step fails at once and its buttons are disabled.</p>
+
+<div class="step" data-step="resize" data-pseudo="::grid-row(2)">
+  <h2>1. Resizing the window</h2>
+  <div id="resize"></div>
+  <p>Every second row is light blue. Make the window narrower and wider, slowly and fast, so that the number of columns changes. At
+    every width the second row, the fourth, and so on are blue, as high and as wide as the row, and never a frame late.</p>
+</div>
+
+<div class="step" data-step="colors" data-pseudo="::grid-row(1)">
+  <h2>2. Forced colors</h2>
+  <div id="colors"><span>A decoration</span><span>An element</span></div>
+  <p>Two dark blue stripes with white text; the first is a decoration, and the second is the background of an element. Turn on a contrast theme
+    (in Windows, Settings, Accessibility) or emulate <code>forced-colors: active</code> in the developer tools. Both stripes change to the same
+    background, and both texts can still be read. Turn it off again.</p>
+</div>
+
+<div class="step" data-step="read" data-pseudo="::grid-row(1)">
+  <h2>3. Screen readers</h2>
+  <div id="read"><span>North pier</span><span>3.1 m</span><span>Old dock</span><span>3.3 m</span></div>
+  <p>Read this grid with a screen reader, or look at it in the accessibility tree of the developer tools. Only the four texts are there. Nothing says “decoration”, and there
+    is no extra item for a row.</p>
+</div>
+
+<div class="step" data-step="pages" data-pseudo="::grid-row(2)">
+  <h2>4. Printing</h2>
+  <div id="pages"><span>one</span><span>two</span><span>three</span><span>four</span><span>five</span><span>six</span></div>
+  <p>Open the print preview. The grid is now taller than two pages. Rows two, four, and six have a light blue box, also where a row continues on the next page. A dark blue
+    frame is around all of them: it has round corners and a line at its top on the first page and at its bottom on the last, and is open where the pages break.</p>
+</div>
+</body>
+<script>
+  'use strict';
+  document.getElementById('resize').innerHTML = Array.from({ length: 40 }, (_, i) => `<span>${i + 1}</span>`).join('');
+  // Turns each step into a subtest with Pass and Fail buttons, once its precondition holds. The first press is the answer.
+  addEventListener('load', async () => {
+    await settled();
+    const steps = [...document.querySelectorAll('[data-step]')];
+    let left = steps.length;
+    add_result_callback(() => { if (--left === 0) done(); });
+    for (const step of steps) {
+      const note = (className, text) => step.append(Object.assign(document.createElement('p'), { className, textContent: text }));
+      const buttons = ['Pass', 'Fail'].map((textContent) => Object.assign(document.createElement('button'), { type: 'button', textContent }));
+      step.append(...buttons);
+      let problem = null;
+      try {
+        const color = decoration(document.getElementById(step.dataset.step), step.dataset.pseudo, 'background-color');
+        assert_true(['rgb(207, 227, 255)', 'rgb(30, 58, 138)'].includes(color) || (color !== '' && matchMedia('(forced-colors: active)').matches),
+          `precondition: ${step.dataset.pseudo} has a background here (#pseudos)`);
+      } catch (error) {
+        problem = error;
+      }
+      const answer = new Promise((resolve, reject) => {
+        for (const button of buttons) {
+          button.disabled = !!problem;
+          button.onclick = () => {
+            buttons.forEach((b) => { b.disabled = true; });
+            note('answer', `You answered: ${button.textContent}.`);
+            if (button === buttons[0]) resolve(); else reject(new Error('the tester saw something else than the step describes'));
+          };
+        }
+      });
+      if (problem) note('precondition', `Failed before you could check it: ${problem.message}`);
+      promise_test(async () => { if (problem) throw problem; await answer; }, step.querySelector('h2').textContent.replace(/^\d+\.\s*/, ''));
+    }
+  });
+</script>

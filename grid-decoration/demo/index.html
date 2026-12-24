@@ -1,0 +1,382 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CSS Grid Decoration: native implementation demo</title>
+<!-- This page tests the browser's own implementation. It must never load the polyfill. -->
+<link rel="stylesheet" href="../../resources/native-demo.css">
+<script src="../../resources/native-demo.js"
+        data-feature="::grid-row(), ::grid-column(), ::grid-cell(), and ::grid-area()"
+        data-native="CSS.supports('selector(::grid-row(1))')"
+        data-flag="Enable CSS Additions"
+        data-polyfill-demo="../polyfill/demo.html"></script>
+<style>
+  :root { color-scheme: light dark; font-family: system-ui, sans-serif; line-height: 1.5; }
+  body { max-width: 56rem; margin: 0 auto; padding: 1rem; }
+  code { font-family: ui-monospace, monospace; }
+  h2 { margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid light-dark(#d1d9e0, #3d444d); }
+  .spec { color: light-dark(#59636e, #9198a1); }
+  :focus-visible { outline: 3px solid light-dark(#0550ae, #79c0ff); outline-offset: 2px; }
+  .pictures { display: flex; flex-wrap: wrap; gap: 1rem; margin-block: 1rem; }
+  .pictures figure { margin: 0; width: 160px; }
+  .pictures img { display: block; width: 160px; height: 100px; outline: 1px solid light-dark(#d1d9e0, #3d444d); }
+  .pictures figcaption { font-size: .8125rem; line-height: 1.3; }
+
+  /* For the checks that read styles and positions. */
+  .probe { display: grid; width: 200px; grid-template-columns: 90px 90px; grid-auto-rows: 20px; gap: 10px; }
+  .probe i { background: light-dark(#d1d9e0, #3d444d); }
+  #styled::grid-row(even) { background-color: rgb(1, 2, 3); }
+  #styled::grid-row(1 from-end) { background-color: rgb(4, 5, 6); }
+  #styled::grid-column(2) { border-left: 2px solid rgb(7, 8, 9); }
+  #styled { color: rgb(10, 11, 12); }
+  #large { overflow: auto; }
+  #large::grid-cell(n / n) { background: light-dark(#ddf4ff, #0c2d48); border: 8px solid; padding: 40px; width: 900px; height: 900px; inset: -30px; }
+  #fading::grid-row(1) { background-color: rgb(0, 0, 0); transition: background-color 100s -50s linear; }
+  #fading.on::grid-row(1) { background-color: rgb(200, 100, 50); }
+
+  /* For the checks by eye. The colors are the same in light and dark, as in the references. */
+  .paper { background: white; color: black; padding: 12px; font: 14px/20px system-ui, sans-serif; box-sizing: border-box; }
+  .boats { display: grid; grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); }
+  .boats > span { padding: 5px; box-sizing: border-box; height: 30px; overflow: clip; }
+  .boats::grid-row(even) { background: #cfe3ff; }
+  .shrinks { width: 234px; max-width: 100%; }
+  .shrinks.narrow { width: 164px; }
+  .tides { display: grid; grid-template-columns: 90px 60px 60px; width: 210px; }
+  .tides > span { padding: 4px 8px; }
+  .tides > .head { color: white; }
+  .tides::grid-row(1) { background: #1e3a8a; border-radius: 8px 8px 0 0; }
+  .tides::grid-row(1 from-end) { border-top: 3px solid #1e3a8a; }
+  .tides::grid-column(3) { background: #fde68a; }
+  .page { display: grid; gap: 24px; padding: 12px; width: 270px; box-sizing: border-box; grid-template: "side main" 40px "side notes" 40px / 70px 1fr; }
+  .page::grid-area(side) { background: #bbf7d0; border: 2px solid #15803d; border-radius: 12px; inset: -8px; }
+  .page::grid-area(notes) { background: #fed7aa; border-radius: 12px; box-shadow: 0 2px 6px rgb(0 0 0 / 0.5); inset: -8px; }
+  .page > span { margin: 0; }
+  .board { display: grid; grid-template: repeat(8, 24px) / repeat(8, 24px); width: max-content; border: 2px solid #78350f; place-items: center; font-size: 18px; line-height: 1; }
+  .board::grid-cell(odd / even), .board::grid-cell(even / odd) { background: #d6a77a; }
+  .fade { display: grid; grid-template: repeat(3, 30px) / 1fr 1fr; width: 200px; align-items: center; }
+  .fade::grid-row(2) { background: #cfe3ff; transition: background 1s, inset 1s; }
+  .fade.on::grid-row(2) { background: #f9a8d4; inset: 0 -10px; }
+  .story { columns: 2; column-gap: 20px; column-fill: auto; height: 100px; width: 220px; }
+  .story .g { display: grid; grid-template: 160px / 100px; }
+  .story .g::grid-row(1) { background: #cfe3ff; border: 4px solid #1e3a8a; border-radius: 14px; }
+  .story.clone .g::grid-row(1) { box-decoration-break: clone; }
+</style>
+
+<div id="native-demo-banner"></div>
+
+<header>
+  <h1>CSS Grid Decoration: native implementation demo</h1>
+  <p>
+    This page checks the browser’s own implementation of <code>::grid-row()</code>, <code>::grid-column()</code>,
+    <code>::grid-cell()</code>, and <code>::grid-area()</code> against the
+    <a href="../spec/index.html">CSS Grid Decoration spec</a>. It loads <strong>no polyfill</strong>. In a browser
+    without the feature, every check of the feature reads <strong>NOT SUPPORTED</strong>, checks of behavior the feature
+    must not change read <strong>UNCHANGED</strong>, and the checks by eye are disabled. To see the idea in today’s
+    browsers, use the <a href="../polyfill/demo.html">polyfill demo</a>.
+  </p>
+  <p>
+    Script can’t see what a page paints, so most checks draw a small grid in an SVG image and read the colors of its pixels.
+    The pictures are shown above their results. Each row links to the part of the spec it checks.
+  </p>
+</header>
+
+<main>
+  <section aria-labelledby="select-heading">
+    <h2 id="select-heading">Selectors and styles</h2>
+    <p class="spec">The argument is an <code>an+b</code>, with or without <code>from-end</code>, or a name. Script can read the style of
+      one decoration at a time.</p>
+    <div class="probe" id="styled"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <div id="select-checks"></div>
+  </section>
+
+  <section aria-labelledby="which-heading">
+    <h2 id="which-heading">Which rows, columns, cells, and areas</h2>
+    <p class="spec">Row 1 is after line 1. <code>from-end</code> counts from the last track, also one that auto-placement made.</p>
+    <div class="pictures" id="which-pictures"></div>
+    <div id="which-checks"></div>
+  </section>
+
+  <section aria-labelledby="box-heading">
+    <h2 id="box-heading">The box</h2>
+    <p class="spec">A row reaches across all columns, with the gutters between them. <code>inset</code> moves the edges.</p>
+    <div class="pictures" id="box-pictures"></div>
+    <div id="box-checks"></div>
+  </section>
+
+  <section aria-labelledby="paint-heading">
+    <h2 id="paint-heading">Painting order</h2>
+    <p class="spec">Above the grid’s own background and border, and below everything in it: columns, rows, cells, then areas.</p>
+    <div class="pictures" id="paint-pictures"></div>
+    <div id="paint-checks"></div>
+  </section>
+
+  <section aria-labelledby="only-heading">
+    <h2 id="only-heading">Only paint</h2>
+    <p class="spec">Every cell of this grid has a decoration with a wide border that reaches 30px out of it. Nothing moves, nothing
+      scrolls, and the pointer doesn’t meet it.</p>
+    <div class="probe" id="large"><i></i><i></i><i></i></div>
+    <div id="only-checks"></div>
+  </section>
+
+  <section aria-labelledby="look-heading">
+    <h2 id="look-heading">Checks by eye</h2>
+    <p class="spec">Compare what the browser paints with a reference made of ordinary elements.</p>
+    <div id="look-checks"></div>
+  </section>
+
+  <section aria-labelledby="unchanged-heading">
+    <h2 id="unchanged-heading">Unchanged behavior</h2>
+    <p class="spec">A grid with no such rules, and selectors outside the grammar, are as before.</p>
+    <div class="probe" id="plain" style="overflow: auto"><i></i><i></i><i></i></div>
+    <div id="unchanged-checks"></div>
+  </section>
+</main>
+<div id="fading" class="probe" style="visibility: hidden" aria-hidden="true"><b></b></div>
+
+<script>
+  'use strict';
+  const D = NativeDemo;
+  const spec = (anchor) => `../spec/index.html#${anchor}`;
+  const $ = (id) => document.getElementById(id);
+  const style = (id, pseudo) => getComputedStyle($(id), pseudo);
+
+  // Pictures. A grid is drawn in an SVG image of 160 by 100, and the image on a canvas, whose pixels script can read.
+  const COLORS = { white: [255, 255, 255], black: [0, 0, 0], red: [255, 0, 0], green: [0, 128, 0], blue: [0, 0, 255], orange: [255, 165, 0], gray: [128, 128, 128] };
+  const nameOf = (rgb) => Object.keys(COLORS).find((name) => COLORS[name].every((v, i) => Math.abs(v - rgb[i]) <= 12)) ?? `rgb(${rgb.join(', ')})`;
+  async function draw(css, html) {
+    const escape = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="100"><foreignObject width="160" height="100"><div xmlns="http://www.w3.org/1999/xhtml" style="width: 160px; height: 100px; background: white">` +
+      `<style>.g { display: grid; } ${escape(css)}</style>${html}</div></foreignObject></svg>`;
+    const image = new Image(160, 100);
+    image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+    await image.decode();
+    return image;
+  }
+  // A check with a picture. points: what is expected at places in it, [x, y, color, what is there].
+  function picture(section, caption, label, anchor, css, html, points, needs) {
+    const figure = document.createElement('figure');
+    figure.innerHTML = '<img alt="" width="160" height="100"><figcaption></figcaption>';
+    figure.lastElementChild.textContent = caption;
+    $(`${section}-pictures`).append(figure);
+    D.checkAsync(label, spec(anchor), async () => {
+      if (needs && !CSS.supports(...needs)) return { skip: `This browser doesn’t support ${needs.join(': ')}.` };
+      const image = await draw(css, html);
+      image.alt = `A picture of a grid: ${caption}`;
+      figure.firstElementChild.replaceWith(image);
+      const canvas = new OffscreenCanvas(160, 100);
+      const context = canvas.getContext('2d');
+      context.drawImage(image, 0, 0, 160, 100);
+      let pixels;
+      try {
+        pixels = context.getImageData(0, 0, 160, 100).data;
+      } catch {
+        return { skip: 'This browser doesn’t let script read a picture of HTML. Compare the picture above with the spec.' };
+      }
+      const seen = points.map(([x, y]) => nameOf([...pixels.slice((y * 160 + x) * 4, (y * 160 + x) * 4 + 3)]));
+      const list = (colors) => points.map(([, , , what], i) => `${what}: ${colors[i]}`).join('; ');
+      return D.same(list(points.map(([, , color]) => color)), list(seen));
+    }, { in: `#${section}-checks` });
+  }
+  const ITEMS = (n) => '<i></i>'.repeat(n);
+
+  // Selectors and styles.
+  D.check('The four pseudo-elements and their arguments are valid selectors', spec('pseudos'), () => {
+    const all = ['::grid-row(even)', '::grid-column(-n+3)', '::grid-row(1 from-end)', '::grid-cell(odd / even)', '::grid-cell(1 / 2n from-end)', '::grid-area(side)'];
+    const invalid = all.filter((selector) => !CSS.supports(`selector(${selector})`));
+    return { pass: !invalid.length, expected: 'all valid', actual: invalid.length ? `invalid: ${invalid.join(', ')}` : 'all valid' };
+  }, { in: '#select-checks' });
+  D.check('getComputedStyle() returns the style of one row, by number and from the end', spec('cssom'), () =>
+    D.same('rgb(1, 2, 3); rgb(4, 5, 6); rgb(4, 5, 6)', ['::grid-row(2)', '::grid-row(4)', '::grid-row(1 from-end)'].map((p) => style('styled', p).backgroundColor || '(nothing)').join('; ')),
+  { in: '#select-checks' });
+  D.check('An argument that matches several rows, such as even, identifies none', spec('cssom'), () => {
+    const one = style('styled', '::grid-row(2)').backgroundColor;
+    const [many, unknown] = [style('styled', '::grid-row(even)').backgroundColor, style('styled', '::no-such-pseudo').backgroundColor];
+    return { pass: one === 'rgb(1, 2, 3)' && many === unknown, expected: 'row 2: rgb(1, 2, 3); even: the same as for an unknown pseudo-element',
+      actual: `row 2: ${one || '(nothing)'}; even: ${many === unknown ? 'the same as for an unknown pseudo-element' : many}` };
+  }, { in: '#select-checks' });
+  D.check('Decorations inherit from the grid container', spec('box'), () => D.same('rgb(10, 11, 12)', style('styled', '::grid-column(2)').color || '(nothing)'), { in: '#select-checks' });
+  D.check('A new row becomes the last row at once', spec('numbers'), () => {
+    const read = () => [4, 5].map((n) => style('styled', `::grid-row(${n})`).backgroundColor || '(nothing)').join(', ');
+    const added = [document.createElement('i'), document.createElement('i')];
+    $('styled').append(...added);
+    try { return D.same('rgb(1, 2, 3), rgb(4, 5, 6)', read()); } finally { added.forEach((el) => el.remove()); }
+  }, { in: '#select-checks' });
+  D.check('A transition runs on a decoration', spec('box'), () => {
+    // It lasts 100s and starts in the middle, so it's still near the middle color when it's read.
+    const grid = $('fading');
+    const read = () => style('fading', '::grid-row(1)').backgroundColor;
+    const before = read();
+    grid.classList.add('on');
+    const [red] = (read().match(/\d+/g) ?? []).map(Number);
+    grid.classList.remove('on');
+    return { pass: before === 'rgb(0, 0, 0)' && red >= 100 && red <= 120, expected: 'rgb(0, 0, 0), then red between 100 and 120 of 200', actual: `${before || '(nothing)'}, then red ${red ?? '(nothing)'}` };
+  }, { in: '#select-checks' });
+
+  // Which tracks.
+  picture('which', 'Even rows green, the last blue', 'Rows made by auto-placement have numbers, and from-end counts them', 'numbers',
+    '.g { grid-template-columns: 50px 50px; grid-auto-rows: 16px; gap: 10px; } .g::grid-row(even) { background: green; } .g::grid-row(1 from-end) { background: blue; }', `<div class="g">${ITEMS(7)}</div>`,
+    [[20, 8, 'white', 'row 1'], [20, 34, 'green', 'row 2'], [20, 60, 'white', 'row 3'], [20, 86, 'blue', 'row 4, the last']]);
+  picture('which', 'auto-fill columns, even rows green', 'Stripes follow the rows, however many columns fit', 'pseudos',
+    '.g { grid-template-columns: repeat(auto-fill, 36px); grid-auto-rows: 24px; } .g::grid-row(even) { background: green; }', `<div class="g">${ITEMS(9)}</div>`,
+    [[10, 12, 'white', 'row 1'], [10, 36, 'green', 'row 2'], [130, 36, 'green', 'the end of row 2'], [10, 60, 'white', 'row 3']]);
+  picture('which', 'One row and one column before line 1. Row 1 green, the first column blue', 'Rows before line 1 have no number, and from-end can match them', 'numbers',
+    '.g { grid-template: 20px 20px / 40px 40px; grid-auto-rows: 20px; grid-auto-columns: 40px; } .g::grid-row(1) { background: green; } .g::grid-column(3 from-end) { background: blue; }',
+    '<div class="g"><i style="grid-area: -4 / -4"></i></div>', [[60, 10, 'white', 'the row before line 1'], [60, 30, 'green', 'row 1'], [20, 30, 'green', 'row 1, in the column before line 1'], [20, 10, 'blue', 'the column before line 1'], [60, 50, 'white', 'row 2']]);
+  picture('which', 'A chessboard of 4 by 3', '::grid-cell() takes the row first, then the column', 'pseudos',
+    '.g { grid-template: repeat(3, 30px) / repeat(4, 40px); } .g::grid-cell(odd / even), .g::grid-cell(even / odd) { background: green; } .g::grid-cell(3 / 4) { background: blue; }', '<div class="g"></div>',
+    [[20, 15, 'white', '1 / 1'], [60, 15, 'green', '1 / 2'], [20, 45, 'green', '2 / 1'], [60, 45, 'white', '2 / 2'], [140, 75, 'blue', '3 / 4']]);
+  picture('which', 'An area with no items, and none with the other name', 'A named area is decorated even when it is empty', 'pseudos',
+    '.g { gap: 10px; grid-template: "a a b" 40px "c c b" 40px / 40px 40px 50px; } .g::grid-area(b) { background: green; } .g::grid-area(a) { background: blue; } .g::grid-area(d) { background: red; }', '<div class="g"></div>',
+    [[45, 20, 'blue', 'a, with its gutter'], [125, 45, 'green', 'b, with its gutter'], [45, 70, 'white', 'c, which has no rule']]);
+  picture('which', 'Three areas from repeated lines, one name', 'Of several areas with a name, the first is decorated', 'pseudos',
+    '.g { grid-template: 40px / repeat(3, [x-start] 40px [x-end]); grid-template-rows: [x-start] 40px [x-end]; gap: 10px; } .g::grid-area(x) { background: green; }', '<div class="g"></div>',
+    [[20, 20, 'green', 'the first'], [70, 20, 'white', 'the second'], [120, 20, 'white', 'the third']]);
+  picture('which', 'auto-fit: column 2 is empty and collapsed', 'Collapsed columns keep their number and have no box', 'numbers',
+    '.g { grid-template: 40px / repeat(auto-fit, 40px); gap: 10px; } .g::grid-column(n) { background: green; } .g::grid-column(2) { background: red; border: 5px solid red; } .g::grid-column(3) { background: blue; }',
+    '<div class="g"><i></i><i style="grid-column: 3"></i></div>', [[20, 20, 'green', 'column 1'], [45, 20, 'white', 'the gutter'], [70, 20, 'blue', 'column 3']]);
+  picture('which', 'A subgrid in columns 2 and 3. Its column 1 is blue', 'A subgrid counts its own tracks, and paints above its parent', 'other-grids',
+    '.g { grid-template: 40px 40px / repeat(4, 40px); } .p::grid-column(2) { background: green; } .s { grid-area: 2 / 2 / 3 / 4; grid-template: subgrid / subgrid; } .s::grid-column(1) { background: blue; } .s::grid-column(1 from-end) { background: orange; }',
+    '<div class="g p"><div class="g s"></div></div>', [[60, 20, 'green', 'the parent’s column 2'], [60, 60, 'blue', 'the subgrid’s column 1'], [100, 60, 'orange', 'the subgrid’s last column'], [140, 60, 'white', 'the parent’s column 4']]);
+
+  // The box.
+  picture('box', 'Row 2 green, in a grid with padding', 'A row covers the gutters between the columns, and not the padding', 'box',
+    '.g { grid-template: 20px 20px / 50px 50px; gap: 20px; padding: 15px; width: 130px; } .g::grid-row(2) { background: green; }', '<div class="g"></div>',
+    [[40, 65, 'green', 'column 1'], [75, 65, 'green', 'the gutter'], [120, 65, 'green', 'column 2'], [7, 65, 'white', 'the padding'], [40, 45, 'white', 'the gutter above']]);
+  picture('box', 'space-between in both axes', 'The edges are where the tracks are after alignment', 'box',
+    '.g { grid-template: 20px 20px / 40px 40px; height: 100px; place-content: space-between; } .g::grid-row(2) { background: green; } .g::grid-cell(1 / 2) { background: blue; }', '<div class="g"></div>',
+    [[20, 90, 'green', 'row 2, at the bottom'], [80, 90, 'green', 'its gutter'], [20, 40, 'white', 'where row 2 would be'], [140, 10, 'blue', 'cell 1 / 2, at the right']]);
+  picture('box', 'inset: 10px 25% 10px -20px', 'inset moves each edge, and percentages refer to the box', 'box',
+    '.g { grid-template: 60px / 80px; padding: 20px 40px; } .g::grid-cell(1 / 1) { background: green; border: 5px solid blue; inset: 10px 25% 10px -20px; }', '<div class="g"></div>',
+    [[22, 50, 'blue', 'the border, 20px further out'], [60, 50, 'green', 'inside'], [97, 50, 'blue', 'the border, 25% in from the right'], [105, 50, 'white', 'right of it'], [60, 25, 'white', 'above it']]);
+  picture('box', 'width, padding, margin, transform, and content, all ignored', 'Properties outside the list don’t apply', 'box',
+    '.g { grid-template: 60px / 100px; } .g::grid-cell(1 / 1) { background: green; width: 10px; height: 10px; padding: 70px; margin: 20px; transform: rotate(45deg); filter: invert(1); content: "███"; color: red; }', '<div class="g"></div>',
+    [[3, 3, 'green', 'the first corner'], [96, 56, 'green', 'the last corner'], [50, 10, 'green', 'inside'], [110, 30, 'white', 'beside it'], [50, 70, 'white', 'below it']]);
+  picture('box', 'display: contents, inline, and none', 'Every display value but none is the same', 'existence',
+    '.g { grid-template: 40px / repeat(3, 40px); gap: 10px; } .g::grid-column(n) { background: green; } .g::grid-column(1) { display: contents; } .g::grid-column(2) { display: inline; } .g::grid-column(3) { display: none; }', '<div class="g"></div>',
+    [[20, 20, 'green', 'contents'], [70, 20, 'green', 'inline'], [120, 20, 'white', 'none']]);
+  picture('box', 'A hidden grid. Column 2 is visible', 'visibility is inherited, and can be set back', 'box',
+    '.g { grid-template: 40px / 40px 40px; visibility: hidden; } .g::grid-column(n) { background: green; } .g::grid-column(2) { visibility: visible; }', '<div class="g"></div>',
+    [[20, 20, 'white', 'column 1'], [60, 20, 'green', 'column 2']]);
+  picture('box', 'writing-mode: vertical-rl. Row 1 green', 'Rows follow the writing mode', 'box',
+    '.g { grid-template: 40px 40px / 40px 40px; writing-mode: vertical-rl; width: 80px; } .g::grid-row(1) { background: green; } .g::grid-cell(2 / 1) { background: blue; inset-inline-start: 20px; }', '<div class="g"></div>',
+    [[60, 20, 'green', 'row 1, on the right'], [60, 60, 'green', 'its second column'], [20, 10, 'white', 'the start of row 2'], [20, 30, 'blue', 'cell 2 / 1, 20px down']]);
+  picture('box', 'Grid lanes with three columns', 'In grid lanes, columns are as long as the content', 'other-grids',
+    '.g { display: grid-lanes; grid-template-columns: repeat(3, 40px); padding: 10px; } .g::grid-column(odd) { background: green; } .g::grid-cell(n / n) { background: red; }',
+    '<div class="g"><i style="height: 60px"></i><i style="height: 20px"></i></div>', [[30, 60, 'green', 'column 1'], [110, 60, 'green', 'column 3, with no items'], [70, 60, 'white', 'column 2'], [30, 5, 'white', 'the padding']], ['display', 'grid-lanes']);
+
+  // Painting order.
+  picture('paint', 'Blue columns, green rows, orange cells, black areas', 'Columns, then rows, cells, and areas, whatever the rules’ order', 'paint',
+    '.g { grid-template: "a ." 40px ". ." 40px / 40px 40px; } .g::grid-area(a) { background: black; inset: 14px; } .g::grid-cell(n / 1) { background: orange; inset: 7px; } .g::grid-row(1) { background: green; } .g::grid-column(1) { background: blue; z-index: 9; }', '<div class="g"></div>',
+    [[20, 20, 'black', 'the area'], [10, 20, 'orange', 'the cell'], [3, 20, 'green', 'the row'], [3, 60, 'blue', 'the column']]);
+  picture('paint', 'Rows that reach 10px into the next', 'In a group, a lower number is painted first', 'paint',
+    '.g { grid-template: repeat(3, 30px) / 100px; } .g::grid-row(3) { background: blue; inset: -10px 0; } .g::grid-row(2) { background: orange; inset: -10px 0; } .g::grid-row(1) { background: green; inset: -10px 0; }', '<div class="g"></div>',
+    [[50, 10, 'green', 'row 1'], [50, 25, 'orange', 'row 2, over row 1'], [50, 55, 'blue', 'row 3, over row 2']]);
+  picture('paint', 'Two rules for a row, half black', 'A row that two rules match is painted once', 'pseudos',
+    '.g { grid-template: 40px 40px / 100px; } .g::grid-row(n) { background: rgb(0 0 0 / 0.5); } .g::grid-row(even) { background: rgb(0 0 0 / 0.5); }', '<div class="g"></div>', [[50, 20, 'gray', 'row 1'], [50, 60, 'gray', 'row 2']]);
+  picture('paint', 'A blue border, and an orange item with z-index: -1', 'Above the grid’s border, and below items with a negative z-index', 'paint',
+    '.g { grid-template: 60px / 80px; border: 15px solid blue; isolation: isolate; width: 80px; } .g::grid-row(1) { background: green; inset: -15px -15px 20px; } i { width: 30px; height: 30px; background: orange; z-index: -1; }', '<div class="g"><i></i></div>',
+    [[60, 7, 'green', 'over the border'], [30, 30, 'orange', 'the item'], [70, 30, 'green', 'beside the item'], [60, 82, 'blue', 'the border below']]);
+  picture('paint', 'A blue line in the gutter', 'Lines between the tracks are above the decorations', 'paint',
+    '.g { grid-template: 80px / 50px 50px; gap: 20px; width: 120px; column-rule: 10px solid blue; } .g::grid-row(1) { background: green; }', `<div class="g">${ITEMS(2)}</div>`,
+    [[25, 40, 'green', 'column 1'], [60, 40, 'blue', 'the line'], [95, 40, 'green', 'column 2']], ['row-rule', '1px solid']);
+  picture('paint', 'overflow: visible, then hidden', 'Decorations are clipped as the contents are', 'overflow',
+    '.g { grid-template: 20px / 40px; width: 40px; margin: 20px; position: absolute; } .b { left: 80px; overflow: hidden; } .g::grid-row(1) { background: green; inset: -15px; }', '<div class="g"></div><div class="g b"></div>',
+    [[40, 30, 'green', 'visible'], [40, 10, 'green', 'outside the first grid'], [120, 30, 'green', 'hidden'], [120, 10, 'white', 'outside the second grid']]);
+
+  // Only paint. The colors in the border show that there are decorations to begin with.
+  const decorated = () => style('large', '::grid-cell(1 / 1)').borderTopWidth === '8px';
+  const only = (label, anchor, expected, read) => D.check(label, spec(anchor), () => {
+    const actual = read();
+    return { pass: decorated() && actual === expected, expected, actual: decorated() ? actual : `This grid has no decorations, so this proves nothing: ${actual}` };
+  }, { in: '#only-checks' });
+  only('Items and tracks are where they were', 'box', 'item 3 in row 2, column 1; two rows', () => {
+    const [grid, item] = [$('large'), $('large').lastElementChild];
+    const [a, b] = [grid.getBoundingClientRect(), item.getBoundingClientRect()];
+    const row = Math.round((b.top - a.top) / (b.height * 1.5)) + 1;
+    return `item 3 in row ${row}, column ${Math.round((b.left - a.left) / (b.width * 100 / 90)) + 1}; ${getComputedStyle(grid).gridTemplateRows.split(' ').length === 2 ? 'two' : 'other'} rows`;
+  });
+  only('The grid can’t be scrolled', 'overflow', 'no scrollable overflow', () => {
+    const grid = $('large');
+    return grid.scrollWidth <= grid.clientWidth && grid.scrollHeight <= grid.clientHeight ? 'no scrollable overflow' : `${grid.scrollWidth} by ${grid.scrollHeight} in ${grid.clientWidth} by ${grid.clientHeight}`;
+  });
+  only('In an empty cell the pointer hits the grid', 'hit', 'the grid', () => {
+    $('large').scrollIntoView({ block: 'center', behavior: 'instant' });
+    const { left, bottom, height, width } = $('large').getBoundingClientRect();
+    const hit = document.elementFromPoint(left + width * 0.75, bottom - height * 0.2);
+    return hit === $('large') ? 'the grid' : hit?.localName ?? 'nothing';
+  });
+  only('Where a decoration would reach out of a grid, the pointer hits what is there', 'hit', 'something else', () => {
+    $('large').scrollIntoView({ block: 'center', behavior: 'instant' });
+    const { left, bottom, height, width } = $('large').getBoundingClientRect();
+    return document.elementFromPoint(left + width / 2, bottom + height * 0.2) === $('large') ? 'the grid' : 'something else';
+  });
+
+  // Checks by eye.
+  const works = () => style('styled', '::grid-row(2)').backgroundColor === 'rgb(1, 2, 3)' || '::grid-row(even) has no style here.';
+  const paper = (content, extra = '') => `<div style="background: white; color: black; padding: 12px; font: 14px/20px system-ui, sans-serif; box-sizing: border-box; ${extra}">${content}</div>`;
+  const at = (x, y, w, h, extra, text = '') => `<div style="position: absolute; box-sizing: border-box; left: ${x}px; top: ${y}px; width: ${w}px; height: ${h}px; ${extra}">${text}</div>`;
+  const stage = (w, h, content, extra = '') => `<div style="position: relative; width: ${w}px; height: ${h}px; ${extra}">${content}</div>`;
+  const NAMES = ['Tern', 'Heron', 'Ibis', 'Dunlin', 'Eider', 'Kite', 'Gull', 'Rail', 'Knot', 'Snipe', 'Teal'];
+  const cellsOf = (list, columns) => list.map((name, i) => at(i % columns * 70, Math.floor(i / columns) * 30, 70, 30, 'padding: 5px', name)).join('');
+  D.look('Stripes follow the rows when the grid gets narrower', spec('numbers'), {
+    in: '#look-checks', precondition: works,
+    instruction: '<p>The second row is blue, across its whole width, and so is every other row after it. Press the button: fewer columns fit, there are more rows, and still every second row is blue. No stripe is out of place, not for a moment.</p>',
+    live: `<div class="paper shrinks" id="boats"><div class="boats">${NAMES.map((name) => `<span>${name}</span>`).join('')}</div></div><button type="button" id="narrow">Narrower or wider</button>`,
+    reference: paper(stage(210, 120, at(0, 30, 210, 30, 'background: #cfe3ff') + at(0, 90, 210, 30, 'background: #cfe3ff') + cellsOf(NAMES, 3)), 'width: 234px'),
+    referenceCaption: 'Reference: with three columns',
+  });
+  const TIDES = [['Harbor', 'Low', 'High'], ['Pier', '0.4', '3.1'], ['Dock', '0.6', '3.3'], ['Mean', '0.5', '3.2']];
+  const COLS = [[0, 90], [90, 60], [150, 60]];
+  D.look('A header row, a column, and a last row', spec('example-cascade'), {
+    in: '#look-checks', precondition: works,
+    instruction: '<p>The first row is dark blue with rounded upper corners, over the yellow third column. A dark line is at the top of the last row, also over the yellow column. It looks like the reference.</p>',
+    live: `<div class="paper"><div class="tides">${TIDES.map((row, r) => row.map((text) => `<span${r ? '' : ' class="head"'}>${text}</span>`).join('')).join('')}</div></div>`,
+    reference: paper(stage(210, 112, at(150, 0, 60, 112, 'background: #fde68a') + at(0, 0, 210, 28, 'background: #1e3a8a; border-radius: 8px 8px 0 0') + at(0, 84, 210, 28, 'border-top: 3px solid #1e3a8a') +
+      TIDES.map((row, r) => row.map((text, c) => at(COLS[c][0], r * 28, COLS[c][1], 28, `padding: 4px 8px; ${r ? '' : 'color: white'}`, text)).join('')).join(''))),
+  });
+  D.look('Panels behind two areas', spec('example-intro'), {
+    in: '#look-checks', precondition: works,
+    instruction: '<p>A green panel with a border and round corners is behind the whole side area, taller than its text, and an orange one with a soft shadow is behind the notes. Both reach a little into the gaps, and there is none behind “Main”.</p>',
+    live: '<div class="paper"><div class="page"><span style="grid-area: side">Side</span><span style="grid-area: main">Main</span><span style="grid-area: notes">Notes</span></div></div>',
+    reference: paper(stage(270, 128, at(4, 4, 86, 120, 'background: #bbf7d0; border: 2px solid #15803d; border-radius: 12px') + at(98, 68, 168, 56, 'background: #fed7aa; border-radius: 12px; box-shadow: 0 2px 6px rgb(0 0 0 / 0.5)') +
+      at(12, 12, 70, 20, '', 'Side') + at(106, 12, 80, 20, '', 'Main') + at(106, 76, 80, 20, '', 'Notes'))),
+  });
+  const dark = [];
+  for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) if ((r + c) % 2) dark.push(at(c * 24, r * 24, 24, 24, 'background: #d6a77a'));
+  D.look('A chessboard', spec('example-cascade'), {
+    in: '#look-checks', precondition: works,
+    instruction: '<p>Eight by eight squares, white in the corner at the top left, and no lines or gaps between them. The four pieces are on top.</p>',
+    live: '<div class="paper"><div class="board"><span style="grid-area: 1 / 5">♚</span><span style="grid-area: 4 / 4">♞</span><span style="grid-area: 6 / 3">♙</span><span style="grid-area: 8 / 5">♔</span></div></div>',
+    reference: paper(stage(192, 192, dark.join('') + [[1, 5, '♚'], [4, 4, '♞'], [6, 3, '♙'], [8, 5, '♔']].map(([r, c, piece]) => at((c - 1) * 24, (r - 1) * 24, 24, 24, 'font-size: 18px; line-height: 24px; text-align: center', piece)).join(''), 'border: 2px solid #78350f')),
+  });
+  D.look('A row that changes with a transition', spec('box'), {
+    in: '#look-checks', precondition: works,
+    instruction: '<p>Press the button. In one second, the blue row turns pink and grows by 10px to the left and to the right. The words don’t move. Press again, and it goes back in the same way.</p>',
+    live: '<div class="paper"><div class="fade" id="fade"><span>one</span><span>1</span><span>two</span><span>2</span><span>three</span><span>3</span></div></div><button type="button" id="fade-button">Change the row</button>',
+    reference: paper(stage(200, 90, at(-10, 30, 220, 30, 'background: #f9a8d4') + ['one', '1', 'two', '2', 'three', '3'].map((text, i) => at(i % 2 * 100, Math.floor(i / 2) * 30, 100, 30, 'padding: 5px 0', text)).join(''))),
+    referenceCaption: 'Reference: after the change',
+  });
+  const part = (round, border) => `<div style="width: 100px; box-sizing: border-box; background: #cfe3ff; border: 4px solid #1e3a8a; ${round}; ${border}"></div>`;
+  const broken = (clone) => stage(220, 100, `<div style="position: absolute; left: 0; top: 0; display: flex; gap: 20px; align-items: start">${part(clone ? 'border-radius: 14px' : 'border-radius: 14px 14px 0 0', `height: 100px${clone ? '' : '; border-bottom: 0'}`)}${part(clone ? 'border-radius: 14px' : 'border-radius: 0 0 14px 14px', `height: 60px${clone ? '' : '; border-top: 0'}`)}</div>`);
+  D.look('A decoration that is broken over two columns', spec('fragmentation'), {
+    in: '#look-checks', precondition: works,
+    instruction: '<p>A grid with one tall row is broken over two columns of text. In the upper example the blue box is open at the break: no line, and no round corners there. In the lower one, with <code>box-decoration-break: clone</code>, each part is closed and has four round corners.</p>',
+    live: `<div class="paper">${['', ' clone'].map((c) => `<div class="story${c}"><div class="g"></div></div>`).join('<br>')}</div>`,
+    reference: paper(`${broken(false)}<br>${broken(true)}`),
+  });
+  addEventListener('DOMContentLoaded', () => {
+    $('narrow').addEventListener('click', () => $('boats').classList.toggle('narrow'));
+    $('fade-button').addEventListener('click', () => $('fade').classList.toggle('on'));
+  });
+
+  // Unchanged.
+  D.check('Arguments outside the grammar are invalid: none, a decimal, two numbers, a name for a row, a number for an area', spec('pseudos'), () =>
+    D.same('false false false false false', ['::grid-row()', '::grid-row(1.5)', '::grid-row(1 2)', '::grid-row(header)', '::grid-area(1)'].map((s) => CSS.supports(`selector(${s})`)).join(' ')), { in: '#unchanged-checks', unchanged: true });
+  D.check('A grid without decorations places its items as before, and is hit in its empty cells', spec('box'), () => {
+    const grid = $('plain');
+    grid.scrollIntoView({ block: 'center', behavior: 'instant' });
+    const { left, bottom, width, height } = grid.getBoundingClientRect();
+    const rows = getComputedStyle(grid).gridTemplateRows.split(' ').length;
+    return D.same('2 rows, the grid', `${rows} rows, ${document.elementFromPoint(left + width * 0.75, bottom - height * 0.2) === grid ? 'the grid' : 'something else'}`);
+  }, { in: '#unchanged-checks', unchanged: true });
+</script>

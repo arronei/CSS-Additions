@@ -32,8 +32,9 @@ element, placed by hand. This proposal adds pseudo-elements for the tracks and a
 | Folder | Contents |
 | --- | --- |
 | [spec/](spec/) | The specification. [index.bs](spec/index.bs) is the Bikeshed source, and [index.html](spec/index.html) is the rendered spec. |
+| [demo/](demo/) | The [Native demo (no polyfill)](demo/): checks a browser's own implementation, with automated checks and checks by eye. |
 | [polyfill/](polyfill/) | A polyfill, [grid-decoration.js](polyfill/grid-decoration.js); the [Polyfill demo](polyfill/demo.html), with stripes, a table of numbers, panels behind areas, and a chessboard; self-checking tests, [test.html](polyfill/test.html); and [expected-failures.json](polyfill/expected-failures.json), the conformance subtests it can't pass. |
-| [tests/](tests/) | Conformance tests in [web-platform-tests](https://web-platform-tests.org/) format, with a page that says what each one checks and how to run it. |
+| [tests/](tests/) | Conformance tests in [web-platform-tests](https://web-platform-tests.org/) format and a [manual test page](tests/grid-decoration-manual.html), with a page that says what each one checks and how to run it, and [REQUIREMENTS.md](tests/REQUIREMENTS.md), every testable requirement of the spec and the subtests that check it. |
 
 ## Polyfill
 
@@ -53,21 +54,33 @@ node tools/run-polyfill-tests.mjs grid-decoration
 
 All 7 tests pass in Chrome 159.
 
-The conformance tests in [tests/](tests/) also run against it: `node tools/run-tests.mjs --polyfill grid-decoration`.
-37 of their 63 subtests pass. The other 26 are in [expected-failures.json](polyfill/expected-failures.json): 25 are in
-the parsing test, which needs the real feature, and the other is among the limits below.
+The conformance tests in [tests/](tests/) also run against it: `node tools/run-tests.mjs --polyfill grid-decoration`. 175 of
+their 356 subtests pass. The other 181 are in [expected-failures.json](polyfill/expected-failures.json), and
+[tests/REQUIREMENTS.md](tests/REQUIREMENTS.md#polyfill-expected-failures) says why each one fails.
 
-Limits:
+To try the demos, serve the repository over HTTP (for example `python -m http.server`) and open
+`grid-decoration/polyfill/demo.html` (the Polyfill demo) or `grid-decoration/demo/` (the Native demo, no polyfill, for a browser that implements
+the feature).
 
-- Only elements that can have a shadow tree can be decorated: `<div>`, `<section>`, `<article>`, `<main>`, and a few more, but not `<ul>`,
-  `<dl>`, or an element that has a shadow tree already.
-- The grid container gets `position: relative` and `isolation: isolate`, and items with a negative `z-index` can end up below the decorations.
-- A decoration that reaches past the grid makes it scrollable, if it has `overflow: auto`.
-- Tracks before line 1 of the explicit grid shift the numbers, and tracks of size 0 aren't decorated.
-- Any property can be set on a decoration, not only the ones in the spec's list.
-- `CSS.supports('selector(::grid-row(1))')` is false in script.
-- Properties and rules are only read from style sheets and `style` attributes in the page. `el.style`, `CSS.supports()`, shadow trees, `@import`ed
-  sheets, and constructed style sheets don't work.
+Differences from the spec. A "gap" isn't done, and a "bug" is wrong.
+
+1. Gap: the grid container gets `position: relative` and `isolation: isolate`, so it is a stacking context. A decoration that reaches out of the grid is
+   painted above elements that should cover it, and the container is the containing block of absolutely positioned descendants.
+2. Gap: in columns and printed pages, when a break moves a row, its decoration stays where the row was.
+3. Gap: `row-rule` and `column-rule` are painted below the decorations.
+4. Bug: items with a negative `z-index` are painted below the decorations.
+5. Bug: tracks before line 1 of the explicit grid shift the numbers and the boxes.
+6. Bug: tracks of size 0 aren't decorated, and a collapsed track has no style in `getComputedStyle()`.
+7. Bug: areas are painted in the order of the rules.
+8. Gap: only elements that can have a shadow tree can be decorated: `<div>`, `<section>`, `<article>`, `<main>`, and a few more, but not `<ul>`,
+   `<dl>`, or an element that has a shadow tree already. Grids in shadow trees aren't decorated.
+9. Gap: a decoration that reaches past the grid makes it, or what is around it, scrollable.
+10. Gap: nearly any property can be set on a decoration, not only the ones in the spec's list. `display: contents` and `display: table`, and `inset: auto`, change the box.
+11. Gap: a change applies at the next frame, not at once, and a change of `:hover` or another state alone isn't noticed.
+12. Gap: properties and rules are only read from style sheets and `style` attributes in the page. `el.style`, `insertRule()`, `CSS.supports()`, `@import`ed
+    sheets, and constructed style sheets don't work. `getComputedStyle()` works for an argument such as `2`, but not `1 from-end`.
+13. Gap: area names with escapes, and the parent's areas in a subgrid, don't match.
+14. Gap: `display: grid-lanes` isn't supported.
 
 ## License
 

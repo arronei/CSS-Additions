@@ -1,0 +1,114 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Track numbers</title>
+<meta name="timeout" content="long">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/grid-decoration/spec/#numbers">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/grid-decoration/spec/#pseudos">
+<meta name="assert" content="A track's number is the number of the line at its start. from-end counts from the last track of the implicit grid.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<style>
+  .grid { display: grid; width: 400px; }
+</style>
+<body>
+<script>
+  // Seven rows, three of them explicit, or seven columns.
+  const ROWS = { html: `<div class="grid">${items(14)}</div>`, css: '.grid { grid-template: repeat(3, 10px) / 10px 10px; grid-auto-rows: 5px; }', count: 7 };
+  const COLUMNS = { html: `<div class="grid">${items(14)}</div>`, css: '.grid { grid-template: 10px 10px / repeat(3, 10px); grid-auto-columns: 5px; grid-auto-flow: column; }', count: 7 };
+  const matches = (kind, argument, expected, setup, name, why = '#pseudos') => promise_test(async (t) => {
+    assert_array_equals(await matched_tracks(t, kind, argument, setup), expected, `${name}: the numbers of the tracks that match (${why})`);
+  }, name);
+
+  // Columns get a few of the arguments, since they are matched in the same way.
+  const FOR_COLUMNS = ['1', 'even', '0', '1 from-end', '3n from-end', '-n+2 from-end'];
+  for (const [kind, setup] of [['row', ROWS], ['column', COLUMNS]]) {
+    for (const [argument, expected] of [
+      ['1', [1]], ['7', [7]], ['8', []], ['0', []], ['-1', []], ['n', [1, 2, 3, 4, 5, 6, 7]], ['odd', [1, 3, 5, 7]], ['even', [2, 4, 6]],
+      ['3n', [3, 6]], ['3n+1', [1, 4, 7]], ['3n-1', [2, 5]], ['n+5', [5, 6, 7]], ['-n+3', [1, 2, 3]], ['-2n+5', [1, 3, 5]], ['0n+2', [2]], ['-n', []],
+      ['1 from-end', [7]], ['7 from-end', [1]], ['8 from-end', []], ['0 from-end', []], ['n from-end', [1, 2, 3, 4, 5, 6, 7]],
+      ['even from-end', [2, 4, 6]], ['3n+1 from-end', [1, 4, 7]], ['3n from-end', [2, 5]], ['-n+2 from-end', [6, 7]], ['n+6 from-end', [1, 2]],
+    ]) if (kind === 'row' || FOR_COLUMNS.includes(argument)) matches(kind, argument, expected, setup, `::grid-${kind}(${argument}) in 7 ${kind}s`, argument.includes('from-end') ? '#numbers' : '#pseudos');
+  }
+  matches('row', 'odd from-end', [2, 4, 6], { ...ROWS, html: `<div class="grid">${items(12)}</div>`, count: 6 }, '::grid-row(odd from-end) in 6 rows: the last one is odd', '#numbers');
+
+  // Implicit tracks before line 1: they exist, and have no number. The explicit grid has two tracks; an item makes two before it.
+  // Counted from the end: 1 is after the explicit grid, 2 and 3 are explicit, and 4 and 5 are before line 1.
+  const BEFORE = {
+    html: '<div class="grid"><i style="grid-area: -5 / -5"></i><i style="grid-area: 3 / 3"></i></div>',
+    css: '.grid { grid-template: 10px 10px / 10px 10px; grid-auto-rows: 5px; grid-auto-columns: 5px; }',
+  };
+  const from_end = async (t, kind, argument, count) => {
+    const grid = await show(t, BEFORE.html, `${BEFORE.css}
+      .grid::grid-${kind}(n from-end) { --exists: yes; } .grid::grid-${kind}(${argument}) { --hit: yes; }`);
+    const found = [];
+    for (let n = 1; n <= count; n++) {
+      assert_equals(decoration(grid, `::grid-${kind}(${n} from-end)`, '--exists').trim(), 'yes', `precondition: ${kind} ${n} from the end exists`);
+      if (decoration(grid, `::grid-${kind}(${n} from-end)`, '--hit').trim() === 'yes') found.push(n);
+    }
+    return found;
+  };
+  for (const kind of ['row', 'column']) {
+    promise_test(async (t) => {
+      assert_array_equals(await from_end(t, kind, 'n', 5), [1, 2, 3], `n matches the ${kind}s that have a number, given here from the end (#numbers)`);
+    }, `${kind}s before line 1 have no number, so n doesn’t match them`);
+    promise_test(async (t) => {
+      assert_array_equals(await from_end(t, kind, '1', 5), [3], `1 matches the ${kind} after line 1, the third from the end (#numbers)`);
+    }, `${kind} 1 starts at line 1, although there are ${kind}s before it`);
+    promise_test(async (t) => {
+      assert_array_equals(await from_end(t, kind, '-n', 5), [], `the ${kind}s before line 1 aren’t numbered 0 and down (#numbers)`);
+    }, `${kind}s before line 1 aren’t 0, -1, and so on`);
+    promise_test(async (t) => {
+      assert_array_equals(await from_end(t, kind, 'n+4 from-end', 5), [4, 5], `from-end goes on through the ${kind}s before line 1 (#numbers)`);
+    }, `from-end matches ${kind}s before line 1`);
+  }
+
+  // Repeated tracks.
+  matches('column', 'even', [2, 4], { html: '<div class="grid"></div>', css: '.grid { grid-template: 10px / repeat(auto-fill, 90px); }', count: 4 },
+    'auto-fill makes four columns, with or without items');
+  matches('column', '1 from-end', [4], { html: '<div class="grid"></div>', css: '.grid { grid-template: 10px / repeat(auto-fill, 90px); }', count: 4 },
+    'from-end in auto-fill columns', '#numbers');
+  const FIT = { html: `<div class="grid">${items(2)}</div>`, css: '.grid { grid-template: 10px / repeat(auto-fit, 80px); column-gap: 20px; }', count: 4 };
+  matches('column', '3n+1 from-end', [1, 4], FIT, 'collapsed auto-fit columns keep their number: two of four are empty', '#numbers');
+  matches('column', '2 from-end', [3], { ...FIT, html: '<div class="grid"><i></i><i style="grid-column: 4"></i></div>' }, 'a collapsed column between two others keeps its number', '#numbers');
+  matches('row', '3', [3], { html: '<div class="grid"></div>', css: '.grid { grid-template: 10px 0 10px / 10px; }', count: 3 }, 'a row with no height has a number', '#numbers');
+  matches('row', 'odd', [1, 3], { html: `<div class="grid">${items(3)}</div>`, css: '.grid { grid-template-columns: 10px; grid-auto-rows: 10px; gap: 10px; }', count: 3 }, 'gutters aren’t tracks, and have no number', '#numbers');
+
+  // Cells.
+  const cells = (argument, expected, { html, css, rows, columns }, name) => promise_test(async (t) => {
+    const grid = await show(t, html, `${css} .grid::grid-cell(n / n) { --exists: yes; } .grid::grid-cell(${argument}) { --hit: yes; }`);
+    const found = [];
+    for (let r = 1; r <= rows; r++) {
+      for (let c = 1; c <= columns; c++) {
+        assert_equals(decoration(grid, `::grid-cell(${r} / ${c})`, '--exists').trim(), 'yes', `precondition: cell ${r} / ${c} exists (#pseudos)`);
+        if (decoration(grid, `::grid-cell(${r} / ${c})`, '--hit').trim() === 'yes') found.push(`${r}/${c}`);
+      }
+    }
+    assert_array_equals(found, expected, `${name}: the cells that match, row first (#pseudos)`);
+  }, name);
+  const BOARD = { html: '<div class="grid"></div>', css: '.grid { grid-template: 10px 10px 10px / repeat(4, 10px); }', rows: 3, columns: 4 };
+  cells('1 / 4', ['1/4'], BOARD, '::grid-cell(1 / 4): the row, then the column');
+  cells('4 / 1', [], BOARD, '::grid-cell(4 / 1) in 3 rows');
+  cells('2 / n', ['2/1', '2/2', '2/3', '2/4'], BOARD, '::grid-cell(2 / n)');
+  cells('n / 2', ['1/2', '2/2', '3/2'], BOARD, '::grid-cell(n / 2)');
+  cells('odd / even', ['1/2', '1/4', '3/2', '3/4'], BOARD, '::grid-cell(odd / even): both parts have to match');
+  cells('1 from-end / 1', ['3/1'], BOARD, '::grid-cell(1 from-end / 1): from-end belongs to one part');
+  cells('1 / 1 from-end', ['1/4'], BOARD, '::grid-cell(1 / 1 from-end)');
+  cells('2 from-end / 2 from-end', ['2/3'], BOARD, '::grid-cell(2 from-end / 2 from-end)');
+
+  // Subgrids. The parent has five columns and four rows; the subgrid spans columns 2 to 4, and rows 2 and 3.
+  const PARENT = '.parent { display: grid; grid-template: repeat(4, 10px) / repeat(5, 10px); width: 100px; }';
+  const subgrid = (style, item = 'grid-area: 2 / 2 / 4 / 5') => ({ html: `<div><div class="parent"><div class="grid" style="width: auto; ${item}; ${style}"></div></div></div>`, css: PARENT });
+  const in_subgrid = (kind, argument, expected, setup, count, name) => promise_test(async (t) => {
+    const holder = await show(t, setup.html, `${setup.css} .grid::grid-${kind}(n) { --exists: yes; } .grid::grid-${kind}(${argument}) { --hit: yes; }`);
+    const grid = holder.querySelector('.grid');
+    const read = (n, property) => decoration(grid, `::grid-${kind}(${n})`, property).trim();
+    const numbers = Array.from({ length: 6 }, (_, i) => i + 1);
+    assert_array_equals(numbers.filter((n) => read(n, '--exists') === 'yes'), numbers.slice(0, count), `the ${kind}s of the subgrid are the ones it spans, from 1 (#numbers)`);
+    assert_array_equals(numbers.filter((n) => read(n, '--hit') === 'yes'), expected, `${name} (#numbers)`);
+  }, name);
+  in_subgrid('column', '1', [1], subgrid('grid-template: 5px / subgrid'), 3, 'a subgrid’s columns are numbered from its own first line');
+  in_subgrid('column', '1 from-end', [3], subgrid('grid-template: 5px / subgrid'), 3, 'from-end in a subgrid is the last column that it spans');
+  in_subgrid('row', '1 from-end', [2], subgrid('grid-template: subgrid / 5px'), 2, 'a subgrid’s rows, when only the rows are subgridded');
+  in_subgrid('row', 'even', [2], subgrid('grid-template: 5px 5px 5px / subgrid'), 3, 'the subgrid’s own rows, when only the columns are subgridded');
+</script>

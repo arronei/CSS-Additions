@@ -1,0 +1,49 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Named areas</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/grid-decoration/spec/#pseudos">
+<meta name="assert" content="::grid-area() represents the named grid area with its name, whether grid-template-areas or named lines make it, and nothing if there is none.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<style>
+  .grid { display: grid; width: 200px; }
+</style>
+<body>
+<script>
+  // The background of an area in a grid with a rule for that name, and for one that is always there.
+  async function area(t, name, css, html = '<div class="grid"></div>') {
+    const first = await show(t, html, `.grid::grid-area(${name}) { background-color: rgb(1, 1, 1); } ${css}`);
+    const grid = first.classList.contains('grid') ? first : first.querySelector('.grid');
+    return decoration(grid, `::grid-area(${name})`, 'background-color');
+  }
+  const exists = (name, css, title, html) => promise_test(async (t) => {
+    assert_equals(await area(t, name, css, html), 'rgb(1, 1, 1)', `${title} (#pseudos)`);
+  }, title);
+  const missing = (name, css, title, html) => promise_test(async (t) => {
+    await assert_feature_active(t);
+    assert_not_equals(await area(t, name, css, html), 'rgb(1, 1, 1)', `${title}: it represents nothing (#pseudos)`);
+  }, title);
+
+  exists('side', '.grid { grid-template: "side main" 10px / 10px 10px; }', 'an area from grid-template-areas, with no items');
+  exists('side', '.grid { grid-template: "side main" 10px "side ." 10px / 10px 10px; }', 'an area of several cells');
+  exists('side', '.grid { grid-template: [side-start] 10px [side-end] / 10px [side-start] 10px [side-end]; }', 'an area from named lines');
+  exists('side', '.grid { grid-template: 10px / 10px; grid-auto-rows: 10px; grid-auto-columns: 10px; grid-template-areas: "a a" "side side"; }', 'an area in rows that grid-template-areas adds');
+  exists('Côté', '.grid { grid-template: "Côté" 10px / 10px; }', 'a name that isn’t ASCII');
+  exists('s\\69 de', '.grid { grid-template: "side" 10px / 10px; }', 'a name with an escape is the same name');
+  missing('main', '.grid { grid-template: "side" 10px / 10px; }', 'a name that no area has');
+  missing('Side', '.grid { grid-template: "side" 10px / 10px; }', 'names are case-sensitive');
+  missing('side', '.grid { grid-template: [side] 10px [side] / [side] 10px [side]; }', 'lines named side, not side-start and side-end, make no area');
+  missing('side', '.grid { grid-template: 10px / 10px; } .grid > i { grid-area: side; }', 'an item that asks for an area doesn’t make one', '<div class="grid"><i></i></div>');
+
+  // Subgrids: their own areas, and those of the parent, whose names the subgridded lines get (css-grid-2, #subgrid-implicit).
+  const IN_PARENT = (css) => `.parent { display: grid; grid-template: ". ." 10px ". side" 10px / 10px 10px; } .grid { width: auto; grid-area: 1 / 1 / 3 / 3; ${css} }`;
+  const NESTED = '<div class="parent"><div class="grid"></div></div>';
+  exists('own', IN_PARENT('grid-template: subgrid / subgrid; grid-template-areas: "own own";'), 'an area that a subgrid names itself', NESTED);
+  exists('side', IN_PARENT('grid-template: subgrid / subgrid;'), 'an area of the parent, in a subgrid that covers it', NESTED);
+  const PARTLY = (areas, style) => `.parent { display: grid; grid-template: ${areas}; } .grid { width: auto; ${style} grid-template: subgrid / subgrid; }`;
+  exists('side', PARTLY('". side side" 10px / 10px 10px 10px', 'grid-area: 1 / 1 / 2 / 3;'), 'an area of the parent, in a subgrid that covers its start', NESTED);
+  exists('side', PARTLY('"side side ." 10px / 10px 10px 10px', 'grid-area: 1 / 2 / 2 / 4;'), 'an area of the parent, in a subgrid that covers its end', NESTED);
+  exists('side', PARTLY('[side-start] 10px [side-end] / 10px [side-start] 10px [side-end]', 'grid-area: 1 / 1 / 2 / 3;'), 'an area from the parent’s named lines, in a subgrid', NESTED);
+  missing('side', IN_PARENT('grid-template: 10px / 10px;'), 'an area of the parent, in a nested grid that isn’t a subgrid', NESTED);
+</script>

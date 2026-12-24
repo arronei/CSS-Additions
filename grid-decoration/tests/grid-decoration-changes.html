@@ -1,0 +1,43 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Grid decorations follow changes to the grid</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/grid-decoration/spec/#existence">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/grid-decoration/spec/#numbers">
+<meta name="assert" content="Which pseudo-elements exist depends on the grid after placement, so they change with it.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<body>
+<script>
+  const RULES = `.grid { display: grid; grid-template-columns: 40px 40px; grid-auto-rows: 20px; width: 200px; }
+    .grid::grid-row(n) { --row: yes; } .grid::grid-row(1 from-end) { --last: yes; }
+    .grid::grid-column(n) { --column: yes; } .grid::grid-area(a) { --area: yes; }`;
+  const COUNT = [1, 2, 3, 4, 5, 6];
+  const has = (grid, pseudo, property) => decoration(grid, pseudo, property).trim() === 'yes';
+  const rows = (grid) => COUNT.filter((n) => has(grid, `::grid-row(${n})`, '--row'));
+  const columns = (grid) => COUNT.filter((n) => has(grid, `::grid-column(${n})`, '--column'));
+  const last = (grid) => COUNT.filter((n) => has(grid, `::grid-row(${n})`, '--last'));
+  // Before a change, and after it with nothing in between, so the answer has to come from the new layout.
+  const change = (name, { style = '', content = items(4), before, make, after, css = '' }) => promise_test(async (t) => {
+    const grid = await show(t, `<div class="grid" style="${style}">${content}</div>`, RULES + css);
+    const read = () => ({ rows: rows(grid).join(), columns: columns(grid).join(), last: last(grid).join(), area: has(grid, '::grid-area(a)', '--area') });
+    const check = (expected, when) => {
+      const actual = read();
+      for (const [key, value] of Object.entries(expected)) assert_equals(actual[key], value, `${when} the change: ${key} (#existence)`);
+    };
+    check(before, 'before');
+    make(grid);
+    check(after, 'after');
+  }, name);
+  change('items are added', { before: { rows: '1,2', last: '2' }, make: (grid) => { grid.append(document.createElement('i')); }, after: { rows: '1,2,3', last: '3' } });
+  change('items are removed', { before: { rows: '1,2', last: '2' }, make: (grid) => { grid.lastElementChild.remove(); grid.lastElementChild.remove(); }, after: { rows: '1', last: '1' } });
+  change('an item is hidden', { content: items(3), before: { last: '2' }, make: (grid) => { grid.lastElementChild.style.display = 'none'; }, after: { rows: '1', last: '1' } });
+  change('an item is moved to a later row', { before: { last: '2' }, make: (grid) => { grid.lastElementChild.style.gridRow = '5'; }, after: { rows: '1,2,3,4,5', last: '5' } });
+  change('the template gets another column', { before: { rows: '1,2', columns: '1,2' }, make: (grid) => { grid.style.gridTemplateColumns = '40px 40px 40px'; }, after: { rows: '1,2', columns: '1,2,3' } });
+  change('auto-fill makes fewer columns in a narrower grid', { style: 'grid-template-columns: repeat(auto-fill, 45px)', before: { rows: '1', columns: '1,2,3,4' },
+    make: (grid) => { grid.style.width = '100px'; }, after: { rows: '1,2', columns: '1,2', last: '2' } });
+  change('an area gets a name', { style: "grid-template-areas: '. .'", before: { area: false, rows: '1,2' }, make: (grid) => { grid.style.gridTemplateAreas = "'. a'"; }, after: { area: true, rows: '1,2' } });
+  change('the element becomes a grid', { style: 'display: block', before: { rows: '', columns: '' }, make: (grid) => { grid.style.display = 'grid'; }, after: { rows: '1,2', columns: '1,2' } });
+  change('the element is no longer a grid', { before: { rows: '1,2', columns: '1,2' }, make: (grid) => { grid.style.display = 'block'; }, after: { rows: '', columns: '' } });
+  change('a class on the grid turns a rule on', { css: '.on.grid::grid-area(b) {} .grid.on::grid-row(2) { --last: yes; }', content: items(6), before: { last: '3' }, make: (grid) => { grid.classList.add('on'); }, after: { last: '2,3' } });
+</script>

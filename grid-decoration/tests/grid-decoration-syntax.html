@@ -1,0 +1,82 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Grid decoration selectors: more syntax</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/grid-decoration/spec/#pseudos">
+<meta name="assert" content="An index is an an+b, then from-end or nothing. An area's name is a custom-ident. Everything else is invalid, and drops the rule.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<body>
+<script>
+  const supports = (selector) => CSS.supports(`selector(${selector})`);
+  const valid = (selector, why = 'the grammar allows it') => test(() => assert_true(supports(selector), `${why} (#pseudos)`), `valid: ${selector}`);
+  const invalid = (selector, why = 'it’s outside the grammar') => test(() => {
+    assert_true(supports('::grid-row(1)') && supports('::grid-cell(1 / 1)') && supports('::grid-area(a)'), 'precondition: the selectors are supported');
+    assert_false(supports(selector), `${why} (#pseudos)`);
+  }, `invalid: ${selector}`);
+
+  // <an+b>, in the forms of css-syntax-3.
+  for (const index of ['0', '+3', 'N', '+n', '-n', 'n-1', 'n- 1', 'n - 1', 'n +1', '+2n-1', '-2N + 5', '0n+1', 'ODD', ' even ', '/**/1/**/']) valid(`::grid-row(${index})`);
+  // from-end is a keyword, so it can be in any case, and it can follow any <an+b>.
+  for (const index of ['1 FROM-END', 'odd from-end', '2n + 1 from-end', 'n-1 from-end', '-1 from-end', '1/**/from-end']) valid(`::grid-column(${index})`);
+  for (const index of ['1/1', 'n/n', 'n / 1 from-end', '1 from-end/2n+1 from-end', '-n+3 / odd', ' 1 / 1 ']) valid(`::grid-cell(${index})`);
+  // Any custom-ident is a name, even when it looks like an index.
+  for (const name of ['--side', 's\\69 de', 'café', ' side ', 'n', 'even', 'from-end']) valid(`::grid-area(${name})`);
+  for (const selector of ['::GRID-ROW(1)', '*::grid-row(1)', 'main > .a:hover::grid-row(1)', ':host::grid-column(n)']) valid(selector);
+
+  for (const index of ['1.0', '1e0', '+ 1', '- n', '2 n', 'n+', 'n + -1', 'n 1', '1px', '1, 2', '1 of .a', 'calc(1)', 'var(--a)', '*',
+    '1 from-start', '1 from end', '1from-end', 'n from-end from-end', 'n+1from-end', 'from-end from-end', '1 / 1 from-end']) invalid(`::grid-row(${index})`);
+  for (const index of ['/ 1', '1 / /', '1 / 1 /', '1 1', 'a / b', '1 / 1, 2 / 2', '1 2 / 1', 'from-end / 1', '']) invalid(`::grid-cell(${index})`);
+  for (const name of ['inherit', 'revert-layer', 'default', 'INHERIT']) invalid(`::grid-area(${name})`, 'it isn’t a custom-ident');
+  for (const name of ['a, b', 'a / b', '-1', '#a', 'a from-end', '.', 'a()']) invalid(`::grid-area(${name})`);
+  invalid('::grid-column');
+  invalid('::grid-cell');
+  invalid('::grid-area');
+  invalid('::grid-row (1)', 'a function has no space before its parenthesis');
+  invalid(':grid-row(1)', 'it is a pseudo-element, and only the four of CSS 2 can have one colon');
+  invalid('::grid-row(1) i', 'it has no internal structure, so no combinator can follow (selectors-4)');
+  invalid('::grid-row(1) > i', 'it has no internal structure, so no combinator can follow (selectors-4)');
+  invalid('::grid-row(1).a', 'only pseudo-classes can follow a pseudo-element (selectors-4)');
+  invalid('::grid-row(1)::before', 'no pseudo-element is defined to follow it (selectors-4)');
+  invalid('::grid-row(1)::grid-column(1)', 'no pseudo-element is defined to follow it (selectors-4)');
+  invalid(':not(::grid-row(1))', 'pseudo-elements aren’t allowed in :not() (selectors-4)');
+
+  // In style sheets.
+  const GRID = '<div class="grid" style="display: grid; grid-template: 10px 10px / 10px"></div>';
+  const row2 = (grid) => decoration(grid, '::grid-row(2)', 'background-color');
+  promise_test(async (t) => {
+    const grid = await show(t, GRID, `
+      .grid::grid-row(2) { background-color: rgb(1, 1, 1); }
+      .grid::grid-row(2.5) { background-color: rgb(2, 2, 2); }
+      .grid::grid-row(2), .grid::grid-row(two) { background-color: rgb(3, 3, 3); }`);
+    assert_equals(row2(grid), 'rgb(1, 1, 1)', 'a rule whose selector list has an invalid selector is dropped (#pseudos, selectors-4)');
+  }, 'an invalid argument drops the whole rule');
+  promise_test(async (t) => {
+    const grid = await show(t, GRID, '.grid { &::grid-row(2) { background-color: rgb(1, 1, 1); } }');
+    assert_equals(row2(grid), 'rgb(1, 1, 1)', 'a nested rule can end in the pseudo-element (#pseudos)');
+  }, 'a nested rule');
+  promise_test(async (t) => {
+    const grid = await show(t, GRID, `
+      @supports selector(::grid-row(n from-end)) { .grid::grid-row(2) { background-color: rgb(1, 1, 1); } }
+      @supports selector(::grid-row(from-end)) { .grid::grid-row(2) { background-color: rgb(2, 2, 2); } }`);
+    assert_equals(row2(grid), 'rgb(1, 1, 1)', 'the first condition is true and the second is false (#pseudos)');
+  }, '@supports');
+  promise_test(async (t) => {
+    const grid = await show(t, GRID, `
+      .grid::grid-row(1) { background-color: rgb(1, 1, 1); }`);
+    const { sheet } = grid.previousElementSibling;
+    assert_equals(row2(grid), 'rgba(0, 0, 0, 0)', 'precondition: the second row matches no rule yet');
+    sheet.insertRule('.grid::grid-row(1 from-end) { background-color: rgb(2, 2, 2); }', 1);
+    assert_equals(row2(grid), 'rgb(2, 2, 2)', 'the new rule matches the last row (#numbers)');
+    assert_throws_dom('SyntaxError', () => sheet.insertRule('.grid::grid-row(1 from-start) {}', 1), 'a rule with an invalid argument (#pseudos)');
+  }, 'insertRule()');
+  test(() => {
+    const sheet = new CSSStyleSheet();
+    for (const selector of ['.a::grid-row(2N + 1 FROM-END)', '.a::grid-column( even )', '.a::grid-cell(1/ n from-end)', '.a::grid-area(s\\69 de)', '.a::grid-area(Side)']) {
+      const text = sheet.cssRules[sheet.insertRule(`${selector} {}`, 0)].selectorText;
+      assert_true(supports(text), `${selector} is serialized as a valid selector, and is ${text}`);
+      assert_equals(sheet.cssRules[sheet.insertRule(`${text} {}`, 0)].selectorText, text, `${selector}: the text parses to the same selector`);
+      assert_equals(/from-end/.test(text), /from-end/i.test(selector), `${selector}: from-end is kept, and is ${text}`);
+    }
+  }, 'selectorText can be parsed again');
+</script>

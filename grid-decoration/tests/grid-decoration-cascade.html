@@ -1,0 +1,99 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Cascade, specificity, and inheritance</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/grid-decoration/spec/#pseudos">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/grid-decoration/spec/#box">
+<meta name="assert" content="Each row, column, cell, and area has one pseudo-element. The argument doesn't change the specificity. Pseudo-elements inherit from the grid container.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<body>
+<script>
+  // A grid with four rows and two columns, and an area in the second row.
+  const CSS_GRID = '.grid { display: grid; grid-template: ". ." 10px "a ." 10px ". ." 10px ". ." 10px / 10px 10px; }';
+  const GRID = '<div class="grid" id="id"></div>';
+  const [ONE, TWO] = ['rgb(1, 1, 1)', 'rgb(2, 2, 2)'];
+  // Two rules for one pseudo-element, given in this order, and which one wins.
+  const wins = (pseudo, first, second, winner, name) => promise_test(async (t) => {
+    const grid = await show(t, GRID, `${CSS_GRID} ${first} { background-color: ${ONE}; outline-color: ${ONE}; } ${second} { background-color: ${TWO}; border-top-color: ${TWO}; }`);
+    assert_equals(decoration(grid, pseudo, 'outline-color'), ONE, `precondition: ${first} matches ${pseudo}`);
+    assert_equals(decoration(grid, pseudo, 'border-top-color'), TWO, `precondition: ${second} matches ${pseudo}`);
+    assert_equals(decoration(grid, pseudo, 'background-color'), winner === 1 ? ONE : TWO, `${name} (#pseudos)`);
+  }, name);
+  const same = 'the arguments have the same specificity, so the later rule wins';
+  wins('::grid-row(4)', '.grid::grid-row(4)', '.grid::grid-row(even)', 2, `rows, 4 then even: ${same}`);
+  wins('::grid-row(4)', '.grid::grid-row(even)', '.grid::grid-row(4)', 2, `rows, even then 4: ${same}`);
+  wins('::grid-row(4)', '.grid::grid-row(1 from-end)', '.grid::grid-row(n)', 2, `rows, 1 from-end then n: ${same}`);
+  wins('::grid-column(2)', '.grid::grid-column(1 from-end)', '.grid::grid-column(2)', 2, `columns, 1 from-end then 2: ${same}`);
+  wins('::grid-cell(2 / 1)', '.grid::grid-cell(2 / 1)', '.grid::grid-cell(n / odd)', 2, `cells: ${same}`);
+  wins('::grid-area(a)', '.grid::grid-area(a)', 'div::grid-area(a)', 1, 'areas: a class has more specificity than a type');
+  wins('::grid-row(2)', '.grid::grid-row(n)', '::grid-row(2)', 1, 'a class makes a rule more specific, and the number doesn’t');
+  wins('::grid-row(2)', '.grid::grid-row(n)', 'div::grid-row(2)', 1, 'a type and an exact number don’t beat a class');
+  wins('::grid-row(2)', '.grid.grid::grid-row(n)', '.grid::grid-row(2)', 1, 'two classes beat one class and an exact number');
+  wins('::grid-row(2)', 'div::grid-row(n)', '::grid-row(2)', 1, 'a type beats no type and an exact number');
+  wins('::grid-row(2)', '#id::grid-row(n)', '.grid::grid-row(2)', 1, 'an id beats a class');
+
+  promise_test(async (t) => {
+    const grid = await show(t, GRID, `${CSS_GRID} .grid::grid-row(n) { background-color: ${ONE} !important; } .grid::grid-row(2) { background-color: ${TWO}; color: ${TWO}; }`);
+    assert_equals(decoration(grid, '::grid-row(2)', 'color'), TWO, 'precondition: both rules match');
+    assert_equals(decoration(grid, '::grid-row(2)', 'background-color'), ONE, 'an important declaration wins (#pseudos)');
+  }, '!important');
+
+  promise_test(async (t) => {
+    const grid = await show(t, GRID, `${CSS_GRID}
+      .grid::grid-row(2) { background-color: rgb(1, 0, 0); } .grid::grid-column(1) { background-color: rgb(2, 0, 0); }
+      .grid::grid-cell(2 / 1) { background-color: rgb(3, 0, 0); } .grid::grid-area(a) { background-color: rgb(4, 0, 0); }`);
+    assert_array_equals(['row(2)', 'column(1)', 'cell(2 / 1)', 'area(a)'].map((pseudo) => decoration(grid, `::grid-${pseudo}`, 'background-color')),
+      ['rgb(1, 0, 0)', 'rgb(2, 0, 0)', 'rgb(3, 0, 0)', 'rgb(4, 0, 0)'], 'a row, a column, a cell, and an area that share a cell are four pseudo-elements (#pseudos)');
+  }, 'a row, a column, a cell, and an area in the same place have their own styles');
+
+  promise_test(async (t) => {
+    const grid = await show(t, GRID, `${CSS_GRID} .grid::grid-row(2) { background-color: ${ONE}; }`);
+    assert_equals(decoration(grid, '::grid-row(2)', 'background-color'), ONE, 'precondition: row 2 is matched');
+    assert_equals(decoration(grid, '::grid-row(3)', 'background-color'), 'rgba(0, 0, 0, 0)', 'an unmatched one has initial styles (#existence)');
+    assert_equals(decoration(grid, '::grid-row(3)', 'border-top-style'), 'none', 'an unmatched one has initial styles (#existence)');
+  }, 'a row that no rule matches has no background or border');
+
+  // Inheritance.
+  promise_test(async (t) => {
+    const grid = await show(t, `<div style="--far: from-parent">${GRID}</div>`, `${CSS_GRID}
+      .grid { color: ${ONE}; font-size: 20px; visibility: hidden; --near: from-grid; --own: from-grid; background-color: ${TWO}; opacity: .5; border: 3px solid; }
+      .grid::grid-row(2) { --own: from-row; border-left: 1px solid; border-right: 1em solid; inset-inline-start: var(--start); --start: 7px; }`).then((el) => el.firstElementChild);
+    const read = (property) => decoration(grid, '::grid-row(2)', property).trim();
+    assert_equals(read('--near'), 'from-grid', 'custom properties are inherited from the grid container (#box)');
+    assert_equals(read('--far'), 'from-parent', 'and through it from its ancestors (#box)');
+    assert_equals(read('--own'), 'from-row', 'a custom property that is set on the pseudo-element (#box)');
+    assert_equals(read('left'), '7px', 'var() uses a custom property of the pseudo-element (#box)');
+    assert_equals(read('visibility'), 'hidden', 'visibility is inherited (#box)');
+    assert_equals(read('border-left-color'), ONE, 'currentcolor is the inherited color (#box)');
+    assert_equals(read('border-right-width'), '20px', 'em is the inherited font size (#box)');
+    assert_equals(read('background-color'), 'rgba(0, 0, 0, 0)', 'the grid’s background isn’t inherited (css-backgrounds-3)');
+    assert_equals(read('opacity'), '1', 'the grid’s opacity isn’t inherited (css-color-4)');
+    assert_equals(read('border-top-width'), '0px', 'the grid’s border isn’t inherited (css-backgrounds-3)');
+  }, 'inherited properties come from the grid container, and other properties don’t');
+  promise_test(async (t) => {
+    const grid = await show(t, GRID, `${CSS_GRID} .grid { color: ${ONE}; --own: from-grid; } .grid::grid-row(2), .grid::grid-column(1) { color: ${TWO}; --own: from-track; }
+      .grid::grid-cell(2 / 1) { --cell: yes; } .grid::grid-area(a) { --area: yes; }`);
+    for (const pseudo of ['::grid-row(2)', '::grid-column(1)']) assert_equals(decoration(grid, pseudo, 'color'), TWO, `precondition: ${pseudo} has its own color`);
+    assert_equals(decoration(grid, '::grid-cell(2 / 1)', '--cell').trim(), 'yes', 'precondition: the cell is matched');
+    assert_equals(decoration(grid, '::grid-area(a)', '--area').trim(), 'yes', 'precondition: the area is matched');
+    for (const pseudo of ['::grid-cell(2 / 1)', '::grid-area(a)']) {
+      assert_equals(decoration(grid, pseudo, 'color'), ONE, `${pseudo} inherits from its originating element, not from its row or column (#box)`);
+      assert_equals(decoration(grid, pseudo, '--own').trim(), 'from-grid', `${pseudo} inherits from its originating element, not from its row or column (#box)`);
+    }
+    assert_equals(decoration(grid, '::grid-area(a)', '--cell').trim(), '', 'the area doesn’t inherit from the cell (#box)');
+  }, 'a cell and an area don’t inherit from the row and column they are in');
+  promise_test(async (t) => {
+    const grid = await show(t, GRID, `${CSS_GRID} .grid { background-color: ${ONE}; border: 3px solid ${TWO}; opacity: .5; }
+      .grid::grid-row(2) { background-color: inherit; border: inherit; opacity: inherit; }`);
+    assert_equals(decoration(grid, '::grid-row(2)', 'background-color'), ONE, 'inherit takes the grid container’s value (#box)');
+    assert_equals(decoration(grid, '::grid-row(2)', 'border-top-color'), TWO, 'inherit takes the grid container’s value (#box)');
+    assert_equals(decoration(grid, '::grid-row(2)', 'opacity'), '0.5', 'inherit takes the grid container’s value (#box)');
+  }, 'the inherit keyword');
+  promise_test(async (t) => {
+    const grid = await show(t, GRID, `${CSS_GRID} .grid { color: ${ONE}; } .grid::grid-row(2) { border-top: 1px solid; }`);
+    assert_equals(decoration(grid, '::grid-row(2)', 'border-top-color'), ONE, 'precondition: the inherited color');
+    grid.style.color = TWO;
+    assert_equals(decoration(grid, '::grid-row(2)', 'border-top-color'), TWO, 'the pseudo-element follows a change to the grid container (#box)');
+  }, 'an inherited value follows the grid container');
+</script>

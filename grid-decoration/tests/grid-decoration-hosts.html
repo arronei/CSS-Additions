@@ -1,0 +1,70 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Which elements have grid decorations</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/grid-decoration/spec/#pseudos">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/grid-decoration/spec/#other-grids">
+<meta name="assert" content="The originating element is a grid container. On any other element the pseudo-elements match nothing.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<body>
+<script>
+  const PSEUDOS = ['::grid-row(1)', '::grid-column(1)', '::grid-cell(1 / 1)', '::grid-area(a)'];
+  const RULES = PSEUDOS.map((pseudo) => `.host${pseudo} { background-color: rgb(1, 1, 1); }`).join('\n');
+  const hits = (el) => PSEUDOS.filter((pseudo) => decoration(el, pseudo, 'background-color') === 'rgb(1, 1, 1)');
+  const TEMPLATE = "grid-template: 'a b' 20px / 20px 20px";
+
+  const has = (name, html, find = (el) => el) => promise_test(async (t) => {
+    const el = find(await show(t, html, RULES));
+    assert_array_equals(hits(el), PSEUDOS, `${name} is a grid container, so all four match (#pseudos)`);
+  }, `${name} has decorations`);
+  const has_not = (name, html, { find = (el) => el, css = '', why = 'it isn’t a grid container, so they match nothing (#pseudos)' } = {}) => promise_test(async (t) => {
+    await assert_feature_active(t);
+    assert_array_equals(hits(find(await show(t, html, RULES + css))), [], `${name}: ${why}`);
+  }, `${name} has none`);
+
+  for (const display of ['grid', 'inline-grid']) has(`display: ${display}`, `<div class="host" style="display: ${display}; ${TEMPLATE}"></div>`);
+  for (const [tag, inner] of [['ul', '<li></li>'], ['form', '<input>'], ['x-custom', ''], ['a', '']]) {
+    has(`<${tag}>`, `<${tag} class="host" style="display: grid; ${TEMPLATE}">${inner}</${tag}>`);
+  }
+  has('an absolutely positioned grid', `<div class="host" style="display: grid; position: absolute; ${TEMPLATE}"></div>`);
+  has('a grid that is an item of a grid', `<div style="display: grid"><div class="host" style="display: grid; ${TEMPLATE}"></div></div>`, (el) => el.firstElementChild);
+
+  for (const display of ['block', 'inline', 'flex', 'table', 'contents', 'none']) {
+    has_not(`display: ${display}`, `<div class="host" style="display: ${display}; ${TEMPLATE}">text</div>`);
+  }
+  has_not('a table', '<table class="host"><tr><td>1<td>2</table>', { why: 'tables aren’t grid containers (#other-grids)' });
+  has_not('a table row group', '<table><tbody class="host"><tr><td>1<td>2</table>', { find: (el) => el.querySelector('.host'), why: 'tables aren’t grid containers (#other-grids)' });
+  has_not('an item of a grid', `<div style="display: grid; ${TEMPLATE}"><i class="host"></i></div>`, { find: (el) => el.firstElementChild });
+
+  // Grid lanes have tracks in one axis. These need a browser with display: grid-lanes.
+  for (const [axis, other, template] of [['column', 'row', "grid-template-columns: 20px 20px; grid-template-areas: 'a b'"], ['row', 'column', "grid-template-rows: 20px 20px; grid-template-areas: 'a' 'b'"]]) {
+    promise_test(async (t) => {
+      assert_implements_optional(CSS.supports('display', 'grid-lanes'), 'this browser has no display: grid-lanes');
+      const el = await show(t, `<div class="host" style="display: grid-lanes; ${template}"><i></i><i></i><i></i></div>`, `${RULES} .host::grid-${axis}(1 from-end) { background-color: rgb(1, 1, 1); }`);
+      assert_array_equals(hits(el), [`::grid-${axis}(1)`], `the ${axis}s match, and ${other}s, cells, and areas don’t (#other-grids)`);
+      assert_equals(decoration(el, `::grid-${axis}(2)`, 'background-color'), 'rgb(1, 1, 1)', `from-end counts the ${axis}s (#other-grids)`);
+    }, `display: grid-lanes with ${axis}s: only the ${axis}s have decorations`);
+  }
+
+  // Shadow trees.
+  promise_test(async (t) => {
+    const host = await show(t, '<div class="host"><i></i></div>', RULES);
+    host.attachShadow({ mode: 'open' }).innerHTML = `<style>:host { display: grid; ${TEMPLATE}; }</style><slot></slot>`;
+    await settled();
+    assert_array_equals(hits(host), PSEUDOS, 'a shadow host can be a grid container (#pseudos)');
+  }, 'a grid that has a shadow tree of its own');
+  promise_test(async (t) => {
+    const host = await show(t, '<div></div>', '.inner::grid-row(1) { background-color: rgb(2, 2, 2); }');
+    host.attachShadow({ mode: 'open' }).innerHTML = `<style>.inner { display: grid; ${TEMPLATE}; } .inner::grid-row(1) { background-color: rgb(1, 1, 1); }</style><div class="inner"></div>`;
+    await settled();
+    assert_equals(decoration(host.shadowRoot.querySelector('.inner'), '::grid-row(1)', 'background-color'), 'rgb(1, 1, 1)',
+      'the rule in the shadow tree matches, and the one outside doesn’t (#pseudos)');
+  }, 'a grid in a shadow tree');
+  promise_test(async (t) => {
+    const host = await show(t, '<div></div>');
+    host.attachShadow({ mode: 'open' }).innerHTML = `<style>:host { display: grid; ${TEMPLATE}; } :host::grid-row(1) { background-color: rgb(1, 1, 1); }</style><slot></slot>`;
+    await settled();
+    assert_equals(decoration(host, '::grid-row(1)', 'background-color'), 'rgb(1, 1, 1)', ':host is the originating element (#pseudos)');
+  }, ':host::grid-row()');
+</script>
