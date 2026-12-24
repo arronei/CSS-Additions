@@ -8,6 +8,7 @@ Project Incubator updates the patch every day so that it still applies to the la
 | --- | --- |
 | Patch | [`external-queries.patch`](external-queries.patch) · <a href="external-queries.patch" download>Download</a> |
 | View the changes | [Side-by-side diff](https://arronei.github.io/CSS-Additions/diff/?patch=external-queries), with the changed files listed on the left |
+| Native demo | [Demo](../demo/): checks the browser's own implementation, with no polyfill, and shows pass, fail, or not supported for each behavior |
 | Chromium revision | [`1e0e8cc03e61c0029281d3878fa1d25c2400d044`](https://chromium.googlesource.com/chromium/src/+/1e0e8cc03e61c0029281d3878fa1d25c2400d044) |
 | Status | **Builds; not tested yet.** It applied and built with every other patch on the revision above. Test results show here as they come in. |
 | Runtime flag | `ExternalQueries` |
@@ -29,20 +30,24 @@ them cover yet.
 
 ## What the patch implements
 
-Parses the four external-query at-rules behind the ExternalQueries runtime feature (implied by CSSAdditions). @api and @script source declarations are parsed with their <dashed-ident> name, a <string> or <url> (including the timeout(), cross-origin(), referrer-policy() and, on @script only, integrity() URL modifiers, each at most once, with invalid values, zero timeouts and unknown modifiers dropping the rule) and an optional block/swap/fallback/optional keyword (display reports swap when it's omitted, and cssText keeps the keyword only when it was written); they are valid at the top level and in conditional group rules, but not in style rules, and are exposed as CSSAPIRule and CSSScriptRule with name, href and display. @param and @param-error are conditional group rules whose prelude is checked for the not/and/or grammar of <param-condition>/<error-condition> (each parenthesized test is kept as <general-enclosed>); they are allowed wherever @media is, including nested in style rules, and are exposed as CSSParamRule and CSSParamErrorRule (CSSConditionRule subclasses with conditionText). No question is ever asked, so every test stays pending and no @param or @param-error rule applies, which is the spec's behaviour before a source answers. param() inside if() already parses through if()'s <general-enclosed> handling and is always false.
+Parses the four external-query at-rules behind the ExternalQueries runtime feature (implied by CSSAdditions). @api and @script source declarations are parsed with their <dashed-ident> name, a <string> or <url> (including the timeout(), cross-origin(), referrer-policy() and, on @script only, integrity() URL modifiers, each at most once and in any order; timeout() takes any <time>, math functions included, and a literal zero, a negative time, an invalid value or an unknown modifier drops the rule) and an optional block/swap/fallback/optional keyword. They are valid at the top level and in conditional group rules, but not in style rules, and are exposed as CSSAPIRule and CSSScriptRule with name, href and display (swap when the keyword is omitted); cssText keeps every modifier and keeps the keyword only when it was written. @param and @param-error are conditional group rules allowed wherever @media is, including nested in style rules, and are exposed as CSSParamRule and CSSParamErrorRule (CSSConditionRule subclasses). Their prelude is parsed with the not/and/or grammar of <param-condition>/<error-condition>: a parenthesized part that starts with a <dashed-ident> and is a valid <param-test> (strings and numbers) or <error-test> (an integer from 100 to 599, unavailable, invalid or timeout) is a test, and anything else that is balanced is <general-enclosed>. conditionText is the condition serialized, not the source text: comments and extra white space go, there is one space around not, and and or and after each comma, names and strings are serialized as CSS identifiers and strings, numbers as CSS numbers and error kinds in lowercase; <general-enclosed> keeps its text as written. No question is ever asked, so every test stays pending (unknown), no @param or @param-error rule applies, and param() in if() is false, which is the spec's behaviour before a source answers.
 
 ### Not implemented yet
 
-- No question is asked: no @api fetch (GET with ?param=, Accept header, CORS, credentials, referrer policy), no @script module loading (so no External-Query-Module: ?1 opt-in check) or default-export call, no watch()/refresh(), and no re-asking of @api tests when a response's freshness lifetime ends (#api-refresh). Every test stays pending, so @param and @param-error rules never apply, and most of the proposal's behaviour tests (api, api-request, conditions, csp, script, script-refresh, timeout-and-display, not-blocking, insecure-context) are expected to fail.
-- No ExternalQuerySet / ExternalQuery interfaces and no document.externalQueries, so external-query-set.https.html and parsing.https.html's 'the interfaces' test fail, and every behaviour test fails at its first document.externalQueries.get().
-- <param-test> and <error-test> aren't parsed into names and values; each parenthesized test is stored as <general-enclosed> text, and conditionText is the prelude with white space collapsed (white space inside strings is collapsed too).
-- URL modifiers are validated but not stored: cssText of @api/@script drops them, and timeout() isn't used.
-- The <query-display> keyword is stored and reported but has no effect: no block/swap periods, no render blocking.
-- Source names aren't collected: no last-declaration-wins, no tree scoping, no conditional declarations counting only while their conditions hold.
-- param() in if() isn't a real test: it parses as <general-enclosed> (as it did before this patch) and is always false, so the #param-literal rule (a param() whose name or values come from var()/attr() is false and asks nothing) holds trivially.
-- The four at-rules count as the obsolete WebFeature kOBSOLETE_PageDestruction instead of having use counters of their own.
+- **Nothing is ever asked (the whole of #questions, #loading, #api-rule, #script-rule and #script-api).** This was left out on purpose: see the Part 2 decision in `changes`. Missing, each a spec section of its own:
+  - No source name table: no last-declaration-wins across @api and @script, no tree scoping, and no counting of declarations only while their conditional group rules hold (#declaring).
+  - No @api fetch (#api-request, #api-response): no GET with ?param=, no Accept: application/external-query+json, no CORS mode with same-origin credentials and the URL modifiers applied, no empty destination, no style sheet referrer, no connect-src CSP check, no secure-context check, no response parsing (status, media type, JSON `result`), and no re-asking when a response's freshness lifetime ends (#api-refresh).
+  - No @script query module (#script-module, #script-test, #script-refresh): no module loading in the document's module map with the `External-Query-Module: ?1` opt-in, no script-src CSP check (hash from integrity(), never a nonce), no same-origin style sheet check, no default-export call in a task, and no watch()/refresh()/signal.
+  - No timeouts (#timeouts), no block/swap periods and no abandoning (#display), and no render blocking for the block period (#not-blocking).
+  - No evaluation (#evaluating, #evaluating-error): conditions are never evaluated, so the spec's Kleene rules aren't implemented, including that a pending or abandoned test is unknown (so `@param (--a) or (--b)` applies when --a is true and --b is pending or abandoned) and that an @param-error rule applies as soon as one test of its source is in error with a matching kind, even while other tests of that source are pending. The condition tree is parsed, but each test is kept only as its serialization, without its name and values.
+  - No ExternalQuerySet / ExternalQuery interfaces and no document.externalQueries (#script-api).
+  - param() in if() isn't a real test: it parses as <general-enclosed> (as it did before this patch) and is always false, so the #param-literal rule holds trivially.
+  - Open spec question (tests/REQUIREMENTS.md, Ambiguity 19), still with the spec's owner: whether a style sheet that was redirected to another site counts as the site it was requested from or the one it ends up at, for the #script-module same-origin check and the #api-request referrer. Nothing is fetched, so no code depends on it yet; an implementation must follow the spec text at the time and mark the choice with a `TODO: arronei:`.
+- A timeout() whose math function comes to zero or less is accepted (`<time [0s,∞]>` clamps it, which is found after parsing); only a literal zero is rejected (tests/REQUIREMENTS.md, Ambiguity 15). Marked `TODO: arronei:` in the parser.
+- conditionText of <general-enclosed> is its text as written, comments included; the spec doesn't define it (tests/REQUIREMENTS.md, Ambiguity 9).
+- The four at-rules count no use counter of their own.
 - DevTools: the inspector doesn't list @param/@param-error rules or the rules inside them in its flat rule list.
-- Not verified by a build: the new IDL bindings (CSSAPIRule, CSSScriptRule, CSSParamRule, CSSParamErrorRule header names derived from the interface names) and the exhaustive StyleRuleBase::RuleType / CSSRule::Type switches were checked by reading only.
+- Not verified by a build: this update (ConsumeTime for timeout(), the stored URL modifiers, the <param-test>/<error-test> leaf parser and the moved switch cases) was checked by reading only.
 
 ## Before you start
 
@@ -112,31 +117,59 @@ The patch changes these files:
 - `third_party/blink/renderer/core/frame/frame_serializer.cc`
 - `third_party/blink/renderer/platform/runtime_enabled_features.json5`
 - `third_party/blink/web_tests/wpt_internal/external-queries/README.md`
+- `third_party/blink/web_tests/wpt_internal/external-queries/REQUIREMENTS.md`
+- `third_party/blink/web_tests/wpt_internal/external-queries/abandoned.https.html`
+- `third_party/blink/web_tests/wpt_internal/external-queries/api-request-parts.https.html`
 - `third_party/blink/web_tests/wpt_internal/external-queries/api-request.https.html`
+- `third_party/blink/web_tests/wpt_internal/external-queries/api-responses.https.html`
 - `third_party/blink/web_tests/wpt_internal/external-queries/api.https.html`
+- `third_party/blink/web_tests/wpt_internal/external-queries/baseline-passes.json`
 - `third_party/blink/web_tests/wpt_internal/external-queries/conditions.https.html`
+- `third_party/blink/web_tests/wpt_internal/external-queries/csp-directives.https.html`
 - `third_party/blink/web_tests/wpt_internal/external-queries/csp.https.html`
+- `third_party/blink/web_tests/wpt_internal/external-queries/declarations.html`
 - `third_party/blink/web_tests/wpt_internal/external-queries/edge-cases.html`
+- `third_party/blink/web_tests/wpt_internal/external-queries/evaluation.https.html`
+- `third_party/blink/web_tests/wpt_internal/external-queries/external-queries-manual.https.html`
+- `third_party/blink/web_tests/wpt_internal/external-queries/external-query-details.https.html`
 - `third_party/blink/web_tests/wpt_internal/external-queries/external-query-set.https.html`
 - `third_party/blink/web_tests/wpt_internal/external-queries/insecure-context.html`
+- `third_party/blink/web_tests/wpt_internal/external-queries/late-answers.https.html`
+- `third_party/blink/web_tests/wpt_internal/external-queries/names.https.html`
 - `third_party/blink/web_tests/wpt_internal/external-queries/not-blocking.https.html`
+- `third_party/blink/web_tests/wpt_internal/external-queries/param-literal.https.html`
 - `third_party/blink/web_tests/wpt_internal/external-queries/parsing.https.html`
+- `third_party/blink/web_tests/wpt_internal/external-queries/rendering.https.html`
+- `third_party/blink/web_tests/wpt_internal/external-queries/rules.html`
+- `third_party/blink/web_tests/wpt_internal/external-queries/script-asking.https.html`
+- `third_party/blink/web_tests/wpt_internal/external-queries/script-loading.https.html`
 - `third_party/blink/web_tests/wpt_internal/external-queries/script-refresh.https.html`
 - `third_party/blink/web_tests/wpt_internal/external-queries/script.https.html`
 - `third_party/blink/web_tests/wpt_internal/external-queries/support/answer.py`
+- `third_party/blink/web_tests/wpt_internal/external-queries/support/credentials.json`
+- `third_party/blink/web_tests/wpt_internal/external-queries/support/credentials.json.sub.headers`
 - `third_party/blink/web_tests/wpt_internal/external-queries/support/cross-origin-sheet.css`
 - `third_party/blink/web_tests/wpt_internal/external-queries/support/helpers.js`
+- `third_party/blink/web_tests/wpt_internal/external-queries/support/insecure-frame.html`
+- `third_party/blink/web_tests/wpt_internal/external-queries/support/module-cors.js`
+- `third_party/blink/web_tests/wpt_internal/external-queries/support/module-cors.js.headers`
 - `third_party/blink/web_tests/wpt_internal/external-queries/support/module.js`
 - `third_party/blink/web_tests/wpt_internal/external-queries/support/module.js.headers`
 - `third_party/blink/web_tests/wpt_internal/external-queries/support/not-a-function.js`
 - `third_party/blink/web_tests/wpt_internal/external-queries/support/not-a-function.js.headers`
 - `third_party/blink/web_tests/wpt_internal/external-queries/support/not-opted-in.js`
+- `third_party/blink/web_tests/wpt_internal/external-queries/support/page-server-worker.js`
+- `third_party/blink/web_tests/wpt_internal/external-queries/support/page-server-worker.js.headers`
+- `third_party/blink/web_tests/wpt_internal/external-queries/support/page-server.js`
+- `third_party/blink/web_tests/wpt_internal/external-queries/support/questions.js`
 - `third_party/blink/web_tests/wpt_internal/external-queries/support/slow-question.css`
 - `third_party/blink/web_tests/wpt_internal/external-queries/support/throws.js`
 - `third_party/blink/web_tests/wpt_internal/external-queries/support/throws.js.headers`
 - `third_party/blink/web_tests/wpt_internal/external-queries/support/watch.js`
 - `third_party/blink/web_tests/wpt_internal/external-queries/support/watch.js.headers`
 - `third_party/blink/web_tests/wpt_internal/external-queries/timeout-and-display.https.html`
+- `third_party/blink/web_tests/wpt_internal/external-queries/timeouts.https.html`
+- `third_party/blink/web_tests/wpt_internal/external-queries/without-script.https.html`
 - `tools/metrics/histograms/enums.xml`
 
 ## Build
@@ -186,7 +219,7 @@ vpython3 third_party/blink/tools/run_web_tests.py -t Default --additional-driver
 
 ## Changes since the last patch
 
-Follows the spec's rename of @error to @param-error (CSSErrorRule is now CSSParamErrorRule; @error is no longer recognized) and its new default <query-display> of swap instead of block. Resynced the wpt_internal tests with the proposal's tests (including the External-Query-Module .headers files and the new param-literal and opt-in tests) and updated edge-cases.html for both changes. The machinery that asks questions (document.externalQueries, @api fetches, @script modules) is still not implemented, so the behaviour tests still fail.
+Brought up to the reviewed spec and tests (CSS-Additions b87c241, 598 subtests in 27 files). timeout() now takes math functions, such as timeout(calc(1s + 500ms)), through the normal <time> parser; a literal zero is still invalid. The URL modifiers are stored, and CSSAPIRule/CSSScriptRule cssText now serializes them, so cssText parses back to the same declaration. conditionText of @param and @param-error is now the condition serialized as the spec says, not the source text with white space collapsed: <param-test> and <error-test> are parsed (names, strings, numbers, status codes and error kinds), so comments and white space go and strings keep their own. The spec's other changes (an @param-error rule applies as soon as one test of its source fails; an abandoned test is unknown, so `(--a) or (--b)` applies when --a is true; 'asked once per document' now names the refresh sections as exceptions) are about asking and evaluating, which this patch doesn't do, so they change only `gaps`. Fixed for stacking with other patches: case labels that sat bare just before a shared statement now sit before an existing label, the edited IsConditionRule and StyleRuleCondition chains and the at-rule table's feature member are back as they were with new lines added, and StyleRuleGroup's downcast now allows @param/@param-error (a DCHECK on copy-on-write of a shared sheet and in @private binding collection). Resynced wpt_internal/external-queries with the proposal's tests (now 27 test files plus REQUIREMENTS.md, baseline-passes.json and the new support files) and extended edge-cases.html for timeout() with calc(), modifiers in cssText, conditionText serialization, <general-enclosed> tests, and an @param rule in a shared style sheet. Part 2 (asking questions) was not attempted: it needs a source name table with tree scoping, condition evaluation wired into RuleSet building and style invalidation, @api fetches through ResourceFetcher with CORS, credentials, referrer and CSP, query-module loading through the module map with an opt-in header and CSP, timeouts, block/swap periods and render blocking, and the ExternalQuerySet/ExternalQuery interfaces. That is a large, privacy- and security-sensitive network feature that can't be checked without a build, and no smaller subset makes any behaviour test pass, so it stays a listed gap.
 
 ## Feedback
 
