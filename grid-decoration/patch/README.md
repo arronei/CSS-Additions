@@ -41,8 +41,8 @@ Adds ::grid-row(), ::grid-column(), ::grid-cell() and ::grid-area() behind the G
 - display: grid-lanes containers aren't decorated (they aren't LayoutGrid).
 - Decorations aren't added to the grid's ink overflow, so one that reaches outside a grid that is itself outside the viewport may be culled.
 - Subgrid geometry is unverified: a subgrid's track collection is used as LayoutGrid hands it out.
-- Only the first 1000 tracks in each axis and the first 10000 cells are decorated, because each decoration resolves its own style.
-- Styles are resolved during paint (cached on the grid's style until it changes); the cache keeps keys of track counts the grid had before, until its next restyle.
+- Only the first 1000 tracks in each axis and the first 10000 cells and 1000 areas are decorated, because each decoration resolves its own style.
+- Decoration styles that use viewport or container units the grid's own style doesn't use aren't refreshed until the grid restyles.
 - The property allow-list isn't enforced: properties that don't apply are cascaded and just not painted. z-index, padding and the like have no effect.
 - Two areas whose first cell is the same are painted in the order of their names; the spec doesn't order them.
 - Decorations aren't hit tested and aren't in the accessibility tree, as the spec says, and aren't shown in DevTools.

@@ -1,4 +1,4 @@
-From c0a601e55926fa1519a7fddafaf7d07e33ab456f Mon Sep 17 00:00:00 2001
+From 0181393ba3bb9ac4061e85d18e0787d966061725 Mon Sep 17 00:00:00 2001
 From: Arron Eicholz <arronei@me.com>
 Date: Thu, 24 Dec 2026 03:52:50 -0800
 Subject: [PATCH] [Project Incubator] CSS grid decoration pseudo-elements
@@ -20,28 +20,28 @@ Not upstreamed: an experiment published by Project Incubator.
  .../blink/renderer/core/css/css_selector.h    |   5 +
  .../renderer/core/css/css_test_helpers.cc     |   2 +
  .../core/css/element_rule_collector.cc        |  10 +
- .../renderer/core/css/grid_decoration.cc      | 728 ++++++++++++++++++
- .../blink/renderer/core/css/grid_decoration.h | 117 +++
- .../rule_invalidation_data_visitor.cc         |   2 +
+ .../renderer/core/css/grid_decoration.cc      | 740 ++++++++++++++++++
+ .../blink/renderer/core/css/grid_decoration.h | 122 +++
+ .../rule_invalidation_data_visitor.cc         |   4 +
  .../core/css/parser/css_selector_parser.cc    |  20 +
  .../renderer/core/css/resolver/match_result.h |   7 +
  .../core/css/resolver/style_resolver.cc       |   2 +
  .../blink/renderer/core/css/rule_set.cc       |   4 +
  .../renderer/core/css/selector_checker.cc     |  22 +
- .../blink/renderer/core/dom/element.cc        |   8 +
+ .../blink/renderer/core/dom/element.cc        |   9 +
  .../core/inspector/inspector_dom_agent.cc     |   4 +
  .../core/paint/box_fragment_painter.cc        |  29 +
- .../core/paint/box_paint_invalidator.cc       |   9 +
+ .../core/paint/box_paint_invalidator.cc       |  10 +
  .../blink/renderer/core/paint/build.gni       |   2 +
- .../core/paint/grid_decoration_painter.cc     | 316 ++++++++
- .../core/paint/grid_decoration_painter.h      |  45 ++
+ .../core/paint/grid_decoration_painter.cc     | 464 +++++++++++
+ .../core/paint/grid_decoration_painter.h      |  57 ++
  .../core/style/computed_style_constants.h     |   5 +
- .../style/computed_style_extra_fields.json5   |  13 +
+ .../style/computed_style_extra_fields.json5   |  17 +-
  .../platform/graphics/paint/display_item.cc   |   1 +
  .../platform/graphics/paint/display_item.h    |   2 +
  .../platform/runtime_enabled_features.json5   |  14 +
  .../wpt_internal/grid-decoration/README.md    |  69 ++
- .../grid-decoration/REQUIREMENTS.md           | 259 +++++++
+ .../grid-decoration/REQUIREMENTS.md           | 259 ++++++
  .../grid-decoration/baseline-passes.json      |  30 +
  .../grid-decoration/edge-cases.html           | 124 +++
  .../grid-decoration-alignment-ref.html        |  22 +
@@ -53,7 +53,7 @@ Not upstreamed: an experiment published by Project Incubator.
  .../grid-decoration-boxes-ref.html            |  13 +
  .../grid-decoration-boxes.html                |  29 +
  .../grid-decoration-cascade.html              |  99 +++
- .../grid-decoration-changes.html              |  43 ++
+ .../grid-decoration-changes.html              |  43 +
  .../grid-decoration-clip-ref.html             |  21 +
  .../grid-decoration/grid-decoration-clip.html |  24 +
  .../grid-decoration-collapsed-ref.html        |  12 +
@@ -76,7 +76,7 @@ Not upstreamed: an experiment published by Project Incubator.
  .../grid-decoration-lanes.html                |  20 +
  .../grid-decoration-layout.html               |  42 +
  .../grid-decoration-manual.html               | 101 +++
- .../grid-decoration-matching.html             |  43 ++
+ .../grid-decoration-matching.html             |  43 +
  .../grid-decoration-numbers.html              | 114 +++
  .../grid-decoration-once-ref.html             |   8 +
  .../grid-decoration/grid-decoration-once.html |  15 +
@@ -111,7 +111,7 @@ Not upstreamed: an experiment published by Project Incubator.
  .../grid-decoration-writing-modes.html        |  19 +
  .../grid-decoration/support/helpers.js        |  57 ++
  tools/metrics/histograms/enums.xml            |   2 +
- 100 files changed, 3881 insertions(+)
+ 100 files changed, 4065 insertions(+), 1 deletion(-)
  create mode 100644 third_party/blink/renderer/core/css/grid_decoration.cc
  create mode 100644 third_party/blink/renderer/core/css/grid_decoration.h
  create mode 100644 third_party/blink/renderer/core/paint/grid_decoration_painter.cc
@@ -422,10 +422,10 @@ index 130b18a28f6d2..5ad6109bbb9f6 100644
      }
 diff --git a/third_party/blink/renderer/core/css/grid_decoration.cc b/third_party/blink/renderer/core/css/grid_decoration.cc
 new file mode 100644
-index 0000000000000..17be90463214a
+index 0000000000000..bd337b3fe1571
 --- /dev/null
 +++ b/third_party/blink/renderer/core/css/grid_decoration.cc
-@@ -0,0 +1,728 @@
+@@ -0,0 +1,740 @@
 +// Copyright 2026 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -445,6 +445,7 @@ index 0000000000000..17be90463214a
 +#include "third_party/blink/renderer/core/css/properties/css_parsing_utils.h"
 +#include "third_party/blink/renderer/core/css/style_request.h"
 +#include "third_party/blink/renderer/core/dom/document.h"
++#include "third_party/blink/renderer/core/dom/document_lifecycle.h"
 +#include "third_party/blink/renderer/core/dom/element.h"
 +#include "third_party/blink/renderer/core/layout/grid/layout_grid.h"
 +#include "third_party/blink/renderer/core/style/computed_style.h"
@@ -1001,13 +1002,12 @@ index 0000000000000..17be90463214a
 +    }
 +    const Tracks tracks = TracksOf(grid, direction);
 +    const int64_t count = tracks.count;
-+    const int64_t start =
-+        std::clamp<int64_t>(int64_t{span.UntranslatedStartLine()} +
-+                                int64_t{tracks.explicit_start},
-+                            0, count);
-+    const int64_t end = std::clamp<int64_t>(
-+        int64_t{span.UntranslatedEndLine()} + int64_t{tracks.explicit_start},
++    const int64_t start = std::clamp<int64_t>(
++        int64_t{span.UntranslatedStartLine()} + int64_t{tracks.explicit_start},
 +        0, count);
++    const int64_t end = std::clamp<int64_t>(
++        int64_t{span.UntranslatedEndLine()} + int64_t{tracks.explicit_start}, 0,
++        count);
 +    if (start >= end) {
 +      return std::nullopt;
 +    }
@@ -1072,28 +1072,24 @@ index 0000000000000..17be90463214a
 +  return areas;
 +}
 +
-+const ComputedStyle* StyleForKey(Element& element, const AtomicString& key) {
++const ComputedStyle* ResolveStyleForKey(Element& element,
++                                        const AtomicString& key) {
++  // Resolved after layout, never during paint, which only reads the styles
++  // that pre-paint resolved (see GridDecorationPainter::UpdateDecorations()).
++  DCHECK_NE(element.GetDocument().Lifecycle().GetState(),
++            DocumentLifecycle::kInPaint);
 +  const ComputedStyle* grid_style = element.GetComputedStyle();
 +  if (!grid_style) {
 +    return nullptr;
 +  }
-+  if (const ComputedStyle* cached = grid_style->GetCachedPseudoElementStyle(
-+          kPseudoIdGridDecoration, key)) {
-+    return cached;
-+  }
 +  // The decoration inherits from the grid container, never from a row or a
-+  // column it is in. Resolved as for getComputedStyle(), which shares the
-+  // cache: it loads no images, which aren't painted yet, and starts no
-+  // animations, since a decoration has no element to run them on.
++  // column it is in. Resolved as for getComputedStyle(): it loads no images,
++  // which aren't painted yet, and starts no animations, since a decoration
++  // has no element to run them on.
 +  StyleRequest request(kPseudoIdGridDecoration, grid_style, grid_style, key);
 +  request.type = StyleRequest::kForComputedStyle;
 +  request.can_trigger_animations = false;
-+  const ComputedStyle* style = element.UncachedStyleForPseudoElement(request);
-+  if (!style) {
-+    return nullptr;
-+  }
-+  return grid_style->AddCachedPseudoElementStyle(style, kPseudoIdGridDecoration,
-+                                                 key);
++  return element.UncachedStyleForPseudoElement(request);
 +}
 +
 +const ComputedStyle* StyleForComputedStyle(Element& element,
@@ -1129,8 +1125,9 @@ index 0000000000000..17be90463214a
 +      if (!row || !column) {
 +        return nullptr;
 +      }
-+      key = CellKey(NumberTrack(*row, rows.explicit_start, rows.count),
-+                    NumberTrack(*column, columns.explicit_start, columns.count));
++      key =
++          CellKey(NumberTrack(*row, rows.explicit_start, rows.count),
++                  NumberTrack(*column, columns.explicit_start, columns.count));
 +      break;
 +    }
 +    case kRow:
@@ -1149,17 +1146,32 @@ index 0000000000000..17be90463214a
 +    default:
 +      return nullptr;
 +  }
-+  // The same style that the decoration is painted with.
-+  return StyleForKey(element, key);
++  // Resolved as the decoration is for painting, and cached on the grid's
++  // style the way Element::EnsureComputedStyle() caches pseudo-element
++  // styles, outside of any lifecycle update.
++  const ComputedStyle* grid_style = element.GetComputedStyle();
++  if (!grid_style) {
++    return nullptr;
++  }
++  if (const ComputedStyle* cached = grid_style->GetCachedPseudoElementStyle(
++          kPseudoIdGridDecoration, key)) {
++    return cached;
++  }
++  const ComputedStyle* style = ResolveStyleForKey(element, key);
++  if (!style) {
++    return nullptr;
++  }
++  return grid_style->AddCachedPseudoElementStyle(style, kPseudoIdGridDecoration,
++                                                 key);
 +}
 +
 +}  // namespace blink::grid_decoration
 diff --git a/third_party/blink/renderer/core/css/grid_decoration.h b/third_party/blink/renderer/core/css/grid_decoration.h
 new file mode 100644
-index 0000000000000..280b8250df155
+index 0000000000000..674370aa1af2d
 --- /dev/null
 +++ b/third_party/blink/renderer/core/css/grid_decoration.h
-@@ -0,0 +1,117 @@
+@@ -0,0 +1,122 @@
 +// Copyright 2026 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -1185,8 +1197,9 @@ index 0000000000000..280b8250df155
 +
 +// Project Incubator: the grid decoration pseudo-elements, ::grid-row(),
 +// ::grid-column(), ::grid-cell() and ::grid-area(). They have no PseudoElement
-+// and no layout object: the grid container's painter resolves their styles
-+// with kPseudoIdGridDecoration and a key that names one decoration.
++// and no layout object: their styles are resolved after layout, during
++// pre-paint, with kPseudoIdGridDecoration and a key that names one decoration,
++// and kept for the grid container's painter, which only reads them.
 +// https://arronei.github.io/CSS-Additions/grid-decoration/
 +namespace grid_decoration {
 +
@@ -1264,11 +1277,15 @@ index 0000000000000..280b8250df155
 +
 +// Styles.
 +
-+// The style of the decoration with `key` of `element`, cached on the element's
-+// style. It starts no animations and loads no images.
-+const ComputedStyle* StyleForKey(Element& element, const AtomicString& key);
++// The style of the decoration with `key` of `element`, resolved afresh and
++// cached nowhere. It starts no animations and loads no images. Called after
++// layout (by pre-paint and getComputedStyle()), never during paint.
++const ComputedStyle* ResolveStyleForKey(Element& element,
++                                        const AtomicString& key);
 +// getComputedStyle(element, "::grid-row(2)") and the like: `argument` came
 +// from IdentifyingArgument(). Returns nullptr if the decoration doesn't exist.
++// Caches the style on the element's style, as getComputedStyle() does for
++// other pseudo-elements.
 +const ComputedStyle* StyleForComputedStyle(Element& element,
 +                                           const AtomicString& argument,
 +                                           bool update_layout);
@@ -1278,15 +1295,17 @@ index 0000000000000..280b8250df155
 +
 +#endif  // THIRD_PARTY_BLINK_RENDERER_CORE_CSS_GRID_DECORATION_H_
 diff --git a/third_party/blink/renderer/core/css/invalidation/rule_invalidation_data_visitor.cc b/third_party/blink/renderer/core/css/invalidation/rule_invalidation_data_visitor.cc
-index e363eba9e8107..eeff759d38933 100644
+index e363eba9e8107..1702cbafd257f 100644
 --- a/third_party/blink/renderer/core/css/invalidation/rule_invalidation_data_visitor.cc
 +++ b/third_party/blink/renderer/core/css/invalidation/rule_invalidation_data_visitor.cc
-@@ -178,6 +178,8 @@ bool SupportsInvalidation(CSSSelector::PseudoType type) {
+@@ -178,6 +178,10 @@ bool SupportsInvalidation(CSSSelector::PseudoType type) {
      case CSSSelector::kPseudoWhere:
      case CSSSelector::kPseudoParent:  // Same as kPseudoIs.
      case CSSSelector::kPseudoSearchText:
-+    // Project Incubator: grid decoration pseudo-elements.
++    // Project Incubator: grid decoration pseudo-elements. Its own return, so
++    // that a stacked patch's case can't fall into it.
 +    case CSSSelector::kPseudoGridDecoration:
++      return true;
      case CSSSelector::kPseudoTargetText:
      case CSSSelector::kPseudoHighlight:
      case CSSSelector::kPseudoSpellingError:
@@ -1436,24 +1455,25 @@ index 500caedb2719f..ad52c795f2964 100644
        if (element.IsPseudoElement()) {
          return element.GetPseudoId() == kPseudoIdHighlight &&
 diff --git a/third_party/blink/renderer/core/dom/element.cc b/third_party/blink/renderer/core/dom/element.cc
-index 491bd638917d8..3b11d3a0a0c63 100644
+index 491bd638917d8..bc9e06716d4f1 100644
 --- a/third_party/blink/renderer/core/dom/element.cc
 +++ b/third_party/blink/renderer/core/dom/element.cc
-@@ -6383,6 +6383,14 @@ StyleRecalcChange Element::RecalcOwnStyle(
-       layout_object->Remove();
+@@ -6389,6 +6389,15 @@ StyleRecalcChange Element::RecalcOwnStyle(
+           LayoutTreeBuilderTraversal::NextSiblingLayoutObject(*this));
+       layout_object->UpdateAfterReinsert(old_layout_style);
      }
-     layout_object->SetStyle(*layout_style, apply_changes);
 +    // Project Incubator: grid decorations inherit from the grid container and
-+    // their rules may have changed with it, so its style changing at all can
-+    // change them.
++    // their rules may have changed with it, even when its own style compares
++    // equal, so pre-paint checks them again (see
++    // GridDecorationPainter::UpdateDecorations()).
 +    // https://arronei.github.io/CSS-Additions/grid-decoration/
 +    if (layout_style->GridDecorationKinds() ||
 +        old_layout_style.GridDecorationKinds()) {
-+      layout_object->SetShouldDoFullPaintInvalidation();
++      layout_object->SetShouldCheckForPaintInvalidationWithoutLayoutChange();
 +    }
-     if (needs_reinsert) {
-       LayoutTreeBuilderTraversal::ParentLayoutObject(*this)->AddChild(
-           layout_object,
+   }
+ 
+   return child_change;
 diff --git a/third_party/blink/renderer/core/inspector/inspector_dom_agent.cc b/third_party/blink/renderer/core/inspector/inspector_dom_agent.cc
 index 7ac2c1b74cc27..2a59de2af114d 100644
 --- a/third_party/blink/renderer/core/inspector/inspector_dom_agent.cc
@@ -1517,25 +1537,33 @@ index 20776dac2be5a..450e4523d9bb0 100644
        !paint_info.ShouldSkipGapDecorations()) {
      // TODO(crbug.com/357648037): Currently painting gap decorations after
 diff --git a/third_party/blink/renderer/core/paint/box_paint_invalidator.cc b/third_party/blink/renderer/core/paint/box_paint_invalidator.cc
-index 4b0e3462b2d75..c56a3db57f298 100644
+index 4b0e3462b2d75..f2b1c3022a77d 100644
 --- a/third_party/blink/renderer/core/paint/box_paint_invalidator.cc
 +++ b/third_party/blink/renderer/core/paint/box_paint_invalidator.cc
-@@ -342,6 +342,15 @@ BoxPaintInvalidator::ComputeBackgroundInvalidation(
-     return BackgroundInvalidationType::kFull;
-   }
- 
-+  // Project Incubator: grid decorations follow the tracks, which can move
-+  // whenever the grid is laid out again.
+@@ -13,6 +13,7 @@
+ #include "third_party/blink/renderer/core/layout/layout_replaced.h"
+ #include "third_party/blink/renderer/core/layout/layout_view.h"
+ #include "third_party/blink/renderer/core/layout/physical_box_fragment.h"
++#include "third_party/blink/renderer/core/paint/grid_decoration_painter.h"
+ #include "third_party/blink/renderer/core/paint/object_paint_invalidator.h"
+ #include "third_party/blink/renderer/core/paint/paint_invalidator.h"
+ #include "third_party/blink/renderer/core/paint/paint_layer.h"
+@@ -329,6 +330,15 @@ BoxPaintInvalidator::ComputeViewBackgroundInvalidation() {
+ BoxPaintInvalidator::BackgroundInvalidationType
+ BoxPaintInvalidator::ComputeBackgroundInvalidation(
+     bool& should_invalidate_all_layers) {
++  // Project Incubator: resolves the grid decorations after layout, for paint
++  // to read, and repaints them if they changed. Done first, so that no early
++  // return below skips it.
 +  // https://arronei.github.io/CSS-Additions/grid-decoration/
-+  if (box_.Style().GridDecorationKinds() &&
-+      box_.HavePhysicalFragmentsChanged()) {
++  if (GridDecorationPainter::UpdateDecorations(box_)) {
 +    should_invalidate_all_layers = true;
 +    return BackgroundInvalidationType::kFull;
 +  }
 +
-   if (!HasEffectiveBackground())
-     return BackgroundInvalidationType::kNone;
- 
+   // If background changed, we may paint the background on different graphics
+   // layer, so we need to fully invalidate the background on all layers.
+   //
 diff --git a/third_party/blink/renderer/core/paint/build.gni b/third_party/blink/renderer/core/paint/build.gni
 index fc9232da33b28..e27d15d394fb1 100644
 --- a/third_party/blink/renderer/core/paint/build.gni
@@ -1551,10 +1579,10 @@ index fc9232da33b28..e27d15d394fb1 100644
    "highlight_painter.cc",
 diff --git a/third_party/blink/renderer/core/paint/grid_decoration_painter.cc b/third_party/blink/renderer/core/paint/grid_decoration_painter.cc
 new file mode 100644
-index 0000000000000..d04c5c77b9c65
+index 0000000000000..78f7cfde6670a
 --- /dev/null
 +++ b/third_party/blink/renderer/core/paint/grid_decoration_painter.cc
-@@ -0,0 +1,316 @@
+@@ -0,0 +1,464 @@
 +// Copyright 2026 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -1564,8 +1592,11 @@ index 0000000000000..d04c5c77b9c65
 +#include <algorithm>
 +#include <optional>
 +
++#include "base/no_destructor.h"
 +#include "third_party/blink/renderer/core/css/grid_decoration.h"
 +#include "third_party/blink/renderer/core/css/properties/longhands.h"
++#include "third_party/blink/renderer/core/dom/document.h"
++#include "third_party/blink/renderer/core/dom/document_lifecycle.h"
 +#include "third_party/blink/renderer/core/dom/element.h"
 +#include "third_party/blink/renderer/core/layout/background_bleed_avoidance.h"
 +#include "third_party/blink/renderer/core/layout/geometry/logical_rect.h"
@@ -1574,6 +1605,7 @@ index 0000000000000..d04c5c77b9c65
 +#include "third_party/blink/renderer/core/layout/grid/grid_track_collection.h"
 +#include "third_party/blink/renderer/core/layout/grid/layout_grid.h"
 +#include "third_party/blink/renderer/core/layout/physical_box_fragment.h"
++#include "third_party/blink/renderer/core/paint/border_shape_painter.h"
 +#include "third_party/blink/renderer/core/paint/box_border_painter.h"
 +#include "third_party/blink/renderer/core/paint/box_painter_base.h"
 +#include "third_party/blink/renderer/core/paint/contoured_border_geometry.h"
@@ -1586,19 +1618,26 @@ index 0000000000000..d04c5c77b9c65
 +#include "third_party/blink/renderer/platform/graphics/blend_mode.h"
 +#include "third_party/blink/renderer/platform/graphics/graphics_context.h"
 +#include "third_party/blink/renderer/platform/graphics/paint/drawing_recorder.h"
++#include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_map.h"
 +#include "third_party/blink/renderer/platform/heap/collection_support/heap_vector.h"
++#include "third_party/blink/renderer/platform/heap/garbage_collected.h"
++#include "third_party/blink/renderer/platform/heap/member.h"
++#include "third_party/blink/renderer/platform/heap/persistent.h"
 +#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
++#include "third_party/blink/renderer/platform/wtf/text/atomic_string_hash.h"
 +#include "third_party/blink/renderer/platform/wtf/vector.h"
++#include "third_party/blink/renderer/platform/wtf/wtf.h"
 +
 +namespace blink {
 +
 +namespace {
 +
-+// TODO: arronei: a huge grid gets decorations for its first tracks and cells
-+// only, because each decoration resolves its own style. Painting only the
-+// ones in the cull rect would lift this.
++// TODO: arronei: a huge grid gets decorations for its first tracks, cells
++// and areas only, because each decoration resolves its own style. Painting
++// only the ones in the cull rect would lift this.
 +constexpr wtf_size_t kMaxDecoratedTracks = 1000;
 +constexpr wtf_size_t kMaxDecoratedCells = 10000;
++constexpr wtf_size_t kMaxDecoratedAreas = 1000;
 +
 +// A track of the implicit grid, in the logical coordinates of the grid's
 +// border box, after content alignment.
@@ -1732,45 +1771,83 @@ index 0000000000000..d04c5c77b9c65
 +  }
 +}
 +
-+}  // namespace
++// The decorations of one grid container, built during pre-paint by
++// GridDecorationPainter::UpdateDecorations() and only read during paint.
++class GridDecorationData final : public GarbageCollected<GridDecorationData> {
++ public:
++  void Trace(Visitor* visitor) const {
++    visitor->Trace(grid_style);
++    visitor->Trace(fragment);
++    visitor->Trace(styles_by_key);
++    visitor->Trace(styles);
++  }
 +
-+// static
-+bool GridDecorationPainter::MayHaveDecorations(
-+    const PhysicalBoxFragment& box_fragment) {
-+  return box_fragment.Style().GridDecorationKinds() &&
-+         RuntimeEnabledFeatures::GridDecorationEnabled() &&
-+         IsA<LayoutGrid>(box_fragment.GetLayoutObject());
++  // What the data was built from: when both are the same, it is current.
++  Member<const ComputedStyle> grid_style;
++  WeakMember<const PhysicalBoxFragment> fragment;
++  // The style of every decoration that exists, painted or not, so that a new
++  // layout of a grid whose style hasn't changed resolves no style again. A
++  // null style is a decoration that didn't resolve.
++  HeapHashMap<AtomicString, Member<const ComputedStyle>> styles_by_key;
++  // The decorations to paint, in order: styles[i] with boxes[i], which is
++  // relative to the grid's border box.
++  HeapVector<Member<const ComputedStyle>> styles;
++  Vector<PhysicalRect> boxes;
++  // The union of their ink, relative to the grid's border box.
++  PhysicalRect ink;
++};
++
++using GridDecorationMap =
++    GCedHeapHashMap<WeakMember<const LayoutObject>, Member<GridDecorationData>>;
++
++GridDecorationMap& GetGridDecorationMap() {
++  DCHECK(IsMainThread());
++  static base::NoDestructor<Persistent<GridDecorationMap>> holder(
++      MakeGarbageCollected<GridDecorationMap>());
++  return **holder;
 +}
 +
-+void GridDecorationPainter::Paint(const PaintInfo& paint_info,
-+                                  const PhysicalOffset& paint_offset,
-+                                  const DisplayItemClient& client,
-+                                  const gfx::Rect& visual_rect) {
-+  if (DrawingRecorder::UseCachedDrawingIfPossible(
-+          paint_info.context, client, DisplayItem::kGridDecorations)) {
-+    return;
++bool SamePaintedDecorations(const GridDecorationData& a,
++                            const GridDecorationData& b) {
++  if (a.boxes != b.boxes || a.styles.size() != b.styles.size()) {
++    return false;
 +  }
++  for (wtf_size_t i = 0; i < a.styles.size(); ++i) {
++    if (a.styles[i] != b.styles[i]) {
++      return false;
++    }
++  }
++  return true;
++}
 +
-+  const ComputedStyle& grid_style = box_fragment_.Style();
++// Whether PaintDecoration() would draw anything for `style`.
++bool PaintsAnything(const ComputedStyle& style) {
++  return !style.VisitedDependentColor(GetCSSPropertyBackgroundColor())
++              .IsFullyTransparent() ||
++         style.BoxShadow() || style.HasBorderDecoration() ||
++         (style.HasOutline() && !style.OutlineStyleIsAuto() &&
++          style.OutlineWidth() > 0);
++}
++
++// Resolves the decorations of `layout_grid` into `data`, reusing the styles
++// of `old_data` if it was built for the same grid style.
++void BuildDecorations(const LayoutGrid& layout_grid,
++                      const PhysicalBoxFragment& box_fragment,
++                      Element& element,
++                      const GridDecorationData* old_data,
++                      GridDecorationData& data) {
++  const ComputedStyle& grid_style = layout_grid.Style();
 +  const unsigned kinds = grid_style.GridDecorationKinds();
-+  const auto* layout_grid = To<LayoutGrid>(box_fragment_.GetLayoutObject());
-+  auto* element = DynamicTo<Element>(layout_grid->GetNode());
-+  // TODO: arronei: a grid broken across fragmentainers isn't decorated.
-+  if (!kinds || !element || layout_grid->PhysicalFragmentCount() != 1 ||
-+      !grid_decoration::GridForDecorations(*element)) {
-+    return;
-+  }
-+
-+  const GridLayoutData* layout_data = layout_grid->LayoutData();
++  const GridLayoutData* layout_data = layout_grid.LayoutData();
 +  const Vector<TrackSpan> rows = ComputeTrackSpans(layout_data->Rows());
 +  const Vector<TrackSpan> columns = ComputeTrackSpans(layout_data->Columns());
 +  if (rows.empty() || columns.empty()) {
 +    return;
 +  }
 +  const grid_decoration::Tracks row_tracks =
-+      grid_decoration::TracksOf(*layout_grid, kForRows);
++      grid_decoration::TracksOf(layout_grid, kForRows);
 +  const grid_decoration::Tracks column_tracks =
-+      grid_decoration::TracksOf(*layout_grid, kForColumns);
++      grid_decoration::TracksOf(layout_grid, kForColumns);
 +  auto row_number = [&](wtf_size_t index) {
 +    return grid_decoration::NumberTrack(index, row_tracks.explicit_start,
 +                                        row_tracks.count);
@@ -1781,7 +1858,7 @@ index 0000000000000..d04c5c77b9c65
 +  };
 +
 +  const WritingModeConverter converter(grid_style.GetWritingDirection(),
-+                                       box_fragment_.Size());
++                                       box_fragment.Size());
 +  // Rows are in the block axis, columns in the inline axis.
 +  auto box_for = [&](wtf_size_t row_start, wtf_size_t row_end,
 +                     wtf_size_t column_start, wtf_size_t column_end) {
@@ -1791,22 +1868,33 @@ index 0000000000000..d04c5c77b9c65
 +        inline_start, block_start,
 +        (columns[column_end - 1].end - inline_start).ClampNegativeToZero(),
 +        (rows[row_end - 1].end - block_start).ClampNegativeToZero());
-+    PhysicalRect physical = converter.ToPhysical(logical);
-+    physical.Move(paint_offset);
-+    return physical;
++    return converter.ToPhysical(logical);
 +  };
 +
-+  // The decorations to paint, in order: styles[i] with boxes[i].
-+  HeapVector<Member<const ComputedStyle>> styles;
-+  Vector<PhysicalRect> boxes;
++  const bool reuse_styles = old_data && old_data->grid_style == &grid_style;
 +  auto add = [&](const AtomicString& key, const PhysicalRect& rect) {
-+    const ComputedStyle* style = grid_decoration::StyleForKey(*element, key);
++    const ComputedStyle* style = nullptr;
++    bool found = false;
++    if (reuse_styles) {
++      auto cached = old_data->styles_by_key.find(key);
++      if (cached != old_data->styles_by_key.end()) {
++        style = cached->value.Get();
++        found = true;
++      }
++    }
++    if (!found) {
++      style = grid_decoration::ResolveStyleForKey(element, key);
++    }
++    data.styles_by_key.Set(key, style);
 +    if (!style || style->Display() == EDisplay::kNone ||
-+        style->Visibility() != EVisibility::kVisible) {
++        style->Visibility() != EVisibility::kVisible ||
++        !PaintsAnything(*style)) {
 +      return;
 +    }
-+    styles.push_back(style);
-+    boxes.push_back(ApplyInset(rect, *style));
++    const PhysicalRect box = ApplyInset(rect, *style);
++    data.styles.push_back(style);
++    data.boxes.push_back(box);
++    data.ink.Unite(InkRect(box, *style));
 +  };
 +
 +  if (kinds & grid_decoration::kColumn) {
@@ -1828,8 +1916,8 @@ index 0000000000000..d04c5c77b9c65
 +  }
 +  if (kinds & grid_decoration::kCell) {
 +    const wtf_size_t decorated_rows = std::min<wtf_size_t>(
-+        rows.size(), std::max<wtf_size_t>(1, kMaxDecoratedCells /
-+                                                 columns.size()));
++        rows.size(),
++        std::max<wtf_size_t>(1, kMaxDecoratedCells / columns.size()));
 +    for (wtf_size_t row = 0; row < decorated_rows; ++row) {
 +      for (wtf_size_t column = 0; column < columns.size(); ++column) {
 +        if (!rows[row].collapsed && !columns[column].collapsed) {
@@ -1840,43 +1928,131 @@ index 0000000000000..d04c5c77b9c65
 +    }
 +  }
 +  if (kinds & grid_decoration::kArea) {
++    wtf_size_t decorated_areas = 0;
 +    for (const grid_decoration::Area& area :
-+         grid_decoration::Areas(*layout_grid)) {
++         grid_decoration::Areas(layout_grid)) {
++      if (decorated_areas == kMaxDecoratedAreas) {
++        break;
++      }
 +      if (area.row_end <= rows.size() && area.column_end <= columns.size()) {
++        ++decorated_areas;
 +        add(grid_decoration::AreaKey(area.name),
 +            box_for(area.row_start, area.row_end, area.column_start,
 +                    area.column_end));
 +      }
 +    }
 +  }
-+  if (styles.empty()) {
++}
++
++}  // namespace
++
++// static
++bool GridDecorationPainter::MayHaveDecorations(
++    const PhysicalBoxFragment& box_fragment) {
++  return box_fragment.Style().GridDecorationKinds() &&
++         RuntimeEnabledFeatures::GridDecorationEnabled() &&
++         IsA<LayoutGrid>(box_fragment.GetLayoutObject());
++}
++
++// static
++bool GridDecorationPainter::UpdateDecorations(const LayoutBox& box) {
++  const auto* layout_grid = DynamicTo<LayoutGrid>(box);
++  if (!layout_grid) {
++    return false;
++  }
++  const ComputedStyle& grid_style = layout_grid->Style();
++  const bool wants_decorations =
++      grid_style.GridDecorationKinds() &&
++      RuntimeEnabledFeatures::GridDecorationEnabled();
++  // The common case: a grid that has never had decorations.
++  if (!wants_decorations && GetGridDecorationMap().empty()) {
++    return false;
++  }
++  // After layout (GridForDecorations() below checks it), never during paint.
++  DCHECK_NE(box.GetDocument().Lifecycle().GetState(),
++            DocumentLifecycle::kInPaint);
++
++  GridDecorationMap& map = GetGridDecorationMap();
++  auto it = map.find(layout_grid);
++  GridDecorationData* old_data = it != map.end() ? it->value.Get() : nullptr;
++
++  auto* element = DynamicTo<Element>(layout_grid->GetNode());
++  const PhysicalBoxFragment* box_fragment =
++      layout_grid->PhysicalFragmentCount() == 1
++          ? layout_grid->GetPhysicalFragment(0)
++          : nullptr;
++  // TODO: arronei: a grid broken across fragmentainers isn't decorated.
++  if (!wants_decorations || !element || !box_fragment ||
++      !grid_decoration::GridForDecorations(*element)) {
++    if (!old_data) {
++      return false;
++    }
++    const bool had_painted = !old_data->styles.empty();
++    map.erase(it);
++    return had_painted;
++  }
++
++  if (old_data && old_data->grid_style == &grid_style &&
++      old_data->fragment == box_fragment) {
++    return false;
++  }
++
++  auto* data = MakeGarbageCollected<GridDecorationData>();
++  data->grid_style = &grid_style;
++  data->fragment = box_fragment;
++  BuildDecorations(*layout_grid, *box_fragment, *element, old_data, *data);
++  // Styles are reused only for the same grid style, so a decoration whose
++  // style may have changed has a new style object here.
++  const bool changed = old_data ? !SamePaintedDecorations(*old_data, *data)
++                                : !data->styles.empty();
++  map.Set(layout_grid, data);
++  return changed;
++}
++
++void GridDecorationPainter::Paint(const PaintInfo& paint_info,
++                                  const PhysicalOffset& paint_offset,
++                                  const DisplayItemClient& client,
++                                  const gfx::Rect& visual_rect) {
++  if (DrawingRecorder::UseCachedDrawingIfPossible(
++          paint_info.context, client, DisplayItem::kGridDecorations)) {
++    return;
++  }
++
++  // Only reads what pre-paint resolved: no style is resolved here.
++  const GridDecorationMap& map = GetGridDecorationMap();
++  auto it = map.find(box_fragment_.GetLayoutObject());
++  if (it == map.end()) {
++    return;
++  }
++  const GridDecorationData& data = *it->value;
++  if (data.styles.empty() || data.fragment != &box_fragment_) {
 +    return;
 +  }
 +
 +  // Decorations can reach past the grid, which is ink overflow.
 +  // TODO: arronei: it isn't added to the grid's ink overflow, so a decoration
 +  // outside it may be culled when the grid itself is out of view.
-+  PhysicalRect ink;
-+  for (wtf_size_t i = 0; i < styles.size(); ++i) {
-+    ink.Unite(InkRect(boxes[i], *styles[i]));
-+  }
++  PhysicalRect ink = data.ink;
++  ink.Move(paint_offset);
 +  gfx::Rect recorded_visual_rect = visual_rect;
 +  recorded_visual_rect.Union(ToEnclosingRect(ink));
 +
 +  DrawingRecorder recorder(paint_info.context, client,
 +                           DisplayItem::kGridDecorations, recorded_visual_rect);
-+  for (wtf_size_t i = 0; i < styles.size(); ++i) {
-+    PaintDecoration(paint_info, boxes[i], *styles[i]);
++  for (wtf_size_t i = 0; i < data.styles.size(); ++i) {
++    PhysicalRect box = data.boxes[i];
++    box.Move(paint_offset);
++    PaintDecoration(paint_info, box, *data.styles[i]);
 +  }
 +}
 +
 +}  // namespace blink
 diff --git a/third_party/blink/renderer/core/paint/grid_decoration_painter.h b/third_party/blink/renderer/core/paint/grid_decoration_painter.h
 new file mode 100644
-index 0000000000000..4304f38222ce7
+index 0000000000000..bc8e64e17b9fb
 --- /dev/null
 +++ b/third_party/blink/renderer/core/paint/grid_decoration_painter.h
-@@ -0,0 +1,45 @@
+@@ -0,0 +1,57 @@
 +// Copyright 2026 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -1891,12 +2067,17 @@ index 0000000000000..4304f38222ce7
 +namespace blink {
 +
 +class DisplayItemClient;
++class LayoutBox;
 +class PhysicalBoxFragment;
 +struct PaintInfo;
 +
 +// Project Incubator: paints the grid decoration pseudo-elements of a grid
 +// container (::grid-row() and so on), right after its background and border.
 +// https://arronei.github.io/CSS-Additions/grid-decoration/spec/#paint
++//
++// Their styles are resolved, and their boxes computed, during pre-paint by
++// UpdateDecorations(), and kept off the grid's ComputedStyle in a side table
++// keyed by its layout object. Paint only reads them.
 +class GridDecorationPainter {
 +  STACK_ALLOCATED();
 +
@@ -1906,6 +2087,13 @@ index 0000000000000..4304f38222ce7
 +
 +  // Whether the grid may have decorations to paint.
 +  static bool MayHaveDecorations(const PhysicalBoxFragment&);
++
++  // Called during pre-paint (from BoxPaintInvalidator), after layout and never
++  // during paint: resolves the styles and boxes of `box`'s decorations if it
++  // is a grid container that decoration rules match, or forgets them if it no
++  // longer is one. Returns true if what Paint() draws may have changed. Costs
++  // nothing for a box that has never had decorations.
++  static bool UpdateDecorations(const LayoutBox& box);
 +
 +  // `paint_offset` is where the border box of the grid is in the space of
 +  // `paint_info`. Every decoration is in one drawing, which is cached on
@@ -1923,7 +2111,7 @@ index 0000000000000..4304f38222ce7
 +
 +#endif  // THIRD_PARTY_BLINK_RENDERER_CORE_PAINT_GRID_DECORATION_PAINTER_H_
 diff --git a/third_party/blink/renderer/core/style/computed_style_constants.h b/third_party/blink/renderer/core/style/computed_style_constants.h
-index 446626defb278..3522850e8facd 100644
+index 446626defb278..f05ce45557f57 100644
 --- a/third_party/blink/renderer/core/style/computed_style_constants.h
 +++ b/third_party/blink/renderer/core/style/computed_style_constants.h
 @@ -115,6 +115,11 @@ enum PseudoId : uint8_t {
@@ -1932,17 +2120,27 @@ index 446626defb278..3522850e8facd 100644
    kPseudoIdScrollMarkerGroupBefore,
 +  // Project Incubator: the grid decoration pseudo-elements. They have no
 +  // PseudoElement: the pseudo argument is a grid_decoration key, and the styles
-+  // are cached on the grid container's style.
++  // are resolved during pre-paint and kept by GridDecorationPainter.
 +  // https://arronei.github.io/CSS-Additions/grid-decoration/
 +  kPseudoIdGridDecoration,
    kPseudoIdResizer,
    kPseudoIdInputListButton,
    kPseudoIdPlaceholder,
 diff --git a/third_party/blink/renderer/core/style/computed_style_extra_fields.json5 b/third_party/blink/renderer/core/style/computed_style_extra_fields.json5
-index 5f1d029b537fd..a3662c1a47ebe 100644
+index 5f1d029b537fd..e0be3a6ef52b7 100644
 --- a/third_party/blink/renderer/core/style/computed_style_extra_fields.json5
 +++ b/third_party/blink/renderer/core/style/computed_style_extra_fields.json5
-@@ -332,6 +332,19 @@
+@@ -265,7 +265,8 @@
+     {
+       name: "StyleType",
+       field_template: "primitive",
+-      field_size: 6,
++      // 7 bits: the Project Incubator patches together add more than 13 PseudoIds.
++      field_size: 7,
+       default_value: "PseudoId::kPseudoIdNone",
+       type_name: "PseudoId",
+       reset_on_new_style: true,
+@@ -332,6 +333,20 @@
        reset_on_new_style: true,
        custom_compare: true,
      },
@@ -1953,6 +2151,7 @@ index 5f1d029b537fd..a3662c1a47ebe 100644
 +    {
 +      name: "GridDecorationKinds",
 +      field_template: "primitive",
++      field_group: "*",
 +      field_size: 4,
 +      default_value: "0",
 +      type_name: "unsigned",
