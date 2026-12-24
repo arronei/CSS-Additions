@@ -1,0 +1,92 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>note presentations: where a popover note is</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/note-presentations/spec/#popover-presentation">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/note-presentations/spec/#user-agent-styles">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="support/fixture.js"></script>
+<script src="support/helpers.js"></script>
+<style>
+  /* Large text, so that the call is an easy target for a click. The notes' own text is 16px. */
+  body { font: 40px/1.25 sans-serif; margin: 0; }
+  article, p { margin: 0; }
+  .pop note { float: popover; font-size: 16px; }
+  /* The harness's progress line, which would otherwise appear above the test, and move it, between two clicks. */
+  #log { position: absolute; top: 110vh; }
+</style>
+<body>
+<script>
+  'use strict';
+
+  async function show($) {
+    assert_false(isDrawn($('#n')), 'precondition: the note "is not rendered until it is shown" (#popover-presentation)');
+    await click_call($('#b'), $('#a'));
+    assert_true(isDrawn($('#n')), 'when the call is activated and the note is hidden, show it (#interaction)');
+  }
+  const LONG = Array(60).fill('words').join(' ');
+  // The call, for comparison, in the same line: it has the same vertical position.
+  const line = (note) => `<span id="b">Text</span><note id="n">${note}</note><span id="a">after</span>${like_call('ref')}`;
+
+  presentations_test(async (t) => {
+    const $ = await fixture(t, `<article class="pop"><p style="padding: 100px 0 0 100px">${line('The note.')}</p></article>`);
+    await show($);
+    assert_near(box($('#n')).top, box($('#ref')).bottom, 'a shown note is "positioned below its call" (#popover-presentation), with position-area: block-end and margin: 0 (#user-agent-styles), so its top is at the call\'s bottom edge');
+    assert_near(box($('#n')).left, box($('#b')).right, 'position-area: span-inline-end lines it up with the start of the call, from where it extends to the inline-end side (#user-agent-styles)');
+  }, 'a popover note opens below its call, lined up with its start');
+
+  presentations_test(async (t) => {
+    const $ = await fixture(t, `<article class="pop"><p style="position: fixed; bottom: 40px; left: 100px">${line('<span style="display: inline-block; height: 100px">The note.</span>')}</p></article>`);
+    await show($);
+    assert_less_than(innerHeight - box($('#ref')).bottom, 90, 'precondition: there is no room for the note below its call');
+    assert_near(box($('#n')).bottom, box($('#ref')).top, 'it is "above if there is no room below" (#popover-presentation; position-try-fallbacks: flip-block, #user-agent-styles)');
+    assert_near(box($('#n')).left, box($('#b')).right, 'and still lined up with the start of the call (#user-agent-styles)');
+  }, 'a popover note opens above its call when there is no room below');
+
+  presentations_test(async (t) => {
+    document.documentElement.dir = 'rtl';
+    t.add_cleanup(() => document.documentElement.removeAttribute('dir'));
+    const $ = await fixture(t, `<article class="pop"><p style="padding: 100px 300px 0 0"><span id="b">&#x5D0;&#x5D1;</span><note id="n">&#x5D0;&#x5D1;&#x5D2;</note><span id="a">&#x5D2;&#x5D3;</span>${like_call('ref')}</p></article>`);
+    assert_false(isDrawn($('#n')), 'precondition: the note is hidden (#popover-presentation)');
+    const [left, right] = [box($('#a')).right, box($('#b')).left];
+    assert_greater_than(right - left, 4, 'precondition: the call is to the left of the text before it');
+    await click_at((left + right) / 2, box($('#b')).top + box($('#b')).height * 0.4);
+    assert_true(isDrawn($('#n')), 'the click shows the note (#interaction)');
+    assert_near(box($('#n')).right, right, 'on a right-to-left page the note lines up with the right edge of the call, its inline-start, and extends to the left (#user-agent-styles: span-inline-end)');
+    assert_near(box($('#n')).top, box($('#ref')).bottom, 'and is below it (#popover-presentation)');
+  }, 'a popover note on a right-to-left page opens towards the left');
+
+  presentations_test(async (t) => {
+    const $ = await fixture(t, `<article class="pop"><p>${line(LONG)}</p></article>`);
+    await show($);
+    const style = getComputedStyle($('#n'));
+    assert_equals(style.maxInlineSize, '480px', 'the user agent style sheet gives a popover note max-inline-size: 30em, of its own font size (#user-agent-styles)');
+    // A quarter of the text's height is enough to show that the text wraps because of the limit.
+    assert_less_than_equal(box($('#n')).width, 480 + 40, 'so a long note is no wider than 30em, plus any padding and border');
+    assert_greater_than(box($('#n')).width, 480 - 60, 'and uses that room: precondition, the viewport has room for 30em beside the call');
+    for (const side of ['Top', 'Right', 'Bottom', 'Left']) assert_equals(style[`margin${side}`], '0px', `margin${side} is 0 (#user-agent-styles)`);
+  }, 'a popover note is at most 30em wide by default');
+
+  presentations_test(async (t) => {
+    const $ = await fixture(t, `
+      <style>.own note { max-inline-size: 10em; margin-block-start: 20px; }</style>
+      <article class="pop own"><p>${line(LONG)}</p></article>`);
+    await show($);
+    assert_equals(getComputedStyle($('#n')).maxInlineSize, '160px', 'an author\'s max-inline-size wins over the user agent style sheet\'s (#user-agent-styles)');
+    assert_less_than_equal(box($('#n')).width, 200, 'and is used');
+    assert_near(box($('#n')).top, box($('#ref')).bottom + 20, 'and so does an author\'s margin: the note is 20px below its call');
+  }, 'author styles win over the user agent style sheet\'s for a popover note');
+
+  presentations_test(async (t) => {
+    const $ = await fixture(t, `<article class="pop"><p style="padding: 100px 0 0 100px">${line('The note.')}</p><div style="height: 2000px"></div></article>`);
+    await show($);
+    scrollTo(0, 60);
+    t.add_cleanup(() => scrollTo(0, 0));
+    await rendered();
+    assert_true(isDrawn($('#n')), 'scrolling doesn\'t hide the note');
+    assert_near(box($('#n')).top, box($('#ref')).bottom, '"Its call is its implicit anchor element" (#popover-presentation), so the note stays below its call when the page scrolls');
+  }, 'a shown popover note stays with its call when the page scrolls');
+</script>

@@ -1,0 +1,498 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Note presentations: native implementation demo</title>
+<!-- This page tests the browser's own implementation. It must never load the polyfill. -->
+<link rel="stylesheet" href="../../resources/native-demo.css">
+<script src="../../resources/native-demo.js"
+        data-feature="float: sidenote and float: popover on the note element"
+        data-native="CSS.supports('float', 'sidenote') &amp;&amp; CSS.supports('float', 'popover') &amp;&amp; CSS.supports('float', 'footnote') &amp;&amp; !(document.createElement('note') instanceof HTMLUnknownElement)"
+        data-flag="Enable CSS Additions"
+        data-banner-note="The two values need the note element, an HTML proposal, in the same browser."
+        data-polyfill-demo="../polyfill/demo.html"></script>
+<style>
+  :root { color-scheme: light dark; font-family: system-ui, sans-serif; line-height: 1.5; }
+  body { max-width: 60rem; margin: 0 auto; padding: 1rem; }
+  button { font: inherit; }
+  code, output { font-family: ui-monospace, monospace; }
+  kbd { border: 1px solid; border-radius: 0.2em; padding: 0 0.3em; font-family: ui-monospace, monospace; }
+  h2 { margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid light-dark(#d1d9e0, #3d444d); }
+  .spec { color: light-dark(#59636e, #9198a1); }
+  .example { padding: 0.75rem 1rem; border: 1px solid light-dark(#d1d9e0, #3d444d); border-radius: 0.375rem; }
+  .example > :first-child { margin-top: 0; }
+  .example > :last-child { margin-bottom: 0; }
+  .example article { max-width: 26rem; margin: 0; }
+  #parts { padding-inline-start: 1.25rem; }
+  #parts strong { white-space: nowrap; }
+  .side note { float: sidenote; }
+  .pop note { float: popover; }
+  /* The introduction's example. */
+  @media (min-width: 60em) { #screen-example note { float: sidenote; } }
+  @media (max-width: 30em) { #screen-example note { float: popover; } }
+  /* Fixtures for the automated checks: rendered and laid out, but not seen. Sizes are whole pixels, and the text is
+     large, so that browser zoom doesn't change a result. */
+  .scratch { position: absolute; top: 0; left: 0; width: 1000px; height: 0; overflow: clip; opacity: 0; pointer-events: none; z-index: -1; font: 32px/40px sans-serif; }
+  .scratch article, .scratch p, .scratch footer { margin: 0; }
+  .scratch p { width: 500px; }
+  .scratch .like-call { vertical-align: super; font-size: smaller; line-height: normal; }
+  .scratch .like-marker { vertical-align: super; font-size: smaller; line-height: normal; margin-inline-end: 0.25em; }
+  .scratch .line-top { display: inline-block; width: 0; height: 1px; vertical-align: top; }
+  @counter-style demo-ticks { system: symbolic; symbols: "i"; suffix: ""; }
+</style>
+
+<div id="native-demo-banner"></div>
+
+<header>
+  <h1>Note presentations: native implementation demo</h1>
+  <p>
+    This page checks the browser’s own implementation of <code>float: sidenote</code> and <code>float: popover</code>
+    against the <a href="../spec/index.html">Note Presentations spec</a>. It loads <strong>no polyfill</strong>. The two
+    values show the notes of the <a href="https://arronei.github.io/HTML-Additions/note-element/spec/">note element</a>,
+    another proposal, which has a <a href="https://arronei.github.io/HTML-Additions/note-element/demo/">native demo of
+    its own</a>: check that one first. To see the behavior in any browser, use the
+    <a href="../polyfill/demo.html">polyfill demo</a>.
+  </p>
+  <p>What this browser has, of the two parts:</p>
+  <ul id="parts">
+    <li>The <code>note</code> element, shown as a footnote by default: <strong id="part-element">checking…</strong></li>
+    <li><code>float: sidenote</code> and <code>float: popover</code>: <strong id="part-values">checking…</strong></li>
+  </ul>
+  <p>
+    Rows marked <strong>PASS</strong>, <strong>FAIL</strong>, <strong>NOT SUPPORTED</strong>, or
+    <strong>UNCHANGED</strong> are checked by script, most of them when the page loads, on markup of their own. A few
+    need a real click, which script can’t make, so they wait for you to click in the example above them, and read
+    <strong>CAN’T RUN HERE</strong> until you do. Rows marked <strong>CHECK BY EYE</strong> are for you: follow the
+    instruction, compare with the reference, and press Pass or Fail. Each row links to the part of the spec it checks.
+  </p>
+</header>
+
+<main id="main">
+  <section aria-labelledby="sidenote-heading">
+    <h2 id="sidenote-heading">Sidenotes</h2>
+    <p class="spec">A note with <code>float: sidenote</code> is in the margin on the inline-end side of its paragraph,
+      level with the line that has its call. It is <code>12em</code> wide with a <code>1em</code> gap, takes no room from
+      the text, and moves down when it would overlap an earlier sidenote, whichever paragraph that is in.</p>
+    <div class="example" id="sidenote-example">
+      <article class="side">
+        <p id="side-p">The comma began as a dot placed at mid-height.<note id="side-1">Aristophanes of Byzantium, about 200 BCE. Three dots, at three heights, marked three lengths of pause.</note>
+          Readers used it to know where to pause for breath,<note id="side-2">Not to show grammar.</note> and its modern
+          shape came from a slash that was used in medieval manuscripts all over Europe for several hundred years before
+          printers settled on the comma that we know today.</p>
+      </article>
+    </div>
+    <div id="sidenote-checks"></div>
+  </section>
+
+  <section aria-labelledby="popover-heading">
+    <h2 id="popover-heading">Popover notes</h2>
+    <p class="spec">A note with <code>float: popover</code> is hidden until its call is activated. Then it opens in the
+      top layer, below its call, or above if there is no room below. The call again, Escape, or a click elsewhere hides
+      it.</p>
+    <div class="example" id="popover-example">
+      <article class="pop">
+        <p id="pop-p"><span id="pop-b">Rust was first released in 2015.</span><note id="pop-note">Version 1.0. Earlier builds date from <b id="pop-word">2012</b>.</note><span id="pop-a"> It is</span>
+          now used in two major browser engines.</p>
+      </article>
+      <p><a id="pop-link" href="#pop-word">Go to the word “2012”</a>, which is in the note</p>
+    </div>
+    <div id="popover-checks"></div>
+  </section>
+
+  <section aria-labelledby="keyboard-heading">
+    <h2 id="keyboard-heading">Keyboard</h2>
+    <p class="spec">The call is in the tab order. On a popover note’s call, Enter shows and hides the note, and focus
+      stays on the call. A shown popover note’s marker, and a sidenote’s, come next in the tab order.</p>
+    <div class="example" id="keyboard-example">
+      <button type="button" id="keyboard-start">Start here</button>
+      <article>
+        <p id="key-p">The library reopened in spring.<note id="key-pop" style="float: popover">On 2 April, two weeks later than <a href="#keyboard-heading">planned</a>.</note>
+          It had been closed for a year.<note id="key-side" style="float: sidenote">For a new roof.</note> Read
+          <a href="#keyboard-heading">the report</a>.</p>
+      </article>
+    </div>
+    <div id="keyboard-checks"></div>
+  </section>
+
+  <section aria-labelledby="screen-heading">
+    <h2 id="screen-heading">One piece of markup, three presentations</h2>
+    <p class="spec">With media queries, a note is a sidenote on a wide screen, a popover on a narrow one, and a footnote
+      in between.</p>
+    <div class="example" id="screen-example">
+      <article>
+        <p id="screen-p">Rust was first released in 2015.<note id="screen-note">Version 1.0. Earlier builds date from 2012.</note> It is now used in two major browser engines.</p>
+      </article>
+    </div>
+    <div id="screen-checks"></div>
+  </section>
+
+  <section aria-labelledby="values-heading">
+    <h2 id="values-heading">The values of float</h2>
+    <p class="spec"><code>sidenote</code> and <code>popover</code> apply only to <code>note</code> elements. On other
+      elements they compute to <code>none</code>.</p>
+    <div id="values-checks"></div>
+  </section>
+
+  <section aria-labelledby="other-heading">
+    <h2 id="other-heading">Find-in-page, printing, and accessibility</h2>
+    <p class="spec">Find-in-page searches hidden popover notes and opens the one it goes to. In print, a popover note is
+      a footnote, at the foot of the page that has its call if the browser supports the footnote area. A sidenote or a
+      popover note is a <code>doc-footnote</code> named “Footnote” and its mark.</p>
+    <div class="example" id="other-example">
+      <article class="pop">
+        <p id="other-p">Movable type reached Europe in the 1400s.<note id="other-note">Gutenberg’s press was working in Mainz by 1450.</note> It was older in Korea.</p>
+      </article>
+    </div>
+    <div id="other-checks"></div>
+  </section>
+</main>
+
+<script>
+  'use strict';
+  const D = NativeDemo;
+  const spec = (anchor) => `../spec/index.html#${anchor}`;
+  const $ = (id) => document.getElementById(id);
+  const box = (element) => element.getBoundingClientRect();
+  const drawn = (element) => element.getClientRects().length > 0;
+  const frames = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  const round = (number) => Math.round(number * 10) / 10;
+  const near = (a, b, tolerance = 2) => Math.abs(a - b) <= tolerance;
+  const gap = (before, after) => box(after).left - box(before).right;
+
+  // Each automated check builds its own markup in a box that is laid out but not seen, and removes it afterward.
+  async function scratch(html, fn) {
+    const holder = document.createElement('div');
+    holder.className = 'scratch';
+    holder.setAttribute('aria-hidden', 'true');
+    holder.inert = true;
+    holder.innerHTML = html;
+    document.body.append(holder);
+    try {
+      await frames();
+      return await fn((selector) => holder.querySelector(selector), holder);
+    } finally {
+      holder.remove();
+    }
+  }
+  // Where a note is, from its box and the box of its paragraph.
+  function where(note, paragraph) {
+    if (!drawn(note)) return 'hidden';
+    if (box(note).left >= box(paragraph).right) return 'in the margin';
+    return box(note).top >= box(paragraph).bottom - 1 ? 'below the text' : 'in the text';
+  }
+  const shown = (noteId, paragraphId, expected) => () => {
+    const place = where($(noteId), $(paragraphId));
+    return place === expected || `The example’s note is ${place} here, and should be ${expected}, so the browser doesn’t show it as the spec says.`;
+  };
+
+  // A popover note is hidden, unless the reader has opened it.
+  const popover = (noteId, paragraphId) => () => $(noteId).matches(':popover-open') || shown(noteId, paragraphId, 'hidden')();
+
+  // The two parts, told apart, so that a red banner says what is missing.
+  addEventListener('load', async () => {
+    const footnote = await scratch('<article><p>Text<note id="n">N</note></p><footer id="f">F</footer></article>', ($) => drawn($('#n')) && box($('#n')).top >= box($('#f')).bottom - 1);
+    const values = CSS.supports('float', 'sidenote') && CSS.supports('float', 'popover');
+    $('part-element').textContent = footnote ? '✓ yes' : '✗ no: a note’s text is in the middle of its sentence';
+    $('part-values').textContent = values ? '✓ yes' : footnote ? '✗ no: the declarations are dropped, so notes stay footnotes' : '✗ no';
+  });
+
+  // ---- Sidenotes.
+  D.checkAsync('A sidenote is in the margin after its paragraph: 12em wide, after a 1em gap', spec('user-agent-styles'),
+    () => scratch('<article class="side"><p id="p">Text<note id="n">A sidenote.</note> more.</p></article>', ($) =>
+      ({ pass: where($('#n'), $('#p')) === 'in the margin' && near(box($('#n')).left - box($('#p')).right, 32) && near(box($('#n')).width, 384),
+        expected: 'in the margin, 32px from the text, 384px wide (1em is 32px)',
+        actual: `${where($('#n'), $('#p'))}, ${round(box($('#n')).left - box($('#p')).right)}px from the text, ${round(box($('#n')).width)}px wide` })), { in: '#sidenote-checks' });
+  D.checkAsync('It is level with the top of the line that has its call, here the third', spec('sidenote-presentation'),
+    () => scratch('<article class="side"><p id="p">One<br>two<br><span class="line-top" id="line"></span>three<note id="n">N</note><br>four</p></article>', ($) =>
+      ({ pass: where($('#n'), $('#p')) === 'in the margin' && near(box($('#n')).top, box($('#line')).top), expected: 'in the margin, 0px from the top of the third line',
+        actual: `${where($('#n'), $('#p'))}, ${round(box($('#n')).top - box($('#line')).top)}px from the top of the third line` })), { in: '#sidenote-checks' });
+  D.checkAsync('A second sidenote that would overlap the first moves down to its end, and no further', spec('sidenote-presentation'),
+    () => scratch('<article class="side"><p id="p">One<note id="a" style="height: 100px">A</note><br>two<note id="b">B</note></p></article>', ($) =>
+      ({ pass: where($('#b'), $('#p')) === 'in the margin' && near(box($('#b')).top, box($('#a')).bottom), expected: 'in the margin, 0px below the first',
+        actual: `${where($('#b'), $('#p'))}, ${round(box($('#b')).top - box($('#a')).bottom)}px below the first` })), { in: '#sidenote-checks' });
+  const WORDS = Array(24).fill('word').join(' ');
+  D.checkAsync('It also moves down for the sidenote of an earlier paragraph', spec('sidenote-presentation'),
+    () => scratch('<article class="side"><p id="p1">One.<note id="a" style="height: 100px">A</note></p><p id="p">Two.<note id="b">B</note></p></article>', ($) =>
+      ({ pass: where($('#b'), $('#p')) === 'in the margin' && near(box($('#b')).top, box($('#a')).bottom), expected: 'in the margin, 0px below the first',
+        actual: `${where($('#b'), $('#p'))}, ${round(box($('#b')).top - box($('#a')).bottom)}px below the first` })), { in: '#sidenote-checks' });
+  D.checkAsync('The text doesn’t wrap around it: the paragraph is as high as one with no note', spec('sidenote-presentation'),
+    () => scratch(`<article class="side"><p id="p">Text<note id="n" style="height: 600px">N</note> ${WORDS} <span id="last">end</span></p><p id="r">Text<span class="like-call">1</span> ${WORDS} <span id="rlast">end</span></p></article>`, ($) => {
+      const [height, plain] = [box($('#p')).height, box($('#r')).height];
+      const last = [box($('#last')).left, box($('#rlast')).left];
+      return { pass: where($('#n'), $('#p')) === 'in the margin' && near(height, plain) && near(...last) && near(box($('#r')).top, box($('#p')).bottom),
+        expected: `a sidenote; a paragraph ${round(plain)}px high whose last word starts at ${round(last[1])}px, and the next one straight after it`,
+        actual: `${where($('#n'), $('#p'))}; ${round(height)}px high, last word at ${round(last[0])}px, next paragraph ${round(box($('#r')).top - box($('#p')).bottom)}px below` };
+    }), { in: '#sidenote-checks' });
+  D.checkAsync('It stays a sidenote when there is no room for it', spec('sidenote-presentation'),
+    () => scratch('<article class="side"><p id="p" style="width: 100vw">Text<note id="n">N</note> more.</p></article>', ($) =>
+      ({ pass: where($('#n'), $('#p')) === 'in the margin' && near(box($('#n')).width, 384), expected: 'in the margin, 384px wide', actual: `${where($('#n'), $('#p'))}, ${round(box($('#n')).width)}px wide` })), { in: '#sidenote-checks' });
+  D.checkAsync('In right-to-left text it is on the left', spec('sidenote-presentation'),
+    () => scratch('<article class="side"><p id="p" dir="rtl" style="margin-left: 450px">Text<note id="n">N</note> more.</p></article>', ($) => {
+      const space = box($('#p')).left - box($('#n')).right;
+      return { pass: drawn($('#n')) && near(space, 32), expected: '32px to the left of the paragraph', actual: `${round(space)}px to the left of the paragraph` };
+    }), { in: '#sidenote-checks' });
+  D.checkAsync('It has a call in the text and a marker at its start, each a superscript “1”', spec('presentations'),
+    () => scratch(`<article class="side"><p id="p"><span id="b">Text</span><note id="n"><span id="first">N</span></note><span id="a">after</span></p>
+        <p><span id="call" class="like-call">1</span></p><p><span id="marker" class="like-marker">1</span><span id="after">x</span></p></article>`, ($) => {
+      const want = [box($('#call')).width, box($('#after')).left - box($('#marker')).left];
+      const got = [gap($('#b'), $('#a')), box($('#first')).left - box($('#n')).left];
+      return { pass: where($('#n'), $('#p')) === 'in the margin' && near(got[0], want[0]) && near(got[1], want[1]), expected: `a sidenote with a ${round(want[0])}px call and a ${round(want[1])}px marker`,
+        actual: `${where($('#n'), $('#p'))}, with ${round(got[0])}px where the call is and ${round(got[1])}px before the note’s text` };
+    }), { in: '#sidenote-checks' });
+  D.look('Two sidenotes beside a paragraph', spec('sidenote-presentation'), {
+    in: '#sidenote-checks',
+    precondition: shown('side-1', 'side-p', 'in the margin'),
+    instruction: '<p>Look at the example at the top of this section, in a window at least 50em wide. The paragraph has two ' +
+      'small raised numbers. Note 1 should be to the right of the text, with its first line level with the line that has ' +
+      'the raised <strong>1</strong>. Note 2 should be straight under note 1, without a gap or an overlap, because it ' +
+      'would overlap note 1 beside its own line. The lines of the paragraph should all be the same width, as if there were ' +
+      'no notes. Press Fail if a note is in or under the text, or the text is narrower beside a note.</p>',
+    reference: '<div style="font:1rem/1.5 system-ui,sans-serif;display:grid;grid-template-columns:16rem 12em;gap:1em"><p style="margin:0">The comma began as a dot placed at mid-height.<sup>1</sup> Readers used it to know where to pause for breath,<sup>2</sup> and its modern shape came from a slash …</p>' +
+      '<div><div><sup>1</sup> Aristophanes of Byzantium, about 200 BCE. Three dots, …</div><div><sup>2</sup> Not to show grammar.</div></div></div>',
+    referenceCaption: 'Reference, made with a grid (the text is shortened)',
+  });
+
+  // ---- Popover notes. Only a real click tests the call, so what script sees after one is recorded here.
+  const seen = {};
+  const waiting = (todo) => (D.supported ? { skip: `Waiting for you. ${todo}` } : { pass: false, actual: 'Nothing has been done yet, and this browser doesn’t support it' });
+  const onCall = (event) => { // A press between the text before and after the note, on the call's line.
+    const line = [...$('pop-b').getClientRects()].at(-1);
+    return event.clientX >= line.right - 1 && event.clientX <= $('pop-a').getClientRects()[0].left + 1 && event.clientY >= line.top - 12 && event.clientY <= line.bottom;
+  };
+  let pressed = null;
+  document.addEventListener('pointerdown', (event) => {
+    if (event.isTrusted) pressed = { open: drawn($('pop-note')), call: onCall(event), inside: drawn($('pop-note')) && $('pop-note').contains(event.target), link: $('pop-link').contains(event.target)};
+  }, true);
+  document.addEventListener('click', async (event) => {
+    if (!event.isTrusted || !pressed) return;
+    const press = pressed;
+    pressed = null;
+    await frames();
+    await frames();
+    const note = $('pop-note');
+    const open = drawn(note);
+    if (press.call && !press.open) {
+      const rect = box(note);
+      const line = [...$('pop-b').getClientRects()].at(-1);
+      const target = open && document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+      seen.opened = { open, left: rect.left - line.right, top: rect.top - line.bottom, height: line.height, bottom: line.top - rect.bottom, room: innerHeight - line.bottom > rect.height, onTop: open && note.contains(target) };
+    } else if (press.call) {
+      seen.toggled = { open };
+    } else if (press.link) {
+      seen.link = { wasOpen: press.open, open, inView: open && box($('pop-word')).top >= 0 && box($('pop-word')).bottom <= innerHeight };
+    } else if (press.open) {
+      if (press.inside) seen.inside = { open };
+      else seen.outside = { open };
+    } else return;
+    D.rerun();
+  }, true);
+
+  D.checkAsync('A popover note is hidden, and takes no room in the text or at the end of the article', spec('popover-presentation'),
+    () => scratch(`<article class="pop" id="one"><p id="p"><span id="b">Text</span><note id="n">A note.</note><span id="a">after</span></p></article>
+        <article><p id="r">Text<span id="call" class="like-call">1</span>after</p></article>`, ($) => {
+      const [call, want] = [gap($('#b'), $('#a')), box($('#call')).width];
+      return { pass: !drawn($('#n')) && near(call, want) && near(box($('#one')).height, box($('#r')).height),
+        expected: `hidden; a ${round(want)}px call in the text; an article ${round(box($('#r')).height)}px high`, actual: `${where($('#n'), $('#p'))}; ${round(call)}px; ${round(box($('#one')).height)}px high` };
+    }), { in: '#popover-checks' });
+  D.checkAsync('The user agent style sheet gives it max-inline-size: 30em and no margin', spec('user-agent-styles'),
+    () => scratch('<article class="pop"><p>Text<note id="n">N</note></p></article>', ($) => {
+      const style = getComputedStyle($('#n'));
+      return D.same('max-inline-size: 960px; margin: 0px 0px 0px 0px', `max-inline-size: ${style.maxInlineSize}; margin: ${style.marginTop} ${style.marginRight} ${style.marginBottom} ${style.marginLeft}`);
+    }), { in: '#popover-checks' });
+  D.checkAsync('Events that script makes don’t open it: click() and dispatched events do nothing', spec('security-privacy'),
+    () => scratch('<article class="pop"><p id="p">Text<note id="n">N</note> more.</p></article>', async ($) => {
+      const value = getComputedStyle($('#n')).float;
+      for (const target of [$('#n'), $('#p')]) {
+        target.click();
+        target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', keyCode: 13, bubbles: true }));
+      }
+      await frames();
+      return D.same('float: popover; hidden', `float: ${value}; ${where($('#n'), $('#p'))}`);
+    }), { in: '#popover-checks' });
+  let byScript = null;
+  D.checkAsync('Script can show it at its call with showPopover(), and hide it with hidePopover()', spec('popover-presentation'),
+    // Showing it would close a note that the reader has open, and that closes itself. So don't repeat it then.
+    () => (byScript && document.querySelector(':popover-open') ? byScript : (byScript = scratch('<article class="pop"><p id="p"><span id="b">Text</span><note id="n">N</note> more.</p></article>', ($) => {
+      const note = $('#n');
+      const got = [where(note, $('#p'))];
+      note.showPopover(); // Shown and hidden before the page is painted, so it doesn't flash.
+      got.push(drawn(note) ? `shown ${near(box(note).left, box($('#b')).right) ? 'at' : 'away from'} its call` : 'hidden');
+      note.hidePopover();
+      got.push(where(note, $('#p')));
+      return D.same('hidden, shown at its call, hidden', got.join(', '));
+    }))), { in: '#popover-checks' });
+  D.checkAsync('Click the small raised 1 in the example: the note opens below it, lined up with its start, on top of the page', spec('popover-presentation'), () => {
+    const s = seen.opened;
+    if (!s) return waiting('Click the small raised 1 after “2015.” in the example above.');
+    // The call is a little higher than its line, so its bottom edge is within a line of the text's.
+    const below = s.open && s.top > -s.height && s.top < 4;
+    const above = s.open && !s.room && s.bottom > -s.height && s.bottom < s.height;
+    return { pass: s.open && near(s.left, 0) && (below || above) && s.onTop, expected: 'shown; 0px from the start of the call; below it (above it if there is no room); on top',
+      actual: s.open ? `shown; ${round(s.left)}px from the start of the call; ${below ? 'below it' : above ? 'above it' : 'not next to it'}; ${s.onTop ? 'on top' : 'covered'}` : 'hidden' };
+  }, { in: '#popover-checks' });
+  D.checkAsync('Click inside the open note: it stays', spec('popover-presentation'), () => (seen.inside ? D.same('shown', seen.inside.open ? 'shown' : 'hidden') : waiting('With the note open, click its text.')), { in: '#popover-checks' });
+  D.checkAsync('Click the 1 while the note is open: it closes', spec('interaction'), () => (seen.toggled ? D.same('hidden', seen.toggled.open ? 'shown' : 'hidden') : waiting('With the note open, click the small raised 1 again.')), { in: '#popover-checks' });
+  D.checkAsync('Click anywhere else while the note is open: it closes', spec('popover-presentation'), () => (seen.outside ? D.same('hidden', seen.outside.open ? 'shown' : 'hidden') : waiting('With the note open, click an empty part of the page.')), { in: '#popover-checks' });
+  D.checkAsync('Follow the link to “2012” while the note is closed: it opens, with the word in view', spec('popover-presentation'), () => {
+    if (!seen.link || seen.link.wasOpen) return waiting('With the note closed, click the link “Go to the word “2012”” in the example.');
+    return D.same('shown, with the word in view', `${seen.link.open ? 'shown' : 'hidden'}, with the word ${seen.link.inView ? '' : 'not '}in view`);
+  }, { in: '#popover-checks' });
+  D.look('Above the call when there is no room below', spec('popover-presentation'), {
+    in: '#popover-checks',
+    precondition: popover('pop-note', 'pop-p'),
+    instruction: '<p>Close the note. Scroll the page so that the example’s first line is the last thing you can see at the ' +
+      'bottom of the window, and click its small raised 1. The note should open <em>above</em> the line, with its left ' +
+      'edge at the 1. Then scroll the page a little: the note should stay next to its 1. Press Fail if the note is cut ' +
+      'off by the bottom of the window, covers the 1, or doesn’t move with it.</p>',
+    reference: '<div style="font:1rem/1.5 system-ui,sans-serif;border-bottom:3px double"><div style="margin-inline-start:15.2em;border:2px solid;padding:0.25em;width:max-content">1 Version 1.0. Earlier …</div>Rust was first released in 2015.<sup>1</sup> It is</div>',
+    referenceCaption: 'Reference: the bottom of the window',
+  });
+
+  // ---- Keyboard.
+  D.look('Enter shows and hides the note, Escape hides it, and focus stays on the call', spec('example-keyboard'), {
+    in: '#keyboard-checks',
+    precondition: popover('key-pop', 'key-p'),
+    instruction: '<p>In the example above, click <strong>Start here</strong> and press <kbd>Tab</kbd>. A focus ring should be ' +
+      'around the small raised 1. Press <kbd>Enter</kbd>: the note opens below it, and the ring stays on the 1. Press ' +
+      '<kbd>Enter</kbd>: it closes. Press <kbd>Enter</kbd>, then <kbd>Escape</kbd>: it opens and closes, with the ring ' +
+      'still on the 1. Press the space bar: the note doesn’t open (the page may scroll). Press Fail if the ring is lost ' +
+      'or moves into the note.</p>',
+    reference: '<div style="font:1rem/1.5 system-ui,sans-serif">The library reopened in spring.<sup style="outline:auto">1</sup> It had been closed for a year.<sup>2</sup></div>',
+    referenceCaption: 'Reference: the ring around the call',
+  });
+  D.look('Tab goes through an open popover note, and its marker closes it', spec('interaction'), {
+    in: '#keyboard-checks',
+    precondition: popover('key-pop', 'key-p'),
+    instruction: '<p>Click <strong>Start here</strong>, press <kbd>Tab</kbd>, and press <kbd>Enter</kbd> to open the first ' +
+      'note. Press <kbd>Tab</kbd>: the ring is around the small 1 at the start of the note. <kbd>Tab</kbd> again: the link ' +
+      '“planned” in the note. <kbd>Tab</kbd> again: the raised 2 in the text. Press <kbd>Shift</kbd>+<kbd>Tab</kbd> twice ' +
+      'to go back to the note’s own 1 and press <kbd>Enter</kbd>: the note closes, and the ring is around the raised 1 in ' +
+      'the text. Press Fail if the closed note’s link can be reached, or the ring is lost.</p>',
+    reference: '<div style="font:1rem/1.5 system-ui,sans-serif;border:2px solid;padding:0.25em;width:max-content"><sup style="outline:auto">1</sup> On 2 April, two weeks later than <u>planned</u>.</div>',
+    referenceCaption: 'Reference: the ring around the marker',
+  });
+  D.look('A sidenote’s marker comes straight after its call', spec('interaction'), {
+    in: '#keyboard-checks',
+    precondition: shown('key-side', 'key-p', 'in the margin'),
+    instruction: '<p>Click <strong>Start here</strong> and press <kbd>Tab</kbd> twice: the ring is around the raised 2. Press ' +
+      '<kbd>Tab</kbd>: the ring is around the small 2 at the start of the sidenote, not around the link “the report”. ' +
+      'Press <kbd>Enter</kbd>: the ring goes back to the raised 2 in the text. <kbd>Enter</kbd>: it goes to the sidenote’s ' +
+      '2 again. <kbd>Tab</kbd>: “the report”. Press Fail if the order is different.</p>',
+    reference: '<div style="font:1rem/1.5 system-ui,sans-serif">raised 2 → the sidenote’s 2 → the report</div>',
+    referenceCaption: 'Reference: the order',
+  });
+
+  // ---- One piece of markup.
+  D.checkAsync('The spec’s first example, in a frame 1200px, 700px, and 400px wide', spec('example-intro'), async () => {
+    const frame = document.createElement('iframe');
+    frame.style = 'position: absolute; top: 0; left: 0; height: 300px; border: 0; opacity: 0; pointer-events: none; z-index: -1';
+    frame.inert = true;
+    frame.title = 'A frame that the check resizes';
+    frame.srcdoc = `<!doctype html><style>
+      body { font: 16px/1.25 sans-serif; margin: 0; } p { margin: 0; width: 300px; }
+      @media (min-width: 60em) { note { float: sidenote; } }
+      @media (max-width: 30em) { note { float: popover; } }
+      </style><article><p id="p">Rust was first released in 2015.<note id="n">Version 1.0.</note> It is now used in browsers.</p></article>`;
+    const loaded = new Promise((resolve) => frame.addEventListener('load', resolve, { once: true }));
+    document.body.append(frame);
+    try {
+      await loaded;
+      const got = [];
+      for (const width of [1200, 700, 400]) {
+        frame.style.width = `${width}px`;
+        await frames();
+        await frames();
+        got.push(`${width}px: ${where(frame.contentDocument.getElementById('n'), frame.contentDocument.getElementById('p'))}`);
+      }
+      return D.same('1200px: in the margin; 700px: below the text; 400px: hidden', got.join('; '));
+    } finally {
+      frame.remove();
+    }
+  }, { in: '#screen-checks' });
+  D.checkAsync('A note changes presentation when its float changes, in either direction', spec('presentations'),
+    () => scratch('<article><p id="p">Text<note id="n">N</note> more.</p></article>', async ($) => {
+      const got = [];
+      for (const value of ['sidenote', 'popover', 'footnote', 'popover', 'sidenote', 'none']) {
+        $('#n').setAttribute('style', `float: ${value}`);
+        await frames();
+        got.push(where($('#n'), $('#p')));
+      }
+      return D.same('in the margin, hidden, below the text, hidden, in the margin, in the text', got.join(', '));
+    }), { in: '#screen-checks' });
+  D.checkAsync('Notes are numbered together, whatever their presentations: 1, 2, 3, 4', spec('presentations'),
+    () => scratch(`<style>.ticks note { list-style-type: demo-ticks; }</style>
+        <article><p class="ticks" id="p" style="width: 900px"><span id="s0">a</span><note style="float: popover">1</note><span id="s1">b</span><note id="n" style="float: sidenote">2</note><span id="s2">c</span><note>3</note><span id="s3">d</span><note style="float: popover">4</note><span id="s4">e</span></p>
+        <p><span id="tick" class="like-call">i</span></p></article>`, ($) => {
+      const got = [1, 2, 3, 4].map((i) => round(gap($(`#s${i - 1}`), $(`#s${i}`)) / box($('#tick')).width));
+      return { pass: got.every((value, i) => near(value, i + 1, 0.3)), expected: 'calls 1, 2, 3 and 4 strokes wide', actual: `calls ${got.join(', ')} strokes wide` };
+    }), { in: '#screen-checks' });
+  D.look('Resize the window', spec('example-intro'), {
+    in: '#screen-checks',
+    // Which presentation the example has now depends on the window, so ask only that it is the one its width gives.
+    precondition: () => shown('screen-note', 'screen-p', matchMedia('(min-width: 60em)').matches ? 'in the margin' : matchMedia('(max-width: 30em)').matches ? 'hidden' : 'below the text')(),
+    instruction: '<p>Watch the example above while you make the window narrower, or zoom in. When it is wide (60em, usually ' +
+      '960px), the note is in the margin. Narrower, it moves under the text. At 30em (usually 480px) or less, it ' +
+      'disappears, and a click on the small raised 1 opens it. Make the window wide again: it goes back to the margin. The ' +
+      'sentence and its small raised 1 stay the same throughout. Press Fail if the note is ever in the sentence, or an ' +
+      'open note stays open over the page when the window gets wider.</p>',
+    reference: '<div style="font:1rem/1.5 system-ui,sans-serif"><div>Wide: Rust was first released in 2015.<sup>1</sup> … &emsp; <sup>1</sup> Version 1.0. …</div><div>Medium: Rust was first released in 2015.<sup>1</sup> …<br><sup>1</sup> Version 1.0. …</div><div>Narrow: Rust was first released in 2015.<sup>1</sup> …</div></div>',
+    referenceCaption: 'Reference: the three',
+  });
+
+  // ---- The values.
+  D.checkAsync('On a note, the values are the computed value of float', spec('presentations'),
+    () => scratch('<article><p><note id="s" style="float: sidenote">S</note><note id="p" style="float: popover">P</note></p></article>', ($) =>
+      D.same('sidenote, popover', `${getComputedStyle($('#s')).float}, ${getComputedStyle($('#p')).float}`)), { in: '#values-checks' });
+  D.checkAsync('On other elements they compute to none, even after float: left', spec('presentations'),
+    () => scratch(['span', 'div', 'aside'].map((name) => ['sidenote', 'popover'].map((value) => `<${name} class="t" style="float: left; float: ${value}">x</${name}>`).join('')).join(''), (_, holder) =>
+      D.same('none, none, none, none, none, none', [...holder.querySelectorAll('.t')].map((element) => getComputedStyle(element).float).join(', '))), { in: '#values-checks' });
+  D.checkAsync('@supports (float: sidenote) matches, which is how a page can ask for this feature', spec('example-supports'),
+    () => scratch('<style>#q { width: 10px; height: 1px; } @supports (float: sidenote) { #q { width: 20px; } }</style><div id="q"></div>', ($) => D.same('20px', getComputedStyle($('#q')).width)), { in: '#values-checks' });
+  D.checkAsync('The other values of float are as they were on other elements', spec('presentations'),
+    () => scratch(['left', 'right', 'inline-start', 'inline-end', 'none'].map((value) => `<div class="t" style="float: ${value}">x</div>`).join(''), (_, holder) =>
+      D.same('left, right, inline-start, inline-end, none', [...holder.querySelectorAll('.t')].map((element) => getComputedStyle(element).float).join(', '))), { in: '#values-checks', unchanged: true });
+
+  // ---- Find-in-page, printing, and accessibility.
+  D.checkAsync('A sidenote is a doc-footnote named “Footnote 1”', spec('a11y'),
+    async () => {
+      if (!('computedRole' in Element.prototype)) return { skip: 'This browser has no Element.computedRole and computedName, so script can’t read the accessibility mapping. The test suite checks it with a test runner.' };
+      return scratch('<article class="side"><p>Text<note id="n">N</note></p></article>', ($, holder) => {
+        holder.inert = false;
+        holder.removeAttribute('aria-hidden');
+        return D.same('doc-footnote, "Footnote 1"', `${$('#n').computedRole}, ${JSON.stringify($('#n').computedName)}`);
+      });
+    }, { in: '#other-checks' });
+  D.look('Find-in-page finds and opens a hidden note', spec('example-find'), {
+    in: '#other-checks',
+    precondition: popover('other-note', 'other-p'),
+    instruction: '<p>The example above has a closed popover note. Open find-in-page (<kbd>Ctrl</kbd>+<kbd>F</kbd>, or ' +
+      '<kbd>Cmd</kbd>+<kbd>F</kbd>) and search for the word <strong>by</strong>, a space, ' +
+      'and the number <strong>1450</strong>. The browser should count one match, open the note below its small raised 1, and highlight the words ' +
+      'in it. Press Fail if it finds nothing, or counts a match and doesn’t open the note.</p>',
+    reference: '<div style="font:1rem/1.5 system-ui,sans-serif;border:2px solid;padding:0.25em;width:max-content"><sup>1</sup> Gutenberg’s press was working in Mainz <mark>[the words you searched for]</mark>.</div>',
+    referenceCaption: 'Reference: the open note',
+  });
+  D.look('Printing: popover notes are footnotes', spec('paged-footnotes'), {
+    in: '#other-checks',
+    precondition: popover('other-note', 'other-p'),
+    instruction: '<p>Close every note and open the print preview (<kbd>Ctrl</kbd>+<kbd>P</kbd>, or <kbd>Cmd</kbd>+<kbd>P</kbd>). ' +
+      'Find the example above, “Movable type reached Europe…”. Its note, “Gutenberg’s press…”, should be printed: at the ' +
+      'foot of the same page if the browser supports the footnote area, and otherwise straight under the paragraph. The ' +
+      'sentence should have its small raised 1. Press Fail if the note isn’t printed, or is in the middle of the ' +
+      'sentence.</p>',
+    reference: '<div style="font:1rem/1.5 system-ui,sans-serif">Movable type reached Europe in the 1400s.<sup>1</sup> It was older in Korea.<div><sup>1</sup> Gutenberg’s press was working in Mainz …</div></div>',
+    referenceCaption: 'Reference: the example on paper',
+  });
+  D.look('What a screen reader hears', spec('a11y'), {
+    in: '#other-checks',
+    precondition: popover('other-note', 'other-p'),
+    instruction: '<p>With a screen reader, read the example above. After “1400s.” you should hear a link or note reference ' +
+      'named “Footnote 1”, <em>collapsed</em>, and not the note’s text. Activate it: it is now <em>expanded</em>, and the ' +
+      'next thing you read is a footnote named “Footnote 1”, before “It was older in Korea.” Then read the sidenote ' +
+      'example at the top of the page: each note is read straight after its number, in the middle of the paragraph. Press ' +
+      'Fail if the closed note is read, or the number has no expanded or collapsed state.</p>',
+    reference: '<div style="font:1rem/1.5 system-ui,sans-serif">“Movable type reached Europe in the 1400s. <em>Footnote 1, link, expanded.</em> <em>Footnote 1: link, Back to reference 1.</em> Gutenberg’s press was working in Mainz … It was older in Korea.”</div>',
+    referenceCaption: 'Reference: roughly what is read, with the note open',
+  });
+</script>
+</html>

@@ -1,0 +1,66 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>note presentations: going to a fragment inside a hidden popover note</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/note-presentations/spec/#popover-presentation">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/browsing-the-web.html#scrolling-to-a-fragment">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="support/fixture.js"></script>
+<script src="support/helpers.js"></script>
+<style>
+  body { font: 40px/1.25 sans-serif; margin: 0; }
+  article, p { margin: 0; }
+  a { font-size: 16px; }
+  .pop note { float: popover; }
+  /* The harness's progress line, which would otherwise appear above the test, and move it, between two clicks. */
+  #log { position: absolute; top: 110vh; }
+</style>
+<body>
+<script>
+  'use strict';
+
+  // Leaves the test's fragment behind, and the page at its top.
+  function clean_up_fragment(t) {
+    const url = location.href;
+    t.add_cleanup(() => { history.replaceState(null, '', url); scrollTo(0, 0); });
+  }
+  const click_link = (link) => click_at(box(link).left + 5, (box(link).top + box(link).bottom) / 2);
+
+  presentations_test(async (t) => {
+    clean_up_fragment(t);
+    const $ = await fixture(t, `
+      <a id="link" href="#target">Go to a word in the note</a>
+      <div style="height: 2000px"></div>
+      <article class="pop"><p id="p"><span id="b">Text</span><note id="n">The note has <b id="target">a word</b> in it.</note><span id="a">after</span>${like_call('ref')}</p></article>
+      <div style="height: 2000px"></div>`);
+    scrollTo(0, 0);
+    await rendered();
+    assert_false(isDrawn($('#n')), 'precondition: the note is hidden (#popover-presentation)');
+    assert_false(inViewport($('#p')), 'precondition: its call is out of view');
+    await click_link($('#link'));
+    await rendered();
+    assert_equals(location.hash, '#target', 'precondition: the link was followed');
+    assert_true(isDrawn($('#n')), '"The same holds for a fragment that points at an element inside the note" (#popover-presentation): the user agent must show the note');
+    assert_true(inViewport($('#target')), 'and scroll it into view');
+    const [note, call] = [box($('#n')), box($('#ref'))];
+    assert_true(Math.abs(note.top - call.bottom) < 1.5 || Math.abs(note.bottom - call.top) < 1.5,
+      '"as if its call had been activated": the note is below or above its call');
+    await press_keys(Keys.ESCAPE);
+    assert_false(isDrawn($('#n')), 'and it is an ordinary shown note: Escape hides it (#popover-presentation)');
+  }, 'following a link to an element inside a hidden popover note shows the note');
+
+  presentations_test(async (t) => {
+    clean_up_fragment(t);
+    const $ = await fixture(t, `
+      <article class="pop"><p id="p"><span id="b">Text</span><note id="n"><a id="link" href="#target">Go</a> to <b id="target">a word</b>.</note><span id="a">after</span></p></article>`);
+    await click_call($('#b'), $('#a'));
+    assert_true(isDrawn($('#n')), 'precondition: the click shows the note (#interaction)');
+    await click_link($('#link'));
+    await rendered();
+    assert_equals(location.hash, '#target', 'precondition: the link was followed');
+    assert_true(isDrawn($('#n')), 'the user agent must show the note of the target (#popover-presentation), so one that is already shown stays shown: activating its call again would hide it');
+  }, 'following a link inside a shown popover note leaves the note shown');
+</script>

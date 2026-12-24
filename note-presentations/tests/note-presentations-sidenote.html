@@ -1,0 +1,244 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>note presentations: where a sidenote is</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/note-presentations/spec/#sidenote-presentation">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/note-presentations/spec/#user-agent-styles">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/fixture.js"></script>
+<script src="support/helpers.js"></script>
+<style>
+  /* Lines are 20px high and the default sidenote is 192px wide, 16px from the text. */
+  body { font: 16px/20px sans-serif; margin: 0; }
+  article, p { margin: 0; }
+  p { width: 300px; }
+  .side note { float: sidenote; }
+  .nowrap { white-space: nowrap; }
+</style>
+<body>
+<script>
+  'use strict';
+
+  presentations_test(async (t) => {
+    const $ = await fixture(t, `
+      <article class="side">
+        <p id="p">The first line.<br>The second line.<br>${line_top('line')}The third line.<note id="n">A sidenote.</note><br>The fourth line.</p>
+      </article>`);
+    assert_greater_than(box($('#line')).top, box($('#p')).top + 30, 'precondition: the call is on the third line');
+    assert_near(box($('#n')).left, box($('#p')).right + 16, 'the note is in the inline-end margin (#sidenote-presentation)');
+    assert_near(box($('#n')).top, box($('#line')).top,
+      '"Its block-start edge is level with the top of the line box that holds its call" (#sidenote-presentation): the third line, not the top of the paragraph');
+  }, 'a sidenote is level with the line that has its call, not with the top of its paragraph');
+
+  presentations_test(async (t) => {
+    const $ = await fixture(t, `
+      <article class="side">
+        <p id="p" style="width: 200px"><span class="nowrap">${line_top('first')}Words on the first line</span>
+          <span class="nowrap">${line_top('line')}words that wrap<note id="n">A sidenote.</note></span></p>
+      </article>`);
+    assert_greater_than(box($('#line')).top, box($('#first')).top + 15, 'precondition: the text with the call is on the second line, because it doesn\'t fit on the first');
+    assert_near(box($('#n')).left, box($('#p')).right + 16, 'the note is in the inline-end margin (#sidenote-presentation)');
+    assert_near(box($('#n')).top, box($('#line')).top, 'the note is level with the line that its call wrapped to (#sidenote-presentation)');
+  }, 'a sidenote is level with the line that its call wraps to');
+
+  presentations_test(async (t) => {
+    const $ = await fixture(t, `
+      <article class="side">
+        <p id="p">One.<br>${line_top('line')}<span style="display: inline-block; width: 20px; height: 80px; background: silver"></span>
+          <span id="text">Text</span><note id="n">A sidenote.</note></p>
+      </article>`);
+    assert_greater_than(box($('#text')).top, box($('#line')).top + 40, 'precondition: the line box is much taller than its text');
+    assert_near(box($('#n')).left, box($('#p')).right + 16, 'the note is in the inline-end margin (#sidenote-presentation)');
+    assert_near(box($('#n')).top, box($('#line')).top,
+      'the note is level with "the top of the line box that holds its call", not with the call or the text beside it (#sidenote-presentation)');
+  }, 'a sidenote is level with the top of the line box, not with the call');
+
+  presentations_test(async (t) => {
+    const $ = await fixture(t, `
+      <style>.tall note { height: 50px; }</style>
+      <article class="side tall">
+        <p id="p">${line_top('l1')}One<note id="a">A</note><br>${line_top('l2')}two<note id="b">B</note> two<note id="c">C</note><br>
+          three<br>four<br>five<br>six<br>seven<br>eight<br>nine<br>ten<br>eleven<br>${line_top('l12')}twelve<note id="d">D</note></p>
+      </article>`);
+    const [a, b, c, d] = ['#a', '#b', '#c', '#d'].map((id) => box($(id)));
+    assert_near(a.top, box($('#l1')).top, 'the first sidenote is level with its line (#sidenote-presentation)');
+    assert_less_than(box($('#l2')).top, a.bottom - 10, 'precondition: the second line is beside the first note');
+    assert_near(b.top, a.bottom, '"If that would overlap an earlier sidenote, in the same containing block or in another one, it moves down until it doesn\'t" (#sidenote-presentation): to the bottom of the first note, and no further');
+    assert_near(c.top, b.bottom, 'the third note would overlap the second where that one is now, so it is below it (#sidenote-presentation)');
+    assert_greater_than(box($('#l12')).top, c.bottom, 'precondition: the last line is below all three notes');
+    assert_near(d.top, box($('#l12')).top, 'a later sidenote that overlaps nothing is level with its own line (#sidenote-presentation)');
+    for (const note of [a, b, c, d]) assert_near(note.left, box($('#p')).right + 16, 'they are all at the same edge (#sidenote-presentation)');
+  }, 'a sidenote moves down only as far as it must to clear the ones before it');
+
+  presentations_test(async (t) => {
+    const $ = await fixture(t, `
+      <article class="side">
+        <p id="p1">${line_top('l1')}One.<note id="a" style="height: 100px">A</note></p>
+        <p id="p2">${line_top('l2')}Two.<note id="b">B</note></p>
+        <section><p id="p3">${line_top('l3')}Three.<note id="c">C</note></p></section>
+        <p id="p4" style="margin-top: 300px">${line_top('l4')}Four.<note id="d">D</note></p>
+      </article>`);
+    const moves = '"If that would overlap an earlier sidenote, in the same containing block or in another one, it moves down until it doesn\'t" (#sidenote-presentation)';
+    assert_near(box($('#a')).top, box($('#l1')).top, 'the first paragraph\'s sidenote is level with its line (#sidenote-presentation)');
+    assert_less_than(box($('#l2')).top, box($('#a')).bottom - 50, 'precondition: the second paragraph starts beside the first one\'s sidenote');
+    assert_near(box($('#b')).top, box($('#a')).bottom, `${moves}: the second paragraph\'s is just below the first\'s`);
+    assert_near(box($('#c')).top, box($('#b')).bottom, `${moves}: also for a paragraph in another section`);
+    assert_near(box($('#d')).top, box($('#l4')).top, 'a sidenote that overlaps no other is level with its line (#sidenote-presentation)');
+  }, 'a sidenote moves down for the sidenotes of earlier paragraphs too');
+
+  presentations_test(async (t) => {
+    const $ = await fixture(t, `
+      <article class="side">
+        <p style="width: 100px">${line_top('l1')}One.<note id="a" style="width: 80px; height: 100px">A</note></p>
+        <p id="p2">${line_top('l2')}Two.<note id="b" style="width: 80px; height: 100px">B</note></p>
+        <p style="width: 100px">${line_top('l3')}Three.<note id="c" style="width: 80px">C</note></p>
+      </article>`);
+    const [a, b, c] = ['#a', '#b', '#c'].map((id) => box($(id)));
+    assert_near(a.top, box($('#l1')).top, 'the first sidenote is level with its line (#sidenote-presentation)');
+    assert_near(b.left, box($('#p2')).right + 16, 'the second is beside its own, wider paragraph (#sidenote-presentation)');
+    assert_less_than(a.right, b.left - 50, 'precondition: so the two are side by side');
+    assert_less_than(box($('#l2')).top, a.bottom - 50, 'precondition: and the second line is beside the first note');
+    assert_near(b.top, box($('#l2')).top, 'level with its line, it wouldn\'t overlap the first, so it doesn\'t move down (#sidenote-presentation)');
+    assert_less_than(box($('#l3')).top, a.bottom - 40, 'precondition: the third line is beside the first note too');
+    assert_near(c.top, a.bottom, 'the third would overlap the first, though not the second, so it moves down to the end of the first (#sidenote-presentation)');
+  }, 'a sidenote moves down only for the sidenotes that it would overlap');
+
+  presentations_test(async (t) => {
+    const $ = await fixture(t, `
+      <article class="side">
+        <div style="display: flow-root; height: 20px"><p>One.<note id="a" style="height: 100px">A</note></p></div>
+        <div style="display: flow-root"><p>${line_top('l2')}Two.<note id="b">B</note></p></div>
+      </article>`);
+    assert_less_than(box($('#l2')).top, box($('#a')).bottom - 50, 'precondition: the second line is beside the first note');
+    assert_near(box($('#b')).top, box($('#a')).bottom, '"If that would overlap an earlier sidenote, in the same containing block or in another one, it moves down until it doesn\'t" (#sidenote-presentation): also when the two are in different block formatting contexts, where an ordinary float would not clear the other');
+  }, 'a sidenote moves down for a sidenote in another block formatting context');
+
+  presentations_test(async (t) => {
+    const $ = await fixture(t, `
+      <article class="side">
+        <p id="p">${line_top('line')}<span id="float" style="float: right; width: 60px; height: 100px; background: silver"></span>Text<note id="n">A sidenote.</note></p>
+      </article>`);
+    assert_near(box($('#float')).right, box($('#p')).right, 'precondition: an ordinary float is at the right edge of the paragraph');
+    assert_near(box($('#n')).left, box($('#p')).right + 16, 'the sidenote is outside the paragraph\'s edge, not beside the float (#sidenote-presentation)');
+    assert_near(box($('#n')).top, box($('#line')).top, 'and level with its line: only an earlier sidenote moves it down, not an ordinary float (#sidenote-presentation)');
+  }, 'an ordinary float in the paragraph doesn\'t move a sidenote');
+
+  presentations_test(async (t) => {
+    const $ = await fixture(t, `
+      <article class="side">
+        <p id="p" style="padding: 10px 40px; border: 5px solid">${line_top('line')}Text<note id="n">A sidenote.</note></p>
+      </article>`);
+    assert_near(box($('#n')).left, box($('#p')).right - 45 + 16,
+      '"Its inline-start margin edge is at the inline-end edge of its containing block\'s content box" (#sidenote-presentation): inside the padding and the border, plus the 1em margin (#user-agent-styles)');
+    assert_near(box($('#n')).top, box($('#line')).top, 'and it is level with its line (#sidenote-presentation)');
+  }, 'a sidenote starts at the edge of the content box, not of the padding or border box');
+
+  for (const [what, html] of [
+    ['an em in a paragraph', '<p id="block"><em>Text<note id="n">N</note></em> and more.</p>'],
+    ['a narrow paragraph in a wide div', '<div style="width: 500px"><p id="block" style="width: 200px">Text<note id="n">N</note></p></div>'],
+    ['a list item', '<ul style="margin: 0; width: 300px"><li id="block">Text<note id="n">N</note></li></ul>'],
+    ['a table cell', '<table><tr><td id="block" style="padding: 0; width: 200px">Text<note id="n">N</note></td></tr></table>'],
+    ['an inline-block', '<p>Before <span id="block" style="display: inline-block; width: 150px">Text<note id="n">N</note></span></p>'],
+  ]) {
+    presentations_test(async (t) => {
+      const $ = await fixture(t, `<article class="side">${html}</article>`);
+      assert_near(box($('#n')).width, 192, 'the note is a sidenote, 12em wide (#user-agent-styles)');
+      assert_near(box($('#n')).left, box($('#block')).right + 16, 'a sidenote is outside its own containing block, the nearest block container around it, on the inline-end side (#sidenote-presentation)');
+      assert_less_than(box($('#n')).top, box($('#block')).bottom, 'and beside the line with its call (#sidenote-presentation)');
+    }, `the containing block of a sidenote in ${what}`);
+  }
+
+  presentations_test(async (t) => {
+    // About six lines of text. The second paragraph is the same, with an ordinary element that measures what the call
+    // measures in place of the note.
+    const words = (id) => Array.from({ length: 40 }, (_, i) => `<span id="${id}${i}">word</span>`).join(' ');
+    const text = (id, middle) => words(id).replace(`<span id="${id}20">`, `${middle}<span id="${id}20">`);
+    const $ = await fixture(t, `
+      <article class="side">
+        <p id="p">${text('w', '<note id="n" style="height: 400px">A sidenote taller than the paragraph.</note>')}</p>
+        <p id="reference">${text('r', like_call('ref'))}</p>
+      </article>`);
+    assert_near(box($('#n')).left, box($('#p')).right + 16, 'the note is in the margin (#sidenote-presentation)');
+    assert_equals(box($('#n')).height, 400, 'precondition: the note is taller than its paragraph');
+    assert_near(box($('#reference')).top, box($('#p')).bottom, 'the sidenote "takes no room from the text": the next paragraph follows at once (#sidenote-presentation)');
+    assert_near(box($('#p')).height, box($('#reference')).height, 'the paragraph is as high as one with no note (#sidenote-presentation)');
+    for (let i = 0; i < 40; i++) {
+      const [word, same] = [box($(`#w${i}`)), box($(`#r${i}`))];
+      assert_near(word.left - box($('#p')).left, same.left - box($('#reference')).left, `the text "doesn't wrap around it" (#sidenote-presentation): word ${i + 1} is where it is in a paragraph with no note`);
+      assert_near(word.top - box($('#p')).top, same.top - box($('#reference')).top, `word ${i + 1} is on the same line as in a paragraph with no note (#sidenote-presentation)`);
+    }
+  }, 'a sidenote doesn\'t change the lines of its paragraph or of the next one');
+
+  presentations_test(async (t) => {
+    const $ = await fixture(t, `
+      <article class="side">
+        <p id="p" style="width: 100vw">${line_top('line')}Text<note id="n">A sidenote.</note></p>
+      </article>`);
+    assert_near(box($('#n')).left, box($('#p')).right + 16,
+      '"A sidenote stays a sidenote whatever room there is" (#sidenote-presentation): with no margin at all, it is still outside its containing block');
+    assert_near(box($('#n')).width, 192, 'and still 12em wide (#user-agent-styles)');
+    assert_near(box($('#n')).top, box($('#line')).top, 'and still level with its line, not in a notes area below (#sidenote-presentation)');
+  }, 'a sidenote stays a sidenote when there is no room in the margin');
+
+  presentations_test(async (t) => {
+    const $ = await fixture(t, `
+      <article class="side"><p id="p">Text<note id="n" style="font-size: 20px">A sidenote.</note></p></article>`);
+    assert_near(box($('#n')).width, 240, 'the default width is 12em, of the note\'s own font size (#user-agent-styles)');
+    assert_near(box($('#n')).left, box($('#p')).right + 20, 'and the gap is 1em of it (#user-agent-styles)');
+  }, 'the default width and gap follow the note\'s font size');
+
+  presentations_test(async (t) => {
+    const $ = await fixture(t, `
+      <style>.gap note { margin-inline-start: 3em; } .set note { width: 80px; } .set p note { width: revert; }</style>
+      <article class="side"><p class="gap" id="p">Text<note id="n">A sidenote.</note></p></article>
+      <article class="side set"><p>Text<note id="r">A sidenote.</note></p></article>`);
+    assert_near(box($('#n')).left, box($('#p')).right + 48, 'an author\'s margin-inline-start wins over the user agent style sheet\'s 1em (#user-agent-styles)');
+    assert_near(box($('#n')).width, 192, 'and leaves the default width (#user-agent-styles)');
+    assert_near(box($('#r')).width, 192, 'width: revert goes back to the user agent style sheet\'s 12em, not to auto (#user-agent-styles)');
+  }, 'author styles win over the user agent style sheet\'s, and revert goes back to them');
+
+  presentations_test(async (t) => {
+    const $ = await fixture(t, `
+      <article class="side"><p dir="rtl" style="margin-left: 250px" id="p">One.<br>${line_top('line')}Text<note id="n">A sidenote.</note><br>Three.</p></article>`);
+    assert_near(box($('#n')).right, box($('#p')).left - 16, 'in right-to-left text the inline-end side is the left (#sidenote-presentation), and the 1em margin is on the note\'s inline-start side, its right (#user-agent-styles)');
+    assert_near(box($('#n')).width, 192, 'it is 12em wide (#user-agent-styles)');
+    assert_near(box($('#n')).top, box($('#line')).top, 'and level with its line (#sidenote-presentation)');
+  }, 'a right-to-left sidenote is level with its line, at its default size');
+
+  presentations_test(async (t) => {
+    // Vertical text, lines from right to left: inline-end is the bottom, and block-start is the right.
+    const $ = await fixture(t, `
+      <article class="side" style="writing-mode: vertical-rl; width: 400px">
+        <p id="p" style="width: auto; height: 200px">One.<br><span id="line" style="display: inline-block; width: 1px; height: 0; vertical-align: top"></span>Two.<note id="n">N</note><br>Three.</p>
+      </article>`);
+    assert_near(box($('#n')).top, box($('#p')).bottom + 16, 'in vertical text the inline-end side is the bottom, so the sidenote is below its paragraph, after a 1em gap (#sidenote-presentation, #user-agent-styles)');
+    assert_near(box($('#n')).right, box($('#line')).right, 'and its block-start edge, the right, is level with that side of the line box that has its call (#sidenote-presentation)');
+  }, 'a sidenote in vertical text is at the inline-end side, level with its line');
+
+  for (const display of ['inline', 'inline-block', 'table-cell']) {
+    presentations_test(async (t) => {
+      const $ = await fixture(t, `
+        <style>.case note { float: sidenote; display: ${display}; }</style>
+        <article class="case"><p id="p">Text<note id="n">A sidenote with a few more words in it, so that it has more than one line.</note></p></article>`);
+      assert_equals($('#n').getClientRects().length, 1, 'a sidenote "generates a block box" (#sidenote-presentation), so it is one box, not one for each line');
+      assert_near(box($('#n')).width, 192, 'and the user agent style sheet\'s width applies to it (#user-agent-styles)');
+      assert_near(box($('#n')).left, box($('#p')).right + 16, 'and it is in the margin (#sidenote-presentation)');
+    }, `a sidenote is a block box even when an author rule sets display: ${display}`);
+  }
+
+  presentations_test(async (t) => {
+    const $ = await fixture(t, `
+      <article id="article">
+        <p id="p">One<note id="a" style="float: sidenote">A sidenote.</note> two<note id="b">A footnote.</note>
+          three<note id="c" style="float: sidenote">Another.</note></p>
+        <notes id="notes"></notes>
+      </article>`);
+    assert_greater_than_equal(box($('#b')).top, box($('#notes')).top - 1, 'precondition: the footnote is in the notes element');
+    assert_near(box($('#notes')).height, box($('#b')).height, 'only the footnote is in the notes area: "a note [in the sidenote presentation] is in the margin, beside the line with the call" (#presentations)');
+    for (const id of ['#a', '#c']) {
+      assert_near(box($(id)).left, box($('#p')).right + 16, `${id} is in the margin (#sidenote-presentation)`);
+      assert_less_than(box($(id)).top, box($('#notes')).top + 25, `${id} is beside its paragraph (#sidenote-presentation)`);
+    }
+    assert_near(box($('#b')).width, box($('#notes')).width, 'the user agent rules for sidenotes don\'t apply to a footnote: it is as wide as its notes area (#user-agent-styles)');
+  }, 'sidenotes are not in the notes area, and footnotes beside them are unchanged');
+</script>

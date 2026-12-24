@@ -1,0 +1,256 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>note presentations: how a popover note is shown and hidden</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/note-presentations/spec/#popover-presentation">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/note-presentations/spec/#interaction">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/note-presentations/spec/#security-privacy">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/popover.html#popover-light-dismiss">
+<meta name="timeout" content="long">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="support/fixture.js"></script>
+<script src="support/helpers.js"></script>
+<style>
+  /* Large text, so that the call is an easy target for a click. */
+  body { font: 40px/1.25 sans-serif; margin: 0; }
+  article, p { margin: 0; }
+  button, a { font-size: 16px; }
+  .pop note { float: popover; }
+  /* The harness's progress line, which would otherwise appear above the test, and move it, between two clicks. */
+  #log { position: absolute; top: 110vh; }
+</style>
+<body>
+<script>
+  'use strict';
+
+  const ARTICLE = `
+    <article class="pop">
+      <p id="p"><span id="b">Text</span><note id="n"><span id="inside">The note.</span></note><span id="a">after</span></p>
+      <p id="next">The next paragraph.</p>
+    </article>`;
+  // Shows the note with a real click on its call, which every subtest needs before it can say that something hides it.
+  async function show($, note = '#n', before = '#b', after = '#a') {
+    assert_false(isDrawn($(note)), 'precondition: the note "is not rendered until it is shown" (#popover-presentation)');
+    await click_call($(before), $(after));
+    assert_true(isDrawn($(note)), 'when the call is activated and the note is hidden, show it (#interaction)');
+  }
+
+  presentations_test(async (t) => {
+    const $ = await fixture(t, `
+      <article class="pop" id="article"><p id="p"><span id="b">Text</span><note id="n">The note.</note><span id="a">after</span></p></article>
+      <article id="reference"><p>Text${like_call('ref')}after</p></article>`);
+    assert_false(isDrawn($('#n')), 'a popover note "is not rendered until it is shown" (#popover-presentation)');
+    assert_near(box($('#article')).height, box($('#reference')).height, 'it takes no room while it is hidden: not in the text, and not in a notes area at the end of the article (#popover-presentation)');
+    await show($);
+    assert_near(box($('#article')).height, box($('#reference')).height, 'nor while it is shown: it is in the top layer (#popover-presentation)');
+    assert_near(box($('#a')).left, box($('#b')).right + box($('#ref')).width, 'and the text after the call doesn\'t move (#popover-presentation)');
+  }, 'a popover note takes no room in the page, hidden or shown');
+
+  presentations_test(async (t) => {
+    const $ = await fixture(t, ARTICLE);
+    await show($);
+    await click_call($('#b'), $('#a'));
+    assert_false(isDrawn($('#n')), 'when the call is activated and the note is shown, "run the hide popover algorithm" (#interaction): light dismiss must not hide it first, so that the click shows it again');
+    await click_call($('#b'), $('#a'));
+    assert_true(isDrawn($('#n')), 'and the next click shows it (#interaction)');
+  }, 'a click on the call toggles a popover note');
+
+  presentations_test(async (t) => {
+    const $ = await fixture(t, ARTICLE);
+    await show($);
+    await click_at(box($('#inside')).left + 60, box($('#inside')).top + 20);
+    assert_true(isDrawn($('#n')), 'a click inside the note doesn\'t hide it: light dismiss is for clicks outside a popover (#popover-presentation)');
+    await click_at(700, 500);
+    assert_false(isDrawn($('#n')), '"Light dismiss and the Escape key hide it, as they hide other popovers" (#popover-presentation): a click elsewhere on the page');
+  }, 'a click outside a popover note hides it, and a click inside doesn\'t');
+
+  presentations_test(async (t) => {
+    const $ = await fixture(t, ARTICLE);
+    await show($);
+    await click_at(box($('#a')).left + 40, box($('#a')).top + 20);
+    assert_false(isDrawn($('#n')), 'a click on the text beside the call is outside the note and isn\'t on its call, so light dismiss hides the note (#popover-presentation)');
+  }, 'a click on the text beside the call hides a shown popover note');
+
+  presentations_test(async (t) => {
+    const $ = await fixture(t, `
+      <article class="pop"><p><span id="b">One</span><note id="n">The first note.</note><span id="a">two</span><note id="m">The second note.</note><span id="c">.</span></p></article>`);
+    await show($);
+    await click_call($('#a'), $('#c'));
+    assert_true(isDrawn($('#m')), 'the second call shows its own note (#interaction)');
+    assert_false(isDrawn($('#n')), 'and the first note is hidden: a note is an auto popover, and only one is open at a time (#popover-presentation)');
+  }, 'showing a popover note hides the one that was shown');
+
+  presentations_test(async (t) => {
+    const $ = await fixture(t, `${ARTICLE}<button id="button" popovertarget="div" style="position: absolute; left: 600px; top: 400px">Open</button>
+      <div id="div" popover style="inset: auto; left: 600px; top: 450px">An ordinary popover.</div>
+      <div id="manual" popover="manual" style="inset: auto; left: 600px; top: 520px">A manual popover.</div>`);
+    $('#manual').showPopover();
+    await show($);
+    assert_true(isDrawn($('#manual')), 'showing the note leaves a manual popover alone (#popover-presentation)');
+    $('#div').showPopover();
+    await rendered();
+    assert_true(isDrawn($('#div')), 'precondition: the ordinary popover is shown');
+    assert_false(isDrawn($('#n')), 'a note "behaves as if it had a popover attribute in the auto state" (#popover-presentation), so another auto popover that is shown hides it');
+    $('#div').hidePopover();
+    await show($);
+  }, 'an ordinary auto popover hides a shown popover note, and a manual one is left alone');
+
+  presentations_test(async (t) => {
+    const $ = await fixture(t, `<button id="before">Before</button>${ARTICLE}<div id="div" popover style="inset: auto; left: 600px; top: 450px">An ordinary popover.</div>`);
+    // With the keyboard, because a click on the call would be a click outside the ordinary popover, which light dismisses it.
+    $('#before').focus();
+    await press_keys(Keys.TAB);
+    $('#div').showPopover();
+    await rendered();
+    assert_true(isDrawn($('#div')), 'precondition: the ordinary popover is shown');
+    await press_keys(Keys.ENTER);
+    assert_true(isDrawn($('#n')), 'Enter on the call shows the note (#interaction)');
+    assert_false(isDrawn($('#div')), 'a note is a popover "in the auto state" (#popover-presentation), so showing it hides another auto popover. A popover in the hint state would leave it open');
+  }, 'showing a popover note hides an ordinary auto popover');
+
+  presentations_test(async (t) => {
+    const $ = await fixture(t, `<div popover id="div" style="margin: 0; inset: auto; left: 20px; top: 20px; width: 400px">${ARTICLE}</div>`);
+    $('#div').showPopover();
+    await rendered();
+    await show($);
+    assert_true(isDrawn($('#div')), 'a note written inside an open popover is that popover\'s child, as other nested popovers are, so showing it doesn\'t hide the outer one (#popover-presentation)');
+    await press_keys(Keys.ESCAPE);
+    assert_false(isDrawn($('#n')), 'Escape hides the note (#popover-presentation)');
+    assert_true(isDrawn($('#div')), 'and not the popover around it (#popover-presentation)');
+  }, 'a popover note inside an open popover doesn\'t close it');
+
+  presentations_test(async (t) => {
+    const $ = await fixture(t, `
+      <article class="pop"><p><span id="b">Text</span><note id="n"><span id="ib">Outer</span><note id="inner">The inner note.</note><span id="ia">.</span></note><span id="a">after</span></p></article>`);
+    await show($);
+    await show($, '#inner', '#ib', '#ia');
+    assert_true(isDrawn($('#n')), 'the inner note\'s call is in the outer note, so showing the inner note doesn\'t hide the outer one (#popover-presentation; note element #notes-in-notes)');
+    await press_keys(Keys.ESCAPE);
+    assert_false(isDrawn($('#inner')), 'Escape hides the inner note (#popover-presentation)');
+    assert_true(isDrawn($('#n')), 'and only that one (#popover-presentation)');
+    await press_keys(Keys.ESCAPE);
+    assert_false(isDrawn($('#n')), 'Escape again hides the outer note (#popover-presentation)');
+  }, 'a popover note inside a popover note opens on top of it');
+
+  presentations_test(async (t) => {
+    const $ = await fixture(t, `
+      <div id="clip" style="position: relative; z-index: 0; overflow: hidden; height: 60px; width: 500px"><article class="pop"><p><span id="b">Text</span><note
+        id="n"><span id="inside">The note.</span></note><span id="a">after</span></p></article></div>
+      <div id="cover" style="position: relative; z-index: 2147483647; width: 700px; height: 400px; background: silver"></div>`);
+    await show($);
+    const [x, y] = [box($('#inside')).right - 10, (box($('#inside')).top + box($('#inside')).bottom) / 2];
+    assert_greater_than(y, box($('#clip')).bottom, 'precondition: the note is below the box with overflow: hidden, over the covering box');
+    assert_true($('#n').contains(document.elementFromPoint(x, y)),
+      'a shown note "is in the top layer" (#popover-presentation): no ancestor clips it, and it is above every other box, whatever its z-index');
+    await press_keys(Keys.ESCAPE);
+    assert_equals(document.elementFromPoint(x, y), $('#cover'), 'and the covering box is there again when the note is hidden');
+  }, 'a shown popover note is in the top layer');
+
+  presentations_test(async (t) => {
+    const $ = await fixture(t, ARTICLE);
+    const events = [];
+    for (const type of ['beforetoggle', 'toggle']) $('#n').addEventListener(type, (event) => events.push(`${type}: ${event.oldState} to ${event.newState}`));
+    assert_false($('#n').matches(':popover-open'), 'a hidden note doesn\'t match :popover-open');
+    await show($);
+    await rendered();
+    assert_true($('#n').matches(':popover-open'), 'a shown note matches :popover-open: it "behaves as if it had a popover attribute" (#popover-presentation)');
+    await press_keys(Keys.ESCAPE);
+    await rendered();
+    assert_array_equals(events, ['beforetoggle: closed to open', 'toggle: closed to open', 'beforetoggle: open to closed', 'toggle: open to closed'],
+      'show popover and the hide popover algorithm fire their events at the note (#interaction)');
+    $('#n').addEventListener('beforetoggle', (event) => event.preventDefault(), { once: true });
+    await click_call($('#b'), $('#a'));
+    assert_false(isDrawn($('#n')), 'and canceling beforetoggle keeps the note hidden, as for other popovers (#interaction: show popover)');
+    await show($);
+  }, 'a popover note fires toggle events and matches :popover-open while it is shown');
+
+  presentations_test(async (t) => {
+    const $ = await fixture(t, ARTICLE);
+    const observer = new MutationObserver(() => {});
+    observer.observe($('#p'), { subtree: true, childList: true, attributes: true });
+    await show($);
+    assert_array_equals($('#n').getAttributeNames(), ['id'], 'the note "behaves as if it had a popover attribute" (#popover-presentation): the document has none');
+    assert_equals($('#n').popover, null, 'and the popover property, which reflects the attribute, is null');
+    assert_equals($('#n').parentNode, $('#p'), 'the note is still where it was written in the document');
+    assert_equals(observer.takeRecords().length, 0, 'and showing it changed nothing in the document');
+  }, 'a popover note doesn\'t get a popover attribute');
+
+  presentations_test(async (t) => {
+    const $ = await fixture(t, ARTICLE);
+    const [x, y] = [(box($('#b')).right + box($('#a')).left) / 2, box($('#b')).top + box($('#b')).height * 0.4];
+    // Checked after each one, because a second activation would hide the note again.
+    const check = async (what, target) => {
+      await rendered();
+      assert_false(isDrawn($('#n')), `"it opens only in response to the user, or when the page's own script shows it, as script can show any popover" (#security-privacy): ${what} on <${target.localName}> is neither`);
+    };
+    const init = { bubbles: true, cancelable: true, composed: true, view: window };
+    for (const target of new Set([document.elementFromPoint(x, y), $('#n'), $('#p')])) {
+      target.click();
+      await check('click()', target);
+      for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) {
+        target.dispatchEvent(new (type.startsWith('pointer') ? PointerEvent : MouseEvent)(type, { ...init, clientX: x, clientY: y }));
+      }
+      await check('a dispatched click', target);
+      for (const type of ['keydown', 'keypress', 'keyup']) {
+        target.dispatchEvent(new KeyboardEvent(type, { ...init, key: 'Enter', code: 'Enter', keyCode: 13, which: 13 }));
+      }
+      await check('a dispatched Enter', target);
+    }
+    await show($);
+  }, 'events that script dispatches don\'t show a popover note');
+
+  presentations_test(async (t) => {
+    const $ = await fixture(t, ARTICLE);
+    const note = $('#n');
+    assert_false(isDrawn(note), 'precondition: the popover note is hidden');
+    for (const [method, shown] of [['showPopover', true], ['hidePopover', false], ['togglePopover', true], ['togglePopover', false]]) {
+      note[method]();
+      await rendered();
+      assert_equals(isDrawn(note), shown, `after ${method}(): "Script can show and hide it too, with the methods that every popover has" (#popover-presentation)`);
+      assert_equals(note.matches(':popover-open'), shown, `:popover-open after ${method}() (#popover-presentation)`);
+    }
+  }, 'script can show and hide a popover note with the popover methods');
+
+  presentations_test(async (t) => {
+    const $ = await fixture(t, `<article class="pop"><p style="padding: 200px 0 0 100px"><span id="b">Text</span><note id="n">The note.</note><span id="a">after</span>${like_call('ref')}</p></article>`);
+    assert_false(isDrawn($('#n')), 'precondition: the popover note is hidden');
+    $('#n').showPopover();
+    await rendered();
+    assert_true(isDrawn($('#n')), 'showPopover() shows it (#popover-presentation)');
+    assert_near(box($('#n')).left, box($('#b')).right, 'the call is the note\'s "implicit anchor element" (#popover-presentation) whoever shows it, so it is lined up with the call (#user-agent-styles)');
+    assert_near(box($('#n')).top, box($('#ref')).bottom, 'and is "positioned below its call" (#popover-presentation)');
+  }, 'a popover note that script shows is at its call');
+
+  presentations_test(async (t) => {
+    const $ = await fixture(t, ARTICLE);
+    const show_by_script = async () => {
+      assert_false(isDrawn($('#n')), 'precondition: the popover note is hidden');
+      $('#n').showPopover();
+      await rendered();
+      assert_true(isDrawn($('#n')), 'showPopover() shows it (#popover-presentation)');
+    };
+    await show_by_script();
+    await press_keys(Keys.ESCAPE);
+    assert_false(isDrawn($('#n')), 'Escape hides it, whoever showed it: it is an auto popover (#popover-presentation)');
+    await show_by_script();
+    await click_at(700, 500);
+    assert_false(isDrawn($('#n')), 'and so does a click elsewhere (#popover-presentation)');
+    await show_by_script();
+    await click_call($('#b'), $('#a'));
+    assert_false(isDrawn($('#n')), 'and activating its call, which hides a note that is shown (#interaction)');
+  }, 'a popover note that script shows is hidden as any other is');
+
+  presentations_test(async (t) => {
+    const $ = await fixture(t, `
+      <article class="pop"><p>Text<note id="n">A popover note.</note><note id="footnote" style="float: footnote">F</note><note id="sidenote" style="float: sidenote">S</note><note id="none" style="float: none">N</note></p></article>`);
+    $('#n').showPopover();
+    assert_true($('#n').matches(':popover-open'), 'precondition: showPopover() shows a note in the popover presentation (#popover-presentation)');
+    $('#n').hidePopover();
+    for (const id of ['footnote', 'sidenote', 'none']) {
+      assert_throws_dom('NotSupportedError', () => $(`#${id}`).showPopover(), `a note with float: ${id} isn't a popover, so showPopover() throws, as it does on any element that isn't (#popover-presentation; HTML, check popover validity)`);
+    }
+  }, 'showPopover() throws on a note in another presentation');
+</script>

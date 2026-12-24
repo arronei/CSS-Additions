@@ -1,0 +1,100 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>note presentations: the call and the marker of sidenotes and popover notes</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/note-presentations/spec/#presentations">
+<link rel="help" href="https://arronei.github.io/HTML-Additions/note-element/spec/#calls-and-markers">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="support/fixture.js"></script>
+<script src="support/helpers.js"></script>
+<style>
+  /* Large text, so that the call is an easy target for a click and a difference of one mark is easy to measure. */
+  body { font: 40px/1.25 sans-serif; margin: 0; }
+  article, p { margin: 0; }
+  p { width: 400px; white-space: nowrap; }
+  @counter-style ticks { system: symbolic; symbols: "i"; suffix: ""; }
+  @counter-style daggers { system: symbolic; symbols: "*" "\2020" "\2021"; suffix: ""; }
+  /* The harness's progress line, which would otherwise appear above the test, and move it, between two clicks. */
+  #log { position: absolute; top: 110vh; }
+</style>
+<body>
+<script>
+  'use strict';
+
+  // The marker of a note whose mark is `mark`, for comparison: the user agent style sheet gives it a 0.25em margin.
+  const like_marker = (mark) => `<span id="marker" style="vertical-align: super; font-size: smaller; line-height: normal; margin-inline-end: 0.25em">${mark}</span><span id="after-marker">x</span>`;
+  const marker_width = ($) => box($('#after-marker')).left - box($('#marker')).left;
+
+  presentations_test(async (t) => {
+    const $ = await fixture(t, `
+      <article>
+        <p id="p"><span id="b">Text</span><note id="n" style="float: sidenote"><span id="first">A note.</span></note><span id="a">after</span></p>
+        <p>${like_call('call')}</p><p>${like_marker('1')}</p>
+      </article>`);
+    assert_greater_than_equal(box($('#n')).left, box($('#p')).right, 'precondition: the note is a sidenote, in the margin (#sidenote-presentation)');
+    assert_near(gap($('#b'), $('#a')), box($('#call')).width,
+      'a sidenote has a call in the text, as a footnote has (#presentations): where the note was written there is a box as wide as a superscript "1"');
+    assert_near(box($('#first')).left - box($('#n')).left, marker_width($),
+      'and a marker, a superscript "1" with a 0.25em margin at the start of the note\'s content (#presentations; note element #calls-and-markers, #user-agent-styles)');
+  }, 'a sidenote has a call and a marker');
+
+  presentations_test(async (t) => {
+    const $ = await fixture(t, `
+      <article>
+        <p id="p"><span id="b">Text</span><note id="n" style="float: popover"><span id="first">A note.</span></note><span id="a">after</span></p>
+        <p>${like_call('call')}</p><p><span id="small" style="font-size: 1em">${like_marker('1')}</span></p>
+      </article>`);
+    assert_false(isDrawn($('#n')), 'precondition: the note is hidden (#popover-presentation)');
+    assert_near(gap($('#b'), $('#a')), box($('#call')).width,
+      'a hidden popover note has a call in the text, as a footnote has (#presentations): where the note was written there is a box as wide as a superscript "1", and nothing else');
+    await click_call($('#b'), $('#a'));
+    assert_true(isDrawn($('#n')), 'a click on the call shows the note (#interaction)');
+    assert_near(gap($('#b'), $('#a')), box($('#call')).width, 'the call stays as it was while the note is shown (#presentations)');
+    assert_near(box($('#first')).left - content_left($('#n')), marker_width($),
+      'the shown note starts with its marker, a superscript "1" with a 0.25em margin (#presentations; note element #calls-and-markers, #user-agent-styles)');
+  }, 'a popover note has a call, and a marker while it is shown');
+
+  presentations_test(async (t) => {
+    const $ = await fixture(t, `
+      <article>
+        <style>.ticks note { list-style-type: ticks; }</style>
+        <p class="ticks"><span id="b1">a</span><note style="float: popover">1</note><span id="a1">b</span><note style="float: sidenote">2</note><span
+          id="a2">c</span><note id="footnote">3</note><span id="a3">d</span><note style="float: none">4</note><span
+          id="b5">e</span><note style="float: popover">5</note><span id="a5">f</span><note style="float: sidenote">6</note><span id="a6">g</span></p>
+        <p>${like_call('tick', 'i')}</p>
+      </article>`);
+    const count = (before, after) => Math.round(10 * gap($(before), $(after)) / box($('#tick')).width) / 10;
+    // The counter style writes the number n as n times the letter i, so a call's width is its number.
+    for (const [number, before, after, what] of [[1, '#b1', '#a1', 'a popover note'], [2, '#a1', '#a2', 'a sidenote'], [3, '#a2', '#a3', 'a footnote'],
+      [5, '#b5', '#a5', 'a popover note after a note in place'], [6, '#a5', '#a6', 'a sidenote']]) {
+      assert_approx_equals(count(before, after), number, 0.3,
+        `${what} is numbered "as the note element specification says" (#presentations): every note counts, whatever its presentation, so its call shows ${number}`);
+    }
+  }, 'notes are numbered together, whatever their presentations');
+
+  for (const presentation of ['sidenote', 'popover']) {
+    presentations_test(async (t) => {
+      const $ = await fixture(t, `
+        <style>.case note { float: ${presentation}; list-style-type: daggers; } .case #letters { list-style-type: "see"; }</style>
+        <article class="case">
+          <p>A<note>1</note> <span id="b">B</span><note id="n">2</note><span id="a">C</span> <span id="lb">D</span><note id="letters">3</note><span id="la">E</span></p>
+          <p>${like_call('dagger', '&#x2020;')} ${like_call('see', 'see')}</p>
+        </article>`);
+      assert_near(gap($('#b'), $('#a')), box($('#dagger')).width,
+        `the call of a note in the ${presentation} presentation shows the note mark in its counter style, a dagger for note 2 (#presentations; note element #the-note-element)`);
+      assert_near(gap($('#lb'), $('#la')), box($('#see')).width, 'and a list-style-type string as it is');
+    }, `list-style-type picks the mark of a note with float: ${presentation}`);
+
+    presentations_test(async (t) => {
+      const $ = await fixture(t, `
+        <style>.case note { float: ${presentation}; } .case note::footnote-call { content: "[" counter(footnote) "]"; }</style>
+        <article class="case"><p>A<note>1</note> <span id="b">B</span><note id="n">2</note><span id="a">C</span></p><p>${like_call('ref', '[2]')}</p></article>`);
+      assert_near(gap($('#b'), $('#a')), box($('#ref')).width,
+        `a note in the ${presentation} presentation has the call and the marker that "the note element specification says" (#presentations): the call is ::footnote-call, so an author's rule for it applies (note element #calls-and-markers)`);
+      assert_equals(getComputedStyle($('#n'), '::footnote-marker').content, '"2"', 'and the marker is ::footnote-marker, whose content computes to the note mark (note element #calls-and-markers)');
+    }, `the call and the marker of a note with float: ${presentation} are ::footnote-call and ::footnote-marker`);
+  }
+</script>

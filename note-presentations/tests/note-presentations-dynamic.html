@@ -1,12 +1,16 @@
 <!doctype html>
 <meta charset="utf-8">
 <title>note presentations: dynamic changes</title>
-<link rel="help" href="https://arronei.github.io/HTML-Additions/note-presentations/spec/#interaction">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/note-presentations/spec/#interaction">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/note-presentations/spec/#presentations">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/note-presentations/spec/#sidenote-presentation">
 <script src="/resources/testharness.js"></script>
 <script src="/resources/testharnessreport.js"></script>
 <script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
 <script src="/resources/testdriver-vendor.js"></script>
 <script src="support/fixture.js"></script>
+<script src="support/helpers.js"></script>
 <style>
   body { font: 16px/1.25 sans-serif; margin: 0; }
   p { margin: 0; width: 300px; }
@@ -19,6 +23,7 @@
   const label = (element) => test_driver.get_computed_label(element);
 
   promise_test(async (t) => {
+    await assert_presentations_supported(); // Added precondition.
     const $ = await fixture(t, '<article id="article"><p id="p">Text<note id="n">N</note></p></article>');
     $('#article').className = 'side';
     await rendered();
@@ -29,4 +34,91 @@
     assert_greater_than_equal(box($('#n')).top, box($('#p')).bottom - 1, 'below the text');
     assert_equals(await label($('#n')), 'Footnote a', 'the new mark');
   }, 'changing styles changes the presentation and the mark');
+
+  // ---- Added in the requirement-by-requirement pass (2026-12-24). See REQUIREMENTS.md. ----
+
+  const below = ($, note = '#n') => box($(note)).top >= box($('#p')).bottom - 1;
+  // Which presentation the note with this id has, from where its box is: #p is its paragraph.
+  function shown_as($, note = '#n') {
+    if (!isDrawn($(note))) return 'hidden';
+    if (box($(note)).left >= box($('#p')).right) return 'in the margin';
+    return below($, note) ? 'below the text' : 'in the text';
+  }
+  const WHERE = { sidenote: 'in the margin', popover: 'hidden', footnote: 'below the text', none: 'in the text' };
+  const CASES = '<style>.sidenote note { float: sidenote; } .popover note { float: popover; } .footnote note { float: footnote; } .none note { float: none; }</style>';
+
+  presentations_test(async (t) => {
+    const $ = await fixture(t, `${CASES}<article id="article"><p id="p">Text<note id="n">N</note> more.</p></article>`);
+    assert_equals(shown_as($), 'below the text', 'precondition: a footnote by default (note element #user-agent-styles)');
+    for (const value of ['sidenote', 'popover', 'footnote', 'popover', 'sidenote', 'none', 'sidenote', 'footnote', 'sidenote', 'none', 'popover', 'none']) {
+      $('#article').className = value;
+      await rendered();
+      assert_equals(shown_as($), WHERE[value], `when the note's float changes to ${value}, so does its presentation (#presentations; note element #dynamic-changes)`);
+    }
+  }, 'a note can change between every two presentations');
+
+  presentations_test(async (t) => {
+    const $ = await fixture(t, '<article><p id="p">Text<note id="n">N</note> more.</p></article>');
+    for (const value of ['sidenote', 'popover', 'sidenote']) {
+      $('#n').style.float = value;
+      await rendered();
+      assert_equals(shown_as($), WHERE[value], `setting the note's style.float to ${value} changes its presentation (#presentations; note element #dynamic-changes)`);
+    }
+    $('#n').style.float = '';
+    await rendered();
+    assert_equals(shown_as($), 'below the text', 'and removing it makes the note a footnote again');
+  }, 'changing float through the note\'s style object changes its presentation');
+
+  for (const value of ['footnote', 'sidenote', 'none']) {
+    presentations_test(async (t) => {
+      const $ = await fixture(t, `${CASES}<article id="article" class="popover"><p id="p"><span id="b">Text</span><note id="n">N</note><span id="a">more.</span></p></article>`);
+      await click_call($('#b'), $('#a'));
+      assert_true(isDrawn($('#n')), 'precondition: the click shows the note (#interaction)');
+      $('#article').className = value;
+      await rendered();
+      assert_equals(shown_as($), WHERE[value], `precondition: the note leaves the popover presentation, for float: ${value} (#presentations)`);
+      $('#article').className = 'popover';
+      await rendered();
+      assert_false(isDrawn($('#n')),
+        '"When a note leaves the popover presentation while it is shown, because its styles changed, it is hidden" (#interaction), so it is a hidden popover when it has that presentation again');
+      await click_call($('#b'), $('#a'));
+      assert_true(isDrawn($('#n')), 'and one activation of its call shows it (#interaction)');
+    }, `a shown popover note that changes to float: ${value} is hidden, and stays hidden when it is a popover again`);
+  }
+
+  presentations_test(async (t) => {
+    const $ = await fixture(t, `
+      <article class="side"><p id="p">${line_top('l1')}One<note id="a" style="height: 60px">A</note><br>${line_top('l2')}two<note id="n">N</note><br>three</p></article>`);
+    assert_near(box($('#n')).top, box($('#a')).bottom, 'precondition: the second sidenote is below the first, which it would overlap (#sidenote-presentation)');
+    $('#a').style.height = '90px';
+    await rendered();
+    assert_equals(box($('#a')).height, 90, 'precondition: the first note is taller');
+    assert_near(box($('#n')).top, box($('#a')).bottom, 'when the first grows, the second moves down with it (#sidenote-presentation)');
+    $('#a').remove();
+    await rendered();
+    assert_near(box($('#n')).top, box($('#l2')).top, 'when the first is removed, the second is level with its line (#sidenote-presentation; note element #dynamic-changes)');
+    $('#p').prepend('A new first line.', document.createElement('br'));
+    await rendered();
+    assert_near(box($('#n')).top, box($('#l2')).top, 'and when its line moves down, so does the note (#sidenote-presentation)');
+    assert_equals(shown_as($), 'in the margin', 'still in the margin (#sidenote-presentation)');
+  }, 'sidenotes move when the ones before them, or their lines, change');
+
+  presentations_test(async (t) => {
+    // The style sheet of the introduction's example. A media query in a frame follows the frame's size.
+    const frame = document.createElement('iframe');
+    frame.style = 'border: 0; height: 300px; width: 1200px';
+    frame.src = `support/media-frame.html${location.search}`;
+    const loaded = new Promise((resolve) => frame.addEventListener('load', resolve, { once: true }));
+    document.body.append(frame);
+    t.add_cleanup(() => frame.remove());
+    await loaded;
+    const $ = (selector) => frame.contentDocument.querySelector(selector);
+    for (const [width, value] of [[1200, 'sidenote'], [700, 'footnote'], [400, 'popover'], [700, 'footnote'], [1200, 'sidenote'], [400, 'popover']]) {
+      frame.style.width = `${width}px`;
+      await rendered();
+      await rendered();
+      assert_equals(frame.contentWindow.innerWidth, width, 'precondition: the frame has its new width');
+      assert_equals(shown_as($), WHERE[value], `${width}px wide, the introduction's media queries give float: ${value}, so "one piece of markup can be a footnote, a sidenote, or a popover, depending on the screen" (#intro, #presentations)`);
+    }
+  }, 'media queries switch the presentation when the viewport is resized');
 </script>

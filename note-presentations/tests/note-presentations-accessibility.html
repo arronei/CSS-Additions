@@ -1,12 +1,14 @@
 <!doctype html>
 <meta charset="utf-8">
 <title>note presentations: accessibility</title>
-<link rel="help" href="https://arronei.github.io/HTML-Additions/note-presentations/spec/#a11y11y">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/note-presentations/spec/#a11y">
 <script src="/resources/testharness.js"></script>
 <script src="/resources/testharnessreport.js"></script>
 <script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
 <script src="/resources/testdriver-vendor.js"></script>
 <script src="support/fixture.js"></script>
+<script src="support/helpers.js"></script>
 <style>
   @counter-style daggers { system: symbolic; symbols: "*" "\2020" "\2021"; suffix: ""; }
 </style>
@@ -17,6 +19,7 @@
   const role = (element) => test_driver.get_computed_role(element);
 
   promise_test(async (t) => {
+    await assert_presentations_supported(); // Added precondition.
     const $ = await fixture(t, `
       <style>.side note { float: sidenote; }</style>
       <article class="side"><p>A<note id="n">Side.</note><note id="labeled" aria-label="Source">Cited.</note></p></article>`);
@@ -24,4 +27,31 @@
     assert_equals(await label($('#n')), 'Footnote 1', 'name');
     assert_equals(await label($('#labeled')), 'Source', 'aria-label wins');
   }, 'a sidenote is a doc-footnote too, and aria-label overrides its name');
+
+  // ---- Added in the requirement-by-requirement pass (2026-12-24). See REQUIREMENTS.md. ----
+
+  presentations_test(async (t) => {
+    const $ = await fixture(t, `
+      <style>.pop note { float: popover; }</style>
+      <article class="pop"><p><span id="b">One</span><note id="n">The note.</note><span id="a">two</span><note id="labeled" aria-label="Source">Cited.</note><span id="c">three</span></p></article>`);
+    await click_call($('#b'), $('#a'));
+    assert_true(isDrawn($('#n')), 'precondition: the click shows the note (#interaction)');
+    assert_equals(await role($('#n')), 'doc-footnote', 'a note in the popover presentation has the doc-footnote role (#a11y)');
+    assert_equals(await label($('#n')), 'Footnote 1', 'and "the name that a footnote has" (#a11y)');
+    await click_call($('#a'), $('#c'));
+    assert_true(isDrawn($('#labeled')), 'precondition: the click shows the other note (#interaction)');
+    assert_equals(await role($('#labeled')), 'doc-footnote', 'a labeled note is a doc-footnote too (#a11y)');
+    assert_equals(await label($('#labeled')), 'Source', 'aria-label overrides the name, as it does for a footnote (#a11y; note element #a11y)');
+  }, 'a shown popover note is a doc-footnote named by its mark, and aria-label overrides its name');
+
+  presentations_test(async (t) => {
+    const $ = await fixture(t, `
+      <article>
+        <p>One<note id="a">A footnote.</note> two<note id="b" style="float: sidenote; list-style-type: daggers">A sidenote.</note>
+          three<note id="c" style="float: sidenote; list-style-type: lower-alpha">Another.</note></p>
+      </article>`);
+    assert_equals(await label($('#a')), 'Footnote 1', 'precondition: a footnote is named "Footnote" and its mark (note element #a11y)');
+    assert_equals(await label($('#b')), 'Footnote \u2020', 'a sidenote is numbered with the footnotes and has "the name that a footnote has", with its own mark (#a11y, #presentations)');
+    assert_equals(await label($('#c')), 'Footnote c', 'whatever its counter style (#a11y, #presentations)');
+  }, 'a sidenote\'s name has its note mark, counted with the footnotes around it');
 </script>

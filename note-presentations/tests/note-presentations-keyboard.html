@@ -1,7 +1,8 @@
 <!doctype html>
 <meta charset="utf-8">
 <title>note presentations: keyboard</title>
-<link rel="help" href="https://arronei.github.io/HTML-Additions/note-presentations/spec/#interaction">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/note-presentations/spec/#interaction">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/note-presentations/spec/#popover-presentation">
 <meta name="timeout" content="long">
 <script src="/resources/testharness.js"></script>
 <script src="/resources/testharnessreport.js"></script>
@@ -9,9 +10,11 @@
 <script src="/resources/testdriver-actions.js"></script>
 <script src="/resources/testdriver-vendor.js"></script>
 <script src="support/fixture.js"></script>
+<script src="support/helpers.js"></script>
 <style>
   body { font: 16px/1.25 sans-serif; margin: 0; }
   .spacer { height: 3000px; }
+  p { margin: 0; width: 300px; }
 </style>
 <body>
 <script>
@@ -29,6 +32,7 @@
   }
 
   promise_test(async (t) => {
+    await assert_presentations_supported(); // Added precondition.
     const $ = await tabToCall(t, '<article><p>Text<note id="n" style="float: popover">A popover.</note></p></article>');
     await press(ENTER);
     assert_true(isDrawn($('#n')), 'Enter shows it');
@@ -38,4 +42,128 @@
     await press(ENTER);
     assert_false(isDrawn($('#n')), 'Enter again hides it');
   }, 'the call toggles a popover note');
+
+  // ---- Added in the requirement-by-requirement pass (2026-12-24). See REQUIREMENTS.md. ----
+
+  // One note between a button before its paragraph and a link after it in the same paragraph. The tab order that the
+  // spec gives: #before, the call, the marker (only while the note is shown), #in (likewise), #later, #after.
+  const one = (value) => `<article><p id="p"><span id="b">Text</span><note id="n" style="float: ${value}">A note with <a id="in" href="#n">a link</a>.</note><span id="a"> and</span> <a id="later" href="#p">a later link</a>.</p></article>`;
+  const tab = () => press_keys(Keys.TAB);
+  const back = () => press_keys(Keys.SHIFT, Keys.TAB);
+  const enter = () => press_keys(Keys.ENTER);
+  const escape = () => press_keys(Keys.ESCAPE);
+
+  presentations_test(async (t) => {
+    const $ = await tabToCall(t, one('popover'));
+    assert_false(isDrawn($('#n')), 'precondition: the note is hidden (#popover-presentation)');
+    assert_on_call_or_marker('Tab goes to the call (note element #focus-and-activation)');
+    await tab();
+    assert_equals(active(), '#later', 'a hidden note\'s marker and links are not rendered, so they aren\'t in the tab order (#popover-presentation)');
+    await back();
+    assert_on_call_or_marker('Shift+Tab goes back to the call');
+    await enter();
+    assert_true(isDrawn($('#n')), 'Enter on the call shows the note (#interaction)');
+    await tab();
+    assert_on_call_or_marker('the marker of a shown note is in the tab order beside its call (#interaction; note element #focus-and-activation)');
+    assert_true(isDrawn($('#n')), 'and moving focus into the note leaves it shown');
+    await tab();
+    assert_equals(active(), '#in', 'then what is in the note');
+    await tab();
+    assert_equals(active(), '#later', 'and then what follows the call');
+  }, 'the tab order goes through a popover note while it is shown, and past it while it is hidden');
+
+  presentations_test(async (t) => {
+    const $ = await tabToCall(t, one('popover'));
+    await enter();
+    assert_true(isDrawn($('#n')), 'Enter on the call shows the note (#interaction)');
+    await escape();
+    assert_false(isDrawn($('#n')), 'Escape hides it (#popover-presentation)');
+    await tab();
+    assert_equals(active(), '#later', '"focus is still on the call" (#example-keyboard): the next Tab goes to what follows it');
+    await back();
+    await enter();
+    assert_true(isDrawn($('#n')), 'Enter shows it again (#interaction)');
+    await enter();
+    assert_false(isDrawn($('#n')), 'and Enter again hides it: focus stayed on the call, "Then return" (#interaction)');
+    await tab();
+    assert_equals(active(), '#later', 'and it is there still (#example-keyboard)');
+  }, 'showing and hiding a popover note leaves focus on its call');
+
+  presentations_test(async (t) => {
+    const $ = await tabToCall(t, one('popover'));
+    await enter();
+    assert_true(isDrawn($('#n')), 'Enter on the call shows the note (#interaction)');
+    await tab();
+    assert_on_call_or_marker('precondition: Tab goes to the marker (#interaction)');
+    await enter();
+    assert_false(isDrawn($('#n')), 'when the marker is activated and the note is shown, "run the hide popover algorithm for it" (#interaction)');
+    assert_on_call_or_marker('and then the other steps: focus is on the call, not lost with the marker (#interaction; note element #focus-and-activation)');
+    await tab();
+    assert_equals(active(), '#later', 'it is the call that has focus: the next Tab goes to what follows it (#interaction; note element #focus-and-activation)');
+    await back();
+    await enter();
+    assert_true(isDrawn($('#n')), 'and Enter on the call shows the note again (#interaction)');
+  }, 'the marker of a popover note hides the note and goes back to the call');
+
+  presentations_test(async (t) => {
+    const $ = await tabToCall(t, one('popover'));
+    await enter();
+    await tab();
+    await tab();
+    assert_equals(active(), '#in', 'precondition: focus is on the link in the shown note (#interaction)');
+    await escape();
+    assert_false(isDrawn($('#n')), 'Escape hides the note (#popover-presentation)');
+    await tab();
+    assert_equals(active(), '#later', 'and focus is back on the call, which had it when the note was shown, as when any popover is hidden (#interaction: hide popover algorithm)');
+  }, 'Escape inside a popover note hides it and goes back to the call');
+
+  presentations_test(async (t) => {
+    const $ = await tabToCall(t, one('popover'));
+    assert_on_call_or_marker('precondition: focus is on the call (note element #focus-and-activation)');
+    await press_keys(Keys.SPACE);
+    assert_false(isDrawn($('#n')), 'a call is activated "by a click or by pressing Enter", as a link is (note element #focus-and-activation), and this specification only adds a first step to that (#interaction): the space bar does not show the note');
+    await enter();
+    assert_true(isDrawn($('#n')), 'Enter does (#interaction)');
+  }, 'the space bar does not show a popover note');
+
+  presentations_test(async (t) => {
+    const $ = await tabToCall(t, one('sidenote'));
+    assert_greater_than_equal(box($('#n')).left, box($('#p')).right, 'precondition: the note is a sidenote, in the margin (#sidenote-presentation)');
+    assert_on_call_or_marker('Tab goes to the sidenote\'s call (note element #focus-and-activation)');
+    await tab();
+    assert_on_call_or_marker('"A sidenote\'s marker is in the tab order beside its call, where the sidenote is shown" (#interaction): it is next');
+    await tab();
+    assert_equals(active(), '#in', 'then what is in the note');
+    await tab();
+    assert_equals(active(), '#later', 'and only then what follows the call in the text, unlike a footnote, whose marker is in the notes area');
+    await tab();
+    assert_equals(active(), '#after', 'there are no more stops');
+  }, 'a sidenote\'s marker comes straight after its call in the tab order');
+
+  presentations_test(async (t) => {
+    const $ = await tabToCall(t, one('sidenote'));
+    await enter();
+    assert_on_call_or_marker('Enter on a sidenote\'s call focuses its marker: the first step this specification adds is only for popovers (#interaction; note element #focus-and-activation)');
+    assert_true(isDrawn($('#n')), 'and the note stays where it is');
+    await tab();
+    assert_equals(active(), '#in', 'focus was on the marker: the next Tab goes into the note (#interaction)');
+    await back();
+    await enter();
+    await tab();
+    assert_on_call_or_marker('Enter on the marker went back to the call, so the next Tab goes to the marker again (#interaction; note element #focus-and-activation)');
+    await tab();
+    assert_equals(active(), '#in', 'and the one after it into the note');
+  }, 'Enter goes from a sidenote\'s call to its marker and back');
+
+  presentations_test(async (t) => {
+    const $ = await tabToCall(t, `<article><p id="p">One<note style="float: sidenote; height: 2000px">A very tall sidenote.</note> two<note id="n" style="float: sidenote">N</note></p><div class="spacer"></div></article>`);
+    await tab();
+    await tab();
+    assert_false(inViewport($('#n')), 'precondition: the second sidenote has moved down below the first, out of view (#sidenote-presentation)');
+    assert_true(inViewport($('#p')), 'precondition: its call is in view');
+    await enter();
+    assert_true(inViewport($('#n')), 'activating the call scrolls the sidenote\'s marker into view (#interaction; note element #focus-and-activation)');
+    await enter();
+    assert_true(inViewport($('#p')), 'and activating the marker scrolls the call back into view');
+  }, 'a sidenote\'s call scrolls to it, and its marker scrolls back');
 </script>

@@ -1,0 +1,99 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>note presentations: the sidenote and popover values of float</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/note-presentations/spec/#presentations">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/note-presentations/spec/#changes-to-css">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/note-presentations/spec/#intro">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/fixture.js"></script>
+<script src="support/helpers.js"></script>
+<style>
+  body { font: 16px/1.25 sans-serif; margin: 0; }
+  article, p { margin: 0; }
+  p { width: 300px; }
+</style>
+<body>
+<script>
+  'use strict';
+
+  for (const value of ['sidenote', 'popover']) {
+    presentations_test(async () => {
+      assert_true(CSS.supports('float', value), `${value} is a value of float (#presentations), so CSS.supports('float', '${value}') is true`);
+      assert_true(CSS.supports(`(float: ${value})`), `and so is CSS.supports('(float: ${value})') (#intro)`);
+      const { style } = document.createElement('div');
+      style.setProperty('float', value);
+      assert_equals(style.getPropertyValue('float'), value, `a style declaration keeps float: ${value} (#presentations)`);
+      style.cssText = `float: ${value.toUpperCase()}`;
+      assert_equals(style.cssFloat, value, 'the keyword is ASCII case-insensitive and serializes in lowercase, as every CSS keyword does');
+    }, `float accepts ${value}`);
+
+    presentations_test(async (t) => {
+      const $ = await fixture(t, `<article><p>Text<note id="n" style="float: ${value}">A note.</note></p></article>`);
+      assert_equals(getComputedStyle($('#n')).float, value, `on a note element, float: ${value} computes to ${value}: a note's presentation is given by its computed float (#presentations)`);
+    }, `float: ${value} on a note computes to ${value}`);
+
+    presentations_test(async (t) => {
+      // float: left comes first, so that a browser that drops the second declaration, or ignores it on these elements
+      // when it computes the value, is told apart from one that computes it to none.
+      const declared = `style="float: left; float: ${value}"`;
+      const $ = await fixture(t, `
+        <article>
+          <p id="p">Text <note id="n" ${declared}>A note.</note> <span id="span" ${declared}>span</span></p>
+          <div id="div" ${declared}>div</div>
+          <notes id="notes" ${declared}></notes>
+          <aside id="aside" ${declared}>aside</aside>
+        </article>`);
+      // An element named note that isn't in the HTML namespace isn't a note element.
+      const other = document.createElementNS('http://www.w3.org/2000/svg', 'note');
+      other.id = 'svg-note';
+      other.setAttribute('style', `float: left; float: ${value}`);
+      $('#p').append(other);
+      await rendered();
+      assert_equals(getComputedStyle($('#n')).float, value, `precondition: the second declaration is valid and wins on a note element (#presentations)`);
+      for (const id of ['span', 'div', 'aside', 'notes', 'svg-note']) {
+        assert_equals(getComputedStyle($(`#${id}`)).float, 'none',
+          `"The values sidenote and popover apply only to note elements. On other elements they compute to none" (#presentations): #${id}`);
+      }
+    }, `float: ${value} computes to none on elements that aren't notes`);
+
+    presentations_test(async (t) => {
+      const $ = await fixture(t, `
+        <style>.other { float: ${value}; width: 100px; }</style>
+        <article><p>Text<note>A footnote.</note></p>
+          <div class="other" id="d">One.</div><div id="after-other">After.</div>
+          <p id="p">Before <em id="em" style="float: ${value}">emphasized</em> <span id="after-em">after</span></p>
+        </article>`);
+      assert_true(isDrawn($('#d')) && isDrawn($('#em')), `float: ${value} doesn't hide an element that isn't a note (#presentations)`);
+      assert_near(box($('#after-other')).top, box($('#d')).bottom, `a div with float: ${value} isn't floated: the next block is below it (#presentations)`);
+      assert_near(box($('#after-other')).left, box($('#d')).left, 'and starts at the same edge');
+      assert_true(box($('#em')).left < box($('#after-em')).left && Math.abs(box($('#em')).top - box($('#after-em')).top) < 2,
+        `an em with float: ${value} stays in its line (#presentations)`);
+    }, `float: ${value} doesn't change how elements that aren't notes are laid out`);
+  }
+
+  presentations_test(async () => {
+    assert_true(CSS.supports('float', 'sidenote') && CSS.supports('float', 'popover'), 'precondition: each value is valid alone (#presentations)');
+    for (const value of ['sidenote popover', 'sidenote, popover', 'sidenote inline-start', 'sidenote left', 'footnote sidenote',
+      'side-note', 'sidenotes', '"sidenote"', 'popover auto', 'popover()', 'sidenote 12em']) {
+      assert_false(CSS.supports('float', value), `float takes one keyword (#presentations; a side for sidenotes is only an idea, #later-side), so "${value}" is invalid`);
+    }
+  }, 'float takes one of the new values, not a combination');
+
+  presentations_test(async (t) => {
+    const $ = await fixture(t, `
+      <style>
+        .query { width: 100px; }
+        @supports (float: sidenote) { #yes-sidenote { width: 200px; } }
+        @supports (float: popover) { #yes-popover { width: 200px; } }
+        @supports not (float: sidenote) { #not-sidenote { width: 200px; } }
+        @supports not (float: popover) { #not-popover { width: 200px; } }
+      </style>
+      <div class="query" id="yes-sidenote"></div><div class="query" id="yes-popover"></div>
+      <div class="query" id="not-sidenote"></div><div class="query" id="not-popover"></div>`);
+    assert_equals(box($('#yes-sidenote')).width, 200, '"Authors can test for this document with @supports (float: sidenote)" (#intro)');
+    assert_equals(box($('#yes-popover')).width, 200, '@supports (float: popover) matches too (#presentations)');
+    assert_equals(box($('#not-sidenote')).width, 100, '@supports not (float: sidenote) does not match (#intro)');
+    assert_equals(box($('#not-popover')).width, 100, '@supports not (float: popover) does not match (#presentations)');
+  }, '@supports (float: sidenote) and (float: popover) match in a style sheet, and their negations don\'t');
+</script>

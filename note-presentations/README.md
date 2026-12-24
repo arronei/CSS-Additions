@@ -18,7 +18,8 @@ HTML-Additions and moved here because everything in it is CSS: two values of `fl
 ```
 
 - `float: sidenote` puts a note in the inline-end margin, level with the line that has its mark. It is 12em wide
-  unless styled, takes no room from the text, and moves down when it would overlap the sidenote before it.
+  unless styled, takes no room from the text, and moves down when it would overlap an earlier sidenote, whichever
+  paragraph that is in.
 - `float: popover` hides a note until the reader activates its mark, then opens it beside the mark. Escape, a
   click outside, or the mark again closes it.
 - In print, footnotes go to the foot of the page that has their mark, and popover notes become footnotes.
@@ -33,8 +34,9 @@ popover notes, a sidenote's side, and depending on an HTML proposal.
 | Folder | Contents |
 | --- | --- |
 | [spec/](spec/) | The specification. [index.bs](spec/index.bs) is the Bikeshed source, and [index.html](spec/index.html) is the rendered spec. |
-| [polyfill/](polyfill/) | A working JavaScript implementation, with its own copy of a polyfill for the note element, a live demo, and tests. |
-| [tests/](tests/) | Conformance tests for implementations, in [web-platform-tests](https://web-platform-tests.org/) format. See [Running the tests](../#tests). |
+| [polyfill/](polyfill/) | A working JavaScript implementation, with its own copy of a polyfill for the note element, the [Polyfill demo](polyfill/demo.html), tests, and [expected-failures.json](polyfill/expected-failures.json), the conformance subtests it can't pass. |
+| [demo/](demo/) | The [Native demo (no polyfill)](demo/): checks a browser's own implementation, with automated checks, checks that wait for a click, and checks by eye. It says whether the note element or the float values are missing. |
+| [tests/](tests/) | Conformance tests for implementations, in [web-platform-tests](https://web-platform-tests.org/) format, with two manual pages and [REQUIREMENTS.md](tests/REQUIREMENTS.md), every testable requirement of the spec and the subtests that check it. See [Running the tests](../#tests). |
 
 To rebuild the spec after editing `index.bs`, run this from this folder:
 
