@@ -61,8 +61,8 @@ node tools/run-polyfill-tests.mjs fit-priority
 
 All 8 tests pass in Chrome 159.
 
-The conformance tests in [tests/](tests/) also run against it: `node tools/run-tests.mjs --polyfill fit-priority`. 143 of
-their 205 subtests pass. The other 62 are in [expected-failures.json](polyfill/expected-failures.json);
+The conformance tests in [tests/](tests/) also run against it: `node tools/run-tests.mjs --polyfill fit-priority`. 157 of
+their 215 subtests pass. The other 58 are in [expected-failures.json](polyfill/expected-failures.json);
 [REQUIREMENTS.md](tests/REQUIREMENTS.md#polyfill-expected-failures) says why each one fails.
 
 Limits:
@@ -70,9 +70,8 @@ Limits:
 - Hidden items get `display: none`, so their computed `display` changes, they don't count in counters, and their animations restart. (Gap)
 - Items are hidden, and the query's number changes, in the frame after a change. (Gap)
 - Only child elements are items: not text directly in the container, pseudo-elements, or the children of an element with `display: contents`. (Gap)
-- `min-content` and `max-content` don't change, and the container's automatic minimum size is 0. (Gap)
-- A container whose own width comes from its items gets narrower when one is hidden, instead of keeping the width it had. Give it a
-  width, or let it grow. (Bug)
+- The container's automatic minimum size is 0, and the `min-content` and `max-content` sizes that other boxes see don't change. So a
+  container that is an item in a row, with a width from its items, gets narrower when one is hidden. (Gap)
 - An outer container can hide an inner one that could have shrunk by hiding its own items. (Bug)
 - A `transform` on an item counts in its size, and in vertical writing modes a row is taken for horizontal. (Bug)
 - A scrollbar of the container counts as room for items. (Bug)

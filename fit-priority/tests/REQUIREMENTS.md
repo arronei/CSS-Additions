@@ -12,11 +12,11 @@ How it's checked: **automated** (testharness.js or a reftest, no input) or **man
 (#hidden-items), which says which ones are left. Every expected set, place, and size is worked out from the algorithm in the spec, with
 the sums in comments.
 
-Summary: 68 requirements. **63 covered** (one of them, FP-64, only by hand), **1 partly** (FP-60, which needs a browser that collapses flex items), **4 n/a**
+Summary: 70 requirements. **65 covered** (one of them, FP-64, only by hand), **1 partly** (FP-60, which needs a browser that collapses flex items), **4 n/a**
 (non-normative sections).
 
 Before this work there were 54 subtests in 4 files, 23 of which passed in a browser without the feature: 14 parsing guards and 9
-that proved nothing. Now there are 205 in 14 files, and a manual page with 4 steps. The 14 that pass without the feature are
+that proved nothing. Now there are 215 in 14 files, and a manual page with 4 steps. The 14 that pass without the feature are
 the parsing guards in [baseline-passes.json](baseline-passes.json). Every other subtest that asserts that something is still shown or has no effect
 first shows, in the same subtest, a container that hides an item.
 
@@ -71,7 +71,9 @@ Subtest names are quoted exactly; file names drop the `fit-priority-` prefix.
 | FP-45 | [#intrinsic](https://arronei.github.io/CSS-Additions/fit-priority/spec/#intrinsic) | The min-content main size has only the `always` items and the indicators. | intrinsic.html: "the min-content size has only the always items and the indicator items", "the min-content size of a container with only candidate items is 0" | automated | covered (Ambiguity 2) |
 | FP-46 | [#intrinsic](https://arronei.github.io/CSS-Additions/fit-priority/spec/#intrinsic) | So a container in a flex or grid container can get narrower than its items, down to its min-content size. | intrinsic.html: "the automatic minimum size of the container has the always items and the indicator items", "a 1fr grid track can be narrower than the items", "the automatic minimum height of a column"; fit.html: "the automatic minimum size of the container doesn’t include items that can be hidden" | automated | covered (columns: Ambiguity 6) |
 | FP-47 | [#intrinsic](https://arronei.github.io/CSS-Additions/fit-priority/spec/#intrinsic) | Derived: other containers keep their intrinsic sizes. | intrinsic.html: "the intrinsic sizes of other containers don’t change" | automated | covered |
-| FP-48 | [#intrinsic](https://arronei.github.io/CSS-Additions/fit-priority/spec/#intrinsic) | With an indefinite inner main size, nothing is hidden except the indicators. | sizes.html: "with an indefinite main size only the indicator items are hidden", intrinsic.html: "the automatic height of a column"; sizes.html: "a column whose height is definite without a length"; fit.html: "an indefinite size hides nothing" | automated | covered for heights (sizes that depend on the contents: Ambiguity 1) |
+| FP-48 | [#intrinsic](https://arronei.github.io/CSS-Additions/fit-priority/spec/#intrinsic) | If nothing limits the room, nothing is hidden except the indicators. | sizes.html: "with an indefinite main size only the indicator items are hidden", intrinsic.html: "the automatic height of a column"; sizes.html: "a column whose height is definite without a length"; fit.html: "an indefinite size hides nothing"; intrinsic.html: "items that overflow a container of its max-content size aren’t hidden if nothing limits the room" | automated | covered |
+| FP-69 | [#intrinsic](https://arronei.github.io/CSS-Additions/fit-priority/spec/#intrinsic) | If the main size depends on the contents, the room is limited when that size is less than the max-content main size. | intrinsic.html: "… hides items when the available space is less than its max-content size" (6), "a width from the contents that is less than the max-content size limits the room", "a column with height: auto hides items when max-height is less than their height", "fit-state() counts the hidden items of a float" | automated | covered |
+| FP-70 | [#algorithm](https://arronei.github.io/CSS-Additions/fit-priority/spec/#algorithm) | "The container keeps the main size it had: it isn't found again from the items that are left." | intrinsic.html: the same subtests check the width or height | automated | covered |
 | FP-49 | [#when-hidden](https://arronei.github.io/CSS-Additions/fit-priority/spec/#when-hidden) | Several indicators appear and disappear together. | algorithm.html: "several indicators appear and disappear together" | automated | covered (while one has focus: Ambiguity 14) |
 | FP-50 | [#query](https://arronei.github.io/CSS-Additions/fit-priority/spec/#query) | `container-type` has a new value, `fit-state`, which combines with the others, but not with `normal`. | parsing.html: "e.style['container-type'] = …" (2 set, 2 guards); computed.html: "Property container-type value 'fit-state'", "container-type: fit-state combines with the other types", "container-type: fit-state doesn’t combine with normal, or with both size types", "fit-state in the container shorthand" | automated | covered (order of the keywords: Ambiguity 8) |
 | FP-51 | [#query](https://arronei.github.io/CSS-Additions/fit-priority/spec/#query) | It establishes a query container for fit-state queries; other containers don't answer them. | query.html: "only containers with container-type: fit-state answer", "the nearest container is asked, or the nearest with the name" | automated | covered |
@@ -106,7 +108,7 @@ No subtest was renamed or removed, and no assertion was changed or loosened.
 
 ## Polyfill expected failures
 
-With the polyfill, 143 of 205 subtests pass. The other 62 are in
+With the polyfill, 157 of 215 subtests pass. The other 58 are in
 [polyfill/expected-failures.json](../polyfill/expected-failures.json). None is a **limit of script**: the script reference model
 described below passes all of them. A **polyfill gap** is possible and not done; a **polyfill bug** gives a wrong result.
 
@@ -116,7 +118,7 @@ described below passes all of them. A **polyfill gap** is possible and not done;
 | algorithm.html: "text directly in the container is a candidate item", the two about pseudo-elements, "children of an element with display: contents are items", "slotted elements in a shadow tree’s container are items"; query.html: "hidden candidate items are counted, and nothing else" (its last case, text) | polyfill gap | It looks only at child elements, and not in shadow trees. |
 | changes.html: "the items to hide are found in the same layout as the change", "no frame is painted with the old items"; query.html: "the number is a snapshot, …", "the snapshot is taken when that of scroll state is" | polyfill gap | It waits for the next frame after a change. |
 | hidden-items.html: "the computed display of a hidden item doesn’t change"; hidden-boxes.html: the computed style, counters, and animations (4) | polyfill gap | Hidden items get `display: none`. |
-| intrinsic.html (6); focus.html: "a focused item counts in the min-content size" | polyfill gap | It doesn't change intrinsic sizes. It sets the automatic minimum size to 0. |
+| intrinsic.html: "the automatic minimum size of the container …", "the automatic minimum height of a column"; focus.html: "a focused item counts in the min-content size" | polyfill gap | It doesn't change the intrinsic sizes that other containers see. It sets the automatic minimum size to 0. |
 | fit.html: "the automatic minimum size of the container doesn’t include items that can be hidden" | polyfill bug | A container whose width comes from its items gets narrower when one is hidden. |
 | sizes.html: "the container’s scrollbar isn’t room for items" | polyfill bug | It doesn't take the scrollbar off the container's width. |
 | sizes.html: "what doesn’t change an item’s outer size doesn’t count" | polyfill bug | It measures items with their transforms. |
@@ -130,7 +132,7 @@ described below passes all of them. A **polyfill gap** is possible and not done;
 
 The polyfill fails too many subtests to be mutated, so the tests were run against a reference model in script, kept out of the
 repository. It follows the spec, and covers what the polyfill leaves out: CSSOM, intrinsic sizes, anonymous items, pseudo-elements, collapsed items, computed
-styles, and the snapshot. It passes all 205 subtests in Chrome 159. Each of these 58 wrong variants of it fails at least one:
+styles, and the snapshot. It passes all 215 subtests in Chrome 159. Each of these 61 wrong variants of it fails at least one:
 
 - **Rank:** the highest number first; numbers clamped to 8 bits; the first of equal items first; ties by document order without `order`, or by place on the line; `order` before `fit-priority`;
   smaller items brought back into the room that is left; `overflow-items` inherited.
@@ -143,7 +145,7 @@ styles, and the snapshot. It passes all 205 subtests in Chrome 159. Each of thes
 - **Hidden items:** `display: none`; `visibility: hidden` that keeps the room; a strut; a computed `visibility: hidden`; only not drawn, but still focusable and exposed;
   fixed descendants, or popovers, that can still be hit.
 - **Focus:** ignored; only the item itself; not in shadow trees; not for indicators; only while `:focus-visible` matches; a focused item kept but still a candidate.
-- **Intrinsic sizes:** max-content with the indicators, or without a focused one; min-content with every item; min-content without the indicators.
+- **Intrinsic sizes:** max-content with the indicators, or without a focused one; min-content with every item; min-content without the indicators; nothing hidden if the size depends on the contents; items hidden if they overflow though nothing limits the room; the size found again from the items that are left.
 - **Query:** indicators counted; 1 for a container that overflows; unknown instead of 0 where nothing can be hidden; a query without a container false instead of unknown;
   layout and style containment, or style containment alone; updated at once; updated two frames late.
 - **Time:** the items chosen a frame after the change.
@@ -152,12 +154,11 @@ One more variant, in which a collapsed item is never the one that goes, passes e
 
 ## Ambiguities and possible problems in the spec
 
-The tests don't assert what the spec leaves open here, except where a row above says how. 1 to 5 matter most to an implementation.
+The tests don't assert what the spec leaves open here, except where a row above says how. 2 to 5 matter most to an implementation.
 
-1. **#algorithm, "definite inner main size".** By css-sizing-3, a size that depends on the contents is indefinite: a `float`, an `inline-flex` or absolutely positioned
-   container with `width: auto`, `width: fit-content`, and a column with `height: auto; max-height: 100vh`. By #intrinsic nothing is hidden in
-   them "except the indicator items", even when the room is too narrow and the items overflow. That is probably not meant, since #intrinsic changes their min-content
-   size so that they can shrink. "Definite" could be "known when the line is laid out", with only an automatic size with no limit excluded.
+1. **#algorithm, sizes that depend on the contents.** Settled by the author (2026-12-24): items are hidden whenever the room is limited, also in a `float`, an `inline-flex` or absolutely positioned
+   container, with `width: fit-content`, and in a column with `height: auto` and a `max-height`. The spec said "definite inner main size" before, which left these out. #intrinsic now says what limits the room, and
+   #algorithm that the container keeps its size when items are hidden.
 2. **#intrinsic, min-content larger than max-content.** The indicators are in the min-content size and not in the max-content size, so with one `always` item of 60px, one
    candidate of 10px, and an indicator of 40px they are 100px and 70px. The first could be capped at the second. With no candidate items the indicators never show, and could be left
    out of both.

@@ -11,7 +11,7 @@ web-platform-tests server, or with `node tools/run-tests.mjs fit-priority`, not 
   spec leaves open.
 - [baseline-passes.json](baseline-passes.json) lists the only subtests that pass in a browser without the feature: values that must stay
   invalid. Every other subtest fails without it. `node tools/run-tests.mjs --baseline fit-priority`, in a stock Chrome, checks that.
-- With the polyfill (`--polyfill`), 62 of the 205 subtests fail, as [polyfill/expected-failures.json](../polyfill/expected-failures.json) lists.
+- With the polyfill (`--polyfill`), 58 of the 215 subtests fail, as [polyfill/expected-failures.json](../polyfill/expected-failures.json) lists.
   REQUIREMENTS.md labels each one:
   - polyfill gap (possible, not done): CSSOM, items that aren't child elements, shadow trees, the same frame, `display: none` on hidden items, and
     intrinsic sizes;
@@ -43,7 +43,7 @@ Select a test to read it. Each assertion message in the newer files says what th
 | [fit-priority-algorithm.html](https://github.com/arronei/CSS-Additions/blob/main/fit-priority/tests/fit-priority-algorithm.html) | Every step of the algorithm, ranks at the widths where the answer changes, indicators, and everything that makes a flex item: text, pseudo-elements, `display: contents`, and slots. |
 | [fit-priority-fit.html](https://github.com/arronei/CSS-Additions/blob/main/fit-priority/tests/fit-priority-fit.html) | What fits: gaps, margins, padding, flexible items, columns, indefinite sizes, and the container's automatic minimum size. |
 | [fit-priority-sizes.html](https://github.com/arronei/CSS-Additions/blob/main/fit-priority/tests/fit-priority-sizes.html) | Outer sizes after flexing, gaps and margins, columns and vertical text, definite and indefinite sizes, and how the items that are left are laid out. |
-| [fit-priority-intrinsic.html](https://github.com/arronei/CSS-Additions/blob/main/fit-priority/tests/fit-priority-intrinsic.html) | The container's min-content and max-content sizes, and its automatic minimum size in flex and grid containers. |
+| [fit-priority-intrinsic.html](https://github.com/arronei/CSS-Additions/blob/main/fit-priority/tests/fit-priority-intrinsic.html) | The container's min-content and max-content sizes, its automatic minimum size in flex and grid containers, and what is hidden when its size comes from its contents. |
 | [fit-priority-hidden-items.html](https://github.com/arronei/CSS-Additions/blob/main/fit-priority/tests/fit-priority-hidden-items.html) | What a hidden item is, focus, and `fit-state(hidden-items)`. |
 | [fit-priority-hidden-boxes.html](https://github.com/arronei/CSS-Additions/blob/main/fit-priority/tests/fit-priority-hidden-boxes.html) | Fragments, computed style, hit testing, focus and the Tab key, accessible names, counters, and animations of hidden items. |
 | [fit-priority-paint.html](https://github.com/arronei/CSS-Additions/blob/main/fit-priority/tests/fit-priority-paint.html) | A reftest: nothing of a hidden item is painted. |

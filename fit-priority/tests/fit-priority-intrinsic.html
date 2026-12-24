@@ -2,7 +2,7 @@
 <meta charset="utf-8">
 <title>Intrinsic sizes of a container that hides items</title>
 <link rel="help" href="https://arronei.github.io/CSS-Additions/fit-priority/spec/#intrinsic">
-<meta name="assert" content="The max-content main size leaves out the indicator items. The min-content main size has only the always items and the indicator items.">
+<meta name="assert" content="The max-content main size leaves out the indicator items. The min-content main size has only the always items and the indicator items. A container whose size comes from its contents hides items if that size is less than its max-content main size.">
 <script src="/resources/testharness.js"></script>
 <script src="/resources/testharnessreport.js"></script>
 <body>
@@ -65,6 +65,61 @@
     assert_equals(bar.offsetHeight, 120, 'with height: auto it is as tall as its items without the indicator (#intrinsic)');
     assert_shown(bar, [0, 1, 2], 'and only the indicator is hidden (#intrinsic)');
   }, 'the automatic height of a column');
+
+  // Sizes that depend on the contents. The items are 60px (always), 100px, 70px, and an indicator of 40px, so the max-content
+  // size is 230px and the min-content size is 100px.
+  const PLACES = {
+    'a float': ['', 'float: left'],
+    'an absolutely positioned container': ['position: relative; height: 50px', 'position: absolute; left: 0'],
+    'an inline-flex container': ['', 'display: inline-flex'],
+    'width: fit-content': ['', 'width: fit-content'],
+    'an item of a column that isn’t stretched': ['display: flex; flex-direction: column; align-items: flex-start', ''],
+    'a grid item that isn’t stretched': ['display: grid; grid-template-columns: 100%; justify-items: start', ''],
+  };
+  for (const [what, [outer_style, style]] of Object.entries(PLACES)) {
+    promise_test(async (t) => {
+      const outer = await add_html(t, `<div style="${outer_style}">${bar_html(items, { style: `width: auto; ${style}` })}</div>`);
+      const bar = outer.firstChild;
+      for (const [room, width, expected] of [[500, 230, [0, 1, 2]], [230, 230, [0, 1, 2]], [229, 229, [0, 2, 3]], [200, 200, [0, 2, 3]], [169, 169, [0, 3]], [80, 100, [0, 3]], [500, 230, [0, 1, 2]]]) {
+        await restyle(outer, `width: ${room}px`);
+        assert_shown(bar, expected, `in ${room}px, what doesn’t fit is hidden, if the available space limits the room (#intrinsic)`);
+        assert_equals(bar.offsetWidth, width, `in ${room}px, the width is the available space, but at least 100px and at most 230px, and “isn’t found again from the items that are left” (#algorithm)`);
+      }
+    }, `${what} hides items when the available space is less than its max-content size`);
+  }
+  promise_test(async (t) => {
+    for (const [style, width, expected] of [
+      ['width: max-content; max-width: 200px', 200, [0, 2, 3]], ['width: max-content; max-width: 230px', 230, [0, 1, 2]],
+      ['width: auto; float: left; max-width: 200px', 200, [0, 2, 3]], ['width: min-content', 100, [0, 3]], ['width: min-content; min-width: 230px', 230, [0, 1, 2]],
+    ]) {
+      const bar = await add_bar(t, items, { style });
+      assert_shown(bar, expected, `${style}: the size is ${width === 230 ? 'the max-content size, so nothing limits the room' : 'less than the max-content size, which limits the room'} (#intrinsic)`);
+      assert_equals(bar.offsetWidth, width, `${style}: the width (#algorithm)`);
+    }
+  }, 'a width from the contents that is less than the max-content size limits the room');
+  promise_test(async (t) => {
+    const tall = (priority, height) => `<div style="fit-priority: ${priority}; width: 50px; height: ${height}px"></div>`;
+    const column = (style) => bar_html([tall(A, 20), tall(0, 50), tall(1, 50), tall(W, 10)], { style: `flex-direction: column; width: 50px; ${style}` });
+    for (const [max, height, expected] of [['100px', 100, [0, 2, 3]], ['119px', 119, [0, 2, 3]], ['120px', 120, [0, 1, 2]], ['none', 120, [0, 1, 2]], ['50%', 100, [0, 2, 3]]]) {
+      const outer = await add_html(t, `<div style="height: 200px">${column(`max-height: ${max}`)}</div>`);
+      assert_shown(outer.firstChild, expected, `max-height: ${max}, for items of 120px without the indicator: max-height limits the room if it is less (#intrinsic)`);
+      assert_equals(outer.firstChild.offsetHeight, height, `max-height: ${max}: the height “isn’t found again from the items that are left” (#algorithm)`);
+    }
+    const outer = await add_html(t, `<div>${column('max-height: 50%')}</div>`);
+    assert_shown(outer.firstChild, [0, 1, 2], 'max-height: 50% in an element with height: auto is none, so nothing limits the room (#intrinsic)');
+  }, 'a column with height: auto hides items when max-height is less than their height');
+  promise_test(async (t) => {
+    await assert_hides_now(t);
+    const bar = await add_bar(t, [0, 0, 0, item(W, 40)], { style: 'display: inline-flex; width: auto; column-gap: 10%' });
+    assert_equals(bar.offsetWidth, 300, 'precondition: a percentage gap is 0 in the max-content size (css-align-3 #column-row-gap)');
+    assert_shown(bar, [0, 1, 2], 'the gaps of 30px make the items overflow, but nothing limits the room (#intrinsic)');
+  }, 'items that overflow a container of its max-content size aren’t hidden if nothing limits the room');
+  promise_test(async (t) => {
+    const outer = await add_html(t, `<div style="width: 200px">${bar_html(items, { style: 'width: auto; float: left', className: 'fp-query' })}</div>`);
+    assert_equals(answer_of(outer.firstChild), 1, 'one item is hidden in 200px (#query)');
+    await restyle(outer, 'width: 300px');
+    assert_equals(answer_of(outer.firstChild), 0, 'none is in 300px (#query)');
+  }, 'fit-state() counts the hidden items of a float');
   promise_test(async (t) => {
     const width = async (style) => (await add_bar(t, items, { style })).offsetWidth;
     assert_equals(await width('width: min-content'), 100, 'control: with hide, the min-content size is 60 + 40 (#intrinsic)');

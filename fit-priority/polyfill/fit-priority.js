@@ -147,7 +147,14 @@
   const own = document.createElement('style');
   own.textContent = `[data-fit-hidden] { display: none !important; }
     :where([data-overflow-items="row"]) { min-width: 0; }
-    :where([data-overflow-items="column"]) { min-height: 0; }`;
+    :where([data-overflow-items="column"]) { min-height: 0; }
+    [data-fit-measure] { min-width: 0 !important; max-width: none !important; }
+    [data-fit-measure="min"] { width: min-content !important; }
+    [data-fit-measure="max"] { width: max-content !important; }
+    [data-fit-measure="available"] { width: stretch !important; }
+    [data-fit-measure="height"] { max-height: none !important; }
+    [data-fit-room="row"] { width: var(--fit-room) !important; }
+    [data-fit-room="column"] { height: var(--fit-room) !important; }`;
 
   const css = (el, name) => getComputedStyle(el).getPropertyValue(name).trim().toLowerCase();
   const number = (text) => parseFloat(text) || 0;
@@ -170,9 +177,61 @@
     return used <= inner + 0.1; // Layout rounds to a 64th of a pixel.
   }
 
+  // Whether the container's width is as wide as its contents, if there is room.
+  function shrinksToFit(container, style) {
+    const width = container.computedStyleMap().get('width').toString();
+    if (/^(min|max|fit)-content$/.test(width)) return true;
+    if (width !== 'auto') return false;
+    if (/absolute|fixed/.test(style.position)) return ['left', 'right'].some((side) => container.computedStyleMap().get(side).toString() === 'auto');
+    const parent = getComputedStyle(container.parentElement);
+    const stretched = (own, inherited) => /^(normal|stretch)/.test(own === 'auto' ? inherited : own);
+    if (/grid$/.test(parent.display)) return !stretched(style.justifySelf, parent.justifyItems);
+    if (/flex$/.test(parent.display)) return parent.flexDirection.startsWith('column') && !stretched(style.alignSelf, parent.alignItems);
+    return style.float !== 'none' || style.display === 'inline-flex';
+  }
+
+  // "Limits the room": if the container's size depends on its contents, finds that size, and keeps the container at it while
+  // items are hidden. Returns false if nothing limits the room. The indicators are hidden when this is called.
+  function limitsRoom(container, row, candidates, indicators, show) {
+    const size = row ? 'width' : 'height';
+    const measure = (what) => {
+      if (what) container.setAttribute('data-fit-measure', what);
+      const result = number(getComputedStyle(container)[size]);
+      container.removeAttribute('data-fit-measure');
+      return result;
+    };
+    const toggle = (items, value) => items.forEach((item) => show(item, value));
+    let room, most;
+    if (row) {
+      const style = getComputedStyle(container);
+      if (!shrinksToFit(container, style)) return true;
+      const width = container.computedStyleMap().get('width').toString();
+      most = measure('max');
+      toggle(candidates, false);
+      toggle(indicators, true);
+      const least = measure('min');
+      toggle(candidates, true);
+      toggle(indicators, false);
+      room = width === 'max-content' ? most : width === 'min-content' ? least : Math.max(least, Math.min(most, measure('available')));
+    } else {
+      room = measure();
+      most = measure('height');
+      toggle(candidates, false);
+      const fixed = measure() === room;
+      toggle(candidates, true);
+      if (fixed) return true;
+    }
+    container.style.setProperty('--fit-room', `${room}px`);
+    container.setAttribute('data-fit-room', row ? 'row' : 'column');
+    // The container doesn't change its size with these any more.
+    for (const el of [container.parentElement, container.offsetParent]) if (el) sizes.observe(el);
+    return measure() < most - 0.05; // With min-width and max-width.
+  }
+
   function layOut(container) {
     const all = [...container.children];
     all.forEach((el) => el.removeAttribute('data-fit-hidden'));
+    container.removeAttribute('data-fit-room');
     const style = getComputedStyle(container);
     let hidden = 0;
     const on = css(container, '--overflow-items') === 'hide' && /flex$/.test(style.display) && style.flexWrap === 'nowrap';
@@ -194,7 +253,7 @@
       const shown = new Set(items.filter((item) => !indicators.includes(item)));
       indicators.forEach((item) => show(item, false));
       const fit = () => fits(container, [...shown].map((item) => item.el), row);
-      if (candidates.length && !fit()) {
+      if (candidates.length && limitsRoom(container, row, candidates, indicators, show) && !fit()) {
         indicators.forEach((item) => { show(item, true); shown.add(item); });
         do {
           const item = candidates.shift();
