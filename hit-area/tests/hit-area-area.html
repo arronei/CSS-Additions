@@ -1,0 +1,193 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>hit-area: the shape of the extended area</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/hit-area/spec/#area">
+<meta name="assert" content="The extended area is the border box moved out by outset(), then grown to at-least, without the border box, and with the corners outside a rounded or shaped edge.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<link rel="stylesheet" href="/fonts/ahem.css">
+<style>
+  body { margin: 0; }
+  #stage { position: relative; width: 600px; height: 400px; }
+  .box { position: absolute; left: 100px; top: 100px; width: 20px; height: 20px; }
+  .o { position: absolute; left: 100px; top: 100px; padding: 60px; }
+</style>
+<div id="stage"></div>
+<script>
+  // A 20px box at 100, 100 with this style.
+  const box = (style) => `<div class="box" id="a" style="${style}"></div>`;
+
+  // Each side's reach, in the order top, right, bottom, left.
+  const reaches = [
+    ['at-least 60px', [20, 20, 20, 20], 'at-least with one length: both are at least 60px'],
+    ['at-least 30px 60px', [20, 5, 20, 5], 'at-least with two lengths: the width, then the height'],
+    ['at-least 60px 0', [0, 20, 0, 20], 'at-least with a zero height'],
+    ['outset(10px)', [10, 10, 10, 10], 'outset() with one length: every side'],
+    ['outset(10px 30px)', [10, 30, 10, 30], 'outset() with two lengths: top and bottom, then right and left'],
+    ['outset(10px 30px 20px)', [10, 30, 20, 30], 'outset() with three lengths: top, right and left, bottom'],
+    ['outset(10px 20px 30px 40px)', [10, 20, 30, 40], 'outset() with four lengths: top, right, bottom, left'],
+    ['outset(0 10px)', [0, 10, 0, 10], 'outset() with a zero side'],
+    ['at-least 60px outset(10px)', [20, 20, 20, 20], 'both: the outset counts toward the minimum'],
+    ['outset(10px) at-least 60px', [20, 20, 20, 20], 'both, with outset() written first: the same area'],
+    ['at-least 60px outset(0 30px 0 0)', [20, 35, 20, 5], 'both: what is missing after the outset is added to opposite sides equally'],
+    ['at-least 44px outset(30px)', [30, 30, 30, 30], 'both: an outset that is larger than the minimum'],
+    ['at-least 80px 30px outset(10px 0)', [10, 30, 10, 30], 'both: the width and the height are separate'],
+  ];
+  for (const [value, reach, name] of reaches) {
+    promise_test(async (t) => {
+      await place(t, box(`hit-area: ${value}`));
+      assert_reach(a, reach, `hit-area: ${value} (#area, steps 1 and 2)`);
+    }, `${name} (${value})`);
+  }
+
+  promise_test(async (t) => {
+    await place(t, box('width: 100px; height: 20px; hit-area: at-least 44px'));
+    assert_reach(a, [12, 0, 12, 0], 'the width is more than 44px already, so only the height grows (#area, step 2)');
+  }, 'at-least only grows the side that is too small');
+  promise_test(async (t) => {
+    await place(t, box('width: 100px; height: 100px; hit-area: at-least 140px'));
+    assert_reach(a, [20, 20, 20, 20], 'precondition: hit-area works (#area)');
+    a.setAttribute('style', 'width: 100px; height: 100px; hit-area: at-least 50px 60px');
+    await settled();
+    assert_reach(a, [0, 0, 0, 0], 'the box is larger than the minimum, and the area is never smaller than the box (#area, step 2)');
+    assert_hit(105, 105, 'a', 'the edge of the box still counts: the property never makes an area smaller (#property)');
+  }, 'at-least smaller than the box has no effect');
+
+  promise_test(async (t) => {
+    await place(t, box('box-sizing: content-box; padding: 10px; border: 5px solid; margin: 7px; hit-area: outset(10px)'));
+    assert_reach(a, [10, 10, 10, 10], 'outset() starts from the border box, not from the padding or margin box (#area, step 1)');
+    a.setAttribute('style', 'box-sizing: content-box; padding: 10px; border: 5px solid; margin: 7px; hit-area: at-least 70px');
+    await settled();
+    assert_reach(a, [10, 10, 10, 10], 'at-least is compared with the border box, which is 50px wide (#area, step 2)');
+  }, 'the area is found from the border box');
+
+  promise_test(async (t) => {
+    await place(t, box('width: 60px; height: 60px; clip-path: inset(0 30px 0 0); hit-area: outset(20px)'));
+    assert_hit(110, 130, 'a', 'in the part of the box that shows');
+    assert_hit(90, 130, 'a', 'in the extended area on the left (#area)');
+    assert_hit(170, 130, 'a', 'in the extended area on the right: the element’s own clip-path doesn’t clip it (#clipping)');
+    assert_hit(145, 130, 'stage', 'in the border box, where the element’s clip-path hides it: the border box isn’t part of the extended area (#area, step 3)');
+  }, 'the border box is a hole: a part of it that is clipped away isn’t hit');
+  promise_test(async (t) => {
+    await place(t, `<div id="o" style="position: absolute; left: 100px; top: 100px; width: 200px; height: 200px; background: silver">
+      <div id="a" style="position: absolute; z-index: -1; left: 80px; top: 80px; width: 40px; height: 40px; hit-area: outset(20px)"></div></div>`);
+    assert_hit(170, 200, 'a', 'beside the box, over its parent (#hit-testing)');
+    assert_hit(200, 200, 'o', 'over the box, which its parent’s background covers: the border box isn’t part of the extended area (#area, step 3)');
+  }, 'the border box is a hole: an ancestor that is painted over the box is hit there');
+
+  promise_test(async (t) => {
+    await place(t, box('width: 40px; height: 40px; border-radius: 50%; hit-area: outset(20px)'));
+    for (const [x, y] of [[102, 102], [138, 102], [102, 138], [138, 138]]) assert_hit(x, y, 'a', 'in the border box, outside its rounded edge, which is put back in the area (#area)');
+    for (const [x, y] of [[82, 82], [158, 82], [82, 158], [158, 158]]) assert_hit(x, y, 'a', 'the area’s outer corners aren’t rounded, whatever the border-radius is (#area)');
+    assert_hit(78, 78, 'stage', 'beyond the outer corner');
+  }, 'a round box: its corners are in the area, and the area’s outer corners are square');
+  for (const value of ['outset(0)', 'at-least 0']) {
+    promise_test(async (t) => {
+      await place(t, box(`width: 40px; height: 40px; border-radius: 50%; hit-area: ${value}`));
+      assert_hit(102, 102, 'a', 'in the corner, outside the rounded edge: hit-area isn’t auto, so there is an extended area, and it has the corners (#area)');
+      assert_hit(98, 120, 'stage', 'beside the box: the area has no size there (#area)');
+      a.setAttribute('style', 'width: 40px; height: 40px; border-radius: 50%; hit-area: auto');
+      await settled();
+      assert_hit(102, 102, 'stage', 'hit-area: auto has no extended area, so the corner isn’t hit (#valdef-hit-area-auto)');
+    }, `a round box with hit-area: ${value} is hit in its corners, and with auto it isn’t`);
+  }
+  promise_test(async (t) => {
+    assert_implements_optional(CSS.supports('corner-shape', 'notch'), 'this subtest needs corner-shape');
+    await place(t, box('width: 100px; height: 100px; border-radius: 40px; corner-shape: notch; hit-area: outset(10px)'));
+    for (const [x, y] of [[110, 110], [138, 110], [190, 110], [190, 190]]) assert_hit(x, y, 'a', 'in a notch: the part of the border box outside the border’s shaped edge is in the area (#area)');
+    assert_hit(92, 92, 'a', 'in the area’s outer corner (#area)');
+  }, 'corners shaped by corner-shape are in the area');
+  promise_test(async (t) => {
+    const triangle = 'polygon(50% 0%, 100% 100%, 0% 100%)';
+    assert_implements_optional(CSS.supports('border-shape', triangle), 'this subtest needs border-shape');
+    await place(t, box(`width: 100px; height: 100px; border-shape: ${triangle}; hit-area: outset(10px)`));
+    assert_hit(150, 160, 'a', 'in the triangle');
+    for (const [x, y] of [[105, 105], [195, 105]]) assert_hit(x, y, 'a', 'beside the triangle: the part of the border box outside the border’s shaped edge is in the area (#area)');
+    assert_hit(92, 150, 'a', 'in the area beside the box (#area)');
+    assert_hit(85, 150, 'stage', 'beyond the area');
+  }, 'the space outside a border-shape is in the area');
+
+  // Every kind of box. The ordinary hit beside each of them is an ancestor.
+  const kinds = {
+    'a block': '<div id="a" style="width: 40px; height: 40px"></div>',
+    'an inline box': '<span id="a" style="font: 40px/1 Ahem">X</span>',
+    'an inline block': '<span id="a" style="display: inline-block; width: 40px; height: 40px"></span>',
+    'a flex container': '<div id="a" style="display: flex; width: 40px; height: 40px"></div>',
+    'a flex item': '<div style="display: flex"><div id="a" style="width: 40px; height: 40px"></div></div>',
+    'a grid item': '<div style="display: grid"><div id="a" style="width: 40px; height: 40px"></div></div>',
+    'a table': '<table id="a" style="border-spacing: 0"><tr><td style="padding: 0; width: 40px; height: 40px"></table>',
+    'a table cell': '<table style="border-spacing: 0"><tr><td id="a" style="padding: 0; width: 40px; height: 40px"></table>',
+    'a list item': '<div id="a" style="display: list-item; list-style: none; width: 40px; height: 40px"></div>',
+    'a float': '<div id="a" style="float: left; width: 40px; height: 40px"></div>',
+    'a fixed box': '<div id="a" style="position: fixed; left: 160px; top: 160px; width: 40px; height: 40px"></div>',
+    'a sticky box': '<div id="a" style="position: sticky; top: 0; width: 40px; height: 40px"></div>',
+    'an image': '<img id="a" alt="" style="display: block; width: 40px; height: 40px" src="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27/%3E">',
+    'a checkbox': '<input type="checkbox" id="a" style="display: block; margin: 0; width: 40px; height: 40px">',
+    'a button': '<button id="a" style="display: block; border: 0; padding: 0; width: 40px; height: 40px"></button>',
+  };
+  for (const [kind, html] of Object.entries(kinds)) {
+    promise_test(async (t) => {
+      await place(t, `<div class="o" style="font-size: 0">${html.replace(/(id="a".*?style=")/, '$1hit-area: outset(20px); ')}</div>`);
+      assert_reach(a, [20, 20, 20, 20], `${kind} generates a CSS box, so the property applies (#property, Applies to)`);
+    }, `the property applies to ${kind}`);
+  }
+  promise_test(async (t) => {
+    await place(t, `<div class="o" id="o"><div id="a" style="hit-area: outset(20px); width: 40px; height: 40px"><div id="b" style="width: 40px; height: 40px"></div></div></div>`);
+    assert_hit(150, 180, 'a', 'precondition: hit-area works');
+    a.style.display = 'contents';
+    await settled();
+    assert_hit(150, 180, 'o', 'an element with display: contents has no box, so it has no extended area (#property, Applies to)');
+  }, 'an element with no box has no area');
+
+  promise_test(async (t) => {
+    await place(t, `<div id="a" class="box" style="hit-area: outset(10px)"><div id="b" style="position: absolute; left: 60px; top: 0; width: 20px; height: 20px"></div></div>`);
+    assert_hit(95, 110, 'a', 'precondition: hit-area works');
+    assert_hit(155, 110, 'stage', 'beside the child, which has no area of its own: hit-area isn’t inherited (#property)');
+    assert_hit(185, 110, 'stage', 'beside the child on the other side: the area is around the element’s own box, not what overflows it (#area)');
+  }, 'a child has no area of its own, and the element’s area doesn’t follow what overflows');
+
+  promise_test(async (t) => {
+    await place(t, box('width: 0; height: 40px; hit-area: outset(0 8px)'));
+    assert_hit(94, 120, 'a', '6px left of a box with no width (#area)');
+    assert_hit(106, 120, 'a', '6px right of a box with no width (#area)');
+    assert_hit(90, 120, 'stage', 'beyond the area');
+    a.setAttribute('style', 'width: 0; height: 0; hit-area: at-least 40px');
+    await settled();
+    assert_hit(85, 85, 'a', 'in the 40px area around a box with no size (#area, step 2)');
+    assert_hit(115, 115, 'a', 'in the 40px area around a box with no size (#area, step 2)');
+    assert_hit(125, 100, 'stage', 'beyond the area');
+  }, 'a box with no width, or no size at all, has an area');
+
+  for (const mode of ['writing-mode: vertical-rl', 'writing-mode: vertical-lr; direction: rtl', 'direction: rtl']) {
+    promise_test(async (t) => {
+      await place(t, box(`${mode}; hit-area: outset(10px 20px 30px 40px)`));
+      assert_reach(a, [10, 20, 30, 40], 'the lengths are for the top, right, bottom, and left sides, as for margin (#property)');
+      a.setAttribute('style', `${mode}; hit-area: at-least 30px 60px`);
+      await settled();
+      assert_reach(a, [20, 5, 20, 5], 'at-least is a width and then a height (#area, step 2)');
+    }, `the sides are physical: ${mode}`);
+  }
+
+  promise_test(async (t) => {
+    await place(t, box('left: 50px; top: 50px; zoom: 2; hit-area: outset(10px)'));
+    assert_reach(a, [20, 20, 20, 20], 'zoom: 2 doubles used lengths (css-viewport), as it does the box (#area)');
+    a.setAttribute('style', 'left: 50px; top: 50px; zoom: 2; hit-area: at-least 40px');
+    await settled();
+    assert_reach(a, [20, 20, 20, 20], 'at-least 40px is 80px with zoom: 2, and the box 40px (#area)');
+  }, 'the zoom property scales the lengths as it scales the box');
+
+  promise_test(async (t) => {
+    await place(t, box('hit-area: outset(10px)'));
+    assert_hit(92, 110, 'a', 'in the area (#area)');
+    a.style.setProperty('hit-area', 'outset(30px)');
+    assert_hit(75, 110, 'a', 'a larger value applies at once');
+    a.style.left = '200px';
+    assert_hit(75, 110, 'stage', 'the area moved with the box');
+    assert_hit(175, 110, 'a', 'the area moved with the box');
+    a.style.width = '100px';
+    assert_hit(325, 110, 'a', 'the area grew with the box');
+    a.style.setProperty('hit-area', 'auto');
+    assert_hit(175, 110, 'stage', 'auto has no extended area (#valdef-hit-area-auto)');
+  }, 'the area follows changes to the property and the box at once');
+</script>

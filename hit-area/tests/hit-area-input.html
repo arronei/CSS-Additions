@@ -1,0 +1,235 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>hit-area: real input in the extended area</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/hit-area/spec/#hit-testing">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/hit-area/spec/#unchanged">
+<meta name="assert" content="Pointer, mouse, wheel, and drag events, :hover, :active, focus, and default actions in an extended area are those of the element.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="support/helpers.js"></script>
+<link rel="stylesheet" href="/fonts/ahem.css">
+<style>
+  html, body { margin: 0; }
+  #stage { position: relative; width: 600px; height: 400px; }
+  .box { position: absolute; box-sizing: border-box; left: 100px; top: 100px; width: 20px; height: 20px; padding: 0; margin: 0; border: 0; }
+</style>
+<div id="stage"></div>
+<script>
+  // The area reaches 40px from the box, which is at 100, 100 to 120, 120. 80, 110 is in it, and 40, 110 isn't.
+  const BUTTON = '<button class="box" id="a" style="hit-area: outset(40px)"></button>';
+  const target = 'the element is the target of the event (#hit-testing)';
+  const press = (x, y, options) => pointer().pointerMove(x, y).pointerDown(options).pointerUp(options).send();
+
+  promise_test(async (t) => {
+    await park(t);
+    await place(t, BUTTON);
+    const log = record(t, stage, ['pointerover', 'mouseover', 'pointermove', 'mousemove']);
+    await moveTo(80, 110);
+    for (const type of ['pointerover', 'mouseover', 'pointermove', 'mousemove']) assert_in_array(`${type} a`, log, target);
+    assert_false(log.some((entry) => entry.endsWith('stage')), `no event went to the ordinary target: ${log}`);
+  }, 'pointer and mouse moves go to the element');
+  promise_test(async (t) => {
+    await park(t);
+    await place(t, BUTTON);
+    const types = ['pointerenter', 'mouseenter', 'pointerleave', 'mouseleave'];
+    const log = record(t, a, types);
+    await moveTo(80, 110);
+    assert_array_equals(log, ['pointerenter a', 'mouseenter a'], 'the pointer enters the element at the edge of its area (#hit-testing)');
+    await moveTo(110, 110);
+    await moveTo(130, 110);
+    assert_array_equals(log, ['pointerenter a', 'mouseenter a'], 'moving over the box and to the other side doesn’t leave the element (#hit-testing)');
+    await moveTo(40, 110);
+    assert_array_equals(log, types.map((type) => `${type} a`), 'the pointer leaves the element at the edge of its area (#hit-testing)');
+  }, 'enter and leave events are sent at the edge of the area');
+
+  promise_test(async (t) => {
+    await park(t);
+    await place(t, BUTTON);
+    const log = record(t, stage, ['click', 'dblclick']);
+    await pointer().pointerMove(80, 110).pointerDown().pointerUp().pointerDown().pointerUp().send();
+    assert_array_equals(log, ['click a', 'click a', 'dblclick a'], target);
+  }, 'a double-click');
+  promise_test(async (t) => {
+    await park(t);
+    await place(t, BUTTON);
+    const log = record(t, stage, ['mousedown', 'contextmenu', 'auxclick']);
+    const prevent = (event) => event.preventDefault(); // No menu, which could stay open.
+    stage.addEventListener('contextmenu', prevent);
+    t.add_cleanup(() => stage.removeEventListener('contextmenu', prevent));
+    await press(80, 110, { button: 2 });
+    await settled();
+    assert_in_array('mousedown a', log, target);
+    assert_in_array('contextmenu a', log, target);
+    assert_false(log.some((entry) => entry.endsWith('stage')), `no event went to the ordinary target: ${log}`);
+  }, 'the secondary button, and the context menu');
+  for (const [name, from, to] of [['on the box and released in the area', [110, 110], [80, 110]], ['in the area and released on the box', [80, 110], [110, 110]], ['on one side of the box and released on the other', [80, 110], [140, 110]]]) {
+    promise_test(async (t) => {
+      await park(t);
+      await place(t, BUTTON);
+      const log = record(t, stage, ['mousedown', 'mouseup', 'click']);
+      await pointer().pointerMove(...from).pointerDown().pointerMove(...to).pointerUp().send();
+      assert_array_equals(log, ['mousedown a', 'mouseup a', 'click a'], 'both ends are on the element, so it is clicked (#hit-testing)');
+    }, `a press ${name}`);
+  }
+  promise_test(async (t) => {
+    await park(t);
+    await place(t, '<div class="box" id="a" style="hit-area: outset(40px)"></div>');
+    const log = record(t, stage, ['mousedown', 'mouseup', 'click']);
+    await pointer().pointerMove(80, 110).pointerDown().pointerMove(40, 110).pointerUp().send();
+    assert_array_equals(log, ['mousedown a', 'mouseup stage', 'click stage'], 'the release is outside the area, so the click goes to the nearest common ancestor (UI Events)');
+  }, 'a press in the area that is released outside it');
+  promise_test(async (t) => {
+    await park(t);
+    await place(t, `${BUTTON}<button class="box" id="b" style="left: 130px"></button>`);
+    const log = record(t, stage, ['pointerdown', 'mousedown', 'click']);
+    await press(125, 110);
+    await press(135, 110);
+    assert_array_equals(log, ['pointerdown a', 'mousedown a', 'click a', 'pointerdown b', 'mousedown b', 'click b'], 'between the two, #a is hit; over #b, which isn’t an ancestor, #b is (#hit-testing, step 3)');
+  }, 'a neighbor in the area gets its own clicks');
+  promise_test(async (t) => {
+    await park(t);
+    await place(t, `<button class="box" id="a" style="pointer-events: auto; hit-area: outset(40px)"></button>`);
+    document.documentElement.style.pointerEvents = 'none';
+    t.add_cleanup(() => { document.documentElement.style.pointerEvents = ''; });
+    const log = record(t, document.documentElement, ['pointerdown', 'click']);
+    await press(80, 110);
+    assert_array_equals(log, ['pointerdown a', 'click a'], 'ordinary hit testing finds nothing, so the root element is the target, and #a can take the hit (#hit-testing, step 1)');
+  }, 'a click where ordinary hit testing finds nothing');
+  promise_test(async (t) => {
+    await park(t);
+    await place(t, '<div id="host" style="position: absolute; left: 100px; top: 100px; width: 20px; height: 20px"></div>');
+    const root = host.attachShadow({ mode: 'open' });
+    root.innerHTML = '<button id="inner" style="position: absolute; inset: 0; border: 0; padding: 0; hit-area: outset(40px)"></button>';
+    let path = [];
+    stage.addEventListener('click', (event) => { path = event.composedPath().slice(0, 4).map((node) => node.id ?? '#shadow-root'); }, { once: true });
+    await press(80, 110);
+    assert_array_equals(path, ['inner', '#shadow-root', 'host', 'stage'], 'the event goes to the element in the shadow tree, and bubbles as usual (#hit-testing)');
+  }, 'a click in the area of an element in a shadow tree');
+
+  // Default actions.
+  promise_test(async (t) => {
+    await park(t);
+    await place(t, `<label class="box" id="label" style="width: 200px; font: 20px/20px Ahem"><input type="checkbox" id="a" style="appearance: none; box-sizing: border-box; display: inline-block; vertical-align: top; margin: 0 20px 0 0; border: 0; padding: 0; width: 20px; height: 20px; hit-area: outset(50px)">XX</label>`);
+    const log = record(t, stage, ['pointerdown']);
+    await press(80, 110);
+    assert_true(a.checked, 'a click in its area checks the checkbox (#hit-testing)');
+    await press(150, 110);
+    assert_array_equals(log, ['pointerdown a', 'pointerdown label'], 'the label’s text keeps its hits (#hit-testing, step 2)');
+    assert_false(a.checked, 'the label passes its click on to the checkbox, as it always does (HTML)');
+  }, 'a click in the area of a checkbox, and on the text of its label');
+  promise_test(async (t) => {
+    await park(t);
+    await place(t, '<a class="box" id="a" href="#hit-area-link" style="hit-area: outset(40px)"></a>');
+    t.add_cleanup(() => history.replaceState(null, '', location.pathname + location.search));
+    await press(80, 110);
+    await settled();
+    assert_equals(location.hash, '#hit-area-link', 'a click in its area follows the link (#hit-testing)');
+  }, 'a click in the area of a link');
+
+  // States.
+  promise_test(async (t) => {
+    await park(t);
+    await place(t, `<div id="parent_" style="position: absolute; left: 100px; top: 100px; width: 20px; height: 20px"><button class="box" id="a" style="left: 0; top: 0; hit-area: outset(40px)"></button></div>`);
+    const states = (state) => [a, parent_, stage].map((el) => el.matches(state));
+    await moveTo(80, 110);
+    assert_array_equals(states(':hover'), [true, true, true], ':hover matches the element, and its ancestors, also those that the pointer isn’t over (#hit-testing)');
+    await moveTo(40, 110);
+    assert_array_equals(states(':hover'), [false, false, true], ':hover matches neither beyond the area (#hit-testing)');
+  }, ':hover matches the element and its ancestors');
+  promise_test(async (t) => {
+    await park(t);
+    await place(t, BUTTON);
+    let active;
+    a.addEventListener('mousedown', () => requestAnimationFrame(() => { active = a.matches(':active'); }), { once: true });
+    await pointer().pointerMove(80, 110).pointerDown().pause(100).send();
+    await settled();
+    const during = a.matches(':active');
+    await pointer().pointerMove(80, 110).pointerUp().send();
+    await settled();
+    assert_true(active && during, ':active matches the element while it is pressed in its area (#hit-testing)');
+    assert_false(a.matches(':active'), ':active doesn’t match after the release');
+  }, ':active matches while the element is pressed in its area');
+
+  // The wheel.
+  promise_test(async (t) => {
+    await park(t);
+    await place(t, BUTTON);
+    const log = record(t, stage, ['wheel']);
+    await moveTo(80, 110);
+    // offsetX is read in the listener: once the event has been dispatched, it is pageX (cssom-view-1).
+    const offset = new Promise((resolve) => a.addEventListener('wheel', (event) => resolve(event.offsetX), { once: true }));
+    const ordinary = new Promise((resolve) => stage.addEventListener('wheel', () => resolve(null), { once: true }));
+    await pointer().scroll(80, 110, 0, 20).send();
+    assert_true(await Promise.race([offset, ordinary]) !== null, `${target} (${log})`);
+    assert_equals(await offset, -20, 'the event’s offset is from the box (#unchanged)');
+  }, 'a wheel event goes to the element');
+  promise_test(async (t) => {
+    await park(t);
+    await place(t, '<div class="box" id="a" style="width: 60px; height: 60px; overflow: auto; hit-area: outset(40px)"><div style="height: 1000px"></div></div>');
+    await moveTo(80, 130);
+    const scrolled = new Promise((resolve) => a.addEventListener('scroll', () => resolve(true), { once: true }));
+    await pointer().scroll(80, 130, 0, 50).send();
+    assert_true(await Promise.race([scrolled, new Promise((resolve) => t.step_timeout(() => resolve(false), 2000))]), 'the wheel scrolls the element that is hit (#hit-testing, “used wherever the result of hit testing is used”)');
+    assert_greater_than(a.scrollTop, 0, 'the element scrolled');
+  }, 'the wheel in the area of a scroller scrolls it');
+
+  // Drag and drop.
+  const DRAG = '<div class="box" id="source" draggable="true" style="left: 300px; width: 40px; height: 40px">x</div>';
+  promise_test(async (t) => {
+    await park(t);
+    await place(t, `${DRAG}<div class="box" id="a" style="hit-area: outset(40px)"></div>`);
+    const log = record(t, stage, ['dragstart', 'dragenter', 'dragover', 'drop']);
+    const allow = (event) => event.preventDefault();
+    for (const type of ['dragenter', 'dragover', 'drop']) a.addEventListener(type, allow);
+    source.addEventListener('dragstart', (event) => event.dataTransfer.setData('text/plain', 'x'));
+    await pointer().pointerMove(320, 120).pointerDown().pointerMove(310, 120).pointerMove(200, 120).pointerMove(142, 112).pointerMove(140, 110).pause(100).pointerUp().send();
+    await settled();
+    assert_in_array('dragstart source', log, 'precondition: the drag started');
+    for (const type of ['dragenter', 'dragover', 'drop']) assert_in_array(`${type} a`, log, 'an element with an extended area is a larger drop target (#unchanged, Drops)');
+  }, 'the area is a drop target');
+  promise_test(async (t) => {
+    await park(t);
+    await place(t, '<div class="box" id="a" draggable="true" style="hit-area: outset(40px)"></div>');
+    const log = record(t, stage, ['dragstart']);
+    a.addEventListener('dragstart', (event) => event.dataTransfer.setData('text/plain', 'x'));
+    await pointer().pointerMove(80, 110).pointerDown().pointerMove(85, 115).pointerMove(100, 140).pointerMove(120, 150).pointerUp().send();
+    await settled();
+    assert_array_equals(log, ['dragstart a'], 'a press in the area starts dragging the element (#hit-testing, drag events)');
+  }, 'a drag that starts in the area drags the element');
+
+  // Offsets.
+  for (const [name, x, y, offsetX, offsetY] of [['left of and above the box', 80, 85, -25, -20], ['right of and below it', 150, 155, 45, 50]]) {
+    promise_test(async (t) => {
+      await park(t);
+      await place(t, '<div class="box" id="a" style="border: 5px solid; width: 40px; height: 40px; hit-area: outset(40px)"></div>');
+      const types = ['pointerdown', 'mousedown', 'click'];
+      const offsets = [];
+      const positions = [];
+      for (const type of types) {
+        a.addEventListener(type, (event) => {
+          offsets.push(`${type} ${event.offsetX} ${event.offsetY}`);
+          positions.push(`${type} ${event.clientX} ${event.clientY}`);
+        }, { once: true });
+      }
+      await press(x, y);
+      assert_array_equals(offsets, types.map((type) => `${type} ${offsetX} ${offsetY}`), 'offsets are from the padding edge of the box, so they can be negative or larger than it (#unchanged, CSSOM View)');
+      assert_array_equals(positions, types.map((type) => `${type} ${x} ${y}`), 'the event’s position is the pointer’s, not moved into the box (#unchanged)');
+    }, `the offset and position of an event ${name}`);
+  }
+
+  // Text selection.
+  promise_test(async (t) => {
+    await park(t);
+    await place(t, `<div class="box" id="p" style="width: 300px; height: 60px; font: 20px/20px Ahem">XXXXX<button id="a" style="display: inline-block; vertical-align: top; margin: 0 0 0 40px; border: 0; padding: 0; width: 20px; height: 20px; hit-area: outset(150px)"></button></div>`);
+    getSelection().removeAllRanges();
+    t.add_cleanup(() => getSelection().removeAllRanges());
+    const log = record(t, stage, ['mousedown']);
+    await press(230, 110);
+    await pointer().pointerMove(105, 110).pointerDown().pointerMove(130, 110).pointerMove(178, 110).pointerUp().send();
+    assert_array_equals(log, ['mousedown a', 'mousedown p'], 'beside the text the element is hit, and over the text its ancestor (#hit-testing, step 2)');
+    assert_equals(getSelection().toString(), 'XXXX', 'pressing on text in an ancestor starts a selection there (#unchanged, Text selection)');
+  }, 'dragging over an ancestor’s text in the area selects it');
+</script>

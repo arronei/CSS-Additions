@@ -1,0 +1,95 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>hit-area: more values, serialization, and computed values</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/hit-area/spec/#property">
+<link rel="help" href="https://drafts.csswg.org/cssom-1/#serialize-a-css-value">
+<meta name="assert" content="The two parts are accepted in either order, serialize in the order of the grammar and in their shortest form, and compute to absolute lengths that aren't negative.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/css/support/parsing-testcommon.js"></script>
+<script src="/css/support/computed-testcommon.js"></script>
+<body>
+<div id="container"><div id="target" style="font-size: 20px"></div></div>
+<style>
+  .cascade { hit-area: outset(5px); hit-area: outset(-5px); hit-area: at-least 10%; }
+</style>
+<script>
+  // Lengths, in either order, in their shortest form.
+  test_valid_value('hit-area', 'at-least 0', 'at-least 0px');
+  test_valid_value('hit-area', 'outset(0)', 'outset(0px)');
+  test_valid_value('hit-area', 'at-least 44px 44px', 'at-least 44px');
+  test_valid_value('hit-area', 'outset(8px 8px)', 'outset(8px)');
+  test_valid_value('hit-area', 'outset(1px 2px 3px)');
+  test_valid_value('hit-area', 'outset(1px 2px 1px)', 'outset(1px 2px)');
+  test_valid_value('hit-area', 'outset(1px 2px 3px 2px)', 'outset(1px 2px 3px)');
+  test_valid_value('hit-area', 'outset(1px 1px 1px 1px)', 'outset(1px)');
+  test_valid_value('hit-area', 'outset(1em 2vw) at-least 1rem 2ch', 'at-least 1rem 2ch outset(1em 2vw)');
+  test_valid_value('hit-area', 'AT-LEAST 44PX OUTSET(8PX)', 'at-least 44px outset(8px)');
+  test_valid_value('hit-area', 'at-least calc(10px)');
+  test_valid_value('hit-area', 'outset(calc(-8px))');
+
+  // Outside the grammar. Each first checks that the property exists, so none passes without the feature.
+  for (const value of ['', 'at-least 1px at-least 2px', 'at-least 1px outset(2px) 3px', 'at-least outset(1px)', 'outset(1px) at-least', 'at-least(44px)', 'at-least, 44px',
+    'at-least 44', 'at-least 1px -1px', 'at-least 1px 10%', 'at-least calc(1px + 10%)', 'at-least 1deg', 'at-least 1px / 2px', 'at-least 1px, 2px', 'outset 8px', 'outset (8px)',
+    'outset(8)', 'outset(1px -1px)', 'outset(1px 2px 3px -4px)', 'outset(1px 10%)', 'outset(calc(1px + 10%))', 'outset(auto)', 'outset(1px / 2px)', 'outset(8px) 8px', 'inset(8px)',
+    'margin(8px)', 'auto auto', 'auto at-least 1px', 'at-least 1px auto', 'outset(1px) auto', 'at-least 1px inherit']) {
+    test(() => {
+      assert_true(CSS.supports('hit-area', 'at-least 1px outset(1px)'), 'precondition: hit-area is supported (#property)');
+      assert_false(CSS.supports('hit-area', value), `“${value}” isn’t in the grammar (#property)`);
+    }, `invalid: “${value}”`);
+  }
+
+  test(() => {
+    assert_true(CSS.supports('(hit-area: at-least 44px)'), 'the property is known in conditions (css-conditional-3)');
+    assert_false(CSS.supports('(hit-area: at-least -44px)'), 'negative lengths are invalid (#property)');
+    assert_true(CSS.supports('not (hit-area: 44px)'), 'a bare length is invalid (#property)');
+  }, 'the property in a supports condition');
+  test((t) => {
+    const el = document.getElementById('target');
+    t.add_cleanup(() => { el.style.removeProperty('hit-area'); });
+    el.style.hitArea = 'outset(8px)';
+    assert_equals(el.style.getPropertyValue('hit-area'), 'outset(8px)', 'style.hitArea sets the property (CSSOM)');
+    for (const keyword of ['initial', 'inherit', 'unset', 'revert', 'revert-layer']) {
+      el.style.hitArea = keyword;
+      assert_equals(el.style.hitArea, keyword, 'the CSS-wide keywords are valid for every property (css-values)');
+    }
+  }, 'style.hitArea, and the CSS-wide keywords');
+  test((t) => {
+    const el = document.getElementById('target');
+    t.add_cleanup(() => { container.removeAttribute('style'); el.style.removeProperty('hit-area'); });
+    container.style.setProperty('hit-area', 'at-least 2em');
+    container.style.fontSize = '10px';
+    assert_equals(getComputedStyle(el).getPropertyValue('hit-area'), 'auto', 'not inherited by default (#property, Inherited: no)');
+    el.style.setProperty('hit-area', 'inherit');
+    assert_equals(getComputedStyle(el).getPropertyValue('hit-area'), 'at-least 20px', 'inherit takes the parent’s computed value, an absolute length (#property)');
+  }, 'inherit takes the parent’s computed value');
+  test((t) => {
+    const el = document.createElement('div');
+    el.className = 'cascade';
+    container.append(el);
+    t.add_cleanup(() => el.remove());
+    assert_equals(getComputedStyle(el).getPropertyValue('hit-area'), 'outset(5px)', 'invalid declarations are dropped, so an earlier valid one applies (#property)');
+  }, 'an invalid declaration doesn’t replace a valid one');
+
+  // Computed values: the given parts, with absolute lengths. 1em is 20px here.
+  test_computed_value('hit-area', 'auto');
+  test_computed_value('hit-area', 'at-least 2em', 'at-least 40px');
+  test_computed_value('hit-area', 'at-least 1in 2em', 'at-least 96px 40px');
+  test_computed_value('hit-area', 'at-least 1em 20px', 'at-least 20px');
+  test_computed_value('hit-area', 'at-least 0', 'at-least 0px');
+  test_computed_value('hit-area', 'outset(1em 10px)', 'outset(20px 10px)');
+  test_computed_value('hit-area', 'outset(calc(1em + 5px))', 'outset(25px)');
+  test_computed_value('hit-area', 'outset(1px 2px 3px 4px)');
+  test_computed_value('hit-area', 'outset(0)', 'outset(0px)');
+  test_computed_value('hit-area', 'outset(8px) at-least 1em', 'at-least 20px outset(8px)');
+  test_computed_value('hit-area', 'outset(calc(-8px))', 'outset(0px)');
+  test_computed_value('hit-area', 'at-least calc(1em - 30px) 5px', 'at-least 0px 5px');
+  test((t) => {
+    const el = document.getElementById('target');
+    t.add_cleanup(() => { el.style.removeProperty('hit-area'); el.style.removeProperty('zoom'); });
+    el.style.setProperty('hit-area', 'at-least 30px outset(10px)');
+    el.style.zoom = 2;
+    assert_equals(getComputedStyle(el).getPropertyValue('hit-area'), 'at-least 30px outset(10px)', 'getComputedStyle() gives unscaled lengths (css-viewport, zoom)');
+  }, 'the computed value isn’t scaled by the zoom property');
+</script>
+</body>

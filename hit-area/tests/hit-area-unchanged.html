@@ -1,0 +1,71 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>hit-area: what doesn't change</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/hit-area/spec/#unchanged">
+<meta name="assert" content="hit-area has no effect on layout, scrollable overflow, or geometry in script, and creates no containing block or stacking context.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<style>
+  body { margin: 0; }
+  #stage { position: relative; width: 600px; height: 400px; }
+  .box { position: absolute; left: 100px; top: 100px; width: 20px; height: 20px; }
+</style>
+<div id="stage"></div>
+<script>
+  const rect = (el) => { const { x, y, width, height } = el.getBoundingClientRect(); return `${x} ${y} ${width} ${height}`; };
+  // What a function returns with hit-area: auto and with a large area must be the same.
+  function assert_same(measure, why) {
+    a.style.setProperty('hit-area', 'auto');
+    const before = JSON.stringify(measure());
+    a.style.setProperty('hit-area', 'outset(200px) at-least 500px');
+    assert_equals(JSON.stringify(measure()), before, `the same as with hit-area: auto: ${why}`);
+  }
+
+  promise_test(async (t) => {
+    await place(t, '<div style="position: absolute; left: 100px; top: 100px; width: 200px"><div id="before">1</div><div id="a" style="border: 2px solid; padding: 3px; height: 20px">2</div><div id="after">3</div></div>');
+    assert_same(() => ({
+      rects: [before, a, after, a.parentElement].map(rect), client: [...a.getClientRects()].length,
+      box: [a.offsetWidth, a.offsetHeight, a.offsetLeft, a.offsetTop, a.clientWidth, a.clientHeight, a.clientLeft, a.scrollWidth, a.scrollHeight],
+      style: ['width', 'height', 'padding', 'margin'].map((name) => getComputedStyle(a)[name]),
+    }), 'no effect on layout or geometry in script (#unchanged)');
+    assert_hit(50, a.getBoundingClientRect().top + 10, 'a', 'precondition: the area is there (#area)');
+  }, 'the element’s geometry, and its siblings’, are the same');
+  promise_test(async (t) => {
+    await place(t, `<div id="scroller" style="position: absolute; left: 100px; top: 100px; width: 100px; height: 100px; overflow: auto"><div id="a" style="width: 20px; height: 20px; margin: 70px 0 0 70px"></div></div>`);
+    assert_same(() => [scroller.scrollWidth, scroller.scrollHeight, scroller.clientWidth, scroller.clientHeight, document.documentElement.scrollWidth, document.documentElement.scrollHeight],
+      'the area adds no scrollable overflow and no scrollbars (#unchanged)');
+    scroller.scrollTo(50, 50);
+    assert_array_equals([scroller.scrollLeft, scroller.scrollTop], [0, 0], 'there is nothing to scroll to (#unchanged)');
+    assert_hit(110, 110, 'a', 'precondition: the area is there, and is larger than the scroller (#area)');
+  }, 'the area adds no scrollable overflow');
+  promise_test(async (t) => {
+    await place(t, `<div style="display: flow-root"><div id="a" style="width: 20px; height: 20px; margin: 50px 0 0 50px; hit-area: outset(20px)"><div id="abs" style="position: absolute; left: 0; top: 0; width: 10px; height: 10px"></div>
+      <div id="fixed" style="position: fixed; left: 300px; top: 300px; width: 10px; height: 10px"></div></div></div>`);
+    assert_hit(40, 60, 'a', 'precondition: the area is there (#area)');
+    assert_equals(rect(abs), '0 0 10 10', 'the element is no containing block for an absolutely positioned child: no effect on layout (#unchanged)');
+    assert_equals(rect(fixed), '300 300 10 10', 'nor for a fixed one (#unchanged)');
+  }, 'the property makes no containing block');
+  promise_test(async (t) => {
+    await place(t, `<div id="outer" style="position: absolute; inset: 0; z-index: 0"><div id="a" style="position: absolute; left: 100px; top: 100px; width: 40px; height: 40px; hit-area: outset(20px)">
+      <div id="child" style="position: absolute; z-index: 2; left: 0; top: 0; width: 40px; height: 40px"></div></div>
+      <div id="b" style="position: absolute; z-index: 1; left: 100px; top: 100px; width: 40px; height: 40px"></div></div>`);
+    assert_hit(90, 120, 'a', 'precondition: the area is there (#area)');
+    assert_hit(120, 120, 'child', 'the child with z-index: 2 is above the sibling with z-index: 1, so the element is no stacking context: no effect on paint (#unchanged)');
+  }, 'the property makes no stacking context');
+  promise_test(async (t) => {
+    await place(t, `<div id="parent_" style="display: flow-root; width: 200px"><div id="a" style="hit-area: outset(20px)"><p id="p" style="margin: 30px 0; height: 20px"></p></div></div>`);
+    assert_hit(100, 65, 'a', 'precondition: the area is there (#area)');
+    assert_equals(rect(a), '0 30 200 20', 'the child’s margins collapse through the element, so it is no formatting context: no effect on layout (#unchanged)');
+  }, 'the property makes no formatting context');
+  promise_test(async (t) => {
+    await place(t, '<div class="box" id="a" style="hit-area: outset(100px)"></div>');
+    assert_hit(50, 50, 'a', 'precondition: the area is there (#area)');
+    const entry = await new Promise((resolve) => {
+      const observer = new IntersectionObserver(([first]) => { observer.disconnect(); resolve(first); });
+      observer.observe(a);
+    });
+    assert_equals(entry.boundingClientRect.width, 20, 'IntersectionObserver reports the box (#unchanged)');
+    assert_equals(entry.intersectionRect.width, 20, 'as above (#unchanged)');
+  }, 'observers see the box');
+</script>

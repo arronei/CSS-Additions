@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CSS Hit Area: native implementation demo</title>
+<!-- This page tests the browser's own implementation. It must never load the polyfill. -->
+<link rel="stylesheet" href="../../resources/native-demo.css">
+<script src="../../resources/native-demo.js"
+        data-feature="hit-area"
+        data-native="CSS.supports('hit-area', 'at-least 44px')"
+        data-flag="Enable CSS Additions"
+        data-polyfill-demo="../polyfill/demo.html"></script>
+<style>
+  :root { color-scheme: light dark; font-family: system-ui, sans-serif; line-height: 1.5; }
+  body { max-width: 56rem; margin: 0 auto; padding: 1rem; }
+  code { font-family: ui-monospace, monospace; }
+  h2 { margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid light-dark(#d1d9e0, #3d444d); }
+  .spec { color: light-dark(#59636e, #9198a1); }
+  .example { display: flex; flex-wrap: wrap; align-items: start; gap: 1rem; }
+  .example figure { margin: 0; width: 240px; }
+  .example figcaption { font-size: 0.8125rem; color: light-dark(#59636e, #9198a1); }
+
+  /* Measured samples. The points that a check asks about are drawn as dots, which the pointer goes through. */
+  .stage { position: relative; width: 238px; height: 158px; overflow: hidden; border: 1px solid light-dark(#d1d9e0, #3d444d); border-radius: 6px; }
+  .stage * { box-sizing: border-box; }
+  .b { position: absolute; background: light-dark(#59636e, #9198a1); color: light-dark(white, black); font: 14px/20px system-ui, sans-serif; text-align: center; }
+  .b[data-n="B"] { background: light-dark(#9a6700, #d4a72c); }
+  .frame { position: absolute; outline: 1px dashed light-dark(#8c959f, #6e7681); }
+  .dot { position: absolute; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: light-dark(#cf222e, #ff7b72); pointer-events: none; }
+
+  .round { border-radius: 50%; }
+  .t { position: absolute; font: 20px/20px ui-monospace, monospace; white-space: pre; }
+
+  /* For the checks by eye. */
+  .eye { position: relative; height: 160px; min-width: 220px; }
+  .dash { position: absolute; border: 1px dashed light-dark(#0969da, #4493f8); pointer-events: none; }
+  .icon { position: absolute; left: 100px; top: 60px; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: #59636e; color: white; font: 12px/24px system-ui, sans-serif; text-align: center;
+    cursor: pointer; hit-area: outset(30px); }
+  .icon:hover { background: #0969da; }
+  .icon:active { background: #a40e26; }
+  .icon:focus { outline: 3px solid light-dark(#8250df, #ab7df8); outline-offset: 2px; }
+  .panes { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr 1px 1fr; }
+  .splitter { background: #59636e; hit-area: outset(0 12px); cursor: col-resize; touch-action: none; }
+  .splitter:hover, .splitter:active { background: #0969da; outline: 1px solid #0969da; }
+  .chip { position: absolute; left: 0; top: 60px; padding: 2px 8px; border: 1px solid; border-radius: 6px; cursor: grab; }
+  .drop { position: absolute; box-sizing: border-box; left: 155px; top: 60px; width: 30px; height: 30px; border: 2px solid light-dark(#59636e, #9198a1); hit-area: outset(30px); }
+  .drop.over { background: #0969da; }
+</style>
+
+<div id="native-demo-banner"></div>
+
+<header>
+  <h1>CSS Hit Area: native implementation demo</h1>
+  <p>
+    This page checks the browser’s own implementation of <code>hit-area</code> against the
+    <a href="../spec/index.html">CSS Hit Area spec</a>. It loads <strong>no polyfill</strong>. In a browser without the
+    feature, every check of the feature reads <strong>NOT SUPPORTED</strong>, checks of behavior the feature must not
+    change read <strong>UNCHANGED</strong>, and the checks by eye are disabled. To see the idea in today’s browsers, use
+    the <a href="../polyfill/demo.html">polyfill demo</a>.
+  </p>
+  <p>
+    Rows marked <strong>PASS</strong>, <strong>FAIL</strong>, <strong>NOT SUPPORTED</strong>, or
+    <strong>UNCHANGED</strong> are checked by script when the page loads; <strong>Run the checks again</strong> repeats
+    them. A row that reads <strong>PASSES WITHOUT THE FEATURE</strong> is a broken check. Rows marked
+    <strong>CHECK BY EYE</strong> are for you: try the live element, compare it with the reference, and press Pass or Fail.
+    Each row links to the part of the spec it checks. The red dots are the points a check asks about, with
+    <code>elementFromPoint()</code>. A, B, and C are elements, and “around” is the box that holds them.
+  </p>
+</header>
+
+<main>
+  <section aria-labelledby="size-heading">
+    <h2 id="size-heading">How big the area is</h2>
+    <p class="spec"><code>at-least</code> is a minimum width and height around the middle of the border box, and <code>outset()</code> an amount to add on each
+      side. The outset is added first. The corners outside a round box’s curve belong to the area, and so does each piece of a box broken over lines.</p>
+    <div class="example" id="size-example"></div>
+    <div id="size-checks"></div>
+  </section>
+
+  <section aria-labelledby="wins-heading">
+    <h2 id="wins-heading">Who gets the hit</h2>
+    <p class="spec">The area takes hits only from the element’s ancestors, never from anything beside it, and not from an ancestor’s own text. The nearest of several elements wins.</p>
+    <div class="example" id="wins-example"></div>
+    <div id="wins-checks"></div>
+  </section>
+
+  <section aria-labelledby="clip-heading">
+    <h2 id="clip-heading">Clipping</h2>
+    <p class="spec">What clips the element also clips its area. The element’s own <code>overflow</code> and <code>clip-path</code> don’t.</p>
+    <div class="example" id="clip-example"></div>
+    <div id="clip-checks"></div>
+  </section>
+
+  <section aria-labelledby="property-heading">
+    <h2 id="property-heading">The property</h2>
+    <p class="spec">The parts can be in either order. The computed value has absolute lengths, and it can be animated.</p>
+    <div id="property-checks"></div>
+  </section>
+
+  <section aria-labelledby="look-heading">
+    <h2 id="look-heading">Checks by eye</h2>
+    <p class="spec">Everything about the pointer follows the larger area: clicks, <code>:hover</code>, the cursor, dragging, and drops. Script can’t move your pointer, so these are for you.</p>
+    <div id="look-checks"></div>
+  </section>
+
+  <section aria-labelledby="unchanged-heading">
+    <h2 id="unchanged-heading">Unchanged behavior</h2>
+    <p class="spec">An element without <code>hit-area</code> is hit as before.</p>
+    <div class="example" id="unchanged-example"></div>
+    <div id="unchanged-checks"></div>
+  </section>
+</main>
+
+<script>
+  'use strict';
+  const D = NativeDemo;
+  const spec = (anchor) => `../spec/index.html#${anchor}`;
+  const $ = (id) => document.getElementById(id);
+
+  // Adds a sample with a dot at each point: [x, y] from the top left of the sample's 236px by 156px inside.
+  function sample(section, id, caption, html, points) {
+    const figure = document.createElement('figure');
+    figure.innerHTML = `<div class="stage" id="${id}" data-n="around">${html}${points.map(([x, y]) => `<i class="dot" style="left: ${x}px; top: ${y}px"></i>`).join('')}</div>`;
+    figure.append(Object.assign(document.createElement('figcaption'), { textContent: caption }));
+    $(`${section}-example`).append(figure);
+  }
+  // The letters of what is hit at the points of a sample.
+  function hits(id, points) {
+    const stage = $(id);
+    stage.scrollIntoView({ block: 'center', behavior: 'instant' });
+    const { left, top } = stage.getBoundingClientRect();
+    return points.map(([x, y]) => document.elementFromPoint(left + stage.clientLeft + x, top + stage.clientTop + y)?.dataset.n ?? 'something else').join(', ');
+  }
+  // A sample and a check that its points hit what the spec says: points are [x, y, expected letter].
+  function check(section, anchor, id, label, html, points, options = {}) {
+    sample(section, id, label, html, points);
+    D.check(label, spec(anchor), () => D.same(points.map(([, , letter]) => letter).join(', '), hits(id, points)), { in: `#${section}-checks`, ...options });
+  }
+  const box = (n, x, y, width, height, style = '', inner = n) => `<div class="b" data-n="${n}" style="left: ${x}px; top: ${y}px; width: ${width}px; height: ${height}px; ${style}">${inner}</div>`;
+
+  // How big.
+  check('size', 'area', 's-min', 'at-least 80px: 30px beyond a 20px box on every side', box('A', 108, 68, 20, 20, 'hit-area: at-least 80px'),
+    [[82, 78, 'A'], [154, 78, 'A'], [118, 42, 'A'], [118, 114, 'A'], [74, 78, 'around'], [118, 122, 'around']]);
+  check('size', 'area', 's-min2', 'at-least 100px 40px: a width and a height', box('A', 108, 68, 20, 20, 'hit-area: at-least 100px 40px'),
+    [[72, 78, 'A'], [164, 78, 'A'], [118, 62, 'A'], [118, 52, 'around'], [64, 78, 'around']]);
+  check('size', 'area', 's-out', 'outset(10px 50px 30px 70px): top, right, bottom, left', box('A', 108, 58, 20, 20, 'hit-area: outset(10px 50px 30px 70px)'),
+    [[118, 52, 'A'], [174, 68, 'A'], [118, 104, 'A'], [42, 68, 'A'], [118, 44, 'around'], [182, 68, 'around'], [118, 112, 'around'], [34, 68, 'around']]);
+  check('size', 'area', 's-both', 'at-least 60px outset(10px): the outset counts toward the 60px', box('A', 108, 68, 20, 20, 'hit-area: at-least 60px outset(10px)'),
+    [[92, 78, 'A'], [118, 104, 'A'], [83, 78, 'around'], [118, 113, 'around']]);
+  check('size', 'area', 's-round', 'A round box: the corners outside its curve, and square outer corners', box('A', 88, 48, 60, 60, 'border-radius: 50%; line-height: 60px; hit-area: outset(20px)'),
+    [[92, 52, 'A'], [144, 104, 'A'], [72, 32, 'A'], [164, 124, 'A'], [64, 24, 'around']]);
+  check('size', 'area', 's-turn', 'Turned a quarter: the top side’s 60px are on the right', box('A', 108, 68, 20, 20, 'transform: rotate(90deg); hit-area: outset(60px 0 0)'),
+    [[184, 78, 'A'], [118, 60, 'around'], [118, 96, 'around'], [100, 78, 'around']]);
+  check('size', 'area', 's-lines', 'A box broken over two lines: each piece has its own area',
+    '<div class="t" data-n="around" style="left: 28px; top: 18px; width: 180px; line-height: 60px; text-indent: 90px"><span data-n="A" style="background: #8c959f80; hit-area: outset(8px 0)">one<br>two</span></div>',
+    [[130, 33, 'A'], [130, 63, 'A'], [40, 93, 'A'], [40, 48, 'around'], [130, 108, 'around']]);
+
+  // Who gets the hit.
+  check('wins', 'hit-testing', 'w-side', 'B is beside A, in its area, and keeps its hits', box('A', 68, 68, 20, 20, 'hit-area: outset(60px)') + box('B', 98, 48, 30, 60, 'line-height: 60px'),
+    [[93, 78, 'A'], [102, 78, 'B'], [124, 78, 'B'], [138, 78, 'A']]);
+  check('wins', 'hit-testing', 'w-near', 'Between two areas, the nearer box wins', box('A', 58, 68, 20, 20, 'hit-area: outset(90px)') + box('B', 158, 68, 20, 20, 'hit-area: outset(90px)'),
+    [[112, 78, 'A'], [124, 78, 'B'], [112, 40, 'A'], [124, 120, 'B']]);
+  check('wins', 'hit-testing', 'w-tie', 'A and B in the same place: the one painted on top', box('A', 98, 58, 40, 40, 'z-index: 2; hit-area: outset(30px)') + box('B', 98, 58, 40, 40, 'z-index: 1; hit-area: outset(30px)'),
+    [[80, 78, 'A'], [118, 120, 'A']]);
+  check('wins', 'hit-testing', 'w-text', 'The ancestor’s own text keeps its hits, and the space under it doesn’t', `<div class="t" data-n="around" style="left: 28px; top: 40px; width: 180px; height: 80px">HHHHHH</div>`.replace('</div>', `${box('A', 120, 0, 20, 20, 'hit-area: outset(130px)')}</div>`),
+    [[46, 50, 'around'], [46, 90, 'A'], [180, 50, 'A']]);
+  check('wins', 'hit-testing', 'w-none', 'A has pointer-events: none, so it has no part in it; B is farther away', box('A', 58, 68, 20, 20, 'pointer-events: none; hit-area: outset(90px)') + box('B', 158, 68, 20, 20, 'hit-area: outset(90px)'),
+    [[88, 78, 'B'], [148, 78, 'B']]);
+  sample('wins', 'w-shadow', 'A is in a shadow tree', '<div id="w-host" data-n="A" style="position: absolute; left: 98px; top: 58px; width: 40px; height: 40px"></div>', [[80, 78], [60, 78]]);
+  $('w-host').attachShadow({ mode: 'open' }).innerHTML = '<div style="position: absolute; inset: 0; background: #8c959f; hit-area: outset(30px)"></div>';
+  D.check('An element in a shadow tree takes hits from the ancestors of its host', spec('hit-testing'), () => D.same('A, around', hits('w-shadow', [[80, 78], [60, 78]])), { in: '#wins-checks' });
+
+  // Clipping.
+  check('clip', 'clipping', 'c-over', 'An ancestor’s overflow: hidden (dashed) clips the area', `<div class="frame" data-n="C" style="left: 68px; top: 28px; width: 100px; height: 100px; overflow: hidden">${box('A', 0, 40, 20, 20, 'hit-area: outset(90px)')}</div>`,
+    [[120, 78, 'A'], [120, 40, 'A'], [60, 78, 'around'], [120, 20, 'around']]);
+  check('clip', 'clipping', 'c-path', 'So does an ancestor’s clip-path', `<div class="frame" data-n="C" style="left: 58px; top: 18px; width: 120px; height: 120px; background: #8c959f40; clip-path: circle(60px)">${box('A', 50, 50, 20, 20, 'hit-area: outset(90px)')}</div>`,
+    [[118, 30, 'A'], [70, 78, 'A'], [66, 26, 'around'], [170, 130, 'around']]);
+  check('clip', 'clipping', 'c-own', 'The element’s own clip-path doesn’t; the part of the box it hides is left out', box('A', 88, 48, 60, 60, 'clip-path: inset(0 30px 0 0); line-height: 60px; hit-area: outset(30px)'),
+    [[70, 78, 'A'], [100, 60, 'A'], [134, 78, 'around'], [166, 78, 'A']]);
+
+  // The property.
+  const probe = document.createElement('div');
+  probe.hidden = true;
+  probe.style.fontSize = '20px';
+  document.body.append(probe);
+  const computed = (value) => { probe.style.setProperty('hit-area', value); return getComputedStyle(probe).getPropertyValue('hit-area') || 'nothing'; };
+  D.check('The parts serialize in one order, with absolute lengths, as short as possible', spec('property'),
+    () => D.same('at-least 40px outset(20px 8px) | at-least 44px | auto', [computed('outset(1em 8px) at-least 2em'), computed('at-least 44px 44px'), computed('auto')].join(' | ')), { in: '#property-checks' });
+  D.check('Negative lengths, percentages, and bare lengths are invalid, and a valid value isn’t', spec('property'),
+    () => D.same('true, false, false, false', ['outset(8px)', 'outset(-8px)', 'at-least 10%', '44px'].map((value) => CSS.supports('hit-area', value)).join(', ')), { in: '#property-checks' });
+  D.check('Halfway in an animation from outset(10px) to outset(30px)', spec('property'), () => {
+    probe.style.removeProperty('hit-area');
+    const animation = probe.animate([{ hitArea: 'outset(10px)' }, { hitArea: 'outset(30px)' }], { duration: 1000, fill: 'both' });
+    animation.pause();
+    animation.currentTime = 500;
+    const value = getComputedStyle(probe).getPropertyValue('hit-area') || 'nothing';
+    animation.cancel();
+    return D.same('outset(20px)', value);
+  }, { in: '#property-checks' });
+  D.check('The area changes neither the box nor what can be scrolled', spec('unchanged'), () => {
+    const scroller = document.createElement('div');
+    scroller.style = 'position: fixed; z-index: 2147483647; left: 0; top: 0; width: 100px; height: 100px; overflow: auto';
+    scroller.innerHTML = '<div style="width: 20px; height: 20px; margin: 60px 0 0 60px; hit-area: outset(100px)"></div>';
+    document.body.append(scroller);
+    const el = scroller.firstChild;
+    const seen = `${document.elementFromPoint(20, 20) === el ? 'hit 40px away' : 'no larger area'}, ${Math.round(el.getBoundingClientRect().width)}px wide, ${scroller.scrollWidth}px to scroll`;
+    scroller.remove();
+    return D.same('hit 40px away, 20px wide, 100px to scroll', seen);
+  }, { in: '#property-checks' });
+
+  // By eye. A look's element is hit outside its box.
+  const reaches = (selector, dx, dy) => () => {
+    const el = document.querySelector(selector);
+    el.scrollIntoView({ block: 'center', behavior: 'instant' });
+    const { left, top } = el.getBoundingClientRect();
+    return document.elementFromPoint(left + dx, top + dy) === el || 'The element isn’t hit in its extended area here.';
+  };
+  D.look('Hover, the cursor, a press, a click, and the focus ring', spec('hit-testing'), {
+    in: '#look-checks', precondition: reaches('.icon', -20, 12),
+    instruction: '<p>Move the pointer slowly over the dashed line from each side. At the line, and not only at the button, the button turns blue and the cursor becomes a hand. Press and hold between the line and the button: it turns red. Release: the count goes up, and the purple focus ring is around the round button, not at the dashed line. Outside the line, clicks don’t count.</p>',
+    live: '<div class="eye"><div class="dash" style="left: 69px; top: 29px; width: 84px; height: 84px"></div><button type="button" class="icon" aria-label="Close">✕</button><output id="count" style="position: absolute; left: 0; top: 0">0 clicks</output></div>',
+    reference: '<div style="position: relative; height: 160px; min-width: 220px; font: 16px/1.5 system-ui, sans-serif"><div style="position: absolute; left: 69px; top: 29px; width: 84px; height: 84px; border: 1px dashed light-dark(#0969da, #4493f8)"></div><div style="position: absolute; left: 100px; top: 60px; width: 24px; height: 24px; border-radius: 50%; background: #0969da; color: white; font: 12px/24px system-ui, sans-serif; text-align: center; outline: 3px solid light-dark(#8250df, #ab7df8); outline-offset: 2px">✕</div>1 click</div>',
+    referenceCaption: 'Reference: after a click, with the pointer still inside the line',
+  });
+  D.look('A splitter 1px wide that is easy to drag', spec('example-intro'), {
+    in: '#look-checks', precondition: reaches('.splitter', -8, 40),
+    instruction: '<p>Move the pointer toward the line in the middle. From 12px on either side the line turns blue and the cursor is a column resize cursor. Drag from there: the line follows the pointer. On a touch screen, dragging it doesn’t scroll the page.</p>',
+    live: '<div class="eye"><div class="panes" data-n="panes"><div style="pointer-events: none">Harbor</div><div class="splitter"></div><div style="pointer-events: none; padding-left: 0.5rem">Lighthouse</div></div></div>',
+    reference: '<div style="height: 160px; min-width: 220px; display: grid; grid-template-columns: 2fr 1px 1fr; font: 16px/1.5 system-ui, sans-serif"><div>Harbor</div><div style="background: #0969da; outline: 1px solid #0969da"></div><div style="padding-left: 0.5rem">Lighthouse</div></div>',
+    referenceCaption: 'Reference: while the line is dragged to the right',
+  });
+  D.look('A larger drop target', spec('unchanged'), {
+    in: '#look-checks', precondition: reaches('.drop', -20, 15),
+    instruction: '<p>Drag “Drag me” to the square with a mouse. The square turns blue as soon as the pointer is over the dashed line, 30px before the square. Drop it between the line and the square: the text says “Dropped”.</p>',
+    live: '<div class="eye"><div class="chip" draggable="true">Drag me</div><div class="dash" style="left: 124px; top: 29px; width: 90px; height: 90px"></div><div class="drop"></div><output id="dropped" style="position: absolute; left: 0; top: 0">Not dropped yet</output></div>',
+    reference: '<div style="position: relative; height: 160px; min-width: 220px; font: 16px/1.5 system-ui, sans-serif">Dropped<div style="position: absolute; left: 124px; top: 29px; width: 90px; height: 90px; border: 1px dashed light-dark(#0969da, #4493f8)"></div><div style="position: absolute; box-sizing: border-box; left: 155px; top: 60px; width: 30px; height: 30px; border: 2px solid light-dark(#59636e, #9198a1)"></div></div>',
+    referenceCaption: 'Reference: after the drop',
+  });
+  D.look('Text beside a button can be selected', spec('unchanged'), {
+    in: '#look-checks', precondition: reaches('#look-text', -100, 60),
+    instruction: '<p>The button’s area covers this whole box. Press on the word “Boats” and drag to the right: text is selected, and the count stays the same. Then click in the empty space under the text: the count goes up.</p>',
+    live: '<div class="eye" style="overflow: hidden">Boats leave at six <button type="button" id="look-text" style="font: inherit; hit-area: outset(300px)">OK</button> <output id="text-count">0 clicks</output></div>',
+    reference: '<div style="height: 160px; min-width: 220px; font: 16px/1.5 system-ui, sans-serif"><span style="background: Highlight; color: HighlightText">Boats leave</span> at six <button type="button" style="font: inherit">OK</button> 0 clicks</div>',
+    referenceCaption: 'Reference: the text while it is selected',
+  });
+  const counter = (button, output) => {
+    let clicks = 0;
+    button.addEventListener('click', () => { output.value = `${++clicks} ${clicks === 1 ? 'click' : 'clicks'}`; });
+  };
+  addEventListener('DOMContentLoaded', () => {
+    counter(document.querySelector('.icon'), $('count'));
+    // Not every browser focuses a button when it is clicked.
+    document.querySelector('.icon').addEventListener('click', (event) => event.currentTarget.focus());
+    counter($('look-text'), $('text-count'));
+    const splitter = document.querySelector('.splitter');
+    splitter.addEventListener('pointerdown', (event) => {
+      event.preventDefault();
+      splitter.setPointerCapture(event.pointerId);
+    });
+    splitter.addEventListener('pointermove', (event) => {
+      if (!splitter.hasPointerCapture(event.pointerId)) return;
+      const panes = splitter.parentElement;
+      const { left, width } = panes.getBoundingClientRect();
+      panes.style.gridTemplateColumns = `${Math.min(Math.max(event.clientX - left, 20), width - 20)}px 1px 1fr`;
+    });
+    const drop = document.querySelector('.drop');
+    document.querySelector('.chip').addEventListener('dragstart', (event) => { event.dataTransfer.setData('text/plain', 'chip'); $('dropped').value = 'Dragging'; });
+    for (const type of ['dragenter', 'dragover']) drop.addEventListener(type, (event) => { event.preventDefault(); drop.classList.add('over'); });
+    drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+    drop.addEventListener('drop', (event) => { event.preventDefault(); drop.classList.remove('over'); $('dropped').value = 'Dropped'; });
+  });
+
+  // Unchanged.
+  check('unchanged', 'valdef-hit-area-auto', 'u-auto', 'Without hit-area, a box is hit inside its rounded edge only', box('A', 88, 48, 60, 60, 'border-radius: 50%; line-height: 60px'),
+    [[118, 100, 'A'], [92, 52, 'around'], [84, 78, 'around']], { unchanged: true });
+  D.check('A bare length, a percentage, and a negative length are invalid', spec('property'),
+    () => D.same('false, false, false', ['44px', 'at-least 10%', 'outset(-8px)'].map((value) => CSS.supports('hit-area', value)).join(', ')), { in: '#unchanged-checks', unchanged: true });
+</script>
+</html>

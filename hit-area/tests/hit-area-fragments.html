@@ -1,0 +1,62 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>hit-area: boxes that are broken over lines and columns</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/hit-area/spec/#area">
+<meta name="assert" content="Each fragment of the principal box has an extended area of its own.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<link rel="stylesheet" href="/fonts/ahem.css">
+<style>
+  body { margin: 0; }
+  #stage { position: relative; width: 600px; height: 400px; }
+  /* Two lines 60px tall, with 20px text in the middle of each. The first is indented by 100px. */
+  #p { position: absolute; left: 100px; top: 100px; width: 200px; font: 20px/60px Ahem; text-indent: 100px; }
+</style>
+<div id="stage"></div>
+<script>
+  // #a is on two lines: at 200, 120 to 300, 140, and at 100, 180 to 200, 200.
+  const link = (style, extra) => `<div id="p"><span id="a" style="${style}">XXXXX XXXXX</span>${extra}</div>`;
+  async function placeLink(t, style, extra = '') {
+    await place(t, link(style, extra));
+    const rects = [...a.getClientRects()].map((rect) => [rect.left, rect.top, rect.right, rect.bottom].map(Math.round).join(' '));
+    assert_array_equals(rects, ['200 120 300 140', '100 180 200 200'], 'precondition: the box is broken over two lines');
+  }
+
+  promise_test(async (t) => {
+    await placeLink(t, 'hit-area: outset(10px)');
+    const why = 'each fragment’s area is its border box moved out by 10px on every side (#area)';
+    for (const [x, y] of [[250, 112], [250, 148], [192, 130], [308, 130]]) assert_hit(x, y, 'a', `beside the first fragment: ${why}`);
+    for (const [x, y] of [[150, 172], [150, 208], [92, 190], [208, 190]]) assert_hit(x, y, 'a', `beside the second fragment: ${why}`);
+    assert_hit(150, 130, 'p', 'left of the first line: in the rectangle around both fragments, but in neither’s area (#area)');
+    assert_hit(250, 190, 'p', 'right of the second line: in the rectangle around both fragments, but in neither’s area (#area)');
+    assert_hit(250, 160, 'p', 'between the lines, 20px from both (#area)');
+  }, 'an inline box on two lines has an area around each fragment');
+  promise_test(async (t) => {
+    await placeLink(t, 'hit-area: at-least 140px 50px');
+    const why = 'each fragment is grown on its own, to 140px by 50px (#area, step 2)';
+    for (const [x, y] of [[250, 107], [250, 153], [182, 130], [318, 130]]) assert_hit(x, y, 'a', `beside the first fragment: ${why}`);
+    for (const [x, y] of [[150, 167], [150, 213], [82, 190], [218, 190]]) assert_hit(x, y, 'a', `beside the second fragment: ${why}`);
+    assert_hit(250, 160, 'p', 'between the lines (#area)');
+    assert_hit(178, 130, 'p', 'beyond the first fragment’s area (#area)');
+  }, 'at-least applies to each fragment of an inline box, not to the box as a whole');
+  promise_test(async (t) => {
+    await placeLink(t, 'hit-area: outset(80px)', '<div id="b" style="position: absolute; left: 0; top: 10px; width: 20px; height: 40px; hit-area: outset(80px)"></div>');
+    assert_hit(140, 130, 'b', '20px from #b and 50px from the nearer fragment of #a: the distance is to a fragment, not to the rectangle around them (#hit-testing, step 5)');
+    assert_hit(180, 130, 'a', '20px from the first fragment of #a, and 60px from #b (#hit-testing, step 5)');
+    assert_hit(90, 190, 'a', '10px from the second fragment of #a, 41px from #b, and 121px from the first fragment: every fragment counts (#hit-testing, step 5)');
+  }, 'the distance is measured to the nearest fragment');
+
+  promise_test(async (t) => {
+    await place(t, `<div id="columns" style="position: absolute; left: 100px; top: 100px; width: 240px; height: 100px; columns: 2; column-gap: 40px; column-fill: auto; orphans: 1; widows: 1">
+      <div id="a" style="height: 160px; hit-area: outset(10px)"></div></div>`);
+    assert_equals(a.getClientRects().length, 2, 'precondition: the block is broken over two columns');
+    assert_hit(150, 92, 'a', 'above the fragment in the first column (#area)');
+    assert_hit(290, 92, 'a', 'above the fragment in the second column (#area)');
+    assert_hit(207, 150, 'a', 'right of the first fragment, in the gap (#area)');
+    assert_hit(233, 130, 'a', 'left of the second fragment, in the gap (#area)');
+    assert_hit(220, 130, 'columns', 'the middle of the gap is 20px from both fragments (#area)');
+    assert_hit(290, 167, 'a', 'below the second fragment, which is 60px tall (#area)');
+    assert_hit(290, 175, 'columns', 'beyond its area (#area)');
+  }, 'a block broken over two columns has an area around each fragment');
+</script>

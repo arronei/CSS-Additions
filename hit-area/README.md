@@ -30,8 +30,9 @@ A 16px icon can look right and still be hard to hit. Padding makes it bigger and
 | Folder | Contents |
 | --- | --- |
 | [spec/](spec/) | The specification. [index.bs](spec/index.bs) is the Bikeshed source, and [index.html](spec/index.html) is the rendered spec. |
+| [demo/](demo/) | The [Native demo (no polyfill)](demo/): checks a browser's own implementation, with automated checks and checks by eye. |
 | [polyfill/](polyfill/) | A polyfill, [hit-area.js](polyfill/hit-area.js); the [Polyfill demo](polyfill/demo.html), with a small button, two neighbors, and a splitter 1px wide; self-checking tests, [test.html](polyfill/test.html); and [expected-failures.json](polyfill/expected-failures.json), the conformance subtests it can't pass. |
-| [tests/](tests/) | Conformance tests in [web-platform-tests](https://web-platform-tests.org/) format, with a page that says what each one checks and how to run it. |
+| [tests/](tests/) | Conformance tests in [web-platform-tests](https://web-platform-tests.org/) format and a [manual test page](tests/hit-area-manual.html), with a page that says what each one checks and how to run it, and [REQUIREMENTS.md](tests/REQUIREMENTS.md), every testable requirement of the spec and the subtests that check it. |
 
 ## Polyfill
 
@@ -52,19 +53,30 @@ node tools/run-polyfill-tests.mjs hit-area
 
 All 8 tests pass in Chrome 159.
 
-The conformance tests in [tests/](tests/) also run against it: `node tools/run-tests.mjs --polyfill hit-area`. 32 of
-their 43 subtests pass. The other 11 are in [expected-failures.json](polyfill/expected-failures.json): 10 are in the
-parsing test, which needs the real feature, and the other is among the limits below.
+The conformance tests in [tests/](tests/) also run against it: `node tools/run-tests.mjs --polyfill hit-area`. 152 of
+their 291 subtests pass. The other 139 are in [expected-failures.json](polyfill/expected-failures.json), and
+[tests/REQUIREMENTS.md](tests/REQUIREMENTS.md#polyfill-expected-failures) says why each one fails.
 
-Limits:
+To try the demos, serve the repository over HTTP (for example `python -m http.server`) and open
+`hit-area/polyfill/demo.html` (the Polyfill demo) or `hit-area/demo/` (the Native demo, no polyfill, for a browser that implements
+the feature).
 
-- The events it dispatches have `isTrusted: false`. A click still activates buttons and links.
-- `pointerenter`, `pointerover`, and similar events aren't sent, and neither are touch events. `touch-action` doesn't apply in the area.
-- `clip-path` on ancestors and shadow trees aren't taken into account.
-- When two elements are equally near, the later one in the document wins, even if `z-index` says otherwise.
-- `var()` works for a length, but not for the whole value.
-- Properties and rules are only read from style sheets and `style` attributes in the page. `el.style`, `CSS.supports()`, shadow trees, `@import`ed
-  sheets, and constructed style sheets don't work.
+Differences from the spec. A "gap" isn't done, and a "bug" is wrong.
+
+1. Gap: the events it dispatches have `isTrusted: false`. A click still activates buttons and links.
+2. Gap: `pointerenter`, `pointerover`, and similar events aren't sent, and neither are wheel, drag, and touch events. The first event of a touch, or at a new place, is probably a limit of script. `touch-action` doesn't apply in the area.
+   `:hover` and `:active` work in style sheets only, not in `matches()`.
+3. Gap: `clip-path`, `contain: paint`, `overflow-clip-margin`, and rounded corners of ancestors, and shadow trees, aren't taken into account. With slots, an element can take a hit
+   that isn't its own.
+4. Gap: when two elements are equally near, the later one in the document wins, even if `z-index` says otherwise.
+5. Gap: `var()` works for a length, but not for the whole value.
+6. Gap: properties and rules are only read from style sheets and `style` attributes in the page. `el.style`, `getComputedStyle()`, `el.animate()`, `transition: hit-area`,
+   `CSS.supports()`, shadow trees, `@import`ed sheets, and constructed style sheets don't work.
+7. Gap: a change applies at the next frame, not at once.
+8. Bug: `overflow` on any ancestor clips both axes, at its border edge, so the area covers borders and scrollbars. It also clips positioned elements that it
+   shouldn't, and `overflow` on the body clips at the body.
+9. Bug: the border box itself isn't left out of the area, so a part of the box that its `clip-path` or an ancestor's background hides is hit.
+10. With transforms, the area is found from the rectangle around the element on the screen, not in the element's own coordinate system (a bug), and the `zoom` property doesn't scale the lengths (a gap).
 
 ## License
 

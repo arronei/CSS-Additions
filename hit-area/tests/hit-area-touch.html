@@ -1,0 +1,65 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>hit-area: touch and touch-action</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/hit-area/spec/#hit-testing">
+<link rel="help" href="https://w3c.github.io/pointerevents/#the-touch-action-css-property">
+<meta name="assert" content="Touches in an extended area go to the element, and its touch-action applies to them.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="support/helpers.js"></script>
+<style>
+  html, body { margin: 0; }
+  #stage { position: relative; width: 600px; height: 400px; }
+  /* A scroller, so that a finger can pan. */
+  #scroller { position: absolute; left: 0; top: 0; width: 300px; height: 300px; overflow: auto; }
+  #inside { position: relative; height: 2000px; }
+  #a { position: absolute; left: 140px; top: 140px; width: 20px; height: 20px; hit-area: outset(60px); }
+</style>
+<div id="stage"></div>
+<script>
+  const PAGE = '<div id="scroller"><div id="inside"><div id="a"></div></div></div>';
+  // Puts a finger down at a point and moves it up, or not. Returns the types of the events and their targets.
+  async function touch(t, x, y, distance) {
+    const log = record(t, stage, ['pointerdown', 'pointerup', 'pointercancel', 'touchstart', 'touchend', 'click']);
+    let pointerType = '';
+    stage.addEventListener('pointerdown', (event) => { pointerType = event.pointerType; }, { once: true });
+    let actions = pointer().addPointer('finger', 'touch').pointerMove(x, y).pointerDown();
+    for (let moved = 20; moved <= distance; moved += 20) actions = actions.pointerMove(x, y - moved);
+    await actions.pointerUp().send();
+    await settled();
+    assert_implements_optional(pointerType === 'touch', 'this subtest needs a test runner that sends touches');
+    return log;
+  }
+
+  promise_test(async (t) => {
+    await place(t, PAGE);
+    const log = await touch(t, 100, 150, 0);
+    for (const type of ['pointerdown', 'touchstart', 'pointerup', 'touchend']) assert_in_array(`${type} a`, log, `the element is the target of a touch in its area (#hit-testing): ${log}`);
+  }, 'a tap in the area goes to the element');
+  promise_test(async (t) => {
+    await place(t, PAGE);
+    a.style.touchAction = 'none';
+    const log = await touch(t, 100, 180, 100);
+    assert_in_array('pointerdown a', log, 'the element is the target (#hit-testing)');
+    assert_false(log.includes('pointercancel a'), `touch-action: none on the element applies in its area, so the browser doesn’t pan (#hit-testing): ${log}`);
+    assert_in_array('pointerup a', log, `the element gets the whole gesture (#hit-testing): ${log}`);
+    assert_equals(scroller.scrollTop, 0, 'nothing scrolled (#hit-testing)');
+  }, 'touch-action: none applies in the area');
+  promise_test(async (t) => {
+    await place(t, PAGE);
+    inside.style.touchAction = 'none';
+    a.style.touchAction = 'auto';
+    const log = await touch(t, 100, 180, 100);
+    assert_in_array('pointerdown a', log, 'the element is the target (#hit-testing)');
+    assert_in_array('pointerup a', log, `the ancestor’s touch-action still counts, as it does in the box (Pointer Events): ${log}`);
+    assert_equals(scroller.scrollTop, 0, 'nothing scrolled (Pointer Events)');
+    inside.style.touchAction = '';
+    await settled();
+    const pan = await touch(t, 100, 180, 100);
+    assert_in_array('pointercancel a', pan, `with touch-action: auto on both, the browser pans (Pointer Events): ${pan}`);
+  }, 'touch-action of an ancestor counts in the area too');
+</script>

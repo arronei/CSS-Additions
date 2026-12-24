@@ -1,0 +1,231 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>hit-area: which elements it takes hits from, and which elements can take them</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/hit-area/spec/#hit-testing">
+<meta name="assert" content="An extended area takes hits from the element's flat tree ancestors only, not from their text, and only if the element can be hit.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<link rel="stylesheet" href="/fonts/ahem.css">
+<style>
+  html, body { margin: 0; }
+  body { height: 400px; }
+  #stage { position: relative; width: 600px; height: 400px; }
+  .box { position: absolute; left: 100px; top: 100px; width: 20px; height: 20px; }
+  .text { position: absolute; left: 100px; top: 100px; font: 20px/20px Ahem; }
+</style>
+<div id="stage"></div>
+<script>
+  const A = '<div class="box" id="a" style="hit-area: outset(40px)"></div>';
+  const ancestorsOnly = 'only a descendant of the ordinary target can take the hit (#hit-testing, step 3)';
+
+  // The ordinary target.
+  promise_test(async (t) => {
+    await place(t, `<div id="outer" style="position: absolute; left: 60px; top: 60px; width: 100px; height: 100px"><div id="inner" style="position: absolute; left: 30px; top: 30px; width: 40px; height: 40px">
+      <div class="box" id="a" style="left: 10px; top: 10px; hit-area: outset(60px)"></div></div></div>`);
+    assert_hit(95, 110, 'a', 'over the parent (#hit-testing)');
+    assert_hit(75, 110, 'a', 'over the grandparent (#hit-testing)');
+    assert_hit(50, 110, 'a', 'over an ancestor further out (#hit-testing)');
+  }, 'an area takes hits from ancestors at every level');
+  promise_test(async (t) => {
+    await place(t, '<div class="box" id="a" style="top: 380px; hit-area: outset(50px)"></div>');
+    assert_hit(110, 390, 'a', 'in the box');
+    assert_hit(110, 435, 'a', 'below the body, where the ordinary target is the root element, an ancestor (#hit-testing)');
+    assert_hit(110, 470, 'html', 'beyond the area');
+  }, 'an area takes hits from the root element, outside the body');
+  promise_test(async (t) => {
+    await place(t, A.replace('style="', 'style="pointer-events: auto; '));
+    document.documentElement.style.pointerEvents = 'none';
+    t.add_cleanup(() => { document.documentElement.style.pointerEvents = ''; });
+    assert_hit(80, 110, 'a', 'ordinary hit testing finds no element, so the root element is the target, and its descendants can take the hit (#hit-testing, step 1)');
+    assert_hit(110, 80, 'a', 'as above (#hit-testing, step 1)');
+    assert_hit(300, 300, 'html', 'no area contains the point, so the target is returned: the root element (#hit-testing, steps 1 and 4)');
+  }, 'where ordinary hit testing finds nothing, the target is the root element');
+
+  // What isn't an ancestor keeps its hits.
+  const others = {
+    'an image': '<img id="b" alt="" src="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27/%3E" style="STYLE">',
+    'a frame': '<iframe id="b" style="STYLE; border: 0"></iframe>',
+    'a transparent box': '<div id="b" style="STYLE; opacity: 0"></div>',
+    'a box with only text': '<div id="b" style="STYLE; font: 20px/40px Ahem">XX</div>',
+    'a box earlier in the document': null,
+    'a box painted under it': '<div id="b" style="STYLE; z-index: -1"></div>',
+  };
+  for (const [name, html] of Object.entries(others)) {
+    promise_test(async (t) => {
+      const b = (html ?? '<div id="b" style="STYLE"></div>').replace('STYLE', 'position: absolute; left: 130px; top: 90px; width: 40px; height: 40px');
+      if (name.includes('painted under')) {
+        // The stage is a stacking context here, so that #b is above it.
+        await place(t, `<div style="position: absolute; inset: 0; z-index: 0" id="context">${A}${b}</div>`);
+      } else {
+        await place(t, html ? A + b : b + A);
+      }
+      assert_hit(125, 110, 'a', 'precondition: between the two');
+      assert_hit(135, 110, 'b', `in the area of #a, over a box that isn’t its ancestor: ${ancestorsOnly}`);
+      assert_hit(155, 110, 'b', `as above: ${ancestorsOnly}`);
+    }, `beside the element: ${name} keeps its hits`);
+  }
+  promise_test(async (t) => {
+    await place(t, `<ul style="margin: 0; padding: 0; list-style: none; position: absolute; left: 100px; top: 100px; width: 100px">
+      <li id="one" style="height: 40px"><div id="a" style="width: 20px; height: 20px; margin-top: 0; position: relative; top: 10px; hit-area: outset(30px)"></div></li>
+      <li id="two" style="height: 40px"></li></ul>`);
+    assert_hit(110, 137, 'a', 'below the box, in its own list item (#hit-testing)');
+    assert_hit(110, 145, 'two', `below the box, in the next list item, which touches the first: ${ancestorsOnly}`);
+  }, 'the area stops where another list item starts');
+  promise_test(async (t) => {
+    await place(t, `${A}<div id="cover" style="position: absolute; left: 0; top: 0; width: 95px; height: 300px"></div>`);
+    assert_hit(97, 110, 'a', 'precondition: beside the cover');
+    assert_hit(85, 110, 'cover', `a box on top of the area keeps its hits: ${ancestorsOnly}`);
+    cover.style.pointerEvents = 'none';
+    await settled();
+    assert_hit(85, 110, 'a', 'the ordinary test goes through a box with pointer-events: none to an ancestor of #a (#hit-testing, step 1)');
+  }, 'a box on top of the area keeps its hits, unless it lets the pointer through');
+  promise_test(async (t) => {
+    await place(t, `${A}<div id="menu" popover style="margin: 0; border: 0; padding: 0; inset: 100px auto auto 125px; width: 60px; height: 60px"></div>`);
+    menu.showPopover();
+    assert_hit(110, 130, 'a', 'precondition: beside the popover');
+    assert_hit(130, 110, 'menu', `an open popover is what the ordinary test finds: ${ancestorsOnly}`);
+  }, 'an open popover keeps its hits');
+  promise_test(async (t) => {
+    await place(t, `<div id="menu" popover style="margin: 0; border: 0; padding: 0; inset: 100px auto auto 100px; width: 40px; height: 40px; overflow: visible">
+      <div class="box" id="a" style="left: 10px; top: 10px; hit-area: outset(30px)"></div></div>`);
+    menu.showPopover();
+    assert_hit(105, 105, 'a', 'over the popover, its parent (#hit-testing)');
+    assert_hit(90, 120, 'a', 'over the page, whose element is an ancestor of the popover too (#hit-testing, step 3)');
+  }, 'an area in a popover takes hits from the ancestors of the popover');
+
+  // The flat tree.
+  function attach(host, html) {
+    const root = host.attachShadow({ mode: 'open' });
+    root.innerHTML = `<style>.box { position: absolute; left: 100px; top: 100px; width: 20px; height: 20px; }</style>${html}`;
+    return root;
+  }
+  const style = 'position: absolute; left: 0; top: 0; width: 300px; height: 300px';
+  promise_test(async (t) => {
+    await place(t, '<div id="host" style="position: absolute; left: 100px; top: 100px; width: 40px; height: 40px"></div>');
+    const root = attach(host, '<div class="box" id="inner" style="left: 10px; top: 10px; hit-area: outset(30px)"></div>');
+    await settled();
+    assert_equals(root.elementFromPoint(105, 105)?.id, 'inner', 'over the host, an ancestor in the flat tree (#hit-testing, step 3)');
+    assert_equals(root.elementFromPoint(90, 120)?.id, 'inner', 'outside the host, over an ancestor of the host (#hit-testing, step 3)');
+    assert_hit(90, 120, 'host', 'the document sees the host of the shadow tree that the element is in (CSSOM View)');
+    assert_hit(75, 120, 'stage', 'beyond the area');
+  }, 'an element in a shadow tree takes hits from the host and its ancestors');
+  promise_test(async (t) => {
+    await place(t, `<div id="host" style="${style}"><div class="box" id="a" style="hit-area: outset(40px)"></div></div>`);
+    const root = attach(host, '<div id="wrapper" style="position: absolute; left: 50px; top: 50px; width: 120px; height: 120px"><slot></slot></div>');
+    a.style.left = a.style.top = '50px'; // From the wrapper, its containing block: 100, 100 in the page.
+    await settled();
+    assert_equals(a.getBoundingClientRect().left, 100, 'precondition: the element is slotted into the wrapper');
+    assert_hit(80, 110, 'a', 'over the wrapper of the slot, an ancestor in the flat tree only (#hit-testing, step 3)');
+  }, 'a slotted element takes hits from the shadow tree around its slot');
+  promise_test(async (t) => {
+    await place(t, `<div id="host" style="${style}"><div class="box" id="a" style="position: static; hit-area: outset(40px)" slot="one"></div></div>`);
+    const root = attach(host, `<div style="position: absolute; left: 100px; top: 100px; width: 25px; height: 40px"><slot name="one"></slot></div>
+      <div id="other" style="position: absolute; left: 125px; top: 100px; width: 40px; height: 40px"><slot></slot></div>`);
+    await settled();
+    assert_hit(123, 110, 'a', 'precondition: over the wrapper of its own slot');
+    assert_equals(root.elementFromPoint(135, 110)?.id, 'other', `over a box in the shadow tree that isn’t around its slot: ${ancestorsOnly}`);
+    assert_hit(135, 110, 'host', `as above, seen from the document: ${ancestorsOnly}`);
+  }, 'a slotted element takes no hits from a box in the shadow tree that isn’t around its slot');
+  promise_test(async (t) => {
+    await place(t, `<div id="host" style="position: absolute; left: 100px; top: 100px; width: 20px; height: 20px; hit-area: outset(40px)"></div>`);
+    attach(host, '<span>content</span>');
+    await settled();
+    assert_hit(80, 110, 'host', 'the host has an area as any element (#hit-testing)');
+  }, 'a shadow host has an area');
+
+  // Elements that can't be hit.
+  const disabled = {
+    'pointer-events: none': () => { a.style.pointerEvents = 'none'; },
+    'pointer-events: none on its parent': () => { parent_.style.pointerEvents = 'none'; },
+    'visibility: hidden': () => { a.style.visibility = 'hidden'; },
+    'visibility: collapse': () => { a.style.visibility = 'collapse'; },
+    'visibility: hidden on its parent': () => { parent_.style.visibility = 'hidden'; },
+    'inert': () => { a.inert = true; },
+    'inert on its parent': () => { parent_.inert = true; },
+    'display: none': () => { a.style.display = 'none'; },
+  };
+  for (const [name, change] of Object.entries(disabled)) {
+    promise_test(async (t) => {
+      await place(t, `<div id="parent_">${A}</div>`);
+      assert_hit(80, 110, 'a', 'precondition: the element has an area');
+      change();
+      await settled();
+      assert_hit(80, 110, 'stage', `an element that can’t be hit has no part in the choice: ${name} (#hit-testing, step 3)`);
+    }, `no hit: ${name}`);
+  }
+  promise_test(async (t) => {
+    await place(t, `<div style="visibility: hidden; pointer-events: none">${A.replace('style="', 'style="visibility: visible; pointer-events: auto; ')}</div>`);
+    assert_hit(80, 110, 'a', 'the element itself is visible and doesn’t have pointer-events: none (#hit-testing, step 3)');
+  }, 'an element that can be hit in a parent that can’t');
+  for (const [name, html] of Object.entries({
+    'opacity: 0': A.replace('style="', 'style="opacity: 0; '),
+    'a disabled button': '<button disabled class="box" id="a" style="hit-area: outset(40px)"></button>',
+  })) {
+    promise_test(async (t) => {
+      await place(t, html);
+      assert_hit(80, 110, 'a', 'it can be hit: it has no pointer-events: none, is visible, and isn’t inert (#hit-testing, step 3)');
+    }, `an area is hit all the same: ${name}`);
+  }
+
+  // Text. Each character is a 20px square.
+  const keeps = 'over a character that is directly in the ordinary target (#hit-testing, step 2)';
+  const inline = (style = '') => `<span id="a" style="display: inline-block; vertical-align: top; width: 20px; height: 20px; ${style}hit-area: outset(100px)"></span>`;
+  promise_test(async (t) => {
+    // Two lines 60px tall: text at 120 to 140, and 180 to 200.
+    await place(t, `<div class="text" id="p" style="line-height: 60px; width: 200px">XX${inline('margin-top: 20px; ')}XX<br>XX</div>`);
+    assert_hit(170, 130, 'p', keeps);
+    assert_hit(110, 130, 'p', keeps);
+    assert_hit(110, 190, 'p', keeps);
+    assert_hit(110, 160, 'a', 'between two lines of text, over no character (#hit-testing, step 2)');
+    assert_hit(110, 110, 'a', 'above the first line of text, over no character (#hit-testing, step 2)');
+    assert_hit(220, 130, 'a', 'after the end of the first line (#hit-testing, step 2)');
+    assert_hit(190, 190, 'a', 'after the end of the second line (#hit-testing, step 2)');
+  }, 'the characters of an ancestor’s text keep their hits, and the space around them doesn’t');
+  promise_test(async (t) => {
+    await place(t, `<div class="text" id="p" style="width: 300px">XX XX${inline()}</div>`);
+    assert_hit(150, 110, 'p', `the space is a character: ${keeps}`);
+    assert_hit(230, 110, 'a', 'after the element (#hit-testing)');
+  }, 'a space between two words is a character');
+  promise_test(async (t) => {
+    await place(t, `<div class="text" id="p" style="width: 300px; user-select: none">XX${inline()}</div>`);
+    assert_hit(160, 110, 'a', 'beside the text (#hit-testing)');
+    assert_hit(110, 110, 'p', `text that can’t be selected is text too: ${keeps}`);
+  }, 'text with user-select: none keeps its hits');
+  promise_test(async (t) => {
+    await place(t, `<div class="text" id="p" style="width: 300px">XX<b id="b" style="font-weight: normal">XX</b>${inline()}</div>`);
+    assert_hit(170, 110, 'b', `text in an element that isn’t an ancestor: ${ancestorsOnly}`);
+    b.style.pointerEvents = 'none';
+    await settled();
+    assert_hit(170, 110, 'a', 'the target is now #p, and this text isn’t directly in it (#hit-testing, step 2)');
+    assert_hit(110, 110, 'p', keeps);
+  }, 'text in another element');
+  promise_test(async (t) => {
+    await place(t, `<div class="text" id="outer" style="width: 300px">XX<div id="inner" style="width: 200px; height: 40px">${inline()}</div></div>`);
+    assert_hit(110, 110, 'outer', keeps);
+    assert_hit(160, 110, 'a', 'beside the text (#hit-testing)');
+    assert_hit(150, 130, 'a', 'over the parent (#hit-testing)');
+  }, 'text in an ancestor further out');
+  promise_test(async (t) => {
+    await place(t, `<label class="text" id="label" style="display: block; width: 300px"><input type="checkbox" id="a" style="appearance: none; display: inline-block; vertical-align: top; margin: 0 20px 0 0; border: 0; padding: 0; width: 20px; height: 20px; hit-area: outset(50px)">XX</label>`);
+    assert_hit(130, 110, 'a', 'between the checkbox and the text of its label (#hit-testing)');
+    assert_hit(150, 110, 'label', keeps);
+  }, 'the text of a label around a checkbox');
+
+  // Frames.
+  const frame = (t, html) => new Promise((resolve) => {
+    const iframe = Object.assign(document.createElement('iframe'), { id: 'frame', srcdoc: `<!doctype html><style>body { margin: 0; height: 100px; }</style>${html}` });
+    iframe.style = 'position: absolute; left: 100px; top: 100px; width: 100px; height: 100px; border: 0';
+    iframe.onload = () => settled().then(() => resolve(iframe));
+    document.getElementById('stage').append(iframe);
+  });
+  promise_test(async (t) => {
+    await place(t, '');
+    const iframe = await frame(t, '<div id="a" style="position: absolute; left: 0; top: 40px; width: 20px; height: 20px; hit-area: outset(40px)"></div>');
+    const inner = iframe.contentDocument;
+    assert_equals(inner.elementFromPoint(40, 50)?.id, 'a', 'precondition: the element has an area in its frame (#hit-testing)');
+    assert_equals(inner.elementFromPoint(-10, 50), null, 'the area is clipped by the edge of the frame’s viewport (#clipping)');
+    assert_hit(90, 150, 'stage', 'an area doesn’t reach outside its own viewport (#clipping, #privacy)');
+    assert_hit(110, 150, 'frame', 'the page sees the frame (CSSOM View)');
+  }, 'an area doesn’t reach outside its frame');
+</script>

@@ -1,0 +1,158 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>hit-area: clipping</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/hit-area/spec/#clipping">
+<meta name="assert" content="The overflow and clip-path of an element's ancestors, and the viewport, clip its extended area. Its own overflow and clip-path don't.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<style>
+  html, body { margin: 0; }
+  body { height: 400px; }
+  #stage { position: relative; width: 600px; height: 400px; }
+  /* The clipping box's padding box is 100px wide, from 110, 110 to 210, 210. The element is at its left edge, in the middle. */
+  #clip { position: absolute; left: 100px; top: 100px; width: 100px; height: 100px; border: 10px solid; }
+  #a { position: relative; top: 40px; width: 20px; height: 20px; hit-area: outset(100px); }
+</style>
+<div id="stage"></div>
+<script>
+  const clipped = (style, inner = '<div id="a"></div>') => `<div id="clip" style="${style}">${inner}</div>`;
+  const inside = 'in the area, inside the clip (#hit-testing)';
+  const outside = 'in the area, but an ancestor clips it here (#clipping)';
+
+  for (const style of ['overflow: hidden', 'overflow: clip', 'overflow: auto', 'overflow: scroll', 'contain: paint']) {
+    promise_test(async (t) => {
+      await place(t, clipped(style));
+      // The far edges can have scrollbars, so those points are left of and above them.
+      for (const [x, y] of [[150, 160], [120, 115], [150, 180]]) assert_hit(x, y, 'a', inside);
+      assert_hit(90, 160, 'stage', outside);
+      assert_hit(120, 90, 'stage', outside);
+      assert_hit(105, 160, 'clip', 'over the border of the clipping box: overflow clips to the padding box (#clipping, css-overflow)');
+      clip.setAttribute('style', '');
+      await settled();
+      assert_hit(90, 160, 'a', 'with nothing to clip it, the area reaches out here (#clipping)');
+      assert_hit(105, 160, 'a', 'and over the border');
+    }, `an ancestor’s ${style} clips the area at its padding edge`);
+  }
+  promise_test(async (t) => {
+    await place(t, clipped('overflow-x: clip'));
+    assert_hit(90, 160, 'stage', outside);
+    assert_hit(150, 90, 'a', 'overflow-y is visible, so nothing clips the area here (#clipping)');
+  }, 'an ancestor that clips one axis');
+  promise_test(async (t) => {
+    await place(t, clipped('overflow: clip; overflow-clip-margin: 30px'));
+    assert_hit(85, 160, 'a', 'within the ancestor’s overflow-clip-margin, 30px beyond its padding edge (#clipping, css-overflow)');
+    assert_hit(75, 160, 'stage', outside);
+  }, 'an ancestor’s overflow-clip-margin counts');
+  promise_test(async (t) => {
+    await place(t, clipped('border: 0; width: 120px; height: 120px; border-radius: 50%; overflow: hidden'));
+    assert_hit(160, 105, 'a', inside);
+    assert_hit(105, 105, 'stage', 'in the corner of the clipping box, outside its rounded edge (#clipping, css-overflow)');
+  }, 'an ancestor’s rounded corners clip the area with its overflow');
+  promise_test(async (t) => {
+    await place(t, clipped('overflow: scroll'));
+    const width = clip.offsetWidth - 20 - clip.clientWidth;
+    assert_hit(150, 160, 'a', inside);
+    assert_implements_optional(width > 2, 'this subtest needs scrollbars that take space');
+    assert_hit(210 - width / 2, 160, 'clip', 'over the scrollbar, which is outside the area that overflow clips to (#clipping, css-overflow)');
+  }, 'the area doesn’t cover an ancestor’s scrollbar');
+
+  for (const [style, y] of [['clip-path: inset(10px 10px 10px 10px)', 160], ['clip-path: circle(50px)', 160], ['clip-path: polygon(10px 10px, 110px 10px, 110px 110px, 10px 110px)', 160]]) {
+    promise_test(async (t) => {
+      await place(t, clipped(`border: 0; width: 120px; height: 120px; ${style}`));
+      assert_hit(150, y, 'a', inside);
+      assert_hit(105, y, 'stage', outside);
+      assert_hit(90, y, 'stage', outside);
+      assert_hit(160, 105, 'stage', outside);
+    }, `an ancestor’s clip-path clips the area: ${style}`);
+  }
+  promise_test(async (t) => {
+    await place(t, clipped('border: 0; width: 120px; height: 120px; clip-path: circle(60px)'));
+    assert_hit(160, 105, 'a', inside);
+    assert_hit(110, 110, 'stage', 'in the ancestor’s box, outside its circle (#clipping)');
+  }, 'an ancestor’s clip-path clips the area to its shape, not to a rectangle');
+
+  promise_test(async (t) => {
+    await place(t, `<div style="position: absolute; left: 50px; top: 50px; width: 200px; height: 200px; overflow: hidden">${clipped('left: 50px; top: 50px')}</div>`);
+    assert_hit(60, 160, 'a', 'inside the clip of an ancestor further out (#hit-testing)');
+    assert_hit(40, 160, 'stage', 'beyond the clip of an ancestor further out (#clipping)');
+    clip.style.overflow = 'hidden';
+    await settled();
+    assert_hit(120, 115, 'a', inside);
+    assert_not_equals(document.elementFromPoint(80, 160).id, 'a', 'the nearer ancestor clips it now (#clipping)');
+  }, 'every ancestor clips the area');
+
+  promise_test(async (t) => {
+    await place(t, `<div style="position: absolute; left: 50px; top: 50px; width: 200px; height: 200px; overflow: hidden"><div><div>${clipped('left: 50px; top: 50px')}</div></div></div>`);
+    assert_hit(60, 160, 'a', 'inside the clip of an ancestor three levels further out (#hit-testing)');
+    assert_hit(40, 160, 'stage', 'beyond the clip of an ancestor three levels further out (#clipping)');
+  }, 'an ancestor several levels out clips the area');
+
+  promise_test(async (t) => {
+    await place(t, `<div style="display: flow-root" id="wrap"><div id="clip" style="position: static; left: 0; top: 0; margin: 100px 0 0 100px; overflow: hidden">
+      <div id="a" style="position: absolute; left: 110px; top: 150px"></div></div></div>`);
+    assert_hit(90, 160, 'a', 'the overflow box isn’t between the element and its containing block, so it doesn’t clip the element, or its area (#clipping, css-overflow)');
+    clip.style.position = 'relative';
+    a.style.left = 0;
+    a.style.top = '40px';
+    await settled();
+    assert_hit(120, 160, 'a', inside);
+    assert_hit(90, 160, 'wrap', outside);
+  }, 'overflow that doesn’t clip a positioned element doesn’t clip its area');
+  promise_test(async (t) => {
+    await place(t, clipped('overflow: hidden', '<div id="a" style="position: fixed; left: 110px; top: 150px"></div>'));
+    assert_hit(90, 160, 'a', 'a fixed element isn’t clipped by the overflow of an ancestor, and neither is its area (#clipping, css-overflow)');
+    clip.style.clipPath = 'inset(10px)';
+    await settled();
+    assert_hit(120, 160, 'a', inside);
+    assert_hit(90, 160, 'stage', 'clip-path clips a fixed descendant too, and its area (#clipping, css-masking)');
+  }, 'a fixed element: an ancestor’s overflow doesn’t clip its area, and clip-path does');
+
+  promise_test(async (t) => {
+    await place(t, clipped('overflow: hidden', '<div id="a" style="hit-area: outset(30px)"></div><div style="position: absolute; left: 80px; top: 0; width: 1px; height: 500px"></div>'));
+    assert_hit(120, 135, 'a', 'above the element, before it is scrolled (#hit-testing)');
+    clip.scrollTop = 30;
+    assert_hit(120, 115, 'a', 'the area scrolls with the element (#hit-testing)');
+    assert_hit(120, 152, 'a', 'the area scrolls with the element (#hit-testing)');
+    assert_hit(120, 175, 'clip', 'beyond the area, which has moved up');
+    assert_hit(120, 95, 'stage', 'the area ends at the edge of the scroller (#clipping)');
+    clip.scrollTop = 50;
+    assert_equals(a.getBoundingClientRect().top, 100, 'precondition: the element, 20px tall, is partly above the scroller’s padding box, which starts at 110');
+    assert_hit(120, 135, 'a', 'the area below an element that is partly scrolled out (#hit-testing)');
+    assert_hit(120, 105, 'clip', 'an element that is partly scrolled out can’t be hit on the border of its scroller (#clipping)');
+    assert_hit(120, 95, 'stage', 'or through the edge of its scroller (#clipping)');
+  }, 'the area scrolls with the element, and stays inside the scroller');
+
+  promise_test(async (t) => {
+    await place(t, '<div id="tall" style="height: 3000px"><div id="a" style="position: absolute; left: 300px; top: 1000px; hit-area: outset(30px)"></div></div>');
+    t.add_cleanup(() => scrollTo(0, 0));
+    scrollTo(0, 900);
+    assert_equals(a.getBoundingClientRect().top, 100, 'precondition: the page is scrolled by 900px');
+    assert_hit(280, 110, 'a', 'the area is beside the element in a page that is scrolled (#hit-testing)');
+    assert_hit(265, 110, 'tall', 'beyond the area (#area)');
+  }, 'the area is where the element is in a page that is scrolled');
+
+  // The element's own.
+  for (const style of ['overflow: hidden', 'overflow: clip', 'overflow: scroll', 'overflow: hidden; border-radius: 50%', 'contain: paint', 'clip-path: inset(2px)', 'clip-path: circle(5px)', 'clip-path: inset(0 0 0 10px)']) {
+    promise_test(async (t) => {
+      await place(t, `<div id="a" style="position: absolute; left: 200px; top: 200px; hit-area: outset(30px); ${style}"></div>`);
+      assert_reach(a, [30, 30, 30, 30], 'the element’s own overflow and clip-path don’t clip its area (#clipping)');
+      assert_hit(175, 175, 'a', 'in the area’s corner (#clipping)');
+    }, `the element’s own ${style} doesn’t clip its area`);
+  }
+
+  promise_test(async (t) => {
+    await place(t, '<div id="a" style="position: absolute; left: 10px; top: 10px"></div>');
+    assert_hit(2, 2, 'a', 'in the part of the area that is in the viewport (#clipping)');
+    assert_hit(-5, 15, null, 'the edge of the viewport clips the area, and there is nothing to hit outside it (#clipping, CSSOM View)');
+    assert_hit(15, -5, null, 'as above (#clipping)');
+  }, 'the viewport clips the area');
+  promise_test(async (t) => {
+    await place(t, '<div id="a" style="position: absolute; left: 100px; top: 370px"></div>');
+    document.body.style.overflow = 'hidden';
+    t.add_cleanup(() => { document.body.style.overflow = ''; });
+    await settled();
+    assert_equals(document.body.getBoundingClientRect().bottom, 400, 'precondition: the body ends at 400');
+    assert_hit(110, 440, 'a', 'overflow on the body applies to the viewport, so it doesn’t clip at the edge of the body (#clipping, css-overflow)');
+  }, 'overflow on the body, which applies to the viewport');
+</script>

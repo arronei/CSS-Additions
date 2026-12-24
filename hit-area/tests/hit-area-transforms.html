@@ -1,0 +1,55 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>hit-area: transforms</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/hit-area/spec/#area">
+<meta name="assert" content="The extended area is found in the element's own coordinate system, so transforms on the element or its ancestors apply to it.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<style>
+  body { margin: 0; }
+  #stage { position: relative; width: 600px; height: 400px; }
+  /* 40px boxes with their center at 200, 200. */
+  .box { position: absolute; left: 180px; top: 180px; width: 40px; height: 40px; }
+  #o { position: absolute; inset: 0; }
+</style>
+<div id="stage"></div>
+<script>
+  const own = 'the area is found in the element’s own coordinate system (#area)';
+  const cases = [
+    ['a scale on the element', 'transform: scale(2)', '', 'outset(10px)', [20, 20, 20, 20]],
+    ['the scale property on the element', 'scale: 2 1', '', 'outset(10px)', [10, 20, 10, 20]],
+    ['at-least on an element that is scaled down: it is 80px before the scale', 'transform: scale(0.5)', '', 'at-least 80px', [10, 10, 10, 10]],
+    ['at-least on an element that is scaled up: it is larger than 60px on the screen, and smaller before the scale', 'transform: scale(2)', '', 'at-least 60px', [20, 20, 20, 20]],
+    ['a quarter turn: the top side is on the right', 'transform: rotate(90deg)', '', 'outset(40px 10px 0 20px)', [20, 40, 10, 0]],
+    ['the rotate property', 'rotate: 180deg', '', 'outset(40px 10px 0 20px)', [0, 20, 40, 10]],
+    ['a translation', 'translate: 100px 50px', '', 'outset(20px)', [20, 20, 20, 20]],
+    ['a mirrored element', 'transform: scaleX(-1)', '', 'outset(0 40px 0 10px)', [0, 10, 0, 40]],
+    ['a turn in depth, which halves the width', 'transform: rotateY(60deg)', '', 'outset(20px)', [20, 10, 20, 10]],
+    ['a scale on an ancestor', '', 'transform: scale(2); transform-origin: 200px 200px', 'outset(10px)', [20, 20, 20, 20]],
+    ['a quarter turn on an ancestor', '', 'rotate: 90deg; transform-origin: 200px 200px', 'outset(40px 10px 0 20px)', [20, 40, 10, 0]],
+    ['transforms on both', 'transform: scale(2)', 'transform: scale(0.5); transform-origin: 200px 200px', 'outset(30px)', [30, 30, 30, 30]],
+  ];
+  for (const [name, style, ancestor, value, reach] of cases) {
+    promise_test(async (t) => {
+      await place(t, `<div id="o" style="${ancestor}"><div class="box" id="a" style="${style}; hit-area: ${value}"></div></div>`);
+      assert_reach(a, reach, own);
+    }, name);
+  }
+
+  promise_test(async (t) => {
+    await place(t, '<div class="box" id="a" style="transform: rotate(45deg); hit-area: outset(20px)"></div>');
+    // The box is a diamond that reaches 28px from its center, and the area one that reaches 57px.
+    for (const [x, y] of [[200, 150], [250, 200], [200, 250], [150, 200]]) assert_hit(x, y, 'a', `50px from the center, toward a corner of the area: ${own}`);
+    for (const [x, y] of [[225, 225], [175, 175]]) assert_hit(x, y, 'a', `35px from the center, toward a side: ${own}`);
+    for (const [x, y] of [[235, 235], [165, 165], [235, 165], [165, 235]]) assert_hit(x, y, 'stage', `49px from the center, toward a side: the area turns with the box, so it isn’t the rectangle around it (#area)`);
+  }, 'an eighth of a turn: the area is turned too');
+
+  promise_test(async (t) => {
+    await place(t, `<div class="box" id="a" style="transform: rotate(45deg); hit-area: outset(100px)"></div>
+      <div class="box" id="b" style="left: 280px; top: 280px; hit-area: outset(100px)"></div>`);
+    // 273, 273 is 83px from the turned box of #a, and 10px from the corner of #b.
+    assert_hit(273, 273, 'b', 'much nearer to the box of #b than to that of #a (#hit-testing, step 5)');
+    assert_hit(225, 225, 'a', 'much nearer to the turned box of #a (#hit-testing, step 5)');
+  }, 'the nearest box, with a transform on one of them');
+</script>

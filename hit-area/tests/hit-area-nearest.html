@@ -1,0 +1,107 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>hit-area: the nearest of several elements</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/hit-area/spec/#hit-testing">
+<meta name="assert" content="Of the elements whose extended area contains the point, the one whose border box is nearest gets the hit, and of two that are equally near, the one painted later.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<style>
+  body { margin: 0; }
+  #stage { position: relative; width: 600px; height: 400px; }
+  .box { position: absolute; left: 100px; top: 100px; width: 20px; height: 20px; }
+</style>
+<div id="stage"></div>
+<script>
+  const box = (id, x, y, width, height, style = 'hit-area: outset(100px)') =>
+    `<div class="box" id="${id}" style="left: ${x}px; top: ${y}px; width: ${width}px; height: ${height}px; ${style}"></div>`;
+  const nearest = 'the candidate whose border box is nearest wins (#hit-testing, step 5)';
+  const later = 'the two are equally near, so the one painted later wins (#hit-testing, step 5)';
+
+  for (const [name, order] of [['the nearer first in the document', (a, b) => a + b], ['the nearer last', (a, b) => b + a]]) {
+    promise_test(async (t) => {
+      await place(t, order(box('a', 100, 100, 20, 20), box('b', 160, 100, 20, 20)));
+      assert_hit(138, 110, 'a', `18px from #a and 22px from #b: ${nearest}`);
+      assert_hit(142, 110, 'b', `22px from #a and 18px from #b: ${nearest}`);
+    }, `two areas that overlap are divided in the middle, ${name}`);
+  }
+  promise_test(async (t) => {
+    await place(t, box('a', 100, 100, 100, 100) + box('b', 240, 140, 10, 10));
+    assert_hit(215, 145, 'a', `15px from the edge of #a and 25px from #b, but 65px and 30px from their centers: ${nearest}`);
+    assert_hit(225, 145, 'b', `25px from #a and 15px from #b: ${nearest}`);
+  }, 'the distance is to the border box, not to its center');
+  promise_test(async (t) => {
+    await place(t, box('a', 100, 100, 20, 20, 'hit-area: outset(100px)') + box('b', 160, 100, 20, 20, 'hit-area: outset(25px)'));
+    assert_hit(142, 110, 'b', `the area of #a is much larger, but #b is nearer: ${nearest}`);
+    assert_hit(138, 110, 'a', nearest);
+    a.setAttribute('style', a.getAttribute('style').replace('outset(100px)', 'outset(25px)'));
+    b.setAttribute('style', b.getAttribute('style').replace('outset(25px)', 'outset(100px)'));
+    await settled();
+    assert_hit(138, 110, 'a', `the area of #b is much larger, but #a is nearer: ${nearest}`);
+    assert_hit(142, 110, 'b', nearest);
+  }, 'the size of the areas doesn’t matter');
+  promise_test(async (t) => {
+    await place(t, box('a', 100, 100, 20, 20, 'hit-area: outset(8px)') + box('b', 160, 100, 20, 20));
+    assert_hit(125, 110, 'a', 'precondition: in both areas, nearer to #a');
+    assert_hit(132, 110, 'b', '#a is nearer, but its area doesn’t contain the point, so it isn’t a candidate (#hit-testing, step 3)');
+  }, 'a nearer element whose area doesn’t contain the point is no candidate');
+  promise_test(async (t) => {
+    // From 200, 200: #a's corner is 10px away in both axes, 14.1px in all. #b is 13px away on one axis.
+    await place(t, box('a', 170, 170, 20, 20) + box('b', 213, 190, 20, 20));
+    assert_hit(200, 200, 'b', `13px from #b, and 14.1px from the corner of #a: ${nearest}`);
+    // #a's corner is now 9px away in both axes, 12.7px in all, and #b 14px.
+    a.style.left = a.style.top = '171px';
+    b.style.left = '214px';
+    await settled();
+    assert_hit(200, 200, 'a', `12.7px from the corner of #a, and 14px from #b: ${nearest}`);
+  }, 'the distance to a corner is a straight line');
+  promise_test(async (t) => {
+    await place(t, box('a', 100, 100, 40, 40, 'border-radius: 50%; hit-area: outset(20px)') + box('b', 142, 100, 20, 20));
+    assert_hit(138, 102, 'a', `in the corner of #a outside its curve, inside its border box, and 4px from #b: ${nearest}`);
+    assert_hit(141.5, 104, 'b', `1.5px from #a and 0.5px from #b: ${nearest}`);
+  }, 'a point in the corner of a round box is in its border box, so no other is nearer');
+  promise_test(async (t) => {
+    await place(t, box('a', 100, 100, 20, 20) + box('b', 160, 100, 20, 20) + box('c', 130, 140, 20, 20));
+    assert_hit(125, 110, 'a', nearest);
+    assert_hit(155, 110, 'b', nearest);
+    assert_hit(140, 130, 'c', nearest);
+  }, 'three areas');
+  promise_test(async (t) => {
+    await place(t, `<div class="box" id="outer" style="width: 40px; height: 40px; hit-area: outset(100px)"><div class="box" id="inner" style="left: 60px; top: 10px; hit-area: outset(100px)"></div></div>`);
+    assert_hit(145, 120, 'outer', `5px from #outer and 15px from its child: ${nearest}`);
+    assert_hit(155, 120, 'inner', `15px from #outer and 5px from its child: ${nearest}`);
+    assert_hit(120, 120, 'inner', 'over #outer, which is the ordinary target here, so its child can take the hit (#hit-testing, step 3)');
+  }, 'an element and its child');
+
+  // Two boxes in the same place are equally near everywhere.
+  const same = (first, second) => `<div class="box" id="a" style="hit-area: outset(20px); ${first}"></div><div class="box" id="b" style="hit-area: outset(20px); ${second}"></div>`;
+  for (const [name, first, second, expected] of [
+    ['the later one in the document', '', '', 'b'],
+    ['a larger z-index', 'z-index: 1', '', 'a'],
+    ['z-index: 0 and a negative one', 'z-index: 0', 'z-index: -1', 'a'],
+    ['a positioned box and a box that isn’t', '', 'position: static; margin: 100px 0 0 100px', 'a'],
+  ]) {
+    promise_test(async (t) => {
+      // A stacking context, so that a negative z-index is above it.
+      await place(t, `<div id="context" style="position: absolute; inset: 0; z-index: 0; display: flow-root">${same(first, second)}</div>`);
+      assert_hit(110, 110, expected, `precondition: #${expected} is painted on top of the other`);
+      assert_hit(90, 110, expected, later);
+      assert_hit(110, 135, expected, later);
+    }, `equally near: ${name}`);
+  }
+  promise_test(async (t) => {
+    await place(t, `<div style="position: absolute; left: 100px; top: 100px; display: grid; grid-template: 20px / 20px">
+      <div id="a" style="grid-area: 1 / 1; order: 2; hit-area: outset(20px)"></div><div id="b" style="grid-area: 1 / 1; order: 1; hit-area: outset(20px)"></div></div>`);
+    assert_hit(110, 110, 'a', 'precondition: #a is painted on top, because of its order');
+    assert_hit(90, 110, 'a', later);
+  }, 'equally near: the order property');
+  promise_test(async (t) => {
+    await place(t, `<div id="context" style="position: absolute; inset: 0; z-index: 0"><div class="box" id="outer" style="hit-area: outset(20px)">
+      <div class="box" id="inner" style="left: 0; top: 0; hit-area: outset(20px)"></div></div></div>`);
+    assert_hit(90, 110, 'inner', `the child: ${later}`);
+    inner.style.zIndex = -1;
+    await settled();
+    assert_hit(110, 110, 'outer', 'precondition: the child is now painted under its parent');
+    assert_hit(90, 110, 'outer', `the parent: ${later}`);
+  }, 'equally near: an element and its child, over it or under it');
+</script>

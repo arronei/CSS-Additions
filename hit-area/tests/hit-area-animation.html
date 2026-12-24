@@ -1,0 +1,82 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>hit-area: animation and interpolation</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/hit-area/spec/#property">
+<link rel="help" href="https://drafts.csswg.org/web-animations-1/#animating-properties">
+<meta name="assert" content="hit-area animates by computed value type: lengths that correspond interpolate, and values with different parts are discrete.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<style>
+  body { margin: 0; }
+  #stage { position: relative; width: 600px; height: 400px; }
+  .box { position: absolute; left: 100px; top: 100px; width: 20px; height: 20px; }
+</style>
+<div id="stage"></div>
+<script>
+  const computed = () => getComputedStyle(a).getPropertyValue('hit-area');
+  // Animates #a from one value to the other, and stops at a fraction of the way.
+  function animate(t, from, to, progress, options = {}) {
+    const animation = a.animate([{ hitArea: from }, { hitArea: to }], { duration: 1000, fill: 'both', ...options });
+    animation.pause();
+    animation.currentTime = progress * 1000;
+    t.add_cleanup(() => animation.cancel());
+    return animation;
+  }
+
+  const between = [
+    ['at-least 10px', 'at-least 20px', 0.5, 'at-least 15px'],
+    ['at-least 10px 20px', 'at-least 20px 40px', 0.5, 'at-least 15px 30px'],
+    ['outset(10px)', 'outset(20px)', 0.25, 'outset(12.5px)'],
+    ['outset(0px 10px 20px 30px)', 'outset(10px 20px 30px 50px)', 0.5, 'outset(5px 15px 25px 40px)'],
+    ['at-least 10px outset(20px)', 'at-least 30px outset(0px)', 0.5, 'at-least 20px outset(10px)'],
+    ['outset(1em)', 'outset(40px)', 0.5, 'outset(30px)'],
+  ];
+  for (const [from, to, progress, expected] of between) {
+    promise_test(async (t) => {
+      await place(t, '<div class="box" id="a" style="font-size: 20px"></div>');
+      animate(t, from, to, progress);
+      assert_equals(computed(), expected, 'each length interpolates (#property, Animation type: by computed value type)');
+    }, `${from} to ${to} at ${progress} is ${expected}`);
+  }
+
+  // Values whose parts differ.
+  for (const [from, to] of [['auto', 'outset(10px)'], ['at-least 10px', 'outset(20px)'], ['outset(10px)', 'at-least 30px outset(20px)']]) {
+    promise_test(async (t) => {
+      await place(t, '<div class="box" id="a"></div>');
+      const animation = animate(t, from, to, 0.4);
+      assert_equals(computed(), from, 'before the middle: the parts don’t match, so the values are discrete (Web Animations, by computed value)');
+      animation.currentTime = 600;
+      assert_equals(computed(), to, 'after the middle: the parts don’t match, so the values are discrete (Web Animations, by computed value)');
+    }, `${from} to ${to} is discrete`);
+  }
+
+  promise_test(async (t) => {
+    await place(t, '<div class="box" id="a"></div>');
+    const animation = animate(t, 'outset(10px)', 'outset(110px)', 0.2, { easing: 'cubic-bezier(0.5, -3, 0.5, 1)' });
+    assert_less_than(animation.effect.getComputedTiming().progress, -0.2, 'precondition: the easing goes below 0');
+    assert_equals(computed(), 'outset(0px)', 'the result is clamped to the range of the lengths, [0,∞] (#property)');
+  }, 'an easing that overshoots doesn’t make a length negative');
+
+  promise_test(async (t) => {
+    await place(t, '<div class="box" id="a" style="hit-area: at-least 40px outset(10px)"></div>');
+    const animation = a.animate({ hitArea: ['at-least 5px outset(1px)', 'at-least 5px outset(1px)'] }, { duration: 1000, fill: 'both', composite: 'add' });
+    animation.pause();
+    t.add_cleanup(() => animation.cancel());
+    assert_equals(computed(), 'at-least 45px outset(11px)', 'lengths add up (Web Animations, by computed value)');
+  }, 'an additive animation adds to each length');
+
+  promise_test(async (t) => {
+    await place(t, '<div class="box" id="a"></div>');
+    animate(t, 'outset(10px)', 'outset(50px)', 0.5);
+    assert_reach(a, [30, 30, 30, 30], 'halfway from outset(10px) to outset(50px) (#area)');
+  }, 'the area has the size of the animated value');
+
+  promise_test(async (t) => {
+    await place(t, '<div class="box" id="a" style="hit-area: outset(10px)"></div>');
+    getComputedStyle(a).color; // The style before the change.
+    a.setAttribute('style', 'transition: hit-area 1000s linear -500s; hit-area: outset(50px)');
+    assert_true(a.getAnimations().length > 0, 'a transition runs (#property, Animation type)');
+    assert_reach(a, [30, 30, 30, 30], 'halfway through a transition from outset(10px) to outset(50px) (#area)');
+  }, 'a transition');
+</script>
