@@ -1,4 +1,4 @@
-From 9221f6c94fedd7d3ed0d09b7581ea59674e677bb Mon Sep 17 00:00:00 2001
+From 91c813353aa87daacd2fc88bd3c0fcfdcced8270 Mon Sep 17 00:00:00 2001
 From: Arron Eicholz <arronei@me.com>
 Date: Thu, 24 Dec 2026 04:33:40 -0800
 Subject: [PATCH] [Project Incubator] connector(), a line between two anchors
@@ -27,7 +27,7 @@ Not upstreamed: an experiment published by Project Incubator.
  .../properties/longhands/longhands_custom.cc  |  23 +
  .../css/resolver/style_builder_converter.cc   |  21 +
  .../blink/renderer/core/layout/build.gni      |   2 +
- .../renderer/core/layout/connector_path.cc    | 540 ++++++++++++++++++
+ .../renderer/core/layout/connector_path.cc    | 541 ++++++++++++++++++
  .../renderer/core/layout/connector_path.h     |  79 +++
  .../blink/renderer/core/layout/layout_box.cc  |  18 +
  .../blink/renderer/core/layout/layout_box.h   |  13 +
@@ -35,7 +35,8 @@ Not upstreamed: an experiment published by Project Incubator.
  .../core/layout/physical_box_fragment.cc      |   6 +
  .../renderer/core/paint/border_shape_utils.cc |  25 +
  .../renderer/core/paint/border_shape_utils.h  |  15 +
- .../core/paint/box_fragment_painter.cc        |  25 +
+ .../core/paint/box_fragment_painter.cc        |  22 +
+ .../renderer/core/paint/box_painter_base.cc   |  14 +-
  .../renderer/core/paint/clip_path_clipper.cc  |   8 +
  .../core/paint/paint_property_tree_builder.cc |   6 +
  .../blink/renderer/core/style/basic_shapes.cc |  31 +
@@ -86,7 +87,7 @@ Not upstreamed: an experiment published by Project Incubator.
  .../wpt_internal/connectors/support/chart.js  | 103 ++++
  .../connectors/support/helpers.js             |   6 +
  tools/metrics/histograms/enums.xml            |   2 +
- 75 files changed, 3984 insertions(+)
+ 76 files changed, 3992 insertions(+), 4 deletions(-)
  create mode 100644 third_party/blink/renderer/core/layout/connector_path.cc
  create mode 100644 third_party/blink/renderer/core/layout/connector_path.h
  create mode 100644 third_party/blink/web_tests/wpt_internal/connectors/README.md
@@ -1104,10 +1105,10 @@ index 29dad2484e7e1..5db0836395db9 100644
    "constraint_space_builder.h",
 diff --git a/third_party/blink/renderer/core/layout/connector_path.cc b/third_party/blink/renderer/core/layout/connector_path.cc
 new file mode 100644
-index 0000000000000..0d234acd93f0d
+index 0000000000000..7e56221239fc1
 --- /dev/null
 +++ b/third_party/blink/renderer/core/layout/connector_path.cc
-@@ -0,0 +1,540 @@
+@@ -0,0 +1,541 @@
 +// Copyright 2026 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -1120,11 +1121,11 @@ index 0000000000000..0d234acd93f0d
 +#include <optional>
 +
 +#include "base/notreached.h"
++#include "base/numerics/safe_conversions.h"
 +#include "third_party/blink/renderer/core/dom/element.h"
 +#include "third_party/blink/renderer/core/dom/tree_scope.h"
 +#include "third_party/blink/renderer/core/layout/anchor_map.h"
 +#include "third_party/blink/renderer/core/layout/anchor_scope.h"
-+#include "third_party/blink/renderer/core/layout/geometry/physical_offset.h"
 +#include "third_party/blink/renderer/core/layout/layout_box.h"
 +#include "third_party/blink/renderer/core/paint/border_shape_utils.h"
 +#include "third_party/blink/renderer/core/paint/paint_auto_dark_mode.h"
@@ -1615,7 +1616,8 @@ index 0000000000000..0d234acd93f0d
 +                             ? kDottedStroke
 +                             : kSolidStroke);
 +  return styled_stroke.ConvertToStrokeData(
-+      {static_cast<int>(path.length()), static_cast<int>(stroke.thickness),
++      {base::saturated_cast<int>(path.length()),
++       base::saturated_cast<int>(stroke.thickness),
 +       /*closed_path=*/false});
 +}
 +
@@ -1650,7 +1652,7 @@ index 0000000000000..0d234acd93f0d
 +}  // namespace blink
 diff --git a/third_party/blink/renderer/core/layout/connector_path.h b/third_party/blink/renderer/core/layout/connector_path.h
 new file mode 100644
-index 0000000000000..da3c855f1eb25
+index 0000000000000..0db15505231ae
 --- /dev/null
 +++ b/third_party/blink/renderer/core/layout/connector_path.h
 @@ -0,0 +1,79 @@
@@ -1665,6 +1667,7 @@ index 0000000000000..da3c855f1eb25
 +
 +#include "third_party/blink/renderer/core/core_export.h"
 +#include "third_party/blink/renderer/platform/geometry/path.h"
++#include "third_party/blink/renderer/platform/geometry/physical_offset.h"
 +#include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 +#include "third_party/blink/renderer/platform/text/writing_direction_mode.h"
 +#include "ui/gfx/geometry/rect_f.h"
@@ -1682,7 +1685,6 @@ index 0000000000000..da3c855f1eb25
 +class GraphicsContext;
 +class LayoutBox;
 +class LayoutObject;
-+struct PhysicalOffset;
 +
 +// The properties that can take connector().
 +enum class ConnectorProperty : uint8_t {
@@ -1934,10 +1936,10 @@ index 33156a61dc5ed..9ac75919b2170 100644
  
  #endif  // THIRD_PARTY_BLINK_RENDERER_CORE_PAINT_BORDER_SHAPE_UTILS_H_
 diff --git a/third_party/blink/renderer/core/paint/box_fragment_painter.cc b/third_party/blink/renderer/core/paint/box_fragment_painter.cc
-index 20776dac2be5a..71674d67e7bfe 100644
+index 20776dac2be5a..6bc4ceec5c93f 100644
 --- a/third_party/blink/renderer/core/paint/box_fragment_painter.cc
 +++ b/third_party/blink/renderer/core/paint/box_fragment_painter.cc
-@@ -1843,6 +1843,31 @@ void BoxFragmentPainter::PaintBoxDecorationBackgroundWithRectImpl(
+@@ -1843,6 +1843,28 @@ void BoxFragmentPainter::PaintBoxDecorationBackgroundWithRectImpl(
  
    const ComputedStyle& style = box_fragment_.Style();
  
@@ -1947,15 +1949,12 @@ index 20776dac2be5a..71674d67e7bfe 100644
 +  // https://arronei.github.io/CSS-Additions/connectors/spec/#using
 +  if (HasConnectorBorderShape(style)) [[unlikely]] {
 +    if (box_decoration_data.ShouldPaintShadow()) {
-+      // TODO: arronei: a style without the border-shape, made for each paint
-+      // of a connector with a shadow, so that shadows aren't shaped.
-+      ComputedStyleBuilder builder(style);
-+      builder.SetBorderShape(nullptr);
-+      const ComputedStyle& box_style = *builder.TakeStyle();
-+      PaintNormalBoxShadow(paint_info, paint_rect, box_style, std::nullopt,
++      // The shadow painters paint the box's shadows, not shaped by a
++      // connector() border-shape.
++      PaintNormalBoxShadow(paint_info, paint_rect, style, std::nullopt,
 +                           box_fragment_.SidesToInclude(),
 +                           /*background_is_skipped=*/true);
-+      PaintInsetBoxShadowWithBorderRect(paint_info, paint_rect, box_style,
++      PaintInsetBoxShadowWithBorderRect(paint_info, paint_rect, style,
 +                                        std::nullopt,
 +                                        box_fragment_.SidesToInclude());
 +    }
@@ -1969,6 +1968,59 @@ index 20776dac2be5a..71674d67e7bfe 100644
    GraphicsContextStateSaver state_saver(paint_info.context, false);
  
    if (box_decoration_data.ShouldPaintShadow()) {
+diff --git a/third_party/blink/renderer/core/paint/box_painter_base.cc b/third_party/blink/renderer/core/paint/box_painter_base.cc
+index c06fd142e9b74..e81183f24eb71 100644
+--- a/third_party/blink/renderer/core/paint/box_painter_base.cc
++++ b/third_party/blink/renderer/core/paint/box_painter_base.cc
+@@ -293,6 +293,11 @@ void BoxPainterBase::PaintNormalBoxShadow(
+       style, paint_rect, sides_to_include);
+ 
+   bool has_border_radius = style.HasBorderRadius();
++  // Project Incubator: a connector() border-shape "encloses nothing", so the
++  // shadow is the box's, and isn't shaped by it.
++  // https://arronei.github.io/CSS-Additions/connectors/spec/#using
++  const bool has_border_shape =
++      style.HasBorderShape() && !HasConnectorBorderShape(style);
+   bool has_opaque_background =
+       !background_is_skipped &&
+       style.VisitedDependentColor(GetCSSPropertyBackgroundColor()).IsOpaque();
+@@ -318,7 +323,7 @@ void BoxPainterBase::PaintNormalBoxShadow(
+     // The clip does not depend on any shadow-specific properties.
+     if (!state_saver.Saved()) {
+       state_saver.Save();
+-      if (style.HasBorderShape()) {
++      if (has_border_shape) {
+         PhysicalRect outer_reference_rect =
+             border_shape_rects ? border_shape_rects->outer : paint_rect;
+         const Path border_shape_outer_path =
+@@ -335,7 +340,7 @@ void BoxPainterBase::PaintNormalBoxShadow(
+     // border-radius case.
+     fill_rect = border.Rect();
+     GraphicsContextStateSaver sides_clip_saver(context, false);
+-    if (!sides_to_include.HasAllSides() && !style.HasBorderShape()) {
++    if (!sides_to_include.HasAllSides() && !has_border_shape) {
+       sides_clip_saver.Save();
+       ClipToSides(context, border.Rect(), shadow, sides_to_include);
+       AdjustRectForSideClipping(fill_rect, shadow, sides_to_include);
+@@ -353,7 +358,7 @@ void BoxPainterBase::PaintNormalBoxShadow(
+     const AutoDarkMode auto_dark_mode =
+         PaintAutoDarkMode(style, DarkModeFilter::ElementRole::kBackground);
+ 
+-    if (style.HasBorderShape()) {
++    if (has_border_shape) {
+       // Outer box-shadow follows the outside of the outer path.
+       // We use path union to combine fill and stroke into a single path,
+       // which prevents double-painting artifacts with semi-transparent colors.
+@@ -390,7 +395,8 @@ void BoxPainterBase::PaintInsetBoxShadowWithBorderRect(
+   if (!style.BoxShadow())
+     return;
+ 
+-  if (style.HasBorderShape()) {
++  // Project Incubator: a connector() border-shape doesn't shape the shadow.
++  if (style.HasBorderShape() && !HasConnectorBorderShape(style)) {
+     PaintInsetBoxShadowForBorderShape(info, border_rect, style,
+                                       border_shape_rects);
+     return;
 diff --git a/third_party/blink/renderer/core/paint/clip_path_clipper.cc b/third_party/blink/renderer/core/paint/clip_path_clipper.cc
 index 66a77c2d2d37c..3e34408f6bbe8 100644
 --- a/third_party/blink/renderer/core/paint/clip_path_clipper.cc

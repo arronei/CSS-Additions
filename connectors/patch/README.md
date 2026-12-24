@@ -42,7 +42,7 @@ Adds connector(), a basic shape that is a line from one anchor element to anothe
 - border-shape: the box isn't hit by the pointer (its border-shape path is empty for hit testing, so the box and its contents aren't hit), outline and backdrop-filter bounds use the empty shape, and double, groove, ridge, inset and outset borders are stroked solid. A border-radius overflow clip isn't rounded while a connector() border-shape is set. On a replaced element the contents are clipped away.
 - Names in a border-shape connector() that has a reference box (a CSSValuePair) and names in keyframes aren't populated with their style sheet's tree scope: they use the element's tree scope.
 - A box shadow under a connector() is painted from a copy of the style made for each paint.
-- Not verified by a build: the whole patch was written without compiling, so any API mismatch is unconfirmed.
+- Not verified by a build: the whole patch was written without compiling, so any API mismatch is unconfirmed. A composited clip-path animation of a connector would clip everything for its duration, because the compositor path reads the empty shape.
 
 ## Before you start
 
@@ -106,6 +106,7 @@ The patch changes these files:
 - `third_party/blink/renderer/core/paint/border_shape_utils.cc`
 - `third_party/blink/renderer/core/paint/border_shape_utils.h`
 - `third_party/blink/renderer/core/paint/box_fragment_painter.cc`
+- `third_party/blink/renderer/core/paint/box_painter_base.cc`
 - `third_party/blink/renderer/core/paint/clip_path_clipper.cc`
 - `third_party/blink/renderer/core/paint/paint_property_tree_builder.cc`
 - `third_party/blink/renderer/core/style/basic_shapes.cc`
