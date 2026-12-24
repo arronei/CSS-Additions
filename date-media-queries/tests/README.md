@@ -28,7 +28,7 @@ not the polyfill, and load no polyfill. The polyfill has its own self-checking t
 ## Automated tests
 
 These use [testharness.js](https://web-platform-tests.org/writing-tests/testharness.html), so they run from a
-web-platform-tests server, not from this site. [Running the tests](../../#tests) says how. Select a test to read it.
+web-platform-tests server, not from this site. [Running the tests](../../tests/) says how. Select a test to read it.
 
 They work at any date, time, and time zone, because they work out each expected result with `Temporal` from the current
 date and time. They share [support/now.js](https://github.com/arronei/CSS-Additions/blob/main/date-media-queries/tests/support/now.js),

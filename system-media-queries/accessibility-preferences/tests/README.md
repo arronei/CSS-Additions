@@ -28,7 +28,7 @@ paints.
 ## Automated tests
 
 These use [testharness.js](https://web-platform-tests.org/writing-tests/testharness.html), so they run from a
-web-platform-tests server, not from this site. [Running the tests](../../../#tests) says how. Select a test to read it.
+web-platform-tests server, not from this site. [Running the tests](../../../tests/) says how. Select a test to read it.
 
 They pass with any settings, but on a machine with every setting off they can't find a browser that reveals one. Run them
 again with settings on, not shared and then shared: [REQUIREMENTS.md](REQUIREMENTS.md) says why.

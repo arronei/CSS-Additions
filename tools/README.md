@@ -145,6 +145,15 @@ A new polyfill's `test.html` works with the script when it:
 The conformance tests in each proposal's `tests/` folder test a browser that implements the proposal, not the
 polyfill, so they aren't run here. `run-tests.mjs`, above, runs them.
 
+## Building the specs
+
+Specs are written in [Bikeshed](https://speced.github.io/bikeshed/). To build one:
+
+```sh
+pip install bikeshed
+bikeshed spec <proposal>/spec/index.bs <proposal>/spec/index.html
+```
+
 ## Checks on every push
 
 `.github/workflows/checks.yml` runs this script, and builds every spec with Bikeshed, on each push and pull request.

@@ -3,7 +3,7 @@
 Conformance tests for the [The `::tooltip` pseudo-element spec](../spec/), for browsers that implement it. They test the
 spec, not the polyfill, and load no polyfill unless the URL has `?polyfill`. The polyfill has its own self-checking
 tests: see [the polyfill](../polyfill/). These are in [web-platform-tests](https://web-platform-tests.org/) format, so
-they run from a WPT server or this repository's runner: [Running the tests](../../#tests) says how.
+they run from a WPT server or this repository's runner: [Running the tests](../../tests/) says how.
 
 - [REQUIREMENTS.md](REQUIREMENTS.md) lists every testable requirement in the spec, the subtests that check it, and
   what is still manual or untestable. Script can't see a displayed tooltip, so the automated tests read the style that

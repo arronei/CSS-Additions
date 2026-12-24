@@ -33,6 +33,7 @@ A 16px icon can look right and still be hard to hit. Padding makes it bigger and
 | [demo/](demo/) | The [Native demo (no polyfill)](demo/): checks a browser's own implementation, with automated checks and checks by eye. |
 | [polyfill/](polyfill/) | A polyfill, [hit-area.js](polyfill/hit-area.js); the [Polyfill demo](polyfill/demo.html), with a small button, two neighbors, and a splitter 1px wide; self-checking tests, [test.html](polyfill/test.html); and [expected-failures.json](polyfill/expected-failures.json), the conformance subtests it can't pass. |
 | [tests/](tests/) | Conformance tests in [web-platform-tests](https://web-platform-tests.org/) format and a [manual test page](tests/hit-area-manual.html), with a page that says what each one checks and how to run it, and [REQUIREMENTS.md](tests/REQUIREMENTS.md), every testable requirement of the spec and the subtests that check it. |
+| [patch/](patch/) | An experimental Chromium patch, [provided as is](../daily-patch/#patches-are-provided-as-is): what it implements, its [test results](patch/RESULTS.md), its [changes side by side](../diff/?patch=hit-area), and the [patch file](patch/hit-area.patch). |
 
 ## Polyfill
 

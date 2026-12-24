@@ -36,7 +36,8 @@ popover notes, a sidenote's side, and depending on an HTML proposal.
 | [spec/](spec/) | The specification. [index.bs](spec/index.bs) is the Bikeshed source, and [index.html](spec/index.html) is the rendered spec. |
 | [polyfill/](polyfill/) | A working JavaScript implementation, with its own copy of a polyfill for the note element, the [Polyfill demo](polyfill/demo.html), tests, and [expected-failures.json](polyfill/expected-failures.json), the conformance subtests it can't pass. |
 | [demo/](demo/) | The [Native demo (no polyfill)](demo/): checks a browser's own implementation, with automated checks, checks that wait for a click, and checks by eye. It says whether the note element or the float values are missing. |
-| [tests/](tests/) | Conformance tests for implementations, in [web-platform-tests](https://web-platform-tests.org/) format, with two manual pages and [REQUIREMENTS.md](tests/REQUIREMENTS.md), every testable requirement of the spec and the subtests that check it. See [Running the tests](../#tests). |
+| [tests/](tests/) | Conformance tests for implementations, in [web-platform-tests](https://web-platform-tests.org/) format, with two manual pages and [REQUIREMENTS.md](tests/REQUIREMENTS.md), every testable requirement of the spec and the subtests that check it. See [Running the tests](../tests/). |
+| [patch/](patch/) | An experimental Chromium patch, [provided as is](../daily-patch/#patches-are-provided-as-is): what it implements, its [test results](patch/RESULTS.md), its [changes side by side](../diff/?patch=note-presentations), and the [patch file](patch/note-presentations.patch). |
 
 To rebuild the spec after editing `index.bs`, run this from this folder:
 

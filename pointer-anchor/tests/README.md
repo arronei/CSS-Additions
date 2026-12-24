@@ -32,7 +32,7 @@ not the polyfill, and load no polyfill. The polyfill has its own self-checking t
 ## Automated tests
 
 These use [testharness.js](https://web-platform-tests.org/writing-tests/testharness.html), so they run from a
-web-platform-tests server or this repository's runner, not from this site. [Running the tests](../../#tests) says how.
+web-platform-tests server or this repository's runner, not from this site. [Running the tests](../../tests/) says how.
 Select a test to read it. Each assertion message in the subtests added with REQUIREMENTS.md says what the spec expects
 and which section says so. They share
 [support/pointer.js](https://github.com/arronei/CSS-Additions/blob/main/pointer-anchor/tests/support/pointer.js), whose

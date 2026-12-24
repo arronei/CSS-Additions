@@ -28,7 +28,7 @@ Run these in any browser, from this site or a local copy: open one and follow wh
 ## Automated tests
 
 These use [testharness.js](https://web-platform-tests.org/writing-tests/testharness.html), so they run from a
-web-platform-tests server, not from this site. [Running the tests](../../../#tests) says how. Select a test to read it.
+web-platform-tests server, not from this site. [Running the tests](../../../tests/) says how. Select a test to read it.
 
 Tests named `*.https.html` need a secure context, which the WPT server provides, and capture their own tab:
 

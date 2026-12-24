@@ -4,7 +4,7 @@ Conformance tests for the [image rendering filters spec](../spec/), for browsers
 spec, not the polyfill, and load no polyfill.
 
 They're in [web-platform-tests](https://web-platform-tests.org/) format, so they run from a WPT server, not from this
-site. [Running the tests](../../#tests) says how. The reftests compare at a device pixel ratio of 1, as WPT runs them.
+site. [Running the tests](../../tests/) says how. The reftests compare at a device pixel ratio of 1, as WPT runs them.
 
 - [REQUIREMENTS.md](REQUIREMENTS.md) lists every testable requirement in the spec, the tests that check it, and what is
   still manual or untestable, with the ambiguities found in the spec.

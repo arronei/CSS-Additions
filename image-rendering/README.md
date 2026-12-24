@@ -101,6 +101,7 @@ none of the new names clashes with an old value, and the cascade gives a fallbac
 | [polyfill/](polyfill/) | A polyfill for `<img>`, [image-rendering.js](polyfill/image-rendering.js), with a [README](polyfill/README.md) that lists its differences from the spec; the [Polyfill demo](polyfill/demo.html), with pixel art, a zone plate, and linear light; self-checking tests, [test.html](polyfill/test.html); and [expected-failures.json](polyfill/expected-failures.json), the conformance subtests it doesn't pass. |
 | [demo/](demo/) | The [Native demo (no polyfill)](demo/): checks a browser's own implementation, with automated checks and checks by eye. |
 | [tests/](tests/) | Conformance tests in [web-platform-tests](https://web-platform-tests.org/) format and a [manual test page](tests/image-rendering-manual.html), with a page that says what each one checks and how to run it, and [REQUIREMENTS.md](tests/REQUIREMENTS.md), every testable requirement of the spec and the tests that check it. |
+| [patch/](patch/) | An experimental Chromium patch, [provided as is](../daily-patch/#patches-are-provided-as-is): what it implements, its [test results](patch/RESULTS.md), its [changes side by side](../diff/?patch=image-rendering), and the [patch file](patch/image-rendering.patch). |
 
 To rebuild the spec after editing `index.bs`, run this from this folder:
 

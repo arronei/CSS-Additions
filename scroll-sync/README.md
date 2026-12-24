@@ -111,6 +111,7 @@ The argument for HTML is that which panes belong together is about the content, 
 | [demo/](demo/) | Native demo (no polyfill): checks each behavior in a browser that implements the proposal, by script where script can see it and by eye where it can't. |
 | [polyfill/](polyfill/) | The polyfill, [scroll-sync.js](polyfill/scroll-sync.js), and [where it differs from the spec](polyfill/README.md); the polyfill demo with a diff, repeated diffs, an editor and preview, and a frozen header row and column, [demo.html](polyfill/demo.html); and self-checking tests, [test.html](polyfill/test.html). |
 | [tests/](tests/) | Conformance tests in [web-platform-tests](https://web-platform-tests.org/) format, and [REQUIREMENTS.md](tests/REQUIREMENTS.md), which maps them to the spec. |
+| [patch/](patch/) | An experimental Chromium patch, [provided as is](../daily-patch/#patches-are-provided-as-is): what it implements, its [test results](patch/RESULTS.md), its [changes side by side](../diff/?patch=scroll-sync), and the [patch file](patch/scroll-sync.patch). |
 
 ## Polyfill
 

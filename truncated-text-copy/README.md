@@ -50,6 +50,7 @@ The user selects from "report" through the ellipsis and opens the context menu:
 | [demo/](demo/) | The [Native demo (no polyfill)](demo/): checks a browser's own implementation, with automated checks, checks after your drag or paste, and checks by eye. |
 | [spec/](spec/) | The specification. [index.bs](spec/index.bs) is the Bikeshed source, and [index.html](spec/index.html) is the rendered spec. |
 | [polyfill/](polyfill/) | A JavaScript implementation that offers the command as a button and a shortcut, the [Polyfill demo](polyfill/demo.html), tests, notes on where it differs from the spec, and [expected-failures.json](polyfill/expected-failures.json), the conformance subtests it can't pass. |
+| [patch/](patch/) | An experimental Chromium patch, [provided as is](../daily-patch/#patches-are-provided-as-is): what it implements, its [test results](patch/RESULTS.md), its [changes side by side](../diff/?patch=truncated-text-copy), and the [patch file](patch/truncated-text-copy.patch). |
 
 To rebuild the spec after editing `index.bs`, run this from this folder:
 

@@ -40,6 +40,7 @@ accepts `calendar()`. Browsers without support treat these queries as unknown, s
 | [tests/](tests/) | Conformance tests in [web-platform-tests](https://web-platform-tests.org/) format, with a page that says what each one checks and how to run it, and [REQUIREMENTS.md](tests/REQUIREMENTS.md), every testable requirement of the spec and the subtests that check it. |
 | [demo/](demo/) | The [Native demo (no polyfill)](demo/): checks a browser's own implementation, with automated checks and checks by eye. |
 | [polyfill/](polyfill/) | A working JavaScript implementation, with notes on where it differs from the spec; the [Polyfill demo](polyfill/demo.html); self-checking tests, [test.html](polyfill/test.html); and [expected-failures.json](polyfill/expected-failures.json), the conformance subtests it can't pass. |
+| [patch/](patch/) | An experimental Chromium patch, [provided as is](../daily-patch/#patches-are-provided-as-is): what it implements, its [test results](patch/RESULTS.md), its [changes side by side](../diff/?patch=date-media-queries), and the [patch file](patch/date-media-queries.patch). |
 
 To rebuild the spec after editing `index.bs`, run this from this folder:
 

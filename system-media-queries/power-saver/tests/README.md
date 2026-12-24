@@ -24,7 +24,7 @@ doesn't know the feature, and Pass is enabled only after script has seen what it
 ## Automated tests
 
 These use [testharness.js](https://web-platform-tests.org/writing-tests/testharness.html), so they run from a
-web-platform-tests server, not from this site. [Running the tests](../../../#tests) says how. Select a test to read it.
+web-platform-tests server, not from this site. [Running the tests](../../../tests/) says how. Select a test to read it.
 
 The tests share the repository's `support/media-queries.js`, `support/evaluate-frame.html`, which reports from a frame, and
 `support/delayed-delivery.js` with `support/delayed-delivery-window.html`, which check delayed change delivery on the manual page.

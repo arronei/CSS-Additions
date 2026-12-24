@@ -33,7 +33,7 @@ should happen.
 ## Automated tests
 
 These use [testharness.js](https://web-platform-tests.org/writing-tests/testharness.html), so they run from a
-web-platform-tests server, not from this site. [Running the tests](../../#tests) says how. Select a test to read it.
+web-platform-tests server, not from this site. [Running the tests](../../tests/) says how. Select a test to read it.
 
 | Test | What it checks |
 | --- | --- |

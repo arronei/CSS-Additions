@@ -2,11 +2,12 @@
 
 Each proposal in CSS Additions is at one of three stages, or shelved. The stages are a simpler take on the
 [TC39 process](https://tc39.es/process-document/): they say how far a proposal has got toward a standard, not whether
-it will ship. The [README](../) lists the proposals under a heading for each stage.
+it will ship. Every proposal is at stage 0 unless the
+[README](https://github.com/arronei/CSS-Additions#readme) says otherwise.
 
 | Stage | Status | Entrance criteria | Purpose |
 | --- | --- | --- | --- |
-| 0 | Proposal | • A folder in this repository with a README that explains the problem and the solution<br>• A spec in Bikeshed<br>• A polyfill and a demo<br>• Conformance tests in web-platform-tests format<br>• A row in the README | Write the idea down in enough detail to discuss, try, and test. Nobody else has agreed to anything. |
+| 0 | Proposal | • A folder in this repository with a README that explains the problem and the solution<br>• A spec in Bikeshed<br>• A polyfill and a demo<br>• Conformance tests in web-platform-tests format<br>• A row in the README, an entry with a picture in `_data/proposals.yml`, and a row in `tests/README.md` | Write the idea down in enough detail to discuss, try, and test. Nobody else has agreed to anything. |
 | 1 | Under consideration | • Everything for stage 0<br>• An issue or proposal filed with the [group that would own it](#where-proposals-go)<br>• The group has responded: a reply from an editor or chair, a label, or a place on an agenda<br>• The README row links to that discussion | Find out whether a standards group wants to solve the problem, and change the design based on what it says. The design may change a lot. |
 | 2 | Complete | • Everything for stage 1<br>• The group has taken over the work, such as an editor's draft in [w3c/csswg-drafts](https://github.com/w3c/csswg-drafts) or a resolution to add it to an existing spec, or the change has landed in a standard<br>• The tests are in [web-platform-tests](https://github.com/web-platform-tests/wpt), or in a pull request to it | Nothing more happens here. The spec here stays as a record and points to where the work continues. |
 | -1 | Shelved | • A group decided not to pursue it, or it was withdrawn here<br>• The README row links to the decision and says why | Keep the idea and the reasons it stopped. It can go back to stage 0 or 1 if the reasons change, such as a new use case or a group's change of mind. |
@@ -29,8 +30,10 @@ more than one: file in the group that owns the main feature, and link from there
 ## Moving a proposal
 
 1. Check the entrance criteria for the next stage.
-2. Move the proposal's row in the [README](../) to the table under that stage's heading, and add the heading if it's
-   the first proposal at that stage. The stage sections go most advanced first, in the order 2, 1, 0, and then -1, which is always last. From stage 1, the table has a Discussion column that links to the issue in each
-   group.
+2. In the [README](https://github.com/arronei/CSS-Additions#readme), move the proposal's row to a section for that
+   stage, and add the section above the stage 0 groups if it's the first. The stage sections go most advanced first, in
+   the order 2, 1, 0, and then -1, which is always last. From stage 1, the table has a Discussion column that links to
+   the issue in each group. For the home page, add `stage` and `discussion` to its entry in
+   [_data/proposals.yml](https://github.com/arronei/CSS-Additions/blob/main/_data/proposals.yml).
 3. Update the stage line under the title of the proposal's README, and from stage 1 link the discussion:
    `**Stage 1: Under consideration** at [CSS Working Group](https://github.com/w3c/csswg-drafts/issues/…). [What the stages mean](../process/)`

@@ -33,7 +33,7 @@ Run these in any browser, from this site or a local copy: open one and follow wh
 ## Automated tests
 
 These use [testharness.js](https://web-platform-tests.org/writing-tests/testharness.html), so they run from a
-web-platform-tests server, not from this site. [Running the tests](../../../#tests) says how. Select a test to read it.
+web-platform-tests server, not from this site. [Running the tests](../../../tests/) says how. Select a test to read it.
 
 The tests share
 [support/helpers.js](https://github.com/arronei/CSS-Additions/blob/main/system-media-queries/regional-preferences/tests/support/helpers.js).

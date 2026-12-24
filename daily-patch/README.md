@@ -16,8 +16,7 @@ on or in a product.
 
 ## Get a patch
 
-In the [proposals table](../#stage-0-proposal), the **Patch** column has the links for each proposal that has a patch.
-Start with **Info**, the patch's own page. It says:
+Each proposal on the [home page](../) that has a patch links to the patch's own page. It says:
 
 - the Chromium revision the patch was made against,
 - whether it has been built and tested, and how each check went,
@@ -80,7 +79,7 @@ The patch's page has these steps with its own revision and flag filled in. In sh
 5. Turn the feature on. In your build, open `chrome://flags`, set **Enable CSS Additions** to Enabled, and restart. That
    turns on every CSS Additions patch you applied.
 6. Open the proposal's demo, or run its tests from a checkout of this repository, with the runtime flag the patch's page
-   names. [Tests](../#tests) says more about running them:
+   names. [Tests](../tests/) says more about running them:
 
    ```sh
    CHROME=/path/to/chromium/src/out/Default/chrome CHROME_ARGS=--enable-blink-features=<flag> node tools/run-tests.mjs <proposal>

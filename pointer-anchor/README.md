@@ -56,6 +56,7 @@ files.addEventListener("contextmenu", event => {
 | [polyfill/](polyfill/) | A polyfill, [pointer-anchor.js](polyfill/pointer-anchor.js); the [Polyfill demo](polyfill/demo.html), with a context menu, a scrolling map, and a chart; a shorter demo that doubles as a manual test, [index.html](polyfill/index.html); self-checking tests, [test.html](polyfill/test.html); and [expected-failures.json](polyfill/expected-failures.json), the conformance subtests it can't pass. |
 | [tests/](tests/) | Conformance tests in [web-platform-tests](https://web-platform-tests.org/) format, with a page that says what each one checks and how to run it, and [REQUIREMENTS.md](tests/REQUIREMENTS.md), every testable requirement of the spec and the subtests that check it. |
 | [demo/](demo/) | The [Native demo (no polyfill)](demo/): checks a browser's own implementation, with automated checks, checks that wait for a click or a key press, and checks by eye. |
+| [patch/](patch/) | An experimental Chromium patch, [provided as is](../daily-patch/#patches-are-provided-as-is): what it implements, its [test results](patch/RESULTS.md), its [changes side by side](../diff/?patch=pointer-anchor), and the [patch file](patch/pointer-anchor.patch). |
 
 ## Polyfill
 

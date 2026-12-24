@@ -61,6 +61,7 @@ it takes to appear. Most sites replace it with a script. This proposal lets a pa
 | [polyfill/](polyfill/) | A JavaScript implementation of `::tooltip` and tooltip templates, the [Polyfill demo](polyfill/demo.html), tests, notes on where it differs from the spec, and [expected-failures.json](polyfill/expected-failures.json), the conformance subtests it can't pass. |
 | [demo/](demo/) | The [Native demo (no polyfill)](demo/): checks a browser's own implementation, with automated checks of the tooltip's style and checks by eye of a displayed tooltip. |
 | [tests/](tests/) | Conformance tests in [web-platform-tests](https://web-platform-tests.org/) format and a [manual test page](tests/tooltip-manual.html), with a page that says what each one checks and how to run it, and [REQUIREMENTS.md](tests/REQUIREMENTS.md), every testable requirement of the spec and the subtests that check it. |
+| [patch/](patch/) | An experimental Chromium patch, [provided as is](../daily-patch/#patches-are-provided-as-is): what it implements, its [test results](patch/RESULTS.md), its [changes side by side](../diff/?patch=tooltip-pseudo), and the [patch file](patch/tooltip-pseudo.patch). |
 
 A companion proposal, [Tooltip templates](../tooltip-template/), adds a `tooltip-template` property that gives the tooltip an
 arrow, an icon, or a header.

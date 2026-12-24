@@ -33,7 +33,7 @@ Run these in any browser on a computer, from this site or a local copy: open one
 ## Automated tests
 
 These use [testharness.js](https://web-platform-tests.org/writing-tests/testharness.html), so they run from a
-web-platform-tests server, not from this site. [Running the tests](../../../#tests) says how. Select a test to read it.
+web-platform-tests server, not from this site. [Running the tests](../../../tests/) says how. Select a test to read it.
 
 Most subtests need a window that has system focus, as test runners give it. Without it they end as
 PRECONDITION_FAILED. The tests share

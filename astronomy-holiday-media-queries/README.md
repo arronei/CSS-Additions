@@ -35,6 +35,7 @@ Browsers without support treat these queries as unknown, so they never match.
 | [tests/](tests/) | Conformance tests in [web-platform-tests](https://web-platform-tests.org/) format, with a page that says what each one checks and how to run it, and [REQUIREMENTS.md](tests/REQUIREMENTS.md), every testable requirement of the spec and the subtests that check it. |
 | [demo/](demo/) | The [Native demo (no polyfill)](demo/): checks a browser's own implementation, with automated checks and one by eye. |
 | [polyfill/](polyfill/) | A working JavaScript implementation that extends the date and time polyfill, with notes on where it differs from the spec; the [Polyfill demo](polyfill/demo.html); self-checking tests, [test.html](polyfill/test.html); and [expected-failures.json](polyfill/expected-failures.json), the conformance subtests it can't pass. |
+| [patch/](patch/) | An experimental Chromium patch, [provided as is](../daily-patch/#patches-are-provided-as-is): what it implements, its [test results](patch/RESULTS.md), its [changes side by side](../diff/?patch=astronomy-holiday-media-queries), and the [patch file](patch/astronomy-holiday-media-queries.patch). |
 
 The Chromium patch for [date and time media queries](../date-media-queries/patch/) was written before the split and
 implements these features too.

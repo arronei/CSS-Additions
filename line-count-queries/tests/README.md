@@ -5,7 +5,7 @@ polyfill, and load no polyfill. The polyfill has its own self-checking tests: se
 
 They use [testharness.js](https://web-platform-tests.org/writing-tests/testharness.html), so they run from a
 web-platform-tests server, or with `node tools/run-tests.mjs line-count-queries`, not from this site.
-[Running the tests](../../#tests) says how. Select a test to read it.
+[Running the tests](../../tests/) says how. Select a test to read it.
 
 - [REQUIREMENTS.md](REQUIREMENTS.md) lists every testable requirement in the spec, the subtests that check it, what is manual or
   untestable, the mutation check, and the spec's ambiguities.

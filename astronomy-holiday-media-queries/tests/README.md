@@ -27,7 +27,7 @@ not the polyfill, and load no polyfill. The polyfill has its own self-checking t
 ## Automated tests
 
 These use [testharness.js](https://web-platform-tests.org/writing-tests/testharness.html), so they run from a
-web-platform-tests server, not from this site. [Running the tests](../../#tests) says how. Select a test to read it.
+web-platform-tests server, not from this site. [Running the tests](../../tests/) says how. Select a test to read it.
 
 They work at any date, time, and time zone, because they work out each expected result from the current date. Near a
 minute's end they wait a few seconds, so that the date can't change under them. What they can see depends on the day and
