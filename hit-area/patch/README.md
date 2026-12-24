@@ -45,6 +45,8 @@ Adds the `hit-area` property (`auto | [ at-least <length [0,∞]>{1,2} || outset
 - **Performance.** Each point hit test scans every element in the document that has the property, with a coordinate mapping for each one that is a flat-tree descendant of the ordinary target. There is no spatial index.
 - **Not verified by reading:** that `AbsoluteToLocalPoint()` and `LocalRectToAbsoluteQuad()` agree for a block broken over columns; that LayoutNG reports a line box (not a text node) beside the characters of a line; and that Blink's elementFromPoint() fallback is the root element where the root has `pointer-events: none`.
 - **Web-exposed lists.** `webexposed` and other tests that list every CSS property will see `hit-area` with the feature on; their expectations aren't updated in this patch.
+- An iframe given a hit-area passes wheel events from its extended area to a same-process child frame, with coordinates outside the frame.
+- Clipping applies even to hit tests that ask to ignore clipping.
 
 ## Before you start
 
