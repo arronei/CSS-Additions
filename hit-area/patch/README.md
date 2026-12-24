@@ -89,6 +89,7 @@ The patch changes these files:
 - `chrome/browser/flag-metadata.json`
 - `chrome/browser/flag_descriptions.h`
 - `third_party/blink/public/mojom/use_counter/metrics/css_property_id.mojom`
+- `third_party/blink/renderer/build/scripts/core/style/make_computed_style_base.py`
 - `third_party/blink/renderer/core/animation/BUILD.gn`
 - `third_party/blink/renderer/core/animation/css_hit_area_interpolation_type.cc`
 - `third_party/blink/renderer/core/animation/css_hit_area_interpolation_type.h`
