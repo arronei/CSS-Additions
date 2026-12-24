@@ -65,7 +65,7 @@
   }
 
   function fix(el) {
-    if (el.localName === 'link') return void rewriteLink(el);
+    if (el.localName === 'link') return void (el.matches('[rel~="stylesheet" i]') && rewriteLink(el));
     if (el.localName === 'style') {
       const rewritten = rewrite(el.textContent);
       if (rewritten !== el.textContent) el.textContent = rewritten;
