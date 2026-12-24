@@ -18,7 +18,8 @@ Every proposal in the table below has its own folder, and there are two ways to 
 - **With the polyfill, in the browser you have.** The **Details** column links to the proposal's spec, polyfill, demo,
   and tests. Start with the demo. The polyfill's page says how to use it in a page of your own, and the
   tests' page says what each test checks and how to run it.
-- **With the patch, in a Chromium you build.** Where there is a patch, the **Patch** column links to what you need:
+- **With the patch, in a Chromium you build.** [Daily patches](daily-patch/) says how the patches are made and
+  how to build one. Where there is a patch, the **Patch** column links to what you need:
   - **Info**: what the patch implements, what it leaves out, and how to apply, build, and turn it on.
   - **Diff**: its changes to Chromium, side by side.
   - **Demo**: a demo that uses only the browser's own support, with no polyfill. Not every patch has one yet.
