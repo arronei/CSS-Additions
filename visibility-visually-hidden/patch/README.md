@@ -167,7 +167,7 @@ On Windows the browser is `out\Default\chrome.exe`, and on macOS it is
 - [Demo](../polyfill/demo.html?polyfill=off): open it in your build with the flag on. This link turns the polyfill off,
   so what you see comes from the patch, and the badge in the corner says whether your build implements the feature.
 - [Spec](../spec/): what the feature should do.
-- [Polyfill](../polyfill/): compare your build against it in another browser.
+- [Polyfill](https://github.com/arronei/CSS-Additions/tree/main/visibility-visually-hidden/polyfill): compare your build against it in another browser.
 
 ## Run the tests
 

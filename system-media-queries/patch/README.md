@@ -402,14 +402,24 @@ On Windows the browser is `out\Default\chrome.exe`, and on macOS it is
 
 ## Try it
 
-- [Demo](../polyfill/demo.html?polyfill=off): open it in your build with the flag on. This link turns the polyfill off,
-  so what you see comes from the patch, and the badge in the corner says whether your build implements the feature.
-- [Spec](../spec/): what the feature should do.
-- [Polyfill](../polyfill/): compare your build against it in another browser.
+This patch covers several proposals, each with its own pages. Open a demo in your build with the flag on. The Demo link turns the polyfill off, so what you see comes from the patch, and the badge in the corner says whether your build implements the feature. The polyfill is for comparing your build with another browser.
+
+| Proposal | Links |
+| --- | --- |
+| [Accessibility preference media queries](../accessibility-preferences/) | [Demo](../accessibility-preferences/polyfill/demo.html?polyfill=off) · [Native demo](../accessibility-preferences/demo/) · [Spec](../accessibility-preferences/spec/) · [Polyfill](../accessibility-preferences/polyfill/) · [Tests](../accessibility-preferences/tests/) |
+| [Form factor media query](../form-factor/) | [Demo](../form-factor/polyfill/demo.html?polyfill=off) · [Native demo](../form-factor/demo/) · [Spec](../form-factor/spec/) · [Polyfill](../form-factor/polyfill/) · [Tests](../form-factor/tests/) |
+| [Keyboard media queries](../keyboard/) | [Demo](../keyboard/polyfill/demo.html?polyfill=off) · [Native demo](../keyboard/demo/) · [Spec](../keyboard/spec/) · [Polyfill](../keyboard/polyfill/) · [Tests](../keyboard/tests/) |
+| [Network media queries](../network/) | [Demo](../network/polyfill/demo.html?polyfill=off) · [Native demo](../network/demo/) · [Spec](../network/spec/) · [Polyfill](../network/polyfill/) · [Tests](../network/tests/) |
+| [Platform media query](../platform/) | [Demo](../platform/polyfill/demo.html?polyfill=off) · [Native demo](../platform/demo/) · [Spec](../platform/spec/) · [Polyfill](../platform/polyfill/) · [Tests](../platform/tests/) |
+| [Reduced power preference media query](../power-saver/) | [Demo](../power-saver/polyfill/demo.html?polyfill=off) · [Native demo](../power-saver/demo/) · [Spec](../power-saver/spec/) · [Polyfill](../power-saver/polyfill/) · [Tests](../power-saver/tests/) |
+| [Privacy protections for media features](../privacy-protections/) | [Native demo](../privacy-protections/demo/) · [Spec](../privacy-protections/spec/) · [Polyfill](../privacy-protections/polyfill/) · [Tests](../privacy-protections/tests/) |
+| [Regional preference media queries](../regional-preferences/) | [Demo](../regional-preferences/polyfill/demo.html?polyfill=off) · [Native demo](../regional-preferences/demo/) · [Spec](../regional-preferences/spec/) · [Polyfill](../regional-preferences/polyfill/) · [Tests](../regional-preferences/tests/) |
+| [Screen capture media query](../screen-capture/) | [Demo](../screen-capture/polyfill/demo.html?polyfill=off) · [Native demo](../screen-capture/demo/) · [Spec](../screen-capture/spec/) · [Polyfill](../screen-capture/polyfill/) · [Tests](../screen-capture/tests/) |
+| [Window focus media query](../window-focus/) | [Demo](../window-focus/polyfill/demo.html?polyfill=off) · [Native demo](../window-focus/demo/) · [Spec](../window-focus/spec/) · [Polyfill](../window-focus/polyfill/) · [Tests](../window-focus/tests/) |
 
 ## Run the tests
 
-Run the proposal's [tests](../tests/) against your build:
+Run the proposals' tests, linked in the table above, against your build:
 
 ```sh
 CHROME=/path/to/chromium/src/out/Default/chrome CHROME_ARGS=--enable-blink-features=SystemMediaQueries node tools/run-tests.mjs system-media-queries
