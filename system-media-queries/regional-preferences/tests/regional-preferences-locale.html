@@ -1,0 +1,121 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Regional preference media features: the regional locale of each document</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/regional-preferences/spec/#locale">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/regional-preferences/spec/#consistency">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/regional-preferences/spec/#privacy-third-party">
+<meta name="assert" content="All four features follow Intl's default locale where script runs, in every frame, and the Accept-Language locale where it doesn't. The language of the content and the viewport don't matter.">
+<script src="/common/get-host-info.sub.js"></script>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="../../../support/media-queries.js"></script>
+<script src="support/helpers.js"></script>
+<body>
+<script>
+  // A runner has one locale, so these subtests derive what they expect from it, and show less when Intl and the
+  // Accept-Language header have the same one. See "What a run can't show" in REQUIREMENTS.md.
+
+  // Languages whose usual regions differ in all four features, for content that isn't in the user's language.
+  const LANGUAGES = ['en-US', 'en-GB', 'de-DE', 'ar-EG', 'ja-JP'];
+
+  test(() => {
+    assert_intl_values(current_values(), 'the top-level document');
+  }, 'the features follow the locale that Intl uses by default');
+
+  test(() => {
+    const values = current_values();
+    // "script that formats a time without giving a locale formats it the way hour-cycle says" (#consistency)
+    const parts = new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).formatToParts(new Date(2024, 0, 15, 15));
+    const dayPeriod = parts.some(({ type }) => type === 'dayPeriod');
+    if (values['hour-cycle'] !== (dayPeriod ? 'h12' : 'h23')) {
+      assert_implements_optional(!same_values(values, http_values()), 'the document has the values of the HTTP locale, which is right only in a reduced-exposure context');
+    }
+    assert_equals(values['hour-cycle'], dayPeriod ? 'h12' : 'h23', `3 PM is formatted as "${parts.map(({ value }) => value).join('')}"`);
+  }, 'a time that Intl formats without a locale has the clock of hour-cycle');
+
+  promise_test(async (t) => {
+    const top = current_values();
+    const frame = await add_frame(t, {});
+    assert_values(current_values(frame.contentWindow), top, 'a same-origin frame, as in the top-level document (#privacy-third-party)');
+    const blank = document.createElement('iframe');
+    document.body.append(blank);
+    t.add_cleanup(() => blank.remove());
+    assert_equals(blank.contentDocument.URL, 'about:blank', 'precondition: the initial about:blank document');
+    assert_values(current_values(blank.contentWindow), top, 'an initial about:blank document');
+  }, 'same-origin frames have the values of the top-level document');
+
+  const REMOTE = get_host_info().HTTP_REMOTE_ORIGIN;
+  for (const [name, options, origin] of [
+    ['a cross-origin frame', { origin: REMOTE }, REMOTE],
+    ['a sandboxed frame with an opaque origin', { attributes: { sandbox: 'allow-scripts' } }, 'null'],
+    ['a frame nested in a cross-origin frame', { origin: REMOTE, nest: true }, location.origin],
+  ]) {
+    promise_test(async (t) => {
+      const top = current_values();
+      const report = await frame_report(t, options);
+      assert_equals(report.origin, origin, 'precondition: the origin of the frame');
+      assert_values(report.values, top, `${name}: the same as in the top-level document (#privacy-third-party)`);
+      assert_true(report.rules, `${name}: style rules agree with matchMedia()`);
+      assert_true(report.boolean, `${name}: each feature is true in a boolean context (#features)`);
+      assert_intl_values(report.values, name, report.intl, report.http);
+    }, `${name} has the values of the top-level document`);
+  }
+
+  promise_test(async (t) => {
+    const frame = await no_script_frame(t, '<!doctype html><title>frame</title>');
+    assert_values(current_values(frame.contentWindow), http_values(),
+      `a document without script, whose regional locale is the HTTP locale, ${http_locale()} (#locale)`);
+  }, 'in a document without script, all four features follow the first Accept-Language tag, without its extensions');
+
+  promise_test(async (t) => {
+    const rules = Object.entries(FEATURES).flatMap(([name, values]) =>
+      values.map((value) => `@media ${query(name, value)} { :root { --${name}: ${value}; } }`)).join('\n');
+    const inner = '<!doctype html><title>inner</title>';
+    const frame = await no_script_frame(t, `<!doctype html><title>frame</title><style>${rules}</style><iframe srcdoc="${inner}"></iframe>`);
+    const style = frame.contentWindow.getComputedStyle(frame.contentDocument.documentElement);
+    const applied = Object.fromEntries(NAMES.map((name) => [name, style.getPropertyValue(`--${name}`).trim()]));
+    for (const name of NAMES) assert_in_array(applied[name], FEATURES[name], `precondition: a rule of the frame's own style sheet applies for ${name}`);
+    assert_values(applied, http_values(), 'the frame\'s own style sheet (#locale)');
+    assert_values(current_values(frame.contentWindow[0]), http_values(), 'a frame inside it, which has no script either (#locale)');
+  }, 'the style sheet of a document without script, and a frame inside it, follow the Accept-Language locale too');
+
+  // HTML: scripting is disabled for a node whose document has no browsing context, and SVG runs no script in images.
+  promise_test(async () => {
+    const values = await values_in_svg_image();
+    for (const name of NAMES) assert_in_array(values[name], FEATURES[name], `precondition: exactly one value of ${name} matches in the image (#features)`);
+    assert_values(values, http_values(), `an SVG image, whose regional locale is the HTTP locale, ${http_locale()} (#locale)`);
+  }, 'an SVG image, which has no script, follows the Accept-Language locale');
+
+  promise_test(async (t) => {
+    const top = current_values();
+    const html = (lang) => `<!doctype html><html lang="${lang}"><meta http-equiv="content-language" content="${lang}"><title>frame</title>`;
+    for (const lang of LANGUAGES) {
+      const scripted = await add_frame(t, {}, html(lang));
+      assert_values(current_values(scripted.contentWindow), top, `a document with lang="${lang}": the regional locale is the user's, not the content's (#locale)`);
+      const inert = await no_script_frame(t, html(lang));
+      assert_values(current_values(inert.contentWindow), http_values(), `a document without script with lang="${lang}" (#locale)`);
+    }
+  }, 'the language of the document doesn\'t matter');
+
+  promise_test(async (t) => {
+    const frame = await add_frame(t, { width: 700, height: 400 });
+    const win = frame.contentWindow;
+    const before = current_values(win);
+    const changes = [];
+    for (const [name, values] of Object.entries(FEATURES)) {
+      for (const value of values) win.matchMedia(query(name, value)).addEventListener('change', () => changes.push(query(name, value)));
+    }
+    const narrow = win.matchMedia('(max-width: 300px)');
+    const resized = new Promise((resolve) => narrow.addEventListener('change', resolve, { once: true }));
+    frame.width = 250;
+    for (const lang of LANGUAGES) {
+      win.document.documentElement.lang = lang;
+      assert_values(current_values(win), before, `after document.documentElement.lang = "${lang}" (#locale: the values "don't change while it exists")`);
+    }
+    await resized;
+    await new Promise((resolve) => win.requestAnimationFrame(() => win.requestAnimationFrame(resolve)));
+    assert_true(narrow.matches, 'precondition: the frame is narrow, so its media queries were evaluated again');
+    assert_values(current_values(win), before, 'in a narrow viewport (#locale)');
+    assert_array_equals(changes, [], 'no change event');
+  }, 'the values don\'t change when the viewport or the language of the document does');
+</script>

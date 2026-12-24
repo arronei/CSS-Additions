@@ -6,8 +6,11 @@ spec's behavior can be built and is useful. It isn't meant as a production libra
 | File | What it is |
 | --- | --- |
 | [regional-preference-media-queries.js](regional-preference-media-queries.js) | The polyfill. One script, no dependencies, no build step. It does nothing when the browser supports the features natively. |
-| [demo.html](demo.html) | A time, temperature, distance, and calendar that follow the locale, with a control to pretend to be in another. |
+| [demo.html](demo.html) | The Polyfill demo: a time, temperature, distance, and calendar that follow the locale, with a control to pretend to be in another. |
 | [test.html](test.html) | Self-checking tests. Open the page and it prints `PASS`/`FAIL` lines. |
+| [expected-failures.json](expected-failures.json) | The [conformance subtests](../tests/) that fail with the polyfill. |
+
+To check a browser's own implementation, use the [Native demo (no polyfill)](../demo/).
 
 ## Use it
 
@@ -51,13 +54,24 @@ All 9 tests pass in Chrome 152.
    keeps its old value until the lists are updated.
 2. **The user's own settings.** The polyfill uses `Intl.DateTimeFormat().resolvedOptions().locale`, which only keeps the
    Unicode extension keywords that date formatting uses. A browser that applies an operating system setting to
-   `Intl`'s hour cycle is followed; `ms`, `mu`, and `fw` from the operating system aren't.
+   `Intl`'s hour cycle through the `hc` keyword is followed. Without the keyword it isn't, because the polyfill takes the
+   clock from `getHourCycles()`, and not from what `Intl.DateTimeFormat` resolves (polyfill gap). `ms`, `mu`, and `fw` from the
+   operating system aren't used, as the spec requires, because `Intl` doesn't show them. An `mu` keyword with an undefined
+   value, which only `valuesFor()` and `pretend()` can get, gives Celsius, where the spec ignores it (polyfill bug).
 3. **Older browsers.** Where `Intl.Locale` has neither `getWeekInfo()` nor `weekInfo`, `first-day-of-week` is unknown,
    and where it has neither `getHourCycles()` nor `hourCycles`, `hour-cycle` is unknown.
 4. **No reduced exposure.** The spec uses only the `Accept-Language` locale in private browsing and where script is
-   disabled. The polyfill can't tell whether it is in a private mode, and doesn't run without script.
+   disabled. The polyfill can't tell whether it is in a private mode (limit of script), and doesn't run without script.
+   The polyfill of the page around a document without script could reach it, if it has the same origin (polyfill gap).
 5. **Only `@media` rules.** Queries in `<link media>`, `<source media>`, `@import … media`, and `matchMedia()` aren't
-   handled, nor are cross-origin style sheets.
+   handled, nor are constructed style sheets (polyfill gap) or cross-origin style sheets (limit of script: a page can't
+   read their rules).
+6. **Only its own document.** Frames that don't load the polyfill don't have the features. A script could reach
+   same-origin ones (polyfill gap), but not cross-origin ones (limit of script).
+
+"Limit of script" means a script can't do it, "polyfill gap" that it could but doesn't, and "polyfill bug" that it does
+something wrong. Because of 5 and 6, every conformance subtest fails with the polyfill:
+[expected-failures.json](expected-failures.json) lists them, and [REQUIREMENTS.md](../tests/REQUIREMENTS.md) says why.
 
 ## Notes for browser engines
 

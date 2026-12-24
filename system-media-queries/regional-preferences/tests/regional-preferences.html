@@ -20,7 +20,7 @@
   // in the locale (hc, ms, mu, fw) overrides the region.
   function expected(tag) {
     const locale = new Intl.Locale(tag);
-    const keyword = (key) => new RegExp(`-u(?:-\\w{3,8})*-${key}-(\\w+)`).exec(locale.toString())?.[1];
+    const keyword = (key) => new RegExp(`-u(?:-\\w{2,8})*?-${key}-(\\w+)`).exec(locale.toString())?.[1];
     const region = locale.maximize().region ?? '001';
     const cycles = locale.getHourCycles?.() ?? locale.hourCycles ??
       [new Intl.DateTimeFormat(tag, { hour: 'numeric' }).resolvedOptions().hourCycle];
@@ -36,8 +36,9 @@
     };
   }
 
-  function assert_regional_values(win, tag) {
+  function assert_regional_values(win, tag, { skip } = {}) {
     for (const [name, value] of Object.entries(expected(tag))) {
+      if (name === skip) continue;
       if (value === undefined) continue; // TODO: arronei: no Intl.Locale week info in this browser to check against.
       assert_true(win.matchMedia(`(${name}: ${value})`).matches, `(${name}: ${value}) for ${tag}`);
     }
@@ -51,7 +52,9 @@
 
   test(() => {
     // The default locale, as Intl resolves it. Extension keywords that DateTimeFormat doesn't use are dropped here.
-    assert_regional_values(window, new Intl.DateTimeFormat().resolvedOptions().locale);
+    // The locale's own hour cycle isn't always the user's: Intl can use a clock chosen in the operating system. The
+    // subtest above checks hour-cycle against what Intl uses.
+    assert_regional_values(window, new Intl.DateTimeFormat().resolvedOptions().locale, { skip: 'hour-cycle' });
   }, 'the features follow Intl\'s default locale');
 
   promise_test(async (t) => {
@@ -62,6 +65,9 @@
   }, 'in a document without script, the features follow the first Accept-Language tag');
 
   test(() => {
+    for (const query of ['(first-day-of-week: monday)', '(hour-cycle: h12)', '(hour-cycle: h23)', '(temperature-unit: celsius)']) {
+      assert_true(query_is_known(query), `precondition: ${query} is known`);
+    }
     assert_false(query_is_known('(first-day-of-week: 1)'), 'a number');
     assert_false(query_is_known('(hour-cycle: h11)'), 'h11 is folded into h12');
     assert_false(query_is_known('(hour-cycle: h24)'), 'h24 is folded into h23');

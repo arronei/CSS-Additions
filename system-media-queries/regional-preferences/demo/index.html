@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Regional preference media features: native implementation demo</title>
+<!-- This page tests the browser's own implementation. It must never load the polyfill. -->
+<link rel="stylesheet" href="../../../resources/native-demo.css">
+<script src="../../../resources/native-demo.js"
+        data-feature="the regional preference media features"
+        data-native="['hour-cycle', 'measurement-system', 'temperature-unit', 'first-day-of-week'].some((name) => matchMedia(`(${name}), not all and (${name})`).matches)"
+        data-flag="Enable CSS Additions"
+        data-polyfill-demo="../polyfill/demo.html"></script>
+<style>
+  :root { color-scheme: light dark; font-family: system-ui, sans-serif; line-height: 1.5; }
+  body { max-width: 56rem; margin: 0 auto; padding: 1rem; }
+  button { font: inherit; }
+  code { font-family: ui-monospace, monospace; }
+  h2 { margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid light-dark(#d1d9e0, #3d444d); }
+  .spec { color: light-dark(#59636e, #9198a1); }
+
+  /* The spec's first example (#example-units). */
+  .h23, .celsius, .km { display: none; }
+  @media (hour-cycle: h23) { .h12 { display: none; } .h23 { display: inline; } }
+  @media (temperature-unit: celsius) { .fahrenheit { display: none; } .celsius { display: inline; } }
+  @media (measurement-system: metric) { .miles { display: none; } .km { display: inline; } }
+
+  /* The second one (#example-calendar), for every day a week can start on. */
+  .month { display: grid; grid-template-columns: repeat(7, 1fr); max-width: 24rem; text-align: center; }
+  .month span { padding: 0.25rem; }
+  .month .day { font-weight: 600; border-bottom: 1px solid #888; }
+  .sun { order: 0; } .mon { order: 1; } .tue { order: 2; } .wed { order: 3; } .thu { order: 4; } .fri { order: 5; } .sat { order: 6; }
+  @media (first-day-of-week: monday) { .sun { order: 7; } }
+  @media (first-day-of-week: tuesday) { .sun { order: 7; } .mon { order: 8; } }
+  @media (first-day-of-week: wednesday) { .sun { order: 7; } .mon { order: 8; } .tue { order: 9; } }
+  @media (first-day-of-week: thursday) { .thu { order: -3; } .fri { order: -2; } .sat { order: -1; } }
+  @media (first-day-of-week: friday) { .fri { order: -2; } .sat { order: -1; } }
+  @media (first-day-of-week: saturday) { .sat { order: -1; } }
+
+  #documents { display: grid; gap: 0.5rem; }
+  #documents iframe { box-sizing: border-box; width: 100%; height: 4rem; border: 2px solid #888; background: white; color-scheme: light; }
+</style>
+
+<div id="native-demo-banner"></div>
+
+<header>
+  <h1>Regional preference media features: native implementation demo</h1>
+  <p>
+    This page checks the browser’s own implementation of <code>hour-cycle</code>, <code>measurement-system</code>,
+    <code>temperature-unit</code>, and <code>first-day-of-week</code> against the
+    <a href="../spec/index.html">Regional Preference Media Queries spec</a>. It loads <strong>no polyfill</strong>. In a
+    browser without the features, every check reads <strong>NOT SUPPORTED</strong> and the checks by eye are disabled. To
+    see the behavior in any browser, use the <a href="../polyfill/demo.html">polyfill demo</a>.
+  </p>
+  <p>
+    Rows marked <strong>PASS</strong>, <strong>FAIL</strong>, or <strong>NOT SUPPORTED</strong> are checked by script
+    when the page loads. What is expected depends on this browser’s language, and is worked out from it. A row marked
+    <strong>CAN’T RUN HERE</strong> says why. Rows marked <strong>CHECK BY EYE</strong> are for you: follow the
+    instruction, then press Pass or Fail. Each row links to the part of the spec it checks.
+  </p>
+  <p id="locales"></p>
+</header>
+
+<main>
+  <section aria-labelledby="values-heading">
+    <h2 id="values-heading">The four values</h2>
+    <p class="spec">In a page with script, the values are those of the locale that <code>Intl</code> uses when script
+      doesn’t name one, so they tell script nothing new. If you chose another clock in the operating system,
+      <code>hour-cycle</code> follows it only if <code>Intl</code> does. Units and a first day of the week that you chose
+      there don’t show, because <code>Intl</code> doesn’t reveal them.</p>
+    <div id="value-checks"></div>
+  </section>
+
+  <section aria-labelledby="documents-heading">
+    <h2 id="documents-heading">Frames and documents without script</h2>
+    <p class="spec">A frame has the same values as the page, also when it comes from another site. A document without
+      script has the values of the first language in the <code>Accept-Language</code> header, which every server gets
+      anyway.</p>
+    <div id="document-checks"></div>
+  </section>
+
+  <section aria-labelledby="eye-heading">
+    <h2 id="eye-heading">What a reader sees</h2>
+    <div id="eye-checks"></div>
+  </section>
+</main>
+
+<div id="units">
+  <p>Opens at <span class="h12">9:00 AM</span><span class="h23">09:00</span>.
+    <span class="fahrenheit">72°F</span><span class="celsius">22°C</span>,
+    <span class="miles">3 miles</span><span class="km">5 km</span> from the station.</p>
+</div>
+<div id="calendar" class="month"></div>
+<div id="documents"></div>
+
+<script>
+  'use strict';
+  const D = NativeDemo;
+  const spec = (anchor) => `../spec/index.html#${anchor}`;
+  const $ = (id) => document.getElementById(id);
+  const DAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
+  const FEATURES = {
+    'hour-cycle': ['h12', 'h23'],
+    'measurement-system': ['metric', 'uksystem', 'ussystem'],
+    'temperature-unit': ['celsius', 'fahrenheit'],
+    'first-day-of-week': DAYS,
+  };
+  const NAMES = Object.keys(FEATURES);
+  const read = (win = window) => Object.fromEntries(Object.entries(FEATURES).map(([name, values]) =>
+    [name, values.filter((value) => win.matchMedia(`(${name}: ${value})`).matches).join(' and ') || 'nothing']));
+  const list = (values, names = NAMES) => names.map((name) => values[name] ?? `any ${name} (this Intl doesn’t say)`).join(', ');
+  const same = (actual, expected, names = NAMES) => names.every((name) => (expected[name] ?? actual[name]) === actual[name]);
+  const clock = (cycle) => (['h11', 'h12'].includes(cycle) ? 'h12' : 'h23');
+
+  // The values for a locale, from Intl, and from CLDR 48 for the two features that Intl has no API for.
+  function valuesFor(tag) {
+    const locale = new Intl.Locale(tag);
+    const { language, region = '001' } = locale.maximize();
+    // Where Intl has no such locale, it formats the hour for another language or region, so it doesn't say.
+    const { locale: resolved, hourCycle } = new Intl.DateTimeFormat(tag, { hour: 'numeric' }).resolvedOptions();
+    const used = new Intl.Locale(resolved).maximize();
+    const week = locale.getWeekInfo?.() ?? locale.weekInfo;
+    return {
+      'hour-cycle': used.language === language && (used.region ?? '001') === region ? clock(hourCycle) : null,
+      'measurement-system': { US: 'ussystem', LR: 'ussystem', GB: 'uksystem', MM: 'uksystem' }[region] ?? 'metric',
+      'temperature-unit': ['US', 'BS', 'BZ', 'KY', 'PW', 'PR'].includes(region) ? 'fahrenheit' : 'celsius',
+      'first-day-of-week': week ? DAYS[week.firstDay - 1] : null,
+    };
+  }
+  const intl = new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resolvedOptions();
+  const intlValues = { ...valuesFor(intl.locale), 'hour-cycle': clock(intl.hourCycle) };
+  // navigator.languages stands in for the Accept-Language header. HTML says to use the same list for both.
+  const httpTag = new Intl.Locale((navigator.languages[0] ?? 'und-001').split(';')[0].trim()).baseName;
+  const httpValues = valuesFor(httpTag);
+  // Right in a private window that protects against fingerprinting, and wrong elsewhere. Script can't tell which.
+  const reduced = () => !same(read(), intlValues) && same(read(), httpValues);
+  const REDUCED = `The page has the values of ${httpTag}, the first language in the Accept-Language header, not of ${intl.locale}, the locale that Intl uses. That is right in a private window or a browser mode that protects against fingerprinting, and wrong in any other window.`;
+  $('locales').append('In this browser, ', Object.assign(document.createElement('code'), { textContent: 'Intl' }),
+    ` uses ${intl.locale}, and the first preferred language is ${httpTag}.`);
+
+  const follows = (names) => () => {
+    const values = read();
+    if (reduced()) return { skip: REDUCED };
+    return { pass: same(values, intlValues, names), expected: `${list(intlValues, names)}, for ${intl.locale}`, actual: list(values, names) };
+  };
+  D.check('hour-cycle is the clock that Intl formats a time with', spec('hour-cycle'), follows(['hour-cycle']), { in: '#value-checks' });
+  D.check('measurement-system is the one of the locale’s region', spec('measurement-system'), follows(['measurement-system']), { in: '#value-checks' });
+  D.check('temperature-unit is the one of the locale’s region', spec('temperature-unit'), follows(['temperature-unit']), { in: '#value-checks' });
+  D.check('first-day-of-week is the day that getWeekInfo() gives', spec('first-day-of-week'), follows(['first-day-of-week']), { in: '#value-checks' });
+
+  // Whether every query in a list of [query, expected] pairs gives what is expected.
+  function table(pairs) {
+    const got = pairs.map(([query, expected]) => [query, expected, matchMedia(query).matches]);
+    const line = (index) => got.map((entry) => `${entry[0]}: ${entry[index]}`).join('; ');
+    return { pass: got.every(([, expected, actual]) => expected === actual), expected: line(1), actual: line(2) };
+  }
+  D.check('Each feature always has a value, so on its own it is true', spec('features'),
+    () => table(NAMES.map((name) => [`(${name})`, true])), { in: '#value-checks' });
+  D.check('Rare values are combined with common ones: h11, h24, and kelvin are unknown, negated or not', spec('hour-cycle'), () => table([
+    ['(hour-cycle: h12), (hour-cycle: h23)', true], ['(hour-cycle: h11), not (hour-cycle: h11)', false],
+    ['(hour-cycle: h24), not (hour-cycle: h24)', false], ['(temperature-unit: kelvin), not (temperature-unit: kelvin)', false],
+  ]), { in: '#value-checks' });
+
+  // Loads a frame, and resolves with what `use` makes of it.
+  async function inFrame(attributes, srcdoc, use) {
+    if (!D.supported) return { pass: false, actual: 'The browser doesn’t know the features.' };
+    const frame = document.createElement('iframe');
+    for (const [name, value] of Object.entries(attributes)) frame.setAttribute(name, value);
+    frame.style.cssText = 'position: fixed; left: 0; top: 0; width: 20px; height: 20px; opacity: 0';
+    frame.srcdoc = srcdoc;
+    try {
+      const loaded = new Promise((resolve) => { frame.onload = resolve; });
+      document.body.append(frame);
+      await loaded;
+      return await use(frame);
+    } finally {
+      frame.remove();
+    }
+  }
+  D.checkAsync('A frame with another origin has the page’s values', spec('privacy-third-party'),
+    () => inFrame({ sandbox: 'allow-scripts' }, `<!doctype html><title>frame</title><script>
+      const FEATURES = ${JSON.stringify(FEATURES)}; const read = ${read};
+      addEventListener('message', ({ ports }) => ports[0].postMessage({ origin: self.origin, values: read() }));<\/script>`, async (frame) => {
+      const { origin, values } = await new Promise((resolve) => {
+        const { port1, port2 } = new MessageChannel();
+        port1.onmessage = ({ data }) => resolve(data);
+        frame.contentWindow.postMessage('', '*', [port2]);
+      });
+      if (origin !== 'null') return { skip: `The frame’s origin is ${origin}, not an opaque one.` };
+      return { pass: same(values, read()), expected: list(read()), actual: list(values) };
+    }), { in: '#document-checks', expected: 'the values of this page' });
+  D.checkAsync('A document without script has the values of the first preferred language', spec('locale'),
+    () => inFrame({ sandbox: 'allow-same-origin' }, '<!doctype html><title>frame</title>', (frame) => {
+      const values = read(frame.contentWindow);
+      return { pass: same(values, httpValues), expected: `${list(httpValues)}, for ${httpTag}`, actual: list(values) };
+    }), { in: '#document-checks', expected: `${list(httpValues)}, for ${httpTag}` });
+  D.checkAsync('The language of the content doesn’t matter', spec('locale'), async () => {
+    const seen = [];
+    for (const lang of ['en-US', 'en-GB', 'de-DE', 'ar-EG']) {
+      const result = await inFrame({}, `<!doctype html><html lang="${lang}"><title>frame</title>`, (frame) => ({ values: read(frame.contentWindow) }));
+      if (!result.values) return result;
+      seen.push([lang, result.values]);
+    }
+    return {
+      pass: seen.every(([, values]) => same(values, read())), expected: `${list(read())} in each frame`,
+      actual: seen.map(([lang, values]) => `lang="${lang}": ${list(values)}`).join('; '),
+    };
+  }, { in: '#document-checks', expected: 'the values of this page in each frame' });
+
+  D.checkAsync('An SVG image has no script either, so it has the values of the first preferred language', spec('locale'), async () => {
+    const queries = Object.entries(FEATURES).flatMap(([name, values]) => values.map((value) => [name, value]));
+    const image = new Image();
+    image.src = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${queries.length}" height="1"><style>rect { fill: red; }
+      ${queries.map(([name, value], i) => `@media (${name}: ${value}) { #r${i} { fill: lime; } }`).join(' ')}</style>${queries.map((_, i) => `<rect id="r${i}" x="${i}" width="1" height="1"/>`).join('')}</svg>`)}`;
+    await image.decode();
+    const context = Object.assign(document.createElement('canvas'), { width: queries.length, height: 1 }).getContext('2d');
+    context.drawImage(image, 0, 0);
+    const { data } = context.getImageData(0, 0, queries.length, 1);
+    const values = Object.fromEntries(NAMES.map((name) =>
+      [name, queries.filter(([feature], i) => feature === name && data[i * 4 + 1] > 128).map(([, value]) => value).join(' and ') || 'nothing']));
+    const known = NAMES.every((name) => FEATURES[name].includes(values[name]));
+    return { pass: known && same(values, httpValues), expected: `${list(httpValues)}, for ${httpTag}`, actual: list(values) };
+  }, { in: '#document-checks', expected: `${list(httpValues)}, for ${httpTag}` });
+
+  // The checks by eye. The references are made with plain HTML, for the values that this browser should have.
+  const wanted = reduced() ? httpValues : intlValues;
+  const SHORT = { sunday: 'Sun', monday: 'Mon', tuesday: 'Tue', wednesday: 'Wed', thursday: 'Thu', friday: 'Fri', saturday: 'Sat' };
+  const FROM_SUNDAY = Object.keys(SHORT);
+  $('calendar').innerHTML = FROM_SUNDAY.map((day) => `<span class="day ${day.slice(0, 3)}">${SHORT[day]}</span>`).join('');
+  const start = FROM_SUNDAY.indexOf(wanted['first-day-of-week'] ?? 'sunday');
+  const header = [...FROM_SUNDAY.slice(start), ...FROM_SUNDAY.slice(0, start)];
+  const works = () => same(read(), wanted) || `the values here are ${list(read())}, not ${list(wanted)}.`;
+
+  D.look('The sentence uses your clock and units', spec('example-units'), {
+    in: '#eye-checks',
+    live: '#units',
+    precondition: works,
+    instruction: `<p>The page holds both forms of each value, and CSS shows one. The live sentence says the same as the reference, once each: one
+      time, one temperature, and one distance. With <code>uksystem</code> the distance is in miles, as in the United Kingdom.</p>`,
+    referenceCaption: `Reference: plain text for ${reduced() ? httpTag : intl.locale}`,
+    reference: `<p>Opens at ${(wanted['hour-cycle'] ?? read()['hour-cycle']) === 'h12' ? '9:00 AM' : '09:00'}. ${wanted['temperature-unit'] === 'celsius' ? '22°C' : '72°F'},
+      ${wanted['measurement-system'] === 'metric' ? '5 km' : '3 miles'} from the station.</p>`,
+  });
+  D.look('The week starts on your first day', spec('example-calendar'), {
+    in: '#eye-checks',
+    live: '#calendar',
+    precondition: works,
+    instruction: '<p>The days are in the same order as in the reference, which is the order a calendar in your region has.</p>',
+    referenceCaption: `Reference: a plain grid for ${reduced() ? httpTag : intl.locale}`,
+    reference: `<div style="display: grid; grid-template-columns: repeat(7, 1fr); max-width: 24rem; text-align: center">${header.map((day) =>
+      `<span style="padding: 0.25rem; font-weight: 600; border-bottom: 1px solid #888">${SHORT[day]}</span>`).join('')}</div>`,
+  });
+
+  const frame = document.createElement('iframe');
+  frame.title = 'A document without script';
+  frame.setAttribute('sandbox', 'allow-same-origin');
+  frame.srcdoc = `<!doctype html><title>frame</title><style>body { font: 14px system-ui, sans-serif; margin: 8px; } b::before { content: "unknown"; }
+    ${NAMES.flatMap((name) => FEATURES[name].map((value) => `@media (${name}: ${value}) { .${name}::before { content: "${value}"; } }`)).join('\n')}</style>
+    A document without script: ${NAMES.map((name) => `<b class="${name}"></b>`).join(', ')}`;
+  $('documents').append(frame);
+  const [other, otherTag] = same(valuesFor('de-DE'), httpValues) ? ['English (United States)', 'en-US'] : ['German (Germany)', 'de-DE'];
+  D.look('A new language shows after a reload, and not before', spec('locale'), {
+    in: '#eye-checks',
+    live: '#documents',
+    precondition: () => same(read(frame.contentWindow), httpValues) || `the document without script has ${list(read(frame.contentWindow))}, not ${list(httpValues)}.`,
+    instruction: `<ol><li>In another tab, open the browser’s language settings and put another language first, for example <b>${other}</b>.</li>
+      <li>Come back without reloading. Nothing on this page has changed.</li>
+      <li>Reload the page, or restart the browser if it asks for that. The document without script now has the values of the new language: for
+        ${other}, <b>${list(valuesFor(otherTag))}</b>. The rest of the page changes only if <code>Intl</code> uses the new language too, which the line at the
+        top of the page says.</li><li>Put your own language back.</li></ol>`,
+    referenceCaption: 'Before the change, it says',
+    reference: `<p>${list(httpValues)}</p>`,
+  });
+</script>
+</html>

@@ -1,0 +1,129 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Regional preference media features: other locales</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/regional-preferences/spec/#locale">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/regional-preferences/spec/#features">
+<link rel="help" href="https://w3c.github.io/webdriver-bidi/#command-emulation-setLocaleOverride">
+<meta name="assert" content="With an emulated locale, a new document has the values that CLDR gives for its region, and a document created before keeps its values.">
+<script src="/common/get-host-info.sub.js"></script>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js?feature=bidi"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="../../../support/media-queries.js"></script>
+<script src="support/helpers.js"></script>
+<body>
+<script>
+  // Needs a runner with WebDriver BiDi. In any other, the result is PRECONDITION_FAILED.
+  async function emulate(t, locale, resolved = locale) {
+    try {
+      await test_driver.bidi.emulation.set_locale_override({ locale });
+    } catch (error) {
+      assert_implements_optional(!/not implemented/.test(error.message), 'precondition: the test runner can emulate a locale');
+      throw error;
+    }
+    t.add_cleanup(() => test_driver.bidi.emulation.set_locale_override({ locale: null }));
+    const actual = new Intl.DateTimeFormat().resolvedOptions().locale;
+    assert_implements_optional(actual === resolved, `precondition: Intl's default locale is ${resolved}, not ${actual}`);
+  }
+
+  // The measurement system and temperature unit of each locale's region, as the spec's notes quote CLDR
+  // (#measurement-system, #temperature-unit), and its clock and first day of the week in CLDR's timeData and weekData.
+  const LOCALES = {
+    'en-US': ['h12', 'ussystem', 'fahrenheit', 'sunday'],
+    'en-GB': ['h23', 'uksystem', 'celsius', 'monday'],
+    'de-DE': ['h23', 'metric', 'celsius', 'monday'],
+    'ja-JP': ['h23', 'metric', 'celsius', 'sunday'],
+    'ar-EG': ['h12', 'metric', 'celsius', 'saturday'],
+    'en-MV': ['h23', 'metric', 'celsius', 'friday'], // The only region whose week starts on Friday.
+    'en-MM': ['h23', 'uksystem', 'celsius', 'sunday'],
+    'en-LR': ['h12', 'ussystem', 'celsius', 'monday'], // US units, but not Fahrenheit.
+    'en-BZ': ['h23', 'metric', 'fahrenheit', 'sunday'], // Fahrenheit, but not US units.
+    'en-BS': ['h12', 'metric', 'fahrenheit', 'sunday'],
+    'en-KY': ['h12', 'metric', 'fahrenheit', 'monday'],
+    'en-PW': ['h12', 'metric', 'fahrenheit', 'monday'],
+    'es-PR': ['h12', 'metric', 'fahrenheit', 'sunday'],
+    'en': ['h12', 'ussystem', 'fahrenheit', 'sunday'], // The likely region is the United States.
+    'pt': ['h23', 'metric', 'celsius', 'sunday'], // The likely region is Brazil.
+  };
+  for (const [locale, list] of Object.entries(LOCALES)) {
+    const expected = Object.fromEntries(NAMES.map((name, i) => [name, list[i]]));
+    promise_test(async (t) => {
+      current_values();
+      await emulate(t, locale);
+      // hour-cycle is what Intl says (#hour-cycle), and CLDR's data can differ between user agents.
+      const intl = intl_values()['hour-cycle'];
+      assert_implements_optional(intl === expected['hour-cycle'], `precondition: this user agent's Intl formats an hour in ${locale} with ${expected['hour-cycle']}, not ${intl}`);
+      const frame = await add_frame(t, {});
+      assert_intl_values(current_values(frame.contentWindow), 'a new document', expected);
+    }, `a new document has the values of ${locale}: ${list.join(', ')}`);
+  }
+
+  // A clock that the user chose, as an hc keyword. The rest still comes from the region.
+  for (const [locale, plain, value] of [['en-US-u-hc-h23', 'en-US', 'h23'], ['en-US-u-hc-h24', 'en-US', 'h23'], ['ja-JP-u-hc-h11', 'ja-JP', 'h12']]) {
+    promise_test(async (t) => {
+      current_values();
+      await emulate(t, locale);
+      assert_equals(intl_values()['hour-cycle'], value, 'precondition: Intl formats an hour with that clock');
+      const frame = await add_frame(t, {});
+      // The HTTP locale has another clock here, which would be right only in a reduced-exposure context. A test runner's window
+      // is an ordinary one, so this doesn't allow for it.
+      assert_values(current_values(frame.contentWindow), { ...values_for(plain), 'hour-cycle': value }, 'a new document (#hour-cycle)');
+      const inert = await no_script_frame(t, '<!doctype html><title>frame</title>');
+      assert_values(current_values(inert.contentWindow), values_for(plain), 'a new document without script, whose locale has no extension (#locale)');
+    }, `with ${locale}, hour-cycle is ${value} in a new document, as in Intl, and not in one without script`);
+  }
+
+  promise_test(async (t) => {
+    current_values();
+    await emulate(t, 'en-US-u-hc-h23');
+    const report = await frame_report(t, { origin: get_host_info().HTTP_REMOTE_ORIGIN });
+    assert_equals(report.origin, get_host_info().HTTP_REMOTE_ORIGIN, 'precondition: the origin of the frame');
+    assert_implements_optional(report.intl['hour-cycle'] === 'h23', 'precondition: the emulated locale reaches Intl in a cross-origin frame');
+    assert_values(report.values, { ...values_for('en-US'), 'hour-cycle': 'h23' }, 'a cross-origin frame: "The values are the same in cross-origin frames" (#privacy-third-party)');
+  }, 'a cross-origin frame has the clock that Intl uses, not that of the Accept-Language locale');
+
+  promise_test(async (t) => {
+    current_values();
+    await emulate(t, 'en-US-u-hc-h99', 'en-US');
+    const frame = await add_frame(t, {});
+    assert_intl_values(current_values(frame.contentWindow), 'a new document: a keyword with an undefined value is ignored (#consistency)', values_for('en-US'));
+  }, 'an hc keyword with an undefined value is ignored');
+
+  promise_test(async (t) => {
+    current_values();
+    // Intl.DateTimeFormat drops these keywords, and nothing else in Intl shows them.
+    await emulate(t, 'en-US-u-fw-mon-ms-metric-mu-celsius', 'en-US');
+    const frame = await add_frame(t, {});
+    assert_intl_values(current_values(frame.contentWindow), 'a new document: a user agent "may include a setting only if Intl applies the same setting in the same document where script can see it" (#consistency)', values_for('en-US'));
+  }, 'units and a first day of the week that Intl doesn\'t show don\'t reach a document with script');
+
+  promise_test(async (t) => {
+    current_values();
+    await emulate(t, 'en-US-u-fw-mon-ms-metric-mu-celsius', 'en-US');
+    assert_implements_optional(/-u-/.test(navigator.languages[0]), `precondition: the first Accept-Language tag has a Unicode extension: ${navigator.languages[0]}`);
+    const inert = await no_script_frame(t, '<!doctype html><title>frame</title>');
+    assert_values(current_values(inert.contentWindow), values_for('en-US'), 'a document without script, whose locale is the first tag "with any Unicode locale extension removed" (#locale)');
+  }, 'in a document without script, the Unicode extension of the first Accept-Language tag has no effect');
+
+  promise_test(async (t) => {
+    const before = await add_frame(t, {});
+    const inert = await no_script_frame(t, '<!doctype html><title>frame</title>');
+    const [scripted, noScript] = [before, inert].map((frame) => current_values(frame.contentWindow));
+    const changes = [];
+    for (const [name, values] of Object.entries(FEATURES)) {
+      for (const value of values) before.contentWindow.matchMedia(query(name, value)).addEventListener('change', () => changes.push(query(name, value)));
+    }
+    for (const locale of ['ar-EG', 'en-GB']) { // At least one differs from the runner's own.
+      await emulate(t, locale);
+      const after = await add_frame(t, {});
+      assert_intl_values(current_values(after.contentWindow), `a document created with ${locale}`, values_for(locale));
+      assert_values(current_values(before.contentWindow), scripted, `a document created before (#locale: the values "don't change while it exists"), with ${locale}`);
+      assert_values(current_values(inert.contentWindow), noScript, `a document without script created before, with ${locale}`);
+      const inertAfter = await no_script_frame(t, '<!doctype html><title>frame</title>');
+      assert_values(current_values(inertAfter.contentWindow), http_values(), `a document without script created with ${locale}`);
+    }
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    assert_array_equals(changes, [], 'no change event in the document created before');
+  }, 'a document keeps its values when the locale changes, and the next document has the new ones');
+</script>

@@ -1,0 +1,98 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Regional preference media features: four discrete features with closed lists of keywords</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/regional-preferences/spec/#features">
+<link rel="help" href="https://drafts.csswg.org/mediaqueries-5/#mq-features">
+<link rel="help" href="https://drafts.csswg.org/mediaqueries-5/#evaluating">
+<meta name="assert" content="Each feature takes one keyword from its list, in any case, and no range, other keyword, or other type of value. Anything else is unknown, with three-valued logic, and drops only its own query.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="../../../support/media-queries.js"></script>
+<script src="support/helpers.js"></script>
+<body>
+<script>
+  const OTHERS = {
+    'hour-cycle': ['h11', 'h24', 'h12 h23', '12', '24', '12h', '24h', 'am-pm', 'auto', 'none'],
+    'measurement-system': ['us', 'uk', 'si', 'imperial', 'us-customary', 'metric-system', 'auto', 'none'],
+    'temperature-unit': ['kelvin', 'c', 'f', 'fahrenhe', 'metric', 'auto', 'none'],
+    'first-day-of-week': ['mon', 'sun', '0', '1', '7', 'weekday', 'weekend', 'auto', 'none'],
+  };
+
+  for (const [name, values] of Object.entries(FEATURES)) {
+    test(() => {
+      const current = current_values()[name];
+      for (const condition of [`(${name} = ${current})`, `(${current} = ${name})`, `(${name} >= ${current})`, `(${name} < ${current})`]) {
+        assert_false(query_is_known(condition), `${condition}: a discrete feature has no range form`);
+      }
+    }, `${name} has no range form`);
+
+    test(() => {
+      const current = current_values()[name];
+      for (const value of [...OTHERS[name], 'initial', 'inherit', '""', '', `${current}, ${current}`]) {
+        assert_false(query_is_known(`(${name}: ${value})`), `(${name}: ${value}) isn't one of ${values.join(', ')}`);
+      }
+    }, `${name} takes only its own keywords`);
+
+    test(() => {
+      const current = current_values()[name];
+      for (const value of values) {
+        assert_equals(matchMedia(query(name, value)).matches, value === current, query(name, value));
+        assert_equals(matchMedia(`not ${query(name, value)}`).matches, value !== current, `not ${query(name, value)}`);
+        assert_equals(rule_matches(`(not ${query(name, value)})`), value !== current, `a style rule under (not ${query(name, value)})`);
+      }
+      assert_false(matchMedia(`not (${name})`).matches, `not (${name}): the feature is always true in a boolean context (#features)`);
+      assert_false(rule_matches(`not (${name})`), `a style rule under not (${name})`);
+    }, `every keyword of ${name} is true or false, and its negation the opposite`);
+  }
+
+  test(() => {
+    for (const [name, value] of Object.entries(current_values())) {
+      const mixed = (text) => text[0].toUpperCase() + text.slice(1);
+      for (const form of [`(${name.toUpperCase()}: ${value})`, `(${name}: ${value.toUpperCase()})`, `(${mixed(name)}:${mixed(value)})`, `( ${name} : ${value} )`, `(${name}/**/:/**/${value})`]) {
+        assert_true(matchMedia(form).matches, `${form} matches as ${query(name, value)} does`);
+        assert_true(rule_matches(form), `a style rule under ${form} applies`);
+      }
+    }
+  }, 'the features and their keywords match in any case, and with any white space and comments');
+
+  test(() => {
+    for (const [name, value] of Object.entries(current_values())) {
+      const known = query(name, value);
+      const other = query(name, FEATURES[name].find((keyword) => keyword !== value));
+      const unknown = `(${name}: no-such-value)`;
+      for (const [text, expected] of [
+        [`${unknown} or ${known}`, true],
+        [`not (${unknown} and ${other})`, true],
+        [`${unknown} and ${known}`, false],
+        [`not (${unknown} and ${known})`, false],
+        [`not (${unknown} or ${other})`, false],
+        [`${unknown}, ${known}`, true],
+        [`not ${unknown}, ${known}`, true],
+        [`${unknown}, not ${unknown}`, false],
+      ]) {
+        assert_equals(matchMedia(text).matches, expected, `${text}, where ${unknown} is unknown, not false`);
+        assert_equals(rule_matches(text), expected, `a style rule under ${text}`);
+      }
+    }
+  }, 'an unknown value takes part in and, or, and not as unknown, and drops only its own query from a list');
+
+  test(() => {
+    const values = current_values();
+    const all = NAMES.map((name) => query(name, values[name])).join(' and ');
+    const first = query(NAMES[0], values[NAMES[0]]);
+    const others = NAMES.map((name) => query(name, FEATURES[name].find((keyword) => keyword !== values[name])));
+    for (const [text, expected] of [
+      [all, true],
+      [`screen and ${all}`, true],
+      [`print and ${first}`, false],
+      [`not print and ${first}`, true],
+      [`${first} and (max-width: 0px)`, false],
+      [`${all} and ${others[3]}`, false],
+      [others.join(' or '), false],
+      [`${others.join(' or ')} or ${first}`, true],
+    ]) {
+      assert_equals(matchMedia(text).matches, expected, text);
+      assert_equals(rule_matches(text), expected, `a style rule under ${text}`);
+    }
+  }, 'the features combine with each other, media types, and other media features');
+</script>

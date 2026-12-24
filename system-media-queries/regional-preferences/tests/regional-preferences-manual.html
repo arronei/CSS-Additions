@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Regional preference media features: changing the browser's language (manual)</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/regional-preferences/spec/#locale">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/regional-preferences/spec/#consistency">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/regional-preferences/spec/#privacy-correlation">
+<script src="support/helpers.js"></script>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 56rem; margin: 2rem auto; padding: 0 1rem; }
+  button { font: inherit; }
+  table { border-collapse: collapse; font-size: 14px; }
+  th, td { border: 1px solid #888; padding: .25rem .5rem; text-align: start; vertical-align: top; }
+  #log { font: 13px ui-monospace, monospace; white-space: pre-wrap; background: #8881; padding: .5rem; }
+  #result, #blocked { font-weight: bold; }
+  iframe { display: block; box-sizing: border-box; width: 100%; height: 40px; border: 2px solid #888; background: white; color-scheme: light; }
+</style>
+<h1>Regional preference media features: changing the browser's language</h1>
+<p>A test can't change the browser's settings, so a person does it here. The page remembers what it saw when it loads
+  again, also after a restart of the browser. Use a normal window, not a private one.</p>
+<ol>
+  <li>Keep this page open. In another tab, open the browser's language settings and put another language first in the list
+    of preferred languages for web pages: <b id="suggestion"></b>.</li>
+  <li>Come back to this page <b>without reloading it</b> and wait two seconds. Nothing in the table may change.</li>
+  <li>Reload this page. If the browser asked for a restart, restart it, and open this page again.</li>
+  <li>Put your own language back, and reload once more.</li>
+  <li>Optional: choose another clock (12 or 24 hours), other units, and another first day of the week in the operating
+    system's settings, restart the browser, and open this page again. hour-cycle may follow the new clock only if script
+    does. The other three must not change, because script can't see those settings. The table shows whether they agree.</li>
+</ol>
+<table>
+  <thead><tr><th>Document<th>Locale<th>Expected<th>The features say
+  <tbody id="rows">
+</table>
+<p>The document without script, whose own style sheet shows its values:</p>
+<div id="slot"></div>
+<p id="private-question" hidden><label><input type="checkbox" id="private"> This is a private window, or the browser
+  protects against fingerprinting here. Only then may the features of a page with script follow the language list instead
+  of the locale that script uses.</label></p>
+<p>The script enables Pass when it has seen all of this and nothing wrong:</p>
+<ul id="checks"></ul>
+<p id="blocked" role="status"></p>
+<p><button type="button" id="pass" disabled>Pass</button> <button type="button" id="fail" disabled>Fail</button>
+  <button type="button" id="restart">Start again</button> <span id="result" role="status"></span></p>
+<pre id="log"></pre>
+<script>
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const known = matchMedia('(hour-cycle), not all and (hour-cycle)').matches;
+  const list = (values) => NAMES.map((name) => values[name] ?? '(unknown to this Intl)').join(', ');
+  const first = () => navigator.languages[0] ?? '(none)';
+
+  // What this page has seen, also before it was loaded again.
+  const KEY = 'regional-preferences-manual';
+  let state = { loads: [], live: false, failure: '', log: [] };
+  try { state = JSON.parse(localStorage.getItem(KEY)) ?? state; } catch {}
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {}
+    render();
+  }
+  function log(text) {
+    state.log.push(`${new Date().toISOString().slice(11, 19)} ${text}`);
+    save();
+  }
+  const failures = new Set();
+  function fail(text) {
+    if (failures.has(text)) return;
+    failures.add(text);
+    state.failure ||= text;
+    log(`FAILED: ${text}`);
+  }
+
+  const frame = document.createElement('iframe');
+  let start = null; // The first language and the values of both documents when the page loaded.
+
+  function render() {
+    // Two loads show that a document follows its locale only if the two locales give different values.
+    const loads = state.loads.filter(({ ok }) => ok);
+    const others = loads.filter(({ http }) => !same_values(http, loads[0].http));
+    const checks = [
+      ['a load in which the features of both documents agreed with their locales', loads.length > 0],
+      ['a load with another first language, whose values are different, in which they agreed too', others.length > 0],
+      ['the first language changed while this page was open, to one with different values, and no value changed', state.live],
+    ];
+    $('checks').replaceChildren(...checks.map(([text, ok]) => {
+      const item = document.createElement('li');
+      item.textContent = `${ok ? 'ok' : 'waiting'}: ${text}`;
+      return item;
+    }));
+    const complete = checks.every(([, ok]) => ok);
+    const unclear = state.loads.some((load) => load.reduced);
+    const question = unclear && !$('private').checked;
+    $('private-question').hidden = !unclear;
+    $('pass').disabled = !known || !!state.failure || !complete || question;
+    $('fail').disabled = !known;
+    $('blocked').textContent = !known ? 'This browser doesn\'t know the regional preference features, so it can\'t pass this test. The buttons are disabled.'
+      : state.failure ? `FAILED: ${state.failure}`
+      : question ? 'In a load, the features of this page followed the language list, not the locale that script uses. That is right only in a window that protects against fingerprinting. If this is such a window, tick the box above. Otherwise, press Fail.'
+      : loads.length && others.length && !state.live ? 'This browser changed the language without this page seeing it. Do steps 1 and 2 again without reloading or closing the page. If the browser changes the language only when it restarts, the last line can\'t be checked in it, and the test has no result.'
+      : complete ? '' : 'Pass is disabled until every line above says ok.';
+    $('log').textContent = state.log.join('\n');
+  }
+
+  function show(rows) {
+    $('rows').replaceChildren(...rows.map((cells) => {
+      const row = document.createElement('tr');
+      row.append(...cells.map((text) => Object.assign(document.createElement('td'), { textContent: text })));
+      return row;
+    }));
+  }
+
+  // Runs when the page has loaded: each document must have the values of its locale.
+  function check_load() {
+    const scripted = read_values();
+    const noScript = read_values(frame.contentWindow);
+    const intl = intl_values();
+    const http = http_values();
+    const tag = new Intl.DateTimeFormat().resolvedOptions().locale;
+    start = { language: first(), scripted, noScript };
+    const reduced = !same_values(scripted, intl) && same_values(scripted, http);
+    show([
+      ['This page, with script', `${tag} (what Intl uses)`, list(intl), list(scripted)],
+      ['The frame, without script', `${http_locale()} (first in navigator.languages)`, list(http), list(noScript)],
+    ]);
+    log(`loaded; Intl: ${tag}; first language: ${first()}; with script: ${list(scripted)}; without: ${list(noScript)}`);
+    let ok = true;
+    if (!same_values(noScript, http)) {
+      ok = false;
+      fail(`the document without script has ${list(noScript)}, but ${http_locale()} gives ${list(http)}. (If the browser sends another Accept-Language header than navigator.languages says, which the network panel of its developer tools shows, the first tag of the header counts.)`);
+    }
+    if (!same_values(scripted, intl) && !reduced) {
+      ok = false;
+      fail(`the page with script has ${list(scripted)}, but Intl's locale ${tag} gives ${list(intl)}. (Units or a first day of the week that you chose in the operating system must not show here, because nothing in Intl shows them.)`);
+    }
+    state.loads.push({ ok, http, reduced });
+    save();
+    setInterval(poll, 250);
+  }
+
+  // Runs while the page is open: whatever happens to the settings, no value may change.
+  let changed = 0;
+  let last = '';
+  function poll() {
+    for (const [name, before, now] of [
+      ['the page with script', start.scripted, read_values()],
+      ['the document without script', start.noScript, read_values(frame.contentWindow)],
+    ]) {
+      if (!same_values(now, before)) fail(`${name} changed from ${list(before)} to ${list(now)} while it was open`);
+    }
+    if (first() !== last) {
+      if (last) log(`the first language is now ${first()}`);
+      last = first();
+      changed = performance.now();
+    }
+    // The change must be one that would show: the new language's values differ from those of the document without script.
+    if (!state.live && !state.failure && last !== start.language && performance.now() - changed > 1500 && !same_values(http_values(), start.noScript)) {
+      state.live = true;
+      log('no value changed with the language');
+    }
+  }
+
+  const own = values_for(http_locale());
+  const [suggestion] = [['German (Germany)', 'de-DE'], ['English (United States)', 'en-US']]
+    .filter(([, tag]) => !same_values(values_for(tag), own)).map(([name]) => name);
+  $('suggestion').textContent = `for example ${suggestion}`;
+  for (const id of ['pass', 'fail']) $(id).onclick = () => { $('result').textContent = `Result: ${id.toUpperCase()}`; };
+  $('private').onchange = render;
+  $('restart').onclick = () => { try { localStorage.removeItem(KEY); } catch {} location.reload(); };
+  render();
+  if (known) {
+    frame.title = 'A document without script';
+    frame.setAttribute('sandbox', 'allow-same-origin');
+    const rules = Object.entries(FEATURES).flatMap(([name, values]) =>
+      values.map((value) => `@media ${query(name, value)} { .${name}::before { content: "${value}"; } }`)).join('\n');
+    frame.srcdoc = `<!doctype html><title>frame</title><style>body { font: 13px system-ui, sans-serif; margin: 8px; } ${rules}</style>
+      ${NAMES.map((name) => `${name}: <b class="${name}"></b>`).join('; ')}`;
+    frame.onload = check_load;
+    $('slot').append(frame);
+  }
+</script>
+</html>
