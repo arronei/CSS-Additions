@@ -28,13 +28,16 @@
   const valueOf = (el) => getComputedStyle(el).getPropertyValue(PROP).trim() || 'individual';
   const elementOf = (node) => (node?.nodeType === Node.ELEMENT_NODE ? node : node?.parentElement);
   const isHost = (el) => el.isContentEditable && !el.parentElement?.isContentEditable;
-  const isControl = (el) => el.matches('input, textarea, select');
+  const isControl = (el) => el.matches('input, textarea');
+  // Whether an element is an editing host or in one, also with contenteditable="false" there.
+  const inHost = (el) => el.isContentEditable || !!el.closest('[contenteditable]:not([contenteditable="false" i])');
 
-  // The atomic unit a node is in: the outermost element with `atomic`, or null.
+  // The atomic unit a node is in: the outermost element with `atomic`, or null. In an editing host, only units in the
+  // host count.
   function unitOf(node) {
     let unit = null;
-    for (let el = elementOf(node); el; el = el.parentElement) {
-      if (valueOf(el) === 'atomic' && !isHost(el) && !isControl(el)) unit = el;
+    for (let el = elementOf(node); el && !isHost(el); el = el.parentElement) {
+      if (valueOf(el) === 'atomic' && !isControl(el)) unit = el;
     }
     return unit;
   }
@@ -49,6 +52,8 @@
 
   const before = (el) => [el.parentNode, [...el.parentNode.childNodes].indexOf(el)];
   const after = (el) => [el.parentNode, [...el.parentNode.childNodes].indexOf(el) + 1];
+
+  const lengthOf = (node) => node.length ?? node.childNodes.length;
 
   // How many characters of `el`'s text come before the point (node, offset) inside it.
   function charsBefore(el, node, offset) {
@@ -122,7 +127,7 @@
 
   function mark(anchor) {
     for (const el of skipElements()) {
-      const skipped = !el.isContentEditable && !(anchor && el.contains(anchor));
+      const skipped = !inHost(el) && !(anchor && el.contains(anchor));
       if (skipped !== el.hasAttribute(MARK)) el.toggleAttribute(MARK, skipped);
     }
   }
@@ -166,8 +171,17 @@
       return;
     }
     let { anchorNode, anchorOffset, focusNode, focusOffset } = sel;
+    // The caret is in an input or a textarea, which has a selection of its own.
+    const control = document.activeElement;
+    if (sel.isCollapsed && control && isControl(control) && anchorNode.childNodes[anchorOffset] === control) {
+      mark(anchorNode);
+      lastFocus = [focusNode, focusOffset];
+      return;
+    }
     const forward = compare(anchorNode, anchorOffset, focusNode, focusOffset) <= 0; // Is the focus after the anchor?
-    const moved = lastFocus && lastFocus[0].isConnected ? compare(focusNode, focusOffset, ...lastFocus) : 1;
+    // Editing can have removed or shortened the node that the focus was in.
+    const last = lastFocus?.[0].isConnected ? [lastFocus[0], Math.min(lastFocus[1], lengthOf(lastFocus[0]))] : null;
+    const moved = last ? compare(focusNode, focusOffset, ...last) : 1;
     if (sel.isCollapsed && pressed && input === 'pointer') {
       mark(anchorNode); // Snapping a caret now would end the browser's drag. pointerup snaps it.
       lastFocus = [focusNode, focusOffset];

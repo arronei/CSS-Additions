@@ -23,8 +23,8 @@ pre .line-number { selection: skip; }
 | Value | A selection… |
 | --- | --- |
 | `individual` (initial) | holds any part of the element, as today. |
-| `atomic` | holds the element whole or not at all, like one character. Its ends go to the element's nearer edge, a double-click selects just the element, and the keyboard moves over it in one step. |
-| `skip` | that started outside the element leaves it out. One that started inside it holds it as usual. |
+| `atomic` | holds the element whole or not at all, like one character. Its ends go to the element's nearer edge, a double-click selects just the element, and the keyboard moves over it in one step. It has no effect on an `input` or a `textarea`. |
+| `skip` | that started outside the element leaves it out, as if it weren't rendered. One that started inside it holds it as usual. |
 
 - **Two questions, two properties.** `user-select` says where a selection can start and end. `selection` says what it
   holds. They combine: `user-select: contain` with `selection: skip` is an island, and `user-select: none` with
@@ -36,8 +36,8 @@ pre .line-number { selection: skip; }
   can still select a caption or a line number by starting inside it. `user-select: none` doesn't allow that.
 - **What is highlighted is what is copied.** Painting, copy, cut, drag, `toString()`, share, and search all use the
   same selected content. The range itself, and `getRangeAt()`, are unchanged.
-- **Editable content.** In an editor, `atomic` keeps the caret out of a unit and deletes it whole, which editors do
-  today with `contenteditable=false`. `skip` has no effect there, so deleting a selection can't remove content the
+- **Editable content.** In an editor, `atomic` keeps the caret and typed text out of a unit, and deleting or
+  typing over any part of a unit removes all of it. Editors do this today with `contenteditable=false`. `skip` has no effect there, so deleting a selection can't remove content the
   user didn't see selected.
 - **Related:** `user-select` in [CSS UI 4](https://drafts.csswg.org/css-ui-4/#content-selection),
   [csswg-drafts#13838](https://github.com/w3c/csswg-drafts/issues/13838) on `user-select: none` used as copy
@@ -46,8 +46,9 @@ pre .line-number { selection: skip; }
 | Folder | Contents |
 | --- | --- |
 | [spec/](spec/) | The specification. [index.bs](spec/index.bs) is the Bikeshed source, and [index.html](spec/index.html) is the rendered spec. |
-| [polyfill/](polyfill/) | A polyfill, [selection.js](polyfill/selection.js); a demo with units, an article, code, tags, and an editor, [demo.html](polyfill/demo.html); and self-checking tests, [test.html](polyfill/test.html). |
-| [tests/](tests/) | Conformance tests in [web-platform-tests](https://web-platform-tests.org/) format, and a manual test for what is highlighted and copied, with a page that says what each one checks and how to run it. |
+| [demo/](demo/) | The [Native demo (no polyfill)](demo/): checks a browser's own implementation, with automated checks, checks after your drag, double-click, or paste, and checks by eye. |
+| [polyfill/](polyfill/) | A polyfill, [selection.js](polyfill/selection.js); the [Polyfill demo](polyfill/demo.html), with units, an article, code, tags, and an editor; self-checking tests, [test.html](polyfill/test.html); and [expected-failures.json](polyfill/expected-failures.json), the conformance subtests it can't pass. |
+| [tests/](tests/) | Conformance tests in [web-platform-tests](https://web-platform-tests.org/) format, and a [manual test](tests/selection-copy-manual.html) for what script can't see, with a page that says what each one checks and how to run it, and [REQUIREMENTS.md](tests/REQUIREMENTS.md), every testable requirement of the spec and the subtests that check it. |
 
 ## Polyfill
 
@@ -96,6 +97,26 @@ Limits:
   on, and the selection's highlight takes in the element until the press ends.
 - Style sheets in shadow roots, `@import`ed sheets, and constructed style sheets aren't read.
 - Copy, drag, and `toString()` of a `skip` element rely on `user-select: none`, so a browser that copies it anyway does.
+  A skipped block can leave an extra blank line in the copied text, and a skipped phrase an extra space. An editing host
+  inside a skipped element, and the text of a skipped `textarea`, aren't left out.
+- The nearer edge of a unit is by half of its characters, not half of its box, so it's wrong for a unit with padding,
+  with characters of different widths, or whose direction isn't that of the text around it.
+- There is no word boundary at the edge of a unit or a skipped element that touches other text, so moving by word takes
+  both, and a double-click can too. Extending backwards by word over a skipped element gets stuck, and extending by
+  character takes a press that changes nothing.
+- Moving by line into a unit or a skipped element goes past it, not to its nearer edge, and `modify()` doesn't move over a
+  unit in one step.
+- A drag that stays inside a unit selects nothing. A triple-click stops at a skipped element in the paragraph.
+- A drag that starts just after a skipped element and goes back over it holds the element. Shift and a click in a skipped
+  element drops the selection.
+- `atomic` moves the ends of a selection in an element with `user-select: all` too.
+- Text typed just after a unit in an editor goes into the unit.
+- Script doesn't see the property: not in `CSS.supports()`, `style`, computed styles, or animations. The mark on a
+  skipped element is a `data-selection-skipped` attribute in the page's DOM.
+
+With `--polyfill`, 71 of the 170 conformance subtests fail for these reasons.
+[tests/REQUIREMENTS.md](tests/REQUIREMENTS.md) says which, and labels each one a polyfill gap (a script could do it) or a
+polyfill bug (it's wrong). None is a limit of script.
 
 To rebuild the spec after editing `index.bs`, run this from this folder:
 

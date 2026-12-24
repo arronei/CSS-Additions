@@ -1,0 +1,163 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>selection: copy, cut, and drag</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/selection/spec/#holds">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/selection/spec/#skip">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/selection/spec/#atomic">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/selection/spec/#skip-editing">
+<meta name="timeout" content="long">
+<meta name="assert" content="What copy, cut, and a drag of the selection carry, as text and as HTML, is made from the selected content, as if the content left out weren't rendered: no skipped element, and the whole of each atomic unit. A copy event's listener reads the same from the selection. HTTPS, because reading the clipboard needs a secure context.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="support/selection.js"></script>
+<style>
+  body { margin: 8px; font: 20px/1.5 monospace; }
+  p, pre, [contenteditable] { margin: 8px 0; font: inherit; }
+  .unit { selection: atomic; }
+  .skip { selection: skip; }
+</style>
+<body>
+<script>
+
+  const sel = getSelection();
+  const IMAGE = 'data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACwAAAAAAQABAAACAkQBADs=';
+  const clean = (text) => text.replace(/\r\n/g, '\n').replaceAll('\u00a0', ' ');
+  const html_document = (html) => new DOMParser().parseFromString(html, 'text/html');
+  const html_text = (html) => html_document(html).body.textContent.replace(/\s+/g, ' ').trim();
+
+  // Copies or cuts the selection as the user agent's own command does, and reads the clipboard.
+  // Returns { text, html, event }, where event is what getSelection() gave a listener of the copy or cut event.
+  async function clipboard(t, command = 'copy') {
+    assert_true(isSecureContext, 'precondition: a secure context, which reading the clipboard needs');
+    await test_driver.set_permission({ name: 'clipboard-read' }, 'granted');
+    await test_driver.set_permission({ name: 'clipboard-write' }, 'granted');
+    await navigator.clipboard.writeText('before the test');
+    let event = null;
+    const listener = () => { event = held(); };
+    document.addEventListener(command, listener);
+    const saved = [sel.anchorNode, sel.anchorOffset, sel.focusNode, sel.focusOffset];
+    sel.removeAllRanges(); // So that testdriver's button isn't pressed over a selection.
+    await test_driver.bless(`${command} the selection`);
+    await select(...saved);
+    const ok = document.execCommand(command);
+    document.removeEventListener(command, listener);
+    assert_true(ok, `precondition: execCommand("${command}") runs`);
+    const [item] = await navigator.clipboard.read();
+    const read = async (type) => (item.types.includes(type) ? clean(await (await item.getType(type)).text()) : '');
+    return { text: await read('text/plain'), html: await read('text/html'), event: clean(event) };
+  }
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `<p id="a">The bridge opened in 1932.</p><figure class="skip"><img src="${IMAGE}" alt="The bridge at dusk">
+      <figcaption>Photo: R. Okafor.</figcaption></figure><aside class="skip">Get stories. <button>Sign up</button></aside>
+      <p id="b">It was rebuilt in 1987.</p>`);
+    await select($('a').firstChild, 0, $('b').firstChild, 23);
+    const copied = await clipboard(t);
+    assert_equals(copied.text.replace(/\s+/g, ' ').trim(), 'The bridge opened in 1932. It was rebuilt in 1987.', 'text/plain has the two paragraphs, and no image, caption, or newsletter text (#example-article)');
+    assert_equals(html_text(copied.html).replace(/\.\s*It/, '. It'), 'The bridge opened in 1932. It was rebuilt in 1987.', 'text/html is made from the selected content too: "in every format" (#holds, "Copying and dragging")');
+    assert_equals(html_document(copied.html).querySelectorAll('img, figure, aside, button').length, 0, 'text/html has none of the skipped elements (#holds)');
+    assert_equals(copied.event.replace(/\s+/g, ' ').trim(), 'The bridge opened in 1932. It was rebuilt in 1987.', 'a page that handles the copy event and reads the selection gets what the user would have copied (#holds, "toString()")');
+  }, 'copying over skipped elements leaves them out of the text and the HTML');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, '<p id="a">One.</p><aside id="aside" class="skip"><p>Aside.</p></aside><p id="b">Two.</p>');
+    await select($('a').firstChild, 0, $('b').firstChild, 4);
+    const skipped = (await clipboard(t)).text;
+    assert_false(skipped.includes('Aside'), 'precondition: the aside is left out (#skip)');
+    $('aside').style.display = 'none';
+    await select($('a').firstChild, 0, $('b').firstChild, 4);
+    const hidden = (await clipboard(t)).text;
+    assert_equals(skipped, hidden, 'the copied text is the same as if the skipped block weren\'t rendered: a paragraph break, and not a blank line of its own (#holds, "Copying and dragging")');
+  }, 'a skipped block between two paragraphs leaves only a paragraph break in the copy');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `<pre id="pre"><span class="skip">1</span><span class="skip">$ </span>npm install
+<span class="skip">2</span><span class="skip">$ </span>npm test</pre>`);
+    const [first, last] = [...$('pre').childNodes].filter((node) => node.nodeType === Node.TEXT_NODE);
+    await select(first, 0, last, last.length);
+    const copied = await clipboard(t);
+    assert_equals(copied.text, 'npm install\nnpm test', 'the two lines, with no numbers or prompts (#example-code)');
+    assert_false(/[12$]/.test(html_text(copied.html)), `the HTML has no numbers or prompts either (#holds): ${html_text(copied.html)}`);
+  }, 'copying code leaves out skipped line numbers and prompts');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, '<p id="p">Order <span id="unit" class="unit">4417-<b>XK</b>-0093</span> shipped.</p>');
+    await select($('p').firstChild, 0, $('unit').firstChild, 2);
+    const copied = await clipboard(t);
+    assert_equals(copied.text, 'Order 4417-XK-0093', 'text/plain has the whole of a unit that the range holds part of (#holds step 2)');
+    assert_equals(html_text(copied.html), 'Order 4417-XK-0093', 'text/html has the whole unit too (#holds, "in every format")');
+    assert_equals(copied.event, 'Order 4417-XK-0093', 'a copy event\'s listener reads the same (#holds, "toString()")');
+  }, 'copying a selection that script ended inside a unit copies the whole unit');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `<p id="p">Tag: <span id="tag" class="unit">urgent<button class="skip">remove</button></span>, one
+      <img class="skip" src="${IMAGE}" alt="icon"> two</p>`);
+    await select($('p').firstChild, 0, $('p').lastChild, 4);
+    const copied = await clipboard(t);
+    assert_equals(copied.text.replace(/\s+/g, ' ').trim(), 'Tag: urgent, one two', 'no text of the button, and no alt text of the image (#atomic, #example-icons)');
+    assert_equals(html_document(copied.html).querySelectorAll('button, img').length, 0, 'text/html has neither the button nor the image (#holds)');
+  }, 'copying leaves out a skipped button in a unit and a skipped image');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `<p id="p">One <span id="skip" class="skip">a note</span> two <span class="skip">another</span> three</p>`);
+    await select($('skip').firstChild, 2, $('p').lastChild, 6);
+    const copied = await clipboard(t);
+    assert_equals(copied.text.replace(/\s+/g, ' ').trim(), 'note two three', 'a selection anchored in a skipped element copies that element, and not the other one (#skip)');
+    assert_equals(html_text(copied.html), 'note two three', 'the same as HTML (#holds)');
+  }, 'copying a selection that starts in a skipped element copies its content');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `<p id="p">Out <span class="skip">note</span> side</p>
+      <div id="editor" contenteditable>Order <span id="unit" class="unit">4417-XK</span> and <span class="skip">note</span> end</div>`);
+    await select($('p').firstChild, 0, $('p').lastChild, 5);
+    assert_equals(words_held(), 'Out side', 'precondition: outside the editing host the note is skipped (#skip)');
+    $('editor').focus();
+    await select($('unit').firstChild, 2, $('editor').lastChild, 4);
+    const cut = await clipboard(t, 'cut');
+    assert_equals(cut.text.replace(/\s+/g, ' ').trim(), '4417-XK and note end', 'cut puts the whole unit on the clipboard (#holds), and the element with selection: skip, which has no effect here (#skip-editing)');
+    assert_equals(html_text(cut.html), '4417-XK and note end', 'the same as HTML (#holds)');
+    assert_equals($('editor').textContent.trim(), 'Order', 'cutting removes everything in the range (#skip-editing), and the whole of the unit that the range holds part of (#atomic-editing)');
+  }, 'cutting in an editing host puts the whole unit, and content with selection: skip, on the clipboard');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, '<p id="a">Before</p><div id="host"></div><p id="b">After</p>');
+    const root = $('host').attachShadow({ mode: 'open' });
+    root.innerHTML = '<style>.skip { selection: skip; }</style><p>shadow <span class="skip">left out</span> text</p>';
+    await select($('a').firstChild, 0, $('b').firstChild, 5);
+    const copied = await clipboard(t);
+    // Whether a copy has the text of a shadow tree in the range at all is up to the user agent.
+    assert_in_array(copied.text.replace(/\s+/g, ' ').trim(), ['Before shadow text After', 'Before After'],
+      'an element in a shadow tree is skipped by a selection from outside the tree (#skip)');
+    assert_false(copied.html.includes('left out'), 'the same as HTML (#holds)');
+  }, 'copying over a shadow tree leaves out a skipped element in it');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `<p id="p">Drag this <span class="skip">left out</span> text and <span id="unit" class="unit">4417-XK</span> now</p>`);
+    await select($('p').firstChild, 0, $('unit').firstChild, 2);
+    let data = null;
+    const listener = (event) => {
+      data = { text: clean(event.dataTransfer.getData('text/plain')), html: event.dataTransfer.getData('text/html') };
+      event.preventDefault();
+    };
+    document.addEventListener('dragstart', listener);
+    t.add_cleanup(() => document.removeEventListener('dragstart', listener));
+    await drag(at_char($('p').firstChild, 2), [300, 300]);
+    await frames();
+    assert_not_equals(data, null, 'precondition: pressing on the selection and moving starts a drag');
+    assert_equals(data.text.replace(/\s+/g, ' ').trim(), 'Drag this text and 4417-XK', 'the data of a drag is made from the selected content (#holds, "Copying and dragging")');
+    assert_equals(html_text(data.html), 'Drag this text and 4417-XK', 'the same as HTML (#holds)');
+  }, 'dragging the selection carries the selected content, as text and as HTML');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `<p id="p">one <button class="skip">Sign up</button> <input class="skip" value="text"> <select class="skip"><option>choice</select>
+      <textarea class="skip">more</textarea> two</p>`);
+    await select($('p').firstChild, 0, $('p').lastChild, 4);
+    const copied = await clipboard(t);
+    assert_equals(copied.text.replace(/\s+/g, ' ').trim(), 'one two', 'the text has nothing of the controls (#skip)');
+    assert_equals(html_text(copied.html), 'one two', 'the HTML has none of their text (#skip, #holds)');
+    assert_equals(html_document(copied.html).querySelectorAll('button, input, select, textarea').length, 0, 'a button, an input, a select, and a textarea can be skipped like any other element (#skip)');
+  }, 'copying leaves out skipped form controls');
+</script>

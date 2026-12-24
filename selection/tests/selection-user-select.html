@@ -1,0 +1,69 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>selection: together with user-select</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/selection/spec/#user-select">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/selection/spec/#atomic-vs-all">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/selection/spec/#holds">
+<meta name="assert" content="Each row of the table of user-select and selection values: neither property changes the other's value, a skipped element is left out whatever its user-select is, and user-select: all takes precedence over atomic.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/selection.js"></script>
+<style>
+  body { margin: 8px; font: 20px/1.5 monospace; }
+  p { margin: 8px 0; }
+  .unit { selection: atomic; }
+  .skip { selection: skip; }
+</style>
+<body>
+<script>
+
+  const sel = getSelection();
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `<p><span id="a" style="user-select: none; -webkit-user-select: none; selection: atomic">a</span>
+      <span id="b" style="user-select: all; -webkit-user-select: all; selection: skip">b</span>
+      <span id="c" style="selection: atomic">c</span></p>`);
+    await frames();
+    const user_select = (id) => getComputedStyle($(id)).userSelect ?? getComputedStyle($(id)).webkitUserSelect;
+    const value = (id) => getComputedStyle($(id)).getPropertyValue('selection');
+    assert_equals(value('a'), 'atomic', 'user-select: none doesn\'t change the value of selection (#user-select)');
+    assert_equals(user_select('a'), 'none', 'selection: atomic doesn\'t change the value of user-select (#user-select)');
+    assert_equals(value('b'), 'skip', 'user-select: all doesn\'t change the value of selection (#user-select)');
+    assert_equals(user_select('b'), 'all', 'selection: skip doesn\'t change the value of user-select (#user-select)');
+    assert_equals(value('c'), 'atomic', 'the value of selection with no user-select');
+    assert_in_array(user_select('c'), ['auto', 'text'], 'atomic isn\'t a kind of user-select (#user-select)');
+  }, 'neither user-select nor selection changes the other\'s value');
+
+  for (const value of ['none', 'all', 'contain', 'text']) {
+    promise_test(async (t) => {
+      const css = `user-select: ${value}; -webkit-user-select: ${value}`;
+      const $ = fixture(t, `<p id="p">one <span class="skip" style="${css}">two</span> three
+        <span class="skip">four</span> five</p>`);
+      await select($('p').firstChild, 0, $('p').lastChild, 5);
+      assert_equals(words_held(), 'one three five', `an element with selection: skip and user-select: ${value} is left out, as the one with only selection: skip is (#user-select)`);
+    }, `a selection from outside leaves out selection: skip with user-select: ${value}`);
+  }
+
+  promise_test(async (t) => {
+    const css = 'user-select: none; -webkit-user-select: none';
+    const $ = fixture(t, `<p id="p">one <span class="unit" id="none" style="${css}">ab-cd</span> two
+      <span class="unit" id="unit">ef-gh</span></p>`);
+    await select($('p').firstChild, 0, $('unit').firstChild, 2);
+    const both = words_held();
+    assert_true(both.endsWith('two ef-gh'), `precondition: the second unit is held whole (#holds): "${both}"`);
+    await select($('p').firstChild, 0, $('none').firstChild, 2);
+    assert_in_array(words_held(), ['one', 'one ab-cd'], 'a user-select: none unit is left out or held whole, never in part (#user-select)');
+  }, 'a unit with user-select: none is left out or held whole, never in part');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `<p id="p">one <span class="unit" id="unit">ab <b class="none" id="no" style="user-select: none; -webkit-user-select: none">no</b> cd</span> two</p>`);
+    await select($('p').firstChild, 0, $('unit').lastChild, 2);
+    const text = words_held();
+    assert_true(text.startsWith('one ab') && text.endsWith('cd'), `the unit is held whole (#holds step 2): "${text}"`);
+    // What a user agent does with user-select: none inside the range is its own, so compare with the same content
+    // in a selection with no unit in it.
+    $('unit').style.setProperty('selection', 'individual');
+    await select($('p').firstChild, 0, $('unit').lastChild, 3);
+    assert_equals(text, words_held(), 'user-select: none content in a unit is treated as it is outside one (#holds step 4 comes after step 2)');
+  }, 'user-select: none content in a unit is left out when it would be left out of any selection');
+</script>

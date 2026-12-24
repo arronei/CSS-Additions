@@ -1,0 +1,74 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>selection: atomic, typing beside a unit, and deleting over one</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/selection/spec/#atomic">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/selection/spec/#atomic-editing">
+<meta name="assert" content="With real input in an editing host: text typed with the caret just before or just after an atomic unit goes outside the unit. Deleting or typing over a selection in the host removes the whole of each unit that its range holds part of.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="support/selection.js"></script>
+<style>
+  body { margin: 8px; font: 20px/1.5 monospace; }
+  p, [contenteditable] { margin: 8px 0; }
+  input, textarea { font: inherit; }
+  .unit { selection: atomic; }
+  .skip { selection: skip; }
+</style>
+<body>
+<script>
+
+  promise_test(async (t) => {
+    const $ = fixture(t, '<div id="editor" contenteditable>To <span id="unit" class="unit">@Dana Ruiz</span>, bye</div>');
+    const unit = $('unit');
+    await click_at(point_in(unit, 0.7));
+    await press('x');
+    await frames();
+    assert_equals($('editor').textContent, 'To @Dana Ruizx, bye', 'the caret is just after the unit (#atomic, "Clicks")');
+    assert_equals(unit.textContent, '@Dana Ruiz', 'text typed just after a unit goes outside it (#atomic-editing)');
+    await click_at(point_in(unit, 0.3));
+    await press('y');
+    await frames();
+    assert_equals($('editor').textContent, 'To y@Dana Ruizx, bye', 'the caret is just before the unit (#atomic, "Clicks")');
+    assert_equals(unit.textContent, '@Dana Ruiz', 'text typed just before a unit goes outside it (#atomic-editing)');
+  }, 'text typed beside a unit goes outside the unit');
+
+  const TWO = `<div id="editor" contenteditable>To <span id="a" class="unit">@Dana Ruiz</span>, and
+    <span id="b" class="unit">@Sam Okafor</span>, bye</div>`;
+  // The host's text, with runs of white space made one space: which spaces a deletion leaves is the user agent's.
+  const text_of = (el) => el.textContent.replace(/\s+/g, ' ').trim();
+
+  for (const [name, key, typed] of [['Backspace', BACKSPACE, ''], ['Delete', DELETE, ''], ['typing', 'x', 'x']]) {
+    promise_test(async (t) => {
+      const rule = 'the whole of each unit that the range holds part of is removed, because the whole unit is what is highlighted (#atomic-editing)';
+      for (const [ends, expected] of [
+        [($) => [$('editor').firstChild, 0, $('a').firstChild, 5], `${typed}, and @Sam Okafor, bye`],
+        [($) => [$('editor').lastChild, 5, $('b').firstChild, 5], `To @Dana Ruiz, and ${typed}`],
+        [($) => [$('a').firstChild, 5, $('b').firstChild, 4], `To ${typed}, bye`],
+        [($) => [$('a').firstChild, 1, $('a').firstChild, 5], `To ${typed}, and @Sam Okafor, bye`],
+      ]) {
+        const $ = fixture(t, TWO);
+        const editor = $('editor');
+        editor.focus();
+        await select(...ends($));
+        const was = words_held();
+        await press(key);
+        await frames();
+        assert_equals(text_of(editor).replace(/ ,/g, ','), expected.trim().replace(/ ,/g, ','), `${name} over "${was}": ${rule}`);
+      }
+    }, `in an editing host, ${name} over a selection that script ended inside a unit removes the whole unit`);
+  }
+
+  promise_test(async (t) => {
+    await assert_atomic_works();
+    const $ = fixture(t, TWO);
+    $('editor').focus();
+    await select($('editor').firstChild, 0, $('editor').firstChild, 3);
+    await press('x');
+    await frames();
+    assert_equals(text_of($('editor')), 'x@Dana Ruiz, and @Sam Okafor, bye', 'a range that ends just before a unit holds no part of it, so the unit stays (#holds step 2)');
+    assert_equals($('a').textContent, '@Dana Ruiz', 'what is typed goes outside the unit (#atomic-editing)');
+  }, 'in an editing host, typing over a selection that ends just before a unit leaves the unit');
+</script>

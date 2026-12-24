@@ -1,0 +1,52 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>selection: a match that becomes the selection</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/selection/spec/#holds-ua">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/selection/spec/#property">
+<meta name="assert" content="Text in a unit or a skipped element is found as it is today. When the match becomes the selection, the selection holds a whole unit that the match was part of, and holds a skipped element that the match starts in. Tentative: it uses window.find(), which has no specification, as the way that a page can turn a match into the selection.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/selection.js"></script>
+<style>
+  body { margin: 8px; font: 20px/1.5 monospace; }
+  p, [contenteditable] { margin: 8px 0; }
+  input, textarea { font: inherit; }
+  .unit { selection: atomic; }
+  .skip { selection: skip; }
+</style>
+<body>
+<script>
+
+  const sel = getSelection();
+  const find = (text) => {
+    sel.removeAllRanges();
+    return window.find(text, true, false, true);
+  };
+  setup(() => assert_implements_optional(typeof window.find === 'function', 'window.find()'));
+
+  promise_test(async (t) => {
+    fixture(t, '<p>Your order <span id="unit" class="unit">4417-XK-0093</span> shipped.</p>');
+    assert_true(find('XK'), 'text inside a unit is found (#holds-ua)');
+    await frames();
+    assert_equals(held(), '4417-XK-0093', 'the selection holds the whole unit that the match was part of (#holds-ua)');
+  }, 'a match inside a unit is found, and as the selection holds the whole unit');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, '<p id="p">Start <span id="skip" class="skip">bridge</span> at dusk</p>');
+    await select($('p').firstChild, 0, $('p').lastChild, 8);
+    assert_equals(words_held(), 'Start at dusk', 'precondition: a selection from outside leaves out the element (#skip)');
+    assert_true(find('bridge'), 'text in a skipped element is found (#holds-ua)');
+    await frames();
+    assert_equals(held(), 'bridge', 'a match that starts in a skipped element holds that element (#holds-ua)');
+    assert_true(find('bridge at'), 'a match that starts in a skipped element and ends after it is found');
+    await frames();
+    assert_equals(held(), 'bridge at', 'a match that starts in a skipped element holds that element (#holds-ua)');
+  }, 'a match that starts in a skipped element is found, and as the selection holds it');
+
+  promise_test(async (t) => {
+    fixture(t, '<p>Start <span class="skip">bridge</span> at dusk</p>');
+    assert_true(find('tart bridge at'), 'a match over a skipped element is found, as it is today (#holds-ua)');
+    await frames();
+    assert_equals(words_held(), 'tart at', 'a match that starts outside a skipped element skips it, once it is the selection (#holds-ua)');
+  }, 'a match that starts outside a skipped element is found, and as the selection leaves the element out');
+</script>

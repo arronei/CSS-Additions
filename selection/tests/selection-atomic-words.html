@@ -1,0 +1,131 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>selection: atomic, words, double-clicks, and triple-clicks</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/selection/spec/#atomic">
+<meta name="timeout" content="long">
+<meta name="assert" content="With real mouse and key input: moving or extending by word treats a unit as one word, with a word boundary just before and just after it. A double-click in a unit selects the unit and only the unit, also when it has spaces in it or touches other text. A triple-click selects the paragraph, as it does today.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="support/selection.js"></script>
+<style>
+  body { margin: 8px; font: 20px/1.5 monospace; }
+  p { margin: 8px 0; }
+  .unit { selection: atomic; }
+  .skip { selection: skip; }
+</style>
+<body>
+<script>
+
+  const sel = getSelection();
+  const LINE = '<p id="line">Order <span id="unit" class="unit">4417-XK-0093</span> shipped.</p>';
+
+  promise_test(async (t) => {
+    const $ = fixture(t, LINE);
+    await select($('line').firstChild, 0, $('line'), 1);
+    await press(WORD_KEY, SHIFT, ARROW_RIGHT);
+    await frames();
+    // Moving by word stops at the end of the word or at the start of the next one, by the platform.
+    assert_equals(held().trimEnd(), 'Order 4417-XK-0093', 'extending by word takes the whole unit as one word (#atomic, "Keyboard")');
+    assert_whole_or_none($('unit'), 'extending by word');
+    await select($('line').lastChild, 8, $('line'), 2);
+    await press(WORD_KEY, SHIFT, ARROW_LEFT);
+    await frames();
+    assert_equals(held(), '4417-XK-0093 shipped', 'extending backwards by word takes the whole unit as one word (#atomic, "Keyboard")');
+    assert_whole_or_none($('unit'), 'extending backwards by word');
+  }, 'extending a selection by word takes a unit as one word');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, '<p id="line">To <span id="unit" class="unit">@Dana Ruiz Okafor</span> now</p>');
+    await select($('line').firstChild, 0, $('line'), 1);
+    await press(WORD_KEY, SHIFT, ARROW_RIGHT);
+    await frames();
+    assert_equals(held().trimEnd(), 'To @Dana Ruiz Okafor', 'a unit with spaces in it is still one word (#atomic, "Keyboard")');
+    assert_whole_or_none($('unit'), 'extending by word over a unit with spaces in it');
+  }, 'extending a selection by word takes a unit with spaces in it as one word');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, '<p id="line">pre<span id="unit" class="unit">4417</span>post end</p>');
+    // Some browsers extend a collapsed selection only in editable content, so start with one character.
+    await select($('line').firstChild, 0, $('line').firstChild, 1);
+    const seen = [];
+    for (let i = 0; i < 3; i++) {
+      await press(WORD_KEY, SHIFT, ARROW_RIGHT);
+      await frames();
+      seen.push(held().trimEnd());
+    }
+    assert_array_equals(seen, ['pre', 'pre4417', 'pre4417post'], 'there is a word boundary just before and just after a unit that touches other text (#atomic, "Clicks")');
+  }, 'moving by word stops at each edge of a unit that touches other text');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, '<p id="line">pre<span id="unit" class="unit">@Dana Ruiz</span>post</p>');
+    for (const fraction of [0.1, 0.5, 0.9]) {
+      await double_click_at(point_in($('unit'), fraction));
+      await frames();
+      assert_equals(held(), '@Dana Ruiz', `a double-click at ${fraction * 100}% of a unit with a space in it, which touches other text, selects the unit and only the unit (#atomic, "Clicks")`);
+    }
+    await double_click_at(at_char($('line').firstChild, 1));
+    await frames();
+    assert_equals(held(), 'pre', 'a double-click on the text before the unit stops at the unit (#atomic, "Clicks")');
+    await double_click_at(at_char($('line').lastChild, 2));
+    await frames();
+    assert_equals(held(), 'post', 'a double-click on the text after the unit starts after the unit (#atomic, "Clicks")');
+  }, 'a double-click selects a unit, or the text that touches it, but never both');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, LINE);
+    const [x, y] = at_char($('line').firstChild, 1);
+    const [ux, uy] = point_in($('unit'), 0.55); // On "XK".
+    await gesture(new test_driver.Actions().pointerMove(x, y).pointerDown().pointerUp().pointerDown()
+      .pointerMove(ux - 4, uy).pointerMove(ux, uy).pointerUp());
+    await frames();
+    assert_equals(held(), 'Order 4417-XK-0093', 'dragging after a double-click extends by word, and a unit is one word (#atomic)');
+    assert_whole_or_none($('unit'), 'dragging after a double-click');
+  }, 'dragging after a double-click takes a whole unit');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `${LINE}<p id="next">Next.</p>`);
+    await double_click_at(point_in($('unit'), 0.5));
+    await frames();
+    assert_equals(held(), '4417-XK-0093', 'precondition: a double-click in a unit selects the unit (#atomic, "Clicks")');
+    await triple_click_at(point_in($('unit'), 0.5));
+    await frames();
+    assert_equals(held().trim(), 'Order 4417-XK-0093 shipped.', 'a triple-click in a unit selects the paragraph, as it does today (#atomic, "Clicks")');
+  }, 'a triple-click in a unit selects the paragraph');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, '<p id="line">First paragraph.</p><p id="unit" class="unit">Quoted text.</p><p>Last.</p>');
+    await double_click_at(point_in($('unit'), 0.1));
+    await frames();
+    assert_equals(held().trim(), 'Quoted text.', 'precondition: a double-click in a block unit selects the unit (#atomic, "Clicks")');
+    await triple_click_at(at_char($('line').firstChild, 3));
+    await frames();
+    // A user agent can end the range at the start of the next block. That holds none of the unit's text.
+    assert_equals(held().trim(), 'First paragraph.', 'a triple-click selects the paragraph, as it does today, and not the unit after it (#atomic, "Clicks")');
+  }, 'a triple-click on a paragraph doesn\'t take the block unit after it');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `<p id="line">First paragraph.</p><div id="unit" class="unit">
+      <p id="quote">Quoted text.</p></div><p>Last.</p>`);
+    const quote = $('quote').firstChild;
+    await select($('line').firstChild, 0, quote, 1);
+    assert_equals(words_held(), 'First paragraph. Quoted text.', 'precondition: a range that holds a character of the unit holds all of it (#holds step 2)');
+    await select($('line').firstChild, 0, quote, 0);
+    assert_equals(words_held(), 'First paragraph.', 'a range that ends before the first rendered character of the unit holds no part of it, though it holds white space that isn\'t rendered (#holds step 2)');
+  }, 'a range that ends at the start of a block unit doesn\'t hold it');
+
+  test((t) => {
+    const $ = fixture(t, LINE);
+    sel.setBaseAndExtent($('line').firstChild, 0, $('line'), 1);
+    for (const by of ['character', 'word']) {
+      sel.modify('extend', 'forward', by);
+      assert_equals(held().trimEnd(), 'Order 4417-XK-0093', `modify() forward by ${by} holds the unit`);
+      assert_whole_or_none($('unit'), `modify() moves forward by ${by} as the keyboard does, over the whole unit (#atomic, "Script")`);
+      sel.setBaseAndExtent($('line').firstChild, 0, $('line'), 2);
+      sel.modify('extend', 'backward', by);
+      assert_equals(held(), 'Order ', `modify() moves back by ${by} as the keyboard does, over the whole unit (#atomic, "Script")`);
+    }
+  }, 'modify() moves over a unit in one step, as the keyboard does');
+</script>

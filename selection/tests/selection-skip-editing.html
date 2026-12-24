@@ -1,0 +1,101 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>selection: skip has no effect in editable content</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/selection/spec/#skip-editing">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/selection/spec/#skip">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/selection/spec/#user-select">
+<meta name="timeout" content="long">
+<meta name="assert" content="skip has no effect on an editing host or on anything inside one, including a contenteditable=false element in it and a document in design mode, for selections made by script, a drag, or the keyboard. A skipped element that has an editing host in it is left out with the host.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="support/selection.js"></script>
+<style>
+  body { margin: 8px; font: 20px/1.5 monospace; }
+  p, [contenteditable] { margin: 8px 0; }
+  input, textarea { font: inherit; }
+  .unit { selection: atomic; }
+  .skip { selection: skip; }
+</style>
+<body>
+<script>
+
+  const sel = getSelection();
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `<p id="a">Start <span class="skip">note</span></p>
+      <div class="skip" contenteditable>Host one.</div>
+      <div class="skip" contenteditable="plaintext-only">Host two.</div>
+      <div contenteditable>Host <span class="skip">three.</span></div><p id="b">End</p>`);
+    await select($('a').firstChild, 0, $('b').firstChild, 3);
+    assert_equals(words_held(), 'Start Host one. Host two. Host three. End', 'the note is skipped, but editing hosts and what is in them aren\'t (#skip-editing)');
+  }, 'a selection from outside leaves out a skipped element, but not an editing host or an element in one');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `<p id="a">One <span class="skip">note</span> two</p><div contenteditable>Edit
+      <span class="skip" contenteditable="false">an <b class="skip">island</b></span> here</div><p id="b">End</p>`);
+    await select($('a').firstChild, 0, $('b').firstChild, 3);
+    assert_equals(words_held(), 'One two Edit an island here End', 'an element with contenteditable="false" is still inside the editing host, so skip has no effect on it or in it (#skip, #skip-editing)');
+  }, 'skip has no effect on a contenteditable="false" element inside an editing host');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `<p id="a">One</p><div id="skip" class="skip">Comment: <div id="host" contenteditable>type here</div> Send</div><p id="b">Two</p>`);
+    await select($('a').firstChild, 0, $('b').firstChild, 3);
+    assert_equals(words_held(), 'One Two', 'a skipped element is left out with everything in it, an editing host too (#skip)');
+    await select($('host').firstChild, 0, $('host').firstChild, 4);
+    assert_equals(held(), 'type', 'a selection anchored in the host started in the element, so it isn\'t left out (#skip)');
+    await select($('skip').firstChild, 0, $('b').firstChild, 3);
+    assert_equals(words_held(), 'Comment: type here Send Two', 'a selection anchored in the element holds the host in it (#skip)');
+  }, 'a skipped element that has an editing host in it is left out with the host');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, '<p id="p">One <span class="skip">two</span> three</p>');
+    await select($('p').firstChild, 0, $('p').lastChild, 6);
+    assert_equals(words_held(), 'One three', 'precondition: the element is skipped (#skip)');
+    t.add_cleanup(() => { document.designMode = 'off'; });
+    document.designMode = 'on'; // Makes the html element an editing host.
+    await select($('p').firstChild, 1, $('p').lastChild, 6);
+    assert_equals(words_held(), 'ne two three', 'in design mode everything is in an editing host, so skip has no effect (#skip-editing)');
+  }, 'skip has no effect in a document in design mode');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `<div id="editor" contenteditable>ab<span id="s" class="skip">XYZ</span>cd</div>`);
+    await assert_skip_works();
+    $('editor').focus();
+    await select($('editor').firstChild, 1, $('editor').firstChild, 1);
+    const seen = [];
+    for (let i = 0; i < 5; i++) {
+      await press(SHIFT, ARROW_RIGHT);
+      await frames();
+      seen.push(held());
+    }
+    assert_array_equals(seen, ['b', 'bX', 'bXY', 'bXYZ', 'bXYZc'], 'extending by character goes through the element (#skip-editing)');
+    await select($('editor').lastChild, 0, $('editor').lastChild, 0);
+    await press(BACKSPACE);
+    await frames();
+    assert_equals($('editor').textContent, 'abXYcd', 'Backspace just after the element deletes one character of it (#skip-editing)');
+  }, 'in an editing host, the keyboard goes through an element with selection: skip');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `<p id="p">out <span id="note" class="skip">a margin note</span></p>
+      <div id="editor" contenteditable>Edit <span id="s" class="skip">this short note</span> here</div>`);
+    await drag(at_char($('p').firstChild, 0), point_in($('note'), 0.7));
+    await frames();
+    assert_equals(held().trim(), 'out', 'precondition: a drag that ends in a skipped element holds none of it (#skip)');
+    sel.removeAllRanges();
+    await drag(at_char($('editor').firstChild, 0), at_char($('s').firstChild, 10));
+    await frames();
+    assert_equals(held(), 'Edit this short', 'a drag that ends in an element with selection: skip in an editing host ends where the pointer is (#skip-editing)');
+  }, 'in an editing host, a drag can end inside an element with selection: skip');
+
+  promise_test(async (t) => {
+    const TAG = '<span class="unit">urgent <b class="skip">[x]</b></span>';
+    const $ = fixture(t, `<p id="p">Tag: ${TAG} end</p><div id="editor" contenteditable>Tag: ${TAG} end</div>`);
+    await select($('p').firstChild, 0, $('p').lastChild, 4);
+    assert_equals(words_held(), 'Tag: urgent end', 'precondition: outside editable content the element is left out of the unit (#atomic)');
+    await select($('editor').firstChild, 0, $('editor').lastChild, 4);
+    assert_equals(words_held(), 'Tag: urgent [x] end', 'in an editing host it isn\'t left out, in a unit either (#atomic, #skip-editing)');
+  }, 'in an editing host, an element with selection: skip in a unit is part of the unit');
+</script>

@@ -24,8 +24,7 @@ spec:css-ui-4; type:property; text:user-select
 spec:css-pseudo-4; type:selector; text:::selection
 spec:css-display-3; type:property; text:display
 spec:html; type:dfn; text:editing host
-spec:dom; type:dfn; text:shadow-including inclusive descendant
-spec:dom; type:dfn; text:shadow-including ancestor
+spec:css-shadow-1; type:dfn; text:flat tree
 </pre>
 
 <pre class=biblio>
@@ -112,9 +111,12 @@ agree. See [[#holds]].
 The <dfn>anchor</dfn> of a selection is the end where it started, and its <dfn>focus</dfn> is the end that moves as
 the user extends it [[SELECTION-API]]. A selection made by script has the anchor and focus that script gave it.
 
+A node is *in* an element if it is the element itself or a descendant of the element in the [=flat tree=].
+
 : <dfn>atomic unit</dfn>
-:: An element whose 'selection' is ''selection/atomic'' and that has no [=shadow-including ancestor=] whose 'selection'
-    is ''selection/atomic''. See [[#atomic]].
+:: An element whose 'selection' is ''selection/atomic'', that isn't an [=editing host=], an <{input}>, or a
+    <{textarea}>, and that isn't in another atomic unit. For an element in an editing host, only units in that host
+    count. See [[#atomic]].
 
 : <dfn>skipped by</dfn>
 :: An element is skipped by a selection when the selection leaves it out. See [[#skip]].
@@ -163,11 +165,12 @@ An [=atomic unit=] is selected as if it were one character:
 :: When the user puts the [=anchor=] or [=focus=] of a selection at a point inside an atomic unit, with a pointer or by
     touch, the user agent puts it just before the unit or just after it instead, whichever is nearer the point, as it
     does for an image. For a unit on one line, that is by which half of the unit's box the point is in, in the inline
-    direction. So a selection the user makes holds an atomic unit whole or not at all.
+    direction of the text around the unit, not of the text in it. So a selection the user makes holds an atomic unit
+    whole or not at all.
 
 : Keyboard
 :: Moving or extending a selection by character moves over an atomic unit in one step. Moving by word treats the unit
-    as one word.
+    as one word. Moving by line puts an end that would be inside a unit at the unit's nearer edge.
 
 : Clicks
 :: A click in an atomic unit collapses the selection just before or just after it, by the same rule. There is a word
@@ -176,21 +179,33 @@ An [=atomic unit=] is selected as if it were one character:
 
 : Script
 :: The Selection API and `Range` are unchanged: script can set a selection whose ends are inside an atomic unit. Such a
-    selection holds the whole unit (see [[#holds]]), so no unit is ever split.
+    selection holds the whole unit (see [[#holds]]), so no unit is ever split. `modify()` moves an end as the keyboard
+    does.
 
 Inside an atomic unit:
 
 * An element with ''selection/atomic'' is part of the unit, and has no effect of its own.
 * An element with ''selection/skip'' is left out of the unit, because a selection the user makes can't start inside
-    the unit. A remove button in a tag doesn't end up in a copy of the tag.
+    the unit. A remove button in a tag doesn't end up in a copy of the tag. In editable content it isn't left out, as
+    [[#skip-editing]] describes.
+* An [=editing host=] works as usual. The user can put the [=anchor=] in it, and the unit has no effect on a selection
+    whose anchor is in it. The text of an <{input}> or a <{textarea}> has a selection of its own, which the unit doesn't
+    affect.
 
 Replaced elements, such as images, are already selected as one unit, so ''selection/atomic'' on one has no effect.
 
 <h3 id=atomic-editing>Atomic units in editable content</h3>
 
 An atomic unit inside an [=editing host=] keeps the caret out of it. The caret moves over the unit in one step, and
-deleting with a collapsed caret just before or just after the unit should delete the whole unit. ''selection/atomic''
-has no effect on an editing host itself or on a form control, because the caret has to be able to go inside them.
+deleting with a collapsed caret just before or just after the unit should delete the whole unit. Text typed or pasted
+with the caret just before or just after a unit goes outside the unit.
+
+Deleting, cutting, typing over, or pasting over a selection in an editing host removes the whole of each atomic unit
+that its range holds part of, because the whole unit is what is highlighted and copied.
+
+''selection/atomic'' has no effect on an editing host itself, on an <{input}>, or on a <{textarea}>, because the caret
+has to be able to go inside them. An element with ''selection/atomic'' in an editing host is a unit, whatever the value
+on the host is.
 
 <div class=example id=example-editor>
     A message box with mentions and order numbers:
@@ -228,19 +243,28 @@ an API key. ''selection/atomic'' suits small units in running text, which a sele
 An element is [=skipped by=] a selection if all of these are true:
 
 * Its 'selection' is ''selection/skip''.
-* The selection's [=anchor=] isn't in it: the anchor's node isn't a [=shadow-including inclusive descendant=] of the
-    element.
-* It isn't an [=editing host=], and isn't inside one. See [[#skip-editing]].
+* The selection's [=anchor=] isn't in it.
+* It isn't an [=editing host=], and isn't in one. See [[#skip-editing]].
 
 The element and everything in it are left out of the selection's [=selected content=]. Each element is tested on its
 own, so a selection started in an aside holds the aside, and still skips a figure inside the aside that it didn't start
-in.
+in. A <{button}>, an <{input}>, a <{select}>, or a <{textarea}> can be skipped like any other element. The text of an
+<{input}> or a <{textarea}> has a selection of its own, so it can still be selected.
 
 : Ends of a selection
 :: When the user moves the [=focus=] of a selection to a point inside an element skipped by it, the user agent puts the
     focus just before or just after the element, whichever is nearer the point, as for an [=atomic unit=]. Extending a
-    selection by character or by word moves over a skipped element in one step, so the focus never goes somewhere the
-    user can't see.
+    selection by character or by word goes past a skipped element as if it weren't rendered, so one step takes the next
+    character or word beyond it, and the focus never goes somewhere the user can't see. Extending by line puts a focus
+    that would be inside a skipped element at the element's nearer edge.
+:: The [=anchor=] of a selection the user makes is in an element with ''selection/skip'' only if the user started the
+    selection in that element. Where the user agent picks the start, it picks a point outside the element: a
+    triple-click on a line of code doesn't take in the skipped line number that the line starts with.
+
+: Clicks
+:: There is a word boundary just before and just after an element with ''selection/skip'', so a double-click on a word
+    that touches one selects only the word, and a double-click in the element selects nothing outside it. A triple-click
+    in the element selects the part of the paragraph that is in the element.
 
 : Starting inside
 :: A selection that starts in the element, from a click, a drag, a double-click, or script, holds the element's content
@@ -300,7 +324,7 @@ in.
 <h3 id=skip-editing>Skipped elements in editable content</h3>
 
 ''selection/skip'' has no effect in an [=editing host=] or inside one. Deleting, cutting, or typing over a selection
-in editable content removes everything in its range, and content that isn't highlighted or copied would be removed
+in editable content removes everything in its range, so content that isn't highlighted or copied would be removed
 without the user seeing it. See <a href="#issue-editing">the open issue on editing</a>.
 
 
@@ -309,10 +333,18 @@ without the user seeing it. See <a href="#issue-editing">the open issue on editi
 The [=selected content=] of a selection is:
 
 1. The content in the selection's range: the nodes, and parts of text nodes, that the range holds [[DOM]].
-2. Plus the whole of each [=atomic unit=] that the range holds part of.
+2. Plus the whole of each [=atomic unit=] that the range holds part of. A range holds part of a unit if it holds at
+    least one rendered character or replaced element in the unit.
 3. Less each element [=skipped by=] the selection, with everything in it.
 4. Less each element the user agent leaves out of the selection because of its 'user-select' value, as
     ''user-select/none'' allows [[CSS-UI-4]].
+
+A collapsed selection holds nothing. Whether the content of a shadow tree between the two ends counts as in the range
+is up to the user agent, as it is without this specification.
+
+Text and copies made from the selected content are made as if the skipped elements weren't rendered. A skipped block
+between two paragraphs leaves a paragraph break, not a blank line of its own, and a skipped phrase between two spaces
+leaves one space.
 
 The range doesn't change. `getRangeAt()`, `anchorNode`, `focusNode`, and `containsNode()` work as they do today. These
 use the selected content instead of the range:
@@ -323,8 +355,7 @@ use the selected content instead of the range:
 
 : Copying and dragging
 :: What the user agent puts on the clipboard for copy and cut, and in the data of a drag, in every format, is made from
-    the selected content, as if the content left out weren't rendered [[CLIPBOARD-APIS]]. A skipped block between two
-    paragraphs leaves a paragraph break, not a blank line of its own.
+    the selected content [[CLIPBOARD-APIS]].
 
 : `toString()`
 :: The `Selection` stringifier returns the text of the selected content [[SELECTION-API]]. A page that handles the
@@ -428,8 +459,10 @@ element, and neither changes the other's value.
 [[CSS-UI-4]] makes the used value of 'user-select' ''user-select/contain'' on editable elements. 'selection' in
 editable content works like this:
 
-* **On an [=editing host=] itself, or a form control,** neither ''selection/atomic'' nor ''selection/skip'' has an
-    effect, so the caret can always go inside and the content can always be selected and edited.
+* **On an [=editing host=] itself,** neither ''selection/atomic'' nor ''selection/skip'' has an effect, so the caret can
+    always go inside and the content can always be selected and edited.
+* **On an <{input}> or a <{textarea}>,** ''selection/atomic'' has no effect, for the same reason. ''selection/skip''
+    leaves the control out of a selection that crosses it, as [[#skip]] describes.
 * **Inside an editing host,** ''selection/atomic'' works, as [[#atomic-editing]] describes: that is where mentions
     and tags are edited. ''selection/skip'' has no effect there, as [[#skip-editing]] describes.
 
@@ -440,7 +473,7 @@ editable content works like this:
     technology reads. A screen reader can still read inside an atomic unit and read a skipped aside.
 * **The selection.** Assistive technology that reports the selection reports the [=selected content=], the same content
     that is highlighted and copied.
-* **Keyboard.** Extending a selection with the keyboard moves over atomic units and skipped elements in one step, so a
+* **Keyboard.** Extending a selection with the keyboard moves over atomic units and past skipped elements, so a
     keyboard user gets the same selections as a pointer user, and the focus doesn't disappear into content that won't be
     highlighted.
 * **Caret browsing.** The caret can go inside a skipped element, because a selection can start there, and can't go
@@ -548,7 +581,8 @@ it holds works in every user agent and with every page.
 
 <div class=issue id=issue-lines>
     **Units on more than one line.** The nearer edge of an atomic unit on one line is by which half of its box the point
-    is in. Which edge is nearer for a unit that wraps onto a second line, or for a block-level unit?
+    is in. Which edge is nearer for a unit that wraps onto a second line, or for a block-level unit with more than one
+    line?
 </div>
 
 <div class=issue id=issue-pseudo>

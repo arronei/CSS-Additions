@@ -1,0 +1,161 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>selection: skip, and where a drag or click puts the ends</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/selection/spec/#skip">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/selection/spec/#atomic">
+<meta name="timeout" content="long">
+<meta name="assert" content="With real mouse input: a drag from outside that ends in a skipped element puts the focus just before or just after it, by the nearer edge, also when it has another skipped element in it. An element is skipped by where the person started the selection. A selection that starts in the element holds its content, and can extend out of it.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="support/selection.js"></script>
+<style>
+  body { margin: 8px; font: 20px/1.5 monospace; }
+  p { margin: 8px 0; }
+  .unit { selection: atomic; }
+  .skip { selection: skip; }
+</style>
+<body>
+<script>
+
+  const sel = getSelection();
+  const LINE = '<p id="line">Alpha <span id="skip" class="skip">note in the margin</span> omega.</p>';
+
+  promise_test(async (t) => {
+    const $ = fixture(t, LINE);
+    const skip = $('skip');
+    for (const [fraction, edge] of [[0.25, 'start'], [0.75, 'end']]) {
+      sel.removeAllRanges();
+      await drag(at_char($('line').firstChild, 0), point_in(skip, fraction));
+      await frames();
+      assert_equals(words_held(), 'Alpha', `ending at ${fraction * 100}% of a skipped element holds none of it (#skip)`);
+      assert_at_edge(sel.focusNode, sel.focusOffset, skip, edge, `ending at ${fraction * 100}% of a skipped element, the focus goes to the nearer edge (#skip, "Ends of a selection"), so it's`);
+    }
+  }, 'a drag that ends in either half of a skipped element puts the focus at the nearer edge');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, LINE);
+    const skip = $('skip');
+    for (const [fraction, edge] of [[0.75, 'end'], [0.25, 'start']]) {
+      sel.removeAllRanges();
+      await drag(at_char($('line').lastChild, 6), point_in(skip, fraction));
+      await frames();
+      assert_equals(words_held(), 'omega', `backwards, ending at ${fraction * 100}% of a skipped element holds none of it (#skip)`);
+      assert_at_edge(sel.focusNode, sel.focusOffset, skip, edge, `backwards, ending at ${fraction * 100}% of a skipped element, the focus is`);
+    }
+  }, 'a drag backwards that ends in a skipped element puts the focus at the nearer edge');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, '<p id="line">Alpha<span id="skip" class="skip">note</span>omega.</p>');
+    await drag(at_char($('line').lastChild, 0), at_char($('line').firstChild, 0));
+    await frames();
+    assert_equals(held(), 'Alpha', 'the press was on the text just after the element, so the anchor isn\'t in it, and it\'s skipped (#skip)');
+    sel.removeAllRanges();
+    const [x, y] = at_char($('line').lastChild, 0);
+    await drag([x, y], at_char($('line').lastChild, 4));
+    await frames();
+    assert_equals(held(), 'omeg', 'precondition: the press is just before the first character after the element');
+  }, 'a drag that starts on the text just after a skipped element, and goes back over it, leaves it out');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `<p id="line">Alpha <span id="outer" class="skip">note <span id="inner" class="skip">deep note here</span> and more text of it</span> omega.</p>`);
+    const point = point_in($('inner'), 0.8);
+    const box = $('outer').getBoundingClientRect();
+    assert_less_than(point[0], box.left + box.width / 2, 'precondition: the point is in the first half of the outer element');
+    await drag(at_char($('line').firstChild, 0), point);
+    await frames();
+    assert_equals(words_held(), 'Alpha', 'neither skipped element is held (#skip)');
+    assert_at_edge(sel.focusNode, sel.focusOffset, $('outer'), 'start', 'both elements are skipped, so the focus goes outside the outer one:');
+  }, 'a drag that ends in a skipped element inside another puts the focus outside both');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `<p id="line">Alpha <span id="outer" class="skip">note <span id="inner" class="skip">deep note here</span> more</span> omega.</p>`);
+    await drag(at_char($('outer').firstChild, 0), point_in($('inner'), 0.8));
+    await frames();
+    assert_equals(words_held(), 'note', 'a selection started in the outer element holds it, and still skips the inner one (#skip)');
+    assert_at_edge(sel.focusNode, sel.focusOffset, $('inner'), 'end', 'the focus is');
+  }, 'a drag that starts in a skipped element still skips another inside it');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `<p id="line">Alpha <span id="skip" class="skip">note in the margin</span> omega <span class="skip">other note</span> end.</p>`);
+    await drag(at_char($('skip').firstChild, 5), at_char($('line').lastChild, 3));
+    await frames();
+    assert_equals(words_held(), 'in the margin omega en', 'a selection that starts in the element holds its content, and extends out of it past another skipped element (#skip, "Starting inside")');
+  }, 'a drag that starts in a skipped element can extend out of it');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, LINE);
+    await drag(at_char($('line').firstChild, 0), at_char($('line').lastChild, 6));
+    await frames();
+    assert_equals(words_held(), 'Alpha omega', 'precondition: a drag over the element leaves it out (#skip)');
+    await click_at(at_char($('skip').firstChild, 5));
+    await frames();
+    assert_true(sel.isCollapsed, 'a click in the element collapses the selection');
+    assert_true($('skip').contains(sel.anchorNode) || sel.rangeCount === 0,
+      'the caret goes in the element, because a selection can start there (#a11y, "Caret browsing"; #skip, "Starting inside")');
+    await shift_click_at(at_char($('skip').firstChild, 11));
+    await frames();
+    assert_equals(held(), 'in the', 'extending the selection that the click started holds the element\'s text (#skip, "Starting inside")');
+  }, 'a selection can start with a click in a skipped element');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, LINE);
+    await drag(at_char($('line').firstChild, 0), at_char($('line').lastChild, 6));
+    await frames();
+    assert_equals(words_held(), 'Alpha omega', 'precondition: a drag over the element leaves it out (#skip)');
+    sel.removeAllRanges();
+    await double_click_at(at_char($('skip').firstChild, 13)); // On "margin".
+    await frames();
+    assert_equals(held().trim(), 'margin', 'a double-click in the element selects a word of it (#skip, "Starting inside")');
+  }, 'a double-click in a skipped element selects a word in it');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, LINE);
+    await click_at(at_char($('line').firstChild, 0));
+    await shift_click_at(point_in($('skip'), 0.25));
+    await frames();
+    assert_equals(words_held(), 'Alpha', 'Shift and a click in a skipped element holds none of it (#skip)');
+    assert_at_edge(sel.focusNode, sel.focusOffset, $('skip'), 'start', 'the focus is');
+  }, 'extending a selection with Shift and a click in a skipped element puts the focus at its edge');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `<p id="line">Tag: <span id="tag" class="unit">urgent request<span id="x" class="skip">[remove]</span></span> and more.</p>`);
+    await drag(at_char($('x').firstChild, 1), at_char($('line').lastChild, 4));
+    await frames();
+    assert_whole_or_none($('tag'), 'a drag that starts in a skipped element inside a unit');
+    assert_in_array(words_held(), ['and', 'urgent request and'], 'a selection a person makes can\'t start inside the unit, so the skipped element in it is left out (#atomic)');
+  }, 'a drag that starts in a skipped element inside a unit starts outside the unit');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `<p id="line"><span id="n" class="skip">1 </span>npm install</p><p>Next.</p>`);
+    await triple_click_at(at_char($('line').lastChild, 5));
+    await frames();
+    // The person pressed outside the line number, though the paragraph starts with it.
+    assert_equals(held().trim(), 'npm install', 'a triple-click on a line leaves out the skipped line number at its start (#skip)');
+  }, 'a triple-click on a paragraph that starts with a skipped element leaves the element out');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `<p id="line">See the word<sup id="note" class="skip" style="font: inherit; vertical-align: baseline">12</sup>here end.</p>`);
+    await double_click_at(at_char($('line').firstChild, 9));
+    await frames();
+    assert_equals(held(), 'word', 'a double-click on a word that touches a skipped element selects only the word: there is a word boundary at the element\'s edge (#skip, "Clicks")');
+    await double_click_at(at_char($('note').firstChild, 1));
+    await frames();
+    assert_equals(held(), '12', 'a double-click in the element selects nothing outside it (#skip, "Clicks")');
+    await double_click_at(at_char($('line').lastChild, 2));
+    await frames();
+    assert_equals(held().trim(), 'here', 'a double-click on the text after the element (#skip, "Clicks")');
+  }, 'a double-click selects a word, or the skipped element that touches it, but never both');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `<p id="line">Alpha <span id="skip" class="skip">note in the margin</span> omega.</p><p>Next.</p>`);
+    await triple_click_at(at_char($('line').firstChild, 2));
+    await frames();
+    assert_equals(words_held(), 'Alpha omega.', 'precondition: a triple-click beside the element leaves it out (#skip)');
+    await triple_click_at(at_char($('skip').firstChild, 6));
+    await frames();
+    assert_equals(words_held(), 'note in the margin', 'a triple-click in the element selects the part of the paragraph that is in the element (#skip, "Clicks")');
+  }, 'a triple-click in a skipped element selects the element\'s text');
+</script>

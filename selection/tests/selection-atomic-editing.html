@@ -1,0 +1,201 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>selection: atomic in editable content</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/selection/spec/#atomic-editing">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/selection/spec/#user-select">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/selection/spec/#atomic">
+<meta name="timeout" content="long">
+<meta name="assert" content="With real input in an editing host: a click in a unit puts the caret beside it, moving and extending go over a unit in one step by character and by word, and Delete just before a unit or Backspace just after it deletes the whole unit and nothing else. atomic has no effect on an editing host itself, on an input, or on a textarea, and an editing host or an input in a unit works as usual.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="support/selection.js"></script>
+<style>
+  body { margin: 8px; font: 20px/1.5 monospace; }
+  p, [contenteditable] { margin: 8px 0; }
+  input, textarea { font: inherit; }
+  .unit { selection: atomic; }
+  .skip { selection: skip; }
+</style>
+<body>
+<script>
+
+  const sel = getSelection();
+  const EDITOR = '<div id="editor" contenteditable>Thanks <span id="unit" class="unit">@Dana Ruiz</span>, bye</div>';
+  // Deleting is a "should" in the spec (#atomic-editing).
+
+  promise_test(async (t) => {
+    const $ = fixture(t, EDITOR);
+    $('editor').focus();
+    await select($('editor').firstChild, 7, $('editor').firstChild, 7);
+    await press(DELETE);
+    await frames();
+    assert_equals($('editor').textContent.replaceAll('\u00a0', ' '), 'Thanks , bye', 'Delete just before a unit should delete the whole unit and nothing else (#atomic-editing)');
+  }, 'in an editing host, Delete just before a unit deletes the whole unit');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `<div id="editor" contenteditable>To <span id="unit" class="unit">@<b class="unit">Dana</b> <i>Ruiz</i></span>, bye</div>`);
+    $('editor').focus();
+    await select($('editor').lastChild, 0, $('editor').lastChild, 0);
+    await press(BACKSPACE);
+    await frames();
+    assert_equals($('editor').textContent.replaceAll('\u00a0', ' '), 'To , bye', 'Backspace just after a unit should delete the whole unit, with the elements in it (#atomic-editing)');
+    await press(BACKSPACE);
+    await frames();
+    assert_equals($('editor').textContent.replaceAll('\u00a0', ' '), 'To, bye', 'the next Backspace deletes one character, as usual');
+  }, 'in an editing host, Backspace just after a unit with elements in it deletes the unit, and only the unit');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, EDITOR);
+    const unit = $('unit');
+    await click_at(point_in(unit, 0.3));
+    await frames();
+    assert_equals(document.activeElement, $('editor'), 'a click on a unit focuses the editing host');
+    assert_true(sel.isCollapsed, 'the click puts a caret');
+    assert_at_edge(sel.focusNode, sel.focusOffset, unit, 'start', 'a click in the first half of a unit: the caret (#atomic, "Clicks") is');
+    await click_at(point_in(unit, 0.7));
+    await frames();
+    assert_at_edge(sel.focusNode, sel.focusOffset, unit, 'end', 'a click in the second half of a unit: the caret (#atomic, "Clicks") is');
+  }, 'in an editing host, a click in a unit puts the caret at its nearer edge');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, EDITOR);
+    $('editor').focus();
+    await select($('editor').firstChild, 6, $('editor').firstChild, 6);
+    const seen = [];
+    for (let i = 0; i < 3; i++) {
+      await press(SHIFT, ARROW_RIGHT);
+      await frames();
+      seen.push(held());
+    }
+    assert_array_equals(seen, [' ', ' @Dana Ruiz', ' @Dana Ruiz,'], 'each press moves over one character, or the whole unit (#atomic-editing)');
+    await select($('editor').lastChild, 1, $('editor').lastChild, 1);
+    seen.length = 0;
+    for (let i = 0; i < 3; i++) {
+      await press(SHIFT, ARROW_LEFT);
+      await frames();
+      seen.push(held());
+    }
+    assert_array_equals(seen, [',', '@Dana Ruiz,', ' @Dana Ruiz,'], 'backwards (#atomic-editing)');
+  }, 'in an editing host, extending by character moves over a unit in one step');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `<div id="editor" contenteditable>To <span id="unit" class="unit">@Dana Ruiz Okafor</span> now</div>`);
+    $('editor').focus();
+    await select($('editor').firstChild, 3, $('editor').firstChild, 3);
+    await press(WORD_KEY, ARROW_RIGHT);
+    await frames();
+    // Moving by word stops at the end of the word or at the start of the next one, by the platform.
+    const past = chars_between($('editor'), 0, sel.focusNode, sel.focusOffset) - 'To @Dana Ruiz Okafor'.length;
+    assert_between_inclusive(past, 0, 1, 'one press moves the caret over the whole unit, to its end or the start of the next word (#atomic, "Keyboard")');
+    await select($('editor').lastChild, 1, $('editor').lastChild, 1);
+    await press(WORD_KEY, ARROW_LEFT);
+    await frames();
+    assert_at_edge(sel.focusNode, sel.focusOffset, $('unit'), 'start', 'one press back over the unit (#atomic, "Keyboard") puts the caret');
+  }, 'in an editing host, moving by word treats a unit as one word');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `${EDITOR}<div id="host" class="unit" contenteditable>Editable host</div>
+      <div id="plain" class="unit" contenteditable="plaintext-only">Editable host</div>`);
+    await click_at(point_in($('unit'), 0.3));
+    await frames();
+    assert_at_edge(sel.focusNode, sel.focusOffset, $('unit'), 'start', 'precondition: a click in a unit puts the caret beside it (#atomic), so it is');
+    for (const id of ['host', 'plain']) {
+      const host = $(id);
+      const text = host.firstChild;
+      await click_at(at_char(text, 4));
+      await frames();
+      assert_equals(document.activeElement, host, `#${id}: a click focuses the host`);
+      assert_equals(chars_between(host, 0, sel.focusNode, sel.focusOffset), 4, `#${id}: the caret can go inside an editing host with selection: atomic (#atomic-editing)`);
+      await press(ARROW_RIGHT);
+      await frames();
+      assert_equals(chars_between(host, 0, sel.focusNode, sel.focusOffset), 5, `#${id}: the arrow keys move by character in it (#atomic-editing)`);
+      await press(BACKSPACE);
+      await frames();
+      assert_equals(host.textContent, 'Editble host', `#${id}: Backspace deletes one character in it (#atomic-editing)`);
+      await double_click_at(at_char(text, 9));
+      await frames();
+      assert_equals(held().trim(), 'host', `#${id}: a double-click selects a word in it (#atomic-editing)`);
+    }
+  }, 'atomic on an editing host doesn\'t keep the caret out of it');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `${EDITOR}<p><input id="input" class="unit" value="one two three"></p>
+      <p><textarea id="textarea" class="unit" rows="2">one two three</textarea></p>`);
+    await click_at(point_in($('unit'), 0.3));
+    await frames();
+    assert_at_edge(sel.focusNode, sel.focusOffset, $('unit'), 'start', 'precondition: a click in a unit puts the caret beside it (#atomic), so it is');
+    for (const id of ['input', 'textarea']) {
+      const control = $(id);
+      const box = control.getBoundingClientRect();
+      await click_at([Math.round(box.left + 60), Math.round(box.top + 16)]);
+      await frames();
+      assert_equals(document.activeElement, control, `a click focuses the ${id}`);
+      const at = control.selectionStart;
+      assert_between_exclusive(at, 0, 13, `the caret can go inside an ${id} with selection: atomic (#atomic-editing)`);
+      await press(SHIFT, ARROW_RIGHT);
+      await frames();
+      assert_equals(control.selectionEnd - control.selectionStart, 1, `Shift+Right selects one character in the ${id} (#atomic-editing)`);
+      await press(BACKSPACE);
+      await frames();
+      assert_equals(control.value.length, 12, `Backspace deletes only the selected character of the ${id} (#atomic-editing)`);
+    }
+  }, 'atomic has no effect on a text input or a textarea');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `<div id="editor" class="unit" contenteditable>Thanks <span id="unit" class="unit">@Dana Ruiz</span>, bye</div>`);
+    await click_at(point_in($('unit'), 0.7));
+    await frames();
+    assert_at_edge(sel.focusNode, sel.focusOffset, $('unit'), 'end', 'atomic has no effect on the host, so the mention in it is a unit (#terms, #atomic-editing), and the caret is');
+    await press(ARROW_LEFT);
+    await frames();
+    assert_at_edge(sel.focusNode, sel.focusOffset, $('unit'), 'start', 'one press moves the caret over the unit (#atomic-editing), so it is');
+    await select($('editor').firstChild, 0, $('unit').firstChild, 3);
+    assert_equals(held(), 'Thanks @Dana Ruiz', 'the selection holds the whole unit, and not the whole host (#holds step 2)');
+  }, 'a unit in an editing host that has selection: atomic itself is still a unit');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `<div id="card" class="unit">Card <div id="host" contenteditable>one two <span id="mention" class="unit">@Dana Ruiz</span> end</div>
+      <input id="input" value="one two three"> foot</div><p id="after">After</p>`);
+    await select($('card').firstChild, 0, $('card').firstChild, 2);
+    assert_true(/^Card one two @Dana Ruiz end\s.*foot$/.test(words_held()), `precondition: the card is a unit, and is held with the host's text in it (#holds): "${words_held()}"`);
+    const host = $('host');
+    const text = host.firstChild;
+    await click_at(at_char(text, 5));
+    await frames();
+    assert_equals(document.activeElement, host, 'a click focuses an editing host in a unit');
+    assert_equals(chars_between(host, 0, sel.focusNode, sel.focusOffset), 5, 'the user can put the caret in an editing host in a unit (#atomic)');
+    await press(SHIFT, ARROW_RIGHT);
+    await frames();
+    assert_equals(held(), 'w', 'the unit has no effect on a selection whose anchor is in the host (#atomic)');
+    await double_click_at(at_char(text, 1));
+    await frames();
+    assert_equals(held().trim(), 'one', 'a double-click selects a word in the host (#atomic)');
+    await double_click_at(point_in($('mention'), 0.2));
+    await frames();
+    assert_equals(held(), '@Dana Ruiz', 'for an element in an editing host only units in that host count, so the mention is a unit (#terms)');
+    const box = $('input').getBoundingClientRect();
+    await click_at([Math.round(box.left + 60), Math.round(box.top + box.height / 2)]);
+    await frames();
+    assert_equals(document.activeElement, $('input'), 'a click focuses an input in a unit');
+    await press(SHIFT, ARROW_RIGHT);
+    await frames();
+    assert_equals($('input').selectionEnd - $('input').selectionStart, 1, 'the text of an input has a selection of its own, which the unit doesn\'t affect (#atomic)');
+  }, 'an editing host or an input in a unit works as usual');
+
+  promise_test(async (t) => {
+    // Straight down from the caret is a point in the first or the second half of the unit.
+    const $ = fixture(t, `<div id="editor" contenteditable><div id="top">0123456789012345678901234</div><div>01234<span id="unit" class="unit">4417-XK-0093-9</span>01234</div></div>`);
+    $('editor').focus();
+    for (const [offset, edge] of [[8, 'start'], [16, 'end']]) {
+      await click_at(at_char($('top').firstChild, offset));
+      await frames();
+      assert_equals(chars_between($('top'), 0, sel.focusNode, sel.focusOffset), offset, 'precondition: where the caret starts');
+      await press(ARROW_DOWN);
+      await frames();
+      assert_at_edge(sel.focusNode, sel.focusOffset, $('unit'), edge, `moving down a line from character ${offset}: an end that would be inside a unit goes to its nearer edge (#atomic, "Keyboard"), so the caret is`);
+    }
+  }, 'in an editing host, moving by line into a unit puts the caret at its nearer edge');
+</script>

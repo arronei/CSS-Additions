@@ -1,0 +1,49 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>selection: across documents</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/selection/spec/#security">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/selection/spec/#terms">
+<meta name="assert" content="A selection doesn't cross into another document, so the property affects only the document it is set in: an atomic or skipped iframe element has no effect on a selection in the iframe's document.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="support/selection.js"></script>
+<style>
+  body { margin: 8px; font: 20px/1.5 monospace; }
+  p, [contenteditable] { margin: 8px 0; }
+  input, textarea { font: inherit; }
+  .unit { selection: atomic; }
+  .skip { selection: skip; }
+</style>
+<body>
+<script>
+
+  promise_test(async (t) => {
+    await assert_atomic_works();
+    await assert_skip_works();
+    for (const value of ['atomic', 'skip']) {
+      const frame = document.createElement('iframe');
+      frame.style.cssText = `selection: ${value}; width: 400px; height: 100px`;
+      frame.srcdoc = '<body style="margin: 0; font: 20px/30px monospace">One two three';
+      t.add_cleanup(() => frame.remove());
+      await new Promise((resolve) => { frame.onload = resolve; document.body.prepend(frame); });
+      const text = frame.contentDocument.body.firstChild;
+      const inner = frame.contentWindow.getSelection();
+      inner.setBaseAndExtent(text, 1, text, 5);
+      await frames();
+      assert_equals(inner.toString(), 'ne t', `${value} on the iframe element doesn't affect a selection in its document (#security, "Across documents")`);
+      const box = frame.getBoundingClientRect();
+      const [x, y] = [box.left + frame.clientLeft, box.top + frame.clientTop + 15];
+      inner.removeAllRanges();
+      const range = frame.contentDocument.createRange();
+      range.setStart(text, 0);
+      range.setEnd(text, 5);
+      await drag([Math.round(x + 2), Math.round(y)], [Math.round(x + range.getBoundingClientRect().right + 1), Math.round(y)]);
+      await frames();
+      assert_equals(inner.toString(), 'One t', `a drag in a document whose iframe element has selection: ${value} (#security)`);
+      frame.remove();
+    }
+  }, 'the property on an iframe element has no effect on selections in its document');
+</script>

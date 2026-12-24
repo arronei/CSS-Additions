@@ -1,0 +1,89 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>selection: skip with keyboard input</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/selection/spec/#skip">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/selection/spec/#a11y">
+<meta name="timeout" content="long">
+<meta name="assert" content="With real key input: extending a selection by character or by word goes past a skipped element as if it weren't rendered, in either direction, inline or between paragraphs, and extending by line puts the focus beside it. A selection that starts in the element extends through its text as usual.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="support/selection.js"></script>
+<style>
+  body { margin: 8px; font: 20px/1.5 monospace; }
+  p { margin: 8px 0; }
+  .unit { selection: atomic; }
+  .skip { selection: skip; }
+</style>
+<body>
+<script>
+
+  const sel = getSelection();
+
+  // Presses the keys until the text held changes, and checks after each press that the focus isn't in the skipped
+  // element. The step goes past the element as if it weren't rendered, so it takes what comes after it.
+  async function extend_over(skip, keys, before, after, max, description) {
+    assert_equals(words_held(), before, `${description}: precondition: the selection ends beside the element`);
+    for (let i = 1; i <= max; i++) {
+      await press(...keys);
+      await frames();
+      assert_false(strictly_inside(sel.focusNode, sel.focusOffset, skip), `${description}: after ${i} presses the focus isn't inside the element (#skip)`);
+      if (words_held() !== before) break;
+    }
+    assert_equals(words_held(), after, `${description}: as if the element weren't rendered, ${max === 1 ? 'one press takes' : `at most ${max} presses take`} what comes after it (#skip)`);
+  }
+
+  promise_test(async (t) => {
+    const $ = fixture(t, '<p id="p">ab<span id="skip" class="skip">XYZW</span>cd</p>');
+    await select($('p').firstChild, 0, $('p').firstChild, 2);
+    await extend_over($('skip'), [SHIFT, ARROW_RIGHT], 'ab', 'abc', 1, 'Shift+Right');
+    await select($('p').lastChild, 2, $('p').lastChild, 0);
+    await extend_over($('skip'), [SHIFT, ARROW_LEFT], 'cd', 'bcd', 1, 'Shift+Left');
+  }, 'extending by character moves over a skipped element in one step, in either direction');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, '<p id="p">one <span id="skip" class="skip">two three four</span> five six</p>');
+    await select($('p').firstChild, 0, $('p').firstChild, 4);
+    await extend_over($('skip'), [WORD_KEY, SHIFT, ARROW_RIGHT], 'one', 'one five', 1, 'by word forwards');
+    await select($('p').lastChild, 5, $('p').lastChild, 1);
+    await extend_over($('skip'), [WORD_KEY, SHIFT, ARROW_LEFT], 'five', 'one five', 1, 'by word backwards');
+  }, 'extending by word moves over a skipped element in one step, in either direction');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, '<p id="a">First</p><aside id="skip" class="skip"><p>Aside one</p><p>Aside two</p></aside><p id="b">Last</p>');
+    await select($('a').firstChild, 0, $('a').firstChild, 5);
+    // The break between the paragraphs can take a press of its own, as it does with nothing between them.
+    await extend_over($('skip'), [SHIFT, ARROW_RIGHT], 'First', 'First L', 2, 'Shift+Right over a block');
+  }, 'extending by character from one paragraph to the next moves over the skipped block between them');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, '<p id="p">ab <span id="skip" class="skip">XYZW</span> cd</p>');
+    await select($('p').firstChild, 0, $('p').lastChild, 3);
+    assert_equals(words_held(), 'ab cd', 'precondition: a selection from outside leaves the element out (#skip)');
+    await select($('skip').firstChild, 0, $('skip').firstChild, 1);
+    const seen = [held()];
+    for (let i = 0; i < 5; i++) {
+      await press(SHIFT, ARROW_RIGHT);
+      await frames();
+      seen.push(held());
+    }
+    assert_array_equals(seen, ['X', 'XY', 'XYZ', 'XYZW', 'XYZW ', 'XYZW c'], 'a selection that starts in the element extends through it, and out of it, by character (#skip, "Starting inside")');
+  }, 'a selection that starts in a skipped element extends through it and out of it by character');
+
+  promise_test(async (t) => {
+    // Straight down from the focus is a point in the first or the second half of the element.
+    const $ = fixture(t, `<p id="p">0123456789012345678901234<br>01234<span id="skip" class="skip">a margin note</span>01234</p>`);
+    for (const [offset, edge] of [[8, 'start'], [16, 'end']]) {
+      sel.removeAllRanges();
+      await drag(at_char($('p').firstChild, 0), at_char($('p').firstChild, offset));
+      await frames();
+      assert_equals(held().length, offset, 'precondition: where the selection ends');
+      await press(SHIFT, ARROW_DOWN);
+      await frames();
+      assert_equals(words_held(), '0123456789012345678901234 01234', `extending down a line from character ${offset} holds none of the element (#skip)`);
+      assert_at_edge(sel.focusNode, sel.focusOffset, $('skip'), edge, `extending down a line from character ${offset}: a focus that would be inside a skipped element goes to its nearer edge (#skip, "Ends of a selection"), so it's`);
+    }
+  }, 'extending by line into a skipped element puts the focus at its nearer edge');
+</script>

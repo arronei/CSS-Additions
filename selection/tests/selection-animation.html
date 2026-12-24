@@ -1,0 +1,48 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>selection: animation type</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/selection/spec/#property">
+<meta name="assert" content="selection is animated discretely: it changes from one keyword to the other halfway, and what a selection holds follows the animated value.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/selection.js"></script>
+<style>
+  body { margin: 8px; font: 20px/1.5 monospace; }
+  p, [contenteditable] { margin: 8px 0; }
+  input, textarea { font: inherit; }
+  .unit { selection: atomic; }
+  .skip { selection: skip; }
+</style>
+<body>
+<script>
+
+  function animated(t, id, from, to) {
+    const $ = fixture(t, `<p id="p">one <span id="target">two-three</span> four</p>`);
+    const animation = $(id).animate({ selection: [from, to] }, { duration: 1000, easing: 'linear' });
+    animation.pause();
+    return { $, target: $(id), at: (time) => {
+      animation.currentTime = time;
+      return getComputedStyle($(id)).getPropertyValue('selection');
+    } };
+  }
+
+  for (const [from, to] of [['individual', 'atomic'], ['atomic', 'skip'], ['skip', 'individual']]) {
+    test((t) => {
+      const { at } = animated(t, 'target', from, to);
+      assert_equals(at(0), from, 'at 0%');
+      assert_equals(at(490), from, 'just before halfway: a discrete animation hasn\'t changed yet (#property, "Animation type")');
+      assert_equals(at(510), to, 'just after halfway: a discrete animation has changed (#property, "Animation type")');
+      assert_equals(at(990), to, 'near the end');
+    }, `selection animates discretely from ${from} to ${to}`);
+  }
+
+  promise_test(async (t) => {
+    const { $, at } = animated(t, 'target', 'individual', 'skip');
+    at(490);
+    await select($('p').firstChild, 0, $('p').lastChild, 5);
+    assert_equals(words_held(), 'one two-three four', 'before halfway the value is individual');
+    at(510);
+    await frames();
+    assert_equals(words_held(), 'one four', 'after halfway the element is skipped (#property, #skip)');
+  }, 'what a selection holds follows an animated value');
+</script>

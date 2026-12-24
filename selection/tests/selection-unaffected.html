@@ -1,0 +1,79 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>selection: what the property doesn't change</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/selection/spec/#property">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/selection/spec/#a11y">
+<meta name="assert" content="The property doesn't change the DOM, the box tree, focus, or the accessibility tree: elements with selection: atomic or skip keep their layout, text, roles, and names, and the controls in them are focused and clicked as usual.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="support/selection.js"></script>
+<style>
+  body { margin: 8px; font: 20px/1.5 monospace; }
+  p, [contenteditable] { margin: 8px 0; }
+  input, textarea { font: inherit; }
+  .unit { selection: atomic; }
+  .skip { selection: skip; }
+</style>
+<body>
+<script>
+
+  const CONTENT = `<h3 id="h">Heading <span id="hs">4417</span></h3><p id="p">Some <a id="link" href="#x">linked text</a> and
+    <button id="button">Sign up</button> <img id="img" alt="A bridge" width="20" height="20"
+    src="data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACwAAAAAAQABAAACAkQBADs="></p>`;
+  const IDS = ['h', 'hs', 'p', 'link', 'button', 'img'];
+
+  for (const [value, works] of [['atomic', assert_atomic_works], ['skip', assert_skip_works]]) {
+    promise_test(async (t) => {
+      await works();
+      const $ = fixture(t, `<div id="box">${CONTENT}</div>`);
+      const box = $('box');
+      const state = () => JSON.stringify([box.innerText, box.textContent, ...[box, ...IDS.map($)].flatMap((el) => {
+        const rects = [...el.getClientRects()].map((r) => [r.x, r.y, r.width, r.height]);
+        return [rects, getComputedStyle(el).display, getComputedStyle(el).cursor];
+      })]);
+      const before = state();
+      const children = box.querySelectorAll('*').length;
+      box.style.setProperty('selection', value);
+      await frames();
+      assert_equals(state(), before, `${value} doesn't change the layout, the rendered text, or the cursor (#property: it doesn't change the box tree)`);
+      assert_equals(box.querySelectorAll('*').length, children, `${value} doesn't change the DOM (#property)`);
+    }, `selection: ${value} doesn't change the DOM or the layout`);
+
+    promise_test(async (t) => {
+      await works();
+      const $ = fixture(t, `<div id="box">${CONTENT}</div>`);
+      const read = async () => {
+        const result = {};
+        for (const id of ['h', 'link', 'button', 'img']) {
+          result[id] = `${await test_driver.get_computed_role($(id))}: ${await test_driver.get_computed_label($(id))}`;
+        }
+        return JSON.stringify(result);
+      };
+      const before = await read();
+      $('box').style.setProperty('selection', value);
+      await frames();
+      assert_equals(await read(), before, `${value} doesn't change the accessibility tree (#a11y, "Nothing is hidden")`);
+    }, `selection: ${value} doesn't change roles or accessible names`);
+
+    promise_test(async (t) => {
+      await works();
+      const $ = fixture(t, `<div style="selection: ${value}">${CONTENT}</div>`);
+      let clicks = 0;
+      $('button').addEventListener('click', () => clicks++);
+      $('button').focus();
+      assert_equals(document.activeElement, $('button'), `a button in an element with selection: ${value} can be focused (#property)`);
+      await click_at(point_in($('button'), 0.5));
+      assert_equals(clicks, 1, `a button in an element with selection: ${value} can be clicked (#alt-inert: "A newsletter box needs its button to work")`);
+      $('button').focus();
+      await press('\uE004');
+      await frames();
+      assert_not_equals(document.activeElement, $('button'), 'the Tab key moves the focus on');
+      await press(SHIFT, '\uE004');
+      await frames();
+      assert_equals(document.activeElement, $('button'), `Shift+Tab moves the focus back into an element with selection: ${value} (#property)`);
+    }, `controls in an element with selection: ${value} are focused and clicked as usual`);
+  }
+</script>

@@ -1,0 +1,89 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>selection: shadow trees and slots</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/selection/spec/#terms">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/selection/spec/#skip">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/selection/spec/#atomic">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/selection/spec/#property">
+<meta name="assert" content="Each value describes the element and everything in it in the flat tree. A skipped shadow host is left out with its shadow tree, unless the selection is anchored in that tree. A skipped or atomic element in a shadow tree covers what is slotted into it. The atomic unit is the outermost atomic element.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="support/selection.js"></script>
+<style>
+  body { margin: 8px; font: 20px/1.5 monospace; }
+  p, [contenteditable] { margin: 8px 0; }
+  input, textarea { font: inherit; }
+  .unit { selection: atomic; }
+  .skip { selection: skip; }
+</style>
+<body>
+<script>
+
+  const sel = getSelection();
+  function shadow(host, html) {
+    const root = host.attachShadow({ mode: 'open' });
+    root.innerHTML = `<style>.unit { selection: atomic; } .skip { selection: skip; }</style>${html}`;
+    return root;
+  }
+
+  promise_test(async (t) => {
+    const $ = fixture(t, '<p id="a">Before</p><div id="host" class="skip"><p>light text</p></div><p id="b">After</p>');
+    shadow($('host'), '<p id="s">shadow text</p><slot></slot>');
+    await drag(at_char($('a').firstChild, 0), at_char($('b').firstChild, 4));
+    await frames();
+    assert_equals(words_held(), 'Before Afte', 'a skipped shadow host is left out with everything in it in the flat tree: its shadow tree and its slotted children (#property, #skip)');
+  }, 'a drag over a skipped shadow host leaves out its shadow tree and slotted content');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, '<p id="a">One <span class="skip">two</span></p><div id="host" class="skip"></div><p id="b">After</p>');
+    const root = shadow($('host'), '<p id="s">shadow text</p>');
+    const text = root.getElementById('s').firstChild;
+    await drag(at_char($('a').firstChild, 0), at_char($('b').firstChild, 4));
+    await frames();
+    assert_equals(words_held(), 'One Afte', 'precondition: a drag that starts outside leaves out the host (#skip)');
+    sel.removeAllRanges();
+    await drag(at_char(text, 0), at_char(text, 6));
+    await frames();
+    assert_equals(held(), 'shadow', 'the anchor is in the host in the flat tree, so the host isn\'t skipped (#terms, #skip)');
+  }, 'a drag that starts in the shadow tree of a skipped host holds what it selects');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, '<p id="a">Hi <span id="host" class="unit">Dana Ruiz</span> end</p>');
+    // The text is slotted into an atomic element of the shadow tree, which is in the atomic host.
+    const root = shadow($('host'), '<b class="unit"><slot></slot></b>');
+    await double_click_at(point_in(root.querySelector('b'), 0.2));
+    await frames();
+    assert_equals(held(), 'Dana Ruiz', 'the host is the outermost atomic element, so it is the unit (#terms, #atomic)');
+    assert_at_edge(sel.anchorNode, sel.anchorOffset, $('host'), 'start', 'the anchor is');
+    assert_at_edge(sel.focusNode, sel.focusOffset, $('host'), 'end', 'the focus is');
+  }, 'a double-click in an atomic host with an atomic element in its shadow tree selects the whole host');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, '<p id="a">Hi <span id="host"></span> end</p>');
+    const root = shadow($('host'), 'to <b id="b" class="unit">@Dana Ruiz</b> now');
+    await double_click_at(point_in(root.getElementById('b'), 0.2));
+    await frames();
+    assert_equals(held(), '@Dana Ruiz', 'a unit in a shadow tree is a unit (#atomic)');
+  }, 'a double-click in an atomic unit in a shadow tree selects the unit');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, '<p id="a">One</p><div id="host"><span id="light">slotted note</span></div><p id="b">After</p>');
+    shadow($('host'), '<div class="skip"><slot></slot></div>');
+    const light = $('light').firstChild;
+    await select($('a').firstChild, 0, $('b').firstChild, 5);
+    assert_equals(words_held(), 'One After', 'text slotted into a skipped element is in it in the flat tree, so it is left out (#terms, #skip)');
+    await select(light, 8, $('b').firstChild, 5);
+    assert_equals(words_held(), 'note After', 'a selection anchored in the slotted text starts in the skipped element, so it holds the text (#terms, #skip)');
+  }, 'a skipped element around a slot covers the slotted text');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, '<p id="a">Hi <span id="host">Dana Ruiz</span> end</p>');
+    shadow($('host'), '<b class="unit"><slot></slot></b>');
+    const light = $('host').firstChild;
+    await select($('a').firstChild, 0, light, 2);
+    assert_equals(words_held(), 'Hi Dana Ruiz', 'text slotted into an atomic element is in the unit in the flat tree, so the selection holds all of it (#terms, #holds step 2)');
+  }, 'an atomic element around a slot makes the slotted text a unit');
+</script>

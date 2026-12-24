@@ -1,0 +1,217 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>selection: atomic, and which edge of a unit is nearer</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/selection/spec/#atomic">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/selection/spec/#atomic-vs-all">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/selection/spec/#user-select">
+<meta name="timeout" content="long">
+<meta name="assert" content="With real mouse input: an end of a selection goes to the edge of a unit by which half of the unit's box the point is in, in the inline direction, whatever the text in each half, in right-to-left and vertical text, in either direction, and while the drag is going on. A unit on more than one line is held whole or not at all.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="support/selection.js"></script>
+<style>
+  body { margin: 8px; font: 20px/1.5 monospace; }
+  p { margin: 8px 0; }
+  .unit { selection: atomic; }
+  .skip { selection: skip; }
+</style>
+<body>
+<script>
+
+  const sel = getSelection();
+  const LINE = '<p id="line">Order <span id="unit" class="unit">4417-XK-0093</span> shipped.</p>';
+  // Clicks in a unit, and checks which of its edges the caret goes to.
+  async function check_click(unit, point, edge, description) {
+    await click_at(point);
+    await frames();
+    assert_true(sel.isCollapsed, `${description}: a click collapses the selection (#atomic, "Clicks")`);
+    assert_at_edge(sel.focusNode, sel.focusOffset, unit, edge, `${description}: the caret should be just ${edge === 'start' ? 'before' : 'after'} the unit (#atomic, "Ends of a selection"), so`);
+  }
+
+  promise_test(async (t) => {
+    const $ = fixture(t, LINE);
+    const unit = $('unit');
+    const after = at_char($('line').lastChild, 8);
+    await drag(after, point_in(unit, 0.7));
+    await frames();
+    assert_equals(held(), ' shipped', 'a backwards drag that ends in the second half of the unit holds none of it (#atomic)');
+    assert_at_edge(sel.focusNode, sel.focusOffset, unit, 'end', 'the focus is');
+    sel.removeAllRanges();
+    await drag(after, point_in(unit, 0.3));
+    await frames();
+    assert_equals(held(), '4417-XK-0093 shipped', 'a backwards drag that ends in the first half of the unit holds all of it (#atomic)');
+    assert_at_edge(sel.focusNode, sel.focusOffset, unit, 'start', 'the focus is');
+  }, 'a drag backwards into a unit holds it whole or not at all, by the nearer edge');
+
+  promise_test(async (t) => {
+    // The first half of the box holds one character, and the second half has the rest and more.
+    const $ = fixture(t, `<p id="line">Tag <span id="unit" class="unit"><span style="display: inline-block; width: 200px">x</span>abcdefgh</span> end</p>`);
+    const unit = $('unit');
+    const box = unit.getBoundingClientRect();
+    assert_equals(unit.getClientRects().length, 1, 'precondition: the unit is on one line');
+    assert_less_than((box.left + box.width * 0.62 - box.left), 200, 'precondition: the point is over the first character\'s box');
+    await check_click(unit, point_in(unit, 0.62), 'end', 'in the second half of the box, though only the first of nine characters is before the point');
+    await check_click(unit, point_in(unit, 0.4), 'start', 'in the first half of the box');
+  }, 'the nearer edge is by the half of the unit\'s box, not by the number of characters');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `<p id="line">Tag <span id="unit" class="unit" style="padding: 0 60px 0 0; background: #ddd">abcd</span> end</p>`);
+    await check_click($('unit'), point_in($('unit'), 0.8), 'end', 'on the padding after the text');
+    await check_click($('unit'), point_in($('unit'), 0.35), 'start', 'on the second half of the text, in the first half of the padded box');
+  }, 'the nearer edge counts the unit\'s padding, which is part of its box');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `<p id="line" dir="rtl">אבג <span id="unit" class="unit">דהוזחטיכל</span> מנס</p>`);
+    await check_click($('unit'), point_in($('unit'), 0.8), 'start', 'in the right half of a right-to-left unit, the first half in the inline direction');
+    await check_click($('unit'), point_in($('unit'), 0.2), 'end', 'in the left half of a right-to-left unit, the second half in the inline direction');
+  }, 'in right-to-left text, the first half of a unit is its right half');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `<div id="line" style="writing-mode: vertical-rl; height: 360px; width: 40px">Order <span id="unit" class="unit">4417-XK-0093</span> end</div>`);
+    const box = $('unit').getBoundingClientRect();
+    const at = (fraction) => [Math.round(box.left + box.width / 2), Math.round(box.top + box.height * fraction)];
+    assert_greater_than(box.height, box.width, 'precondition: the text is vertical');
+    await check_click($('unit'), at(0.25), 'start', 'in the top half of a unit in vertical text');
+    await check_click($('unit'), at(0.75), 'end', 'in the bottom half of a unit in vertical text');
+  }, 'in vertical text, the first half of a unit is its top half');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `<div style="width: 12ch"><p id="line">Go to <span id="unit" class="unit">one two six ten nine four</span> end.</p></div>`);
+    const unit = $('unit');
+    const rects = [...unit.getClientRects()];
+    assert_greater_than(rects.length, 1, 'precondition: the unit wraps');
+    for (const rect of rects) {
+      for (const fraction of [0.25, 0.75]) {
+        sel.removeAllRanges();
+        await drag(at_char($('line').firstChild, 0), [Math.round(rect.left + rect.width * fraction), Math.round(rect.top + rect.height / 2)]);
+        await frames();
+        // Which edge is nearer in a unit on more than one line is an open issue (#issue-lines), so either is right.
+        assert_in_array(words_held(), ['Go to', 'Go to one two six ten nine four'], 'a drag that ends in a unit on several lines holds it whole or not at all (#atomic)');
+        assert_whole_or_none(unit, 'a drag that ends in a unit on several lines');
+      }
+    }
+  }, 'a drag that ends in a unit on more than one line holds it whole or not at all');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `<p id="before">Before it.</p><div id="unit" class="unit"><p id="a">A quote on</p><p id="b">two lines</p></div>`);
+    for (const id of ['a', 'b']) {
+      sel.removeAllRanges();
+      await drag(at_char($('before').firstChild, 0), at_char($(id).firstChild, 4));
+      await frames();
+      assert_in_array(words_held(), ['Before it.', 'Before it. A quote on two lines'], 'a drag that ends in a block unit holds it whole or not at all (#atomic; which edge is #issue-lines)');
+      assert_whole_or_none($('unit'), 'a drag that ends in a block unit');
+    }
+  }, 'a drag that ends in a block unit holds all of its blocks or none');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, LINE);
+    const unit = $('unit');
+    await click_at(at_char($('line').firstChild, 0));
+    await shift_click_at(point_in(unit, 0.3));
+    await frames();
+    assert_equals(held(), 'Order ', 'Shift and a click in the first half puts the focus just before the unit (#atomic)');
+    assert_at_edge(sel.focusNode, sel.focusOffset, unit, 'start', 'the focus is');
+    await shift_click_at(point_in(unit, 0.7));
+    await frames();
+    assert_equals(held(), 'Order 4417-XK-0093', 'Shift and a click in the second half puts the focus just after the unit (#atomic)');
+    assert_at_edge(sel.focusNode, sel.focusOffset, unit, 'end', 'the focus is');
+  }, 'extending a selection with Shift and a click in a unit puts the focus at its nearer edge');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, LINE);
+    const unit = $('unit');
+    const move = ([x, y]) => new test_driver.Actions().pointerMove(x, y).send();
+    const [x, y] = at_char($('line').firstChild, 0);
+    await gesture(new test_driver.Actions().pointerMove(x, y).pointerDown());
+    try {
+      const seen = [];
+      for (const fraction of [0.15, 0.4, 0.6, 0.85]) {
+        await move(point_in(unit, fraction));
+        await frames();
+        seen.push(held());
+      }
+      assert_array_equals(seen, ['Order ', 'Order ', 'Order 4417-XK-0093', 'Order 4417-XK-0093'],
+        'while the button is down, at 15%, 40%, 60%, and 85% of the unit: a drag passes over the unit as it passes over a letter, and doesn\'t jump at its near edge as user-select: all does (#atomic-vs-all)');
+    } finally {
+      await new test_driver.Actions().pointerUp().send();
+    }
+  }, 'during a drag, the selection takes the unit when the pointer passes its middle');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `<p id="line">Hi <span id="outer" class="unit">ab <span id="inner" class="unit">cdefghijkl</span> mnopqrstuvwxyzabcd</span> end</p>`);
+    // The point is in the second half of the inner element, and the first half of the outer one.
+    const point = point_in($('inner'), 0.8);
+    const box = $('outer').getBoundingClientRect();
+    assert_less_than(point[0], box.left + box.width / 2, 'precondition: the point is in the first half of the outer element');
+    await check_click($('outer'), point, 'start', 'an atomic element inside a unit has no effect of its own (#atomic), so by the outer element\'s halves');
+    await double_click_at(point);
+    await frames();
+    assert_equals(held(), 'ab cdefghijkl mnopqrstuvwxyzabcd', 'a double-click selects the outermost unit (#atomic)');
+  }, 'the ends go to the edges of the outermost unit');
+
+  promise_test(async (t) => {
+    const src = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="100" height="24"><rect width="100" height="24" fill="green"/></svg>')}`;
+    const $ = fixture(t, `<p id="p1">ab <img id="i1" src="${src}" width="100" height="24" alt="one"> cd</p>
+      <p id="p2">ab <img id="i2" class="unit" src="${src}" width="100" height="24" alt="one"> cd</p>${LINE}`);
+    await drag(at_char($('line').firstChild, 0), point_in($('unit'), 0.6));
+    await frames();
+    assert_equals(held(), 'Order 4417-XK-0093', 'precondition: a drag that ends in the second half of a unit holds all of it (#atomic)');
+    for (const fraction of [0.25, 0.75]) {
+      const results = [];
+      for (const [p, image] of [[$('p1'), $('i1')], [$('p2'), $('i2')]]) {
+        sel.removeAllRanges();
+        await drag(at_char(p.firstChild, 0), point_in(image, fraction));
+        await frames();
+        results.push([held(), sel.containsNode(image)].join());
+      }
+      assert_equals(results[1], results[0], `a drag to ${fraction * 100}% of an image: atomic on a replaced element has no effect (#atomic)`);
+    }
+  }, 'atomic on an image has no effect');
+
+  promise_test(async (t) => {
+    const ALL = 'user-select: all; -webkit-user-select: all';
+    const $ = fixture(t, `${LINE}<p id="p1">Key <span id="k1" style="${ALL}">4417-XK-0093</span> end</p>
+      <p id="p2">Key <span id="k2" class="unit" style="${ALL}">4417-XK-0093</span> end</p>`);
+    await drag(at_char($('line').firstChild, 0), point_in($('unit'), 0.3));
+    await frames();
+    assert_equals(held(), 'Order ', 'precondition: a drag that ends in the first half of a unit holds none of it (#atomic)');
+    for (const fraction of [0.3, 0.7]) {
+      const results = [];
+      for (const [p, key] of [[$('p1'), $('k1')], [$('p2'), $('k2')]]) {
+        sel.removeAllRanges();
+        await drag(at_char(p.firstChild, 0), point_in(key, fraction));
+        await frames();
+        results.push(held());
+      }
+      assert_equals(results[1], results[0], `a drag to ${fraction * 100}% of an element with user-select: all: atomic adds nothing to it (#user-select)`);
+    }
+  }, 'atomic adds nothing to user-select: all');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `<p id="line" dir="rtl">אבג <span id="unit" class="unit" dir="ltr">4417-XK-0093</span> מנס</p>`);
+    await check_click($('unit'), point_in($('unit'), 0.8), 'start', 'in the right half of a left-to-right unit in right-to-left text, the half that comes first in the text around it');
+    await check_click($('unit'), point_in($('unit'), 0.2), 'end', 'in the left half of a left-to-right unit in right-to-left text');
+  }, 'the first half of a unit is by the direction of the text around it, not of the text in it');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, LINE);
+    const unit = $('unit');
+    await check_click(unit, point_in(unit, 0.46), 'start', 'just before the middle of the unit');
+    await check_click(unit, point_in(unit, 0.54), 'end', 'just after the middle of the unit');
+  }, 'the halves of a unit meet at the middle of its box');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, LINE);
+    const unit = $('unit');
+    for (const [from, to, expected] of [[0.1, 0.9, '4417-XK-0093'], [0.9, 0.1, '4417-XK-0093'], [0.1, 0.4, ''], [0.6, 0.9, '']]) {
+      sel.removeAllRanges();
+      await drag(point_in(unit, from), point_in(unit, to));
+      await frames();
+      assert_equals(held(), expected, `a drag from ${from * 100}% to ${to * 100}% of a unit: each end goes to its nearer edge (#atomic)`);
+      assert_whole_or_none(unit, `a drag from ${from * 100}% to ${to * 100}% of a unit`);
+    }
+  }, 'a drag that stays inside a unit selects all of it or nothing');
+</script>

@@ -1,0 +1,230 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>selection: what a selection made by script holds</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/selection/spec/#holds">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/selection/spec/#holds-compat">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/selection/spec/#skip">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/selection/spec/#atomic">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/selection/spec/#terms">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/selection/spec/#property">
+<meta name="assert" content="With a selection made by script: it holds the whole of every atomic unit its range holds part of, and nothing of an element skipped by it, by where its anchor is, while its range, its ends, containsNode(), and the Range stringifier stay as script left them. The values are read when the selection is, and they work on every kind of element.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/selection.js"></script>
+<style>
+  body { margin: 8px; font: 20px/1.5 monospace; }
+  p { margin: 8px 0; }
+  .unit { selection: atomic; }
+  .skip { selection: skip; }
+</style>
+<body>
+<script>
+
+  const sel = getSelection();
+  const LINE = '<p id="line">Order <span id="unit" class="unit">4417-XK-0093</span> shipped.</p>';
+
+  promise_test(async (t) => {
+    const $ = fixture(t, LINE);
+    const text = $('unit').firstChild;
+    await select($('line').firstChild, 0, text, 9);
+    assert_equals(held(), 'Order 4417-XK-0093', 'ending inside the unit: the selection holds all of it (#holds step 2)');
+    await select($('line').lastChild, 4, text, 9);
+    assert_equals(held(), '4417-XK-0093 shi', 'backwards, ending inside the unit (#holds step 2)');
+    await select(text, 9, $('line').lastChild, 4);
+    assert_equals(held(), '4417-XK-0093 shi', 'starting inside the unit (#holds step 2)');
+  }, 'a selection that script starts or ends inside a unit holds the whole unit, in either direction');
+
+  test((t) => {
+    const $ = fixture(t, LINE);
+    const text = $('unit').firstChild;
+    for (const [offset, what] of [[1, 'its first character'], [11, 'all but its last character']]) {
+      sel.setBaseAndExtent($('line').firstChild, 0, text, offset); // No wait: toString() is right at once.
+      assert_equals(held(), 'Order 4417-XK-0093',
+        `a range that holds ${what} holds part of the unit, so the selection holds all of it (#holds step 2)`);
+    }
+    sel.setBaseAndExtent($('line').firstChild, 0, $('line'), 1);
+    assert_equals(held(), 'Order ', 'a range that ends just before the unit holds none of it');
+    sel.setBaseAndExtent($('line').lastChild, 0, $('line').lastChild, 4);
+    assert_equals(held(), ' shi', 'a range that starts just after the unit holds none of it');
+  }, 'a selection holds a unit if its range holds any of it, and not if its range only touches it, as soon as script makes it');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `<p id="line">To <span id="a" class="unit">@Dana Ruiz</span> and
+      <span id="b" class="unit">@Sam Okafor</span>.</p>`);
+    await select($('a').firstChild, 6, $('b').firstChild, 4);
+    assert_equals(words_held(), '@Dana Ruiz and @Sam Okafor', 'the whole of each unit the range holds part of (#holds step 2)');
+  }, 'a selection from inside one unit to inside another holds both whole');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, LINE);
+    const text = $('unit').firstChild;
+    await select($('line').firstChild, 0, text, 9);
+    assert_equals(held(), 'Order 4417-XK-0093', 'precondition: the selection holds the whole unit (#holds)');
+    assert_equals(sel.anchorNode, $('line').firstChild, 'anchorNode is unchanged (#holds)');
+    assert_equals(sel.focusNode, text, 'focusNode is inside the unit, where script put it (#atomic, "Script")');
+    assert_equals(sel.focusOffset, 9, 'focusOffset is where script put it (#atomic, "Script")');
+    const range = sel.getRangeAt(0);
+    assert_equals(range.endContainer, text, 'getRangeAt(0) ends where script put it (#holds)');
+    assert_equals(range.endOffset, 9, 'getRangeAt(0) ends where script put it (#holds)');
+    assert_equals(range.toString(), 'Order 4417-XK-0', 'the Range stringifier has the text of the range, not of the selected content (#holds-compat)');
+    assert_false(sel.containsNode($('unit')), 'containsNode() uses the range, which holds only part of the unit (#holds)');
+    assert_true(sel.containsNode($('unit'), true), 'containsNode() with allowPartialContainment uses the range (#holds)');
+    if (sel.getComposedRanges) {
+      const [composed] = sel.getComposedRanges();
+      assert_equals(composed.endContainer, text, 'getComposedRanges() is unchanged (#atomic, "Script")');
+      assert_equals(composed.endOffset, 9, 'getComposedRanges() is unchanged (#atomic, "Script")');
+    }
+  }, 'the range and ends of a selection that script ends inside a unit stay where script put them');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, LINE);
+    const text = $('unit').firstChild;
+    await assert_atomic_works();
+    await select(text, 7, text, 7);
+    assert_true(sel.isCollapsed, 'the selection is still collapsed');
+    assert_equals(sel.anchorNode, text, 'script can put a caret inside a unit (#atomic, "Script")');
+    assert_equals(sel.anchorOffset, 7, 'the caret stays where script put it (#atomic, "Script")');
+    assert_equals(held(), '', 'an empty range holds no part of the unit, so the selection holds nothing (#holds)');
+  }, 'a collapsed selection that script puts inside a unit stays there and holds nothing');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, LINE);
+    const text = $('unit').firstChild;
+    sel.collapse($('line').firstChild, 0);
+    sel.extend(text, 5);
+    await frames();
+    assert_equals(held(), 'Order 4417-XK-0093', 'extend() (#holds step 2)');
+    const range = new Range();
+    range.setStart(text, 5);
+    range.setEnd($('line').lastChild, 4);
+    sel.removeAllRanges();
+    sel.addRange(range);
+    await frames();
+    assert_equals(held(), '4417-XK-0093 shi', 'addRange() (#holds step 2)');
+    assert_equals(range.toString(), 'XK-0093 shi', 'the Range is unchanged (#atomic, "Script")');
+  }, 'extend() and addRange() that end inside a unit make a selection that holds the whole unit');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `<p id="line">Order <span id="target">4417-XK-0093</span> shipped.</p>`);
+    const target = $('target');
+    await select($('line').firstChild, 0, target.firstChild, 4);
+    assert_equals(held(), 'Order 4417', 'individual holds part of the element (#valdef-selection-individual)');
+    target.style.setProperty('selection', 'atomic');
+    await frames();
+    assert_equals(held(), 'Order 4417-XK-0093', 'after the value changes to atomic (#holds step 2)');
+    target.style.setProperty('selection', 'skip');
+    await frames();
+    assert_equals(held(), 'Order ', 'after the value changes to skip (#holds step 3)');
+    target.style.setProperty('selection', 'individual');
+    await frames();
+    assert_equals(held(), 'Order 4417', 'after the value changes back to individual');
+  }, 'what a selection holds follows a change to the property while the selection exists');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `<p id="p">one <span id="skip" class="skip">two <b id="inner">three</b></span> four</p>`);
+    await select($('p').firstChild, 0, $('p').lastChild, 5);
+    assert_equals(words_held(), 'one four', 'precondition: a selection anchored before the element leaves it out (#skip)');
+    await select($('inner').firstChild, 0, $('p').lastChild, 5);
+    assert_equals(words_held(), 'three four', 'anchored in a descendant of the element, it holds the element\'s content (#skip)');
+    await select($('p').lastChild, 5, $('skip').firstChild, 0);
+    assert_equals(words_held(), 'four', 'only the focus is in the element, so it\'s still skipped (#skip)');
+    await select($('skip'), 0, $('p').lastChild, 5);
+    assert_equals(words_held(), 'two three four', 'the anchor\'s node is the element itself, an inclusive descendant (#skip)');
+  }, 'an element is skipped by where the anchor is, not by where the focus is');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `<div id="d"><p id="first">First.</p><aside id="aside" class="skip"><p id="a1">Aside one.</p>
+      <p id="a2">Aside two.</p></aside><p id="last">Last.</p></div>`);
+    await select($('first').firstChild, 0, $('last').firstChild, 5);
+    assert_equals(words_held(), 'First. Last.', 'precondition: anchored outside, the aside is left out (#skip)');
+    await select($('a1').firstChild, 0, $('a2').firstChild, 10);
+    assert_equals(words_held(), 'Aside one. Aside two.', 'a selection started in one paragraph of the aside holds the others: the property isn\'t inherited (#property)');
+  }, 'a selection anchored in one paragraph of a skipped element holds its other paragraphs');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `<p id="p">one <span class="skip">two <span id="unit" class="unit">4417-XK</span> three</span> four
+      <span id="u2" class="unit">AB-12</span> five</p>`);
+    await select($('p').firstChild, 0, $('u2').firstChild, 2);
+    assert_equals(words_held(), 'one four AB-12', 'a unit in a skipped element is left out with it, and one after it is held whole (#skip, #holds steps 2 and 3)');
+    await select($('p').firstChild, 0, $('unit').firstChild, 3);
+    assert_equals(words_held(), 'one', 'a range that ends in a unit in a skipped element: step 3 comes after step 2, so none of it is held (#holds)');
+  }, 'an atomic unit inside a skipped element is left out with the element');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `<p id="p">Tag <span id="tag" class="unit">urgent<span id="x" class="skip">remove</span> now</span> end</p>`);
+    await select($('p').firstChild, 0, $('tag').firstChild, 2);
+    assert_equals(words_held(), 'Tag urgent now', 'the whole unit, less the skipped element in it, though the range ends before that element (#atomic, #holds)');
+    await select($('x').firstChild, 1, $('p').lastChild, 4);
+    assert_equals(words_held(), 'urgentremove now end', 'script anchored the selection in the skipped element, so it isn\'t skipped, and the unit is whole (#skip, #holds)');
+  }, 'a skipped element inside a unit is left out of the whole unit, unless script anchors the selection in it');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `<p id="p">see <span id="outer" class="unit">a <span id="mid" class="unit">b
+      <span id="deep" class="unit">c</span></span> d</span> end</p>`);
+    await select($('p').firstChild, 0, $('mid').firstChild, 1);
+    assert_equals(words_held(), 'see a b c d', 'the outermost atomic element is the unit (#atomic)');
+  }, 'the outermost of several nested atomic elements is the unit');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `<table id="table"><tr><td id="c1">one</td><td class="skip">two</td></tr>
+      <tr class="skip"><td>three</td></tr><tr><td id="c4">four</td></tr></table>
+      <ul><li class="skip">five</li><li id="li">six <span class="skip" style="display: contents">seven</span>
+      <span class="skip" style="display: inline-block">eight</span> nine <span class="skip" style="float: right">ten</span>
+      <span class="skip" style="position: absolute; right: 0">eleven</span> twelve</li></ul>`);
+    const last = $('li').lastChild;
+    await select($('c1').firstChild, 0, last, last.length);
+    assert_equals(words_held(), 'one four six nine twelve', '"Applies to: all elements": a cell, a row, a list item, display: contents, an inline-block, a float, and an absolutely positioned box are left out (#property)');
+  }, 'skip applies to table cells, rows, list items, and boxes of every display type');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `<p id="p">one <span class="unit" id="ib" style="display: inline-block">ab-cd</span>
+      <span class="unit" id="dc" style="display: contents">ef-gh</span></p><p class="unit" id="block">ij-kl</p>`);
+    for (const [id, expected] of [['ib', 'one ab-cd'], ['dc', 'one ab-cd ef-gh'], ['block', 'one ab-cd ef-gh ij-kl']]) {
+      await select($('p').firstChild, 0, $(id).firstChild, 2);
+      assert_equals(words_held(), expected, `"Applies to: all elements": ${$(id).style.display || 'block'} (#property, #holds)`);
+    }
+  }, 'atomic applies to an inline-block, a block, and display: contents');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `<p id="p">one <svg width="80" height="24"><text id="t" class="skip" x="0" y="18">two</text></svg> three</p>`);
+    await select($('p').firstChild, 0, $('p').lastChild, 6);
+    assert_equals(words_held(), 'one three', 'SVG text with selection: skip is left out (#property)');
+  }, 'skip applies to SVG text');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, `<p id="p">one <span class="skip">two</span> three</p>`);
+    await select($('p').firstChild, 0, $('p').lastChild, 6);
+    assert_equals(words_held(), 'one three', 'precondition: the element is left out (#skip)');
+    let changes = 0;
+    const count = () => changes++;
+    document.addEventListener('selectionchange', count);
+    t.add_cleanup(() => document.removeEventListener('selectionchange', count));
+    assert_equals(sel.rangeCount, 1, 'a skipped element isn\'t a gap between two ranges (#holds, #alt-ranges)');
+    assert_equals(sel.getRangeAt(0).toString().replace(/\s+/g, ' '), 'one two three', 'the Range stringifier has everything in the range (#holds-compat)');
+    held();
+    await frames();
+    assert_equals(changes, 0, 'reading the selection doesn\'t change it (#holds: the range doesn\'t change)');
+    assert_equals($('p').innerHTML, 'one <span class="skip">two</span> three', 'the DOM is unchanged (#property)');
+  }, 'a skipped element leaves the selection with one range, and the DOM unchanged');
+
+  test((t) => {
+    const $ = fixture(t, `<p id="p">one <button id="button" class="unit">Sign up</button> two</p>`);
+    sel.setBaseAndExtent($('p').firstChild, 0, $('button').firstChild, 4);
+    assert_equals(words_held(), 'one Sign up', '"Applies to: all elements": only an editing host, an input, and a textarea can\'t be a unit (#property, #terms)');
+  }, 'atomic applies to a button');
+
+  test((t) => {
+    const $ = fixture(t, `<p id="p">one <span id="unit" class="unit"><img alt="" width="20" height="20"
+      src="data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACwAAAAAAQABAAACAkQBADs="> 4417-XK</span> two</p>`);
+    sel.setBaseAndExtent($('p').firstChild, 0, $('unit'), 0);
+    assert_equals(words_held(), 'one', 'a range that ends before everything in the unit holds no part of it (#holds step 2)');
+    sel.setBaseAndExtent($('p').firstChild, 0, $('unit'), 1);
+    assert_equals(words_held(), 'one 4417-XK', 'a range that holds only an image of the unit holds part of the unit, so the selection holds all of it (#holds step 2)');
+  }, 'a range that holds only an image of a unit holds the whole unit');
+
+  test((t) => {
+    const $ = fixture(t, `<p id="p">one <span class="skip">two</span> three</p>`);
+    sel.setBaseAndExtent($('p').firstChild, 0, $('p').lastChild, 6);
+    assert_equals(held(), 'one three', 'as if the element weren\'t rendered, the spaces on its two sides are one space (#holds)');
+  }, 'a skipped phrase between two spaces leaves one space');
+</script>

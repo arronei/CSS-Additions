@@ -1,0 +1,60 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>selection: Select All</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/selection/spec/#skip">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/selection/spec/#skip-editing">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/selection/spec/#holds-ua">
+<meta name="assert" content="Select All, with its keyboard shortcut or as an editing command, starts outside every skipped element, so it skips them all, also one that is the first or last thing on the page. In an editing host it selects the host's contents, where skip has no effect. Units are held whole.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="support/selection.js"></script>
+<style>
+  body { margin: 8px; font: 20px/1.5 monospace; }
+  .unit { selection: atomic; }
+  .skip { selection: skip; }
+</style>
+<body><aside id="first" class="skip">First aside.</aside>
+<p id="p">Some text <span class="skip">a note</span> with <span class="unit">4417-XK</span> in it.</p>
+<div id="editor" contenteditable>Edit <span class="skip">this</span> here.</div>
+<p>End.</p>
+<aside id="last" class="skip">Last aside.</aside>
+<script>
+  const sel = getSelection();
+  const $ = (id) => document.getElementById(id);
+  const select_all = async () => {
+    await press(COMMAND_KEY, 'a');
+    await frames();
+  };
+  function check(description) {
+    const text = words_held();
+    assert_true(text.startsWith('Some text with 4417-XK in it.'), `${description} selects the document's contents, and starts outside a skipped element that comes first (#skip, "Select All"): "${text}"`);
+    assert_false(/aside|note/.test(text), `${description} skips every skipped element (#skip, "Select All"): "${text}"`);
+    assert_true(text.includes('Edit this here. End.'), `${description}: skip has no effect in an editing host (#skip-editing): "${text}"`);
+  }
+
+  promise_test(async (t) => {
+    clear_selection(t);
+    document.activeElement.blur();
+    await select_all();
+    check('the Select All shortcut');
+  }, 'the Select All shortcut leaves out every skipped element, also the first and last on the page');
+
+  promise_test(async (t) => {
+    clear_selection(t);
+    document.execCommand('selectAll');
+    await frames();
+    check('execCommand("selectAll")');
+  }, 'the selectAll command leaves out every skipped element, also the first and last on the page');
+
+  promise_test(async (t) => {
+    clear_selection(t);
+    await assert_skip_works();
+    t.add_cleanup(() => $('editor').blur());
+    $('editor').focus();
+    await select_all();
+    assert_equals(words_held(), 'Edit this here.', 'in an editing host, Select All selects the contents of the host, with the skipped element (#skip, "Select All"; #skip-editing)');
+  }, 'Select All in an editing host selects all of the host\'s contents');
+</script>

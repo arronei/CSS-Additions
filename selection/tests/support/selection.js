@@ -66,3 +66,92 @@ function assert_at_edge(node, offset, element, edge, description = '') {
 function clear_selection(t) {
   t.add_cleanup(() => getSelection().removeAllRanges());
 }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Helpers for the requirement tests (REQUIREMENTS.md).
+
+const CONTROL = '\uE009';
+const ALT = '\uE00A';
+const META = '\uE03D';
+const DELETE = '\uE017';
+const ARROW_DOWN = '\uE015';
+const IS_MAC = /Mac/.test(navigator.platform);
+const WORD_KEY = IS_MAC ? ALT : CONTROL; // Held with an arrow key, moves by word.
+const COMMAND_KEY = IS_MAC ? META : CONTROL; // Held with A, selects all.
+
+// Adds HTML at the top of the page for the length of one subtest, and returns a lookup by id.
+function fixture(t, html) {
+  const container = document.createElement('div');
+  container.innerHTML = html;
+  document.body.prepend(container);
+  t.add_cleanup(() => {
+    getSelection().removeAllRanges();
+    container.remove();
+  });
+  return (id) => container.querySelector(`#${id}`);
+}
+
+// What the selection holds, as text: the stringifier of Selection (#holds).
+const held = () => getSelection().toString();
+// The same with runs of white space made one space, where the spec doesn't say what separates blocks.
+const words_held = () => held().replace(/\s+/g, ' ').trim();
+
+// Makes a selection by script, and lets queued events and rendering happen.
+async function select(anchor, anchorOffset, focus, focusOffset) {
+  getSelection().setBaseAndExtent(anchor, anchorOffset, focus, focusOffset);
+  await frames();
+}
+
+// A point just inside the left edge of a character of a text node, so before that character in left-to-right text.
+function at_char(text, offset) {
+  const range = new Range();
+  range.setStart(text, offset);
+  range.setEnd(text, offset + 1);
+  const box = range.getBoundingClientRect();
+  return [Math.ceil(box.left + 1), Math.round(box.top + box.height / 2)];
+}
+
+// Preconditions, for subtests that assert that something is unchanged or has no effect: they prove, in the same
+// subtest, that this browser implements the value. Each makes a selection by script in a line of its own at the end of
+// the page, and then clears the selection.
+async function assert_works(html, expected, message) {
+  const line = document.createElement('p');
+  line.innerHTML = html;
+  document.body.append(line);
+  try {
+    await frames();
+    const end = line.querySelector('[data-end]').firstChild;
+    await select(line.firstChild, 0, end, end.length - 1);
+    assert_equals(held(), expected, `precondition: ${message}`);
+  } finally {
+    getSelection().removeAllRanges();
+    line.remove();
+    await frames();
+  }
+}
+const assert_skip_works = () => assert_works('one <span style="selection: skip">two</span><span data-end>three.</span>',
+  'one three', 'a selection that starts outside an element with selection: skip leaves it out (#skip)');
+const assert_atomic_works = () => assert_works('one <span style="selection: atomic" data-end>two-three</span> four',
+  'one two-three', 'a selection that ends inside an atomic unit holds all of it (#holds)');
+
+// Whether a boundary point is inside an element, and not at the very start or end of its text.
+function strictly_inside(node, offset, element) {
+  if (!element.contains(node)) return false;
+  return chars_between(node, offset, element, 0) > 0 &&
+    chars_between(node, offset, element, element.childNodes.length) > 0;
+}
+
+// Asserts that neither end of a selection a person made is inside a unit, so that it holds the unit whole or not at all.
+function assert_whole_or_none(unit, description) {
+  const s = getSelection();
+  assert_false(strictly_inside(s.anchorNode, s.anchorOffset, unit),
+    `${description}: the anchor should be just before or just after the unit, not inside it (#atomic)`);
+  assert_false(strictly_inside(s.focusNode, s.focusOffset, unit),
+    `${description}: the focus should be just before or just after the unit, not inside it (#atomic)`);
+}
+
+// Trusted input with a key held, and three presses in a row.
+const shift_click_at = ([x, y]) => gesture(new test_driver.Actions()
+  .keyDown(SHIFT).addTick().pointerMove(x, y).pointerDown().pointerUp().addTick().keyUp(SHIFT));
+const triple_click_at = ([x, y]) => gesture(new test_driver.Actions().pointerMove(x, y)
+  .pointerDown().pointerUp().pointerDown().pointerUp().pointerDown().pointerUp());
