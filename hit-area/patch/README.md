@@ -1,0 +1,187 @@
+# Try CSS Hit Area in Chromium
+
+This folder holds a Chromium patch that implements [CSS Hit Area](../) natively, behind a runtime flag. Build Chromium
+with it to try the proposal without its polyfill and to run its conformance tests against a real implementation.
+Project Incubator updates the patch every day so that it still applies to the latest Chromium.
+
+| | |
+| --- | --- |
+| Patch | [`hit-area.patch`](hit-area.patch) · <a href="hit-area.patch" download>Download</a> |
+| View the changes | [Side-by-side diff](https://arronei.github.io/CSS-Additions/diff/?patch=hit-area), with the changed files listed on the left |
+| Native demo | [Demo](../demo/): checks the browser's own implementation, with no polyfill, and shows pass, fail, or not supported for each behavior |
+| Chromium revision | [`1e0e8cc03e61c0029281d3878fa1d25c2400d044`](https://chromium.googlesource.com/chromium/src/+/1e0e8cc03e61c0029281d3878fa1d25c2400d044) |
+| Status | **Not built or tested yet.** Written 2026-12-24 for the revision above. Build and test results show here as they come in. |
+| Runtime flag | `HitArea` |
+
+## Checks
+
+Project Incubator publishes a patch as soon as it's written, marked as not built or tested yet, and fills in these
+results as they come in, on the revision above. Its
+[quality gates](https://github.com/arronei/project-incubator#quality-gates) say what each check covers and what none of
+them cover yet.
+
+| Check | Result | |
+| --- | --- | --- |
+| Works: the proposal's tests and the patch's own tests pass | Pending: not run yet | [Details](RESULTS.md#works) |
+| Memory safety: no errors under AddressSanitizer | Pending: not run yet | [Details](RESULTS.md#memory-safety) |
+| No regressions in existing Chromium tests | Pending: not run yet | [Details](RESULTS.md#regressions) |
+| Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
+| Security review | Pending: not run yet | [Details](RESULTS.md#security-review) |
+
+## What the patch implements
+
+Adds the `hit-area` property (`auto | [ at-least <length [0,∞]>{1,2} || outset(<length [0,∞]>{1,4}) ]`) behind the HitArea runtime flag, implied by CSSAdditions: parsing with shortest-form serialization, computed values with absolute unzoomed lengths, and a custom interpolation type (lengths interpolate, values with different parts are discrete, results clamped at 0, additive composition). A step after ordinary hit testing, in LayoutView::HitTestNoLifecycleUpdate() after the hit-test cache, implements the spec's 'hit test with extended areas' on the ordinary result: an ancestor's own text and replaced targets keep their hits; otherwise the nearest flat-tree descendant that can be hit (pointer-events, visibility, inertness, not in skipped content) whose extended area contains the point gets it. The area is computed per fragment in the element's own coordinates, so transforms apply; the border box is a hole except outside its rounded, corner-shaped or border-shape edge; ancestors' overflow, clip-path, contain: paint and the viewport clip it through the paint property tree's clip chain, without the element's own clips. Ties go to the element painted later, by layer stacking order. Because the result is replaced, events, :hover, :active, the cursor, drag and drop, focus and elementFromPoint() all follow. Each LayoutView keeps the set of objects with a non-auto value, updated in LayoutObject::SetStyle() and removed in WillBeDestroyed(), so pages that don't use the property skip the step with one emptiness check.
+
+### Not implemented yet
+
+- **Compositor (off the main thread).** The compositor's touch-action regions, wheel and touch handler regions, and scroll hit testing don't know extended areas. The wheel in the area of a scroller scrolls what the compositor finds there, not the element; `touch-action` in the area applies only where the main thread decides the touch action (a blocking touch listener covers the point).
+- **List-based and rect-based hit tests keep their ordinary results:** `elementsFromPoint()`, touch adjustment and the tap highlight's rect test (Ambiguity 8). The point test that follows touch adjustment does use extended areas.
+- **Paint order for ties** uses the stacking order of layers (z-index, negative z-index, stacking contexts) and, inside one painting layer, tree order with `order` for flex and grid items. The separate paint phases inside a layer (block backgrounds, floats, inline content) aren't modelled.
+- **Fragments.** An inline box's fragments are holes up to their border box: their rounded or shaped corners aren't put back, and `box-decoration-break` isn't taken into account. A block's fragments use the full radii. Inlines drawn into a canvas and ruby text fragments aren't handled.
+- **Clipping.** Uses the paint property tree's clip chain (`FragmentData::PreClip()`, or the nearest container's contents clip). A fragmented container is skipped, so its own overflow clip doesn't clip; only the first fragment's clips are followed. A `clip-path` that needs a mask clips only to its bounding box. The element's own `clip` and mask clip don't clip its area (Ambiguity 15).
+- **Distances** are measured on the screen (frame coordinates), so transforms count (Ambiguity 4).
+- **Not given an area:** pseudo-elements and SVG shapes (Ambiguity 9). A replaced target, including inline `<svg>`, keeps its hits (Ambiguity 5). A press on a scrollbar, resizer or scroll corner keeps its ordinary result (Ambiguity 16).
+- **Interpolation** of `at-least` with one and two lengths interpolates the expanded pair (Ambiguity 2).
+- **Performance.** Each point hit test scans every element in the document that has the property, with a coordinate mapping for each one that is a flat-tree descendant of the ordinary target. There is no spatial index.
+- **Not verified by reading:** that `AbsoluteToLocalPoint()` and `LocalRectToAbsoluteQuad()` agree for a block broken over columns; that LayoutNG reports a line box (not a text node) beside the characters of a line; and that Blink's elementFromPoint() fallback is the root element where the root has `pointer-events: none`.
+- **Web-exposed lists.** `webexposed` and other tests that list every CSS property will see `hit-area` with the feature on; their expectations aren't updated in this patch.
+
+## Before you start
+
+You need a Chromium checkout that builds. Follow Chromium's
+[Get the code](https://www.chromium.org/developers/how-tos/get-the-code/) guide for your platform. A first build
+takes hours and needs about 100 GB of disk. These GN args keep the build smaller and faster:
+
+```
+is_debug = false
+dcheck_always_on = true
+is_component_build = true
+symbol_level = 1
+blink_symbol_level = 0
+v8_symbol_level = 0
+```
+
+## Apply the patch
+
+In your Chromium `src` folder, start a branch at the revision the patch was made against, then apply it with `git am`,
+which keeps the patch's commit message and author:
+
+```sh
+git fetch origin 1e0e8cc03e61c0029281d3878fa1d25c2400d044
+git checkout -b incubator/hit-area 1e0e8cc03e61c0029281d3878fa1d25c2400d044
+gclient sync
+python3 path/to/apply-patches.py path/to/hit-area.patch
+```
+
+[`apply-patches.py`](https://github.com/arronei/project-incubator/blob/main/tools/apply-patches.py) runs `git am` for you. The patch stands alone, and you can stack it
+with other CSS Additions patches made on the same day: list them all in one command, or run it again for each. Every patch
+carries the same **Enable CSS Additions** switch for `chrome://flags`, and where two patches add entries to the same spot in
+one of Chromium's lists, the script keeps both. It stops only on a conflict that needs a person.
+
+The patch may also apply to a newer Chromium. If the script stops on a conflict, run `git am --abort` and use the
+revision above.
+
+The patch changes these files:
+
+- `chrome/browser/about_flags.cc`
+- `chrome/browser/flag-metadata.json`
+- `chrome/browser/flag_descriptions.h`
+- `third_party/blink/public/mojom/use_counter/metrics/css_property_id.mojom`
+- `third_party/blink/renderer/core/animation/BUILD.gn`
+- `third_party/blink/renderer/core/animation/css_hit_area_interpolation_type.cc`
+- `third_party/blink/renderer/core/animation/css_hit_area_interpolation_type.h`
+- `third_party/blink/renderer/core/animation/interpolation_types_map.cc`
+- `third_party/blink/renderer/core/css/build.gni`
+- `third_party/blink/renderer/core/css/css_properties.json5`
+- `third_party/blink/renderer/core/css/css_property_equality.cc`
+- `third_party/blink/renderer/core/css/css_value_keywords.json5`
+- `third_party/blink/renderer/core/css/properties/longhands/hit_area_custom.cc`
+- `third_party/blink/renderer/core/layout/build.gni`
+- `third_party/blink/renderer/core/layout/hit_area.cc`
+- `third_party/blink/renderer/core/layout/hit_area.h`
+- `third_party/blink/renderer/core/layout/layout_object.cc`
+- `third_party/blink/renderer/core/layout/layout_view.cc`
+- `third_party/blink/renderer/core/layout/layout_view.h`
+- `third_party/blink/renderer/core/style/build.gni`
+- `third_party/blink/renderer/core/style/style_hit_area.h`
+- `third_party/blink/renderer/platform/runtime_enabled_features.json5`
+- `third_party/blink/web_tests/wpt_internal/hit-area/README.md`
+- `third_party/blink/web_tests/wpt_internal/hit-area/REQUIREMENTS.md`
+- `third_party/blink/web_tests/wpt_internal/hit-area/baseline-passes.json`
+- `third_party/blink/web_tests/wpt_internal/hit-area/edge-cases.html`
+- `third_party/blink/web_tests/wpt_internal/hit-area/hit-area-ancestors.html`
+- `third_party/blink/web_tests/wpt_internal/hit-area/hit-area-animation.html`
+- `third_party/blink/web_tests/wpt_internal/hit-area/hit-area-arbitration.html`
+- `third_party/blink/web_tests/wpt_internal/hit-area/hit-area-area.html`
+- `third_party/blink/web_tests/wpt_internal/hit-area/hit-area-clipping.html`
+- `third_party/blink/web_tests/wpt_internal/hit-area/hit-area-events.html`
+- `third_party/blink/web_tests/wpt_internal/hit-area/hit-area-fragments.html`
+- `third_party/blink/web_tests/wpt_internal/hit-area/hit-area-input.html`
+- `third_party/blink/web_tests/wpt_internal/hit-area/hit-area-manual.html`
+- `third_party/blink/web_tests/wpt_internal/hit-area/hit-area-nearest.html`
+- `third_party/blink/web_tests/wpt_internal/hit-area/hit-area-paint-ref.html`
+- `third_party/blink/web_tests/wpt_internal/hit-area/hit-area-paint.html`
+- `third_party/blink/web_tests/wpt_internal/hit-area/hit-area-parsing.html`
+- `third_party/blink/web_tests/wpt_internal/hit-area/hit-area-size.html`
+- `third_party/blink/web_tests/wpt_internal/hit-area/hit-area-touch.html`
+- `third_party/blink/web_tests/wpt_internal/hit-area/hit-area-transforms.html`
+- `third_party/blink/web_tests/wpt_internal/hit-area/hit-area-unchanged.html`
+- `third_party/blink/web_tests/wpt_internal/hit-area/hit-area-values.html`
+- `third_party/blink/web_tests/wpt_internal/hit-area/support/helpers.js`
+- `tools/metrics/histograms/enums.xml`
+- `tools/metrics/histograms/metadata/blink/enums.xml`
+
+## Build
+
+```sh
+autoninja -C out/Default chrome
+```
+
+To run the tests with Chromium's own runner, also build `blink_tests`.
+
+## Turn on the feature
+
+The feature is off until you turn it on. In your build of Chrome, open `chrome://flags`, search for
+**Enable CSS Additions**, set it to Enabled, and restart. That one switch turns on every CSS Additions proposal whose patch
+you applied.
+
+To turn on only this proposal, or in `content_shell`, which has no flags page, use its Blink feature from the command
+line:
+
+```sh
+out/Default/chrome --enable-blink-features=HitArea
+```
+
+On Windows the browser is `out\Default\chrome.exe`, and on macOS it is
+`out/Default/Chromium.app/Contents/MacOS/Chromium`.
+
+## Try it
+
+- [Demo](../polyfill/demo.html?polyfill=off): open it in your build with the flag on. This link turns the polyfill off,
+  so what you see comes from the patch, and the badge in the corner says whether your build implements the feature.
+- [Spec](../spec/): what the feature should do.
+- [Polyfill](../polyfill/): compare your build against it in another browser.
+
+## Run the tests
+
+Run the proposal's [tests](../tests/) against your build:
+
+```sh
+CHROME=/path/to/chromium/src/out/Default/chrome CHROME_ARGS=--enable-blink-features=HitArea node tools/run-tests.mjs hit-area
+```
+
+To run them with Chromium's own runner, copy them into `third_party/blink/web_tests/wpt_internal/hit-area/` and run:
+
+```sh
+vpython3 third_party/blink/tools/run_web_tests.py -t Default --additional-driver-flag=--enable-blink-features=HitArea wpt_internal/hit-area
+```
+
+## Changes since the last patch
+
+First patch.
+
+## Feedback
+
+Report problems with the patch, such as a crash or a difference from the spec, in this repository's
+[issues](https://github.com/arronei/CSS-Additions/issues) with "hit-area patch" in the title. Say which patch and revision you used. Feedback on
+the design goes in the proposal's issues too, without "patch" in the title.
