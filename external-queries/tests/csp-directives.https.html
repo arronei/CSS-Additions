@@ -1,0 +1,137 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>External queries: Content Security Policy, for each kind of source</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#api-request">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#script-opt-in">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#security-script">
+<meta name="timeout" content="long">
+<meta name="assert" content="@api requests are governed by connect-src alone. A query module is governed by script-src: it is allowed by its URL, or by a hash that matches its integrity(), but never by a nonce, and 'strict-dynamic' doesn't trust it. A blocked source is unavailable, and nothing is requested.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/get-host-info.sub.js"></script>
+<script src="support/helpers.js"></script>
+<script src="support/questions.js"></script>
+<script src="support/page-server.js"></script>
+<body>
+<p id="probe"></p>
+<script>
+  const server = page_server();
+  const module = (answer = true) => server.serve(() => module_answer(`globalThis.moduleRan = true; export default () => ${answer};`), { name: 'module.js' });
+
+  // Loads a frame with the policy, whose style sheet asks the sources, { name: [at-rule, source, modifiers] }. The frame has
+  // no script of its own. Resolves with each question's result, whether a module ran, and the policy violations.
+  async function ask_with(t, csp, sources) {
+    const doc = await make_frame(t, '', { csp: `${csp}; style-src 'unsafe-inline'` });
+    assert_true('externalQueries' in doc, 'precondition: document.externalQueries exists');
+    const violations = [];
+    doc.addEventListener('securitypolicyviolation', (event) => violations.push(`${event.effectiveDirective} ${event.blockedURI}`));
+    const style = doc.createElement('style');
+    style.textContent = Object.entries(sources).map(([name, [kind, source, modifiers = '']]) => `@${kind} --${name} url("${source.url}"${modifiers}); @param (--${name}) { #probe { --${name}: yes; } }`).join('\n');
+    doc.head.append(style);
+    const results = {};
+    for (const name of Object.keys(sources)) results[name] = result_of(await outcome(t, `--${name}`, [], { doc }));
+    for (const [name, result] of Object.entries(results)) assert_equals(probe_in(doc, `--${name}`), result === 'true' ? 'yes' : '', `the style of --${name}`);
+    return { results, ran: doc.defaultView.moduleRan === true, violations };
+  }
+  const BLOCKED = 'error: unavailable';
+
+  promise_test(async (t) => {
+    const [api, script] = [server.serve(() => api_answer(true)), module()];
+    const open = await ask_with(t, "connect-src 'self'; script-src 'self'", { api: ['api', api], script: ['script', script] });
+    assert_equals(open.results.api, 'true', 'precondition: connect-src allows the API');
+    assert_equals(open.results.script, 'true', 'precondition: script-src allows the module');
+    const count = api.requests.length;
+    const { results, violations } = await ask_with(t, "connect-src 'none'; script-src 'self'", { api: ['api', api], script: ['script', script] });
+    assert_equals(results.api, BLOCKED, 'connect-src \'none\' blocks the API');
+    assert_equals(results.script, 'true', 'and doesn\'t affect the module');
+    assert_equals(api.requests.length, count, 'nothing is requested');
+    assert_array_equals(violations, [`connect-src ${api.url}`], 'the violation is reported as fetch()\'s would be');
+  }, '@api is governed by connect-src');
+
+  promise_test(async (t) => {
+    const [api, script] = [server.serve(() => api_answer(true)), module()];
+    const { results, ran, violations } = await ask_with(t, "connect-src 'self'; script-src 'none'", { api: ['api', api], script: ['script', script] });
+    assert_equals(results.api, 'true', 'script-src doesn\'t affect the API');
+    assert_equals(results.script, BLOCKED, 'script-src \'none\' blocks the module');
+    assert_false(ran, 'it doesn\'t run');
+    assert_equals(script.requests.length, 0, 'nothing is requested');
+    assert_array_equals(violations, [`script-src-elem ${script.url}`], 'the violation is reported as a module script\'s would be');
+  }, '@script is governed by script-src');
+
+  promise_test(async (t) => {
+    const [api, script] = [server.serve(() => api_answer(true)), module()];
+    const { results } = await ask_with(t, "default-src 'none'", { api: ['api', api], script: ['script', script] });
+    assert_equals(results.api, BLOCKED, '@api');
+    assert_equals(results.script, BLOCKED, '@script');
+    const none = await ask_with(t, "default-src 'self'", { api: ['api', api], script: ['script', script] });
+    assert_equals(none.results.api, 'true', 'precondition: with default-src \'self\', @api');
+    assert_equals(none.results.script, 'true', 'precondition: with default-src \'self\', @script');
+  }, 'both fall back to default-src');
+
+  promise_test(async (t) => {
+    const [api, images] = [server.serve(() => api_answer(true)), server.serve(() => api_answer(true))];
+    const { results } = await ask_with(t, `connect-src ${api.url}; img-src *; font-src *; style-src-elem 'unsafe-inline'`, { api: ['api', api], images: ['api', images] });
+    assert_equals(results.api, 'true', 'a URL that connect-src lists');
+    assert_equals(results.images, BLOCKED, 'no other directive allows one that it doesn\'t');
+  }, 'connect-src can allow one API by its URL');
+
+  promise_test(async (t) => {
+    const remote = answer_url({}, get_host_info().HTTPS_REMOTE_ORIGIN);
+    const source = server.serve(() => ({ redirect: remote }));
+    const open = await ask_with(t, "connect-src *", { api: ['api', source] });
+    assert_equals(open.results.api, 'true', 'precondition: a redirect to another origin is followed');
+    const count = (await requests_for(remote)).length;
+    const { results } = await ask_with(t, "connect-src 'self'", { api: ['api', source] });
+    assert_equals(results.api, BLOCKED, 'connect-src is checked after each redirect, as for fetch()');
+    assert_equals((await requests_for(remote)).length, count, 'the URL that the policy doesn\'t allow gets no request');
+  }, 'connect-src governs the URL that an API redirects to');
+
+  promise_test(async (t) => {
+    const [listed, other] = [module(), module()];
+    const { results, violations } = await ask_with(t, `script-src 'nonce-abc' ${listed.url}`, { listed: ['script', listed], other: ['script', other] });
+    assert_equals(results.listed, 'true', 'a module that the policy lists by its URL');
+    assert_equals(results.other, BLOCKED, 'the request carries no nonce, so the policy\'s nonce allows no module');
+    assert_equals(other.requests.length, 0, 'nothing is requested');
+    assert_equals(violations.length, 1, 'violations');
+  }, 'a policy can allow a module by URL, and not by nonce');
+
+  promise_test(async (t) => {
+    const [text, other] = ['export default () => true;', 'export default () => true; // Another module that works.'];
+    const digest = async (algorithm, contents) => btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest(algorithm, new TextEncoder().encode(contents)))));
+    const [hash, wrong] = [`sha384-${await digest('SHA-384', text)}`, `sha384-${await digest('SHA-384', other)}`];
+    const source = (contents) => server.serve(() => module_answer(contents), { name: 'module.js' });
+    const unlisted = source(other);
+    const allowed = await ask_with(t, "script-src 'self'", { unlisted: ['script', unlisted, ` integrity("${wrong}")`] });
+    assert_equals(allowed.results.unlisted, 'true', 'precondition: a module that matches its integrity(), with a policy that allows it by URL');
+    const count = unlisted.requests.length;
+    const { results } = await ask_with(t, `script-src '${hash}'`, {
+      listed: ['script', source(text), ` integrity("${hash}")`],
+      without: ['script', source(text)],
+      unlisted: ['script', unlisted, ` integrity("${wrong}")`],
+      changed: ['script', source('export default () => !0;'), ` integrity("${hash}")`],
+    });
+    assert_equals(results.listed, 'true', 'integrity() with a hash that the policy lists');
+    assert_equals(results.without, BLOCKED, 'the same module without integrity()');
+    assert_equals(results.unlisted, BLOCKED, 'integrity() with a hash that the policy doesn\'t list, although the contents match it');
+    assert_equals(unlisted.requests.length, count, 'and it isn\'t requested');
+    assert_equals(results.changed, BLOCKED, 'a listed hash that the contents don\'t match');
+  }, 'a policy can allow a module by the hash in its integrity()');
+
+  promise_test(async (t) => {
+    const script = module();
+    const plain = await ask_with(t, `script-src 'nonce-abc' ${script.url}`, { script: ['script', script] });
+    assert_equals(plain.results.script, 'true', 'precondition: the same policy without \'strict-dynamic\' allows the module by its URL');
+    const { results, ran } = await ask_with(t, `script-src 'nonce-abc' 'strict-dynamic' ${script.url}`, { script: ['script', script] });
+    assert_equals(results.script, BLOCKED, 'the request is marked as parser-inserted, so \'strict-dynamic\', which ignores URLs, doesn\'t trust it');
+    assert_false(ran, 'it doesn\'t run');
+  }, '\'strict-dynamic\' doesn\'t trust a module that a style sheet loads');
+
+  promise_test(async (t) => {
+    const text = 'export default () => true;';
+    const hash = `sha256-${btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))))}`;
+    const source = () => server.serve(() => module_answer(text), { name: 'module.js' });
+    const { results } = await ask_with(t, `script-src 'strict-dynamic' '${hash}'`, { hashed: ['script', source(), ` integrity("${hash}")`], plain: ['script', source()] });
+    assert_equals(results.hashed, 'true', 'a hash that the policy lists');
+    assert_equals(results.plain, BLOCKED, 'no hash');
+  }, 'with \'strict-dynamic\', a hash still allows a module');
+</script>

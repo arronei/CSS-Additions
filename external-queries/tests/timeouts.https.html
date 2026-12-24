@@ -1,0 +1,122 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>External queries: timeouts, for APIs and modules</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#timeouts">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#display">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#script-refresh">
+<meta name="timeout" content="long">
+<meta name="assert" content="A question that hasn't answered when its timeout() has passed is an error, timeout, and a later answer is ignored. For a module, the time includes loading it, and a question that is asked again has the full time again. Without timeout(), a question waits as long as its source takes.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<script src="support/questions.js"></script>
+<script src="support/page-server.js"></script>
+<body>
+<p id="probe"></p>
+<script>
+  const server = page_server();
+
+  promise_test(async (t) => {
+    const source = server.serve(() => ({ ...api_answer(true), delay: 2000 }));
+    add_style(t, `
+      @api --fast url("${source.url}" timeout(300ms)); @api --patient url("${source.url}?patient" timeout(30s)); @api --no-limit url("${source.url}?no-limit"); @api --calc url("${source.url}?calc" timeout(calc(0.1s + 200ms)));
+      @param (--fast) or (--patient) or (--no-limit) or (--calc) {}
+      @param (--fast) { #probe { --fast: yes; } } @param not (--fast) { #probe { --not-fast: yes; } } @param-error (--fast, timeout) { #probe { --timeout: yes; } } @param-error (--fast, unavailable) { #probe { --unavailable: yes; } }`);
+    const start = performance.now();
+    await assert_outcome(t, '--fast', [], 'error: timeout');
+    assert_less_than(performance.now() - start, 1900, 'before the answer');
+    assert_equals(probe('--timeout'), 'yes', '@param-error with timeout');
+    assert_equals(probe('--unavailable'), '', 'and not with unavailable, although the fetch is aborted');
+    await assert_outcome(t, '--calc', [], 'error: timeout', 'a time from calc()');
+    await assert_outcome(t, '--patient', [], 'true', 'a longer timeout()');
+    await assert_outcome(t, '--no-limit', [], 'true', 'no timeout()');
+    await wait(t, 500);
+    assert_equals(result_of(await question('--fast')), 'error: timeout', 'the late answer is ignored');
+    assert_equals(probe('--fast') + probe('--not-fast'), '');
+  }, '@api: the time from when the question was asked');
+
+  promise_test(async (t) => {
+    const [stalled, finished] = [server.serve(() => ({ ...api_answer(true), stall: null })), server.serve(() => ({ ...api_answer(true), stall: 700 }))];
+    add_style(t, `@api --stalled url("${stalled.url}" timeout(500ms)); @api --finished url("${finished.url}" timeout(30s)); @param (--stalled) or (--finished) {}`);
+    await assert_outcome(t, '--finished', [], 'true', 'precondition: an answer whose body is slow');
+    assert_array_equals(finished.bodies, ['finished'], 'precondition: its response is read to the end');
+    await assert_outcome(t, '--stalled', [], 'error: timeout', 'a test has answered when its body has arrived, not its headers');
+    await until(t, () => stalled.bodies.length > 0, 'the user agent aborts the fetch (#timeouts)');
+    assert_array_equals(stalled.bodies, ['canceled']);
+  }, '@api: the time includes the body, and a timeout aborts the fetch');
+
+  promise_test(async (t) => {
+    const source = server.serve(() => ({ ...api_answer(true), delay: 4000 }));
+    add_style(t, `@api --four-seconds url("${source.url}"); @param (--four-seconds) { #probe { --four-seconds: yes; } }`);
+    const query = await question('--four-seconds');
+    await wait(t, 3300);
+    assert_equals(query.status, 'pending', 'still waiting, after more than the 3 seconds that other periods last');
+    await assert_outcome(t, '--four-seconds', [], 'true');
+    assert_equals(probe('--four-seconds'), 'yes', 'a test waits as long as its source takes');
+  }, '@api: without timeout(), there is no limit');
+
+  promise_test(async (t) => {
+    const source = server.serve(() => ({ ...api_answer(true), delay: 1200 }));
+    add_style(t, `@api --first url("${source.url}" timeout(300ms)); @api --second url("${source.url}" timeout(30s)); @param (--first, "x") {}`);
+    await question('--first', ['x']);
+    add_style(t, '@param (--second, "x") {} @param (--second, "y") {}');
+    await assert_outcome(t, '--second', ['x'], 'error: timeout', 'the same test, asked first through --first');
+    await assert_outcome(t, '--second', ['y'], 'true', 'another test, asked first through --second');
+    assert_equals(source.requests.length, 2, 'requests');
+  }, 'a test keeps the timeout of the declaration through which it was first asked, whatever name asks it later');
+
+  promise_test(async (t) => {
+    const slow = server.serve(() => module_answer(`export default (ms) => new Promise((resolve) => setTimeout(() => resolve(true), ms ?? 0));`));
+    // The module is loaded first, through a name without a timeout, so that a slow load doesn't count.
+    add_style(t, `@script --preload url("${slow.url}"); @param (--preload, 1) {}`);
+    await assert_outcome(t, '--preload', [1], 'true', 'precondition: the module is loaded');
+    add_style(t, `@script --call url("${slow.url}" timeout(1s)); @param (--call, 0) { #probe { --quick: yes; } } @param (--call, 2000) { #probe { --slow: yes; } } @param-error (--call, timeout) { #probe { --timeout: yes; } }`);
+    await assert_outcome(t, '--call', [0], 'true', 'a call that settles in time');
+    await assert_outcome(t, '--call', [2000], 'error: timeout', 'one that doesn\'t');
+    await wait(t, 1500);
+    assert_equals(result_of(await question('--call', [2000])), 'error: timeout', 'a call that settles afterward is ignored');
+    assert_equals(probe('--quick'), 'yes');
+    assert_equals(probe('--slow'), '');
+    assert_equals(probe('--timeout'), 'yes');
+  }, '@script: a call that settles too late');
+
+  promise_test(async (t) => {
+    const late = server.serve(() => ({ ...module_answer('export default () => true;'), delay: 1500 }));
+    const quick = server.serve(() => module_answer('export default () => true;'));
+    add_style(t, `@script --loading url("${late.url}" timeout(300ms)); @script --loaded url("${quick.url}" timeout(10s)); @param (--loading) or (--loaded) {}`);
+    await assert_outcome(t, '--loaded', [], 'true', 'precondition: a module that loads in time');
+    await assert_outcome(t, '--loading', [], 'error: timeout', 'the time includes loading the module');
+    await wait(t, 1800);
+    assert_equals(result_of(await question('--loading')), 'error: timeout', 'after it has loaded');
+  }, '@script: a module that loads too late');
+
+  promise_test(async (t) => {
+    const state = globalThis.again = { hold: false, calls: 0, release: null, refresh: null };
+    const module = server.serve(() => module_answer(`
+      export default () => { again.calls++; return new Promise((resolve) => { if (again.hold) again.release = () => resolve(true); else resolve(true); }); };
+      export const watch = (refresh) => { again.refresh = refresh; };`));
+    add_style(t, `@script --again url("${module.url}" timeout(1500ms)); @param (--again) { #probe { --again: yes; } } @param-error (--again, timeout) { #probe { --again-timeout: yes; } }`);
+    await assert_outcome(t, '--again', [], 'true', 'the first answer');
+    const query = await question('--again');
+    await wait(t, 1800); // more than the timeout, counted from when it was first asked
+    state.hold = true;
+    const changes = [];
+    query.addEventListener('change', () => changes.push(result_of(query)));
+    state.refresh();
+    await until(t, () => state.calls === 2, 'the question is asked again');
+    await wait(t, 200);
+    assert_equals(result_of(query), 'true', 'asked again after its timeout has passed once, it isn\'t a timeout: the time starts again');
+    state.release();
+    await frames();
+    assert_equals(result_of(query), 'true', 'an answer in time');
+    state.refresh();
+    await until(t, () => state.calls === 3, 'the question is asked a third time');
+    assert_equals(result_of(query), 'true', 'until it answers or runs out of time, it keeps its last answer');
+    await until(t, () => query.status !== 'true', 'the timeout');
+    assert_equals(result_of(query), 'error: timeout', 'an answer that takes longer is a timeout, the second time too');
+    await frames();
+    assert_equals(probe('--again'), '');
+    assert_equals(probe('--again-timeout'), 'yes');
+    assert_array_equals(changes, ['error: timeout'], 'change events');
+  }, '@script: a question that is asked again has the full time again');
+</script>

@@ -1,0 +1,299 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>External queries: asking a query module, and asking it again</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#script-test">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#script-refresh">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#script-module">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#cycle-cssom">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#cycle-style">
+<meta name="timeout" content="long">
+<meta name="assert" content="The module's default export is called in a task, never during style or layout, with the values as arguments. Only true, false, or a promise of one is an answer. refresh() asks every question of the module again just after the next animation frame callbacks, at most once a frame, and one that hasn't settled only after it does. The signal of watch() is aborted, and refresh() stops working, when no @script rule declares the module.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<script src="support/questions.js"></script>
+<script src="support/page-server.js"></script>
+<body>
+<p id="probe"></p>
+<script>
+  // An exception that the function throws may be reported to the window: the spec doesn't say.
+  setup({ allow_uncaught_exception: true });
+  const server = page_server();
+  let count = 0;
+
+  // A module whose default export is a function of the test: `answer(...values)`. The control object records the calls,
+  // the arguments of watch(), and what order things happen in.
+  function controlled(answer, { watch = true } = {}) {
+    const id = `controlled${++count}`;
+    const control = { answer, calls: [], watches: [], log: [] };
+    globalThis[id] = control;
+    const source = server.serve(() => module_answer(`
+      const control = globalThis[${JSON.stringify(id)}] ?? parent[${JSON.stringify(id)}]; // The page's, also in a frame.
+      control.log.push('evaluated');
+      export default function (...values) { control.calls.push(values); control.log.push('called'); return control.answer(...values); }
+      ${watch ? 'export function watch(...values) { control.log.push(\'watch\'); control.watches.push({ values, refresh: values[0], signal: values[1] }); }' : ''}`), { name: 'module.js' });
+    return Object.assign(control, { url: source.url, source, refresh: () => control.watches.at(-1).refresh() });
+  }
+
+  // What the function returns, and what the question ends with (#script-test).
+  const RETURNS = {
+    true: [() => true, async () => true, () => Promise.resolve(Promise.resolve(true)), () => new Promise((resolve) => setTimeout(resolve, 50, true))],
+    false: [() => false, async () => false],
+    'error: invalid': [() => {}, () => null, () => 0, () => 1, () => NaN, () => '', () => 'true', () => 'false', () => [], () => ({}), () => ({ result: true }), () => new Boolean(true), () => Symbol('true'), () => 1n, () => () => true,
+      () => { throw true; }, () => { throw new Error('thrown'); }, () => Promise.reject(true), () => Promise.reject(new Error('rejected')), async () => undefined, async () => 1, async () => 'true', async () => null],
+  };
+  for (const [expected, functions] of Object.entries(RETURNS)) {
+    for (const answer of functions) {
+      promise_test(async (t) => {
+        const module = controlled((how) => (how === 'control' ? true : answer()));
+        add_style(t, `@script --returns url("${module.url}"); @param (--returns, "control") { #probe { --control: yes; } }
+          @param (--returns) { #probe { --returns: true; } } @param not (--returns) { #probe { --returns: false; } } @param-error (--returns, invalid) { #probe { --returns: error; } }`);
+        await assert_outcome(t, '--returns', ['control'], 'true', 'precondition: another question of the module');
+        await assert_outcome(t, '--returns', [], expected);
+        assert_equals(probe('--control'), 'yes', 'precondition');
+        assert_equals(probe('--returns'), expected.split(':')[0], 'the style');
+      }, `the function ${answer.toString().replace(/\s+/g, ' ')}: ${expected}`);
+    }
+  }
+
+  promise_test(async (t) => {
+    const module = controlled(() => true);
+    add_style(t, `@script --values url("${module.url}"); @param (--values, "a,b", 'c"d', "\\65", "") {} @param (--values, 1.50, -2, 1e3, "1.50") {} @param (--values) {}`);
+    await assert_outcome(t, '--values', ['a,b', 'c"d', 'e', ''], 'true');
+    await assert_outcome(t, '--values', [1.5, -2, 1000, '1.50'], 'true');
+    await assert_outcome(t, '--values', [], 'true');
+    const sort = (calls) => calls.map((values) => JSON.stringify(values)).sort();
+    assert_array_equals(sort(module.calls), sort([['a,b', 'c"d', 'e', ''], [1.5, -2, 1000, '1.50'], []]), 'the arguments: strings as strings, numbers as numbers, as written and not encoded');
+  }, 'the function is called once for each question, with its values as arguments');
+
+  promise_test(async (t) => {
+    const module = controlled(() => true);
+    const style = add_style(t, `@script --task url("${module.url}"); @param (--task, 1) { #probe { --task: yes; } }`);
+    await assert_outcome(t, '--task', [1], 'true', 'precondition: the module is loaded');
+    let sync = true;
+    module.answer = () => { module.sync = sync; return true; };
+    style.sheet.insertRule('@param (--task, 2) { #probe { --task-2: yes; } }', 1);
+    getComputedStyle(document.getElementById('probe')).getPropertyValue('--task-2');
+    document.getElementById('probe').offsetWidth;
+    const { status } = document.externalQueries.get('--task', 2);
+    sync = false;
+    assert_equals(module.calls.length, 1, 'not called while style or layout is updated');
+    assert_equals(status, 'pending', 'the question is pending');
+    await assert_outcome(t, '--task', [2], 'true');
+    assert_false(module.sync, 'called in a task of its own');
+    assert_equals(probe('--task-2'), 'yes');
+  }, 'the function is called in a task, never during style or layout');
+
+  promise_test(async (t) => {
+    const module = controlled(() => true);
+    const style = add_style(t, `@script --later url("${module.url}"); @param (--later, 1) {}`);
+    await assert_outcome(t, '--later', [1], 'true', 'precondition: the module is loaded');
+    style.sheet.insertRule('@param (--later, 2) { #probe { --later-2: yes; } }', 1);
+    probe('--later-2');
+    // No task can run while microtasks go on.
+    for (let i = 0; i < 1000; i++) await null;
+    assert_equals(module.calls.length, 1, 'not called in a microtask');
+    await until(t, () => module.calls.length === 2, 'called in a task (#script-test)');
+  }, 'the function isn\'t called in a microtask');
+
+  promise_test(async (t) => {
+    const module = controlled(() => true);
+    // A hidden frame has no animation frames, so a user agent that waits for a rendering never asks.
+    const doc = await make_frame(t, `<style id="sheet">@script --hidden url("${module.url}"); @param (--hidden, 1) {}</style>`);
+    await until(t, () => module.calls.length === 1, 'precondition: the first question');
+    doc.defaultView.frameElement.style.display = 'none';
+    await frames();
+    doc.getElementById('sheet').sheet.insertRule('@param (--hidden, 2) {}', 1);
+    await until(t, () => module.calls.length === 2, 'the question of a rule added after the module has loaded is asked straight away, without a rendering', 3000);
+  }, 'a question that is needed after the module has loaded doesn\'t wait for a rendering');
+
+  // watch().
+  promise_test(async (t) => {
+    const module = controlled(() => true);
+    add_style(t, `@script --watch url("${module.url}"); @param (--watch, 1) {} @param (--watch, 2) {}`);
+    await assert_outcome(t, '--watch', [1], 'true');
+    await assert_outcome(t, '--watch', [2], 'true');
+    assert_array_equals(module.log, ['evaluated', 'watch', 'called', 'called'], 'watch() is called once, before any question is asked');
+    const [{ values, refresh, signal }] = module.watches;
+    assert_equals(values.length, 2, 'arguments of watch()');
+    assert_equals(typeof refresh, 'function', 'refresh');
+    assert_true(signal instanceof AbortSignal, 'signal');
+    assert_false(signal.aborted);
+  }, 'watch() is called once, before the questions, with refresh() and a signal');
+
+  for (const [description, watch] of [['no watch export', ''], ['a watch export that isn\'t a function', 'export const watch = 42;']]) {
+    promise_test(async (t) => {
+      const module = server.serve(() => module_answer(`export default () => true; ${watch}`), { name: 'module.js' });
+      add_style(t, `@script --no-watch url("${module.url}"); @param (--no-watch) {}`);
+      await assert_outcome(t, '--no-watch', [], 'true');
+    }, `a module with ${description} answers`);
+  }
+
+  // refresh().
+  promise_test(async (t) => {
+    let answers = { a: true, b: false, c: true };
+    const module = controlled((name) => answers[name]);
+    add_style(t, `@script --every url("${module.url}"); ${['a', 'b', 'c'].map((name) => `@param (--every, "${name}") { #probe { --${name}: yes; } } @param-error (--every, invalid) { #probe { --error: yes; } }`).join('')}`);
+    for (const name of ['a', 'b', 'c']) await assert_outcome(t, '--every', [name], String(answers[name]));
+    assert_array_equals(['--a', '--b', '--c', '--error'].map((name) => probe(name)), ['yes', '', 'yes', ''], 'first answers');
+    const changes = [];
+    for (const name of ['a', 'b', 'c']) document.externalQueries.get('--every', name).onchange = ({ target }) => changes.push(`${target.values[0]}: ${result_of(target)}`);
+    answers = { a: false, b: 'nonsense', c: true };
+    module.refresh();
+    await until(t, () => module.calls.length === 6, 'every question is asked again');
+    await frames();
+    assert_array_equals(module.calls.slice(3).flat().sort(), ['a', 'b', 'c'], 'each of them once');
+    assert_array_equals(['--a', '--b', '--c', '--error'].map((name) => probe(name)), ['', '', 'yes', 'yes'], 'second answers: true to false, false to an error, and no change');
+    assert_array_equals(changes.sort(), ['a: false', 'b: error: invalid'], 'change events only where the status changed');
+    answers = { a: true, b: true, c: true };
+    module.refresh();
+    await until(t, () => module.calls.length === 9, 'asked a third time');
+    await frames();
+    assert_array_equals(['--a', '--b', '--c', '--error'].map((name) => probe(name)), ['yes', 'yes', 'yes', ''], 'an error can become an answer again');
+  }, 'refresh() asks every question of the module again, and each new answer applies');
+
+  promise_test(async (t) => {
+    const module = controlled(() => true);
+    add_style(t, `@script --timing url("${module.url}"); @param (--timing) {}`);
+    await assert_outcome(t, '--timing', [], 'true');
+    await frames();
+    const { log } = module;
+    log.length = 0;
+    const done = new Promise((resolve) => {
+      // Called in a task, so that both animation frame callbacks are waiting when the next rendering starts.
+      setTimeout(() => {
+        module.refresh();
+        module.refresh();
+        log.push('refresh() returned');
+        requestAnimationFrame(() => { log.push('first callback'); requestAnimationFrame(() => { log.push('next frame'); resolve(); }); });
+        requestAnimationFrame(() => log.push('second callback'));
+      });
+    });
+    await done;
+    assert_array_equals(log, ['refresh() returned', 'first callback', 'second callback', 'called', 'next frame'], 'asked once, just after the animation frame callbacks of the next rendering (#script-refresh)');
+  }, 'refresh() asks just after the animation frame callbacks of the next rendering');
+
+  promise_test(async (t) => {
+    const module = controlled(() => true);
+    add_style(t, `@script --combined url("${module.url}"); @param (--combined) {}`);
+    await assert_outcome(t, '--combined', [], 'true');
+    const calls = module.calls.length;
+    let rendered = 0;
+    let running = true;
+    const tick = () => { rendered++; if (running) requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+    for (let i = 0; i < 200; i++) {
+      module.refresh();
+      if (i % 4 === 0) await wait(t, 1);
+    }
+    running = false;
+    await frames();
+    const asked = module.calls.length - calls;
+    assert_greater_than(asked, 0, 'precondition: refresh() asks again');
+    assert_less_than_equal(asked, rendered + 1, 'at most once per frame');
+    await frames();
+    assert_equals(module.calls.length - calls, asked, 'and not again without another refresh()');
+  }, 'a module is asked at most once per frame, however often it calls refresh()');
+
+  promise_test(async (t) => {
+    const settle = [];
+    const module = controlled(() => new Promise((resolve) => settle.push(resolve)));
+    add_style(t, `@script --unsettled url("${module.url}"); @param (--unsettled) { #probe { --unsettled: true; } } @param not (--unsettled) { #probe { --unsettled: false; } }`);
+    const query = await question('--unsettled');
+    await until(t, () => settle.length === 1, 'the first call');
+    module.refresh();
+    module.refresh();
+    await frames();
+    await frames();
+    assert_equals(module.calls.length, 1, 'a test whose call hasn\'t settled isn\'t asked again until it does');
+    assert_equals(query.status, 'pending', 'pending the first time');
+    settle[0](true);
+    await until(t, () => settle.length === 2, 'asked again after it settled');
+    await frames();
+    assert_equals(query.status, 'true', 'the first answer applies');
+    assert_equals(probe('--unsettled'), 'true', 'and stays while the second call is unsettled');
+    settle[1](false);
+    await until(t, () => query.status === 'false', 'the second answer');
+    await frames();
+    assert_equals(probe('--unsettled'), 'false');
+    assert_equals(module.calls.length, 2, 'two refresh() calls while it was unsettled ask once');
+  }, 'a question whose call hasn\'t settled keeps its state, and is asked again after it settles');
+
+  // Unloading.
+  promise_test(async (t) => {
+    const module = controlled(() => true);
+    const first = add_style(t, `@script --declared url("${module.url}"); @param (--declared) {}`);
+    const second = add_style(t, `@script --declared-again url("${module.url}");`);
+    await assert_outcome(t, '--declared', [], 'true');
+    const [{ signal, refresh }] = module.watches;
+    let aborts = 0;
+    signal.onabort = () => aborts++;
+    first.remove();
+    await frames();
+    assert_false(signal.aborted, 'another @script rule still declares the module');
+    add_style(t, `@api --declared-again url("${server.serve(() => api_answer(true)).url}");`);
+    await frames();
+    assert_false(signal.aborted, 'also when a later declaration has the same name');
+    second.sheet.deleteRule(0);
+    await frames();
+    assert_true(signal.aborted, 'no rule declares it any more');
+    assert_equals(aborts, 1, 'abort events');
+    const calls = module.calls.length;
+    refresh();
+    await frames();
+    await frames();
+    assert_equals(module.calls.length, calls, 'refresh() does nothing now');
+  }, 'the signal is aborted when the last @script rule for the module goes, and not before');
+
+  promise_test(async (t) => {
+    const settle = [];
+    const module = controlled(() => new Promise((resolve) => settle.push(resolve)));
+    const rules = `@script --unloaded url("${module.url}"); @param (--unloaded) { #probe { --unloaded: true; } } @param not (--unloaded) { #probe { --unloaded: false; } }`;
+    const style = add_style(t, rules);
+    const query = await question('--unloaded');
+    await until(t, () => settle.length === 1, 'the first call');
+    style.remove();
+    await frames();
+    assert_true(module.watches[0].signal.aborted, 'precondition: the module is unloaded');
+    settle[0](true);
+    await frames();
+    add_style(t, rules);
+    await until(t, () => settle.length === 2, 'the answer that arrived while the module was unloaded was ignored, so the question is asked');
+    await frames();
+    assert_equals(query.status, 'pending', 'and still pending');
+    settle[1](false);
+    await assert_outcome(t, '--unloaded', [], 'false', 'the second answer');
+    assert_equals(probe('--unloaded'), 'false');
+    assert_equals(module.watches.length, 2, 'watch() is called again');
+    assert_equals(module.log.filter((entry) => entry === 'evaluated').length, 1, 'the module isn\'t run again');
+    assert_equals(module.source.requests.length, 1, 'or fetched again');
+  }, 'an answer that arrives while the module is unloaded is ignored, and the question is asked when it is back');
+
+  // What a query module may do (#cycles).
+  promise_test(async (t) => {
+    const module = controlled((value) => {
+      if (value < 3) add_style(t, `@script --inserter-${value} url("${module.url}"); @param (--inserter, ${value + 1}) { #probe { --inserted-${value + 1}: yes; } }`);
+      return true;
+    });
+    add_style(t, `@script --inserter url("${module.url}"); @param (--inserter, 1) { #probe { --inserted-1: yes; } }`);
+    for (const value of [1, 2, 3]) await assert_outcome(t, '--inserter', [value], 'true', `question ${value}`);
+    assert_array_equals([1, 2, 3].map((value) => probe(`--inserted-${value}`)), ['yes', 'yes', 'yes']);
+    assert_array_equals(module.calls.flat(), [1, 2, 3], 'each new question is asked once');
+    assert_equals(module.log.filter((entry) => entry === 'evaluated').length, 1, 'declaring the module again doesn\'t run it again');
+  }, 'a module can insert rules that ask it more questions');
+
+  promise_test(async (t) => {
+    const module = controlled(() => getComputedStyle(document.getElementById('probe')).getPropertyValue('--flip').trim() !== 'yes');
+    add_style(t, `@script --flip url("${module.url}"); @param (--flip) { #probe { --flip: yes; } }`);
+    await assert_outcome(t, '--flip', [], 'true', 'the first answer applies the style');
+    const query = await question('--flip');
+    const statuses = new Set();
+    let events = 0;
+    let running = true;
+    query.onchange = () => { events++; statuses.add(query.status); if (running) module.refresh(); };
+    module.refresh();
+    await until(t, () => events >= 10, 'the answer flips');
+    running = false;
+    assert_array_equals([...statuses].sort(), ['false', 'true'], 'each answer undoes itself, once a frame, and the page goes on');
+  }, 'a question that depends on its own answer flips, and doesn\'t hang the page');
+</script>

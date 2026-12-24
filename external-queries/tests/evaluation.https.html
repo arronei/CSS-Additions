@@ -1,0 +1,210 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>External queries: how conditions are evaluated</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#evaluating">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#evaluating-error">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#syntax">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#tests">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#alt-when">
+<meta name="timeout" content="long">
+<meta name="assert" content="Every form of a condition is true, false, or unknown as in media queries, for sources that answer true or false, that are pending, that failed, or that aren't declared. An error-test looks at every test of its source, whatever its values and the name it was asked through.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<script src="support/questions.js"></script>
+<script src="support/page-server.js"></script>
+<body>
+<p id="probe"></p>
+<script>
+  const server = page_server();
+  // --t answers true, --f false, --e is a 404, --u is unavailable, --p stays pending, and --n isn't declared.
+  const never = () => new Promise(() => {});
+  const SOURCES = { t: () => api_answer(true), f: () => api_answer(false), e: () => ({ status: 404 }), u: () => ({ networkError: true }), p: never };
+
+  // Applies each condition in a rule of its own, once every source has answered, and compares which ones apply.
+  // Conditions are written with the sources' names; "true or X" and "not X" show whether X is unknown, not false.
+  async function check(t, at, expected) {
+    const declarations = Object.entries(SOURCES).map(([name, handler]) => `@api --${name} url("${server.serve(handler).url}");`).join('\n');
+    const conditions = Object.keys(expected);
+    add_style(t, `${declarations}
+      @param (--t) or (--f) or (--e) or (--u) or (--p) { #probe { --asked: yes; } }
+      ${conditions.map((condition, i) => `${at} ${condition} { #probe { --c${i}: yes; } }`).join('\n')}`);
+    await assert_outcome(t, '--t', [], 'true', 'precondition: --t');
+    await assert_outcome(t, '--f', [], 'false', 'precondition: --f');
+    await assert_outcome(t, '--e', [], 'error: 404', 'precondition: --e');
+    await assert_outcome(t, '--u', [], 'error: unavailable', 'precondition: --u');
+    assert_equals((await question('--p')).status, 'pending', 'precondition: --p');
+    assert_equals(probe('--asked'), 'yes', 'precondition: @param applies');
+    for (const [i, condition] of conditions.entries()) {
+      assert_equals(probe(`--c${i}`), expected[condition] ? 'yes' : '', `${at} ${condition}`);
+    }
+  }
+
+  const GROUPS = {
+    '@param: not, and, or, and nesting': ['@param', {
+      '(--t)': true, '(--f)': false, 'not (--t)': false, 'not (--f)': true,
+      '(--t) and (--t)': true, '(--t) and (--f)': false, '(--f) or (--t)': true, '(--f) or (--f)': false,
+      '(--t) and (--t) and (--f)': false, '(--f) or (--f) or (--t)': true,
+      '((--t))': true, '(not (--f))': true, 'not (not (--t))': true, '((--f) or (--t)) and (not (--f))': true, 'not ((--t) and (--f))': true, 'not ((--t) or (--f))': false,
+      'NOT (--f)': true, '(--t) AND (--t)': true, '(--f) Or (--t)': true, '(--t)and (--t)': true, '/**/(/**/--t/**/)/**/': true,
+    }],
+    '@param: a pending question, an error, and an undeclared name are unknown': ['@param', Object.fromEntries(['p', 'e', 'u', 'n'].flatMap((name) => [
+      [`(--${name})`, false], [`not (--${name})`, false], [`(--t) and (--${name})`, false], [`not ((--t) and (--${name}))`, false], [`(--t) or (--${name})`, true],
+      [`(--f) or (--${name})`, false], [`not ((--f) or (--${name}))`, false], [`(--f) and (--${name})`, false], [`not ((--f) and (--${name}))`, true]]))],
+    '@param: a test that isn\'t valid is <general-enclosed>, which is unknown': ['@param', Object.fromEntries(
+      ['(--t, value)', '(--t, 1px)', '(--t, 50%)', '(--t, url(x))', '(--t, "x" "y")', '(--t "x")', '(--t,)', '(--t,, "x")', '(--t, --t)', '(--t, var(--t))', '(t)', '("--t")', '(--t: "x")', '()', 'future(--t)', '(future(--t))', '([--t] {x})']
+        .flatMap((test) => [[test, false], [`not ${test}`, false], [`(--t) or ${test}`, true], [`(--f) and ${test}`, false], [`not ((--f) and ${test})`, true]]))],
+    '@param: a prelude that isn\'t a condition never applies': ['@param', {
+      '(--t) (--t)': false, '(--t), (--t)': false, '--t': false, '"--t"': false, 'not not (--t)': false, '(--t) and': false, '(--t) or (--t) and (--t)': false,
+      '(--t) and (--t) or (--t)': false, 'not (--f) and (--t)': false, 'not (--f) or (--t)': false, '(--t) and not (--f)': false, '(--t) or(--t)': false, '(--t) xor (--t)': false,
+      '(--t)': true,
+    }],
+    '@param-error: the kinds of error, with not, and, and or': ['@param-error', {
+      '(--e)': true, '(--e, 404)': true, '(--e, 500)': false, '(--e, 500, 404)': true, '(--e, unavailable)': false, '(--e, invalid)': false, '(--e, timeout)': false,
+      '(--u)': true, '(--u, unavailable)': true, '(--u, UNAVAILABLE)': true, '(--u, 404)': false, '(--u, 404, unavailable, timeout)': true,
+      'not (--e)': false, 'not (--e, 404)': false, 'not (--e, 500)': true, 'not (--e, 100)': true, 'not (--e, 599)': true, 'not (--u, timeout, invalid)': true,
+      '(--t)': false, 'not (--t)': true, 'not (--f, 404)': true, '(--e) and (--u)': true, '(--e) and (--t)': false, '(--t) or (--u, unavailable)': true, 'not ((--t) or (--f))': true, '((--e, 404) and (not (--t)))': true,
+    }],
+    '@param-error: a pending question and an undeclared name are unknown': ['@param-error', Object.fromEntries(['p', 'n'].flatMap((name) => [
+      [`(--${name})`, false], [`not (--${name})`, false], [`not (--${name}, 404)`, false], [`(--e) or (--${name})`, true], [`(--e) and (--${name})`, false], [`not ((--t) and (--${name}))`, true], [`not ((--t) or (--${name}))`, false]]))],
+    '@param-error: a kind that isn\'t in the spec makes the test unknown': ['@param-error', Object.fromEntries(
+      ['(--e, 99)', '(--e, 600)', '(--e, -404)', '(--e, 404.0)', '(--e, 4e2)', '(--e, "404")', '(--e, 404, loop)', '(--e, 404 500)', '(--e 404)', '(--e, abandoned)', '(404)', 'future(--e)']
+        .flatMap((test) => [[test, false], [`not ${test}`, false], [`(--e) or ${test}`, true]]))],
+  };
+  for (const [name, [at, expected]] of Object.entries(GROUPS)) promise_test((t) => check(t, at, expected), name);
+
+  promise_test(async (t) => {
+    const source = server.serve(({ url }) => (url.includes('param=bad') ? { status: 503 } : url.includes('param=slow') ? { ...api_answer(true), delay: 1500 } : api_answer(true)));
+    add_style(t, `
+      @api --one url("${source.url}");
+      @api --other-name url("${source.url}");
+      @api --other-source url("${server.serve(() => api_answer(true)).url}");
+      @param (--one, "good") { #probe { --good: yes; } }
+      @param (--other-name, "bad") or (--other-source) {}
+      @param-error (--one) { #probe { --error: yes; } }
+      @param-error (--one, 503) { #probe { --kind: yes; } }
+      @param-error (--other-source) { #probe { --other-source: yes; } }
+      @param-error not (--other-source) { #probe { --other-source-fine: yes; } }`);
+    await assert_outcome(t, '--one', ['good'], 'true', 'precondition: a question that is answered');
+    await assert_outcome(t, '--other-name', ['bad'], 'error: 503', 'precondition: another question of the source, through another name');
+    await assert_outcome(t, '--other-source', [], 'true', 'precondition: another source');
+    assert_equals(probe('--good'), 'yes', 'the first question still applies its styles');
+    assert_equals(probe('--error'), 'yes', '@param-error is about the source, so any question asked of it counts (#evaluating-error)');
+    assert_equals(probe('--kind'), 'yes', 'with a kind');
+    assert_equals(probe('--other-source'), '', 'another source has no error');
+    assert_equals(probe('--other-source-fine'), 'yes', 'and that is false, not unknown');
+  }, '@param-error looks at every question asked of the source, whatever its values and through any name');
+
+  promise_test(async (t) => {
+    let reply;
+    const source = server.serve(({ url }) => (url.includes('param=bad') ? { status: 503 } : new Promise((resolve) => { reply = () => resolve(api_answer(true)); })));
+    add_style(t, `
+      @api --mixed url("${source.url}");
+      @param (--mixed, "bad") or (--mixed, "slow") {}
+      @param-error (--mixed, 503) { #probe { --match: yes; } }
+      @param-error not (--mixed, 404) { #probe { --not-other-kind: yes; } }`);
+    await assert_outcome(t, '--mixed', ['bad'], 'error: 503', 'precondition: one question fails');
+    assert_equals((await question('--mixed', ['slow'])).status, 'pending', 'precondition: another is pending');
+    assert_equals(probe('--match'), 'yes', 'an error with a matching kind is enough: that clause comes first (#evaluating-error)');
+    assert_equals(probe('--not-other-kind'), '', 'without one, a pending question makes the error-test unknown');
+    await until(t, () => reply, 'the other question is asked');
+    reply();
+    await assert_outcome(t, '--mixed', ['slow'], 'true', 'the other question answers');
+    assert_equals(probe('--not-other-kind'), 'yes', 'and then the error-test is false');
+  }, '@param-error is true as soon as one question fails, and unknown while others could still');
+
+  promise_test(async (t) => {
+    const source = server.serve(() => ({ status: 500 }));
+    const asker = add_style(t, `@api --unasked url("${source.url}"); @param-error (--unasked) { #probe { --unasked-error: yes; } } @param-error not (--unasked) { #probe { --unasked-fine: yes; } }`);
+    await question('--unasked');
+    await wait(t, 300);
+    assert_equals(source.requests.length, 0, '@param-error alone asks nothing (#loading)');
+    assert_equals(probe('--unasked-error'), '', 'no question, no error');
+    assert_equals(probe('--unasked-fine'), 'yes', 'no question was asked, so the error-test is false, not unknown');
+    add_style(t, '@param (--unasked) {}');
+    await assert_outcome(t, '--unasked', [], 'error: 500', 'a rule that asks');
+    assert_equals(source.requests.length, 1, 'requests');
+    assert_equals(probe('--unasked-error'), 'yes', 'now there is an error');
+  }, '@param-error asks nothing itself');
+
+  promise_test(async (t) => {
+    const answer = server.serve(() => api_answer(true));
+    add_style(t, `
+      @api --outer url("${answer.url}");
+      @param (--outer) { @media all { @param (--outer, "x") { #probe { --nested: yes; } } @param not (--outer) { #probe { --never: yes; } } } }
+      #probe { --if-no-else: if(param(--outer): yes); --if-list: if(param(--undeclared): zero; param(--outer): first; param(--outer, "x"): second; else: third); --if-not: if(not param(--outer): yes; else: no);
+        --if-and: if(param(--outer) and param(--outer, "x"): yes; else: no); --if-or: if(param(--undeclared) or param(--outer): yes; else: no);
+        --if-not-undeclared: if(not param(--undeclared): yes; else: no); }`);
+    await assert_outcome(t, '--outer', [], 'true', 'the source');
+    await assert_outcome(t, '--outer', ['x'], 'true', 'the inner question');
+    assert_equals(probe('--nested'), 'yes', 'rules in rules apply when every condition is true');
+    assert_equals(probe('--never'), '', 'and not otherwise');
+    assert_equals(probe('--if-no-else'), 'yes', 'param() with no else');
+    assert_equals(probe('--if-list'), 'first', 'the first branch that is true');
+    assert_equals(probe('--if-not'), 'no', 'not param()');
+    assert_equals(probe('--if-and'), 'yes', 'param() and param()');
+    assert_equals(probe('--if-or'), 'yes', 'param() or param()');
+    assert_equals(probe('--if-not-undeclared'), 'yes', 'param() is false, not unknown, when its test isn\'t true (#evaluating)');
+  }, 'nested rules, and param() combined with not, and, and or in if()');
+
+  promise_test(async (t) => {
+    const names = { e: () => ({ status: 404 }), p: never };
+    add_style(t, `${Object.entries(names).map(([name, handler]) => `@api --if-${name} url("${server.serve(handler).url}");`).join('')}
+      @api --if-t url("${server.serve(() => api_answer(true)).url}");
+      #probe { ${['t', 'e', 'p', 'n'].map((name) => `--${name}: if(param(--if-${name}): yes; else: no); --not-${name}: if(not param(--if-${name}): yes; else: no);`).join('')}
+        color: if(param(--if-e): red; param(--if-t): rgb(0, 128, 0); else: red); }`);
+    await assert_outcome(t, '--if-t', [], 'true', 'precondition: --if-t');
+    await assert_outcome(t, '--if-e', [], 'error: 404', 'precondition: --if-e');
+    assert_equals((await question('--if-p')).status, 'pending', 'precondition: --if-p');
+    assert_equals(probe('--t'), 'yes');
+    assert_equals(probe('--not-t'), 'no');
+    for (const name of ['e', 'p', 'n']) {
+      assert_equals(probe(`--${name}`), 'no', `param() of --if-${name} is false`);
+      assert_equals(probe(`--not-${name}`), 'yes', `param() of --if-${name} is false, so not param() is true (#evaluating)`);
+    }
+    assert_equals(getComputedStyle(document.getElementById('probe')).color, 'rgb(0, 128, 0)', 'later branches are used');
+  }, 'param() is false, and so not unknown, while pending, after an error, and for an undeclared name');
+
+  promise_test(async (t) => {
+    const parsed = new CSSStyleSheet();
+    parsed.replaceSync('@when supports(color: red) { #probe {} }');
+    assert_implements_optional(parsed.cssRules.length === 1, 'this browser has no @when');
+    add_style(t, `
+      @api --yes url("${server.serve(() => api_answer(true)).url}"); @api --no url("${server.serve(() => api_answer(false)).url}"); @api --bad url("${server.serve(() => ({ status: 404 })).url}");
+      @when param(--yes) { #probe { --when: yes; } }
+      @when param(--no) { #probe { --when-false: yes; } } @else { #probe { --when-else: yes; } }
+      @when param(--yes) and supports(color: red) { #probe { --when-and: yes; } }
+      @when param(--bad) { #probe { --when-bad: yes; } }
+      @when param-error(--bad, 404) { #probe { --when-error: yes; } }
+      @when param-error(--bad, unavailable) { #probe { --when-other-error: yes; } }`);
+    await assert_outcome(t, '--yes', [], 'true', 'param() in @when asks');
+    await assert_outcome(t, '--no', [], 'false');
+    await assert_outcome(t, '--bad', [], 'error: 404');
+    assert_equals(probe('--when'), 'yes', 'param() with a true answer');
+    assert_equals(probe('--when-false'), '', 'param() with a false answer');
+    assert_equals(probe('--when-else'), 'yes', '@else, when the answer isn\'t true');
+    assert_equals(probe('--when-and'), 'yes', 'with a test of another kind');
+    assert_equals(probe('--when-bad'), '', 'param() after an error');
+    assert_equals(probe('--when-error'), 'yes', 'param-error() with the kind of error');
+    assert_equals(probe('--when-other-error'), '', 'param-error() with another kind');
+  }, 'param() and param-error() in @when, where the browser has @when (#alt-when)');
+
+  promise_test(async (t) => {
+    add_style(t, `
+      @api --contents url("${server.serve(() => api_answer(true)).url}");
+      @api --no url("${server.serve(() => api_answer(false)).url}");
+      @keyframes on { from, to { --animated: base; } } @keyframes off { from, to { --off: base; } }
+      #probe { animation: on 100s paused, off 100s paused; --order: first; }
+      @param (--contents) { @keyframes on { from, to { --animated: param; } } @layer a { #probe { --layered: yes; } } @media all { #probe { --media: yes; } } #probe { --order: param; } }
+      @param (--no) { @keyframes off { from, to { --off: param; } } }
+      #probe { --order-after: yes; }
+      p { --order: later-but-weaker; }`);
+    await assert_outcome(t, '--contents', [], 'true', 'a true answer');
+    await assert_outcome(t, '--no', [], 'false', 'a false answer');
+    assert_equals(probe('--animated'), 'param', '@keyframes in a rule that applies count');
+    assert_equals(probe('--off'), 'base', '@keyframes in a rule that doesn\'t apply don\'t');
+    assert_equals(probe('--layered'), 'yes', '@layer in it');
+    assert_equals(probe('--media'), 'yes', '@media in it');
+    assert_equals(probe('--order'), 'param', 'the rules keep their place and specificity in the cascade');
+  }, 'the contents of @param take part in the cascade as those of @media do');
+</script>

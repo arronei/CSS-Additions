@@ -1,0 +1,112 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>External queries: which declarations are valid</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#syntax">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#declaring">
+<meta name="assert" content="@api and @script rules take a dashed-ident, a url or string with the modifiers the spec lists, and one display keyword. Anything else declares nothing, and the rules around it are kept. They count at the top level and in conditional group rules, not in style rules.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<script src="support/questions.js"></script>
+<body>
+<p id="probe"></p>
+<script>
+  // Whether a declaration is valid is checked by asking document.externalQueries for its name, which asks no question.
+  // Each style sheet has a valid declaration before and after the one that is tested, so a browser that ignores every
+  // declaration, or that stops reading at an invalid one, fails.
+  function declared(t, text, names) {
+    assert_true('externalQueries' in document, 'precondition: document.externalQueries exists');
+    add_style(t, `@api --before "/before"; ${text} @api --after "/after";`);
+    return question('--after').then(() => {
+      assert_not_equals(document.externalQueries.get('--before'), null, 'the declaration before it is kept');
+      return names.map((name) => document.externalQueries.get(name) !== null);
+    });
+  }
+
+  const REFERRER_POLICIES = ['no-referrer', 'no-referrer-when-downgrade', 'same-origin', 'origin', 'strict-origin',
+    'origin-when-cross-origin', 'strict-origin-when-cross-origin', 'unsafe-url'];
+  const VALID = [
+    // The name and the URL.
+    `@api --x '/x';`, '@api --x url(/x);', '@api --x url( "/x" );', '@api --x"/x";', '@script --x "/x.js";', '@script --x url(/x.js);',
+    '@API --x "/x";', '@Script --x "/x.js";', '@api --x URL("/x");',
+    '@api/**/--x/**/"/x"/**/;', '@api\n--x\n"/x"\n;', '@\\61 pi --x "/x";', '@api --\\78 "/x";',
+    // The display keyword.
+    ...['block', 'swap', 'fallback', 'optional', 'Optional'].map((keyword) => `@api --x "/x" ${keyword};`),
+    '@script --x url("/x.js") block;',
+    // Modifiers: each value, in any order, with white space, comments, and math functions.
+    ...['timeout(1ms)', 'timeout(.5s)', 'timeout(1e3ms)', 'TIMEOUT(1S)', 'timeout( 1s )', 'timeout(/**/1s/**/)', 'timeout(calc(1s + 500ms))',
+      'cross-origin(anonymous)', 'cross-origin(use-credentials)', 'Cross-Origin(Anonymous)',
+      ...REFERRER_POLICIES.map((policy) => `referrer-policy(${policy})`), 'REFERRER-POLICY(No-Referrer)',
+      'referrer-policy(origin) timeout(1s) cross-origin(anonymous)', 'cross-origin(anonymous)timeout(1s)referrer-policy(origin)']
+      .map((modifiers) => `@api --x url("/x" ${modifiers});`),
+    '@script --x url("/x.js" integrity("sha384-abc"));', `@script --x url("/x.js" INTEGRITY('sha384-abc'));`,
+    '@script --x url("/x.js" timeout(1s) integrity("sha384-abc") referrer-policy(origin) cross-origin(use-credentials)) optional;',
+    '@api --x url("/x" timeout(1s)) block;',
+  ];
+  for (const text of VALID) {
+    promise_test(async (t) => {
+      assert_array_equals(await declared(t, text, ['--x']), [true], 'it declares --x (#syntax)');
+    }, `declares --x: ${JSON.stringify(text)}`);
+  }
+
+  const INVALID = [
+    // The name.
+    '@api x "/x";', '@api -x "/x";', '@api "--x" "/x";', '@api "/x" --x;', '@api --x --y "/x";', '@api --x, --y "/x";', '@api --x: "/x";',
+    // The URL.
+    '@api --x;', '@api --x swap;', '@api --x 42;', '@api --x none;', '@api --x "/x" "/y";', '@api --x "/x", "/y";', '@api --x url("/x" "/y");',
+    '@api --x url("/x") url("/y");', '@api --x ("/x");',
+    // The display keyword.
+    '@api --x "/x" auto;', '@api --x "/x" none;', '@api --x "/x" swap swap;', '@api --x "/x" block swap;', '@api --x swap "/x";', '@api --x "/x" "swap";',
+    '@api --x "/x", swap;', '@api --x url("/x" swap);',
+    // A block where the semicolon goes.
+    '@api --x "/x" {}', '@script --x "/x.js" { color: red; }',
+    // Where modifiers go.
+    '@api --x "/x" timeout(1s);', '@api --x url("/x") timeout(1s);', '@api --x url(/x timeout(1s));', '@api --x url(timeout(1s) "/x");', '@api --x url("/x", timeout(1s));',
+    // timeout(): a time above zero.
+    ...['timeout(0s)', 'timeout(0ms)', 'timeout(0)', 'timeout(-1s)', 'timeout(-0.001ms)', 'timeout(1)', 'timeout(1px)', 'timeout(50%)', 'timeout("1s")', 'timeout()', 'timeout(1s 2s)',
+      'timeout(1s, 2s)', 'timeout(none)', 'timeout',
+      // cross-origin() and referrer-policy(): one of their keywords.
+      'cross-origin()', 'cross-origin(omit)', 'cross-origin(same-origin)', 'cross-origin("anonymous")', 'cross-origin(anonymous use-credentials)', 'cross-origin',
+      'referrer-policy()', 'referrer-policy(none)', 'referrer-policy("origin")', 'referrer-policy(origin, no-referrer)',
+      // Repeated, unknown, or not for @api.
+      'timeout(1s) timeout(1s)', 'cross-origin(anonymous) cross-origin(anonymous)', 'referrer-policy(origin) timeout(1s) referrer-policy(origin)',
+      'integrity("sha384-abc")', 'no-such-modifier(1)', 'timeout(1s) no-such-modifier(1)', 'anonymous', 'format("json")', 'type("application/json")']
+      .map((modifiers) => `@api --x url("/x" ${modifiers});`),
+    '@script --x url("/x.js" integrity("sha384-abc") integrity("sha384-abc"));', '@script --x url("/x.js" integrity(sha384-abc));', '@script --x url("/x.js" integrity());',
+    '@script --x url("/x.js" integrity("sha384-abc" "sha384-def"));', '@script --x url("/x.js" no-such-modifier(1));', '@script --x url("/x.js" timeout(0s));',
+  ];
+  for (const text of INVALID) {
+    promise_test(async (t) => {
+      assert_array_equals(await declared(t, text, ['--x', '--y']), [false, false], 'it declares nothing (#syntax)');
+    }, `declares nothing: ${JSON.stringify(text)}`);
+  }
+
+  promise_test(async (t) => {
+    assert_true('externalQueries' in document, 'precondition: document.externalQueries exists');
+    add_style(t, '@api --Case "/upper"; @api --last "/last"');
+    await question('--last');
+    assert_not_equals(document.externalQueries.get('--Case'), null, 'the name as written');
+    assert_equals(document.externalQueries.get('--case'), null, 'the name in another case is another name');
+  }, 'source names are case-sensitive, and the end of the style sheet ends a declaration');
+
+  promise_test(async (t) => {
+    const positions = ['@media all { X }', '@supports (color: red) { X }', '@media all { @supports (color: red) { @media all { X } } }'];
+    const names = await declared(t, positions.map((text, i) => text.replace('X', `@api --in-${i} "/x"; @script --script-in-${i} "/x.js";`)).join('\n'),
+      positions.flatMap((_, i) => [`--in-${i}`, `--script-in-${i}`]));
+    assert_array_equals(names, names.map(() => true), positions.join(' '));
+  }, 'declarations count in conditional group rules, however deep (#declaring)');
+
+  promise_test(async (t) => {
+    const positions = ['#probe { X }', '#probe { & { X } }', '#probe { @media all { X } }', '@media all { #probe { X } }', '@keyframes k { X }', '@keyframes k { from { X } }',
+      '@font-face { X }', '@page { X }'];
+    const names = await declared(t, positions.map((text, i) => text.replace('X', `@api --in-${i} "/x"; @script --script-in-${i} "/x.js";`)).join('\n'),
+      positions.flatMap((_, i) => [`--in-${i}`, `--script-in-${i}`]));
+    assert_array_equals(names, names.map(() => false), positions.join(' '));
+  }, 'declarations are ignored in style rules, at any depth, and in rules that hold no rules of this kind (#declaring)');
+
+  promise_test(async (t) => {
+    const names = await declared(t, '#probe { color: blue; } @api --middle "/x"; @media print {} @script --later "/x.js"; #probe { color: red; }', ['--middle', '--later']);
+    assert_array_equals(names, [true, true], 'a declaration can come after other rules, unlike @import (#declaring)');
+    assert_equals(getComputedStyle(document.getElementById('probe')).color, 'rgb(255, 0, 0)', 'the rules around them apply');
+  }, 'declarations can come anywhere among the other rules');
+</script>

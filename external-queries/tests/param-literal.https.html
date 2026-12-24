@@ -1,0 +1,106 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>External queries: param() takes only what the style sheet wrote</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#param-literal">
+<meta name="timeout" content="long">
+<meta name="assert" content="A param() test asks only if its name, its values, and param() itself are written literally in the style sheet. If any of them comes from var(), attr(), env(), if(), or a custom function, or the whole if() comes from a value that script set or registered, or from attr(), it is false and asks nothing. Nothing is substituted in @param.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<script src="support/questions.js"></script>
+<script src="support/page-server.js"></script>
+<body>
+<p id="probe"></p>
+<script>
+  const server = page_server();
+  const target = document.getElementById('probe');
+
+  // Asks a question that is written literally, beside the given rules, and returns the queries that were asked. The source
+  // answers true to everything, so a question that shouldn't be asked would also show in the style.
+  async function check(t, css, { setup } = {}) {
+    const source = server.serve(() => api_answer(true));
+    add_style(t, `@api --lit url("${source.url}"); #probe { --written: if(param(--lit, "written"): yes; else: no); } ${css}`);
+    setup?.();
+    await assert_outcome(t, '--lit', ['written'], 'true', 'precondition: the question written in the style sheet');
+    getComputedStyle(target).getPropertyValue('--result');
+    await wait(t, 300);
+    assert_equals(probe('--written'), 'yes', 'precondition: param() with literal values is true');
+    return source.requests.map(({ url }) => decodeURIComponent(new URL(url).search));
+  }
+  const only_literal = (asked) => assert_array_equals(asked, ['?param=written'], 'nothing else is asked (#param-literal)');
+
+  const CASES = {
+    'a value from var()': '#probe { --v: "x"; --result: if(param(--lit, var(--v)): yes; else: no); }',
+    'one value of several from var()': '#probe { --v: 2; --result: if(param(--lit, "a", var(--v), "c"): yes; else: no); }',
+    'a value from the fallback of var()': '#probe { --result: if(param(--lit, var(--nothing, "x")): yes; else: no); }',
+    'the name from var()': '#probe { --v: --lit; --result: if(param(var(--v)): yes; else: no); }',
+    'the name and values from var()': '#probe { --v: --lit, "x"; --result: if(param(var(--v)): yes; else: no); }',
+    'nothing but a comma from var()': '#probe { --v: ,; --result: if(param(--lit var(--v) "x"): yes; else: no); }',
+    'a value from attr()': '#probe { --result: if(param(--lit, attr(data-v)): yes; else: no); }',
+    'a value from attr() with a type': '#probe { --result: if(param(--lit, attr(data-n type(<number>))): yes; else: no); }',
+    'a value from env()': '#probe { --result: if(param(--lit, env(no-such-variable, "x")): yes; else: no); }',
+    'a value from a nested if()': '#probe { --result: if(param(--lit, if(supports(color: red): "x"; else: "y")): yes; else: no); }',
+    'a value from a custom function': '@function --f() { result: "x"; } #probe { --result: if(param(--lit, --f()): yes; else: no); }',
+    'a whole param() from attr()': '#probe { --v: attr(data-if type(*)); --result: var(--v); }',
+  };
+  for (const [description, css] of Object.entries(CASES)) {
+    promise_test(async (t) => {
+      Object.assign(target.dataset, { v: 'x', n: '5', if: 'if(param(--lit, "tainted"): yes; else: no)' });
+      t.add_cleanup(() => { for (const name of ['v', 'n', 'if']) delete target.dataset[name]; });
+      only_literal(await check(t, css));
+      assert_equals(probe('--result'), 'no', 'the param() test is false, so if() goes on to else (#param-literal)');
+    }, `${description}: false, and asks nothing`);
+  }
+
+  promise_test(async (t) => {
+    const asked = await check(t, '#probe { --v: if(param(--lit, "from-a-rule"): yes; else: no); --result: var(--v); }');
+    assert_array_equals(asked.sort(), ['?param=from-a-rule', '?param=written'], 'a custom property that a style sheet rule declared asks');
+    assert_equals(probe('--v'), 'yes', 'the custom property');
+    assert_equals(probe('--result'), 'yes', 'and the property that reads it with var()');
+  }, 'a whole if() in a custom property that a style sheet rule declared is literal');
+
+  promise_test(async (t) => {
+    t.add_cleanup(() => { target.removeAttribute('style'); });
+    const asked = await check(t, '#probe { --result: var(--set); }', { setup: () => target.style.setProperty('--set', 'if(param(--lit, "set"): yes; else: no)') });
+    only_literal(asked);
+    assert_equals(probe('--result'), 'no', 'the whole if() was set through the CSSOM on the element\'s style, so its param() is false');
+  }, 'a whole if() that script set on an element: false, and asks nothing');
+
+  promise_test(async (t) => {
+    // A user agent may refuse an initial value that has if() in it. Then there is nothing to read, and the fallback applies.
+    let refused = false;
+    try {
+      CSS.registerProperty({ name: '--registered', syntax: '*', inherits: false, initialValue: 'if(param(--lit, "registered"): yes; else: no)' });
+    } catch { refused = true; }
+    const asked = await check(t, '#probe { --result: var(--registered, refused); }');
+    only_literal(asked);
+    assert_equals(probe('--result'), refused ? 'refused' : 'no', 'the whole if() is an initial value that script registered, so its param() is false');
+  }, 'a whole if() in an initial value that script registered: false, and asks nothing');
+
+  promise_test(async (t) => {
+    const source = server.serve(() => api_answer(true));
+    add_style(t, `@api --prelude url("${source.url}"); :root { --v: "x"; --n: --prelude; }
+      @param (--prelude, "written") { #probe { --written: yes; } }
+      @param (--prelude, var(--v)) { #probe { --result: yes; } } @param (var(--n)) { #probe { --result: yes; } } @param (--prelude, attr(data-v)) { #probe { --result: yes; } }`);
+    await assert_outcome(t, '--prelude', ['written'], 'true');
+    await wait(t, 200);
+    assert_equals(probe('--written'), 'yes', 'precondition: a literal value');
+    assert_equals(probe('--result'), '', 'nothing is substituted in a prelude, so these are <general-enclosed>');
+    assert_equals(source.requests.length, 1, 'and ask nothing');
+  }, 'nothing is substituted in @param');
+
+  promise_test(async (t) => {
+    const source = server.serve(() => api_answer(true));
+    const list = document.createElement('ul');
+    list.innerHTML = Array.from({ length: 20 }, (_, i) => `<li data-id="${i}"></li>`).join('');
+    document.body.append(list);
+    t.add_cleanup(() => list.remove());
+    add_style(t, `@api --each url("${source.url}"); li { --one: if(param(--each, "item"): yes; else: no); --many: if(param(--each, attr(data-id)): yes; else: no); }`);
+    await assert_outcome(t, '--each', ['item'], 'true');
+    const items = [...list.children];
+    assert_true(items.every((item) => probe('--one', item) === 'yes'), 'precondition: the literal question applies to every element');
+    await wait(t, 300);
+    assert_equals(source.requests.length, 1, 'the number of requests doesn\'t grow with the number of elements (#security-dos)');
+    assert_true(items.every((item) => probe('--many', item) !== 'yes'), 'and an attribute never reaches a question');
+  }, 'one question for many elements, and none with their attributes');
+</script>

@@ -1,0 +1,530 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>External queries: native implementation demo</title>
+<!-- This page tests the browser's own implementation. It must never load the polyfill. -->
+<link rel="stylesheet" href="../../resources/native-demo.css">
+<script src="../../resources/native-demo.js"
+        data-feature="@api, @script, and @param"
+        data-native="'externalQueries' in document"
+        data-flag="Enable CSS Additions"
+        data-polyfill-demo="../polyfill/demo.html"></script>
+<style>
+  :root { color-scheme: light dark; font-family: system-ui, sans-serif; line-height: 1.5; }
+  body { max-width: 56rem; margin: 0 auto; padding: 1rem; }
+  code { font-family: ui-monospace, monospace; }
+  h2 { margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid light-dark(#d1d9e0, #3d444d); }
+  .spec { color: light-dark(#59636e, #9198a1); }
+  .example { padding: 0.75rem 1rem; border: 1px solid light-dark(#d1d9e0, #3d444d); border-radius: 0.375rem; }
+  .example > :first-child { margin-top: 0; }
+  .example > :last-child { margin-bottom: 0; }
+  :focus-visible { outline: 3px solid light-dark(#0969da, #4493f8); outline-offset: 2px; }
+  select, button { font: inherit; }
+
+  /* What the examples look like while no answer is known. Their @param rules are added below, once the pretend server runs. */
+  .shop { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; font-size: 1.25rem; }
+  .badge::after { content: "No answer yet"; padding: 0.2rem 0.75rem; border-radius: 1rem; background: light-dark(#e5e7eb, #374151); }
+  .sky { display: inline-block; font-size: 1.25rem; padding: 0.5rem 1rem; border-radius: 6px; background: light-dark(#e5e7eb, #374151); }
+  .sky::after { content: "No answer yet"; }
+  .ferry { font-size: 1.25rem; }
+  .ferry::after { content: "No answer yet"; }
+
+  .frames { display: flex; flex-wrap: wrap; gap: 1rem; margin-block: 0.75rem; }
+  .frames figure { margin: 0; }
+  .frames iframe { width: 13rem; height: 6rem; border: 1px solid #8888; display: block; background: white; }
+  #lab { position: absolute; left: -9999px; }
+</style>
+
+<div id="native-demo-banner"></div>
+
+<header>
+  <h1>External queries: native implementation demo</h1>
+  <p>
+    This page checks the browser’s own implementation of <code>@api</code>, <code>@script</code>, <code>@param</code>,
+    <code>@param-error</code>, and <code>param()</code> against the
+    <a href="../spec/index.html">External Queries spec</a>. It loads <strong>no polyfill</strong>. In a browser without
+    the feature, every check of the feature reads <strong>NOT SUPPORTED</strong>, checks of behavior the feature must not
+    change read <strong>UNCHANGED</strong>, and the checks by eye are disabled. To see the idea in today’s browsers, use
+    the <a href="../polyfill/demo.html">polyfill demo</a>.
+  </p>
+  <p>
+    A style sheet’s sources need response headers that this static site can’t send. So the page has a pretend server: a
+    service worker, <a href="pretend-server.js">pretend-server.js</a>, that answers only addresses under
+    <code>demo/pretend/</code>. Where the browser doesn’t allow a service worker, the checks read <strong>CAN’T RUN
+    HERE</strong>. The checks use style sheets and questions of their own, so they don’t depend on what you choose in the
+    examples. Each row links to the part of the spec it checks.
+  </p>
+</header>
+
+<main>
+  <section aria-labelledby="shop-heading">
+    <h2 id="shop-heading">Is the store open?</h2>
+    <p class="spec">An <code>@api</code> rule names a web API. An <code>@param</code> rule applies when the API answers
+      true, and an <code>@param-error</code> rule when it can’t answer. While the answer is pending, neither applies.</p>
+    <div class="example">
+      <p><label>The store’s server <select id="store">
+        <option value="open">says true</option>
+        <option value="closed">says false</option>
+        <option value="404">answers 404 (Not Found)</option>
+        <option value="slow">doesn’t answer (gives up after 3 seconds)</option>
+      </select></label></p>
+      <p class="shop"><span>Corner shop</span> <span class="badge" id="badge"></span></p>
+    </div>
+    <div id="shop-checks"></div>
+  </section>
+
+  <section aria-labelledby="request-heading">
+    <h2 id="request-heading">What is asked</h2>
+    <p class="spec">Each question is one <code>GET</code> request with its values in one <code>param</code>. It is asked
+      once, only when a rule needs it, and only with values that are written in the style sheet.</p>
+    <div id="request-checks"></div>
+  </section>
+
+  <section aria-labelledby="moon-heading">
+    <h2 id="moon-heading">Asking a script</h2>
+    <p class="spec">An <code>@script</code> rule names a JavaScript module whose default export answers. The module calls
+      <code>refresh()</code> when its answers may have changed.</p>
+    <div class="example">
+      <p><label>Tonight the moon is <select id="phase">
+        <option>new</option><option selected>full</option><option>waning</option>
+      </select></label></p>
+      <p class="sky" id="sky"></p>
+    </div>
+    <div id="moon-checks"></div>
+  </section>
+
+  <section aria-labelledby="names-heading">
+    <h2 id="names-heading">Names and conditions</h2>
+    <p class="spec">The last declaration of a name that counts is used. <code>not</code>, <code>and</code>, and
+      <code>or</code> combine true, false, and unknown as in media queries.</p>
+    <div id="names-checks"></div>
+  </section>
+
+  <section aria-labelledby="time-heading">
+    <h2 id="time-heading">When answers arrive</h2>
+    <p class="spec">A keyword after the URL says how long rendering waits for an answer, and whether a late one is used.
+      A page that has <code>block</code> stays blank for a short time rather than show the wrong styles.</p>
+    <div id="time-checks"></div>
+    <div id="frames-live">
+      <p><button type="button" id="load-frames">Load both pages</button></p>
+      <div class="frames">
+        <figure><figcaption><code>block</code></figcaption><iframe id="frame-block" title="A page whose question says block"></iframe></figure>
+        <figure><figcaption><code>swap</code></figcaption><iframe id="frame-swap" title="A page whose question says swap"></iframe></figure>
+      </div>
+    </div>
+    <div id="ferry-live"><p class="ferry" id="ferry">The ferry: </p><p id="ferry-log"></p></div>
+  </section>
+
+  <section aria-labelledby="script-heading">
+    <h2 id="script-heading">Reading answers from script</h2>
+    <p class="spec"><code>document.externalQueries</code> reports each question’s state, as <code>document.fonts</code>
+      does for fonts, and never asks one itself. The new rules have interfaces in the CSSOM.</p>
+    <div id="script-checks"></div>
+  </section>
+
+  <section aria-labelledby="unchanged-heading">
+    <h2 id="unchanged-heading">What doesn’t change</h2>
+    <p class="spec">These checks are of behavior that is the same with and without the feature.</p>
+    <div id="unchanged-checks"></div>
+  </section>
+</main>
+<div id="lab"></div>
+
+<script>
+  'use strict';
+  const D = NativeDemo;
+  const spec = (anchor) => `../spec/index.html#${anchor}`;
+  const $ = (id) => document.getElementById(id);
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  // The answer reaches style in the next rendering. A page in the background doesn't render, so don't wait forever.
+  const frames = () => Promise.race([new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))), sleep(1000)]);
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // The pretend server. serve() gives an address, and calls the function for each request to it.
+  const page = Math.random().toString(36).slice(2);
+  const handlers = new Map();
+  let served = 0;
+  function serve(reply, name = 'answer') {
+    const id = `${page}/${++served}`;
+    const requests = [];
+    handlers.set(id, { reply, requests });
+    return { url: new URL(`pretend/${id}/${name}`, location.href).href, requests };
+  }
+  const answer = (result, options) => ({ headers: { 'Content-Type': 'application/external-query+json' }, body: JSON.stringify({ result }), ...options });
+  const module = (body, optIn = true) => ({ headers: { 'Content-Type': 'text/javascript', ...(optIn && { 'External-Query-Module': '?1' }) }, body });
+  // true, or why the server doesn't run.
+  const server = (async () => {
+    if (!navigator.serviceWorker) return 'this browser has no service workers here; they need https: or localhost';
+    navigator.serviceWorker.addEventListener('message', async ({ data, ports: [port] }) => {
+      const handler = handlers.get(/\/pretend\/([^/]+\/[^/]+)\//.exec(data.url)?.[1]);
+      if (!handler) return;
+      handler.requests.push(data);
+      port.postMessage(await handler.reply(data));
+    });
+    try {
+      await navigator.serviceWorker.register('pretend-server.js');
+    } catch (error) {
+      return `the pretend server, a service worker, can’t start: ${error.message}`;
+    }
+    for (let i = 0; i < 80 && !navigator.serviceWorker.controller; i++) await sleep(50);
+    return navigator.serviceWorker.controller ? true : 'the pretend server, a service worker, hasn’t started; reload the page';
+  })();
+  let running = 'the pretend server hasn’t started yet';
+  server.then((result) => { running = result; });
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Helpers for the checks.
+  let count = 0;
+  const unique = () => `--demo-${++count}`;
+  // Runs a check with a server, and removes its style sheets afterward. `run` gets css(), which adds a style sheet.
+  const check = (label, anchor, run, options) => D.check(label, spec(anchor), async () => {
+    if (!D.supported) return { pass: false, actual: '@api, @script, and @param aren’t supported here' };
+    const up = await server;
+    if (up !== true) return { skip: up };
+    const added = [];
+    const css = (text, parent = document.head) => {
+      const style = Object.assign(document.createElement('style'), { textContent: text });
+      parent.append(style);
+      added.push(style);
+      return style;
+    };
+    try { return await run(css); } finally { for (const style of added) style.remove(); }
+  }, options);
+  // A question's object, once the style sheet that was just added has been seen.
+  async function question(name, ...values) {
+    await sleep(0);
+    const query = document.externalQueries.get(name, ...values);
+    if (!query) throw new Error(`get("${name}") is null: the name isn’t declared`);
+    return query;
+  }
+  const status = (query) => (query.status === 'error' ? `error: ${query.error}` : query.status);
+  // Its first answer, as text, once style has it.
+  async function result(name, ...values) {
+    const query = await question(name, ...values);
+    await Promise.race([query.answered.catch(() => {}), sleep(4000)]);
+    await frames();
+    return status(query);
+  }
+  const style = (property, element = $('lab')) => getComputedStyle(element).getPropertyValue(property).trim() || 'none';
+  const steps = (expected, actual) => ({ pass: expected.join() === actual.join(), expected: expected.join('; '), actual: actual.join('; ') });
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // The examples, for people to use. The server waits a little, so that a change can be seen.
+  const examples = {
+    open: () => answer(true, { delay: 300 }),
+    closed: () => answer(false, { delay: 300 }),
+    404: () => ({ status: 404, delay: 300, body: 'Not found' }),
+    slow: () => new Promise(() => {}),
+  };
+  const shop = document.head.appendChild(document.createElement('style'));
+  const sky = document.head.appendChild(document.createElement('style'));
+  function show_shop() {
+    shop.textContent = `
+      @api --store-open url("${serve(examples[$('store').value], 'store').url}" timeout(3s));
+      @param (--store-open) { #badge::after { content: "Open now"; background: light-dark(#bbf7d0, #166534); } }
+      @param not (--store-open) { #badge::after { content: "Closed"; background: light-dark(#fecaca, #991b1b); } }
+      @param-error (--store-open, timeout) { #badge::after { content: "The store’s server is too slow"; } }
+      @param-error (--store-open, 404) { #badge::after { content: "The store’s page is gone"; } }`;
+  }
+  $('store').addEventListener('change', show_shop);
+  server.then((up) => {
+    if (up !== true) return;
+    show_shop();
+    const moon = serve(() => module(`
+      const phase = document.getElementById('phase');
+      export default (name) => phase.value === name;
+      export function watch(refresh, signal) { phase.addEventListener('change', refresh, { signal }); }`), 'moon.js');
+    sky.textContent = `
+      @script --moon url("${moon.url}");
+      @param (--moon, "new") { #sky { background: #111827; color: white; } #sky::after { content: "🌑 A new moon"; } }
+      @param (--moon, "full") { #sky { background: #fde68a; color: black; } #sky::after { content: "🌕 A full moon"; } }
+      @param (--moon, "waning") { #sky { background: #4b5563; color: white; } #sky::after { content: "🌗 A waning moon"; } }`;
+  });
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // The store.
+  const shopRow = { in: '#shop-checks' };
+  check('An answer of true applies @param, and false applies @param not', 'evaluating', async (css) => {
+    const [yes, no] = [unique(), unique()];
+    css(`@api ${yes} url("${serve(() => answer(true)).url}"); @api ${no} url("${serve(() => answer(false)).url}");
+      #lab { --yes: base; --no: base; }
+      @param (${yes}) { #lab { --yes: applies; } } @param not (${yes}) { #lab { --yes: not applies; } }
+      @param (${no}) { #lab { --no: applies; } } @param not (${no}) { #lab { --no: not applies; } }`);
+    const results = [await result(yes), await result(no)];
+    return steps(['true: applies', 'false: not applies'], [`${results[0]}: ${style('--yes')}`, `${results[1]}: ${style('--no')}`]);
+  }, shopRow);
+  check('While the answer is pending, no rule applies; it applies when it arrives', 'tests', async (css) => {
+    const name = unique();
+    let reply;
+    const source = serve(() => new Promise((resolve) => { reply = resolve; }));
+    css(`@api ${name} url("${source.url}"); #lab { --a: base; }
+      @param (${name}) { #lab { --a: applies; } } @param not (${name}) { #lab { --a: not applies; } } @param-error (${name}) { #lab { --a: error applies; } }`);
+    const query = await question(name);
+    for (let i = 0; i < 40 && !reply; i++) await sleep(50);
+    await frames();
+    const seen = [`${status(query)}: ${style('--a')}`];
+    if (!reply) return { pass: false, expected: 'the server is asked', actual: 'no request came' };
+    reply(answer(true));
+    await query.answered;
+    await frames();
+    seen.push(`${status(query)}: ${style('--a')}`);
+    return steps(['pending: base', 'true: applies'], seen);
+  }, shopRow);
+  check('@param-error matches the kind of error, and @param doesn’t apply', 'evaluating-error', async (css) => {
+    const seen = [];
+    for (const [reply, timeout] of [[() => ({ status: 404 })], [() => new Promise(() => {}), 'timeout(200ms)'], [() => answer('yes')]]) {
+      const name = unique();
+      css(`@api ${name} url("${serve(reply).url}" ${timeout ?? ''}); #lab { --a: base; }
+        @param (${name}) { #lab { --a: applies; } } @param not (${name}) { #lab { --a: not applies; } }
+        @param-error (${name}, 404) { #lab { --a: 404; } } @param-error (${name}, timeout) { #lab { --a: timeout; } }
+        @param-error (${name}, invalid, unavailable) { #lab { --a: invalid or unavailable; } }`);
+      seen.push(`${await result(name)} applies ${style('--a')}`);
+    }
+    return steps(['error: 404 applies 404', 'error: timeout applies timeout', 'error: invalid applies invalid or unavailable'], seen);
+  }, shopRow);
+  check('param() asks the same question in if()', 'evaluating', async (css) => {
+    if (!CSS.supports('color', 'if(else: red)')) return { skip: 'this browser has no if() function' };
+    const name = unique();
+    css(`@api ${name} url("${serve(({ url }) => answer(url.endsWith('param=open'))).url}");
+      #lab { --a: if(param(${name}, "open"): open; else: closed); --b: if(param(${name}, "sale"): sale; else: no sale); }`);
+    const seen = [await result(name, 'open'), await result(name, 'sale'), style('--a'), style('--b')];
+    return steps(['true', 'false', 'open', 'no sale'], seen);
+  }, shopRow);
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // The request.
+  const requestRow = { in: '#request-checks' };
+  check('A question is one GET request, with its values in one param', 'api-request', async (css) => {
+    const name = unique();
+    const source = serve(() => answer(true));
+    css(`@api ${name} url("${source.url}?lang=en"); @param (${name}, "between", 10, 2.50, "a,b") {}`);
+    const outcome = await result(name, 'between', 10, 2.5, 'a,b');
+    return steps(['true', '1 request', 'GET ?lang=en&param=between,10,2.5,a%2Cb', 'Accept: application/external-query+json', 'credentials: same-origin'],
+      [outcome, `${source.requests.length} request`, `${source.requests[0]?.method} ${new URL(source.requests[0].url).search}`, `Accept: ${source.requests[0].accept}`, `credentials: ${source.requests[0].credentials}`]);
+  }, requestRow);
+  check('A declaration asks nothing by itself, and the same question under two names is asked once', 'tests', async (css) => {
+    const [a, b, idle] = [unique(), unique(), unique()];
+    const [source, unused] = [serve(() => answer(true)), serve(() => answer(true))];
+    css(`@api ${idle} url("${unused.url}"); @api ${a} url("${source.url}"); @api ${b} url("${source.url}");
+      @param (${a}, 1) {} @param (${b}, 1) {} @param not (${a}, 1.0) {}`);
+    const seen = [await result(a, 1), await result(b, 1)];
+    await sleep(200);
+    return steps(['true', 'true', 'asked: 1', 'declared only: 0'], [...seen, `asked: ${source.requests.length}`, `declared only: ${unused.requests.length}`]);
+  }, requestRow);
+  check('An ordinary JSON API never answers a style sheet', 'api-response', async (css) => {
+    const [ordinary, meant] = [unique(), unique()];
+    css(`@api ${ordinary} url("${serve(() => answer(true, { headers: { 'Content-Type': 'application/json' } })).url}"); @api ${meant} url("${serve(() => answer(true)).url}");
+      @param (${ordinary}) {} @param (${meant}) {}`);
+    return steps(['application/external-query+json: true', 'application/json: error: invalid'],
+      [`application/external-query+json: ${await result(meant)}`, `application/json: ${await result(ordinary)}`]);
+  }, requestRow);
+  check('param() asks only what the style sheet wrote, never an attribute or a variable', 'param-literal', async (css) => {
+    if (!CSS.supports('color', 'if(else: red)')) return { skip: 'this browser has no if() function' };
+    const name = unique();
+    const source = serve(() => answer(true));
+    $('lab').dataset.secret = 'secret';
+    css(`@api ${name} url("${source.url}"); #lab { --value: "secret";
+      --a: if(param(${name}, "written"): asked; else: not); --b: if(param(${name}, attr(data-secret)): asked; else: not); --c: if(param(${name}, var(--value)): asked; else: not); }`);
+    const outcome = await result(name, 'written');
+    await sleep(200);
+    delete $('lab').dataset.secret;
+    return steps(['true', 'written: asked', 'attr(): not', 'var(): not', '1 request'],
+      [outcome, `written: ${style('--a')}`, `attr(): ${style('--b')}`, `var(): ${style('--c')}`, `${source.requests.length} request`]);
+  }, requestRow);
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Modules.
+  const moonRow = { in: '#moon-checks' };
+  check('The module’s function gets the values, and answers with true, false, or a promise', 'script-test', async (css) => {
+    const name = unique();
+    const source = serve(() => module(`export default (what, ...values) => ({
+      yes: true, no: false, later: new Promise((resolve) => setTimeout(resolve, 50, true)), truthy: 1,
+      types: values.map((value) => typeof value).join() === 'string,number',
+    })[what];`), 'answers.js');
+    css(`@script ${name} url("${source.url}"); @param (${name}, "yes") {} @param (${name}, "no") {} @param (${name}, "later") {} @param (${name}, "truthy") {} @param (${name}, "types", "7", 7) {}`);
+    return steps(['yes: true', 'no: false', 'later: true', 'truthy: error: invalid', 'types: true'],
+      [`yes: ${await result(name, 'yes')}`, `no: ${await result(name, 'no')}`, `later: ${await result(name, 'later')}`, `truthy: ${await result(name, 'truthy')}`, `types: ${await result(name, 'types', '7', 7)}`]);
+  }, moonRow);
+  check('A script that isn’t served as a query module never runs', 'script-opt-in', async (css) => {
+    const [other, meant] = [unique(), unique()];
+    window.demo_ran = [];
+    const text = (who) => `window.demo_ran.push('${who}'); export default () => true;`;
+    css(`@script ${meant} url("${serve(() => module(text('with the header')), 'a.js').url}"); @script ${other} url("${serve(() => module(text('without the header'), false), 'b.js').url}");
+      @param (${meant}) {} @param (${other}) {}`);
+    return steps(['with External-Query-Module: ?1: true', 'without: error: unavailable', 'ran: with the header'],
+      [`with External-Query-Module: ?1: ${await result(meant)}`, `without: ${await result(other)}`, `ran: ${window.demo_ran.join(', ')}`]);
+  }, moonRow);
+  check('refresh() asks again, and removing the rule aborts the module’s signal', 'script-refresh', async (css) => {
+    const name = unique();
+    const shared = window.demo_shared = { answer: true };
+    const sheet = css(`@script ${name} url("${serve(() => module(`const shared = window.demo_shared;
+      export function watch(refresh, signal) { Object.assign(shared, { refresh, signal }); }
+      export default () => shared.answer;`), 'watch.js').url}"); @param (${name}) { #lab { --a: applies; } }`);
+    const seen = [`${await result(name)}, ${style('--a')}`];
+    const query = document.externalQueries.get(name);
+    shared.answer = false;
+    const changed = new Promise((resolve) => query.addEventListener('change', resolve, { once: true }));
+    shared.refresh?.();
+    await Promise.race([changed, sleep(2000)]);
+    await frames();
+    seen.push(`${status(query)}, ${style('--a')}`, `aborted: ${shared.signal?.aborted}`);
+    sheet.remove();
+    for (let i = 0; i < 20 && !shared.signal?.aborted; i++) await sleep(50);
+    seen.push(`aborted: ${shared.signal?.aborted}`);
+    return steps(['true, applies', 'false, none', 'aborted: false', 'aborted: true'], seen);
+  }, moonRow);
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Names and conditions.
+  const namesRow = { in: '#names-checks' };
+  check('The last declaration of a name wins, and one in @media counts only while its query is true', 'declaring', async (css) => {
+    const [a, b] = [unique(), unique()];
+    const url = (value) => serve(() => answer(value)).url;
+    css(`@api ${a} url("${url(false)}"); @api ${a} url("${url(true)}"); @param (${a}) {}
+      @api ${b} url("${url(true)}"); @media not all { @api ${b} url("${url(false)}"); } @param (${b}) {}`);
+    return steps(['last of two: true', 'beside one in @media not all: true'], [`last of two: ${await result(a)}`, `beside one in @media not all: ${await result(b)}`]);
+  }, namesRow);
+  check('An error or an undeclared name is unknown, so neither it nor its negation matches', 'evaluating', async (css) => {
+    const [yes, bad, none] = [unique(), unique(), unique()];
+    css(`@api ${yes} url("${serve(() => answer(true)).url}"); @api ${bad} url("${serve(() => ({ status: 500 })).url}");
+      @param (${bad}) { #lab { --bad: applies; } } @param not (${bad}) { #lab { --bad: not applies; } }
+      @param (${none}) { #lab { --none: applies; } } @param not (${none}) { #lab { --none: not applies; } }
+      @param (${yes}) or (${bad}) { #lab { --or: applies; } } @param (${yes}) and (not (${none})) { #lab { --and: applies; } }`);
+    const seen = [await result(yes), await result(bad), style('--bad'), style('--none'), `true or unknown: ${style('--or')}`, `true and unknown: ${style('--and')}`];
+    return steps(['true', 'error: 500', 'none', 'none', 'true or unknown: applies', 'true and unknown: none'], seen);
+  }, namesRow);
+  check('A shadow tree’s own declaration of a name comes first in it, and nowhere else', 'declaring', async (css) => {
+    const name = unique();
+    const host = $('lab').appendChild(document.createElement('div'));
+    host.attachShadow({ mode: 'open' }).innerHTML = '<p></p>';
+    css(`@api ${name} url("${serve(() => answer(false)).url}"); @param (${name}) { #lab { --a: outer; } }`);
+    const inner = serve(() => answer(true));
+    css(`@api ${name} url("${inner.url}"); @param (${name}) { p { --a: inner; } }`, host.shadowRoot);
+    const outcome = await result(name);
+    for (let i = 0; i < 40 && style('--a', host.shadowRoot.querySelector('p')) !== 'inner'; i++) await sleep(50);
+    const seen = [`document: ${outcome}, ${style('--a')}`, `shadow tree: ${style('--a', host.shadowRoot.querySelector('p'))}`];
+    host.remove();
+    return steps(['document: false, none', 'shadow tree: inner'], seen);
+  }, namesRow);
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Timing.
+  const timeRow = { in: '#time-checks' };
+  check('An answer that takes 1.5 seconds: swap uses it, optional doesn’t', 'display', async (css) => {
+    const [swap, optional] = [unique(), unique()];
+    const url = () => serve(() => answer(true, { delay: 1500 })).url;
+    css(`@api ${swap} url("${url()}") swap; @api ${optional} url("${url()}") optional;
+      @param (${swap}) { #lab { --swap: applies; } } @param (${optional}) { #lab { --optional: applies; } }`);
+    const late = result(optional);
+    const seen = [`swap: ${await result(swap)}, ${style('--swap')}`];
+    await late;
+    await sleep(500);
+    seen.push(`optional: ${status(await question(optional))}, ${style('--optional')}`);
+    return steps(['swap: true, applies', 'optional: abandoned, none'], seen);
+  }, timeRow);
+  check('Without a freshness lifetime, a question isn’t asked again when its rule comes back', 'api-request', async (css) => {
+    const name = unique();
+    const source = serve(() => answer(true));
+    const text = `@api ${name} url("${source.url}"); @param (${name}) { #lab { --a: applies; } }`;
+    const first = css(text);
+    const seen = [`${await result(name)}, ${style('--a')}`];
+    first.remove();
+    await frames();
+    seen.push(style('--a'));
+    css(text);
+    await sleep(50);
+    await frames();
+    seen.push(style('--a'), `${source.requests.length} request`);
+    return steps(['true, applies', 'none', 'applies', '1 request'], seen);
+  }, timeRow);
+
+  const ready = () => (D.supported ? running : 'external queries aren’t supported here');
+  const card = (url, keyword) => `<!doctype html><title>${keyword}</title><style>
+    @api --moon url("${url}") ${keyword};
+    body { margin: 0; font: 20px system-ui, sans-serif; } p { margin: 0; height: 100vh; display: grid; place-items: center; background: #9ca3af; color: black; }
+    p::after { content: "No answer yet"; }
+    @param (--moon) { p { background: #fde68a; } p::after { content: "A full moon"; } }</style><p></p>`;
+  $('load-frames').disabled = !D.supported;
+  $('load-frames').addEventListener('click', () => {
+    if (running !== true) return;
+    for (const keyword of ['block', 'swap']) $(`frame-${keyword}`).srcdoc = card(serve(() => answer(true, { delay: 1000 })).url, keyword);
+  });
+  D.look('block holds the first paint, and swap doesn’t', spec('display'), {
+    in: '#time-checks',
+    instruction: 'Press “Load both pages” and watch. Each page asks a question that takes a second to answer. The one with block must stay blank, and then appear at once in its final state. It must never show “No answer yet”. The one with swap must show a gray “No answer yet” right away, and change to the final state a second later. (The spec recommends that block waits up to 3 seconds.)',
+    live: $('frames-live'),
+    reference: '<p style="font: 16px system-ui, sans-serif; margin: 0 0 .5rem">Both end like this:</p><div style="width: 13rem; height: 6rem; border: 1px solid #8888; display: grid; place-items: center; background: #fde68a; color: black; font: 20px system-ui, sans-serif">A full moon</div>',
+    precondition: ready,
+  });
+
+  // The ferry: each answer is the opposite of the last, and is fresh for a minute.
+  server.then((up) => {
+    if (up !== true || !D.supported) return;
+    let asked = 0;
+    const source = serve(() => {
+      asked++;
+      $('ferry-log').textContent = `Asked ${asked} ${asked === 1 ? 'time' : 'times'}, last at ${new Date().toLocaleTimeString()}.`;
+      return answer(asked % 2 === 1, { headers: { 'Content-Type': 'application/external-query+json', 'Cache-Control': 'max-age=60' } });
+    }, 'ferry');
+    document.head.append(Object.assign(document.createElement('style'), { textContent: `
+      @api --ferry-here url("${source.url}");
+      @param (--ferry-here) { #ferry::after { content: "⛴️ at the pier"; } }
+      @param not (--ferry-here) { #ferry::after { content: "🌊 at sea"; } }` }));
+  });
+  D.look('An answer that is fresh for a minute is asked for again', spec('api-refresh'), {
+    in: '#time-checks',
+    instruction: 'Leave this page open and visible for three minutes or so. The server says that each answer is fresh for one minute, and gives the opposite answer each time. Without a reload, the text must change from “at the pier” to “at sea” and back, never sooner than a minute after the last change. A browser may choose to wait longer than a minute.',
+    live: $('ferry-live'),
+    reference: '<p style="font: 20px system-ui, sans-serif">The ferry: ⛴️ at the pier</p><p style="font: 16px system-ui, sans-serif">a minute or more later</p><p style="font: 20px system-ui, sans-serif">The ferry: 🌊 at sea</p>',
+    precondition: () => {
+      const up = ready();
+      if (up !== true) return up;
+      return ['true', 'false'].includes(document.externalQueries.get('--ferry-here')?.status) || 'the ferry’s question has no answer';
+    },
+  });
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Script.
+  const scriptRow = { in: '#script-checks' };
+  check('get() returns one object for a question, null for an undeclared name, and asks nothing', 'script-api', async (css) => {
+    const name = unique();
+    const source = serve(() => answer(true));
+    css(`@api ${name} url("${source.url}");`);
+    const query = await question(name, 'a', 1);
+    await sleep(200);
+    const set = document.externalQueries;
+    return steps(['same object: true', 'undeclared: null', 'unasked', '0 requests', 'values: a, 1'],
+      [`same object: ${set.get(name, 'a', 1) === query}`, `undeclared: ${set.get(unique())}`, query.status, `${source.requests.length} requests`, `values: ${query.values.join(', ')}`]);
+  }, scriptRow);
+  check('answered, ready, and a change event follow the answer', 'script-api', async (css) => {
+    const name = unique();
+    css(`@api ${name} url("${serve(() => answer(true, { delay: 100 })).url}"); @param (${name}) { #lab { --a: applies; } }`);
+    const query = await question(name);
+    const seen = [];
+    const changed = new Promise((resolve) => query.addEventListener('change', () => resolve(`change: ${query.status}, ${style('--a')}`)));
+    seen.push(`answered: ${await query.answered}`);
+    seen.push(await Promise.race([changed, sleep(3000).then(() => 'no change event')]));
+    seen.push(`ready: ${(await document.externalQueries.ready) === document.externalQueries}`);
+    return steps(['answered: true', 'change: true, applies', 'ready: true'], seen);
+  }, scriptRow);
+  check('The rules have interfaces, and rules that aren’t valid are dropped', 'cssom', async (css) => {
+    const { cssRules } = css(`@api --a url("/a") optional; @script --b "/b.js"; @param (--a, "x") {} @param-error (--a, 404) {}
+      @api --c url("/c" timeout(0s)); @api --d url("/d" integrity("sha384-abc")); @api e "/e"; @param {}`).sheet;
+    const text = (rule) => `${rule.constructor.name}(${rule.conditionText ?? `${rule.name} ${rule.href} ${rule.display}`})`;
+    return steps(['CSSAPIRule(--a /a optional)', 'CSSScriptRule(--b /b.js swap)', 'CSSParamRule((--a, "x"))', 'CSSParamErrorRule((--a, 404))'], [...cssRules].map(text));
+  }, scriptRow);
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Unchanged.
+  const unchanged = { in: '#unchanged-checks', unchanged: true };
+  const parsed = (text) => { const sheet = new CSSStyleSheet(); sheet.replaceSync(text); return [...sheet.cssRules].map((rule) => rule.cssText.replace(/\s+/g, ' ')).join(' | '); };
+  D.check('An at-rule with a name of its own is still dropped, and the rules around it are kept', spec('syntax'), () => {
+    const actual = parsed('p { color: red; } @params (--a) { p { color: blue; } } @apis --a "/a"; i { color: green; }');
+    return { pass: actual === 'p { color: red; } | i { color: green; }', expected: 'two style rules', actual };
+  }, unchanged);
+  D.check('A dashed name in @media is still not a question', spec('asking'), () => {
+    const list = matchMedia('(--store-open)');
+    return { pass: !list.matches && !matchMedia('not (--store-open)').matches && matchMedia('all').matches, expected: 'neither (--store-open) nor its negation matches', actual: `${list.matches}, ${matchMedia('not (--store-open)').matches}` };
+  }, unchanged);
+</script>

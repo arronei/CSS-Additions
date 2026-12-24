@@ -1,0 +1,182 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>External queries: the rules in CSSOM</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#cssom">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#syntax">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#asking">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#declaring">
+<meta name="assert" content="CSSAPIRule, CSSScriptRule, CSSParamRule, and CSSParamErrorRule have the members in the spec's IDL. The rules are found where they were written, hold the same contents as @media, and can be inserted and removed.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<script src="support/questions.js"></script>
+<body>
+<p id="probe"></p>
+<script>
+  const parse = (text) => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(text);
+    return [...sheet.cssRules];
+  };
+  const kind = (rule) => Object.prototype.toString.call(rule).slice(8, -1);
+  // Parses a rule between two others, and returns what is between them.
+  const parse_one = (text) => {
+    const rules = parse(`@api --before "/before"; ${text} @param (--after) {}`);
+    assert_equals(kind(rules[0]), 'CSSAPIRule', 'precondition: the @api rule before it');
+    assert_equals(kind(rules.at(-1)), 'CSSParamRule', 'precondition: the @param rule after it');
+    return rules.slice(1, -1);
+  };
+
+  const INTERFACES = {
+    CSSAPIRule: ['CSSRule', ['name', 'href', 'display']],
+    CSSScriptRule: ['CSSRule', ['name', 'href', 'display']],
+    CSSParamRule: ['CSSConditionRule', []],
+    CSSParamErrorRule: ['CSSConditionRule', []],
+    ExternalQuerySet: [null, ['ready']],
+    ExternalQuery: ['EventTarget', ['name', 'values', 'status', 'error', 'answered']],
+  };
+  for (const [name, [parent, attributes]] of Object.entries(INTERFACES)) {
+    test(() => {
+      const descriptor = Object.getOwnPropertyDescriptor(window, name);
+      assert_not_equals(descriptor, undefined, `${name} is exposed on Window`);
+      assert_false(descriptor.enumerable, 'an interface object is not enumerable');
+      const { value } = descriptor;
+      assert_equals(Object.getPrototypeOf(value), parent ? window[parent] : Function.prototype, `it inherits from ${parent}`);
+      assert_throws_js(TypeError, () => new value(), 'it has no constructor');
+      for (const attribute of attributes) {
+        const { get, set } = Object.getOwnPropertyDescriptor(value.prototype, attribute) ?? {};
+        assert_equals(typeof get, 'function', `${attribute} is an attribute`);
+        assert_equals(set, undefined, `${attribute} is read-only`);
+      }
+    }, `${name}, as its IDL says`);
+  }
+
+  test(() => {
+    const [api] = parse_one('@api --a "/a";');
+    assert_equals(typeof Object.getOwnPropertyDescriptor(ExternalQuery.prototype, 'onchange')?.set, 'function', 'onchange is an event handler attribute');
+    assert_equals(typeof ExternalQuerySet.prototype.get, 'function', 'get() is a method');
+    assert_equals(ExternalQuerySet.prototype.get.length, 1, 'only the name is required');
+    assert_equals(api.type, 0, 'a new rule type has no number');
+    assert_equals(api.parentStyleSheet.cssRules[1], api, 'parentStyleSheet');
+    assert_equals(api.parentRule, null, 'parentRule');
+  }, 'onchange, get(), and the members every rule has');
+
+  // [text, name, href, display]
+  const SOURCES = [
+    ['@api --a "relative/path?x=1#y";', '--a', 'relative/path?x=1#y', 'swap'],
+    ['@api --a url("../a b") optional;', '--a', '../a b', 'optional'],
+    ['@api --a url(a\\"b) BLOCK;', '--a', 'a"b', 'block'],
+    ['@api --\\e9 "/\\e9";', '--é', '/é', 'swap'],
+    ['@api --a url("/a" timeout(1s)) Swap;', '--a', '/a', 'swap'],
+    ['@script --S "HTTPS://Example.test/q.js" fallback;', '--S', 'HTTPS://Example.test/q.js', 'fallback'],
+    ['@SCRIPT --s url("/q.js" cross-origin(anonymous));', '--s', '/q.js', 'swap'],
+  ];
+  for (const [text, name, href, display] of SOURCES) {
+    test(() => {
+      const [rule] = parse_one(text);
+      assert_equals(kind(rule), /^@api/i.test(text) ? 'CSSAPIRule' : 'CSSScriptRule', 'interface');
+      assert_equals(rule.name, name, 'name: the source name');
+      assert_equals(rule.href, href, 'href: the URL as written, not resolved');
+      assert_equals(rule.display, display, 'display: the keyword, or "swap" if it has none');
+    }, `name, href, and display of ${text}`);
+  }
+
+  // Derived from CSSOM: cssText is a rule that means the same.
+  for (const text of ['@api --a url("/a" timeout(10s) cross-origin(use-credentials) referrer-policy(no-referrer)) fallback;', '@script --s url("/s.js" integrity("sha384-abc"));',
+    '@api --a "/a";']) {
+    test(() => {
+      const [rule] = parse_one(text);
+      assert_equals(typeof rule.display, 'string', 'precondition: display');
+      const { cssText } = rule;
+      const [again] = parse_one(cssText);
+      assert_equals(kind(again), kind(rule), `${cssText} is the same kind of rule`);
+      for (const attribute of ['name', 'href', 'display', 'cssText']) assert_equals(again[attribute], rule[attribute], attribute);
+      for (const [, modifier] of text.matchAll(/\b(timeout\(10s|use-credentials|no-referrer|sha384-abc)/g)) {
+        assert_true(cssText.includes(modifier), `${cssText} keeps ${modifier}`);
+      }
+    }, `cssText is the same declaration, with its modifiers: ${text}`);
+  }
+
+  // [text, conditionText]
+  const CONDITIONS = [
+    ['@param(--a)', '(--a)'],
+    ['@PARAM (  --a  ,  "x"  ,  2  )', '(--a, "x", 2)'],
+    ['@param (--a)  and  (--b)  and  (--c)', '(--a) and (--b) and (--c)'],
+    ['@param (--a, "two  spaces, and (parentheses)")', '(--a, "two  spaces, and (parentheses)")'],
+    ['@param not ((--a) or (not (--b)))', 'not ((--a) or (not (--b)))'],
+    ['@param-error(--a,404,unavailable)', '(--a, 404, unavailable)'],
+    ['@param-error not (--a, 404)', 'not (--a, 404)'],
+  ];
+  for (const [text, condition] of CONDITIONS) {
+    test(() => {
+      const [rule] = parse_one(`${text} { #a { color: red; } #b {} }`);
+      assert_equals(kind(rule), /^@param-error/.test(text) ? 'CSSParamErrorRule' : 'CSSParamRule', 'interface');
+      assert_equals(rule.conditionText, condition, 'conditionText');
+      assert_array_equals([...rule.cssRules].map((child) => child.selectorText), ['#a', '#b'], 'cssRules');
+      assert_equals(rule.cssRules[0].parentRule, rule, 'parentRule of a rule in it');
+      const [again] = parse_one(rule.cssText);
+      assert_equals(kind(again), kind(rule), `cssText is the same kind of rule: ${rule.cssText}`);
+      assert_equals(again.conditionText, condition, 'conditionText after parsing cssText');
+      assert_equals(again.cssRules.length, 2, 'cssRules after parsing cssText');
+    }, `conditionText, cssRules, and cssText of ${text}`);
+  }
+
+  // A rule whose prelude isn't a condition is dropped, and a condition that this version doesn't know, as
+  // <general-enclosed>, is kept.
+  const DROPPED = ['@param {}', '@param --a {}', '@param "a" {}', '@param (--a) (--b) {}', '@param (--a), (--b) {}', '@param (--a) and {}', '@param not {}', '@param not not (--a) {}',
+    '@param (--a) and not (--b) {}', '@param not (--a) and (--b) {}', '@param (--a) or (--b) and (--c) {}', '@param (--a) or(--b) {}', '@param (--a);',
+    '@param-error {}', '@param-error --a {}', '@param-error 404 {}', '@param-error (--a) or (--b) and (--c) {}', '@param-error (--a);', '@error (--a) {}'];
+  for (const text of DROPPED) {
+    test(() => assert_array_equals(parse_one(text).map(kind), [], 'the rule is dropped (#syntax)'), `dropped, beside valid rules: ${text}`);
+  }
+  const KEPT = ['(--a, value)', '(--a, 1px)', '(--a "x")', '(--a,)', '(future)', 'future(--a)', '(--a) or (future: 1)', '((--a) and future())', '()'];
+  for (const condition of KEPT) {
+    test(() => {
+      assert_array_equals(parse_one(`@param ${condition} {}`).map(kind), ['CSSParamRule'], '@param');
+      assert_array_equals(parse_one(`@param-error ${condition} {}`).map(kind), ['CSSParamErrorRule'], '@param-error');
+    }, `kept, as <general-enclosed>: ${condition}`);
+  }
+
+  test(() => {
+    const contents = '#a {} @media all {} @supports (color: red) {} @api --b "/b"; @script --s "/s.js"; @keyframes k {} @font-face { font-family: f; } @param (--b) {} @param-error (--b) {} @layer l {}';
+    const expected = parse(`@media all { ${contents} }`)[0];
+    assert_equals(expected.cssRules.length, 10, 'precondition: @media holds every one of them');
+    for (const at of ['@param (--a)', '@param-error (--a)']) {
+      const [rule] = parse_one(`${at} { ${contents} @import "x.css"; @namespace url(x); }`);
+      assert_array_equals([...rule.cssRules].map(kind), [...expected.cssRules].map(kind), at);
+    }
+  }, '@param and @param-error rules hold the same contents as @media (#asking)');
+
+  test(() => {
+    for (const at of ['@media all', '@supports (color: red)', '@layer l', '@scope (body)', '@container (width > 0px)', '@param (--b)', '@param-error (--b)', '#a', '#a { & ', '#a { @media all']) {
+      const [outer] = parse_one(`${at} { @param (--a) { } @param-error (--a) { } }${at.includes('{') ? ' }' : ''}`);
+      const inner = at.includes('{') ? outer.cssRules[0] : outer;
+      assert_array_equals([...inner.cssRules].map(kind), ['CSSParamRule', 'CSSParamErrorRule'], at);
+    }
+  }, '@param and @param-error can appear wherever @media can (#asking)');
+
+  test(() => {
+    const [style] = parse_one('#a { color: red; @param (--a) { color: blue; & b { color: green; } width: 1px; } }');
+    const [param] = style.cssRules;
+    assert_equals(kind(param), 'CSSParamRule', 'the rule in the style rule');
+    assert_array_equals([...param.cssRules].map(kind), ['CSSNestedDeclarations', 'CSSStyleRule', 'CSSNestedDeclarations'], 'declarations go straight in it, as in @media');
+    assert_equals(param.cssRules[0].style.color, 'blue');
+  }, 'declarations go straight in an @param rule in a style rule');
+
+  test(() => {
+    const sheet = new CSSStyleSheet();
+    assert_equals(sheet.insertRule('@param (--a) { #a {} }'), 0, 'insertRule()');
+    assert_equals(sheet.insertRule('@api --a "/a" optional'), 0, 'insertRule(), before the rule that uses the name');
+    assert_equals(sheet.insertRule('@media all {}', 2), 2);
+    sheet.cssRules[2].insertRule('@script --s "/s.js"');
+    assert_array_equals([...sheet.cssRules].map(kind), ['CSSAPIRule', 'CSSParamRule', 'CSSMediaRule']);
+    assert_equals(sheet.cssRules[0].display, 'optional');
+    assert_equals(kind(sheet.cssRules[2].cssRules[0]), 'CSSScriptRule', 'in @media');
+    sheet.cssRules[1].insertRule('#b {}', 1);
+    sheet.cssRules[1].deleteRule(0);
+    assert_equals(sheet.cssRules[1].cssRules[0].selectorText, '#b', 'insertRule() and deleteRule() on an @param rule');
+    sheet.deleteRule(0);
+    assert_equals(kind(sheet.cssRules[0]), 'CSSParamRule', 'deleteRule()');
+    assert_throws_dom('SyntaxError', () => sheet.insertRule('@api --a "/a" nope'), 'an invalid declaration');
+  }, 'the rules can be inserted and deleted');
+</script>

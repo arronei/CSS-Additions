@@ -1,0 +1,51 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>External queries: which late answers are used</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#display">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#script-api">
+<meta name="timeout" content="long">
+<meta name="assert" content="With block, swap, or no keyword, an answer applies whenever it arrives. With fallback, it applies for a short time, and with optional, for a very short one. The periods apply only to the first answer. abandoned.https.html checks what happens when they end.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<script src="support/questions.js"></script>
+<script src="support/page-server.js"></script>
+<body>
+<p id="probe"></p>
+<script>
+  const server = page_server();
+  const late = (ms, result = true) => () => ({ ...api_answer(result), delay: ms });
+
+  for (const display of ['', 'swap', 'block']) {
+    promise_test(async (t) => {
+      add_style(t, `@api --late url("${server.serve(late(4500)).url}") ${display}; @param (--late) { #probe { --late: yes; } }`);
+      await assert_outcome(t, '--late', [], 'true', 'the swap period is infinite');
+      assert_equals(probe('--late'), 'yes');
+    }, `${display || 'no keyword'}: an answer after 4.5 seconds applies`);
+  }
+
+  promise_test(async (t) => {
+    add_style(t, `@api --late url("${server.serve(late(1000)).url}") fallback; @param (--late) { #probe { --late: yes; } }
+      @api --later url("${server.serve(late(1000)).url}") optional; @param (--later) { #probe { --later: yes; } }`);
+    await assert_outcome(t, '--late', [], 'true', 'fallback: within the swap period');
+    assert_equals(probe('--late'), 'yes');
+    assert_equals((await question('--later')).status, 'abandoned', 'optional has a shorter one');
+    assert_equals(probe('--later'), '');
+  }, 'fallback: an answer after 1 second applies, when one with optional doesn\'t');
+
+  promise_test(async (t) => {
+    const state = globalThis.swapping = { delay: 0, answer: false, refresh: null };
+    const module = server.serve(() => module_answer(`
+      export default () => { const { answer, delay } = swapping; return delay ? new Promise((resolve) => setTimeout(() => resolve(answer), delay)) : answer; };
+      export const watch = (refresh) => { swapping.refresh = refresh; };`));
+    add_style(t, `@script --swapping url("${module.url}") fallback; @param (--swapping) { #probe { --swapping: yes; } }`);
+    await assert_outcome(t, '--swapping', [], 'false', 'the first answer');
+    Object.assign(state, { delay: 4500, answer: true });
+    state.refresh();
+    const query = await question('--swapping');
+    await until(t, () => query.status !== 'false', 'the second answer');
+    await frames();
+    assert_equals(query.status, 'true', 'the periods apply only to a test\'s first answer, so a later one always applies');
+    assert_equals(probe('--swapping'), 'yes');
+  }, 'fallback: an answer to a question asked again applies, however late');
+</script>

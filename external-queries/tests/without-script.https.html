@@ -1,0 +1,46 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>External queries: documents without script</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#privacy-without-script">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#privacy-script">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#script-module">
+<meta name="timeout" content="long">
+<meta name="assert" content="In a document whose scripting is disabled, @api works, @param, @param-error, and param() follow its answers, and every question to a module is unavailable, without a request.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<script src="support/questions.js"></script>
+<script src="support/page-server.js"></script>
+<body>
+<p id="probe"></p>
+<script>
+  const server = page_server();
+  const STYLE = (api, script) => `<style>
+    @api --api url("${api.url}"); @api --gone url("${server.serve(() => ({ status: 410 })).url}"); @script --script url("${script.url}");
+    @param (--api, "yes") { #probe { --api: yes; } } @param not (--api, "no") { #probe { --not: yes; } } #probe { --if: if(param(--api, "yes"): yes; else: no); }
+    @param (--gone) {} @param-error (--gone, 410) { #probe { --gone: yes; } }
+    @param (--script) { #probe { --script: yes; } } @param-error (--script, unavailable) { #probe { --script: unavailable; } }
+  </style>`;
+  const sources = () => [server.serve(({ url }) => api_answer(url.includes('param=yes'))), server.serve(() => module_answer('globalThis.moduleRan = true; export default () => true;'), { name: 'module.js' })];
+
+  promise_test(async (t) => {
+    const [api, script] = sources();
+    const doc = await make_frame(t, STYLE(api, script), { sandbox: 'allow-same-origin' });
+    await until(t, () => probe_in(doc, '--api') === 'yes', '@api works when script is disabled (#privacy-without-script)');
+    await until(t, () => probe_in(doc, '--not') === 'yes', 'a false answer');
+    await until(t, () => probe_in(doc, '--gone') === 'yes', 'an error');
+    assert_equals(probe_in(doc, '--if'), 'yes', 'param()');
+    await until(t, () => probe_in(doc, '--script') !== '', 'the module\'s question');
+    assert_equals(probe_in(doc, '--script'), 'unavailable', 'scripting is disabled, so the question is an error (#script-module)');
+    assert_equals(script.requests.length, 0, 'the module isn\'t fetched');
+    assert_equals(doc.defaultView.moduleRan, undefined, 'and doesn\'t run');
+  }, 'a sandboxed frame without allow-scripts: @api works, and @script is unavailable');
+
+  promise_test(async (t) => {
+    const [api, script] = sources();
+    const doc = await make_frame(t, STYLE(api, script), { sandbox: 'allow-same-origin allow-scripts' });
+    await until(t, () => probe_in(doc, '--api') === 'yes', '@api');
+    await until(t, () => probe_in(doc, '--script') !== '', 'the module\'s question');
+    assert_equals(probe_in(doc, '--script'), 'yes', 'with allow-scripts, the module answers');
+  }, 'a sandboxed frame with allow-scripts: both work');
+</script>

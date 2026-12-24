@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>External queries: asking an API again, and what developer tools show, by hand</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#api-refresh">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#script-refresh">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#timeouts">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#display">
+<meta name="assert" content="An @api question whose answer has a freshness lifetime is asked again once it is no longer fresh, at most once a minute, while the page is visible and the question is needed. A question that keeps flipping is reported to the console. A request is aborted on a timeout, and finishes when its question is abandoned.">
+<script src="/resources/testharness.js"></script>
+<script>setup({ explicit_timeout: true });</script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<script src="support/questions.js"></script>
+<script src="support/page-server.js"></script>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; }
+  .step { border: 1px solid #8886; border-radius: 6px; margin: 1rem 0; padding: .5rem 1rem 1rem; }
+  .step button { font: inherit; margin-inline-end: .5em; }
+  .status { font-weight: bold; }
+  .status.failed { color: #a40e26; }
+  h2 { font-size: 1.05rem; margin: .25rem 0; }
+  li.seen::marker { content: "✓ "; }
+  @media (prefers-color-scheme: dark) { :root { color-scheme: dark; } .status.failed { color: #ff8a8a; } }
+</style>
+<h1>External queries, by hand</h1>
+<p>Open developer tools before you start, with the console and the network panel, and reload this page. The steps go in
+  order. Script checks everything it can: the Pass and Fail buttons work only when the browser has the feature and
+  script has seen what the step needs. Steps 3 and 4 have no buttons, because script decides them.</p>
+
+<div class="step" data-step="console">
+  <h2>1. A question that keeps flipping is reported to the console</h2>
+  <p>The module of a source named <code>--flipping</code> gives another answer in every rendering. The console should
+    have a report about it, as it has for a <code>ResizeObserver</code> loop, that names <code>--flipping</code> and
+    the question's values, <code>"every frame"</code> and <code>7</code>. (#script-refresh: "the user agent should
+    report it to the developer console […], naming the source name and the values".) This is a "should": press Fail if
+    there is no report, and say so in your notes.</p>
+  <p class="status">Waiting…</p>
+</div>
+
+<div class="step" data-step="network">
+  <h2>2. A timeout aborts the request, and an abandoned question's request finishes</h2>
+  <p>In the network panel, filter by <code>by-hand</code>. The request whose URL ends in
+    <code>by-hand-timeout</code> must be shown as canceled, about a second after it started (#timeouts: "For an @api
+    test, the user agent aborts the fetch"). The one that ends in <code>by-hand-optional</code> should have finished,
+    after 4 seconds, with status 200 (#display: "The user agent should still let an abandoned @api request finish, so
+    that its answer can reach the HTTP cache for the next page load").</p>
+  <p class="status">Waiting for step 1…</p>
+</div>
+
+<div class="step" data-step="refresh">
+  <h2>3. An answer that is out of date is asked for again (3 minutes or more)</h2>
+  <p>Only keep this page visible, and wait. Script does the rest, from the moment the page opened. A user agent chooses
+    its own interval, which is at least a minute, so this can take longer than 3 minutes. If you know that your browser's
+    interval has passed several times and nothing happens, the step has failed. (#api-refresh)</p>
+  <ol></ol>
+  <p class="status">Waiting for step 2…</p>
+</div>
+
+<div class="step" data-step="hidden">
+  <h2>4. Nothing is asked again while the page is hidden</h2>
+  <p>When the line below says so, switch to another tab, so that this page is hidden. Come back when this page's title,
+    in its tab, starts with "Come back", or after the time that the line gives. (#api-refresh: the user agent asks
+    again only if the document's "visibility state is 'visible'", and "if a condition isn't true when the response
+    stops being fresh, the user agent asks when all of them become true".)</p>
+  <p class="status">Waiting for step 3…</p>
+</div>
+<div id="probe"></div>
+
+<script>
+  'use strict';
+  const server = page_server();
+  const MINUTE = 60000;
+  const JITTER = 1500; // between a request being made and this page hearing of it
+
+  const element_of = (step) => document.querySelector(`[data-step=${step}]`);
+  const say = (step, text) => { element_of(step).querySelector('.status').textContent = text; };
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  function supported() {
+    assert_true('externalQueries' in document, 'precondition: this browser has document.externalQueries');
+    assert_true('CSSAPIRule' in window, 'precondition: this browser has @api rules');
+  }
+
+  // A step. `run` checks the preconditions, and returns the text that asks the tester for a verdict, or nothing if script
+  // has decided.
+  function step(name, run) {
+    const element = element_of(name);
+    const status = element.querySelector('.status');
+    promise_test(async (t) => {
+      try {
+        supported();
+        const question_for_tester = await run(t);
+        if (!question_for_tester) { say(name, 'Passed.'); return; }
+        say(name, question_for_tester);
+        const passed = await new Promise((resolve) => {
+          for (const button of element.querySelectorAll('button')) {
+            button.disabled = false;
+            button.onclick = () => resolve(button.textContent === 'Pass');
+          }
+        });
+        say(name, `You answered: ${passed ? 'Pass' : 'Fail'}.`);
+        assert_true(passed, 'the tester saw what the step describes');
+      } catch (error) {
+        status.classList.add('failed');
+        if (!status.textContent.startsWith('You')) say(name, `Failed: ${error.message}`);
+        throw error;
+      } finally {
+        for (const button of element.querySelectorAll('button')) button.disabled = true;
+      }
+    }, element.querySelector('h2').textContent.replace(/^\d+\.\s*/, '').replace(/ \(.*/, ''));
+  }
+  for (const name of ['console', 'network']) {
+    for (const text of ['Pass', 'Fail']) {
+      element_of(name).append(Object.assign(document.createElement('button'), { textContent: text, disabled: true }));
+    }
+  }
+
+  // Steps 3 and 4. The sources, from the moment the first step starts. Each request is logged with its time.
+  const log = { main: [], once: [], stored: [], gone: [] };
+  // What the main source answers, in order: true, then false after 3 seconds (with an Expires date, a second from then),
+  // then a failure, then true.
+  const MAIN = [
+    api_answer(true, { headers: { 'Cache-Control': 'max-age=1' } }),
+    () => ({ ...api_answer(false, { headers: { Date: new Date().toUTCString(), Expires: new Date(Date.now() + 4000).toUTCString() } }), delay: 3000 }),
+    { status: 503, headers: { 'Content-Type': 'text/plain' }, body: 'dropped' },
+  ];
+  const main_answer = (n) => (typeof MAIN[n] === 'function' ? MAIN[n]() : MAIN[n]) ?? api_answer(true, { headers: { 'Cache-Control': 'max-age=1' } });
+  let gone_style;
+  let refresh_problem = null; // the first thing that went wrong, whenever it did
+  const problem = (text) => { refresh_problem ??= text; };
+
+  function start_refresh() {
+    const source = (name, answer) => server.serve(() => {
+      const times = log[name];
+      const now = performance.now();
+      if (times.length && now - times.at(-1) < MINUTE - JITTER) problem(`${name} was asked again after ${Math.round((now - times.at(-1)) / 1000)} seconds: "The minimum refresh interval […] must be at least one minute"`);
+      if (document.hidden && name === 'main' && now - hidden_at > JITTER) hidden_requests++;
+      times.push(now);
+      return answer(times.length - 1);
+    }, { name: `by-hand-${name}` });
+    const add = (text) => document.head.append(Object.assign(document.createElement('style'), { textContent: text })) ?? document.head.lastChild;
+    add(`@api --main url("${source('main', main_answer).url}"); @param (--main) { #probe { --main: yes; } } @param-error (--main) { #probe { --main: error; } }`);
+    add(`@api --once url("${source('once', () => api_answer(true)).url}"); @param (--once) {}`);
+    add(`@api --stored url("${source('stored', () => api_answer(true, { headers: { 'Cache-Control': 'no-store, max-age=1' } })).url}"); @param (--stored) {}`);
+    add(`@api --gone url("${source('gone', () => api_answer(true, { headers: { 'Cache-Control': 'max-age=1' } })).url}");`);
+    gone_style = add('@param (--gone) {}');
+    document.externalQueries.get('--gone')?.answered.then(() => gone_style.remove());
+  }
+  let hidden_requests = 0;
+  let hidden_at = 0;
+  document.addEventListener('visibilitychange', () => { hidden_at = performance.now(); });
+  const main = () => document.externalQueries.get('--main');
+  const styled = () => getComputedStyle(document.getElementById('probe')).getPropertyValue('--main').trim();
+  const seconds = (ms) => `${Math.round(ms / 1000)} s`;
+
+  // Waits for the main source's nth request (from 1).
+  async function request(n) {
+    while (log.main.length < n) {
+      assert_equals(refresh_problem, null, 'nothing is asked too early');
+      say('refresh', `Waiting for request ${n} of 4. The last one was ${seconds(performance.now() - log.main.at(-1))} ago.${document.hidden ? ' The page is hidden, so nothing is asked.' : ''}`);
+      await sleep(250);
+    }
+  }
+  const seen = (text) => element_of('refresh').querySelector('ol').append(Object.assign(document.createElement('li'), { className: 'seen', textContent: text }));
+
+  const timer = { step_timeout: (...args) => setTimeout(...args) }; // for outcome(), outside a test
+  async function watch_refresh() {
+    assert_equals(result_of(await outcome(timer, '--main')), 'true', 'precondition: the first answer');
+    assert_equals(styled(), 'yes', 'precondition: the first answer applies');
+    for (const name of ['--once', '--stored']) assert_equals(result_of(await outcome(timer, name)), 'true', `precondition: ${name}`);
+    assert_equals(log.gone.length, 1, 'precondition: --gone was asked');
+    seen('Every question had its first answer.');
+    const changes = [];
+    const query = main();
+    query.addEventListener('change', () => changes.push(query.status));
+
+    await request(2);
+    await sleep(1000);
+    assert_equals(query.status, 'true', 'while the new answer is pending, the question keeps its previous one');
+    assert_equals(styled(), 'yes', 'and its styles');
+    await sleep(4000);
+    await frames();
+    assert_equals(query.status, 'false', 'the new answer applies');
+    assert_equals(styled(), '', 'and the styles follow it');
+    assert_array_equals(changes, ['false'], 'one change event, for the new answer');
+    seen(`Asked again after ${seconds(log.main[1] - log.main[0])}. The old answer stayed while the new one was pending, and then the new one applied.`);
+
+    await request(3);
+    await sleep(2000);
+    assert_equals(query.status, 'false', 'if the new request fails, the question keeps its previous answer');
+    assert_equals(query.error, null, 'and has no error');
+    assert_equals(styled(), '', 'so @param-error doesn\'t apply');
+    assert_array_equals(changes, ['false'], 'and no change event fires');
+    seen(`Asked again after ${seconds(log.main[2] - log.main[1])}. The request failed, and the old answer stayed.`);
+
+    await request(4);
+    await sleep(2000);
+    assert_equals(query.status, 'true', 'it is asked again after a failure, and the new answer applies');
+    assert_equals(styled(), 'yes', 'and the styles follow it');
+    assert_array_equals(changes, ['false', 'true'], 'with one more change event');
+    seen(`Asked again after the failure, ${seconds(log.main[3] - log.main[2])} later.`);
+
+    assert_equals(log.once.length, 1, '"A response without an explicit freshness lifetime […] is never asked again"');
+    assert_equals(log.stored.length, 1, '"… and one with no-store"');
+    assert_equals(log.gone.length, 1, 'a question that is no longer needed isn\'t asked again');
+    seen('The answers without a freshness lifetime, and with no-store, weren\'t asked for again. Neither was the question whose rule is gone.');
+    document.head.append(gone_style);
+    for (let i = 0; i < 40 && log.gone.length < 2; i++) await sleep(250);
+    assert_equals(log.gone.length, 2, 'the question whose rule is back is asked again: "if a condition isn\'t true when the response stops being fresh, the user agent asks when all of them become true"');
+    seen('The question whose rule came back was asked again straight away.');
+  }
+
+  let refresh_done;
+  step('console', async (t) => {
+    start_refresh();
+    refresh_done = watch_refresh();
+    refresh_done.catch(() => {});
+    window.flipping = { answers: 0, answer: false };
+    const module = server.serve(() => module_answer(`
+      let refresh;
+      export function watch(r) { refresh = r; }
+      export default () => {
+        const { flipping } = window;
+        flipping.answers++;
+        refresh();
+        return flipping.answer = !flipping.answer;
+      };`), { name: 'by-hand-module.js' });
+    const style = add_style(t, `@script --flipping url("${module.url}"); @param (--flipping, "every frame", 7) { #probe { --flip: yes; } }`);
+    const query = await question('--flipping', ['every frame', 7]);
+    let changes = 0;
+    query.addEventListener('change', () => changes++);
+    await until(t, () => changes >= 20, 'precondition: the answer flips 20 times', 20000);
+    style.remove(); // so that it doesn't go on while you read the console
+    return `The answer flipped ${changes} times, once a frame. Does the console name --flipping, "every frame", and 7?`;
+  });
+
+  step('network', async (t) => {
+    say('network', 'Wait 6 seconds…');
+    const never = server.serve(() => new Promise(() => {}), { name: 'by-hand-timeout' });
+    const late = server.serve(() => ({ ...api_answer(true), delay: 4000 }), { name: 'by-hand-optional' });
+    add_style(t, `
+      @api --by-hand-timeout url("${never.url}" timeout(1s)); @param (--by-hand-timeout) {}
+      @api --by-hand-optional url("${late.url}") optional; @param (--by-hand-optional) {}`);
+    await assert_outcome(t, '--by-hand-timeout', [], 'error: timeout', 'precondition: the question timed out');
+    await assert_outcome(t, '--by-hand-optional', [], 'abandoned', 'precondition: the question was abandoned');
+    await sleep(5000);
+    return 'Is by-hand-timeout canceled, and did by-hand-optional finish?';
+  });
+
+  step('refresh', () => refresh_done);
+
+  step('hidden', async () => {
+    const interval = Math.max(...log.main.slice(1).map((time, i) => time - log.main[i]));
+    const { title } = document;
+    let since = null;
+    let count = 0;
+    hidden_requests = 0;
+    const length = interval + 10000;
+    try {
+      while (true) {
+        if (!document.hidden) {
+          if (since !== null && performance.now() - since >= length) break;
+          document.title = title;
+          say('hidden', `${since === null ? 'Now switch' : 'That was too short. Switch'} to another tab for ${seconds(length)}.`);
+          since = null;
+          count = log.main.length;
+        } else {
+          since ??= performance.now();
+          if (performance.now() - since >= length) document.title = `Come back: ${title}`;
+        }
+        await sleep(100);
+      }
+    } finally {
+      document.title = title;
+    }
+    say('hidden', 'Checking…');
+    assert_equals(hidden_requests, 0, 'nothing is asked again while the page is hidden');
+    const start = performance.now();
+    while (log.main.length === count && performance.now() - start < 10000) await sleep(100);
+    assert_equals(log.main.length, count + 1, 'the question is asked again when the page is visible again');
+    assert_equals(refresh_problem, null, 'nothing is asked too early');
+  });
+</script>

@@ -1,0 +1,280 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>External queries: every part of the @api request</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#api-request">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#loading">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#tests">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#timeouts">
+<meta name="timeout" content="long">
+<meta name="assert" content="The method, mode, credentials mode, destination, referrer, Accept header, and URL of an @api request, and what each URL modifier changes. A request isn't made until a question is needed.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/get-host-info.sub.js"></script>
+<script src="support/helpers.js"></script>
+<script src="support/questions.js"></script>
+<script src="support/page-server.js"></script>
+<body>
+<p id="probe"></p>
+<script>
+  const server = page_server();
+  const REMOTE = get_host_info().HTTPS_REMOTE_ORIGIN;
+
+  // Asks one question of a new source, through a new name, and returns its request.
+  let count = 0;
+  async function request_for(t, { modifiers = '', values = '', suffix = '', origin } = {}) {
+    const source = server.serve(() => api_answer(true), { origin });
+    const name = `--q${++count}`;
+    add_style(t, `@api ${name} url("${source.url}${suffix}"${modifiers}); @param (${name}${values}) { #probe { ${name}: yes; } }`);
+    await until(t, () => source.requests.length > 0, 'the request');
+    await until(t, () => probe(name) === 'yes', 'precondition: the answer applies');
+    assert_equals(source.requests.length, 1, 'one request');
+    return { ...source.requests[0], base: source.url };
+  }
+
+  promise_test(async (t) => {
+    const request = await request_for(t, { values: ', "x"' });
+    assert_equals(request.method, 'GET', 'method');
+    assert_equals(request.mode, 'cors', 'mode');
+    assert_equals(request.credentials, 'same-origin', 'credentials mode');
+    assert_equals(request.destination, '', 'destination');
+    assert_equals(request.headers.accept, 'application/external-query+json', 'Accept');
+    assert_equals(request.referrer, location.href, 'referrer: the document, for a style sheet without a location');
+    assert_equals(request.url, `${request.base}?param=x`, 'url');
+  }, 'the request for a <style> element\'s question');
+
+  promise_test(async (t) => {
+    const request = await request_for(t, { origin: REMOTE });
+    assert_equals(request.mode, 'cors', 'mode: a cross-origin API has to allow CORS');
+    assert_equals(request.credentials, 'same-origin', 'credentials mode: cookies go only to the document\'s own origin');
+    assert_equals(request.headers.accept, 'application/external-query+json', 'Accept');
+  }, 'the request to another origin');
+
+  promise_test(async (t) => {
+    const source = server.serve(() => api_answer(true));
+    const sheet = server.serve(() => sheet_answer(`@api --from-link url("${source.url}"); @param (--from-link) {}`), { name: 'sheet.css' });
+    const link = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: sheet.url });
+    t.add_cleanup(() => link.remove());
+    document.head.append(link);
+    await until(t, () => document.externalQueries?.get('--from-link'), 'the style sheet loads');
+    await assert_outcome(t, '--from-link', [], 'true');
+    assert_equals(source.requests[0].referrer, sheet.url, 'referrer: the location of the style sheet that declares the source');
+  }, 'the referrer is the style sheet that declares the source');
+
+  // Checked with the Referer header that answer.py received, so also with the user agent's referrer policy applied.
+  promise_test(async (t) => {
+    const url = answer_url();
+    const sheet = server.serve(() => sheet_answer(`@api --asker url("${url}"); `), { name: 'sheet.css' });
+    const link = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: sheet.url });
+    t.add_cleanup(() => link.remove());
+    document.head.append(link);
+    add_style(t, '@param (--asker) {}');
+    await until(t, () => document.externalQueries?.get('--asker'), 'the style sheet loads');
+    await assert_outcome(t, '--asker', [], 'true');
+    const [request] = await requests_for(url);
+    assert_equals(request.referer, sheet.url, 'the style sheet that declares it, not the one that asks');
+  }, 'the Referer header names the style sheet that declares the source, not the one that asks');
+
+  const CREDENTIALS = [[' cross-origin(anonymous)', 'same-origin'], [' cross-origin(use-credentials)', 'include']];
+  for (const [modifiers, credentials] of CREDENTIALS) {
+    promise_test(async (t) => {
+      for (const origin of [location.origin, REMOTE]) {
+        const request = await request_for(t, { modifiers, origin });
+        assert_equals(request.credentials, credentials, `credentials mode, to ${origin}`);
+        assert_equals(request.mode, 'cors', 'mode');
+      }
+    }, `${modifiers.trim()} asks with credentials mode ${credentials}`);
+  }
+
+  for (const policy of ['no-referrer', 'no-referrer-when-downgrade', 'same-origin', 'origin', 'strict-origin', 'origin-when-cross-origin', 'strict-origin-when-cross-origin', 'unsafe-url']) {
+    promise_test(async (t) => {
+      const request = await request_for(t, { modifiers: ` referrer-policy(${policy})` });
+      assert_equals(request.referrerPolicy, policy, 'referrer policy');
+    }, `referrer-policy(${policy})`);
+  }
+
+  promise_test(async (t) => {
+    const urls = { default: answer_url(), none: answer_url(), origin: answer_url() };
+    add_style(t, `
+      @api --default url("${urls.default}"); @api --none url("${urls.none}" referrer-policy(no-referrer)); @api --origin url("${urls.origin}" referrer-policy(origin));
+      @param (--default) or (--none) or (--origin) {}`);
+    for (const name of ['--default', '--none', '--origin']) await assert_outcome(t, name, [], 'true');
+    const referers = await Promise.all(Object.values(urls).map(async (url) => (await requests_for(url))[0].referer));
+    assert_array_equals(referers, [location.href, '', `${location.origin}/`], 'default, no-referrer, origin');
+  }, 'referrer-policy() controls the Referer header that the server gets');
+
+  // The credentials that CORS needs, with answer.py, whose Access-Control-Allow-Origin is "*".
+  promise_test(async (t) => {
+    const url = (name) => answer_url({ name }, REMOTE);
+    add_style(t, `
+      @api --plain url("${url('plain')}"); @api --anonymous url("${url('anonymous')}" cross-origin(anonymous)); @api --credentials url("${url('credentials')}" cross-origin(use-credentials));
+      @api --allowed url("${new URL('support/credentials.json', REMOTE + location.pathname)}" cross-origin(use-credentials));
+      @param (--plain) or (--anonymous) or (--credentials) or (--allowed) {}`);
+    await assert_outcome(t, '--plain', [], 'true', 'an API that allows any origin');
+    await assert_outcome(t, '--anonymous', [], 'true', 'cross-origin(anonymous) is the default');
+    await assert_outcome(t, '--credentials', [], 'error: unavailable', '"*" isn\'t enough for a request with credentials (#privacy-cookies)');
+    await assert_outcome(t, '--allowed', [], 'true', 'an API that allows credentials, for this origin by name');
+  }, 'with cross-origin(use-credentials), a cross-origin API must allow credentials for the document\'s origin');
+
+  // [description, the source URL's query, the values in CSS, the query that is requested]
+  const QUERIES = [
+    ['no values leave the URL alone', '?lang=en', '', '?lang=en'],
+    ['no values and no query', '', '', ''],
+    ['a query is kept, with an "&"', '?lang=en', ', "full"', '?lang=en&param=full'],
+    ['an empty query gets no "&"', '?', ', "full"', '?param=full'],
+    ['a param that is already in the query stays', '?param=1', ', 2', '?param=1&param=2'],
+    ['commas between values, in order', '', ', "between", 10, 20, "between"', '?param=between,10,20,between'],
+    ['a comma in a value is encoded', '', ', "a,b", "c"', '?param=a%2Cb,c'],
+    ['an empty string', '', ', ""', '?param='],
+    ['empty strings', '', ', "", "", "x"', '?param=,,x'],
+    ['characters of a query are encoded', '', ', "a&b=c#d?e/f:g@h"', '?param=a%26b%3Dc%23d%3Fe%2Ff%3Ag%40h'],
+    ['a space, a plus, and a percent sign', '', ', "a b+c%20"', '?param=a%20b%2Bc%2520'],
+    ['encodeURIComponent() leaves these', '', `, "AZaz09-_.!~*'()"`, '?param=AZaz09-_.!~*%27()'],
+    ['more characters that it encodes', '', ', "\\"<>[]{}|\\\\^`;$"', '?param=%22%3C%3E%5B%5D%7B%7D%7C%5C%5E%60%3B%24'],
+    ['UTF-8', '', ', "é", "満月", "\\1F311"', '?param=%C3%A9,%E6%BA%80%E6%9C%88,%F0%9F%8C%91'],
+    ['numbers as CSS serializes them', '', ', 007, +5, -0.50, 1e3, .25, 10.0', '?param=7,5,-0.5,1000,0.25,10'],
+    ['large and small numbers have no exponent, and at most 6 decimals', '', ', 1e7, 1.2345678, 0.00001', '?param=10000000,1.234568,0.00001'],
+    ['a string that looks like a number is a string', '', ', "1.50"', '?param=1.50'],
+  ];
+  for (const [description, suffix, values, query] of QUERIES) {
+    promise_test(async (t) => {
+      const request = await request_for(t, { suffix, values });
+      assert_equals(request.url, request.base + query, 'the URL that is requested (#api-request)');
+    }, `the query: ${description}`);
+  }
+
+  promise_test(async (t) => {
+    const request = await request_for(t, { suffix: '?lang=en#part', values: ', "x"' });
+    assert_equals(new URL(request.url).search, '?lang=en&param=x', 'param goes in the URL\'s query, not after its fragment (#api-request)');
+  }, 'the query: a fragment in the source URL stays after the query');
+
+  promise_test(async (t) => {
+    const source = server.serve(({ url }) => (url.endsWith('/second') ? api_answer(true) : { redirect: `${new URL(url).pathname}/second` }));
+    add_style(t, `@api --moved url("${source.url}"); @param (--moved) {}`);
+    await assert_outcome(t, '--moved', [], 'true', 'the answer after a redirect');
+  }, 'a redirect is followed, as fetch() does');
+
+  promise_test(async (t) => {
+    const urls = { open: answer_url({}, REMOTE), closed: answer_url({ cors: 'none' }, REMOTE) };
+    const from = (url) => server.serve(() => ({ redirect: url })).url;
+    add_style(t, `@api --to-open url("${from(urls.open)}"); @api --to-closed url("${from(urls.closed)}"); @param (--to-open) or (--to-closed) {}`);
+    await assert_outcome(t, '--to-open', [], 'true', 'an API on another origin that allows CORS');
+    await assert_outcome(t, '--to-closed', [], 'error: unavailable', 'one that doesn\'t: a same-origin URL that redirects doesn\'t read other origins');
+    const [request] = await requests_for(urls.open);
+    assert_equals(request.accept, 'application/external-query+json', 'Accept, after the redirect');
+  }, 'a redirect to another origin needs CORS there');
+
+  promise_test(async (t) => {
+    const [secure, insecure] = [answer_url({}, REMOTE), answer_url({}, get_host_info().HTTP_REMOTE_ORIGIN)];
+    add_style(t, `@api --secure url("${secure}"); @api --insecure url("${insecure}"); @param (--secure) or (--insecure) {}`);
+    await assert_outcome(t, '--secure', [], 'true', 'precondition: the same API over https:');
+    await assert_outcome(t, '--insecure', [], 'error: unavailable', 'a request that is blocked as mixed content, as fetch()\'s is (#api-response)');
+    assert_array_equals(await requests_for(insecure), [], 'nothing is requested');
+  }, 'an http: API is mixed content');
+
+  promise_test(async (t) => {
+    const urls = [answer_url({}, REMOTE), answer_url()];
+    add_style(t, `@api --remote url("${urls[0]}"); @param (--remote) {}`);
+    await assert_outcome(t, '--remote', [], 'true');
+    assert_equals((await requests_for(urls[0]))[0].referer, `${location.origin}/`, 'the default policy, strict-origin-when-cross-origin, sends another origin no path');
+    const doc = await make_frame(t, `<meta name="referrer" content="no-referrer"><style>@api --quiet url("${urls[1]}"); @param (--quiet) { #probe { --quiet: yes; } }</style>`);
+    await until(t, () => probe_in(doc, '--quiet') === 'yes', 'the answer in a document with its own policy');
+    assert_equals((await requests_for(urls[1]))[0].referer, '', 'without referrer-policy(), the document\'s policy applies, as in Fetch');
+  }, 'without referrer-policy(), the default policies decide what the Referer header says');
+
+  // A third-party style sheet's request names that style sheet, and not the page that uses it.
+  promise_test(async (t) => {
+    const url = answer_url({}, REMOTE);
+    const sheet = server.serve(() => sheet_answer(`@api --third-party url("${url}"); @param (--third-party) {}`), { name: 'sheet.css', origin: REMOTE });
+    const link = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: sheet.url, crossOrigin: 'anonymous' });
+    t.add_cleanup(() => link.remove());
+    document.head.append(link);
+    await until(t, () => document.externalQueries?.get('--third-party'), 'the style sheet loads');
+    await assert_outcome(t, '--third-party', [], 'true');
+    assert_equals((await requests_for(url))[0].referer, sheet.url, 'the location of the style sheet that declares the source (#api-request)');
+  }, 'the referrer of a style sheet on another origin is that style sheet');
+
+  promise_test(async (t) => {
+    const source = server.serve(() => api_answer(true));
+    add_style(t, `@api --many url("${source.url}"); ${['a', 'b', 'c', 'd', 'e'].map((value) => `@param (--many, "${value}") {}`).join('')}`);
+    for (const value of ['a', 'b', 'c', 'd', 'e']) await assert_outcome(t, '--many', [value], 'true', value);
+    assert_array_equals(source.requests.map(({ url }) => new URL(url).search).sort(), ['?param=a', '?param=b', '?param=c', '?param=d', '?param=e'], 'one request for each, never several tests in one');
+  }, 'each question is its own request');
+
+  promise_test(async (t) => {
+    const source = server.serve(() => api_answer(true));
+    add_style(t, `@api --same url("${source.url}"); @api --same-2 url("${source.url}" timeout(30s) referrer-policy(origin)) block;
+      @param (--same, "x", 1) {} @param (--same, 'x', 1.0) {} @param (--same-2, "\\78", 1e0) {} #probe { --if: if(param(--same-2, "x", 1): yes; else: no); }`);
+    await assert_outcome(t, '--same', ['x', 1], 'true');
+    await assert_outcome(t, '--same-2', ['x', 1], 'true');
+    await wait(t, 200);
+    assert_equals(probe('--if'), 'yes');
+    assert_equals(source.requests.length, 1, 'the same kind, URL, and values are the same test, however they are written (#tests)');
+    assert_equals(source.requests[0].referrerPolicy === 'origin', false, 'asked with the modifiers of the declaration through which it was first asked (#timeouts)');
+  }, 'the same values written in other ways are the same question, and other modifiers don\'t make another one');
+
+  promise_test(async (t) => {
+    const source = server.serve(() => api_answer(true));
+    const { pathname } = new URL(source.url);
+    const relative = pathname.slice(new URL('.', location.href).pathname.length);
+    add_style(t, `@api --absolute url("${source.url}"); @api --path url("${pathname}"); @api --relative url("./x/../${relative}"); @param (--absolute, "x") {} @param (--path, "x") {} @param (--relative, "x") {}`);
+    for (const name of ['--absolute', '--path', '--relative']) await assert_outcome(t, name, ['x'], 'true', name);
+    await wait(t, 200);
+    assert_equals(source.requests.length, 1, 'the source URL is the resolved one, so these are one test (#declaring, #tests)');
+  }, 'the same URL written in other ways is the same source');
+
+  promise_test(async (t) => {
+    const source = server.serve(() => api_answer(true));
+    add_style(t, `@api --kinds url("${source.url}"); @param (--kinds, "10") {} @param (--kinds, 10) {} @param (--kinds) {} @param (--kinds, "") {} @param (--kinds, "a", "b") {} @param (--kinds, "b", "a") {}`);
+    for (const values of [['10'], [10], [], [''], ['a', 'b'], ['b', 'a']]) await assert_outcome(t, '--kinds', values, 'true', JSON.stringify(values));
+    assert_equals(source.requests.length, 6, 'a string isn\'t a number, no value isn\'t an empty one, and the order counts');
+  }, 'values that differ in type, number, or order are different questions');
+
+  // Needed (#loading).
+  promise_test(async (t) => {
+    const sources = Object.fromEntries(['unmatched', 'property', 'declared', 'error', 'mistake', 'print', 'disabled', 'last'].map((name) => [name, server.serve(() => api_answer(true))]));
+    // Style sheets that never apply: one whose media doesn't match, and one that is disabled before it is adopted.
+    const print = document.createElement('style');
+    print.media = 'print';
+    print.textContent = `@api --print url("${sources.print.url}"); @param (--print) {}`;
+    document.head.append(print);
+    const disabled = new CSSStyleSheet({ disabled: true });
+    disabled.replaceSync(`@api --disabled url("${sources.disabled.url}"); @param (--disabled) {}`);
+    document.adoptedStyleSheets = [disabled];
+    t.add_cleanup(() => { print.remove(); document.adoptedStyleSheets = []; });
+    add_style(t, `
+      ${Object.entries(sources).filter(([name]) => name !== 'disabled' && name !== 'print').map(([name, { url }]) => `@api --${name} url("${url}");`).join('\n')}
+      @param (--unmatched) { no-such-element { color: red; } }
+      no-such-element { color: if(param(--property): red; else: blue); }
+      @param-error (--error) {}
+      @param (--mistake, oops) {}
+      @param (--last) {}`);
+    await assert_outcome(t, '--unmatched', [], 'true', 'an @param rule asks, even if its selectors match nothing');
+    await assert_outcome(t, '--property', [], 'true', 'and so does param() in a rule that matches nothing');
+    await assert_outcome(t, '--last', [], 'true');
+    await wait(t, 200);
+    for (const name of ['declared', 'error', 'mistake', 'print', 'disabled']) assert_equals(sources[name].requests.length, 0, `requests: ${name}`);
+  }, 'what makes a question needed: an @param rule or a param() test in a style sheet that applies, and nothing else');
+
+  promise_test(async (t) => {
+    const source = server.serve(() => api_answer(true));
+    const style = add_style(t, `@api --inserted url("${source.url}");`);
+    await question('--inserted');
+    style.sheet.insertRule('@param (--inserted) { #probe { --inserted: yes; } }', 1);
+    await assert_outcome(t, '--inserted', [], 'true', 'a rule added with insertRule() asks');
+    assert_equals(probe('--inserted'), 'yes');
+    style.sheet.deleteRule(1);
+    await frames();
+    assert_equals(probe('--inserted'), '', 'and no longer applies when it is deleted');
+    assert_equals(document.externalQueries.get('--inserted').status, 'unasked', 'nothing needs the question now');
+  }, 'a rule that is added with insertRule() asks its question');
+
+  promise_test(async (t) => {
+    const source = server.serve(() => api_answer(true));
+    const content = `<style>@api --reload url("${source.url}"); @param (--reload) { #probe { --reload: yes; } }</style>`;
+    for (const count of [1, 2]) {
+      const doc = await make_frame(t, content);
+      await until(t, () => probe_in(doc, '--reload') === 'yes', 'the answer');
+      assert_equals(source.requests.length, count, 'a document that is loaded again asks again');
+    }
+  }, 'answers last for one document');
+</script>

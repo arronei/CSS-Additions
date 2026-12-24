@@ -1,0 +1,128 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>External queries: how long rendering waits</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#display">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#cycle-render-blocking">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#not-blocking">
+<meta name="timeout" content="long">
+<meta name="assert" content="While a question first needed by a render-blocking style sheet is pending, the document stays render-blocked for the question's block period and no longer: a short time with block, and a very short one with swap, fallback, optional, or no keyword. A question first needed by a style sheet that script added holds up nothing.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<script src="support/questions.js"></script>
+<script src="support/page-server.js"></script>
+<body>
+<p id="probe"></p>
+<script>
+  const server = page_server();
+
+  // Loads a frame whose parser-inserted style sheet asks one question, and resolves with what its first animation frame
+  // saw: how long after the style sheet it came, the question's status, and whether the answer's styles applied. A
+  // document that is render-blocked runs no animation frame callbacks.
+  async function first_frame(t, handler, { display = '', modifiers = '', at = 'api', link = false, more = '' } = {}) {
+    const source = server.serve(handler);
+    const css = `@${at} --q url("${source.url}"${modifiers}) ${display}; @param (--q) { :root { --answer: yes; } } ${more}`;
+    const doc = await make_frame(t, `${link ? `<link rel="stylesheet" href="${server.serve(() => sheet_answer(css), { name: 'sheet.css' }).url}">` : `<style>${css}</style>`}
+      <script>
+        const start = performance.now();
+        requestAnimationFrame(() => {
+          const query = document.externalQueries?.get('--q');
+          const style = getComputedStyle(document.documentElement);
+          window.first = { time: performance.now() - start, status: query?.status, error: query?.error, answer: style.getPropertyValue('--answer'), quick: style.getPropertyValue('--quick'), slow: style.getPropertyValue('--slow') };
+        });
+      <\/script>`);
+    await until(t, () => doc.defaultView.first, 'the first animation frame', 12000);
+    const { first } = doc.defaultView;
+    assert_not_equals(first.status, undefined, 'precondition: document.externalQueries exists');
+    return { ...first, doc, source };
+  }
+  const never = () => new Promise(() => {});
+
+  for (const [description, link] of [['a <style> element', false], ['a <link>', true]]) {
+    promise_test(async (t) => {
+      const first = await first_frame(t, () => ({ ...api_answer(true), delay: 500 }), { display: 'block', link });
+      assert_equals(first.status, 'true', 'the first frame waits for an answer that comes within the block period');
+      assert_equals(first.answer, 'yes', 'and already has its styles');
+    }, `block: the first frame waits for the answer: ${description}`);
+  }
+
+  promise_test(async (t) => {
+    const [quick, slow] = [server.serve(() => api_answer(true)), server.serve(() => ({ ...api_answer(true), delay: 700 }))];
+    const first = await first_frame(t, () => ({ ...api_answer(true), delay: 350 }), { display: 'block', more: `@api --quick url("${quick.url}") block; @api --slow url("${slow.url}") block;
+      @param (--quick) { :root { --quick: yes; } } @param (--slow) { :root { --slow: yes; } }` });
+    assert_equals(first.status, 'true', 'one question');
+    assert_equals(first.quick + first.slow, 'yesyes', 'the first frame waits for every question, not only for the first that answers');
+  }, 'block: the first frame waits for every answer');
+
+  promise_test(async (t) => {
+    const first = await first_frame(t, () => ({ status: 503, delay: 500 }), { display: 'block' });
+    assert_equals(first.status, 'error', 'an error ends the wait too: the test leaves the pending state');
+    assert_equals(first.error, '503');
+  }, 'block: the first frame waits for an error');
+
+  promise_test(async (t) => {
+    const first = await first_frame(t, never, { display: 'block', modifiers: ' timeout(500ms)' });
+    assert_equals(first.status, 'error', 'so does a timeout');
+    assert_equals(first.error, 'timeout');
+  }, 'block: the first frame waits for a timeout');
+
+  promise_test(async (t) => {
+    const first = await first_frame(t, () => module_answer('export default () => new Promise((resolve) => setTimeout(() => resolve(true), 500));'), { display: 'block', at: 'script' });
+    assert_equals(first.status, 'true', 'the first frame waits for a module\'s answer');
+    assert_equals(first.answer, 'yes');
+  }, 'block: the first frame waits for a query module');
+
+  promise_test(async (t) => {
+    const first = await first_frame(t, never, { display: 'block' });
+    assert_equals(first.status, 'pending', 'the first frame comes although the question is pending');
+    // "Short; 3 seconds is recommended". Allow some slack for slow test machines.
+    assert_less_than(first.time, 5500, 'the block period ends');
+    assert_greater_than(first.time, 500, 'and is longer than the extremely short one of the other keywords');
+  }, 'block: the wait ends with the block period');
+
+  promise_test(async (t) => {
+    const first = await first_frame(t, () => module_answer('export default async () => { await new Promise((resolve) => requestAnimationFrame(resolve)); return true; };'), { display: 'block', at: 'script' });
+    assert_equals(first.status, 'pending', 'the first frame, which the test waits for, comes');
+    await until(t, () => first.doc.externalQueries.get('--q').status === 'true', 'the answer, after that frame');
+  }, 'block: a module that waits for a frame doesn\'t wait forever (#cycle-render-blocking)');
+
+  for (const display of ['', 'swap', 'fallback', 'optional']) {
+    promise_test(async (t) => {
+      const [slow, block] = await Promise.all([first_frame(t, () => ({ ...api_answer(true), delay: 3000 }), { display }), first_frame(t, () => ({ ...api_answer(true), delay: 500 }), { display: 'block' })]);
+      assert_equals(block.status, 'true', 'precondition: block waits');
+      assert_equals(slow.answer, '', 'the first frame comes without the answer');
+      assert_in_array(slow.status, display === 'optional' ? ['pending', 'abandoned'] : ['pending'], 'status at the first frame');
+      // "Extremely short; 100 milliseconds or less is recommended". The rest is slack for slow test machines.
+      assert_less_than(slow.time, 1500, 'it hardly waits');
+    }, `${display || 'no keyword'}: the first frame doesn't wait for a slow answer`);
+  }
+
+  promise_test(async (t) => {
+    // How long this browser's block period is, in a parser-inserted style sheet.
+    const { time, status } = await first_frame(t, never, { display: 'block' });
+    assert_equals(status, 'pending', 'precondition: in a parser-inserted style sheet, block waits until its period ends');
+    add_style(t, `@api --added url("${server.serve(never).url}") block; @param (--added) {}`);
+    const query = await question('--added');
+    assert_equals(query.status, 'pending', 'precondition: the question is asked');
+    const start = performance.now();
+    await frames();
+    await frames();
+    assert_less_than(performance.now() - start, time / 2, 'frames keep coming, long before a block period would end');
+    assert_equals(query.status, 'pending', 'while the question is pending');
+  }, 'a style sheet that script adds after the page has rendered never holds up rendering');
+
+  promise_test(async (t) => {
+    const source = server.serve(never);
+    const sheet = server.serve(() => sheet_answer(`@api --not-blocking url("${source.url}") block; @param (--not-blocking) {}`), { name: 'sheet.css' });
+    const link = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: sheet.url });
+    t.add_cleanup(() => link.remove());
+    const loaded = new Promise((resolve) => { link.onload = resolve; });
+    document.head.append(link);
+    const doc = await make_frame(t, `<link rel="stylesheet" href="${sheet.url}">`);
+    await loaded;
+    await until(t, () => document.externalQueries.get('--not-blocking') !== null, 'precondition: the style sheet declares the name');
+    assert_equals((await question('--not-blocking')).status, 'pending', 'the load event of the element that loaded the style sheet comes first');
+    await until(t, () => doc.externalQueries.get('--not-blocking') !== null, 'precondition: the style sheet of the frame declares the name');
+    assert_equals((await question('--not-blocking', [], doc)).status, 'pending', 'and so does the load event of a document that has it');
+  }, 'a question that never answers doesn\'t delay the load event of its <link>, or of the document (#not-blocking)');
+</script>

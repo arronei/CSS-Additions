@@ -1,0 +1,227 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>External queries: names, scope, and which declaration is used</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#declaring">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#asking">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#tests">
+<meta name="timeout" content="long">
+<meta name="assert" content="@api and @script share one set of names, and the last declaration that counts wins, whatever its kind and wherever it is. When a name comes to refer to another source, its questions go there, once. Names are tree-scoped, as @keyframes names are.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<script src="support/questions.js"></script>
+<script src="support/page-server.js"></script>
+<body>
+<p id="probe"></p>
+<script>
+  const server = page_server();
+  const yes = () => server.serve(() => api_answer(true));
+  const no = () => server.serve(() => api_answer(false));
+
+  promise_test(async (t) => {
+    const first = no(), last = yes();
+    add_style(t, `@api --twice url("${first.url}"); @api --twice url("${last.url}"); @param (--twice) { #probe { --twice: yes; } } @param not (--twice) { #probe { --twice: no; } }`);
+    await assert_outcome(t, '--twice', [], 'true', 'the last declaration is used');
+    assert_equals(probe('--twice'), 'yes');
+    assert_equals(first.requests.length, 0, 'the first is never asked');
+  }, 'the last declaration of a name in a style sheet wins');
+
+  promise_test(async (t) => {
+    const api = yes();
+    const module = server.serve(() => module_answer('export default () => false;'));
+    add_style(t, `@script --kind url("${module.url}"); @api --kind url("${api.url}"); @param (--kind) {}
+      @api --kind-2 url("${api.url}"); @script --kind-2 url("${module.url}"); @param (--kind-2) {}`);
+    await assert_outcome(t, '--kind', [], 'true', '@api after @script');
+    await assert_outcome(t, '--kind-2', [], 'false', '@script after @api');
+    assert_equals(api.requests.length, 1, 'requests to the API');
+  }, '@api and @script share one set of names');
+
+  promise_test(async (t) => {
+    const early = yes(), late = no();
+    const second = add_style(t, `@api --order url("${late.url}"); @param (--order) { #probe { --order: yes; } } @param not (--order) { #probe { --order: no; } }`);
+    const first = document.createElement('style');
+    first.textContent = `@api --order url("${early.url}");`;
+    second.before(first);
+    t.add_cleanup(() => first.remove());
+    await assert_outcome(t, '--order', [], 'false', 'the last in document order');
+    assert_equals(early.requests.length, 0, 'the style sheet that was added last, but comes first, isn\'t used');
+    second.after(first);
+    await assert_outcome(t, '--order', [], 'true', 'after it moves to the end');
+    assert_equals(probe('--order'), 'yes');
+  }, 'the last in document order wins, not the last that was added');
+
+  promise_test(async (t) => {
+    const wide = yes(), narrow = no();
+    const doc = await make_frame(t, `<style>
+      @api --hero url("${wide.url}");
+      @media (width < 300px) { @api --hero url("${narrow.url}"); }
+      @param (--hero, "sale") { #probe { --hero: sale; } }
+      @param not (--hero, "sale") { #probe { --hero: no-sale; } }
+    </style>`);
+    const frame = doc.defaultView.frameElement;
+    frame.style.width = '400px';
+    await until(t, () => probe_in(doc, '--hero') === 'sale', 'the wide source answers');
+    assert_equals(narrow.requests.length, 0, 'the declaration in a false @media doesn\'t count');
+    frame.style.width = '200px';
+    await until(t, () => probe_in(doc, '--hero') === 'no-sale', 'the narrow source answers');
+    frame.style.width = '400px';
+    await until(t, () => probe_in(doc, '--hero') === 'sale', 'back to the wide source');
+    await wait(t, 300);
+    assert_equals(wide.requests.length, 1, 'the question to the wide source was asked once (#example-conditional-declaration)');
+    assert_equals(narrow.requests.length, 1, 'and so was the one to the narrow source');
+  }, 'a declaration counts only while its @media is true, and each source is asked once');
+
+  promise_test(async (t) => {
+    const inner = yes();
+    const gate = server.serve(({ url }) => api_answer(url.includes('param=open')));
+    add_style(t, `
+      @api --gate url("${gate.url}");
+      @param (--gate, "open") { @api --in-true url("${inner.url}"); }
+      @param (--gate, "shut") { @api --in-false url("${inner.url}"); }
+      @param-error (--gate) { @api --in-error url("${inner.url}"); }
+      @param (--in-true) { #probe { --in-true: yes; } }
+      @param (--in-false) or (--in-error) { #probe { --in-false: yes; } }`);
+    await assert_outcome(t, '--gate', ['open'], 'true', 'precondition: a true question');
+    await assert_outcome(t, '--gate', ['shut'], 'false', 'precondition: a false question');
+    await assert_outcome(t, '--in-true', [], 'true', 'a declaration in an @param rule that applies counts');
+    assert_equals(probe('--in-true'), 'yes');
+    assert_equals(document.externalQueries.get('--in-false'), null, 'one in an @param rule that doesn\'t apply doesn\'t');
+    assert_equals(document.externalQueries.get('--in-error'), null, 'nor one in an @param-error rule that doesn\'t apply');
+  }, '@param is a conditional group rule, so a declaration in it counts only while its condition is true');
+
+  promise_test(async (t) => {
+    const sheets = { disabled: null, media: null };
+    for (const name of Object.keys(sheets)) sheets[name] = add_style(t, `@api --in-${name} url("${yes().url}"); @param (--in-${name}) {}`);
+    sheets.media.media = 'print';
+    sheets.disabled.sheet.disabled = true;
+    add_style(t, `@api --in-enabled url("${yes().url}"); @param (--in-enabled) {}`);
+    await assert_outcome(t, '--in-enabled', [], 'true', 'precondition: a style sheet that applies');
+    assert_equals(document.externalQueries.get('--in-disabled'), null, 'a disabled style sheet declares nothing');
+    assert_equals(document.externalQueries.get('--in-media'), null, 'nor does one whose media doesn\'t match');
+    sheets.disabled.sheet.disabled = false;
+    await assert_outcome(t, '--in-disabled', [], 'true', 'once it is enabled');
+    sheets.disabled.sheet.disabled = true;
+    await frames();
+    assert_equals(document.externalQueries.get('--in-disabled'), null, 'and disabled again');
+  }, 'a style sheet that doesn\'t apply declares nothing');
+
+  promise_test(async (t) => {
+    const source = yes();
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(`@api --adopted url("${source.url}"); @param (--adopted) { #probe { --adopted: yes; } }`);
+    await frames();
+    assert_equals(source.requests.length, 0, 'a style sheet that isn\'t applied to the document asks nothing (#loading)');
+    add_style(t, `@api --adopted url("${no().url}");`);
+    document.adoptedStyleSheets = [sheet];
+    t.add_cleanup(() => { document.adoptedStyleSheets = []; });
+    await assert_outcome(t, '--adopted', [], 'true', 'an adopted style sheet comes after the document\'s own');
+    assert_equals(probe('--adopted'), 'yes');
+  }, 'constructed style sheets, once they are adopted');
+
+  promise_test(async (t) => {
+    const source = yes();
+    const imported = server.serve(() => sheet_answer(`@api --imported "../${new URL(source.url).pathname.split('/').slice(-2).join('/')}"; @param (--imported) { #probe { --imported: yes; } }`), { name: 'sheet.css' });
+    add_style(t, `@import "${imported.url}"; `);
+    await until(t, () => document.externalQueries?.get('--imported'), 'the imported style sheet loads');
+    await assert_outcome(t, '--imported', [], 'true', 'an imported style sheet can declare and ask');
+    assert_equals(probe('--imported'), 'yes');
+    assert_equals(source.requests.length, 1, 'its URL is resolved against its own location (#declaring)');
+  }, 'an imported style sheet');
+
+  for (const [description, url] of [['a string', (path) => `"${path}"`], ['url()', (path) => `url(${path})`], ['url("…") with a modifier', (path) => `url("${path}" timeout(20s))`]]) {
+    promise_test(async (t) => {
+      const source = yes();
+      const path = new URL(source.url).pathname.split('/').slice(-2).join('/');
+      const sheet = server.serve(() => sheet_answer(`@api --relative ${url(`../${path}?x=1`)}; @param (--relative) {}`), { name: 'sheet.css' });
+      const link = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: sheet.url });
+      t.add_cleanup(() => link.remove());
+      document.head.append(link);
+      await until(t, () => document.externalQueries?.get('--relative'), 'the style sheet loads');
+      await assert_outcome(t, '--relative', [], 'true', 'the answer');
+      assert_equals(source.requests[0].url, `${source.url}?x=1`, 'the URL is resolved against the style sheet\'s, not the document\'s (#declaring)');
+    }, `the source URL is relative to the style sheet: ${description}`);
+  }
+
+  // Shadow trees.
+  function shadow(t, css, parent = document.body) {
+    const host = document.createElement('div');
+    parent.append(host);
+    t.add_cleanup(() => host.remove());
+    const root = host.attachShadow({ mode: 'open' });
+    root.innerHTML = `<style>${css}</style><p id="inner"></p>`;
+    return root;
+  }
+  const inner = (root, property) => probe(property, root.getElementById('inner'));
+
+  promise_test(async (t) => {
+    const outer = server.serve(() => api_answer(true));
+    add_style(t, `@api --page url("${outer.url}"); @param (--page) { #probe { --page: yes; } }`);
+    const root = shadow(t, '@param (--page) { #inner { --page: yes; } } #inner { --if: if(param(--page): yes; else: no); }');
+    await assert_outcome(t, '--page', [], 'true', 'precondition: the document\'s own rule');
+    assert_equals(inner(root, '--page'), 'yes', 'a shadow tree can use a name that the document declares, as with @keyframes');
+    assert_equals(inner(root, '--if'), 'yes', 'param()');
+    assert_equals(outer.requests.length, 1, 'and it is the same question');
+  }, 'a shadow tree finds a name declared in the document');
+
+  promise_test(async (t) => {
+    const outer = no(), own = yes();
+    add_style(t, `@api --shadowed url("${outer.url}"); @param (--shadowed) { #probe { --shadowed: yes; } } @param not (--shadowed) { #probe { --shadowed: no; } }`);
+    const root = shadow(t, `@api --shadowed url("${own.url}"); @param (--shadowed) { #inner { --shadowed: yes; } }`);
+    await assert_outcome(t, '--shadowed', [], 'false', 'the document\'s name refers to its own source');
+    await until(t, () => inner(root, '--shadowed') === 'yes', 'the shadow tree\'s own declaration is used in it');
+    assert_equals(probe('--shadowed'), 'no', 'and not in the document');
+    const other = shadow(t, '@param (--shadowed) { #inner { --shadowed: yes; } } @param not (--shadowed) { #inner { --shadowed: no; } }');
+    await until(t, () => inner(other, '--shadowed') === 'no', 'another shadow tree uses the document\'s');
+  }, 'a shadow tree\'s own declaration comes first in it, and is seen nowhere else');
+
+  promise_test(async (t) => {
+    const source = yes();
+    const rules = `@api --shared url("${source.url}"); @param (--shared, "x") { #inner { --shared: yes; } }`;
+    const roots = [shadow(t, rules), shadow(t, rules)];
+    add_style(t, `@api --shared-name url("${source.url}"); @param (--shared-name, "x") {}`);
+    await assert_outcome(t, '--shared-name', ['x'], 'true', 'the document asks too');
+    for (const root of roots) await until(t, () => inner(root, '--shared') === 'yes', 'each shadow tree gets the answer');
+    assert_equals(source.requests.length, 1, 'the document has one set of tests, so the question is asked once (#tests)');
+  }, 'the same question in several shadow trees is asked once');
+
+  promise_test(async (t) => {
+    const source = yes();
+    add_style(t, `@api --both url("${source.url}"); @param (--both, "x") { #probe { --both: yes; } }`);
+    const doc = await make_frame(t, `<style>@api --both url("${source.url}"); @param (--both, "x") { #probe { --both: yes; } }</style>`);
+    await assert_outcome(t, '--both', ['x'], 'true', 'the page');
+    await until(t, () => probe_in(doc, '--both') === 'yes', 'the frame');
+    assert_equals(source.requests.length, 2, 'each document has its own set of tests (#tests)');
+  }, 'each document asks for itself');
+
+  promise_test(async (t) => {
+    const source = server.serve(({ url }) => api_answer(!url.includes('param=no')));
+    add_style(t, `@api --later url("${source.url}"); @param (--later) { #probe { --later: yes; } } @param not (--later, "no") { #probe { --later-no: yes; } }`);
+    await assert_outcome(t, '--later', [], 'true');
+    await assert_outcome(t, '--later', ['no'], 'false');
+    assert_equals(probe('--later') + probe('--later-no'), 'yesyes', 'precondition: both rules apply');
+    const redirect = no();
+    const second = add_style(t, `@api --later url("${redirect.url}");`);
+    await assert_outcome(t, '--later', [], 'false', 'the questions become questions to the new source (#tests)');
+    await assert_outcome(t, '--later', ['no'], 'false');
+    assert_equals(probe('--later'), '', '@param follows the new answer');
+    assert_equals(redirect.requests.length, 2, 'the new source is asked each question once');
+    second.remove();
+    await frames();
+    assert_equals(probe('--later'), 'yes', 'and back');
+    assert_equals(source.requests.length, 2, 'without asking the first source again');
+  }, 'a later style sheet can point a name at another source');
+
+  promise_test(async (t) => {
+    const source = yes();
+    const style = add_style(t, `@api --gone url("${source.url}"); @param (--gone) { #probe { --gone: yes; } }`);
+    add_style(t, '@param (--gone) { #probe { --gone-2: yes; } } @param not (--gone) { #probe { --not-gone: yes; } } @param-error not (--gone) { #probe { --no-error: yes; } }');
+    await assert_outcome(t, '--gone', [], 'true');
+    assert_equals(probe('--gone-2'), 'yes', 'precondition: the name is declared');
+    assert_equals(probe('--no-error'), 'yes', 'precondition: with no error');
+    style.remove();
+    await frames();
+    assert_equals(probe('--gone-2'), '', 'a name that nothing declares any more is unknown');
+    assert_equals(probe('--not-gone'), '', 'and so is not of it');
+    assert_equals(probe('--no-error'), '', 'and its error-test');
+  }, 'a name whose declaration is removed is unknown');
+</script>

@@ -1,0 +1,120 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>External queries: abandoned questions</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#display">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#script-api">
+<meta name="timeout" content="long">
+<meta name="assert" content="A question with fallback or optional that is pending when its swap period ends is abandoned for the rest of the document: it stays unknown, and an answer, an error, or a timeout that comes later is ignored, whatever name asks it. Conditions combine it as any unknown value.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<script src="support/questions.js"></script>
+<script src="support/page-server.js"></script>
+<body>
+<p id="probe"></p>
+<script>
+  const server = page_server();
+  const late = (ms, result = true) => () => ({ ...api_answer(result), delay: ms });
+
+  // Asks through a source with the keyword, whose answer comes too late, beside one that takes as long with swap.
+  async function abandoned(t, display, handler, modifiers = '') {
+    add_style(t, `
+      @api --control url("${server.serve(handler).url}") swap; @param (--control) { #probe { --control: yes; } } @param-error (--control) { #probe { --control: error; } }
+      @api --q url("${server.serve(handler).url}"${modifiers}) ${display};
+      @param (--q) { #probe { --param: yes; } } @param not (--q) { #probe { --param: no; } } #probe { --if: if(param(--q): yes; else: no); }
+      @param-error (--q) { #probe { --error: yes; } } @param-error not (--q) { #probe { --error: no; } }`);
+    const query = await question('--q');
+    const changes = [];
+    query.addEventListener('change', () => changes.push(query.status));
+    await promise_rejects_dom(t, 'AbortError', query.answered, 'answered');
+    const check = (when) => {
+      assert_equals(query.status, 'abandoned', `status ${when}`);
+      assert_equals(query.error, null, `error ${when}`);
+      assert_equals(probe('--param'), '', `neither @param nor @param not applies ${when}`);
+      assert_equals(probe('--if'), 'no', `param() is false ${when}`);
+      assert_equals(probe('--error'), '', `neither @param-error nor @param-error not applies ${when}`);
+    };
+    await frames();
+    check('when the swap period ends');
+    await outcome(t, '--control', [], { within: 12000 });
+    assert_in_array(probe('--control'), ['yes', 'error'], 'precondition: with swap, the same late response applies');
+    await wait(t, 300);
+    check('after the response arrived');
+    assert_array_equals(changes.filter((status) => status !== 'pending'), ['abandoned'], 'change events');
+  }
+
+  promise_test((t) => abandoned(t, 'optional', late(1500)), 'optional: a late answer is ignored');
+  promise_test((t) => abandoned(t, 'optional', () => ({ status: 503, delay: 1500 })), 'optional: a late error is ignored');
+  promise_test((t) => abandoned(t, 'optional', late(2500), ' timeout(1500ms)'), 'optional: a timeout that comes later is ignored');
+  promise_test((t) => abandoned(t, 'fallback', late(7000)), 'fallback: an answer after the swap period is ignored');
+
+  promise_test(async (t) => {
+    const source = server.serve(() => ({ ...api_answer(true), delay: 1000 }));
+    const rules = `@api --twice url("${source.url}") optional; @param (--twice) { #probe { --twice: yes; } }`;
+    const style = add_style(t, rules);
+    await assert_outcome(t, '--twice', [], 'abandoned');
+    await wait(t, 1200);
+    style.remove();
+    await frames();
+    add_style(t, rules);
+    await wait(t, 500);
+    assert_equals((await question('--twice')).status, 'abandoned', 'for the rest of the document');
+    assert_equals(probe('--twice'), '');
+    assert_equals(source.requests.length, 1, 'and it isn\'t asked again');
+    add_style(t, `@api --twice-swap url("${source.url}") swap; @param (--twice-swap, "other") {}`);
+    await assert_outcome(t, '--twice-swap', ['other'], 'true', 'another question to the same source has its own periods');
+  }, 'an abandoned question stays abandoned when its rules are removed and added again');
+
+  promise_test(async (t) => {
+    const source = server.serve(late(1000));
+    add_style(t, `@api --was url("${source.url}") optional; @param (--was) { #probe { --was: yes; } }`);
+    await assert_outcome(t, '--was', [], 'abandoned');
+    add_style(t, `@api --revived url("${source.url}") swap; @param (--revived) { #probe { --revived: yes; } } @param (--revived, "other") {}`);
+    await assert_outcome(t, '--revived', ['other'], 'true', 'precondition: another question to the source answers, as late');
+    await wait(t, 500);
+    assert_equals((await question('--revived')).status, 'abandoned', 'the same question through a name with swap is the same test, abandoned for the rest of the document');
+    assert_equals(probe('--was') + probe('--revived'), '');
+    assert_equals(source.requests.length, 2, 'and it isn\'t asked again');
+  }, 'an abandoned question stays abandoned when a name with swap asks it');
+
+  promise_test(async (t) => {
+    const text = 'export default () => new Promise((resolve) => setTimeout(() => resolve(true), 1500));';
+    const module = () => server.serve(() => module_answer(text), { name: 'module.js' });
+    add_style(t, `@script --control url("${module().url}") swap; @script --q url("${module().url}") optional; @param (--control) { #probe { --script-control: yes; } }
+      @param (--q) { #probe { --script: yes; } } @param not (--q) { #probe { --script: no; } } @param-error (--q) { #probe { --script: error; } }`);
+    await assert_outcome(t, '--q', [], 'abandoned', 'a question to a module is abandoned too');
+    await assert_outcome(t, '--control', [], 'true', 'precondition: with swap, the same late answer applies');
+    assert_equals(probe('--script-control'), 'yes', 'precondition');
+    await wait(t, 500);
+    assert_equals((await question('--q')).status, 'abandoned', 'after the call settled');
+    assert_equals(probe('--script'), '', 'nothing applies');
+  }, 'optional: a late answer from a module is ignored');
+
+  // "It stays unknown", so conditions combine it as any other unknown value.
+  promise_test(async (t) => {
+    const expected = {
+      '@param': { '(--t) or (--a)': true, '(--a) or (--t)': true, '(--f) or (--a)': false, '(--t) and (--a)': false, 'not (--a)': false, 'not ((--t) and (--a))': false, 'not ((--f) and (--a))': true, 'not ((--f) or (--a))': false },
+      '@param-error': { '(--e) or (--a)': true, '(--a) or (--e, 404)': true, '(--e) and (--a)': false, 'not (--a)': false, 'not (--a, 404)': false, 'not ((--t) and (--a))': true, 'not ((--t) or (--a))': false },
+    };
+    const conditions = Object.entries(expected).flatMap(([at, list]) => Object.entries(list).map(([condition, applies]) => [`${at} ${condition}`, applies]));
+    add_style(t, `@api --t url("${server.serve(() => api_answer(true)).url}"); @api --f url("${server.serve(() => api_answer(false)).url}"); @api --e url("${server.serve(() => ({ status: 404 })).url}");
+      @api --a url("${server.serve(() => new Promise(() => {})).url}") optional;
+      ${conditions.map(([rule], i) => `${rule} { #probe { --c${i}: yes; } }`).join('\n')}
+      @param (--e) {} #probe { --if-or: if(param(--t) or param(--a): yes; else: no); --if-not: if(not param(--a): yes; else: no); }`);
+    await assert_outcome(t, '--t', [], 'true', 'precondition: --t');
+    await assert_outcome(t, '--f', [], 'false', 'precondition: --f');
+    await assert_outcome(t, '--e', [], 'error: 404', 'precondition: --e');
+    await assert_outcome(t, '--a', [], 'abandoned', 'precondition: --a');
+    for (const [i, [rule, applies]] of conditions.entries()) assert_equals(probe(`--c${i}`), applies ? 'yes' : '', rule);
+    assert_equals(probe('--if-or'), 'yes', 'param(--t) or param(--a)');
+    assert_equals(probe('--if-not'), 'yes', 'param() is false, not unknown, when its test isn\'t true (#evaluating)');
+  }, 'conditions combine an abandoned question as an unknown value');
+
+  promise_test(async (t) => {
+    const source = server.serve(() => ({ ...api_answer(true), stall: 1000 }));
+    add_style(t, `@api --finishes url("${source.url}") optional; @param (--finishes) {}`);
+    await assert_outcome(t, '--finishes', [], 'abandoned', 'precondition: the question is abandoned while its response arrives');
+    await until(t, () => source.bodies.length > 0, 'the response ends');
+    assert_implements_optional(source.bodies[0] === 'finished', 'a user agent "should still let an abandoned @api request finish" (#display)');
+  }, 'the request of an abandoned question finishes (optional: a "should")');
+</script>

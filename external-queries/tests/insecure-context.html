@@ -6,7 +6,9 @@
 <meta name="assert" content="In a document that isn't a secure context, every @api and @script question is unavailable, and nothing is fetched.">
 <script src="/resources/testharness.js"></script>
 <script src="/resources/testharnessreport.js"></script>
+<script src="/common/get-host-info.sub.js"></script>
 <script src="support/helpers.js"></script>
+<script src="support/questions.js"></script>
 <body>
 <p id="probe"></p>
 <script>
@@ -31,4 +33,29 @@
     assert_array_equals(await requests_for(url), [], 'requests');
     assert_equals(globalThis.queryModule, undefined, 'the module didn\'t run');
   }, 'questions are unavailable outside a secure context');
+
+  promise_test(async (t) => {
+    assert_false(isSecureContext, 'this test must be loaded over http');
+    const url = answer_url({ type: 'text/javascript', body: 'export default () => true;' });
+    add_style(t, `@script --fetched url("${url}"); @param (--fetched) {}`);
+    await assert_outcome(t, '--fetched', [], 'error: unavailable', '@script');
+    await wait(t, 300);
+    assert_array_equals(await requests_for(url), [], 'the module isn\'t requested: the first step stops (#script-module)');
+  }, 'a query module isn\'t fetched outside a secure context');
+
+  // A document with an https: URL isn't a secure context when the page it is in isn't.
+  promise_test(async (t) => {
+    const frame = document.createElement('iframe');
+    frame.src = new URL('support/insecure-frame.html', get_host_info().HTTPS_ORIGIN + location.pathname);
+    t.add_cleanup(() => frame.remove());
+    const reply = new Promise((resolve) => addEventListener('message', (event) => { if (event.source === frame.contentWindow) resolve(event.data); }));
+    document.body.append(frame);
+    const { protocol, secure, supported, api, script, requests } = await reply;
+    assert_equals(protocol, 'https:', 'precondition: the frame\'s URL');
+    assert_false(secure, 'precondition: isSecureContext in the frame');
+    assert_true(supported, 'precondition: document.externalQueries exists in the frame');
+    assert_equals(api, 'unavailable', '@api');
+    assert_equals(script, 'unavailable', '@script');
+    assert_equals(requests, 0, 'nothing is requested');
+  }, 'an https: frame in a page that isn\'t a secure context isn\'t one either');
 </script>

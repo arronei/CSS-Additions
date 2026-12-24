@@ -1,0 +1,274 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>External queries: loading a query module</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#script-module">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#script-opt-in">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#security-script">
+<meta name="timeout" content="long">
+<meta name="assert" content="A module is loaded when a question to it is needed, as a module script would be, in the document's module map, and only if its own response has External-Query-Module: ?1. Without that, a function to call, or a successful load, every question to it is an error and, if it didn't opt in, nothing runs.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/get-host-info.sub.js"></script>
+<script src="support/helpers.js"></script>
+<script src="support/questions.js"></script>
+<script src="support/page-server.js"></script>
+<body>
+<p id="probe"></p>
+<script>
+  // A module that fails to evaluate may be reported to the window, as a <script type=module> is: the spec doesn't say.
+  setup({ allow_uncaught_exception: true });
+  const server = page_server();
+  const REMOTE = get_host_info().HTTPS_REMOTE_ORIGIN;
+  globalThis.ran = [];
+  // A module that records that it ran.
+  const recorder = (name, answer = 'true') => `ran.push(${JSON.stringify(name)}); export default () => ${answer};`;
+  let count = 0;
+
+  // Declares a module, asks it one question, and resolves with the source and whether it ran.
+  async function load(t, answer, expected, description, { modifiers = '', origin } = {}) {
+    const name = `module-${++count}`;
+    const source = server.serve((request) => (typeof answer === 'function' ? answer(name, request) : answer), { name: 'module.js', origin });
+    add_style(t, `@script --loaded url("${source.url}"${modifiers}); @param (--loaded, "a") { #probe { --loaded: yes; } } @param (--loaded, "b") {} @param-error (--loaded) { #probe { --loaded: error; } }`);
+    await assert_outcome(t, '--loaded', ['a'], expected, description);
+    await assert_outcome(t, '--loaded', ['b'], expected, `${description}: every question gets the same result`);
+    assert_equals(probe('--loaded'), expected === 'true' ? 'yes' : 'error', 'the style');
+    return { source, ran: ran.includes(name) };
+  }
+
+  promise_test(async (t) => {
+    const module = server.serve(() => module_answer(recorder('unused')), { name: 'module.js' });
+    const style = add_style(t, `@script --lazy url("${module.url}"); @param-error (--lazy) {}`);
+    await question('--lazy');
+    await wait(t, 300);
+    assert_equals(module.requests.length, 0, 'declaring a module doesn\'t fetch it, nor does @param-error');
+    style.sheet.insertRule('@param (--lazy) {}', 1);
+    await assert_outcome(t, '--lazy', [], 'true', 'a rule that needs it');
+    assert_equals(module.requests.length, 1, 'requests');
+    assert_true(ran.includes('unused'), 'and it runs');
+  }, 'a module is loaded when one of its questions is first needed');
+
+  // The request.
+  promise_test(async (t) => {
+    const { source: { requests: [request] } } = await load(t, (name) => module_answer(recorder(name)), 'true', 'a module');
+    assert_equals(request.method, 'GET', 'method');
+    assert_equals(request.destination, 'script', 'destination');
+    assert_equals(request.mode, 'cors', 'mode');
+    assert_equals(request.credentials, 'same-origin', 'credentials mode');
+    assert_equals(request.integrity, '', 'integrity');
+    assert_equals(request.referrer, location.href, 'referrer: the document, for a style sheet without a location');
+  }, 'the request is a module script\'s');
+
+  promise_test(async (t) => {
+    const module = server.serve(() => module_answer(recorder('linked')), { name: 'module.js' });
+    const sheet = server.serve(() => sheet_answer(`@script --linked url("../${new URL(module.url).pathname.split('/').slice(-2).join('/')}"); @param (--linked) {}`), { name: 'sheet.css' });
+    const link = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: sheet.url });
+    t.add_cleanup(() => link.remove());
+    document.head.append(link);
+    await until(t, () => document.externalQueries?.get('--linked'), 'the style sheet loads');
+    await assert_outcome(t, '--linked', [], 'true', 'a same-origin style sheet can declare a module, with a URL relative to its own');
+    assert_equals(module.requests[0].referrer, sheet.url, 'referrer: the style sheet\'s location');
+  }, 'a module in a same-origin <link> style sheet');
+
+  promise_test(async (t) => {
+    const { source } = await load(t, (name) => module_answer(recorder(name)), 'true', 'cross-origin(use-credentials)', { modifiers: ' cross-origin(use-credentials) referrer-policy(no-referrer)' });
+    assert_equals(source.requests[0].credentials, 'include', 'credentials mode');
+    assert_equals(source.requests[0].referrerPolicy, 'no-referrer', 'referrer policy');
+  }, 'cross-origin(use-credentials) and referrer-policy() apply to the module\'s request');
+
+  promise_test(async (t) => {
+    const { source, ran: did } = await load(t, (name) => module_answer(recorder(name), { headers: { 'Access-Control-Expose-Headers': 'External-Query-Module' } }), 'true', 'a module on another origin', { origin: REMOTE });
+    assert_true(did, 'it runs');
+    assert_equals(source.requests[0].mode, 'cors', 'mode');
+  }, 'a same-origin style sheet can declare a module on another origin');
+
+  // module-cors.js is also served with Access-Control-Expose-Headers: External-Query-Module. The spec doesn't say whether the
+  // user agent looks for the header in the response as CORS filters it, so a module without that isn't tested.
+  promise_test(async (t) => {
+    const url = (file) => new URL(`support/${file}`, REMOTE + location.pathname);
+    add_style(t, `@script --with-cors url("${url('module-cors.js')}"); @script --without-cors url("${url('module.js')}"); @param (--with-cors) or (--without-cors) {}`);
+    await assert_outcome(t, '--with-cors', [], 'true', 'precondition: a cross-origin module that is served with CORS and has opted in');
+    await assert_outcome(t, '--without-cors', [], 'error: unavailable', 'one without CORS');
+    assert_equals(globalThis.queryModule, undefined, 'it didn\'t run');
+  }, 'a cross-origin module must allow CORS');
+
+  // integrity().
+  async function sri(text, algorithm = 'SHA-384') {
+    const digest = new Uint8Array(await crypto.subtle.digest(algorithm, new TextEncoder().encode(text)));
+    return `${algorithm.toLowerCase().replace('-', '')}-${btoa(String.fromCharCode(...digest))}`;
+  }
+  promise_test(async (t) => {
+    const [good, changed] = [recorder('pinned'), recorder('changed')];
+    const hash = await sri(good);
+    const { source } = await load(t, () => module_answer(good), 'true', 'contents that match', { modifiers: ` integrity("${hash}")` });
+    assert_true(ran.includes('pinned'), 'precondition: a module whose contents match runs');
+    assert_equals(source.requests[0].integrity, hash, 'integrity metadata');
+    await load(t, () => module_answer(changed), 'error: unavailable', 'contents that don\'t', { modifiers: ` integrity("${hash}")` });
+    assert_false(ran.includes('changed'), 'a module whose contents don\'t match never runs (#security-script)');
+    await load(t, () => module_answer(good), 'true', 'one of two hashes', { modifiers: ` integrity("${await sri(good, 'SHA-256')} ${hash}")` });
+  }, 'integrity(): a module runs only if its contents match');
+
+  promise_test(async (t) => {
+    const dependency = server.serve(() => module_answer('ran.push("dependency"); export const answer = true;', { optIn: null }), { name: 'dependency.js' });
+    const text = `import { answer } from "${dependency.url}"; export default () => answer;`;
+    await load(t, () => module_answer(text), 'true', 'a module that imports another', { modifiers: ` integrity("${await sri(text)}")` });
+    assert_true(ran.includes('dependency'), 'the module it imports runs without the header or integrity metadata: the query module vouches for it');
+  }, 'the modules that a query module imports need no opt-in, and integrity() doesn\'t apply to them');
+
+  // The opt-in header: a structured field item that is the boolean true.
+  const HEADERS = {
+    true: ['?1', ' ?1 ', '?1;v=2', '?1; a; b="x"; c=?0'],
+    'error: unavailable': [null, '', '?0', '1', 'true', '"?1"', '?1, ?1', '?1, ?0', '?1 x', '?1;', '(?1)', ':?1:', '? 1', '?11', '?1;A=1', 'yes'],
+  };
+  for (const [expected, values] of Object.entries(HEADERS)) {
+    for (const optIn of values) {
+      promise_test(async (t) => {
+        await load(t, (name) => module_answer(recorder(name)), 'true', 'precondition: a module that opts in');
+        const { ran: did } = await load(t, (name) => module_answer(recorder(name), { optIn }), expected, 'the module (#script-opt-in)');
+        assert_equals(did, expected === 'true', 'whether it ran');
+      }, `External-Query-Module: ${optIn ?? '(no header)'}: ${expected === 'true' ? 'opted in' : 'unavailable, and never runs'}`);
+    }
+  }
+
+  // Style sheets can hold the text of a module in its URL. Such a response has no header, so it can't opt in.
+  for (const scheme of ['data', 'blob', 'javascript']) {
+    promise_test(async (t) => {
+      await load(t, (name) => module_answer(recorder(name)), 'true', 'precondition: a module that opts in');
+      const text = recorder(`${scheme} URL`);
+      const url = { data: `data:text/javascript,${encodeURIComponent(text)}`, blob: URL.createObjectURL(new Blob([text], { type: 'text/javascript' })), javascript: `javascript:ran.push(%22javascript%20URL%22)` }[scheme];
+      t.add_cleanup(() => URL.revokeObjectURL(url));
+      add_style(t, `@script --inline url("${url}"); @param (--inline) {}`);
+      await assert_outcome(t, '--inline', [], 'error: unavailable', 'the module didn\'t opt in (#script-opt-in)');
+      await wait(t, 200);
+      assert_false(ran.includes(`${scheme} URL`), 'so injected CSS can\'t carry code of its own');
+    }, `a module in a ${scheme}: URL is unavailable, and never runs`);
+  }
+
+  promise_test(async (t) => {
+    await load(t, () => module_answer(recorder('control')), 'true', 'precondition: a module that opts in');
+    const dependency = server.serve(() => module_answer('ran.push("its dependency");'), { name: 'dependency.js' });
+    const { ran: did } = await load(t, (name) => module_answer(`import "${dependency.url}"; ${recorder(name)}`, { optIn: null }), 'error: unavailable', 'a module that didn\'t opt in');
+    await wait(t, 200);
+    assert_false(did, 'the module isn\'t evaluated');
+    assert_false(ran.includes('its dependency'), 'and neither is the module it imports, although that one opted in');
+  }, 'a module that didn\'t opt in runs nothing, not even what it imports');
+
+  promise_test(async (t) => {
+    const target = (optIn) => server.serve(() => module_answer(recorder(`redirected ${optIn}`), { optIn }), { name: 'target.js' }).url;
+    const redirect = (url) => server.serve(() => ({ redirect: url }), { name: 'redirect.js' }).url;
+    add_style(t, `@script --to-opted-in url("${redirect(target('?1'))}"); @script --to-other url("${redirect(target(null))}"); @param (--to-opted-in) or (--to-other) {}`);
+    await assert_outcome(t, '--to-opted-in', [], 'true', 'the header is on the response after the redirect');
+    await assert_outcome(t, '--to-other', [], 'error: unavailable', 'it isn\'t');
+    assert_true(ran.includes('redirected ?1'), 'precondition: the first one ran');
+    assert_false(ran.includes('redirected null'), 'the second one didn\'t');
+  }, 'the header is checked after redirects');
+
+  // The module map.
+  promise_test(async (t) => {
+    const shared = server.serve(() => module_answer('ran.push("shared"); export const state = { answer: false }; export default () => state.answer;'), { name: 'shared.js' });
+    const { state } = await import(shared.url);
+    state.answer = true;
+    const before = shared.requests.length;
+    add_style(t, `@script --shared url("${shared.url}"); @param (--shared) {}`);
+    await assert_outcome(t, '--shared', [], 'true', 'the query module is the module that the page imported, with its state');
+    assert_equals(ran.filter((name) => name === 'shared').length, 1, 'it runs once');
+    assert_equals(shared.requests.length, before, 'and isn\'t fetched again');
+  }, 'a module that the page has already imported isn\'t fetched or run again');
+
+  promise_test(async (t) => {
+    await load(t, () => module_answer(recorder('control 2')), 'true', 'precondition: a module that opts in');
+    const own = server.serve(() => module_answer('ran.push("own"); export let asked = 0; export default () => { asked++; return true; };', { optIn: null }), { name: 'own.js' });
+    const module = await import(own.url);
+    add_style(t, `@script --own url("${own.url}"); @param (--own) {}`);
+    await assert_outcome(t, '--own', [], 'error: unavailable', 'a module that the page imported from a response without the header isn\'t a query module');
+    assert_equals(module.asked, 0, 'its function is never called');
+  }, 'a module that the page imported, but that didn\'t opt in, is unavailable');
+
+  promise_test(async (t) => {
+    await load(t, () => module_answer(recorder('control 3')), 'true', 'precondition: a module that opts in');
+    const own = server.serve(() => module_answer('ran.push("own, later"); export const works = true; export default () => true;', { optIn: null }), { name: 'own.js' });
+    add_style(t, `@script --own-later url("${own.url}"); @param (--own-later) {}`);
+    await assert_outcome(t, '--own-later', [], 'error: unavailable', 'a module of the page that didn\'t opt in');
+    assert_false(ran.includes('own, later'), 'the style sheet doesn\'t run it');
+    assert_true((await import(own.url)).works, 'the page can still import it');
+    assert_true(ran.includes('own, later'), 'and then it runs');
+    assert_equals((await question('--own-later')).status, 'error', 'which doesn\'t opt it in');
+  }, 'a style sheet that names a module that didn\'t opt in doesn\'t stop the page from importing it');
+
+  promise_test(async (t) => {
+    const module = server.serve(() => module_answer('ran.push("two names"); globalThis.twoNames = []; export default (...values) => { twoNames.push(values.join()); return true; };'), { name: 'module.js' });
+    add_style(t, `@script --one url("${module.url}"); @script --two url("${module.url}"); @param (--one, "x") {} @param (--two, "x") {} @param (--two, "y") {}`);
+    await assert_outcome(t, '--one', ['x'], 'true');
+    await assert_outcome(t, '--two', ['y'], 'true');
+    await frames();
+    assert_array_equals(twoNames.sort(), ['x', 'y'], 'the same question through two names is asked once');
+    assert_equals(ran.filter((name) => name === 'two names').length, 1, 'and the module runs once');
+    assert_equals(module.requests.length, 1, 'requests');
+  }, 'two names for one module share its questions');
+
+  // Modules that can't answer.
+  const FAILURES = [
+    ['a 404 status, with the header', () => module_answer('export default () => true;', { status: 404 }), 'unavailable'],
+    ['a 500 status, with the header', () => module_answer('export default () => true;', { status: 500 }), 'unavailable'],
+    ['a network error', () => ({ networkError: true }), 'unavailable'],
+    ['a media type that isn\'t JavaScript\'s', () => module_answer('export default () => true;', { headers: { 'Content-Type': 'text/plain' } }), 'unavailable'],
+    ['a syntax error', () => module_answer('export default () => {'), 'unavailable'],
+    ['an import that fails', () => module_answer(`import "${location.origin}/no-such-file.js"; export default () => true;`), 'unavailable'],
+    ['an import of a name that doesn\'t exist', () => module_answer('import { nothing } from "data:text/javascript,export const x = 1;"; export default () => true;'), 'unavailable'],
+    ['a top-level await that rejects', () => module_answer('await Promise.reject(new Error("no")); export default () => true;'), 'unavailable'],
+    ['no default export', () => module_answer('export const answer = () => true;'), 'invalid'],
+    ['an empty module', () => module_answer(''), 'invalid'],
+    ['a default export of true', () => module_answer('export default true;'), 'invalid'],
+    ['a default export of an object', () => module_answer('export default { answer: () => true };'), 'invalid'],
+    ['a default export of a promise of a function', () => module_answer('export default Promise.resolve(() => true);'), 'invalid'],
+  ];
+  for (const [description, answer, error] of FAILURES) {
+    promise_test(async (t) => {
+      await load(t, () => module_answer('export default () => true;'), 'true', 'precondition: a module that works');
+      await load(t, answer, `error: ${error}`, 'the module (#script-module)');
+    }, `${description}: ${error}`);
+  }
+
+  promise_test(async (t) => {
+    await load(t, () => module_answer('await new Promise((resolve) => setTimeout(resolve, 100)); export default async function named() { return true; }'), 'true', 'a module with top-level await and an async function');
+  }, 'a module can use top-level await, and its function can be async');
+
+  // Whose style sheet it is.
+  promise_test(async (t) => {
+    const module = server.serve(() => module_answer(recorder('remote sheet')), { name: 'module.js' });
+    const api = server.serve(() => api_answer(true));
+    const sheet = server.serve(() => sheet_answer(`@script --third-party url("${module.url}"); @api --third-party-api url("${api.url}"); @param (--third-party) or (--third-party-api) {}`), { name: 'sheet.css', origin: REMOTE });
+    const link = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: sheet.url, crossOrigin: 'anonymous' });
+    t.add_cleanup(() => link.remove());
+    document.head.append(link);
+    await until(t, () => document.externalQueries?.get('--third-party'), 'the style sheet loads');
+    await assert_outcome(t, '--third-party-api', [], 'true', 'precondition: a third-party style sheet can ask an API');
+    await assert_outcome(t, '--third-party', [], 'error: unavailable', 'but can\'t load a module, not even one on the document\'s origin that opted in');
+    assert_equals(module.requests.length, 0, 'the module isn\'t fetched');
+  }, 'a style sheet from another origin can\'t declare a query module, even when it is served with CORS');
+
+  promise_test(async (t) => {
+    const [local, remote] = ['imported by same-origin', 'imported from another origin'].map((name) => server.serve(() => module_answer(recorder(name)), { name: 'module.js' }));
+    const api = server.serve(() => api_answer(true));
+    const sheets = [
+      server.serve(() => sheet_answer(`@script --import-local url("${local.url}"); @param (--import-local) {}`), { name: 'sheet.css' }),
+      // CORS lets the style sheet be read, but doesn't change whose it is.
+      server.serve(() => ({ ...sheet_answer(`@script --import-remote url("${remote.url}"); @api --import-api url("${api.url}"); @param (--import-remote) or (--import-api) {}`) }), { name: 'sheet.css', origin: REMOTE }),
+    ];
+    add_style(t, sheets.map(({ url }) => `@import "${url}";`).join(' '));
+    await until(t, () => document.externalQueries?.get('--import-local') && document.externalQueries.get('--import-remote'), 'the style sheets load');
+    await assert_outcome(t, '--import-local', [], 'true', 'precondition: an imported style sheet of the document\'s origin can declare a module');
+    await assert_outcome(t, '--import-api', [], 'true', 'precondition: the rules of the one from another origin count');
+    await assert_outcome(t, '--import-remote', [], 'error: unavailable', 'the style sheet that contains the @script rule counts, not the one that imports it');
+    assert_equals(remote.requests.length, 0, 'the module isn\'t fetched');
+  }, 'a style sheet from another origin can\'t declare a query module when a same-origin style sheet imports it');
+
+  promise_test(async (t) => {
+    const module = server.serve(() => module_answer(recorder('constructed')), { name: 'module.js' });
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(`@script --constructed url("${module.url}"); @param (--constructed) { #probe { --constructed: yes; } }`);
+    document.adoptedStyleSheets = [sheet];
+    t.add_cleanup(() => { document.adoptedStyleSheets = []; });
+    await assert_outcome(t, '--constructed', [], 'true', 'a style sheet that script made has the document\'s origin');
+    assert_equals(probe('--constructed'), 'yes');
+  }, 'a constructed style sheet can declare a query module');
+</script>

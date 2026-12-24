@@ -1,0 +1,148 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>External queries: every kind of @api response</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#api-response">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#security-api">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#tests">
+<meta name="timeout" content="long">
+<meta name="assert" content="Which responses are true, false, or an error, with which kind. The status is looked at first, then the media type and the body. An answer needs the media type application/external-query+json, on the document's own origin too.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/get-host-info.sub.js"></script>
+<script src="support/helpers.js"></script>
+<script src="support/questions.js"></script>
+<script src="support/page-server.js"></script>
+<body>
+<p id="probe"></p>
+<script>
+  const server = page_server();
+  const TYPE = 'application/external-query+json';
+  const raw = (body, type = TYPE, rest = {}) => ({ headers: { 'Content-Type': type }, body, ...rest });
+
+  // [description, the response, what the question ends with]
+  const RESPONSES = [
+    // Answers.
+    ['{"result": true}', raw('{"result": true}'), 'true'],
+    ['{"result": false}', raw('{"result": false}'), 'false'],
+    ['white space around the object', raw('\r\n\t {"result" : true} \n'), 'true'],
+    ['a byte order mark', raw('\uFEFF{"result": true}'), 'true'],
+    ['other members before and after', raw('{"a": {"result": false}, "result": true, "error": "x"}'), 'true'],
+    ['the last of two result members, as JSON is parsed', raw('{"result": true, "result": false}'), 'false'],
+    ['a media type with parameters', raw('{"result": true}', `${TYPE}; charset=utf-8; v="1"`), 'true'],
+    ['a media type in capitals', raw('{"result": true}', 'Application/External-Query+JSON'), 'true'],
+    ['a 201 status', raw('{"result": true}', TYPE, { status: 201 }), 'true'],
+    ['a 299 status', raw('{"result": false}', TYPE, { status: 299 }), 'false'],
+    // Statuses that aren't ok, whatever the body says.
+    ...[300, 400, 401, 403, 410, 418, 429, 451, 500, 503, 599].map((status) => [`a ${status} status with a valid answer`, raw('{"result": true}', TYPE, { status }), `error: ${status}`]),
+    ['a 404 status with another media type and body', raw('<p>Not found', 'text/html', { status: 404 }), 'error: 404'],
+    // Media types. The body is a valid answer each time.
+    ...['application/json', 'text/plain', 'text/css', 'application/problem+json', 'application/external-query', 'application/external-query+xml', 'text/external-query+json', '*/*', '']
+      .map((type) => [`the media type ${JSON.stringify(type)}`, raw('{"result": true}', type), 'error: invalid']),
+    // Bodies.
+    ...['', ' ', 'null', 'true', '"true"', '1', '[]', '[true]', '[{"result": true}]', '{}', '{"result": null}', '{"result": 1}', '{"result": 0}', '{"result": "true"}', '{"result": "false"}',
+      '{"result": [true]}', '{"result": {"result": true}}', '{"Result": true}', '{"result ": true}', '{result: true}', '{\'result\': true}', '{"result": True}', '{"result": true', '{"result": true} x', '{"result": true,}',
+      '{"__proto__": {"result": true}}', '{"data": {"result": true}}']
+      .map((body) => [`the body ${JSON.stringify(body)}`, raw(body), 'error: invalid']),
+    ['a 204 status, which has no body', { status: 204, headers: { 'Content-Type': TYPE } }, 'error: invalid'],
+    ['a network error', { networkError: true }, 'error: unavailable'],
+  ];
+  for (const [description, response, expected] of RESPONSES) {
+    promise_test(async (t) => {
+      // A second source, which always answers true, shows that the browser asks at all.
+      const good = server.serve(() => api_answer(true));
+      add_style(t, `
+        @api --response url("${server.serve(() => response).url}");
+        @api --good url("${good.url}");
+        @param (--good) { #probe { --good: yes; } }
+        @param (--response) { #probe { --true: yes; } }
+        @param not (--response) { #probe { --false: yes; } }
+        @param-error (--response) { #probe { --error: yes; } }
+        ${expected.startsWith('error') ? `@param-error (--response, ${expected.slice(7)}) { #probe { --kind: yes; } }` : ''}`);
+      await assert_outcome(t, '--good', [], 'true', 'precondition: a valid answer');
+      assert_equals(probe('--good'), 'yes', 'precondition: a valid answer applies');
+      await assert_outcome(t, '--response', [], expected, 'the answer (#api-response)');
+      assert_equals(probe('--true'), expected === 'true' ? 'yes' : '', '@param');
+      assert_equals(probe('--false'), expected === 'false' ? 'yes' : '', '@param not');
+      assert_equals(probe('--error'), expected.startsWith('error') ? 'yes' : '', '@param-error');
+      if (expected.startsWith('error')) assert_equals(probe('--kind'), 'yes', `@param-error with ${expected.slice(7)}`);
+    }, `${description}: ${expected}`);
+  }
+
+  promise_test(async (t) => {
+    // Files of this site, which send media types of their own: the attack in #security-api.
+    add_style(t, `
+      @api --opted-in url("${answer_url()}");
+      @api --ordinary url("${answer_url({ type: 'application/json' })}");
+      @param (--opted-in) { #probe { --opted-in: yes; } }
+      @param (--ordinary) { #probe { --leak: true; } } @param not (--ordinary) { #probe { --leak: false; } }`);
+    await assert_outcome(t, '--opted-in', [], 'true', 'precondition: an API that is made for style sheets');
+    await assert_outcome(t, '--ordinary', [], 'error: invalid', 'an ordinary API with the same body');
+    assert_equals(probe('--opted-in'), 'yes', 'precondition');
+    assert_equals(probe('--leak'), '', 'neither answer of the ordinary API can be told from the style');
+  }, 'an ordinary JSON API on the document\'s own origin never answers a style sheet');
+
+  promise_test(async (t) => {
+    const remote = get_host_info().HTTPS_REMOTE_ORIGIN;
+    add_style(t, `
+      @api --cors url("${answer_url({}, remote)}"); @api --no-cors url("${answer_url({ cors: 'none' }, remote)}"); @api --no-cors-404 url("${answer_url({ cors: 'none', status: 404 }, remote)}");
+      @api --cors-404 url("${answer_url({ status: 404 }, remote)}");
+      @param (--cors) or (--no-cors) or (--no-cors-404) or (--cors-404) {}`);
+    await assert_outcome(t, '--cors', [], 'true', 'precondition: a cross-origin API that allows CORS');
+    await assert_outcome(t, '--cors-404', [], 'error: 404', 'precondition: and its status');
+    await assert_outcome(t, '--no-cors', [], 'error: unavailable', 'without CORS');
+    await assert_outcome(t, '--no-cors-404', [], 'error: unavailable', 'without CORS, the status isn\'t revealed');
+  }, 'without CORS, nothing of a cross-origin response is revealed, not even its status');
+
+  promise_test(async (t) => {
+    const answers = [api_answer(true), api_answer(false)];
+    const source = server.serve(() => answers.shift());
+    const rules = `@api --kept url("${source.url}"); @param (--kept) { #probe { --kept: yes; } }`;
+    const style = add_style(t, rules);
+    await assert_outcome(t, '--kept', [], 'true');
+    const query = await question('--kept');
+    style.remove();
+    await frames();
+    assert_equals(query.status, 'unasked', 'no style sheet needs the question now');
+    add_style(t, rules);
+    await frames();
+    assert_equals(query.status, 'true', 'needed again, it keeps its answer');
+    assert_equals(probe('--kept'), 'yes');
+    assert_equals(source.requests.length, 1, 'and isn\'t asked again: each test is asked once per document (#api-request)');
+  }, 'a question that is needed again keeps its answer');
+
+  promise_test(async (t) => {
+    const source = server.serve(() => ({ status: 503 }));
+    const rules = `@api --failed url("${source.url}"); @param (--failed) {} @param-error (--failed) { #probe { --failed: yes; } }`;
+    const style = add_style(t, rules);
+    await assert_outcome(t, '--failed', [], 'error: 503');
+    style.remove();
+    await frames();
+    add_style(t, rules);
+    await wait(t, 300);
+    assert_equals(probe('--failed'), 'yes', 'the error stays');
+    assert_equals(source.requests.length, 1, 'an error isn\'t tried again');
+  }, 'a question that failed isn\'t asked again when its rules come back');
+
+  // Freshness (#api-refresh). That an answer with max-age is asked again needs at least a minute, so
+  // external-queries-manual.https.html checks it. These check what must not happen within the minute.
+  // All five are asked at once, so that the file waits once.
+  const FRESHNESS = {
+    'max-age=1': () => ({ 'Cache-Control': 'max-age=1' }), 'an Expires date a second from now': () => ({ Expires: new Date(Date.now() + 1000).toUTCString() }),
+    'max-age=0': () => ({ 'Cache-Control': 'max-age=0' }), 'no-store': () => ({ 'Cache-Control': 'no-store' }), 'no freshness lifetime': () => ({}),
+  };
+  let freshness;
+  async function ask_all(t) {
+    const sources = Object.values(FRESHNESS).map((headers) => server.serve(() => api_answer(true, { headers: headers() })));
+    add_style(t, sources.map(({ url }, i) => `@api --fresh-${i} url("${url}"); @param (--fresh-${i}) { #probe { --fresh-${i}: yes; } }`).join('\n'));
+    for (const i of sources.keys()) await assert_outcome(t, `--fresh-${i}`, [], 'true');
+    await wait(t, 3000);
+    return sources.map(({ requests }, i) => ({ requests: requests.length, style: probe(`--fresh-${i}`) }));
+  }
+  for (const [i, description] of Object.keys(FRESHNESS).entries()) {
+    promise_test(async (t) => {
+      const { requests, style } = (await (freshness ??= ask_all(t)))[i];
+      assert_equals(style, 'yes', 'the answer still applies');
+      assert_equals(requests, 1, 'the minimum refresh interval is at least one minute (#api-refresh)');
+    }, `an answer with ${description} isn't asked again within seconds`);
+  }
+</script>

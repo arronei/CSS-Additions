@@ -1,0 +1,227 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>External queries: the details of document.externalQueries</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/external-queries/spec/#script-api">
+<meta name="timeout" content="long">
+<meta name="assert" content="What get(), status, error, answered, ready, and change events do, and when. Each name, list of values, and test has one ExternalQuery.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<script src="support/questions.js"></script>
+<script src="support/page-server.js"></script>
+<body>
+<p id="probe"></p>
+<script>
+  const server = page_server();
+  const yes = (delay = 0) => server.serve(() => ({ ...api_answer(true), delay }));
+
+  promise_test(async (t) => {
+    assert_true('externalQueries' in document, 'precondition: document.externalQueries exists');
+    const style = add_style(t, `@api --now url("${yes().url}");`);
+    assert_not_equals(document.externalQueries.get('--now'), null, 'a name can be used as soon as its style sheet is in the document');
+    style.remove();
+    assert_equals(document.externalQueries.get('--now'), null, 'and no longer when it is removed');
+  }, 'get() knows a name as soon as a style sheet declares it');
+
+  promise_test(async (t) => {
+    add_style(t, `@api --identity url("${yes().url}");`);
+    await question('--identity');
+    const get = (...values) => document.externalQueries.get('--identity', ...values);
+    assert_equals(get(1.5), get(1.5), 'the same number');
+    assert_equals(get(1), get(1.0), 'the same number, written in two ways');
+    assert_not_equals(get(1.5), get('1.5'), 'a number and a string');
+    assert_not_equals(get(), get(''), 'no value and an empty string');
+    assert_not_equals(get('a', 'b'), get('b', 'a'), 'the order');
+    assert_not_equals(get('a,b'), get('a', 'b'), 'one value and two');
+    assert_equals(get('a', 1), get('a', 1), 'the same list');
+    assert_not_equals(get('a'), get('A'), 'the case');
+  }, 'get() returns one object for each name and list of values');
+
+  promise_test(async (t) => {
+    add_style(t, `@api --convert url("${yes().url}");`);
+    await question('--convert');
+    const { externalQueries } = document;
+    assert_throws_js(TypeError, () => externalQueries.get(), 'the name is required');
+    assert_throws_js(TypeError, () => externalQueries.get('--convert', NaN), 'a double is finite');
+    assert_throws_js(TypeError, () => externalQueries.get('--convert', Infinity), 'a double is finite');
+    assert_array_equals(externalQueries.get('--convert', true, null).values, ['true', 'null'], 'other values are converted to strings, as Web IDL says');
+    assert_equals(externalQueries.get('--convert', 'x').values, externalQueries.get('--convert', 'x').values, 'values is one frozen array');
+    assert_true(Object.isFrozen(externalQueries.get('--convert', 'x').values), 'frozen');
+    assert_equals(externalQueries.get('--Convert'), null, 'names are case-sensitive');
+    assert_equals(externalQueries.get('convert'), null, 'the dashes are part of the name');
+    assert_equals(externalQueries.get(' --convert'), null, 'nothing is trimmed');
+  }, 'get() converts its arguments as its IDL says');
+
+  promise_test(async (t) => {
+    const source = yes();
+    add_style(t, `@api --only-get url("${source.url}");`);
+    const query = await question('--only-get', ['x']);
+    let settled = false;
+    query.answered.then(() => { settled = true; }, () => { settled = true; });
+    await wait(t, 300);
+    assert_equals(query.status, 'unasked');
+    assert_false(settled, 'answered is pending');
+    assert_equals(source.requests.length, 0, 'no request');
+    add_style(t, '@param (--only-get, "x") {}');
+    assert_true(await query.answered, 'precondition: it fulfills once a style sheet asks');
+    assert_equals(source.requests.length, 1, 'requests');
+  }, 'get() and answered never ask a question that no style sheet asks');
+
+  promise_test(async (t) => {
+    const cases = { '404': () => ({ status: 404 }), unavailable: () => ({ networkError: true }), invalid: () => api_answer('x'), timeout: () => new Promise(() => {}) };
+    add_style(t, Object.entries(cases).map(([kind, handler]) => `@api --e${kind} url("${server.serve(handler).url}" timeout(${kind === 'timeout' ? '200ms' : '30s'})); @param (--e${kind}) {}`).join('\n'));
+    for (const kind of Object.keys(cases)) {
+      const query = await question(`--e${kind}`);
+      assert_equals(query.answered, query.answered, 'answered is one promise');
+      await promise_rejects_dom(t, 'NetworkError', query.answered, kind);
+      await frames();
+      assert_equals(query.status, 'error', 'status');
+      assert_equals(query.error, kind, 'error: a string, also for an HTTP status');
+      assert_equals(typeof query.error, 'string');
+    }
+  }, 'error, and how answered rejects, for each kind of error');
+
+  promise_test(async (t) => {
+    add_style(t, `@api --false url("${server.serve(() => api_answer(false)).url}"); @param (--false) {}`);
+    const query = await question('--false');
+    assert_equals(await query.answered, false, 'answered fulfills with false');
+    await frames();
+    assert_equals(query.status, 'false', 'status is a string');
+    assert_equals(query.error, null, 'error');
+  }, 'a false answer isn\'t an error');
+
+  promise_test(async (t) => {
+    let reply;
+    add_style(t, `@api --event url("${server.serve(() => new Promise((resolve) => { reply = () => resolve(api_answer(true)); })).url}");`);
+    const query = await question('--event');
+    const events = [];
+    const listener = (event) => events.push(event);
+    query.addEventListener('change', listener);
+    query.addEventListener('change', listener);
+    const handled = [];
+    query.onchange = function (event) { handled.push(this, event.target, event.currentTarget); };
+    const other = document.externalQueries.get('--event', 'other');
+    other.onchange = t.unreached_func('another question\'s status doesn\'t change');
+    const asker = add_style(t, '@param (--event) { #probe { --event: yes; } }');
+    // Answered only after a rendering, so that "pending" is a status that a rendering sees.
+    await until(t, () => reply && events.length === 1, 'the event for "pending"');
+    reply();
+    await outcome(t, '--event');
+    assert_equals(events.length, 2, 'unasked to pending, and pending to true');
+    assert_array_equals(handled, Array(6).fill(query), 'the event handler is called as often, with the query as this, target, and currentTarget');
+    const [event] = events;
+    assert_equals(event.constructor, Event);
+    assert_equals(event.type, 'change');
+    assert_false(event.cancelable, 'cancelable');
+    query.onchange = null;
+    asker.remove();
+    await frames();
+    assert_equals(query.status, 'unasked', 'no style sheet needs it any more');
+    assert_equals(events.length, 3, 'which is a change too');
+    assert_equals(handled.length, 6, 'a handler that was removed isn\'t called');
+    query.onchange = 42;
+    assert_equals(query.onchange, null, 'an event handler attribute takes objects only');
+  }, 'change events: how many, and what they are like');
+
+  promise_test(async (t) => {
+    add_style(t, `@api --trusted url("${yes().url}");`);
+    const query = await question('--trusted');
+    const changed = new Promise((resolve) => query.addEventListener('change', resolve, { once: true }));
+    add_style(t, '@param (--trusted) {}');
+    assert_true((await changed).isTrusted, 'the user agent fires it');
+  }, 'change events are trusted');
+
+  promise_test(async (t) => {
+    add_style(t, `@api --moment url("${yes(200).url}"); @param (--moment) { #probe { --moment: yes; } }`);
+    const query = await question('--moment');
+    const seen = [];
+    query.addEventListener('change', () => { if (query.status === 'true') seen.push(`change: ${probe('--moment')}`); });
+    // Once a frame, whether the answer's style applies.
+    await new Promise((resolve, reject) => {
+      const start = performance.now();
+      requestAnimationFrame(function look() {
+        if (probe('--moment') === 'yes') { seen.push('frame: yes'); resolve(); } else if (performance.now() - start > 8000) reject(new Error('no answer')); else requestAnimationFrame(look);
+      });
+    });
+    await frames();
+    assert_array_equals(seen, ['change: yes', 'frame: yes'], 'the event comes in the rendering that applies the change to style, at the step where MediaQueryList change events fire, before animation frame callbacks');
+  }, 'a change event fires in the same rendering that applies the answer');
+
+  promise_test(async (t) => {
+    const { externalQueries } = document;
+    assert_equals(await externalQueries.ready, externalQueries, 'nothing is pending');
+    const done = externalQueries.ready;
+    assert_equals(externalQueries.ready, done, 'the same promise while nothing changes');
+    const reply = {};
+    const held = (name) => server.serve(() => new Promise((resolve) => { reply[name] = () => resolve(api_answer(true)); })).url;
+    add_style(t, `@api --ready url("${held('first')}"); @api --ready-2 url("${held('second')}"); @api --not-asked url("${yes().url}"); @param (--ready) or (--ready-2) {}`);
+    const [first, second] = [await question('--ready'), await question('--ready-2')];
+    await frames();
+    const waiting = externalQueries.ready;
+    assert_not_equals(waiting, done, 'a new promise once a question is pending');
+    assert_equals(externalQueries.ready, waiting, 'the same one while it is');
+    let fulfilled = false;
+    waiting.then(() => { fulfilled = true; });
+    await until(t, () => reply.first && reply.second, 'both questions are asked');
+    reply.first();
+    await first.answered;
+    await wait(t, 50);
+    assert_false(fulfilled, 'one of two questions is still pending');
+    reply.second();
+    assert_equals(await waiting, externalQueries, 'it fulfills with the set');
+    assert_not_equals(second.status, 'pending', 'once none is');
+  }, 'ready is a new promise when a question becomes pending, and fulfills when none is');
+
+  promise_test(async (t) => {
+    let fail;
+    add_style(t, `@api --failing url("${server.serve(() => new Promise((resolve) => { fail = () => resolve({ status: 500 }); })).url}"); @param (--failing) {}`);
+    const query = await question('--failing');
+    assert_equals(query.status, 'pending', 'precondition');
+    await until(t, () => fail, 'the question is asked');
+    const settled = document.externalQueries.ready;
+    fail();
+    assert_equals(await settled, document.externalQueries, 'an error is not pending');
+    assert_equals(query.status, 'error');
+    const style = add_style(t, `@api --endless url("${server.serve(() => new Promise(() => {})).url}"); @param (--endless) {}`);
+    await question('--endless');
+    await frames();
+    const { ready } = document.externalQueries;
+    style.remove();
+    assert_equals(await ready, document.externalQueries, 'nor is a question that no style sheet needs any more');
+  }, 'ready fulfills after an error, and when a pending question is no longer needed');
+
+  promise_test(async (t) => {
+    const module = server.serve(() => module_answer('export default () => detail.answer; export const watch = (refresh) => { detail.refresh = refresh; };'), { name: 'module.js' });
+    globalThis.detail = { answer: true };
+    add_style(t, `@script --first-answer url("${module.url}"); @param (--first-answer) {}`);
+    await assert_outcome(t, '--first-answer', [], 'true');
+    const query = await question('--first-answer');
+    const { answered } = query;
+    detail.answer = false;
+    detail.refresh();
+    await until(t, () => query.status === 'false', 'the second answer');
+    assert_equals(query.answered, answered, 'answered is for the first answer');
+    assert_equals(await query.answered, true, 'and stays fulfilled with it');
+    const late = document.externalQueries.get('--first-answer');
+    assert_equals(late, query, 'the same object');
+  }, 'answered is a promise for the first answer');
+
+  promise_test(async (t) => {
+    const [first, second] = [yes(), server.serve(() => api_answer(false))];
+    add_style(t, `@api --switch url("${first.url}"); @param (--switch) {}`);
+    await assert_outcome(t, '--switch', [], 'true');
+    const query = await question('--switch');
+    const changes = [];
+    query.onchange = () => changes.push(query.status);
+    const style = add_style(t, `@script --switch url("${first.url}");`);
+    await assert_outcome(t, '--switch', [], 'error: unavailable', 'an @script source with the same URL, which isn\'t a module, is another test');
+    assert_not_equals(await question('--switch'), query, 'so there is another object');
+    style.textContent = `@api --switch url("${second.url}");`;
+    await assert_outcome(t, '--switch', [], 'false');
+    style.remove();
+    await frames();
+    assert_equals(await question('--switch'), query, 'the first object again');
+    assert_equals(query.status, 'true');
+    assert_array_equals(changes, ['unasked', 'true'], 'its change events');
+  }, 'an object belongs to one source, by kind and URL');
+</script>
