@@ -1,4 +1,4 @@
-From f57b83dae78a9eb4d28ce864d05fb04add47c9a5 Mon Sep 17 00:00:00 2001
+From 080e167e579c71e977119b03b80936c7125e5b32 Mon Sep 17 00:00:00 2001
 From: Arron Eicholz <arronei@me.com>
 Date: Thu, 17 Dec 2026 00:19:10 -0800
 Subject: [PATCH] [Project Incubator] System media queries
@@ -21,10 +21,10 @@ Not upstreamed: an experiment published by Project Incubator.
  third_party/blink/renderer/core/css/DEPS      |    6 +
  third_party/blink/renderer/core/css/build.gni |    4 +
  .../core/css/media_feature_names.json5        |   19 +
- .../core/css/media_query_evaluator.cc         |    7 +
+ .../core/css/media_query_evaluator.cc         |    9 +
  .../renderer/core/css/media_query_exp.cc      |    9 +
  .../core/css/parser/media_query_parser.cc     |    7 +
- .../renderer/core/css/system_media_query.cc   | 1287 +++++++++++++++++
+ .../renderer/core/css/system_media_query.cc   | 1298 +++++++++++++++++
  .../renderer/core/css/system_media_query.h    |  126 ++
  .../core/css/system_media_query_delivery.cc   |  258 ++++
  .../core/css/system_media_query_delivery.h    |  137 ++
@@ -38,6 +38,7 @@ Not upstreamed: an experiment published by Project Incubator.
  .../network/network_state_notifier.cc         |    7 +
  .../platform/network/network_state_notifier.h |   12 +
  .../platform/runtime_enabled_features.json5   |   55 +
+ third_party/blink/web_tests/TestExpectations  |    3 +
  .../feature-policy-features-expected.txt      |    4 +
  .../feature-policy-features-expected.txt      |    4 +
  .../permissions_policy.https.html             |    4 +
@@ -49,12 +50,12 @@ Not upstreamed: an experiment published by Project Incubator.
  ...cessibility-preferences-policy-header.html |   49 +
  ...ity-preferences-policy-header.html.headers |    1 +
  .../accessibility-preferences-policy.html     |   50 +
- ...essibility-preferences-private-manual.html |  323 +++++
+ ...essibility-preferences-private-manual.html |  323 ++++
  ...ility-preferences-protected-paint-ref.html |   16 +
  ...ssibility-preferences-protected-paint.html |   63 +
  .../accessibility-preferences-protected.html  |  208 +++
  ...essibility-preferences-sharing-manual.html |  278 ++++
- .../accessibility-preferences-syntax.html     |   81 ++
+ .../accessibility-preferences-syntax.html     |   81 +
  .../accessibility-preferences.html            |   58 +
  .../baseline-passes.json                      |    1 +
  .../support/embed.html                        |   11 +
@@ -129,7 +130,7 @@ Not upstreamed: an experiment published by Project Incubator.
  .../delayed-change-delivery-manual.html       |   69 +
  .../protected-evaluation-manual.html          |   78 +
  .../regional-preferences/README.md            |   47 +
- .../regional-preferences/REQUIREMENTS.md      |  161 +++
+ .../regional-preferences/REQUIREMENTS.md      |  161 ++
  .../regional-preferences/baseline-passes.json |    1 +
  .../regional-preferences-contexts.html        |  106 ++
  .../regional-preferences-emulated-locale.html |  129 ++
@@ -146,7 +147,7 @@ Not upstreamed: an experiment published by Project Incubator.
  .../screen-capture/support/marker.css         |    1 +
  .../support/delayed-delivery.js               |  311 ++++
  .../support/evaluate-frame.html               |   31 +
- .../support/media-queries.js                  |   81 ++
+ .../support/media-queries.js                  |   81 +
  .../window-focus/README.md                    |   52 +
  .../window-focus/REQUIREMENTS.md              |  146 ++
  .../window-focus/baseline-passes.json         |    1 +
@@ -169,7 +170,7 @@ Not upstreamed: an experiment published by Project Incubator.
  .../window-focus/window-focus.html            |   46 +
  tools/metrics/histograms/enums.xml            |    2 +
  .../histograms/metadata/blink/enums.xml       |    4 +
- 157 files changed, 12079 insertions(+)
+ 158 files changed, 12095 insertions(+)
  create mode 100644 third_party/blink/renderer/core/css/system_media_query.cc
  create mode 100644 third_party/blink/renderer/core/css/system_media_query.h
  create mode 100644 third_party/blink/renderer/core/css/system_media_query_delivery.cc
@@ -538,7 +539,7 @@ index 8a8d33a177d8b..d2a2ad5e4b416 100644
    ],
  }
 diff --git a/third_party/blink/renderer/core/css/media_query_evaluator.cc b/third_party/blink/renderer/core/css/media_query_evaluator.cc
-index 248345fd5132f..947774cb0974b 100644
+index 248345fd5132f..672deec7b6b8d 100644
 --- a/third_party/blink/renderer/core/css/media_query_evaluator.cc
 +++ b/third_party/blink/renderer/core/css/media_query_evaluator.cc
 @@ -61,6 +61,7 @@
@@ -549,7 +550,7 @@ index 248345fd5132f..947774cb0974b 100644
  #include "third_party/blink/renderer/core/css_value_keywords.h"
  #include "third_party/blink/renderer/core/frame/local_frame.h"
  #include "third_party/blink/renderer/core/frame/local_frame_view.h"
-@@ -1071,6 +1072,12 @@ static bool PrefersReducedTransparencyMediaFeatureEval(
+@@ -1071,6 +1072,14 @@ static bool PrefersReducedTransparencyMediaFeatureEval(
  static bool PrefersBoldTextMediaFeatureEval(const MediaQueryExpValue& value,
                                              MediaQueryOperator,
                                              const MediaValues& media_values) {
@@ -557,6 +558,8 @@ index 248345fd5132f..947774cb0974b 100644
 +  // while Chromium's own PrefersBoldText feature is on.
 +  // https://arronei.github.io/CSS-Additions/system-media-queries/accessibility-preferences/spec/#which-evaluation
 +  if (RuntimeEnabledFeatures::SystemMediaQueriesEnabled()) {
++    UseCounter::Count(media_values.GetDocument(),
++                      WebFeature::kPrefersBoldTextMediaFeature);
 +    return EvalPrefersBoldTextForSystemMediaQueries(value, media_values);
 +  }
    UseCounter::Count(media_values.GetDocument(),
@@ -616,10 +619,10 @@ index f14a042b846e2..aee6c2b9c70ed 100644
    return feature == media_feature_names::kMonochromeMediaFeature ||
 diff --git a/third_party/blink/renderer/core/css/system_media_query.cc b/third_party/blink/renderer/core/css/system_media_query.cc
 new file mode 100644
-index 0000000000000..6dae5e2dec68c
+index 0000000000000..cd6c37fc54f53
 --- /dev/null
 +++ b/third_party/blink/renderer/core/css/system_media_query.cc
-@@ -0,0 +1,1287 @@
+@@ -0,0 +1,1298 @@
 +// Copyright 2026 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -1367,14 +1370,12 @@ index 0000000000000..6dae5e2dec68c
 +    return false;
 +  }
 +  switch (feature) {
-+    case DelayedMediaFeature::kPrefersBoldText: {
-+      // The setting that Chromium passes on for its own prefers-bold-text,
-+      // with DevTools' emulation, as MediaValues::CalculatePrefersBoldText().
-+      const MediaFeatureOverrides* overrides = page->GetMediaFeatureOverrides();
-+      const std::optional<bool> override_value =
-+          overrides ? overrides->GetPrefersBoldText() : std::nullopt;
-+      return override_value.value_or(page->GetSettings().GetPrefersBoldText());
-+    }
++    case DelayedMediaFeature::kPrefersBoldText:
++      // The setting that Chromium passes on for its own prefers-bold-text.
++      // DevTools' emulation isn't the user's setting: it bypasses protected
++      // evaluation and the delay instead (see
++      // EvalPrefersBoldTextForSystemMediaQueries()).
++      return page->GetSettings().GetPrefersBoldText();
 +    case DelayedMediaFeature::kPrefersReducedCaretBlink: {
 +      // The operating system's caret blink rate, which the browser passes on
 +      // in the renderer preferences: zero when the caret doesn't blink.
@@ -1620,9 +1621,22 @@ index 0000000000000..6dae5e2dec68c
 +// https://arronei.github.io/CSS-Additions/system-media-queries/accessibility-preferences/spec/#which-evaluation
 +// Also while Chromium's own PrefersBoldText feature is on: its value is then
 +// only the actual value, and protected evaluation still applies.
++// DevTools' emulation (Emulation.setEmulatedMedia) is the developer's own
++// local choice and exposes nothing about the user, so an emulated value
++// applies at once, with neither protected evaluation nor the delay.
 +bool EvalPrefersBoldTextForSystemMediaQueries(
 +    const MediaQueryExpValue& value,
 +    const MediaValues& media_values) {
++  Document* document = media_values.GetDocument();
++  Page* page = document ? document->GetPage() : nullptr;
++  const MediaFeatureOverrides* overrides =
++      page ? page->GetMediaFeatureOverrides() : nullptr;
++  const std::optional<bool> emulated =
++      overrides ? overrides->GetPrefersBoldText() : std::nullopt;
++  if (emulated) {
++    return EvalKeyword(value, *emulated ? "bold" : "no-preference",
++                       "no-preference");
++  }
 +  return EvalAccessibilityPreference(
 +      value, media_values, DelayedMediaFeature::kPrefersBoldText, "bold");
 +}
@@ -2770,6 +2784,20 @@ index 89014c92ad338..2b456d4214c7d 100644
      {
        name: "SystemWakeLock",
        status: "experimental",
+diff --git a/third_party/blink/web_tests/TestExpectations b/third_party/blink/web_tests/TestExpectations
+index 50eb55b433696..65eff11890bc3 100644
+--- a/third_party/blink/web_tests/TestExpectations
++++ b/third_party/blink/web_tests/TestExpectations
+@@ -1085,6 +1085,9 @@ crbug.com/393395931 external/wpt/css/css-shadow/slotted-has-004.html [ Failure ]
+ # Media queries
+ crbug.com/1001078 external/wpt/css/mediaqueries/mq-non-matching-lazy-load.tentative.html [ Failure ]
+ crbug.com/40781325 external/wpt/css/mediaqueries/at-custom-media-basic.html [ Failure ]
++# Project Incubator SystemMediaQueries: prefers-bold-text uses protected
++# evaluation and the delayed change delivery, so its change events never fire.
++wpt_internal/css/mediaqueries/prefers-bold-text-change.html [ Failure Timeout ]
+ 
+ # attr()
+ crbug.com/387281256 external/wpt/css/css-values/attr-namespace-case-sensitivity.xhtml [ Failure ]
 diff --git a/third_party/blink/web_tests/virtual/remote-client-data-json-policy/webexposed/feature-policy-features-expected.txt b/third_party/blink/web_tests/virtual/remote-client-data-json-policy/webexposed/feature-policy-features-expected.txt
 index ff3bfbc006105..cc5280c6839fd 100644
 --- a/third_party/blink/web_tests/virtual/remote-client-data-json-policy/webexposed/feature-policy-features-expected.txt
