@@ -54,7 +54,8 @@ All 5 tests pass in Chrome 158.
 3. The engine's limits apply too: only `@media` rules, no `matchMedia()`. See its
    [README](../../privacy-protections/polyfill/README.md).
 4. **Only the page that loads it.** Frames keep the browser's own behavior. Script could reach same-origin frames, but
-   not frames from another origin.
+   not frames from another origin. A frame that loads the polyfill too has a delay of its own, where the spec has one delay
+   for a page and its frames.
 
 Nearly every conformance test reads `matchMedia()`, at least to prove that the browser knows the feature, and all of them
 fail with the polyfill, and are listed in [expected-failures.json](expected-failures.json). The four subtests with

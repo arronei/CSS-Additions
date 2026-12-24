@@ -20,7 +20,7 @@ so pages can do less.
 
 | Risk | Protection |
 | --- | --- |
-| The Battery Status API showed that battery changes can link a user's visits to different sites. | Delayed change delivery: hidden documents learn of a change only when they become visible; visible ones after a random delay of up to 60 seconds, and at most once every 10 minutes. |
+| The Battery Status API showed that battery changes can link a user's visits to different sites. | Delayed change delivery: a hidden page learns of a change only when it becomes visible; a visible one, with all of its frames, after a random delay of up to 60 seconds, and at most once every 10 minutes. |
 | A mode that turns on at 20% suggests the battery level, which can be exploited in pricing. | Only a mode, never a level. The user can turn the feature off, or report `reduce` at all times. |
 | A style sheet can report the value without script. | Private browsing modes and documents with script disabled always see `no-preference`. |
 

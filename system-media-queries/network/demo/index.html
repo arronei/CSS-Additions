@@ -147,11 +147,9 @@
   $('no-script').srcdoc = FRAME_STYLE;
   $('cross-origin').srcdoc = `${FRAME_STYLE}<script>(${FRAME_SCRIPT})();<\/script>`;
   let answer = null;
-  const count = { 'this page': 0, 'the cross-origin frame': 0 };
   const changes = { 'this page': null, 'the cross-origin frame': null };
   const changed = (name) => {
     changes[name] = new Date();
-    count[name]++;
     $('times').textContent = Object.entries(changes).map(([doc, time]) => `${doc}: ${time ? time.toISOString().slice(11, 23) : 'no change yet'}`).join('\n');
     D.rerun();
   };
@@ -215,12 +213,13 @@
       'of this feature on. Reload this page. The example should say “metered” as ' +
       'soon as the page loads. Then make the network unmetered and reload: it should say “unmetered”.</p>',
   });
-  D.look('A page that is open gets a change late, and each document at its own moment', spec('connection-changes'), {
+  D.look('A page that is open gets a change late, and its frames at the same moment', spec('connection-changes'), {
     in: '#connection-checks',
     precondition: () => Object.values(changes).every(Boolean) || 'Change the network first: the two documents haven’t both had a change yet.',
     instruction: '<p>Load this page, and keep it visible. Make the network metered, or unmetered if it was metered, and note the time. ' +
-      'Each document should get the change up to 60 seconds later, and the two times below should differ. (A second change ' +
-      'within 10 minutes waits until the 10 minutes are over. The <a href="../tests/connection-change-manual.html">manual ' +
+      'The page should get the change after a random delay of up to 60 seconds, and the frame with it: the two times below ' +
+      'should be less than a second apart. In a second window with this page, opened before the change, the times should differ from ' +
+      'these. (A second change within 10 minutes waits until the 10 minutes are over. The <a href="../tests/connection-change-manual.html">manual ' +
       'test</a> checks that, and what a hidden page gets.)</p>',
     live: '<p class="times" id="times">this page: no change yet\nthe cross-origin frame: no change yet</p>',
     liveCaption: 'When each document got its last change of connection (UTC)',
@@ -250,10 +249,11 @@
 
   // Frames
   D.check('In a cross-origin frame, network is its navigator.onLine, and connection is the same as in this page', spec('privacy-third-party'), async () => {
-    const data = await ask();
-    // Each document gets a change of connection at its own moment, so for a minute the two can differ.
-    if (known('(connection: metered)') && matching('connection', VALUES.connection) !== data.connection[0] && count['this page'] + count['the cross-origin frame'] > 0) {
-      return { skip: 'One document has the last change of connection and the other doesn’t yet. This check runs again when it does.' };
+    let data = await ask();
+    // All documents of a page get a change of connection together, but a frame in another process can be a moment behind.
+    for (let i = 0; i < 4 && matching('connection', VALUES.connection) !== data.connection[0]; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      data = await ask();
     }
     // Two documents can learn that the network changed a moment apart, so network goes with the frame's own navigator.onLine.
     const [network, connection] = [data.onLine ? 'online' : 'offline', matching('connection', VALUES.connection)];

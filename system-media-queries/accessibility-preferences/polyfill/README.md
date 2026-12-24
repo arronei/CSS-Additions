@@ -60,7 +60,8 @@ All 5 tests pass in Chrome 158.
    embedding page allows `accessibility-preferences`.
 3. The engine's limits apply too: only `@media` rules, and the painted copy is visible to script. See its
    [README](../../privacy-protections/polyfill/README.md).
-4. **Only the page that loads it.** Frames keep the browser's own behavior, unless they load the polyfill themselves. Script
+4. **Only the page that loads it.** Frames keep the browser's own behavior, unless they load the polyfill themselves, and
+   then each has a delay of its own, where the spec has one delay for a page and its frames. Script
    could reach same-origin frames, also ones without script. `matchMedia()` isn't replaced, so a page can't read a shared
    setting with it, and the policy-controlled feature `accessibility-preferences` doesn't exist.
 

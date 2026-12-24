@@ -18,7 +18,8 @@ changes.
   changes with it, just before the `online` or `offline` event.
 - [connection-change-manual.html](connection-change-manual.html): `connection` changes by delayed change delivery: not
   while the page is hidden, as soon as it is shown, after a random delay while it is visible, and at most once every 10
-  minutes, each time with a change event. It takes about 12 minutes, and an optional round about 11 more.
+  minutes, each time with a change event. The page and its frames change together, new frames don't show the change
+  early, and other windows have delays of their own. It takes about 12 minutes, and an optional round about 11 more.
 
 ## Automated tests
 
@@ -26,7 +27,7 @@ These use [testharness.js](https://web-platform-tests.org/writing-tests/testharn
 web-platform-tests server, not from this site. [Running the tests](../../../#tests) says how. Select a test to read it.
 
 The tests share the repository's `support/media-queries.js`, `support/evaluate-frame.html`, which reports from a frame, and
-`support/delayed-delivery.js`, which checks delayed change delivery on the manual page.
+`support/delayed-delivery.js` with `support/delayed-delivery-window.html`, which check delayed change delivery on the manual page.
 
 | Test | What it checks |
 | --- | --- |

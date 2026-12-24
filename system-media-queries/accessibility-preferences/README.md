@@ -45,7 +45,7 @@ feature is a **protected media feature**, with a sharing choice in the browser:
 | Resource loading and layout | Unchanged | Can differ |
 | Cross-origin frames | Protected | Protected, unless the embedder allows `accessibility-preferences` |
 | Private browsing, documents without script | Protected | Protected |
-| Changes to the setting | Painted without a delay, the next time the elements are painted; not observable | Delayed change delivery |
+| Changes to the setting | Painted without a delay, the next time the elements are painted; not observable | Delayed change delivery: one random delay for a page and its frames |
 
 The features that already exist, such as `prefers-reduced-motion` and `prefers-contrast`, stay as they are: every
 page can read them, pages depend on that, and their adaptations aren't paint-only. The spec says why the new ones

@@ -193,12 +193,13 @@
       'The example should say “no-preference”, also when the battery is low, as long as no mode turns on. ' +
       '(The <a href="../tests/prefers-reduced-power-battery-manual.html">manual test</a> also checks a page that is open.)</p>',
   });
-  D.look('A page that is open gets a change late, and each document at its own moment', spec('changes'), {
+  D.look('A page that is open gets a change late, and its frames at the same moment', spec('changes'), {
     in: '#mode-checks',
     precondition: () => Object.values(changes).every(Boolean) || 'Turn a power-saving mode on or off first: the two documents haven’t both had a change yet.',
     instruction: '<p>Load this page, and keep it visible. Turn a power-saving mode on, or off if it was on, and note the time. ' +
-      'Each document should get the change up to 60 seconds later, and the two times below should differ. (A second change ' +
-      'within 10 minutes waits until the 10 minutes are over. The <a href="../tests/prefers-reduced-power-change-manual.html">manual ' +
+      'The page should get the change after a random delay of up to 60 seconds, and the frame with it: the two times below ' +
+      'should be less than a second apart. In a second window with this page, opened before the change, the times should differ from ' +
+      'these. (A second change within 10 minutes waits until the 10 minutes are over. The <a href="../tests/prefers-reduced-power-change-manual.html">manual ' +
       'test</a> checks that, and what a hidden page gets.)</p>',
     live: '<p class="times" id="times">this page: no change yet\nthe cross-origin frame: no change yet</p>',
     liveCaption: 'When each document got its last change (UTC)',
@@ -215,10 +216,11 @@
 
   // Frames
   D.check('A cross-origin frame has the same value as this page', spec('privacy-third-party'), async () => {
-    const data = await ask();
-    // Each document gets a change at its own moment, so for a minute the two can differ.
-    if (known(REDUCE) && data.matches !== matching() && Object.values(changes).some(Boolean)) {
-      return { skip: 'One document has the last change and the other doesn’t yet. This check runs again when it does.' };
+    let data = await ask();
+    // All documents of a page get a change together, but a frame in another process can be a moment behind.
+    for (let i = 0; i < 4 && data.matches !== matching(); i++) {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      data = await ask();
     }
     const expected = `matchMedia(): ${matching()}; style rules: ${matching()}`;
     const actual = `matchMedia(): ${data.matches}; style rules: ${data.rule}`;

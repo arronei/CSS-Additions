@@ -24,7 +24,7 @@ kbd.hint { display: none; }
 | --- | --- |
 | A keyboard on a phone is rare, and so identifies the user. | On kinds of devices where fewer than 1 in 100 users have a keyboard connected, the platform default is reported unless the user opts in. |
 | Assistive technology input devices could reveal a disability. | They aren't hardware keyboards for this feature. |
-| Attaching a keyboard happens at one moment in every document. | Delayed change delivery for `keyboard` (up to 10 seconds, at most once a minute), and frame-scoped exposure: cross-origin frames see the platform default. |
+| Attaching a keyboard happens at one moment on every site that is open. | Delayed change delivery for `keyboard` (a random delay of up to 10 seconds for each page, at most once a minute), and frame-scoped exposure: cross-origin frames see the platform default. |
 | On-screen keyboard size identifies the keyboard app and language. | Only visible or hidden. |
 | Frames could learn when the user types into the page around them. | A frame not allowed `virtual-keyboard-state` sees `visible` only when the user is typing into that frame. |
 

@@ -21,7 +21,8 @@ or a tablet. The first has a part for a phone too. Most computers can't run them
   part takes 2 minutes.
 - [keyboard-change-manual.html](keyboard-change-manual.html): `keyboard` changes by delayed change delivery: not while the
   page is hidden, as soon as it is shown, after a random delay of up to 10 seconds while it is visible, and at most once a
-  minute, each time with a change event. It takes about 3 minutes.
+  minute, each time with a change event. The page and its frames change together, new frames don't show the change early,
+  and other windows have delays of their own. It takes about 3 minutes.
 - [virtual-keyboard-manual.html](virtual-keyboard-manual.html): `virtual-keyboard` is `visible` while the on-screen keyboard
   types into the page or its frames, from the first rendering update in which the viewport is resized for it to the last,
   and `hidden` when it types into the address bar or find in page. It works the same in a private window. A frame that isn't allowed `virtual-keyboard-state` learns only about its own typing.
@@ -32,7 +33,7 @@ These use [testharness.js](https://web-platform-tests.org/writing-tests/testharn
 web-platform-tests server, not from this site. [Running the tests](../../../#tests) says how. Select a test to read it.
 
 The tests share the repository's `support/media-queries.js`, `support/evaluate-frame.html`, which reports from a frame, and
-`support/delayed-delivery.js`, which checks delayed change delivery on the manual page.
+`support/delayed-delivery.js` with `support/delayed-delivery-window.html`, which check delayed change delivery on the manual page.
 
 | Test | What it checks |
 | --- | --- |

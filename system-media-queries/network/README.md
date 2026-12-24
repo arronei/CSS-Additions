@@ -28,7 +28,7 @@ Media features for whether the browser is online and whether the connection is m
 | `network` reveals whether the browser is online. | Nothing that `navigator.onLine` doesn't reveal, to the same documents, at the same moments. |
 | `connection` reveals cellular versus Wi-Fi, and when the user leaves home. | Only the operating system's metered flag. Servers usually learn the same from the IP address. |
 | A network change could link visits once the IP address is hidden. | Contexts where the browser hides the IP address, and other reduced-exposure contexts, always see `unmetered`. |
-| Changes happen at one moment in every document. | Delayed change delivery for `connection`: up to 60 seconds, at most once every 10 minutes. |
+| A change happens at one moment on every site that is open. | Delayed change delivery for `connection`: each page, with its frames, learns of it after a random delay of up to 60 seconds, at most once every 10 minutes. |
 
 | Folder | Contents |
 | --- | --- |

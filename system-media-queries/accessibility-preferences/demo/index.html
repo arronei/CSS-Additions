@@ -262,7 +262,6 @@
     remember(change);
     D.rerun();
   };
-  let last_change = null;
   function look() {
     const list = values(here);
     $('script-sees').textContent = !D.supported ? 'nothing: the browser doesn’t know the features'
@@ -272,7 +271,6 @@
   look();
   for (const { active } of FEATURES) {
     matchMedia(active).addEventListener('change', () => {
-      last_change = Date.now();
       look();
       D.rerun();
     });
@@ -360,9 +358,13 @@
   restricted('The cross-origin frame that isn’t allowed sees no-preference', 'blocked', () => ask('blocked'));
   restricted('The frame without script sees no-preference', 'scriptless', () => values((condition) => $('scriptless').contentWindow.matchMedia(condition).matches));
   D.check('The cross-origin frame that is allowed sees what this page sees', spec('which-evaluation'), async () => {
-    const [list, own] = [await ask('allowed'), values(here)];
-    // Each document gets a change at its own moment, so for some minutes the two can differ.
-    if (one_each(own) && String(list) !== String(own) && last_change) return { skip: 'A setting changed. Each document learns of it at its own moment. Reload the page to check again.' };
+    let list = await ask('allowed');
+    // All documents of a page get a change together, but a frame in another process can be a moment behind.
+    for (let i = 0; i < 4 && String(list) !== String(values(here)); i++) {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      list = await ask('allowed');
+    }
+    const own = values(here);
     return { pass: one_each(own) && String(list) === String(own), expected: one_each(own) ? describe(own) : 'this page’s values', actual: describe(list) };
   }, { in: '#frames-checks' });
   D.check('In a frame that isn’t allowed, computed style and layout use no-preference', privacy('two-styles'), () => {

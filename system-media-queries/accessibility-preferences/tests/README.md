@@ -22,7 +22,8 @@ paints.
   loaded again. A frame that isn't allowed `accessibility-preferences`, and one without script, never see the setting.
 - [accessibility-preferences-change-manual.html](accessibility-preferences-change-manual.html): a shared setting changes by delayed change
   delivery: not while the page is hidden, as soon as it is shown, after a random delay of up to 60 seconds while it is
-  visible, and at most once every 10 minutes, each time with a change event. It takes about 12 minutes for one feature.
+  visible, and at most once every 10 minutes, each time with a change event. The page and its frames change together,
+  new frames don't show the change early, and other windows have delays of their own. It takes about 12 minutes for one feature.
 
 ## Automated tests
 
@@ -33,7 +34,7 @@ They pass with any settings, but on a machine with every setting off they can't 
 again with settings on, not shared and then shared: [REQUIREMENTS.md](REQUIREMENTS.md) says why.
 
 The tests share the repository's `support/media-queries.js`, `support/evaluate-frame.html`, which reports from a frame, and
-`support/delayed-delivery.js`, which checks delayed change delivery on the manual page.
+`support/delayed-delivery.js` with `support/delayed-delivery-window.html`, which check delayed change delivery on the manual page.
 
 | Test | What it checks |
 | --- | --- |

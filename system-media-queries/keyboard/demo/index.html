@@ -234,12 +234,13 @@
       'above says “physical”, and the hints <kbd>/</kbd> and <kbd>Ctrl</kbd> <kbd>Enter</kbd> appear. Disconnect or fold it, and ' +
       'wait up to 70 seconds: the example says “none”, and the hints are gone.</p>',
   });
-  D.look('A page that is open gets a change late, and each document at its own moment', spec('keyboard-changes'), {
+  D.look('A page that is open gets a change late, and its frames at the same moment', spec('keyboard-changes'), {
     in: '#keyboard-checks',
     precondition: () => Object.values(times).every(Boolean) || 'Connect or disconnect a keyboard first: the two documents haven’t both had a change yet.',
-    instruction: '<p>Load this page, keep it visible, connect or disconnect the keyboard, and note the time. Each document should get the ' +
-      'change up to 10 seconds later, and the two times below should differ. (A second change within a minute waits until the ' +
-      'minute is over. The <a href="../tests/keyboard-change-manual.html">manual test</a> checks that, and what a hidden page gets.)</p>',
+    instruction: '<p>Load this page, keep it visible, connect or disconnect the keyboard, and note the time. The page should get the ' +
+      'change after a random delay of up to 10 seconds, and the frame with it: the two times below should be less than a second ' +
+      'apart. In a second window with this page, opened before the change, the times should differ from these. (A second change ' +
+      'within a minute waits until the minute is over. The <a href="../tests/keyboard-change-manual.html">manual test</a> checks that, and what a hidden page gets.)</p>',
     live: '<p class="times" id="times">this page: no change yet\nthe frame that is allowed: no change yet</p>',
     liveCaption: 'When each document got its last change of keyboard (UTC)',
   });
@@ -297,12 +298,13 @@
       expected: `keyboard: ${plain_computer ? 'physical' : 'none on a phone or tablet, and physical on a laptop'}; virtual-keyboard: hidden; the rules show the same`, actual };
   }, { in: '#frames-checks' });
   D.check('The frame that is allowed has this page’s values, and its style rules agree', spec('keyboard-frames'), async () => {
-    const data = await ask('allowed');
-    const [own, own_virtual] = [matching('keyboard', VALUES.keyboard), matching('virtual-keyboard', VALUES['virtual-keyboard'])];
-    // Each document gets a change of keyboard at its own moment, so for a minute the two can differ.
-    if (VALUES.keyboard.includes(own) && own !== data.keyboard && Object.values(times).some(Boolean)) {
-      return { skip: 'One document has the last change of keyboard and the other doesn’t yet. This check runs again when it does.' };
+    let data = await ask('allowed');
+    // All documents of a page get a change of keyboard together, but a frame in another process can be a moment behind.
+    for (let i = 0; i < 4 && matching('keyboard', VALUES.keyboard) !== data.keyboard; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      data = await ask('allowed');
     }
+    const [own, own_virtual] = [matching('keyboard', VALUES.keyboard), matching('virtual-keyboard', VALUES['virtual-keyboard'])];
     const expected = `keyboard: ${own}; virtual-keyboard: ${own_virtual}; the rules show ${own}, ${own_virtual}`;
     const actual = `keyboard: ${data.keyboard}; virtual-keyboard: ${data.virtual}; the rules show ${data.rules.join(', ')}`;
     return { pass: VALUES.keyboard.includes(own) && actual === expected, expected: known('(keyboard: none)') ? expected : 'this page’s values', actual };
