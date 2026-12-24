@@ -53,7 +53,7 @@ measurements changes here, the other logo has to change too. Each repository kee
 ## Where it is used
 
 - The home page header: `index.html`
-- Browser tab icons: `index.html` and `_layouts/default.html`
+- The browser tab icon of the home page only: `index.html`. Other pages have none, on purpose.
 - The top of the main `README.md`
 
 ## Where it comes from
