@@ -43,6 +43,9 @@ overflow-items: hide makes a single-line flex container hide the items that don'
 - Accessibility is told of an item that is hidden or shown in a task posted after layout; when the container stops hiding (overflow-items: show, wrap), its items aren't told individually.
 - A fit-state snapshot change restyles the container's whole subtree rather than only the elements that query it.
 - `visibility: collapse` items aren't supported by Chrome, so the collapse subtests stay PRECONDITION_FAILED.
+- An absolutely positioned row container gets a fixed inline size, so it counts as having a definite size: with room for its max-content size, percentage gaps that overflow it still hide items.
+- In a column that keeps its max-height size after hiding items, the shown items are flexed and justified within their own total size, not within that height.
+- A row whose width comes from its contents asks for its own max-content size during layout (cached, but not free).
 
 ## Before you start
 
@@ -108,6 +111,7 @@ The patch changes these files:
 - `third_party/blink/renderer/core/layout/flex/fit_priority.cc`
 - `third_party/blink/renderer/core/layout/flex/fit_priority.h`
 - `third_party/blink/renderer/core/layout/flex/flex_layout_algorithm.cc`
+- `third_party/blink/renderer/core/layout/flex/flex_layout_algorithm.h`
 - `third_party/blink/renderer/core/paint/box_fragment_painter.cc`
 - `third_party/blink/renderer/core/paint/pre_paint_tree_walk.cc`
 - `third_party/blink/renderer/core/style/computed_style.cc`
@@ -185,7 +189,7 @@ vpython3 third_party/blink/tools/run_web_tests.py -t Default --additional-driver
 
 ## Changes since the last patch
 
-First patch.
+Items are now hidden whenever the room is limited, also when the main size comes from the contents (float, inline-flex, fit-content, min-content, an unstretched item, max-width or max-height with an auto size) and is less than the max-content size; if it isn't less, only the indicators are hidden, even when percentage gaps overflow. A column whose height comes from max-height keeps that height when items are hidden. Tests re-synced from 61a2369 (10 new subtests in fit-priority-intrinsic.html).
 
 ## Feedback
 

@@ -1,4 +1,4 @@
-From a9ecaeb07fa66cf84176d81f8b94793dd1bc7d78 Mon Sep 17 00:00:00 2001
+From d87b7a714e88cd39d20239e356d33832d2e11225 Mon Sep 17 00:00:00 2001
 From: Arron Eicholz <arronei@me.com>
 Date: Thu, 24 Dec 2026 02:24:54 -0800
 Subject: [PATCH] [Project Incubator] CSS fit-priority and overflow-items
@@ -20,7 +20,7 @@ Not upstreamed: an experiment published by Project Incubator.
  .../renderer/core/css/container_selector.cc   |  11 +
  .../renderer/core/css/container_selector.h    |  15 +
  .../core/css/css_identifier_value_mappings.h  |   4 +
- .../renderer/core/css/css_properties.json5    |  29 ++
+ .../renderer/core/css/css_properties.json5    |  29 +
  .../core/css/css_property_equality.cc         |   7 +
  .../core/css/css_value_keywords.json5         |   5 +
  .../core/css/media_feature_names.json5        |   5 +
@@ -35,9 +35,10 @@ Not upstreamed: an experiment published by Project Incubator.
  .../blink/renderer/core/dom/document.cc       |   8 +
  .../blink/renderer/core/dom/element.cc        |  12 +
  .../blink/renderer/core/layout/build.gni      |   2 +
- .../renderer/core/layout/flex/fit_priority.cc | 472 ++++++++++++++++++
- .../renderer/core/layout/flex/fit_priority.h  |  92 ++++
- .../core/layout/flex/flex_layout_algorithm.cc | 106 ++++
+ .../renderer/core/layout/flex/fit_priority.cc | 495 ++++++++++++++++++
+ .../renderer/core/layout/flex/fit_priority.h  |  98 ++++
+ .../core/layout/flex/flex_layout_algorithm.cc | 155 ++++++
+ .../core/layout/flex/flex_layout_algorithm.h  |   6 +
  .../core/paint/box_fragment_painter.cc        |  14 +
  .../core/paint/pre_paint_tree_walk.cc         |   9 +
  .../renderer/core/style/computed_style.cc     |   4 +
@@ -45,7 +46,7 @@ Not upstreamed: an experiment published by Project Incubator.
  .../modules/accessibility/ax_object.cc        |  10 +
  .../platform/runtime_enabled_features.json5   |  14 +
  .../wpt_internal/fit-priority/README.md       |  55 ++
- .../wpt_internal/fit-priority/REQUIREMENTS.md | 187 +++++++
+ .../wpt_internal/fit-priority/REQUIREMENTS.md | 188 +++++++
  .../fit-priority/baseline-passes.json         |  18 +
  .../wpt_internal/fit-priority/edge-cases.html |  89 ++++
  .../fit-priority/fit-priority-algorithm.html  | 218 ++++++++
@@ -56,18 +57,18 @@ Not upstreamed: an experiment published by Project Incubator.
  .../fit-priority/fit-priority-focus.html      | 153 ++++++
  .../fit-priority-hidden-boxes.html            | 166 ++++++
  .../fit-priority-hidden-items.html            |  75 +++
- .../fit-priority/fit-priority-intrinsic.html  |  79 +++
+ .../fit-priority/fit-priority-intrinsic.html  | 134 +++++
  .../fit-priority/fit-priority-manual.html     | 133 +++++
  .../fit-priority/fit-priority-order.html      |  74 +++
  .../fit-priority/fit-priority-paint-ref.html  |  17 +
  .../fit-priority/fit-priority-paint.html      |  27 +
  .../fit-priority/fit-priority-parsing.html    |  43 ++
- .../fit-priority/fit-priority-query.html      | 250 ++++++++++
- .../fit-priority/fit-priority-sizes.html      | 174 +++++++
+ .../fit-priority/fit-priority-query.html      | 250 +++++++++
+ .../fit-priority/fit-priority-sizes.html      | 174 ++++++
  .../fit-priority/support/helpers.js           | 117 +++++
  tools/metrics/histograms/enums.xml            |   2 +
  .../histograms/metadata/blink/enums.xml       |   2 +
- 56 files changed, 3312 insertions(+)
+ 57 files changed, 3452 insertions(+)
  create mode 100644 third_party/blink/renderer/core/css/properties/longhands/fit_priority_longhands.cc
  create mode 100644 third_party/blink/renderer/core/layout/flex/fit_priority.cc
  create mode 100644 third_party/blink/renderer/core/layout/flex/fit_priority.h
@@ -874,10 +875,10 @@ index 29dad2484e7e1..d4d600a7633d4 100644
    "flex/flex_child_iterator.h",
 diff --git a/third_party/blink/renderer/core/layout/flex/fit_priority.cc b/third_party/blink/renderer/core/layout/flex/fit_priority.cc
 new file mode 100644
-index 0000000000000..72d12a37c76c3
+index 0000000000000..1c1a2f6538fc1
 --- /dev/null
 +++ b/third_party/blink/renderer/core/layout/flex/fit_priority.cc
-@@ -0,0 +1,472 @@
+@@ -0,0 +1,495 @@
 +// Copyright 2026 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -1247,6 +1248,29 @@ index 0000000000000..72d12a37c76c3
 +}
 +
 +// static
++LayoutUnit FlexFitPriority::MaxContentMainSize(
++    const HeapVector<FlexItem, 4>& items,
++    LayoutUnit gap_between_items) {
++  if (items.empty()) {
++    return LayoutUnit();
++  }
++  const Element* focused =
++      items.front().block_node.GetDocument().FocusedElement();
++  LayoutUnit size;
++  wtf_size_t count = 0;
++  for (const FlexItem& item : items) {
++    if (KindOf(item.block_node, focused) != ItemKind::kIndicator) {
++      size += item.HypotheticalMainAxisMarginBoxSize();
++      ++count;
++    }
++  }
++  if (count) {
++    size += (count - 1u) * gap_between_items;
++  }
++  return size;
++}
++
++// static
 +bool FlexFitPriority::IsFitHiddenItem(const LayoutObject& object) {
 +  const auto* box = DynamicTo<LayoutBox>(object);
 +  if (!box || box->IsOutOfFlowPositioned() || !box->PhysicalFragmentCount()) {
@@ -1352,10 +1376,10 @@ index 0000000000000..72d12a37c76c3
 +}  // namespace blink
 diff --git a/third_party/blink/renderer/core/layout/flex/fit_priority.h b/third_party/blink/renderer/core/layout/flex/fit_priority.h
 new file mode 100644
-index 0000000000000..9fdd974b1a404
+index 0000000000000..b5a497e9c5d81
 --- /dev/null
 +++ b/third_party/blink/renderer/core/layout/flex/fit_priority.h
-@@ -0,0 +1,92 @@
+@@ -0,0 +1,98 @@
 +// Copyright 2026 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -1409,11 +1433,17 @@ index 0000000000000..9fdd974b1a404
 +  // Runs the algorithm on |items|, which are in order-modified document order
 +  // and not yet flexed. The fit-hidden items are moved to |hidden|; the others
 +  // stay in |items|, with new indices. |inner_main_size| is the container's
-+  // inner main size, LayoutUnit::Max() if it is indefinite.
++  // inner main size, LayoutUnit::Max() if nothing limits the room.
 +  static void TakeHiddenItems(HeapVector<FlexItem, 4>& items,
 +                              HeapVector<FlexItem, 4>& hidden,
 +                              LayoutUnit inner_main_size,
 +                              LayoutUnit gap_between_items);
++
++  // The sum of the outer hypothetical main sizes of every item except the
++  // indicator items (a focused one counts), and the gaps between them: the
++  // max-content main size of a single-line column.
++  static LayoutUnit MaxContentMainSize(const HeapVector<FlexItem, 4>& items,
++                                       LayoutUnit gap_between_items);
 +
 +  // True if |object| is an in-flow child of a flex container that hides
 +  // items, and its last layout hid it.
@@ -1449,7 +1479,7 @@ index 0000000000000..9fdd974b1a404
 +
 +#endif  // THIRD_PARTY_BLINK_RENDERER_CORE_LAYOUT_FLEX_FIT_PRIORITY_H_
 diff --git a/third_party/blink/renderer/core/layout/flex/flex_layout_algorithm.cc b/third_party/blink/renderer/core/layout/flex/flex_layout_algorithm.cc
-index e90c65f646e15..1eeb71986d73f 100644
+index e90c65f646e15..3d4f2edd94e59 100644
 --- a/third_party/blink/renderer/core/layout/flex/flex_layout_algorithm.cc
 +++ b/third_party/blink/renderer/core/layout/flex/flex_layout_algorithm.cc
 @@ -11,6 +11,7 @@
@@ -1468,7 +1498,7 @@ index e90c65f646e15..1eeb71986d73f 100644
  #include "third_party/blink/renderer/core/layout/flex/flex_child_iterator.h"
  #include "third_party/blink/renderer/core/layout/flex/flex_gap_accumulator.h"
  #include "third_party/blink/renderer/core/layout/flex/flex_item_iterator.h"
-@@ -1466,6 +1468,49 @@ void FlexLayoutAlgorithm::PlaceFlexItems(
+@@ -1466,6 +1468,83 @@ void FlexLayoutAlgorithm::PlaceFlexItems(
    DCHECK(oof_children || phase != Phase::kLayout);
    ConstructAndAppendFlexItems(phase, oof_children);
  
@@ -1483,9 +1513,43 @@ index e90c65f646e15..1eeb71986d73f 100644
 +  if (phase == Phase::kLayout && !is_multi_line_ && !is_webkit_box_ &&
 +      !GetConstraintSpace().HasBlockFragmentation() &&
 +      FlexFitPriority::HidesItems(Style())) {
++    // "Items are hidden whenever the room is limited": by a definite main
++    // size, or by a size from the contents that is less than the max-content
++    // main size. A size from the contents that isn't less limits nothing, so
++    // only the indicators are hidden, even if a percentage gap makes the items
++    // overflow. Hiding items doesn't change the container's size.
++    // https://arronei.github.io/CSS-Additions/fit-priority/spec/#intrinsic
++    LayoutUnit fit_room = MainAxisContentExtent();
++    if (is_column_) {
++      const LayoutUnit max_content = FlexFitPriority::MaxContentMainSize(
++          flex_items_, gap_between_items_);
++      fit_room = MainAxisContentExtent(max_content);
++      if (fit_room >= max_content) {
++        fit_room = LayoutUnit::Max();
++      } else {
++        fit_priority_column_max_content_ = max_content;
++      }
++    } else {
++      const Length& width = Style().LogicalWidth();
++      const bool is_size_from_contents =
++          !GetConstraintSpace().IsFixedInlineSize() &&
++          (width.HasContentOrIntrinsic() ||
++           (width.IsAuto() && GetConstraintSpace().InlineAutoBehavior() ==
++                                  AutoSizeBehavior::kFitContent));
++      // TODO: arronei: an absolutely positioned container gets a fixed inline
++      // size, so it counts as definite here.
++      if (is_size_from_contents) {
++        const MinMaxSizesResult container_sizes = Node().ComputeMinMaxSizes(
++            Style().GetWritingMode(), SizeType::kContent, GetConstraintSpace(),
++            MinMaxSizesInput::UnconstrainedUntriaged());
++        if (container_builder_.InlineSize() >=
++            container_sizes.sizes.max_size) {
++          fit_room = LayoutUnit::Max();
++        }
++      }
++    }
 +    HeapVector<FlexItem, 4> fit_hidden_items;
-+    FlexFitPriority::TakeHiddenItems(flex_items_, fit_hidden_items,
-+                                     MainAxisContentExtent(),
++    FlexFitPriority::TakeHiddenItems(flex_items_, fit_hidden_items, fit_room,
 +                                     gap_between_items_);
 +    for (const FlexItem& hidden_item : fit_hidden_items) {
 +      const BlockNode& hidden_node = hidden_item.block_node;
@@ -1518,7 +1582,29 @@ index e90c65f646e15..1eeb71986d73f 100644
    const LayoutUnit line_break_size = MainAxisContentExtent();
    const FlexLineBreakerResult result = BreakFlexItemsIntoLines(
        base::span(flex_items_), line_break_size, gap_between_items_,
-@@ -2929,6 +2974,67 @@ MinMaxSizesResult FlexLayoutAlgorithm::ComputeMinMaxSizeOfRowContainer(
+@@ -1654,6 +1733,21 @@ void FlexLayoutAlgorithm::PlaceFlexItems(
+                                      size);
+     })();
+   }
++
++  // Project Incubator: fit-priority. A column that hides items keeps the size
++  // its max-content size gives it: the size "isn't found again from the items
++  // that are left".
++  // https://arronei.github.io/CSS-Additions/fit-priority/spec/#algorithm
++  if (total_intrinsic_block_size_out &&
++      fit_priority_column_max_content_ != kIndefiniteSize) {
++    *total_intrinsic_block_size_out = std::max(
++        *total_intrinsic_block_size_out,
++        ClampIntrinsicBlockSize(
++            GetConstraintSpace(), Node(), GetBreakToken(),
++            BorderScrollbarPadding(),
++            BorderScrollbarPadding().BlockSum() +
++                fit_priority_column_max_content_));
++  }
+ }
+ 
+ void FlexLayoutAlgorithm::ApplyReversals(FlexLineVector* flex_lines) {
+@@ -2929,6 +3023,67 @@ MinMaxSizesResult FlexLayoutAlgorithm::ComputeMinMaxSizeOfRowContainer(
    // the flex basis is not definite.
    ConstructAndAppendFlexItems(Phase::kRowIntrinsicSize);
  
@@ -1586,6 +1672,23 @@ index e90c65f646e15..1eeb71986d73f 100644
    // Run the line-breaker if we are in a shrink-to-fit context or if we have
    // "flex-wrap: balance" to ensure correct wrapping during intrinsic size
    // calculation.
+diff --git a/third_party/blink/renderer/core/layout/flex/flex_layout_algorithm.h b/third_party/blink/renderer/core/layout/flex/flex_layout_algorithm.h
+index 5994029dd5dce..cccf531994925 100644
+--- a/third_party/blink/renderer/core/layout/flex/flex_layout_algorithm.h
++++ b/third_party/blink/renderer/core/layout/flex/flex_layout_algorithm.h
+@@ -214,6 +214,12 @@ class CORE_EXPORT FlexLayoutAlgorithm
+ 
+   HeapVector<FlexItem, 4> flex_items_;
+ 
++  // Project Incubator: fit-priority. The max-content main size of a column
++  // that hides items because max-height limits it: the container keeps that
++  // size instead of shrinking to the items that are left.
++  // https://arronei.github.io/CSS-Additions/fit-priority/spec/#algorithm
++  LayoutUnit fit_priority_column_max_content_ = kIndefiniteSize;
++
+   // Used when determining the max-content width of a column-wrap flex
+   // container.
+   LayoutUnit largest_min_content_contribution_;
 diff --git a/third_party/blink/renderer/core/paint/box_fragment_painter.cc b/third_party/blink/renderer/core/paint/box_fragment_painter.cc
 index 20776dac2be5a..0dc9626a6dc11 100644
 --- a/third_party/blink/renderer/core/paint/box_fragment_painter.cc
@@ -1760,7 +1863,7 @@ index 89014c92ad338..e6e9707aba3e3 100644
      {
 diff --git a/third_party/blink/web_tests/wpt_internal/fit-priority/README.md b/third_party/blink/web_tests/wpt_internal/fit-priority/README.md
 new file mode 100644
-index 0000000000000..bb1cac588abca
+index 0000000000000..ee4a1e27b2462
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/fit-priority/README.md
 @@ -0,0 +1,55 @@
@@ -1777,7 +1880,7 @@ index 0000000000000..bb1cac588abca
 +  spec leaves open.
 +- [baseline-passes.json](baseline-passes.json) lists the only subtests that pass in a browser without the feature: values that must stay
 +  invalid. Every other subtest fails without it. `node tools/run-tests.mjs --baseline fit-priority`, in a stock Chrome, checks that.
-+- With the polyfill (`--polyfill`), 62 of the 205 subtests fail, as [polyfill/expected-failures.json](../polyfill/expected-failures.json) lists.
++- With the polyfill (`--polyfill`), 58 of the 215 subtests fail, as [polyfill/expected-failures.json](../polyfill/expected-failures.json) lists.
 +  REQUIREMENTS.md labels each one:
 +  - polyfill gap (possible, not done): CSSOM, items that aren't child elements, shadow trees, the same frame, `display: none` on hidden items, and
 +    intrinsic sizes;
@@ -1809,7 +1912,7 @@ index 0000000000000..bb1cac588abca
 +| [fit-priority-algorithm.html](https://github.com/arronei/CSS-Additions/blob/main/fit-priority/tests/fit-priority-algorithm.html) | Every step of the algorithm, ranks at the widths where the answer changes, indicators, and everything that makes a flex item: text, pseudo-elements, `display: contents`, and slots. |
 +| [fit-priority-fit.html](https://github.com/arronei/CSS-Additions/blob/main/fit-priority/tests/fit-priority-fit.html) | What fits: gaps, margins, padding, flexible items, columns, indefinite sizes, and the container's automatic minimum size. |
 +| [fit-priority-sizes.html](https://github.com/arronei/CSS-Additions/blob/main/fit-priority/tests/fit-priority-sizes.html) | Outer sizes after flexing, gaps and margins, columns and vertical text, definite and indefinite sizes, and how the items that are left are laid out. |
-+| [fit-priority-intrinsic.html](https://github.com/arronei/CSS-Additions/blob/main/fit-priority/tests/fit-priority-intrinsic.html) | The container's min-content and max-content sizes, and its automatic minimum size in flex and grid containers. |
++| [fit-priority-intrinsic.html](https://github.com/arronei/CSS-Additions/blob/main/fit-priority/tests/fit-priority-intrinsic.html) | The container's min-content and max-content sizes, its automatic minimum size in flex and grid containers, and what is hidden when its size comes from its contents. |
 +| [fit-priority-hidden-items.html](https://github.com/arronei/CSS-Additions/blob/main/fit-priority/tests/fit-priority-hidden-items.html) | What a hidden item is, focus, and `fit-state(hidden-items)`. |
 +| [fit-priority-hidden-boxes.html](https://github.com/arronei/CSS-Additions/blob/main/fit-priority/tests/fit-priority-hidden-boxes.html) | Fragments, computed style, hit testing, focus and the Tab key, accessible names, counters, and animations of hidden items. |
 +| [fit-priority-paint.html](https://github.com/arronei/CSS-Additions/blob/main/fit-priority/tests/fit-priority-paint.html) | A reftest: nothing of a hidden item is painted. |
@@ -1821,10 +1924,10 @@ index 0000000000000..bb1cac588abca
 +`support/helpers.js` has the container and the helpers these share.
 diff --git a/third_party/blink/web_tests/wpt_internal/fit-priority/REQUIREMENTS.md b/third_party/blink/web_tests/wpt_internal/fit-priority/REQUIREMENTS.md
 new file mode 100644
-index 0000000000000..c6f12e8cfa826
+index 0000000000000..8b876567b3c0b
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/fit-priority/REQUIREMENTS.md
-@@ -0,0 +1,187 @@
+@@ -0,0 +1,188 @@
 +# `overflow-items` and `fit-priority`: requirements and tests
 +
 +Every testable requirement in the [CSS Fit Priority spec](https://arronei.github.io/CSS-Additions/fit-priority/spec/), section by
@@ -1839,11 +1942,11 @@ index 0000000000000..c6f12e8cfa826
 +(#hidden-items), which says which ones are left. Every expected set, place, and size is worked out from the algorithm in the spec, with
 +the sums in comments.
 +
-+Summary: 68 requirements. **63 covered** (one of them, FP-64, only by hand), **1 partly** (FP-60, which needs a browser that collapses flex items), **4 n/a**
++Summary: 70 requirements. **65 covered** (one of them, FP-64, only by hand), **1 partly** (FP-60, which needs a browser that collapses flex items), **4 n/a**
 +(non-normative sections).
 +
 +Before this work there were 54 subtests in 4 files, 23 of which passed in a browser without the feature: 14 parsing guards and 9
-+that proved nothing. Now there are 205 in 14 files, and a manual page with 4 steps. The 14 that pass without the feature are
++that proved nothing. Now there are 215 in 14 files, and a manual page with 4 steps. The 14 that pass without the feature are
 +the parsing guards in [baseline-passes.json](baseline-passes.json). Every other subtest that asserts that something is still shown or has no effect
 +first shows, in the same subtest, a container that hides an item.
 +
@@ -1898,7 +2001,9 @@ index 0000000000000..c6f12e8cfa826
 +| FP-45 | [#intrinsic](https://arronei.github.io/CSS-Additions/fit-priority/spec/#intrinsic) | The min-content main size has only the `always` items and the indicators. | intrinsic.html: "the min-content size has only the always items and the indicator items", "the min-content size of a container with only candidate items is 0" | automated | covered (Ambiguity 2) |
 +| FP-46 | [#intrinsic](https://arronei.github.io/CSS-Additions/fit-priority/spec/#intrinsic) | So a container in a flex or grid container can get narrower than its items, down to its min-content size. | intrinsic.html: "the automatic minimum size of the container has the always items and the indicator items", "a 1fr grid track can be narrower than the items", "the automatic minimum height of a column"; fit.html: "the automatic minimum size of the container doesn’t include items that can be hidden" | automated | covered (columns: Ambiguity 6) |
 +| FP-47 | [#intrinsic](https://arronei.github.io/CSS-Additions/fit-priority/spec/#intrinsic) | Derived: other containers keep their intrinsic sizes. | intrinsic.html: "the intrinsic sizes of other containers don’t change" | automated | covered |
-+| FP-48 | [#intrinsic](https://arronei.github.io/CSS-Additions/fit-priority/spec/#intrinsic) | With an indefinite inner main size, nothing is hidden except the indicators. | sizes.html: "with an indefinite main size only the indicator items are hidden", intrinsic.html: "the automatic height of a column"; sizes.html: "a column whose height is definite without a length"; fit.html: "an indefinite size hides nothing" | automated | covered for heights (sizes that depend on the contents: Ambiguity 1) |
++| FP-48 | [#intrinsic](https://arronei.github.io/CSS-Additions/fit-priority/spec/#intrinsic) | If nothing limits the room, nothing is hidden except the indicators. | sizes.html: "with an indefinite main size only the indicator items are hidden", intrinsic.html: "the automatic height of a column"; sizes.html: "a column whose height is definite without a length"; fit.html: "an indefinite size hides nothing"; intrinsic.html: "items that overflow a container of its max-content size aren’t hidden if nothing limits the room" | automated | covered |
++| FP-69 | [#intrinsic](https://arronei.github.io/CSS-Additions/fit-priority/spec/#intrinsic) | If the main size depends on the contents, the room is limited when that size is less than the max-content main size. | intrinsic.html: "… hides items when the available space is less than its max-content size" (6), "a width from the contents that is less than the max-content size limits the room", "a column with height: auto hides items when max-height is less than their height", "fit-state() counts the hidden items of a float" | automated | covered |
++| FP-70 | [#algorithm](https://arronei.github.io/CSS-Additions/fit-priority/spec/#algorithm) | "The container keeps the main size it had: it isn't found again from the items that are left." | intrinsic.html: the same subtests check the width or height | automated | covered |
 +| FP-49 | [#when-hidden](https://arronei.github.io/CSS-Additions/fit-priority/spec/#when-hidden) | Several indicators appear and disappear together. | algorithm.html: "several indicators appear and disappear together" | automated | covered (while one has focus: Ambiguity 14) |
 +| FP-50 | [#query](https://arronei.github.io/CSS-Additions/fit-priority/spec/#query) | `container-type` has a new value, `fit-state`, which combines with the others, but not with `normal`. | parsing.html: "e.style['container-type'] = …" (2 set, 2 guards); computed.html: "Property container-type value 'fit-state'", "container-type: fit-state combines with the other types", "container-type: fit-state doesn’t combine with normal, or with both size types", "fit-state in the container shorthand" | automated | covered (order of the keywords: Ambiguity 8) |
 +| FP-51 | [#query](https://arronei.github.io/CSS-Additions/fit-priority/spec/#query) | It establishes a query container for fit-state queries; other containers don't answer them. | query.html: "only containers with container-type: fit-state answer", "the nearest container is asked, or the nearest with the name" | automated | covered |
@@ -1933,7 +2038,7 @@ index 0000000000000..c6f12e8cfa826
 +
 +## Polyfill expected failures
 +
-+With the polyfill, 143 of 205 subtests pass. The other 62 are in
++With the polyfill, 157 of 215 subtests pass. The other 58 are in
 +[polyfill/expected-failures.json](../polyfill/expected-failures.json). None is a **limit of script**: the script reference model
 +described below passes all of them. A **polyfill gap** is possible and not done; a **polyfill bug** gives a wrong result.
 +
@@ -1943,7 +2048,7 @@ index 0000000000000..c6f12e8cfa826
 +| algorithm.html: "text directly in the container is a candidate item", the two about pseudo-elements, "children of an element with display: contents are items", "slotted elements in a shadow tree’s container are items"; query.html: "hidden candidate items are counted, and nothing else" (its last case, text) | polyfill gap | It looks only at child elements, and not in shadow trees. |
 +| changes.html: "the items to hide are found in the same layout as the change", "no frame is painted with the old items"; query.html: "the number is a snapshot, …", "the snapshot is taken when that of scroll state is" | polyfill gap | It waits for the next frame after a change. |
 +| hidden-items.html: "the computed display of a hidden item doesn’t change"; hidden-boxes.html: the computed style, counters, and animations (4) | polyfill gap | Hidden items get `display: none`. |
-+| intrinsic.html (6); focus.html: "a focused item counts in the min-content size" | polyfill gap | It doesn't change intrinsic sizes. It sets the automatic minimum size to 0. |
++| intrinsic.html: "the automatic minimum size of the container …", "the automatic minimum height of a column"; focus.html: "a focused item counts in the min-content size" | polyfill gap | It doesn't change the intrinsic sizes that other containers see. It sets the automatic minimum size to 0. |
 +| fit.html: "the automatic minimum size of the container doesn’t include items that can be hidden" | polyfill bug | A container whose width comes from its items gets narrower when one is hidden. |
 +| sizes.html: "the container’s scrollbar isn’t room for items" | polyfill bug | It doesn't take the scrollbar off the container's width. |
 +| sizes.html: "what doesn’t change an item’s outer size doesn’t count" | polyfill bug | It measures items with their transforms. |
@@ -1957,7 +2062,7 @@ index 0000000000000..c6f12e8cfa826
 +
 +The polyfill fails too many subtests to be mutated, so the tests were run against a reference model in script, kept out of the
 +repository. It follows the spec, and covers what the polyfill leaves out: CSSOM, intrinsic sizes, anonymous items, pseudo-elements, collapsed items, computed
-+styles, and the snapshot. It passes all 205 subtests in Chrome 159. Each of these 58 wrong variants of it fails at least one:
++styles, and the snapshot. It passes all 215 subtests in Chrome 159. Each of these 61 wrong variants of it fails at least one:
 +
 +- **Rank:** the highest number first; numbers clamped to 8 bits; the first of equal items first; ties by document order without `order`, or by place on the line; `order` before `fit-priority`;
 +  smaller items brought back into the room that is left; `overflow-items` inherited.
@@ -1970,7 +2075,7 @@ index 0000000000000..c6f12e8cfa826
 +- **Hidden items:** `display: none`; `visibility: hidden` that keeps the room; a strut; a computed `visibility: hidden`; only not drawn, but still focusable and exposed;
 +  fixed descendants, or popovers, that can still be hit.
 +- **Focus:** ignored; only the item itself; not in shadow trees; not for indicators; only while `:focus-visible` matches; a focused item kept but still a candidate.
-+- **Intrinsic sizes:** max-content with the indicators, or without a focused one; min-content with every item; min-content without the indicators.
++- **Intrinsic sizes:** max-content with the indicators, or without a focused one; min-content with every item; min-content without the indicators; nothing hidden if the size depends on the contents; items hidden if they overflow though nothing limits the room; the size found again from the items that are left.
 +- **Query:** indicators counted; 1 for a container that overflows; unknown instead of 0 where nothing can be hidden; a query without a container false instead of unknown;
 +  layout and style containment, or style containment alone; updated at once; updated two frames late.
 +- **Time:** the items chosen a frame after the change.
@@ -1979,12 +2084,11 @@ index 0000000000000..c6f12e8cfa826
 +
 +## Ambiguities and possible problems in the spec
 +
-+The tests don't assert what the spec leaves open here, except where a row above says how. 1 to 5 matter most to an implementation.
++The tests don't assert what the spec leaves open here, except where a row above says how. 2 to 5 matter most to an implementation.
 +
-+1. **#algorithm, "definite inner main size".** By css-sizing-3, a size that depends on the contents is indefinite: a `float`, an `inline-flex` or absolutely positioned
-+   container with `width: auto`, `width: fit-content`, and a column with `height: auto; max-height: 100vh`. By #intrinsic nothing is hidden in
-+   them "except the indicator items", even when the room is too narrow and the items overflow. That is probably not meant, since #intrinsic changes their min-content
-+   size so that they can shrink. "Definite" could be "known when the line is laid out", with only an automatic size with no limit excluded.
++1. **#algorithm, sizes that depend on the contents.** Settled by the author (2026-12-24): items are hidden whenever the room is limited, also in a `float`, an `inline-flex` or absolutely positioned
++   container, with `width: fit-content`, and in a column with `height: auto` and a `max-height`. The spec said "definite inner main size" before, which left these out. #intrinsic now says what limits the room, and
++   #algorithm that the container keeps its size when items are hidden.
 +2. **#intrinsic, min-content larger than max-content.** The indicators are in the min-content size and not in the max-content size, so with one `always` item of 60px, one
 +   candidate of 10px, and an indicator of 40px they are 100px and 70px. The first could be capped at the second. With no candidate items the indicators never show, and could be left
 +   out of both.
@@ -3105,15 +3209,15 @@ index 0000000000000..634f88edf5357
 +</script>
 diff --git a/third_party/blink/web_tests/wpt_internal/fit-priority/fit-priority-intrinsic.html b/third_party/blink/web_tests/wpt_internal/fit-priority/fit-priority-intrinsic.html
 new file mode 100644
-index 0000000000000..ee40e61c40aae
+index 0000000000000..829d0f58fb7d8
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/fit-priority/fit-priority-intrinsic.html
-@@ -0,0 +1,79 @@
+@@ -0,0 +1,134 @@
 +<!doctype html>
 +<meta charset="utf-8">
 +<title>Intrinsic sizes of a container that hides items</title>
 +<link rel="help" href="https://arronei.github.io/CSS-Additions/fit-priority/spec/#intrinsic">
-+<meta name="assert" content="The max-content main size leaves out the indicator items. The min-content main size has only the always items and the indicator items.">
++<meta name="assert" content="The max-content main size leaves out the indicator items. The min-content main size has only the always items and the indicator items. A container whose size comes from its contents hides items if that size is less than its max-content main size.">
 +<script src="/resources/testharness.js"></script>
 +<script src="/resources/testharnessreport.js"></script>
 +<body>
@@ -3176,6 +3280,61 @@ index 0000000000000..ee40e61c40aae
 +    assert_equals(bar.offsetHeight, 120, 'with height: auto it is as tall as its items without the indicator (#intrinsic)');
 +    assert_shown(bar, [0, 1, 2], 'and only the indicator is hidden (#intrinsic)');
 +  }, 'the automatic height of a column');
++
++  // Sizes that depend on the contents. The items are 60px (always), 100px, 70px, and an indicator of 40px, so the max-content
++  // size is 230px and the min-content size is 100px.
++  const PLACES = {
++    'a float': ['', 'float: left'],
++    'an absolutely positioned container': ['position: relative; height: 50px', 'position: absolute; left: 0'],
++    'an inline-flex container': ['', 'display: inline-flex'],
++    'width: fit-content': ['', 'width: fit-content'],
++    'an item of a column that isn’t stretched': ['display: flex; flex-direction: column; align-items: flex-start', ''],
++    'a grid item that isn’t stretched': ['display: grid; grid-template-columns: 100%; justify-items: start', ''],
++  };
++  for (const [what, [outer_style, style]] of Object.entries(PLACES)) {
++    promise_test(async (t) => {
++      const outer = await add_html(t, `<div style="${outer_style}">${bar_html(items, { style: `width: auto; ${style}` })}</div>`);
++      const bar = outer.firstChild;
++      for (const [room, width, expected] of [[500, 230, [0, 1, 2]], [230, 230, [0, 1, 2]], [229, 229, [0, 2, 3]], [200, 200, [0, 2, 3]], [169, 169, [0, 3]], [80, 100, [0, 3]], [500, 230, [0, 1, 2]]]) {
++        await restyle(outer, `width: ${room}px`);
++        assert_shown(bar, expected, `in ${room}px, what doesn’t fit is hidden, if the available space limits the room (#intrinsic)`);
++        assert_equals(bar.offsetWidth, width, `in ${room}px, the width is the available space, but at least 100px and at most 230px, and “isn’t found again from the items that are left” (#algorithm)`);
++      }
++    }, `${what} hides items when the available space is less than its max-content size`);
++  }
++  promise_test(async (t) => {
++    for (const [style, width, expected] of [
++      ['width: max-content; max-width: 200px', 200, [0, 2, 3]], ['width: max-content; max-width: 230px', 230, [0, 1, 2]],
++      ['width: auto; float: left; max-width: 200px', 200, [0, 2, 3]], ['width: min-content', 100, [0, 3]], ['width: min-content; min-width: 230px', 230, [0, 1, 2]],
++    ]) {
++      const bar = await add_bar(t, items, { style });
++      assert_shown(bar, expected, `${style}: the size is ${width === 230 ? 'the max-content size, so nothing limits the room' : 'less than the max-content size, which limits the room'} (#intrinsic)`);
++      assert_equals(bar.offsetWidth, width, `${style}: the width (#algorithm)`);
++    }
++  }, 'a width from the contents that is less than the max-content size limits the room');
++  promise_test(async (t) => {
++    const tall = (priority, height) => `<div style="fit-priority: ${priority}; width: 50px; height: ${height}px"></div>`;
++    const column = (style) => bar_html([tall(A, 20), tall(0, 50), tall(1, 50), tall(W, 10)], { style: `flex-direction: column; width: 50px; ${style}` });
++    for (const [max, height, expected] of [['100px', 100, [0, 2, 3]], ['119px', 119, [0, 2, 3]], ['120px', 120, [0, 1, 2]], ['none', 120, [0, 1, 2]], ['50%', 100, [0, 2, 3]]]) {
++      const outer = await add_html(t, `<div style="height: 200px">${column(`max-height: ${max}`)}</div>`);
++      assert_shown(outer.firstChild, expected, `max-height: ${max}, for items of 120px without the indicator: max-height limits the room if it is less (#intrinsic)`);
++      assert_equals(outer.firstChild.offsetHeight, height, `max-height: ${max}: the height “isn’t found again from the items that are left” (#algorithm)`);
++    }
++    const outer = await add_html(t, `<div>${column('max-height: 50%')}</div>`);
++    assert_shown(outer.firstChild, [0, 1, 2], 'max-height: 50% in an element with height: auto is none, so nothing limits the room (#intrinsic)');
++  }, 'a column with height: auto hides items when max-height is less than their height');
++  promise_test(async (t) => {
++    await assert_hides_now(t);
++    const bar = await add_bar(t, [0, 0, 0, item(W, 40)], { style: 'display: inline-flex; width: auto; column-gap: 10%' });
++    assert_equals(bar.offsetWidth, 300, 'precondition: a percentage gap is 0 in the max-content size (css-align-3 #column-row-gap)');
++    assert_shown(bar, [0, 1, 2], 'the gaps of 30px make the items overflow, but nothing limits the room (#intrinsic)');
++  }, 'items that overflow a container of its max-content size aren’t hidden if nothing limits the room');
++  promise_test(async (t) => {
++    const outer = await add_html(t, `<div style="width: 200px">${bar_html(items, { style: 'width: auto; float: left', className: 'fp-query' })}</div>`);
++    assert_equals(answer_of(outer.firstChild), 1, 'one item is hidden in 200px (#query)');
++    await restyle(outer, 'width: 300px');
++    assert_equals(answer_of(outer.firstChild), 0, 'none is in 300px (#query)');
++  }, 'fit-state() counts the hidden items of a float');
 +  promise_test(async (t) => {
 +    const width = async (style) => (await add_bar(t, items, { style })).offsetWidth;
 +    assert_equals(await width('width: min-content'), 100, 'control: with hide, the min-content size is 60 + 40 (#intrinsic)');
