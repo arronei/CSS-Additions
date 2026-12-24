@@ -1,0 +1,128 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>image-rendering: the cascade, inheritance, animation, and where the property applies</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/image-rendering/spec/#property">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/image-rendering/spec/#example-intro">
+<meta name="assert" content="image-rendering with a filter keyword or an in clause cascades, inherits as one value, has the initial value auto, animates discretely, and applies to all elements.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<style>
+  #fallback { image-rendering: pixelated; image-rendering: box; }
+  #dropped { image-rendering: box; image-rendering: trilinear; image-rendering: box in oklch; }
+  #supported { image-rendering: auto; }
+  @supports (image-rendering: lanczos in srgb-linear) { #supported { image-rendering: lanczos; } }
+  @supports not (image-rendering: lanczos in oklch) { #supported { image-rendering: bicubic in oklab; } }
+  #generated::before { content: ""; image-rendering: bilinear; }
+  #generated::after { content: ""; image-rendering: box in srgb-linear; }
+  @keyframes to-lanczos { from { image-rendering: box; } to { image-rendering: lanczos in srgb-linear; } }
+</style>
+<body>
+<script>
+  test((t) => {
+    const $ = fixture(t, '<div id="fallback"></div>');
+    assert_equals(computed($('fallback')), 'box',
+      'The later declaration, with a filter keyword, wins over the hint keyword before it (#example-intro)');
+  }, 'a filter keyword wins over a hint keyword declared before it');
+
+  test((t) => {
+    const $ = fixture(t, '<div id="dropped"></div>');
+    assert_equals(computed($('dropped')), 'box',
+      'Declarations with trilinear and with a polar color space are dropped, and the filter keyword before them stays (#property)');
+  }, 'an invalid value is dropped and the filter keyword before it stays');
+
+  test((t) => {
+    const $ = fixture(t, '<div id="supported"></div>');
+    assert_true(CSS.supports('(image-rendering: lanczos in srgb-linear)'),
+      'CSS.supports() with a condition knows a filter keyword with an in clause (#property)');
+    assert_equals(computed($('supported')), 'bicubic in oklab',
+      '@supports is true for lanczos in srgb-linear, and false for a polar color space (#property)');
+  }, '@supports in a style sheet knows the filter keywords and the in clause');
+
+  test((t) => {
+    const $ = fixture(t, '<div style="image-rendering: box in srgb-linear"><p id="child"></p><p id="own" style="image-rendering: lanczos"></p>'
+      + '<p id="hint" style="image-rendering: smooth"></p></div>');
+    assert_filter_active($('child'), 'box in srgb-linear', 'A child of box in srgb-linear');
+    assert_equals(computed($('own')), 'lanczos',
+      'A child with its own filter keyword doesn\'t keep its parent\'s color space: the property is one value (#property)');
+    assert_equals(computed($('hint')), 'smooth',
+      'A child with its own hint keyword doesn\'t keep its parent\'s color space (#property)');
+  }, 'a value without in replaces an inherited value with in as a whole');
+
+  test((t) => {
+    const $ = fixture(t, '<div id="parent" style="image-rendering: bicubic in oklab"><p id="initial" style="image-rendering: initial"></p>'
+      + '<p id="unset" style="image-rendering: unset"></p><p id="inherit" style="image-rendering: inherit"></p></div>');
+    assert_filter_active($('parent'), 'bicubic in oklab', 'The parent');
+    assert_equals(computed($('initial')), 'auto', 'The initial value is auto, with no color space (#property: Initial)');
+    assert_equals(computed($('unset')), 'bicubic in oklab', 'unset inherits, since the property is inherited (#property: Inherited)');
+    assert_equals(computed($('inherit')), 'bicubic in oklab', 'inherit takes the parent\'s keyword and color space (#property: Inherited)');
+  }, 'initial is auto, and unset and inherit take the parent\'s keyword and color space');
+
+  test((t) => {
+    const $ = fixture(t, `<ul style="image-rendering: box in oklab"><li id="li"></li></ul>
+      <img id="img" alt="" style="image-rendering: box in oklab"><span id="span" style="image-rendering: box in oklab"></span>
+      <table><tr><td id="td" style="image-rendering: box in oklab"></td></tr></table>
+      <div id="contents" style="display: contents; image-rendering: box in oklab"></div>
+      <svg><g id="g" style="image-rendering: box in oklab"/><image id="image" style="image-rendering: box in oklab"/></svg>`);
+    for (const id of ['li', 'img', 'span', 'td', 'contents', 'g', 'image']) {
+      assert_equals(computed($(id)), 'box in oklab', `The property applies to all elements, such as #${id} (#property: Applies to)`);
+    }
+  }, 'filter keywords and the in clause apply to all elements');
+
+  test((t) => {
+    const $ = fixture(t, '<ul><li id="generated"></li></ul>');
+    assert_equals(computed($('generated'), '::before'), 'bilinear', '::before takes a filter keyword (#property: Applies to)');
+    assert_equals(computed($('generated'), '::after'), 'box in srgb-linear', '::after takes an in clause (#property: Applies to)');
+  }, 'filter keywords and the in clause apply to pseudo-elements');
+
+  test((t) => {
+    const $ = fixture(t, '<svg><image id="image" image-rendering="box in srgb-linear"/></svg>');
+    assert_equals(computed($('image')), 'box in srgb-linear',
+      'image-rendering is an SVG presentation attribute, which takes any value of the property (#images, SVG 2)');
+  }, 'the SVG presentation attribute takes a filter keyword and an in clause');
+
+  // The value at a point of an animation from `from` to `to`.
+  function at(element, from, to, progress) {
+    const animation = element.animate([{ imageRendering: from }, { imageRendering: to }], { duration: 1000, fill: 'both' });
+    animation.pause();
+    animation.currentTime = progress * 1000;
+    const value = computed(element);
+    animation.cancel();
+    return value;
+  }
+  for (const [from, to, what] of [
+    ['box', 'lanczos', 'two filter keywords'],
+    ['pixelated', 'bicubic in oklab', 'a hint keyword and a filter keyword'],
+    ['box in oklab', 'box in srgb-linear', 'two color spaces with the same keyword'],
+  ]) {
+    test((t) => {
+      const el = fixture(t, '<div id="el"></div>')('el');
+      assert_equals(at(el, from, to, 0.4), from, `Before the midpoint, the value is ${from} (#property: Animation type: discrete)`);
+      assert_equals(at(el, from, to, 0.6), to, `After the midpoint, the value is ${to} (#property: Animation type: discrete)`);
+    }, `an animation between ${what} is discrete`);
+  }
+
+  test((t) => {
+    const el = fixture(t, '<div id="el" style="animation: to-lanczos 100s linear paused"></div>')('el');
+    const [animation] = el.getAnimations();
+    animation.currentTime = 40000;
+    assert_equals(computed(el), 'box', 'Before the midpoint, @keyframes give the from value (#property: Animation type: discrete)');
+    animation.currentTime = 60000;
+    assert_equals(computed(el), 'lanczos in srgb-linear', 'After the midpoint, @keyframes give the to value (#property: Animation type: discrete)');
+  }, 'a CSS animation of filter keywords in @keyframes is discrete');
+
+  test((t) => {
+    const $ = fixture(t, '<div id="plain" style="image-rendering: box; transition: image-rendering 100s linear"></div>'
+      + '<div id="discrete" style="image-rendering: box; transition: image-rendering 100s linear allow-discrete"></div>');
+    assert_filter_active($('plain'), 'box', 'The first element');
+    assert_filter_active($('discrete'), 'box', 'The second element');
+    for (const id of ['plain', 'discrete']) $(id).style.imageRendering = 'box in srgb-linear';
+    assert_equals(computed($('plain')), 'box in srgb-linear',
+      'A discrete property doesn\'t transition without allow-discrete (#property: Animation type: discrete)');
+    assert_equals($('plain').getAnimations().length, 0, 'No transition runs without allow-discrete (#property: Animation type: discrete)');
+    assert_equals(computed($('discrete')), 'box', 'With allow-discrete, the old value stays until the midpoint (#property: Animation type: discrete)');
+    const [transition] = $('discrete').getAnimations();
+    transition.currentTime = 60000;
+    assert_equals(computed($('discrete')), 'box in srgb-linear', 'After the midpoint, the value is the new one (#property: Animation type: discrete)');
+  }, 'a transition that changes only the color space needs allow-discrete, and is discrete');
+</script>

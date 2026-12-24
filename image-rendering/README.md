@@ -98,8 +98,9 @@ none of the new names clashes with an old value, and the cascade gives a fallbac
 | Folder | Contents |
 | --- | --- |
 | [spec/](spec/) | The specification. [index.bs](spec/index.bs) is the Bikeshed source, and [index.html](spec/index.html) is the rendered spec. |
-| [polyfill/](polyfill/) | [image-rendering.js](polyfill/image-rendering.js); a demo with pixel art, a zone plate, and linear light, [demo.html](polyfill/demo.html); and self-checking tests, [test.html](polyfill/test.html). |
-| [tests/](tests/) | Conformance tests in [web-platform-tests](https://web-platform-tests.org/) format: parsing, and reftests for each filter. |
+| [polyfill/](polyfill/) | A polyfill for `<img>`, [image-rendering.js](polyfill/image-rendering.js), with a [README](polyfill/README.md) that lists its differences from the spec; the [Polyfill demo](polyfill/demo.html), with pixel art, a zone plate, and linear light; self-checking tests, [test.html](polyfill/test.html); and [expected-failures.json](polyfill/expected-failures.json), the conformance subtests it doesn't pass. |
+| [demo/](demo/) | The [Native demo (no polyfill)](demo/): checks a browser's own implementation, with automated checks and checks by eye. |
+| [tests/](tests/) | Conformance tests in [web-platform-tests](https://web-platform-tests.org/) format and a [manual test page](tests/image-rendering-manual.html), with a page that says what each one checks and how to run it, and [REQUIREMENTS.md](tests/REQUIREMENTS.md), every testable requirement of the spec and the tests that check it. |
 
 To rebuild the spec after editing `index.bs`, run this from this folder:
 
@@ -137,21 +138,27 @@ nothing in a browser that supports the new values.
 `style` attribute. `ImageRenderingFilters.resample(imageData, options)` is the spec's resampling for an `ImageData`,
 which a canvas can use.
 
-To try the demo, serve this folder over HTTP (for example `python -m http.server`), open `polyfill/demo.html`, and
-move the sliders. To run the tests, open `polyfill/test.html` the same way. All 26 pass in Chrome 156. The polyfill's
-pixels also match the reftests' references, within one level, for every case it covers.
+To try the demos, serve the repository over HTTP (for example `python -m http.server`) and open
+`image-rendering/polyfill/demo.html` (the Polyfill demo; move the sliders) or `image-rendering/demo/` (the Native demo,
+no polyfill, for a browser that implements the filter keywords). To run the polyfill's own tests, open
+`polyfill/test.html` the same way. All 26 pass in Chrome 156. The polyfill's pixels also match the reftests' references,
+within one level, for every case it covers.
 
-Limits:
+Limits, in short:
 
 - Only `<img>` elements. Background images, videos, and canvases are scaled by the browser.
 - It needs to read the image's pixels, so a cross-origin image without CORS is left to the browser.
 - Images are resampled on the main thread. A large image with `lanczos` can take a moment.
 - Transforms and `zoom` aren't part of the scale, and an image's box is assumed to start on a device pixel.
 - `in` blends in `srgb`, `srgb-linear`, `xyz`, `xyz-d50`, `xyz-d65`, and `oklab`. Other color spaces blend in `srgb`,
-  with a console warning.
+  with a console warning, except `display-p3-linear`, which isn't known.
+- An animated image is frozen on its first frame, `object-view-box` is ignored, and colors outside sRGB are clamped.
+- The new values aren't in CSSOM: `CSS.supports()`, `style.imageRendering`, and `getComputedStyle()` don't know them.
 - While the polyfill draws an image, its `background-image`, `background-size`, and `background-position` are the
   polyfill's. Its `background-color` still shows behind transparent pixels.
 - Style sheets in shadow roots, `@import`ed sheets, and constructed style sheets aren't read.
+
+The [polyfill README](polyfill/README.md#differences-from-the-spec) says which of these a script could fix.
 
 ## Next steps
 

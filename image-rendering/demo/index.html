@@ -1,0 +1,392 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exact filters for image-rendering: native implementation demo</title>
+<!-- This page tests the browser's own implementation. It must never load the polyfill. reference.js only computes the
+     images that the browser's drawing is compared with. -->
+<link rel="stylesheet" href="../../resources/native-demo.css">
+<script src="../../resources/native-demo.js"
+        data-feature="the image-rendering filter keywords"
+        data-native="CSS.supports('image-rendering', 'box')"
+        data-flag="Enable CSS Additions"
+        data-polyfill-demo="../polyfill/demo.html"></script>
+<script src="../tests/support/reference.js"></script>
+<style>
+  :root { color-scheme: light dark; font-family: system-ui, sans-serif; line-height: 1.5; }
+  body { max-width: 60rem; margin: 0 auto; padding: 1rem; }
+  code { font-family: ui-monospace, monospace; }
+  h2 { margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid light-dark(#d1d9e0, #3d444d); }
+  .spec { color: light-dark(#59636e, #9198a1); }
+
+  /* Side by side: what the browser draws, and the difference from the reference. */
+  .pair { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; font-size: 0.8rem; line-height: 1.3; }
+  .pair > :first-child { line-height: 0; }
+  .pair > span { flex-basis: 100%; }
+
+  /* For the automated checks. */
+  #parent { image-rendering: box in srgb-linear; }
+  #own { image-rendering: lanczos; }
+  #fallback { image-rendering: pixelated; image-rendering: box; }
+  #generated::before { content: ""; image-rendering: bicubic in oklab; }
+
+  .grow { transform-origin: 0 0; }
+</style>
+
+<div id="native-demo-banner"></div>
+
+<header>
+  <h1>Exact filters for image-rendering: native implementation demo</h1>
+  <p>
+    This page checks the browser’s own implementation of the filter keywords of <code>image-rendering</code>
+    (<code>nearest-neighbor</code>, <code>box</code>, <code>bilinear</code>, <code>bicubic</code>, and
+    <code>lanczos</code>) and its <code>in</code> clause against the
+    <a href="../spec/index.html">CSS Image Rendering Filters spec</a>. It loads <strong>no polyfill</strong>. In a browser
+    without the feature, every check of the feature reads <strong>NOT SUPPORTED</strong>, checks of behavior the feature
+    must not change read <strong>UNCHANGED</strong>, and the checks by eye are disabled. To see the filters in any browser,
+    use the <a href="../polyfill/demo.html">polyfill demo</a>.
+  </p>
+  <p>
+    Rows marked <strong>PASS</strong>, <strong>FAIL</strong>, <strong>NOT SUPPORTED</strong>, or
+    <strong>UNCHANGED</strong> are checked by script when the page loads; <strong>Run the checks again</strong> repeats
+    them. A row that reads <strong>PASSES WITHOUT THE FEATURE</strong> is a broken check. Rows marked
+    <strong>CHECK BY EYE</strong> are for you, because script can’t read the pixels a browser draws.
+  </p>
+  <p>
+    <strong>How to read the difference squares.</strong> The spec defines each filter’s result to the pixel, so this page
+    computes the right pixels for your screen and shows, beside each image, how far the browser’s drawing is from them,
+    made 32 times brighter. A square that is black, or so dark that you can’t make out a shape, is right: the spec allows
+    a difference of 1 in 255. A square with clear shapes is wrong. In a browser without the filters, they are bright.
+    When you change the browser’s zoom, the page loads again, with new references. Don’t use the device toolbar of the
+    browser’s developer tools, which can put images between device pixels.
+  </p>
+</header>
+
+<main>
+  <section aria-labelledby="value-heading">
+    <h2 id="value-heading">The values</h2>
+    <p class="spec">A hint keyword or a filter keyword, and an optional <code>in</code> with a rectangular color space.
+      <code>in srgb</code> is dropped after a filter keyword, where it is the default. The property inherits, and
+      animates discretely.</p>
+    <div id="parent"><div id="child"></div><div id="own"></div></div>
+    <div id="fallback"></div>
+    <div id="generated"></div>
+    <svg width="0" height="0" style="position: absolute"><image id="svg-image" image-rendering="box in oklab"/></svg>
+    <div id="value-checks"></div>
+  </section>
+
+  <section aria-labelledby="filter-heading">
+    <h2 id="filter-heading">The five filters</h2>
+    <p class="spec">Each row shows a pixel-art heart enlarged by a number that isn’t whole, and a pattern of fine rings
+      shrunk. Shrinking is where filters differ the most.</p>
+    <div id="filter-checks"></div>
+  </section>
+
+  <section aria-labelledby="space-heading">
+    <h2 id="space-heading">Blending in linear light</h2>
+    <div id="space-checks"></div>
+  </section>
+
+  <section aria-labelledby="images-heading">
+    <h2 id="images-heading">Which images</h2>
+    <p class="spec">Every raster image that <code>image-rendering</code> applies to: the content of elements, and the
+      images that properties draw. SVG images and gradients have no pixels to resample.</p>
+    <div id="images-checks"></div>
+  </section>
+
+  <section aria-labelledby="whole-heading">
+    <h2 id="whole-heading">Cropped, transformed, and moving images</h2>
+    <div id="whole-checks"></div>
+  </section>
+</main>
+
+<script>
+  'use strict';
+  const D = NativeDemo;
+  const R = SpecReference;
+  const spec = (anchor) => `../spec/index.html#${anchor}`;
+  const $ = (id) => document.getElementById(id);
+  const value = (el, pseudo) => getComputedStyle(el, pseudo).imageRendering;
+  const FILTERS = ['nearest-neighbor', 'box', 'bilinear', 'bicubic', 'lanczos'];
+
+  // Every reference is computed for this many device pixels per CSS pixel.
+  matchMedia(`(resolution: ${devicePixelRatio}dppx)`).addEventListener('change', () => location.reload(), { once: true });
+
+  // --- The values --------------------------------------------------------------------------------------------------
+
+  const probe = (text) => {
+    const el = $('child');
+    el.style.imageRendering = '';
+    el.style.imageRendering = text;
+    const got = `${el.style.imageRendering || 'dropped'} / ${value(el)}`;
+    el.style.imageRendering = '';
+    return got;
+  };
+  D.check('The five filter keywords are values, and compute as specified', spec('typedef-scaling-filter'), () =>
+    D.same(FILTERS.map((f) => `${f} / ${f}`).join(', '), FILTERS.map(probe).join(', ')), { in: '#value-checks' });
+  const SPACES = ['srgb-linear', 'display-p3', 'display-p3-linear', 'a98-rgb', 'prophoto-rgb', 'rec2020', 'lab', 'oklab', 'xyz', 'xyz-d50', 'xyz-d65'];
+  D.check('The in clause takes every rectangular color space, after a filter keyword and after a hint keyword', spec('valdef-image-rendering-in-rectangular-color-space'), () => {
+    const dropped = SPACES.flatMap((s) => [`lanczos in ${s}`, `auto in ${s}`]).filter((v) => !CSS.supports('image-rendering', v));
+    return { pass: !dropped.length, expected: `${SPACES.length * 2} values supported`, actual: dropped.length ? `not supported: ${dropped.join(', ')}` : `${SPACES.length * 2} values supported` };
+  }, { in: '#value-checks' });
+  D.check('“in srgb” is dropped after a filter keyword, and kept after a hint keyword', spec('propdef-image-rendering'), () =>
+    D.same('bicubic / bicubic, smooth in srgb / smooth in srgb', ['bicubic in srgb', 'smooth in srgb'].map(probe).join(', ')), { in: '#value-checks' });
+  D.check('Values outside the grammar stay invalid', spec('propdef-image-rendering'), () => {
+    const invalid = ['trilinear', 'in srgb-linear', 'box in', 'box in oklch', 'box lanczos', 'box srgb-linear', 'lanczos(2)'];
+    return D.same('none of them is supported', invalid.filter((v) => CSS.supports('image-rendering', v)).join(', ') || 'none of them is supported');
+  }, { in: '#value-checks', unchanged: true });
+  D.check('auto, pixelated, and crisp-edges alone are values, as before', spec('property'), () =>
+    D.same('auto / auto, pixelated / pixelated, crisp-edges / crisp-edges', ['auto', 'pixelated', 'crisp-edges'].map(probe).join(', ')), { in: '#value-checks', unchanged: true });
+  D.check('A child inherits the filter keyword and the color space, and its own value replaces both', spec('propdef-image-rendering'), () =>
+    D.same('box in srgb-linear, lanczos', `${value($('child'))}, ${value($('own'))}`), { in: '#value-checks' });
+  D.check('box wins over the pixelated declared before it, which other browsers keep', spec('example-intro'), () =>
+    D.same('box', value($('fallback'))), { in: '#value-checks' });
+  D.check('It applies to a pseudo-element, and as an attribute of the SVG image element', spec('propdef-image-rendering'), () =>
+    D.same('bicubic in oklab, box in oklab', `${value($('generated'), '::before')}, ${value($('svg-image'))}`), { in: '#value-checks' });
+  D.check('An animation changes the value at its midpoint', spec('propdef-image-rendering'), () => {
+    const expected = 'box in oklab at 40%, box in srgb-linear at 60%';
+    if (!D.supported) return { pass: false, expected, actual: 'the values aren’t supported, so there is nothing to animate' };
+    const at = (progress) => {
+      const animation = $('fallback').animate([{ imageRendering: 'box in oklab' }, { imageRendering: 'box in srgb-linear' }], { duration: 1000, fill: 'both' });
+      animation.pause();
+      animation.currentTime = progress * 1000;
+      const got = value($('fallback'));
+      animation.cancel();
+      return got;
+    };
+    return D.same(expected, `${at(0.4)} at 40%, ${at(0.6)} at 60%`);
+  }, { in: '#value-checks' });
+
+  // --- Images ------------------------------------------------------------------------------------------------------
+
+  const HEART = [
+    '................', '..kkkk....kkkk..', '.krrrrk..krrrrk.', 'krrwwrrkkrrrrrrk',
+    'krwwrrrrrrrrrrrk', 'krwrrrrrrrrrrrdk', 'krrrrrrrrrrrrrdk', '.krrrrrrrrrrrdk.',
+    '..krrrrrrrrrdk..', '...krrrrrrrdk...', '....krrrrrdk....', '.....krrrdk.....',
+    '......krdk......', '.......kk.......', '................', '................',
+  ];
+  // The heart is opaque, so that the difference squares compare its whole square.
+  const COLORS = { '.': [235, 240, 250, 255], k: [40, 20, 30, 255], r: [220, 40, 60, 255], d: [140, 20, 40, 255], w: [255, 235, 240, 255] };
+  const heart = R.image(16, 16, (x, y) => COLORS[HEART[y][x]]);
+  const rings = (n) => R.image(n, n, (x, y) => {
+    const middle = (n - 1) / 2; // The rings are two pixels wide at the middle of each side, the finest there can be.
+    const v = 127.5 + 127.5 * Math.cos((Math.PI * ((x - middle) ** 2 + (y - middle) ** 2)) / n);
+    return [Math.round(v), Math.round(255 - v * 0.8), Math.round(80 + v * 0.6), 255];
+  });
+  const px = (n) => Math.round(n * devicePixelRatio); // CSS pixels to a whole number of device pixels.
+  const size = (w, h = w) => `width: ${R.css(w)}; height: ${R.css(h)}`;
+  // The rings are shrunk to exactly 2/5 and 2/7 at every screen density. At a size where a center falls on the end of
+  // box's interval by a number that isn't exact in binary, rounding could move a whole pixel in or out.
+  const UNIT = px(6);
+  const plate = rings(35 * UNIT);
+  const [LARGE, SMALL] = [px(118), 14 * UNIT];
+
+  // The live drawing, and its difference from the reference beside it.
+  const pair = (live, reference, caption = '') => `<div class="pair"><div>${live}</div>${R.difference(live, reference)}${caption ? `<span>${caption}</span>` : ''}</div>`;
+  const picture = (image) => `<img alt="" src="${image.url}" style="${size(image.width, image.height)}; margin: 0 14px 14px 0">`;
+  // For checks by eye: every live element in the row must compute to the value it was given.
+  const reaches = (row, filter) => () => {
+    const all = [...document.querySelectorAll(`[data-row="${row}"]`)];
+    if (!all.length) return `The ${row} images aren’t on the page.`;
+    const wrong = all.map((el) => value(el)).find((v) => ![].concat(filter).includes(v));
+    return wrong === undefined || `An image’s image-rendering is ${wrong}, not ${[].concat(filter).join(' or ')}, in this browser.`;
+  };
+
+  // --- The five filters --------------------------------------------------------------------------------------------
+
+  const WHAT = {
+    'nearest-neighbor': 'The heart keeps hard, square pixels, some a little wider than others. The rings, shrunk, turn into false patterns, because most pixels are skipped.',
+    box: 'The heart is the same as with nearest-neighbor. The rings are averaged, with uneven patterns, since each pixel counts wholly or not at all.',
+    bilinear: 'The heart is soft. The rings fade to an even color toward the edges, where they are too fine to show, a little early.',
+    bicubic: 'The heart is soft, but crisper than with bilinear, with faint light edges around the outline. The rings fade later than with bilinear.',
+    lanczos: 'The heart is the crispest of the soft ones, with faint ripples beside the outline. The rings stay clear the longest before they fade.',
+  };
+  const ANCHOR = (f) => `valdef-image-rendering-${f}`;
+  for (const filter of FILTERS) {
+    const bigger = R.resample(heart, { width: LARGE, height: LARGE, filter });
+    const smaller = R.resample(plate, { width: SMALL, height: SMALL, filter });
+    const live = (image, n) => `<img data-row="${filter}" alt="" src="${image.url}" style="${size(n)}; image-rendering: ${filter}">`;
+    D.look(`${filter}, enlarging and shrinking`, spec(ANCHOR(filter)), {
+      in: '#filter-checks', precondition: reaches(filter, filter),
+      instruction: `<p>${WHAT[filter]} Both images look like the reference, and both difference squares are black.</p>`,
+      live: pair(live(heart, LARGE), bigger, 'The heart, and its difference') + pair(live(plate, SMALL), smaller, 'The rings, and their difference'),
+      reference: picture(bigger) + picture(smaller), referenceCaption: 'Reference: computed from the spec’s formulas',
+    });
+  }
+
+  // --- Color spaces ------------------------------------------------------------------------------------------------
+
+  const N = px(60);
+  const stripes = R.image(4 * N, 2 * N, (x, y) => (x >= 2 * N ? [188, 188, 188, 255] : y % 2 ? [255, 255, 255, 255] : [0, 0, 0, 255]));
+  const striped = (v, row) => `<img data-row="${row}" alt="" src="${stripes.url}" style="${size(2 * N, N)}; image-rendering: ${v}">`;
+  D.look('box in srgb-linear keeps the brightness of fine detail', spec('valdef-image-rendering-in-rectangular-color-space'), {
+    in: '#space-checks', precondition: reaches('linear', ['box', 'box in srgb-linear']),
+    instruction: '<p>The left half of each picture is black and white rows, one pixel each, shrunk to half. The right half is ' +
+      'the gray that they give in linear light. In the first picture, <code>box in srgb-linear</code>, the halves are the same, with ' +
+      'no line between them. In the second, <code>box</code>, which blends in sRGB, the left half is darker.</p>',
+    live: pair(striped('box in srgb-linear', 'linear'), R.resample(stripes, { width: 2 * N, height: N, filter: 'box', space: 'srgb-linear' }), 'box in srgb-linear') +
+      pair(striped('box', 'linear'), R.resample(stripes, { width: 2 * N, height: N, filter: 'box' }), 'box'),
+    reference: `<div style="display: flex; gap: 14px"><div style="${size(2 * N, N)}; background: rgb(188 188 188)"></div>` +
+      `<div style="${size(2 * N, N)}; background: linear-gradient(90deg, rgb(128 128 128) 50%, rgb(188 188 188) 50%)"></div></div>`,
+  });
+  D.look('A hint keyword blends in the space given, with the browser’s own filter', spec('valdef-image-rendering-in-rectangular-color-space'), {
+    in: '#space-checks', precondition: reaches('hint', ['smooth in srgb-linear', 'high-quality in srgb-linear', 'auto in srgb-linear']),
+    instruction: '<p>The same picture with <code>smooth</code>, <code>high-quality</code>, and <code>auto</code>, each ' +
+      '<code>in srgb-linear</code>. The browser chooses the filter, so there is no difference square, but in each the left half ' +
+      'has the same gray as the right half. A line where they meet, or at the edges, is fine.</p>',
+    live: ['smooth', 'high-quality', 'auto'].map((v) => `<div class="pair"><div>${striped(`${v} in srgb-linear`, 'hint')}</div><span>${v} in srgb-linear</span></div>`).join(''),
+    reference: `<div style="${size(2 * N, N)}; background: rgb(188 188 188)"></div>`,
+  });
+
+  // --- Which images ------------------------------------------------------------------------------------------------
+
+  const S = 10 * UNIT;
+  const boxed = R.resample(plate, { width: S, height: S, filter: 'box' });
+  const FILL = `${size(S)}; image-rendering: box`;
+  const SURFACES = [
+    ['background-image', `<div data-row="surface" style="${FILL}; background: url(${plate.url}) 0 0 / 100% 100%"></div>`],
+    ['content', `<div data-row="surface" style="${FILL}; content: url(${plate.url})"></div>`],
+    ['canvas', `<canvas data-row="surface" data-paint="plate" width="${plate.width}" height="${plate.height}" style="${FILL}"></canvas>`],
+    ['SVG image element', `<svg data-row="surface" style="${size(S)}; image-rendering: box" viewBox="0 0 1 1"><image href="${plate.url}" width="1" height="1"/></svg>`],
+    ['input type=image', `<input data-row="surface" type="image" alt="" src="${plate.url}" style="${FILL}">`],
+    ['object', `<object data-row="surface" type="image/png" data="${plate.url}" style="${FILL}"></object>`],
+    ['video poster', `<video data-row="surface" poster="${plate.url}" style="${FILL}"></video>`],
+  ];
+  D.look('box applies to every kind of raster image', spec('images'), {
+    in: '#images-checks', precondition: reaches('surface', 'box'),
+    instruction: '<p>The rings, shrunk with <code>box</code> in seven ways. Each looks like the reference, and every difference square is black.</p>',
+    live: SURFACES.map(([caption, live]) => pair(live, boxed, caption)).join(''),
+    reference: picture(boxed), referenceCaption: 'Reference: computed from the spec’s formulas',
+  });
+  // The rows go into the page when it has loaded.
+  addEventListener('DOMContentLoaded', () => {
+    for (const canvas of document.querySelectorAll('canvas[data-paint]')) {
+      canvas.getContext('2d').putImageData(new ImageData(plate.data, plate.width, plate.height), 0, 0);
+    }
+  });
+  D.look('box applies to a mask image, before it is used as a mask', spec('images'), (() => {
+    const veil = R.image(plate.width, plate.height, (x, y) => [0, 0, 0, plate.data[(y * plate.width + x) * 4]]);
+    const small = R.resample(veil, { width: S, height: S, filter: 'box' });
+    // Black through the mask on white is the same as this gray image.
+    const onWhite = R.image(S, S, (x, y) => { const v = 255 - small.data[(y * S + x) * 4 + 3]; return [v, v, v, 255]; });
+    return {
+      in: '#images-checks', precondition: reaches('mask', 'box'),
+      instruction: '<p>A black square on white, with the rings as its mask. It looks like the reference, and the difference square is black.</p>',
+      live: pair(`<div style="background: white; ${size(S)}"><div data-row="mask" style="${FILL}; background: black; mask: url(${veil.url}) 0 0 / 100% 100%"></div></div>`, onWhite),
+      reference: picture(onWhite), referenceCaption: 'Reference: computed from the spec’s formulas',
+    };
+  })());
+  D.look('Each tile of a repeated background is resampled on its own', spec('resampling'), (() => {
+    const T = px(50);
+    const tile = R.resample(heart, { width: T, height: T, filter: 'lanczos' });
+    const at = (x, y) => (((y % T) * T) + (x % T)) * 4;
+    const tiled = R.image(3 * T, 2 * T, (x, y) => tile.data.subarray(at(x, y), at(x, y) + 4));
+    return {
+      in: '#images-checks', precondition: reaches('tiles', 'lanczos'),
+      instruction: '<p>Six hearts, one background image repeated, with <code>lanczos</code>. All six are alike, up to their edges, and the difference is black.</p>',
+      live: pair(`<div data-row="tiles" style="${size(3 * T, 2 * T)}; image-rendering: lanczos; background: url(${heart.url}) 0 0 / ${R.css(T)} ${R.css(T)}"></div>`, tiled),
+      reference: picture(tiled), referenceCaption: 'Reference: computed from the spec’s formulas',
+    };
+  })());
+  D.look('Each slice of a border image is resampled on its own', spec('images'), (() => {
+    const [W, I] = [px(20), px(50)]; // The border's width, and the width inside it. The heart is cut in slices of 5, 6, and 5.
+    const slices = [[0, 5, 0, W], [5, 6, W, I], [11, 5, W + I, W]];
+    const data = new Uint8ClampedArray((2 * W + I) ** 2 * 4);
+    for (const [sy, sh, dy, dh] of slices) {
+      for (const [sx, sw, dx, dw] of slices) {
+        const part = R.image(sw, sh, (x, y) => heart.data.subarray(((y + sy) * 16 + x + sx) * 4, ((y + sy) * 16 + x + sx) * 4 + 4));
+        const drawn = R.resample(part, { width: dw, height: dh, filter: 'bilinear' });
+        for (let y = 0; y < dh; y++) data.set(drawn.data.subarray(y * dw * 4, (y + 1) * dw * 4), ((y + dy) * (2 * W + I) + dx) * 4);
+      }
+    }
+    const whole = R.image(2 * W + I, 2 * W + I, (x, y) => data.subarray((y * (2 * W + I) + x) * 4, (y * (2 * W + I) + x) * 4 + 4));
+    return {
+      in: '#images-checks', precondition: reaches('border', 'bilinear'),
+      instruction: '<p>The heart as a border image, cut into nine slices, with <code>bilinear</code>. Each slice is soft inside, but colors don’t ' +
+        'cross from one slice to the next, so there are straight breaks where slices meet. The difference is black.</p>',
+      live: pair(`<div data-row="border" style="${size(I)}; border: ${R.css(W)} solid; border-image: url(${heart.url}) 5 fill / ${R.css(W)} stretch; image-rendering: bilinear"></div>`, whole),
+      reference: picture(whole), referenceCaption: 'Reference: computed from the spec’s formulas',
+    };
+  })());
+  D.look('A cursor is resampled too', spec('images'), (() => {
+    const columns = R.image(96, 96, (x) => (x % 2 ? [255, 255, 255, 255] : [0, 0, 0, 255]));
+    const area = (filter) => `<div data-row="cursor" style="display: grid; place-items: center; width: 150px; height: 80px; border: 2px dashed; background: #cfe8ff; color: black; ` +
+      `image-rendering: ${filter}; cursor: image-set(url(${columns.url}) 4x) 12 12, crosshair">${filter}</div>`;
+    return {
+      in: '#images-checks', precondition: () => (matchMedia('(any-pointer: fine)').matches ? reaches('cursor', ['box', 'nearest-neighbor'])() : 'This check needs a mouse or a touchpad.'),
+      instruction: '<p>Move the mouse over the two areas. The cursor image has one-pixel black and white columns, and is shrunk. ' +
+        'Over <code>box</code> the cursor is an even gray square, and over <code>nearest-neighbor</code> it is only black or only white ' +
+        '(or, at a zoom that isn’t a whole number, black and white bars), never gray.</p>',
+      live: `<div style="display: flex; gap: 14px; line-height: 1.5">${area('box')}${area('nearest-neighbor')}</div>`,
+      reference: '<div style="display: flex; gap: 14px"><div style="width: 24px; height: 24px; background: rgb(128 128 128)"></div>' +
+        '<div style="width: 24px; height: 24px; background: black"></div>or<div style="width: 24px; height: 24px; background: white; outline: 1px solid gray"></div></div>',
+    };
+  })());
+  const DISC = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12"><rect width="12" height="12" fill="#fc0"/><circle cx="6" cy="6" r="4.5" fill="#06c"/><path d="M1 11L11 1" stroke="#000"/></svg>');
+  const GRADIENT = 'width: 100px; height: 100px; background: linear-gradient(30deg, #f06, #0cf)';
+  D.look('Unchanged: an SVG image and a gradient have no pixels to resample', spec('images'), {
+    in: '#images-checks', precondition: reaches('none', 'nearest-neighbor'),
+    instruction: '<p>This checks behavior the feature must not change. A 12 by 12 SVG image and a gradient, both with ' +
+      '<code>nearest-neighbor</code> and enlarged. The circle and the line are smooth, not made of squares, and the gradient has no steps.</p>',
+    live: `<div style="display: flex; gap: 14px"><img data-row="none" alt="" src="${DISC}" style="width: 100px; height: 100px; image-rendering: nearest-neighbor">` +
+      `<div data-row="none" style="${GRADIENT}; image-rendering: nearest-neighbor"></div></div>`,
+    reference: `<div style="display: flex; gap: 14px"><img alt="" src="${DISC}" style="width: 100px; height: 100px"><div style="${GRADIENT}"></div></div>`,
+  });
+
+  // --- Cropped, transformed, and moving images ---------------------------------------------------------------------
+
+  const crop = (image, x0, y0, w, h) => R.image(w, h, (x, y) => image.data.subarray(((y + y0) * image.width + x + x0) * 4, ((y + y0) * image.width + x + x0) * 4 + 4));
+  D.look('An image cropped by object-fit: cover is resampled whole', spec('resampling'), (() => {
+    const [W, H] = [px(60), 2 * px(60)];
+    const whole = R.resample(heart, { width: H, height: H, filter: 'lanczos' });
+    // cover centers the image, so half of what doesn't fit is cut off on each side.
+    const middle = crop(whole, (H - W) / 2 | 0, 0, W, H);
+    return {
+      in: '#whole-checks', precondition: () => ((H - W) % 2 ? 'At this screen density the crop falls between device pixels. Zoom the browser to 100% or 200%.' : reaches('cover', 'lanczos')()),
+      instruction: '<p>The middle of the heart, cropped, with <code>lanczos</code>. The difference is black, up to the left and right edges, where the ' +
+        'pixels that were cut off still count.</p>',
+      live: pair(`<img data-row="cover" alt="" src="${heart.url}" style="${size(W, H)}; object-fit: cover; image-rendering: lanczos">`, middle),
+      reference: picture(middle), referenceCaption: 'Reference: computed from the spec’s formulas',
+    };
+  })());
+  D.look('A scaling transform and zoom are part of the scale', spec('scale-factor'), (() => {
+    const scaled = R.resample(plate, { width: SMALL, height: SMALL, filter: 'bicubic' });
+    const twice = `width: ${R.css(2 * SMALL)}; height: ${R.css(2 * SMALL)}; image-rendering: bicubic`;
+    const hold = (inner) => `<div style="${size(SMALL)}; overflow: hidden">${inner}</div>`;
+    return {
+      in: '#whole-checks', precondition: reaches('scale', 'bicubic'),
+      instruction: '<p>The rings in a box twice as large as they are shown, brought to size with <code>transform: scale(0.5)</code> and with ' +
+        '<code>zoom: 0.5</code>. They are resampled once, from the image’s own pixels: both look like the reference, and the differences are black.</p>',
+      live: pair(hold(`<img data-row="scale" alt="" src="${plate.url}" style="${twice}; transform: scale(0.5); transform-origin: 0 0">`), scaled, 'transform: scale(0.5)') +
+        pair(hold(`<img data-row="scale" alt="" src="${plate.url}" style="${twice}; zoom: 0.5">`), scaled, 'zoom: 0.5'),
+      reference: picture(scaled), referenceCaption: 'Reference: computed from the spec’s formulas',
+    };
+  })());
+  D.look('A rotated image is resampled first, and then turned', spec('transforms'), (() => {
+    const large = R.resample(heart, { width: LARGE, height: LARGE, filter: 'nearest-neighbor' });
+    const turned = (image, extra) => `<div style="padding: ${R.css(px(30))}; line-height: 0"><img ${extra} alt="" src="${image.url}" style="${size(LARGE)}; transform: rotate(30deg)`;
+    return {
+      in: '#whole-checks', precondition: reaches('rotate', 'nearest-neighbor'),
+      instruction: '<p>The heart, enlarged with <code>nearest-neighbor</code> and turned by 30 degrees. Its pixels are still squares, now turned, and their ' +
+        'edges are smooth, about one device pixel wide: neither jagged like stairs nor blurred across the square.</p>',
+      live: `${turned(heart, 'data-row="rotate"')}; image-rendering: nearest-neighbor"></div>`,
+      reference: `${turned(large, '')}"></div>`, referenceCaption: 'Reference: the heart enlarged from the spec’s formulas, turned by the browser',
+    };
+  })());
+  D.look('After an image stops moving, it is drawn exactly', spec('motion'), (() => {
+    const still = R.resample(plate, { width: SMALL, height: SMALL, filter: 'lanczos' });
+    return {
+      in: '#whole-checks', precondition: reaches('motion', 'lanczos'),
+      instruction: '<p><button type="button" id="play">Play</button> The rings grow and shrink for two seconds. While they move, the browser may use a faster ' +
+        'filter. When they stop, the difference square is black again, within a moment.</p>',
+      live: pair(`<img data-row="motion" class="grow" alt="" src="${plate.url}" style="${size(SMALL)}; image-rendering: lanczos">`, still),
+      reference: picture(still), referenceCaption: 'Reference: computed from the spec’s formulas',
+    };
+  })());
+  addEventListener('DOMContentLoaded', () => $('play').addEventListener('click', () => {
+    for (const img of document.querySelectorAll('.grow')) {
+      img.animate([{ transform: 'none' }, { transform: 'scale(0.4)' }, { transform: 'none' }], 2000);
+    }
+  }));
+</script>
+</html>

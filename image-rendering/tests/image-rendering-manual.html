@@ -1,0 +1,119 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>image-rendering: cursors, screen pixel density, and pinch-zoom (manual)</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/image-rendering/spec/#images">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/image-rendering/spec/#scale-factor">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/image-rendering/spec/#motion">
+<meta name="assert" content="A filter keyword applies to a cursor image. The scale factor includes the device pixel ratio, so an image is resampled to device pixels at any browser zoom. After a pinch-zoom ends, an image is drawn exactly.">
+<script src="/resources/testharness.js"></script>
+<script>setup({ explicit_timeout: true, explicit_done: true });</script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<script src="support/reference.js"></script>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; }
+  .step { border: 1px solid #8886; border-radius: 6px; margin: 1rem 0; padding: .5rem 1rem 1rem; }
+  .step button { font: inherit; margin-inline-end: .5em; }
+  .precondition { font-weight: bold; color: #a40e26; }
+  h2 { font-size: 1.05rem; margin: .25rem 0; }
+  .sample { margin: 1rem 0; display: flex; flex-wrap: wrap; gap: 1.5rem; align-items: flex-start; }
+  .cursor { width: 160px; height: 100px; border: 2px dashed #888; display: grid; place-items: center; background: #cfe8ff; color: #000; }
+  .gray { width: 24px; height: 24px; background: rgb(128, 128, 128); }
+  figure { margin: 0; }
+  figcaption { font-size: .85rem; }
+</style>
+<h1>image-rendering: cursors, screen pixel density, and pinch-zoom</h1>
+<p>Each step says what to do and what you should see; press Pass or Fail. Before its buttons work, each step checks by
+  script that this browser supports the filter keywords and that the step's value reaches its element. If a check fails,
+  the step fails at once and its buttons are disabled: the browser's own choice of filter could otherwise look right.</p>
+
+<div class="step" data-step="cursor">
+  <h2>1. A filter keyword applies to a cursor image</h2>
+  <div class="sample">
+    <div class="cursor" id="cursor-box">box</div>
+    <div class="cursor" id="cursor-nearest">nearest-neighbor</div>
+    <figure><div class="gray"></div><figcaption>This gray</figcaption></figure>
+  </div>
+  <p>The cursor image has one-pixel black and white columns, and <code>image-set()</code> shrinks it. Move the mouse over
+    the first box: the cursor is a square of even gray, like the one on the right. Move it over the second box: the
+    cursor is a square of only black or only white (at a browser zoom or a screen density that isn't a whole number, black
+    and white bars). It is never gray there.</p>
+</div>
+
+<div class="step" data-step="density">
+  <h2>2. Images are resampled to device pixels at any browser zoom</h2>
+  <div class="sample" id="density"></div>
+  <p>Set the browser's zoom (<kbd>Ctrl</kbd> or <kbd>⌘</kbd> with <kbd>+</kbd> and <kbd>−</kbd>) to 100%, 125%, 150%, and
+    200%, and wait a second at each. At every zoom, the squares in the second row are black, or so dark that you see no
+    shapes in them. They show the difference between the image above, drawn by the browser, and the pixels that the spec's
+    formulas give for this screen, made 32 times brighter.</p>
+  <p>Now: <span id="ratio"></span> device pixels per CSS pixel.</p>
+</div>
+
+<div class="step" data-step="pinch">
+  <h2>3. After a pinch-zoom ends, the image is drawn exactly</h2>
+  <div class="sample"><img alt="A pixel-art heart" id="pinch" style="width: 160px; height: 160px; image-rendering: nearest-neighbor"></div>
+  <p>On a touch screen or a touchpad, pinch to zoom in on the heart, and let go. While you pinch, its squares may be soft.
+    When you stop, every square has hard edges, and there is no color in it that isn't one of the image's own four: black,
+    red, dark red, and light pink. If you have no touch screen or touchpad, skip this step.</p>
+</div>
+
+<script>
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+
+  // 96 pixels at 4x are 24 CSS pixels, so the cursor shrinks at up to 3 device pixels per CSS pixel.
+  const stripes = SpecReference.image(96, 96, (x) => (x % 2 ? [255, 255, 255, 255] : [0, 0, 0, 255]));
+  for (const [id, filter] of [['cursor-box', 'box'], ['cursor-nearest', 'nearest-neighbor']]) {
+    $(id).style.imageRendering = filter;
+    $(id).style.cursor = `image-set(url("${stripes.url}") 4x) 12 12, crosshair`;
+  }
+
+  const plate = SpecReference.image(200, 200, (x, y) => {
+    const v = Math.round(127.5 + 127.5 * Math.cos((Math.PI * ((x - 99.5) ** 2 + (y - 99.5) ** 2)) / 200));
+    return [v, v, v, 255];
+  });
+  const DENSITY = ['nearest-neighbor', 'box', 'bilinear', 'bicubic', 'lanczos'];
+  function drawDensity() {
+    const n = Math.round(90 * devicePixelRatio);
+    const size = `width: ${SpecReference.css(n)}; height: ${SpecReference.css(n)}`;
+    $('density').innerHTML = DENSITY.map((filter) => {
+      const live = `<img alt="A zone plate" src="${plate.url}" style="${size}; image-rendering: ${filter}">`;
+      return `<figure>${live}<br>${SpecReference.difference(live, SpecReference.resample(plate, { width: n, height: n, filter }))}
+        <figcaption>${filter}</figcaption></figure>`;
+    }).join('');
+    $('ratio').textContent = devicePixelRatio;
+    // Draws again when the zoom changes.
+    matchMedia(`(resolution: ${devicePixelRatio}dppx)`).addEventListener('change', drawDensity, { once: true });
+  }
+  drawDensity();
+
+  const HEART = [
+    '................', '..kkkk....kkkk..', '.krrrrk..krrrrk.', 'krrwwrrkkrrrrrrk',
+    'krwwrrrrrrrrrrrk', 'krwrrrrrrrrrrrdk', 'krrrrrrrrrrrrrdk', '.krrrrrrrrrrrdk.',
+    '..krrrrrrrrrdk..', '...krrrrrrrdk...', '....krrrrrdk....', '.....krrrdk.....',
+    '......krdk......', '.......kk.......', '................', '................',
+  ];
+  const COLORS = { '.': [0, 0, 0, 0], k: [0, 0, 0, 255], r: [220, 40, 60, 255], d: [140, 20, 40, 255], w: [255, 235, 240, 255] };
+  $('pinch').src = SpecReference.image(16, 16, (x, y) => COLORS[HEART[y][x]]).url;
+
+  const reaches = (element, value) => {
+    assert_true(CSS.supports('image-rendering', 'box'), 'precondition: this browser doesn\'t support the filter keywords (#property)');
+    assert_equals(getComputedStyle(element).imageRendering, value, 'precondition: the step\'s image-rendering should reach its element (#property)');
+  };
+  run_manual_steps({
+    cursor: () => {
+      reaches($('cursor-box'), 'box');
+      reaches($('cursor-nearest'), 'nearest-neighbor');
+      assert_true(getComputedStyle($('cursor-box')).cursor.includes('url('), 'precondition: this browser should support image-set() in cursor');
+      assert_true(matchMedia('(any-pointer: fine)').matches, 'precondition: this step needs a mouse or a touchpad');
+    },
+    density: () => {
+      document.querySelectorAll('#density figure').forEach((figure, i) => {
+        for (const img of figure.querySelectorAll('img[alt="A zone plate"]')) reaches(img, DENSITY[i]);
+      });
+    },
+    pinch: () => reaches($('pinch'), 'nearest-neighbor'),
+  });
+  done();
+</script>

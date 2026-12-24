@@ -159,12 +159,14 @@ case('inherited', 'box, inherited', 'image-rendering is inherited, so a filter k
                         f'left: 10px; top: 10px; width: 8px; height: 8px"></div>')
 
 TEST = '''<!doctype html>
+<html class="reftest-wait">
 <meta charset="utf-8">
 <title>image-rendering: {title}</title>
 <link rel="help" href="{spec}#{anchor}">
 <link rel="match" href="{ref}">
 <meta name="assert" content="{claim}">
-{fuzzy}<style>
+{fuzzy}<script src="support/settle.js"></script>
+<style>
   body {{ margin: 0; background: white; }}
   img {{ position: absolute; left: 10px; top: 10px; width: {w}px; height: {h}px; image-rendering: {value}; {css}}}
 </style>
