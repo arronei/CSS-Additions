@@ -1,0 +1,51 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>position-avoid: the top layer</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/obstacles/spec/#interaction">
+<link rel="help" href="https://drafts.csswg.org/css-anchor-position-1/#acceptable-anchor-element">
+<meta name="assert" content="A popover can avoid the page and the popovers opened before it. The page can't avoid a popover, nor a popover one opened after it.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<style>
+  /* Everything is positioned in the initial containing block, which is also that of an absolutely positioned popover. */
+  .item { position: absolute; box-sizing: border-box; margin: 0; padding: 0; border: 0; inset: auto; overflow: hidden; }
+  .item.point { left: 180px; top: 90px; width: 40px; height: 20px; anchor-name: --point; }
+  .item.wall { left: 170px; top: 40px; width: 60px; height: 40px; anchor-name: --wall; }
+  .item.tip { width: 40px; height: 30px; position-anchor: --point; position-area: top; position-try-fallbacks: bottom; position-avoid: --wall; }
+</style>
+<div id="root"></div>
+<script>
+  const root = document.getElementById('root');
+  const item = (name, popover) => `<div class="item ${name}"${popover ? ' popover="manual"' : ''}></div>`;
+  // Shows the items, then opens the popovers named in order.
+  async function open(t, html, ...order) {
+    root.innerHTML = item('point') + html;
+    t.add_cleanup(() => { root.innerHTML = ''; });
+    for (const name of order) root.querySelector(`.${name}`).showPopover();
+    await settled();
+  }
+  function assert_at(place, message) {
+    const { left, top } = root.querySelector('.tip').getBoundingClientRect();
+    assert_array_equals([left, top], PLACES[place], message);
+  }
+
+  promise_test(async (t) => {
+    await open(t, item('tip', true) + item('wall'), 'tip');
+    assert_at('bottom', 'the page is laid out before the top layer, so a popover avoids an element of the page, also one after it in the tree (#interaction)');
+  }, 'a popover avoids an element of the page');
+
+  promise_test(async (t) => {
+    await open(t, item('wall') + item('tip'));
+    assert_at('bottom', 'precondition: the element is an obstacle while it isn\'t a popover');
+    await open(t, item('wall', true) + item('tip'), 'wall');
+    assert_at('top', 'the page can\'t avoid a popover, although the popover comes first in the tree (#interaction)');
+  }, 'an element of the page doesn\'t avoid a popover');
+
+  promise_test(async (t) => {
+    await open(t, item('tip', true) + item('wall', true), 'wall', 'tip');
+    assert_at('bottom', 'a popover avoids one that was opened before it, whatever their order in the tree (#interaction)');
+    await open(t, item('wall', true) + item('tip', true), 'tip', 'wall');
+    assert_at('top', 'a popover doesn\'t avoid one that was opened after it (#interaction)');
+  }, 'a popover avoids the popovers opened before it');
+</script>

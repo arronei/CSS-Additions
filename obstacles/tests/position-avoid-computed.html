@@ -1,0 +1,64 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>position-avoid: computed values, the cascade, and animation</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/obstacles/spec/#position-avoid">
+<meta name="assert" content="position-avoid computes to none or the list of names. It isn't inherited, and its animation type is discrete.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/css/support/computed-testcommon.js"></script>
+<style>
+  #parent { position-avoid: --parent; }
+  .ruled { position-avoid: --a, --b; }
+</style>
+<div id="parent"><div id="target"></div></div>
+<script>
+  const target = document.getElementById('target');
+  const computed = () => getComputedStyle(target).getPropertyValue('position-avoid');
+
+  test_computed_value('position-avoid', 'none');
+  test_computed_value('position-avoid', '--a');
+  test_computed_value('position-avoid', '--a, --b');
+  test_computed_value('position-avoid', '--b, --a');
+  test_computed_value('position-avoid', '--a, --a');
+  test_computed_value('position-avoid', '--Upper, --lower');
+
+  function with_style(t, css) {
+    target.style.cssText = css;
+    t.add_cleanup(() => { target.style.cssText = ''; });
+  }
+
+  test((t) => {
+    with_style(t, 'position-avoid: inherit');
+    assert_equals(computed(), '--parent', 'inherit takes the parent\'s value (#position-avoid)');
+    for (const keyword of ['initial', 'unset', 'revert']) {
+      target.style.cssText = `position-avoid: --a; position-avoid: ${keyword}`;
+      assert_equals(target.style.getPropertyValue('position-avoid'), keyword, `precondition: ${keyword} is accepted`);
+      assert_equals(computed(), 'none', `${keyword} gives the initial value, none, as the property isn't inherited (#position-avoid)`);
+    }
+  }, 'the CSS-wide keywords');
+
+  test((t) => {
+    with_style(t, 'position-avoid: --a; all: initial');
+    assert_equals(target.style.getPropertyValue('position-avoid'), 'initial', 'all sets the property (css-cascade-5 #all-shorthand)');
+    target.style.cssText = 'position-avoid: --a; position-try: most-width flip-block';
+    assert_equals(computed(), '--a', 'position-try sets position-try-order and position-try-fallbacks only (css-anchor-position-1 #position-try-prop)');
+  }, 'all resets the property, and position-try doesn\'t');
+
+  test(() => {
+    const rule = [...document.styleSheets].flatMap((sheet) => [...sheet.cssRules]).find((r) => r.selectorText === '.ruled');
+    assert_equals(rule.style.getPropertyValue('position-avoid'), '--a, --b', 'a style rule keeps the declaration (#position-avoid)');
+    assert_equals(rule.style.positionAvoid, '--a, --b', 'the property has a camel-cased attribute (CSSOM)');
+    assert_true(CSS.supports('position-avoid: --a, --b'), 'CSS.supports() knows the property');
+  }, 'a style rule keeps the property');
+
+  test((t) => {
+    with_style(t, '');
+    const animation = target.animate({ positionAvoid: ['none', '--a, --b'] }, { duration: 1000, fill: 'both' });
+    t.add_cleanup(() => { animation.cancel(); });
+    animation.pause();
+    for (const [time, value] of [[0, 'none'], [499, 'none'], [500, '--a, --b'], [1000, '--a, --b']]) {
+      animation.currentTime = time;
+      assert_equals(computed(), value, `at ${time / 10}% of a discrete animation (#position-avoid; web-animations-1 #discrete)`);
+    }
+  }, 'the property animates discretely');
+</script>

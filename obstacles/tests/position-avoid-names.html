@@ -1,0 +1,136 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>position-avoid: names, scopes, and trees</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/obstacles/spec/#position-avoid">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/obstacles/spec/#interaction">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/obstacles/spec/#privacy">
+<link rel="help" href="https://drafts.csswg.org/css-anchor-position-1/#anchor-scope">
+<meta name="assert" content="Every element with a listed name counts, in a tree and a scope where the box could use it as an anchor. The box's own anchor counts only if it is named.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<body>
+<script>
+  // The style sheet of the document names a part in a shadow tree. --slim makes an option with a smaller box.
+  document.head.append(Object.assign(document.createElement('style'), { textContent: '.named::part(wall) { anchor-name: --wall; } @position-try --slim { width: 10px; }' }));
+
+  promise_test(async (t) => {
+    await show(t, ON_TOP + box(0, 0, 60, 40) + tip_html());
+    assert_place('bottom', 'the first of two elements with the name counts, although anchor() would use the last (#position-avoid)');
+    await show(t, ON_TOP + ON_BOTTOM + box(240, 95, 10, 10) + box(0, 0, 60, 40) + tip_html());
+    assert_place('left', 'three obstacles leave the left free, and the last is far away (#position-avoid)');
+  }, 'every element with the name counts when the last one is elsewhere');
+
+  promise_test(async (t) => {
+    await show(t, box(170, 40, 60, 40, 'anchor-name: --a') + box(170, 120, 60, 40, 'anchor-name: --b') + tip_html('position-avoid: --a, --b'));
+    assert_place('right', 'an obstacle for each name in the list is avoided (#position-avoid)');
+  }, 'every name in the list counts');
+
+  promise_test((t) => assert_only_control_moves(t, {
+    control: box(170, 40, 60, 40, 'anchor-name: --Wall') + tip_html('position-avoid: --Wall'),
+    control_why: '--Wall names an element with that name',
+    html: box(170, 40, 60, 40, 'anchor-name: --Wall') + tip_html('position-avoid: --wall'),
+    why: 'dashed identifiers are case-sensitive, so --wall isn\'t --Wall (#position-avoid)',
+  }), 'names are case-sensitive');
+
+  promise_test(async (t) => {
+    await show(t, `${ON_TOP}<div style="position: static; height: 200px; anchor-name: --wall">${tip_html()}</div>`);
+    assert_place('bottom', 'the nearest ancestor is what anchor() would use, but every other element with the name is still an obstacle (#position-avoid)');
+  }, 'an ancestor with the name doesn\'t hide the other elements with it');
+
+  promise_test(async (t) => {
+    // 40px by 20px, so the box fits in the center, which is as large as the anchor.
+    const on_anchor = tip_html('height: 20px; position-area: center; position-try-fallbacks: top');
+    await show(t, on_anchor, { point: '<div class="abs point" style="anchor-name: --point, --wall"></div>' });
+    assert_place([180, 70], 'the anchor is an obstacle when it is named, so the box leaves the center (#interaction)');
+    await show(t, box(0, 0, 60, 40) + on_anchor);
+    assert_place([180, 90], 'the anchor isn\'t an obstacle when it isn\'t named (#interaction)');
+  }, 'the default anchor is an obstacle only if it is named');
+
+  promise_test(async (t) => {
+    const named = tip_html('anchor-name: --wall');
+    await show(t, named + named);
+    const tips = document.querySelectorAll('.fixture .tip');
+    assert_place('bottom', 'precondition: the second box avoids the first, which has the name', tips[1]);
+    assert_place('top', 'a box isn\'t an obstacle for itself, and a later one isn\'t one for it (#position-avoid)', tips[0]);
+  }, 'a box that has the name it avoids doesn\'t avoid itself');
+
+  promise_test((t) => {
+    // Were the box an obstacle for itself, every option would collide, and the slim one the least.
+    const slim = 'position-try-fallbacks: --slim';
+    return assert_only_control_moves(t, {
+      control: ON_TOP + box(180, 60, 40, 30) + tip_html(slim),
+      moves_to: [195, 60],
+      control_why: 'with an obstacle over all of it, the slim option has the smallest total collision',
+      html: tip_html(`${slim}; anchor-name: --wall`),
+      why: 'a box isn\'t laid out before itself, so it isn\'t an obstacle for itself (#position-avoid; css-anchor-position-1 #acceptable-anchor-element)',
+    });
+  }, 'a box with the name it avoids keeps its first option, not its smallest');
+
+  promise_test((t) => assert_only_control_moves(t, {
+    control: ON_TOP + tip_html(),
+    control_why: 'the element is an obstacle without anchor-scope',
+    html: box(170, 40, 60, 40, 'anchor-scope: --wall') + tip_html(),
+    why: 'anchor-scope on the element itself keeps its name from everything outside it (css-anchor-position-1 #anchor-scope)',
+  }), 'anchor-scope on the named element hides it');
+
+  promise_test((t) => assert_only_control_moves(t, {
+    control: `${ON_TOP}<div style="position: static">${tip_html()}</div>`,
+    control_why: 'the box can use an element outside its parent as an anchor',
+    html: `${ON_TOP}<div style="position: static; anchor-scope: --wall">${tip_html()}</div>`,
+    why: 'anchor-scope around the box limits it to elements inside that scope (css-anchor-position-1 #anchor-scope)',
+  }), 'anchor-scope around the box hides elements outside it');
+
+  promise_test(async (t) => {
+    await show(t, `<div style="position: static; anchor-scope: --other">${ON_TOP}</div>${tip_html()}`);
+    assert_place('bottom', 'anchor-scope: --other doesn\'t limit --wall (css-anchor-position-1 #anchor-scope)');
+    await show(t, `<div style="position: static; anchor-scope: all">${POINT}${ON_TOP}${tip_html()}</div>`, { point: '' });
+    assert_place('bottom', 'a box sees an obstacle in the same scope (css-anchor-position-1 #anchor-scope)');
+  }, 'an unrelated anchor-scope, or one around both, changes nothing');
+
+  const shadow = (html, name = '') => (map) => {
+    const host = map.querySelector('.host');
+    host.className = `host ${name}`;
+    host.attachShadow({ mode: 'open' }).innerHTML = html;
+  };
+  const HOST = '<div class="host" style="position: static"></div>';
+  const INNER = 'position: absolute; box-sizing: border-box; left: 170px; top: 40px; width: 60px; height: 40px;';
+
+  promise_test((t) => assert_only_control_moves(t, {
+    control: HOST + tip_html(),
+    control_options: { prepare: shadow(`<div part="wall" style="${INNER}"></div>`, 'named') },
+    control_why: 'an element in a shadow tree that the document names, by way of ::part(), is an obstacle',
+    html: HOST + tip_html(),
+    options: { prepare: shadow(`<div part="wall" style="${INNER} anchor-name: --wall"></div>`) },
+    why: 'a name set in a shadow tree isn\'t visible outside it (#position-avoid, "in a tree … where |abspos| could use it"; #privacy)',
+  }), 'a name given in a shadow tree isn\'t visible outside it');
+
+  // A box in a shadow tree, with its own anchor there, and a probe that is where anchor(--wall) says, or at y = -50 if it can't.
+  const IN_SHADOW = '<div style="position: absolute; left: 180px; top: 90px; width: 40px; height: 20px; anchor-name: --inner"></div>';
+  const SHADOW_TIP = '<div id="probe" style="position: absolute; left: 0; top: anchor(--wall top, -50px); width: 1px; height: 1px"></div>' +
+    '<div id="tip" style="position: absolute; width: 40px; height: 30px; position-anchor: --inner; position-area: top; position-try-fallbacks: bottom; position-avoid: --wall"></div>';
+
+  promise_test(async (t) => {
+    let map = await show(t, HOST, { prepare: shadow(`${IN_SHADOW}<div style="${INNER} anchor-name: --wall"></div>${SHADOW_TIP}`) });
+    assert_place('bottom', 'a box avoids an element that is named in its own shadow tree (#position-avoid)', map.querySelector('.host').shadowRoot.getElementById('tip'));
+    map = await show(t, ON_TOP + HOST, { prepare: shadow(IN_SHADOW + SHADOW_TIP) });
+    const root = map.querySelector('.host').shadowRoot;
+    // css-anchor-position-1 #target says a box can use the names of the trees around its own (they match loosely). Not every
+    // browser does so yet, and an obstacle is an element that the box "could use as an anchor", so the probe says which it is.
+    const usable = place_of(root.getElementById('probe'))[1] === 40;
+    assert_place(usable ? 'bottom' : 'top', `the box ${usable ? 'can' : 'can\'t'} use an element named in the document as an anchor here, so that is${usable ? '' : 'n\'t'} an obstacle (#position-avoid)`,
+      root.getElementById('tip'));
+  }, 'a box in a shadow tree avoids what it could use as an anchor');
+
+  promise_test(async (t) => {
+    const frame = (style) => `<iframe class="abs" style="left: 170px; top: 40px; width: 60px; height: 40px; border: 0; ${style}" ` +
+      'srcdoc="<style>html, body { margin: 0; height: 100%; anchor-name: --wall }</style>"></iframe>';
+    await assert_only_control_moves(t, {
+      control: frame('anchor-name: --wall') + tip_html(),
+      control_why: 'the iframe element is an obstacle when it is named',
+      html: frame('') + tip_html(),
+      why: 'the contents of a frame aren\'t elements of the document, so they can\'t be obstacles (#privacy)',
+    });
+  }, 'an element in a frame isn\'t an obstacle');
+</script>
+</body>

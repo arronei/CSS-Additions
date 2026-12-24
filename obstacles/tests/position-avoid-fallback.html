@@ -1,0 +1,208 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>position-avoid: choosing among the position options</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/obstacles/spec/#fallback">
+<link rel="help" href="https://drafts.csswg.org/css-anchor-position-1/#fallback-apply">
+<meta name="assert" content="An option that collides fails as one that overflows does. If every option fails, the one with the smallest total collision among those that don't overflow is used, the earlier one on a tie. If every option overflows, obstacles are ignored.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<style>
+  @position-try --slim { width: 20px; }
+  @position-try --spaced { position-area: left; margin-right: 15px; }
+  @position-try --low { position-area: bottom; height: 95px; }
+  @position-try --low-but-fits { position-area: bottom; height: 90px; }
+  @position-try --short { position-area: bottom; height: 30px; }
+  @position-try --side { position-area: right; height: 30px; }
+  @position-try --elsewhere { left: 300px; top: 100px; }
+  @position-try --with-avoid { position-area: bottom; position-avoid: none; }
+</style>
+<body>
+<script>
+  // The tip is 40px by 30px: 1200px². Each number is the area in which its margin box overlaps an obstacle.
+
+  // Options.
+  promise_test(async (t) => {
+    // The five are the shortest limit on a list that css-anchor-position-1 #fallback-apply allows.
+    await show(t, box(180, 40, 60, 40) + ON_BOTTOM + box(220, 90, 10, 10) + box(170, 90, 5, 5) + tip_html('position-try-fallbacks: bottom, right, left, top left'));
+    assert_place([140, 60], 'the first four options collide, so the fifth, top left, is used (#fallback)');
+  }, 'every option is tried, in order, until one doesn\'t collide');
+
+  promise_test(async (t) => {
+    // The obstacle covers x = 170 to 190: the 40px box (180 to 220) overlaps it, and the 20px one (190 to 210) touches it.
+    await show(t, box(170, 40, 20, 40) + tip_html('position-try-fallbacks: --slim'));
+    assert_place([190, 60], 'the option\'s own size decides whether it collides (#fallback)');
+    assert_equals(document.querySelector('.fixture .tip').offsetWidth, 20, 'the option that is used is applied (#fallback)');
+  }, 'an option collides or not in its own size');
+
+  promise_test(async (t) => {
+    // left with a 15px margin on the right: the margin box is x = 125 to 180, the border box 125 to 165.
+    await show(t, ON_TOP + box(165, 95, 10, 10) + tip_html('position-try-fallbacks: --spaced, bottom'));
+    assert_place('bottom', 'the margin that an option sets counts: with it the box on the left collides (#collisions, #fallback)');
+  }, 'an option collides or not with its own margin');
+
+  promise_test(async (t) => {
+    await show(t, ON_TOP + tip_html('margin-bottom: 15px; position-try-fallbacks: flip-block'));
+    assert_place([180, 125], 'flip-block turns the margin at the bottom into one at the top, and that option doesn\'t collide (#fallback; css-anchor-position-1 #position-try-fallbacks)');
+  }, 'flip-block flips the margin of a box that collides');
+
+  promise_test(async (t) => {
+    await show(t, ON_TOP + tip_html('position-area: none; bottom: anchor(top); left: anchor(left); position-try-fallbacks: flip-block'));
+    assert_place('bottom', 'a box positioned with anchor() avoids obstacles in the same way (#fallback)');
+  }, 'a box positioned with anchor() functions avoids obstacles');
+
+  promise_test(async (t) => {
+    await show(t, ON_TOP + tip_html('position-anchor: none; position-area: none; left: 180px; top: 60px; position-try-fallbacks: --elsewhere'));
+    assert_place([300, 100], 'the property applies to absolutely positioned boxes, also without an anchor (#position-avoid)');
+  }, 'a box without an anchor avoids obstacles');
+
+  promise_test(async (t) => {
+    await show(t, ON_TOP + tip_html('position-try-fallbacks: bottom'));
+    const tip = document.querySelector('.fixture .tip');
+    assert_place('bottom', 'precondition: the box moves to the bottom');
+    assert_equals(getComputedStyle(tip).positionArea, 'bottom',
+      'the styles of the option that is used are applied to the element, as for one that overflows, so they show in computed values (#fallback; css-anchor-position-1 #fallback-apply)');
+  }, 'the computed style is that of the option used');
+
+  promise_test(async (t) => {
+    await assert_avoids_now();
+    const rule = [...document.styleSheets].flatMap((sheet) => [...sheet.cssRules]).find((r) => r.name === '--with-avoid');
+    assert_equals(rule.style.getPropertyValue('position-area'), 'bottom', 'precondition: the rule keeps the properties that @position-try accepts');
+    assert_equals(rule.style.getPropertyValue('position-avoid'), '', 'position-avoid isn\'t one of the properties that @position-try accepts (css-anchor-position-1 #fallback-rule)');
+    await show(t, ON_TOP + ON_BOTTOM + tip_html('position-try-fallbacks: --with-avoid, right'));
+    assert_place('right', 'position-avoid: none in the option is dropped, so the option collides with the obstacle at the bottom (#fallback)');
+  }, '@position-try doesn\'t accept position-avoid');
+
+  // No position options list.
+  promise_test((t) => assert_only_control_moves(t, {
+    control: ON_TOP + tip_html('position-try-fallbacks: bottom'),
+    control_why: 'the box moves when it has an option',
+    html: ON_TOP + tip_html('position-try-fallbacks: none'),
+    why: 'a box without a position options list stays where it is (#fallback)',
+  }), 'a box with no fallbacks stays on the obstacle');
+
+  promise_test((t) => assert_only_control_moves(t, {
+    control: ON_TOP + tip_html('position-try-fallbacks: --short'),
+    control_why: 'the box moves when the @position-try rule exists',
+    html: ON_TOP + tip_html('position-try-fallbacks: --no-such-rule'),
+    why: 'a name with no @position-try rule adds no option (css-anchor-position-1 #position-try-fallbacks), so the box stays where it is (#fallback)',
+  }), 'a box whose only fallback doesn\'t exist stays on the obstacle');
+
+  // Every option fails, and at least one doesn't overflow.
+  promise_test(async (t) => {
+    // Top: two obstacles in the same place, 400 each. Bottom: one, 600.
+    await show(t, box(180, 60, 40, 10) + box(180, 60, 40, 10) + box(180, 110, 40, 15) + tip_html('position-try-fallbacks: bottom'));
+    assert_place('bottom', 'the overlaps of all obstacles are added up, 800 at the top and 600 at the bottom, also where obstacles overlap each other (#fallback)');
+  }, 'the total collision is a sum, not the area of the union or the largest overlap');
+
+  promise_test(async (t) => {
+    // Top: one obstacle, 800. Bottom: three, 100 each.
+    await show(t, box(180, 60, 40, 20) + box(180, 110, 10, 10) + box(195, 110, 10, 10) + box(210, 110, 10, 10) + tip_html('position-try-fallbacks: bottom'));
+    assert_place('bottom', 'the total collision is an area, 800 at the top and 300 at the bottom, not the number of obstacles (#fallback)');
+  }, 'the total collision isn\'t the number of obstacles');
+
+  promise_test((t) => {
+    const top = (height) => box(180, 60, 40, height, 'anchor-name: --a, --b') + box(180, 110, 40, 20, 'anchor-name: --a') +
+      tip_html('position-avoid: --a, --b; position-try-fallbacks: bottom');
+    return assert_only_control_moves(t, {
+      control: top(25),
+      control_why: '1000 at the top is more than 800 at the bottom',
+      html: top(15),
+      why: 'an element with two of the names is one obstacle, so the top counts 600 once, less than 800 at the bottom (#position-avoid, "every element that"; #fallback)',
+    });
+  }, 'an element with two of the names counts once');
+
+  promise_test(async (t) => {
+    // With a margin of 10px, the margin box is 60px by 50px. Top: only the margin overlaps, 600. Bottom: 100, in the border box.
+    await show(t, box(170, 40, 60, 10) + box(190, 130, 10, 10) + tip_html('margin: 10px; position-try-fallbacks: bottom'));
+    assert_place([180, 120], 'the total collision is measured with the margin box: 600 at the top and 100 at the bottom (#fallback)');
+  }, 'the total collision is that of the margin box');
+
+  promise_test(async (t) => {
+    // Top: 800, no clip. Bottom: 1200, of which a clip leaves 400.
+    const clip = `<div class="abs" style="left: 180px; top: 110px; width: 40px; height: 10px; overflow: clip">${box(0, 0, 40, 30)}</div>`;
+    await show(t, box(180, 60, 40, 20) + clip + tip_html('position-try-fallbacks: bottom'));
+    assert_place('bottom', 'the total collision is measured with the obstacle areas, after clips: 800 at the top and 400 at the bottom (#fallback, #collisions)');
+  }, 'the total collision is that of what clips leave');
+
+  promise_test((t) => {
+    const both = (top) => box(180, 60, 40, top) + box(180, 110, 40, 15) + tip_html('position-try-fallbacks: bottom');
+    return assert_only_control_moves(t, {
+      control: both(16),
+      control_why: '640 at the top is more than 600 at the bottom',
+      html: both(15),
+      why: 'with 600 in each, the earlier option is used, and the base styles are the first (#fallback)',
+    });
+  }, 'on a tie, the base styles win');
+
+  promise_test(async (t) => {
+    // Top: 1200. Bottom and right: 600 each.
+    const walls = box(180, 60, 40, 30) + box(180, 110, 40, 15) + box(220, 85, 20, 30);
+    await show(t, walls + tip_html('position-try-fallbacks: bottom, right'));
+    assert_place('bottom', 'the bottom and the right tie, and the bottom is earlier (#fallback)');
+    await show(t, walls + tip_html('position-try-fallbacks: right, bottom'));
+    assert_place('right', 'the right and the bottom tie, and the right is earlier (#fallback)');
+  }, 'on a tie between fallbacks, the earlier in the list wins');
+
+  // Overflow is worse than a collision.
+  promise_test((t) => assert_only_control_moves(t, {
+    control: ON_TOP + tip_html('position-try-fallbacks: --low-but-fits'),
+    control_why: 'the option at the bottom is free, and with a height of 90px it fits',
+    html: ON_TOP + tip_html('position-try-fallbacks: --low'),
+    why: 'with a height of 95px it overflows, so the only option that doesn\'t overflow is used, though it collides (#fallback)',
+  }), 'a position that collides is better than one that overflows');
+
+  promise_test((t) => assert_only_control_moves(t, {
+    // The base styles are 95px tall at the top, where there is room for 90px: they overflow, and don't collide.
+    control: ON_BOTTOM + tip_html('height: 95px; position-try-fallbacks: --short, --side'),
+    moves_to: 'right',
+    control_why: 'the option at the bottom collides, so the one on the right is used',
+    html: ON_BOTTOM + tip_html('height: 95px; position-try-fallbacks: --short'),
+    stays_at: 'bottom',
+    why: 'the base styles overflow, so the only option that doesn\'t is used, though it collides (#fallback)',
+  }), 'base styles that overflow aren\'t better than a fallback that collides');
+
+  promise_test(async (t) => {
+    // Both options are 95px tall and overflow. The first collides, and the second doesn't.
+    const tall = 'height: 95px; position-try-fallbacks: --low';
+    await show(t, ON_TOP + tip_html('position-try-fallbacks: bottom'));
+    assert_place('bottom', 'precondition: the box avoids the obstacle when it fits');
+    await show(t, ON_TOP + tip_html(tall) + tip_html(`${tall}; position-avoid: none`));
+    const [avoids, none] = document.querySelectorAll('.fixture .tip');
+    assert_array_equals(place_of(avoids), place_of(none), 'every option overflows, so the box is placed as if position-avoid were none (#fallback)');
+  }, 'when every option overflows, a collision doesn\'t change the choice');
+
+  // position-try-order.
+  promise_test(async (t) => {
+    // Above and below the anchor there are 90px; beside it, 200px.
+    const by_height = 'position-try-fallbacks: bottom, right, left; position-try-order: most-height';
+    await show(t, tip_html(by_height));
+    assert_place('right', 'precondition: position-try-order puts the right and the left, which have the most height, before the base styles (css-anchor-position-1 #position-try-order-property)');
+    await show(t, box(230, 80, 60, 40) + tip_html(by_height));
+    assert_place('left', 'the options are sorted by size first, so the left comes after the right, before the base styles (#fallback)');
+  }, 'position-try-order sorts the options before collisions are looked at');
+
+  // Interaction with other features.
+  promise_test(async (t) => {
+    for (const z of ['z-index: -1', 'z-index: 10']) {
+      await show(t, box(170, 40, 60, 40, z) + tip_html('z-index: 1'));
+      assert_place('bottom', `an obstacle with ${z} is avoided by a box with z-index: 1 (#interaction)`);
+    }
+  }, 'a box avoids an obstacle above it and one below it');
+
+  promise_test(async (t) => {
+    // Both positions collide, the bottom less, and neither overflows.
+    await show(t, box(180, 60, 40, 20) + box(180, 110, 40, 10) + tip_html('position-visibility: no-overflow; position-try-fallbacks: bottom; background: green'));
+    assert_place('bottom', 'precondition: both positions collide, and the bottom less');
+    const tip = document.querySelector('.fixture .tip');
+    const hit = () => {
+      const { left, top, width, height } = tip.getBoundingClientRect();
+      return document.elementFromPoint(left + width / 2, top + height - 5);
+    };
+    assert_equals(hit(), tip, 'position-visibility: no-overflow doesn\'t look at obstacles, so a box that collides and doesn\'t overflow is visible (#interaction)');
+    tip.style.height = '95px';
+    await settled();
+    assert_not_equals(hit(), tip, 'the box is hidden once every position overflows, so the check above can fail');
+  }, 'position-visibility doesn\'t look at obstacles');
+</script>
+</body>

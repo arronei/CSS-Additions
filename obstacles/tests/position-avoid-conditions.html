@@ -1,0 +1,174 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>position-avoid: the conditions for being an obstacle</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/obstacles/spec/#position-avoid">
+<link rel="help" href="https://drafts.csswg.org/css-anchor-position-1/#acceptable-anchor-element">
+<meta name="assert" content="An obstacle is an acceptable anchor element for the box, isn't its ancestor or the element that generates it, and is visible.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<style>
+  @position-try --slim { width: 10px; }
+  .deco::before { content: ""; position: absolute; left: 170px; top: 40px; width: 60px; height: 40px; anchor-name: --wall; }
+  .has-tip::after { content: ""; position: absolute; width: 40px; height: 20px; position-anchor: --point; position-area: center; position-try-fallbacks: top;
+    position-avoid: --wall; anchor-name: --generated; }
+  .fixture .read-tip { inset: anchor(--generated top) auto auto anchor(--generated left); width: anchor-size(--generated width); height: anchor-size(--generated height); }
+</style>
+<body>
+<script>
+  // Acceptable anchor elements: laid out before the box.
+  const IN_FLOW = '<div style="position: relative; left: 170px; top: 40px; width: 60px; height: 40px; anchor-name: --wall"></div>';
+
+  promise_test(async (t) => {
+    await show(t, tip_html() + IN_FLOW);
+    assert_place('bottom', 'an element that isn\'t absolutely positioned is laid out before the box, although it comes after it (css-anchor-position-1 #acceptable-anchor-element)');
+  }, 'an element in flow after the box is an obstacle');
+
+  promise_test((t) => {
+    const wrapper = `<div class="abs" style="left: 0; top: 0; width: 300px; height: 200px">${IN_FLOW}</div>`;
+    return assert_only_control_moves(t, {
+      control: wrapper + tip_html(),
+      control_why: 'an element in flow in an absolutely positioned box before this one is an obstacle',
+      html: tip_html() + wrapper,
+      why: 'what is in a later absolutely positioned box is laid out after this one, also when it is in flow there (css-anchor-position-1 #acceptable-anchor-element)',
+    });
+  }, 'an element in flow in a later positioned box isn\'t an obstacle');
+
+  promise_test(async (t) => {
+    await show(t, `<div class="abs" style="left: 100px; top: 20px; width: 10px; height: 10px">${box(70, 20, 60, 40)}</div>${tip_html()}`);
+    assert_place('bottom', 'an obstacle in another containing block is where it is on the page (css-anchor-position-1 #acceptable-anchor-element)');
+  }, 'an element positioned in an earlier positioned box is an obstacle');
+
+  promise_test((t) => {
+    const inner = (position) => `${ON_TOP}<div style="position: ${position}; inset: 0; height: 200px">${POINT}${tip_html()}</div>`;
+    return assert_only_control_moves(t, {
+      options: { point: '' },
+      control: inner('static'),
+      control_why: 'the element is in the box\'s containing block',
+      html: inner('absolute'),
+      why: 'an element outside the box\'s containing block isn\'t an acceptable anchor (css-anchor-position-1 #acceptable-anchor-element)',
+    });
+  }, 'an element outside the box\'s containing block isn\'t an obstacle');
+
+  promise_test((t) => {
+    // The child covers the whole of a tip 40px wide (1200px²), and of the slim one (300px²): were it an obstacle, the slim
+    // option would have the smaller total collision.
+    const child = box(0, 0, 60, 40, 'visibility: visible');
+    return assert_only_control_moves(t, {
+      control: ON_TOP + tip_html('position-try-fallbacks: --slim'),
+      moves_to: [195, 60],
+      control_why: 'the slim option has the smaller total collision with an element that isn\'t in the box',
+      html: tip_html('position-try-fallbacks: --slim', child),
+      why: 'an element in the box is laid out after it (css-anchor-position-1 #acceptable-anchor-element)',
+    });
+  }, 'an element inside the box isn\'t an obstacle');
+
+  promise_test((t) => {
+    const area = (position, content) => `<div style="position: ${position}; left: 0; top: 0; width: 400px; height: 85px; anchor-name: --wall">${content}</div>`;
+    return assert_only_control_moves(t, {
+      control: area('absolute', '') + tip_html(),
+      control_why: 'an element over the top half of the map that isn\'t an ancestor is an obstacle',
+      html: area('static', tip_html()),
+      why: 'an ancestor isn\'t an obstacle, also when it isn\'t the containing block and covers only one position (#position-avoid)',
+    });
+  }, 'an ancestor that covers only the first position isn\'t an obstacle');
+
+  promise_test((t) => {
+    // Were the containing block an obstacle, every position would collide, and the slim one the least.
+    const map = (html, ancestor) => `<div class="abs" style="inset: 0; ${ancestor}">${POINT}${html}</div>`;
+    const slim = tip_html('position-try-fallbacks: --slim');
+    return assert_only_control_moves(t, {
+      options: { point: '' },
+      control: map(box(0, 0, 400, 200) + slim, ''),
+      moves_to: [195, 60],
+      control_why: 'with an obstacle everywhere, the slim option has the smallest total collision',
+      html: map(slim, 'anchor-name: --wall'),
+      why: 'the containing block is an ancestor, so it isn\'t an obstacle (#position-avoid)',
+    });
+  }, 'the containing block isn\'t an obstacle');
+
+  promise_test(async (t) => {
+    await show(t, `<div class="deco" style="position: static"></div>${tip_html()}`);
+    assert_place('bottom', 'a pseudo-element is an acceptable anchor element (css-anchor-position-1 #acceptable-anchor-element), so it can be an obstacle (#position-avoid)');
+  }, 'a pseudo-element with the name is an obstacle');
+
+  promise_test(async (t) => {
+    // The point is in flow, so its ::after is positioned in the map. A probe anchored to the ::after says where that is.
+    const point = (names) => `<div class="has-tip" style="position: static; margin: 0 0 0 180px; padding: 0; width: 40px; height: 20px; anchor-name: ${names}"></div>`;
+    const spacer = '<div style="position: static; height: 90px"></div>';
+    const read = '<div class="abs read-tip"></div>';
+    const at = () => document.querySelector('.read-tip');
+    await show(t, read, { point: box(180, 90, 40, 20) + spacer + point('--point') });
+    assert_place([180, 70], 'precondition: the ::after of the point avoids another element at the center', at());
+    await show(t, read, { point: spacer + point('--point, --wall') });
+    assert_place([180, 90], 'the element that generates the box isn\'t an obstacle for it (#position-avoid)', at());
+  }, 'the originating element of a pseudo-element isn\'t an obstacle for it');
+
+  // Visible.
+  promise_test((t) => assert_only_control_moves(t, {
+    control: box(170, 40, 60, 40, 'visibility: visible') + tip_html(),
+    control_why: 'the element is an obstacle while it is visible',
+    html: box(170, 40, 60, 40, 'visibility: collapse') + tip_html(),
+    why: 'only an element whose visibility is visible is an obstacle, and collapse isn\'t (#position-avoid)',
+  }), 'visibility: collapse isn\'t visible');
+
+  promise_test((t) => {
+    const parent = (child) => `<div style="position: static; visibility: hidden">${box(170, 40, 60, 40, child)}</div>${tip_html('visibility: visible')}`;
+    return assert_only_control_moves(t, {
+      control: parent('visibility: visible'),
+      control_why: 'a visible element in a hidden parent is an obstacle: its own visibility counts',
+      html: parent(''),
+      why: 'an element that inherits visibility: hidden isn\'t an obstacle (#position-avoid)',
+    });
+  }, 'the computed visibility of the element itself decides');
+
+  promise_test(async (t) => {
+    await show(t, box(170, 40, 60, 40, 'opacity: 0') + tip_html());
+    assert_place('bottom', 'opacity: 0 doesn\'t change visibility, so the element is an obstacle (#position-avoid)');
+  }, 'an element with opacity: 0 is an obstacle');
+
+  promise_test(async (t) => {
+    // #collisions: "an author can give the obstacle an invisible child that is larger than it, and name that".
+    const child = '<div style="position: absolute; inset: -40px; anchor-name: --wall"></div>';
+    await show(t, box(180, 20, 40, 10, 'anchor-name: none', child) + tip_html());
+    assert_place('bottom', 'a larger child that paints nothing keeps the box further away (#collisions)');
+  }, 'an element that paints nothing is an obstacle');
+
+  promise_test((t) => {
+    const wrapper = (display) => `<div style="position: static; display: ${display}; height: 80px; anchor-name: --wall"><div style="height: 80px"></div></div>${tip_html()}`;
+    return assert_only_control_moves(t, {
+      control: wrapper('block'),
+      control_why: 'the element is an obstacle while it has a box',
+      html: wrapper('contents'),
+      why: 'an element with display: contents has no principal box, so it isn\'t an anchor (css-anchor-position-1 #name)',
+    });
+  }, 'an element with display: contents isn\'t an obstacle');
+
+  promise_test((t) => {
+    const wrapper = (value) => `<div class="abs" style="left: 170px; top: 40px; width: 60px; height: 40px; content-visibility: ${value}">${box(0, 0, 60, 40)}</div>${tip_html()}`;
+    return assert_only_control_moves(t, {
+      control: wrapper('visible'),
+      control_why: 'the element is an obstacle while it isn\'t skipped',
+      html: wrapper('hidden'),
+      why: 'an element in the skipped contents of another isn\'t an acceptable anchor (css-anchor-position-1 #acceptable-anchor-element)',
+    });
+  }, 'an element in skipped contents isn\'t an obstacle');
+
+  // The box itself: 'position-avoid' applies to absolutely positioned boxes.
+  promise_test(async (t) => {
+    await show(t, '');
+    const origin = document.querySelector('.fixture').getBoundingClientRect();
+    const at = (x, y) => `position: fixed; left: ${origin.left + x}px; top: ${origin.top + y}px`;
+    await show(t, box(0, 0, 60, 40, at(170, 40)) + tip_html('position: fixed'),
+      { point: `<div class="abs point" style="${at(180, 90)}"></div>` });
+    assert_place('bottom', 'a fixed box is absolutely positioned, so the property applies (#position-avoid)');
+  }, 'the property applies to a fixed box');
+
+  promise_test((t) => assert_only_control_moves(t, {
+    control: ON_TOP + tip_html(),
+    control_why: 'the property applies to an absolutely positioned box',
+    html: ON_TOP + tip_html('position: relative; left: 180px; top: 60px'),
+    why: 'the property doesn\'t apply to a relatively positioned box (#position-avoid)',
+  }), 'the property doesn\'t apply to a relatively positioned box');
+</script>
+</body>

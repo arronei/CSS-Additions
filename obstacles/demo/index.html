@@ -1,0 +1,401 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CSS Position Obstacles: native implementation demo</title>
+<!-- This page tests the browser's own implementation. It must never load the polyfill. -->
+<link rel="stylesheet" href="../../resources/native-demo.css">
+<script src="../../resources/native-demo.js"
+        data-feature="position-avoid"
+        data-native="CSS.supports('position-avoid', '--a')"
+        data-flag="Enable CSS Additions"
+        data-polyfill-demo="../polyfill/demo.html"></script>
+<style>
+  :root { color-scheme: light dark; font-family: system-ui, sans-serif; line-height: 1.5; }
+  body { max-width: 56rem; margin: 0 auto; padding: 1rem; }
+  code { font-family: ui-monospace, monospace; }
+  h2 { margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid light-dark(#d1d9e0, #3d444d); }
+  .spec { color: light-dark(#59636e, #9198a1); }
+  :focus-visible { outline: 3px solid light-dark(#0550ae, #79c0ff); outline-offset: 2px; }
+
+  /* Small maps: a grey anchor, a yellow box that is anchored to it, and blue obstacles. */
+  .cases { display: flex; flex-wrap: wrap; gap: 1rem; }
+  .cases figure { margin: 0; width: 240px; }
+  .cases figcaption { font-size: .875rem; line-height: 1.3; }
+  .map { position: relative; width: 240px; height: 150px; box-sizing: border-box; background: light-dark(#f4f6f8, #1c2128);
+         outline: 1px solid light-dark(#d1d9e0, #3d444d); anchor-scope: all; font: 11px/1.2 system-ui, sans-serif; }
+  :where(.map > *, .map .wall, .floating) { position: absolute; box-sizing: border-box; margin: 0; padding: 0; border: 0; inset: auto; }
+  .point { left: 100px; top: 65px; width: 40px; height: 20px; background: light-dark(#6e7781, #9198a1); color: light-dark(white, black); anchor-name: --point; text-align: center; }
+  .wall { width: 60px; height: 24px; background: light-dark(#1e3a8a, #79c0ff); color: light-dark(white, black); anchor-name: --wall; }
+  .tip { width: 40px; height: 24px; background: light-dark(#fde68a, #7d4e00); color: light-dark(black, white); text-align: center;
+         position-anchor: --point; position-area: top; position-try-fallbacks: bottom, right, left; position-avoid: --wall; }
+  .above { left: 90px; top: 30px; }
+  .below { left: 90px; top: 96px; }
+  .floating.point { position: fixed; }
+  @position-try --too-tall { position-area: bottom; height: 80px; }
+
+  #computed-parent { position-avoid: --toolbar, --menu; }
+
+  /* For the checks by eye. */
+  .stage { position: relative; width: 340px; max-width: 100%; height: 220px; overflow: clip; box-sizing: border-box; background: light-dark(#f4f6f8, #1c2128);
+           outline: 1px solid light-dark(#d1d9e0, #3d444d); anchor-scope: all; font: 13px/1.3 system-ui, sans-serif; }
+  .stage > * { position: absolute; box-sizing: border-box; }
+  .stage .point { left: 130px; top: 100px; width: 80px; height: 24px; }
+  .stage .wall { width: 90px; height: 24px; padding: 2px 4px; border: 0; font: inherit; text-align: start; touch-action: none; cursor: grab; }
+  .stage .tip { width: 80px; height: 40px; margin: 4px; }
+  .port { width: 8px; height: 8px; border-radius: 50%; background: light-dark(#a40e26, #ff7b72); anchor-name: --port; }
+  .name { width: 74px; height: 18px; margin: 3px; background: light-dark(#fde68a, #7d4e00); color: light-dark(black, white); font-size: 12px; text-align: center;
+          anchor-name: --name; position-area: right; position-try-fallbacks: left, top, bottom; position-avoid: --name, --port; }
+  .scroller { left: 0; top: 0; width: 100%; height: 100%; overflow: auto; overscroll-behavior: contain; }
+  .scroller > * { position: absolute; }
+  #pointer-area { position: relative; }
+  #pointer-tip { position: fixed; inset: auto; margin: 0; width: 8rem; height: 2.5rem; padding: .25rem; box-sizing: border-box; border: 0; background: light-dark(#fde68a, #7d4e00);
+                 color: light-dark(black, white); position-area: bottom span-right; position-try-fallbacks: top span-right, bottom span-left; position-avoid: --pointer-wall; }
+</style>
+
+<div id="native-demo-banner"></div>
+
+<header>
+  <h1>CSS Position Obstacles: native implementation demo</h1>
+  <p>
+    This page checks the browser’s own implementation of the <code>position-avoid</code> property against the
+    <a href="../spec/index.html">CSS Position Obstacles spec</a>. It loads <strong>no polyfill</strong>. In a browser
+    without the feature, every check of the feature reads <strong>NOT SUPPORTED</strong>, checks of behavior the feature
+    must not change read <strong>UNCHANGED</strong>, and the checks by eye are disabled. To see the idea in today’s
+    browsers, use the <a href="../polyfill/demo.html">polyfill demo</a>.
+  </p>
+  <p>
+    In each map the <strong>grey</strong> box is the anchor, the <strong>yellow</strong> box is anchored to it, and the
+    <strong>blue</strong> boxes are obstacles. The yellow box tries above, below, right, and left, in that order, unless
+    the map says otherwise. Rows marked <strong>CHECK BY EYE</strong> are for you: do what they say, compare, and press
+    Pass or Fail. Each row links to the part of the spec it checks.
+  </p>
+</header>
+
+<main>
+  <section aria-labelledby="property-heading">
+    <h2 id="property-heading">The property</h2>
+    <p class="spec"><code>position-avoid</code> is <code>none</code> or a list of anchor names. It isn’t inherited.</p>
+    <div id="computed-parent"><span id="computed-child"></span></div>
+    <div id="property-checks"></div>
+  </section>
+
+  <section aria-labelledby="collide-heading">
+    <h2 id="collide-heading">A position that covers an obstacle fails</h2>
+    <p class="spec">A box collides when its margin box and an obstacle overlap in an area larger than zero. The position
+      then fails in the same way as one that sticks out of the containing block, and the next one is tried.</p>
+    <div class="cases" id="collide-cases"></div>
+    <div id="collide-checks"></div>
+  </section>
+
+  <section aria-labelledby="obstacles-heading">
+    <h2 id="obstacles-heading">What is an obstacle</h2>
+    <p class="spec">Every visible element with the name that the box could use as an anchor, except the elements around the box.
+      The part of it that is clipped away doesn’t count.</p>
+    <div class="cases" id="obstacles-cases"></div>
+    <div id="obstacles-checks"></div>
+  </section>
+
+  <section aria-labelledby="choose-heading">
+    <h2 id="choose-heading">When nothing is free</h2>
+    <p class="spec">Of the positions that don’t overflow, the box takes the one with the smallest total overlap, and the earlier one
+      on a tie. If every position overflows, the obstacles are ignored. With no other position to try, the box stays.</p>
+    <div class="cases" id="choose-cases"></div>
+    <div id="choose-checks"></div>
+  </section>
+
+  <section aria-labelledby="stay-heading">
+    <h2 id="stay-heading">Staying put</h2>
+    <p class="spec">The box keeps its position until that overflows or collides. When an obstacle moves, the box moves in the same frame.</p>
+    <div class="cases" id="stay-cases"></div>
+    <div id="stay-checks"></div>
+  </section>
+
+  <section aria-labelledby="top-heading">
+    <h2 id="top-heading">The top layer</h2>
+    <p class="spec">A popover can avoid the page and popovers opened before it. The page can’t avoid a popover. The checks use
+      transparent elements in the middle of the window, which are gone when they end.</p>
+    <div id="top-checks"></div>
+  </section>
+
+  <section aria-labelledby="look-heading">
+    <h2 id="look-heading">Checks by eye</h2>
+    <p class="spec">What you see while an obstacle or the page moves.</p>
+    <div id="look-checks"></div>
+  </section>
+
+  <section aria-labelledby="unchanged-heading">
+    <h2 id="unchanged-heading">Unchanged behavior</h2>
+    <p class="spec">Without the property, and in the order of the page, nothing changes.</p>
+    <div class="cases" id="unchanged-cases"></div>
+    <div id="unchanged-checks"></div>
+  </section>
+</main>
+
+<script>
+  'use strict';
+  const D = NativeDemo;
+  const spec = (anchor) => `../spec/index.html#${anchor}`;
+  const $ = (id) => document.getElementById(id);
+  const frame = () => new Promise((resolve) => requestAnimationFrame(() => resolve()));
+  const settled = async () => { for (let i = 0; i < 3; i++) await frame(); };
+
+  const POINT = '<div class="point">anchor</div>';
+  const wall = (where, style = '', content = '') => `<div class="wall ${where}" style="${style}">${content}</div>`;
+  const tip = (style = '', content = 'box') => `<div class="tip" style="${style}">${content}</div>`;
+
+  // Adds a map with a caption to a section.
+  function map(section, id, caption, html) {
+    $(`${section}-cases`).insertAdjacentHTML('beforeend', `<figure><div class="map" id="${id}">${html}</div><figcaption>${caption}</figcaption></figure>`);
+  }
+  // On which side of the anchor a box is. Sides, not pixels, so page zoom makes no difference.
+  function side_of(box, point) {
+    const [b, p] = [box.getBoundingClientRect(), point.getBoundingClientRect()];
+    const near = 1;
+    if (b.bottom <= p.top + near) return 'above';
+    if (b.top >= p.bottom - near) return 'below';
+    if (b.left >= p.right - near) return 'right';
+    if (b.right <= p.left + near) return 'left';
+    return 'over the anchor';
+  }
+  const side = (id) => side_of($(id).querySelector('.tip'), $(id).querySelector('.point'));
+  // A check that the box is on a side. When that is also where it would be without obstacles, a map where the box moves
+  // away comes first: control is that map's id and the side the box should have moved to.
+  function check_side(section, id, label, anchor, expected, control) {
+    D.check(label, spec(anchor), async () => {
+      await settled();
+      const active = !control || side(control[0]) === control[1];
+      return {
+        pass: active && side(id) === expected, expected,
+        actual: `${active ? '' : `The box in “${$(control[0]).parentElement.querySelector('figcaption').textContent}” isn’t ${control[1]} its anchor, so this proves nothing. `}${side(id)}`,
+      };
+    }, { in: `#${section}-checks` });
+  }
+
+  // The property.
+  D.check('CSS.supports() knows none, a name, and a list of names', spec('position-avoid'),
+    () => D.same('true true true', ['none', '--a', '--a, --b'].map((v) => CSS.supports('position-avoid', v)).join(' ')), { in: '#property-checks' });
+  D.check('It computes to the list of names, and isn’t inherited', spec('position-avoid'), () =>
+    D.same('--toolbar, --menu; none', ['computed-parent', 'computed-child'].map((id) => getComputedStyle($(id)).getPropertyValue('position-avoid') || '(nothing)').join('; ')),
+  { in: '#property-checks' });
+
+  // Collisions.
+  map('collide', 'c-basic', 'An obstacle above', POINT + wall('above') + tip());
+  check_side('collide', 'c-basic', 'The first position covers the obstacle, so the box goes below', 'fallback', 'below');
+  map('collide', 'c-two', 'One above and one below, with one name', POINT + wall('above') + wall('below') + tip());
+  check_side('collide', 'c-two', 'Every element with the name counts, not only the last', 'position-avoid', 'right');
+  map('collide', 'c-list', 'Two names, both listed', POINT + wall('above', 'anchor-name: --a') + wall('below', 'anchor-name: --b') + tip('position-avoid: --a, --b'));
+  check_side('collide', 'c-list', 'Every name in the list counts', 'position-avoid', 'right');
+  map('collide', 'c-touch', 'An obstacle that the box would only touch', POINT + wall('above', 'top: 17px') + tip());
+  check_side('collide', 'c-touch', 'Boxes that only touch don’t collide', 'collisions', 'above', ['c-basic', 'below']);
+  map('collide', 'c-margin', 'The same, and the box has a margin', POINT + wall('above', 'top: 17px') + tip('margin: 4px'));
+  check_side('collide', 'c-margin', 'The margin of the box counts', 'collisions', 'below');
+  map('collide', 'c-under', 'An obstacle above the box in z-order', POINT + wall('above', 'z-index: 1') + tip());
+  check_side('collide', 'c-under', 'A box avoids an obstacle that would be painted over it too', 'interaction', 'below');
+
+  // What is an obstacle.
+  map('obstacles', 'o-hidden', 'A hidden element (visibility: hidden)', POINT + wall('above', 'visibility: hidden') + tip());
+  check_side('obstacles', 'o-hidden', 'A hidden element isn’t an obstacle', 'position-avoid', 'above', ['c-basic', 'below']);
+  map('obstacles', 'o-clipped', 'An element clipped before it reaches the box',
+    `${POINT}<div style="left: 90px; top: 20px; width: 60px; height: 18px; overflow: clip">${wall('', 'left: 0; top: 0; height: 40px')}</div>${tip()}`);
+  check_side('obstacles', 'o-clipped', 'The part that is clipped away doesn’t count', 'collisions', 'above', ['c-basic', 'below']);
+  map('obstacles', 'o-later', 'An element positioned after the box in the page', POINT + tip() + wall('above'));
+  check_side('obstacles', 'o-later', 'What is laid out after the box isn’t an obstacle', 'position-avoid', 'above', ['c-basic', 'below']);
+  map('obstacles', 'o-scope', 'An element whose name has its own anchor-scope', `${POINT}<div style="inset: 0; anchor-scope: --wall">${wall('above')}</div>${tip()}`);
+  check_side('obstacles', 'o-scope', 'A name in another scope isn’t avoided', 'position-avoid', 'above', ['c-basic', 'below']);
+  map('obstacles', 'o-ancestor', 'The blue area holds the box', `${POINT}<div class="wall" style="position: static; width: auto; height: 65px">${tip('position: absolute; box-sizing: border-box')}</div>`);
+  check_side('obstacles', 'o-ancestor', 'An element around the box isn’t an obstacle', 'position-avoid', 'above', ['c-basic', 'below']);
+  const on_anchor = (names) => `<div class="point" style="anchor-name: ${names}">anchor</div>${tip('height: 12px; opacity: .8; position-area: center; position-try-fallbacks: bottom')}`;
+  map('obstacles', 'o-anchor', 'The anchor has the name, and the box prefers its center', on_anchor('--point, --wall'));
+  map('obstacles', 'o-anchor-not', 'The same, without the name', on_anchor('--point'));
+  D.check('The anchor itself is an obstacle only if it is named', spec('interaction'), async () => {
+    await settled();
+    return D.same('below; over the anchor', `${side('o-anchor')}; ${side('o-anchor-not')}`);
+  }, { in: '#obstacles-checks' });
+
+  // When nothing is free.
+  map('choose', 'n-smallest', 'An overlap everywhere, the smallest on the right',
+    POINT + wall('above') + wall('below') + wall('', 'left: 160px; top: 80px; width: 30px; height: 30px') + wall('', 'left: 40px; top: 63px') + tip());
+  check_side('choose', 'n-smallest', 'The smallest total overlap wins', 'fallback', 'right');
+  map('choose', 'n-sum', 'Two obstacles in one place above, a slightly larger one below',
+    POINT + wall('', 'left: 100px; top: 41px; width: 40px; height: 10px').repeat(2) + wall('', 'left: 100px; top: 85px; width: 40px; height: 14px') + tip('position-try-fallbacks: bottom'));
+  check_side('choose', 'n-sum', 'The overlaps are added up, also where obstacles overlap each other', 'fallback', 'below');
+  map('choose', 'n-tie', 'The same overlap above and below', POINT + wall('', 'left: 100px; top: 41px; width: 40px; height: 12px') +
+    wall('', 'left: 100px; top: 85px; width: 40px; height: 12px') + tip('position-try-fallbacks: bottom'));
+  check_side('choose', 'n-tie', 'On a tie, the earlier position wins', 'fallback', 'above', ['n-sum', 'below']);
+  map('choose', 'n-overflow', 'The only free position is too tall for the map', POINT + wall('above') + tip('position-try-fallbacks: --too-tall'));
+  check_side('choose', 'n-overflow', 'A position that collides is better than one that overflows', 'fallback', 'above', ['c-basic', 'below']);
+  map('choose', 'n-none', 'No other position to try', POINT + wall('above') + tip('position-try-fallbacks: none'));
+  check_side('choose', 'n-none', 'Without fallbacks the box stays on the obstacle', 'fallback', 'above', ['c-basic', 'below']);
+  const tall = (avoid) => tip(`height: 90px; opacity: .8; position-try-fallbacks: bottom; ${avoid}`);
+  map('choose', 'n-all', 'The box is too tall for either side', POINT + wall('above') + tall(''));
+  map('choose', 'n-all-none', 'The same with position-avoid: none', POINT + wall('above') + tall('position-avoid: none'));
+  D.check('When every position overflows, the box is where it is with position-avoid: none', spec('fallback'), async () => {
+    await settled();
+    const active = side('c-basic') === 'below';
+    const same = side('n-all') === side('n-all-none');
+    return { pass: active && same, expected: 'the same place', actual: `${active ? '' : 'No box avoids an obstacle here, so this proves nothing. '}${same ? 'the same place' : 'another place'}` };
+  }, { in: '#choose-checks' });
+
+  // Staying put.
+  map('stay', 's-moves', 'The checks move this obstacle and put it back', POINT + wall('', 'left: 0; top: 0') + tip());
+  map('stay', 's-labels', 'Three boxes that avoid each other', POINT + tip('anchor-name: --box; position-avoid: --box').replaceAll('box</', '1</') +
+    tip('anchor-name: --box; position-avoid: --box').replaceAll('box</', '2</') + tip('anchor-name: --box; position-avoid: --box').replaceAll('box</', '3</'));
+  D.check('The box leaves when the obstacle comes, stays when it goes, and leaves again when it follows', spec('stability'), async () => {
+    const obstacle = $('s-moves').querySelector('.wall');
+    const seen = [];
+    // Starts afresh: a box that isn't displayed forgets its last position.
+    const box = $('s-moves').querySelector('.tip');
+    box.style.display = 'none';
+    await settled();
+    box.style.display = '';
+    try {
+      for (const [left, top] of [[0, 0], [90, 30], [0, 0], [90, 96]]) {
+        Object.assign(obstacle.style, { left: `${left}px`, top: `${top}px` });
+        await settled();
+        seen.push(side('s-moves'));
+      }
+    } finally {
+      Object.assign(obstacle.style, { left: '0', top: '0' });
+    }
+    return D.same('above, below, below, above', seen.join(', '));
+  }, { in: '#stay-checks' });
+  D.check('The box moves in the same frame as the obstacle', spec('stability'), async () => {
+    const obstacle = $('s-moves').querySelector('.wall');
+    const box = $('s-moves').querySelector('.tip');
+    box.style.display = 'none';
+    await settled();
+    box.style.display = '';
+    await settled();
+    const before = side('s-moves');
+    let changed = false;
+    let observer;
+    try {
+      // A ResizeObserver runs after layout and before painting, in the frame of the change.
+      const after = await new Promise((resolve) => {
+        observer = new ResizeObserver(() => { if (changed) resolve(side('s-moves')); });
+        observer.observe(obstacle);
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          changed = true;
+          Object.assign(obstacle.style, { left: '90px', top: '30px', width: '64px' });
+        }));
+      });
+      return D.same('above, then below in the frame of the change', `${before}, then ${after} in the frame of the change`);
+    } finally {
+      observer?.disconnect();
+      Object.assign(obstacle.style, { left: '0', top: '0', width: '' });
+    }
+  }, { in: '#stay-checks' });
+  D.check('Of boxes that avoid each other, the first stays and the later ones move', spec('example-labels'), async () => {
+    await settled();
+    return D.same('above, below, right', [...$('s-labels').querySelectorAll('.tip')].map((box) => side_of(box, $('s-labels').querySelector('.point'))).join(', '));
+  }, { in: '#stay-checks' });
+
+  // The top layer. The elements are fixed near the middle of the window. They are transparent, which doesn't stop them from
+  // being obstacles, and gone when the check ends.
+  async function floating({ order, popovers = [], style = '' }, read) {
+    const [x, y] = [Math.round(innerWidth / 2), Math.round(innerHeight / 2)];
+    const host = document.createElement('div');
+    const part = (name, css) => `<div class="floating ${name}"${popovers.includes(name) ? ' popover="manual"' : ''} style="position: fixed; opacity: 0; ${css}"></div>`;
+    host.innerHTML = part('point', `left: ${x - 20}px; top: ${y - 10}px; anchor-name: --floating`) +
+      order.map((name) => (name === 'wall' ? part('wall', `left: ${x - 30}px; top: ${y - 40}px; height: 24px; anchor-name: --floating-wall`)
+        : name === 'small-wall' ? part('wall', `left: ${x - 30}px; top: ${y + 10}px; height: 5px; anchor-name: --floating-wall`)
+        : part('tip', `position-anchor: --floating; position-avoid: --floating-wall; ${style}`))).join('');
+    document.body.append(host);
+    try {
+      for (const name of popovers) host.querySelector(`.${name}`).showPopover();
+      await settled();
+      const box = host.querySelector('.tip');
+      return read ? read(box, host) : side_of(box, host.querySelector('.point'));
+    } finally {
+      host.remove();
+    }
+  }
+  D.check('A popover avoids an element of the page, also one after it', spec('interaction'),
+    async () => D.same('below', await floating({ order: ['tip', 'wall'], popovers: ['tip'] })), { in: '#top-checks' });
+  D.check('The page doesn’t avoid a popover', spec('interaction'), async () =>
+    D.same('below without a popover, above with one',
+      `${await floating({ order: ['wall', 'tip'] })} without a popover, ${await floating({ order: ['wall', 'tip'], popovers: ['wall'] })} with one`),
+  { in: '#top-checks' });
+  D.check('A popover avoids one opened before it, and not one opened after it', spec('interaction'), async () =>
+    D.same('below, above', `${await floating({ order: ['tip', 'wall'], popovers: ['wall', 'tip'] })}, ${await floating({ order: ['wall', 'tip'], popovers: ['tip', 'wall'] })}`),
+  { in: '#top-checks' });
+  D.check('position-visibility: no-overflow doesn’t hide a box that only collides', spec('interaction'), async () =>
+    D.same('below, and visible', await floating({ order: ['wall', 'small-wall', 'tip'], style: 'position-visibility: no-overflow; position-try-fallbacks: bottom' }, (box, host) => {
+      const { left, bottom, width } = box.getBoundingClientRect();
+      // A box that position-visibility hides isn't hit. This point is on the box and not on an obstacle.
+      const hit = document.elementFromPoint(left + width / 2, bottom - 4) === box;
+      return `${side_of(box, host.querySelector('.point'))}, and ${hit ? 'visible' : 'hidden'}`;
+    })), { in: '#choose-checks' });
+
+  // Checks by eye.
+  const works = () => side('c-basic') === 'below' || 'The box in “An obstacle above” doesn’t avoid it here.';
+  const still = (style) => `<div style="position: relative; width: 340px; max-width: 100%; height: 220px; overflow: clip; box-sizing: border-box; outline: 1px solid gray; font: 13px/1.3 system-ui, sans-serif">${style}</div>`;
+  const drawn = (x, y, w, h, color, text, ink = 'black') => `<div style="position: absolute; box-sizing: border-box; left: ${x}px; top: ${y}px; width: ${w}px; height: ${h}px; background: ${color}; color: ${ink}; text-align: center">${text}</div>`;
+  D.look('Dragging an obstacle: the box never covers it, not for one frame', spec('stability'), {
+    in: '#look-checks', precondition: works,
+    instruction: '<p>Drag the blue toolbar over the yellow box, slowly and then fast, or move it with the arrow keys. The box jumps to a free side of the anchor as the toolbar reaches it, with no flicker, and it stays there when the toolbar leaves.</p>',
+    live: `<div class="stage">${POINT}<button type="button" class="wall" id="drag" style="left: 10px; top: 10px">Drag me</button><div class="tip">The box</div></div>`,
+    reference: still(drawn(126, 66, 90, 24, '#1e3a8a', 'Drag me', 'white') + drawn(130, 100, 80, 24, '#6e7781', 'anchor', 'white') + drawn(130, 128, 80, 40, '#fde68a', 'The box')),
+    referenceCaption: 'Reference: with the toolbar above the anchor, the box is below it',
+  });
+  const PORTS = [['Northport', 90, 60], ['Old Harbor', 104, 66], ['Seal Bay', 96, 84], ['Kelp Cove', 230, 150], ['Fog Point', 240, 164]];
+  D.look('Labels on a map don’t cover each other or the ports', spec('example-labels'), {
+    in: '#look-checks', precondition: works,
+    instruction: '<p>Each red port has a yellow label, which prefers the right, then the left, above, and below. No label covers another label or a port, and each is beside its own port.</p>',
+    live: `<div class="stage">${PORTS.map(([, x, y], i) => `<div class="port" style="left: ${x}px; top: ${y}px; anchor-name: --port, --port-${i}"></div>`).join('')}` +
+      `${PORTS.map(([name], i) => `<div class="name" style="position-anchor: --port-${i}">${name}</div>`).join('')}</div>`,
+  });
+  D.look('While you scroll, the box stays with its anchor and off the obstacle', spec('collisions'), {
+    in: '#look-checks', precondition: works,
+    instruction: '<p>Scroll the area with a wheel, a finger, or the arrow keys. The yellow box starts above the anchor and moves with it. When there is no more room above, it goes to the right, and not below, because the blue obstacle is there. It doesn’t cover the obstacle at any time, and disappears with the anchor.</p>',
+    live: `<div class="stage"><div class="scroller" tabindex="0" role="region" aria-label="Scroll this area"><div style="width: 1px; height: 600px"></div>${POINT.replace('>', ' style="left: 40px">')}<div class="wall" style="left: 45px; top: 130px; width: 70px">Obstacle</div></div><div class="tip">The box</div></div>`,
+    reference: still(drawn(40, 20, 80, 24, '#6e7781', 'anchor', 'white') + drawn(45, 50, 70, 24, '#1e3a8a', 'Obstacle', 'white') + drawn(124, 12, 80, 40, '#fde68a', 'The box')),
+    referenceCaption: 'Reference: scrolled until there is no room above the anchor',
+  });
+  D.look('A box anchored to the pointer avoids obstacles too', spec('interaction'), {
+    in: '#look-checks',
+    precondition: () => (CSS.supports('position-anchor', 'pointer') ? works() : 'This needs position-anchor: pointer, from the Pointer Anchoring proposal, as well.'),
+    instruction: '<p>Click the button near its bottom edge. A yellow box opens at the pointer. It opens above the pointer, not below, where it would cover the blue obstacle. Click again to close it.</p>',
+    live: '<div id="pointer-area"><button type="button" popovertarget="pointer-tip" style="position: relative; display: block; width: 14rem; height: 4rem; font: inherit">Click near the bottom</button>' +
+      '<div style="width: 14rem; height: 3rem; background: #1e3a8a; color: white; padding: .25rem; box-sizing: border-box; anchor-name: --pointer-wall">Obstacle</div>' +
+      '<div id="pointer-tip" popover style="position-anchor: pointer">At the pointer</div></div>',
+  });
+  // The toolbar moves in the first check by eye.
+  addEventListener('DOMContentLoaded', () => {
+    const drag = $('drag');
+    const move = (left, top) => {
+      const stage = drag.parentElement;
+      drag.style.left = `${Math.min(Math.max(0, left), stage.clientWidth - drag.offsetWidth)}px`;
+      drag.style.top = `${Math.min(Math.max(0, top), stage.clientHeight - drag.offsetHeight)}px`;
+    };
+    drag.addEventListener('pointerdown', (down) => {
+      const [left, top] = [drag.offsetLeft - down.clientX, drag.offsetTop - down.clientY];
+      drag.setPointerCapture(down.pointerId);
+      const follow = (event) => move(left + event.clientX, top + event.clientY);
+      drag.addEventListener('pointermove', follow);
+      drag.addEventListener('lostpointercapture', () => drag.removeEventListener('pointermove', follow), { once: true });
+    });
+    drag.addEventListener('keydown', (event) => {
+      const [x, y] = { ArrowLeft: [-8, 0], ArrowRight: [8, 0], ArrowUp: [0, -8], ArrowDown: [0, 8] }[event.key] ?? [];
+      if (x === undefined) return;
+      event.preventDefault();
+      move(drag.offsetLeft + x, drag.offsetTop + y);
+    });
+  });
+
+  // Unchanged.
+  map('unchanged', 'u-plain', 'position-avoid: none, over a blue box', POINT + wall('above') + tip('opacity: .8; position-avoid: none'));
+  D.check('A box that avoids nothing takes the first position that fits', spec('position-avoid'), async () => {
+    await settled();
+    return D.same('above', side('u-plain'));
+  }, { in: '#unchanged-checks', unchanged: true });
+  map('unchanged', 'u-overflow', 'position-avoid: none, too tall for the space above', POINT + tip('position-avoid: none; height: 66px; position-try-fallbacks: right'));
+  D.check('A position that overflows still fails without obstacles', spec('fallback'), async () => {
+    await settled();
+    return D.same('right', side('u-overflow'));
+  }, { in: '#unchanged-checks', unchanged: true });
+  D.check('Values outside the grammar stay invalid: auto, a name without dashes, none in a list', spec('position-avoid'),
+    () => D.same('false false false', ['auto', 'wall', 'none, --a'].map((v) => CSS.supports('position-avoid', v)).join(' ')),
+    { in: '#unchanged-checks', unchanged: true });
+</script>

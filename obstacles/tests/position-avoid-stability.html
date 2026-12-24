@@ -1,0 +1,178 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>position-avoid: staying put, and changes</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/obstacles/spec/#stability">
+<link rel="help" href="https://drafts.csswg.org/css-anchor-position-1/#statefulness">
+<meta name="assert" content="The box keeps its last successful position option until it overflows or collides. A change to an obstacle is a change to the layout, so the options are tried again in the same frame.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<body>
+<script>
+  const wall_of = () => document.querySelector('.fixture .wall');
+
+  // An element becomes an obstacle, or an obstacle comes to reach the box.
+  for (const [name, before, after] of [
+    ['an obstacle that grows', 'height: 10px', { height: '40px' }],
+    ['an element that gets the name', 'anchor-name: none', { anchorName: '--wall' }],
+    ['an element that becomes visible', 'visibility: hidden', { visibility: 'visible' }],
+    ['an element that starts being displayed', 'display: none', { display: 'block' }],
+  ]) {
+    promise_test(async (t) => {
+      await show(t, box(170, 40, 60, 40, before) + tip_html());
+      assert_place('top', 'the first position is free at first');
+      Object.assign(wall_of().style, after);
+      await settled();
+      assert_place('bottom', `${name} makes the options be tried again (#stability)`);
+    }, `${name} moves the box`);
+  }
+
+  promise_test(async (t) => {
+    await show(t, ON_TOP + tip_html('position-avoid: none'));
+    assert_place('top', 'position-avoid: none avoids nothing (#position-avoid)');
+    document.querySelector('.fixture .tip').style.setProperty('position-avoid', '--wall');
+    await settled();
+    assert_place('bottom', 'once the box avoids the obstacle, the position it has collides, so the options are tried again (#stability: "until it overflows or collides")');
+  }, 'a box that gets a position-avoid later moves');
+
+  // An obstacle goes away.
+  for (const [name, change] of [
+    ['is removed', (wall) => wall.remove()],
+    ['is hidden', (wall) => { wall.style.visibility = 'hidden'; }],
+    ['loses the name', (wall) => { wall.style.anchorName = 'none'; }],
+    ['shrinks', (wall) => { wall.style.height = '10px'; }],
+  ]) {
+    promise_test(async (t) => {
+      await show(t, ON_TOP + tip_html());
+      assert_place('bottom', 'precondition: the obstacle is at the top');
+      change(wall_of());
+      await settled();
+      assert_place('bottom', `the box doesn't go back to an earlier option when the obstacle ${name} (#stability)`);
+      document.querySelector('.fixture').insertAdjacentHTML('beforeend', '<div class="abs" style="left: 0; top: 0; width: 20px; height: 20px"></div>');
+      await settled();
+      assert_place('bottom', 'nor at another change to the layout: the last successful option is used first (#stability)');
+    }, `the box stays when the obstacle ${name}`);
+  }
+
+  promise_test(async (t) => {
+    const map = await show(t, ON_TOP + tip_html());
+    assert_place('bottom', 'precondition: the obstacle is at the top');
+    wall_of().remove();
+    await settled();
+    assert_place('bottom', 'precondition: the box stays');
+    map.style.height = '130px';
+    await settled();
+    assert_place('top', 'at the bottom the box now overflows, so the options are tried again from the first (#stability)');
+  }, 'the box leaves its last successful option when it overflows');
+
+  promise_test(async (t) => {
+    await show(t, ON_TOP + tip_html());
+    assert_place('bottom', 'precondition: the obstacle is at the top');
+    wall_of().remove();
+    await settled();
+    const tip = document.querySelector('.fixture .tip');
+    tip.style.display = 'none';
+    await settled();
+    tip.style.display = '';
+    await settled();
+    assert_place('top', 'a box that stops generating a box loses its last successful option, as without obstacles (#stability; css-anchor-position-1 #statefulness)');
+  }, 'a box that is hidden and shown again starts from its first option');
+
+  promise_test(async (t) => {
+    // The tip is 1200px². Top 800, bottom 400; then bottom 800 and top 400.
+    await show(t, box(180, 60, 40, 20) + box(180, 110, 40, 10) + tip_html('position-try-fallbacks: bottom'));
+    assert_place('bottom', 'the bottom has the smaller total collision (#fallback)');
+    const [top, bottom] = document.querySelectorAll('.fixture .wall');
+    top.style.height = '10px';
+    bottom.style.height = '20px';
+    await settled();
+    assert_place('top', 'the last option collides, so the options are compared again, and the top is now the smaller (#fallback, #stability)');
+    top.style.height = '20px';
+    bottom.style.left = '0';
+    await settled();
+    assert_place('bottom', 'an option without a collision is used as soon as there is one (#fallback, #stability)');
+  }, 'when every option collides, the smallest is found again after a change');
+
+  promise_test(async (t) => {
+    // Top 800, bottom 400; then top 760, and 840.
+    await show(t, box(180, 60, 40, 20) + box(180, 110, 40, 10) + tip_html('position-try-fallbacks: bottom'));
+    assert_place('bottom', 'the bottom has the smaller total collision (#fallback)');
+    for (const height of ['19px', '21px']) {
+      wall_of().style.height = height;
+      await settled();
+      assert_place('bottom', `with the top obstacle ${height} tall the bottom is still the smaller, so the option the box has is one of those compared (#fallback)`);
+    }
+  }, 'when every option collides, the box keeps its option while it is the smallest');
+
+  promise_test(async (t) => {
+    // Top 800, bottom 400; then 400 each.
+    await show(t, box(180, 60, 40, 20) + box(180, 110, 40, 10) + tip_html('position-try-fallbacks: bottom'));
+    assert_place('bottom', 'precondition: the bottom has the smaller total collision (#fallback)');
+    wall_of().style.height = '10px';
+    await settled();
+    assert_place('top', 'every option collides, so the smallest total collision decides, and of two that are equal the earlier one in the list is used, not the one the box has (#fallback)');
+  }, 'when every option collides and two are equal, the earlier wins over the current one');
+
+  promise_test(async (t) => {
+    const label = tip_html('width: 30px; height: 10px; position-area: right; position-try-fallbacks: left, top; anchor-name: --label; position-avoid: --label, --wall');
+    await show(t, box(0, 0, 30, 10) + label + label);
+    const [first, second] = document.querySelectorAll('.fixture .tip');
+    assert_place([220, 95], 'the first label takes its first choice', first);
+    assert_place([150, 95], 'precondition: the second avoids it', second);
+    Object.assign(wall_of().style, { left: '220px', top: '95px' });
+    await settled();
+    assert_place([150, 95], 'the first label moves out of the way of the obstacle, and doesn\'t avoid the second, which is laid out after it (#position-avoid)', first);
+    assert_place([185, 80], 'the second avoids the obstacle and the first in its new place (#position-avoid)', second);
+  }, 'a box that moves makes the boxes after it that avoid it move too');
+
+  // Same frame. A ResizeObserver is told of a change after layout and before painting, in the frame of the change.
+  promise_test(async (t) => {
+    await show(t, box(0, 0, 60, 40) + tip_html());
+    assert_place('top', 'the first position is free at first');
+    const [wall, tip] = [wall_of(), document.querySelector('.fixture .tip')];
+    let start;
+    const seen = await new Promise((resolve) => {
+      const observer = new ResizeObserver(() => {
+        if (start === undefined) return; // The first call, when observing starts.
+        resolve({ same_frame: document.timeline.currentTime === start, place: place_of(tip) });
+      });
+      t.add_cleanup(() => { observer.disconnect(); });
+      observer.observe(wall);
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        start = document.timeline.currentTime;
+        Object.assign(wall.style, { left: '170px', top: '40px', width: '61px' });
+      }));
+    });
+    assert_true(seen.same_frame, 'precondition: the observer runs in the frame of the change');
+    assert_array_equals(seen.place, PLACES.bottom, 'the options are tried again in the frame in which the obstacle moves (#stability)');
+  }, 'the box moves in the same frame as the obstacle');
+
+  // Scrolling the anchor.
+  promise_test(async (t) => {
+    // The anchor, and an obstacle at (170, 120), are in a scroll container that covers x = 60 to 340. Scrolled by 70px, the
+    // anchor is at y = 20 and the obstacle at y = 50. The top has 20px of room, and the bottom is y = 40 to 70.
+    const scene = (wall) => `<div class="abs scroller" style="left: 60px; top: 0; width: 280px; height: 200px; overflow: hidden"><div style="height: 1000px"></div>` +
+      `<div class="abs point" style="left: 120px"></div>${wall}</div>${tip_html()}`;
+    for (const [wall, place, why] of [
+      ['', [180, 40], 'precondition: the top overflows once the anchor is scrolled up, so the bottom is used'],
+      [box(110, 120, 60, 40), [220, 15], 'the bottom collides with the obstacle, which has been scrolled with the anchor, so the right is used (#collisions, #stability)'],
+    ]) {
+      const map = await show(t, scene(wall), { point: '' });
+      assert_place('top', 'the first position is free before scrolling');
+      map.querySelector('.scroller').scrollTop = 70;
+      await settled();
+      assert_place(place, why);
+    }
+  }, 'when scrolling makes the box change its position, obstacles are where they were scrolled to');
+
+  promise_test(async (t) => {
+    // The obstacle, y = 20 to 40, doesn't scroll. Scrolled by 30px, the anchor is at y = 60: the top is y = 30 to 60, and fits.
+    const map = await show(t, `<div class="abs scroller" style="left: 60px; top: 0; width: 280px; height: 200px; overflow: hidden"><div style="height: 1000px"></div>` +
+      `<div class="abs point" style="left: 120px"></div></div>${box(180, 20, 60, 20)}${tip_html()}`, { point: '' });
+    assert_place('top', 'the first position is free before scrolling');
+    map.querySelector('.scroller').scrollTop = 30;
+    await settled();
+    assert_place([180, 80], 'scrolling the anchor brings the box over an obstacle, though it doesn\'t overflow, so the options are tried again (#collisions, #stability)');
+  }, 'a box that is scrolled over an obstacle with its anchor moves');
+</script>
+</body>

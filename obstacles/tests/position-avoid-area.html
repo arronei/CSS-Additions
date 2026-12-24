@@ -1,0 +1,262 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>position-avoid: the obstacle area</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/obstacles/spec/#collisions">
+<link rel="help" href="https://drafts.csswg.org/css-anchor-position-1/#determining">
+<link rel="help" href="https://drafts.csswg.org/css-anchor-position-1/#scroll">
+<meta name="assert" content="An obstacle area is the bounding rectangle of the element's border box as it would be used for anchor(), cut down by the clips between the element and the box's containing block. A box collides when its margin box overlaps one in an area larger than zero.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<body>
+<script>
+  // An overlap larger than zero. The tip is at (180, 60) to (220, 90) in its first position.
+  promise_test((t) => assert_only_control_moves(t, {
+    control: box(170, 21, 60, 40) + tip_html(),
+    control_why: 'an overlap of 1px at the top of the box is a collision',
+    html: box(170, 20, 60, 40) + tip_html(),
+    why: 'boxes that only touch don\'t collide (#collisions)',
+  }), 'touching at the top isn\'t a collision, and an overlap of 1px is');
+
+  promise_test((t) => assert_only_control_moves(t, {
+    control: box(219, 50, 60, 30) + tip_html(),
+    control_why: 'an overlap of 1px at the side of the box is a collision',
+    html: box(220, 50, 60, 30) + tip_html(),
+    why: 'boxes that only touch don\'t collide (#collisions)',
+  }), 'touching at the side isn\'t a collision, and an overlap of 1px is');
+
+  promise_test((t) => assert_only_control_moves(t, {
+    control: box(219, 21, 60, 40) + tip_html(),
+    control_why: 'an overlap of one square pixel at a corner is a collision',
+    html: box(220, 20, 60, 40) + tip_html(),
+    why: 'boxes that only touch at a corner don\'t collide (#collisions)',
+  }), 'touching at a corner isn\'t a collision, and an overlap of one square pixel is');
+
+  promise_test(async (t) => {
+    await show(t, box(219.5, 50, 60, 30) + tip_html());
+    assert_place('bottom', 'an overlap of half a pixel is an area larger than zero, so it is a collision (#collisions)');
+  }, 'an overlap of less than a pixel is a collision');
+
+  promise_test((t) => assert_only_control_moves(t, {
+    control: box(200, 40, 1, 40) + tip_html(),
+    control_why: 'an element 1px wide across the box overlaps it in an area larger than zero',
+    html: box(200, 40, 0, 40) + tip_html(),
+    why: 'an element with no width overlaps the box in no area (#collisions)',
+  }), 'an element with no area doesn\'t collide');
+
+  promise_test((t) => assert_only_control_moves(t, {
+    control: ON_TOP + tip_html('width: 1px'),
+    moves_to: [199.5, 110],
+    control_why: 'a box 1px wide collides',
+    html: ON_TOP + tip_html('width: 0'),
+    stays_at: [200, 60],
+    why: 'a box whose margin box has no area can\'t overlap anything in an area larger than zero (#collisions)',
+  }), 'a box with no area doesn\'t collide');
+
+  // The margin box of the positioned box.
+  promise_test((t) => assert_only_control_moves(t, {
+    control: ON_TOP + tip_html('margin: 0'),
+    control_why: 'the box collides without a margin',
+    html: ON_TOP + tip_html('margin: -10px'),
+    stays_at: [180, 70],
+    why: 'with a margin of -10px the margin box is (190, 80) to (210, 90), which only touches the obstacle, though the border box overlaps it (#collisions)',
+  }), 'a negative margin lets the box overlap an obstacle');
+
+  promise_test((t) => assert_only_control_moves(t, {
+    // With a margin on the right only, the margin box is centered: x = 175 to 225, and the border box ends at 215.
+    control: box(224, 50, 60, 30) + tip_html('margin-right: 10px'),
+    moves_to: [175, 110],
+    control_why: 'only the margin overlaps the obstacle, by 1px, and that is a collision',
+    html: box(225, 50, 60, 30) + tip_html('margin-right: 10px'),
+    stays_at: [175, 60],
+    why: 'a margin that only touches the obstacle doesn\'t collide (#collisions)',
+  }), 'the margin on each side is part of the box');
+
+  promise_test((t) => assert_only_control_moves(t, {
+    // The margin box is x = 175 to 225 again, and the border box starts at 185.
+    control: box(116, 50, 60, 30) + tip_html('margin-left: 10px'),
+    moves_to: [185, 110],
+    control_why: 'only the margin on the left overlaps the obstacle, by 1px, and that is a collision',
+    html: box(115, 50, 60, 30) + tip_html('margin-left: 10px'),
+    stays_at: [185, 60],
+    why: 'a margin that only touches the obstacle doesn\'t collide (#collisions)',
+  }), 'the margin on the left is part of the box');
+
+  promise_test((t) => assert_only_control_moves(t, {
+    // The margin box is y = 50 to 90, and the border box ends at 80.
+    control: box(170, 89, 60, 10) + tip_html('margin-bottom: 10px'),
+    moves_to: [180, 110],
+    control_why: 'only the margin at the bottom overlaps the obstacle, by 1px, and that is a collision',
+    html: box(170, 90, 60, 10) + tip_html('margin-bottom: 10px'),
+    stays_at: [180, 50],
+    why: 'a margin that only touches the obstacle doesn\'t collide (#collisions)',
+  }), 'the margin at the bottom is part of the box');
+
+  // The border box of the obstacle.
+  promise_test((t) => assert_only_control_moves(t, {
+    control: box(170, 10, 60, 40, 'height: 70px') + tip_html(),
+    control_why: 'an element whose border box reaches the box is an obstacle',
+    html: box(170, 10, 60, 40, 'margin-bottom: 30px; margin-right: 30px') + tip_html(),
+    why: 'the margin of an obstacle isn\'t part of its border box (#collisions)',
+  }), 'the margin of an obstacle doesn\'t count');
+
+  promise_test(async (t) => {
+    await show(t, box(180, 40, 0, 0, 'box-sizing: content-box; border: 5px solid; padding: 10px') + tip_html());
+    assert_place('bottom', 'padding and border are part of the border box, 30px by 30px here (#collisions)');
+  }, 'the padding and border of an obstacle count');
+
+  promise_test(async (t) => {
+    // y = 33 to 63: the box starts at y = 60, and the border at y = 58.
+    await show(t, box(180, 33, 0, 0, 'box-sizing: content-box; border: 5px solid; padding: 10px') + tip_html());
+    assert_place('bottom', 'only the bottom border of the obstacle, y = 58 to 63, overlaps the box, and that is a collision (#collisions)');
+  }, 'the border of an obstacle counts alone');
+
+  promise_test((t) => {
+    const wall = (height) => box(170, 40, 60, height, 'outline: 20px solid; box-shadow: 0 20px 5px 10px', '<div style="height: 40px"></div>') + tip_html();
+    return assert_only_control_moves(t, {
+      control: wall(40),
+      control_why: 'the border box reaches the box',
+      html: wall(10),
+      why: 'content that overflows the obstacle, its outline, and its shadow aren\'t part of its border box (#collisions)',
+    });
+  }, 'overflowing content, outlines, and shadows of an obstacle don\'t count');
+
+  // Transforms and fragments, as for anchor(). A probe says what anchor() uses in this browser.
+  const PROBE = '<div class="abs probe" style="inset: anchor(--wall top) anchor(--wall right) anchor(--wall bottom) anchor(--wall left)"></div>';
+  async function assert_as_anchor(t, wall, expected_box, why) {
+    await show(t, wall + PROBE + tip_html());
+    const probe = document.querySelector('.fixture .probe');
+    const [x, y] = place_of(probe);
+    const { width, height } = probe.getBoundingClientRect();
+    if (expected_box) assert_array_equals([x, y, width, height].map(Math.round), expected_box, 'precondition: the anchor box that anchor() uses');
+    const overlaps = x < 220 && x + width > 180 && y < 90 && y + height > 60;
+    assert_place(overlaps ? 'bottom' : 'top', `anchor() puts the obstacle at (${x}, ${y}), ${width} by ${height}: ${why}`);
+    return overlaps;
+  }
+
+  promise_test(async (t) => {
+    await assert_avoids_now();
+    await assert_as_anchor(t, box(0, 0, 60, 40, 'transform: translate(170px, 40px)'), null,
+      'transforms are taken into account where anchor boxes include them (#collisions)');
+    await assert_as_anchor(t, box(170, 40, 60, 40, 'transform: translate(-170px, -40px)'), null,
+      'transforms are taken into account where anchor boxes include them (#collisions)');
+  }, 'a transformed obstacle is where anchor() says it is');
+
+  promise_test(async (t) => {
+    await assert_avoids_now();
+    // A square of 40px turned by 45deg has a bounding rectangle of 56.6px: (131.7, 31.7) to (188.3, 88.3). The square itself
+    // doesn't reach the box at (180, 60).
+    await assert_as_anchor(t, box(140, 40, 40, 40, 'transform: rotate(45deg)'), null,
+      'the area is the bounding rectangle, not the shape (#collisions)');
+  }, 'a rotated obstacle has the bounding rectangle that anchor() uses');
+
+  promise_test(async (t) => {
+    // Two columns of 80px with a gap of 40px: the fragments are at x = 100 to 180 and 220 to 300, on both sides of the box.
+    const columns = '<div class="abs" style="left: 100px; top: 40px; width: 200px; height: 40px; columns: 2; column-gap: 40px; column-fill: auto">' +
+      '<div style="height: 80px; anchor-name: --wall"></div></div>';
+    assert_true(await assert_as_anchor(t, columns, [100, 40, 200, 40], 'the bounding rectangle of its fragments covers the box (css-anchor-position-1 #determining)'),
+      'precondition: the bounding rectangle covers the box, and neither fragment does');
+  }, 'a fragmented obstacle has the bounding rectangle of its fragments');
+
+  // Transforms of the positioned box don't change where it is laid out.
+  promise_test(async (t) => {
+    const x_of = () => place_of(document.querySelector('.fixture .tip'));
+    await show(t, ON_TOP + tip_html('transform: translateY(-60px)'));
+    assert_array_equals(x_of(), [180, 50], 'the box is laid out over the obstacle in its first position, so it moves to the bottom, whatever its transform (#collisions: "a box laid out in some position")');
+    await show(t, box(170, 0, 60, 30) + tip_html('transform: translateY(-60px)'));
+    assert_array_equals(x_of(), [180, 0], 'the box is laid out clear of the obstacle, so it stays, though its transform draws it over the obstacle (#collisions)');
+  }, 'a transform on the box itself doesn\'t count');
+
+  // Clips. Without the clip, the obstacle is (170, 40) to (230, 80) and overlaps the box. The clip ends at y = 50.
+  const clipped = (style, content = box(0, 0, 60, 40)) =>
+    `<div class="abs" style="left: 170px; top: 40px; width: 60px; height: 10px; ${style}">${content}</div>${tip_html()}`;
+  for (const style of ['overflow: hidden', 'overflow: auto', 'overflow-y: clip', 'clip-path: inset(0)', 'contain: paint']) {
+    promise_test((t) => assert_only_control_moves(t, {
+      control: clipped('overflow: visible'),
+      control_why: 'the element reaches the box when nothing clips it',
+      html: clipped(style),
+      why: `the part of an obstacle that ${style} clips away doesn't count (#collisions)`,
+    }), `the part of an obstacle that ${style} clips away doesn't count`);
+  }
+
+  // The same on the x axis: the obstacle would be x = 170 to 230, and the box starts at x = 180.
+  for (const style of ['overflow: clip', 'clip-path: inset(0)']) {
+    promise_test((t) => assert_only_control_moves(t, {
+      control: clipped(`width: 11px; height: 40px; ${style}`),
+      control_why: 'the clip leaves 1px of the overlap',
+      html: clipped(`width: 10px; height: 40px; ${style}`),
+      why: 'the clip ends where the box starts, so what is left of the obstacle only touches it (#collisions)',
+    }), `${style} cuts an obstacle on the x axis too`);
+  }
+
+  promise_test((t) => assert_only_control_moves(t, {
+    control: clipped('height: 40px; overflow: clip', `<div class="abs" style="inset: 0">${box(0, 0, 60, 40)}</div>`),
+    control_why: 'a clip that leaves the overlap changes nothing',
+    html: clipped('overflow: clip', `<div class="abs" style="left: 0; top: 0; width: 60px; height: 40px; overflow: clip">${box(0, 0, 60, 40)}</div>`),
+    why: 'every clip between the obstacle and the containing block counts, not only the nearest (#collisions)',
+  }), 'a clip further out counts too');
+
+  promise_test((t) => {
+    // The clipping element is y = 40 to 80, with a border from y = 60. overflow clips at the padding edge.
+    const bordered = (overflow) => clipped(`height: 40px; border-bottom: 20px solid; overflow: ${overflow}`);
+    return assert_only_control_moves(t, {
+      control: bordered('visible'),
+      control_why: 'the element reaches the box when nothing clips it',
+      html: bordered('hidden'),
+      why: 'overflow clips at the padding edge, y = 60, so what is left of the obstacle only touches the box (#collisions)',
+    });
+  }, 'an obstacle is cut at the padding edge of the box that clips it');
+
+  promise_test(async (t) => {
+    await show(t, clipped('overflow-x: clip; overflow-y: visible'));
+    assert_place('bottom', 'a box that clips one axis doesn\'t clip the other, so the element reaches the box (#collisions)');
+  }, 'a clip on one axis leaves the other');
+
+  promise_test(async (t) => {
+    await show(t, `<div style="position: static; height: 0; overflow: hidden">${ON_TOP}</div>${tip_html()}`);
+    assert_place('bottom', 'a box doesn\'t clip an element positioned outside it, whose containing block is further out (#collisions)');
+  }, 'an ancestor that doesn\'t clip the obstacle doesn\'t change its area');
+
+  promise_test((t) => {
+    // The clip is far from the box: what remains of the obstacle is nothing, though its border box is over the box.
+    const away = (style) => `<div class="abs" style="left: 300px; top: 150px; width: 50px; height: 40px; ${style}">${box(-130, -110, 60, 40)}</div>${tip_html()}`;
+    return assert_only_control_moves(t, {
+      control: away(''),
+      control_why: 'the element reaches the box when nothing clips it',
+      html: away('overflow: clip'),
+      why: 'an element that is clipped away completely isn\'t an obstacle (#position-avoid)',
+    });
+  }, 'an element that is clipped away completely isn\'t an obstacle');
+
+  // Scrolling. The box starts being displayed after the scroll container is scrolled by 300px.
+  const scroller = (rect, content) => `<div class="abs scroller" style="left: ${rect[0]}px; top: ${rect[1]}px; width: ${rect[2]}px; height: ${rect[3]}px; overflow: hidden">` +
+    `<div style="height: 1000px"></div>${content}</div>`;
+  async function show_scrolled(t, html, options) {
+    const map = await show(t, html, options);
+    const tip = map.querySelector('.tip');
+    tip.style.display = 'none';
+    map.querySelector('.scroller').scrollTop = 300;
+    await settled();
+    tip.style.display = '';
+    await settled();
+  }
+  // Coordinates in the scroll container: once scrolled, the point is at (180, 90) in the map. position-visibility: always, since
+  // the scroll container may clip the point.
+  const scrolled_scene = (top, height, y) => scroller([100, top, 200, height],
+    `<div class="abs point" style="left: 80px; top: ${390 - top}px"></div>${box(70, y - top, 60, 40)}`) + tip_html('position-visibility: always');
+
+  promise_test(async (t) => {
+    await show_scrolled(t, scrolled_scene(20, 160, 340), { point: '' });
+    assert_place('bottom', 'the obstacle is at (170, 40) once scrolled with the anchor, over the first position (#collisions; css-anchor-position-1 #scroll)');
+    await show_scrolled(t, scrolled_scene(20, 160, 40), { point: '' });
+    assert_place('top', 'the obstacle was at (170, 40) before it was scrolled away (#collisions; css-anchor-position-1 #scroll)');
+  }, 'an obstacle in the scroll container of the anchor is where it was scrolled to');
+
+  promise_test(async (t) => {
+    await show_scrolled(t, scrolled_scene(0, 80, 340), { point: '' });
+    assert_place('bottom', 'precondition: the scroll container shows the obstacle, from y = 40 to 80');
+    await show_scrolled(t, scrolled_scene(0, 60, 340), { point: '' });
+    assert_place('top', 'the scroll container cuts the obstacle at y = 60, so it only touches the box (#collisions)');
+  }, 'a scroll container clips the obstacles in it');
+</script>
+</body>

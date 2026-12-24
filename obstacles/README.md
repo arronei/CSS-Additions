@@ -34,7 +34,8 @@ about to press fits perfectly well. This proposal lets the box name what it shou
 | --- | --- |
 | [spec/](spec/) | The specification. [index.bs](spec/index.bs) is the Bikeshed source, and [index.html](spec/index.html) is the rendered spec. |
 | [polyfill/](polyfill/) | A polyfill, [obstacles.js](polyfill/obstacles.js); the [Polyfill demo](polyfill/demo.html), with a tip that keeps off a toolbar you can drag, and a map whose labels keep off each other; self-checking tests, [test.html](polyfill/test.html); and [expected-failures.json](polyfill/expected-failures.json), the conformance subtests it can't pass. |
-| [tests/](tests/) | Conformance tests in [web-platform-tests](https://web-platform-tests.org/) format, with a page that says what each one checks and how to run it. |
+| [demo/](demo/) | The [Native demo (no polyfill)](demo/): checks a browser's own implementation, with automated checks and checks by eye. |
+| [tests/](tests/) | Conformance tests in [web-platform-tests](https://web-platform-tests.org/) format and a [manual test page](tests/position-avoid-manual.html), with a page that says what each one checks and how to run it, and [REQUIREMENTS.md](tests/REQUIREMENTS.md), every testable requirement of the spec and the subtests that check it. |
 
 ## Polyfill
 
@@ -54,18 +55,26 @@ node tools/run-polyfill-tests.mjs obstacles
 
 All 7 tests pass in Chrome 159.
 
-The conformance tests in [tests/](tests/) also run against it: `node tools/run-tests.mjs --polyfill obstacles`. 31 of
-their 37 subtests pass. The other 6 are in [expected-failures.json](polyfill/expected-failures.json), all of them in
-the parsing test, which needs the real feature.
+The conformance tests in [tests/](tests/) also run against it: `node tools/run-tests.mjs --polyfill obstacles`. 121 of
+their 163 subtests pass. The other 42 are in [expected-failures.json](polyfill/expected-failures.json);
+[REQUIREMENTS.md](tests/REQUIREMENTS.md#polyfill-expected-failures) says why each one fails.
 
 Limits:
 
-- `flip-block` and the other flips change `position-area` only. They don't mirror `inset`, margins, or alignment.
-- `position-try-order` is ignored while a box collides.
-- A box follows an obstacle that is scrolled or animated one frame late.
-- Whether an element is laid out before the box is decided by document order. The top layer isn't considered.
-- Properties and rules are only read from style sheets and `style` attributes in the page. `el.style`, `CSS.supports()`, shadow trees, `@import`ed
-  sheets, and constructed style sheets don't work.
+- `flip-block` and the other flips change `position-area` only. They don't mirror `inset`, margins, or alignment. (Gap)
+- `position-try-order` is ignored while a box collides. (Gap)
+- A box follows an obstacle one frame late. (Gap)
+- Whether an element is laid out before the box is decided by document order. The top layer isn't considered (gap), and neither are the
+  containing blocks of the two elements or `content-visibility` (bug).
+- `anchor-scope` counts around the obstacle, not around the box. (Bug)
+- Only `overflow` clips an obstacle, not `clip-path` or paint containment. (Gap)
+- A box with `overflow` clips obstacles on both axes, even when it is `visible` on one, or when the obstacle is positioned outside it,
+  and it clips at its border edge, not its padding edge. (Bug)
+- A `transform` on the box itself changes what it collides with. (Bug)
+- An obstacle in another scroll container is where it is drawn, which the spec leaves open.
+- Pseudo-elements aren't obstacles, and can't avoid any. (Gap)
+- Properties and rules are only read from style sheets and `style` attributes in the page. `el.style`, `getComputedStyle()`, `CSS.supports()`,
+  animations, shadow trees, `@import`ed sheets, and constructed style sheets don't work. (Gap)
 
 ## License
 
