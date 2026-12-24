@@ -1,0 +1,98 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>keyboard and virtual-keyboard on a desktop or laptop computer</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/keyboard/spec/#keyboard-feature">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/keyboard/spec/#virtual-keyboard-feature">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/keyboard/spec/#virtual-keyboard-frames">
+<meta name="assert" content="A desktop or laptop computer has keyboard: physical. virtual-keyboard is about an on-screen keyboard that is shown: a text field with focus, typing with a hardware keyboard, and a small viewport don't make it visible.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="../../../support/media-queries.js"></script>
+<script src="support/helpers.js"></script>
+<body>
+<script>
+  'use strict';
+  // These are optional on a device with a touchscreen, which can be a tablet and can show an on-screen keyboard. There, use
+  // the manual pages.
+  const in_window = (win) => (condition) => win.matchMedia(condition).matches;
+
+  // Watches virtual-keyboard in a document while a subtest runs.
+  function count_changes(win) {
+    const changes = [];
+    for (const condition of VIRTUAL_KEYBOARD) {
+      win.matchMedia(condition).addEventListener('change', ({ media, matches }) => changes.push(`${media}: ${matches}`));
+    }
+    return changes;
+  }
+  async function wait_for_updates() {
+    for (let i = 0; i < 5; i++) await next_frame();
+  }
+
+  test(() => {
+    const value = keyboard_value(in_window(window));
+    assert_implements_optional(platform_default() === 'physical', 'script can\'t tell whether this device is a desktop or laptop computer');
+    // Run this on a computer with a keyboard. Without one, a browser whose operating system reports that is right to say none.
+    assert_equals(value, 'physical', 'a desktop or laptop computer has physical, unless the operating system reports that no keyboard is connected (#keyboard-feature)');
+  }, 'keyboard is physical on a desktop or laptop computer');
+
+  for (const [name, markup] of [
+    ['a text field', '<input value="text">'],
+    ['a text area', '<textarea>text</textarea>'],
+    ['an editing host', '<div contenteditable>text</div>'],
+  ]) {
+    promise_test(async (t) => {
+      assert_hidden(in_window(window), 'nothing is focused');
+      assert_no_on_screen_keyboard();
+      const box = document.createElement('div');
+      box.innerHTML = markup;
+      const field = box.firstChild;
+      document.body.prepend(box);
+      t.add_cleanup(() => box.remove());
+      const changes = count_changes(window);
+      let typed = 0;
+      field.addEventListener('input', () => { typed++; });
+      await test_driver.click(field);
+      assert_equals(document.activeElement, field, 'precondition: the field has focus');
+      assert_hidden(in_window(window), 'focus alone doesn\'t show an on-screen keyboard (#virtual-keyboard-feature)');
+      await test_driver.send_keys(field, 'a');
+      assert_equals(typed, 1, 'precondition: a key typed into the field');
+      await wait_for_updates();
+      assert_hidden(in_window(window), 'the keyboard that types isn\'t an on-screen keyboard (#virtual-keyboard-feature)');
+      assert_array_equals(changes, [], 'no change event');
+    }, `virtual-keyboard stays hidden while a hardware keyboard types into ${name}`);
+  }
+
+  promise_test(async (t) => {
+    const frame = await add_frame(t, { width: 400, height: 500 }, '<!doctype html><title>frame</title><input>');
+    const win = frame.contentWindow;
+    assert_hidden(in_window(win), 'nothing is focused');
+    assert_no_on_screen_keyboard();
+    const changes = count_changes(win);
+    win.document.querySelector('input').focus();
+    assert_equals(win.document.activeElement.localName, 'input', 'precondition: the field in the frame has focus');
+    await wait_for_updates();
+    let resized = false;
+    win.addEventListener('resize', () => { resized = true; });
+    frame.height = 200;
+    await wait_for_updates();
+    assert_true(resized, 'precondition: the frame\'s viewport became smaller');
+    assert_hidden(in_window(win), 'a viewport that becomes smaller isn\'t an on-screen keyboard (#virtual-keyboard-feature)');
+    assert_array_equals(changes, [], 'no change event');
+  }, 'virtual-keyboard stays hidden when a viewport with a focused text field becomes smaller');
+
+  promise_test(async (t) => {
+    const frame = await add_frame(t, { allow: "virtual-keyboard-state 'none'" }, '<!doctype html><title>frame</title><input>');
+    const win = frame.contentWindow;
+    assert_hidden(in_window(win), 'nothing is focused');
+    assert_no_on_screen_keyboard();
+    win.focus();
+    win.document.querySelector('input').focus();
+    await wait_for_updates();
+    assert_true(win.document.hasFocus(), 'precondition: the frame has focus');
+    assert_equals(win.document.activeElement.localName, 'input', 'precondition: the field in the frame has focus');
+    assert_hidden(in_window(win), 'the restricted value is visible only "if the feature is visible and the keyboard is typing" into the frame (#virtual-keyboard-frames)');
+  }, 'a frame that isn\'t allowed virtual-keyboard-state stays hidden when its text field has focus and there is no on-screen keyboard');
+</script>

@@ -1,0 +1,55 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>keyboard and virtual-keyboard: a page that turns them off with a Permissions-Policy header</title>
+<!-- keyboard-policy-header.html.headers sends Permissions-Policy: keyboard-state=(), virtual-keyboard-state=(). -->
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/keyboard/spec/#keyboard-frames">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/keyboard/spec/#virtual-keyboard-frames">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/privacy-protections/spec/#frame-scoped">
+<meta name="assert" content="With Permissions-Policy: keyboard-state=(), virtual-keyboard-state=(), a top-level document and all of its frames have the restricted values.">
+<script src="/common/get-host-info.sub.js"></script>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="../../../support/media-queries.js"></script>
+<script src="support/helpers.js"></script>
+<body>
+<script>
+  'use strict';
+  async function assert_header_sent() {
+    const header = (await fetch(location.href, { method: 'HEAD' })).headers.get('Permissions-Policy');
+    assert_equals(header, 'keyboard-state=(), virtual-keyboard-state=()', 'precondition: the server sends the .headers file');
+  }
+  const here = (condition) => matchMedia(condition).matches;
+
+  promise_test(async () => {
+    const value = keyboard_value(here);
+    await assert_header_sent();
+    if (platform_default() !== null) assert_equals(value, platform_default(), 'keyboard is the platform default (#keyboard-frames)');
+    document.activeElement?.blur();
+    await next_frame();
+    assert_hidden(here, 'the keyboard isn\'t typing into the page (#virtual-keyboard-frames)');
+  }, 'a page whose Permissions-Policy header turns the features off has the restricted values');
+
+  promise_test(async (t) => {
+    const value = keyboard_value(here);
+    await assert_header_sent();
+    for (const [name, options] of [
+      ['a same-origin frame', {}],
+      ['a cross-origin frame that the page delegates them to, though it doesn\'t have them',
+        { origin: get_host_info().HTTP_NOTSAMESITE_ORIGIN, attributes: { allow: 'keyboard-state; virtual-keyboard-state' } }],
+    ]) {
+      const frame = await evaluate_in_frame(t, options);
+      assert_equals(keyboard_value(frame.matches), value, `${name}: keyboard is the platform default, as in the page (#keyboard-frames)`);
+      assert_hidden(frame.matches, `${name}: the keyboard isn't typing into it (#virtual-keyboard-frames)`);
+    }
+  }, 'the frames of that page have the restricted values, whatever their allow attribute');
+
+  test(() => {
+    keyboard_value(here);
+    const policy = document.permissionsPolicy ?? document.featurePolicy;
+    assert_implements_optional(policy, 'this browser has no API that shows a document\'s policy');
+    for (const feature of ['keyboard-state', 'virtual-keyboard-state']) {
+      assert_in_array(feature, policy.features(), `precondition: ${feature} is a policy-controlled feature`);
+      assert_false(policy.allowsFeature(feature), `the header turns ${feature} off for the page (#frame-scoped)`);
+    }
+  }, 'the Permissions-Policy header turns both policy-controlled features off');
+</script>

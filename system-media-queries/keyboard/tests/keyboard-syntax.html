@@ -1,0 +1,80 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>keyboard and virtual-keyboard: values, discrete type, and combining conditions</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/keyboard/spec/#keyboard-feature">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/keyboard/spec/#virtual-keyboard-feature">
+<link rel="help" href="https://drafts.csswg.org/mediaqueries-5/#evaluating">
+<link rel="help" href="https://drafts.csswg.org/cssom/#serializing-media-queries">
+<meta name="assert" content="keyboard and virtual-keyboard are discrete features with two values each. Every other value, and range syntax, is unknown.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="../../../support/media-queries.js"></script>
+<body>
+<script>
+  'use strict';
+  const FEATURES = [
+    { name: 'keyboard', values: ['none', 'physical'], section: '#keyboard-feature',
+      // The other feature's values, and what the spec says the feature doesn't reveal: layout, language, connection, number.
+      others: ['virtual', 'visible', 'hidden', 'qwerty', 'azerty', 'en-us', 'bluetooth', 'usb', 'full', 'numeric', 'attached',
+        'coarse', 'fine', 'unknown', 'any', 'all', 'true'] },
+    { name: 'virtual-keyboard', values: ['hidden', 'visible'], section: '#virtual-keyboard-feature',
+      // The feature "says only that the keyboard is there": not its size, place, or kind.
+      others: ['none', 'physical', 'shown', 'active', 'docked', 'floating', 'split', 'overlay', 'numeric', 'emoji', 'unknown', 'true'] },
+  ];
+
+  function assert_all_unknown(name, value, conditions, why) {
+    assert_true(query_is_known(`(${name}: ${value})`), `precondition: (${name}: ${value}) is known`);
+    for (const condition of conditions) assert_false(query_is_known(condition), `${condition} should be unknown: ${why}`);
+  }
+
+  for (const { name, values: [a, b], section, others } of FEATURES) {
+    test(() => {
+      assert_all_unknown(name, a, [
+        `(${name} = ${a})`, `(${a} = ${name})`, `(${name} > ${a})`, `(${name} >= ${a})`, `(${name} < ${b})`, `(${name} <= ${b})`,
+        `(${a} <= ${name})`, `(${a} <= ${name} <= ${b})`,
+      ], `the type is discrete (${section})`);
+    }, `${name} is discrete, so range syntax is unknown`);
+
+    test(() => {
+      assert_all_unknown(name, a, others.map((value) => `(${name}: ${value})`), `the values are ${a} and ${b} only (${section})`);
+    }, `${name} has no values that say more about the keyboard`);
+
+    test(() => {
+      const other = ['inherit', 'initial', 'unset', 'revert', 'revert-layer', 'auto', '1', '1px', '50%', '1 / 1', 'calc(1)',
+        `${a}()`, `'${b}'`, `url(${a})`, `${a}, ${b}`, `${a} / ${b}`, ''];
+      assert_all_unknown(name, a, other.map((value) => `(${name}: ${value})`), `the value is the keyword ${a} or ${b} (${section})`);
+    }, `${name} takes no CSS-wide keywords, numbers, strings, functions, or lists`);
+
+    test(() => {
+      const known = `(${name}: ${a})`;
+      assert_true(query_is_known(known), `precondition: ${known} is known`);
+      const [now, other] = matchMedia(known).matches ? [a, b] : [b, a];
+      const [T, F, U] = [`(${name}: ${now})`, `(${name}: ${other})`, `(${name}: no-such-value)`];
+      const cases = [
+        [`not ${T}`, false], [`not ${F}`, true], [`${T} and ${F}`, false], [`${F} or ${T}`, true], [`${F}, ${T}`, true],
+        [`not all and ${T}`, false], [`all and ${T}`, true], [`${T} and (not ${F})`, true],
+        // An unknown value is neither true nor false (Media Queries 5, "Evaluating Media Queries").
+        [`${U} or ${T}`, true], [`${U}, ${T}`, true], [`${U} and ${T}`, false], [`not (${U} and ${T})`, false],
+        [`not (${U} and ${F})`, true], [`not (${U} or ${F})`, false],
+      ];
+      for (const [query, expected] of cases) assert_equals(matchMedia(query).matches, expected, query);
+    }, `${name} combines with not, and, or, and lists, also with an unknown value`);
+
+    test(() => {
+      const known = `(${name}: ${b})`;
+      assert_true(query_is_known(known), `precondition: ${known} is known`);
+      const mixed = `(${name.toUpperCase()}  :  ${b.toUpperCase()} )`;
+      assert_equals(matchMedia(mixed).matches, matchMedia(known).matches, `${mixed} matches as ${known} does`);
+      assert_equals(matchMedia(`(${name[0].toUpperCase()}${name.slice(1)})`).matches, matchMedia(`(${name})`).matches,
+        'the name is case-insensitive in a boolean context');
+    }, `${name} and its values are case-insensitive`);
+
+    test(() => {
+      const known = `(${name}: ${b})`;
+      assert_true(query_is_known(known), `precondition: ${known} is known`);
+      assert_equals(matchMedia(`(${name.toUpperCase()}:${b.toUpperCase()})`).media, known,
+        'a known feature serializes as its lowercase name, a colon, a space, and its value (CSSOM, "serialize a media feature")');
+      assert_equals(matchMedia(`( ${name} )`).media, `(${name})`, 'in a boolean context, only the name');
+    }, `${name} serializes as other features do`);
+  }
+</script>

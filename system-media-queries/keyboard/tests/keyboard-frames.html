@@ -1,0 +1,118 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>keyboard and virtual-keyboard in frames</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/keyboard/spec/#keyboard-frames">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/keyboard/spec/#virtual-keyboard-frames">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/privacy-protections/spec/#frame-scoped">
+<meta name="assert" content="A frame that isn't allowed keyboard-state has the platform default for keyboard, and one that isn't allowed virtual-keyboard-state has virtual-keyboard: hidden unless the user types into it. Frames that are allowed have the page's values.">
+<script src="/common/get-host-info.sub.js"></script>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="../../../support/media-queries.js"></script>
+<script src="support/helpers.js"></script>
+<body>
+<script>
+  'use strict';
+  // On a computer the platform default and the actual value of keyboard are both physical, and with no on-screen keyboard
+  // both values of virtual-keyboard are hidden. So there these subtests catch wrong restricted values, such as none or
+  // unknown, but not a policy that is ignored. keyboard-policy.html and the manual pages cover that.
+  const REMOTE = get_host_info().HTTP_NOTSAMESITE_ORIGIN;
+  const BOTH = 'keyboard-state; virtual-keyboard-state';
+  const NEITHER = "keyboard-state 'none'; virtual-keyboard-state 'none'";
+
+  const here = (condition) => matchMedia(condition).matches;
+
+  // The platform default where script can tell it, and else the value in a frame that can't be allowed: whatever it is, it's
+  // the same in every document that isn't allowed.
+  async function restricted_keyboard(t) {
+    const frame = await evaluate_in_frame(t, { attributes: { allow: NEITHER } });
+    const value = keyboard_value(frame.matches);
+    if (platform_default() !== null) assert_equals(value, platform_default(), 'the restricted value is the platform default (#keyboard-frames)');
+    return value;
+  }
+
+  for (const [title, options, origin] of [
+    ['a cross-origin frame with no allow attribute', { origin: REMOTE }, REMOTE],
+    ['a cross-origin frame whose allow attribute names other features',
+      { origin: REMOTE, attributes: { allow: 'keyboard; virtual-keyboard; keyboard-map; fullscreen' } }, REMOTE],
+    ['a cross-origin frame allowed only for another origin',
+      { origin: REMOTE, attributes: { allow: `keyboard-state ${location.origin}; virtual-keyboard-state ${location.origin}` } }, REMOTE],
+    ["a same-origin frame with allow=\"… 'none'\"", { attributes: { allow: NEITHER } }, location.origin],
+    ['a sandboxed frame with an opaque origin', { attributes: { sandbox: 'allow-scripts' } }, 'null'],
+    ["a frame with the page's own origin inside a cross-origin frame that isn't allowed", { outer: REMOTE }, location.origin],
+  ]) {
+    promise_test(async (t) => {
+      const expected = await restricted_keyboard(t);
+      const frame = await evaluate_in_frame(t, options);
+      assert_equals(frame.origin, origin, 'precondition: the frame\'s origin');
+      assert_equals(keyboard_value(frame.matches), expected, 'keyboard takes its restricted value, the platform default (#keyboard-frames)');
+      assert_hidden(frame.matches, 'the keyboard isn\'t typing into the frame itself (#virtual-keyboard-frames)');
+    }, `${title} has the restricted values`);
+  }
+
+  for (const [title, options, origin] of [
+    ['a same-origin frame', {}, location.origin],
+    ['a cross-origin frame that the allow attribute names', { origin: REMOTE, attributes: { allow: BOTH } }, REMOTE],
+    ['a cross-origin frame allowed by its origin',
+      { origin: REMOTE, attributes: { allow: `keyboard-state ${REMOTE}; virtual-keyboard-state ${REMOTE}` } }, REMOTE],
+    ['a sandboxed frame allowed with *',
+      { attributes: { sandbox: 'allow-scripts', allow: 'keyboard-state *; virtual-keyboard-state *' } }, 'null'],
+    ['a same-origin frame inside a cross-origin frame that is allowed', { origin: REMOTE, outer: REMOTE, outerAllow: BOTH }, REMOTE],
+  ]) {
+    promise_test(async (t) => {
+      const expected = [keyboard_value(here), here('(virtual-keyboard: visible)')];
+      const frame = await evaluate_in_frame(t, options);
+      assert_equals(frame.origin, origin, 'precondition: the frame\'s origin');
+      assert_array_equals([keyboard_value(frame.matches), frame.matches('(virtual-keyboard: visible)')], expected,
+        'the same keyboard and virtual-keyboard as in the page (#keyboard-frames, #virtual-keyboard-frames)');
+      assert_not_equals(frame.matches('(virtual-keyboard: hidden)'), expected[1], 'virtual-keyboard has exactly one value');
+    }, `${title} has the page's values`);
+  }
+
+  // The two policy-controlled features are separate: each allows one media feature and says nothing about the other.
+  promise_test(async (t) => {
+    const expected = [keyboard_value(here), here('(virtual-keyboard: visible)')];
+    const frame = await evaluate_in_frame(t, { origin: REMOTE, attributes: { allow: 'keyboard-state' } });
+    assert_equals(frame.origin, REMOTE, 'precondition: the frame\'s origin');
+    assert_equals(keyboard_value(frame.matches), expected[0], 'keyboard-state allows the page\'s value of keyboard (#keyboard-frames)');
+    assert_hidden(frame.matches, 'keyboard-state doesn\'t allow virtual-keyboard, and the keyboard isn\'t typing into the frame (#virtual-keyboard-frames)');
+  }, 'a cross-origin frame allowed only keyboard-state has the page\'s keyboard and the restricted virtual-keyboard');
+
+  promise_test(async (t) => {
+    const expected = [await restricted_keyboard(t), here('(virtual-keyboard: visible)')];
+    const frame = await evaluate_in_frame(t, { origin: REMOTE, attributes: { allow: 'virtual-keyboard-state' } });
+    assert_equals(frame.origin, REMOTE, 'precondition: the frame\'s origin');
+    assert_equals(keyboard_value(frame.matches), expected[0], 'virtual-keyboard-state doesn\'t allow keyboard, which takes its restricted value (#keyboard-frames)');
+    assert_equals(frame.matches('(virtual-keyboard: visible)'), expected[1], 'it allows the page\'s value of virtual-keyboard (#virtual-keyboard-frames)');
+  }, 'a cross-origin frame allowed only virtual-keyboard-state has the page\'s virtual-keyboard and the restricted keyboard');
+
+  test((t) => {
+    const frame = document.createElement('iframe'); // Its document is the initial about:blank.
+    document.body.append(frame);
+    t.add_cleanup(() => frame.remove());
+    const win = frame.contentWindow;
+    assert_equals(win.document.URL, 'about:blank', 'precondition: the initial about:blank document');
+    for (const condition of ['(keyboard: physical)', '(virtual-keyboard: visible)']) {
+      assert_true(query_is_known(condition, win), `${condition} is known`);
+      assert_equals(win.matchMedia(condition).matches, here(condition), `${condition}: about:blank has the page's origin, so it is allowed`);
+      assert_equals(rule_matches(condition, win.document), here(condition), `a style rule under ${condition}`);
+    }
+  }, 'both features work in an about:blank frame');
+
+  promise_test(async (t) => {
+    const rules = [...KEYBOARD, ...VIRTUAL_KEYBOARD].map((condition, i) => `@media ${condition} { :root { --rule-${i}: applied; } }`).join('\n');
+    const srcdoc = `<!doctype html><title>frame</title><style>${rules}</style><script>document.documentElement.className = 'script';<\/script>`;
+    const read = (frame) => {
+      const root = frame.contentDocument.documentElement;
+      assert_equals(root.className, '', 'precondition: the frame has no script');
+      const style = frame.contentWindow.getComputedStyle(root);
+      return (condition) => style.getPropertyValue(`--rule-${[...KEYBOARD, ...VIRTUAL_KEYBOARD].indexOf(condition)}`).trim() === 'applied';
+    };
+    const allowed = read(await add_frame(t, { sandbox: 'allow-same-origin' }, srcdoc));
+    assert_equals(keyboard_value(allowed), keyboard_value(here), 'the style sheet of a document that is allowed (#keyboard-frames)');
+    assert_equals(allowed('(virtual-keyboard: visible)'), here('(virtual-keyboard: visible)'), 'virtual-keyboard too (#virtual-keyboard-frames)');
+    const blocked = read(await add_frame(t, { sandbox: 'allow-same-origin', allow: NEITHER }, srcdoc));
+    assert_equals(keyboard_value(blocked), await restricted_keyboard(t), 'the style sheet of a document that isn\'t allowed (#keyboard-frames)');
+    assert_hidden(blocked, 'the keyboard isn\'t typing into the frame itself (#virtual-keyboard-frames)');
+  }, 'the style rules of documents without script follow the same policy');
+</script>

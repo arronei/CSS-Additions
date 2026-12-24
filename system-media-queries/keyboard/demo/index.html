@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Keyboard media queries: native implementation demo</title>
+<!-- This page tests the browser's own implementation. It must never load the polyfill. -->
+<link rel="stylesheet" href="../../../resources/native-demo.css">
+<script src="../../../resources/native-demo.js"
+        data-feature="the keyboard and virtual-keyboard media features"
+        data-native="matchMedia('(virtual-keyboard: hidden), (virtual-keyboard: visible)').matches"
+        data-flag="Enable CSS Additions"
+        data-polyfill-demo="../polyfill/demo.html"></script>
+<style>
+  :root { color-scheme: light dark; font-family: system-ui, sans-serif; line-height: 1.5; }
+  body { max-width: 56rem; margin: 0 auto; padding: 1rem 1rem 6rem; }
+  button, input { font: inherit; }
+  code { font-family: ui-monospace, monospace; }
+  h2 { margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid light-dark(#d1d9e0, #3d444d); }
+  .spec { color: light-dark(#59636e, #9198a1); }
+  .example { padding: 0.75rem 1rem; border: 1px solid light-dark(#d1d9e0, #3d444d); border-radius: 0.375rem; }
+  .example > :first-child { margin-top: 0; }
+  .example > :last-child { margin-bottom: 0; }
+  .now { font-size: 1.5rem; font-weight: 700; }
+  iframe { inline-size: 100%; block-size: 5rem; border: 1px solid light-dark(#d1d9e0, #3d444d); }
+  .times { margin: 0; font: 0.875rem ui-monospace, monospace; white-space: pre-wrap; }
+  kbd { font: 0.8em ui-monospace, monospace; border: 1px solid #9ca3af; border-radius: 4px; padding: 0 0.3em; }
+
+  /* The rules this page is about. Without the features, none of them applies. */
+  #keyboard-now::before { content: "neither value"; }
+  @media (keyboard: none) { #keyboard-now::before { content: "none"; } }
+  @media (keyboard: physical) { #keyboard-now::before { content: "physical"; } }
+  #virtual-now::before { content: "neither value"; }
+  @media (virtual-keyboard: hidden) { #virtual-now::before { content: "hidden"; } }
+  @media (virtual-keyboard: visible) { #virtual-now::before { content: "visible"; } }
+
+  kbd.hint { visibility: hidden; }
+  @media (keyboard: physical) { kbd.hint { visibility: visible; } }
+  .bottom-nav {
+    position: fixed; inset: auto 0 0; display: flex; justify-content: space-around;
+    background: #1e3a8a; color: white; padding: 0.75rem;
+  }
+  @media (virtual-keyboard: visible) { .bottom-nav { display: none; } }
+</style>
+<div id="native-demo-banner"></div>
+
+<header>
+  <h1>Keyboard media queries: native implementation demo</h1>
+  <p>
+    This page checks the browser’s own implementation of the <code>keyboard</code> and <code>virtual-keyboard</code> media
+    features against the <a href="../spec/index.html">Keyboard Media Queries spec</a>. It loads <strong>no
+    polyfill</strong>. In a browser without the features, every check of them reads <strong>NOT SUPPORTED</strong> and
+    the checks by eye are disabled. To see the behavior in any browser, use the
+    <a href="../polyfill/demo.html">polyfill demo</a>.
+  </p>
+  <p>
+    Script runs the rows marked <strong>PASS</strong> or <strong>FAIL</strong> when the page loads, and again when
+    <code>keyboard</code> changes. Rows marked <strong>CHECK BY EYE</strong> are for you: follow the instruction, and
+    press Pass or Fail. They stay disabled until the page has seen a change of the value, which takes a device where it
+    can change. On most computers, <code>keyboard</code> is always <code>physical</code> and
+    <code>virtual-keyboard</code> always <code>hidden</code>, and that is right.
+  </p>
+</header>
+
+<main>
+  <section aria-labelledby="keyboard-heading">
+    <h2 id="keyboard-heading"><code>keyboard</code></h2>
+    <p class="spec"><code>keyboard</code> is <code>physical</code> when a hardware keyboard is connected and can be used, and
+      <code>none</code> otherwise. A computer is always <code>physical</code> unless its operating system says that the
+      keyboard is folded away or gone. <code>(keyboard)</code> means physical.</p>
+    <div class="example">
+      <p>This page has <code>keyboard:</code> <span class="now" id="keyboard-now"></span></p>
+      <p>Search <kbd class="hint">/</kbd> · Send <kbd class="hint">Ctrl</kbd> <kbd class="hint">Enter</kbd></p>
+    </div>
+    <div id="keyboard-checks"></div>
+  </section>
+
+  <section aria-labelledby="virtual-heading">
+    <h2 id="virtual-heading"><code>virtual-keyboard</code></h2>
+    <p class="spec"><code>virtual-keyboard</code> is <code>visible</code> while an on-screen keyboard types into this page, or
+      into a frame in it, and covers a part of the page. It’s <code>hidden</code> otherwise.
+      <code>(virtual-keyboard)</code> means visible.</p>
+    <div class="example">
+      <p>This page has <code>virtual-keyboard:</code> <span class="now" id="virtual-now"></span></p>
+      <p><label>Message: <input id="message" size="20"></label></p>
+      <p>The blue bar at the bottom of the window disappears while the value is <code>visible</code>.</p>
+    </div>
+    <div id="virtual-checks"></div>
+  </section>
+
+  <section aria-labelledby="frames-heading">
+    <h2 id="frames-heading">Frames</h2>
+    <p class="spec">A cross-origin frame has the page’s values only if the page allows it <code>keyboard-state</code> and
+      <code>virtual-keyboard-state</code>. Any other learns only what the device is like with nothing connected, and
+      whether the on-screen keyboard types into the frame itself.</p>
+    <div class="example">
+      <p>A cross-origin frame that this page allows both:</p>
+      <div id="allowed-frame"></div>
+      <p>A cross-origin frame that it doesn’t:</p>
+      <div id="blocked-frame"></div>
+    </div>
+    <div id="frames-checks"></div>
+  </section>
+
+  <section aria-labelledby="unchanged-heading">
+    <h2 id="unchanged-heading">Unchanged behavior</h2>
+    <p class="spec">Other media features, and features that nobody defines, work as before.</p>
+    <div id="unchanged-checks"></div>
+  </section>
+</main>
+<nav class="bottom-nav" aria-label="Example bar"><span>Home</span><span>Search</span><span>Profile</span></nav>
+
+<script>
+  'use strict';
+  const D = NativeDemo;
+  const spec = (anchor) => `../spec/index.html#${anchor}`;
+  const $ = (id) => document.getElementById(id);
+  const known = (condition) => matchMedia(`(${condition}), not all and (${condition})`).matches;
+  const matching = (name, values) => values.filter((value) => matchMedia(`(${name}: ${value})`).matches).join(' and ') || 'neither value';
+  const VALUES = { keyboard: ['none', 'physical'], 'virtual-keyboard': ['hidden', 'visible'] };
+  // What the page's own style rules show, not what matchMedia() says.
+  const shown = (id) => getComputedStyle($(id), '::before').content.replaceAll('"', '');
+  // A computer without a touchscreen can't be a tablet, or fold into one. With a touchscreen, script can't tell.
+  const plain_computer = navigator.maxTouchPoints === 0 && !navigator.userAgentData?.mobile
+    && /Windows NT|Macintosh|X11/.test(navigator.userAgent) && !/\bMobile\b|\bTV\b|SmartTV|CrKey/i.test(navigator.userAgent);
+
+  // The frames' own style rules and script. Each posts its values when they change, and when the page asks.
+  const FRAME_STYLE = `<!doctype html><title>frame</title><meta name="viewport" content="width=device-width"><style>
+    :root { color-scheme: light dark; } body { margin: 0.5rem; font: 16px system-ui, sans-serif; } input { font: inherit; }
+    b::before { content: "neither value"; }
+    @media (keyboard: none) { #k::before { content: "none"; } } @media (keyboard: physical) { #k::before { content: "physical"; } }
+    @media (virtual-keyboard: hidden) { #v::before { content: "hidden"; } } @media (virtual-keyboard: visible) { #v::before { content: "visible"; } }
+    </style>keyboard: <b id="k"></b>; virtual-keyboard: <b id="v"></b><br><label>Type here: <input size="12"></label>`;
+  const FRAME_SCRIPT = () => {
+    const rule = (id) => getComputedStyle(document.getElementById(id), '::before').content.replaceAll('"', '');
+    const matching = (name, values) => values.filter((value) => matchMedia(`(${name}: ${value})`).matches).join(' and ') || 'neither value';
+    const read = () => ({ keyboard: matching('keyboard', ['none', 'physical']), virtual: matching('virtual-keyboard', ['hidden', 'visible']),
+      rules: [rule('k'), rule('v')], typing: document.hasFocus() && document.activeElement.localName === 'input' });
+    addEventListener('message', () => parent.postMessage({ answer: read() }, '*'));
+    // Looked at on a timer, because browsers don't render frames that are out of view, and change events wait for that.
+    let last = '';
+    setInterval(() => {
+      const now = read();
+      if (JSON.stringify(now) !== last) parent.postMessage({ now }, '*');
+      last = JSON.stringify(now);
+    }, 250);
+  };
+  // Sandboxed, so their origins are opaque and they are cross-origin. An opaque origin needs the * to be allowed.
+  for (const [id, title, allow] of [
+    ['allowed', 'A cross-origin frame that is allowed both features', 'keyboard-state *; virtual-keyboard-state *'],
+    ['blocked', 'A cross-origin frame that is allowed neither feature', ''],
+  ]) {
+    const frame = document.createElement('iframe');
+    Object.assign(frame, { id, title, allow, sandbox: 'allow-scripts', srcdoc: `${FRAME_STYLE}<script>(${FRAME_SCRIPT})();<\/script>` });
+    $(`${id}-frame`).append(frame);
+  }
+
+  // What the page has seen, for the checks by eye.
+  const seen = { visible: false, blockedAlone: false, blockedTyping: false };
+  const SEEN = 'keyboard-demo:keyboard-values'; // A sessionStorage key: the values keyboard has had in this tab.
+  const values_seen = () => { try { return JSON.parse(sessionStorage.getItem(SEEN) ?? '[]'); } catch { return []; } };
+  const times = { 'this page': null, 'the frame that is allowed': null };
+  const frames = { allowed: null, blocked: null };
+  const answers = {};
+  let keyboard = null;
+  let virtual = null;
+  function look() {
+    const now = matching('keyboard', VALUES.keyboard);
+    if (keyboard !== null && now !== keyboard) changed('this page');
+    keyboard = now;
+    try { if (VALUES.keyboard.includes(now)) sessionStorage.setItem(SEEN, JSON.stringify([...new Set([...values_seen(), now])])); } catch {}
+    const visible = matchMedia('(virtual-keyboard: visible)').matches;
+    if (visible) seen.visible = true;
+    if (visible && frames.blocked) seen[frames.blocked.typing ? 'blockedTyping' : 'blockedAlone'] = true;
+    if (visible !== virtual) setTimeout(update_looks);
+    virtual = visible;
+  }
+  // The preconditions of the checks by eye are read again when the checks run. That moves the focus, so it waits until
+  // nobody is typing.
+  let waiting = false;
+  function update_looks() {
+    if (waiting) return;
+    waiting = true;
+    const timer = setInterval(() => {
+      if (matchMedia('(virtual-keyboard: visible)').matches || document.activeElement?.matches('input, iframe')) return;
+      clearInterval(timer);
+      waiting = false;
+      D.rerun();
+    }, 500);
+  }
+  function changed(name) {
+    times[name] = new Date();
+    $('times').textContent = Object.entries(times).map(([doc, time]) => `${doc}: ${time ? time.toISOString().slice(11, 23) : 'no change yet'}`).join('\n');
+    update_looks();
+  }
+  addEventListener('message', ({ data, source }) => {
+    const id = ['allowed', 'blocked'].find((one) => $(one).contentWindow === source);
+    if (!id) return;
+    if (data.answer) answers[id]?.(data.answer);
+    if (!data.now) return;
+    if (id === 'allowed' && frames.allowed && frames.allowed.keyboard !== data.now.keyboard) changed('the frame that is allowed');
+    frames[id] = data.now;
+    look();
+  });
+  const ask = (id) => new Promise((resolve) => { answers[id] = resolve; $(id).contentWindow.postMessage('?', '*'); });
+
+  // keyboard
+  D.check('Every value of keyboard is known, and exactly one matches', spec('keyboard-feature'), () => {
+    const actual = matching('keyboard', VALUES.keyboard);
+    return { pass: known('(keyboard: none)') && known('(keyboard: physical)') && VALUES.keyboard.includes(actual),
+      expected: 'both known; none or physical matches', actual: known('(keyboard: none)') ? `${actual} matches` : 'the feature is unknown' };
+  }, { in: '#keyboard-checks' });
+  D.check('(keyboard) means physical, and style rules agree', spec('keyboard-feature'), () => {
+    const value = matching('keyboard', VALUES.keyboard);
+    const actual = `(keyboard) ${matchMedia('(keyboard)').matches}; the rules show ${shown('keyboard-now')}`;
+    return { pass: VALUES.keyboard.includes(value) && actual === `(keyboard) ${value === 'physical'}; the rules show ${value}`,
+      expected: known('(keyboard)') ? `(keyboard) ${value === 'physical'}; the rules show ${value}` : '(keyboard) true for physical and false for none; the rules show the value', actual };
+  }, { in: '#keyboard-checks' });
+  D.check('A desktop or laptop computer has physical', spec('keyboard-feature'), () => {
+    if (known('(keyboard: none)') && !plain_computer) return { skip: 'Script can’t tell whether this device is a computer, or a tablet, or folded into one.' };
+    return D.same('physical', matching('keyboard', VALUES.keyboard));
+  }, { in: '#keyboard-checks' });
+  D.check('The layout, language, and connection aren’t values, and there is no range syntax', spec('privacy-keyboard-exposed'), () => {
+    const conditions = ['(keyboard: qwerty)', '(keyboard: en-us)', '(keyboard: bluetooth)', '(keyboard: virtual)', '(keyboard = physical)', '(min-keyboard: none)'];
+    const wrong = conditions.filter((condition) => known(condition));
+    const ready = known('(keyboard: none)');
+    return { pass: ready && !wrong.length, expected: `the feature is known, and all of these are unknown: ${conditions.join(' ')}`,
+      actual: !ready ? 'the feature itself is unknown' : wrong.length ? `known: ${wrong.join(' ')}` : 'all unknown' };
+  }, { in: '#keyboard-checks' });
+  D.look('The shortcut hints appear when a keyboard is connected, and disappear without one', spec('keyboard-feature'), {
+    in: '#keyboard-checks',
+    precondition: () => values_seen().length === 2 ||
+      `This tab has only had keyboard: ${values_seen().join() || 'nothing'}. On most computers, and on a phone unless you let sites know about the keyboard, it never changes, and that is right.`,
+    instruction: '<p>On a tablet, connect a keyboard, or on a laptop that folds into a tablet, unfold it. Within 10 seconds the example ' +
+      'above says “physical”, and the hints <kbd>/</kbd> and <kbd>Ctrl</kbd> <kbd>Enter</kbd> appear. Disconnect or fold it, and ' +
+      'wait up to 70 seconds: the example says “none”, and the hints are gone.</p>',
+  });
+  D.look('A page that is open gets a change late, and each document at its own moment', spec('keyboard-changes'), {
+    in: '#keyboard-checks',
+    precondition: () => Object.values(times).every(Boolean) || 'Connect or disconnect a keyboard first: the two documents haven’t both had a change yet.',
+    instruction: '<p>Load this page, keep it visible, connect or disconnect the keyboard, and note the time. Each document should get the ' +
+      'change up to 10 seconds later, and the two times below should differ. (A second change within a minute waits until the ' +
+      'minute is over. The <a href="../tests/keyboard-change-manual.html">manual test</a> checks that, and what a hidden page gets.)</p>',
+    live: '<p class="times" id="times">this page: no change yet\nthe frame that is allowed: no change yet</p>',
+    liveCaption: 'When each document got its last change of keyboard (UTC)',
+  });
+  D.look('The browser has a setting that stops exposing the keyboard', spec('keyboard-reduced-exposure'), {
+    in: '#keyboard-checks',
+    precondition: () => values_seen().length === 2 || 'This tab hasn’t had both values of keyboard, so the setting would make no difference that you can see.',
+    instruction: '<p>On a tablet with a keyboard connected, where the example says “physical”, find the browser’s setting that stops sharing ' +
+      'this with websites, use it, and reload. The example should say “none”, as if nothing were connected. (On a folded laptop, ' +
+      'it goes from “none” to “physical”.)</p>',
+  });
+
+  // virtual-keyboard
+  D.check('Every value of virtual-keyboard is known, and exactly one matches', spec('virtual-keyboard-feature'), () => {
+    const actual = matching('virtual-keyboard', VALUES['virtual-keyboard']);
+    return { pass: known('(virtual-keyboard: hidden)') && known('(virtual-keyboard: visible)') && VALUES['virtual-keyboard'].includes(actual),
+      expected: 'both known; hidden or visible matches', actual: known('(virtual-keyboard: hidden)') ? `${actual} matches` : 'the feature is unknown' };
+  }, { in: '#virtual-checks' });
+  D.check('(virtual-keyboard) means visible, and style rules agree', spec('virtual-keyboard-feature'), () => {
+    const value = matching('virtual-keyboard', VALUES['virtual-keyboard']);
+    const actual = `(virtual-keyboard) ${matchMedia('(virtual-keyboard)').matches}; the rules show ${shown('virtual-now')}`;
+    return { pass: VALUES['virtual-keyboard'].includes(value) && actual === `(virtual-keyboard) ${value === 'visible'}; the rules show ${value}`,
+      expected: known('(virtual-keyboard)') ? `(virtual-keyboard) ${value === 'visible'}; the rules show ${value}` : '(virtual-keyboard) true for visible and false for hidden; the rules show the value', actual };
+  }, { in: '#virtual-checks' });
+  D.check('A focused text field is hidden, on a computer without an on-screen keyboard', spec('virtual-keyboard-feature'), async () => {
+    if (known('(virtual-keyboard: hidden)') && !plain_computer) return { skip: 'This device can show an on-screen keyboard. Use the checks by eye below.' };
+    $('message').focus({ preventScroll: true });
+    for (let i = 0; i < 3; i++) await new Promise((resolve) => setTimeout(resolve, 50));
+    return D.same('hidden, with the field focused',
+      `${matching('virtual-keyboard', VALUES['virtual-keyboard'])}, with the field ${document.activeElement === $('message') ? '' : 'not '}focused`);
+  }, { in: '#virtual-checks' });
+  const never_visible = 'This page hasn’t had virtual-keyboard: visible. Tap the message field on a phone or tablet with no other keyboard connected. A computer without an on-screen keyboard always says hidden, and that is right.';
+  D.look('The blue bar goes when the on-screen keyboard comes, and returns when it closes', spec('virtual-keyboard-feature'), {
+    in: '#virtual-checks',
+    precondition: () => seen.visible || never_visible,
+    instruction: '<p>Tap the message field. As the keyboard comes, the example says “visible” and the blue bar disappears: not before, and not a ' +
+      'moment later, on top of the keyboard. Close the keyboard with its own button, or with Back on Android, so that the field can ' +
+      'keep its focus: once the keyboard is gone, and not while it still slides, the example says “hidden”, and the bar is back. All of ' +
+      'this is the same in a private window.</p>',
+  });
+  D.look('Typing into the browser itself, or into another app, doesn’t count', spec('virtual-keyboard-feature'), {
+    in: '#virtual-checks',
+    precondition: () => seen.visible || never_visible,
+    instruction: '<p>Tap the address bar, find in page, or a text field of another app in a split view, so that the keyboard is open but doesn’t ' +
+      'type into this page. The example says “hidden”, and the blue bar isn’t hidden by the page’s own style.</p>',
+  });
+
+  // Frames
+  D.check('The frame that isn’t allowed has the restricted values, and its style rules agree', spec('keyboard-frames'), async () => {
+    const data = await ask('blocked');
+    const actual = `keyboard: ${data.keyboard}; virtual-keyboard: ${data.virtual}; the rules show ${data.rules.join(', ')}`;
+    if (known('(keyboard: none)') && data.typing) return { skip: 'You are typing into the frame.' };
+    // On a device that isn't surely a computer, the platform default can be either value.
+    const value = plain_computer ? 'physical' : data.keyboard;
+    return { pass: VALUES.keyboard.includes(value) && actual === `keyboard: ${value}; virtual-keyboard: hidden; the rules show ${value}, hidden`,
+      expected: `keyboard: ${plain_computer ? 'physical' : 'none on a phone or tablet, and physical on a laptop'}; virtual-keyboard: hidden; the rules show the same`, actual };
+  }, { in: '#frames-checks' });
+  D.check('The frame that is allowed has this page’s values, and its style rules agree', spec('keyboard-frames'), async () => {
+    const data = await ask('allowed');
+    const [own, own_virtual] = [matching('keyboard', VALUES.keyboard), matching('virtual-keyboard', VALUES['virtual-keyboard'])];
+    // Each document gets a change of keyboard at its own moment, so for a minute the two can differ.
+    if (VALUES.keyboard.includes(own) && own !== data.keyboard && Object.values(times).some(Boolean)) {
+      return { skip: 'One document has the last change of keyboard and the other doesn’t yet. This check runs again when it does.' };
+    }
+    const expected = `keyboard: ${own}; virtual-keyboard: ${own_virtual}; the rules show ${own}, ${own_virtual}`;
+    const actual = `keyboard: ${data.keyboard}; virtual-keyboard: ${data.virtual}; the rules show ${data.rules.join(', ')}`;
+    return { pass: VALUES.keyboard.includes(own) && actual === expected, expected: known('(keyboard: none)') ? expected : 'this page’s values', actual };
+  }, { in: '#frames-checks' });
+  D.look('The frame that isn’t allowed knows only about its own typing', spec('virtual-keyboard-frames'), {
+    in: '#frames-checks',
+    precondition: () => (seen.blockedTyping && seen.blockedAlone) ||
+      'On a phone or tablet, type with the on-screen keyboard into the message field, and into the field in the second frame, first.',
+    instruction: '<p>Tap the message field, or the field in the first frame, and look at the second frame while the keyboard is open: it says ' +
+      '“virtual-keyboard: hidden”. Tap the field in the second frame: all three say “visible”.</p>',
+  });
+
+  look();
+  setInterval(look, 250);
+
+  // Unchanged
+  D.check('Viewport queries still match, and an undefined feature is still unknown', 'https://drafts.csswg.org/mediaqueries-5/#evaluating', () =>
+    D.same('(min-width: 0px) matches; (no-such-feature: none) is unknown',
+      `(min-width: 0px) ${matchMedia('(min-width: 0px)').matches ? 'matches' : 'doesn’t match'}; (no-such-feature: none) is ${known('(no-such-feature: none)') ? 'known' : 'unknown'}`),
+  { in: '#unchanged-checks', unchanged: true });
+</script>
+</html>

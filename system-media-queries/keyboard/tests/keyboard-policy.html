@@ -1,0 +1,68 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>keyboard-state and virtual-keyboard-state are policy-controlled features</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/keyboard/spec/#keyboard-frames">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/keyboard/spec/#virtual-keyboard-frames">
+<link rel="help" href="https://w3c.github.io/webappsec-permissions-policy/#introspection">
+<meta name="assert" content="keyboard-state and virtual-keyboard-state are policy-controlled features whose default allowlist is 'self'.">
+<script src="/common/get-host-info.sub.js"></script>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script>
+  'use strict';
+  // On a computer without an on-screen keyboard, the features have the same values in every frame, so only the policy itself
+  // shows whether a frame is allowed. The Permissions Policy spec calls the API permissionsPolicy; Chromium has featurePolicy.
+  const policy_of = (target) => target.permissionsPolicy ?? target.featurePolicy;
+  const REMOTE = get_host_info().HTTP_NOTSAMESITE_ORIGIN;
+
+  for (const [feature, media, section] of [
+    ['keyboard-state', '(keyboard: none), (keyboard: physical)', '#keyboard-frames'],
+    ['virtual-keyboard-state', '(virtual-keyboard: hidden), (virtual-keyboard: visible)', '#virtual-keyboard-frames'],
+  ]) {
+    const precondition = () => {
+      assert_true(matchMedia(media).matches, 'precondition: the media feature is supported');
+      assert_implements_optional(policy_of(document), 'this browser has no API that shows a document\'s policy');
+    };
+    test(() => {
+      precondition();
+      assert_in_array(feature, policy_of(document).features(), `"${feature}" is a policy-controlled feature (${section})`);
+      assert_true(policy_of(document).allowsFeature(feature), `a top-level document is allowed to use it (${section})`);
+    }, `${feature} is a policy-controlled feature that a page may use`);
+
+    test((t) => {
+      precondition();
+      for (const [name, src, attributes, expected] of [
+        ['a same-origin frame', location.origin, {}, true],
+        ['a cross-origin frame', REMOTE, {}, false],
+        ['a cross-origin frame that the allow attribute names', REMOTE, { allow: feature }, true],
+        ['a cross-origin frame allowed by its origin', REMOTE, { allow: `${feature} ${REMOTE}` }, true],
+        ['a cross-origin frame allowed only for another origin', REMOTE, { allow: `${feature} ${location.origin}` }, false],
+        ["a same-origin frame with 'none'", location.origin, { allow: `${feature} 'none'` }, false],
+        ['a sandboxed frame with an opaque origin', location.origin, { sandbox: 'allow-scripts' }, false],
+      ]) {
+        const frame = document.createElement('iframe');
+        for (const [attribute, value] of Object.entries(attributes)) frame.setAttribute(attribute, value);
+        frame.src = `${src}/common/blank.html`;
+        document.body.append(frame);
+        t.add_cleanup(() => frame.remove());
+        assert_equals(policy_of(frame).allowsFeature(feature), expected, `${name}: the default allowlist is 'self' (${section})`);
+      }
+    }, `the default allowlist of ${feature} is 'self'`);
+  }
+
+  test((t) => {
+    assert_true(matchMedia('(keyboard: none), (keyboard: physical)').matches, 'precondition: keyboard is supported');
+    assert_true(matchMedia('(virtual-keyboard: hidden), (virtual-keyboard: visible)').matches, 'precondition: virtual-keyboard is supported');
+    assert_implements_optional(policy_of(document), 'this browser has no API that shows a document\'s policy');
+    for (const [allowed, other] of [['keyboard-state', 'virtual-keyboard-state'], ['virtual-keyboard-state', 'keyboard-state']]) {
+      const frame = document.createElement('iframe');
+      frame.allow = allowed;
+      frame.src = `${REMOTE}/common/blank.html`;
+      document.body.append(frame);
+      t.add_cleanup(() => frame.remove());
+      assert_true(policy_of(frame).allowsFeature(allowed), `allow="${allowed}" allows ${allowed} (#keyboard-frames, #virtual-keyboard-frames)`);
+      assert_false(policy_of(frame).allowsFeature(other), `allow="${allowed}" doesn't allow ${other} (#keyboard-frames, #virtual-keyboard-frames)`);
+    }
+  }, 'allowing one of the two policy-controlled features doesn\'t allow the other');
+</script>

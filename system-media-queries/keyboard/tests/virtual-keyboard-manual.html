@@ -1,0 +1,278 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>virtual-keyboard: an on-screen keyboard (manual)</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/keyboard/spec/#virtual-keyboard-feature">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/keyboard/spec/#virtual-keyboard-frames">
+<style>
+  /* Text of 16px or more, because some browsers zoom in on smaller fields, which resizes the viewport too. */
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 48rem; margin: 1rem auto; padding: 0 1rem; }
+  button, input { font: inherit; }
+  .fields { position: sticky; inset-block-start: 0; background: Canvas; border-block-end: 1px solid; padding-block: .5rem; }
+  .fields p { margin: 0; }
+  .fields [contenteditable] { border: 1px solid; padding: .1rem .5rem; }
+  iframe { display: block; box-sizing: border-box; width: 100%; height: 3.25rem; margin-block-start: .5rem; border: 1px solid #8886; }
+  #now { font-weight: bold; }
+  #now::before { content: "a value this browser doesn't know"; }
+  @media (virtual-keyboard: hidden) { #now::before { content: "hidden"; } }
+  @media (virtual-keyboard: visible) { #now::before { content: "visible"; } }
+  #log { font: 13px ui-monospace, monospace; white-space: pre-wrap; background: #8881; padding: .5rem; }
+  #result { font-weight: bold; }
+</style>
+<div class="fields">
+  <p>This page: <span id="now"></span></p>
+  <p><input id="field" aria-label="A text field in the page" placeholder="The page's field" size="14">
+    <span id="editable" contenteditable role="textbox" aria-label="Editable text in the page">Editable text</span></p>
+  <div id="frames"></div>
+</div>
+<h1>virtual-keyboard: an on-screen keyboard</h1>
+<p>You need a phone or a tablet with its on-screen keyboard, and no other keyboard connected. Let the browser fill the
+  screen, and keep the keyboard in its usual place at the bottom edge. A computer without an
+  on-screen keyboard always says <code>hidden</code>: it can't run the test, and that isn't a failure of it.</p>
+<p>The page and the two frames above are three documents. In each, the script compares the value with the field that has
+  focus. Wait 2 seconds after each step.</p>
+<ol>
+  <li>Tap the page's text field. The keyboard opens.</li>
+  <li>Close the keyboard, but don't tap the page: use the keyboard's own button, or Back on Android.</li>
+  <li>Tap the page's editable text.</li>
+  <li>Tap the field in the frame that is allowed.</li>
+  <li>Tap the field in the frame that isn't allowed.</li>
+  <li>Press <button type="button" id="elsewhere">I'm going to the address bar</button>, tap the address bar at once, and
+    type a letter. The keyboard is open, but not for this page. Wait 10 seconds, and come back to this page without
+    loading another one.</li>
+  <li>Press <button type="button" id="find">I'm going to find in page</button>, open the browser's "find in page" at once
+    (often in its menu), and type a letter there. Wait 10 seconds, and close it.
+    <button type="button" id="no-find">This browser has no find in page</button></li>
+  <li>If the browser has private windows, open this page in one, and do steps 1 and 2 there. The value changes in the same
+    way. It also does so if you have told the browser not to let sites know about your keyboard: that choice is about a
+    hardware keyboard only.</li>
+</ol>
+<p>The test passes if all of these are true:</p>
+<ul>
+  <li>Each check says "ok". The two last ones can also say "doesn't apply".</li>
+  <li>This page said <code>visible</code> whenever the keyboard covered a part of it while you typed into it. It didn't say
+    <code>visible</code> before the keyboard began to open, or <code>hidden</code> while it was still closing.</li>
+  <li>In the private window, the first two checks said "ok" too.</li>
+</ul>
+<ul id="checks"></ul>
+<p><button type="button" id="pass" disabled>Pass</button> <button type="button" id="fail" disabled>Fail</button> <span id="result" role="status"></span></p>
+<p>Optional, with the page's value and the log as the evidence. In each case the page must say <code>hidden</code>:</p>
+<ul>
+  <li>Type into a prompt for a password or an address that the browser shows.</li>
+  <li>Open another app beside the browser, in a split view, or this page in two windows, and type into the other one.</li>
+  <li>Connect a hardware keyboard, and type into the page's field with it, with no on-screen keyboard open.</li>
+  <li>With the keyboard open, follow <a href="keyboard-manual.html">a link</a>, and press Back. The keyboard is closed.</li>
+</ul>
+<p>Optional: make the keyboard float or split, where the device can, and put it over a part of the page. The page must say
+  <code>visible</code>.</p>
+<pre id="log"></pre>
+<script>
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const log = (text) => { $('log').textContent += `${new Date().toISOString()} ${text}\n`; };
+  const known = matchMedia('(virtual-keyboard: hidden), (virtual-keyboard: visible)').matches;
+
+  // Runs in each document: reports five times a second whether virtual-keyboard is visible, by matchMedia() and by style
+  // rules, and which of its fields has focus.
+  function observe(report) {
+    const style = document.createElement('style');
+    style.textContent = '@media (virtual-keyboard: hidden) { :root { --keyboard: hidden; } } @media (virtual-keyboard: visible) { :root { --keyboard: visible; } }';
+    document.head.append(style);
+    setInterval(() => {
+      const active = document.activeElement;
+      report({
+        value: ['hidden', 'visible'].filter((value) => matchMedia(`(virtual-keyboard: ${value})`).matches).join(' and '),
+        rule: getComputedStyle(document.documentElement).getPropertyValue('--keyboard').trim(),
+        focus: document.hasFocus() && (active?.localName === 'input' || active?.isContentEditable) ? active.id || 'field' : null,
+      });
+    }, 200);
+  }
+
+  const page = { name: 'the page' };
+  const allowed = { name: 'the frame that is allowed', allow: 'virtual-keyboard-state *' };
+  const blocked = { name: 'the frame that isn\'t allowed' };
+  const documents = [page, allowed, blocked];
+
+  const checks = [
+    ['field', 'Typing into the page\'s field: visible in the page and the allowed frame, and hidden in the other frame.'],
+    ['closed', 'The keyboard closed: hidden everywhere, whether or not the field still has focus.'],
+    ['editable', 'Typing into the page\'s editable text: as for the field.'],
+    ['allowed', 'Typing into the allowed frame: visible there and in the page, and hidden in the other frame.'],
+    ['blocked', 'Typing into the frame that isn\'t allowed: visible in all three.'],
+    ['elsewhere', 'Typing into the address bar: hidden everywhere for 10 seconds.'],
+    ['event', 'Each change in the page fires a change event.'],
+    ['rules', 'Style rules agree with matchMedia().'],
+    ['find', 'Typing into find in page: hidden everywhere for 10 seconds.'],
+    ['update', 'The value becomes visible in the first rendering update in which the opening keyboard makes the viewport or the visual viewport smaller, and hidden in the last one in which the closing keyboard makes it larger.'],
+  ].map(([id, text]) => {
+    const item = document.createElement('li');
+    $('checks').append(item);
+    return { id, text, item, state: 'waiting', why: '' };
+  });
+  const check = (id) => checks.find((one) => one.id === id);
+  const set = (id, state, why = '') => {
+    const one = check(id);
+    if (one.state === 'FAILED' || (one.state === state && one.why === why)) return; // A failure stays.
+    log(`${state}: ${one.text} ${why}`);
+    Object.assign(one, { state, why });
+    render();
+  };
+  function render() {
+    for (const { item, state, text, why } of checks) item.textContent = `${state}: ${text} ${why}`;
+    $('pass').disabled = !known || !checks.every(({ state }) => state === 'ok' || state === 'doesn\'t apply');
+    $('fail').disabled = !known;
+  }
+  for (const id of ['pass', 'fail']) $(id).onclick = () => { $('result').textContent = `Result: ${id.toUpperCase()}`; };
+  render();
+
+  // A state counts after it has lasted a second, and a wrong one after three, because focus moves before the keyboard does.
+  const STEADY = 1000;
+  const TOO_LONG = 3000;
+  const lasting = new Map(); // key -> when it began
+  const lasts = (key, now, limit) => {
+    if (!now) lasting.delete(key);
+    else if (!lasting.has(key)) lasting.set(key, performance.now());
+    return now && performance.now() - lasting.get(key) >= limit;
+  };
+  let was_visible = false; // Whether the page has been visible since the last check of "closed".
+  let away = null; // Steps 6 and 7: { id: the check, left: seconds to go, time: of the last look }.
+  let events = 0;
+  let changes = 0;
+
+  function look() {
+    if (documents.some(({ value }) => value === undefined)) return;
+    // Some browsers count the page as hidden behind the address bar's suggestions. The value must be hidden there too.
+    if (document.visibilityState === 'hidden' && !away) { lasting.clear(); return; }
+    const [p, a, b] = documents.map(({ value }) => value === 'visible');
+    const where = documents.find((doc) => doc.focus) ?? null;
+    const target = where === page ? page.focus : where === allowed ? 'allowed' : where === blocked ? 'blocked' : null;
+    const now = `${p} ${a} ${b}`;
+    if (now !== look.now || target !== look.target) {
+      log(`focus: ${where ? `${where.name}${where === page ? ` (${page.focus})` : ''}` : 'none of the fields'}; ${documents.map(({ name, value }) => `${name}: ${value}`).join(', ')}`);
+      lasting.delete('state');
+      Object.assign(look, { now, target });
+    }
+    const steady = lasts('state', true, STEADY);
+    if (steady && target && p && a && b === (target === 'blocked')) {
+      set(target, 'ok');
+      was_visible = true;
+    }
+    if (steady && was_visible && !away && !p && !a && !b) {
+      set('closed', 'ok');
+      was_visible = false;
+    }
+
+    if (lasts('nothing', !target && (p || a || b), TOO_LONG)) {
+      set(away ? away.id : 'closed', 'FAILED', 'A document is visible, and none of the fields has focus.');
+    }
+    if (lasts('differ', p !== a, TOO_LONG)) set('allowed', 'FAILED', 'The page and the allowed frame don\'t have the same value.');
+    if (lasts('leak', b && target !== 'blocked', TOO_LONG)) set('blocked', 'FAILED', 'The frame that isn\'t allowed is visible, and the keyboard isn\'t typing into it.');
+    if (lasts('missing', p && target === 'blocked' && !b, TOO_LONG)) set('blocked', 'FAILED', 'The keyboard types into the frame that isn\'t allowed, and the frame is hidden.');
+    for (const doc of documents) {
+      if (lasts(`rule ${doc.name}`, doc.rule !== doc.value, TOO_LONG)) set('rules', 'FAILED', `In ${doc.name}, matchMedia() says ${doc.value}, and style rules say ${doc.rule || 'neither'}.`);
+    }
+    if (away) {
+      // The time counts only while no field here has focus.
+      const passed = Math.min(2, (Date.now() - away.time) / 1000); // Timers are slower while the page is hidden.
+      away.time = Date.now();
+      if (target) away.left = 10;
+      else if (!p && !a && !b) away.left -= passed;
+      check(away.id).why = away.left > 0 ? `${Math.ceil(away.left)} seconds to go.` : '';
+      if (away.left <= 0) {
+        set(away.id, 'ok');
+        away = null;
+      }
+    }
+    if (check('blocked').state === 'ok' && check('field').state === 'ok') set('rules', 'ok');
+    render();
+  }
+
+  // The rendering updates. In each one, the script reads the value and the sizes together, in the same callback. A keyboard
+  // that slides changes the size in many updates, so what counts is the size before and after the update that changed the value.
+  const size = () => [innerHeight, visualViewport ? visualViewport.height * visualViewport.scale : 0];
+  const KEYBOARD = 120; // Pixels: less than any keyboard, and more than the browser's own toolbars.
+  const AROUND = 1500; // Milliseconds: longer than a keyboard takes to slide.
+  const steps = [];
+  const in_time = { opening: 0, closing: 0 };
+  let resized = false; // Whether the size has ever changed by that much.
+  // How much smaller one of the two sizes became, or, if it's negative, larger.
+  const smaller = (from, to) => from.size.map((height, i) => height - to.size[i]).reduce((x, y) => (Math.abs(x) > Math.abs(y) ? x : y));
+  function check_update(step) {
+    const opening = step.value;
+    const at = steps.indexOf(step);
+    if (at < 1) return;
+    const near = steps.filter(({ time }) => Math.abs(time - step.time) < AROUND);
+    const [first, before, last] = [near[0], steps[at - 1], near.at(-1)];
+    // The part of the keyboard's movement that came before this update, in it, and after it.
+    const sign = opening ? 1 : -1;
+    const [early, now, late] = [smaller(first, before), smaller(before, step), smaller(step, last)].map((change) => sign * change);
+    if (early + now + late >= KEYBOARD) resized = true;
+    // On the way to the address bar, the keyboard can stay open and only stop typing into this page. And a page that
+    // wasn't rendered for a while has missed some updates.
+    const plain = !step.away && step.time - before.time < 500;
+    if (plain && opening && early >= KEYBOARD) {
+      set('update', 'FAILED', `The viewport was already ${Math.round(early)} pixels smaller when the value became visible.`);
+    } else if (plain && !opening && late >= KEYBOARD) {
+      set('update', 'FAILED', `The value became hidden while the viewport still had ${Math.round(late)} pixels to grow.`);
+    } else if (plain && now > 1) {
+      in_time[opening ? 'opening' : 'closing']++;
+      if (in_time.opening && in_time.closing) set('update', 'ok');
+    } else if (plain && early + late >= KEYBOARD) {
+      set('update', 'FAILED', opening ? 'The value became visible before the viewport began to change.' : 'The value became hidden after the viewport\'s last change.');
+    } else if (!resized && changes > 3) {
+      set('update', 'doesn\'t apply', 'The keyboard covers the page here without a change of size.');
+    }
+  }
+  function each_update(list, time) {
+    const previous = steps.at(-1);
+    const step = { time, value: list.matches, size: size(), away: Boolean(away) };
+    steps.push(step);
+    if (steps.length > 1200) steps.shift();
+    if (previous && previous.value !== step.value) {
+      const needed = ++changes;
+      setTimeout(() => {
+        if (events < needed) set('event', 'FAILED', `The value changed ${needed} times, and ${events} events came.`);
+        else if (needed > 1) set('event', 'ok');
+        check_update(step);
+      }, 2000);
+    }
+    requestAnimationFrame((next) => each_update(list, next));
+  }
+
+  if (!known) {
+    $('result').textContent = 'This browser doesn\'t know (virtual-keyboard: visible), so it can\'t pass this test. The buttons are disabled.';
+    for (const id of ['elsewhere', 'find', 'no-find']) $(id).disabled = true;
+  } else {
+    const list = matchMedia('(virtual-keyboard: visible)');
+    list.addEventListener('change', () => { events++; });
+    requestAnimationFrame((time) => each_update(list, time));
+    for (const [id, where] of [['elsewhere', 'the address bar'], ['find', 'find in page']]) {
+      $(id).onclick = () => {
+        if (away) check(away.id).why = 'Press its button again.';
+        away = { id, left: 10, time: Date.now() };
+        document.activeElement?.blur(); // A tap on a button doesn't move the focus in every browser.
+        log(`you are going to ${where}`);
+      };
+    }
+    $('no-find').onclick = () => {
+      if (away?.id === 'find') away = null;
+      set('find', 'doesn\'t apply', 'This browser has no find in page.');
+    };
+    addEventListener('message', ({ data, source }) => {
+      const doc = documents.find(({ frame }) => frame?.contentWindow === source);
+      if (doc && typeof data?.value === 'string') Object.assign(doc, data);
+    });
+    for (const doc of [allowed, blocked]) {
+      const frame = doc.frame = document.createElement('iframe');
+      frame.sandbox = 'allow-scripts'; // An opaque origin, so the frame is cross-origin.
+      if (doc.allow) frame.allow = doc.allow;
+      frame.title = doc.name;
+      frame.srcdoc = `<!doctype html><title>frame</title><meta name="viewport" content="width=device-width">
+        <style>:root { color-scheme: light dark; } body { margin: .5rem; } input { font: 16px system-ui, sans-serif; width: 95%; box-sizing: border-box; }</style>
+        <input aria-label="A field in ${doc.name}" placeholder="The field in ${doc.name}">
+        <script>(${observe})((m) => parent.postMessage(m, '*'));<\/script>`;
+      $('frames').append(frame);
+    }
+    observe((message) => { Object.assign(page, message); look(); });
+  }
+</script>

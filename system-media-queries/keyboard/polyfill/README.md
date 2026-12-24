@@ -6,8 +6,11 @@ exists to show that the spec's behavior can be built and is useful. It isn't mea
 | File | What it is |
 | --- | --- |
 | [keyboard-media-queries.js](keyboard-media-queries.js) | The polyfill. One script, no dependencies, no build step. It does nothing when the browser supports the features natively. |
-| [demo.html](demo.html) | Shortcut hints shown only with a keyboard, and a bottom bar that hides while the on-screen keyboard is up. |
+| [demo.html](demo.html) | The Polyfill demo: shortcut hints shown only with a keyboard, and a bottom bar that hides while the on-screen keyboard is up. |
 | [test.html](test.html) | Self-checking tests. Open the page and it prints `PASS`/`FAIL` lines. |
+| [expected-failures.json](expected-failures.json) | The [conformance tests](../tests/) that the polyfill can't pass. |
+
+To check a browser's own implementation, open the [Native demo (no polyfill)](../demo/).
 
 ## Use it
 
@@ -55,6 +58,14 @@ heuristic needs a real phone.
    or distinguish assistive technology devices. Script can't see the devices, and a polyfill is part of the page.
 4. **Only `@media` rules.** Queries in `<link media>`, `<source media>`, `@import … media`, and `matchMedia()` aren't
    handled, nor are cross-origin style sheets.
+5. **Only the page that loads it.** Frames keep the browser's own behavior. Script could reach same-origin frames, but
+   not frames from another origin. The policy-controlled features `keyboard-state` and `virtual-keyboard-state` don't
+   exist.
+
+Nearly every conformance test reads `matchMedia()`, at least to prove that the browser knows the features, and all of them
+fail with the polyfill, and are listed in [expected-failures.json](expected-failures.json). The eleven subtests with frames of
+another origin are a **limit of script** (5). The others are a **polyfill gap**: a script could do it, but this one doesn't
+(4 and 5).
 
 ## Notes for browser engines
 

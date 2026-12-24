@@ -14,7 +14,7 @@ kbd.hint { display: none; }
 ```
 
 - **`keyboard`** is `physical` when a hardware keyboard is connected and usable, and `none` otherwise. Desktop and laptop
-  computers are always `physical`. Switch devices, braille displays, game controllers, and barcode scanners don't count.
+  computers are `physical`, unless the operating system says that the keyboard is folded away or disconnected. Switch devices, braille displays, game controllers, and barcode scanners don't count.
 - **`virtual-keyboard`** is `visible` when an on-screen keyboard is typing into the page and covering part of it. It isn't
   set by typing into the browser's address bar, its prompts, or other apps, and it never reveals the keyboard's size.
 
@@ -31,8 +31,9 @@ kbd.hint { display: none; }
 | Folder | Contents |
 | --- | --- |
 | [spec/](spec/) | The specification. [index.bs](spec/index.bs) is the Bikeshed source, and [index.html](spec/index.html) is the rendered spec. |
-| [polyfill/](polyfill/) | A JavaScript implementation, a demo, tests, and notes on where it differs from the spec. |
-| [tests/](tests/) | Conformance tests in [web-platform-tests](https://web-platform-tests.org/) format, with a page that says what each one checks and how to run it. |
+| [demo/](demo/) | The [Native demo (no polyfill)](demo/): checks a browser's own implementation, with automated checks and checks by eye. |
+| [polyfill/](polyfill/) | A JavaScript implementation, the [Polyfill demo](polyfill/demo.html), tests, and notes on where it differs from the spec. |
+| [tests/](tests/) | Conformance tests in [web-platform-tests](https://web-platform-tests.org/) format, with a page that says what each one checks and how to run it, and [REQUIREMENTS.md](tests/REQUIREMENTS.md), every testable requirement of the spec and the subtests that check it. |
 
 ## License
 
