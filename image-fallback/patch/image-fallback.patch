@@ -1,4 +1,4 @@
-From 1479984548fa86e379c67e1186f745c406b41044 Mon Sep 17 00:00:00 2001
+From accc0e560edb0d011fd294228b88fd076bf579c4 Mon Sep 17 00:00:00 2001
 From: Arron Eicholz <arronei@me.com>
 Date: Wed, 16 Dec 2026 17:33:10 -0800
 Subject: [PATCH] [Project Incubator] image-fallback: :broken and ::fallback
@@ -17,7 +17,7 @@ Not upstreamed: an experiment published by Project Incubator.
  chrome/browser/flag-metadata.json             |   7 +
  chrome/browser/flag_descriptions.h            |   6 +
  .../public/devtools_protocol/domains/DOM.pdl  |   1 +
- .../blink/renderer/core/css/css_selector.cc   |  31 +++
+ .../blink/renderer/core/css/css_selector.cc   |  39 +++
  .../blink/renderer/core/css/css_selector.h    |   6 +
  .../renderer/core/css/css_test_helpers.cc     |   2 +
  .../rule_invalidation_data_visitor.cc         |   4 +
@@ -61,7 +61,7 @@ Not upstreamed: an experiment published by Project Incubator.
  .../image-fallback/support/photo.svg          |   5 +
  .../image-fallback/support/reftest-wait.js    |  33 +++
  tools/metrics/histograms/enums.xml            |   2 +
- 48 files changed, 1896 insertions(+), 5 deletions(-)
+ 48 files changed, 1904 insertions(+), 5 deletions(-)
  create mode 100644 third_party/blink/web_tests/wpt_internal/image-fallback/README.md
  create mode 100644 third_party/blink/web_tests/wpt_internal/image-fallback/edge-cases.html
  create mode 100644 third_party/blink/web_tests/wpt_internal/image-fallback/fallback-accessibility.html
@@ -148,7 +148,7 @@ index f96796d77438c..47f61151b76e0 100644
    # Shadow root type.
    type ShadowRootType extends string
 diff --git a/third_party/blink/renderer/core/css/css_selector.cc b/third_party/blink/renderer/core/css/css_selector.cc
-index 79f07052f9900..45767c398918b 100644
+index 79f07052f9900..580f282d8bf8c 100644
 --- a/third_party/blink/renderer/core/css/css_selector.cc
 +++ b/third_party/blink/renderer/core/css/css_selector.cc
 @@ -451,6 +451,8 @@ PseudoId CSSSelector::GetPseudoId(PseudoType type) {
@@ -177,22 +177,30 @@ index 79f07052f9900..45767c398918b 100644
      {"buffering", CSSSelector::kPseudoBuffering},
      {"checked", CSSSelector::kPseudoChecked},
      {"checkmark", CSSSelector::kPseudoCheckMark},
-@@ -725,6 +730,7 @@ constexpr static NameToPseudoStruct kPseudoTypeWithoutArgumentsMap[] = {
-     {"enabled", CSSSelector::kPseudoEnabled},
-     {"end", CSSSelector::kPseudoEnd},
-     {"expand-icon", CSSSelector::kPseudoExpandIcon},
-+    {"fallback", CSSSelector::kPseudoFallback},
-     {"file-selector-button", CSSSelector::kPseudoFileSelectorButton},
-     {"filtered", CSSSelector::kPseudoFiltered},
-     {"first", CSSSelector::kPseudoFirstPage},
-@@ -970,6 +976,14 @@ CSSSelector::PseudoType CSSSelector::NameToPseudoType(
+@@ -866,6 +871,16 @@ CSSSelector::PseudoType CSSSelector::NameToPseudoType(
+                             document);
+   }
+ 
++  // Project Incubator: ::fallback (image-fallback). Matched here rather than in
++  // kPseudoTypeWithoutArgumentsMap: stacked patches insert other names
++  // ("failed", "file-item") in the same gap of that map, and the stack would
++  // leave it unsorted (a static_assert).
++  // https://arronei.github.io/CSS-Additions/image-fallback/spec/
++  if (!has_arguments && base::as_string_view(name.Span8()) == "fallback") {
++    return RuntimeEnabledFeatures::ImageFallbackEnabled()
++               ? CSSSelector::kPseudoFallback
++               : CSSSelector::kPseudoUnknown;
++  }
+   const NameToPseudoStruct* pseudo_type_map;
+   const NameToPseudoStruct* pseudo_type_map_end;
+   if (has_arguments) {
+@@ -970,6 +985,13 @@ CSSSelector::PseudoType CSSSelector::NameToPseudoType(
      return CSSSelector::kPseudoUnknown;
    }
  
-+  // Project Incubator: :broken and ::fallback.
++  // Project Incubator: :broken (::fallback is matched above).
 +  // https://arronei.github.io/CSS-Additions/image-fallback/spec/
-+  if ((match->type == CSSSelector::kPseudoBroken ||
-+       match->type == CSSSelector::kPseudoFallback) &&
++  if (match->type == CSSSelector::kPseudoBroken &&
 +      !RuntimeEnabledFeatures::ImageFallbackEnabled()) {
 +    return CSSSelector::kPseudoUnknown;
 +  }
@@ -200,7 +208,7 @@ index 79f07052f9900..45767c398918b 100644
    return static_cast<CSSSelector::PseudoType>(match->type);
  }
  
-@@ -1055,6 +1069,11 @@ void CSSSelector::UpdatePseudoType(AtomicString value,
+@@ -1055,6 +1077,11 @@ void CSSSelector::UpdatePseudoType(AtomicString value,
      case kPseudoMarker:
      case kPseudoPart:
      case kPseudoPlaceholder:
@@ -212,7 +220,7 @@ index 79f07052f9900..45767c398918b 100644
      case kPseudoFileSelectorButton:
      case kPseudoResizer:
      case kPseudoScrollbar:
-@@ -1130,6 +1149,11 @@ void CSSSelector::UpdatePseudoType(AtomicString value,
+@@ -1130,6 +1157,11 @@ void CSSSelector::UpdatePseudoType(AtomicString value,
      case kPseudoAutofill:
      case kPseudoAutofillPreviewed:
      case kPseudoAutofillSelected:
@@ -224,7 +232,7 @@ index 79f07052f9900..45767c398918b 100644
      case kPseudoBuffering:
      case kPseudoChecked:
      case kPseudoCornerPresent:
-@@ -1862,6 +1886,7 @@ bool CSSSelector::IsTreeAbidingPseudoElement() const {
+@@ -1862,6 +1894,7 @@ bool CSSSelector::IsTreeAbidingPseudoElement() const {
            GetPseudoType() == kPseudoMarker ||
            GetPseudoType() == kPseudoPlaceholder ||
            GetPseudoType() == kPseudoFileSelectorButton ||
@@ -232,7 +240,7 @@ index 79f07052f9900..45767c398918b 100644
            GetPseudoType() == kPseudoBackdrop ||
            GetPseudoType() == kPseudoViewTransition ||
            GetPseudoType() == kPseudoViewTransitionGroup ||
-@@ -1905,6 +1930,8 @@ bool CSSSelector::IsAllowedAfterPart() const {
+@@ -1905,6 +1938,8 @@ bool CSSSelector::IsAllowedAfterPart() const {
      case kPseudoPickerIcon:
      case kPseudoInterestButton:
      case kPseudoPlaceholder:
@@ -241,7 +249,7 @@ index 79f07052f9900..45767c398918b 100644
      case kPseudoFileSelectorButton:
      case kPseudoFirstLine:
      case kPseudoFirstLetter:
-@@ -1968,6 +1995,8 @@ bool CSSSelector::IsAllowedAfterPart() const {
+@@ -1968,6 +2003,8 @@ bool CSSSelector::IsAllowedAfterPart() const {
      case kPseudoActiveViewTransition:
      case kPseudoActiveViewTransitionType:
      case kPseudoAnyLink:
@@ -250,7 +258,7 @@ index 79f07052f9900..45767c398918b 100644
      case kPseudoBuffering:
      case kPseudoChecked:
      case kPseudoDefault:
-@@ -2311,6 +2340,8 @@ bool CSSSelector::SupportsPseudoStateChange(PseudoType type) {
+@@ -2311,6 +2348,8 @@ bool CSSSelector::SupportsPseudoStateChange(PseudoType type) {
      case CSSSelector::kPseudoAutofill:
      case CSSSelector::kPseudoAutofillPreviewed:
      case CSSSelector::kPseudoAutofillSelected:
