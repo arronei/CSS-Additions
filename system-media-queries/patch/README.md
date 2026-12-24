@@ -52,6 +52,7 @@ Adds the system media features from the system-media-queries umbrella: prefers-r
 - Spec changes for keyboard and the accessibility preferences (CSS-Additions 22b820b) are not applied yet.
 - Manual tests (privacy-protections, *-manual.html) are copied but not run.
 - Spec limitation: a new document gets the actual value at once, so a page that keeps creating frames can see a delayed change early.
+- Each document picks its own random delay, so a page with many frames sees the earliest delay almost at once (the spec thread is deciding on one delay per page).
 
 ## Before you start
 
