@@ -10,8 +10,11 @@ until a page pretends otherwise. What it does implement is how the feature is de
 | File | What it is |
 | --- | --- |
 | [power-saver-media-query.js](power-saver-media-query.js) | The polyfill. Needs [media-feature-privacy.js](../../privacy-protections/polyfill/media-feature-privacy.js), loaded first. It does nothing when the browser supports the feature natively. |
-| [demo.html](demo.html) | An animated page that pauses its animations when you pretend a power-saving mode is on, after the spec's delay or a short one. |
+| [demo.html](demo.html) | The Polyfill demo: an animated page that pauses its animations when you pretend a power-saving mode is on, after the spec's delay or a short one. |
 | [test.html](test.html) | Self-checking tests. Open the page and it prints `PASS`/`FAIL` lines. |
+| [expected-failures.json](expected-failures.json) | The [conformance tests](../tests/) that the polyfill can't pass. |
+
+To check a browser's own implementation, open the [Native demo (no polyfill)](../demo/).
 
 ## Use it
 
@@ -50,6 +53,13 @@ All 5 tests pass in Chrome 158.
 2. **Reduced-exposure contexts** aren't detected, so the feature is never fixed at `no-preference` there.
 3. The engine's limits apply too: only `@media` rules, no `matchMedia()`. See its
    [README](../../privacy-protections/polyfill/README.md).
+4. **Only the page that loads it.** Frames keep the browser's own behavior. Script could reach same-origin frames, but
+   not frames from another origin.
+
+Nearly every conformance test reads `matchMedia()`, at least to prove that the browser knows the feature, and all of them
+fail with the polyfill, and are listed in [expected-failures.json](expected-failures.json). The four subtests with
+cross-origin frames are a **limit of script** (4). The others are a **polyfill gap**: a script could do it, but this one
+doesn't (3 and 4).
 
 ## Notes for browser engines
 

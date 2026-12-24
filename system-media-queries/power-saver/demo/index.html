@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reduced power preference media query: native implementation demo</title>
+<!-- This page tests the browser's own implementation. It must never load the polyfill. -->
+<link rel="stylesheet" href="../../../resources/native-demo.css">
+<script src="../../../resources/native-demo.js"
+        data-feature="the prefers-reduced-power media feature"
+        data-native="matchMedia('(prefers-reduced-power: reduce), (prefers-reduced-power: no-preference)').matches"
+        data-flag="Enable CSS Additions"
+        data-polyfill-demo="../polyfill/demo.html"></script>
+<style>
+  :root { color-scheme: light dark; font-family: system-ui, sans-serif; line-height: 1.5; }
+  body { max-width: 56rem; margin: 0 auto; padding: 1rem; }
+  button { font: inherit; }
+  code { font-family: ui-monospace, monospace; }
+  h2 { margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid light-dark(#d1d9e0, #3d444d); }
+  .spec { color: light-dark(#59636e, #9198a1); }
+  .example { padding: 0.75rem 1rem; border: 1px solid light-dark(#d1d9e0, #3d444d); border-radius: 0.375rem; }
+  .example > :first-child { margin-top: 0; }
+  .example > :last-child { margin-bottom: 0; }
+  .now { font-size: 1.5rem; font-weight: 700; }
+  iframe { inline-size: 100%; block-size: 2.5rem; border: 1px solid light-dark(#d1d9e0, #3d444d); }
+  .times { margin: 0; font: 0.875rem ui-monospace, monospace; white-space: pre-wrap; }
+
+  /* The rules this page is about. Without the feature, none of them applies. */
+  #now::before { content: "neither value"; }
+  @media (prefers-reduced-power: no-preference) { #now::before { content: "no-preference"; } }
+  @media (prefers-reduced-power: reduce) { #now::before { content: "reduce"; } }
+
+  .hero { padding: 1rem; border-radius: 0.375rem; color: #fff; font-weight: 700;
+    background: linear-gradient(120deg, #1e3a8a, #9333ea, #be185d, #1e3a8a) 0 0 / 300% 100%; animation: drift 6s linear infinite; }
+  .hero::before { content: "A moving background"; }
+  @keyframes drift { to { background-position: 300% 0; } }
+  @media (prefers-reduced-power: reduce) {
+    .hero { animation: none; background: #1e3a8a; }
+    .hero::before { content: "A still background, to save power"; }
+  }
+</style>
+<div id="native-demo-banner"></div>
+
+<header>
+  <h1>Reduced power preference media query: native implementation demo</h1>
+  <p>
+    This page checks the browser’s own implementation of the <code>prefers-reduced-power</code> media feature against the
+    <a href="../spec/index.html">Reduced Power Preference Media Query spec</a>. It loads <strong>no polyfill</strong>. In
+    a browser without the feature, every check of it reads <strong>NOT SUPPORTED</strong> and the checks by eye are
+    disabled. To see the behavior in any browser, use the <a href="../polyfill/demo.html">polyfill demo</a>.
+  </p>
+  <p>
+    Script runs the rows marked <strong>PASS</strong> or <strong>FAIL</strong> when the page loads. Rows marked
+    <strong>CHECK BY EYE</strong> are for you: follow the instruction, and press Pass or Fail. Some of them stay disabled
+    until you have turned a power-saving mode on and the page has seen it.
+  </p>
+</header>
+
+<main>
+  <section aria-labelledby="feature-heading">
+    <h2 id="feature-heading">The feature</h2>
+    <p class="spec"><code>prefers-reduced-power</code> is <code>reduce</code> when a power-saving mode of the operating
+      system or the browser is on, and <code>no-preference</code> otherwise. <code>(prefers-reduced-power)</code> means
+      <code>reduce</code>.</p>
+    <div class="example">
+      <p>This page has <code>prefers-reduced-power:</code> <span class="now" id="now"></span></p>
+      <p class="hero"></p>
+    </div>
+    <div id="feature-checks"></div>
+  </section>
+
+  <section aria-labelledby="mode-heading">
+    <h2 id="mode-heading">Power-saving modes</h2>
+    <p class="spec">Only a mode counts. Running on battery, a low battery, and a hot or busy device don’t. An open page
+      gets a change late, so that two sites can’t tell that it was the same change.</p>
+    <div id="mode-checks"></div>
+  </section>
+
+  <section aria-labelledby="frames-heading">
+    <h2 id="frames-heading">Frames</h2>
+    <p class="spec">The feature isn’t restricted in frames, because embedded ads and video use the most energy.</p>
+    <div class="example">
+      <p>A frame from another origin:</p>
+      <iframe id="cross-origin" title="A cross-origin frame" sandbox="allow-scripts"></iframe>
+    </div>
+    <div id="frames-checks"></div>
+  </section>
+
+  <section aria-labelledby="unchanged-heading">
+    <h2 id="unchanged-heading">Unchanged behavior</h2>
+    <p class="spec">Other media features, and features that nobody defines, work as before.</p>
+    <div id="unchanged-checks"></div>
+  </section>
+</main>
+
+<script>
+  'use strict';
+  const D = NativeDemo;
+  const spec = (anchor) => `../spec/index.html#${anchor}`;
+  const $ = (id) => document.getElementById(id);
+  const VALUES = ['no-preference', 'reduce'];
+  const REDUCE = '(prefers-reduced-power: reduce)';
+  const known = (condition) => matchMedia(`(${condition}), not all and (${condition})`).matches;
+  const matching = () => VALUES.filter((value) => matchMedia(`(prefers-reduced-power: ${value})`).matches).join(' and ') || 'neither value';
+  // What the page's own style rules show, not what matchMedia() says.
+  const shown = (id) => getComputedStyle($(id), '::before').content.replaceAll('"', '');
+  const SEEN_REDUCE = 'power-demo:seen-reduce'; // A sessionStorage key: this tab has had reduce, also before a reload.
+  const remember = () => { if (matchMedia(REDUCE).matches) try { sessionStorage.setItem(SEEN_REDUCE, 'yes'); } catch {} };
+  const seenReduce = () => { try { return sessionStorage.getItem(SEEN_REDUCE) === 'yes'; } catch { return false; } };
+  remember();
+
+  // The frame's own script and style rules, and, for the checks, the results it posts.
+  const FRAME_SCRIPT = () => {
+    const reduce = () => matchMedia('(prefers-reduced-power: reduce)').matches;
+    const matching = () => ['no-preference', 'reduce'].filter((value) => matchMedia(`(prefers-reduced-power: ${value})`).matches).join(' and ') || 'neither value';
+    addEventListener('message', () => parent.postMessage({ matches: matching(),
+      rule: getComputedStyle(document.getElementById('p'), '::before').content.replaceAll('"', '') }, '*'));
+    // Looked at on a timer, because browsers don't render frames that are out of view, and change events wait for that.
+    let was = reduce();
+    setInterval(() => {
+      if (reduce() === was) return;
+      was = !was;
+      parent.postMessage({ changed: true }, '*');
+    }, 250);
+  };
+  $('cross-origin').srcdoc = `<!doctype html><title>frame</title><style>
+    :root { color-scheme: light dark; } body { margin: 0.5rem; font: 16px system-ui, sans-serif; }
+    b::before { content: "neither value"; }
+    @media (prefers-reduced-power: no-preference) { b::before { content: "no-preference"; } }
+    @media (prefers-reduced-power: reduce) { b::before { content: "reduce"; } }
+    </style>prefers-reduced-power: <b id="p"></b><script>(${FRAME_SCRIPT})();<\/script>`;
+  let answer = null;
+  const changes = { 'this page': null, 'the cross-origin frame': null };
+  const changed = (name) => {
+    changes[name] = new Date();
+    $('times').textContent = Object.entries(changes).map(([doc, time]) => `${doc}: ${time ? time.toISOString().slice(11, 23) : 'no change yet'}`).join('\n');
+    D.rerun();
+  };
+  addEventListener('message', ({ data, source }) => {
+    if (source !== $('cross-origin').contentWindow) return;
+    if (data.changed) changed('the cross-origin frame');
+    else answer?.(data);
+  });
+  const ask = () => new Promise((resolve) => { answer = resolve; $('cross-origin').contentWindow.postMessage('?', '*'); });
+  let was = matchMedia(REDUCE).matches;
+  setInterval(() => {
+    if (matchMedia(REDUCE).matches === was) return;
+    was = !was;
+    remember();
+    changed('this page');
+  }, 250);
+
+  // The feature
+  D.check('Both values are known, and exactly one matches', spec('feature'), () => {
+    const ready = VALUES.every((value) => known(`(prefers-reduced-power: ${value})`));
+    return { pass: ready && VALUES.includes(matching()), expected: 'both known; no-preference or reduce matches',
+      actual: ready ? `${matching()} matches` : 'the feature is unknown' };
+  }, { in: '#feature-checks' });
+  D.check('Style rules under the feature agree', spec('feature'), () => {
+    const value = matching();
+    return { pass: VALUES.includes(value) && shown('now') === value, expected: VALUES.includes(value) ? value : 'the value that matches', actual: shown('now') };
+  }, { in: '#feature-checks' });
+  D.check('(prefers-reduced-power) means reduce', spec('feature'), () => {
+    const [plain, not] = ['(prefers-reduced-power)', 'not (prefers-reduced-power)'].map((query) => matchMedia(query).matches);
+    const reduce = matching() === 'reduce';
+    return D.same(`(prefers-reduced-power) ${reduce}, not (prefers-reduced-power) ${!reduce}`, `(prefers-reduced-power) ${plain}, not (prefers-reduced-power) ${not}`);
+  }, { in: '#feature-checks' });
+  D.check('There is no battery level, charging state, or name of a mode, and no range syntax', spec('feature'), () => {
+    const conditions = ['low', '20%', 'battery', 'charging', 'low-power'].map((value) => `(prefers-reduced-power: ${value})`).concat('(prefers-reduced-power = reduce)');
+    const wrong = conditions.filter(known);
+    const ready = known(REDUCE);
+    return { pass: ready && !wrong.length, expected: `the feature is known, and all of these are unknown: ${conditions.join(' ')}`,
+      actual: !ready ? 'the feature itself is unknown' : wrong.length ? `known: ${wrong.join(' ')}` : 'all unknown' };
+  }, { in: '#feature-checks' });
+
+  // Power-saving modes
+  D.look('A power-saving mode gives “reduce”, and the page saves power', spec('feature'), {
+    in: '#mode-checks',
+    precondition: () => matchMedia(REDUCE).matches ||
+      'This page has prefers-reduced-power: no-preference. Turn a power-saving mode on and reload the page. If it still says no-preference, that is a failure, unless you turned the feature off, use a private window, or use the browser’s own VPN, proxy, or relay.',
+    instruction: '<p>Turn a power-saving mode on (Low Power Mode on macOS and iOS, Battery Saver on Android and ChromeOS, ' +
+      'Energy Saver on Windows, or the browser’s own energy saver), with the browser’s own VPN, proxy, or relay off, and with ' +
+      'sharing of this feature on. Reload this page. The example should say “reduce” as ' +
+      'soon as the page loads, and its background should be plain blue and still. Turn the mode off and reload: it should ' +
+      'say “no-preference”, and the background should move. Repeat it with each mode you have.</p>',
+  });
+  D.look('Running on battery isn’t enough', spec('feature'), {
+    in: '#mode-checks',
+    precondition: () => {
+      if (!seenReduce()) return 'Do the check above first: this page hasn’t had prefers-reduced-power: reduce in this tab, so no-preference proves nothing.';
+      return !matchMedia(REDUCE).matches || 'This page has prefers-reduced-power: reduce. Turn every power-saving mode off and reload.';
+    },
+    instruction: '<p>On a device with a battery, turn every power-saving mode off, unplug the device, and reload this page. ' +
+      'The example should say “no-preference”, also when the battery is low, as long as no mode turns on. ' +
+      '(The <a href="../tests/prefers-reduced-power-battery-manual.html">manual test</a> also checks a page that is open.)</p>',
+  });
+  D.look('A page that is open gets a change late, and each document at its own moment', spec('changes'), {
+    in: '#mode-checks',
+    precondition: () => Object.values(changes).every(Boolean) || 'Turn a power-saving mode on or off first: the two documents haven’t both had a change yet.',
+    instruction: '<p>Load this page, and keep it visible. Turn a power-saving mode on, or off if it was on, and note the time. ' +
+      'Each document should get the change up to 60 seconds later, and the two times below should differ. (A second change ' +
+      'within 10 minutes waits until the 10 minutes are over. The <a href="../tests/prefers-reduced-power-change-manual.html">manual ' +
+      'test</a> checks that, and what a hidden page gets.)</p>',
+    live: '<p class="times" id="times">this page: no change yet\nthe cross-origin frame: no change yet</p>',
+    liveCaption: 'When each document got its last change (UTC)',
+  });
+  D.look('The browser has a setting that stops exposing the feature', spec('reduced-exposure'), {
+    in: '#mode-checks',
+    precondition: () => {
+      if (!seenReduce()) return 'Turn a power-saving mode on first: this page hasn’t had prefers-reduced-power: reduce in this tab.';
+      return !matchMedia(REDUCE).matches || 'This page has prefers-reduced-power: reduce, so exposure isn’t turned off.';
+    },
+    instruction: '<p>With a power-saving mode on, where the example says “reduce”, find the browser’s setting that stops ' +
+      'sharing this with websites, turn it on, and reload. The example should say “no-preference”.</p>',
+  });
+
+  // Frames
+  D.check('A cross-origin frame has the same value as this page', spec('privacy-third-party'), async () => {
+    const data = await ask();
+    // Each document gets a change at its own moment, so for a minute the two can differ.
+    if (known(REDUCE) && data.matches !== matching() && Object.values(changes).some(Boolean)) {
+      return { skip: 'One document has the last change and the other doesn’t yet. This check runs again when it does.' };
+    }
+    const expected = `matchMedia(): ${matching()}; style rules: ${matching()}`;
+    const actual = `matchMedia(): ${data.matches}; style rules: ${data.rule}`;
+    return { pass: known(REDUCE) && actual === expected, expected: known(REDUCE) ? expected : 'the same value in both documents', actual };
+  }, { in: '#frames-checks' });
+
+  // Unchanged
+  D.check('Viewport queries still match, and an undefined feature is still unknown', 'https://drafts.csswg.org/mediaqueries-5/#evaluating', () =>
+    D.same('(min-width: 0px) matches; (no-such-feature: reduce) is unknown',
+      `(min-width: 0px) ${matchMedia('(min-width: 0px)').matches ? 'matches' : 'doesn’t match'}; (no-such-feature: reduce) is ${known('(no-such-feature: reduce)') ? 'known' : 'unknown'}`),
+  { in: '#unchanged-checks', unchanged: true });
+</script>
+</html>

@@ -1,0 +1,77 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>prefers-reduced-power: running on battery is not a power-saving mode (manual)</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/power-saver/spec/#feature">
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 48rem; margin: 2rem auto; padding: 0 1rem; }
+  button { font: inherit; }
+  #log { font: 13px ui-monospace, monospace; white-space: pre-wrap; background: #8881; padding: .5rem; }
+  #result { font-weight: bold; }
+</style>
+<h1>prefers-reduced-power: running on battery is not a power-saving mode</h1>
+<p>"The user agent must not report <code>reduce</code> because the device is running on battery, because of the battery
+  level, or because of the device's temperature or load, unless a power-saving mode is on because of it." You need a
+  device with a battery.</p>
+<ol>
+  <li>Turn every power-saving mode off, in the operating system and in the browser, and make sure that none turns on by
+    itself when you unplug the device. Plug the device in, and reload this page.</li>
+  <li>Unplug the device, press <button type="button" id="unplugged">It's unplugged</button>, and keep this page visible
+    for 75 seconds. (A change can take 60 seconds to arrive.)</li>
+</ol>
+<p>The test passes if the value stays <code>no-preference</code>. Check that no power-saving mode turned on meanwhile.
+  Repeat it with a nearly empty battery if you can.</p>
+<p>Now: <strong id="state" role="status"></strong></p>
+<p><button type="button" id="pass" disabled>Pass</button> <button type="button" id="fail" disabled>Fail</button> <span id="result" role="status"></span></p>
+<pre id="log"></pre>
+<script>
+  'use strict';
+  const WAIT = 75; // Seconds: the maximum delay, 60, and time for the operating system to tell the browser.
+  const $ = (id) => document.getElementById(id);
+  const log = (text) => { $('log').textContent += `${new Date().toISOString()} ${text}\n`; };
+  const known = matchMedia('(prefers-reduced-power: reduce), (prefers-reduced-power: no-preference)').matches;
+  const reduce = matchMedia('(prefers-reduced-power: reduce)');
+  for (const id of ['pass', 'fail']) $(id).onclick = () => { $('result').textContent = `Result: ${id.toUpperCase()}`; };
+  const say = (text) => { $('state').textContent = text; };
+  let battery = null; // The Battery Status API, where the browser has it and the page is a secure context.
+  let since = null;
+  let failed = false;
+
+  $('unplugged').disabled = true;
+  if (!known) {
+    say('this browser doesn\'t know prefers-reduced-power, so it can\'t pass this test. The buttons are disabled.');
+  } else if (reduce.matches) {
+    say('reduce. Turn every power-saving mode off and reload. If none is on, press Fail.');
+    $('fail').disabled = false;
+  } else {
+    $('fail').disabled = $('unplugged').disabled = false;
+    say('no-preference. Waiting for you to unplug the device.');
+    navigator.getBattery?.().then((manager) => {
+      battery = manager;
+      log(`battery: ${manager.charging ? 'charging or plugged in' : 'running on battery'}`);
+      manager.addEventListener('chargingchange', () => log(`battery: ${manager.charging ? 'charging or plugged in' : 'running on battery'}`));
+    }).catch(() => {});
+    $('unplugged').onclick = () => {
+      if (battery?.charging) {
+        log('the browser says that the device is still plugged in');
+        return;
+      }
+      since = Date.now();
+      log('unplugged');
+    };
+    setInterval(() => {
+      if (failed || since === null) return;
+      if (reduce.matches) {
+        failed = true;
+        $('pass').disabled = true;
+        log('the value changed to reduce');
+        say('reduce. If no power-saving mode is on, this is a failure.');
+        return;
+      }
+      // A hidden page doesn't learn of a change, so the time counts only while the page is visible.
+      if (document.visibilityState === 'hidden' || battery?.charging) since = Date.now();
+      const left = Math.ceil(WAIT - (Date.now() - since) / 1000);
+      $('pass').disabled = left > 0;
+      say(left > 0 ? `no-preference. ${left} seconds to go.` : 'no-preference, as it should be.');
+    }, 500);
+  }
+</script>

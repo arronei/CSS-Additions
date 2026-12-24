@@ -1,0 +1,80 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>prefers-reduced-power in frames</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/power-saver/spec/#feature">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/power-saver/spec/#privacy-third-party">
+<meta name="assert" content="prefers-reduced-power has the same value in cross-origin frames as in the top-level document, and no permissions policy restricts it.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/get-host-info.sub.js"></script>
+<script src="../../../support/media-queries.js"></script>
+<body>
+<script>
+  'use strict';
+  const CONDITIONS = ['(prefers-reduced-power: no-preference)', '(prefers-reduced-power: reduce)', '(prefers-reduced-power)'];
+
+  // Loads the repository's support/evaluate-frame.html, from another site unless `origin` says otherwise, and resolves with what it posts.
+  function evaluate_in_frame(t, { attributes = {}, nest = false, origin = get_host_info().NOTSAMESITE_HOST } = {}) {
+    const url = new URL('../../../support/evaluate-frame.html', location.href);
+    if (origin) url.hostname = origin;
+    for (const condition of CONDITIONS) url.searchParams.append('condition', condition);
+    if (nest) url.searchParams.append('nest', '');
+    const frame = document.createElement('iframe');
+    for (const [name, value] of Object.entries(attributes)) frame.setAttribute(name, value);
+    frame.src = url;
+    t.add_cleanup(() => frame.remove());
+    return new Promise((resolve) => {
+      const listener = ({ data, source, origin }) => {
+        if (source !== frame.contentWindow && source !== frame.contentWindow?.[0]) return;
+        removeEventListener('message', listener);
+        resolve({ ...data, origin });
+      };
+      addEventListener('message', listener);
+      document.body.append(frame);
+    });
+  }
+
+  function assert_same({ results, origin }) {
+    assert_not_equals(origin, location.origin, 'precondition: the frame is cross-origin');
+    for (const condition of CONDITIONS) {
+      assert_true(results[condition].known, `${condition} is known in the frame (#feature)`);
+      const expected = matchMedia(condition).matches;
+      assert_equals(results[condition].matches, expected, `${condition} is the same as in the top-level document (#privacy-third-party)`);
+      assert_equals(results[condition].rule, expected, `a style rule under ${condition} in the frame agrees`);
+    }
+  }
+
+  for (const [title, options] of [
+    ['a cross-origin frame', {}],
+    ['a frame inside a cross-origin frame', { nest: true }],
+    ['a cross-origin frame whose allow attribute names the feature', { attributes: { allow: "prefers-reduced-power 'none'" } }],
+    ['a sandboxed frame with an opaque origin', { origin: null, attributes: { sandbox: 'allow-scripts' } }],
+  ]) {
+    promise_test(async (t) => {
+      assert_same(await evaluate_in_frame(t, options));
+    }, `prefers-reduced-power is the same as in the top-level document in ${title}`);
+  }
+
+  promise_test(async (t) => {
+    const frame = document.createElement('iframe'); // Its document is the initial about:blank.
+    document.body.append(frame);
+    t.add_cleanup(() => frame.remove());
+    const win = frame.contentWindow;
+    const condition = CONDITIONS[1];
+    assert_true(query_is_known(condition, win), `${condition} is known (#feature)`);
+    assert_equals(win.matchMedia(condition).matches, matchMedia(condition).matches, condition);
+    assert_equals(rule_matches(condition, win.document), matchMedia(condition).matches, `a style rule under ${condition}`);
+  }, 'the feature works in an about:blank frame');
+
+  promise_test(async (t) => {
+    const css = (condition, name) => `@media ${condition} { :root { ${name}: applied; } }`;
+    const frame = await add_frame(t, { sandbox: 'allow-same-origin' }, `<!doctype html><title>frame</title><style>
+      ${css(CONDITIONS[0], '--no-preference')} ${css(CONDITIONS[1], '--reduce')} ${css(CONDITIONS[2], '--boolean')}
+      </style><script>document.documentElement.className = 'script';<\/script>`);
+    const root = frame.contentDocument.documentElement;
+    assert_equals(root.className, '', 'precondition: the frame has no script');
+    const applied = (name) => frame.contentWindow.getComputedStyle(root).getPropertyValue(name).trim() === 'applied';
+    assert_not_equals(applied('--no-preference'), applied('--reduce'), 'the feature has exactly one value (#feature)');
+    assert_equals(applied('--boolean'), applied('--reduce'), 'in a boolean context, no-preference is false (#feature)');
+  }, 'the style rules of a document without script use the feature');
+</script>
