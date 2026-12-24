@@ -71,7 +71,7 @@ gclient sync
 python3 path/to/apply-patches.py path/to/truncated-text-copy.patch
 ```
 
-[`apply-patches.py`](../../tools/apply-patches.py) runs `git am` for you. The patch stands alone, and you can stack it
+[`apply-patches.py`](https://github.com/arronei/project-incubator/blob/main/tools/apply-patches.py) runs `git am` for you. The patch stands alone, and you can stack it
 with other CSS Additions patches made on the same day: list them all in one command, or run it again for each. Every patch
 carries the same **Enable CSS Additions** switch for `chrome://flags`, and where two patches add entries to the same spot in
 one of Chromium's lists, the script keeps both. It stops only on a conflict that needs a person.
