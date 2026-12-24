@@ -1,4 +1,4 @@
-From c763ce59c73264e19270a5f5d207ae0f10b0a734 Mon Sep 17 00:00:00 2001
+From 3f85b2c2d29db11f56df232f619321f20cb31aa9 Mon Sep 17 00:00:00 2001
 From: Arron Eicholz <arronei@me.com>
 Date: Thu, 17 Dec 2026 00:03:45 -0800
 Subject: [PATCH] [Project Incubator] Date and time media queries
@@ -22,7 +22,7 @@ Not upstreamed: an experiment published by Project Incubator.
  third_party/blink/renderer/core/css/DEPS      |    7 +
  third_party/blink/renderer/core/css/build.gni |    2 +
  .../core/css/css_value_keywords.json5         |   11 +
- .../renderer/core/css/date_media_query.cc     | 1610 +++++++++++++++++
+ .../renderer/core/css/date_media_query.cc     | 1749 +++++++++++++++++
  .../renderer/core/css/date_media_query.h      |  146 ++
  .../core/css/media_feature_names.json5        |   17 +
  .../core/css/media_query_evaluator.cc         |   21 +
@@ -34,8 +34,8 @@ Not upstreamed: an experiment published by Project Incubator.
  .../inspector/inspector_emulation_agent.h     |    6 +
  .../inspector/inspector_protocol_config.json  |    1 +
  .../platform/runtime_enabled_features.json5   |   14 +
- .../set-date-media-query-instant-expected.txt |   14 +
- .../emulation/set-date-media-query-instant.js |   48 +
+ .../set-date-media-query-instant-expected.txt |   19 +
+ .../emulation/set-date-media-query-instant.js |   62 +
  .../wpt_internal/date-media-queries/README.md |   61 +
  .../date-media-queries/REQUIREMENTS.md        |  261 +++
  .../date-media-queries/baseline-passes.json   |    5 +
@@ -46,15 +46,15 @@ Not upstreamed: an experiment published by Project Incubator.
  .../date-media-queries/date-comparison.html   |  192 ++
  .../date-media-queries/date-evaluation.html   |  185 ++
  .../date-media-queries/date-parsing.html      |  151 ++
- .../date-media-queries/date-range-wrap.html   |  105 ++
+ .../date-media-queries/date-range-wrap.html   |  105 +
  .../date-reduced-clock.html                   |   97 +
- .../date-media-queries/date-rules.html        |  214 +++
+ .../date-media-queries/date-rules.html        |  214 ++
  .../date-media-queries/edge-cases.html        |  223 +++
  .../support/date-queries.js                   |  234 +++
  .../support/media-queries.js                  |   81 +
  .../date-media-queries/support/now.js         |  132 ++
  tools/metrics/histograms/enums.xml            |    2 +
- 39 files changed, 4560 insertions(+), 1 deletion(-)
+ 39 files changed, 4718 insertions(+), 1 deletion(-)
  create mode 100644 third_party/blink/renderer/core/css/date_media_query.cc
  create mode 100644 third_party/blink/renderer/core/css/date_media_query.h
  create mode 100644 third_party/blink/web_tests/inspector-protocol/emulation/set-date-media-query-instant-expected.txt
@@ -200,10 +200,10 @@ index 48c5f467d22d4..606eb1437cee6 100644
  }
 diff --git a/third_party/blink/renderer/core/css/date_media_query.cc b/third_party/blink/renderer/core/css/date_media_query.cc
 new file mode 100644
-index 0000000000000..5fe16c508b7a7
+index 0000000000000..cc88b01a97339
 --- /dev/null
 +++ b/third_party/blink/renderer/core/css/date_media_query.cc
-@@ -0,0 +1,1610 @@
+@@ -0,0 +1,1749 @@
 +// Copyright 2026 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -222,6 +222,7 @@ index 0000000000000..5fe16c508b7a7
 +#include <string>
 +#include <string_view>
 +
++#include "base/containers/span.h"
 +#include "base/no_destructor.h"
 +#include "base/time/time.h"
 +#include "third_party/blink/public/common/css/scripting.h"
@@ -664,6 +665,131 @@ index 0000000000000..5fe16c508b7a7
 +  return builder.ReleaseString();
 +}
 +
++// Temporal's Chinese and Dangi calendars (ICU4X's, which follow the
++// published tables), for the years whose M01 1 is in 1900 to 2100. ICU4C,
++// which the other calendars use, puts some new moons near midnight on the
++// wrong day: in the Chinese calendar it starts a month a day off in 2012,
++// 2018, 2027, 2030, 2057 and 2070 (the new year of 2027 and 2030 among
++// them), and in the Dangi calendar in 2017, 2051 and 2097. Each word is one
++// year: bits 0-4, the days from January 21 to M01 1; bits 5-17, the months in
++// order with 30 days (the rest have 29); bits 18-21, the month that a leap
++// month follows, or 0.
++constexpr int64_t kLunisolarFirstYear = 1900;
++constexpr auto kChineseYears = std::to_array<uint32_t>({
++    0x22da4a, 0x00ea5d, 0x01d4b2, 0x16c948, 0x00c97a, 0x01536e,  // 1900
++    0x12aac4, 0x00ad57, 0x016b2c, 0x0aea41, 0x00ea54, 0x1b64a9,  // 1906
++    0x0164bc, 0x014970, 0x169565, 0x0055b8, 0x00ad6d, 0x096d22,  // 1912
++    0x01b535, 0x1fb24b, 0x01d25e, 0x01a4b2, 0x1749a7, 0x014ada,  // 1918
++    0x0056cf, 0x12b6a3, 0x00da97, 0x01d52c, 0x0bd242, 0x01d254,  // 1924
++    0x19a4c9, 0x00a57b, 0x014af0, 0x1656c5, 0x016b58, 0x00da8e,  // 1930
++    0x0dd923, 0x00e935, 0x1ed26a, 0x01527d, 0x00a572, 0x194b66,  // 1936
++    0x0155b9, 0x00ad4f, 0x136aa4, 0x017497, 0x01692c, 0x0b5261,  // 1942
++    0x0152b4, 0x1ea5a8, 0x00a6db, 0x0155b0, 0x16b546, 0x00b658,  // 1948
++    0x01b4ad, 0x0fa943, 0x01a956, 0x2152aa, 0x0152fc, 0x00aad2,  // 1954
++    0x1956a7, 0x015ab9, 0x00da4f, 0x11d4a4, 0x01d4b7, 0x00c94c,  // 1960
++    0x0d92e0, 0x015373, 0x1eab49, 0x00ad5b, 0x016d30, 0x16ea46,  // 1966
++    0x016a59, 0x0164ad, 0x12c962, 0x014975, 0x22956a, 0x0055bc,  // 1972
++    0x00adb1, 0x196d27, 0x01b53a, 0x01b24f, 0x13a4a4, 0x01a4b7,  // 1978
++    0x2b49ac, 0x014ade, 0x0056d3, 0x18b6a8, 0x00dabb, 0x01d530,  // 1984
++    0x17d246, 0x01d259, 0x01a4ce, 0x0d4ac2, 0x014af4, 0x229aca,  // 1990
++    0x006b5d, 0x00dab1, 0x16d927, 0x00e93a, 0x00d26f, 0x12a563,  // 1996
++    0x00a576, 0x014b6b, 0x0aab41, 0x00ad53, 0x1f6aa8, 0x01749c,  // 2002
++    0x016931, 0x175265, 0x0152b8, 0x00a5ad, 0x1155a2, 0x0156b4,  // 2008
++    0x26b54a, 0x00ba5d, 0x01b4b2, 0x1ba947, 0x01a95a, 0x0192af,  // 2014
++    0x12a5c4, 0x00aad6, 0x0156ab, 0x0ab641, 0x00da54, 0x19d4a8,  // 2020
++    0x00e4bb, 0x00c970, 0x1592e5, 0x019577, 0x00ab4d, 0x0d5ac2,  // 2026
++    0x016d35, 0x2eea4a, 0x016a5d, 0x0164b2, 0x1b4967, 0x014979,  // 2032
++    0x00956e, 0x14ab63, 0x00b5b6, 0x016d4b, 0x0b6a41, 0x01b254,  // 2038
++    0x1fa4a9, 0x01a4bb, 0x014ab0, 0x1695a5, 0x0096d8, 0x00b6ac,  // 2044
++    0x0db542, 0x01d935, 0x23d24b, 0x01d25d, 0x01a4d2, 0x194ac7,  // 2050
++    0x014af9, 0x00aace, 0x10daa3, 0x00eab6, 0x00e92c, 0x0dd260,  // 2056
++    0x00d273, 0x1ea568, 0x00a57b, 0x014b6f, 0x16ab45, 0x00ad58,  // 2062
++    0x016cad, 0x12e942, 0x016955, 0x2352aa, 0x0152bd, 0x00a5b1,  // 2068
++    0x1955a6, 0x0156b9, 0x00b54f, 0x1174a3, 0x01b4b6, 0x01a94c,  // 2074
++    0x0f92a1, 0x0192d3, 0x1f29c8, 0x00aadb, 0x0156b0, 0x16b645,  // 2080
++    0x00da58, 0x01d4ad, 0x11c943, 0x00d174, 0x2192e9, 0x00957c,  // 2086
++    0x00ab71, 0x195ac6, 0x016d59, 0x00ea4f, 0x12e4a4, 0x0168b6,  // 2092
++    0x01516b, 0x0a9360, 0x009573,  // 2098
++});
++constexpr auto kDangiYears = std::to_array<uint32_t>({
++    0x22da4a, 0x00ea5d, 0x01d4b2, 0x16c948, 0x00c97a, 0x01536e,  // 1900
++    0x12aac4, 0x00ad57, 0x016b2c, 0x0aea41, 0x00ea54, 0x1b64a9,  // 1906
++    0x0164bc, 0x014970, 0x165365, 0x0155b8, 0x00ad4e, 0x096d22,  // 1912
++    0x017535, 0x1f6a4b, 0x01b25e, 0x01a4b2, 0x1749a7, 0x012ada,  // 1918
++    0x0056af, 0x12b5a3, 0x00da97, 0x01b52c, 0x0bb242, 0x01d254,  // 1924
++    0x19a4c9, 0x00a4fb, 0x014af0, 0x1656c5, 0x015b58, 0x00da8e,  // 1930
++    0x0dd523, 0x00e935, 0x1ed26a, 0x01527d, 0x00a572, 0x194b66,  // 1936
++    0x012db9, 0x016d4f, 0x136a85, 0x017497, 0x01692c, 0x0b5261,  // 1942
++    0x0152b4, 0x1ea568, 0x00a5bb, 0x0155b0, 0x16ad46, 0x01b658,  // 1948
++    0x01b48e, 0x0fa923, 0x01a956, 0x2352aa, 0x0152dd, 0x00aad2,  // 1954
++    0x1956a7, 0x015ab9, 0x00da4f, 0x11d4a4, 0x01d4b7, 0x01c94c,  // 1960
++    0x0d92c1, 0x015373, 0x1eaac9, 0x00ad5b, 0x016b30, 0x16ea46,  // 1966
++    0x00ea59, 0x00e4ad, 0x12c962, 0x014975, 0x22556a, 0x0055bc,  // 1972
++    0x00ad71, 0x196d27, 0x01b53a, 0x01b24f, 0x1364a4, 0x01a4b7,  // 1978
++    0x2b49ac, 0x014ade, 0x0056d3, 0x1ab5a8, 0x00da9c, 0x01b530,  // 1984
++    0x17b246, 0x01d259, 0x01a4ce, 0x0d4ac2, 0x014af4, 0x2256ca,  // 1990
++    0x016b5d, 0x00da92, 0x15d927, 0x00e93a, 0x00d26f, 0x12a4e3,  // 1996
++    0x00a576, 0x014b6b, 0x0aab41, 0x006d53, 0x1f6aa8, 0x01749c,  // 2002
++    0x016931, 0x175265, 0x0152b8, 0x00a5ad, 0x0d4ba2, 0x0155b4,  // 2008
++    0x26b54a, 0x00ba5d, 0x01b4b2, 0x17a947, 0x01a95a, 0x0152af,  // 2014
++    0x12a5a4, 0x00aad6, 0x0156ab, 0x0ab541, 0x00da54, 0x19d4a8,  // 2020
++    0x01d4bb, 0x01c951, 0x1592c6, 0x019377, 0x00ab4d, 0x0d5aa2,  // 2026
++    0x016d35, 0x2eea4a, 0x00ea5d, 0x0164b2, 0x1ac967, 0x014979,  // 2032
++    0x00956e, 0x14ab63, 0x00adb6, 0x016d2b, 0x0b6a41, 0x01b254,  // 2038
++    0x1fa4a9, 0x01a4bb, 0x0149b0, 0x1695a5, 0x0056d8, 0x00b6ac,  // 2044
++    0x0db522, 0x01d535, 0x23b24b, 0x01d25d, 0x01a4d2, 0x194ac7,  // 2050
++    0x014af9, 0x009ace, 0x10d6a3, 0x00dab6, 0x01d92c, 0x0dd241,  // 2056
++    0x00d273, 0x1ea568, 0x00a57b, 0x014b6f, 0x16ab45, 0x00ad58,  // 2062
++    0x016aad, 0x12e922, 0x016935, 0x23526a, 0x0152bd, 0x00a5b1,  // 2068
++    0x1955a6, 0x0156b9, 0x00b54f, 0x1174a3, 0x01b4b6, 0x01a94c,  // 2074
++    0x0f52a1, 0x0192b3, 0x1ea5c8, 0x00aadb, 0x0156b0, 0x16b645,  // 2080
++    0x00da58, 0x01d4ad, 0x13c943, 0x00c955, 0x2192e9, 0x01957c,  // 2086
++    0x00ab52, 0x195aa6, 0x016d39, 0x00ea4f, 0x12d4a4, 0x0164b6,  // 2092
++    0x00c96b, 0x0e92e0, 0x009573,  // 2098
++});
++
++int64_t LunisolarNewYearDays(base::span<const uint32_t> years, int64_t year) {
++  return DaysFromCivil(year, 1, 21) +
++         (years[static_cast<size_t>(year - kLunisolarFirstYear)] & 31);
++}
++
++// CalendarISOToDate in a calendar of the tables above, or nullopt outside
++// their years.
++std::optional<CalendarDate> LunisolarFromTable(
++    base::span<const uint32_t> years,
++    int64_t days) {
++  const int64_t last_year =
++      kLunisolarFirstYear + static_cast<int64_t>(years.size()) - 1;
++  int64_t year = CivilFromDays(days).year;
++  if (year < kLunisolarFirstYear || year > last_year) {
++    return std::nullopt;
++  }
++  if (days < LunisolarNewYearDays(years, year)) {
++    --year;
++    if (year < kLunisolarFirstYear) {
++      return std::nullopt;
++    }
++  }
++  int64_t rest = days - LunisolarNewYearDays(years, year);
++  const uint32_t word = years[static_cast<size_t>(year - kLunisolarFirstYear)];
++  const int leap = static_cast<int>((word >> 18) & 15);
++  const int count = leap ? 13 : 12;
++  for (int i = 0; i < count; ++i) {
++    const int64_t length = ((word >> (5 + i)) & 1) ? 30 : 29;
++    if (rest < length) {
++      // Months M01 to the leap month's own number, then its leap month, then
++      // the rest.
++      const bool is_leap = leap && i == leap;
++      const int month = leap && i >= leap ? i : i + 1;
++      return CalendarDate{MonthCode(month, is_leap),
++                          static_cast<int>(rest) + 1};
++    }
++    rest -= length;
++  }
++  // After the last year of the table.
++  return std::nullopt;
++}
++
 +// CalendarISOToDate: the month code and day of an ISO date (days from the
 +// epoch) in a calendar, or nullopt if ICU doesn't support the calendar.
 +std::optional<CalendarDate> CalendarFromDays(wtf_size_t calendar,
@@ -671,6 +797,19 @@ index 0000000000000..5fe16c508b7a7
 +  if (calendar == kIsoCalendar) {
 +    IsoDate date = CivilFromDays(days);
 +    return CalendarDate{MonthCode(date.month, false), date.day};
++  }
++  // Temporal's Chinese and Dangi dates from the tables, where they have
++  // them.
++  // TODO: arronei: outside 1900 to 2100 these are ICU4C's, which can be a day
++  // off from Temporal's.
++  const std::string_view bcp47 = kCalendars[calendar].bcp47;
++  if (bcp47 == "chinese" || bcp47 == "dangi") {
++    if (std::optional<CalendarDate> date = LunisolarFromTable(
++            bcp47 == "chinese" ? base::span<const uint32_t>(kChineseYears)
++                               : base::span<const uint32_t>(kDangiYears),
++            days)) {
++      return date;
++    }
 +  }
 +  // The table holds string literals, so data() is null-terminated.
 +  const char* icu_type = kCalendars[calendar].icu.data();
@@ -2335,10 +2474,10 @@ index 89014c92ad338..f9e9b0fe6455a 100644
        name: "DateTimeFieldTypeWithoutSelection",
 diff --git a/third_party/blink/web_tests/inspector-protocol/emulation/set-date-media-query-instant-expected.txt b/third_party/blink/web_tests/inspector-protocol/emulation/set-date-media-query-instant-expected.txt
 new file mode 100644
-index 0000000000000..aae7542d4dfce
+index 0000000000000..e23fdc0bd8a5b
 --- /dev/null
 +++ b/third_party/blink/web_tests/inspector-protocol/emulation/set-date-media-query-instant-expected.txt
-@@ -0,0 +1,14 @@
+@@ -0,0 +1,19 @@
 +Tests Emulation.setDateMediaQueryInstant.
 +Before: (date >= "2030-01-01T00:00Z") false
 +Emulated: (date >= "2030-01-01T00:00Z") true
@@ -2353,12 +2492,17 @@ index 0000000000000..aae7542d4dfce
 +Still emulated: (date = "2031-06-15T12:00:30Z") true
 +Removed: (date >= "2030-01-01T00:00Z") false
 +Removed: (date = "2031-06-15T12:00:30Z") false
++2027-02-06T12:00Z: calendar(chinese, (month: M01) and (day = 1)) true
++2027-02-07T12:00Z: calendar(chinese, (month: M01) and (day = 2)) true
++2030-02-02T12:00Z: calendar(chinese, (month: M12) and (day = 30)) true
++2030-02-03T12:00Z: calendar(chinese, (month: M01) and (day = 1)) true
++2017-03-01T12:00Z: calendar(dangi, (month: M02) and (day = 4)) true
 diff --git a/third_party/blink/web_tests/inspector-protocol/emulation/set-date-media-query-instant.js b/third_party/blink/web_tests/inspector-protocol/emulation/set-date-media-query-instant.js
 new file mode 100644
-index 0000000000000..f29a3e62b0d1a
+index 0000000000000..74864124e687f
 --- /dev/null
 +++ b/third_party/blink/web_tests/inspector-protocol/emulation/set-date-media-query-instant.js
-@@ -0,0 +1,48 @@
+@@ -0,0 +1,62 @@
 +(async function(/** @type {import('test_runner').TestRunner} */ testRunner) {
 +  // Project Incubator: the emulated instant of date and time media queries.
 +  // https://arronei.github.io/CSS-Additions/date-media-queries/spec/#automation
@@ -2404,6 +2548,20 @@ index 0000000000000..f29a3e62b0d1a
 +  await dp.Emulation.setDateMediaQueryInstant({});
 +  await logMatches('Removed', '(date >= "2030-01-01T00:00Z")');
 +  await logMatches('Removed', '(date = "2031-06-15T12:00:30Z")', 'frames[0]');
++
++  // calendar(chinese) and calendar(dangi) follow Temporal's dates, which
++  // ICU4C's are a day off from in these months.
++  await dp.Emulation.setTimezoneOverride({timezoneId: 'UTC'});
++  for (const [instant, query] of [
++           ['2027-02-06T12:00Z', 'calendar(chinese, (month: M01) and (day = 1))'],
++           ['2027-02-07T12:00Z', 'calendar(chinese, (month: M01) and (day = 2))'],
++           ['2030-02-02T12:00Z', 'calendar(chinese, (month: M12) and (day = 30))'],
++           ['2030-02-03T12:00Z', 'calendar(chinese, (month: M01) and (day = 1))'],
++           ['2017-03-01T12:00Z', 'calendar(dangi, (month: M02) and (day = 4))']]) {
++    await dp.Emulation.setDateMediaQueryInstant({instant});
++    await logMatches(instant, query);
++  }
++  await dp.Emulation.setDateMediaQueryInstant({});
 +
 +  testRunner.completeTest();
 +})

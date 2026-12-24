@@ -1,4 +1,4 @@
-From 71c5d4e1a71c09696aea51d861d6ba4f06a28789 Mon Sep 17 00:00:00 2001
+From 5db9ddc630386f96e493b29bd8b45dad230f76d5 Mon Sep 17 00:00:00 2001
 From: Arron Eicholz <arronei@me.com>
 Date: Wed, 23 Dec 2026 22:16:39 -0800
 Subject: [PATCH] [Project Incubator] Astronomy and holiday media queries
@@ -13,8 +13,8 @@ and inspector-protocol/emulation/astronomy-holiday-media-queries.js.
 Not upstreamed: an experiment published by Project Incubator.
 ---
  third_party/blink/renderer/core/css/DEPS      |   4 +
- .../core/css/astronomy_media_query.cc         | 788 ++++++++++++++++++
- .../renderer/core/css/astronomy_media_query.h |  89 ++
+ .../core/css/astronomy_media_query.cc         | 714 ++++++++++++++++++
+ .../renderer/core/css/astronomy_media_query.h |  89 +++
  third_party/blink/renderer/core/css/build.gni |   2 +
  .../core/css/css_value_keywords.json5         |  17 +
  .../renderer/core/css/date_media_query.cc     |  41 +
@@ -27,12 +27,12 @@ Not upstreamed: an experiment published by Project Incubator.
  ...tronomy-holiday-media-queries-expected.txt |  56 ++
  .../astronomy-holiday-media-queries.js        |  79 ++
  .../astronomy-holiday-media-queries/README.md |  58 ++
- .../REQUIREMENTS.md                           | 256 ++++++
+ .../REQUIREMENTS.md                           | 256 +++++++
  .../baseline-passes.json                      |   5 +
- .../clock-change-manual.html                  | 271 ++++++
+ .../clock-change-manual.html                  | 271 +++++++
  .../edge-cases.html                           |  59 ++
  .../holiday-function.html                     | 118 +++
- .../media-rules.html                          | 182 ++++
+ .../media-rules.html                          | 182 +++++
  .../moon-phase-and-season-dates.html          |  41 +
  .../moon-phase-and-season.html                |  62 ++
  .../parsing.html                              | 106 +++
@@ -41,8 +41,8 @@ Not upstreamed: an experiment published by Project Incubator.
  .../support/media-queries.js                  |  81 ++
  .../support/now.js                            |  73 ++
  .../support/queries.js                        |  80 ++
- .../support/sky.js                            | 320 +++++++
- 30 files changed, 3025 insertions(+)
+ .../support/sky.js                            | 320 ++++++++
+ 30 files changed, 2951 insertions(+)
  create mode 100644 third_party/blink/renderer/core/css/astronomy_media_query.cc
  create mode 100644 third_party/blink/renderer/core/css/astronomy_media_query.h
  create mode 100644 third_party/blink/web_tests/inspector-protocol/emulation/astronomy-holiday-media-queries-expected.txt
@@ -81,10 +81,10 @@ index af8ac08468df5..58253caedd784 100644
    ],
 diff --git a/third_party/blink/renderer/core/css/astronomy_media_query.cc b/third_party/blink/renderer/core/css/astronomy_media_query.cc
 new file mode 100644
-index 0000000000000..47350c3127d16
+index 0000000000000..6ed6116e36295
 --- /dev/null
 +++ b/third_party/blink/renderer/core/css/astronomy_media_query.cc
-@@ -0,0 +1,788 @@
+@@ -0,0 +1,714 @@
 +// Copyright 2026 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -103,7 +103,6 @@ index 0000000000000..47350c3127d16
 +#include <string>
 +#include <string_view>
 +
-+#include "base/containers/span.h"
 +#include "third_party/blink/renderer/core/css/date_media_query.h"
 +#include "third_party/blink/renderer/core/css/media_feature_names.h"
 +#include "third_party/blink/renderer/core/css/media_values.h"
@@ -535,62 +534,6 @@ index 0000000000000..47350c3127d16
 +         FloorDiv(y, 100) - FloorDiv(y, 400) - 2;
 +}
 +
-+// The Chinese calendar's M01 1 and M08 15 as Temporal's CalendarISOToDate
-+// gives them (ICU4X, whose Chinese calendar follows the published tables),
-+// for 1900 to 2100: days after January 21 and after September 1 of each ISO
-+// year. ICU4C's Chinese calendar, which calendar() uses, puts some new moons
-+// near midnight in Beijing on the wrong day (the lunar new year of 2027 and
-+// 2030, for example).
-+constexpr int64_t kChineseTableFirstYear = 1900;
-+constexpr auto kLunarNewYear = std::to_array<uint8_t>({
-+    10, 29, 18, 8, 26, 14, 4, 23, 12, 1,  // 1900
-+    20, 9, 28, 16, 5, 24, 13, 2, 21, 11,  // 1910
-+    30, 18, 7, 26, 15, 3, 23, 12, 2, 20,  // 1920
-+    9, 27, 16, 5, 24, 14, 3, 21, 10, 29,  // 1930
-+    18, 6, 25, 15, 4, 23, 12, 1, 20, 8,  // 1940
-+    27, 16, 6, 24, 13, 3, 22, 10, 28, 18,  // 1950
-+    7, 25, 15, 4, 23, 12, 0, 19, 9, 27,  // 1960
-+    16, 6, 25, 13, 2, 21, 10, 28, 17, 7,  // 1970
-+    26, 15, 4, 23, 12, 30, 19, 8, 27, 16,  // 1980
-+    6, 25, 14, 2, 20, 10, 29, 17, 7, 26,  // 1990
-+    15, 3, 22, 11, 1, 19, 8, 28, 17, 5,  // 2000
-+    24, 13, 2, 20, 10, 29, 18, 7, 26, 15,  // 2010
-+    4, 22, 11, 1, 20, 8, 27, 16, 5, 23,  // 2020
-+    13, 2, 21, 10, 29, 18, 7, 25, 14, 3,  // 2030
-+    22, 11, 1, 20, 9, 27, 16, 5, 24, 12,  // 2040
-+    2, 21, 11, 29, 18, 7, 25, 14, 3, 22,  // 2050
-+    12, 0, 19, 8, 27, 15, 5, 24, 13, 2,  // 2060
-+    21, 10, 29, 17, 6, 25, 15, 3, 22, 12,  // 2070
-+    1, 19, 8, 27, 16, 5, 24, 13, 3, 20,  // 2080
-+    9, 28, 17, 6, 25, 15, 4, 22, 11, 0,  // 2090
-+    19,  // 2100
-+});
-+constexpr auto kMidAutumnFestival = std::to_array<uint8_t>({
-+    7, 26, 15, 34, 23, 12, 31, 21, 9, 27,  // 1900
-+    17, 35, 24, 14, 33, 22, 11, 29, 18, 37,  // 1910
-+    25, 15, 34, 24, 12, 31, 20, 9, 27, 16,  // 1920
-+    35, 25, 14, 33, 22, 11, 29, 18, 37, 26,  // 1930
-+    15, 34, 23, 13, 30, 19, 9, 28, 16, 35,  // 1940
-+    25, 14, 32, 21, 10, 29, 18, 7, 26, 16,  // 1950
-+    34, 23, 12, 31, 19, 9, 28, 17, 35, 25,  // 1960
-+    14, 32, 21, 10, 29, 19, 7, 26, 16, 34,  // 1970
-+    22, 11, 30, 20, 9, 28, 17, 36, 24, 13,  // 1980
-+    32, 21, 10, 29, 19, 8, 26, 15, 34, 23,  // 1990
-+    11, 30, 20, 10, 27, 17, 35, 24, 13, 32,  // 2000
-+    21, 11, 29, 18, 7, 26, 14, 33, 23, 12,  // 2010
-+    30, 20, 9, 28, 16, 35, 24, 14, 32, 21,  // 2020
-+    11, 30, 18, 7, 26, 15, 33, 23, 12, 31,  // 2030
-+    19, 9, 27, 16, 34, 24, 14, 33, 21, 10,  // 2040
-+    29, 18, 6, 25, 15, 34, 23, 12, 31, 20,  // 2050
-+    8, 27, 16, 35, 24, 14, 32, 22, 10, 28,  // 2060
-+    18, 7, 25, 15, 34, 23, 11, 30, 19, 9,  // 2070
-+    27, 16, 35, 25, 13, 32, 21, 10, 28, 17,  // 2080
-+    7, 26, 15, 34, 23, 12, 29, 19, 8, 28,  // 2090
-+    17,  // 2100
-+});
-+static_assert(kLunarNewYear.size() == 201);
-+static_assert(kMidAutumnFestival.size() == 201);
-+
 +enum class HolidayRule {
 +  // ISO `month`, days `first` to `last`.
 +  kIsoDays,
@@ -599,11 +542,8 @@ index 0000000000000..47350c3127d16
 +  // `offset` days after Gregorian Easter.
 +  kEaster,
 +  kOrthodoxEaster,
-+  // Chinese M01 1, and M08 15.
-+  kLunarNewYear,
-+  kMidAutumnFestival,
-+  // Hebrew month `month_code`, days `first` to `last`.
-+  kHebrew,
++  // In `calendar`, month `month_code`, days `first` to `last`.
++  kCalendar,
 +  // The 8 days from 25 Kislev (Hebrew M03 25).
 +  kHanukkah,
 +};
@@ -617,37 +557,48 @@ index 0000000000000..47350c3127d16
 +  int first;
 +  int last;
 +  int offset;
++  std::string_view calendar;
 +  std::string_view month_code;
 +};
 +
 +constexpr auto kHolidays = std::to_array<HolidayEntry>({
-+    {"new-years-day", "", HolidayRule::kIsoDays, 1, 0, 1, 1, 0, ""},
-+    {"valentines-day", "", HolidayRule::kIsoDays, 2, 0, 14, 14, 0, ""},
-+    {"halloween", "", HolidayRule::kIsoDays, 10, 0, 31, 31, 0, ""},
-+    {"christmas-eve", "", HolidayRule::kIsoDays, 12, 0, 24, 24, 0, ""},
-+    {"christmas", "", HolidayRule::kIsoDays, 12, 0, 25, 25, 0, ""},
-+    {"new-years-eve", "", HolidayRule::kIsoDays, 12, 0, 31, 31, 0, ""},
-+    {"easter", "", HolidayRule::kEaster, 0, 0, 0, 0, 0, ""},
-+    {"good-friday", "", HolidayRule::kEaster, 0, 0, 0, 0, -2, ""},
-+    {"orthodox-easter", "", HolidayRule::kOrthodoxEaster, 0, 0, 0, 0, 0, ""},
-+    {"lunar-new-year", "", HolidayRule::kLunarNewYear, 0, 0, 0, 0, 0, ""},
-+    {"mid-autumn-festival", "", HolidayRule::kMidAutumnFestival, 0, 0, 0, 0, 0,
-+     ""},
-+    {"rosh-hashanah", "", HolidayRule::kHebrew, 0, 0, 1, 2, 0, "M01"},
-+    {"yom-kippur", "", HolidayRule::kHebrew, 0, 0, 10, 10, 0, "M01"},
-+    {"passover", "", HolidayRule::kHebrew, 0, 0, 15, 22, 0, "M07"},
-+    {"passover", "il", HolidayRule::kHebrew, 0, 0, 15, 21, 0, "M07"},
-+    {"hanukkah", "", HolidayRule::kHanukkah, 0, 0, 0, 0, 0, ""},
-+    {"thanksgiving", "us", HolidayRule::kWeekdayInMonth, 11, 4, 22, 28, 0, ""},
-+    {"independence-day", "us", HolidayRule::kIsoDays, 7, 0, 4, 4, 0, ""},
-+    {"memorial-day", "us", HolidayRule::kWeekdayInMonth, 5, 1, 25, 31, 0, ""},
-+    {"labor-day", "us", HolidayRule::kWeekdayInMonth, 9, 1, 1, 7, 0, ""},
-+    {"mothers-day", "us", HolidayRule::kWeekdayInMonth, 5, 7, 8, 14, 0, ""},
-+    {"fathers-day", "us", HolidayRule::kWeekdayInMonth, 6, 7, 15, 21, 0, ""},
-+    {"thanksgiving", "ca", HolidayRule::kWeekdayInMonth, 10, 1, 8, 14, 0, ""},
-+    {"canada-day", "ca", HolidayRule::kIsoDays, 7, 0, 1, 1, 0, ""},
-+    {"mothers-day", "gb", HolidayRule::kEaster, 0, 0, 0, 0, -21, ""},
-+    {"dia-de-muertos", "mx", HolidayRule::kIsoDays, 11, 0, 1, 2, 0, ""},
++    {"new-years-day", "", HolidayRule::kIsoDays, 1, 0, 1, 1, 0, "", ""},
++    {"valentines-day", "", HolidayRule::kIsoDays, 2, 0, 14, 14, 0, "", ""},
++    {"halloween", "", HolidayRule::kIsoDays, 10, 0, 31, 31, 0, "", ""},
++    {"christmas-eve", "", HolidayRule::kIsoDays, 12, 0, 24, 24, 0, "", ""},
++    {"christmas", "", HolidayRule::kIsoDays, 12, 0, 25, 25, 0, "", ""},
++    {"new-years-eve", "", HolidayRule::kIsoDays, 12, 0, 31, 31, 0, "", ""},
++    {"easter", "", HolidayRule::kEaster, 0, 0, 0, 0, 0, "", ""},
++    {"good-friday", "", HolidayRule::kEaster, 0, 0, 0, 0, -2, "", ""},
++    {"orthodox-easter", "", HolidayRule::kOrthodoxEaster, 0, 0, 0, 0, 0,
++     "", ""},
++    {"lunar-new-year", "", HolidayRule::kCalendar, 0, 0, 1, 1, 0, "chinese",
++     "M01"},
++    {"mid-autumn-festival", "", HolidayRule::kCalendar, 0, 0, 15, 15, 0,
++     "chinese", "M08"},
++    {"rosh-hashanah", "", HolidayRule::kCalendar, 0, 0, 1, 2, 0, "hebrew",
++     "M01"},
++    {"yom-kippur", "", HolidayRule::kCalendar, 0, 0, 10, 10, 0, "hebrew",
++     "M01"},
++    {"passover", "", HolidayRule::kCalendar, 0, 0, 15, 22, 0, "hebrew",
++     "M07"},
++    {"passover", "il", HolidayRule::kCalendar, 0, 0, 15, 21, 0, "hebrew",
++     "M07"},
++    {"hanukkah", "", HolidayRule::kHanukkah, 0, 0, 0, 0, 0, "", ""},
++    {"thanksgiving", "us", HolidayRule::kWeekdayInMonth, 11, 4, 22, 28, 0,
++     "", ""},
++    {"independence-day", "us", HolidayRule::kIsoDays, 7, 0, 4, 4, 0, "", ""},
++    {"memorial-day", "us", HolidayRule::kWeekdayInMonth, 5, 1, 25, 31, 0,
++     "", ""},
++    {"labor-day", "us", HolidayRule::kWeekdayInMonth, 9, 1, 1, 7, 0, "", ""},
++    {"mothers-day", "us", HolidayRule::kWeekdayInMonth, 5, 7, 8, 14, 0, "", ""},
++    {"fathers-day", "us", HolidayRule::kWeekdayInMonth, 6, 7, 15, 21, 0,
++     "", ""},
++    {"thanksgiving", "ca", HolidayRule::kWeekdayInMonth, 10, 1, 8, 14, 0,
++     "", ""},
++    {"canada-day", "ca", HolidayRule::kIsoDays, 7, 0, 1, 1, 0, "", ""},
++    {"mothers-day", "gb", HolidayRule::kEaster, 0, 0, 0, 0, -21, "", ""},
++    {"dia-de-muertos", "mx", HolidayRule::kIsoDays, 11, 0, 1, 2, 0, "", ""},
 +});
 +
 +// Steps 2 to 4 of evaluating holiday(): the entry with the name and region,
@@ -671,31 +622,6 @@ index 0000000000000..47350c3127d16
 +  return value ? KleeneValue::kTrue : KleeneValue::kFalse;
 +}
 +
-+// A day from a table of the Chinese calendar, or, outside its years, ICU's
-+// date in that calendar.
-+KleeneValue IsChineseDay(const DateMediaQueryToday& today,
-+                         base::span<const uint8_t> table,
-+                         int table_month,
-+                         int table_day,
-+                         std::string_view month_code,
-+                         int day) {
-+  const int64_t index = today.year - kChineseTableFirstYear;
-+  if (index >= 0 && index < static_cast<int64_t>(table.size())) {
-+    return ToKleene(today.local_days ==
-+                    DaysFromCivil(today.year, table_month, table_day) +
-+                        table[static_cast<size_t>(index)]);
-+  }
-+  // TODO: arronei: outside 1900 to 2100 this is ICU4C's Chinese calendar,
-+  // which can be a day off from Temporal's.
-+  String code;
-+  int chinese_day = 0;
-+  if (!DateMediaQueryCalendarDate("chinese", today.local_days, code,
-+                                  chinese_day)) {
-+    return KleeneValue::kUnknown;
-+  }
-+  return ToKleene(code.Utf8() == month_code && chinese_day == day);
-+}
-+
 +// The result of holiday() for an entry on the current date (step 5).
 +KleeneValue IsHoliday(const HolidayEntry& entry,
 +                      const DateMediaQueryToday& today) {
@@ -712,14 +638,14 @@ index 0000000000000..47350c3127d16
 +                      GregorianEasterDays(today.year) + entry.offset);
 +    case HolidayRule::kOrthodoxEaster:
 +      return ToKleene(today.local_days == OrthodoxEasterDays(today.year));
-+    case HolidayRule::kLunarNewYear:
-+      return IsChineseDay(today, kLunarNewYear, 1, 21, "M01", 1);
-+    case HolidayRule::kMidAutumnFestival:
-+      return IsChineseDay(today, kMidAutumnFestival, 9, 1, "M08", 15);
-+    case HolidayRule::kHebrew: {
++    case HolidayRule::kCalendar: {
++      // Through calendar()'s CalendarISOToDate, whose Chinese dates are
++      // Temporal's from 1900 to 2100.
 +      String code;
 +      int day = 0;
-+      if (!DateMediaQueryCalendarDate("hebrew", today.local_days, code, day)) {
++      // The table holds string literals, so data() is null-terminated.
++      if (!DateMediaQueryCalendarDate(String(entry.calendar.data()),
++                                      today.local_days, code, day)) {
 +        return KleeneValue::kUnknown;
 +      }
 +      return ToKleene(code.Utf8() == entry.month_code && day >= entry.first &&
@@ -1009,10 +935,10 @@ index 606eb1437cee6..5228fa45aa8aa 100644
    ],
  }
 diff --git a/third_party/blink/renderer/core/css/date_media_query.cc b/third_party/blink/renderer/core/css/date_media_query.cc
-index 5fe16c508b7a7..4be229789372e 100644
+index cc88b01a97339..25f41e103c53a 100644
 --- a/third_party/blink/renderer/core/css/date_media_query.cc
 +++ b/third_party/blink/renderer/core/css/date_media_query.cc
-@@ -1607,4 +1607,45 @@ void SetDateMediaQueryEmulatedInstant(Page& page,
+@@ -1746,4 +1746,45 @@ void SetDateMediaQueryEmulatedInstant(Page& page,
    }
  }
  

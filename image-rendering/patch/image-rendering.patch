@@ -1,4 +1,4 @@
-From 92ddd1250e2d3d24f37abad69a26e8088b814552 Mon Sep 17 00:00:00 2001
+From 587fd879f4c75d983eca059675ebbaca8f87473c Mon Sep 17 00:00:00 2001
 From: Arron Eicholz <arronei@me.com>
 Date: Wed, 16 Dec 2026 23:49:18 -0800
 Subject: [PATCH] [Project Incubator] image-rendering filter keywords and in
@@ -25,19 +25,19 @@ Not upstreamed: an experiment published by Project Incubator.
  .../blink/renderer/core/paint/build.gni       |   2 +
  .../core/paint/html_canvas_painter.cc         |  10 +
  .../renderer/core/paint/image_painter.cc      |  54 ++
- .../core/paint/image_rendering_resampler.cc   | 334 +++++++++
+ .../core/paint/image_rendering_resampler.cc   | 313 ++++++++
  .../core/paint/image_rendering_resampler.h    |  66 ++
  .../renderer/core/paint/svg_image_painter.cc  |  48 ++
  .../renderer/core/style/computed_style.cc     |  16 +
  .../style/computed_style_extra_fields.json5   |  16 +
  third_party/blink/renderer/platform/BUILD.gn  |   2 +
- .../graphics/exact_image_resampler.cc         | 586 ++++++++++++++++
- .../platform/graphics/exact_image_resampler.h |  71 ++
+ .../graphics/exact_image_resampler.cc         | 760 ++++++++++++++++++
+ .../platform/graphics/exact_image_resampler.h |  73 ++
  .../platform/runtime_enabled_features.json5   |  14 +
  .../wpt_internal/image-rendering/README.md    | 111 +++
- .../image-rendering/REQUIREMENTS.md           | 254 +++++++
+ .../image-rendering/REQUIREMENTS.md           | 254 ++++++
  .../image-rendering/baseline-passes.json      |  46 ++
- .../image-rendering/edge-cases.html           | 165 +++++
+ .../image-rendering/edge-cases.html           | 165 ++++
  .../image-rendering-accessible-name.html      |  22 +
  .../image-rendering-after-transition.html     |  25 +
  .../image-rendering-alpha-clamp-ref.html      |  10 +
@@ -66,7 +66,7 @@ Not upstreamed: an experiment published by Project Incubator.
  .../image-rendering-box-uneven-ref.html       |  10 +
  .../image-rendering-box-uneven.html           |  16 +
  .../image-rendering-canvas.html               |  24 +
- .../image-rendering-cascade.html              | 128 ++++
+ .../image-rendering-cascade.html              | 128 +++
  .../image-rendering-clip-ref.html             |  10 +
  .../image-rendering/image-rendering-clip.html |  15 +
  .../image-rendering-content-ref.html          |  13 +
@@ -95,7 +95,7 @@ Not upstreamed: an experiment published by Project Incubator.
  .../image-rendering-lanczos-shrink.html       |  15 +
  .../image-rendering-list-style-image-ref.html |  11 +
  .../image-rendering-list-style-image.html     |  16 +
- .../image-rendering-manual.html               | 119 ++++
+ .../image-rendering-manual.html               | 119 +++
  .../image-rendering-mask-image-ref.html       |  10 +
  .../image-rendering-mask-image.html           |  15 +
  .../image-rendering-mixed-scale-ref.html      |  10 +
@@ -169,17 +169,17 @@ Not upstreamed: an experiment published by Project Incubator.
  .../image-rendering-wide-gamut-ref.html       |  10 +
  .../image-rendering-wide-gamut.html           |  16 +
  .../image-rendering/image-rendering-zoom.html |  15 +
- .../image-rendering/support/generate.py       | 204 ++++++
- .../image-rendering/support/generate_more.py  | 664 ++++++++++++++++++
+ .../image-rendering/support/generate.py       | 204 +++++
+ .../image-rendering/support/generate_more.py  | 664 +++++++++++++++
  .../image-rendering/support/helpers.js        |  65 ++
  .../image-rendering/support/noise.webm        | Bin 0 -> 1705 bytes
  .../image-rendering/support/oriented.jpg      | Bin 0 -> 569 bytes
  .../image-rendering/support/reference.js      | 108 +++
  .../image-rendering/support/settle.js         |  18 +
- .../image-rendering/support/spec_model.py     | 176 +++++
+ .../image-rendering/support/spec_model.py     | 176 ++++
  .../image-rendering/support/stripes.jpg       | Bin 0 -> 100516 bytes
  tools/metrics/histograms/enums.xml            |   2 +
- 165 files changed, 5284 insertions(+), 2 deletions(-)
+ 165 files changed, 5439 insertions(+), 2 deletions(-)
  create mode 100644 third_party/blink/renderer/core/paint/image_rendering_resampler.cc
  create mode 100644 third_party/blink/renderer/core/paint/image_rendering_resampler.h
  create mode 100644 third_party/blink/renderer/platform/graphics/exact_image_resampler.cc
@@ -725,10 +725,10 @@ index add75ea9f4f05..8208ff6cd785c 100644
    auto respect_orientation = image->HasDefaultOrientation()
 diff --git a/third_party/blink/renderer/core/paint/image_rendering_resampler.cc b/third_party/blink/renderer/core/paint/image_rendering_resampler.cc
 new file mode 100644
-index 0000000000000..916c994d8473f
+index 0000000000000..ae158b4eb09b8
 --- /dev/null
 +++ b/third_party/blink/renderer/core/paint/image_rendering_resampler.cc
-@@ -0,0 +1,334 @@
+@@ -0,0 +1,313 @@
 +// Copyright 2026 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -759,13 +759,10 @@ index 0000000000000..916c994d8473f
 +
 +namespace {
 +
-+// The limits on the memory and time given to one image (#resampling). They
-+// are well above what a page draws: 64 million pixels of image or result, a
-+// 256 MiB buffer between the passes, and about a billion multiply-adds.
-+constexpr double kMaxSourcePixels = 1 << 26;
++// The most result pixels on one axis, which keeps the counts below in int
++// range. CreateResampledPaintImage() checks the rest of the limits of
++// #resampling (memory and work).
 +constexpr double kMaxResultPixels = 1 << 26;
-+constexpr double kMaxIntermediatePixels = 1 << 24;
-+constexpr double kMaxWork = 1 << 30;
 +
 +struct ResampleSettings {
 +  ImageResampleFilter filter;
@@ -1027,27 +1024,9 @@ index 0000000000000..916c994d8473f
 +    y = {static_cast<int>(height), 0, height};
 +  }
 +
-+  const auto taps = [&](int size, const ImageResampleAxis& axis) {
-+    if (settings->filter == ImageResampleFilter::kNearestNeighbor) {
-+      return 1.0;
-+    }
-+    return 2 * ImageResampleSupport(settings->filter) *
-+               std::max(1.0, size / axis.extent) +
-+           2;
-+  };
-+  const double work = static_cast<double>(image_height) * x.count *
-+                          taps(image_width, x) +
-+                      static_cast<double>(x.count) * y.count *
-+                          taps(image_height, y);
-+  PaintImage resampled;
-+  if (static_cast<double>(image_width) * image_height <= kMaxSourcePixels &&
-+      static_cast<double>(x.count) * y.count <= kMaxResultPixels &&
-+      static_cast<double>(x.count) * image_height <= kMaxIntermediatePixels &&
-+      work <= kMaxWork) {
-+    resampled = CreateResampledPaintImage(source, orientation,
-+                                          settings->filter, settings->space,
-+                                          x, y);
-+  }
++  // Empty when it exceeds the limits on memory and work (#resampling).
++  PaintImage resampled = CreateResampledPaintImage(
++      source, orientation, settings->filter, settings->space, x, y);
 +  if (!resampled) {
 +    // Too large to resample: drawn with bilinear, as #resampling allows for
 +    // an image it would otherwise fail to draw.
@@ -1270,10 +1249,10 @@ index f78de8b294696..91e4b59435adc 100644
      "graphics/filters/distant_light_source.cc",
 diff --git a/third_party/blink/renderer/platform/graphics/exact_image_resampler.cc b/third_party/blink/renderer/platform/graphics/exact_image_resampler.cc
 new file mode 100644
-index 0000000000000..22af4ce520c4f
+index 0000000000000..ace06eda29973
 --- /dev/null
 +++ b/third_party/blink/renderer/platform/graphics/exact_image_resampler.cc
-@@ -0,0 +1,586 @@
+@@ -0,0 +1,760 @@
 +// Copyright 2026 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -1287,10 +1266,12 @@ index 0000000000000..22af4ce520c4f
 +#include <utility>
 +#include <vector>
 +
++#include "base/no_destructor.h"
 +#include "base/notreached.h"
 +#include "cc/paint/paint_image_generator.h"
 +#include "third_party/blink/renderer/platform/wtf/allocator/allocator.h"
 +#include "third_party/blink/renderer/platform/wtf/vector.h"
++#include "third_party/blink/renderer/platform/wtf/wtf.h"
 +#include "third_party/skia/include/core/SkBitmap.h"
 +#include "third_party/skia/include/core/SkColorSpace.h"
 +#include "third_party/skia/include/core/SkImage.h"
@@ -1481,17 +1462,41 @@ index 0000000000000..22af4ce520c4f
 +  return 0;
 +}
 +
-+// The weights of the image pixels that make one result pixel on one axis.
-+struct ResampleTaps {
-+  int first = 0;
-+  Vector<float> weights;
-+};
++// The limits on the memory and time given to one image (#resampling). They
++// are well above what a page draws: 64 million pixels of image or result, a
++// 256 MiB buffer between the passes (16-byte pixels), 256 MiB of stored
++// horizontal weights, and about a billion multiply-adds. Every count below is
++// computed in double and compared with these before any int or wtf_size_t
++// holds it.
++constexpr double kMaxSourcePixels = 1 << 26;
++constexpr double kMaxResultPixels = 1 << 26;
++constexpr double kMaxIntermediatePixels = 1 << 24;
++constexpr double kMaxStoredWeights = 1 << 26;
++constexpr double kMaxWork = 1 << 30;
 +
 +int ClampToIndex(double value, int n) {
-+  return static_cast<int>(std::clamp(value, 0.0, static_cast<double>(n - 1)));
++  // `!(value > 0)` also catches NaN, which std::clamp would pass through.
++  if (!(value > 0)) {
++    return 0;
++  }
++  return static_cast<int>(std::min(value, static_cast<double>(n - 1)));
 +}
 +
-+// Resampling `n` image pixels to `axis.count` result pixels.
++// An upper bound on the weights one result pixel has on an axis of `n` image
++// pixels (the `high - low + 1` of AppendTaps()).
++double MaxTapsPerPixel(ImageResampleFilter filter,
++                       int n,
++                       const ImageResampleAxis& axis) {
++  if (filter == ImageResampleFilter::kNearestNeighbor) {
++    return 1;
++  }
++  return 2 * ImageResampleSupport(filter) * std::max(1.0, n / axis.extent) + 5;
++}
++
++// Resampling `n` image pixels to `axis.count` result pixels: appends the
++// weights of result pixel `k` to `weights` and returns the image pixel the
++// first of them is for. The weights are for consecutive image pixels, all
++// within [0, n).
 +//
 +// For result pixel k, with p = (k + 0.5 - start) * n / extent the position of
 +// its center in image pixels, c = p - 0.5, and s = max(1, n / extent), the
@@ -1501,52 +1506,93 @@ index 0000000000000..22af4ce520c4f
 +// stays exactly on it, and box compares numerators instead of dividing, so the
 +// ends of its half-open interval are exact too (shrinking 7 to 6 averages two
 +// pixels for the third result pixel, as with real numbers).
-+Vector<ResampleTaps> ComputeTaps(ImageResampleFilter filter,
-+                                 int n,
-+                                 const ImageResampleAxis& axis) {
-+  Vector<ResampleTaps> all;
-+  all.ReserveInitialCapacity(axis.count);
++int AppendTaps(ImageResampleFilter filter,
++               int n,
++               const ImageResampleAxis& axis,
++               int k,
++               Vector<float>& weights) {
 +  const double extent = axis.extent;
 +  const double widest = std::max(extent, static_cast<double>(n));
-+  for (int k = 0; k < axis.count; ++k) {
-+    ResampleTaps taps;
-+    const double num = (k + 0.5 - axis.start) * n;
-+    // floor(p), clamped: nearest-neighbor's pixel, and the fallback for a
-+    // pixel no image pixel has weight in (outside the image).
-+    const int nearest = ClampToIndex(std::floor(num / extent), n);
-+    if (filter != ImageResampleFilter::kNearestNeighbor) {
-+      const double c = num / extent - 0.5;
-+      const double radius = ImageResampleSupport(filter) * widest / extent;
-+      const int low = ClampToIndex(std::floor(c - radius) - 1, n);
-+      const int high = ClampToIndex(std::ceil(c + radius) + 1, n);
-+      double sum = 0;
-+      taps.first = low;
-+      for (int j = low; j <= high; ++j) {
-+        const double numerator = (2.0 * j + 1) * extent - 2 * num;
-+        double weight;
-+        if (filter == ImageResampleFilter::kBox) {
-+          // -0.5 < x <= 0.5.
-+          weight = (numerator > -widest && numerator <= widest) ? 1 : 0;
-+        } else {
-+          weight = Kernel(filter, numerator / (2 * widest));
-+        }
-+        taps.weights.push_back(static_cast<float>(weight));
-+        sum += weight;
++  const double num = (k + 0.5 - axis.start) * n;
++  // floor(p), clamped: nearest-neighbor's pixel, and the fallback for a
++  // pixel no image pixel has weight in (outside the image).
++  const int nearest = ClampToIndex(std::floor(num / extent), n);
++  const wtf_size_t begin = weights.size();
++  if (filter != ImageResampleFilter::kNearestNeighbor) {
++    const double c = num / extent - 0.5;
++    const double radius = ImageResampleSupport(filter) * widest / extent;
++    const int low = ClampToIndex(std::floor(c - radius) - 1, n);
++    const int high = ClampToIndex(std::ceil(c + radius) + 1, n);
++    double sum = 0;
++    for (int j = low; j <= high; ++j) {
++      const double numerator = (2.0 * j + 1) * extent - 2 * num;
++      double weight;
++      if (filter == ImageResampleFilter::kBox) {
++        // -0.5 < x <= 0.5.
++        weight = (numerator > -widest && numerator <= widest) ? 1 : 0;
++      } else {
++        weight = Kernel(filter, numerator / (2 * widest));
 +      }
-+      if (sum != 0) {
-+        for (float& weight : taps.weights) {
-+          weight = static_cast<float>(weight / sum);
-+        }
-+        all.push_back(std::move(taps));
-+        continue;
-+      }
-+      taps.weights.clear();
++      weights.push_back(static_cast<float>(weight));
++      sum += weight;
 +    }
-+    taps.first = nearest;
-+    taps.weights.push_back(1);
-+    all.push_back(std::move(taps));
++    if (sum != 0) {
++      for (wtf_size_t i = begin; i < weights.size(); ++i) {
++        weights[i] = static_cast<float>(weights[i] / sum);
++      }
++      return low;
++    }
++    weights.Shrink(begin);
 +  }
-+  return all;
++  weights.push_back(1);
++  return nearest;
++}
++
++// The weights of every result pixel on one axis, stored flat: result pixel k
++// has weights[offsets[k]] to weights[offsets[k + 1] - 1], for the image pixels
++// from firsts[k] on.
++struct AxisTaps {
++  Vector<int> firsts;
++  Vector<wtf_size_t> offsets;
++  Vector<float> weights;
++};
++
++AxisTaps ComputeAxisTaps(ImageResampleFilter filter,
++                         int n,
++                         const ImageResampleAxis& axis) {
++  AxisTaps taps;
++  taps.firsts.ReserveInitialCapacity(axis.count);
++  taps.offsets.ReserveInitialCapacity(axis.count + 1);
++  taps.offsets.push_back(0);
++  for (int k = 0; k < axis.count; ++k) {
++    taps.firsts.push_back(AppendTaps(filter, n, axis, k, taps.weights));
++    taps.offsets.push_back(taps.weights.size());
++  }
++  return taps;
++}
++
++// Whether resampling an image of `width` by `height` pixels (after its
++// orientation) to `x` and `y` stays within the limits above.
++bool FitsLimits(ImageResampleFilter filter,
++                int width,
++                int height,
++                const ImageResampleAxis& x,
++                const ImageResampleAxis& y) {
++  if (width <= 0 || height <= 0 || x.count <= 0 || y.count <= 0 ||
++      !(x.extent > 0) || !(y.extent > 0) || !std::isfinite(x.extent) ||
++      !std::isfinite(y.extent) || !std::isfinite(x.start) ||
++      !std::isfinite(y.start)) {
++    return false;
++  }
++  const double taps_x = MaxTapsPerPixel(filter, width, x);
++  const double taps_y = MaxTapsPerPixel(filter, height, y);
++  const double work = static_cast<double>(height) * x.count * taps_x +
++                      static_cast<double>(x.count) * y.count * taps_y;
++  return static_cast<double>(width) * height <= kMaxSourcePixels &&
++         static_cast<double>(x.count) * y.count <= kMaxResultPixels &&
++         static_cast<double>(x.count) * height <= kMaxIntermediatePixels &&
++         static_cast<double>(x.count) * taps_x <= kMaxStoredWeights &&
++         work <= kMaxWork;
 +}
 +
 +// --- The generator ---------------------------------------------------------
@@ -1559,6 +1605,8 @@ index 0000000000000..22af4ce520c4f
 +  ExactResampleImageGenerator(const SkImageInfo& info,
 +                              std::vector<FrameMetadata> frames,
 +                              PaintImage source,
++                              int width,
++                              int height,
 +                              ImageOrientationEnum orientation,
 +                              ImageResampleFilter filter,
 +                              ImageResampleSpace space,
@@ -1566,6 +1614,8 @@ index 0000000000000..22af4ce520c4f
 +                              const ImageResampleAxis& y)
 +      : PaintImageGenerator(info, gfx::HDRMetadata(), std::move(frames)),
 +        source_(std::move(source)),
++        width_(width),
++        height_(height),
 +        orientation_(orientation),
 +        filter_(filter),
 +        space_(space),
@@ -1613,7 +1663,12 @@ index 0000000000000..22af4ce520c4f
 +    }
 +  }
 +
++  // Only immutable state, and the source's thread-safe ref-counted pixels:
++  // GetPixels() runs on cc's raster worker threads.
 +  const PaintImage source_;
++  // The source's size after `orientation_`, which FitsLimits() checked.
++  const int width_;
++  const int height_;
 +  const ImageOrientationEnum orientation_;
 +  const ImageResampleFilter filter_;
 +  const ImageResampleSpace space_;
@@ -1676,7 +1731,9 @@ index 0000000000000..22af4ce520c4f
 +  }
 +  const int width = transposed ? frame->height() : frame->width();
 +  const int height = transposed ? frame->width() : frame->height();
-+  if (width <= 0 || height <= 0) {
++  // The limits were checked for these sizes when the image was made; a frame
++  // of any other size isn't resampled.
++  if (width != width_ || height != height_) {
 +    return false;
 +  }
 +
@@ -1686,8 +1743,10 @@ index 0000000000000..22af4ce520c4f
 +    return false;
 +  }
 +
-+  const Vector<ResampleTaps> columns = ComputeTaps(filter_, width, x_);
-+  const Vector<ResampleTaps> rows = ComputeTaps(filter_, height, y_);
++  // Each column's weights are used for every line, so they are computed once;
++  // each row's are used once, so they are computed as each row is made.
++  const AxisTaps columns = ComputeAxisTaps(filter_, width, x_);
++  Vector<float> row_weights;
 +
 +  // Step 1: each line of image pixels in the interpolation color space,
 +  // without clamping (F32 isn't clamped), then premultiplied.
@@ -1724,12 +1783,13 @@ index 0000000000000..22af4ce520c4f
 +      premultiplied[x] = p;
 +    }
 +    for (int x = 0; x < x_.count; ++x) {
-+      const ResampleTaps& taps = columns[x];
++      const wtf_size_t first = static_cast<wtf_size_t>(columns.firsts[x]);
++      const wtf_size_t begin = columns.offsets[x];
++      const wtf_size_t end = columns.offsets[x + 1];
 +      double r = 0, g = 0, b = 0, a = 0;
-+      for (wtf_size_t k = 0; k < taps.weights.size(); ++k) {
-+        const double weight = taps.weights[k];
-+        const ResamplePixel& p =
-+            premultiplied[static_cast<wtf_size_t>(taps.first) + k];
++      for (wtf_size_t k = begin; k < end; ++k) {
++        const double weight = columns.weights[k];
++        const ResamplePixel& p = premultiplied[first + (k - begin)];
 +        r += weight * p.r;
 +        g += weight * p.g;
 +        b += weight * p.b;
@@ -1756,13 +1816,14 @@ index 0000000000000..22af4ce520c4f
 +    return false;
 +  }
 +  for (int y = 0; y < y_.count; ++y) {
-+    const ResampleTaps& taps = rows[y];
++    row_weights.Shrink(0);
++    const int first = AppendTaps(filter_, height, y_, y, row_weights);
 +    for (int x = 0; x < x_.count; ++x) {
 +      double r = 0, g = 0, b = 0, a = 0;
-+      for (wtf_size_t k = 0; k < taps.weights.size(); ++k) {
-+        const double weight = taps.weights[k];
-+        const ResamplePixel& p = PixelAt(across.pixmap(), x,
-+                                         taps.first + static_cast<int>(k));
++      for (wtf_size_t k = 0; k < row_weights.size(); ++k) {
++        const double weight = row_weights[k];
++        const ResamplePixel& p =
++            PixelAt(across.pixmap(), x, first + static_cast<int>(k));
 +        r += weight * p.r;
 +        g += weight * p.g;
 +        b += weight * p.b;
@@ -1797,6 +1858,87 @@ index 0000000000000..22af4ce520c4f
 +  return true;
 +}
 +
++// Everything a resampled image's pixels and animation depend on. The same
++// key gives the same PaintImage, with the same id and generator, so cc keeps
++// its decoded frames and an animation's state across repaints.
++struct ResampleCacheKey {
++  PaintImage::Id source_id;
++  PaintImage::ContentId source_content_id;
++  size_t frame_count;
++  PaintImage::CompletionState completion_state;
++  int repetition_count;
++  PaintImage::AnimationSequenceId reset_animation_sequence_id;
++  ImageOrientationEnum orientation;
++  ImageResampleFilter filter;
++  ImageResampleSpace space;
++  int x_count;
++  double x_start;
++  double x_extent;
++  int y_count;
++  double y_start;
++  double y_extent;
++
++  bool operator==(const ResampleCacheKey&) const = default;
++};
++
++struct ResampleCacheEntry {
++  ResampleCacheKey key;
++  PaintImage image;
++};
++
++// The most recently used last. Main thread only, and small: each entry keeps
++// its source image's data alive.
++constexpr wtf_size_t kResampleCacheSize = 64;
++
++Vector<ResampleCacheEntry>& ResampleCache() {
++  static base::NoDestructor<Vector<ResampleCacheEntry>> cache;
++  return *cache;
++}
++
++PaintImage BuildResampledPaintImage(const PaintImage& source,
++                                    int width,
++                                    int height,
++                                    ImageOrientationEnum orientation,
++                                    ImageResampleFilter filter,
++                                    ImageResampleSpace space,
++                                    const ImageResampleAxis& x,
++                                    const ImageResampleAxis& y) {
++  // The result is in the image's own color space (step 5), and color
++  // management converts it from there when it's drawn.
++  sk_sp<SkColorSpace> image_space = source.GetSkImageInfo().refColorSpace();
++  if (!image_space) {
++    image_space = SkColorSpace::MakeSRGB();
++  }
++  const SkImageInfo info = SkImageInfo::MakeN32(
++      x.count, y.count, kPremul_SkAlphaType, std::move(image_space));
++
++  // An animated image keeps its frames and their timing, so cc animates the
++  // resampled frames as it does the image's own.
++  // https://arronei.github.io/CSS-Additions/image-rendering/spec/#motion
++  const bool animated =
++      source.animation_type() == PaintImage::AnimationType::kAnimated &&
++      source.FrameCount() > 1;
++  std::vector<FrameMetadata> frames =
++      animated ? source.GetFrameMetadata()
++               : std::vector<FrameMetadata>{FrameMetadata()};
++
++  auto generator = sk_sp<ExactResampleImageGenerator>(
++      new ExactResampleImageGenerator(info, std::move(frames), source, width,
++                                      height, orientation, filter, space, x,
++                                      y));
++  return PaintImageBuilder::WithDefault()
++      .set_id(PaintImage::GetNextId())
++      .set_paint_image_generator(std::move(generator))
++      .set_animation_type(animated ? PaintImage::AnimationType::kAnimated
++                                   : PaintImage::AnimationType::kStatic)
++      .set_completion_state(source.completion_state())
++      .set_repetition_count(source.repetition_count())
++      .set_reset_animation_sequence_id(source.reset_animation_sequence_id())
++      .set_decoding_mode(source.decoding_mode())
++      .set_is_read_back_disallowed(source.is_read_back_disallowed())
++      .TakePaintImage();
++}
++
 +}  // namespace
 +
 +double ImageResampleSupport(ImageResampleFilter filter) {
@@ -1820,52 +1962,63 @@ index 0000000000000..22af4ce520c4f
 +                                     ImageResampleSpace space,
 +                                     const ImageResampleAxis& x,
 +                                     const ImageResampleAxis& y) {
-+  if (!source || source.IsTextureBacked() || x.count <= 0 || y.count <= 0 ||
-+      !(x.extent > 0) || !(y.extent > 0)) {
++  if (!source || source.IsTextureBacked()) {
 +    return PaintImage();
 +  }
-+  // The result is in the image's own color space (step 5), and color
-+  // management converts it from there when it's drawn.
-+  sk_sp<SkColorSpace> image_space = source.GetSkImageInfo().refColorSpace();
-+  if (!image_space) {
-+    image_space = SkColorSpace::MakeSRGB();
++  const bool transposed = orientation >= ImageOrientationEnum::kOriginLeftTop;
++  const int width = transposed ? source.height() : source.width();
++  const int height = transposed ? source.width() : source.height();
++  if (!FitsLimits(filter, width, height, x, y)) {
++    return PaintImage();
 +  }
-+  const SkImageInfo info = SkImageInfo::MakeN32(
-+      x.count, y.count, kPremul_SkAlphaType, std::move(image_space));
-+
-+  // An animated image keeps its frames and their timing, so cc animates the
-+  // resampled frames as it does the image's own.
-+  // https://arronei.github.io/CSS-Additions/image-rendering/spec/#motion
-+  const bool animated =
-+      source.animation_type() == PaintImage::AnimationType::kAnimated &&
-+      source.FrameCount() > 1;
-+  std::vector<FrameMetadata> frames =
-+      animated ? source.GetFrameMetadata()
-+               : std::vector<FrameMetadata>{FrameMetadata()};
-+
-+  auto generator = sk_sp<ExactResampleImageGenerator>(
-+      new ExactResampleImageGenerator(info, std::move(frames), source,
-+                                      orientation, filter, space, x, y));
-+  return PaintImageBuilder::WithDefault()
-+      .set_id(PaintImage::GetNextId())
-+      .set_paint_image_generator(std::move(generator))
-+      .set_animation_type(animated ? PaintImage::AnimationType::kAnimated
-+                                   : PaintImage::AnimationType::kStatic)
-+      .set_completion_state(source.completion_state())
-+      .set_repetition_count(source.repetition_count())
-+      .set_reset_animation_sequence_id(source.reset_animation_sequence_id())
-+      .set_decoding_mode(source.decoding_mode())
-+      .set_is_read_back_disallowed(source.is_read_back_disallowed())
-+      .TakePaintImage();
++  // A repaint with the same inputs reuses the same image: a new id would
++  // drop cc's decoded frames and restart an animation at its first frame.
++  if (!IsMainThread() || !source.IsLazyGenerated()) {
++    return BuildResampledPaintImage(source, width, height, orientation, filter,
++                                    space, x, y);
++  }
++  const ResampleCacheKey key = {
++      source.stable_id(),
++      source.GetContentIdForFrame(PaintImage::kDefaultFrameIndex),
++      source.FrameCount(),
++      source.completion_state(),
++      source.repetition_count(),
++      source.reset_animation_sequence_id(),
++      orientation,
++      filter,
++      space,
++      x.count,
++      x.start,
++      x.extent,
++      y.count,
++      y.start,
++      y.extent};
++  Vector<ResampleCacheEntry>& cache = ResampleCache();
++  for (wtf_size_t i = 0; i < cache.size(); ++i) {
++    if (cache[i].key == key) {
++      ResampleCacheEntry entry = std::move(cache[i]);
++      cache.EraseAt(i);
++      PaintImage image = entry.image;
++      cache.push_back(std::move(entry));
++      return image;
++    }
++  }
++  PaintImage image = BuildResampledPaintImage(source, width, height,
++                                              orientation, filter, space, x, y);
++  if (cache.size() >= kResampleCacheSize) {
++    cache.EraseAt(0);
++  }
++  cache.push_back(ResampleCacheEntry{key, image});
++  return image;
 +}
 +
 +}  // namespace blink
 diff --git a/third_party/blink/renderer/platform/graphics/exact_image_resampler.h b/third_party/blink/renderer/platform/graphics/exact_image_resampler.h
 new file mode 100644
-index 0000000000000..47fb6d201bb6e
+index 0000000000000..e04cd3591e637
 --- /dev/null
 +++ b/third_party/blink/renderer/platform/graphics/exact_image_resampler.h
-@@ -0,0 +1,71 @@
+@@ -0,0 +1,73 @@
 +// Copyright 2026 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -1925,7 +2078,9 @@ index 0000000000000..47fb6d201bb6e
 +// `orientation` is applied, resampled with `filter` in `space`. The pixels are
 +// computed when the image is rasterized, for each frame of an animated image,
 +// so animations keep playing. `source` must be a raster image that isn't
-+// texture-backed. Returns an empty PaintImage if the sizes don't fit.
++// texture-backed. Returns an empty PaintImage if the sizes don't fit the
++// limits of #resampling: 64M pixels of image or result, 256 MiB between the
++// passes and of stored weights, and about 1e9 multiply-adds.
 +PLATFORM_EXPORT PaintImage
 +CreateResampledPaintImage(const PaintImage& source,
 +                          ImageOrientationEnum orientation,
