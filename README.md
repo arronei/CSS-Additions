@@ -1,5 +1,7 @@
 # CSS Additions
 
+<img src="home/logo/logo.svg" alt="CSS Additions logo" width="96" height="96">
+
 <!-- The site's home page is index.html, not this file. Its list is in _data/proposals.yml. Change a proposal in both. -->
 
 Ideas for new CSS features. Each one has a spec, a polyfill and demo you can try in today's browsers, and tests. Many
