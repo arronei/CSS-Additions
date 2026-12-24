@@ -37,7 +37,6 @@ Adds the event-attribute and event-fire properties (behind CSSEventState, implie
 - The spec's optional skip is per document, and set when event-fire is parsed for that document, when a style with it is computed there, or when an event's path holds a style attribute with it. One case is left: a linked style sheet that the memory cache shares from a document that parsed it, when an event comes before any style with event-fire was computed in this document. That event changes nothing.
 - Collecting is skipped where script is forbidden or the document lifecycle doesn't allow DOM changes (during style, layout or paint). No event of the listed types is expected there, but if one were, it would change nothing.
 - Developer tools don't show which rule changed an attribute, and don't warn about click on an element that can't get focus (the spec's "should").
-- A trusted pointerenter or pointerleave fired at an element in a shadow tree also counts for the hosts around it (the spec's rule for events that don't bubble), and the host gets its own boundary event too, so a toggle on a host can run twice for one pointer move. This follows the spec as written; tests don't cover it.
 - Typed OM reifies only the keyword none; other values are CSSUnsupportedStyleValue.
 - Use counters are only the automatic per-property CSS counters (CSSSampleId 1057 and 1058, picked to avoid the numbers other Project Incubator patches use).
 - Not compiled yet: written by reading only.
@@ -162,6 +161,7 @@ vpython3 third_party/blink/tools/run_web_tests.py -t Default --additional-driver
 
 First patch.
 - Added the spec's optional skip: a sticky per-document mark (a Document supplement) set when an event-fire value other than none is parsed with the document as context (style sheets, style attributes, CSSOM), when a style with one is computed in it, or when an event's path holds a style attribute with one. Events in an unmarked document don't update style or change anything.
+- Spec update (:visited rules and browser-made elements): checked that Chromium's trusted pointerenter and pointerleave aren't composed, so a host toggles once (the patch only looks at elements in the event's path); that the cascade already drops both properties from :visited-only matches (neither has a visited counterpart); and that an element skipped because it's in a user-agent shadow tree, such as ::details-content, doesn't take a toggle from an element further out. Only comments changed in the code. Tests re-synced.
 
 ## Feedback
 

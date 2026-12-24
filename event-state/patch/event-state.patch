@@ -1,4 +1,4 @@
-From 558c06d6e2196095a182e72046e942dd475d29fc Mon Sep 17 00:00:00 2001
+From 55e8ba54fcc17f2624c8d2d6f96339df25f6c30e Mon Sep 17 00:00:00 2001
 From: Arron Eicholz <arronei@me.com>
 Date: Wed, 23 Dec 2026 17:29:59 -0800
 Subject: [PATCH] [Project Incubator] CSS event-attribute and event-fire
@@ -17,15 +17,15 @@ Not upstreamed: an experiment published by Project Incubator.
  chrome/browser/flag_descriptions.h            |   6 +
  .../use_counter/metrics/css_property_id.mojom |   3 +
  third_party/blink/renderer/core/css/build.gni |   2 +
- .../renderer/core/css/css_event_state.cc      | 526 ++++++++++++++++++
+ .../renderer/core/css/css_event_state.cc      | 531 ++++++++++++++++++
  .../blink/renderer/core/css/css_event_state.h |  48 ++
- .../renderer/core/css/css_properties.json5    |  34 ++
+ .../renderer/core/css/css_properties.json5    |  37 ++
  .../core/css/css_property_equality.cc         |   6 +
  .../core/css/css_value_keywords.json5         |   5 +
  .../core/dom/events/event_dispatcher.cc       |   8 +
  .../platform/runtime_enabled_features.json5   |  14 +
  .../wpt_internal/event-state/README.md        |  58 ++
- .../wpt_internal/event-state/REQUIREMENTS.md  | 186 +++++++
+ .../wpt_internal/event-state/REQUIREMENTS.md  | 189 +++++++
  .../event-state/baseline-passes.json          |  35 ++
  .../wpt_internal/event-state/edge-cases.html  | 100 ++++
  .../event-state/event-fire-actions.html       | 132 +++++
@@ -34,8 +34,8 @@ Not upstreamed: an experiment published by Project Incubator.
  .../event-state/event-fire-documents.html     |  84 +++
  .../event-state/event-fire-escaped-names.html |  38 ++
  .../event-state/event-fire-events.html        | 103 ++++
- .../event-state/event-fire-input.html         | 236 ++++++++
- .../event-state/event-fire-limits.html        | 187 +++++++
+ .../event-state/event-fire-input.html         | 253 +++++++++
+ .../event-state/event-fire-limits.html        | 224 ++++++++
  .../event-state/event-fire-manual.html        | 100 ++++
  .../event-state/event-fire-path.html          | 223 ++++++++
  .../event-state/event-fire-processing.html    | 146 +++++
@@ -45,7 +45,7 @@ Not upstreamed: an experiment published by Project Incubator.
  .../event-state/support/manual.js             |  45 ++
  tools/metrics/histograms/enums.xml            |   2 +
  .../histograms/metadata/blink/enums.xml       |   2 +
- 33 files changed, 3143 insertions(+)
+ 33 files changed, 3208 insertions(+)
  create mode 100644 third_party/blink/renderer/core/css/css_event_state.cc
  create mode 100644 third_party/blink/renderer/core/css/css_event_state.h
  create mode 100644 third_party/blink/web_tests/wpt_internal/event-state/README.md
@@ -146,10 +146,10 @@ index 87650322a40b3..bedd7b47da1f7 100644
    "css_font_face.cc",
 diff --git a/third_party/blink/renderer/core/css/css_event_state.cc b/third_party/blink/renderer/core/css/css_event_state.cc
 new file mode 100644
-index 0000000000000..c5dd134cbfb49
+index 0000000000000..bebe0b8bc8012
 --- /dev/null
 +++ b/third_party/blink/renderer/core/css/css_event_state.cc
-@@ -0,0 +1,526 @@
+@@ -0,0 +1,531 @@
 +// Copyright 2026 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -496,6 +496,8 @@ index 0000000000000..c5dd134cbfb49
 +    // shadow tree: their style isn't the page's to read, nor are their
 +    // attributes its to change, and a control in one (a media control's
 +    // button) doesn't keep the event from its host.
++    // A skipped element adds nothing to `toggled`, so it doesn't take a toggle
++    // from an element further out (::details-content, for example).
 +    if (!element || element->IsInUserAgentShadowRoot()) {
 +      continue;
 +    }
@@ -506,6 +508,9 @@ index 0000000000000..c5dd134cbfb49
 +    if (in_control) {
 +      continue;
 +    }
++    // Only elements in the path count. Chromium's trusted pointerenter and
++    // pointerleave aren't composed, so the one fired at an element in a shadow
++    // tree has no host in its path, and the host toggles only for its own.
 +    if (!event.bubbles() && element != &target &&
 +        !IsEventStateHostOf(*element, target)) {
 +      continue;
@@ -731,15 +736,18 @@ index 0000000000000..a490694eed305
 +
 +#endif  // THIRD_PARTY_BLINK_RENDERER_CORE_CSS_CSS_EVENT_STATE_H_
 diff --git a/third_party/blink/renderer/core/css/css_properties.json5 b/third_party/blink/renderer/core/css/css_properties.json5
-index 42f47399a9a99..4630322356aab 100644
+index 42f47399a9a99..bf3200049a921 100644
 --- a/third_party/blink/renderer/core/css/css_properties.json5
 +++ b/third_party/blink/renderer/core/css/css_properties.json5
-@@ -3588,6 +3588,40 @@
+@@ -3588,6 +3588,43 @@
        default_value: "show",
        invalidate: ["layout", "paint"],
      },
 +    // Project Incubator: event-state.
 +    // https://arronei.github.io/CSS-Additions/event-state/spec/#properties
++    // Neither property has an -internal-visited- counterpart, so the cascade
++    // drops both from rules that match only because a link was visited, as the
++    // spec's privacy section requires.
 +    {
 +      name: "event-attribute",
 +      property_methods: ["ParseSingleValue", "CSSValueFromComputedStyleInternal"],
@@ -874,7 +882,7 @@ index 89014c92ad338..4d4b2b17a2d84 100644
        // https://github.com/w3c/csswg-drafts/issues/14052
 diff --git a/third_party/blink/web_tests/wpt_internal/event-state/README.md b/third_party/blink/web_tests/wpt_internal/event-state/README.md
 new file mode 100644
-index 0000000000000..3d3b84b725af7
+index 0000000000000..1ca267fb5aa4f
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/event-state/README.md
 @@ -0,0 +1,58 @@
@@ -890,7 +898,7 @@ index 0000000000000..3d3b84b725af7
 +  without the feature: each assertion that nothing changes, or that a value is invalid, comes with one in the same
 +  subtest that only a browser with the feature can pass. `node tools/run-tests.mjs --baseline event-state`, in a stock
 +  Chrome, fails if that stops being true.
-+- With the polyfill (`--polyfill`), 200 of the 260 subtests pass. The 60 others are in
++- With the polyfill (`--polyfill`), 204 of the 264 subtests pass. The 60 others are in
 +  [polyfill/expected-failures.json](../polyfill/expected-failures.json), each labelled in REQUIREMENTS.md as a **polyfill
 +  gap** (the properties aren't in CSSOM; a stopped event makes its changes late; style sheets in shadow trees, frames,
 +  and constructed style sheets aren't read; `all` and `@keyframes`) or a **polyfill bug** (escapes and comments in a
@@ -921,7 +929,7 @@ index 0000000000000..3d3b84b725af7
 +| [event-fire-path.html](https://github.com/arronei/CSS-Additions/blob/main/event-state/tests/event-fire-path.html) | More controls and things that aren't controls, every key in a control, which toggle is the nearest, and shadow trees: `:host`, slots, a page's rules, and events that aren't composed or don't bubble. |
 +| [event-fire-dispatch.html](https://github.com/arronei/CSS-Additions/blob/main/event-state/tests/event-fire-dispatch.html) | The path and styles from before the first listener are used, and the DOM after the last one. Canceled, stopped, repeated, and nested events. Mutation records, custom elements, namespaces, and how long the attribute stays. |
 +| [event-fire-input.html](https://github.com/arronei/CSS-Additions/blob/main/event-state/tests/event-fire-input.html) | The user's input: a double-click, the right button, links, labels, form controls, Tab, the pointer, each key in the list, typing, shortcuts, and disabled and inert elements. Sends trusted input with `testdriver.js`, so run it with `./wpt run` or `run-tests.mjs`. |
-+| [event-fire-limits.html](https://github.com/arronei/CSS-Additions/blob/main/event-state/tests/event-fire-limits.html) | The edges of the limits: every type of `input` as a control, controls that keep their keys or aren't rendered, the case of key names, modifiers with every key, untrusted events of every type, and events that are canceled in each way. |
++| [event-fire-limits.html](https://github.com/arronei/CSS-Additions/blob/main/event-state/tests/event-fire-limits.html) | The edges of the limits: every type of `input` as a control, controls that keep their keys or aren't rendered, the case of key names, modifiers with every key, untrusted events of every type, events that are canceled in each way, elements that the browser made, and `:visited` rules. |
 +| [event-fire-documents.html](https://github.com/arronei/CSS-Additions/blob/main/event-state/tests/event-fire-documents.html) | XML documents, a frame with script turned off, Content Security Policy, and events and elements in other documents. |
 +
 +`support/helpers.js` has the helpers that these share.
@@ -938,10 +946,10 @@ index 0000000000000..3d3b84b725af7
 +| [event-fire-manual.html](https://github.com/arronei/CSS-Additions/blob/main/event-state/tests/event-fire-manual.html) | A held key counts once; Enter and Escape in an input method don't count; a finger enters and leaves; a tap; a pen that hovers; a click from assistive technology. |
 diff --git a/third_party/blink/web_tests/wpt_internal/event-state/REQUIREMENTS.md b/third_party/blink/web_tests/wpt_internal/event-state/REQUIREMENTS.md
 new file mode 100644
-index 0000000000000..02481d19f3c69
+index 0000000000000..bdd4f0d12efb3
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/event-state/REQUIREMENTS.md
-@@ -0,0 +1,186 @@
+@@ -0,0 +1,189 @@
 +# CSS Event State: requirements and tests
 +
 +Every testable requirement in the [CSS Event State spec](https://arronei.github.io/CSS-Additions/event-state/spec/),
@@ -953,13 +961,13 @@ index 0000000000000..02481d19f3c69
 +steps check by script that the feature is there and disable Pass and Fail without it, or with the
 +[native demo](../demo/)).
 +
-+Summary: 80 requirements. **74 covered** (2 of them only by the manual page), **1 partly** (ES-76), **no gaps**,
++Summary: 82 requirements. **76 covered** (2 of them only by the manual page), **1 partly** (ES-76), **no gaps**,
 +**2 untestable**, **3 n/a**.
 +
-+Before this work, the tests had 131 subtests in 5 files and no requirement list. Now there are 260 subtests in 12 files,
++Before this work, the tests had 131 subtests in 5 files and no requirement list. Now there are 264 subtests in 12 files,
 +and a manual page with 6 steps. In a stock browser 31 pass, as before, all of them no-regression guards in
 +[baseline-passes.json](baseline-passes.json) (values outside the grammar, which must stay invalid); `node
-+tools/run-tests.mjs --baseline event-state` exits 0. All 129 new subtests fail in a stock browser.
++tools/run-tests.mjs --baseline event-state` exits 0. All 133 new subtests fail in a stock browser.
 +
 +Subtest names are quoted exactly. File names drop the `event-fire-` prefix, except for event-state-parsing.html and
 +event-fire-manual.html. Every new subtest that asserts that nothing changes, or that a value is invalid, also proves in
@@ -1009,7 +1017,7 @@ index 0000000000000..02481d19f3c69
 +| ES-39 | [#privacy](https://arronei.github.io/CSS-Additions/event-state/spec/#privacy) | No key that enters or deletes text can be named, except Enter. | values.html: "a key that isn't in the list can't be used"; input.html: "typing text changes nothing, even with every key in the list" | automated + testdriver | covered |
 +| ES-40 | [#collecting](https://arronei.github.io/CSS-Additions/event-state/spec/#collecting) | Changes are collected before any listener runs: from the styles at that moment. | processing.html: "the styles from before the listeners ran are used", "a change to one element doesn't alter what the same event does to another"; dispatch.html: "the changes are collected before a capturing listener on the window runs", "the name in event-attribute from before the listeners ran is used" | automated | covered |
 +| ES-41 | [#collecting](https://arronei.github.io/CSS-Additions/event-state/spec/#collecting) | The event's path from before the listeners is used, from the target outward. | dispatch.html: "the path from before the listeners ran is used", "elements are changed from the target outward" | automated | covered |
-+| ES-42 | [#collecting](https://arronei.github.io/CSS-Additions/event-state/spec/#collecting) | An event that doesn't bubble counts for its target and the hosts of the shadow trees that the target is in, and nothing else. | descendants.html: "an event that doesn't bubble counts for its target only"; path.html: "an event that doesn't bubble counts for the target and the hosts of its trees"; limits.html: "an event that doesn't bubble counts for the target and every host, and not for the target's parent" | automated | covered |
++| ES-42 | [#collecting](https://arronei.github.io/CSS-Additions/event-state/spec/#collecting) | An event that doesn't bubble counts for its target and the hosts of the shadow trees that the target is in, and nothing else. | descendants.html: "an event that doesn't bubble counts for its target only"; path.html: "an event that doesn't bubble counts for the target and the hosts of its trees"; limits.html: "an event that doesn't bubble counts for the target and every host, and not for the target's parent"; input.html: "a host toggles once when the pointer enters or leaves its shadow tree" | automated | covered |
 +| ES-43 | [#collecting](https://arronei.github.io/CSS-Additions/event-state/spec/#collecting) | An element that isn't connected is skipped. | processing.html: "an element that isn't connected isn't changed"; limits.html: "an element that a listener connects isn't changed" | automated | covered |
 +| ES-44 | [#collecting](https://arronei.github.io/CSS-Additions/event-state/spec/#collecting) | An element whose document isn't fully active is skipped. | dispatch.html: "an element in a document with no window isn't changed"; documents.html: "an element in the document of a removed frame isn't changed" | automated | covered |
 +| ES-45 | [#collecting](https://arronei.github.io/CSS-Additions/event-state/spec/#collecting) | An event toggles a given name on one element at most, the nearest to the target; that element can toggle it more than once. Names are compared as target attribute names. Also #descendants. | descendants.html: "an event toggles an attribute on the nearest element only", "toggles of different attributes don't affect each other"; path.html: "names that differ only in case are the same name for the nearest toggle", "the nearest toggle is worked out again for each event", "only a toggle in it stops an element from toggling"; dispatch.html: "an outer element doesn't toggle when a listener removes the inner one" | automated | covered |
@@ -1048,6 +1056,8 @@ index 0000000000000..02481d19f3c69
 +| ES-78 | [#privacy](https://arronei.github.io/CSS-Additions/event-state/spec/#privacy) | What a style sheet can learn, and that nothing is stored. | — | — | n/a: consequences of the rules above, not requirements |
 +| ES-79 | [#security](https://arronei.github.io/CSS-Additions/event-state/spec/#security) | Sanitizers leave the properties out. | — | — | n/a: about other software. The HTML Sanitizer API doesn't filter by property |
 +| ES-80 | [#a11y](https://arronei.github.io/CSS-Additions/event-state/spec/#a11y) | Accessibility advice, developer tools, alternatives, changes to other specifications, and the questionnaire. | — | — | n/a: non-normative sections |
++| ES-81 | [#collecting](https://arronei.github.io/CSS-Additions/event-state/spec/#collecting) | An element in a shadow tree that the user agent made for one of its own elements is skipped. | limits.html: "an element that the user agent made for its own use has no changes" (through `::details-content`; a page can't see the attributes of such an element) | automated | covered |
++| ES-82 | [#privacy](https://arronei.github.io/CSS-Additions/event-state/spec/#privacy) | Both properties are ignored in a rule that applies only because a link was visited. | limits.html: "event-attribute is ignored in a :visited rule", "event-fire is ignored in a :visited rule" (they can fail only where the browser has a history, so that a link to the page itself is visited) | automated | covered |
 +
 +## Changes to existing subtests (needs owner approval)
 +
@@ -1056,10 +1066,10 @@ index 0000000000000..02481d19f3c69
 +
 +## Polyfill expected failures
 +
-+With `--polyfill`, 200 of 260 subtests pass. The 60 others are in
++With `--polyfill`, 204 of 264 subtests pass. The 60 others are in
 +[polyfill/expected-failures.json](../polyfill/expected-failures.json): the 38 that were there and 22 new ones. "Limit of
 +script" means that no script can do it, "polyfill gap" that a script could and this one doesn't, and "polyfill bug" that
-+it does something wrong. **None is a limit of script**: the reference model below is a script, and it passes all 260. The
++it does something wrong. **None is a limit of script**: the reference model below is a script, and it passes all 264. The
 +list had no labels before, and the README said that the parsing test "needs the real properties"; it doesn't.
 +
 +| Reason | Subtests |
@@ -1079,7 +1089,7 @@ index 0000000000000..02481d19f3c69
 +## Mutation check
 +
 +The polyfill fails 60 subtests, so the check used a **reference model**: a script, kept outside the repository, that
-+does what the polyfill does and closes every gap and bug above. It passes all 260 subtests. Each of 84 mutants was a copy
++does what the polyfill does and closes every gap and bug above. It passes all 264 subtests. Each of 84 mutants was a copy
 +of the model with one mistake, run with `--polyfill` in a scratch copy of the repository. All are caught, 31 of them only
 +by the new files. The mutants:
 +
@@ -1115,7 +1125,8 @@ index 0000000000000..02481d19f3c69
 +4. **SVG links.** A control is "An `a` or `area` element with an `href` attribute", which the spec links to HTML, so an
 +   SVG `a` in a card isn't one: a click follows the link and also toggles the card. That looks like an oversight. Not
 +   tested.
-+5. **User-agent shadow trees.** The spec doesn't say whether elements in them are in the path. It matters for a
++5. **User-agent shadow trees.** The spec says that elements in them have no changes (ES-81), but not whether one can be
++   the control that keeps an event. It matters for a
 +   `details` element with no `summary`, whose label the user agent makes: a click on it opens the element, and no
 +   `summary` element is there to keep the click. Not tested.
 +6. **A disabled control in a card.** #interactions says no `click` is fired at a disabled control. Browsers have differed
@@ -1123,7 +1134,7 @@ index 0000000000000..02481d19f3c69
 +   control only.
 +7. **A repeated key**, as in `keydown(escape escape)`, is valid by the grammar; whether the serialization keeps both
 +   isn't said. Not tested.
-+8. **`pointerenter` in a shadow tree.** The rule for hosts assumes that user agents don't make `pointerenter` and
++8. **`pointerenter` in a shadow tree.** The note in #collecting and the rule for hosts assumes that user agents don't make `pointerenter` and
 +   `pointerleave` composed. Pointer Events says only that `composed` SHOULD be false for them; if a user agent made it true, a host would toggle once for each
 +   element in its tree that the pointer enters. Chromium doesn't.
 +9. **"At most one step for each rendering"** (#security) is a consequence of how user agents update what the pointer is
@@ -2106,10 +2117,10 @@ index 0000000000000..b2538d5c9d5f2
 +</script>
 diff --git a/third_party/blink/web_tests/wpt_internal/event-state/event-fire-input.html b/third_party/blink/web_tests/wpt_internal/event-state/event-fire-input.html
 new file mode 100644
-index 0000000000000..4729db2bea9da
+index 0000000000000..eaf5e0d2dc664
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/event-state/event-fire-input.html
-@@ -0,0 +1,236 @@
+@@ -0,0 +1,253 @@
 +<!doctype html>
 +<meta charset="utf-8">
 +<title>event-fire: input from the user</title>
@@ -2250,6 +2261,23 @@ index 0000000000000..4729db2bea9da
 +  }, 'pointerenter and pointerleave when the pointer moves onto descendants');
 +
 +  promise_test(async (t) => {
++    // The browser fires one event at the host and one at each element in the tree. Those in the tree aren't composed, so
++    // the host isn't in their path.
++    const el = setup(t, '<div id=target class="box pointer"></div>');
++    const inner = document.createElement('p');
++    inner.style = 'margin: 0; height: 100%';
++    el.attachShadow({ mode: 'open' }).append(inner);
++    const entered = [];
++    inner.addEventListener('pointerenter', (e) => entered.push(e.isTrusted));
++    await away();
++    await point_at(el);
++    assert_array_equals(entered, [true], 'precondition: the pointer entered an element in the shadow tree too');
++    assert_equals(attributes(el), 'data-in', 'the host toggles once when the pointer enters it and something in its tree (#collecting)');
++    await away();
++    assert_equals(attributes(el), 'data-in,data-out', 'and once when the pointer leaves them (#collecting)');
++  }, 'a host toggles once when the pointer enters or leaves its shadow tree');
++
++  promise_test(async (t) => {
 +    const el = setup(t, '<div id=target tabindex=0 class=box></div>');
 +    el.setAttribute('style', `event-fire: ${Object.keys(KEYS).map((name) => `set data-${name} keydown(${name})`)}`);
 +    for (const [name, [value, code]] of Object.entries(KEYS)) {
@@ -2348,10 +2376,10 @@ index 0000000000000..4729db2bea9da
 +</script>
 diff --git a/third_party/blink/web_tests/wpt_internal/event-state/event-fire-limits.html b/third_party/blink/web_tests/wpt_internal/event-state/event-fire-limits.html
 new file mode 100644
-index 0000000000000..486a032e7dad7
+index 0000000000000..99fe86845b8eb
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/event-state/event-fire-limits.html
-@@ -0,0 +1,187 @@
+@@ -0,0 +1,224 @@
 +<!doctype html>
 +<meta charset="utf-8">
 +<title>event-fire: the limits of controls, keys, events, and canceling</title>
@@ -2538,6 +2566,43 @@ index 0000000000000..486a032e7dad7
 +    assert_has(el, 'data-control', 'precondition: event-fire works');
 +    assert_equals(el.getAttributeNS('urn:x', 'data-on'), 'other', 'only an attribute with no namespace is removed (#applying)');
 +  }, 'clear leaves an attribute in a namespace alone');
++
++  // ---- Elements that the user agent made (#collecting), and :visited (#privacy) ----
++
++  test((t) => {
++    assert_implements_optional(CSS.supports('selector(::details-content)'), '::details-content is supported');
++    // ::details-content is an element in the shadow tree of details, which is in the path of a click on its contents.
++    // If it had changes of its own, its toggle would be the nearest one, and details wouldn't toggle.
++    const el = setup(t, `<style>
++        .own, .own::details-content { event-fire: toggle data-on click; }
++      </style><details id=target class=own open><summary>x</summary><p>y</p></details>`);
++    el.querySelector('p').dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
++    assert_has(el, 'data-on', 'an element in a user agent\'s own shadow tree is skipped, so its toggle isn\'t the nearest (#collecting)');
++  }, 'an element that the user agent made for its own use has no changes');
++
++  test((t) => {
++    // The link goes to this page, which a browser with a history has visited. In another browser the subtest can't fail
++    // at the second assertion.
++    const el = setup(t, `<style>
++        .link { event-attribute: data-any; event-fire: set dblclick, set data-named dblclick; }
++        .link:visited { event-attribute: data-visited; }
++      </style><a id=target class=link>x</a>`);
++    el.href = location.href;
++    el.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
++    assert_has(el, 'data-any', 'the rule that applies to every link counts (#event-fire)');
++    assert_has_not(el, 'data-visited', 'event-attribute is ignored in a :visited rule (#privacy)');
++  }, 'event-attribute is ignored in a :visited rule');
++
++  test((t) => {
++    const el = setup(t, `<style>
++        .link { event-fire: set data-any dblclick; }
++        .link:visited { event-fire: set data-visited dblclick; }
++      </style><a id=target class=link>x</a>`);
++    el.href = location.href;
++    el.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
++    assert_has(el, 'data-any', 'the rule that applies to every link counts (#event-fire)');
++    assert_has_not(el, 'data-visited', 'event-fire is ignored in a :visited rule (#privacy)');
++  }, 'event-fire is ignored in a :visited rule');
 +</script>
 diff --git a/third_party/blink/web_tests/wpt_internal/event-state/event-fire-manual.html b/third_party/blink/web_tests/wpt_internal/event-state/event-fire-manual.html
 new file mode 100644
