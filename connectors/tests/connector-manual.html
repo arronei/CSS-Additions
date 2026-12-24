@@ -1,0 +1,99 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>connector(): dragging, scrolling, and motion (manual)</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/connectors/spec/#ends">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/connectors/spec/#using">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/connectors/spec/#layout">
+<meta name="assert" content="A line stays attached to its anchors in every frame while they are dragged and while the page is scrolled by the user, and a dot moves smoothly along it.">
+<script src="/resources/testharness.js"></script>
+<script>setup({ explicit_timeout: true, explicit_done: true });</script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<script src="support/chart.js"></script>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 46rem; margin: 1rem auto; padding: 0 1rem; }
+  .step { border: 1px solid #8886; border-radius: 6px; margin: 1rem 0; padding: .5rem 1rem 1rem; }
+  .step > button { font: inherit; margin-inline-end: .5em; }
+  .precondition { font-weight: bold; color: #a40e26; }
+  h2 { font-size: 1.05rem; margin: .25rem 0; }
+
+  .stage { position: relative; width: 400px; height: 200px; background: #f4f6f8; color: black; outline: 1px solid #888; anchor-scope: all; font: 13px/30px system-ui, sans-serif; }
+  .box { position: absolute; box-sizing: border-box; width: 80px; height: 30px; background: #1e3a8a; color: white; text-align: center; }
+  .one { left: 20px; top: 20px; anchor-name: --one; }
+  .two { left: 280px; top: 140px; anchor-name: --two; }
+  .drag { cursor: grab; touch-action: none; user-select: none; }
+  /* The edge isn't positioned, so its pseudo-elements are positioned in the chart and can use the boxes in it as anchors. */
+  .edge { position: static; }
+  .edge::before { content: ""; position: absolute; inset: 0; pointer-events: none; border: 2px solid #6e7781; border-shape: var(--route); }
+  .edge::after { content: ""; position: absolute; left: 0; top: 0; width: 12px; height: 10px; background: #6e7781; clip-path: polygon(0 0, 100% 50%, 0 100%);
+                 offset-path: var(--route); offset-distance: 100%; offset-anchor: right; }
+  .scroller { position: absolute; inset: 0; overflow: auto; }
+  .moves::after { width: 14px; height: 14px; border-radius: 50%; clip-path: none; background: #a40e26; offset-anchor: auto; animation: move 4s linear infinite; }
+  @keyframes move { from { offset-distance: 0%; } to { offset-distance: 100%; } }
+</style>
+<body>
+<h1>connector(): dragging, scrolling, and motion</h1>
+<p>Each step says what to do and what you should see; press Pass or Fail. Before its buttons work, each step checks by script
+  that this browser puts a box on a <code>connector()</code>. If it doesn't, the step fails at once and its buttons are disabled.</p>
+
+<div class="step" data-step="drag">
+  <h2>1. Dragging</h2>
+  <div class="stage"><div class="box one drag">Drag me</div><div class="box two drag">Or me</div><div class="edge" style="--route: connector(--one, --two, elbow round 10px gap 4px)"></div></div>
+  <p>Drag the boxes, slowly, then fast. The grey line and its arrowhead stay attached to both boxes at every moment, with the same small
+    gap. The line leaves from the sides that face the other box, and jumps to other sides when those face it. What it does
+    while the boxes overlap or nearly touch doesn't count here.</p>
+</div>
+
+<div class="step" data-step="scroll">
+  <h2>2. Scrolling</h2>
+  <div class="stage"><div class="scroller"><div style="width: 1px; height: 600px"></div><div class="box one" style="top: 60px">One</div><div class="box two" style="top: 300px">Two</div>
+    <div class="edge" style="--route: connector(--one, --two, curve)"></div></div></div>
+  <p>Scroll the area with a wheel, a touchpad, or a finger. The curve and its arrowhead stay attached to both boxes at every moment, and
+    what is outside the area is cut off.</p>
+</div>
+
+<div class="step" data-step="motion">
+  <h2>3. Motion</h2>
+  <div class="stage"><div class="box one">One</div><div class="box two">Two</div><div class="edge moves" style="--route: connector(--one, --two, curve)"></div></div>
+  <p>The red dot goes from One to Two in four seconds, at one speed and without jumps, and its center is always on the grey curve. Then it
+    starts again at One, without going back along the curve.</p>
+</div>
+</body>
+<script>
+  'use strict';
+  for (const el of document.querySelectorAll('.drag')) {
+    el.addEventListener('pointerdown', (down) => {
+      const [left, top] = [el.offsetLeft - down.clientX, el.offsetTop - down.clientY];
+      el.setPointerCapture(down.pointerId);
+      const move = (event) => Object.assign(el.style, { left: `${left + event.clientX}px`, top: `${top + event.clientY}px` });
+      el.addEventListener('pointermove', move);
+      el.addEventListener('lostpointercapture', () => el.removeEventListener('pointermove', move), { once: true });
+    });
+  }
+
+  // Turns each step into a subtest with Pass and Fail buttons, once its precondition holds. The first press is the answer.
+  addEventListener('load', async () => {
+    let left = document.querySelectorAll('[data-step]').length;
+    // explicit_done: the harness ends once every step has an answer.
+    add_result_callback(() => { if (--left === 0) done(); });
+    for (const step of document.querySelectorAll('[data-step]')) {
+      const note = (className, text) => step.append(Object.assign(document.createElement('p'), { className, textContent: text }));
+      const buttons = ['Pass', 'Fail'].map((textContent) => Object.assign(document.createElement('button'), { textContent, disabled: true }));
+      step.append(...buttons);
+      let problem = null;
+      await assert_connects_now().catch((error) => { problem = error; });
+      const answer = new Promise((resolve, reject) => {
+        buttons.forEach((button, i) => {
+          button.disabled = !!problem;
+          button.onclick = () => {
+            buttons.forEach((b) => { b.disabled = true; });
+            note('answer', `You answered: ${button.textContent}.`);
+            if (i === 0) resolve(); else reject(new Error('the tester saw something else than the step describes'));
+          };
+        });
+      });
+      if (problem) note('precondition', `Failed before you could check it: ${problem.message}`);
+      promise_test(async () => { if (problem) throw problem; await answer; }, step.querySelector('h2').textContent.replace(/^\d+\.\s*/, ''));
+    }
+  });
+</script>

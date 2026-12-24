@@ -1,0 +1,66 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>connector(): the grammar in detail</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/connectors/spec/#connector">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/connectors/spec/#using">
+<meta name="assert" content="The sides, the parts of a route in any order, reference boxes, and what isn’t in the grammar.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/css/support/parsing-testcommon.js"></script>
+<body>
+<div id="target"></div>
+<script>
+  // Every side, at either end. auto is the default, so whether it is written in the serialization is left open: only that it parses.
+  for (const side of ['right', 'bottom', 'block-end', 'inline-start', 'inline-end']) {
+    test_valid_value('offset-path', `connector(--a ${side}, --b ${side})`);
+  }
+  test(() => {
+    assert_true(CSS.supports('offset-path', 'connector(--a auto, --b)'), 'auto is a <connector-side>');
+    assert_true(CSS.supports('offset-path', 'connector(--a, --b auto, straight)'), 'auto and straight can be written, though they are the defaults');
+  }, 'the defaults can be written');
+
+  // The parts of the route can be in any order. They serialize in the order of the grammar (CSSOM).
+  test_valid_value('offset-path', 'connector(--a, --b, round 8px elbow)', 'connector(--a, --b, elbow round 8px)');
+  test_valid_value('offset-path', 'connector(--a, --b, gap 1px 2px round 8px elbow 5px)', 'connector(--a, --b, elbow 5px round 8px gap 1px 2px)');
+  test_valid_value('offset-path', 'connector(--a, --b, gap 1px curve 5px)', 'connector(--a, --b, curve 5px gap 1px)');
+  test_valid_value('offset-path', 'connector(--a, --b, round 1em gap 2vw)');
+
+  // Case, and white space.
+  test_valid_value('offset-path', 'CONNECTOR(--A Top, --b LEFT, ELBOW ROUND 8PX)', 'connector(--A top, --b left, elbow round 8px)');
+  test_valid_value('offset-path', ' connector( --a  top ,--b,curve  5px ) ', 'connector(--a top, --b, curve 5px)');
+  test_valid_value('offset-path', 'connector(--a, --a)');
+
+  // The reference boxes that each property takes. Specs differ on the order and on whether a default is left out, so these are not
+  // defaults, and are after the shape.
+  test_valid_value('border-shape', 'connector(--a, --b) content-box');
+  test_valid_value('offset-path', 'connector(--a, --b) content-box');
+  test_valid_value('clip-path', 'connector(--a, --b) content-box');
+
+  for (const value of [
+    'connector(top --a, --b)', 'connector(--a, top --b)', 'connector(--a 50%, --b)', 'connector(--a start, --b)', 'connector(, --b)', 'connector(--a, )',
+    'connector(none, --b)', 'connector(--a --b, --c)', 'connector(--a, --b, elbow, round 8px)',
+    'connector(--a, --b, elbow 10px 20px)', 'connector(--a, --b, curve -1px)', 'connector(--a, --b, curve 50%)', 'connector(--a, --b, elbow 5)', 'connector(--a, --b, 5px)', 'connector(--a, --b, 5px elbow)',
+    'connector(--a, --b, straight elbow)', 'connector(--a, --b, elbow elbow)', 'connector(--a, --b, straight auto)', 'connector(--a, --b, none)',
+    'connector(--a, --b, round -1px)', 'connector(--a, --b, round 10%)', 'connector(--a, --b, round 1px 2px)', 'connector(--a, --b, round 1px round 2px)',
+    'connector(--a, --b, gap)', 'connector(--a, --b, gap -1px)', 'connector(--a, --b, gap 1px -1px)', 'connector(--a, --b, gap 5%)', 'connector(--a, --b, gap 1px gap 2px)', 'connector(--a, --b, gap auto)',
+  ]) test_invalid_value('offset-path', value);
+
+  // connector() can't be one of two shapes in border-shape.
+  test_invalid_value('border-shape', 'circle() connector(--a, --b)');
+  test_invalid_value('border-shape', 'connector(--a, --b) connector(--a, --b)');
+  test_invalid_value('border-shape', 'connector(--a, --b) border-box circle() padding-box');
+
+  test(() => {
+    for (const property of ['border-shape', 'offset-path', 'clip-path']) {
+      assert_true(CSS.supports(property, 'connector(--a, --b)'), `CSS.supports() with ${property} (#connector)`);
+      assert_true(CSS.supports(`(${property}: connector(--a, --b, elbow round 8px))`), `CSS.supports() with a condition with ${property} (#connector)`);
+      assert_false(CSS.supports(property, 'connector(--a)'), `CSS.supports() with ${property} and one end (#connector)`);
+    }
+  }, 'CSS.supports() knows connector()');
+  test(() => {
+    assert_true(CSS.supports('offset-path', 'connector(--a, --b)'), 'precondition: offset-path takes it');
+    assert_false(CSS.supports('shape-outside', 'connector(--a, --b)'), 'shape-outside doesn’t take it');
+    assert_false(CSS.supports('shape-outside', 'connector(--a, --b, elbow) margin-box'), 'shape-outside doesn’t take it with a box');
+  }, 'in shape-outside, which also takes a <basic-shape>, it is invalid');
+</script>
+</body>

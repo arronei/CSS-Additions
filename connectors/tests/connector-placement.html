@@ -1,0 +1,129 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>connector(): the path is placed on the page</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/connectors/spec/#using">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/connectors/spec/#ends">
+<link rel="help" href="https://drafts.csswg.org/css-anchor-position-1/#determining">
+<meta name="assert" content="The path goes between the anchor boxes, wherever the box with the property is, and whatever its reference box. It follows scrolling, transforms, and fragments as anchor() does.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<script src="support/chart.js"></script>
+<body>
+<script>
+  const A = anchor('--a', [20, 20]);
+  const B = anchor('--b', [260, 120]);
+
+  // The box itself. The ends are (80, 40) and (260, 140), and the center of the box is on them wherever the box would be.
+  promise_test(async (t) => {
+    const styles = ['left: 200px; top: 90px', 'left: auto; right: 0; top: auto; bottom: 0', 'left: 10px; top: 10px; margin: 30px 0 0 50px',
+      'left: 10px; top: 10px; border: 3px solid; padding: 5px', 'left: 10px; top: 10px; box-sizing: content-box; border-left: 20px solid', 'left: -500px; top: 900px'];
+    const chart = await show(t, A + B + styles.map((style) => dot('connector(--a right, --b left)', '0%', style) + dot('connector(--a right, --b left)', '100%', style)).join(''));
+    const [x, y] = position(chart);
+    chart.querySelectorAll('.dot').forEach((el, i) => {
+      assert_point(middle_of_border_box(el), i % 2 ? [x + 260, y + 140] : [x + 80, y + 40], `“the path is placed on the page, not in the box”: ${styles[i >> 1]} (#using)`);
+    });
+  }, 'the position, margin, border, and padding of the box don\'t move the path');
+  // The anchor of an offset path is the center of the border box. A box that the path turns has the same center.
+  function middle_of_border_box(el) {
+    const { left, top, right, bottom } = el.getBoundingClientRect();
+    return [(left + right) / 2, (top + bottom) / 2];
+  }
+  for (const box of ['border-box', 'padding-box', 'content-box']) {
+    path_test(`the reference box doesn't move the path: ${box}`, {
+      a: [20, 20], b: [260, 120], value: `connector(--a right, --b left) ${box}`, path: 'M 80 40 L 260 140', chart_style: 'border: 10px solid; padding: 30px',
+      why: '“the reference box of the property doesn’t move or scale it” (#using)' });
+  }
+
+  // The containing block. The boxes and the paths they are compared with are in the same chart, and each path is relative to its
+  // padding box.
+  path_test('a containing block with a border and padding', {
+    a: [20, 20], b: [260, 120], value: 'connector(--a right, --b left, elbow)', path: 'M 80 40 H 170 V 140 H 260', chart_style: 'border: solid; border-width: 7px 11px 13px 17px; padding: 30px', why: 'the ends are on the anchors (#using)' });
+  path_test('a box in a grid area', {
+    a: [20, 20], b: [260, 120], value: 'connector(--a right, --b left)', path: 'M 80 40 L 260 140', chart_style: 'display: grid; grid-template: 50px 1fr / 100px 1fr', box: 'grid-area: 2 / 2', why: 'the containing block is the grid area, and “the path is placed on the page, not in the box” (#using)' });
+  path_test('a box with position-area', {
+    a: [20, 20], b: [260, 120], value: 'connector(--a right, --b left)', path: 'M 80 40 L 260 140', box: 'position-anchor: --b; position-area: bottom left', why: 'position-area makes the containing block smaller, and “the path is placed on the page, not in the box” (#using)' });
+  path_test('a containing block that is rotated and scaled', {
+    a: [20, 20], b: [260, 120], value: 'connector(--a, --b, elbow round 20px gap 10px)', path: 'M 90 40 H 150 A 20 20 0 0 1 170 60 V 120 A 20 20 0 0 0 190 140 H 250', chart_style: 'transform: rotate(90deg) scale(0.5)', why: 'anchor boxes are “in the coordinate space of the … containing block” (css-anchor-position-1 #determining)' });
+  // --a and --b are 20px apart, so the default reach of 16px and the gaps matter. S = (82, 40), E = (98, 140), P = (98, 40), Q = (82, 140).
+  path_test('a containing block with zoom: lengths and the default reach are zoomed', {
+    a: [20, 20], b: [100, 120], value: 'connector(--a right, --b left, elbow gap 2px)', path: 'M 82 40 H 98 V 90 H 82 V 140 H 98', chart_style: 'zoom: 2', why: 'zoom multiplies every length, the default ones too (css-viewport-1 #zoom-property)' });
+
+  // From here on the ends are compared with the anchors' own rectangles.
+  const ENDS = dot('connector(--a right, --b left)', '0%') + dot('connector(--a right, --b left)', '100%');
+  function assert_attached(chart, why, tolerance = 0.5) {
+    const [a, b] = chart.querySelectorAll('.anchor');
+    const [start, end] = chart.querySelectorAll('.dot');
+    assert_point(center_of(start), side_of(a, 'right'), `${why}: the start`, tolerance);
+    assert_point(center_of(end), side_of(b, 'left'), `${why}: the end`, tolerance);
+  }
+  promise_test(async (t) => {
+    const chart = await show(t, A + B + ENDS, { chart_style: 'overflow: scroll; direction: rtl; border: 5px solid' });
+    assert_attached(chart, 'the path is placed on the page (#using)');
+  }, 'a containing block with scrollbars, right to left');
+  promise_test(async (t) => {
+    const chart = await show(t, `${A}${B}${ENDS}<div style="left: 900px; top: 900px; width: 1px; height: 1px"></div>`, { chart_style: 'overflow: scroll' });
+    assert_attached(chart, 'before scrolling');
+    chart.scrollTo(37, 53);
+    await settled();
+    assert_equals(chart.scrollTop, 53, 'the chart was scrolled');
+    assert_attached(chart, 'the path follows scrolling, as a box positioned with anchor() does (#ends)');
+  }, 'scrolling the containing block');
+  promise_test(async (t) => {
+    const spacer = document.createElement('div');
+    spacer.style.cssText = 'width: 1px; height: 3000px';
+    document.body.append(spacer);
+    t.add_cleanup(() => { spacer.remove(); scrollTo(0, 0); });
+    const fixed = 'position: fixed;';
+    const chart = await show(t, anchor('--a', [20, 20], fixed) + anchor('--b', [260, 120], fixed) + dot('connector(--a right, --b left)', '0%', fixed) + dot('connector(--a right, --b left)', '100%', fixed));
+    scrollTo(0, 100);
+    await settled();
+    assert_equals(scrollY, 100, 'the page was scrolled');
+    assert_attached(chart, 'fixed anchors and a fixed box don’t scroll (#ends)');
+  }, 'fixed boxes on a page that is scrolled');
+
+  // The anchor box is the border box.
+  promise_test(async (t) => {
+    const chart = await show(t, anchor('--a', [20, 20], 'margin: 6px; padding: 9px; border: 5px solid; outline: 4px solid; box-shadow: 0 0 0 7px gray', '<div style="width: 150px; height: 70px"></div>') +
+      anchor('--b', [260, 120], 'min-height: 70px; max-width: 30px') + ENDS);
+    const [x, y] = position(chart);
+    const [start, end] = chart.querySelectorAll('.dot');
+    assert_point(center_of(start), [x + 86, y + 46], 'the border box of --a is from (26, 26) to (86, 66), without its margin, outline, shadow, and contents that stick out (css-anchor-position-1 #determining)');
+    assert_point(center_of(end), [x + 260, y + 155], 'the border box of --b is 70px high because of min-height (css-anchor-position-1 #determining)');
+  }, 'the ends are on the border box of the anchor');
+  promise_test(async (t) => {
+    const chart = await show(t, `<div class="anchor" style="position: relative; left: 20px; top: 15px; width: 60px; height: 40px; anchor-name: --a"></div>${B}${ENDS}`);
+    assert_attached(chart, 'anchor boxes include relative positioning (css-anchor-position-1 #determining)');
+  }, 'an anchor that is relatively positioned');
+
+  // Where the spec defers to anchor(), a box positioned with it says where the anchor box is.
+  async function assert_as_anchor(t, html, why) {
+    const chart = await show(t, `${html}${B}${ENDS.replaceAll('--b left', '--a bottom')}${probe('--a')}`);
+    const covering = chart.querySelector('.probe');
+    assert_greater_than(covering.getBoundingClientRect().left, -900, 'precondition: anchor() finds the anchor');
+    const [start, end] = chart.querySelectorAll('.dot');
+    assert_point(center_of(start), side_of(covering, 'right'), `${why}: the right`);
+    assert_point(center_of(end), side_of(covering, 'bottom'), `${why}: the bottom`);
+  }
+  for (const [name, transform] of [['moved', 'translate: 30px 45px'], ['scaled', 'scale: 1.5 2'], ['rotated', 'rotate: 30deg']]) {
+    promise_test((t) => assert_as_anchor(t, anchor('--a', [70, 70], transform), '“it follows … transforms … in the same way, and to the same extent, as a box positioned with anchor()” (#ends)'),
+      `an anchor that is ${name} by a transform is where anchor() says it is`);
+  }
+  // The scroller is scrolled before the boxes are there. What a later scroll does is left open: see “Ambiguities” in REQUIREMENTS.md.
+  // --a would be at (30, 80) in the chart, and is at (30, 40) after a scroll by 40px. Its right is (90, 60).
+  promise_test(async (t) => {
+    const chart = await show(t, `<div class="scroller" style="left: 20px; top: 20px; width: 120px; height: 100px; overflow: scroll">${anchor('--a', [10, 60])}<div style="width: 1px; height: 900px"></div></div>${B}`);
+    chart.querySelector('.scroller').scrollTop = 40;
+    await settled();
+    chart.insertAdjacentHTML('beforeend', ENDS.replaceAll('style="', 'style="position-anchor: --a; ') + probe('--a', 'position-anchor: --a'));
+    await settled();
+    const [x, y] = position(chart);
+    assert_point(side_of(chart.querySelector('.probe'), 'right'), [x + 90, y + 60], 'precondition: a box positioned with anchor() is where the anchor is');
+    assert_attached(chart, '“it follows scrolling … in the same way, and to the same extent, as a box positioned with anchor()” (#ends)');
+  }, 'an anchor in another scroll container that is already scrolled');
+  promise_test((t) => assert_as_anchor(t, `<div style="left: 20px; top: 20px; width: 200px; height: 60px; columns: 2; column-gap: 20px; column-fill: auto">
+      <div style="height: 30px"></div><div style="width: 50px; height: 70px; anchor-name: --a"></div></div>`, '“… and anchors broken over pages in the same way” (#ends)'),
+  'an anchor that is broken over columns is where anchor() says it is');
+  promise_test((t) => assert_as_anchor(t, `<div style="left: 20px; top: 20px; width: 100px; font: 20px/1.5 monospace">x x <span style="anchor-name: --a">xxxx xxxxxxx xx</span></div>`,
+    'an inline box on several lines (#ends)'), 'an inline anchor on several lines is where anchor() says it is');
+</script>

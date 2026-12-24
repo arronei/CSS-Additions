@@ -1,0 +1,94 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>connector(): interpolation, and anchors that are animated</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/connectors/spec/#computed">
+<meta name="assert" content="Two values with the same names, sides, and route keyword interpolate by their lengths. Any other two interpolate discretely. A line follows an animated anchor.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<script src="support/chart.js"></script>
+<body>
+<script>
+  // Shows a box and animates it from one value to another. Returns a function that goes to a fraction of the animation.
+  async function animated(t, property, from, to, options = {}) {
+    const chart = await show(t, anchor('--a', [20, 20]) + anchor('--b', [260, 120]) + dot('none'));
+    const el = chart.querySelector('.dot');
+    const animation = el.animate({ [property]: [from, to] }, { duration: 1000, fill: 'both', ...options });
+    animation.pause();
+    return { chart, el, at: (fraction) => { animation.currentTime = fraction * 1000; return getComputedStyle(el)[property]; } };
+  }
+
+  for (const property of ['borderShape', 'offsetPath', 'clipPath']) {
+    promise_test(async (t) => {
+      const { at } = await animated(t, property, 'connector(--a top, --b, elbow 10px round 2px gap 4px 20px)', 'connector(--a top, --b, elbow 50px round 6px gap 8px 60px)');
+      assert_equals(at(0.25), 'connector(--a top, --b, elbow 20px round 3px gap 5px 30px)', 'a quarter of the way for each length (#computed)');
+      assert_equals(at(0.75), 'connector(--a top, --b, elbow 40px round 5px gap 7px 50px)', 'three quarters of the way for each length (#computed)');
+    }, `${property}: the lengths of an elbow interpolate`);
+  }
+  for (const [name, from, to, expected] of [
+    ['the default reach of an elbow', 'connector(--a, --b, elbow)', 'connector(--a, --b, elbow 48px)', 'connector(--a, --b, elbow 24px)'],
+    ['one gap and two', 'connector(--a, --b, gap 10px)', 'connector(--a, --b, gap 10px 50px)', 'connector(--a, --b, gap 10px 20px)'],
+    ['no round and round', 'connector(--a, --b, elbow)', 'connector(--a, --b, elbow round 8px)', 'connector(--a, --b, elbow round 2px)'],
+  ]) {
+    promise_test(async (t) => {
+      const { at } = await animated(t, 'offsetPath', from, to);
+      assert_equals(at(0.25), expected, '“a length that isn’t written is its default” (#computed)');
+    }, `${name}: the lengths interpolate`);
+  }
+  promise_test(async (t) => {
+    const { at } = await animated(t, 'offsetPath', 'connector(--a, --b, curve 10px)', 'connector(--a, --b, curve 50px)');
+    assert_equals(at(0.25), 'connector(--a, --b, curve 20px)', 'a quarter of the way for the reach (#computed)');
+  }, 'the reach of a curve interpolates');
+  promise_test(async (t) => {
+    const { at } = await animated(t, 'offsetPath', 'connector(--a, --b, gap 10px)', 'connector(--a, --b, gap 50px)');
+    assert_equals(at(0.25), 'connector(--a, --b, gap 20px)', 'a quarter of the way for the gap (#computed)');
+  }, 'the gap of a straight route interpolates');
+  promise_test(async (t) => {
+    // The path is from (80, 40) to the right. After a gap of 25px it starts at x = 105.
+    const { chart, el, at } = await animated(t, 'offsetPath', 'connector(--a right, --b right, gap 10px)', 'connector(--a right, --b right, gap 40px)');
+    at(0.5);
+    await settled();
+    const [x, y] = position(chart);
+    assert_point(center_of(el), [x + 105, y + 40], 'the box is where the interpolated gap puts it (#computed)');
+  }, 'a box is moved by the interpolated lengths');
+  promise_test(async (t) => {
+    // The easing starts at -1, so the gap would be 10 - (40 - 10) = -20px.
+    const { chart, el, at } = await animated(t, 'offsetPath', 'connector(--a right, --b right, gap 10px)', 'connector(--a right, --b right, gap 40px)', { easing: 'linear(-1, 1)' });
+    at(0);
+    await settled();
+    const [x, y] = position(chart);
+    assert_point(center_of(el), [x + 80, y + 40], 'a length that would be negative is 0, the end of its range (css-values-4 #combining-range)');
+  }, 'interpolated lengths don\'t leave their range');
+
+  // Every pair differs in more than lengths, and has different lengths, so interpolating would show.
+  const PAIRS = {
+    'different names': ['connector(--a, --b, gap 10px)', 'connector(--a, --c, gap 50px)'],
+    'different sides': ['connector(--a, --b top, gap 10px)', 'connector(--a, --b left, gap 50px)'],
+    'different routes': ['connector(--a, --b, elbow 10px gap 10px)', 'connector(--a, --b, curve 50px gap 50px)'],
+    'another shape': ['connector(--a, --b, gap 10px)', 'circle(50px at 10px 10px)'],
+  };
+  for (const [name, [from, to]] of Object.entries(PAIRS)) {
+    promise_test(async (t) => {
+      const { at } = await animated(t, 'offsetPath', from, to);
+      assert_equals(at(0.25), from, 'the first value before the middle (#computed)');
+      assert_equals(at(0.75), to, 'the second value after the middle (#computed)');
+    }, `${name}: discrete`);
+  }
+
+  // An animated anchor. --b goes from (260, 120) to (60, 220), and is at (160, 170) in the middle.
+  promise_test(async (t) => {
+    const chart = await show(t, anchor('--a', [20, 20]) + anchor('--b', [260, 120]) + dot('connector(--a, --b)', '0%') + dot('connector(--a, --b)', '100%'));
+    const [x, y] = position(chart);
+    const animation = chart.querySelectorAll('.anchor')[1].animate({ left: ['260px', '60px'], top: ['120px', '220px'] }, { duration: 1000, fill: 'both' });
+    animation.pause();
+    const [start, end] = chart.querySelectorAll('.dot');
+    // At first dx = 260 - 80 = 180 and dy = 120 - 60 = 60: right and left.
+    // In the middle dx = 80 and dy = 110: bottom and top. At the end dx = -20 and dy = 160.
+    for (const [time, from, to] of [[0, [80, 40], [260, 140]], [500, [50, 60], [190, 170]], [1000, [50, 60], [90, 220]]]) {
+      animation.currentTime = time;
+      await settled();
+      assert_point(center_of(start), [x + from[0], y + from[1]], `after ${time / 10}% of the animation of the anchor, the start (#computed)`);
+      assert_point(center_of(end), [x + to[0], y + to[1]], `after ${time / 10}% of the animation of the anchor, the end (#computed)`);
+    }
+  }, 'a path follows an animated anchor, and its automatic sides change');
+</script>

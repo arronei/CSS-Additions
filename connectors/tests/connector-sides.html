@@ -1,0 +1,132 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="timeout" content="long">
+<title>connector(): automatic sides, named sides, centers, and gaps</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/connectors/spec/#ends">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/connectors/spec/#connector">
+<meta name="assert" content="An automatic side is chosen by the distances between the boxes. A path is attached to the middle of a side, moved out by the gap. A center aims at the center and stops at the edge.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<script src="support/chart.js"></script>
+<body>
+<script>
+  // Automatic sides. The distances dx and dy are between the edges that face each other, and negative where the ranges overlap.
+  // dx = 140 - 80 = 60, dy = 120 - 60 = 60: dx isn't larger, so bottom and top.
+  path_test('auto: when both distances are the same, the ends are bottom and top', {
+    a: [20, 20], b: [140, 120], value: 'connector(--a, --b)', path: 'M 50 60 L 170 120', why: 'only a larger horizontal distance gives left and right (#ends)' });
+  // dx = 60 - 80 = -20, dy = 65 - 60 = 5.
+  path_test('auto: an overlap is smaller than any distance, above and below', {
+    a: [20, 20], b: [60, 65], value: 'connector(--a, --b)', path: 'M 50 60 L 90 65', why: 'the horizontal ranges overlap by 20px, which counts as -20 (#ends)' });
+  // dx = 85 - 80 = 5, dy = 30 - 60 = -30.
+  path_test('auto: an overlap is smaller than any distance, side by side', {
+    a: [20, 20], b: [85, 30], value: 'connector(--a, --b)', path: 'M 80 40 L 85 50', why: 'the vertical ranges overlap by 30px, which counts as -30 (#ends)' });
+  // dx = 230 - 220 = 10, dy = 100 - 40 = 60. The centers are 130 and 90 apart, which would give right and left.
+  path_test('auto: the distance between the boxes counts, not between their centers', {
+    a: [20, 20, 200, 20], b: [230, 100, 40, 40], value: 'connector(--a, --b)', path: 'M 120 40 L 250 100', why: 'the boxes are 10px apart horizontally and 60px vertically (#ends)' });
+  path_test('auto written out is the default', {
+    a: [200, 150], b: [20, 20], value: 'connector(--a auto, --b auto)', path: 'M 200 170 L 80 40', why: 'dx is 120 and dy 90, and --a is further right (#ends)' });
+  // dx = 120, dy = 60, so an automatic side is right for --a and left for --b.
+  path_test('auto at the first end isn\'t changed by a side given to the second', {
+    a: [20, 20], b: [200, 120], value: 'connector(--a, --b top)', path: 'M 80 40 L 230 120', why: 'each end that isn’t automatic keeps the side it was given, and the other uses its automatic side (#ends)' });
+  path_test('auto at the second end isn\'t changed by a side given to the first', {
+    a: [20, 20], b: [200, 120], value: 'connector(--a bottom, --b)', path: 'M 50 60 L 200 140', why: 'each end that isn’t automatic keeps the side it was given, and the other uses its automatic side (#ends)' });
+
+  // Boxes that overlap or touch. The other end has a side, so the line leaves --a's box.
+  // The center of --a is (50, 40), and the line to (220, 70) crosses x = 80 at y = 40 + 30 * 30 / 170 = 45.294.
+  path_test('auto: when the boxes overlap, the end is the center', {
+    a: [20, 20], b: [60, 50, 160, 40], value: 'connector(--a, --b right)', path: 'M 80 45.294 L 220 70', why: 'neither distance is positive, so the automatic side is center (#ends)' });
+  // dx = 0 and dy = -40. From (50, 40) to (110, 60) the line crosses x = 80 at y = 50.
+  path_test('auto: when the boxes touch, the end is the center', {
+    a: [20, 20], b: [80, 20], value: 'connector(--a, --b bottom)', path: 'M 80 50 L 110 60', why: 'a distance of 0 isn’t positive (#ends)' });
+  // dx = dy = 0. From (50, 40) to (140, 80) the line crosses x = 80 at y = 40 + 40 / 3.
+  path_test('auto: when only the corners touch, the end is the center', {
+    a: [20, 20], b: [80, 60], value: 'connector(--a, --b right)', path: 'M 80 53.333 L 140 80', why: 'a distance of 0 isn’t positive (#ends)' });
+
+  // Named sides, with sizes that aren't whole pixels. The box is from (20.5, 30.25) to (81.75, 71).
+  for (const [side, point] of Object.entries({ top: '51.125 30.25', right: '81.75 50.625', bottom: '51.125 71', left: '20.5 50.625' })) {
+    path_test(`${side}: the middle of that side, without rounding`, {
+      a: [20.5, 30.25, 61.25, 40.75], b: [250, 150], value: `connector(--a ${side}, --b ${side})`,
+      path: `M ${point} L ${{ top: '280 150', right: '310 170', bottom: '280 190', left: '250 170' }[side]}`, why: `${side} is the middle of that side of the anchor box (#ends)`, tolerance: 0.1 });
+  }
+  path_test('the path starts at the first end, wherever the anchors are in the page', {
+    a: [20, 20], b: [250, 150], value: 'connector(--b left, --a right)', path: 'M 250 170 L 80 40', why: 'it “starts at the first end and stops at the second” (#connector)' });
+
+  // Logical sides. The sides that block-start, block-end, inline-start, and inline-end are in each writing mode (css-writing-modes-4).
+  const MODES = {
+    'horizontal-tb ltr': ['top', 'bottom', 'left', 'right'],
+    'horizontal-tb rtl': ['top', 'bottom', 'right', 'left'],
+    'vertical-rl ltr': ['right', 'left', 'top', 'bottom'],
+    'vertical-rl rtl': ['right', 'left', 'bottom', 'top'],
+    'vertical-lr ltr': ['left', 'right', 'top', 'bottom'],
+    'vertical-lr rtl': ['left', 'right', 'bottom', 'top'],
+    'sideways-rl ltr': ['right', 'left', 'top', 'bottom'],
+    'sideways-rl rtl': ['right', 'left', 'bottom', 'top'],
+    'sideways-lr ltr': ['left', 'right', 'bottom', 'top'],
+    'sideways-lr rtl': ['left', 'right', 'top', 'bottom'],
+  };
+  const LOGICAL = ['block-start', 'block-end', 'inline-start', 'inline-end'];
+  const A_SIDES = { top: '80 60', right: '110 80', bottom: '80 100', left: '50 80' }; // Of a box at (50, 60).
+  for (const [mode, sides] of Object.entries(MODES)) {
+    const [writing_mode, direction] = mode.split(' ');
+    promise_test(async (t) => {
+      for (const [i, side] of sides.entries()) {
+        await assert_path(t, { a: [50, 60], b: [250, 200], value: `connector(--a ${LOGICAL[i]}, --b top)`, path: `M ${A_SIDES[side]} L 280 200`,
+          chart_style: `writing-mode: ${writing_mode}; direction: ${direction}`, why: `${LOGICAL[i]} is the ${side} in ${mode} (#ends)` });
+      }
+    }, `logical sides in ${mode}`);
+  }
+  promise_test(async (t) => {
+    const other = 'writing-mode: vertical-rl; direction: rtl';
+    for (const [i, side] of ['top', 'bottom', 'left', 'right'].entries()) {
+      const chart = await show(t, `${anchor('--a', [50, 60], other)}${anchor('--b', [250, 200], other)}<div style="position: static; ${other}">${dot(`connector(--a ${LOGICAL[i]}, --b top)`, '0%', other)}</div>`);
+      const [x, y] = position(chart);
+      const expected = A_SIDES[side].split(' ').map(Number);
+      assert_point(center_of(chart.querySelector('.dot')), [x + expected[0], y + expected[1]],
+        `${LOGICAL[i]} is the ${side}, “from the writing mode of the containing block of the element”, which is horizontal and left to right (#ends)`);
+    }
+  }, 'logical sides don\'t use the writing mode of the element, its parent, or the anchors');
+
+  // Centers. From (50, 40) to (250, 140) the line leaves --a at its right, after 30 / 200 = 0.15 of its length, and enters --b
+  // as far from the other end.
+  path_test('center: the line aims at the centers and stops at the left and right edges', {
+    a: [20, 20], b: [220, 120], value: 'connector(--a center, --b center)', path: 'M 80 55 L 220 125', why: 'the path from a center starts where the line crosses the edge of the box (#ends)' });
+  // From (50, 40) to (90, 220): the line leaves --a at its bottom, after 20 / 180 of its length, 4.444 to the right.
+  path_test('center: the line aims at the centers and stops at the top and bottom edges', {
+    a: [20, 20], b: [60, 200], value: 'connector(--a center, --b center)', path: 'M 54.444 60 L 85.556 200', why: 'the path from a center starts where the line crosses the edge of the box (#ends)' });
+  // From (50, 40) to (170, 120), a slope of 80 / 120 = 20 / 30, so the line leaves --a and enters --b exactly at a corner.
+  path_test('center: the line stops at the box, not at its rounded corner', {
+    a: [20, 20], b: [140, 100], a_style: 'border-radius: 20px', b_style: 'border-radius: 50%', value: 'connector(--a center, --b center)', path: 'M 80 60 L 140 100', why: '“the line stops at the box”, whatever its border-radius (#ends)' });
+  // --a uses right, (80, 40). From (250, 140) toward it, (-170, -100), the line leaves --b at its left, 100 * 30 / 170 = 17.647 higher.
+  path_test('center at one end and a side at the other', {
+    a: [20, 20], b: [220, 120], value: 'connector(--a, --b center)', path: 'M 80 40 L 220 122.353', why: 'the line goes from the side of --a toward the center of --b (#ends)' });
+  // From (150, 100) to (280, 200): it enters --b at its top, after 1 - 20 / 100 of its length.
+  path_test('center of an anchor with no size', {
+    a: [150, 100, 0, 0], b: [250, 180], value: 'connector(--a center, --b center)', path: 'M 150 100 L 254 180', why: 'the center, the sides, and the edge are one point (#ends)' });
+
+  // Gaps.
+  path_test('gap moves the end out from its side, not along the line', {
+    a: [20, 40], b: [200, 100], value: 'connector(--a top, --b bottom, gap 12px)', path: 'M 50 28 L 230 152', why: 'the attachment point is “moved in the side’s direction by the gap” (#ends)' });
+  // dx = 20 and dy = -30, so right and left, though gaps of 15px leave S = (95, 40) past E = (85, 50). P = (111, 40), Q = (69, 50).
+  path_test('gaps don\'t count when sides are chosen', {
+    a: [20, 20], b: [100, 30], value: 'connector(--a, --b, elbow gap 15px)', path: 'M 95 40 H 111 V 45 H 69 V 50 H 85', why: 'the distances are between the anchor boxes (#ends)' });
+  path_test('gap with two lengths: the first is for the first anchor', {
+    a: [20, 20], b: [200, 120], value: 'connector(--a right, --b top, gap 10px 30px)', path: 'M 90 40 L 230 90', why: '10px from the first anchor and 30px from the second (#connector)' });
+  // The centers are (50, 40) and (210, 160), 200px apart in the direction (0.8, 0.6). The line leaves --a at its bottom, after
+  // 20 / 120 of its length, at (76.667, 60), and enters --b at (183.333, 140).
+  path_test('gap from a center is taken along the line, from the edge of the box', {
+    a: [20, 20], b: [180, 140], value: 'connector(--a center, --b center, gap 10px 20px)', path: 'M 84.667 66 L 167.333 128', why: '10px and 20px along (0.8, 0.6) from where the line crosses the edges (#ends)' });
+  // --b's end is (250, 60), moved down 30px. The line from (50, 40) to (250, 90) leaves --a at (80, 47.5). 10px along it, in the
+  // direction (200, 50) / 206.155, is (9.701, 2.425) further. Aiming at (250, 60) instead would give a gap that isn't along the path.
+  path_test('gap from a center when the other end has a side and a gap', {
+    a: [20, 20], b: [220, 20], value: 'connector(--a center, --b bottom, gap 10px 30px)', path: 'M 89.701 49.925 L 250 90', why: 'for a center “the gap is taken along the path”, which ends at the other attachment point (#ends)' });
+  // --a and --b are 80px apart.
+  const APART = anchor('--a', [20, 100]) + anchor('--b', [160, 100]);
+  for (const [name, ends] of [['centers', '--a center, --b center'], ['sides that face each other', '--a, --b']]) {
+    promise_test(async (t) => {
+      await assert_only_control_moves(t, {
+        control: APART + box(`connector(${ends}, gap 30px)`), control_point: [110, 120], control_why: 'gaps of 30px leave 20px of a line of 80px',
+        html: APART + box(`connector(${ends}, gap 50px)`), why: 'gaps of 50px at each end leave nothing of a line of 80px, so the path is empty and the box isn’t moved (#routes)' });
+    }, `gaps that leave nothing between ${name} make the path empty`);
+  }
+</script>

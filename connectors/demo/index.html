@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CSS Connectors: native implementation demo</title>
+<!-- This page tests the browser's own implementation. It must never load the polyfill. -->
+<link rel="stylesheet" href="../../resources/native-demo.css">
+<script src="../../resources/native-demo.js"
+        data-feature="connector()"
+        data-native="CSS.supports('border-shape', 'connector(--a, --b)')"
+        data-flag="Enable CSS Additions"
+        data-polyfill-demo="../polyfill/demo.html"></script>
+<style>
+  :root { color-scheme: light dark; font-family: system-ui, sans-serif; line-height: 1.5; }
+  body { max-width: 56rem; margin: 0 auto; padding: 1rem; }
+  code { font-family: ui-monospace, monospace; }
+  h2 { margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid light-dark(#d1d9e0, #3d444d); }
+  .spec { color: light-dark(#59636e, #9198a1); }
+  :focus-visible { outline: 3px solid light-dark(#0550ae, #79c0ff); outline-offset: 2px; }
+
+  /* Small charts: two grey boxes, a line between them, a green dot at its start, and a red one at its end. */
+  .cases { display: flex; flex-wrap: wrap; gap: 1rem; }
+  .cases figure { margin: 0; width: 240px; }
+  .cases figcaption { font-size: .875rem; line-height: 1.3; }
+  .map { position: relative; width: 240px; height: 150px; box-sizing: border-box; background: light-dark(#f4f6f8, #1c2128);
+         outline: 1px solid light-dark(#d1d9e0, #3d444d); anchor-scope: all; font: 11px/1.2 system-ui, sans-serif; }
+  :where(.map *) { position: absolute; box-sizing: border-box; }
+  .node { width: 50px; height: 30px; background: light-dark(#6e7781, #9198a1); color: light-dark(white, black); text-align: center; }
+  .line { inset: 0; border: 2px solid light-dark(#1e3a8a, #79c0ff); pointer-events: none; }
+  /* A dot is at the bottom of the chart when no path moves it. */
+  .dot { left: 0; top: 140px; width: 10px; height: 10px; border-radius: 50%; background: light-dark(#116329, #3fb950); }
+  .dot.end { left: 12px; background: light-dark(#a40e26, #ff7b72); offset-distance: 100%; }
+  .cut { inset: 0; background: light-dark(#1e3a8a, #79c0ff); }
+
+  /* For the checks by eye. Each edge isn't positioned, so its pseudo-elements, the line and the arrowhead, are positioned in the
+     chart and can use the steps in it as anchors. */
+  .stage { position: relative; width: 280px; max-width: 100%; height: 220px; overflow: clip; box-sizing: border-box; background: light-dark(#f4f6f8, #1c2128);
+           outline: 1px solid light-dark(#d1d9e0, #3d444d); anchor-scope: all; font: 13px/1.3 system-ui, sans-serif; }
+  .step { position: absolute; box-sizing: border-box; width: 80px; height: 30px; margin: 0; padding: 0; border: 0; font: inherit; line-height: 30px; text-align: center;
+          background: light-dark(#1e3a8a, #79c0ff); color: light-dark(white, black); }
+  .edge { position: static; color: light-dark(#59636e, #9198a1); }
+  .edge::before { content: ""; position: absolute; inset: 0; pointer-events: none; border: 2px solid; border-shape: var(--route); }
+  .edge.arrow::after { content: ""; position: absolute; left: 0; top: 0; width: 12px; height: 10px; background: currentcolor; clip-path: polygon(0 0, 100% 50%, 0 100%);
+                       offset-path: var(--route); offset-distance: 100%; offset-anchor: right; }
+  button.step { cursor: grab; touch-action: none; }
+  .travels::after { content: ""; position: absolute; left: 0; top: 0; width: 14px; height: 14px; border-radius: 50%; background: light-dark(#a40e26, #ff7b72);
+                    offset-path: var(--route); animation: travel 4s linear infinite; }
+  @keyframes travel { from { offset-distance: 0%; } to { offset-distance: 100%; } }
+  @media (prefers-reduced-motion: reduce) { .travels::after { animation: none; offset-distance: 50%; } }
+  .stage .scroller { position: absolute; inset: 0; overflow: auto; overscroll-behavior: contain; }
+  .routes { border: 0; margin: .5rem 0; padding: 0; }
+</style>
+
+<div id="native-demo-banner"></div>
+
+<header>
+  <h1>CSS Connectors: native implementation demo</h1>
+  <p>
+    This page checks the browser’s own implementation of the <code>connector()</code> shape against the
+    <a href="../spec/index.html">CSS Connectors spec</a>. It loads <strong>no polyfill</strong>. In a browser
+    without the feature, every check of the feature reads <strong>NOT SUPPORTED</strong>, checks of behavior the feature
+    must not change read <strong>UNCHANGED</strong>, and the checks by eye are disabled. To see the idea in today’s
+    browsers, use the <a href="../polyfill/demo.html">polyfill demo</a>.
+  </p>
+  <p>
+    In each small chart, a <strong>blue</strong> line goes from A to B. A <strong>green</strong> dot is at its start and a
+    <strong>red</strong> dot at its end, on the same path in <code>offset-path</code>. The automated checks look at the dots, and rows
+    marked <strong>CHECK BY EYE</strong> are for the lines: do what they say, compare, and press Pass or Fail. Each row links to
+    the part of the spec it checks.
+  </p>
+</header>
+
+<main>
+  <section aria-labelledby="value-heading">
+    <h2 id="value-heading">The value</h2>
+    <p class="spec"><code>connector()</code> is a shape for <code>border-shape</code>, <code>offset-path</code>, and <code>clip-path</code>.</p>
+    <div id="value-checks"></div>
+  </section>
+
+  <section aria-labelledby="ends-heading">
+    <h2 id="ends-heading">The ends</h2>
+    <p class="spec">Each end is attached to the middle of a side of its anchor. An automatic side is the one that faces the other
+      box. A center is aimed at, and the line stops at the edge.</p>
+    <div class="cases" id="ends-cases"></div>
+    <div id="ends-checks"></div>
+  </section>
+
+  <section aria-labelledby="routes-heading">
+    <h2 id="routes-heading">The routes</h2>
+    <p class="spec">A route is <code>straight</code>, <code>elbow</code>, or <code>curve</code>. Here a third dot is in the middle of the path.</p>
+    <div class="cases" id="routes-cases"></div>
+    <div id="routes-checks"></div>
+  </section>
+
+  <section aria-labelledby="names-heading">
+    <h2 id="names-heading">Which elements the names find</h2>
+    <p class="spec">The names are resolved as in <code>anchor()</code>. If one isn’t found, the path is empty: the dots stay
+      at the bottom and no line is drawn.</p>
+    <div class="cases" id="names-cases"></div>
+    <div id="names-checks"></div>
+  </section>
+
+  <section aria-labelledby="using-heading">
+    <h2 id="using-heading">Using the path</h2>
+    <p class="spec">The path is placed on the page, not in the box. It isn’t closed, except to be filled by <code>clip-path</code>.</p>
+    <div class="cases" id="using-cases"></div>
+    <div id="using-checks"></div>
+  </section>
+
+  <section aria-labelledby="look-heading">
+    <h2 id="look-heading">Checks by eye</h2>
+    <p class="spec">What is drawn, and what you see while something moves.</p>
+    <div id="look-checks"></div>
+  </section>
+
+  <section aria-labelledby="unchanged-heading">
+    <h2 id="unchanged-heading">Unchanged behavior</h2>
+    <p class="spec">Other shapes work as before, and values outside the grammar stay invalid.</p>
+    <div class="cases" id="unchanged-cases"></div>
+    <div id="unchanged-checks"></div>
+  </section>
+</main>
+
+<script>
+  'use strict';
+  const D = NativeDemo;
+  const spec = (anchor) => `../spec/index.html#${anchor}`;
+  const $ = (id) => document.getElementById(id);
+  const settled = async () => { for (let i = 0; i < 3; i++) await new Promise((resolve) => requestAnimationFrame(() => resolve())); };
+
+  const node = (name, [x, y], text = name.slice(2).toUpperCase(), style = '') => `<div class="node" style="left: ${x}px; top: ${y}px; anchor-name: ${name}; ${style}">${text}</div>`;
+  const drawn = (value, style = '') => `<div class="line" style="border-shape: ${value}; ${style}"></div><div class="dot" style="offset-path: ${value}; ${style}"></div><div class="dot end" style="offset-path: ${value}; ${style}"></div>`;
+  const middle = (value) => `<div class="dot" style="background: gray; offset-path: ${value}; offset-distance: 50%"></div>`;
+
+  // Adds a chart with a caption to a section.
+  function map(section, id, caption, html) {
+    $(`${section}-cases`).insertAdjacentHTML('beforeend', `<figure><div class="map" id="${id}">${html}</div><figcaption>${caption}</figcaption></figure>`);
+  }
+  // Where the dots of a chart are, compared with where they should be: a list of points in the chart.
+  function dots(id, expected) {
+    const outer = $(id).getBoundingClientRect();
+    const seen = [...$(id).querySelectorAll('.dot')].map((el) => {
+      const { left, top, width, height } = el.getBoundingClientRect();
+      return [left + width / 2 - outer.left, top + height / 2 - outer.top];
+    });
+    const show = (points) => points.map((point) => `(${point.map((n) => Math.round(n)).join(', ')})`).join(' ');
+    const pass = seen.length === expected.length && seen.every((point, i) => point.every((n, j) => Math.abs(n - expected[i][j]) <= 1));
+    // Rounding alone doesn't make a difference between what was expected and what was seen.
+    return { pass, expected: show(expected), actual: pass ? show(expected) : show(seen) };
+  }
+  const HOME = [[5, 145], [17, 145]]; // The dots that no path moves.
+  const BASIC = [[70, 35], [170, 95]]; // The dots of the first chart, e-auto.
+  // A check of where the dots are. When that is where they are without the feature, the first chart has to work too.
+  function check_dots(section, id, label, anchor, expected) {
+    D.check(label, spec(anchor), async () => {
+      await settled();
+      const result = dots(id, expected);
+      if (expected === HOME && !dots('e-auto', BASIC).pass) return { ...result, pass: false, actual: `${result.actual}, but no path moves the dots in the first chart either, so this proves nothing` };
+      return result;
+    }, { in: `#${section}-checks` });
+  }
+
+  // The value.
+  D.check('CSS.supports() knows it in all three properties', spec('connector'), () =>
+    D.same('true true true', ['border-shape', 'offset-path', 'clip-path'].map((p) => CSS.supports(p, 'connector(--a top, --b, elbow 10px round 4px gap 2px 3px)')).join(' ')), { in: '#value-checks' });
+  D.check('The computed value has absolute lengths', spec('computed'), () => {
+    const el = document.createElement('div');
+    el.style.cssText = 'font-size: 10px; offset-path: connector(--a top, --b, round 0.5em curve 2em)';
+    document.body.append(el);
+    const value = getComputedStyle(el).offsetPath;
+    el.remove();
+    return D.same('connector(--a top, --b, curve 20px round 5px)', value);
+  }, { in: '#value-checks' });
+  D.check('Values with the same names, sides, and route interpolate by their lengths', spec('computed'), () => {
+    const el = document.body.appendChild(document.createElement('div'));
+    try {
+      const animation = el.animate({ offsetPath: ['connector(--a, --b, elbow 10px gap 4px)', 'connector(--a, --b, elbow 30px gap 8px)'] }, 1000);
+      animation.pause();
+      animation.currentTime = 500;
+      return D.same('connector(--a, --b, elbow 20px gap 6px)', getComputedStyle(el).offsetPath);
+    } finally { el.remove(); }
+  }, { in: '#value-checks' });
+
+  // The ends. A is 50px by 30px at (20, 20) and B at (170, 80), unless a chart says otherwise.
+  const A = node('--a', [20, 20]);
+  const B = node('--b', [170, 80]);
+  map('ends', 'e-auto', 'Automatic sides, side by side', A + B + drawn('connector(--a, --b)'));
+  check_dots('ends', 'e-auto', 'Boxes further apart horizontally are joined at the right and the left', 'ends', BASIC);
+  map('ends', 'e-above', 'Automatic sides, one above the other', A + node('--b', [60, 100]) + drawn('connector(--a, --b)'));
+  check_dots('ends', 'e-above', 'Boxes further apart vertically are joined at the bottom and the top', 'ends', [[45, 50], [85, 100]]);
+  map('ends', 'e-named', 'The top of A and the bottom of B', A + B + drawn('connector(--a top, --b bottom)'));
+  check_dots('ends', 'e-named', 'A side that is named is used', 'ends', [[45, 20], [195, 110]]);
+  // From (45, 35) to (195, 95) the line leaves A at its right, 25 / 150 of the way.
+  map('ends', 'e-center', 'From center to center', A + B + drawn('connector(--a center, --b center)'));
+  check_dots('ends', 'e-center', 'A line from center to center stops at the edges', 'ends', [[70, 45], [170, 85]]);
+  map('ends', 'e-gap', 'A gap of 10px and one of 30px', A + B + drawn('connector(--a, --b, gap 10px 30px)'));
+  check_dots('ends', 'e-gap', 'A gap leaves space at each end, away from the side', 'ends', [[80, 35], [140, 95]]);
+  map('ends', 'e-logical', 'The inline-start and inline-end sides, in a chart from right to left', `${A}${B}${drawn('connector(--a inline-start, --b inline-end)')}`);
+  $('e-logical').style.direction = 'rtl';
+  check_dots('ends', 'e-logical', 'Logical sides follow the writing mode of the containing block', 'ends', [[70, 35], [170, 95]]);
+  // The end at A is the center: from (45, 35) to (150, 55) the line crosses the right edge at 35 + 20 * 25 / 105 = 39.8.
+  map('ends', 'e-overlap', 'Boxes that overlap, from an automatic side to the right of B', A + node('--b', [50, 40], 'B', 'width: 100px; opacity: .6') + drawn('connector(--a, --b right)'));
+  check_dots('ends', 'e-overlap', 'When the boxes overlap, an automatic side is the center', 'ends', [[70, 39.8], [150, 55]]);
+
+  // The routes, with a third dot halfway.
+  const route = (id, caption, a, b, value) => map('routes', id, caption, node('--a', a) + node('--b', b) + drawn(value) + middle(value));
+  route('r-elbow', 'An elbow between sides that face each other', [20, 20], [170, 100], 'connector(--a, --b, elbow)');
+  check_dots('routes', 'r-elbow', 'The turns are halfway', 'routes', [[70, 35], [170, 115], [120, 75]]);
+  route('r-corner', 'An elbow with one corner', [20, 20], [170, 100], 'connector(--a right, --b top, elbow)');
+  // 125 + 65px, halfway at 95px.
+  check_dots('routes', 'r-corner', 'One corner is enough', 'routes', [[70, 35], [195, 100], [165, 35]]);
+  route('r-same', 'An elbow between two right sides', [20, 20], [130, 100], 'connector(--a right, --b right, elbow 20px)');
+  // 130 + 80 + 20px, halfway at 115px.
+  check_dots('routes', 'r-same', 'Between two right sides, the path goes past the box that is further out, by the reach', 'routes', [[70, 35], [180, 115], [185, 35]]);
+  route('r-away', 'An elbow between sides that face away', [130, 20], [60, 100], 'connector(--a right, --b left, elbow 20px)');
+  // 20 + 40 + 160 + 40 + 20px.
+  check_dots('routes', 'r-away', 'Sides that face away: out, across between the boxes, and back', 'routes', [[180, 35], [60, 115], [120, 75]]);
+  route('r-curve', 'A curve from two top sides, with a reach of 40px', [20, 80], [170, 80], 'connector(--a top, --b top, curve 40px)');
+  // Halfway, a cubic curve is at (80 + 3 * 40 + 3 * 40 + 80) / 8 = 50.
+  check_dots('routes', 'r-curve', 'A curve leaves each end at a right angle to its side', 'routes', [[45, 80], [195, 80], [120, 50]]);
+  D.check('Rounded corners shorten the path', spec('routes'), async () => {
+    // Two segments of 100px with a corner. A quarter circle with a radius of 40px is 62.8px long, and replaces 80px.
+    const chart = document.createElement('div');
+    chart.className = 'map';
+    chart.style.cssText = 'position: absolute; opacity: 0; width: 300px; height: 300px';
+    const value = 'connector(--a right, --b top, elbow round 40px)';
+    chart.innerHTML = node('--a', [20, 20]) + node('--b', [145, 135]) + `<div class="dot" style="offset-path: ${value}; offset-distance: 60px"></div><div class="dot end" style="offset-path: ${value}; offset-distance: 122.8px"></div>`;
+    chart.id = 'r-round';
+    document.querySelector('#routes-cases').append(chart);
+    try {
+      await settled();
+      return dots('r-round', [[130, 35], [170, 75]]);
+    } finally { chart.remove(); }
+  }, { in: '#routes-checks' });
+
+  // Names.
+  const VALUE = 'connector(--a, --b)';
+  map('names', 'n-missing', 'There is no B', A + drawn(VALUE));
+  check_dots('names', 'n-missing', 'Without one of the anchors the path is empty, and the dots aren’t moved', 'ends', HOME);
+  map('names', 'n-last', 'Two elements named --b', A + node('--b', [100, 5], 'B 1') + node('--b', [170, 80], 'B 2') + drawn(VALUE));
+  check_dots('names', 'n-last', 'Of several elements with a name, the last is used', 'ends', BASIC);
+  map('names', 'n-scope', 'B’s name has its own anchor-scope', A + node('--b', [170, 80], 'B', 'anchor-scope: --b') + drawn(VALUE));
+  check_dots('names', 'n-scope', 'A name in another scope isn’t found', 'ends', HOME);
+  map('names', 'n-later', 'B is positioned after the line in the page', A + drawn(VALUE) + B);
+  check_dots('names', 'n-later', 'What is laid out after the element isn’t found', 'ends', HOME);
+  // In flow, the dots are at (0, 0) and (0, 10), so these offsets put them where the dots are that no path moves.
+  map('names', 'n-relative', 'The dots are relatively positioned', `${A}${B}<div class="dot" style="position: relative; offset-path: ${VALUE}"></div><div class="dot end" style="position: relative; top: 130px; offset-path: ${VALUE}"></div>`);
+  check_dots('names', 'n-relative', 'The element has to be absolutely positioned', 'ends', HOME);
+  D.check('The path follows an anchor that moves, and its automatic sides change', spec('layout'), async () => {
+    const box = $('u-moves').querySelectorAll('.node')[1];
+    const seen = [];
+    try {
+      for (const [left, top] of [[170, 80], [30, 100], [170, 80]]) {
+        Object.assign(box.style, { left: `${left}px`, top: `${top}px` });
+        await settled();
+        seen.push(dots('u-moves', left === 170 ? BASIC : [[45, 50], [55, 100]]));
+      }
+    } finally { Object.assign(box.style, { left: '170px', top: '80px' }); }
+    return { pass: seen.every((r) => r.pass), expected: seen.map((r) => r.expected).join(', then '), actual: seen.map((r) => r.actual).join(', then ') };
+  }, { in: '#using-checks' });
+  D.check('It moves in the same frame as the anchor', spec('layout'), async () => {
+    await settled();
+    const box = $('u-moves').querySelectorAll('.node')[0];
+    const before = dots('u-moves', BASIC);
+    let observer;
+    try {
+      // A ResizeObserver runs after layout and before painting, in the frame of the change.
+      const after = await new Promise((resolve) => {
+        let changed = false;
+        observer = new ResizeObserver(() => { if (changed) resolve(dots('u-moves', [[90, 35], [170, 95]])); });
+        observer.observe(box);
+        requestAnimationFrame(() => requestAnimationFrame(() => { changed = true; box.style.width = '70px'; }));
+      });
+      return { pass: before.pass && after.pass, expected: `${before.expected}, then ${after.expected}`, actual: `${before.actual}, then ${after.actual}` };
+    } finally {
+      observer?.disconnect();
+      box.style.width = '';
+    }
+  }, { in: '#using-checks' });
+
+  // Using the path.
+  map('using', 'u-moves', 'The checks move these boxes and put them back', A + B + drawn(VALUE));
+  map('using', 'u-box', 'The dots and the line are in other places and have borders and padding', A + B + drawn(VALUE, 'left: 90px; top: 60px; padding: 3px'));
+  check_dots('using', 'u-box', 'The path is placed on the page, not in the box', 'using', BASIC);
+  D.check('The path isn’t a closed loop: distances past the end stay at the end', spec('using'), async () => {
+    const el = $('u-moves').querySelector('.end');
+    el.style.offsetDistance = '130%';
+    try {
+      await settled();
+      return dots('u-moves', BASIC);
+    } finally { el.style.offsetDistance = ''; }
+  }, { in: '#using-checks' });
+  map('using', 'u-clip', 'The same path in clip-path', `${A}${B.replace('80px', '100px')}<div class="cut" style="clip-path: connector(--a right, --b top, elbow)"></div>`);
+  D.check('In clip-path the path is filled, with its ends joined', spec('using'), async () => {
+    await settled();
+    const cut = $('u-clip').querySelector('.cut');
+    cut.scrollIntoView({ block: 'center' });
+    const { left, top } = $('u-clip').getBoundingClientRect();
+    // The triangle of (70, 35), (195, 35), and (195, 100).
+    const inside = [[150, 45], [185, 80], [100, 60], [30, 30], [220, 120]].map(([x, y]) => document.elementFromPoint(left + x, top + y) === cut);
+    return D.same('inside, inside, outside, outside, outside', inside.map((is) => (is ? 'inside' : 'outside')).join(', '));
+  }, { in: '#using-checks' });
+
+  // Checks by eye.
+  const works = () => (dots('e-auto', BASIC).pass ? true : 'The dots in “Automatic sides, side by side” aren’t on the path here.');
+  const step = (name, x, y, text, tag = 'div') => `<${tag} class="step"${tag === 'button' ? ' type="button"' : ''} style="left: ${x}px; top: ${y}px; anchor-name: ${name}">${text}</${tag}>`;
+  const edge = (value, classes = 'arrow') => `<div class="edge ${classes}" style="--route: ${value}"></div>`;
+  const still = (svg, boxes, css = '') => `<style>
+      .stage { position: relative; width: 280px; max-width: 100%; height: 220px; overflow: clip; box-sizing: border-box; background: light-dark(#f4f6f8, #1c2128); outline: 1px solid light-dark(#d1d9e0, #3d444d); font: 13px/1.3 system-ui, sans-serif; color-scheme: light dark }
+      .step { position: absolute; width: 80px; height: 30px; line-height: 30px; text-align: center; background: light-dark(#1e3a8a, #79c0ff); color: light-dark(white, black) }
+      svg { position: absolute; left: 0; top: 0; color: light-dark(#59636e, #9198a1); fill: none; stroke: currentcolor; stroke-width: 2 } .arrow { fill: currentcolor; stroke: none } ${css}</style>
+    <div class="stage"><svg width="280" height="220">${svg}</svg>${boxes.map(([x, y, text]) => `<div class="step" style="left: ${x}px; top: ${y}px">${text}</div>`).join('')}</div>`;
+  // An arrowhead with its tip at a point, turned by an angle.
+  const tip = (x, y, angle) => `<path class="arrow" d="M 0 0 L -12 -5 V 5 Z" transform="translate(${x} ${y}) rotate(${angle})"/>`;
+
+  // Draft's right is (90, 35), Review's top (140, 90), its right (180, 105), and its bottom (140, 120), Publish's bottom (230, 50), and Fix's right (90, 185).
+  // The curve goes from Fix's top (50, 170) to Review's left (100, 105), with a reach of 40px.
+  D.look('A flow chart: each route is drawn, with arrowheads that face along it', spec('example-arrow'), {
+    in: '#look-checks', precondition: works,
+    instruction: '<p>Compare the lines. There are three elbows with round corners and one curve, all 2px wide. Each starts at the middle of a side and ends in an arrowhead whose tip touches the next box.</p>',
+    live: `<div class="stage">${step('--draft', 10, 20, 'Draft')}${step('--review', 100, 90, 'Review')}${step('--publish', 190, 20, 'Publish')}${step('--fix', 10, 170, 'Fix')}` +
+      `${edge('connector(--draft right, --review top, elbow round 8px)')}${edge('connector(--review right, --publish bottom, elbow round 8px)')}${edge('connector(--review bottom, --fix right, elbow round 8px)')}${edge('connector(--fix top, --review left, curve 40px)')}</div>`,
+    reference: still(`<path d="M 90 35 H 132 A 8 8 0 0 1 140 43 V 90 M 180 105 H 222 A 8 8 0 0 0 230 97 V 50 M 140 120 V 177 A 8 8 0 0 1 132 185 H 90 M 50 170 C 50 130 60 105 100 105"/>${tip(140, 90, 90)}${tip(230, 50, -90)}${tip(90, 185, 180)}${tip(100, 105, 0)}`,
+      [[10, 20, 'Draft'], [100, 90, 'Review'], [190, 20, 'Publish'], [10, 170, 'Fix']]),
+  });
+  D.look('A line has the color, the width, and the style of the border', spec('using'), {
+    in: '#look-checks', precondition: works,
+    instruction: '<p>There are four lines from One to Two. From the right of One: a thin red one, and a thick green one with a round corner. From its bottom: a dashed blue one. From its left: a dotted purple one. The lengths of the dashes and of the gaps can differ from the reference, but both lines have them.</p>',
+    live: `<div class="stage">${step('--one', 20, 20, 'One')}${step('--two', 190, 120, 'Two')}` +
+      ['border: 1px solid #cf222e; border-shape: connector(--one, --two)', 'border: 8px solid #1a7f37; border-shape: connector(--one right, --two top, elbow round 20px)',
+        'border: 4px dashed #218bff; border-shape: connector(--one bottom, --two left, elbow)', 'border: 6px dotted #a475f9; border-shape: connector(--one left, --two bottom, elbow 8px round 6px)'].map((style) => `<div style="position: absolute; inset: 0; ${style}"></div>`).join('') + '</div>',
+    // One is from (20, 20) to (100, 50), and Two from (190, 120) to (270, 150). For the last line P = (12, 35) and Q = (230, 158).
+    reference: still('<path d="M 100 35 L 190 135" stroke="#cf222e" stroke-width="1"/><path d="M 100 35 H 210 A 20 20 0 0 1 230 55 V 120" stroke="#1a7f37" stroke-width="8"/>' +
+      '<path d="M 60 50 V 135 H 190" stroke="#218bff" stroke-width="4" stroke-dasharray="8 4"/><path d="M 20 35 H 16 A 4 4 0 0 0 12 39 V 152 A 6 6 0 0 0 18 158 H 226 A 4 4 0 0 0 230 154 V 150" stroke="#a475f9" stroke-width="6" stroke-linecap="round" stroke-dasharray="0 12"/>',
+      [[20, 20, 'One'], [190, 120, 'Two']]),
+  });
+  D.look('The background isn’t painted, and the contents and the shadow are as in a box', spec('using'), {
+    in: '#look-checks', precondition: works,
+    instruction: '<p>The element that draws the line is the box with the text. Its background is bright red, and you see no red. Its text is complete, and its grey shadow is that of a box, at the right and the bottom.</p>',
+    live: `<div class="stage">${step('--one', 10, 10, 'One')}${step('--two', 190, 180, 'Two')}<div style="position: absolute; box-sizing: border-box; left: 20px; top: 80px; width: 180px; height: 76px; padding: 4px; border: 2px solid #1a7f37; background: red; box-shadow: 8px 8px 0 gray; border-shape: connector(--one right, --two top, elbow)">This text is in the element that draws the green line.</div></div>`,
+    reference: still('<path d="M 90 25 H 230 V 180" stroke="#1a7f37"/>', [[10, 10, 'One'], [190, 180, 'Two']]).replace('<svg', '<div style="position: absolute; box-sizing: border-box; left: 20px; top: 80px; width: 180px; height: 76px; padding: 4px; border: 2px solid transparent; box-shadow: 8px 8px 0 gray">This text is in the element that draws the green line.</div><svg'),
+  });
+  D.look('Nothing is drawn without both anchors', spec('ends'), {
+    in: '#look-checks', precondition: works,
+    instruction: '<p>There is one line, from One to Two. A red element also has a line, to an element that doesn’t exist, and another isn’t absolutely positioned. You see no red at all.</p>',
+    live: `<div class="stage">${step('--one', 10, 20, 'One')}${step('--two', 190, 130, 'Two')}${edge('connector(--one, --two)', '')}<div style="position: absolute; inset: 60px; border: 6px solid red; background: red; border-shape: connector(--one, --three)"></div>` +
+      '<div style="position: relative; left: 150px; top: 20px; width: 100px; height: 60px; border: 6px solid red; background: red; border-shape: connector(--one, --two)"></div></div>',
+    reference: still('<path d="M 90 35 L 190 145"/>', [[10, 20, 'One'], [190, 130, 'Two']]),
+  });
+  D.look('Dragging a box: the line follows it, not one frame late', spec('layout'), {
+    in: '#look-checks', precondition: works,
+    instruction: `<fieldset class="routes"><legend>Route:</legend>${['curve', 'elbow', 'straight'].map((name, i) => `<label><input type="radio" name="route" value="${name}"${i ? '' : ' checked'}> ${name}</label> `).join('')}</fieldset>` +
+      '<p>Drag a box, or focus it and use the arrow keys. The line and its arrowhead stay attached, and keep a gap of 6px at each end. It goes to the sides that face each other, and jumps to other sides when those face each other. Try each route. What it does while the boxes overlap or nearly touch doesn’t count here.</p>',
+    live: `<div class="stage" id="drag">${step('--one', 10, 90, 'Drag me', 'button')}${step('--two', 180, 50, 'Or me', 'button')}${edge('connector(--one, --two, curve gap 6px)')}</div>`,
+  });
+  D.look('A dot travels along the line', spec('example-arrow'), {
+    in: '#look-checks', precondition: works,
+    instruction: '<p>The red dot goes from One to Two along the line, never beside it, and starts again at One: the path has no way back. If your system asks for reduced motion, the dot is still, in the middle of the line.</p>',
+    live: `<div class="stage">${step('--one', 10, 20, 'One')}${step('--two', 190, 130, 'Two')}${edge('connector(--one, --two bottom, elbow round 12px)', 'travels')}</div>`,
+  });
+  D.look('Scrolling: a line between boxes in a scroll container stays attached', spec('ends'), {
+    in: '#look-checks', precondition: works,
+    instruction: '<p>Scroll the area with a wheel, a finger, or the arrow keys. The line moves with the two boxes, without a delay, and is cut off at the edge of the area. The area scrolls only as far as its text says.</p>',
+    live: `<div class="stage"><div class="scroller" tabindex="0" role="region" aria-label="Scroll this area">${step('--one', 10, 30, 'One')}${step('--two', 170, 230, 'Two')}<p style="position: absolute; left: 10px; top: 320px; margin: 0; padding-bottom: 10px">The area ends here.</p>${edge('connector(--one, --two, elbow round 10px)')}</div></div>`,
+  });
+
+  // The boxes in the row about dragging.
+  addEventListener('DOMContentLoaded', () => {
+    const stage = $('drag');
+    document.querySelectorAll('[name="route"]').forEach((input) => input.addEventListener('change', () => {
+      stage.querySelector('.edge').style.setProperty('--route', `connector(--one, --two, ${input.value}${input.value === 'elbow' ? ' round 8px' : ''} gap 6px)`);
+    }));
+    for (const box of stage.querySelectorAll('button')) {
+      const move = (left, top) => {
+        box.style.left = `${Math.min(Math.max(0, left), stage.clientWidth - box.offsetWidth)}px`;
+        box.style.top = `${Math.min(Math.max(0, top), stage.clientHeight - box.offsetHeight)}px`;
+      };
+      box.addEventListener('pointerdown', (down) => {
+        const [left, top] = [box.offsetLeft - down.clientX, box.offsetTop - down.clientY];
+        box.setPointerCapture(down.pointerId);
+        const follow = (event) => move(left + event.clientX, top + event.clientY);
+        box.addEventListener('pointermove', follow);
+        box.addEventListener('lostpointercapture', () => box.removeEventListener('pointermove', follow), { once: true });
+      });
+      box.addEventListener('keydown', (event) => {
+        const [x, y] = { ArrowLeft: [-8, 0], ArrowRight: [8, 0], ArrowUp: [0, -8], ArrowDown: [0, 8] }[event.key] ?? [];
+        if (x === undefined) return;
+        event.preventDefault();
+        move(box.offsetLeft + x, box.offsetTop + y);
+      });
+    }
+  });
+
+  // Unchanged.
+  map('unchanged', 'x-path', 'A path() in offset-path', '<div class="dot" style="top: 0; offset-path: path(\'M 20 20 H 120 V 90\')"></div><div class="dot end" style="left: 0; top: 0; offset-path: path(\'M 20 20 H 120 V 90\')"></div>');
+  D.check('A path() moves a dot as before', spec('using'), async () => {
+    await settled();
+    return dots('x-path', [[20, 20], [120, 90]]);
+  }, { in: '#unchanged-checks', unchanged: true });
+  D.check('In shape-outside, connector() is invalid', spec('connector'), () => D.same('false', String(CSS.supports('shape-outside', 'connector(--a, --b)'))), { in: '#unchanged-checks', unchanged: true });
+  D.check('Values outside the grammar stay invalid: one end, a third name, a percentage, a negative gap, and two shapes', spec('connector'), () =>
+    D.same('false false false false false', ['connector(--a)', 'connector(--a, --b, --c)', 'connector(--a, --b, elbow 10%)', 'connector(--a, --b, gap -1px)', 'connector(--a, --b) circle()'].map((v) => CSS.supports('border-shape', v)).join(' ')),
+  { in: '#unchanged-checks', unchanged: true });
+</script>

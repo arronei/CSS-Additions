@@ -1,0 +1,107 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>connector() in offset-path</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/connectors/spec/#using">
+<link rel="help" href="https://drafts.csswg.org/motion-1/#path-distance">
+<meta name="assert" content="The box moves along the path, which isn’t a closed loop, and turns to face along it.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<script src="support/chart.js"></script>
+<body>
+<script>
+  const [a, b] = [[20, 20], [200, 120]];
+  const VALUE = 'connector(--a right, --b left, elbow round 20px)';
+  // S = (80, 40), E = (200, 140); halfway is x = 140.
+  const PATH = 'M 80 40 H 120 A 20 20 0 0 1 140 60 V 120 A 20 20 0 0 0 160 140 H 200';
+  const why = 'the box moves along the path, and offset-rotate: auto turns it to face along it (#using)';
+  const ANCHORS = anchor('--a', a) + anchor('--b', b);
+
+  path_test('offset-rotate: auto faces along an elbow and its corners', { a, b, value: VALUE, path: PATH, why, faces: true });
+  path_test('offset-rotate: auto faces along a straight line', { a, b, value: 'connector(--b left, --a right)', path: 'M 200 140 L 80 40', why, faces: true });
+  // S and E are 156.205px apart.
+  path_test('offset-rotate: auto faces along a curve', { a, b, value: 'connector(--a right, --b left, curve)', path: 'M 80 40 C 158.102 40 121.898 140 200 140', why, faces: true });
+
+  // Each entry: styles of the box, and where the center of the box is and which way it faces.
+  const boxes = (name, value, entries, message) => promise_test(async (t) => {
+    const chart = await show(t, ANCHORS + entries.map(([style]) => dot(value, '0%', style)).join(''));
+    const [x, y] = position(chart);
+    chart.querySelectorAll('.dot').forEach((el, i) => {
+      const [style, point, facing] = entries[i];
+      assert_point(center_of(el), [x + point[0], y + point[1]], `${message}: ${style}`);
+      if (facing) assert_point(position(el.lastChild), [x + point[0] + facing[0] * 10, y + point[1] + facing[1] * 10], `${message}: ${style}: which way it faces`);
+    });
+  }, name);
+  // 120 + 100px, with corners of 90 degrees.
+  boxes('the path isn\'t a closed loop', 'connector(--a right, --b left, elbow)', [
+    ['offset-distance: 100%', [200, 140], [1, 0]],
+    ['offset-distance: 150%', [200, 140]],
+    ['offset-distance: 1000px', [200, 140]],
+    ['offset-distance: -30%', [80, 40]],
+    ['offset-distance: -10px', [80, 40]],
+  ], 'on a path that isn’t closed, distances stop at its ends (motion-1 #path-distance)');
+  boxes('distances in pixels', 'connector(--a right, --b left, elbow)', [
+    ['offset-distance: 30px', [110, 40], [1, 0]],
+    ['offset-distance: 100px', [140, 80], [0, 1]],
+    ['offset-distance: 190px', [170, 140], [1, 0]],
+  ], 'the segments are 60px, 100px, and 60px (#routes)');
+  boxes('offset-rotate with an angle', 'connector(--a right, --b left, elbow)', [
+    ['offset-distance: 50%; offset-rotate: 0deg', [140, 90], [1, 0]],
+    ['offset-distance: 50%; offset-rotate: auto 90deg', [140, 90], [-1, 0]],
+    ['offset-distance: 50%; offset-rotate: reverse', [140, 90], [0, -1]],
+  ], 'the path faces down here (motion-1 #offset-rotate-property)');
+  // A box of 20px by 20px whose right middle is on the path has its center 10px behind that point.
+  boxes('offset-anchor puts the tip of an arrowhead at the end', 'connector(--a right, --b top, elbow)', [
+    ['offset-anchor: right; offset-distance: 0%', [70, 40], [1, 0]],
+    ['offset-anchor: right; offset-distance: 100%', [230, 110], [0, 1]],
+  ], 'the offset anchor is on the path (#example-arrow, motion-1 #offset-anchor-property)');
+  boxes('the offset shorthand', 'none', [
+    ['offset: connector(--a right, --b left, elbow) 100% 0deg', [200, 140], [1, 0]],
+    ['offset: connector(--a right, --b left, elbow) 100px 0deg / left', [150, 80], [1, 0]],
+  ], 'offset sets offset-path (motion-1 #offset-shorthand)');
+
+  promise_test(async (t) => {
+    const chart = await show(t, ANCHORS + dot('connector(--a right, --b left, elbow)'));
+    const [x, y] = position(chart);
+    const el = chart.querySelector('.dot');
+    const animation = el.animate({ offsetDistance: ['0%', '100%'] }, { duration: 1000, fill: 'both' });
+    animation.pause();
+    // The path is 220px long.
+    for (const [time, point] of [[0, [80, 40]], [250, [135, 40]], [500, [140, 90]], [750, [145, 140]], [1000, [200, 140]]]) {
+      animation.currentTime = time;
+      await settled();
+      assert_point(center_of(el), [x + point[0], y + point[1]], `after ${time / 10}% of the animation (#example-arrow)`);
+    }
+  }, 'a dot travels along the line when offset-distance is animated');
+
+  // An element and its pseudo-elements each have their own path. A pseudo-element is hit where it is, as its element, which isn't
+  // hit itself. The element isn't positioned here, so the containing block of the pseudo-elements is the chart, where they can use
+  // the anchors. In a positioned element they couldn't: see “Ambiguities” in REQUIREMENTS.md.
+  const PSEUDO = (rules, edge = 'position: static') => `<style>#edge { ${edge}; pointer-events: none } #edge::before, #edge::after { content: ""; position: absolute; left: 0; top: 250px; width: 20px; height: 20px; pointer-events: auto; offset-rotate: 0deg } ${rules}</style>`;
+  function assert_hits(chart, [px, py], expected, message) {
+    const [x, y] = position(chart);
+    const edge = document.getElementById('edge');
+    for (const [dx, dy] of [[-8, -8], [8, 8]]) {
+      assert_equals(document.elementFromPoint(x + px + dx, y + py + dy) === edge, expected, `${message}: a hit near (${px}, ${py})`);
+    }
+  }
+  promise_test(async (t) => {
+    const chart = await show(t, `${ANCHORS}${PSEUDO(`#edge::before { offset-path: connector(--a right, --b left, elbow) } #edge::after { offset-path: connector(--a bottom, --b left, elbow); offset-distance: 100% }`)}<div id="edge"></div>`);
+    assert_hits(chart, [80, 40], true, '::before is at the start of its path (#ends)');
+    assert_hits(chart, [200, 140], true, '::after is at the end of its path (#ends)');
+    assert_hits(chart, [10, 260], false, 'neither is where left and top put it');
+  }, '::before and ::after are placed on their own paths');
+  promise_test(async (t) => {
+    const chart = await show(t, `${ANCHORS}${PSEUDO(`#edge::before { offset-path: connector(--a right, --b left, elbow) } #edge::after { offset-path: connector(--a right, --b left, elbow); offset-distance: 100%; position: relative; display: block; left: 0; top: 250px }`)}<div id="edge"></div>`);
+    assert_hits(chart, [80, 40], true, 'precondition: ::before is absolutely positioned');
+    assert_hits(chart, [200, 140], false, 'the pseudo-element’s own box “also has to be absolutely positioned” (#ends)');
+    assert_hits(chart, [10, 260], true, 'the box isn’t moved');
+  }, 'a pseudo-element that isn\'t absolutely positioned isn\'t moved');
+  promise_test(async (t) => {
+    // The anchors are in the element, so they are laid out before its ::after, and not before the element.
+    const chart = await show(t, `${PSEUDO('#edge { offset-path: connector(--a right, --b left); offset-distance: 100% } #edge::before { display: none } #edge::after { offset-path: connector(--a right, --b left) }', 'inset: 0')}<div id="edge">${ANCHORS}</div>`);
+    const [x, y] = position(chart);
+    assert_point(position(document.getElementById('edge')), [x, y], 'the element isn’t moved (#ends)');
+    assert_hits(chart, [80, 40], true, '“the names are resolved for the pseudo-element’s own box” (#ends)');
+  }, 'the names are resolved for the pseudo-element, not for its element');
+</script>

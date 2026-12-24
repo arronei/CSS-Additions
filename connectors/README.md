@@ -20,8 +20,9 @@ all measure both boxes in script and redraw an SVG. This proposal adds a shape t
   border: 2px solid gray;
   border-shape: var(--route);
 }
-.edge::after { /* an arrowhead */
-  content: ""; position: absolute; width: 10px; height: 10px; background: gray;
+.arrow { /* on an element after the line */
+  --route: connector(--draft, --review, elbow round 8px);
+  position: absolute; width: 10px; height: 10px; background: gray;
   clip-path: polygon(0 0, 100% 50%, 0 100%);
   offset-path: var(--route); offset-distance: 100%; offset-anchor: right;
 }
@@ -39,8 +40,9 @@ all measure both boxes in script and redraw an SVG. This proposal adds a shape t
 | Folder | Contents |
 | --- | --- |
 | [spec/](spec/) | The specification. [index.bs](spec/index.bs) is the Bikeshed source, and [index.html](spec/index.html) is the rendered spec. |
+| [demo/](demo/) | The [Native demo (no polyfill)](demo/): checks a browser's own implementation, with automated checks and checks by eye. |
 | [polyfill/](polyfill/) | A polyfill, [connectors.js](polyfill/connectors.js); the [Polyfill demo](polyfill/demo.html), with a flow chart, boxes to drag, and a dot that travels along a line; self-checking tests, [test.html](polyfill/test.html); and [expected-failures.json](polyfill/expected-failures.json), the conformance subtests it can't pass. |
-| [tests/](tests/) | Conformance tests in [web-platform-tests](https://web-platform-tests.org/) format, with a page that says what each one checks and how to run it. |
+| [tests/](tests/) | Conformance tests in [web-platform-tests](https://web-platform-tests.org/) format and a [manual test page](tests/connector-manual.html), with a page that says what each one checks and how to run it, and [REQUIREMENTS.md](tests/REQUIREMENTS.md), every testable requirement of the spec and the subtests that check it. |
 
 ## Polyfill
 
@@ -60,20 +62,31 @@ node tools/run-polyfill-tests.mjs connectors
 
 All 8 tests pass in Chrome 159.
 
-The conformance tests in [tests/](tests/) also run against it: `node tools/run-tests.mjs --polyfill connectors`. 45 of
-their 70 subtests pass. The other 25 are in [expected-failures.json](polyfill/expected-failures.json): 24 are in the
-parsing test, which needs the real feature, and the other is among the limits below.
+The conformance tests in [tests/](tests/) also run against it: `node tools/run-tests.mjs --polyfill connectors`. 232 of
+their 339 subtests pass. The other 107 are in [expected-failures.json](polyfill/expected-failures.json), and
+[tests/REQUIREMENTS.md](tests/REQUIREMENTS.md#polyfill-expected-failures) says why each one fails.
 
-Limits:
+To try the demos, serve the repository over HTTP (for example `python -m http.server`) and open
+`connectors/polyfill/demo.html` (the Polyfill demo) or `connectors/demo/` (the Native demo, no polyfill, for a browser that implements
+the feature).
 
-- Lines follow a scroll or an animation one frame late.
-- An element and its pseudo-elements share one path for each property. That's enough for an arrowhead on its own line.
-- On a pseudo-element, only `offset-path` works.
-- The element's background is painted in the area that the path would enclose. Leave the background out.
-- Chrome 159 draws the line solid whatever the `border-style` is.
-- Anchors are measured by their bounding rectangles, and ones that are broken over columns or pages aren't handled.
-- Properties and rules are only read from style sheets and `style` attributes in the page. `el.style`, `CSS.supports()`, shadow trees, `@import`ed
-  sheets, and constructed style sheets don't work.
+Differences from the spec. A "gap" isn't done, and a "bug" is wrong.
+
+1. Gap: lines follow a change, a scroll, or an animation at the next frame, so one frame late.
+2. Gap: an element and its pseudo-elements share one path for each property, and the names are resolved for the element. So an arrowhead on a pseudo-element of a positioned line works, as in the Polyfill demo, and in the spec it wouldn't. A
+   pseudo-element that isn't absolutely positioned is moved too.
+3. Gap: on a pseudo-element, only `offset-path` works.
+4. Bug: the element's background is painted in the area that the path would enclose, its shadow is that of the path, and `overflow: hidden` clips its contents to the path. Leave them out.
+5. Gap: Chrome 159 draws the line solid whatever the `border-style` is.
+6. Bug: an element that isn't absolutely positioned is drawn with its normal border, and isn't clipped away.
+7. Bug: anchors are measured by their bounding rectangles in the viewport. In a chart that is rotated, scaled, or zoomed, or has a scrollbar at the left, and for fixed boxes in a page that
+   is scrolled, the line is in the wrong place.
+8. Whether an anchor is acceptable is decided by document order. Containing blocks and `content-visibility` aren't considered, and `anchor-scope` only counts for an anchor in the scope (bugs), and neither is the top layer (gap).
+9. Gap: pseudo-elements aren't found as anchors.
+10. Bug: a line from a center ignores the gap at the other end when it takes its direction, and gaps that leave nothing between two sides turn the line around.
+11. Gap: a reference box after `connector()`, and `connector()` in the `offset` shorthand, aren't supported.
+12. Gap: properties and rules are only read from style sheets and `style` attributes in the page. `el.style`, `getComputedStyle()`, `CSS.supports()`, animations between two `connector()` values, shadow trees, `@import`ed
+    sheets, and constructed style sheets don't work.
 
 ## License
 

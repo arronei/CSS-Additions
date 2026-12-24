@@ -1,0 +1,62 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>connector() in clip-path: which part is left</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/connectors/spec/#using">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/connectors/spec/#ends">
+<meta name="assert" content="The path is filled with its ends joined, so a line clips everything away, and so does an empty path.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<script src="support/chart.js"></script>
+<body>
+<script>
+  // What a clip-path clips away isn't hit (css-masking-1), so a hit says which part is left.
+  // S = (80, 40) and E = (260, 140), or (290, 120) at the top of --b.
+  const ANCHORS = anchor('--a', [20, 20]) + anchor('--b', [260, 120]);
+  const COVER = 'inset: 0';
+  const clipped = (value, style = COVER) => `<div id="clipped" class="abs" style="${style}; clip-path: ${value}"></div>`;
+  function assert_left(chart, { inside = [], outside = [] }, message) {
+    const [x, y] = position(chart);
+    const el = document.getElementById('clipped');
+    for (const [px, py] of inside) assert_equals(document.elementFromPoint(x + px, y + py), el, `${message}: (${px}, ${py}) is inside`);
+    for (const [px, py] of outside) assert_not_equals(document.elementFromPoint(x + px, y + py), el, `${message}: (${px}, ${py}) is outside`);
+  }
+  const clip_test = (name, value, points, message, style) => promise_test(async (t) => assert_left(await show(t, ANCHORS + clipped(value, style)), points, message), name);
+
+  // The points of the path are (80, 40), (290, 40), and (290, 120). The line that joins the ends is at y = 78.1 where x = 180.
+  const CORNER = { inside: [[180, 45], [180, 70], [280, 110], [285, 45]], outside: [[180, 88], [180, 35], [295, 80], [100, 60], [40, 40]] };
+  clip_test('one corner leaves a triangle', 'connector(--a right, --b top, elbow)', CORNER, 'the path is “filled …, with its ends joined” (#using)');
+  // Halfway is x = 170, and the line from S to E crosses the middle segment at (170, 90).
+  clip_test('two corners leave a triangle on each side of the line between the ends', 'connector(--a right, --b left, elbow)', {
+    inside: [[160, 50], [165, 80], [180, 130], [175, 100]], outside: [[160, 95], [180, 85], [100, 100], [240, 60]] }, 'the path is “filled …, with its ends joined” (#using)');
+  // P = (180, 40) and Q = (160, 140), a reach of 100px. In the middle the curve crosses the line between the ends at (170, 90). At t = 0.25 the
+  // curve is at (80 * 27 + 180 * 27 + 160 * 9 + 260) / 64 = 136.25 and (40 * 54 + 140 * 10) / 64 = 55.625, where the line is at 71.25.
+  clip_test('a curve leaves what is between it and the line', 'connector(--a right, --b left, curve 100px)', {
+    inside: [[136, 60], [136, 67], [204, 113], [204, 120]], outside: [[136, 51], [136, 76], [204, 104], [204, 129]] }, 'the path is “filled …, with its ends joined” (#using)');
+  clip_test('the box\'s position and reference box don\'t move the path', 'connector(--a right, --b top, elbow) content-box', CORNER, 'the path is placed on the page (#using)',
+    'left: 60px; top: 20px; width: 260px; height: 200px; border: 5px solid; padding: 20px');
+
+  promise_test(async (t) => {
+    const chart = await show(t, `<style>#clipped::before { content: ""; position: absolute; inset: 0; clip-path: connector(--a right, --b top, elbow) }</style>${ANCHORS}<div id="clipped" style="position: static"></div>`);
+    assert_left(chart, CORNER, 'the clip-path of a pseudo-element, whose hits go to its element (#ends)');
+  }, 'a pseudo-element can be clipped');
+
+  async function assert_clips_everything(t, control, html, message) {
+    const inside = [[180, 60], [280, 100]];
+    assert_left(await show(t, control), { inside }, 'precondition');
+    assert_left(await show(t, html), { outside: [...inside, [180, 90], [40, 40], [390, 290], [5, 5]] }, message);
+  }
+  const ELBOW = 'connector(--a right, --b top, elbow)';
+  promise_test((t) => assert_clips_everything(t, ANCHORS + clipped(ELBOW), ANCHORS + clipped('connector(--a right, --b top)'), 'a line has no inside (#using)'), 'a straight line clips everything away');
+  promise_test((t) => assert_clips_everything(t, ANCHORS + clipped(ELBOW), ANCHORS + clipped(ELBOW.replace('--b', '--c')), 'an empty path “clips everything away as a clip-path” (#ends)'), 'without an anchor, everything is clipped away');
+  promise_test((t) => assert_clips_everything(t, ANCHORS + clipped(ELBOW), ANCHORS + clipped(ELBOW, 'position: relative; width: 400px; height: 300px'),
+    '“the element has to be absolutely positioned”, so the path is empty (#ends)'), 'an element that isn\'t absolutely positioned is clipped away');
+  promise_test(async (t) => {
+    const chart = await show(t, ANCHORS + clipped(ELBOW));
+    assert_left(chart, CORNER, 'before the change');
+    chart.querySelectorAll('.anchor')[1].style.top = '220px';
+    await settled();
+    // The corners are now (80, 40), (290, 40), and (290, 220), and the line between the ends is at y = 125.7 where x = 180.
+    assert_left(chart, { inside: [[180, 45], [180, 115], [285, 205]], outside: [[180, 135], [295, 80]] }, 'the path follows the anchor (#layout)');
+  }, 'the clip follows an anchor that moves');
+</script>

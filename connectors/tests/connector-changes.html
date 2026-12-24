@@ -1,0 +1,111 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>connector(): changes</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/connectors/spec/#ends">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/connectors/spec/#layout">
+<meta name="assert" content="The path is found after layout, so it follows anchors that move, change size, appear, and go away, in the same frame, and nothing in layout depends on it.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<script src="support/chart.js"></script>
+<body>
+<script>
+  // The path is from the right of --a to the left of --b. The boxes are at its start and its end, and would be at (170, 250) without it.
+  const VALUE = 'connector(--a right, --b left)';
+  const AT = 'left: 160px; top: 240px';
+  const BOXES = dot(VALUE, '0%', AT) + dot(VALUE, '100%', AT);
+  const A = anchor('--a', [20, 20]);
+  const B = anchor('--b', [260, 120]);
+  function assert_ends(chart, start, end, message) {
+    const [x, y] = position(chart);
+    const [first, last] = chart.querySelectorAll('.dot');
+    assert_point(middle(first), [x + start[0], y + start[1]], `${message}: the start`);
+    assert_point(middle(last), [x + end[0], y + end[1]], `${message}: the end`);
+  }
+  const NOWHERE = [170, 250];
+  function change_test(name, html, change, start, end, message) {
+    promise_test(async (t) => {
+      const chart = await show(t, html);
+      assert_ends(chart, [80, 40], [260, 140], 'precondition: before the change');
+      await change(chart, ...chart.querySelectorAll('.anchor'));
+      await settled();
+      assert_ends(chart, start, end, message);
+    }, name);
+  }
+
+  change_test('an anchor changes size', A + B + BOXES, (chart, a) => { a.style.width = '100px'; a.style.height = '80px'; }, [120, 60], [260, 140], 'the box of --a is now from (20, 20) to (120, 100) (#layout)');
+  change_test('an anchor gets a transform', A + B + BOXES, (chart, a) => { a.style.translate = '30px 50px'; }, [110, 90], [260, 140], 'the anchor box includes transforms (css-anchor-position-1 #determining)');
+  change_test('an anchor grows with its contents', `${A.replace('height: 40px', 'height: auto; font: 20px/40px monospace').replace('></div>', '>x</div>')}${B}${BOXES}`,
+    (chart, a) => { a.append(document.createElement('br'), 'x'); }, [80, 60], [260, 140], '--a is now 80px high (#layout)');
+  change_test('an anchor moves with what is before it in flow', `<div style="position: static; padding: 20px 0 0 20px"><div id="before"></div><div class="anchor" style="width: 60px; height: 40px; anchor-name: --a"></div></div>${B}${BOXES}`,
+    () => { document.getElementById('before').style.height = '50px'; }, [80, 90], [260, 140], '--a is now 50px lower (#layout)');
+  change_test('an anchor is removed', A + B + BOXES, (chart, a) => { a.remove(); }, NOWHERE, NOWHERE, 'the path is empty, so the boxes aren’t moved (#ends)');
+  change_test('an anchor is hidden with display: none', A + B + BOXES, (chart, a, b) => { b.style.display = 'none'; }, NOWHERE, NOWHERE, 'the path is empty, so the boxes aren’t moved (#ends)');
+  change_test('an anchor loses its name', A + B + BOXES, (chart, a, b) => { b.style.anchorName = 'none'; }, NOWHERE, NOWHERE, 'the path is empty, so the boxes aren’t moved (#ends)');
+  change_test('another element gets the name', A + B + anchor('--c', [100, 200]) + BOXES, (chart, a, b, c) => { c.style.anchorName = '--b'; }, [80, 40], [100, 220], 'it is the last element with the name (css-anchor-position-1 #target)');
+  change_test('a later anchor with the name is removed, and the earlier one is used', anchor('--a', [100, 200]) + A + B + BOXES, (chart, first, a) => { a.remove(); }, [160, 220], [260, 140], 'the first is now the last with the name (css-anchor-position-1 #target)');
+  change_test('anchor-scope hides an anchor', A + B + BOXES, (chart, a, b) => { b.style.anchorScope = '--b'; }, NOWHERE, NOWHERE, 'the name is now only in the scope of --b (#ends)');
+  change_test('the value changes', A + B + BOXES, (chart) => { for (const el of chart.querySelectorAll('.dot')) el.style.offsetPath = 'connector(--a bottom, --b top, gap 5px)'; }, [50, 65], [290, 115], 'the new value applies');
+  change_test('the box stops being absolutely positioned', `<style>.now .dot { position: relative }</style>${A}${B}<div id="flow" style="position: static; padding: 240px 0 0 160px">${BOXES.replaceAll(AT, 'left: auto; top: auto; margin-bottom: -20px')}</div>`,
+    () => { document.getElementById('flow').className = 'now'; }, NOWHERE, NOWHERE, 'the names aren’t resolved any more, so the boxes aren’t moved (#ends)');
+  promise_test(async (t) => {
+    const chart = await show(t, A + BOXES);
+    assert_ends(chart, NOWHERE, NOWHERE, 'without --b, the boxes aren’t moved (#ends)');
+    chart.querySelector('.anchor').insertAdjacentHTML('afterend', B);
+    await settled();
+    assert_ends(chart, [80, 40], [260, 140], 'with --b, there is a path (#ends)');
+  }, 'an anchor is added');
+  // dx = 180 and dy = 60, then dx = -20 and dy = 160.
+  promise_test(async (t) => {
+    const chart = await show(t, A + B + BOXES.replaceAll(VALUE, 'connector(--a, --b, elbow)'));
+    assert_ends(chart, [80, 40], [260, 140], 'precondition: right and left');
+    Object.assign(chart.querySelectorAll('.anchor')[1].style, { left: '60px', top: '220px' });
+    await settled();
+    assert_ends(chart, [50, 60], [90, 220], 'the automatic sides are now bottom and top (#ends)');
+  }, 'automatic sides change when an anchor moves');
+  promise_test(async (t) => {
+    const chart = await show(t, A + B + BOXES.replaceAll(VALUE, 'connector(--a inline-start, --b inline-end)'));
+    assert_ends(chart, [20, 40], [320, 140], 'precondition: left and right');
+    chart.style.direction = 'rtl';
+    await settled();
+    assert_ends(chart, [80, 40], [260, 140], 'inline-start is now right (#ends)');
+  }, 'logical sides change with the direction of the containing block');
+
+  promise_test(async (t) => {
+    const chart = await show(t, A + B + BOXES);
+    const [a, b] = chart.querySelectorAll('.anchor');
+    a.style.top = '70px';
+    b.style.width = '30px';
+    b.style.left = '290px';
+    assert_ends(chart, [80, 90], [290, 140], 'positions that script reads right after a change are those of the new layout (#layout)');
+  }, 'script reads the new path right after a change');
+  promise_test(async (t) => {
+    const chart = await show(t, A + B + BOXES);
+    assert_ends(chart, [80, 40], [260, 140], 'precondition: before the change');
+    const a = chart.querySelector('.anchor');
+    // A ResizeObserver runs after layout and before painting, in the frame of the change.
+    const [x, y] = position(chart);
+    const seen = await new Promise((resolve) => {
+      let changed = false;
+      const observer = new ResizeObserver(() => { if (changed) resolve(middle(chart.querySelector('.dot'))); });
+      t.add_cleanup(() => { observer.disconnect(); });
+      observer.observe(a);
+      requestAnimationFrame(() => requestAnimationFrame(() => { changed = true; a.style.width = '90px'; }));
+    });
+    assert_point(seen, [x + 110, y + 40], '“the line follows in the same frame” (#example-intro): the path is found after layout (#layout)');
+  }, 'the path follows an anchor in the same frame');
+
+  // Nothing in layout depends on the path.
+  promise_test(async (t) => {
+    // The line is 60px wide and goes along the bottom edge of the scroller, so half of it is outside. The box is in the corner.
+    const chart = await show(t, `<div id="scroller" style="inset: 0; overflow: auto">${anchor('--a', [0, 280, 20, 20])}${anchor('--b', [380, 280, 20, 20])}
+      <div id="line" class="abs" style="left: 0; top: 0; border: 60px solid; border-shape: connector(--a right, --b left)"></div>${dot('connector(--a right, --b left)', '50%')}</div>`);
+    const [x, y] = position(chart);
+    assert_point(middle(chart.querySelector('.dot')), [x + 200, y + 290], 'precondition: the same path in offset-path');
+    assert_equals(getComputedStyle(document.getElementById('line')).borderShape, 'connector(--a right, --b left)', 'precondition: border-shape has a connector()');
+    const scroller = document.getElementById('scroller');
+    assert_equals(scroller.scrollHeight, 300, 'the stroke, down to y = 320, is ink overflow, which can’t be scrolled to (#layout)');
+    const { width, height } = document.getElementById('line').getBoundingClientRect();
+    assert_equals(`${width} by ${height}`, '120 by 120', 'the box is as large as its borders, whatever its path (#layout)');
+  }, 'the stroke is ink overflow and doesn\'t change layout');
+</script>

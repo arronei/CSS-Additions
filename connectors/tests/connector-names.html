@@ -1,0 +1,122 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="timeout" content="long">
+<title>connector(): which elements the names find</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/connectors/spec/#ends">
+<link rel="help" href="https://drafts.csswg.org/css-anchor-position-1/#target">
+<meta name="assert" content="A name is resolved as in anchor(), for the element that has the property. Without both elements the path is empty, and offset-path doesn’t move the box.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<script src="support/chart.js"></script>
+<body>
+<script>
+  // The path goes from --a's right, (80, 40), to --b's left, (260, 140), and the box is at its start. When the path is empty the
+  // box stays where its left and top put it.
+  const PATH = 'connector(--a right, --b left)';
+  const A = anchor('--a', [20, 20]);
+  const B = anchor('--b', [260, 120]);
+  const START = [80, 40];
+  // A case with an empty path, and the control that differs from it only in one condition.
+  const empty_test = (name, options) => promise_test((t) => assert_only_control_moves(t, { control_point: START, ...options }), name);
+  // A case with a path, whose box is at `point`.
+  const found_test = (name, { html, point = START, why, options }) => promise_test(async (t) => {
+    const chart = await show(t, html, options);
+    const [x, y] = position(chart);
+    const at = middle(document.getElementById('box'));
+    assert_point([at[0] - x, at[1] - y], point, why);
+  }, name);
+
+  empty_test('without the first anchor, the path is empty', {
+    control: A + B + box(PATH), control_why: 'both anchors are there', html: B + box(PATH), why: 'if either end has no target anchor element, the box isn’t moved (#ends)' });
+  empty_test('without the second anchor, the path is empty', {
+    control: A + B + box(PATH), control_why: 'both anchors are there', html: A + box(PATH), why: 'if either end has no target anchor element, the box isn’t moved (#ends)' });
+  empty_test('an empty path doesn\'t turn the box', {
+    control: A + B + box(PATH, 'offset-rotate: auto'), control_why: 'both anchors are there',
+    html: A + box(PATH, 'offset-rotate: auto; offset-distance: 100%'), why: 'the box isn’t moved (#ends)' });
+  empty_test('an anchor that isn\'t displayed isn\'t found', {
+    control: A + B + box(PATH), control_why: 'both anchors have a box',
+    html: A + anchor('--b', [260, 120], 'display: none') + box(PATH), why: 'an element without a box isn’t an acceptable anchor element (css-anchor-position-1 #target)' });
+  found_test('an anchor that is hidden or transparent is found', {
+    html: anchor('--a', [20, 20], 'visibility: hidden') + anchor('--b', [260, 120], 'opacity: 0') + box(PATH), why: 'nothing about visibility is in the conditions of an acceptable anchor element (css-anchor-position-1 #target)' });
+  empty_test('names are case-sensitive', {
+    control: A + B + box(PATH), control_why: 'the names are the same', html: anchor('--A', [20, 20]) + B + box(PATH), why: '--A isn’t --a (css-values-4 #dashed-idents)' });
+  found_test('an anchor with several names is found by each', {
+    html: anchor('--x, --a', [20, 20]) + anchor('--b, --y', [260, 120]) + box(PATH), why: 'anchor-name is a list (css-anchor-position-1 #name)' });
+
+  // The property applies to an absolutely positioned element.
+  for (const other of ['relative', 'static', 'sticky']) {
+    empty_test(`position: ${other}: the path is empty`, {
+      control: A + B + `<div style="position: static; padding: 250px 0 0 170px">${box(PATH, 'left: auto; top: auto')}</div>`, control_why: 'the element is absolutely positioned',
+      html: A + B + `<div style="position: static; padding: 250px 0 0 170px">${box(PATH, `left: auto; top: auto; position: ${other}`)}</div>`, why: '“the element has to be absolutely positioned” (#ends)' });
+  }
+  found_test('position: fixed works', { html: A + B + box(PATH, 'position: fixed; left: 170px; top: 250px'), why: 'a fixed element is absolutely positioned (#ends)' });
+
+  // Acceptable anchor elements: laid out before the element.
+  empty_test('an absolutely positioned anchor after the element isn\'t found', {
+    control: A + B + box(PATH), control_why: 'both anchors are earlier', html: A + box(PATH) + B, why: 'it is laid out after the element (css-anchor-position-1 #target)' });
+  found_test('an anchor in flow after the element is found', {
+    html: A + box(PATH, 'offset-distance: 100%') + '<div style="position: static; padding: 120px 0 0 260px"><div style="width: 60px; height: 40px; anchor-name: --b"></div></div>', point: [260, 140], why: 'what is in flow is laid out before what is absolutely positioned (css-anchor-position-1 #target)' });
+  found_test('of several anchors with a name, the last is used', {
+    html: anchor('--a', [150, 150]) + A + B + box(PATH), why: 'the last element in tree order that satisfies the conditions (css-anchor-position-1 #target)' });
+  found_test('an anchor that isn\'t acceptable doesn\'t hide an earlier one', {
+    html: A + B + box(PATH) + anchor('--a', [150, 150]), why: 'the last element that satisfies the conditions, not the last with the name (css-anchor-position-1 #target)' });
+  found_test('an anchor inside an earlier positioned element is found', {
+    html: `<div style="left: 10px; top: 10px; width: 100px; height: 100px">${anchor('--a', [10, 10])}</div>${B}${box(PATH)}`, why: 'its containing block is laid out before the element (css-anchor-position-1 #target)' });
+  empty_test('an anchor outside the element\'s containing block isn\'t found', {
+    control: `${A}${B}<div style="position: static">${box(PATH)}</div>`, control_why: 'the chart is the containing block',
+    html: `${A}${B}<div style="inset: 0">${box(PATH)}</div>`, why: 'it isn’t laid out before the element by the rules, because it has another containing block (css-anchor-position-1 #target)' });
+  empty_test('an anchor inside the element isn\'t found', {
+    control: A + B + box(PATH), control_why: 'the anchors are beside the element',
+    html: A + box(PATH).replace('</div>', `${anchor('--b', [0, 0])}</div>`), why: 'it is laid out after the element (css-anchor-position-1 #target)' });
+  empty_test('the element isn\'t its own anchor', {
+    control: A + B + box(PATH, 'anchor-name: --c'), control_why: 'it has another name', html: A + box(PATH, 'anchor-name: --b'), why: 'an element isn’t laid out before itself (css-anchor-position-1 #target)' });
+  empty_test('an anchor in skipped contents isn\'t found', {
+    control: `${A}<div style="inset: 0; content-visibility: visible">${B}</div>${box(PATH)}`, control_why: 'the contents aren’t skipped',
+    html: `${A}<div style="inset: 0; content-visibility: hidden">${B}</div>${box(PATH)}`, why: 'the element isn’t in the same skipped contents (css-anchor-position-1 #target)' });
+  found_test('a pseudo-element can be an anchor', {
+    html: `<style>#host::before { content: ""; position: absolute; left: 20px; top: 20px; width: 60px; height: 40px; anchor-name: --a; }</style><div id="host" style="position: static"></div>${B}${box(PATH)}`,
+    why: 'a pseudo-element that takes every property is an acceptable anchor element (css-anchor-position-1 #target)' });
+
+  // anchor-scope.
+  empty_test('anchor-scope on an anchor hides it', {
+    control: A + anchor('--b', [260, 120], 'anchor-scope: --a') + box(PATH), control_why: 'the scope is for another name',
+    html: A + anchor('--b', [260, 120], 'anchor-scope: --b') + box(PATH), why: 'anchor-scope is respected (#ends)' });
+  empty_test('anchor-scope around the element hides anchors outside it', {
+    control: `${A}${B}<div style="position: static; anchor-scope: --x">${box(PATH)}</div>`, control_why: 'the scope is for another name',
+    html: `${A}${B}<div style="position: static; anchor-scope: --a">${box(PATH)}</div>`, why: 'anchor-scope is respected (#ends)' });
+  found_test('anchor-scope around everything finds the anchors in it, not later ones', {
+    html: `<div style="position: static; anchor-scope: all">${A}${B}${box(PATH)}</div><div style="position: static; margin: 100px; width: 50px; height: 50px; anchor-name: --a"></div>`,
+    why: 'the second --a is outside the scope (css-anchor-position-1 #anchor-scope)' });
+
+  // Trees.
+  const shadow = (html) => (chart) => { chart.querySelector('#host').attachShadow({ mode: 'open' }).innerHTML = html; };
+  const IN_SHADOW = ':host { position: static !important } div { position: absolute; left: 260px; top: 120px; width: 60px; height: 40px }';
+  empty_test('a name given in a shadow tree isn\'t found from outside it', {
+    control: `<style>#host::part(b) { anchor-name: --b }</style>${A}<div id="host"></div>${box(PATH)}`, control_options: { prepare: shadow(`<style>${IN_SHADOW}</style><div part="b"></div>`) }, control_why: 'the name is given by the document’s style sheet',
+    html: `${A}<div id="host"></div>${box(PATH)}`, options: { prepare: shadow(`<style>${IN_SHADOW} div { anchor-name: --b }</style><div part="b"></div>`) }, why: '“the names are tree-scoped” (#ends)' });
+  promise_test(async (t) => {
+    const chart = await show(t, `${anchor('--a', [150, 150])}${anchor('--b', [150, 150])}<div id="host" style="position: static"></div>`, {
+      prepare: shadow(`<style>
+        div { position: absolute; width: 60px; height: 40px }
+        #a { left: 20px; top: 20px; anchor-name: --a } #b { left: 260px; top: 120px; anchor-name: --b }
+        #dot { left: 170px; top: 250px; width: 20px; height: 20px; offset-path: ${PATH}; offset-rotate: 0deg }
+      </style><div id="a"></div><div id="b"></div><div id="dot"></div>`) });
+    const [x, y] = position(chart);
+    const [left, top] = position(chart.querySelector('#host').shadowRoot.getElementById('dot'));
+    assert_point([left + 10 - x, top + 10 - y], START, 'the anchors in the shadow tree are found, and are last in tree order (css-anchor-position-1 #target)');
+  }, 'a box in a shadow tree finds the anchors in it');
+
+  // The top layer.
+  const popover = (html, style = '') => `<div popover="manual" style="inset: 0; width: 400px; height: 300px; border: 0; padding: 0; background: none; ${style}">${html}</div>`;
+  const opened = { prepare: (chart) => { queueMicrotask(() => { for (const el of chart.querySelectorAll('[popover]')) el.showPopover(); }); } };
+  promise_test(async (t) => {
+    const chart = await show(t, `${box(PATH).replace('<div id="box"', '<div id="box" popover="manual"').replace('style="', 'style="right: auto; bottom: auto; border: 0; padding: 0; overflow: visible; ')}${A}${B}`, opened);
+    const [x, y] = position(chart);
+    const at = middle(document.getElementById('box'));
+    assert_point([at[0] - x, at[1] - y], START, 'what is in the page is in a lower top layer than a popover, whatever the order (css-anchor-position-1 #target)');
+  }, 'a popover finds anchors in the page, also after it');
+  empty_test('an element of the page doesn\'t find an anchor in a popover', {
+    control: `${A}<div style="position: fixed; inset: 0">${B}</div>${box(PATH, 'position: fixed')}`, control_why: 'the anchor is in the page',
+    html: `${A}${popover(B, 'position: fixed')}${box(PATH, 'position: fixed')}`, options: opened, fixed: true, why: 'a popover is in a higher top layer (css-anchor-position-1 #target)' });
+</script>
