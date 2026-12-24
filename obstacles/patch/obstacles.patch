@@ -1,0 +1,2818 @@
+From 8c55e797915a48362853bd06c4aa5f2fc2bda300 Mon Sep 17 00:00:00 2001
+From: Arron Eicholz <arronei@me.com>
+Date: Wed, 23 Dec 2026 17:59:58 -0800
+Subject: [PATCH] [Project Incubator] CSS position-avoid (obstacles)
+
+Adds position-avoid: none | <dashed-ident>#. A position option whose margin
+box overlaps a named obstacle (an acceptable anchor element, cut by the clips
+up to the containing block) fails like one that overflows; if every option
+fails, the one with the smallest total collision is used. Gated on the
+PositionAvoid runtime feature (implied by CSSAdditions). Tests are in
+web_tests/wpt_internal/obstacles/.
+
+Not upstreamed: an experiment published by Project Incubator.
+---
+ chrome/browser/about_flags.cc                 |   3 +
+ chrome/browser/flag-metadata.json             |   7 +
+ chrome/browser/flag_descriptions.h            |   6 +
+ .../use_counter/metrics/css_property_id.mojom |   2 +
+ .../renderer/core/css/css_properties.json5    |  16 ++
+ .../core/css/css_property_equality.cc         |   3 +
+ .../properties/longhands/longhands_custom.cc  |  30 ++
+ .../core/layout/anchor_evaluator_impl.cc      |  61 ++++
+ .../core/layout/anchor_evaluator_impl.h       |  21 ++
+ .../blink/renderer/core/layout/anchor_map.cc  |  82 ++++++
+ .../blink/renderer/core/layout/anchor_map.h   |  14 +
+ .../renderer/core/layout/layout_object.cc     |  11 +
+ .../core/layout/out_of_flow_layout_part.cc    | 175 ++++++++++++
+ .../platform/runtime_enabled_features.json5   |  14 +
+ .../wpt_internal/obstacles/README.md          |  50 ++++
+ .../wpt_internal/obstacles/REQUIREMENTS.md    | 174 ++++++++++++
+ .../obstacles/baseline-passes.json            |  18 ++
+ .../wpt_internal/obstacles/edge-cases.html    | 155 +++++++++++
+ .../obstacles/position-avoid-area.html        | 262 ++++++++++++++++++
+ .../obstacles/position-avoid-changes.html     |  58 ++++
+ .../obstacles/position-avoid-choice.html      |  69 +++++
+ .../obstacles/position-avoid-computed.html    |  64 +++++
+ .../obstacles/position-avoid-conditions.html  | 174 ++++++++++++
+ .../obstacles/position-avoid-fallback.html    | 208 ++++++++++++++
+ .../obstacles/position-avoid-manual.html      | 110 ++++++++
+ .../obstacles/position-avoid-names.html       | 136 +++++++++
+ .../obstacles/position-avoid-obstacles.html   |  64 +++++
+ .../obstacles/position-avoid-parsing.html     |  40 +++
+ .../obstacles/position-avoid-stability.html   | 178 ++++++++++++
+ .../obstacles/position-avoid-top-layer.html   |  51 ++++
+ .../wpt_internal/obstacles/support/helpers.js |  87 ++++++
+ tools/metrics/histograms/enums.xml            |   2 +
+ .../histograms/metadata/blink/enums.xml       |   1 +
+ 33 files changed, 2346 insertions(+)
+ create mode 100644 third_party/blink/web_tests/wpt_internal/obstacles/README.md
+ create mode 100644 third_party/blink/web_tests/wpt_internal/obstacles/REQUIREMENTS.md
+ create mode 100644 third_party/blink/web_tests/wpt_internal/obstacles/baseline-passes.json
+ create mode 100644 third_party/blink/web_tests/wpt_internal/obstacles/edge-cases.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/obstacles/position-avoid-area.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/obstacles/position-avoid-changes.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/obstacles/position-avoid-choice.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/obstacles/position-avoid-computed.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/obstacles/position-avoid-conditions.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/obstacles/position-avoid-fallback.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/obstacles/position-avoid-manual.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/obstacles/position-avoid-names.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/obstacles/position-avoid-obstacles.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/obstacles/position-avoid-parsing.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/obstacles/position-avoid-stability.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/obstacles/position-avoid-top-layer.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/obstacles/support/helpers.js
+
+diff --git a/chrome/browser/about_flags.cc b/chrome/browser/about_flags.cc
+index bc5abb7d696d5..97d7314d23e52 100644
+--- a/chrome/browser/about_flags.cc
++++ b/chrome/browser/about_flags.cc
+@@ -5352,6 +5352,9 @@ const FeatureEntry kFeatureEntries[] = {
+      flag_descriptions::kVariableSystemFontSupportOnWindowsDescription, kOsWin,
+      FEATURE_VALUE_TYPE(blink::features::kVariableSystemFontSupportOnWindows)},
+ #endif  // BUILDFLAG(IS_WIN)
++    {"enable-css-additions", flag_descriptions::kCSSAdditionsName,
++     flag_descriptions::kCSSAdditionsDescription, kOsAll,
++     FEATURE_VALUE_TYPE(blink::features::kCSSAdditions)},
+     {"enable-experimental-web-platform-features",
+      flag_descriptions::kExperimentalWebPlatformFeaturesName,
+      flag_descriptions::kExperimentalWebPlatformFeaturesDescription, kOsAll,
+diff --git a/chrome/browser/flag-metadata.json b/chrome/browser/flag-metadata.json
+index 2e968a27a727d..e390cb0b540ba 100644
+--- a/chrome/browser/flag-metadata.json
++++ b/chrome/browser/flag-metadata.json
+@@ -3885,6 +3885,13 @@
+     "owners": [ "bwwilliams@google.com", "hiramahmood@google.com", "jhimawan@google.com", "scottyoder@google.com", "treib@google.com" ],
+     "expiry_milestone": 180
+   },
++  {
++    "name": "enable-css-additions",
++    "owners": [ "//third_party/blink/renderer/OWNERS" ],
++    // Project Incubator: turns on the CSS Additions proposals patched into
++    // this build. Never upstreamed, so it doesn't expire.
++    "expiry_milestone": -1
++  },
+   {
+     "name": "enable-d3d12-video-encoder",
+     "owners": [ "eugene@chromium.org", "media-dev@chromium.org" ],
+diff --git a/chrome/browser/flag_descriptions.h b/chrome/browser/flag_descriptions.h
+index 9d7bff4c1477c..e159b0d28eb04 100644
+--- a/chrome/browser/flag_descriptions.h
++++ b/chrome/browser/flag_descriptions.h
+@@ -2644,6 +2644,12 @@ inline constexpr char kEnableWasmTieringDescription[] =
+     "Enables tiered compilation of WebAssembly (will tier up to TurboFan if "
+     "#enable-webassembly-baseline is enabled).";
+ 
++inline constexpr char kCSSAdditionsName[] = "Enable CSS Additions";
++inline constexpr char kCSSAdditionsDescription[] =
++    "Turns on the CSS Additions proposals patched into this build: new CSS "
++    "properties, values, selectors and at-rules being explored by Project "
++    "Incubator. See https://arronei.github.io/CSS-Additions/";
++
+ inline constexpr char kExperimentalWebPlatformFeaturesName[] =
+     "Experimental Web Platform features";
+ inline constexpr char kExperimentalWebPlatformFeaturesDescription[] =
+diff --git a/third_party/blink/public/mojom/use_counter/metrics/css_property_id.mojom b/third_party/blink/public/mojom/use_counter/metrics/css_property_id.mojom
+index ef5a037548fa4..8b537bd407125 100644
+--- a/third_party/blink/public/mojom/use_counter/metrics/css_property_id.mojom
++++ b/third_party/blink/public/mojom/use_counter/metrics/css_property_id.mojom
+@@ -1049,6 +1049,8 @@ enum CSSSampleId {
+     kBorderRightRadius = 973,
+     kBorderTopRadius = 974,
+     kAnimationNavigationBehavior = 975,
++    // Project Incubator: https://arronei.github.io/CSS-Additions/obstacles/
++    kPositionAvoid = 1090,
+     // 1. Add new features above this line (don't change the assigned numbers of
+     //    the existing items).
+     // 2. Run the src/tools/metrics/histograms/update_use_counter_css.py script
+diff --git a/third_party/blink/renderer/core/css/css_properties.json5 b/third_party/blink/renderer/core/css/css_properties.json5
+index 42f47399a9a99..0561842e0c004 100644
+--- a/third_party/blink/renderer/core/css/css_properties.json5
++++ b/third_party/blink/renderer/core/css/css_properties.json5
+@@ -5441,6 +5441,22 @@
+       priority: 2,
+       invalidate: ["layout", "paint"],
+     },
++    // Project Incubator: https://arronei.github.io/CSS-Additions/obstacles/
++    {
++      name: "position-avoid",
++      property_methods: ["ParseSingleValue", "CSSValueFromComputedStyleInternal"],
++      include_paths: ["third_party/blink/renderer/core/style/scoped_css_name.h"],
++      type_name: "ScopedCSSNameList",
++      wrapper_pointer_name: "Member",
++      default_value: "nullptr",
++      field_group: "*",
++      field_template: "external",
++      converter: "ConvertAnchorName",
++      keywords: ["none"],
++      typedom_types: ["Keyword"],
++      runtime_flag: "PositionAvoid",
++      invalidate: ["layout"],
++    },
+     {
+       name: "position-try-fallbacks",
+       property_methods: ["CSSValueFromComputedStyleInternal"],
+diff --git a/third_party/blink/renderer/core/css/css_property_equality.cc b/third_party/blink/renderer/core/css/css_property_equality.cc
+index 1bcbb14bda6f1..3a0ed5fbb9745 100644
+--- a/third_party/blink/renderer/core/css/css_property_equality.cc
++++ b/third_party/blink/renderer/core/css/css_property_equality.cc
+@@ -256,6 +256,9 @@ bool CSSPropertyEquality::PropertiesEqual(const PropertyHandle& property,
+       return ValueEquals(a.AlignmentBaseline(), b.AlignmentBaseline());
+     case CSSPropertyID::kPositionAnchor:
+       return ValueEquals(a.PositionAnchor(), b.PositionAnchor());
++    // Project Incubator: position-avoid.
++    case CSSPropertyID::kPositionAvoid:
++      return base::ValuesEquivalent(a.PositionAvoid(), b.PositionAvoid());
+     case CSSPropertyID::kAnchorName:
+       return base::ValuesEquivalent(a.AnchorName(), b.AnchorName());
+     case CSSPropertyID::kAnchorScope:
+diff --git a/third_party/blink/renderer/core/css/properties/longhands/longhands_custom.cc b/third_party/blink/renderer/core/css/properties/longhands/longhands_custom.cc
+index d9e80a994ea67..c583d4398dce1 100644
+--- a/third_party/blink/renderer/core/css/properties/longhands/longhands_custom.cc
++++ b/third_party/blink/renderer/core/css/properties/longhands/longhands_custom.cc
+@@ -273,6 +273,36 @@ void PositionAnchor::ApplyValue(StyleResolverState& state,
+       StyleBuilderConverter::ConvertPositionAnchor(state, value));
+ }
+ 
++// Project Incubator: position-avoid: none | <dashed-ident>#
++// https://arronei.github.io/CSS-Additions/obstacles/spec/#position-avoid
++const CSSValue* PositionAvoid::ParseSingleValue(
++    CSSParserTokenStream& stream,
++    const CSSParserContext& context,
++    CSSParserLocalContext& local_context) const {
++  if (CSSValue* value =
++          css_parsing_utils::ConsumeIdent<CSSValueID::kNone>(stream)) {
++    return value;
++  }
++  return css_parsing_utils::ConsumeCommaSeparatedList(
++      css_parsing_utils::ConsumeDashedIdent, stream, context, local_context);
++}
++
++const CSSValue* PositionAvoid::CSSValueFromComputedStyleInternal(
++    const ComputedStyle& style,
++    const LayoutObject*,
++    bool allow_visited_style,
++    CSSValuePhase value_phase) const {
++  if (!style.PositionAvoid()) {
++    return CSSIdentifierValue::Create(CSSValueID::kNone);
++  }
++  CSSValueList* list = CSSValueList::CreateCommaSeparated();
++  for (const Member<const ScopedCSSName>& name :
++       style.PositionAvoid()->GetNames()) {
++    list->Append(*MakeGarbageCollected<CSSCustomIdentValue>(*name));
++  }
++  return list;
++}
++
+ // https://drafts.csswg.org/css-anchor-position-1/#position-visibility
+ // position-visibility:
+ //   always | anchor-valid || [ anchor-visible | anchors-visible ] ||
+diff --git a/third_party/blink/renderer/core/layout/anchor_evaluator_impl.cc b/third_party/blink/renderer/core/layout/anchor_evaluator_impl.cc
+index 6dbf372e80e2d..c5deb23276cf1 100644
+--- a/third_party/blink/renderer/core/layout/anchor_evaluator_impl.cc
++++ b/third_party/blink/renderer/core/layout/anchor_evaluator_impl.cc
+@@ -15,7 +15,9 @@
+ #include "third_party/blink/renderer/core/layout/grid_lanes/layout_grid_lanes.h"
+ #include "third_party/blink/renderer/core/layout/layout_box.h"
+ #include "third_party/blink/renderer/core/style/anchor_specifier_value.h"
++#include "third_party/blink/renderer/core/style/computed_style.h"
+ #include "third_party/blink/renderer/core/style/position_area.h"
++#include "third_party/blink/renderer/core/style/scoped_css_name.h"
+ 
+ namespace blink {
+ 
+@@ -711,4 +713,63 @@ LogicalRect AnchorEvaluatorImpl::AdjustedContainingBlockRect(
+   return rect;
+ }
+ 
++Vector<AnchorEvaluatorImpl::Obstacle> AnchorEvaluatorImpl::CollectObstacles(
++    const ScopedCSSNameList& names,
++    const DefaultAnchorData& default_anchor_data) {
++  Vector<Obstacle> obstacles;
++  if (!anchor_map_) {
++    return obstacles;
++  }
++  // An element with two of the names is one obstacle.
++  HeapHashSet<Member<const LayoutObject>> seen;
++  for (const Member<const ScopedCSSName>& name : names.GetNames()) {
++    // Every element with the name, not only the one anchor() would use. The
++    // checks are those of AnchorMap::AnchorReference().
++    for (const PhysicalAnchorReference* reference =
++             anchor_map_->GetAnchorReference(
++                 ToAnchorScopedName(*name, *query_box_));
++         reference; reference = reference->Next()) {
++      const LayoutObject* layout_object = reference->GetLayoutObject();
++      if (!layout_object || layout_object == query_box_ ||
++          (reference->IsOutOfFlow() &&
++           !layout_object->IsBeforeInPreOrder(*query_box_))) {
++        continue;
++      }
++      if (query_box_actual_containing_block_ &&
++          !layout_object->Container()->IsContainedBy(
++              query_box_actual_containing_block_)) {
++        continue;
++      }
++      // Not an ancestor of the box, nor the element that generates it.
++      if (query_box_->IsDescendantOf(layout_object)) {
++        continue;
++      }
++      if (layout_object->Style().Visibility() != EVisibility::kVisible) {
++        continue;
++      }
++      if (!seen.insert(layout_object).is_new_entry) {
++        continue;
++      }
++      PhysicalRect area =
++          CalculateAnchorRectWithScrollOffset(*reference, default_anchor_data);
++      if (std::optional<PhysicalRect> clip = reference->ObstacleClip()) {
++        // The clip moves with the scroll offset that the area was given.
++        clip->Move(area.offset - reference->TransformedBoundingRect().offset);
++        area.Intersect(*clip);
++      }
++      if (area.IsEmpty()) {
++        // Clipped away completely, or no area to collide with.
++        continue;
++      }
++      obstacles.push_back(Obstacle{
++          area,
++          ShouldUseScrollAdjustmentFor(layout_object, PhysicalAxis::kHorizontal,
++                                       default_anchor_data),
++          ShouldUseScrollAdjustmentFor(layout_object, PhysicalAxis::kVertical,
++                                       default_anchor_data)});
++    }
++  }
++  return obstacles;
++}
++
+ }  // namespace blink
+diff --git a/third_party/blink/renderer/core/layout/anchor_evaluator_impl.h b/third_party/blink/renderer/core/layout/anchor_evaluator_impl.h
+index 80a6a64cb06a1..5126984f30efd 100644
+--- a/third_party/blink/renderer/core/layout/anchor_evaluator_impl.h
++++ b/third_party/blink/renderer/core/layout/anchor_evaluator_impl.h
+@@ -18,6 +18,7 @@
+ #include "third_party/blink/renderer/core/style/style_position_anchor.h"
+ #include "third_party/blink/renderer/platform/geometry/physical_offset.h"
+ #include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_set.h"
++#include "third_party/blink/renderer/platform/wtf/vector.h"
+ 
+ namespace blink {
+ 
+@@ -30,6 +31,7 @@ class LayoutBox;
+ class LayoutObject;
+ class PaintLayer;
+ class PhysicalAnchorReference;
++class ScopedCSSNameList;
+ 
+ class CORE_EXPORT AnchorEvaluatorImpl : public AnchorEvaluator {
+   STACK_ALLOCATED();
+@@ -121,6 +123,25 @@ class CORE_EXPORT AnchorEvaluatorImpl : public AnchorEvaluator {
+     return did_resolve_anchor_with_running_transform_animation_;
+   }
+ 
++  // Project Incubator: position-avoid.
++  // https://arronei.github.io/CSS-Additions/obstacles/spec/#position-avoid
++  struct Obstacle {
++    // The obstacle area, relative to the containing block's border box, in
++    // the coordinate space of the anchor rectangles.
++    PhysicalRect area;
++    // True if the area moves with the default anchor when its scroll
++    // container scrolls in that axis.
++    bool scrolls_with_default_anchor_x = false;
++    bool scrolls_with_default_anchor_y = false;
++  };
++  // Returns the obstacles of the query box for `names`: every acceptable
++  // anchor element with one of the names, each once, that isn't the query
++  // box or its ancestor (which includes the element that generates a
++  // pseudo-element), whose 'visibility' is visible, and whose area isn't
++  // clipped away. Like anchor(), this records the scroll offsets it uses.
++  Vector<Obstacle> CollectObstacles(const ScopedCSSNameList& names,
++                                    const DefaultAnchorData&);
++
+  private:
+   // Unless nullptr is returned, the returned anchor reference is guaranteed to
+   // have a valid LayoutObject.
+diff --git a/third_party/blink/renderer/core/layout/anchor_map.cc b/third_party/blink/renderer/core/layout/anchor_map.cc
+index 4d2ae500f0cea..d1a00363516fe 100644
+--- a/third_party/blink/renderer/core/layout/anchor_map.cc
++++ b/third_party/blink/renderer/core/layout/anchor_map.cc
+@@ -8,6 +8,10 @@
+ #include "third_party/blink/renderer/core/layout/layout_box.h"
+ #include "third_party/blink/renderer/core/layout/physical_fragment.h"
+ #include "third_party/blink/renderer/core/layout/transform_utils.h"
++#include "third_party/blink/renderer/core/paint/clip_path_clipper.h"
++#include "third_party/blink/renderer/core/paint/paint_layer_scrollable_area.h"
++#include "third_party/blink/renderer/core/style/reference_clip_path_operation.h"
++#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
+ 
+ namespace blink {
+ 
+@@ -33,6 +37,48 @@ bool HasRunningTransformAnimation(const LayoutObject& layout_object) {
+          stack.HasActiveAnimationsOnCompositor(scale);
+ }
+ 
++// Project Incubator: position-avoid. Returns what `fragment` clips of its
++// descendants, in its own coordinate space: its overflow clip (at the padding
++// edge, on the axes it clips, also for paint containment), its 'clip', and the
++// bounding box of a basic shape or geometry box in 'clip-path'. Content in a
++// scroll container is in unscrolled coordinates, so the clip is moved by the
++// scroll offset.
++// https://arronei.github.io/CSS-Additions/obstacles/spec/#collisions
++std::optional<PhysicalRect> ObstacleClipOfChild(
++    const PhysicalFragment& fragment) {
++  if (!fragment.IsCSSBox()) {
++    return std::nullopt;
++  }
++  const auto* box = DynamicTo<LayoutBox>(fragment.GetLayoutObject());
++  if (!box) {
++    return std::nullopt;
++  }
++  std::optional<PhysicalRect> clip;
++  if (box->ShouldClipOverflowAlongEitherAxis() || box->HasCSSClip()) {
++    PhysicalRect rect = box->ClippingRect();
++    if (box->IsScrollContainer() && box->GetScrollableArea()) {
++      rect.Move(box->ScrolledContentOffset());
++    }
++    clip = rect;
++  }
++  const ComputedStyle& style = box->Style();
++  // TODO: arronei: a clip-path with url() (an SVG <clipPath>) isn't looked at,
++  // since its resource may not be ready during layout.
++  if (style.HasClipPath() &&
++      !IsA<ReferenceClipPathOperation>(*style.ClipPath())) {
++    if (std::optional<gfx::RectF> bounds =
++            ClipPathClipper::LocalClipPathBoundingBox(*box)) {
++      const PhysicalRect clip_path_rect = PhysicalRect::EnclosingRect(*bounds);
++      if (clip) {
++        clip->Intersect(clip_path_rect);
++      } else {
++        clip = clip_path_rect;
++      }
++    }
++  }
++  return clip;
++}
++
+ }  // anonymous namespace
+ 
+ void PhysicalAnchorReference::Trace(Visitor* visitor) const {
+@@ -142,6 +188,18 @@ void AnchorMap::Set(const AnchorKey& key, PhysicalAnchorReference* reference) {
+       existing->SetTransformState(
+           TransformState(TransformState::kApplyTransformDirection,
+                          gfx::QuadF(gfx::RectF(rect))));
++      // Project Incubator: position-avoid. The fragments of an obstacle are
++      // clipped as one: by the union of their clips, or not at all if one of
++      // them isn't clipped.
++      if (RuntimeEnabledFeatures::PositionAvoidEnabled()) {
++        std::optional<PhysicalRect> clip = existing->ObstacleClip();
++        if (clip && reference->ObstacleClip()) {
++          clip->Unite(*reference->ObstacleClip());
++        } else {
++          clip.reset();
++        }
++        existing->SetObstacleClip(clip);
++      }
+       return;
+     }
+   }
+@@ -160,6 +218,14 @@ void AnchorMap::SetFromChild(const PhysicalFragment& child_fragment,
+   const AnchorMap* child_anchor_map = child_fragment.GetAnchorMap();
+   DCHECK(child_anchor_map);
+ 
++  // Project Incubator: position-avoid. What `child_fragment` clips of its
++  // descendants, in its own coordinate space.
++  // https://arronei.github.io/CSS-Additions/obstacles/spec/#collisions
++  const std::optional<PhysicalRect> child_clip =
++      RuntimeEnabledFeatures::PositionAvoidEnabled()
++          ? ObstacleClipOfChild(child_fragment)
++          : std::nullopt;
++
+   for (auto entry : *child_anchor_map) {
+     // For each key, only the last reference in tree order is reachable
+     // under normal circumstances. However, the presence of anchor-scope
+@@ -193,6 +259,22 @@ void AnchorMap::SetFromChild(const PhysicalFragment& child_fragment,
+           reference->GetElement(), transform_state,
+           options == SetOptions::kOutOfFlow, has_running_transform_animation,
+           display_locks);
++      // Project Incubator: position-avoid. Cut the clip by the child's, and map
++      // it as the anchor's rectangle is mapped.
++      if (std::optional<PhysicalRect> clip = reference->ObstacleClip();
++          clip || child_clip) {
++        if (clip && child_clip) {
++          clip->Intersect(*child_clip);
++        } else if (!clip) {
++          clip = child_clip;
++        }
++        TransformState clip_state(TransformState::kApplyTransformDirection,
++                                  gfx::QuadF(gfx::RectF(*clip)));
++        UpdateTransformState(child_fragment, additional_offset,
++                             container_object, container_size, &clip_state);
++        parent_reference->SetObstacleClip(
++            PhysicalRect::EnclosingRect(clip_state.MappedQuad().BoundingBox()));
++      }
+       Set(entry.key, parent_reference);
+     }
+   }
+diff --git a/third_party/blink/renderer/core/layout/anchor_map.h b/third_party/blink/renderer/core/layout/anchor_map.h
+index 2b55faa6e957c..9587423a65ea1 100644
+--- a/third_party/blink/renderer/core/layout/anchor_map.h
++++ b/third_party/blink/renderer/core/layout/anchor_map.h
+@@ -5,6 +5,7 @@
+ #ifndef THIRD_PARTY_BLINK_RENDERER_CORE_LAYOUT_ANCHOR_MAP_H_
+ #define THIRD_PARTY_BLINK_RENDERER_CORE_LAYOUT_ANCHOR_MAP_H_
+ 
++#include <optional>
+ #include <variant>
+ 
+ #include "third_party/blink/renderer/core/core_export.h"
+@@ -72,6 +73,17 @@ class CORE_EXPORT PhysicalAnchorReference
+     return has_running_transform_animation_;
+   }
+ 
++  // Project Incubator: position-avoid. The clips between the anchor and the
++  // container of this reference, in the same coordinate space as the
++  // transform state. nullopt if nothing clips it.
++  // https://arronei.github.io/CSS-Additions/obstacles/spec/#collisions
++  const std::optional<PhysicalRect>& ObstacleClip() const {
++    return obstacle_clip_;
++  }
++  void SetObstacleClip(const std::optional<PhysicalRect>& clip) {
++    obstacle_clip_ = clip;
++  }
++
+  private:
+   TransformState transform_state_;
+ 
+@@ -82,6 +94,8 @@ class CORE_EXPORT PhysicalAnchorReference
+   Member<GCedHeapHashSet<Member<Element>>> display_locks_;
+   bool is_out_of_flow_ = false;
+   bool has_running_transform_animation_ = false;
++  // Project Incubator: position-avoid.
++  std::optional<PhysicalRect> obstacle_clip_;
+ };
+ 
+ using AnchorKey = std::variant<const AnchorScopedName*, const Element*>;
+diff --git a/third_party/blink/renderer/core/layout/layout_object.cc b/third_party/blink/renderer/core/layout/layout_object.cc
+index 9a3789486d8e9..d6303aedcd6b9 100644
+--- a/third_party/blink/renderer/core/layout/layout_object.cc
++++ b/third_party/blink/renderer/core/layout/layout_object.cc
+@@ -3817,6 +3817,17 @@ void LayoutObject::StyleDidChange(
+       SetNeedsLayout(layout_invalidation_reason::kStyleChange);
+     }
+   }
++  // Project Incubator: position-avoid. Whether an element is an obstacle
++  // depends on its visibility, and its area on the clip-paths around it,
++  // which don't otherwise need layout. Lay out again, so that the boxes that
++  // avoid it are placed again in this frame.
++  // https://arronei.github.io/CSS-Additions/obstacles/spec/#stability
++  if (RuntimeEnabledFeatures::PositionAvoidEnabled() && MayContainAnchor() &&
++      old_style &&
++      (old_style->Visibility() != new_style.Visibility() ||
++       diff.clip_path_changed)) {
++    SetNeedsLayout(layout_invalidation_reason::kStyleChange);
++  }
+   const bool style_focusability = new_style.IsFocusable();
+   const bool old_style_focusability = old_style && old_style->IsFocusable();
+   if (!style_focusability && old_style_focusability) {
+diff --git a/third_party/blink/renderer/core/layout/out_of_flow_layout_part.cc b/third_party/blink/renderer/core/layout/out_of_flow_layout_part.cc
+index 8bbf839af0a50..b1ab084e057e3 100644
+--- a/third_party/blink/renderer/core/layout/out_of_flow_layout_part.cc
++++ b/third_party/blink/renderer/core/layout/out_of_flow_layout_part.cc
+@@ -52,6 +52,7 @@
+ #include "third_party/blink/renderer/core/paint/paint_layer_scrollable_area.h"
+ #include "third_party/blink/renderer/core/probe/core_probes.h"
+ #include "third_party/blink/renderer/core/style/computed_style.h"
++#include "third_party/blink/renderer/core/style/scoped_css_name.h"
+ #include "third_party/blink/renderer/core/view_transition/view_transition.h"
+ #include "third_party/blink/renderer/core/view_transition/view_transition_utils.h"
+ #include "third_party/blink/renderer/platform/heap/collection_support/clear_collection_scope.h"
+@@ -2303,6 +2304,78 @@ void SortNonOverflowingCandidates(
+       });
+ }
+ 
++// Project Incubator: position-avoid. The area in which `a` and `b` overlap: 0
++// if they only touch.
++// https://arronei.github.io/CSS-Additions/obstacles/spec/#collisions
++double PositionAvoidOverlapArea(const PhysicalRect& a, const PhysicalRect& b) {
++  const LayoutUnit width =
++      std::min(a.Right(), b.Right()) - std::max(a.X(), b.X());
++  const LayoutUnit height =
++      std::min(a.Bottom(), b.Bottom()) - std::max(a.Y(), b.Y());
++  if (width <= LayoutUnit() || height <= LayoutUnit()) {
++    return 0;
++  }
++  return width.ToDouble() * height.ToDouble();
++}
++
++// Project Incubator: position-avoid. Narrows `range`, the scroll offsets (as a
++// delta from the ones this layout used) within which the box keeps its place,
++// so that the box is laid out again before scrolling brings `margin_box` onto
++// `obstacle`. The box moves by minus the scroll delta on an axis where it is
++// scroll-adjusted; an obstacle in the default anchor's scroll container on that
++// axis moves with it. `margin_box` doesn't collide with the obstacle now.
++// https://arronei.github.io/CSS-Additions/obstacles/spec/#stability
++void NarrowScrollRangeForObstacle(const PhysicalRect& margin_box,
++                                  const AnchorEvaluatorImpl::Obstacle& obstacle,
++                                  bool box_moves_x,
++                                  bool box_moves_y,
++                                  PhysicalScrollRange& range) {
++  const PhysicalRect& area = obstacle.area;
++  const bool moves_x = box_moves_x && !obstacle.scrolls_with_default_anchor_x;
++  const bool moves_y = box_moves_y && !obstacle.scrolls_with_default_anchor_y;
++  const bool apart_x =
++      area.Right() <= margin_box.X() || area.X() >= margin_box.Right();
++  const bool apart_y =
++      area.Bottom() <= margin_box.Y() || area.Y() >= margin_box.Bottom();
++  // Apart on an axis along which they don't move relative to each other:
++  // scrolling can't make them collide.
++  if ((apart_x && !moves_x) || (apart_y && !moves_y)) {
++    return;
++  }
++  // Keep them apart on the axis with the larger gap.
++  std::optional<LayoutUnit> gap_x;
++  std::optional<LayoutUnit> gap_y;
++  if (apart_x) {
++    gap_x = area.Right() <= margin_box.X() ? margin_box.X() - area.Right()
++                                           : area.X() - margin_box.Right();
++  }
++  if (apart_y) {
++    gap_y = area.Bottom() <= margin_box.Y() ? margin_box.Y() - area.Bottom()
++                                            : area.Y() - margin_box.Bottom();
++  }
++  auto narrow_max = [](std::optional<LayoutUnit>& limit, LayoutUnit value) {
++    limit = limit ? std::min(*limit, value) : value;
++  };
++  auto narrow_min = [](std::optional<LayoutUnit>& limit, LayoutUnit value) {
++    limit = limit ? std::max(*limit, value) : value;
++  };
++  if (gap_x && (!gap_y || *gap_x >= *gap_y)) {
++    if (area.Right() <= margin_box.X()) {
++      // The obstacle is on the left: a larger scroll offset moves the box
++      // towards it.
++      narrow_max(range.x_max, *gap_x);
++    } else {
++      narrow_min(range.x_min, -*gap_x);
++    }
++  } else if (gap_y) {
++    if (area.Bottom() <= margin_box.Y()) {
++      narrow_max(range.y_max, *gap_y);
++    } else {
++      narrow_min(range.y_min, -*gap_y);
++    }
++  }
++}
++
+ }  // namespace
+ 
+ OutOfFlowLayoutPart::OffsetInfo OutOfFlowLayoutPart::CalculateOffset(
+@@ -2341,6 +2414,37 @@ OutOfFlowLayoutPart::OffsetInfo OutOfFlowLayoutPart::CalculateOffset(
+   HeapVector<NonOverflowingCandidate, kMaxTryAttempts>
+       non_overflowing_candidates;
+ 
++  // Project Incubator: position-avoid. A position whose margin box collides
++  // with an obstacle fails as one that overflows. The options that collide and
++  // don't overflow are kept, in case every option fails.
++  // https://arronei.github.io/CSS-Additions/obstacles/spec/#fallback
++  const ScopedCSSNameList* position_avoid =
++      RuntimeEnabledFeatures::PositionAvoidEnabled() && has_try_fallbacks &&
++              try_fit_available_space && !is_inside_fragmentation_context &&
++              !node_info.break_token
++          ? current_style.PositionAvoid()
++          : nullptr;
++  const DefaultAnchorData position_avoid_anchor_data =
++      current_style.GetDefaultAnchorData();
++  const WritingDirectionMode position_avoid_writing_direction =
++      current_style.GetWritingDirection();
++  Vector<AnchorEvaluatorImpl::Obstacle> obstacles;
++  HeapVector<NonOverflowingCandidate, kMaxTryAttempts> colliding_candidates;
++  // The margin box of a position, relative to the containing block's border
++  // box, as the obstacle areas are.
++  auto margin_box_for_obstacles = [&](const OffsetInfo& info) {
++    const PhysicalSize size =
++        ToPhysicalSize(info.node_dimensions.size,
++                       position_avoid_writing_direction.GetWritingMode());
++    const WritingModeConverter converter(
++        node_info.default_writing_direction,
++        container_builder_.SizeForAnchorQueries());
++    PhysicalRect rect(converter.ToPhysical(info.offset, size), size);
++    rect.Expand(info.node_dimensions.margins.ConvertToPhysical(
++        position_avoid_writing_direction));
++    return rect;
++  };
++
+   const OutOfFlowData* oof_data =
+       element ? element->GetOutOfFlowData() : nullptr;
+   std::optional<wtf_size_t> last_successful_index;
+@@ -2380,6 +2484,13 @@ OutOfFlowLayoutPart::OffsetInfo OutOfFlowLayoutPart::CalculateOffset(
+     if (forced_index.has_value()) {
+       break;
+     }
++    // Project Incubator: position-avoid. The obstacles, at the scroll offsets
++    // this round uses.
++    if (position_avoid) {
++      obstacles = anchor_evaluator.CollectObstacles(
++          *position_avoid, position_avoid_anchor_data);
++      colliding_candidates.clear();
++    }
+     unsigned attempts_left = kMaxTryAttempts;
+     do {
+       NonOverflowingScrollRange non_overflowing_range;
+@@ -2396,6 +2507,27 @@ OutOfFlowLayoutPart::OffsetInfo OutOfFlowLayoutPart::CalculateOffset(
+       // Restore the previous (non-base) style on the LayoutObject.
+       iter.DeactivateBaseStyleForTryAttempt();
+ 
++      // Project Incubator: position-avoid. Stop at the first collision: the
++      // total collision is needed only if every option fails.
++      bool collides_with_obstacle = false;
++      if (position_avoid && offset_info) {
++        const PhysicalRect margin_box = margin_box_for_obstacles(*offset_info);
++        for (const AnchorEvaluatorImpl::Obstacle& obstacle : obstacles) {
++          if (PositionAvoidOverlapArea(margin_box, obstacle.area) > 0) {
++            collides_with_obstacle = true;
++            break;
++          }
++        }
++        if (!collides_with_obstacle) {
++          for (const AnchorEvaluatorImpl::Obstacle& obstacle : obstacles) {
++            NarrowScrollRangeForObstacle(
++                margin_box, obstacle, offset_info->needs_scroll_adjustment_in_x,
++                offset_info->needs_scroll_adjustment_in_y,
++                non_overflowing_range.containing_block_range);
++          }
++        }
++      }
++
+       // The scroll-range is currently just a delta from the current scroll
+       // offset, adjust it so we can directly compare to total offset later.
+       if (const auto* offsets = iter.GetCurrentUsedScrollOffsets()) {
+@@ -2414,6 +2546,14 @@ OutOfFlowLayoutPart::OffsetInfo OutOfFlowLayoutPart::CalculateOffset(
+         non_overflowing_scroll_ranges.push_back(non_overflowing_range);
+       }
+ 
++      // Project Incubator: position-avoid. A position that collides is
++      // treated as if it overflowed.
++      if (collides_with_obstacle) {
++        colliding_candidates.push_back(NonOverflowingCandidate{
++            iter.TryFallbackIndex(), *offset_info, non_overflowing_range});
++        offset_info.reset();
++      }
++
+       if (offset_info) {
+         NonOverflowingCandidate candidate{iter.TryFallbackIndex(), *offset_info,
+                                           non_overflowing_range};
+@@ -2450,6 +2590,34 @@ OutOfFlowLayoutPart::OffsetInfo OutOfFlowLayoutPart::CalculateOffset(
+     iter.Reset();
+   } while (true);
+ 
++  // Project Incubator: position-avoid. If every option fails and at least one
++  // doesn't overflow, use the one with the smallest total collision: the sum
++  // of the areas in which its margin box overlaps each obstacle. The options
++  // are sorted by position-try-order first, and the earlier wins a tie.
++  // https://arronei.github.io/CSS-Additions/obstacles/spec/#fallback
++  if (non_overflowing_candidates.empty() && !colliding_candidates.empty()) {
++    SortNonOverflowingCandidates(position_try_order,
++                                 node_info.base_container_info.writing_direction,
++                                 colliding_candidates);
++    wtf_size_t best_index = 0;
++    std::optional<double> best_total;
++    for (wtf_size_t i = 0; i < colliding_candidates.size(); ++i) {
++      const PhysicalRect margin_box =
++          margin_box_for_obstacles(colliding_candidates[i].offset_info);
++      double total = 0;
++      for (const AnchorEvaluatorImpl::Obstacle& obstacle : obstacles) {
++        total += PositionAvoidOverlapArea(margin_box, obstacle.area);
++      }
++      if (!best_total || total < *best_total) {
++        best_total = total;
++        best_index = i;
++      }
++    }
++    // TODO: arronei: the scroll range of this option covers overflow only, so
++    // a scroll that frees another option waits for the relayout at scroll end.
++    non_overflowing_candidates.push_back(colliding_candidates[best_index]);
++  }
++
+   // https://drafts.csswg.org/css-anchor-position-1/#position-try-order-property
+   SortNonOverflowingCandidates(position_try_order,
+                                node_info.base_container_info.writing_direction,
+@@ -2495,6 +2663,13 @@ OutOfFlowLayoutPart::OffsetInfo OutOfFlowLayoutPart::CalculateOffset(
+         node_info, style, anchor_evaluator, iter.TryFallbackIndex(),
+         /*try_fit_available_space*/ false, &non_overflowing_range_unused);
+     offset_info->overflows_containing_block = overflows_containing_block;
++    // Project Incubator: position-avoid. Record the scroll offsets of the
++    // obstacles with those of the anchors, so that the next layout finds them
++    // where this one did.
++    if (position_avoid) {
++      anchor_evaluator.CollectObstacles(*position_avoid,
++                                        position_avoid_anchor_data);
++    }
+   }
+   if (element && element->SetPendingRememberedScrollOffsets(
+                      iter.GetCurrentUsedScrollOffsets())) {
+diff --git a/third_party/blink/renderer/platform/runtime_enabled_features.json5 b/third_party/blink/renderer/platform/runtime_enabled_features.json5
+index 89014c92ad338..e6c5dfb1b191d 100644
+--- a/third_party/blink/renderer/platform/runtime_enabled_features.json5
++++ b/third_party/blink/renderer/platform/runtime_enabled_features.json5
+@@ -1778,6 +1778,13 @@
+       name: "CSSActiveCaptionMapsToCanvas",
+       status: "stable",
+     },
++    // Project Incubator: the Enable CSS Additions switch in chrome://flags.
++    // Turns on every CSS Additions proposal patched into this build.
++    // https://arronei.github.io/CSS-Additions/
++    {
++      name: "CSSAdditions",
++      status: "experimental",
++    },
+     {
+       // Ship in M152, should be removed in M154.
+       // https://drafts.csswg.org/css-color-5/#relative-alpha
+@@ -5751,6 +5758,13 @@
+       name: "PopupWidgetRequiresUserActivation",
+       status: "stable",
+     },
++    // Project Incubator: position-avoid: anchored boxes that avoid named obstacles.
++    // https://arronei.github.io/CSS-Additions/obstacles/
++    {
++      name: "PositionAvoid",
++      status: "experimental",
++      implied_by: ["CSSAdditions"],
++    },
+     {
+       // https://crbug.com/589701327.
+       name: "PositionForPointSkipPseudoElement",
+diff --git a/third_party/blink/web_tests/wpt_internal/obstacles/README.md b/third_party/blink/web_tests/wpt_internal/obstacles/README.md
+new file mode 100644
+index 0000000000000..30b6715d903ba
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/obstacles/README.md
+@@ -0,0 +1,50 @@
++# CSS Position Obstacles: tests
++
++Conformance tests for the [CSS Position Obstacles spec](../spec/), for browsers that implement it. They test the spec, not the
++polyfill, and load no polyfill. The polyfill has its own self-checking tests: see [the polyfill](../#polyfill).
++
++They use [testharness.js](https://web-platform-tests.org/writing-tests/testharness.html), so they run from a
++web-platform-tests server, or with `node tools/run-tests.mjs obstacles`, not from this site.
++[Running the tests](../../#tests) says how.
++
++- [REQUIREMENTS.md](REQUIREMENTS.md) lists every testable requirement in the spec, the subtests that check it, what is manual, and what the
++  spec leaves open.
++- [baseline-passes.json](baseline-passes.json) lists the only subtests that pass in a browser without the feature: values that must stay
++  invalid. Every other subtest fails without it. `node tools/run-tests.mjs --baseline obstacles`, in a stock Chrome, checks that.
++- With the polyfill (`--polyfill`), 42 of the 163 subtests fail, as [polyfill/expected-failures.json](../polyfill/expected-failures.json) lists.
++  REQUIREMENTS.md labels each one:
++  - polyfill gap (possible, not done): CSSOM, shadow trees, pseudo-elements, flipped margins and insets, `position-try-order`, the top layer,
++    `clip-path` and paint containment, and the same frame;
++  - polyfill bug (wrong): clips on one axis or by boxes that don't clip the obstacle, a transform on the box, containing blocks,
++    `content-visibility`, and `anchor-scope` around the box;
++  - limit of script (impossible in JS): none.
++
++| Demo | What it shows |
++| --- | --- |
++| [Native demo (no polyfill)](../demo/) | The browser's own implementation only, with automated checks, and checks by eye that are disabled without the feature. |
++| [Polyfill demo](../polyfill/demo.html) | The idea in today's browsers with anchor positioning, through the polyfill. It doesn't check a native implementation. |
++
++## Manual tests
++
++- [position-avoid-manual.html](position-avoid-manual.html): dragging an obstacle, scrolling, and a box anchored to the pointer (which also
++  needs the [Pointer Anchoring](../../pointer-anchor/) proposal). A step whose precondition fails is failed at once, with its buttons disabled.
++
++## Automated tests
++
++Select a test to read it. Each assertion message says what the spec expects and which section says so.
++
++| Test | What it checks |
++| --- | --- |
++| [position-avoid-parsing.html](https://github.com/arronei/CSS-Additions/blob/main/obstacles/tests/position-avoid-parsing.html) | The values the property accepts, and that it isn't inherited. |
++| [position-avoid-computed.html](https://github.com/arronei/CSS-Additions/blob/main/obstacles/tests/position-avoid-computed.html) | Computed values, the CSS-wide keywords, `all`, style rules, and discrete animation. |
++| [position-avoid-obstacles.html](https://github.com/arronei/CSS-Additions/blob/main/obstacles/tests/position-avoid-obstacles.html) | What is an obstacle: names, several elements with one name, hidden and clipped elements, order, and `anchor-scope`. |
++| [position-avoid-names.html](https://github.com/arronei/CSS-Additions/blob/main/obstacles/tests/position-avoid-names.html) | Every element with a name, every name in the list, scopes, shadow trees, frames, the box's own name, and the anchor itself. |
++| [position-avoid-conditions.html](https://github.com/arronei/CSS-Additions/blob/main/obstacles/tests/position-avoid-conditions.html) | Order of layout and containing blocks, ancestors, pseudo-elements, visibility, elements without a box, skipped contents, and which boxes the property applies to. |
++| [position-avoid-area.html](https://github.com/arronei/CSS-Additions/blob/main/obstacles/tests/position-avoid-area.html) | Touching and overlaps of 1px, margin and border boxes, transforms, fragments, clips, and scrolling. |
++| [position-avoid-choice.html](https://github.com/arronei/CSS-Additions/blob/main/obstacles/tests/position-avoid-choice.html) | Which position is chosen: touching edges, margins, flips, `@position-try`, overflow, the smallest overlap, and boxes that avoid each other. |
++| [position-avoid-fallback.html](https://github.com/arronei/CSS-Additions/blob/main/obstacles/tests/position-avoid-fallback.html) | Options with their own size and margin, the total collision and ties, overflow, no options, `position-try-order`, z-order, and `position-visibility`. |
++| [position-avoid-changes.html](https://github.com/arronei/CSS-Additions/blob/main/obstacles/tests/position-avoid-changes.html) | What happens when an obstacle moves, leaves, or is added. |
++| [position-avoid-stability.html](https://github.com/arronei/CSS-Additions/blob/main/obstacles/tests/position-avoid-stability.html) | The last successful option, changes that move the box and changes that don't, the same frame, and scrolling the anchor. |
++| [position-avoid-top-layer.html](https://github.com/arronei/CSS-Additions/blob/main/obstacles/tests/position-avoid-top-layer.html) | Popovers and the page, and popovers opened before and after. |
++
++`support/helpers.js` has the map and the helpers these share.
+diff --git a/third_party/blink/web_tests/wpt_internal/obstacles/REQUIREMENTS.md b/third_party/blink/web_tests/wpt_internal/obstacles/REQUIREMENTS.md
+new file mode 100644
+index 0000000000000..b02ea063a035c
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/obstacles/REQUIREMENTS.md
+@@ -0,0 +1,174 @@
++# `position-avoid`: requirements and tests
++
++Every testable requirement in the [CSS Position Obstacles spec](https://arronei.github.io/CSS-Additions/obstacles/spec/), section by
++section, with the subtests that check it. Rows marked "Derived" follow from a spec it builds on, mostly
++[CSS Anchor Positioning](https://drafts.csswg.org/css-anchor-position-1/), checked against its source on 2026-12-23.
++
++How it's checked: **automated** (testharness.js, no input) or **manual** (a person, with
++[position-avoid-manual.html](position-avoid-manual.html) or the [native demo](../demo/)).
++
++**How it is measured.** A 40px by 30px box is anchored to a 40px by 20px point in a 400px by 200px map. It prefers the top and falls
++back to the bottom, the right, and the left, so its place says which options failed. Every expected place and area is worked out
++from the specs' text, and the areas are in comments. Where the spec defers to `anchor()`, a probe that uses `anchor()` says what the
++obstacle's rectangle is.
++
++Summary: 54 requirements. **48 covered**, **1 partly** (PO-10, which follows what `anchor()` does in the browser under test),
++**1 gap** (PO-27, where the spec has to be settled first), **1 untestable automatically** (PO-50, which needs the Pointer Anchoring proposal as well and has a manual step),
++**3 n/a** (non-normative sections).
++
++Before this work there were 37 subtests in 4 files, 19 of which passed in a browser without the feature: 7 parsing guards and 12
++that proved nothing. Now there are 163 in 11 files, and a manual page with 3 steps. The 14 that pass without the feature are
++the parsing guards in [baseline-passes.json](baseline-passes.json). Every other subtest that asserts that something has no effect first
++shows, in the same subtest, a box that moves off an obstacle, usually in the same map with only the condition under test changed.
++
++Subtest names are quoted exactly; file names drop the `position-avoid-` prefix.
++
++| ID | Section | Requirement | Test and subtest | How | Status |
++| --- | --- | --- | --- | --- | --- |
++| PO-1 | [#position-avoid](https://arronei.github.io/CSS-Additions/obstacles/spec/#position-avoid) | Value: `none \| <dashed-ident>#`. Keywords and names parse and serialize; nothing else does. | parsing.html: "e.style['position-avoid'] = … should set the property value" (7) and "… should not set the property value" (14 guards) | automated | covered |
++| PO-2 | [#position-avoid](https://arronei.github.io/CSS-Additions/obstacles/spec/#position-avoid) | Initial: `none`. Inherited: no. | parsing.html: "Property position-avoid has initial value none", "Property position-avoid does not inherit"; computed.html: "the CSS-wide keywords" | automated | covered |
++| PO-3 | [#position-avoid](https://arronei.github.io/CSS-Additions/obstacles/spec/#position-avoid) | Computed value: `none`, or the list of names, in order and with repeats kept. | computed.html: "Property position-avoid value …" (6) | automated | covered |
++| PO-4 | [#position-avoid](https://arronei.github.io/CSS-Additions/obstacles/spec/#position-avoid) | Derived (CSSOM, CSS Cascade, css-anchor-position-1): a style rule keeps it, `CSS.supports()` knows it, `all` resets it, and `position-try` doesn't. | computed.html: "a style rule keeps the property", "all resets the property, and position-try doesn't" | automated | covered |
++| PO-5 | [#position-avoid](https://arronei.github.io/CSS-Additions/obstacles/spec/#position-avoid) | Animation type: discrete. | computed.html: "the property animates discretely" | automated | covered |
++| PO-6 | [#position-avoid](https://arronei.github.io/CSS-Additions/obstacles/spec/#position-avoid) | Applies to absolutely positioned boxes: also fixed ones, ones without an anchor, and ones placed with `anchor()`; not to relatively positioned ones. | conditions.html: "the property applies to a fixed box", "the property doesn't apply to a relatively positioned box"; fallback.html: "a box without an anchor avoids obstacles", "a box positioned with anchor() functions avoids obstacles" | automated | covered |
++| PO-7 | [#position-avoid](https://arronei.github.io/CSS-Additions/obstacles/spec/#position-avoid) | `none`: only the containing block matters. | obstacles.html: "none"; native demo "A box that avoids nothing takes the first position that fits" | automated | covered |
++| PO-8 | [#position-avoid](https://arronei.github.io/CSS-Additions/obstacles/spec/#position-avoid) | Every obstacle with one of the names is avoided: each name in the list, and any of an element's names. | obstacles.html: "a list of names", "an obstacle with several names", "another name", "nothing to avoid"; names.html: "every name in the list counts", "names are case-sensitive" | automated | covered |
++| PO-9 | [#position-avoid](https://arronei.github.io/CSS-Additions/obstacles/spec/#position-avoid) | "An anchor name that several elements share means the last of them when it is used in anchor(). Here it means all of them." | obstacles.html: "all elements with the name count, not only the last"; names.html: "every element with the name counts when the last one is elsewhere", "an ancestor with the name doesn't hide the other elements with it" | automated | covered |
++| PO-10 | [#position-avoid](https://arronei.github.io/CSS-Additions/obstacles/spec/#position-avoid) | The name counts "in a tree … where abspos could use it as an anchor". | names.html: "a name given in a shadow tree isn't visible outside it" (and one given with `::part()` is), "a box in a shadow tree avoids what it could use as an anchor" | automated | partly: whether a box in a shadow tree can use a name of the document follows a probe with `anchor()`, since Chrome 159 doesn't match those (Ambiguity 3) |
++| PO-11 | [#position-avoid](https://arronei.github.io/CSS-Additions/obstacles/spec/#position-avoid) | The name counts in "a scope where abspos could use it as an anchor" (`anchor-scope`). | obstacles.html: "anchor-scope is respected"; names.html: "anchor-scope on the named element hides it", "anchor-scope around the box hides elements outside it", "an unrelated anchor-scope, or one around both, changes nothing" | automated | covered |
++| PO-12 | [#position-avoid](https://arronei.github.io/CSS-Additions/obstacles/spec/#position-avoid) | It is an acceptable anchor element, laid out before the box: an absolutely positioned one comes earlier, and one in flow may come later. | obstacles.html: "an element that is laid out after the box isn’t an obstacle"; conditions.html: "an element in flow after the box is an obstacle" | automated | covered |
++| PO-13 | [#position-avoid](https://arronei.github.io/CSS-Additions/obstacles/spec/#position-avoid) | Acceptable anchor element, containing blocks: what is in a later positioned box, outside the box's containing block, or in the box isn't one; what is in an earlier positioned box is. | conditions.html: "an element in flow in a later positioned box isn't an obstacle", "an element positioned in an earlier positioned box is an obstacle", "an element outside the box's containing block isn't an obstacle", "an element inside the box isn't an obstacle" | automated | covered |
++| PO-14 | [#position-avoid](https://arronei.github.io/CSS-Additions/obstacles/spec/#position-avoid) | Acceptable anchor element: also a pseudo-element; not one without a box, nor one in skipped contents. | conditions.html: "a pseudo-element with the name is an obstacle", "an element with display: contents isn't an obstacle", "an element in skipped contents isn't an obstacle"; obstacles.html: "an element with no box isn’t an obstacle" | automated | covered |
++| PO-15 | [#position-avoid](https://arronei.github.io/CSS-Additions/obstacles/spec/#position-avoid) | It isn't an ancestor of the box. | obstacles.html: "an ancestor isn’t an obstacle"; conditions.html: "an ancestor that covers only the first position isn't an obstacle", "the containing block isn't an obstacle" | automated | covered (ancestors in a shadow tree: Ambiguity 7) |
++| PO-16 | [#position-avoid](https://arronei.github.io/CSS-Additions/obstacles/spec/#position-avoid) | It isn't the element that generates the box (a pseudo-element). | conditions.html: "the originating element of a pseudo-element isn't an obstacle for it" | automated | covered (read with a second box that is anchored to the pseudo-element) |
++| PO-17 | [#position-avoid](https://arronei.github.io/CSS-Additions/obstacles/spec/#position-avoid) | Its `visibility` is `visible`. | obstacles.html: "a hidden element isn’t an obstacle"; conditions.html: "visibility: collapse isn't visible", "the computed visibility of the element itself decides", "an element with opacity: 0 is an obstacle" | automated | covered (`position-visibility`: Ambiguity 9) |
++| PO-18 | [#position-avoid](https://arronei.github.io/CSS-Additions/obstacles/spec/#position-avoid) | It isn't clipped away completely. | area.html: "an element that is clipped away completely isn't an obstacle" | automated | covered |
++| PO-19 | [#position-avoid](https://arronei.github.io/CSS-Additions/obstacles/spec/#position-avoid) | Derived: a box isn't an obstacle for itself. Of boxes that avoid each other, "the first stays and the second moves". | names.html: "a box that has the name it avoids doesn't avoid itself", "a box with the name it avoids keeps its first option, not its smallest"; choice.html: "boxes that avoid each other: the earlier one stays" | automated | covered |
++| PO-20 | [#collisions](https://arronei.github.io/CSS-Additions/obstacles/spec/#collisions) | A box collides if its margin box and an obstacle area overlap in an area larger than zero. Boxes that only touch don't. | choice.html: "boxes that touch don’t collide"; area.html: "touching at the top isn't a collision, and an overlap of 1px is", "touching at the side isn't a collision, and an overlap of 1px is", "an overlap of less than a pixel is a collision", "touching at a corner isn't a collision, and an overlap of one square pixel is", "an element with no area doesn't collide", "a box with no area doesn't collide" | automated | covered |
++| PO-21 | [#collisions](https://arronei.github.io/CSS-Additions/obstacles/spec/#collisions) | The margin box of the positioned box counts: "The box's margin is the distance it keeps." | choice.html: "the margin counts"; area.html: "the margin on each side is part of the box", "the margin on the left is part of the box", "the margin at the bottom is part of the box", "a negative margin lets the box overlap an obstacle"; fallback.html: "an option collides or not with its own margin" | automated | covered |
++| PO-22 | [#collisions](https://arronei.github.io/CSS-Additions/obstacles/spec/#collisions) | The box is tested as laid out: a transform on it doesn't count (derived, CSS Transforms). | area.html: "a transform on the box itself doesn't count" | automated | covered |
++| PO-23 | [#collisions](https://arronei.github.io/CSS-Additions/obstacles/spec/#collisions) | The obstacle area is that of the border box: not the margin, overflowing content, outline, or shadow. | area.html: "the margin of an obstacle doesn't count", "the padding and border of an obstacle count", "the border of an obstacle counts alone", "overflowing content, outlines, and shadows of an obstacle don't count" | automated | covered |
++| PO-24 | [#collisions](https://arronei.github.io/CSS-Additions/obstacles/spec/#collisions) | It is the bounding rectangle "as it would be used for anchor()": of all fragments, and with transforms "where anchor boxes include them". | area.html: "a fragmented obstacle has the bounding rectangle of its fragments", "a transformed obstacle is where anchor() says it is", "a rotated obstacle has the bounding rectangle that anchor() uses" | automated | covered (compared with a probe that uses `anchor()`) |
++| PO-25 | [#collisions](https://arronei.github.io/CSS-Additions/obstacles/spec/#collisions) | It is "cut down by the clips between the element and the containing block of abspos". | obstacles.html: "a part that is clipped away doesn’t count"; area.html: "the part of an obstacle that … clips away doesn't count" (`overflow: hidden`, `overflow: auto`, `overflow-y: clip`, `clip-path: inset(0)`, `contain: paint`), "overflow: clip cuts an obstacle on the x axis too", "clip-path: inset(0) cuts an obstacle on the x axis too", "an obstacle is cut at the padding edge of the box that clips it", "a clip further out counts too", "a clip on one axis leaves the other", "an ancestor that doesn't clip the obstacle doesn't change its area", "a scroll container clips the obstacles in it" | automated | covered for rectangular clips (Ambiguity 8) |
++| PO-26 | [#collisions](https://arronei.github.io/CSS-Additions/obstacles/spec/#collisions) | "Scrolling is taken into account where the box compensates for it": an obstacle that scrolls with the anchor is where it was scrolled to. | area.html: "an obstacle in the scroll container of the anchor is where it was scrolled to"; stability.html: "when scrolling makes the box change its position, obstacles are where they were scrolled to"; manual step 2 | automated + manual | covered |
++| PO-27 | [#collisions](https://arronei.github.io/CSS-Additions/obstacles/spec/#collisions) | Scrolling, an obstacle in another scroll container than the anchor's. | — | — | gap: the spec gives two answers (Ambiguity 2), so nothing is asserted until it is settled |
++| PO-28 | [#collisions](https://arronei.github.io/CSS-Additions/obstacles/spec/#collisions) | "An author can give the obstacle an invisible child that is larger than it, and name that." | conditions.html: "an element that paints nothing is an obstacle" | automated | covered (Ambiguity 10) |
++| PO-29 | [#fallback](https://arronei.github.io/CSS-Additions/obstacles/spec/#fallback) | A position that collides is treated as if it overflowed, in the first layout and while trying the options; the first that does neither is used. | obstacles.html: "an obstacle on the first position"; choice.html: "a flip", "a @position-try rule", "overflow and collisions both fail"; fallback.html: "every option is tried, in order, until one doesn't collide", "an option collides or not in its own size", "flip-block flips the margin of a box that collides" | automated | covered |
++| PO-30 | [#fallback](https://arronei.github.io/CSS-Additions/obstacles/spec/#fallback) | Derived (css-anchor-position-1 #fallback-apply): the styles of the option used apply to the element, so they show in computed values. | fallback.html: "the computed style is that of the option used" | automated | covered |
++| PO-31 | [#fallback](https://arronei.github.io/CSS-Additions/obstacles/spec/#fallback) | If every option fails and at least one doesn't overflow, the one with the smallest total collision is used. | choice.html: "if every position collides, the smallest overlap is used"; stability.html: "when every option collides, the smallest is found again after a change", "when every option collides, the box keeps its option while it is the smallest" | automated | covered |
++| PO-32 | [#fallback](https://arronei.github.io/CSS-Additions/obstacles/spec/#fallback) | The total collision is the sum of the areas in which the margin box overlaps each obstacle area. | fallback.html: "the total collision is a sum, not the area of the union or the largest overlap", "the total collision isn't the number of obstacles", "the total collision is that of the margin box", "the total collision is that of what clips leave", "an element with two of the names counts once" | automated | covered |
++| PO-33 | [#fallback](https://arronei.github.io/CSS-Additions/obstacles/spec/#fallback) | The base styles are counted as the first option, and on a tie the earlier one in the list is used. | fallback.html: "on a tie, the base styles win", "on a tie between fallbacks, the earlier in the list wins"; stability.html: "when every option collides and two are equal, the earlier wins over the current one" | automated | covered (with `position-try-order`: Ambiguity 6) |
++| PO-34 | [#fallback](https://arronei.github.io/CSS-Additions/obstacles/spec/#fallback) | An option that overflows isn't used while one that collides doesn't overflow: "Overflow is worse than a collision". | fallback.html: "a position that collides is better than one that overflows", "base styles that overflow aren't better than a fallback that collides" | automated | covered |
++| PO-35 | [#fallback](https://arronei.github.io/CSS-Additions/obstacles/spec/#fallback) | If every option overflows, the box is placed as if `position-avoid` were `none`. | choice.html: "if every position overflows, obstacles are ignored"; fallback.html: "when every option overflows, a collision doesn't change the choice" | automated | covered for a first layout (Ambiguity 4) |
++| PO-36 | [#fallback](https://arronei.github.io/CSS-Additions/obstacles/spec/#fallback) | A box without a position options list stays where it is. | choice.html: "without fallbacks the box stays"; fallback.html: "a box with no fallbacks stays on the obstacle", "a box whose only fallback doesn't exist stays on the obstacle" | automated | covered |
++| PO-37 | [#fallback](https://arronei.github.io/CSS-Additions/obstacles/spec/#fallback) | `position-try-order` still sorts the options by size first. | fallback.html: "position-try-order sorts the options before collisions are looked at" | automated | covered |
++| PO-38 | [#fallback](https://arronei.github.io/CSS-Additions/obstacles/spec/#fallback) | Derived (css-anchor-position-1 #fallback-rule): `@position-try` doesn't accept `position-avoid`, which #alternatives leaves for later. | fallback.html: "@position-try doesn't accept position-avoid" | automated | covered |
++| PO-39 | [#stability](https://arronei.github.io/CSS-Additions/obstacles/spec/#stability) | The last successful option is remembered and used first; the box doesn't go back "just because that one is free again". | changes.html: "an obstacle moves"; stability.html: "the box stays when the obstacle is removed", "the box stays when the obstacle is hidden", "the box stays when the obstacle loses the name", "the box stays when the obstacle shrinks" | automated | covered |
++| PO-40 | [#stability](https://arronei.github.io/CSS-Additions/obstacles/spec/#stability) | The box keeps it "until it overflows or collides". | changes.html: "an obstacle moves"; stability.html: "the box leaves its last successful option when it overflows", "a box that gets a position-avoid later moves", "a box that is scrolled over an obstacle with its anchor moves" | automated | covered |
++| PO-41 | [#stability](https://arronei.github.io/CSS-Additions/obstacles/spec/#stability) | "As it is without obstacles": derived (css-anchor-position-1 #statefulness), it is forgotten when the box stops generating a box. | stability.html: "a box that is hidden and shown again starts from its first option" | automated | covered (a change to `position-avoid` itself: Ambiguity 5) |
++| PO-42 | [#stability](https://arronei.github.io/CSS-Additions/obstacles/spec/#stability) | An obstacle that appears, moves, or is resized makes the options be tried again. | changes.html: "an obstacle moves", "an obstacle is added"; stability.html: "an obstacle that grows moves the box", "an element that gets the name moves the box", "an element that becomes visible moves the box", "an element that starts being displayed moves the box", "a box that moves makes the boxes after it that avoid it move too" | automated | covered |
++| PO-43 | [#stability](https://arronei.github.io/CSS-Additions/obstacles/spec/#stability) | That happens "in the same frame". | stability.html: "the box moves in the same frame as the obstacle" (read in a ResizeObserver, after layout and before painting); manual step 1 | automated + manual | covered |
++| PO-44 | [#interaction](https://arronei.github.io/CSS-Additions/obstacles/spec/#interaction) | The anchor itself is an obstacle only if it is named. | names.html: "the default anchor is an obstacle only if it is named" | automated | covered |
++| PO-45 | [#interaction](https://arronei.github.io/CSS-Additions/obstacles/spec/#interaction) | `position-visibility` doesn't look at obstacles. | fallback.html: "position-visibility doesn't look at obstacles" | automated | covered |
++| PO-46 | [#interaction](https://arronei.github.io/CSS-Additions/obstacles/spec/#interaction) | A popover can avoid the page. | top-layer.html: "a popover avoids an element of the page" | automated | covered |
++| PO-47 | [#interaction](https://arronei.github.io/CSS-Additions/obstacles/spec/#interaction) | The page can't avoid a popover. | top-layer.html: "an element of the page doesn't avoid a popover" | automated | covered |
++| PO-48 | [#interaction](https://arronei.github.io/CSS-Additions/obstacles/spec/#interaction) | A popover can avoid popovers opened before it (and not later ones). | top-layer.html: "a popover avoids the popovers opened before it" | automated | covered |
++| PO-49 | [#interaction](https://arronei.github.io/CSS-Additions/obstacles/spec/#interaction) | A box avoids an obstacle whether it would be above it or below it. | fallback.html: "a box avoids an obstacle above it and one below it" | automated | covered |
++| PO-50 | [#interaction](https://arronei.github.io/CSS-Additions/obstacles/spec/#interaction) | A box anchored to the pointer can avoid obstacles too. | manual step 3; native demo "A box anchored to the pointer avoids obstacles too" | manual | untestable automatically here: it needs a second proposal, Pointer Anchoring, in the same browser, and would fail a browser that has only this one |
++| PO-51 | [#privacy](https://arronei.github.io/CSS-Additions/obstacles/spec/#privacy) | The contents of a frame aren't elements of the document, so they can't be obstacles; names don't leave their shadow tree. | names.html: "an element in a frame isn't an obstacle", "a name given in a shadow tree isn't visible outside it" | automated | covered (with a same-origin frame) |
++| PO-52 | [#open](https://arronei.github.io/CSS-Additions/obstacles/spec/#open) | Open questions and "Cost": no value for hiding, sliding, or limits is defined. | — | — | n/a (open questions) |
++| PO-53 | [#a11y](https://arronei.github.io/CSS-Additions/obstacles/spec/#a11y) | Accessibility: the property doesn't change the order for keyboards and screen readers. | — | — | n/a (non-normative; follows from the property changing only the position) |
++| PO-54 | [#intro](https://arronei.github.io/CSS-Additions/obstacles/spec/#intro) | The introduction, examples, and alternatives. | choice.html: "boxes that avoid each other: the earlier one stays" is #example-labels | — | n/a (non-normative) |
++
++## Changes to existing subtests (needs owner approval)
++
++No subtest was renamed or removed, and no assertion was changed or loosened.
++
++| Subtest | Old behavior | New behavior | Why |
++| --- | --- | --- | --- |
++| obstacles.html: "nothing to avoid", "none", "another name", "a hidden element isn’t an obstacle", "an element with no box isn’t an obstacle", "an element that is laid out after the box isn’t an obstacle", "anchor-scope is respected", "a part that is clipped away doesn’t count", "an ancestor isn’t an obstacle" | Checked only that the box is at the top. | First `assert_avoids_now()`: a box elsewhere whose first position covers an obstacle takes its second. Then the same assertion. | Vacuous: the box is at the top in a browser without the feature. |
++| choice.html: "boxes that touch don’t collide", "without fallbacks the box stays", "if every position overflows, obstacles are ignored" | As above. | As above. | As above. |
++| baseline-passes.json | Listed those 12 as guards. | Lists only values that must stay invalid. | They now fail without the feature. |
++
++"an ancestor isn’t an obstacle" still can't catch an implementation that counts ancestors: the ancestor is the whole map, so all four
++positions would tie and the first would win. Two new subtests in conditions.html can.
++
++## Polyfill expected failures
++
++With the polyfill, 121 of 163 subtests pass. The other 42 are in
++[polyfill/expected-failures.json](../polyfill/expected-failures.json). None is a **limit of script**: the script reference model
++described below passes all of them. A **polyfill gap** is possible and not done; a **polyfill bug** gives a wrong result.
++
++| Subtests | Label | Why |
++| --- | --- | --- |
++| parsing.html (9), computed.html (10) | polyfill gap | The property isn't in CSSOM: `el.style`, `getComputedStyle()`, `CSS.supports()`, style rules, and `animate()` don't know it. |
++| names.html: "a name given in a shadow tree isn't visible outside it", "a box in a shadow tree avoids what it could use as an anchor" | polyfill gap | It doesn't look into shadow trees. |
++| conditions.html: "a pseudo-element with the name is an obstacle", "the originating element of a pseudo-element isn't an obstacle for it" | polyfill gap | It doesn't look at pseudo-elements. |
++| fallback.html: "a box positioned with anchor() functions avoids obstacles", "flip-block flips the margin of a box that collides" | polyfill gap | Flips change `position-area` only. |
++| fallback.html: "position-try-order sorts the options before collisions are looked at" | polyfill gap | It ignores `position-try-order` while a box collides. |
++| stability.html: "a box that gets a position-avoid later moves" | polyfill gap | It sets `el.style`. |
++| stability.html: "the box moves in the same frame as the obstacle" | polyfill gap | It waits for the next frame after a change to the page. |
++| top-layer.html (3) | polyfill gap | It goes by document order only. |
++| area.html: "the part of an obstacle that clip-path: inset(0) clips away doesn't count", "the part of an obstacle that contain: paint clips away doesn't count", "clip-path: inset(0) cuts an obstacle on the x axis too" | polyfill gap | It looks at `overflow` only. |
++| area.html: "a clip on one axis leaves the other", "an ancestor that doesn't clip the obstacle doesn't change its area", "an obstacle is cut at the padding edge of the box that clips it", "a transform on the box itself doesn't count" | polyfill bug | It clips both axes, at the border edge, by every ancestor whose `overflow` isn't `visible`, and measures the box with its transform. |
++| conditions.html: "an element in flow in a later positioned box isn't an obstacle", "an element outside the box's containing block isn't an obstacle", "an element in skipped contents isn't an obstacle" | polyfill bug | It looks at the element's own `position` and not at its containing blocks, and doesn't look at `content-visibility`. |
++| names.html: "anchor-scope around the box hides elements outside it" | polyfill bug | It looks for scopes around the obstacle only. |
++
++## Mutation check
++
++The polyfill fails too many subtests to be mutated, so the tests were run against a reference model in script, kept out of the
++repository. It asks the browser which elements the box could use as an anchor and where `anchor()` puts them, and follows
++the spec for the rest. It passes all 163 subtests in Chrome 159. Each of these 55 wrong variants of it fails at least one:
++
++- **Which elements:** only the last with a name; the box itself; ancestors; the originating element; hidden or `collapse`d ones; every element
++  with the name, whatever the order, scope, or tree; only those earlier in the tree; order judged by the element's own `position`; no
++  pseudo-elements; never the default anchor; none with `opacity: 0`; none that paint nothing; names compared case-insensitively.
++- **Obstacle area:** the unscrolled place; the size without transforms; the margin box; the content box; overflowing content; each fragment
++  by itself; no clips; no `clip-path`; no paint containment; both axes when one clips; clips by any ancestor; only the nearest clip;
++  clips used only to see whether anything is visible; clips at the border edge; no clips on the x axis; the padding box.
++- **Collisions:** touching counts; overlaps under 50px² don't; the border box of the box; its transform; no margin on the left, or at the
++  bottom; rectangles rounded to whole pixels.
++- **Choice:** total as the number of obstacles, the largest overlap, or the area of the union; an element with two names counted twice; the
++  total of the border box; the later option on a tie; options that overflow compared with the others; the smallest
++  collision when all overflow; the first that fits, or the base styles, when all collide; `position-try-order` ignored.
++- **Stability:** the current option left out of the comparison, or preferred on a tie; only overflow checked after a scroll; the last option kept although it collides; the last option forgotten; the change made a frame later.
++
++## Ambiguities and possible problems in the spec
++
++The tests don't assert what the spec leaves open here, except where a row above says how. 2, 4, 6, 9, and 12 matter most to an implementation.
++
++1. **#position-avoid, computed value.** "each a tree-scoped name": the names refer to `anchor-name`s, so css-shadow-1 calls them tree-scoped
++   references, as for `position-anchor`. The two match differently.
++2. **#collisions, scrolling.** "Scrolling is taken into account where the box compensates for it" and "as it would be used for anchor()"
++   differ for an obstacle in another scroll container than the anchor's. css-anchor-position-1 gives `anchor()` the scroll offset from when the box
++   was first displayed, and doesn't follow later scrolling, so the box would avoid a place the obstacle has left. Chrome 159
++   uses no offset at all. The clips are where things are drawn, so an unscrolled rectangle cut by them can be empty while the
++   obstacle is in full view. Avoiding where the obstacle is drawn may be what authors expect.
++3. **Trees.** css-anchor-position-1 lets a box in a shadow tree use a name of the tree around it. Chrome 159 doesn't find it.
++4. **#fallback, everything overflows.** "Placed as if position-avoid were none": in a first layout that is the base styles. After an
++   option was successful, css-anchor-position-1 keeps the current one, which may have been chosen because of an obstacle.
++5. **#stability.** Is a change to `position-avoid` one of the changes that make the box forget its last successful option? css-anchor-position-1's
++   list (#statefulness) doesn't have it, so setting it to `none` would leave the box where it is.
++6. **#fallback, ties with `position-try-order`.** "The base styles are counted as the first option", but after sorting they may not be. Which is "the
++   earlier one in the list"?
++7. **#position-avoid, "ancestor".** In the flat tree, or in the box's own tree? It matters for a shadow host, and for elements around the slot of a
++   slotted box.
++8. **#collisions, "the clips between".** Does the obstacle's own `clip-path` count? What about clips that aren't rectangles, `overflow-clip-margin`,
++   and rounded corners?
++9. **Hidden by `position-visibility`.** css-anchor-position-1 says such a box's `visibility` computes to `force-hidden`, so it isn't an obstacle, but that is
++   decided after layout. Avoiding it first and then not would depend on timing, since the box then stays where it is. #open asks only about
++   a new value.
++10. **#collisions, "an invisible child".** An element with `visibility: hidden` isn't an obstacle, so "transparent" is meant.
++11. **Options with a negative inset-modified containing block.** css-anchor-position-1 skips them. Do they count as overflowing?
++12. **#stability, when everything collides.** The smallest total is found at every layout, with no preference for the current option, so
++   two nearly equal ones can alternate while an obstacle moves.
++13. **#stability, "in the same frame".** css-anchor-position-1 lets a transformed anchor be followed a few frames late. Presumably also a
++   transformed obstacle; the test moves it with `left` and `top`.
++14. **#interaction, a fallback such as `center`.** The center area is only as large as the anchor, so a larger box overflows it and never uses it.
++15. **#position-avoid, "the last of them".** css-anchor-position-1 now gives `anchor()` the nearest ancestor with the name first, and the last in tree order only
++   if there is none. The sentence describes the older rule.
++16. **Anchor references.** css-anchor-position-1 remembers scroll offsets for "anchor references", and nothing makes the names in `position-avoid` ones, so no offset is
++   defined for them. A fixed popover that avoids something in a scrolled page needs it.
++17. **"Last successful" when every option collides.** By css-anchor-position-1 the option that is used is remembered, so the box would stay there once the obstacles are
++   gone. This spec doesn't say.
++18. **An element with two of the names.** "An obstacle for a name" could count it twice in the total collision. The test follows "every element that", which counts it once.
+diff --git a/third_party/blink/web_tests/wpt_internal/obstacles/baseline-passes.json b/third_party/blink/web_tests/wpt_internal/obstacles/baseline-passes.json
+new file mode 100644
+index 0000000000000..92d84f56e7f57
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/obstacles/baseline-passes.json
+@@ -0,0 +1,18 @@
++{
++  "position-avoid-parsing.html": {
++    "e.style['position-avoid'] = \"auto\" should not set the property value": "No-regression guard: outside the grammar, so it must stay invalid with or without the feature.",
++    "e.style['position-avoid'] = \"a\" should not set the property value": "No-regression guard: outside the grammar, so it must stay invalid with or without the feature.",
++    "e.style['position-avoid'] = \"--a --b\" should not set the property value": "No-regression guard: outside the grammar, so it must stay invalid with or without the feature.",
++    "e.style['position-avoid'] = \"none, --a\" should not set the property value": "No-regression guard: outside the grammar, so it must stay invalid with or without the feature.",
++    "e.style['position-avoid'] = \"--a,\" should not set the property value": "No-regression guard: outside the grammar, so it must stay invalid with or without the feature.",
++    "e.style['position-avoid'] = \"1\" should not set the property value": "No-regression guard: outside the grammar, so it must stay invalid with or without the feature.",
++    "e.style['position-avoid'] = \"\\\"--a\\\"\" should not set the property value": "No-regression guard: outside the grammar, so it must stay invalid with or without the feature.",
++    "e.style['position-avoid'] = \"none none\" should not set the property value": "No-regression guard: outside the grammar, so it must stay invalid with or without the feature.",
++    "e.style['position-avoid'] = \"--a, none\" should not set the property value": "No-regression guard: outside the grammar, so it must stay invalid with or without the feature.",
++    "e.style['position-avoid'] = \"--a, inherit\" should not set the property value": "No-regression guard: outside the grammar, so it must stay invalid with or without the feature.",
++    "e.style['position-avoid'] = \", --a\" should not set the property value": "No-regression guard: outside the grammar, so it must stay invalid with or without the feature.",
++    "e.style['position-avoid'] = \"--a, 10px\" should not set the property value": "No-regression guard: outside the grammar, so it must stay invalid with or without the feature.",
++    "e.style['position-avoid'] = \"--a / --b\" should not set the property value": "No-regression guard: outside the grammar, so it must stay invalid with or without the feature.",
++    "e.style['position-avoid'] = \"anchor(--a)\" should not set the property value": "No-regression guard: outside the grammar, so it must stay invalid with or without the feature."
++  }
++}
+diff --git a/third_party/blink/web_tests/wpt_internal/obstacles/edge-cases.html b/third_party/blink/web_tests/wpt_internal/obstacles/edge-cases.html
+new file mode 100644
+index 0000000000000..5c809098476ee
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/obstacles/edge-cases.html
+@@ -0,0 +1,155 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>position-avoid: edge cases</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/obstacles/spec/">
++<meta name="assert" content="Invalid values, dynamic changes, removal, nesting, writing modes, and the code paths the proposal's tests don't reach.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="support/helpers.js"></script>
++<body>
++<script>
++  // Values.
++  test(() => {
++    for (const value of ['--a,--b,--c', '--a', 'none'])
++      assert_true(CSS.supports('position-avoid', value), value);
++    for (const value of ['-a', '--a, -b', 'none, none', '--a, initial', 'auto', '--a,, --b', ''])
++      assert_false(CSS.supports('position-avoid', value), JSON.stringify(value));
++  }, 'more values that parse and don\'t');
++
++  test(() => {
++    const el = document.createElement('div');
++    document.body.append(el);
++    el.style.positionAvoid = '--a, --b';
++    assert_equals(getComputedStyle(el).positionAvoid, '--a, --b');
++    el.style.positionAvoid = 'bogus';
++    assert_equals(el.style.positionAvoid, '--a, --b', 'an invalid value leaves the declaration');
++    el.style.positionAvoid = '';
++    assert_equals(getComputedStyle(el).positionAvoid, 'none', 'removing the declaration gives the initial value');
++    el.remove();
++  }, 'setting, changing and removing the declaration');
++
++  // Dynamic changes.
++  promise_test(async (t) => {
++    const other = box(170, 120, 60, 40, 'anchor-name: --b');
++    await show(t, ON_TOP + other + tip_html());
++    assert_place('bottom', 'precondition: the box avoids --wall, so it is at the bottom, over --b');
++    document.querySelector('.fixture .tip').style.positionAvoid = '--b';
++    await settled();
++    assert_place('top', 'once the box avoids --b, the bottom collides, and the options are tried again');
++  }, 'changing the names the box avoids');
++
++  promise_test(async (t) => {
++    await show(t, ON_TOP + tip_html());
++    assert_place('bottom', 'precondition');
++    const tip = document.querySelector('.fixture .tip');
++    tip.remove();
++    await settled();
++    document.querySelector('.fixture').append(tip);
++    await settled();
++    assert_place('bottom', 'a box that is removed and added again avoids the obstacle again');
++  }, 'removing the box and adding it again');
++
++  promise_test(async (t) => {
++    await show(t, ON_TOP + tip_html());
++    const map = document.querySelector('.fixture');
++    // Remove the obstacle and the box in the same task.
++    map.querySelector('.wall').remove();
++    map.querySelector('.tip').remove();
++    await settled();
++    map.insertAdjacentHTML('beforeend', tip_html());
++    await settled();
++    assert_place('top', 'a new box with no obstacle takes its first option');
++  }, 'removing the obstacle and the box together');
++
++  // Clips that change without a layout change.
++  promise_test(async (t) => {
++    // The wrapper's clip-path leaves y = 40 to 50 of the obstacle, which doesn't reach the box.
++    await show(t, `<div class="abs" style="left: 170px; top: 40px; width: 60px; height: 40px; clip-path: inset(0 0 30px 0)">${box(0, 0, 60, 40)}</div>${tip_html()}`);
++    assert_place('top', 'precondition: the clip-path cuts the obstacle off before the box');
++    document.querySelector('.fixture .abs:not(.wall):not(.point):not(.tip)').style.clipPath = 'none';
++    await settled();
++    assert_place('bottom', 'removing the clip-path makes the obstacle reach the box, and the box moves');
++  }, 'a clip-path that is removed');
++
++  promise_test(async (t) => {
++    await show(t, `<div style="position: static; visibility: hidden">${ON_TOP}</div>${tip_html('visibility: visible')}`);
++    assert_place('top', 'precondition: the obstacle inherits visibility: hidden');
++    document.querySelector('.fixture > div[style*="static"]').style.visibility = 'visible';
++    await settled();
++    assert_place('bottom', 'when the parent becomes visible, so does the obstacle, and the box moves');
++  }, 'visibility inherited from a parent that changes');
++
++  // Nesting.
++  promise_test((t) => {
++    // The outer clip is x = 170 to 200 (or 201). The inner box is at x = 200 to 230.
++    const nested = (width) => `<div class="abs" style="left: 170px; top: 40px; width: ${width}px; height: 40px; overflow: clip">` +
++      `<div class="abs" style="left: 30px; top: 0; width: 30px; height: 40px">${box(0, 0, 30, 40)}</div></div>${tip_html()}`;
++    return assert_only_control_moves(t, {
++      control: nested(31),
++      control_why: 'the outer clip leaves 1px of the obstacle, which overlaps the box',
++      html: nested(30),
++      why: 'a clip of a positioned ancestor further out cuts the obstacle away completely',
++    });
++  }, 'a clip of an outer containing block');
++
++  promise_test(async (t) => {
++    // The obstacle is itself a box that avoids something, and the box avoids it where it ends up.
++    const named_tip = tip_html('anchor-name: --moved; position-avoid: --wall');
++    const second = tip_html('position-avoid: --moved');
++    await show(t, ON_TOP + named_tip + second);
++    const [first, last] = document.querySelectorAll('.fixture .tip');
++    assert_place('bottom', 'the first box avoids the wall', first);
++    assert_place('top', 'the second box doesn\'t avoid the wall, and the first is no longer at the top', last);
++  }, 'a box that avoids a box that moved');
++
++  // Writing modes and direction. The expected place is read from a box placed at the bottom without obstacles.
++  for (const [name, css] of [['direction: rtl', 'direction: rtl'], ['writing-mode: vertical-rl', 'writing-mode: vertical-rl'],
++                             ['writing-mode: vertical-lr; direction: rtl', 'writing-mode: vertical-lr; direction: rtl']]) {
++    promise_test(async (t) => {
++      const prepare = (map) => { map.style.cssText += css; };
++      let map = await show(t, ON_TOP + tip_html('position-avoid: none'), { prepare });
++      const top = place_of(map.querySelector('.tip'));
++      // The obstacle is (170, 40) to (230, 80); the box is 40px by 30px.
++      assert_true(top[0] < 230 && top[0] + 40 > 170 && top[1] < 80 && top[1] + 30 > 40,
++        `precondition: the first position, (${top}), overlaps the obstacle`);
++      map = await show(t, ON_TOP + tip_html('position-avoid: none; position-area: bottom; position-try-fallbacks: none'), { prepare });
++      const bottom = place_of(map.querySelector('.tip'));
++      assert_not_equals(top[1], bottom[1], 'precondition: the top and the bottom differ');
++      map = await show(t, ON_TOP + tip_html(), { prepare });
++      assert_array_equals(place_of(map.querySelector('.tip')), bottom, 'the box leaves the obstacle for the bottom');
++    }, `a containing block with ${name}`);
++  }
++
++  // Not a position options list: position-visibility: no-overflow alone.
++  promise_test(async (t) => {
++    await assert_avoids_now();
++    await show(t, ON_TOP + tip_html('position-try-fallbacks: none; position-visibility: no-overflow'));
++    assert_place('top', 'without options the box stays on the obstacle');
++    const tip = document.querySelector('.fixture .tip');
++    const { left, top, width, height } = tip.getBoundingClientRect();
++    assert_equals(document.elementFromPoint(left + width / 2, top + height / 2), tip, 'and stays visible: it doesn\'t overflow');
++  }, 'position-visibility: no-overflow without fallbacks');
++
++  // Many boxes that avoid each other: the first three take the three free places, and the rest are placed.
++  promise_test(async (t) => {
++    const label = tip_html('width: 30px; height: 10px; position-area: right; position-try-fallbacks: left, top; anchor-name: --label; position-avoid: --label');
++    await show(t, label.repeat(40));
++    const labels = document.querySelectorAll('.fixture .tip');
++    assert_place([220, 95], 'first', labels[0]);
++    assert_place([150, 95], 'second', labels[1]);
++    assert_place([185, 80], 'third', labels[2]);
++    for (const el of labels) assert_greater_than(el.getBoundingClientRect().width, 0);
++  }, 'forty boxes that avoid each other');
++
++  // An obstacle in a scroll container of its own, which isn't the anchor's: it is clipped by that scroll container.
++  promise_test((t) => {
++    const scroller = (height) => `<div class="abs" style="left: 170px; top: 40px; width: 60px; height: ${height}px; overflow: hidden">${box(0, 0, 60, 40)}</div>${tip_html()}`;
++    return assert_only_control_moves(t, {
++      control: scroller(21),
++      control_why: 'the scroll container shows 1px of the overlap',
++      html: scroller(20),
++      why: 'the scroll container cuts the obstacle where the box starts',
++    });
++  }, 'an obstacle in a scroll container that isn\'t scrolled');
++</script>
++</body>
+diff --git a/third_party/blink/web_tests/wpt_internal/obstacles/position-avoid-area.html b/third_party/blink/web_tests/wpt_internal/obstacles/position-avoid-area.html
+new file mode 100644
+index 0000000000000..a78265c258fcb
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/obstacles/position-avoid-area.html
+@@ -0,0 +1,262 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>position-avoid: the obstacle area</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/obstacles/spec/#collisions">
++<link rel="help" href="https://drafts.csswg.org/css-anchor-position-1/#determining">
++<link rel="help" href="https://drafts.csswg.org/css-anchor-position-1/#scroll">
++<meta name="assert" content="An obstacle area is the bounding rectangle of the element's border box as it would be used for anchor(), cut down by the clips between the element and the box's containing block. A box collides when its margin box overlaps one in an area larger than zero.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="support/helpers.js"></script>
++<body>
++<script>
++  // An overlap larger than zero. The tip is at (180, 60) to (220, 90) in its first position.
++  promise_test((t) => assert_only_control_moves(t, {
++    control: box(170, 21, 60, 40) + tip_html(),
++    control_why: 'an overlap of 1px at the top of the box is a collision',
++    html: box(170, 20, 60, 40) + tip_html(),
++    why: 'boxes that only touch don\'t collide (#collisions)',
++  }), 'touching at the top isn\'t a collision, and an overlap of 1px is');
++
++  promise_test((t) => assert_only_control_moves(t, {
++    control: box(219, 50, 60, 30) + tip_html(),
++    control_why: 'an overlap of 1px at the side of the box is a collision',
++    html: box(220, 50, 60, 30) + tip_html(),
++    why: 'boxes that only touch don\'t collide (#collisions)',
++  }), 'touching at the side isn\'t a collision, and an overlap of 1px is');
++
++  promise_test((t) => assert_only_control_moves(t, {
++    control: box(219, 21, 60, 40) + tip_html(),
++    control_why: 'an overlap of one square pixel at a corner is a collision',
++    html: box(220, 20, 60, 40) + tip_html(),
++    why: 'boxes that only touch at a corner don\'t collide (#collisions)',
++  }), 'touching at a corner isn\'t a collision, and an overlap of one square pixel is');
++
++  promise_test(async (t) => {
++    await show(t, box(219.5, 50, 60, 30) + tip_html());
++    assert_place('bottom', 'an overlap of half a pixel is an area larger than zero, so it is a collision (#collisions)');
++  }, 'an overlap of less than a pixel is a collision');
++
++  promise_test((t) => assert_only_control_moves(t, {
++    control: box(200, 40, 1, 40) + tip_html(),
++    control_why: 'an element 1px wide across the box overlaps it in an area larger than zero',
++    html: box(200, 40, 0, 40) + tip_html(),
++    why: 'an element with no width overlaps the box in no area (#collisions)',
++  }), 'an element with no area doesn\'t collide');
++
++  promise_test((t) => assert_only_control_moves(t, {
++    control: ON_TOP + tip_html('width: 1px'),
++    moves_to: [199.5, 110],
++    control_why: 'a box 1px wide collides',
++    html: ON_TOP + tip_html('width: 0'),
++    stays_at: [200, 60],
++    why: 'a box whose margin box has no area can\'t overlap anything in an area larger than zero (#collisions)',
++  }), 'a box with no area doesn\'t collide');
++
++  // The margin box of the positioned box.
++  promise_test((t) => assert_only_control_moves(t, {
++    control: ON_TOP + tip_html('margin: 0'),
++    control_why: 'the box collides without a margin',
++    html: ON_TOP + tip_html('margin: -10px'),
++    stays_at: [180, 70],
++    why: 'with a margin of -10px the margin box is (190, 80) to (210, 90), which only touches the obstacle, though the border box overlaps it (#collisions)',
++  }), 'a negative margin lets the box overlap an obstacle');
++
++  promise_test((t) => assert_only_control_moves(t, {
++    // With a margin on the right only, the margin box is centered: x = 175 to 225, and the border box ends at 215.
++    control: box(224, 50, 60, 30) + tip_html('margin-right: 10px'),
++    moves_to: [175, 110],
++    control_why: 'only the margin overlaps the obstacle, by 1px, and that is a collision',
++    html: box(225, 50, 60, 30) + tip_html('margin-right: 10px'),
++    stays_at: [175, 60],
++    why: 'a margin that only touches the obstacle doesn\'t collide (#collisions)',
++  }), 'the margin on each side is part of the box');
++
++  promise_test((t) => assert_only_control_moves(t, {
++    // The margin box is x = 175 to 225 again, and the border box starts at 185.
++    control: box(116, 50, 60, 30) + tip_html('margin-left: 10px'),
++    moves_to: [185, 110],
++    control_why: 'only the margin on the left overlaps the obstacle, by 1px, and that is a collision',
++    html: box(115, 50, 60, 30) + tip_html('margin-left: 10px'),
++    stays_at: [185, 60],
++    why: 'a margin that only touches the obstacle doesn\'t collide (#collisions)',
++  }), 'the margin on the left is part of the box');
++
++  promise_test((t) => assert_only_control_moves(t, {
++    // The margin box is y = 50 to 90, and the border box ends at 80.
++    control: box(170, 89, 60, 10) + tip_html('margin-bottom: 10px'),
++    moves_to: [180, 110],
++    control_why: 'only the margin at the bottom overlaps the obstacle, by 1px, and that is a collision',
++    html: box(170, 90, 60, 10) + tip_html('margin-bottom: 10px'),
++    stays_at: [180, 50],
++    why: 'a margin that only touches the obstacle doesn\'t collide (#collisions)',
++  }), 'the margin at the bottom is part of the box');
++
++  // The border box of the obstacle.
++  promise_test((t) => assert_only_control_moves(t, {
++    control: box(170, 10, 60, 40, 'height: 70px') + tip_html(),
++    control_why: 'an element whose border box reaches the box is an obstacle',
++    html: box(170, 10, 60, 40, 'margin-bottom: 30px; margin-right: 30px') + tip_html(),
++    why: 'the margin of an obstacle isn\'t part of its border box (#collisions)',
++  }), 'the margin of an obstacle doesn\'t count');
++
++  promise_test(async (t) => {
++    await show(t, box(180, 40, 0, 0, 'box-sizing: content-box; border: 5px solid; padding: 10px') + tip_html());
++    assert_place('bottom', 'padding and border are part of the border box, 30px by 30px here (#collisions)');
++  }, 'the padding and border of an obstacle count');
++
++  promise_test(async (t) => {
++    // y = 33 to 63: the box starts at y = 60, and the border at y = 58.
++    await show(t, box(180, 33, 0, 0, 'box-sizing: content-box; border: 5px solid; padding: 10px') + tip_html());
++    assert_place('bottom', 'only the bottom border of the obstacle, y = 58 to 63, overlaps the box, and that is a collision (#collisions)');
++  }, 'the border of an obstacle counts alone');
++
++  promise_test((t) => {
++    const wall = (height) => box(170, 40, 60, height, 'outline: 20px solid; box-shadow: 0 20px 5px 10px', '<div style="height: 40px"></div>') + tip_html();
++    return assert_only_control_moves(t, {
++      control: wall(40),
++      control_why: 'the border box reaches the box',
++      html: wall(10),
++      why: 'content that overflows the obstacle, its outline, and its shadow aren\'t part of its border box (#collisions)',
++    });
++  }, 'overflowing content, outlines, and shadows of an obstacle don\'t count');
++
++  // Transforms and fragments, as for anchor(). A probe says what anchor() uses in this browser.
++  const PROBE = '<div class="abs probe" style="inset: anchor(--wall top) anchor(--wall right) anchor(--wall bottom) anchor(--wall left)"></div>';
++  async function assert_as_anchor(t, wall, expected_box, why) {
++    await show(t, wall + PROBE + tip_html());
++    const probe = document.querySelector('.fixture .probe');
++    const [x, y] = place_of(probe);
++    const { width, height } = probe.getBoundingClientRect();
++    if (expected_box) assert_array_equals([x, y, width, height].map(Math.round), expected_box, 'precondition: the anchor box that anchor() uses');
++    const overlaps = x < 220 && x + width > 180 && y < 90 && y + height > 60;
++    assert_place(overlaps ? 'bottom' : 'top', `anchor() puts the obstacle at (${x}, ${y}), ${width} by ${height}: ${why}`);
++    return overlaps;
++  }
++
++  promise_test(async (t) => {
++    await assert_avoids_now();
++    await assert_as_anchor(t, box(0, 0, 60, 40, 'transform: translate(170px, 40px)'), null,
++      'transforms are taken into account where anchor boxes include them (#collisions)');
++    await assert_as_anchor(t, box(170, 40, 60, 40, 'transform: translate(-170px, -40px)'), null,
++      'transforms are taken into account where anchor boxes include them (#collisions)');
++  }, 'a transformed obstacle is where anchor() says it is');
++
++  promise_test(async (t) => {
++    await assert_avoids_now();
++    // A square of 40px turned by 45deg has a bounding rectangle of 56.6px: (131.7, 31.7) to (188.3, 88.3). The square itself
++    // doesn't reach the box at (180, 60).
++    await assert_as_anchor(t, box(140, 40, 40, 40, 'transform: rotate(45deg)'), null,
++      'the area is the bounding rectangle, not the shape (#collisions)');
++  }, 'a rotated obstacle has the bounding rectangle that anchor() uses');
++
++  promise_test(async (t) => {
++    // Two columns of 80px with a gap of 40px: the fragments are at x = 100 to 180 and 220 to 300, on both sides of the box.
++    const columns = '<div class="abs" style="left: 100px; top: 40px; width: 200px; height: 40px; columns: 2; column-gap: 40px; column-fill: auto">' +
++      '<div style="height: 80px; anchor-name: --wall"></div></div>';
++    assert_true(await assert_as_anchor(t, columns, [100, 40, 200, 40], 'the bounding rectangle of its fragments covers the box (css-anchor-position-1 #determining)'),
++      'precondition: the bounding rectangle covers the box, and neither fragment does');
++  }, 'a fragmented obstacle has the bounding rectangle of its fragments');
++
++  // Transforms of the positioned box don't change where it is laid out.
++  promise_test(async (t) => {
++    const x_of = () => place_of(document.querySelector('.fixture .tip'));
++    await show(t, ON_TOP + tip_html('transform: translateY(-60px)'));
++    assert_array_equals(x_of(), [180, 50], 'the box is laid out over the obstacle in its first position, so it moves to the bottom, whatever its transform (#collisions: "a box laid out in some position")');
++    await show(t, box(170, 0, 60, 30) + tip_html('transform: translateY(-60px)'));
++    assert_array_equals(x_of(), [180, 0], 'the box is laid out clear of the obstacle, so it stays, though its transform draws it over the obstacle (#collisions)');
++  }, 'a transform on the box itself doesn\'t count');
++
++  // Clips. Without the clip, the obstacle is (170, 40) to (230, 80) and overlaps the box. The clip ends at y = 50.
++  const clipped = (style, content = box(0, 0, 60, 40)) =>
++    `<div class="abs" style="left: 170px; top: 40px; width: 60px; height: 10px; ${style}">${content}</div>${tip_html()}`;
++  for (const style of ['overflow: hidden', 'overflow: auto', 'overflow-y: clip', 'clip-path: inset(0)', 'contain: paint']) {
++    promise_test((t) => assert_only_control_moves(t, {
++      control: clipped('overflow: visible'),
++      control_why: 'the element reaches the box when nothing clips it',
++      html: clipped(style),
++      why: `the part of an obstacle that ${style} clips away doesn't count (#collisions)`,
++    }), `the part of an obstacle that ${style} clips away doesn't count`);
++  }
++
++  // The same on the x axis: the obstacle would be x = 170 to 230, and the box starts at x = 180.
++  for (const style of ['overflow: clip', 'clip-path: inset(0)']) {
++    promise_test((t) => assert_only_control_moves(t, {
++      control: clipped(`width: 11px; height: 40px; ${style}`),
++      control_why: 'the clip leaves 1px of the overlap',
++      html: clipped(`width: 10px; height: 40px; ${style}`),
++      why: 'the clip ends where the box starts, so what is left of the obstacle only touches it (#collisions)',
++    }), `${style} cuts an obstacle on the x axis too`);
++  }
++
++  promise_test((t) => assert_only_control_moves(t, {
++    control: clipped('height: 40px; overflow: clip', `<div class="abs" style="inset: 0">${box(0, 0, 60, 40)}</div>`),
++    control_why: 'a clip that leaves the overlap changes nothing',
++    html: clipped('overflow: clip', `<div class="abs" style="left: 0; top: 0; width: 60px; height: 40px; overflow: clip">${box(0, 0, 60, 40)}</div>`),
++    why: 'every clip between the obstacle and the containing block counts, not only the nearest (#collisions)',
++  }), 'a clip further out counts too');
++
++  promise_test((t) => {
++    // The clipping element is y = 40 to 80, with a border from y = 60. overflow clips at the padding edge.
++    const bordered = (overflow) => clipped(`height: 40px; border-bottom: 20px solid; overflow: ${overflow}`);
++    return assert_only_control_moves(t, {
++      control: bordered('visible'),
++      control_why: 'the element reaches the box when nothing clips it',
++      html: bordered('hidden'),
++      why: 'overflow clips at the padding edge, y = 60, so what is left of the obstacle only touches the box (#collisions)',
++    });
++  }, 'an obstacle is cut at the padding edge of the box that clips it');
++
++  promise_test(async (t) => {
++    await show(t, clipped('overflow-x: clip; overflow-y: visible'));
++    assert_place('bottom', 'a box that clips one axis doesn\'t clip the other, so the element reaches the box (#collisions)');
++  }, 'a clip on one axis leaves the other');
++
++  promise_test(async (t) => {
++    await show(t, `<div style="position: static; height: 0; overflow: hidden">${ON_TOP}</div>${tip_html()}`);
++    assert_place('bottom', 'a box doesn\'t clip an element positioned outside it, whose containing block is further out (#collisions)');
++  }, 'an ancestor that doesn\'t clip the obstacle doesn\'t change its area');
++
++  promise_test((t) => {
++    // The clip is far from the box: what remains of the obstacle is nothing, though its border box is over the box.
++    const away = (style) => `<div class="abs" style="left: 300px; top: 150px; width: 50px; height: 40px; ${style}">${box(-130, -110, 60, 40)}</div>${tip_html()}`;
++    return assert_only_control_moves(t, {
++      control: away(''),
++      control_why: 'the element reaches the box when nothing clips it',
++      html: away('overflow: clip'),
++      why: 'an element that is clipped away completely isn\'t an obstacle (#position-avoid)',
++    });
++  }, 'an element that is clipped away completely isn\'t an obstacle');
++
++  // Scrolling. The box starts being displayed after the scroll container is scrolled by 300px.
++  const scroller = (rect, content) => `<div class="abs scroller" style="left: ${rect[0]}px; top: ${rect[1]}px; width: ${rect[2]}px; height: ${rect[3]}px; overflow: hidden">` +
++    `<div style="height: 1000px"></div>${content}</div>`;
++  async function show_scrolled(t, html, options) {
++    const map = await show(t, html, options);
++    const tip = map.querySelector('.tip');
++    tip.style.display = 'none';
++    map.querySelector('.scroller').scrollTop = 300;
++    await settled();
++    tip.style.display = '';
++    await settled();
++  }
++  // Coordinates in the scroll container: once scrolled, the point is at (180, 90) in the map. position-visibility: always, since
++  // the scroll container may clip the point.
++  const scrolled_scene = (top, height, y) => scroller([100, top, 200, height],
++    `<div class="abs point" style="left: 80px; top: ${390 - top}px"></div>${box(70, y - top, 60, 40)}`) + tip_html('position-visibility: always');
++
++  promise_test(async (t) => {
++    await show_scrolled(t, scrolled_scene(20, 160, 340), { point: '' });
++    assert_place('bottom', 'the obstacle is at (170, 40) once scrolled with the anchor, over the first position (#collisions; css-anchor-position-1 #scroll)');
++    await show_scrolled(t, scrolled_scene(20, 160, 40), { point: '' });
++    assert_place('top', 'the obstacle was at (170, 40) before it was scrolled away (#collisions; css-anchor-position-1 #scroll)');
++  }, 'an obstacle in the scroll container of the anchor is where it was scrolled to');
++
++  promise_test(async (t) => {
++    await show_scrolled(t, scrolled_scene(0, 80, 340), { point: '' });
++    assert_place('bottom', 'precondition: the scroll container shows the obstacle, from y = 40 to 80');
++    await show_scrolled(t, scrolled_scene(0, 60, 340), { point: '' });
++    assert_place('top', 'the scroll container cuts the obstacle at y = 60, so it only touches the box (#collisions)');
++  }, 'a scroll container clips the obstacles in it');
++</script>
++</body>
+diff --git a/third_party/blink/web_tests/wpt_internal/obstacles/position-avoid-changes.html b/third_party/blink/web_tests/wpt_internal/obstacles/position-avoid-changes.html
+new file mode 100644
+index 0000000000000..4c896bfac0aa3
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/obstacles/position-avoid-changes.html
+@@ -0,0 +1,58 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>position-avoid: when things move</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/obstacles/spec/#stability">
++<meta name="assert" content="The last successful position is kept until it overflows or collides.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="support/helpers.js"></script>
++<style>
++  .map { position: relative; width: 400px; height: 200px; anchor-scope: all; }
++  .map * { position: absolute; box-sizing: border-box; }
++  .point { left: 180px; top: 90px; width: 40px; height: 20px; anchor-name: --point; }
++  .wall { width: 60px; height: 40px; anchor-name: --wall; }
++  .tip { position-anchor: --point; position-area: top; position-try-fallbacks: bottom, right, left; position-avoid: --wall; width: 40px; height: 30px; }
++</style>
++<div id="root"></div>
++<script>
++  // Each position of the tip, as the left and top of its box.
++  const POSITIONS = { top: [180, 60], bottom: [180, 110], right: [220, 85], left: [140, 85] };
++  const wall = (x, y, style = '') => `<div class="wall" style="left: ${x}px; top: ${y}px; ${style}"></div>`;
++  const ABOVE = wall(170, 40);
++  const BELOW = wall(170, 120);
++  const tip = (style = '') => `<div class="tip" style="${style}"></div>`;
++
++  async function setUp(t, html) {
++    root.innerHTML = `<div class="map"><div class="point"></div>${html}</div>`;
++    t.add_cleanup(() => { root.innerHTML = ''; });
++    await settled();
++  }
++  function assert_position(expected, message, el = root.querySelector('.tip')) {
++    const [map, box] = [root.firstChild.getBoundingClientRect(), el.getBoundingClientRect()];
++    const [x, y] = POSITIONS[expected] ?? expected;
++    assert_approx_equals(box.left - map.left, x, 1, `${message ?? expected}: left`);
++    assert_approx_equals(box.top - map.top, y, 1, `${message ?? expected}: top`);
++  }
++
++  promise_test(async (t) => {
++    await setUp(t, wall(0, 0) + tip());
++    const obstacle = root.querySelector('.wall');
++    assert_position('top');
++    obstacle.style.left = '170px';
++    obstacle.style.top = '40px';
++    await settled();
++    assert_position('bottom', 'an obstacle arrives');
++    obstacle.style.top = '0px';
++    await settled();
++    assert_position('bottom', 'it leaves, and the box stays');
++    obstacle.style.top = '120px';
++    await settled();
++    assert_position('top', 'it follows, and the box goes back');
++  }, 'an obstacle moves');
++  promise_test(async (t) => {
++    await setUp(t, tip());
++    root.querySelector('.point').insertAdjacentHTML('afterend', ABOVE);
++    await settled();
++    assert_position('bottom');
++  }, 'an obstacle is added');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/obstacles/position-avoid-choice.html b/third_party/blink/web_tests/wpt_internal/obstacles/position-avoid-choice.html
+new file mode 100644
+index 0000000000000..ee3c3affd944f
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/obstacles/position-avoid-choice.html
+@@ -0,0 +1,69 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>position-avoid: which position is chosen</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/obstacles/spec/#collisions">
++<meta name="assert" content="A position that collides is treated as one that overflows, and the smallest collision wins if all do.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="support/helpers.js"></script>
++<style>
++  .map { position: relative; width: 400px; height: 200px; anchor-scope: all; }
++  .map * { position: absolute; box-sizing: border-box; }
++  .point { left: 180px; top: 90px; width: 40px; height: 20px; anchor-name: --point; }
++  .wall { width: 60px; height: 40px; anchor-name: --wall; }
++  .tip { position-anchor: --point; position-area: top; position-try-fallbacks: bottom, right, left; position-avoid: --wall; width: 40px; height: 30px; }
++</style>
++<div id="root"></div>
++<style>@position-try --beside { position-area: left; margin-right: 10px; }</style>
++<script>
++  // Each position of the tip, as the left and top of its box.
++  const POSITIONS = { top: [180, 60], bottom: [180, 110], right: [220, 85], left: [140, 85] };
++  const wall = (x, y, style = '') => `<div class="wall" style="left: ${x}px; top: ${y}px; ${style}"></div>`;
++  const ABOVE = wall(170, 40);
++  const BELOW = wall(170, 120);
++  const tip = (style = '') => `<div class="tip" style="${style}"></div>`;
++
++  async function setUp(t, html) {
++    root.innerHTML = `<div class="map"><div class="point"></div>${html}</div>`;
++    t.add_cleanup(() => { root.innerHTML = ''; });
++    await settled();
++  }
++  function assert_position(expected, message, el = root.querySelector('.tip')) {
++    const [map, box] = [root.firstChild.getBoundingClientRect(), el.getBoundingClientRect()];
++    const [x, y] = POSITIONS[expected] ?? expected;
++    assert_approx_equals(box.left - map.left, x, 1, `${message ?? expected}: left`);
++    assert_approx_equals(box.top - map.top, y, 1, `${message ?? expected}: top`);
++  }
++
++  promise_test(async (t) => { await assert_avoids_now(); await setUp(t, wall(170, 20) + tip()); assert_position('top'); }, 'boxes that touch don’t collide');
++  promise_test(async (t) => { await setUp(t, wall(170, 20) + tip('margin: 5px')); assert_position([180, 115]); }, 'the margin counts');
++  promise_test(async (t) => { await setUp(t, ABOVE + tip('position-try-fallbacks: flip-block')); assert_position('bottom'); }, 'a flip');
++  promise_test(async (t) => { await setUp(t, ABOVE + tip('position-try-fallbacks: --beside')); assert_position([130, 85]); }, 'a @position-try rule');
++  promise_test(async (t) => { await assert_avoids_now(); await setUp(t, ABOVE + tip('position-try-fallbacks: none')); assert_position('top'); }, 'without fallbacks the box stays');
++  promise_test(async (t) => {
++    await setUp(t, wall(230, 80) + tip('position-area: bottom; position-try-fallbacks: right, left; height: 96px'));
++    assert_position([140, 52], 'bottom overflows, right collides');
++  }, 'overflow and collisions both fail');
++  promise_test(async (t) => {
++    await setUp(t, ABOVE + BELOW + wall(220, 95, 'width: 10px; height: 10px') + wall(120, 80) + tip());
++    assert_position('right');
++  }, 'if every position collides, the smallest overlap is used');
++  promise_test(async (t) => {
++    await assert_avoids_now();
++    await setUp(t, ABOVE + tip('position-try-fallbacks: bottom; height: 100px; '));
++    await settled();
++    const box = root.querySelector('.tip').getBoundingClientRect();
++    root.querySelector('.tip').setAttribute('style', 'position-try-fallbacks: bottom; height: 100px; position-avoid: none');
++    await settled();
++    const without = root.querySelector('.tip').getBoundingClientRect();
++    assert_approx_equals(box.top, without.top, 1);
++  }, 'if every position overflows, obstacles are ignored');
++  promise_test(async (t) => {
++    const label = '<div class="label" style="position-anchor: --point; position-area: right; position-try-fallbacks: left, top; width: 30px; height: 10px; anchor-name: --label; position-avoid: --label"></div>';
++    await setUp(t, label.repeat(3));
++    const labels = root.querySelectorAll('.label');
++    assert_position([220, 95], 'first', labels[0]);
++    assert_position([150, 95], 'second', labels[1]);
++    assert_position([185, 80], 'third', labels[2]);
++  }, 'boxes that avoid each other: the earlier one stays');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/obstacles/position-avoid-computed.html b/third_party/blink/web_tests/wpt_internal/obstacles/position-avoid-computed.html
+new file mode 100644
+index 0000000000000..40e8a72315a22
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/obstacles/position-avoid-computed.html
+@@ -0,0 +1,64 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>position-avoid: computed values, the cascade, and animation</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/obstacles/spec/#position-avoid">
++<meta name="assert" content="position-avoid computes to none or the list of names. It isn't inherited, and its animation type is discrete.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="/css/support/computed-testcommon.js"></script>
++<style>
++  #parent { position-avoid: --parent; }
++  .ruled { position-avoid: --a, --b; }
++</style>
++<div id="parent"><div id="target"></div></div>
++<script>
++  const target = document.getElementById('target');
++  const computed = () => getComputedStyle(target).getPropertyValue('position-avoid');
++
++  test_computed_value('position-avoid', 'none');
++  test_computed_value('position-avoid', '--a');
++  test_computed_value('position-avoid', '--a, --b');
++  test_computed_value('position-avoid', '--b, --a');
++  test_computed_value('position-avoid', '--a, --a');
++  test_computed_value('position-avoid', '--Upper, --lower');
++
++  function with_style(t, css) {
++    target.style.cssText = css;
++    t.add_cleanup(() => { target.style.cssText = ''; });
++  }
++
++  test((t) => {
++    with_style(t, 'position-avoid: inherit');
++    assert_equals(computed(), '--parent', 'inherit takes the parent\'s value (#position-avoid)');
++    for (const keyword of ['initial', 'unset', 'revert']) {
++      target.style.cssText = `position-avoid: --a; position-avoid: ${keyword}`;
++      assert_equals(target.style.getPropertyValue('position-avoid'), keyword, `precondition: ${keyword} is accepted`);
++      assert_equals(computed(), 'none', `${keyword} gives the initial value, none, as the property isn't inherited (#position-avoid)`);
++    }
++  }, 'the CSS-wide keywords');
++
++  test((t) => {
++    with_style(t, 'position-avoid: --a; all: initial');
++    assert_equals(target.style.getPropertyValue('position-avoid'), 'initial', 'all sets the property (css-cascade-5 #all-shorthand)');
++    target.style.cssText = 'position-avoid: --a; position-try: most-width flip-block';
++    assert_equals(computed(), '--a', 'position-try sets position-try-order and position-try-fallbacks only (css-anchor-position-1 #position-try-prop)');
++  }, 'all resets the property, and position-try doesn\'t');
++
++  test(() => {
++    const rule = [...document.styleSheets].flatMap((sheet) => [...sheet.cssRules]).find((r) => r.selectorText === '.ruled');
++    assert_equals(rule.style.getPropertyValue('position-avoid'), '--a, --b', 'a style rule keeps the declaration (#position-avoid)');
++    assert_equals(rule.style.positionAvoid, '--a, --b', 'the property has a camel-cased attribute (CSSOM)');
++    assert_true(CSS.supports('position-avoid: --a, --b'), 'CSS.supports() knows the property');
++  }, 'a style rule keeps the property');
++
++  test((t) => {
++    with_style(t, '');
++    const animation = target.animate({ positionAvoid: ['none', '--a, --b'] }, { duration: 1000, fill: 'both' });
++    t.add_cleanup(() => { animation.cancel(); });
++    animation.pause();
++    for (const [time, value] of [[0, 'none'], [499, 'none'], [500, '--a, --b'], [1000, '--a, --b']]) {
++      animation.currentTime = time;
++      assert_equals(computed(), value, `at ${time / 10}% of a discrete animation (#position-avoid; web-animations-1 #discrete)`);
++    }
++  }, 'the property animates discretely');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/obstacles/position-avoid-conditions.html b/third_party/blink/web_tests/wpt_internal/obstacles/position-avoid-conditions.html
+new file mode 100644
+index 0000000000000..6cd7034c1fe98
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/obstacles/position-avoid-conditions.html
+@@ -0,0 +1,174 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>position-avoid: the conditions for being an obstacle</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/obstacles/spec/#position-avoid">
++<link rel="help" href="https://drafts.csswg.org/css-anchor-position-1/#acceptable-anchor-element">
++<meta name="assert" content="An obstacle is an acceptable anchor element for the box, isn't its ancestor or the element that generates it, and is visible.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="support/helpers.js"></script>
++<style>
++  @position-try --slim { width: 10px; }
++  .deco::before { content: ""; position: absolute; left: 170px; top: 40px; width: 60px; height: 40px; anchor-name: --wall; }
++  .has-tip::after { content: ""; position: absolute; width: 40px; height: 20px; position-anchor: --point; position-area: center; position-try-fallbacks: top;
++    position-avoid: --wall; anchor-name: --generated; }
++  .fixture .read-tip { inset: anchor(--generated top) auto auto anchor(--generated left); width: anchor-size(--generated width); height: anchor-size(--generated height); }
++</style>
++<body>
++<script>
++  // Acceptable anchor elements: laid out before the box.
++  const IN_FLOW = '<div style="position: relative; left: 170px; top: 40px; width: 60px; height: 40px; anchor-name: --wall"></div>';
++
++  promise_test(async (t) => {
++    await show(t, tip_html() + IN_FLOW);
++    assert_place('bottom', 'an element that isn\'t absolutely positioned is laid out before the box, although it comes after it (css-anchor-position-1 #acceptable-anchor-element)');
++  }, 'an element in flow after the box is an obstacle');
++
++  promise_test((t) => {
++    const wrapper = `<div class="abs" style="left: 0; top: 0; width: 300px; height: 200px">${IN_FLOW}</div>`;
++    return assert_only_control_moves(t, {
++      control: wrapper + tip_html(),
++      control_why: 'an element in flow in an absolutely positioned box before this one is an obstacle',
++      html: tip_html() + wrapper,
++      why: 'what is in a later absolutely positioned box is laid out after this one, also when it is in flow there (css-anchor-position-1 #acceptable-anchor-element)',
++    });
++  }, 'an element in flow in a later positioned box isn\'t an obstacle');
++
++  promise_test(async (t) => {
++    await show(t, `<div class="abs" style="left: 100px; top: 20px; width: 10px; height: 10px">${box(70, 20, 60, 40)}</div>${tip_html()}`);
++    assert_place('bottom', 'an obstacle in another containing block is where it is on the page (css-anchor-position-1 #acceptable-anchor-element)');
++  }, 'an element positioned in an earlier positioned box is an obstacle');
++
++  promise_test((t) => {
++    const inner = (position) => `${ON_TOP}<div style="position: ${position}; inset: 0; height: 200px">${POINT}${tip_html()}</div>`;
++    return assert_only_control_moves(t, {
++      options: { point: '' },
++      control: inner('static'),
++      control_why: 'the element is in the box\'s containing block',
++      html: inner('absolute'),
++      why: 'an element outside the box\'s containing block isn\'t an acceptable anchor (css-anchor-position-1 #acceptable-anchor-element)',
++    });
++  }, 'an element outside the box\'s containing block isn\'t an obstacle');
++
++  promise_test((t) => {
++    // The child covers the whole of a tip 40px wide (1200px²), and of the slim one (300px²): were it an obstacle, the slim
++    // option would have the smaller total collision.
++    const child = box(0, 0, 60, 40, 'visibility: visible');
++    return assert_only_control_moves(t, {
++      control: ON_TOP + tip_html('position-try-fallbacks: --slim'),
++      moves_to: [195, 60],
++      control_why: 'the slim option has the smaller total collision with an element that isn\'t in the box',
++      html: tip_html('position-try-fallbacks: --slim', child),
++      why: 'an element in the box is laid out after it (css-anchor-position-1 #acceptable-anchor-element)',
++    });
++  }, 'an element inside the box isn\'t an obstacle');
++
++  promise_test((t) => {
++    const area = (position, content) => `<div style="position: ${position}; left: 0; top: 0; width: 400px; height: 85px; anchor-name: --wall">${content}</div>`;
++    return assert_only_control_moves(t, {
++      control: area('absolute', '') + tip_html(),
++      control_why: 'an element over the top half of the map that isn\'t an ancestor is an obstacle',
++      html: area('static', tip_html()),
++      why: 'an ancestor isn\'t an obstacle, also when it isn\'t the containing block and covers only one position (#position-avoid)',
++    });
++  }, 'an ancestor that covers only the first position isn\'t an obstacle');
++
++  promise_test((t) => {
++    // Were the containing block an obstacle, every position would collide, and the slim one the least.
++    const map = (html, ancestor) => `<div class="abs" style="inset: 0; ${ancestor}">${POINT}${html}</div>`;
++    const slim = tip_html('position-try-fallbacks: --slim');
++    return assert_only_control_moves(t, {
++      options: { point: '' },
++      control: map(box(0, 0, 400, 200) + slim, ''),
++      moves_to: [195, 60],
++      control_why: 'with an obstacle everywhere, the slim option has the smallest total collision',
++      html: map(slim, 'anchor-name: --wall'),
++      why: 'the containing block is an ancestor, so it isn\'t an obstacle (#position-avoid)',
++    });
++  }, 'the containing block isn\'t an obstacle');
++
++  promise_test(async (t) => {
++    await show(t, `<div class="deco" style="position: static"></div>${tip_html()}`);
++    assert_place('bottom', 'a pseudo-element is an acceptable anchor element (css-anchor-position-1 #acceptable-anchor-element), so it can be an obstacle (#position-avoid)');
++  }, 'a pseudo-element with the name is an obstacle');
++
++  promise_test(async (t) => {
++    // The point is in flow, so its ::after is positioned in the map. A probe anchored to the ::after says where that is.
++    const point = (names) => `<div class="has-tip" style="position: static; margin: 0 0 0 180px; padding: 0; width: 40px; height: 20px; anchor-name: ${names}"></div>`;
++    const spacer = '<div style="position: static; height: 90px"></div>';
++    const read = '<div class="abs read-tip"></div>';
++    const at = () => document.querySelector('.read-tip');
++    await show(t, read, { point: box(180, 90, 40, 20) + spacer + point('--point') });
++    assert_place([180, 70], 'precondition: the ::after of the point avoids another element at the center', at());
++    await show(t, read, { point: spacer + point('--point, --wall') });
++    assert_place([180, 90], 'the element that generates the box isn\'t an obstacle for it (#position-avoid)', at());
++  }, 'the originating element of a pseudo-element isn\'t an obstacle for it');
++
++  // Visible.
++  promise_test((t) => assert_only_control_moves(t, {
++    control: box(170, 40, 60, 40, 'visibility: visible') + tip_html(),
++    control_why: 'the element is an obstacle while it is visible',
++    html: box(170, 40, 60, 40, 'visibility: collapse') + tip_html(),
++    why: 'only an element whose visibility is visible is an obstacle, and collapse isn\'t (#position-avoid)',
++  }), 'visibility: collapse isn\'t visible');
++
++  promise_test((t) => {
++    const parent = (child) => `<div style="position: static; visibility: hidden">${box(170, 40, 60, 40, child)}</div>${tip_html('visibility: visible')}`;
++    return assert_only_control_moves(t, {
++      control: parent('visibility: visible'),
++      control_why: 'a visible element in a hidden parent is an obstacle: its own visibility counts',
++      html: parent(''),
++      why: 'an element that inherits visibility: hidden isn\'t an obstacle (#position-avoid)',
++    });
++  }, 'the computed visibility of the element itself decides');
++
++  promise_test(async (t) => {
++    await show(t, box(170, 40, 60, 40, 'opacity: 0') + tip_html());
++    assert_place('bottom', 'opacity: 0 doesn\'t change visibility, so the element is an obstacle (#position-avoid)');
++  }, 'an element with opacity: 0 is an obstacle');
++
++  promise_test(async (t) => {
++    // #collisions: "an author can give the obstacle an invisible child that is larger than it, and name that".
++    const child = '<div style="position: absolute; inset: -40px; anchor-name: --wall"></div>';
++    await show(t, box(180, 20, 40, 10, 'anchor-name: none', child) + tip_html());
++    assert_place('bottom', 'a larger child that paints nothing keeps the box further away (#collisions)');
++  }, 'an element that paints nothing is an obstacle');
++
++  promise_test((t) => {
++    const wrapper = (display) => `<div style="position: static; display: ${display}; height: 80px; anchor-name: --wall"><div style="height: 80px"></div></div>${tip_html()}`;
++    return assert_only_control_moves(t, {
++      control: wrapper('block'),
++      control_why: 'the element is an obstacle while it has a box',
++      html: wrapper('contents'),
++      why: 'an element with display: contents has no principal box, so it isn\'t an anchor (css-anchor-position-1 #name)',
++    });
++  }, 'an element with display: contents isn\'t an obstacle');
++
++  promise_test((t) => {
++    const wrapper = (value) => `<div class="abs" style="left: 170px; top: 40px; width: 60px; height: 40px; content-visibility: ${value}">${box(0, 0, 60, 40)}</div>${tip_html()}`;
++    return assert_only_control_moves(t, {
++      control: wrapper('visible'),
++      control_why: 'the element is an obstacle while it isn\'t skipped',
++      html: wrapper('hidden'),
++      why: 'an element in the skipped contents of another isn\'t an acceptable anchor (css-anchor-position-1 #acceptable-anchor-element)',
++    });
++  }, 'an element in skipped contents isn\'t an obstacle');
++
++  // The box itself: 'position-avoid' applies to absolutely positioned boxes.
++  promise_test(async (t) => {
++    await show(t, '');
++    const origin = document.querySelector('.fixture').getBoundingClientRect();
++    const at = (x, y) => `position: fixed; left: ${origin.left + x}px; top: ${origin.top + y}px`;
++    await show(t, box(0, 0, 60, 40, at(170, 40)) + tip_html('position: fixed'),
++      { point: `<div class="abs point" style="${at(180, 90)}"></div>` });
++    assert_place('bottom', 'a fixed box is absolutely positioned, so the property applies (#position-avoid)');
++  }, 'the property applies to a fixed box');
++
++  promise_test((t) => assert_only_control_moves(t, {
++    control: ON_TOP + tip_html(),
++    control_why: 'the property applies to an absolutely positioned box',
++    html: ON_TOP + tip_html('position: relative; left: 180px; top: 60px'),
++    why: 'the property doesn\'t apply to a relatively positioned box (#position-avoid)',
++  }), 'the property doesn\'t apply to a relatively positioned box');
++</script>
++</body>
+diff --git a/third_party/blink/web_tests/wpt_internal/obstacles/position-avoid-fallback.html b/third_party/blink/web_tests/wpt_internal/obstacles/position-avoid-fallback.html
+new file mode 100644
+index 0000000000000..da11da97a0d2f
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/obstacles/position-avoid-fallback.html
+@@ -0,0 +1,208 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>position-avoid: choosing among the position options</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/obstacles/spec/#fallback">
++<link rel="help" href="https://drafts.csswg.org/css-anchor-position-1/#fallback-apply">
++<meta name="assert" content="An option that collides fails as one that overflows does. If every option fails, the one with the smallest total collision among those that don't overflow is used, the earlier one on a tie. If every option overflows, obstacles are ignored.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="support/helpers.js"></script>
++<style>
++  @position-try --slim { width: 20px; }
++  @position-try --spaced { position-area: left; margin-right: 15px; }
++  @position-try --low { position-area: bottom; height: 95px; }
++  @position-try --low-but-fits { position-area: bottom; height: 90px; }
++  @position-try --short { position-area: bottom; height: 30px; }
++  @position-try --side { position-area: right; height: 30px; }
++  @position-try --elsewhere { left: 300px; top: 100px; }
++  @position-try --with-avoid { position-area: bottom; position-avoid: none; }
++</style>
++<body>
++<script>
++  // The tip is 40px by 30px: 1200px². Each number is the area in which its margin box overlaps an obstacle.
++
++  // Options.
++  promise_test(async (t) => {
++    // The five are the shortest limit on a list that css-anchor-position-1 #fallback-apply allows.
++    await show(t, box(180, 40, 60, 40) + ON_BOTTOM + box(220, 90, 10, 10) + box(170, 90, 5, 5) + tip_html('position-try-fallbacks: bottom, right, left, top left'));
++    assert_place([140, 60], 'the first four options collide, so the fifth, top left, is used (#fallback)');
++  }, 'every option is tried, in order, until one doesn\'t collide');
++
++  promise_test(async (t) => {
++    // The obstacle covers x = 170 to 190: the 40px box (180 to 220) overlaps it, and the 20px one (190 to 210) touches it.
++    await show(t, box(170, 40, 20, 40) + tip_html('position-try-fallbacks: --slim'));
++    assert_place([190, 60], 'the option\'s own size decides whether it collides (#fallback)');
++    assert_equals(document.querySelector('.fixture .tip').offsetWidth, 20, 'the option that is used is applied (#fallback)');
++  }, 'an option collides or not in its own size');
++
++  promise_test(async (t) => {
++    // left with a 15px margin on the right: the margin box is x = 125 to 180, the border box 125 to 165.
++    await show(t, ON_TOP + box(165, 95, 10, 10) + tip_html('position-try-fallbacks: --spaced, bottom'));
++    assert_place('bottom', 'the margin that an option sets counts: with it the box on the left collides (#collisions, #fallback)');
++  }, 'an option collides or not with its own margin');
++
++  promise_test(async (t) => {
++    await show(t, ON_TOP + tip_html('margin-bottom: 15px; position-try-fallbacks: flip-block'));
++    assert_place([180, 125], 'flip-block turns the margin at the bottom into one at the top, and that option doesn\'t collide (#fallback; css-anchor-position-1 #position-try-fallbacks)');
++  }, 'flip-block flips the margin of a box that collides');
++
++  promise_test(async (t) => {
++    await show(t, ON_TOP + tip_html('position-area: none; bottom: anchor(top); left: anchor(left); position-try-fallbacks: flip-block'));
++    assert_place('bottom', 'a box positioned with anchor() avoids obstacles in the same way (#fallback)');
++  }, 'a box positioned with anchor() functions avoids obstacles');
++
++  promise_test(async (t) => {
++    await show(t, ON_TOP + tip_html('position-anchor: none; position-area: none; left: 180px; top: 60px; position-try-fallbacks: --elsewhere'));
++    assert_place([300, 100], 'the property applies to absolutely positioned boxes, also without an anchor (#position-avoid)');
++  }, 'a box without an anchor avoids obstacles');
++
++  promise_test(async (t) => {
++    await show(t, ON_TOP + tip_html('position-try-fallbacks: bottom'));
++    const tip = document.querySelector('.fixture .tip');
++    assert_place('bottom', 'precondition: the box moves to the bottom');
++    assert_equals(getComputedStyle(tip).positionArea, 'bottom',
++      'the styles of the option that is used are applied to the element, as for one that overflows, so they show in computed values (#fallback; css-anchor-position-1 #fallback-apply)');
++  }, 'the computed style is that of the option used');
++
++  promise_test(async (t) => {
++    await assert_avoids_now();
++    const rule = [...document.styleSheets].flatMap((sheet) => [...sheet.cssRules]).find((r) => r.name === '--with-avoid');
++    assert_equals(rule.style.getPropertyValue('position-area'), 'bottom', 'precondition: the rule keeps the properties that @position-try accepts');
++    assert_equals(rule.style.getPropertyValue('position-avoid'), '', 'position-avoid isn\'t one of the properties that @position-try accepts (css-anchor-position-1 #fallback-rule)');
++    await show(t, ON_TOP + ON_BOTTOM + tip_html('position-try-fallbacks: --with-avoid, right'));
++    assert_place('right', 'position-avoid: none in the option is dropped, so the option collides with the obstacle at the bottom (#fallback)');
++  }, '@position-try doesn\'t accept position-avoid');
++
++  // No position options list.
++  promise_test((t) => assert_only_control_moves(t, {
++    control: ON_TOP + tip_html('position-try-fallbacks: bottom'),
++    control_why: 'the box moves when it has an option',
++    html: ON_TOP + tip_html('position-try-fallbacks: none'),
++    why: 'a box without a position options list stays where it is (#fallback)',
++  }), 'a box with no fallbacks stays on the obstacle');
++
++  promise_test((t) => assert_only_control_moves(t, {
++    control: ON_TOP + tip_html('position-try-fallbacks: --short'),
++    control_why: 'the box moves when the @position-try rule exists',
++    html: ON_TOP + tip_html('position-try-fallbacks: --no-such-rule'),
++    why: 'a name with no @position-try rule adds no option (css-anchor-position-1 #position-try-fallbacks), so the box stays where it is (#fallback)',
++  }), 'a box whose only fallback doesn\'t exist stays on the obstacle');
++
++  // Every option fails, and at least one doesn't overflow.
++  promise_test(async (t) => {
++    // Top: two obstacles in the same place, 400 each. Bottom: one, 600.
++    await show(t, box(180, 60, 40, 10) + box(180, 60, 40, 10) + box(180, 110, 40, 15) + tip_html('position-try-fallbacks: bottom'));
++    assert_place('bottom', 'the overlaps of all obstacles are added up, 800 at the top and 600 at the bottom, also where obstacles overlap each other (#fallback)');
++  }, 'the total collision is a sum, not the area of the union or the largest overlap');
++
++  promise_test(async (t) => {
++    // Top: one obstacle, 800. Bottom: three, 100 each.
++    await show(t, box(180, 60, 40, 20) + box(180, 110, 10, 10) + box(195, 110, 10, 10) + box(210, 110, 10, 10) + tip_html('position-try-fallbacks: bottom'));
++    assert_place('bottom', 'the total collision is an area, 800 at the top and 300 at the bottom, not the number of obstacles (#fallback)');
++  }, 'the total collision isn\'t the number of obstacles');
++
++  promise_test((t) => {
++    const top = (height) => box(180, 60, 40, height, 'anchor-name: --a, --b') + box(180, 110, 40, 20, 'anchor-name: --a') +
++      tip_html('position-avoid: --a, --b; position-try-fallbacks: bottom');
++    return assert_only_control_moves(t, {
++      control: top(25),
++      control_why: '1000 at the top is more than 800 at the bottom',
++      html: top(15),
++      why: 'an element with two of the names is one obstacle, so the top counts 600 once, less than 800 at the bottom (#position-avoid, "every element that"; #fallback)',
++    });
++  }, 'an element with two of the names counts once');
++
++  promise_test(async (t) => {
++    // With a margin of 10px, the margin box is 60px by 50px. Top: only the margin overlaps, 600. Bottom: 100, in the border box.
++    await show(t, box(170, 40, 60, 10) + box(190, 130, 10, 10) + tip_html('margin: 10px; position-try-fallbacks: bottom'));
++    assert_place([180, 120], 'the total collision is measured with the margin box: 600 at the top and 100 at the bottom (#fallback)');
++  }, 'the total collision is that of the margin box');
++
++  promise_test(async (t) => {
++    // Top: 800, no clip. Bottom: 1200, of which a clip leaves 400.
++    const clip = `<div class="abs" style="left: 180px; top: 110px; width: 40px; height: 10px; overflow: clip">${box(0, 0, 40, 30)}</div>`;
++    await show(t, box(180, 60, 40, 20) + clip + tip_html('position-try-fallbacks: bottom'));
++    assert_place('bottom', 'the total collision is measured with the obstacle areas, after clips: 800 at the top and 400 at the bottom (#fallback, #collisions)');
++  }, 'the total collision is that of what clips leave');
++
++  promise_test((t) => {
++    const both = (top) => box(180, 60, 40, top) + box(180, 110, 40, 15) + tip_html('position-try-fallbacks: bottom');
++    return assert_only_control_moves(t, {
++      control: both(16),
++      control_why: '640 at the top is more than 600 at the bottom',
++      html: both(15),
++      why: 'with 600 in each, the earlier option is used, and the base styles are the first (#fallback)',
++    });
++  }, 'on a tie, the base styles win');
++
++  promise_test(async (t) => {
++    // Top: 1200. Bottom and right: 600 each.
++    const walls = box(180, 60, 40, 30) + box(180, 110, 40, 15) + box(220, 85, 20, 30);
++    await show(t, walls + tip_html('position-try-fallbacks: bottom, right'));
++    assert_place('bottom', 'the bottom and the right tie, and the bottom is earlier (#fallback)');
++    await show(t, walls + tip_html('position-try-fallbacks: right, bottom'));
++    assert_place('right', 'the right and the bottom tie, and the right is earlier (#fallback)');
++  }, 'on a tie between fallbacks, the earlier in the list wins');
++
++  // Overflow is worse than a collision.
++  promise_test((t) => assert_only_control_moves(t, {
++    control: ON_TOP + tip_html('position-try-fallbacks: --low-but-fits'),
++    control_why: 'the option at the bottom is free, and with a height of 90px it fits',
++    html: ON_TOP + tip_html('position-try-fallbacks: --low'),
++    why: 'with a height of 95px it overflows, so the only option that doesn\'t overflow is used, though it collides (#fallback)',
++  }), 'a position that collides is better than one that overflows');
++
++  promise_test((t) => assert_only_control_moves(t, {
++    // The base styles are 95px tall at the top, where there is room for 90px: they overflow, and don't collide.
++    control: ON_BOTTOM + tip_html('height: 95px; position-try-fallbacks: --short, --side'),
++    moves_to: 'right',
++    control_why: 'the option at the bottom collides, so the one on the right is used',
++    html: ON_BOTTOM + tip_html('height: 95px; position-try-fallbacks: --short'),
++    stays_at: 'bottom',
++    why: 'the base styles overflow, so the only option that doesn\'t is used, though it collides (#fallback)',
++  }), 'base styles that overflow aren\'t better than a fallback that collides');
++
++  promise_test(async (t) => {
++    // Both options are 95px tall and overflow. The first collides, and the second doesn't.
++    const tall = 'height: 95px; position-try-fallbacks: --low';
++    await show(t, ON_TOP + tip_html('position-try-fallbacks: bottom'));
++    assert_place('bottom', 'precondition: the box avoids the obstacle when it fits');
++    await show(t, ON_TOP + tip_html(tall) + tip_html(`${tall}; position-avoid: none`));
++    const [avoids, none] = document.querySelectorAll('.fixture .tip');
++    assert_array_equals(place_of(avoids), place_of(none), 'every option overflows, so the box is placed as if position-avoid were none (#fallback)');
++  }, 'when every option overflows, a collision doesn\'t change the choice');
++
++  // position-try-order.
++  promise_test(async (t) => {
++    // Above and below the anchor there are 90px; beside it, 200px.
++    const by_height = 'position-try-fallbacks: bottom, right, left; position-try-order: most-height';
++    await show(t, tip_html(by_height));
++    assert_place('right', 'precondition: position-try-order puts the right and the left, which have the most height, before the base styles (css-anchor-position-1 #position-try-order-property)');
++    await show(t, box(230, 80, 60, 40) + tip_html(by_height));
++    assert_place('left', 'the options are sorted by size first, so the left comes after the right, before the base styles (#fallback)');
++  }, 'position-try-order sorts the options before collisions are looked at');
++
++  // Interaction with other features.
++  promise_test(async (t) => {
++    for (const z of ['z-index: -1', 'z-index: 10']) {
++      await show(t, box(170, 40, 60, 40, z) + tip_html('z-index: 1'));
++      assert_place('bottom', `an obstacle with ${z} is avoided by a box with z-index: 1 (#interaction)`);
++    }
++  }, 'a box avoids an obstacle above it and one below it');
++
++  promise_test(async (t) => {
++    // Both positions collide, the bottom less, and neither overflows.
++    await show(t, box(180, 60, 40, 20) + box(180, 110, 40, 10) + tip_html('position-visibility: no-overflow; position-try-fallbacks: bottom; background: green'));
++    assert_place('bottom', 'precondition: both positions collide, and the bottom less');
++    const tip = document.querySelector('.fixture .tip');
++    const hit = () => {
++      const { left, top, width, height } = tip.getBoundingClientRect();
++      return document.elementFromPoint(left + width / 2, top + height - 5);
++    };
++    assert_equals(hit(), tip, 'position-visibility: no-overflow doesn\'t look at obstacles, so a box that collides and doesn\'t overflow is visible (#interaction)');
++    tip.style.height = '95px';
++    await settled();
++    assert_not_equals(hit(), tip, 'the box is hidden once every position overflows, so the check above can fail');
++  }, 'position-visibility doesn\'t look at obstacles');
++</script>
++</body>
+diff --git a/third_party/blink/web_tests/wpt_internal/obstacles/position-avoid-manual.html b/third_party/blink/web_tests/wpt_internal/obstacles/position-avoid-manual.html
+new file mode 100644
+index 0000000000000..5e01e627216f7
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/obstacles/position-avoid-manual.html
+@@ -0,0 +1,110 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>position-avoid: dragging, scrolling, and the pointer (manual)</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/obstacles/spec/#stability">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/obstacles/spec/#collisions">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/obstacles/spec/#interaction">
++<meta name="assert" content="A box leaves an obstacle in the frame in which it would cover it, while the obstacle is dragged and while the page is scrolled by the user. A box anchored to the pointer avoids obstacles too.">
++<script src="/resources/testharness.js"></script>
++<script>setup({ explicit_timeout: true, explicit_done: true });</script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="support/helpers.js"></script>
++<style>
++  body { font: 16px/1.5 system-ui, sans-serif; max-width: 46rem; margin: 1rem auto; padding: 0 1rem; }
++  .step { border: 1px solid #8886; border-radius: 6px; margin: 1rem 0; padding: .5rem 1rem 1rem; }
++  .step > button { font: inherit; margin-inline-end: .5em; }
++  .precondition { font-weight: bold; color: #a40e26; }
++  h2 { font-size: 1.05rem; margin: .25rem 0; }
++
++  .stage { position: relative; width: 400px; height: 200px; background: #f4f6f8; color: black; outline: 1px solid #888; anchor-scope: all; font: 13px/1.2 system-ui, sans-serif; }
++  .stage > *, .scroller > * { position: absolute; box-sizing: border-box; }
++  .stage .point { left: 160px; top: 88px; width: 80px; height: 24px; background: #6e7781; color: white; anchor-name: --point; }
++  .stage .bar { width: 90px; height: 36px; background: #1e3a8a; color: white; anchor-name: --wall; }
++  .stage #bar { height: 24px; cursor: grab; touch-action: none; user-select: none; }
++  .stage .tip { width: 80px; height: 40px; background: #fde68a; position-anchor: --point; position-area: top; position-try-fallbacks: bottom, right, left; position-avoid: --wall; }
++  .scroller { inset: 0; overflow: auto; }
++
++  #menu { position: fixed; inset: auto; margin: 0; width: 120px; height: 40px; padding: 4px; box-sizing: border-box; border: 0; background: #fde68a; color: black;
++          position-area: bottom span-right; position-try-fallbacks: top span-right, bottom span-left; position-avoid: --below; }
++  #open { display: block; width: 240px; height: 80px; }
++  #below { width: 240px; height: 60px; background: #1e3a8a; color: white; anchor-name: --below; }
++</style>
++<body>
++<h1>position-avoid: dragging, scrolling, and the pointer</h1>
++<p>Each step says what to do and what you should see; press Pass or Fail. Before its buttons work, each step checks by script
++  that this browser moves a box off an obstacle. If it doesn't, the step fails at once and its buttons are disabled.</p>
++
++<div class="step" data-step="drag">
++  <h2>1. Dragging an obstacle</h2>
++  <div class="stage"><div class="point">anchor</div><div class="bar" id="bar" style="left: 10px; top: 10px">Drag me</div><div class="tip">The box</div></div>
++  <p>Drag the blue toolbar over the yellow box, slowly, then fast. The box moves to the first free side of the grey anchor (above,
++    below, right, left) as soon as the toolbar would overlap it: you never see the two overlap, not for one frame. When the toolbar
++    leaves, the box stays where it is.</p>
++</div>
++
++<div class="step" data-step="scroll">
++  <h2>2. Scrolling</h2>
++  <div class="stage"><div class="scroller"><div style="width: 1px; height: 600px"></div><div class="point">anchor</div><div class="bar" style="left: 165px; top: 116px; width: 70px">Obstacle</div></div><div class="tip">The box</div></div>
++  <p>Scroll the area down with a wheel, a touchpad, or a finger. The box starts above the anchor and stays attached to it while it
++    moves. When there is no room left above, it goes to the right of the anchor, not below it, where the obstacle is. The box
++    and the obstacle never overlap, and the box disappears when the anchor has left the area.</p>
++</div>
++
++<div class="step" data-step="pointer">
++  <h2>3. A box anchored to the pointer</h2>
++  <button type="button" id="open" popovertarget="menu">Click near the bottom of this button</button>
++  <div id="below">Obstacle</div>
++  <div id="menu" popover>At the pointer</div>
++  <p>This step also needs the Pointer Anchoring proposal (<code>position-anchor: pointer</code>). Click the button within 1cm of its bottom
++    edge. A yellow box opens above the pointer. Below it, it would cover the blue obstacle.</p>
++</div>
++</body>
++<script>
++  'use strict';
++  const bar = document.getElementById('bar');
++  bar.addEventListener('pointerdown', (down) => {
++    const [left, top] = [bar.offsetLeft - down.clientX, bar.offsetTop - down.clientY];
++    bar.setPointerCapture(down.pointerId);
++    const move = (event) => Object.assign(bar.style, { left: `${left + event.clientX}px`, top: `${top + event.clientY}px` });
++    bar.addEventListener('pointermove', move);
++    bar.addEventListener('lostpointercapture', () => bar.removeEventListener('pointermove', move), { once: true });
++  });
++  document.getElementById('menu').style.setProperty('position-anchor', 'pointer');
++
++  // Turns each step into a subtest with Pass and Fail buttons, once its precondition holds. The first press is the answer.
++  const checks = {
++    drag: assert_avoids_now,
++    scroll: assert_avoids_now,
++    async pointer() {
++      await assert_avoids_now();
++      assert_true(CSS.supports('position-anchor', 'pointer'), 'precondition: the browser supports position-anchor: pointer');
++    },
++  };
++  addEventListener('load', async () => {
++    for (const step of document.querySelectorAll('[data-step]')) {
++      const note = (className, text) => step.append(Object.assign(document.createElement('p'), { className, textContent: text }));
++      const buttons = ['Pass', 'Fail'].map((textContent) => Object.assign(document.createElement('button'), { textContent, disabled: true }));
++      step.append(...buttons);
++      let problem = null;
++      await checks[step.dataset.step]().catch((error) => { problem = error; });
++      const answer = new Promise((resolve, reject) => {
++        buttons.forEach((button, i) => {
++          button.disabled = !!problem;
++          button.onclick = () => {
++            buttons.forEach((b) => { b.disabled = true; });
++            note('answer', `You answered: ${button.textContent}.`);
++            if (i === 0) resolve(); else reject(new Error('the tester saw something else than the step describes'));
++          };
++        });
++      });
++      if (problem) note('precondition', `Failed before you could check it: ${problem.message}`);
++      promise_test(async () => { if (problem) throw problem; await answer; }, step.querySelector('h2').textContent.replace(/^\d+\.\s*/, ''));
++    }
++    done_when_answered();
++  });
++  function done_when_answered() {
++    // explicit_done: the harness ends once every step has an answer.
++    let left = document.querySelectorAll('[data-step]').length;
++    add_result_callback(() => { if (--left === 0) done(); });
++  }
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/obstacles/position-avoid-names.html b/third_party/blink/web_tests/wpt_internal/obstacles/position-avoid-names.html
+new file mode 100644
+index 0000000000000..baeafa84765e4
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/obstacles/position-avoid-names.html
+@@ -0,0 +1,136 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>position-avoid: names, scopes, and trees</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/obstacles/spec/#position-avoid">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/obstacles/spec/#interaction">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/obstacles/spec/#privacy">
++<link rel="help" href="https://drafts.csswg.org/css-anchor-position-1/#anchor-scope">
++<meta name="assert" content="Every element with a listed name counts, in a tree and a scope where the box could use it as an anchor. The box's own anchor counts only if it is named.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="support/helpers.js"></script>
++<body>
++<script>
++  // The style sheet of the document names a part in a shadow tree. --slim makes an option with a smaller box.
++  document.head.append(Object.assign(document.createElement('style'), { textContent: '.named::part(wall) { anchor-name: --wall; } @position-try --slim { width: 10px; }' }));
++
++  promise_test(async (t) => {
++    await show(t, ON_TOP + box(0, 0, 60, 40) + tip_html());
++    assert_place('bottom', 'the first of two elements with the name counts, although anchor() would use the last (#position-avoid)');
++    await show(t, ON_TOP + ON_BOTTOM + box(240, 95, 10, 10) + box(0, 0, 60, 40) + tip_html());
++    assert_place('left', 'three obstacles leave the left free, and the last is far away (#position-avoid)');
++  }, 'every element with the name counts when the last one is elsewhere');
++
++  promise_test(async (t) => {
++    await show(t, box(170, 40, 60, 40, 'anchor-name: --a') + box(170, 120, 60, 40, 'anchor-name: --b') + tip_html('position-avoid: --a, --b'));
++    assert_place('right', 'an obstacle for each name in the list is avoided (#position-avoid)');
++  }, 'every name in the list counts');
++
++  promise_test((t) => assert_only_control_moves(t, {
++    control: box(170, 40, 60, 40, 'anchor-name: --Wall') + tip_html('position-avoid: --Wall'),
++    control_why: '--Wall names an element with that name',
++    html: box(170, 40, 60, 40, 'anchor-name: --Wall') + tip_html('position-avoid: --wall'),
++    why: 'dashed identifiers are case-sensitive, so --wall isn\'t --Wall (#position-avoid)',
++  }), 'names are case-sensitive');
++
++  promise_test(async (t) => {
++    await show(t, `${ON_TOP}<div style="position: static; height: 200px; anchor-name: --wall">${tip_html()}</div>`);
++    assert_place('bottom', 'the nearest ancestor is what anchor() would use, but every other element with the name is still an obstacle (#position-avoid)');
++  }, 'an ancestor with the name doesn\'t hide the other elements with it');
++
++  promise_test(async (t) => {
++    // 40px by 20px, so the box fits in the center, which is as large as the anchor.
++    const on_anchor = tip_html('height: 20px; position-area: center; position-try-fallbacks: top');
++    await show(t, on_anchor, { point: '<div class="abs point" style="anchor-name: --point, --wall"></div>' });
++    assert_place([180, 70], 'the anchor is an obstacle when it is named, so the box leaves the center (#interaction)');
++    await show(t, box(0, 0, 60, 40) + on_anchor);
++    assert_place([180, 90], 'the anchor isn\'t an obstacle when it isn\'t named (#interaction)');
++  }, 'the default anchor is an obstacle only if it is named');
++
++  promise_test(async (t) => {
++    const named = tip_html('anchor-name: --wall');
++    await show(t, named + named);
++    const tips = document.querySelectorAll('.fixture .tip');
++    assert_place('bottom', 'precondition: the second box avoids the first, which has the name', tips[1]);
++    assert_place('top', 'a box isn\'t an obstacle for itself, and a later one isn\'t one for it (#position-avoid)', tips[0]);
++  }, 'a box that has the name it avoids doesn\'t avoid itself');
++
++  promise_test((t) => {
++    // Were the box an obstacle for itself, every option would collide, and the slim one the least.
++    const slim = 'position-try-fallbacks: --slim';
++    return assert_only_control_moves(t, {
++      control: ON_TOP + box(180, 60, 40, 30) + tip_html(slim),
++      moves_to: [195, 60],
++      control_why: 'with an obstacle over all of it, the slim option has the smallest total collision',
++      html: tip_html(`${slim}; anchor-name: --wall`),
++      why: 'a box isn\'t laid out before itself, so it isn\'t an obstacle for itself (#position-avoid; css-anchor-position-1 #acceptable-anchor-element)',
++    });
++  }, 'a box with the name it avoids keeps its first option, not its smallest');
++
++  promise_test((t) => assert_only_control_moves(t, {
++    control: ON_TOP + tip_html(),
++    control_why: 'the element is an obstacle without anchor-scope',
++    html: box(170, 40, 60, 40, 'anchor-scope: --wall') + tip_html(),
++    why: 'anchor-scope on the element itself keeps its name from everything outside it (css-anchor-position-1 #anchor-scope)',
++  }), 'anchor-scope on the named element hides it');
++
++  promise_test((t) => assert_only_control_moves(t, {
++    control: `${ON_TOP}<div style="position: static">${tip_html()}</div>`,
++    control_why: 'the box can use an element outside its parent as an anchor',
++    html: `${ON_TOP}<div style="position: static; anchor-scope: --wall">${tip_html()}</div>`,
++    why: 'anchor-scope around the box limits it to elements inside that scope (css-anchor-position-1 #anchor-scope)',
++  }), 'anchor-scope around the box hides elements outside it');
++
++  promise_test(async (t) => {
++    await show(t, `<div style="position: static; anchor-scope: --other">${ON_TOP}</div>${tip_html()}`);
++    assert_place('bottom', 'anchor-scope: --other doesn\'t limit --wall (css-anchor-position-1 #anchor-scope)');
++    await show(t, `<div style="position: static; anchor-scope: all">${POINT}${ON_TOP}${tip_html()}</div>`, { point: '' });
++    assert_place('bottom', 'a box sees an obstacle in the same scope (css-anchor-position-1 #anchor-scope)');
++  }, 'an unrelated anchor-scope, or one around both, changes nothing');
++
++  const shadow = (html, name = '') => (map) => {
++    const host = map.querySelector('.host');
++    host.className = `host ${name}`;
++    host.attachShadow({ mode: 'open' }).innerHTML = html;
++  };
++  const HOST = '<div class="host" style="position: static"></div>';
++  const INNER = 'position: absolute; box-sizing: border-box; left: 170px; top: 40px; width: 60px; height: 40px;';
++
++  promise_test((t) => assert_only_control_moves(t, {
++    control: HOST + tip_html(),
++    control_options: { prepare: shadow(`<div part="wall" style="${INNER}"></div>`, 'named') },
++    control_why: 'an element in a shadow tree that the document names, by way of ::part(), is an obstacle',
++    html: HOST + tip_html(),
++    options: { prepare: shadow(`<div part="wall" style="${INNER} anchor-name: --wall"></div>`) },
++    why: 'a name set in a shadow tree isn\'t visible outside it (#position-avoid, "in a tree … where |abspos| could use it"; #privacy)',
++  }), 'a name given in a shadow tree isn\'t visible outside it');
++
++  // A box in a shadow tree, with its own anchor there, and a probe that is where anchor(--wall) says, or at y = -50 if it can't.
++  const IN_SHADOW = '<div style="position: absolute; left: 180px; top: 90px; width: 40px; height: 20px; anchor-name: --inner"></div>';
++  const SHADOW_TIP = '<div id="probe" style="position: absolute; left: 0; top: anchor(--wall top, -50px); width: 1px; height: 1px"></div>' +
++    '<div id="tip" style="position: absolute; width: 40px; height: 30px; position-anchor: --inner; position-area: top; position-try-fallbacks: bottom; position-avoid: --wall"></div>';
++
++  promise_test(async (t) => {
++    let map = await show(t, HOST, { prepare: shadow(`${IN_SHADOW}<div style="${INNER} anchor-name: --wall"></div>${SHADOW_TIP}`) });
++    assert_place('bottom', 'a box avoids an element that is named in its own shadow tree (#position-avoid)', map.querySelector('.host').shadowRoot.getElementById('tip'));
++    map = await show(t, ON_TOP + HOST, { prepare: shadow(IN_SHADOW + SHADOW_TIP) });
++    const root = map.querySelector('.host').shadowRoot;
++    // css-anchor-position-1 #target says a box can use the names of the trees around its own (they match loosely). Not every
++    // browser does so yet, and an obstacle is an element that the box "could use as an anchor", so the probe says which it is.
++    const usable = place_of(root.getElementById('probe'))[1] === 40;
++    assert_place(usable ? 'bottom' : 'top', `the box ${usable ? 'can' : 'can\'t'} use an element named in the document as an anchor here, so that is${usable ? '' : 'n\'t'} an obstacle (#position-avoid)`,
++      root.getElementById('tip'));
++  }, 'a box in a shadow tree avoids what it could use as an anchor');
++
++  promise_test(async (t) => {
++    const frame = (style) => `<iframe class="abs" style="left: 170px; top: 40px; width: 60px; height: 40px; border: 0; ${style}" ` +
++      'srcdoc="<style>html, body { margin: 0; height: 100%; anchor-name: --wall }</style>"></iframe>';
++    await assert_only_control_moves(t, {
++      control: frame('anchor-name: --wall') + tip_html(),
++      control_why: 'the iframe element is an obstacle when it is named',
++      html: frame('') + tip_html(),
++      why: 'the contents of a frame aren\'t elements of the document, so they can\'t be obstacles (#privacy)',
++    });
++  }, 'an element in a frame isn\'t an obstacle');
++</script>
++</body>
+diff --git a/third_party/blink/web_tests/wpt_internal/obstacles/position-avoid-obstacles.html b/third_party/blink/web_tests/wpt_internal/obstacles/position-avoid-obstacles.html
+new file mode 100644
+index 0000000000000..4916b9975c40f
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/obstacles/position-avoid-obstacles.html
+@@ -0,0 +1,64 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>position-avoid: what is an obstacle</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/obstacles/spec/#position-avoid">
++<meta name="assert" content="Every visible, acceptable anchor element with a listed name is an obstacle, except the box’s ancestors.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="support/helpers.js"></script>
++<style>
++  .map { position: relative; width: 400px; height: 200px; anchor-scope: all; }
++  .map * { position: absolute; box-sizing: border-box; }
++  .point { left: 180px; top: 90px; width: 40px; height: 20px; anchor-name: --point; }
++  .wall { width: 60px; height: 40px; anchor-name: --wall; }
++  .tip { position-anchor: --point; position-area: top; position-try-fallbacks: bottom, right, left; position-avoid: --wall; width: 40px; height: 30px; }
++</style>
++<div id="root"></div>
++<script>
++  // Each position of the tip, as the left and top of its box.
++  const POSITIONS = { top: [180, 60], bottom: [180, 110], right: [220, 85], left: [140, 85] };
++  const wall = (x, y, style = '') => `<div class="wall" style="left: ${x}px; top: ${y}px; ${style}"></div>`;
++  const ABOVE = wall(170, 40);
++  const BELOW = wall(170, 120);
++  const tip = (style = '') => `<div class="tip" style="${style}"></div>`;
++
++  async function setUp(t, html) {
++    root.innerHTML = `<div class="map"><div class="point"></div>${html}</div>`;
++    t.add_cleanup(() => { root.innerHTML = ''; });
++    await settled();
++  }
++  function assert_position(expected, message, el = root.querySelector('.tip')) {
++    const [map, box] = [root.firstChild.getBoundingClientRect(), el.getBoundingClientRect()];
++    const [x, y] = POSITIONS[expected] ?? expected;
++    assert_approx_equals(box.left - map.left, x, 1, `${message ?? expected}: left`);
++    assert_approx_equals(box.top - map.top, y, 1, `${message ?? expected}: top`);
++  }
++
++  promise_test(async (t) => { await assert_avoids_now(); await setUp(t, tip()); assert_position('top'); }, 'nothing to avoid');
++  promise_test(async (t) => { await setUp(t, ABOVE + tip()); assert_position('bottom'); }, 'an obstacle on the first position');
++  promise_test(async (t) => { await setUp(t, ABOVE + BELOW + tip()); assert_position('right'); }, 'all elements with the name count, not only the last');
++  promise_test(async (t) => { await assert_avoids_now(); await setUp(t, ABOVE + tip('position-avoid: none')); assert_position('top'); }, 'none');
++  promise_test(async (t) => { await assert_avoids_now(); await setUp(t, ABOVE + tip('position-avoid: --other')); assert_position('top'); }, 'another name');
++  promise_test(async (t) => { await setUp(t, ABOVE + tip('position-avoid: --other, --wall')); assert_position('bottom'); }, 'a list of names');
++  promise_test(async (t) => { await setUp(t, wall(170, 40, 'anchor-name: --x, --wall') + tip()); assert_position('bottom'); }, 'an obstacle with several names');
++  promise_test(async (t) => { await assert_avoids_now(); await setUp(t, wall(170, 40, 'visibility: hidden') + tip()); assert_position('top'); }, 'a hidden element isn’t an obstacle');
++  promise_test(async (t) => { await assert_avoids_now(); await setUp(t, wall(170, 40, 'display: none') + tip()); assert_position('top'); }, 'an element with no box isn’t an obstacle');
++  promise_test(async (t) => { await assert_avoids_now(); await setUp(t, tip() + ABOVE); assert_position('top'); }, 'an element that is laid out after the box isn’t an obstacle');
++  promise_test(async (t) => {
++    await assert_avoids_now();
++    await setUp(t, `<div style="anchor-scope: --wall; inset: 0">${ABOVE}</div>${tip()}`);
++    assert_position('top');
++  }, 'anchor-scope is respected');
++  promise_test(async (t) => {
++    await assert_avoids_now();
++    await setUp(t, `<div style="left: 170px; top: 40px; width: 60px; height: 10px; overflow: clip">${wall(0, 0)}</div>${tip()}`);
++    assert_position('top');
++  }, 'a part that is clipped away doesn’t count');
++  promise_test(async (t) => {
++    await assert_avoids_now();
++    await setUp(t, tip());
++    root.firstChild.style.anchorName = '--wall';
++    await settled();
++    assert_position('top');
++  }, 'an ancestor isn’t an obstacle');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/obstacles/position-avoid-parsing.html b/third_party/blink/web_tests/wpt_internal/obstacles/position-avoid-parsing.html
+new file mode 100644
+index 0000000000000..1b8085521eea0
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/obstacles/position-avoid-parsing.html
+@@ -0,0 +1,40 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>position-avoid: parsing</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/obstacles/spec/#position-avoid">
++<meta name="assert" content="The property accepts none or a list of dashed identifiers.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="/css/support/parsing-testcommon.js"></script>
++<script src="/css/support/computed-testcommon.js"></script>
++<script src="/css/support/inheritance-testcommon.js"></script>
++<body>
++<div id="container"><div id="target"></div></div>
++<script>
++  test_valid_value('position-avoid', 'none');
++  test_valid_value('position-avoid', '--a');
++  test_valid_value('position-avoid', '--a, --b');
++  test_valid_value('position-avoid', '--a, --a');
++  test_invalid_value('position-avoid', 'auto');
++  test_invalid_value('position-avoid', 'a');
++  test_invalid_value('position-avoid', '--a --b');
++  test_invalid_value('position-avoid', 'none, --a');
++  test_invalid_value('position-avoid', '--a,');
++  test_invalid_value('position-avoid', '1');
++  test_invalid_value('position-avoid', '"--a"');
++
++  // Added with REQUIREMENTS.md.
++  test_valid_value('position-avoid', 'NONE', 'none');
++  test_valid_value('position-avoid', '--Upper, --lower');
++  test_valid_value('position-avoid', '--a,--b', '--a, --b');
++  test_invalid_value('position-avoid', 'none none');
++  test_invalid_value('position-avoid', '--a, none');
++  test_invalid_value('position-avoid', '--a, inherit');
++  test_invalid_value('position-avoid', ', --a');
++  test_invalid_value('position-avoid', '--a, 10px');
++  test_invalid_value('position-avoid', '--a / --b');
++  test_invalid_value('position-avoid', 'anchor(--a)');
++
++  assert_not_inherited('position-avoid', 'none', '--a');
++</script>
++</body>
+diff --git a/third_party/blink/web_tests/wpt_internal/obstacles/position-avoid-stability.html b/third_party/blink/web_tests/wpt_internal/obstacles/position-avoid-stability.html
+new file mode 100644
+index 0000000000000..afef18e99120e
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/obstacles/position-avoid-stability.html
+@@ -0,0 +1,178 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>position-avoid: staying put, and changes</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/obstacles/spec/#stability">
++<link rel="help" href="https://drafts.csswg.org/css-anchor-position-1/#statefulness">
++<meta name="assert" content="The box keeps its last successful position option until it overflows or collides. A change to an obstacle is a change to the layout, so the options are tried again in the same frame.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="support/helpers.js"></script>
++<body>
++<script>
++  const wall_of = () => document.querySelector('.fixture .wall');
++
++  // An element becomes an obstacle, or an obstacle comes to reach the box.
++  for (const [name, before, after] of [
++    ['an obstacle that grows', 'height: 10px', { height: '40px' }],
++    ['an element that gets the name', 'anchor-name: none', { anchorName: '--wall' }],
++    ['an element that becomes visible', 'visibility: hidden', { visibility: 'visible' }],
++    ['an element that starts being displayed', 'display: none', { display: 'block' }],
++  ]) {
++    promise_test(async (t) => {
++      await show(t, box(170, 40, 60, 40, before) + tip_html());
++      assert_place('top', 'the first position is free at first');
++      Object.assign(wall_of().style, after);
++      await settled();
++      assert_place('bottom', `${name} makes the options be tried again (#stability)`);
++    }, `${name} moves the box`);
++  }
++
++  promise_test(async (t) => {
++    await show(t, ON_TOP + tip_html('position-avoid: none'));
++    assert_place('top', 'position-avoid: none avoids nothing (#position-avoid)');
++    document.querySelector('.fixture .tip').style.setProperty('position-avoid', '--wall');
++    await settled();
++    assert_place('bottom', 'once the box avoids the obstacle, the position it has collides, so the options are tried again (#stability: "until it overflows or collides")');
++  }, 'a box that gets a position-avoid later moves');
++
++  // An obstacle goes away.
++  for (const [name, change] of [
++    ['is removed', (wall) => wall.remove()],
++    ['is hidden', (wall) => { wall.style.visibility = 'hidden'; }],
++    ['loses the name', (wall) => { wall.style.anchorName = 'none'; }],
++    ['shrinks', (wall) => { wall.style.height = '10px'; }],
++  ]) {
++    promise_test(async (t) => {
++      await show(t, ON_TOP + tip_html());
++      assert_place('bottom', 'precondition: the obstacle is at the top');
++      change(wall_of());
++      await settled();
++      assert_place('bottom', `the box doesn't go back to an earlier option when the obstacle ${name} (#stability)`);
++      document.querySelector('.fixture').insertAdjacentHTML('beforeend', '<div class="abs" style="left: 0; top: 0; width: 20px; height: 20px"></div>');
++      await settled();
++      assert_place('bottom', 'nor at another change to the layout: the last successful option is used first (#stability)');
++    }, `the box stays when the obstacle ${name}`);
++  }
++
++  promise_test(async (t) => {
++    const map = await show(t, ON_TOP + tip_html());
++    assert_place('bottom', 'precondition: the obstacle is at the top');
++    wall_of().remove();
++    await settled();
++    assert_place('bottom', 'precondition: the box stays');
++    map.style.height = '130px';
++    await settled();
++    assert_place('top', 'at the bottom the box now overflows, so the options are tried again from the first (#stability)');
++  }, 'the box leaves its last successful option when it overflows');
++
++  promise_test(async (t) => {
++    await show(t, ON_TOP + tip_html());
++    assert_place('bottom', 'precondition: the obstacle is at the top');
++    wall_of().remove();
++    await settled();
++    const tip = document.querySelector('.fixture .tip');
++    tip.style.display = 'none';
++    await settled();
++    tip.style.display = '';
++    await settled();
++    assert_place('top', 'a box that stops generating a box loses its last successful option, as without obstacles (#stability; css-anchor-position-1 #statefulness)');
++  }, 'a box that is hidden and shown again starts from its first option');
++
++  promise_test(async (t) => {
++    // The tip is 1200px². Top 800, bottom 400; then bottom 800 and top 400.
++    await show(t, box(180, 60, 40, 20) + box(180, 110, 40, 10) + tip_html('position-try-fallbacks: bottom'));
++    assert_place('bottom', 'the bottom has the smaller total collision (#fallback)');
++    const [top, bottom] = document.querySelectorAll('.fixture .wall');
++    top.style.height = '10px';
++    bottom.style.height = '20px';
++    await settled();
++    assert_place('top', 'the last option collides, so the options are compared again, and the top is now the smaller (#fallback, #stability)');
++    top.style.height = '20px';
++    bottom.style.left = '0';
++    await settled();
++    assert_place('bottom', 'an option without a collision is used as soon as there is one (#fallback, #stability)');
++  }, 'when every option collides, the smallest is found again after a change');
++
++  promise_test(async (t) => {
++    // Top 800, bottom 400; then top 760, and 840.
++    await show(t, box(180, 60, 40, 20) + box(180, 110, 40, 10) + tip_html('position-try-fallbacks: bottom'));
++    assert_place('bottom', 'the bottom has the smaller total collision (#fallback)');
++    for (const height of ['19px', '21px']) {
++      wall_of().style.height = height;
++      await settled();
++      assert_place('bottom', `with the top obstacle ${height} tall the bottom is still the smaller, so the option the box has is one of those compared (#fallback)`);
++    }
++  }, 'when every option collides, the box keeps its option while it is the smallest');
++
++  promise_test(async (t) => {
++    // Top 800, bottom 400; then 400 each.
++    await show(t, box(180, 60, 40, 20) + box(180, 110, 40, 10) + tip_html('position-try-fallbacks: bottom'));
++    assert_place('bottom', 'precondition: the bottom has the smaller total collision (#fallback)');
++    wall_of().style.height = '10px';
++    await settled();
++    assert_place('top', 'every option collides, so the smallest total collision decides, and of two that are equal the earlier one in the list is used, not the one the box has (#fallback)');
++  }, 'when every option collides and two are equal, the earlier wins over the current one');
++
++  promise_test(async (t) => {
++    const label = tip_html('width: 30px; height: 10px; position-area: right; position-try-fallbacks: left, top; anchor-name: --label; position-avoid: --label, --wall');
++    await show(t, box(0, 0, 30, 10) + label + label);
++    const [first, second] = document.querySelectorAll('.fixture .tip');
++    assert_place([220, 95], 'the first label takes its first choice', first);
++    assert_place([150, 95], 'precondition: the second avoids it', second);
++    Object.assign(wall_of().style, { left: '220px', top: '95px' });
++    await settled();
++    assert_place([150, 95], 'the first label moves out of the way of the obstacle, and doesn\'t avoid the second, which is laid out after it (#position-avoid)', first);
++    assert_place([185, 80], 'the second avoids the obstacle and the first in its new place (#position-avoid)', second);
++  }, 'a box that moves makes the boxes after it that avoid it move too');
++
++  // Same frame. A ResizeObserver is told of a change after layout and before painting, in the frame of the change.
++  promise_test(async (t) => {
++    await show(t, box(0, 0, 60, 40) + tip_html());
++    assert_place('top', 'the first position is free at first');
++    const [wall, tip] = [wall_of(), document.querySelector('.fixture .tip')];
++    let start;
++    const seen = await new Promise((resolve) => {
++      const observer = new ResizeObserver(() => {
++        if (start === undefined) return; // The first call, when observing starts.
++        resolve({ same_frame: document.timeline.currentTime === start, place: place_of(tip) });
++      });
++      t.add_cleanup(() => { observer.disconnect(); });
++      observer.observe(wall);
++      requestAnimationFrame(() => requestAnimationFrame(() => {
++        start = document.timeline.currentTime;
++        Object.assign(wall.style, { left: '170px', top: '40px', width: '61px' });
++      }));
++    });
++    assert_true(seen.same_frame, 'precondition: the observer runs in the frame of the change');
++    assert_array_equals(seen.place, PLACES.bottom, 'the options are tried again in the frame in which the obstacle moves (#stability)');
++  }, 'the box moves in the same frame as the obstacle');
++
++  // Scrolling the anchor.
++  promise_test(async (t) => {
++    // The anchor, and an obstacle at (170, 120), are in a scroll container that covers x = 60 to 340. Scrolled by 70px, the
++    // anchor is at y = 20 and the obstacle at y = 50. The top has 20px of room, and the bottom is y = 40 to 70.
++    const scene = (wall) => `<div class="abs scroller" style="left: 60px; top: 0; width: 280px; height: 200px; overflow: hidden"><div style="height: 1000px"></div>` +
++      `<div class="abs point" style="left: 120px"></div>${wall}</div>${tip_html()}`;
++    for (const [wall, place, why] of [
++      ['', [180, 40], 'precondition: the top overflows once the anchor is scrolled up, so the bottom is used'],
++      [box(110, 120, 60, 40), [220, 15], 'the bottom collides with the obstacle, which has been scrolled with the anchor, so the right is used (#collisions, #stability)'],
++    ]) {
++      const map = await show(t, scene(wall), { point: '' });
++      assert_place('top', 'the first position is free before scrolling');
++      map.querySelector('.scroller').scrollTop = 70;
++      await settled();
++      assert_place(place, why);
++    }
++  }, 'when scrolling makes the box change its position, obstacles are where they were scrolled to');
++
++  promise_test(async (t) => {
++    // The obstacle, y = 20 to 40, doesn't scroll. Scrolled by 30px, the anchor is at y = 60: the top is y = 30 to 60, and fits.
++    const map = await show(t, `<div class="abs scroller" style="left: 60px; top: 0; width: 280px; height: 200px; overflow: hidden"><div style="height: 1000px"></div>` +
++      `<div class="abs point" style="left: 120px"></div></div>${box(180, 20, 60, 20)}${tip_html()}`, { point: '' });
++    assert_place('top', 'the first position is free before scrolling');
++    map.querySelector('.scroller').scrollTop = 30;
++    await settled();
++    assert_place([180, 80], 'scrolling the anchor brings the box over an obstacle, though it doesn\'t overflow, so the options are tried again (#collisions, #stability)');
++  }, 'a box that is scrolled over an obstacle with its anchor moves');
++</script>
++</body>
+diff --git a/third_party/blink/web_tests/wpt_internal/obstacles/position-avoid-top-layer.html b/third_party/blink/web_tests/wpt_internal/obstacles/position-avoid-top-layer.html
+new file mode 100644
+index 0000000000000..0644b1ad28775
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/obstacles/position-avoid-top-layer.html
+@@ -0,0 +1,51 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>position-avoid: the top layer</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/obstacles/spec/#interaction">
++<link rel="help" href="https://drafts.csswg.org/css-anchor-position-1/#acceptable-anchor-element">
++<meta name="assert" content="A popover can avoid the page and the popovers opened before it. The page can't avoid a popover, nor a popover one opened after it.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="support/helpers.js"></script>
++<style>
++  /* Everything is positioned in the initial containing block, which is also that of an absolutely positioned popover. */
++  .item { position: absolute; box-sizing: border-box; margin: 0; padding: 0; border: 0; inset: auto; overflow: hidden; }
++  .item.point { left: 180px; top: 90px; width: 40px; height: 20px; anchor-name: --point; }
++  .item.wall { left: 170px; top: 40px; width: 60px; height: 40px; anchor-name: --wall; }
++  .item.tip { width: 40px; height: 30px; position-anchor: --point; position-area: top; position-try-fallbacks: bottom; position-avoid: --wall; }
++</style>
++<div id="root"></div>
++<script>
++  const root = document.getElementById('root');
++  const item = (name, popover) => `<div class="item ${name}"${popover ? ' popover="manual"' : ''}></div>`;
++  // Shows the items, then opens the popovers named in order.
++  async function open(t, html, ...order) {
++    root.innerHTML = item('point') + html;
++    t.add_cleanup(() => { root.innerHTML = ''; });
++    for (const name of order) root.querySelector(`.${name}`).showPopover();
++    await settled();
++  }
++  function assert_at(place, message) {
++    const { left, top } = root.querySelector('.tip').getBoundingClientRect();
++    assert_array_equals([left, top], PLACES[place], message);
++  }
++
++  promise_test(async (t) => {
++    await open(t, item('tip', true) + item('wall'), 'tip');
++    assert_at('bottom', 'the page is laid out before the top layer, so a popover avoids an element of the page, also one after it in the tree (#interaction)');
++  }, 'a popover avoids an element of the page');
++
++  promise_test(async (t) => {
++    await open(t, item('wall') + item('tip'));
++    assert_at('bottom', 'precondition: the element is an obstacle while it isn\'t a popover');
++    await open(t, item('wall', true) + item('tip'), 'wall');
++    assert_at('top', 'the page can\'t avoid a popover, although the popover comes first in the tree (#interaction)');
++  }, 'an element of the page doesn\'t avoid a popover');
++
++  promise_test(async (t) => {
++    await open(t, item('tip', true) + item('wall', true), 'wall', 'tip');
++    assert_at('bottom', 'a popover avoids one that was opened before it, whatever their order in the tree (#interaction)');
++    await open(t, item('wall', true) + item('tip', true), 'tip', 'wall');
++    assert_at('top', 'a popover doesn\'t avoid one that was opened after it (#interaction)');
++  }, 'a popover avoids the popovers opened before it');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/obstacles/support/helpers.js b/third_party/blink/web_tests/wpt_internal/obstacles/support/helpers.js
+new file mode 100644
+index 0000000000000..93ac343c97f72
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/obstacles/support/helpers.js
+@@ -0,0 +1,87 @@
++// Helpers for the CSS Position Obstacles tests.
++
++// Waits until layout has settled: sizes and positions that depend on a query's answer or on another box are final after a frame.
++async function settled() {
++  for (let i = 0; i < 4; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
++}
++
++// The rest is used by the files that came with REQUIREMENTS.md, and by assert_avoids_now().
++//
++// The fixture is a 400px by 200px map with a 40px by 20px anchor, .point, at (180, 90), and a 40px by 30px box, .tip,
++// that is anchored to it, prefers the top, and falls back to bottom, right, and left. Every rectangle below is relative
++// to the map. The tip's place in each position follows from css-anchor-position-1 (#position-area): it touches the
++// anchor on that side and is centered on it on the other axis.
++//
++//   top (180, 60)   bottom (180, 110)   right (220, 85)   left (140, 85)
++const PLACES = { top: [180, 60], bottom: [180, 110], right: [220, 85], left: [140, 85] };
++
++document.head.append(Object.assign(document.createElement('style'), {
++  textContent: `
++    .fixture { position: relative; width: 400px; height: 200px; anchor-scope: all; }
++    .fixture > *, .fixture .abs { position: absolute; box-sizing: border-box; }
++    .fixture .point { left: 180px; top: 90px; width: 40px; height: 20px; anchor-name: --point; }
++    .fixture .tip { width: 40px; height: 30px; position-anchor: --point; position-area: top; position-try-fallbacks: bottom, right, left; }`,
++}));
++
++const POINT = '<div class="abs point"></div>';
++// An obstacle named --wall, unless its style names it otherwise.
++const box = (x, y, width, height, style = '', content = '') =>
++  `<div class="abs wall" style="left: ${x}px; top: ${y}px; width: ${width}px; height: ${height}px; anchor-name: --wall; ${style}">${content}</div>`;
++// The box that avoids --wall, unless its style says otherwise.
++const tip_html = (style = '', content = '') => `<div class="abs tip" style="position-avoid: --wall; ${style}">${content}</div>`;
++// Obstacles that cover part of the tip in one position and leave the others free.
++const ON_TOP = box(170, 40, 60, 40);
++const ON_BOTTOM = box(170, 120, 60, 40);
++
++// Shows a map with the point and this HTML until the subtest ends, or until the next show().
++async function show(t, html, { point = POINT, prepare } = {}) {
++  document.querySelector('.fixture')?.remove();
++  const map = document.createElement('div');
++  map.className = 'fixture';
++  map.innerHTML = point + html;
++  prepare?.(map);
++  const frames = [...map.querySelectorAll('iframe')].map((frame) => new Promise((resolve) => { frame.onload = resolve; }));
++  document.body.append(map);
++  t.add_cleanup(() => { map.remove(); });
++  await Promise.all(frames);
++  await settled();
++  return map;
++}
++
++// Where an element is in the map: [left, top].
++function place_of(el, map = document.querySelector('.fixture')) {
++  const [a, b] = [map.getBoundingClientRect(), el.getBoundingClientRect()];
++  return [b.left - a.left, b.top - a.top];
++}
++function assert_place(expected, message, el = document.querySelector('.fixture .tip')) {
++  const [x, y] = PLACES[expected] ?? expected;
++  const [left, top] = place_of(el);
++  const name = Object.keys(PLACES).find((key) => Math.abs(PLACES[key][0] - left) <= 0.5 && Math.abs(PLACES[key][1] - top) <= 0.5);
++  assert_true(Math.abs(left - x) <= 0.5 && Math.abs(top - y) <= 0.5,
++    `${message}: the box should be ${PLACES[expected] ? `at the ${expected}, ` : ''}at (${x}, ${y}), and is at (${left}, ${top})${name ? `, the ${name}` : ''}`);
++}
++
++// For a case where something has no effect: first a control, which differs only in the condition under test and makes the
++// box move, so the case fails in a browser without the feature; then the case.
++async function assert_only_control_moves(t, { control, moves_to = 'bottom', control_why, html, stays_at = 'top', why, options, control_options }) {
++  await show(t, control, control_options ?? options);
++  assert_place(moves_to, `precondition: ${control_why}`);
++  await show(t, html, options);
++  assert_place(stays_at, why);
++}
++
++// Positive precondition: a box that names an obstacle on its first position takes its second. It uses inline styles only, so
++// a page's own styles don't reach it.
++async function assert_avoids_now() {
++  const probe = document.createElement('div');
++  probe.style.cssText = 'position: fixed; left: 0; top: 0; width: 100px; height: 100px; anchor-scope: all; visibility: visible';
++  const part = (style) => `<div style="position: absolute; box-sizing: border-box; margin: 0; ${style}"></div>`;
++  probe.innerHTML = part('left: 40px; top: 40px; width: 20px; height: 20px; anchor-name: --probe-point') +
++    part('left: 40px; top: 20px; width: 20px; height: 20px; anchor-name: --probe-wall') +
++    part('width: 20px; height: 20px; position-anchor: --probe-point; position-area: top; position-try-fallbacks: bottom; position-avoid: --probe-wall');
++  document.body.append(probe);
++  await settled();
++  const top = probe.lastChild.getBoundingClientRect().top - probe.getBoundingClientRect().top;
++  probe.remove();
++  assert_approx_equals(top, 60, 0.5, 'precondition: a box whose first position covers an obstacle takes the next one (#fallback)');
++}
+diff --git a/tools/metrics/histograms/enums.xml b/tools/metrics/histograms/enums.xml
+index 97a01b03286e6..4f63ca0da09de 100644
+--- a/tools/metrics/histograms/enums.xml
++++ b/tools/metrics/histograms/enums.xml
+@@ -9324,6 +9324,7 @@ from previous Chrome versions.
+   <int value="-1689444567"
+       label="AutofillUpdateChromeSettingsLinkToGPayWeb:disabled"/>
+   <int value="-1689416978" label="AccessibilityDeprecateTypeAnnounce:enabled"/>
++  <int value="-1689213724" label="CSSAdditions:enabled"/>
+   <int value="-1689041503" label="MigrateSyncingUserToSignedIn:enabled"/>
+   <int value="-1688631209"
+       label="AutofillEnableRankingFormulaAddressProfiles:enabled"/>
+@@ -16187,6 +16188,7 @@ from previous Chrome versions.
+   <int value="313253630" label="AutofillRefreshStyleAndroid:enabled"/>
+   <int value="313303258" label="WebPaymentsModifiers:disabled"/>
+   <int value="313332551" label="PromiseIcons:disabled"/>
++  <int value="313380278" label="CSSAdditions:disabled"/>
+   <int value="314629342" label="HiddenNetworkMigration:enabled"/>
+   <int value="314727520" label="RejectNonLeafEcdsaP256ForKnownRoots:enabled"/>
+   <int value="315602034" label="LauncherQueryHighlighting:disabled"/>
+diff --git a/tools/metrics/histograms/metadata/blink/enums.xml b/tools/metrics/histograms/metadata/blink/enums.xml
+index 1000dcabb23cc..c5ca6e23d438e 100644
+--- a/tools/metrics/histograms/metadata/blink/enums.xml
++++ b/tools/metrics/histograms/metadata/blink/enums.xml
+@@ -8830,6 +8830,7 @@ Called by update_use_counter_css.py.-->
+   <int value="973" label="border-right-radius"/>
+   <int value="974" label="border-top-radius"/>
+   <int value="975" label="animation-navigation-behavior"/>
++  <int value="1090" label="position-avoid"/>
+ </enum>
+ 
+ <!-- LINT.ThenChange(//third_party/blink/public/mojom/use_counter/metrics/css_property_id.mojom:CSSSampleId) -->
+-- 
+2.54.0.windows.1
+
