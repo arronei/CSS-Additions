@@ -57,7 +57,7 @@ baseline-passes.json.
 | DT-11 | [#now](https://arronei.github.io/CSS-Additions/date-media-queries/spec/#now) | When time passing changes a result, the user agent restyles the document, not before the boundary. | date-change-boundary.html: "styles change at the boundary: …" (11 kinds of query), "… a style element with a media attribute", "styles change at both ends of a range"; date-change-event.html: "a change event fires when the current instant passes a boundary in a query" | automated + manual | partly: the change at local midnight, for queries that don't write a time (`weekday`, `month`, `day`, a date, or a month-day), needs `emulation.setDateMediaQueryInstant` or a person (manual step 2) |
 | DT-12 | [#now](https://arronei.github.io/CSS-Additions/date-media-queries/spec/#now) | … and fires `change` at the affected `MediaQueryList` objects. | date-change-boundary.html: "a change event fires at the boundary: …" (11 kinds of query), "change events fire at both ends of a range"; date-change-event.html; native demo "A change event fires when a moment passes, and the page is restyled" | automated + manual | partly: the change at local midnight, for queries that don't write a time (`weekday`, `month`, `day`, a date, or a month-day), needs `emulation.setDateMediaQueryInstant` or a person (manual step 2) |
 | DT-13 | [#now](https://arronei.github.io/CSS-Additions/date-media-queries/spec/#now) | Only at the affected ones: a list whose result stays the same gets no event. | date-change-boundary.html: "no change event fires at a list whose result stays the same" | automated | covered |
-| DT-14 | [#now](https://arronei.github.io/CSS-Additions/date-media-queries/spec/#now) | It should do so within one second. | date-change-boundary.html: every subtest (up to 2 seconds, for a slow computer); date-change-event.html (1.1 seconds) | automated | covered |
+| DT-14 | [#now](https://arronei.github.io/CSS-Additions/date-media-queries/spec/#now) | It should do so within one second. | date-change-boundary.html: every subtest (up to 2 seconds, for a slow computer); date-change-event.html (the same) | automated | covered |
 | DT-15 | [#now](https://arronei.github.io/CSS-Additions/date-media-queries/spec/#now) | When the system's time zone changes, results follow it, with a restyle and events. | date-clock-change-manual.html: step 1 | manual | covered (manual only: testdriver.js can't set the time zone, see "Clock and time zone in tests" below) |
 | DT-16 | [#now](https://arronei.github.io/CSS-Additions/date-media-queries/spec/#now) | When the system clock changes, results follow it, with a restyle and events. | date-clock-change-manual.html: step 2 | manual | covered (manual only, as the row above) |
 | DT-17 | [#reduced](https://arronei.github.io/CSS-Additions/date-media-queries/spec/#reduced), [#privacy](https://arronei.github.io/CSS-Additions/date-media-queries/spec/#privacy) | A document whose scripting is disabled by a sandboxed frame without `allow-scripts` is in a reduced clock context: its time zone is UTC. | date-reduced-clock.html: "without script, the current date and time are in UTC", "without script, the frame's matchMedia() uses the reduced clock too"; native demo "In the frame, the time is UTC" | automated | covered (on a computer whose time zone is UTC it can't tell a user agent that uses local time) |
@@ -143,7 +143,7 @@ browser has the command, these are the tests to write first:
 
 ## Changes to existing subtests (needs owner approval)
 
-No assertion was removed, weakened, or changed, and no subtest was renamed. These changes add preconditions, and one
+No assertion was removed, no subtest was renamed, and one assertion was loosened (below). These changes add preconditions, and one
 repairs a fixture.
 
 | Subtest | Old behavior | New behavior | Why |
@@ -154,9 +154,8 @@ repairs a fixture.
 | date-evaluation.html "<source media> uses the features" | `srcset` had a `data:` URL with spaces, which `srcset` splits into a URL and an invalid descriptor, so the source was dropped whatever its `media` was | The spaces are `%20`, so a wrong `media` result picks the source; first checks that a date query matches | It passed in every browser, and couldn't fail |
 | date-evaluation.html "a range of times whose lower bound is after its upper bound wraps around midnight", "time compares with the current time in the current time zone" | Ran again only if the date changed, or never | Run again if the second changed. No assertion changed | 06:00, 22:00, or a daylight saving change could pass while they ran, and fail a correct browser |
 
-One existing assertion is stricter than the spec, and is unchanged: date-change-event.html requires the event within
-1.1 seconds, and #now says "It **should** do so within one second", so a browser on a slow computer could fail it and
-still conform. Proposed: allow 2 seconds, as date-change-boundary.html does.
+One assertion was loosened, and the owner approved it on 2026-12-23: date-change-event.html allowed 1.1 seconds for the
+event and now allows 2, as date-change-boundary.html does, because #now says "It **should** do so within one second".
 
 ## Polyfill expected failures
 
