@@ -26,11 +26,32 @@ them cover yet.
 | Memory safety: no errors under AddressSanitizer | Pending: not run yet | [Details](RESULTS.md#memory-safety) |
 | No regressions in existing Chromium tests | Pending: not run yet | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
-| Security review | Passed: No new IPC, no new web-exposed API beyond CSS values. The resolver is stack-allocated, uses indexes into the z-order list and saturating integer math; recursion depth is bounded by the number of stacked children of one stacking context. References are only read through existing layout and paint layer pointers during the list rebuild. | [Details](RESULTS.md#security-review) |
+| Security review | Passed: the notes are in Details | [Details](RESULTS.md#security-review) |
 
 ## What the patch implements
 
-Adds top-most, bottom-most and stack([<dashed-ident> | anchor] [, <integer>]?) to z-index. Parsing, computed values (the keyword or function as specified), inherit/initial and equality are done. The used levels are worked out when Blink builds a stacking context's z-order lists: top-most and bottom-most from the other boxes in the context, stack() from the peer of the element named by anchor-name (or the default anchor element). The name of stack() is tree-scoped to the style sheet that declares it and matches anchor-name loosely, as anchor names do (a box in a shadow tree sees the document's names), within anchor-scope, and ignores elements with no box or whose contents content-visibility skips; the last match before the box wins, else the last after it. A stack() that resolves to auto (no reference, a reference outside the context or in the top layer, a cycle) acts as z-index: auto: level 0 and no stacking context.
+Adds `top-most`, `bottom-most` and `stack([<dashed-ident> | anchor] [, <integer>]?)` to `z-index`.
+
+**Values**
+
+- Parsing, computed values (the keyword or function as specified) and `inherit`/`initial` are done, and so is equality.
+
+**Used levels**
+
+- They are worked out when Blink builds a stacking context's z-order lists.
+- `top-most` and `bottom-most` come from the other boxes in the context.
+- `stack()` comes from the peer of the element named by `anchor-name`, or of the default anchor element.
+
+**Which element `stack()` names**
+
+- The name is tree-scoped to the style sheet that declares it, and matches `anchor-name` loosely, as anchor names do: a box in a shadow tree sees the document's names.
+- It stays within `anchor-scope`, and ignores elements with no box or whose contents `content-visibility` skips.
+- The last match before the box wins, else the last after it.
+
+**When `stack()` resolves to `auto`**
+
+- This happens with no reference, a reference outside the context or in the top layer, or a cycle.
+- It then acts as `z-index: auto`: level 0 and no stacking context.
 
 ### Not implemented yet
 
@@ -165,7 +186,17 @@ vpython3 third_party/blink/tools/run_web_tests.py -t Default --additional-driver
 
 ## Changes since the last patch
 
-Update to the current spec and tests (94ce9f9): a stack() that resolves to auto now acts as z-index: auto and makes no stacking context (Ambiguity 14, decided by the owner): the style adjuster no longer forces a stacking context for a positioned stack() box, LayoutObject::IsStackingContext() asks the box's PaintLayer, and PaintLayerStackingNode records which stack() boxes are auto and collects its lists again when one changes. The name of stack() is now scoped to the style sheet that declares it (CSSFunctionValue is populated with the tree scope, like a list), and matches anchor-name as a loosely matched tree-scoped name, so a box in a shadow tree can name an element of the document. The lookup now follows anchor-scope, skips elements whose contents content-visibility skips, and prefers the last match before the box (the last one after it only when none comes before). Tests resynced from the proposal (four new files, support/helpers.js, and the new subtests in the others); the earlier test_change to z-index-relative-computed.html is dropped because the proposal's copy has the fix. New edge tests: auto makes no stacking context, a name inside the box itself, a name that appears and goes, a nested and a sibling shadow tree, and a ::part() rule that can't see a shadow tree's name. Rechecked against faff9e2 and 159cf67, which write the owner's decision into #property (a stack() whose used value is auto behaves as auto and makes no stacking context) and drop Ambiguity 14 from REQUIREMENTS.md: the code already does this for positioned boxes, and the test files are unchanged, so nothing else changed. The flex or grid item gap below is the one place the patch still differs from that sentence.
+Updated to the current spec and tests.
+
+**Update to the current spec and tests (94ce9f9)**
+
+- A `stack()` that resolves to auto now acts as `z-index: auto` and makes no stacking context (Ambiguity 14, decided by the owner): the style adjuster no longer forces a stacking context for a positioned `stack()` box, `LayoutObject::IsStackingContext()` asks the box's `PaintLayer`, and `PaintLayerStackingNode` records which `stack()` boxes are auto and collects its lists again when one changes.
+- The name of `stack()` is now scoped to the style sheet that declares it (`CSSFunctionValue` is populated with the tree scope, like a list), and matches anchor-name as a loosely matched tree-scoped name, so a box in a shadow tree can name an element of the document.
+- The lookup now follows anchor-scope, skips elements whose contents content-visibility skips, and prefers the last match before the box (the last one after it only when none comes before).
+- Rechecked against faff9e2 and 159cf67, which write the owner's decision into #property (a `stack()` whose used value is auto behaves as auto and makes no stacking context) and drop Ambiguity 14 from `REQUIREMENTS.md`: the code already does this for positioned boxes, and the test files are unchanged, so nothing else changed.
+- The flex or grid item gap below is the one place the patch still differs from that sentence.
+- Tests resynced from the proposal (four new files, `support/helpers.js`, and the new subtests in the others); the earlier `test_change` to `z-index-relative-computed.html` is dropped because the proposal's copy has the fix.
+- New edge tests: auto makes no stacking context, a name inside the box itself, a name that appears and goes, a nested and a sibling shadow tree, and a `::part()` rule that can't see a shadow tree's name.
 
 ## Feedback
 

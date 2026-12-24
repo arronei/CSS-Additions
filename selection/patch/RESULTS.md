@@ -16,7 +16,7 @@ Ran 2026-12-18 05:41 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesourc
 
 - `wpt_internal/selection/selection-copy-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 
-<details><summary>7 passed</summary>
+<details markdown="1"><summary>7 passed</summary>
 
 - `wpt_internal/selection/selection-skip-script.html`
 - `wpt_internal/selection/edge-cases.html`
@@ -54,8 +54,13 @@ This check is still running, or hasn't run yet for this version of the patch.
 
 ## Security review
 
-**Passed**: One new keyword-only CSS property parsed by the generated keyword path. The new code walks ancestors and ranges of nodes already in the document, during selection, paint commit and editing operations that already require clean style and layout; it holds no pointers past the call and adds no GC members. Text is built with StringBuilder from PlainText of sub-ranges whose order is checked before each EphemeralRange is made. No script runs during style or layout, no IPC, nothing crosses frames or origins, and copied text can only lose content, never gain any.
+**Passed**
 
 The patch writer's review against Chromium's security guidelines.
+
+- One new keyword-only CSS property parsed by the generated keyword path.
+- The new code walks ancestors and ranges of nodes already in the document, during selection, paint commit and editing operations that already require clean style and layout; it holds no pointers past the call and adds no GC members.
+- Text is built with StringBuilder from PlainText of sub-ranges whose order is checked before each EphemeralRange is made.
+- No script runs during style or layout, no IPC, nothing crosses frames or origins, and copied text can only lose content, never gain any.
 
 Config: [known failures on this PC](https://github.com/arronei/project-incubator/blob/main/config/known-failures.txt) · [how the checks work](https://github.com/arronei/project-incubator#quality-gates)

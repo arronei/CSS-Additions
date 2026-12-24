@@ -26,11 +26,35 @@ them cover yet.
 | Memory safety: no errors under AddressSanitizer | Pending: not run yet | [Details](RESULTS.md#memory-safety) |
 | No regressions in existing Chromium tests | Pending: not run yet | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
-| Security review | Passed: Parser-only change. The new prelude parsing reads tokens through CSSParserTokenStream and its BlockGuards (no raw buffers, no indexing), stores the name, URL text and keyword as WTF strings, and runs no script, fetches nothing, adds no IPC and touches nothing cross-origin. New StyleRule and CSSRule classes hold their rule with Member<> and trace it. With the feature off, the at-rule names aren't recognized and nothing changes. The proposal's fetch and script-running parts, which would need a full security review, are not implemented. | [Details](RESULTS.md#security-review) |
+| Security review | Passed: the notes are in Details | [Details](RESULTS.md#security-review) |
 
 ## What the patch implements
 
-Parses the four external-query at-rules behind the ExternalQueries runtime feature (implied by CSSAdditions). @api and @script source declarations are parsed with their <dashed-ident> name, a <string> or <url> (including the timeout(), cross-origin(), referrer-policy() and, on @script only, integrity() URL modifiers, each at most once and in any order; timeout() takes any <time>, math functions included, and a literal zero, a negative time, an invalid value or an unknown modifier drops the rule) and an optional block/swap/fallback/optional keyword. They are valid at the top level and in conditional group rules, but not in style rules, and are exposed as CSSAPIRule and CSSScriptRule with name, href and display (swap when the keyword is omitted); cssText keeps every modifier and keeps the keyword only when it was written. @param and @param-error are conditional group rules allowed wherever @media is, including nested in style rules, and are exposed as CSSParamRule and CSSParamErrorRule (CSSConditionRule subclasses). Their prelude is parsed with the not/and/or grammar of <param-condition>/<error-condition>: a parenthesized part that starts with a <dashed-ident> and is a valid <param-test> (strings and numbers) or <error-test> (an integer from 100 to 599, unavailable, invalid or timeout) is a test, and anything else that is balanced is <general-enclosed>. conditionText is the condition serialized, not the source text: comments and extra white space go, there is one space around not, and and or and after each comma, names and strings are serialized as CSS identifiers and strings, numbers as CSS numbers and error kinds in lowercase; <general-enclosed> keeps its text as written. No question is ever asked, so every test stays pending (unknown), no @param or @param-error rule applies, and param() in if() is false, which is the spec's behaviour before a source answers.
+Parses the four external-query at-rules, `@api`, `@script`, `@param` and `@param-error`, behind the `ExternalQueries` runtime feature (implied by CSSAdditions). It doesn't fetch or run any source yet.
+
+**`@api` and `@script`**
+
+- Each has a `<dashed-ident>` name, a `<string>` or `<url>`, and an optional `block`, `swap`, `fallback` or `optional` keyword.
+- URLs can have the `timeout()`, `cross-origin()` and `referrer-policy()` modifiers, and `integrity()` on `@script` only, each at most once and in any order.
+- `timeout()` takes any `<time>`, math functions included. A literal zero, a negative time, an invalid value or an unknown modifier drops the rule.
+- They are valid at the top level and in conditional group rules, but not in style rules.
+
+**`@param` and `@param-error`**
+
+- These are conditional group rules, allowed wherever `@media` is, including nested in style rules.
+- Their prelude uses the `not`/`and`/`or` grammar of `<param-condition>` and `<error-condition>`.
+- A parenthesized part is a test when it starts with a `<dashed-ident>` and is a valid `<param-test>` (strings and numbers) or `<error-test>` (an integer from 100 to 599, `unavailable`, `invalid` or `timeout`). Anything else that is balanced is `<general-enclosed>`.
+
+**Script interfaces**
+
+- `CSSAPIRule` and `CSSScriptRule` have `name`, `href` and `display` (`swap` when the keyword is omitted). `cssText` keeps every modifier, and keeps the keyword only when it was written.
+- `CSSParamRule` and `CSSParamErrorRule` are `CSSConditionRule` subclasses.
+- `conditionText` is the condition serialized, not the source text. Comments and extra white space go, with one space around `not`, `and` and `or` and after each comma.
+- In it, names and strings are serialized as CSS identifiers and strings, numbers as CSS numbers, and error kinds in lowercase. `<general-enclosed>` keeps its text as written.
+
+**What a page sees today**
+
+- No question is ever asked, so every test stays pending (unknown), no `@param` or `@param-error` rule applies, and `param()` in `if()` is false. That is the spec's behavior before a source answers.
 
 ### Not implemented yet
 
@@ -41,13 +65,13 @@ Parses the four external-query at-rules behind the ExternalQueries runtime featu
   - No timeouts (#timeouts), no block/swap periods and no abandoning (#display), and no render blocking for the block period (#not-blocking).
   - No evaluation (#evaluating, #evaluating-error): conditions are never evaluated, so the spec's Kleene rules aren't implemented, including that a pending or abandoned test is unknown (so `@param (--a) or (--b)` applies when --a is true and --b is pending or abandoned) and that an @param-error rule applies as soon as one test of its source is in error with a matching kind, even while other tests of that source are pending. The condition tree is parsed, but each test is kept only as its serialization, without its name and values.
   - No ExternalQuerySet / ExternalQuery interfaces and no document.externalQueries (#script-api).
-  - param() in if() isn't a real test: it parses as <general-enclosed> (as it did before this patch) and is always false, so the #param-literal rule holds trivially.
+  - param() in if() isn't a real test: it parses as `<general-enclosed>` (as it did before this patch) and is always false, so the #param-literal rule holds trivially.
   - The same-origin rule for query modules (#script-module, #security-script): a style sheet that was fetched has the origin of the URL its response came from, after any redirects, not of the URL that was requested, so a same-origin URL that redirects to another site can't declare a query module (style elements and script-made sheets have the document's origin). When the fetching part is written, it must compare the document's origin with the style sheet's response URL, not the requested one. Nothing is fetched yet, so no code depends on it.
 - A timeout() whose math function comes to zero or less is accepted (`<time [0s,∞]>` clamps it, which is found after parsing); only a literal zero is rejected (tests/REQUIREMENTS.md, Ambiguity 15). Marked `TODO: arronei:` in the parser.
-- conditionText of <general-enclosed> is its text as written, comments included; the spec doesn't define it (tests/REQUIREMENTS.md, Ambiguity 9).
+- conditionText of `<general-enclosed>` is its text as written, comments included; the spec doesn't define it (tests/REQUIREMENTS.md, Ambiguity 9).
 - The four at-rules count no use counter of their own.
 - DevTools: the inspector doesn't list @param/@param-error rules or the rules inside them in its flat rule list.
-- Not verified by a build: this update (ConsumeTime for timeout(), the stored URL modifiers, the <param-test>/<error-test> leaf parser and the moved switch cases) was checked by reading only.
+- Not verified by a build: this update (ConsumeTime for timeout(), the stored URL modifiers, the `<param-test>`/`<error-test>` leaf parser and the moved switch cases) was checked by reading only.
 
 ## Before you start
 
@@ -219,7 +243,20 @@ vpython3 third_party/blink/tools/run_web_tests.py -t Default --additional-driver
 
 ## Changes since the last patch
 
-Brought up to the reviewed spec and tests (CSS-Additions b87c241, 598 subtests in 27 files). timeout() now takes math functions, such as timeout(calc(1s + 500ms)), through the normal <time> parser; a literal zero is still invalid. The URL modifiers are stored, and CSSAPIRule/CSSScriptRule cssText now serializes them, so cssText parses back to the same declaration. conditionText of @param and @param-error is now the condition serialized as the spec says, not the source text with white space collapsed: <param-test> and <error-test> are parsed (names, strings, numbers, status codes and error kinds), so comments and white space go and strings keep their own. The spec's other changes (an @param-error rule applies as soon as one test of its source fails; an abandoned test is unknown, so `(--a) or (--b)` applies when --a is true; 'asked once per document' now names the refresh sections as exceptions) are about asking and evaluating, which this patch doesn't do, so they change only `gaps`. Fixed for stacking with other patches: case labels that sat bare just before a shared statement now sit before an existing label, the edited IsConditionRule and StyleRuleCondition chains and the at-rule table's feature member are back as they were with new lines added, and StyleRuleGroup's downcast now allows @param/@param-error (a DCHECK on copy-on-write of a shared sheet and in @private binding collection). Resynced wpt_internal/external-queries with the proposal's tests (now 27 test files plus REQUIREMENTS.md, baseline-passes.json and the new support files) and extended edge-cases.html for timeout() with calc(), modifiers in cssText, conditionText serialization, <general-enclosed> tests, and an @param rule in a shared style sheet. Part 2 (asking questions) was not attempted: it needs a source name table with tree scoping, condition evaluation wired into RuleSet building and style invalidation, @api fetches through ResourceFetcher with CORS, credentials, referrer and CSP, query-module loading through the module map with an opt-in header and CSP, timeouts, block/swap periods and render blocking, and the ExternalQuerySet/ExternalQuery interfaces. That is a large, privacy- and security-sensitive network feature that can't be checked without a build, and no smaller subset makes any behaviour test pass, so it stays a listed gap. Follow-up for CSS-Additions 6f6a17b (600 subtests): resynced the tests (script-loading.https.html's redirected style sheet tests, script.https.html's allow_uncaught_exception), and replaced the open redirect question in `gaps` with the spec's rule that a fetched style sheet has the origin of its response URL after redirects; no code changes, since nothing is fetched yet.
+Brought up to the reviewed spec and tests (CSS-Additions b87c241, 598 subtests in 27 files).
+
+- `timeout()` now takes math functions, such as `timeout(calc(1s + 500ms))`, through the normal `<time>` parser; a literal zero is still invalid.
+- The URL modifiers are stored, and CSSAPIRule/`CSSScriptRule` `cssText` now serializes them, so `cssText` parses back to the same declaration.
+- `conditionText` of `@param` and `@param-error` is now the condition serialized as the spec says, not the source text with white space collapsed: `<param-test>` and `<error-test>` are parsed (names, strings, numbers, status codes and error kinds), so comments and white space go and strings keep their own.
+- The spec's other changes (an `@param-error` rule applies as soon as one test of its source fails; an abandoned test is unknown, so `(--a) or (--b)` applies when --a is true; 'asked once per document' now names the refresh sections as exceptions) are about asking and evaluating, which this patch doesn't do, so they change only `gaps`.
+- Fixed for stacking with other patches: case labels that sat bare just before a shared statement now sit before an existing label, the edited `IsConditionRule` and `StyleRuleCondition` chains and the at-rule table's feature member are back as they were with new lines added, and `StyleRuleGroup`'s downcast now allows `@param`/`@param-error` (a DCHECK on copy-on-write of a shared sheet and in `@private` binding collection).
+- Part 2 (asking questions) was not attempted: it needs a source name table with tree scoping, condition evaluation wired into `RuleSet` building and style invalidation, `@api` fetches through `ResourceFetcher` with CORS, credentials, referrer and CSP, query-module loading through the module map with an opt-in header and CSP, timeouts, block/swap periods and render blocking, and the `ExternalQuerySet`/`ExternalQuery` interfaces.
+- That is a large, privacy- and security-sensitive network feature that can't be checked without a build, and no smaller subset makes any behaviour test pass, so it stays a listed gap.
+- Resynced `wpt_internal/external-queries` with the proposal's tests (now 27 test files plus `REQUIREMENTS.md`, `baseline-passes.json` and the new support files) and extended `edge-cases.html` for `timeout()` with `calc()`, modifiers in `cssText`, `conditionText` serialization, `<general-enclosed>` tests, and an `@param` rule in a shared style sheet.
+
+**Follow-up for CSS-Additions 6f6a17b (600 subtests)**
+
+- Resynced the tests (`script-loading.https.html`'s redirected style sheet tests, `script.https.html`'s `allow_uncaught_exception`), and replaced the open redirect question in `gaps` with the spec's rule that a fetched style sheet has the origin of its response URL after redirects; no code changes, since nothing is fetched yet.
 
 ## Feedback
 

@@ -26,11 +26,33 @@ them cover yet.
 | Memory safety: no errors under AddressSanitizer | Pending: not run yet | [Details](RESULTS.md#memory-safety) |
 | No regressions in existing Chromium tests | Pending: not run yet | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
-| Security review | Passed: Parsing uses the CSS tokenizer's hash token (no manual string handling). The style adjuster does a getElementById lookup and an IsA<HTMLTemplateElement> check; no script runs during style. Template insertion/removal only marks style dirty. No IPC, no cross-origin access; the lookup stays in the element's own tree scope. | [Details](RESULTS.md#security-review) |
+| Security review | Passed: the notes are in Details | [Details](RESULTS.md#security-review) |
 
 ## What the patch implements
 
-Adds the tooltip-template property (none | <id-selector>, initial none, not inherited, computed as specified, discrete animation) behind the TooltipTemplate runtime feature. It parses only an id hash token, and serializes with a leading '#' through a new id-selector mode on CSSCustomIdentValue. The computed value is a tree-scoped reference (a ScopedCSSName, as anchor-name's is): it keeps the tree of the declaration, also as it is inherited. When a ::tooltip's tooltip-template names, in that tree, an HTML <template> (the first element with the id) whose tree has a tooltip slot, the style adjuster gives the tooltip box white-space: normal instead of pre-line (in the uncacheable adjustment, as it depends on the DOM). The tooltip slot is the first slot with no name or an empty one whose ancestors are all tooltip tree elements: the HTML, SVG and filter elements of the spec's list, matched by namespace and name, a source only as a child of picture, and a use only with a fragment reference; a slot inside any other element is removed with it. ::tooltip and the tooltip-property filter come from the tooltip-pseudo patch: this patch finds the ::tooltip PseudoId by name at run time so it builds alone, and getComputedStyle() sees template changes because tooltip-pseudo resolves ::tooltip on every call.
+Adds the `tooltip-template` property, which points a tooltip at an HTML `<template>`, behind the `TooltipTemplate` runtime feature.
+
+**Syntax and values**
+
+- The grammar is `none | <id-selector>`. The initial value is `none`, it isn't inherited, computes as specified, and animates discretely.
+- It parses only an id hash token, and serializes with a leading `#` through a new id-selector mode on `CSSCustomIdentValue`.
+- The computed value is a tree-scoped reference (a `ScopedCSSName`, as `anchor-name`'s is): it keeps the tree of the declaration, also as it is inherited.
+
+**Finding the template**
+
+- The property has an effect when it names, in that tree, an HTML `<template>` (the first element with the id) whose tree has a tooltip slot.
+- The style adjuster then gives the tooltip box `white-space: normal` instead of `pre-line`. This is in the uncacheable adjustment, as it depends on the DOM.
+
+**The tooltip slot**
+
+- It is the first slot with no name or an empty one whose ancestors are all tooltip tree elements.
+- Those are the HTML, SVG and filter elements of the spec's list, matched by namespace and name. A `source` counts only as a child of `picture`, and a `use` only with a fragment reference.
+- A slot inside any other element is removed with it.
+
+**Working with the tooltip-pseudo patch**
+
+- `::tooltip` and the tooltip-property filter come from that patch. This one finds the `::tooltip` PseudoId by name at run time, so it builds alone.
+- `getComputedStyle()` sees template changes because tooltip-pseudo resolves `::tooltip` on every call.
 
 ### Not implemented yet
 
@@ -160,7 +182,17 @@ vpython3 third_party/blink/tools/run_web_tests.py -t Default --additional-driver
 
 ## Changes since the last patch
 
-Update for the requirement-by-requirement tests (b0f5a38; the spec didn't change). The id is now looked up in the tree of the declaration, not the originating element's: tooltip-template is stored as a tree-scoped ScopedCSSName through ConvertNoneOrCustomIdent, which also keeps the tree through inherit and a ::part() rule (TT-10 to TT-12); the custom converter is gone. The tooltip slot is now the first unnamed slot that isn't inside an element off the spec's allow-list, which removes it (TT-14, TT-16, TT-54, TT-55). The HTMLTemplateElement insert/remove restyle is removed: getComputedStyle() doesn't need it, and the InsertedInto override collided with json-templates. Tests resynced (six new files, support/, REQUIREMENTS.md); edge-cases adds slots after a removed element, in custom elements, under a removed grandparent, in SVG g vs SVG a, in use with a fragment or external href, in source inside and outside picture, and the declaration's tree through a style attribute and inherit.
+Update for the requirement-by-requirement tests (b0f5a38; the spec didn't change).
+
+**What changed**
+
+- The id is now looked up in the tree of the declaration, not the originating element's: tooltip-template is stored as a tree-scoped `ScopedCSSName` through `ConvertNoneOrCustomIdent`, which also keeps the tree through inherit and a `::part()` rule (TT-10 to TT-12); the custom converter is gone.
+- The tooltip slot is now the first unnamed slot that isn't inside an element off the spec's allow-list, which removes it (TT-14, TT-16, TT-54, TT-55).
+- The `HTMLTemplateElement` insert/remove restyle is removed: `getComputedStyle()` doesn't need it, and the `InsertedInto` override collided with json-templates.
+
+**Tests**
+
+- Tests resynced (six new files, support/, `REQUIREMENTS.md`); edge-cases adds slots after a removed element, in custom elements, under a removed grandparent, in SVG g vs SVG a, in use with a fragment or external href, in source inside and outside picture, and the declaration's tree through a style attribute and inherit.
 
 ## Feedback
 

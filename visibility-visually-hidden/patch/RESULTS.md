@@ -12,7 +12,7 @@ Ran 2026-12-17 01:38 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesourc
 
 6 tests: 6 passed.
 
-<details><summary>6 passed</summary>
+<details markdown="1"><summary>6 passed</summary>
 
 - `wpt_internal/visibility-visually-hidden/visibility-visually-hidden-paint.html`
 - `wpt_internal/visibility-visually-hidden/visibility-visually-hidden-parsing.html`
@@ -38,130 +38,120 @@ Ran 2026-12-17 23:19 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesourc
 - `external/wpt/accname/name/comp_content_visibility.tentative.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Test output:
+  <pre>Test output:
   This is a testharness.js-based test.
   [FAIL] Label: HTML heading element under content-visibility auto condition
-    assert_equals: <h2 class="ex ex-label-only ex-role-only" data-expectedlabel="SPEC_AMBIGUOUS_LOG_VALUE" data-expectedrole="heading" data-testname="HTML heading element under content-visibility auto condition">test heading</h2> expected "SPEC_AMBIGUOUS_LOG_VALUE" but got "test heading"
+    assert_equals: &lt;h2 class=&quot;ex ex-label-only ex-role-only&quot; data-expectedlabel=&quot;SPEC_AMBIGUOUS_LOG_VALUE&quot; data-expectedrole=&quot;heading&quot; data-testname=&quot;HTML heading element under content-visibility auto condition&quot;&gt;test heading&lt;/h2&gt; expected &quot;SPEC_AMBIGUOUS_LOG_VALUE&quot; but got &quot;test heading&quot;
   [FAIL] Label: HTML button element under content-visibility auto condition
-    assert_equals: <button class="ex ex-label-only ex-role-only" data-expectedlabel="SPEC_AMBIGUOUS_LOG_VALUE" data-expectedrole="button" data-testname="HTML button element under content-visibility auto condition">test button</button> expected "SPEC_AMBIGUOUS_LOG_VALUE" but got "test button"
+    assert_equals: &lt;button class=&quot;ex ex-label-only ex-role-only&quot; data-expectedlabel=&quot;SPEC_AMBIGUOUS_LOG_VALUE&quot; data-expectedrole=&quot;button&quot; data-testname=&quot;HTML button element under content-visibility auto condition&quot;&gt;test button&lt;/button&gt; expected &quot;SPEC_AMBIGUOUS_LOG_VALUE&quot; but got &quot;test button&quot;
   [FAIL] Label: HTML link element under content-visibility auto condition
-    assert_equals: <a class="ex ex-label-only ex-role-only" href="#" data-expectedlabel="SPEC_AMBIGUOUS_LOG_VALUE" data-expectedrole="link" data-testname="HTML link element under content-visibility auto condition">test link</a> expected "SPEC_AMBIGUOUS_LOG_VALUE" but got "test link"
-  Harness: the test ran to completion.
-  ```
+    assert_equals: &lt;a class=&quot;ex ex-label-only ex-role-only&quot; href=&quot;#&quot; data-expectedlabel=&quot;SPEC_AMBIGUOUS_LOG_VALUE&quot; data-expectedrole=&quot;link&quot; data-testname=&quot;HTML link element under content-visibility auto condition&quot;&gt;test link&lt;/a&gt; expected &quot;SPEC_AMBIGUOUS_LOG_VALUE&quot; but got &quot;test link&quot;
+  Harness: the test ran to completion.</pre>
+
   </details>
 - `external/wpt/accname/name/comp_name_from_content.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL PASS TIMEOUT.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Test output:
+  <pre>Test output:
   This is a testharness.js-based test.
   Found 1 FAIL, 0 TIMEOUT, 0 NOTRUN.
   [FAIL] heading name from content with text-transform:full-size-kana
-    assert_equals: <h3 lang="ja" data-expectedlabel="びょういんのかんじゃサービス" data-testname="heading name from content with text-transform:full-size-kana" class="ex" style="text-transform:full-size-kana;">びょういんのかんじゃサービス</h3> expected "びょういんのかんじゃサービス" but got "びよういんのかんじやサービス"
-  Harness: the test ran to completion.
-  ```
+    assert_equals: &lt;h3 lang=&quot;ja&quot; data-expectedlabel=&quot;びょういんのかんじゃサービス&quot; data-testname=&quot;heading name from content with text-transform:full-size-kana&quot; class=&quot;ex&quot; style=&quot;text-transform:full-size-kana;&quot;&gt;びょういんのかんじゃサービス&lt;/h3&gt; expected &quot;びょういんのかんじゃサービス&quot; but got &quot;びよういんのかんじやサービス&quot;
+  Harness: the test ran to completion.</pre>
+
   </details>
 - `external/wpt/css/css-display/display-visibility/tentative/display-visibility-none-rendering.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007E8C02105280 URL: about:blank?reset-web-test
-  ```
+  - Document 00007E8C02105280 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `external/wpt/css/css-display/display-contents-text-line-height-quirks.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Test output:
+  <pre>Test output:
   This is a testharness.js-based test.
   [FAIL] A short line-height on a display: contents element does not remove the line height of the parent box
     assert_equals: expected 60 but got 4
   [FAIL] A small font on a display: contents element does not remove the line height of the parent box
     assert_equals: expected 40 but got 8
-  Harness: the test ran to completion.
-  ```
+  Harness: the test ran to completion.</pre>
+
   </details>
 - `external/wpt/css/css-display/display-contents-svg-tspan-text-fill.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007EE402103650 URL: about:blank?reset-web-test
-  ```
+  - Document 00007EE402103650 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `external/wpt/css/css-display/display-contents-inline-002.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007EE40210ECD8 URL: about:blank?reset-web-test
-  ```
+  - Document 00007EE40210ECD8 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `external/wpt/css/css-display/display-contents-text-line-height.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007EE4021141D0 URL: about:blank?reset-web-test
-  ```
+  - Document 00007EE4021141D0 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `external/wpt/css/css-position/crashtests/inline-containing-block-multicol-balancing-003.html`: **expected failure** (TIMEOUT). Chromium's test expectations already expect it to fail: PASS TIMEOUT.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   [24148:24988:1216/234837.203:ERROR:cc\tiles\tile_manager.cc:918] WARNING: tile memory limits exceeded, some content may not draw
   [24148:24988:1216/234838.521:ERROR:cc\tiles\tile_manager.cc:918] WARNING: tile memory limits exceeded, some content may not draw
   [24148:24988:1216/234839.693:ERROR:cc\tiles\tile_manager.cc:918] WARNING: tile memory limits exceeded, some content may not draw
-  [24148:24988:1216/234839.956:ERROR:cc\tiles\tile_manager.cc:918] WARNING: tile memory limits exceeded, some content may not draw
-  ```
+  [24148:24988:1216/234839.956:ERROR:cc\tiles\tile_manager.cc:918] WARNING: tile memory limits exceeded, some content may not draw</pre>
+
   </details>
 - `external/wpt/css/css-position/position-absolute-in-inline-vertical-lr.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL PASS.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Test output:
+  <pre>Test output:
   This is a testharness.js-based test.
-  [FAIL] inline box 'border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px'; two lines; absolutely positioned box 'bottom: 0; right: 0'
+  [FAIL] inline box &#39;border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px&#39;; two lines; absolutely positioned box &#39;bottom: 0; right: 0&#39;
     assert_approx_equals: bottom edge expected 3967 +/- 0.5 but got 4027
-  [FAIL] inline box 'border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px'; two lines; absolutely positioned box 'inset: 0; width: auto; height: auto'
+  [FAIL] inline box &#39;border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px&#39;; two lines; absolutely positioned box &#39;inset: 0; width: auto; height: auto&#39;
     assert_approx_equals: bottom edge expected 4267 +/- 0.5 but got 4327
-  [FAIL] inline box 'border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px'; two lines; absolutely positioned box 'inset: 0; width: 100%; height: 100%'
+  [FAIL] inline box &#39;border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px&#39;; two lines; absolutely positioned box &#39;inset: 0; width: 100%; height: 100%&#39;
     assert_approx_equals: bottom edge expected 4567 +/- 0.5 but got 4627
-  Harness: the test ran to completion.
-  ```
+  Harness: the test ran to completion.</pre>
+
   </details>
 - `external/wpt/css/css-position/position-absolute-in-inline-vertical-writing-modes.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL PASS.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Test output:
+  <pre>Test output:
   This is a testharness.js-based test.
-  [FAIL] writing-mode: vertical-rl; inline box 'border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px'; two lines; absolutely positioned box 'bottom: 0; left: 0'
+  [FAIL] writing-mode: vertical-rl; inline box &#39;border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px&#39;; two lines; absolutely positioned box &#39;bottom: 0; left: 0&#39;
     assert_approx_equals: bottom edge expected 1567 +/- 0.5 but got 1627
-  [FAIL] writing-mode: vertical-rl; inline box 'border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px'; two lines; absolutely positioned box 'inset: 0; width: auto; height: auto'
+  [FAIL] writing-mode: vertical-rl; inline box &#39;border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px&#39;; two lines; absolutely positioned box &#39;inset: 0; width: auto; height: auto&#39;
     assert_approx_equals: bottom edge expected 1867 +/- 0.5 but got 1927
-  [FAIL] writing-mode: vertical-rl; inline box 'border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px'; two lines; absolutely positioned box 'inset: 0; width: 100%; height: 100%'
+  [FAIL] writing-mode: vertical-rl; inline box &#39;border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px&#39;; two lines; absolutely positioned box &#39;inset: 0; width: 100%; height: 100%&#39;
     assert_approx_equals: bottom edge expected 2167 +/- 0.5 but got 2227
-  [FAIL] writing-mode: vertical-lr; inline box 'border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px'; two lines; absolutely positioned box 'bottom: 0; right: 0'
+  [FAIL] writing-mode: vertical-lr; inline box &#39;border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px&#39;; two lines; absolutely positioned box &#39;bottom: 0; right: 0&#39;
     assert_approx_equals: bottom edge expected 6367 +/- 0.5 but got 6427
-  [FAIL] writing-mode: vertical-lr; inline box 'border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px'; two lines; absolutely positioned box 'inset: 0; width: auto; height: auto'
+  [FAIL] writing-mode: vertical-lr; inline box &#39;border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px&#39;; two lines; absolutely positioned box &#39;inset: 0; width: auto; height: auto&#39;
     assert_approx_equals: bottom edge expected 6667 +/- 0.5 but got 6727
-  [FAIL] writing-mode: vertical-lr; inline box 'border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px'; two lines; absolutely positioned box 'inset: 0; width: 100%; height: 100%'
+  [FAIL] writing-mode: vertical-lr; inline box &#39;border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px&#39;; two lines; absolutely positioned box &#39;inset: 0; width: 100%; height: 100%&#39;
     assert_approx_equals: bottom edge expected 6967 +/- 0.5 but got 7027
-  Harness: the test ran to completion.
-  ```
+  Harness: the test ran to completion.</pre>
+
   </details>
 - `external/wpt/css/css-display/invisibility/visibility-collapse-invalidation-001.html`: **unexpected pass** (PASS). Passes with the patch; Chromium's test expectations say it fails (FAIL).
 - `external/wpt/css/css-position/out-of-flow-in-inline-content-intrinsic-size-001.html`: **unexpected pass** (PASS). Passes with the patch; Chromium's test expectations say it fails (FAIL).
 
-<details><summary>608 passed</summary>
+<details markdown="1"><summary>608 passed</summary>
 
 - `external/wpt/accname/basic.html`
 - `external/wpt/accname/name/comp_name_from_content_alt_counter_multi_instance.html`
@@ -789,135 +779,124 @@ Ran 2026-12-17 01:38 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesourc
 - `external/wpt/accname/name/comp_name_from_content.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: PASS TIMEOUT FAIL.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Test output:
+  <pre>Test output:
   This is a testharness.js-based test.
   Found 1 FAIL, 0 TIMEOUT, 0 NOTRUN.
   [FAIL] heading name from content with text-transform:full-size-kana
-    assert_equals: <h3 lang="ja" data-expectedlabel="びょういんのかんじゃサービス" data-testname="heading name from content with text-transform:full-size-kana" class="ex" style="text-transform:full-size-kana;">びょういんのかんじゃサービス</h3> expected "びょういんのかんじゃサービス" but got "びよういんのかんじやサービス"
-  Harness: the test ran to completion.
-  ```
+    assert_equals: &lt;h3 lang=&quot;ja&quot; data-expectedlabel=&quot;びょういんのかんじゃサービス&quot; data-testname=&quot;heading name from content with text-transform:full-size-kana&quot; class=&quot;ex&quot; style=&quot;text-transform:full-size-kana;&quot;&gt;びょういんのかんじゃサービス&lt;/h3&gt; expected &quot;びょういんのかんじゃサービス&quot; but got &quot;びよういんのかんじやサービス&quot;
+  Harness: the test ran to completion.</pre>
+
   </details>
 - `external/wpt/accname/name/comp_content_visibility.tentative.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Test output:
+  <pre>Test output:
   This is a testharness.js-based test.
   [FAIL] Label: HTML heading element under content-visibility auto condition
-    assert_equals: <h2 class="ex ex-label-only ex-role-only" data-expectedlabel="SPEC_AMBIGUOUS_LOG_VALUE" data-expectedrole="heading" data-testname="HTML heading element under content-visibility auto condition">test heading</h2> expected "SPEC_AMBIGUOUS_LOG_VALUE" but got "test heading"
+    assert_equals: &lt;h2 class=&quot;ex ex-label-only ex-role-only&quot; data-expectedlabel=&quot;SPEC_AMBIGUOUS_LOG_VALUE&quot; data-expectedrole=&quot;heading&quot; data-testname=&quot;HTML heading element under content-visibility auto condition&quot;&gt;test heading&lt;/h2&gt; expected &quot;SPEC_AMBIGUOUS_LOG_VALUE&quot; but got &quot;test heading&quot;
   [FAIL] Label: HTML button element under content-visibility auto condition
-    assert_equals: <button class="ex ex-label-only ex-role-only" data-expectedlabel="SPEC_AMBIGUOUS_LOG_VALUE" data-expectedrole="button" data-testname="HTML button element under content-visibility auto condition">test button</button> expected "SPEC_AMBIGUOUS_LOG_VALUE" but got "test button"
+    assert_equals: &lt;button class=&quot;ex ex-label-only ex-role-only&quot; data-expectedlabel=&quot;SPEC_AMBIGUOUS_LOG_VALUE&quot; data-expectedrole=&quot;button&quot; data-testname=&quot;HTML button element under content-visibility auto condition&quot;&gt;test button&lt;/button&gt; expected &quot;SPEC_AMBIGUOUS_LOG_VALUE&quot; but got &quot;test button&quot;
   [FAIL] Label: HTML link element under content-visibility auto condition
-    assert_equals: <a class="ex ex-label-only ex-role-only" href="#" data-expectedlabel="SPEC_AMBIGUOUS_LOG_VALUE" data-expectedrole="link" data-testname="HTML link element under content-visibility auto condition">test link</a> expected "SPEC_AMBIGUOUS_LOG_VALUE" but got "test link"
-  Harness: the test ran to completion.
-  ```
+    assert_equals: &lt;a class=&quot;ex ex-label-only ex-role-only&quot; href=&quot;#&quot; data-expectedlabel=&quot;SPEC_AMBIGUOUS_LOG_VALUE&quot; data-expectedrole=&quot;link&quot; data-testname=&quot;HTML link element under content-visibility auto condition&quot;&gt;test link&lt;/a&gt; expected &quot;SPEC_AMBIGUOUS_LOG_VALUE&quot; but got &quot;test link&quot;
+  Harness: the test ran to completion.</pre>
+
   </details>
 - `external/wpt/css/css-display/display-visibility/tentative/display-visibility-none-rendering.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007BFC0210D938 URL: about:blank?reset-web-test
-  ```
+  - Document 00007BFC0210D938 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `external/wpt/css/css-display/display-contents-text-line-height.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00004E2402103D58 URL: about:blank?reset-web-test
-  ```
+  - Document 00004E2402103D58 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `external/wpt/css/css-display/display-contents-text-line-height-quirks.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Test output:
+  <pre>Test output:
   This is a testharness.js-based test.
   [FAIL] A short line-height on a display: contents element does not remove the line height of the parent box
     assert_equals: expected 60 but got 4
   [FAIL] A small font on a display: contents element does not remove the line height of the parent box
     assert_equals: expected 40 but got 8
-  Harness: the test ran to completion.
-  ```
+  Harness: the test ran to completion.</pre>
+
   </details>
 - `external/wpt/css/css-display/display-contents-svg-tspan-text-fill.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00004E2402103608 URL: about:blank?reset-web-test
-  ```
+  - Document 00004E2402103608 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `external/wpt/css/css-display/display-contents-inline-002.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 000040C40210ADC0 URL: about:blank?reset-web-test
-  ```
+  - Document 000040C40210ADC0 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `external/wpt/css/css-position/position-absolute-in-inline-vertical-lr.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: PASS FAIL.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Test output:
+  <pre>Test output:
   This is a testharness.js-based test.
-  [FAIL] inline box 'border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px'; two lines; absolutely positioned box 'bottom: 0; right: 0'
+  [FAIL] inline box &#39;border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px&#39;; two lines; absolutely positioned box &#39;bottom: 0; right: 0&#39;
     assert_approx_equals: bottom edge expected 3967 +/- 0.5 but got 4027
-  [FAIL] inline box 'border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px'; two lines; absolutely positioned box 'inset: 0; width: auto; height: auto'
+  [FAIL] inline box &#39;border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px&#39;; two lines; absolutely positioned box &#39;inset: 0; width: auto; height: auto&#39;
     assert_approx_equals: bottom edge expected 4267 +/- 0.5 but got 4327
-  [FAIL] inline box 'border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px'; two lines; absolutely positioned box 'inset: 0; width: 100%; height: 100%'
+  [FAIL] inline box &#39;border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px&#39;; two lines; absolutely positioned box &#39;inset: 0; width: 100%; height: 100%&#39;
     assert_approx_equals: bottom edge expected 4567 +/- 0.5 but got 4627
-  Harness: the test ran to completion.
-  ```
+  Harness: the test ran to completion.</pre>
+
   </details>
 - `external/wpt/css/css-position/position-absolute-in-inline-vertical-writing-modes.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: PASS FAIL.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Test output:
+  <pre>Test output:
   This is a testharness.js-based test.
-  [FAIL] writing-mode: vertical-rl; inline box 'border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px'; two lines; absolutely positioned box 'bottom: 0; left: 0'
+  [FAIL] writing-mode: vertical-rl; inline box &#39;border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px&#39;; two lines; absolutely positioned box &#39;bottom: 0; left: 0&#39;
     assert_approx_equals: bottom edge expected 1567 +/- 0.5 but got 1627
-  [FAIL] writing-mode: vertical-rl; inline box 'border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px'; two lines; absolutely positioned box 'inset: 0; width: auto; height: auto'
+  [FAIL] writing-mode: vertical-rl; inline box &#39;border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px&#39;; two lines; absolutely positioned box &#39;inset: 0; width: auto; height: auto&#39;
     assert_approx_equals: bottom edge expected 1867 +/- 0.5 but got 1927
-  [FAIL] writing-mode: vertical-rl; inline box 'border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px'; two lines; absolutely positioned box 'inset: 0; width: 100%; height: 100%'
+  [FAIL] writing-mode: vertical-rl; inline box &#39;border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px&#39;; two lines; absolutely positioned box &#39;inset: 0; width: 100%; height: 100%&#39;
     assert_approx_equals: bottom edge expected 2167 +/- 0.5 but got 2227
-  [FAIL] writing-mode: vertical-lr; inline box 'border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px'; two lines; absolutely positioned box 'bottom: 0; right: 0'
+  [FAIL] writing-mode: vertical-lr; inline box &#39;border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px&#39;; two lines; absolutely positioned box &#39;bottom: 0; right: 0&#39;
     assert_approx_equals: bottom edge expected 6367 +/- 0.5 but got 6427
-  [FAIL] writing-mode: vertical-lr; inline box 'border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px'; two lines; absolutely positioned box 'inset: 0; width: auto; height: auto'
+  [FAIL] writing-mode: vertical-lr; inline box &#39;border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px&#39;; two lines; absolutely positioned box &#39;inset: 0; width: auto; height: auto&#39;
     assert_approx_equals: bottom edge expected 6667 +/- 0.5 but got 6727
-  [FAIL] writing-mode: vertical-lr; inline box 'border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px'; two lines; absolutely positioned box 'inset: 0; width: 100%; height: 100%'
+  [FAIL] writing-mode: vertical-lr; inline box &#39;border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px&#39;; two lines; absolutely positioned box &#39;inset: 0; width: 100%; height: 100%&#39;
     assert_approx_equals: bottom edge expected 6967 +/- 0.5 but got 7027
-  Harness: the test ran to completion.
-  ```
+  Harness: the test ran to completion.</pre>
+
   </details>
 - `external/wpt/css/css-display/invisibility/visibility-collapse-invalidation-001.html`: **unexpected pass** (PASS). Passes with the patch; Chromium's test expectations say it fails (FAIL).
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007A8C021070E8 URL: about:blank?reset-web-test
-  ```
+  - Document 00007A8C021070E8 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `external/wpt/css/css-position/out-of-flow-in-inline-content-intrinsic-size-001.html`: **unexpected pass** (PASS). Passes with the patch; Chromium's test expectations say it fails (FAIL).
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 0000100C02110430 URL: about:blank?reset-web-test
-  ```
+  - Document 0000100C02110430 URL: about:blank?reset-web-test</pre>
+
   </details>
 
-<details><summary>603 passed</summary>
+<details markdown="1"><summary>603 passed</summary>
 
 - `external/wpt/accname/name/comp_text_node.html`
 - `external/wpt/accname/name/comp_tooltip.tentative.html`
@@ -1535,8 +1514,16 @@ This check is still running, or hasn't run yet for this version of the patch.
 
 ## Security review
 
-**Passed**: No new parsing beyond one keyword in the existing keyword table, gated on the runtime feature. No new allocations, pointers, IPC or cross-origin behavior. The style adjuster reads the parent's computed visibility and may set position to absolute and visibility to visually-hidden on the style being built, the same kinds of adjustment it already makes for the top layer. Paint and hit testing already skip any box whose visibility isn't visible. Focus, accessibility, innerText and the text iterator treat the new value like visible through one helper, ComputedStyle::IsVisibleOrVisuallyHidden(). Scrollable overflow skips visually hidden boxes. No script runs during style or layout.
+**Passed**
 
 The patch writer's review against Chromium's security guidelines.
+
+- No new parsing beyond one keyword in the existing keyword table, gated on the runtime feature.
+- No new allocations, pointers, IPC or cross-origin behavior.
+- The style adjuster reads the parent's computed visibility and may set position to absolute and visibility to visually-hidden on the style being built, the same kinds of adjustment it already makes for the top layer.
+- Paint and hit testing already skip any box whose visibility isn't visible.
+- Focus, accessibility, innerText and the text iterator treat the new value like visible through one helper, ComputedStyle::IsVisibleOrVisuallyHidden().
+- Scrollable overflow skips visually hidden boxes.
+- No script runs during style or layout.
 
 Config: [known failures on this PC](https://github.com/arronei/project-incubator/blob/main/config/known-failures.txt) · [how the checks work](https://github.com/arronei/project-incubator#quality-gates)

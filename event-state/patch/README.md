@@ -30,11 +30,39 @@ them cover yet.
 
 ## What the patch implements
 
-Adds the event-attribute and event-fire properties (behind CSSEventState, implied by CSSAdditions). Both parse to the spec's grammar: names must start with lowercase data- and have no whitespace, NUL, /, = or >; events are click, dblclick, change, focusin, focusout, pointerenter, pointerleave and keydown() with the eleven listed keys; actions, events and keys are ASCII case-insensitive and serialize in lowercase, and one invalid item invalidates the declaration. Both are not inherited, are reset by all, and can't be animated or transitioned. EventDispatcher::Dispatch collects the changes once the path is built and before any listener (including window capture listeners) runs. It walks the path from the target outward, reads each element's computed style as getComputedStyle() would, including elements with no box, and skips: elements after a control (a/area with href, button, select, textarea, label, input other than hidden, the summary that opens its details, audio/video with controls, an editing host) for click, dblclick and any keydown whose key isn't exactly "Escape"; elements other than the target and the hosts of its shadow trees for events that don't bubble; elements that aren't connected or whose document isn't fully active; and toggles of a name that an element nearer the target already toggles. Names are ASCII-lowercased on HTML elements in HTML documents. It applies the changes after the last listener and before activation behavior, unless the event's canceled flag is set, to connected elements only, looking only at attributes with no namespace. Untrusted events count. The changes are ordinary DOM changes: mutation observers, custom element reactions, selectors and transitions see them.
+Adds the `event-attribute` and `event-fire` properties, which let CSS toggle `data-` attributes on events, behind `CSSEventState` (implied by CSSAdditions).
+
+**Syntax and values**
+
+- Both parse to the spec's grammar. Names must start with lowercase `data-` and have no whitespace, NUL, `/`, `=` or `>`.
+- Events are `click`, `dblclick`, `change`, `focusin`, `focusout`, `pointerenter`, `pointerleave`, and `keydown()` with the eleven listed keys.
+- Actions, events and keys are ASCII case-insensitive and serialize in lowercase. One invalid item invalidates the declaration.
+- Both properties are not inherited, are reset by `all`, and can't be animated or transitioned.
+
+**When changes are collected**
+
+- `EventDispatcher::Dispatch` collects the changes once the path is built and before any listener runs, window capture listeners included.
+- It walks the path from the target outward and reads each element's computed style as `getComputedStyle()` would, including elements with no box.
+- Untrusted events count.
+
+**What it skips**
+
+- Elements after a control, for `click`, `dblclick` and any `keydown` whose key isn't exactly "Escape". Controls are `a` and `area` with `href`, `button`, `select`, `textarea`, `label`, `input` other than hidden, the `summary` that opens its `details`, `audio` and `video` with controls, and an editing host.
+- Elements other than the target and the hosts of its shadow trees, for events that don't bubble.
+- Elements that aren't connected or whose document isn't fully active.
+- Toggles of a name that an element nearer the target already toggles.
+
+**Applying the changes**
+
+- Changes apply after the last listener and before activation behavior, unless the event's canceled flag is set.
+- They apply to connected elements only, and look only at attributes with no namespace. Names are ASCII-lowercased on HTML elements in HTML documents.
+- They are ordinary DOM changes: mutation observers, custom element reactions, selectors and transitions see them.
 
 ### Not implemented yet
 
-- The spec's optional skip is per document, and set when event-fire is parsed for that document, when a style with it is computed there, or when an event's path holds a style attribute with it. One case is left: a linked style sheet that the memory cache shares from a document that parsed it, when an event comes before any style with event-fire was computed in this document. That event changes nothing.
+- The spec's optional skip is per document, and set when event-fire is parsed for that document, when a style with it is computed there, or when an event's path holds a style attribute with it.
+  - One case is left: a linked style sheet that the memory cache shares from a document that parsed it, when an event comes before any style with event-fire was computed in this document.
+  - That event changes nothing.
 - Collecting is skipped where script is forbidden or the document lifecycle doesn't allow DOM changes (during style, layout or paint). No event of the listed types is expected there, but if one were, it would change nothing.
 - Developer tools don't show which rule changed an attribute, and don't warn about click on an element that can't get focus (the spec's "should").
 - Typed OM reifies only the keyword none; other values are CSSUnsupportedStyleValue.
@@ -160,8 +188,17 @@ vpython3 third_party/blink/tools/run_web_tests.py -t Default --additional-driver
 ## Changes since the last patch
 
 First patch.
-- Added the spec's optional skip: a sticky per-document mark (a Document supplement) set when an event-fire value other than none is parsed with the document as context (style sheets, style attributes, CSSOM), when a style with one is computed in it, or when an event's path holds a style attribute with one. Events in an unmarked document don't update style or change anything.
-- Spec update (:visited rules and browser-made elements): checked that Chromium's trusted pointerenter and pointerleave aren't composed, so a host toggles once (the patch only looks at elements in the event's path); that the cascade already drops both properties from :visited-only matches (neither has a visited counterpart); and that an element skipped because it's in a user-agent shadow tree, such as ::details-content, doesn't take a toggle from an element further out. Only comments changed in the code. Tests re-synced.
+
+- Added the spec's optional skip: a sticky per-document mark (a Document supplement) set when an event-fire value other than none is parsed with the document as context (style sheets, style attributes, CSSOM), when a style with one is computed in it, or when an event's path holds a style attribute with one.
+- Events in an unmarked document don't update style or change anything.
+
+**Spec update (`:visited` rules and browser-made elements)**
+
+- Checked that Chromium's trusted pointerenter and pointerleave aren't composed, so a host toggles once (the patch only looks at elements in the event's path).
+- That the cascade already drops both properties from `:visited`-only matches (neither has a visited counterpart).
+- That an element skipped because it's in a user-agent shadow tree, such as `::details-content`, doesn't take a toggle from an element further out.
+- Only comments changed in the code.
+- Tests re-synced.
 
 ## Feedback
 

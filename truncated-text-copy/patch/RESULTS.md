@@ -17,19 +17,18 @@ Ran 2026-12-18 05:43 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesourc
 - `wpt_internal/truncated-text-copy/truncated-text-copy-selection-api.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Test output:
+  <pre>Test output:
   This is a testharness.js-based test.
   [FAIL] plain copy of a selection that ends at the ellipsis copies the visible text, with one copy event
-    promise_test: Unhandled rejection with value: object "TypeError: Cannot read properties of undefined (reading 'readText')"
+    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;readText&#39;)&quot;
   [FAIL] plain copy of a selection that covers the whole line still copies the hidden text
-    promise_test: Unhandled rejection with value: object "TypeError: Cannot read properties of undefined (reading 'readText')"
-  Harness: the test ran to completion.
-  ```
+    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;readText&#39;)&quot;
+  Harness: the test ran to completion.</pre>
+
   </details>
 - `wpt_internal/truncated-text-copy/truncated-text-copy-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 
-<details><summary>1 passed</summary>
+<details markdown="1"><summary>1 passed</summary>
 
 - `wpt_internal/truncated-text-copy/edge-cases.html`
 
@@ -61,8 +60,17 @@ This check is still running, or hasn't run yet for this version of the patch.
 
 ## Security review
 
-**Passed**: No new IPC, no new web-exposed API: the command isn't supported from the DOM, so only the browser (or testRunner) can run it, on the user's request. It copies only text that is already in the document and that a select-all of the same block would copy. Serialization reuses the clipboard's own skip-unselectable behavior (user-select: none, display: none). It dispatches the existing copy event, so script runs only where plain copy already runs it. After that it re-runs layout and recomputes the range from scratch, so nothing held across the event can dangle. The range is computed from layout (InlineCursor, OffsetMapping) after UpdateStyleAndLayout, with null checks on every mapped position and parent. Positions are compared only after null checks. Text control selections are excluded.
+**Passed**
 
 The patch writer's review against Chromium's security guidelines.
+
+- No new IPC, no new web-exposed API: the command isn't supported from the DOM, so only the browser (or testRunner) can run it, on the user's request.
+- It copies only text that is already in the document and that a select-all of the same block would copy.
+- Serialization reuses the clipboard's own skip-unselectable behavior (user-select: none, display: none).
+- It dispatches the existing copy event, so script runs only where plain copy already runs it.
+- After that it re-runs layout and recomputes the range from scratch, so nothing held across the event can dangle.
+- The range is computed from layout (InlineCursor, OffsetMapping) after UpdateStyleAndLayout, with null checks on every mapped position and parent.
+- Positions are compared only after null checks.
+- Text control selections are excluded.
 
 Config: [known failures on this PC](https://github.com/arronei/project-incubator/blob/main/config/known-failures.txt) · [how the checks work](https://github.com/arronei/project-incubator#quality-gates)

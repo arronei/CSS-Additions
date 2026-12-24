@@ -30,7 +30,33 @@ them cover yet.
 
 ## What the patch implements
 
-Adds ::grid-row(), ::grid-column(), ::grid-cell() and ::grid-area() behind the GridDecoration runtime feature (implied by CSSAdditions). The selectors parse <an+b> with an optional from-end (its own a+b parser, so that ::grid-cell() can split on the slash), a pair of them for cells, and a custom-ident other than a CSS-wide keyword, default, auto or span for areas, and serialize in canonical a+b form. All four are one internal pseudo-element with no PseudoElement or layout object: when the grid container is styled, matching rules record which kinds of decoration it may have in a new 4-bit ComputedStyle field, and a decoration's style is resolved with a key that names its row and column numbers (counted from line 1 and from the end) or its area, inherits from the container, and is cached on the container's style. Decorations exist only after grid placement: rows and columns of the implicit grid that aren't collapsed, their cells, and areas from grid-template-areas (or a subgrid's parent) or from name-start/name-end lines in both axes, placed as `grid-area: name` would place an item. The grid container's painter draws them after its background and border and before gap decorations, in the order columns, rows, cells, areas (by first row, then column), each as an isolated group with opacity and mix-blend-mode, using inset (auto is 0, percentages of the rectangle), box-shadow, background-color, border, border-radius/corner-shape and outline, as one cached display item; in a scroll container they are painted in the scrolling contents. The grid repaints when its style changes or it is laid out again. getComputedStyle(grid, '::grid-row(3)') and the like update layout and return the style of the decoration that the integer, integer pair or name identifies, or nothing.
+Adds the `::grid-row()`, `::grid-column()`, `::grid-cell()` and `::grid-area()` pseudo-elements, behind the `GridDecoration` runtime feature (implied by CSSAdditions).
+
+**Selectors**
+
+- Rows and columns take `<an+b>` with an optional `from-end`, and cells take a pair of them. The patch has its own a+b parser, so that `::grid-cell()` can split on the slash.
+- Areas take a custom-ident other than a CSS-wide keyword, `default`, `auto` or `span`.
+- Selectors serialize in canonical a+b form.
+
+**Which decorations exist**
+
+- Decorations exist only after grid placement.
+- Rows and columns are those of the implicit grid that aren't collapsed, and cells are theirs.
+- Areas come from `grid-template-areas` (or a subgrid's parent), or from `name-start`/`name-end` lines in both axes, placed as `grid-area: name` would place an item.
+
+**Style**
+
+- All four are one internal pseudo-element, with no `PseudoElement` or layout object.
+- When the grid container is styled, matching rules record which kinds of decoration it may have in a new 4-bit ComputedStyle field.
+- A decoration's style is resolved with a key that names its row and column numbers (counted from line 1 and from the end) or its area. It inherits from the container and is cached on the container's style.
+- `getComputedStyle(grid, '::grid-row(3)')` and the like update layout and return the style of the decoration that the integer, integer pair or name identifies, or nothing.
+
+**Painting**
+
+- The grid container's painter draws decorations after its background and border and before gap decorations, as one cached display item. In a scroll container they are painted in the scrolling contents.
+- The order is columns, rows, cells, areas (by first row, then column). Each is an isolated group with `opacity` and `mix-blend-mode`.
+- They use `inset` (`auto` is 0, percentages are of the rectangle), `box-shadow`, `background-color`, `border`, `border-radius`, `corner-shape` and `outline`.
+- The grid repaints when its style changes or it is laid out again.
 
 ### Not implemented yet
 

@@ -26,16 +26,59 @@ them cover yet.
 | Memory safety: no errors under AddressSanitizer | Pending: not run yet | [Details](RESULTS.md#memory-safety) |
 | No regressions in existing Chromium tests | Pending: not run yet | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
-| Security review | Passed: Parsing is token-based through the existing CSSParserTokenStream helpers (ConsumeIdent, Peek().Id()), with no string indexing, so there is no new bounds or overflow risk. The new ComputedStyle field is a plain CSSValueID enum, not a pointer or GC object. ApplyValue only accepts the 3-item list that ParseSingleValue builds (DCHECKed). No script runs during style or layout, no IPC, nothing cross-origin: the paint change only picks a Skia sampling level that already exists (nearest or bilinear), so no new pixel data is exposed. The exact resampler reads the decoded frame into a bitmap it allocates, caps source and result at 4096x4096 pixels, computes every index from those sizes with 64-bit products checked against the cap, and indexes only bounds-checked WTF::Vector and std::array; it runs no script and exposes no pixels (the result is only drawn). | [Details](RESULTS.md#security-review) |
+| Security review | Passed: the notes are in Details | [Details](RESULTS.md#security-review) |
 
 ## What the patch implements
 
-Adds the filter keywords nearest-neighbor, box, bilinear, bicubic and lanczos to image-rendering, plus the CSS Images 3 hint keywords smooth and high-quality, which Chromium didn't support and the proposal's grammar uses, all behind the ImageRenderingFilters runtime feature, which CSSAdditions implies. Any keyword except -webkit-optimize-contrast can be followed by `in <rectangular-color-space>`, exactly CSS Color 4's list (srgb, srgb-linear, display-p3, display-p3-linear, a98-rgb, prophoto-rgb, rec2020, lab, oklab, xyz, xyz-d50, xyz-d65). `in srgb` is dropped after a filter keyword and kept after a hint keyword, in both the specified and the computed value. image-rendering becomes a keyword_custom property with its own ParseSingleValue; with the feature off it parses exactly the old single keywords. The color space is stored in a new inherited ComputedStyle field, ImageRenderingColorSpace, which initial, inherit, getComputedStyle, transitions and paint invalidation follow. For replaced images (img, input type=image, object, a video's poster, content and list-style-image images), the SVG image element, and background and mask images (each tile on its own), the whole image is resampled exactly as the spec's Resampling section says, in a new PaintImageGenerator (platform/graphics/exact_image_resampler.cc) that cc runs when it rasterizes the image, for every frame of an animated image: separable passes with the five kernels (box's half-open interval and nearest-neighbor's edge rule computed from exact numerators, so shrinking 7 to 6 is right), widened when shrinking, normalized near edges, premultiplied after converting to the interpolation color space without clamping, at full precision between the passes, and converted back to the image's own color space and clamped there, with image-orientation applied first. Every rectangular color space blends in its own space, with CSS Color 4's conversions. The scale factors come from the transform from the painter's coordinates to the root of the property trees: with a scale and a translation, the result covers the device pixels the image touches at its exact (also fractional) scale and offset and is drawn without a filter, clipped to the part shown, so an image at its own size but half a pixel off is resampled; with a rotation, skew or perspective it is resampled to the scale factors at its center and drawn with bilinear. A hint keyword with `in` (auto, smooth, high-quality) is resampled with a widened bilinear in that space; without `in`, and for every image without these keywords, painting is unchanged. An image too large to resample (64 million pixels of image or result, a 256 MiB buffer between the passes, or about a billion multiply-adds) is drawn with Skia's mipmapped linear filter, Chromium's closest to bilinear. Elsewhere (border images, canvas, video frames, cursors) each filter keyword still maps to the closest Skia filter.
+Adds five filter keywords and an interpolation color space to `image-rendering`, with exact resampling of images, all behind the `ImageRenderingFilters` runtime feature, which CSSAdditions implies.
+
+**Syntax**
+
+- The filter keywords are `nearest-neighbor`, `box`, `bilinear`, `bicubic` and `lanczos`.
+- The patch also adds the CSS Images 3 hint keywords `smooth` and `high-quality`, which Chromium didn't support and the proposal's grammar uses.
+- Any keyword except `-webkit-optimize-contrast` can be followed by `in <rectangular-color-space>`, exactly CSS Color 4's list: `srgb`, `srgb-linear`, `display-p3`, `display-p3-linear`, `a98-rgb`, `prophoto-rgb`, `rec2020`, `lab`, `oklab`, `xyz`, `xyz-d50` and `xyz-d65`.
+- `in srgb` is dropped after a filter keyword and kept after a hint keyword, in both the specified and the computed value.
+- With the feature off, the property parses exactly the old single keywords.
+
+**Computed style**
+
+- `image-rendering` becomes a `keyword_custom` property with its own `ParseSingleValue`.
+- The color space is stored in a new inherited ComputedStyle field, `ImageRenderingColorSpace`, which `initial`, `inherit`, `getComputedStyle`, transitions and paint invalidation follow.
+
+**What is resampled exactly**
+
+- Replaced images: `img`, `input type=image`, `object`, a video's poster, and `content` and `list-style-image` images.
+- The SVG `image` element.
+- Background and mask images, each tile on its own.
+
+**How it resamples**
+
+- The whole image is resampled as the spec's Resampling section says, in a new `PaintImageGenerator` (`platform/graphics/exact_image_resampler.cc`) that cc runs when it rasterizes the image, for every frame of an animated image.
+- It makes separable passes with the five kernels, widened when shrinking and normalized near edges, at full precision between the passes. Box's half-open interval and nearest-neighbor's edge rule are computed from exact numerators, so shrinking 7 to 6 is right.
+- Colors are converted to the interpolation color space without clamping, then premultiplied. The result is converted back to the image's own color space and clamped there.
+- `image-orientation` is applied first.
+- Every rectangular color space blends in its own space, with CSS Color 4's conversions.
+
+**Scale and transforms**
+
+- The scale factors come from the transform from the painter's coordinates to the root of the property trees.
+- With a scale and a translation, the result covers the device pixels the image touches at its exact (also fractional) scale and offset, and is drawn without a filter, clipped to the part shown. So an image at its own size but half a pixel off is resampled.
+- With a rotation, skew or perspective, the image is resampled to the scale factors at its center and drawn with bilinear.
+
+**Hint keywords and fallbacks**
+
+- A hint keyword with `in` (`auto`, `smooth`, `high-quality`) is resampled with a widened bilinear in that space. Without `in`, and for every image without these keywords, painting is unchanged.
+- An image too large to resample is drawn with Skia's mipmapped linear filter, Chromium's closest to bilinear. The limits are 64 million pixels of image or result, a 256 MiB buffer between the passes, or about a billion multiply-adds.
+- Elsewhere (border images, canvas, video frames, cursors) each filter keyword still maps to the closest Skia filter.
 
 ### Not implemented yet
 
-- Exact resampling doesn't reach border images (each slice on its own), canvas, video frames, cursors or drag images: they use the closest Skia filter (nearest-neighbor and box use nearest sampling, bilinear uses bilinear without mipmaps, and bicubic and lanczos the default mipmapped filter). Video and accelerated canvas layers pick their cc filter only from `pixelated`/`crisp-edges`. Expected failures: border-image.html, canvas.html, video.html.
-- The transform to device pixels is read at paint time, but a change of transform doesn't repaint the image (Blink only updates the property tree), so after a transform changes, including at the end of a transition or animation, the image stays resampled for the transform it was painted with until something else repaints it. Expected failure: after-transition.html. Pinch-zoom and composited layers rastered at another scale have the same limit, and a recording drawn later (a PaintRecordBuilder) is taken as drawn at its own coordinates.
+- Exact resampling doesn't reach border images (each slice on its own), canvas, video frames, cursors or drag images: they use the closest Skia filter (nearest-neighbor and box use nearest sampling, bilinear uses bilinear without mipmaps, and bicubic and lanczos the default mipmapped filter).
+  - Video and accelerated canvas layers pick their cc filter only from `pixelated`/`crisp-edges`.
+  - Expected failures: border-image.html, canvas.html, video.html.
+- The transform to device pixels is read at paint time, but a change of transform doesn't repaint the image (Blink only updates the property tree), so after a transform changes, including at the end of a transition or animation, the image stays resampled for the transform it was painted with until something else repaints it.
+  - Expected failure: after-transition.html.
+  - Pinch-zoom and composited layers rastered at another scale have the same limit, and a recording drawn later (a PaintRecordBuilder) is taken as drawn at its own coordinates.
 - A background or mask tile whose size isn't a whole number of device pixels, or that is rotated, is resampled to the nearest whole size and drawn with bilinear, because its tiles land at different fractions of a pixel; whole-pixel tiles are also assumed to start on a device pixel.
 - An animated image keeps cc's own frame timing, with each frame resampled when cc rasterizes it; the spec's allowance to use bilinear for a frame that isn't ready in time isn't used. A repaint with the same inputs reuses the same resampled image (a 64-entry main-thread cache, which keeps those source images' data alive), and an image is decoded at full size to be resampled.
 - The motion rules (a cheaper filter while an image moves) aren't implemented; images are always drawn exactly once painted.
@@ -298,7 +341,22 @@ vpython3 third_party/blink/tools/run_web_tests.py -t Default --additional-driver
 
 ## Changes since the last patch
 
-Brought up to the reviewed spec and tests (CSS-Additions 9e611f8, 199 subtests in 72 files, synced into wpt_internal/image-rendering/). Resampling moved from the main thread at paint time to a PaintImageGenerator that cc runs at raster time, for every frame, so animated images no longer freeze on their first frame. Box and nearest-neighbor positions are computed from exact numerators, so box no longer picks the wrong pixels when shrinking 7 to 6 or 13 to 12. The scale factors now include transforms and fractional sizes and offsets (from the property tree transform to the root), so a drawn size of 20.4 device pixels isn't rounded first, an image half a pixel off is resampled, and rotated, skewed or perspective images are resampled to the scale at their center and drawn with bilinear. All the rectangular color spaces now blend in their own space, converted from the image's own color space without clamping and before premultiplying, and back to it after. A hint keyword with `in` now blends in that space (the spec requires it; it was ignored). An image too large to resample now falls back to bilinear (Skia's mipmapped linear filter), not nearest or the default filter, and the limits are on memory and work, well above 4096x4096. display-p3-linear no longer needs its own flag, and rec2100-linear, which isn't in CSS Color 4's list, is now invalid. The SVG image element and mask images are resampled exactly too. Shared files now only get insertions (css_property_equality.cc, image_painter.cc, box_painter_base.cc, longhands_custom.cc), for stacking. edge-cases.html tests display-p3-linear and rec2100-linear. Review follow-up: a resampled image now keeps one PaintImage id and generator for as long as its source image (id, content, frames), orientation, filter, color space and result geometry stay the same, through a bounded (64 entries, least recently used) main-thread cache, so repaints keep cc's decoded frames and an animated image's animation state instead of restarting it at frame 0.
+Brought up to the reviewed spec and tests (CSS-Additions 9e611f8, 199 subtests in 72 files, synced into `wpt_internal/image-rendering/`).
+
+- Resampling moved from the main thread at paint time to a `PaintImageGenerator` that cc runs at raster time, for every frame, so animated images no longer freeze on their first frame.
+- Box and nearest-neighbor positions are computed from exact numerators, so box no longer picks the wrong pixels when shrinking 7 to 6 or 13 to 12.
+- The scale factors now include transforms and fractional sizes and offsets (from the property tree transform to the root), so a drawn size of 20.4 device pixels isn't rounded first, an image half a pixel off is resampled, and rotated, skewed or perspective images are resampled to the scale at their center and drawn with bilinear.
+- All the rectangular color spaces now blend in their own space, converted from the image's own color space without clamping and before premultiplying, and back to it after.
+- A hint keyword with `in` now blends in that space (the spec requires it; it was ignored).
+- An image too large to resample now falls back to bilinear (Skia's mipmapped linear filter), not nearest or the default filter, and the limits are on memory and work, well above 4096x4096.
+- display-p3-linear no longer needs its own flag, and rec2100-linear, which isn't in CSS Color 4's list, is now invalid.
+- The SVG image element and mask images are resampled exactly too.
+- Shared files now only get insertions (`css_property_equality.cc`, `image_painter.cc`, `box_painter_base.cc`, `longhands_custom.cc`), for stacking.
+- `edge-cases.html` tests display-p3-linear and rec2100-linear.
+
+**Review follow-up**
+
+- A resampled image now keeps one `PaintImage` id and generator for as long as its source image (id, content, frames), orientation, filter, color space and result geometry stay the same, through a bounded (64 entries, least recently used) main-thread cache, so repaints keep cc's decoded frames and an animated image's animation state instead of restarting it at frame 0.
 
 ## Feedback
 

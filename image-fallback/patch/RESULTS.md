@@ -12,7 +12,7 @@ Ran 2026-12-17 23:19 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesourc
 
 2 tests: 2 passed.
 
-<details><summary>2 passed</summary>
+<details markdown="1"><summary>2 passed</summary>
 
 - `wpt_internal/image-fallback/edge-cases.html`
 - `wpt_internal/image-fallback/fallback-parsing.html`
@@ -34,156 +34,140 @@ Ran 2026-12-17 23:19 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesourc
 - `fast/selectors/058.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007ECC0210EB60 URL: about:blank?reset-web-test
-  ```
+  - Document 00007ECC0210EB60 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/selectors/unqualified-hover-quirks.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007ECC0210A030 URL: about:blank?reset-web-test
-  ```
+  - Document 00007ECC0210A030 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/selectors/061.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007ECC0210E908 URL: about:blank?reset-web-test
-  ```
+  - Document 00007ECC0210E908 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/selectors/062.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007ECC02109A10 URL: about:blank?reset-web-test
-  ```
+  - Document 00007ECC02109A10 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/selectors/lang-inheritance.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007ECC0210FE70 URL: about:blank?reset-web-test
-  ```
+  - Document 00007ECC0210FE70 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/selectors/visited-descendant.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007ECC02103E20 URL: about:blank?reset-web-test
-  ```
+  - Document 00007ECC02103E20 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/selectors/lang-inheritance2.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007ECC02112898 URL: about:blank?reset-web-test
-  ```
+  - Document 00007ECC02112898 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/selectors/lang-vs-xml-lang-xhtml.xhtml`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007ECC02107198 URL: about:blank?reset-web-test
-  ```
+  - Document 00007ECC02107198 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/selectors/lang-vs-xml-lang.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007ECC0210AD08 URL: about:blank?reset-web-test
-  ```
+  - Document 00007ECC0210AD08 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/selectors/unqualified-hover-strict.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007ECC02103698 URL: about:blank?reset-web-test
-  ```
+  - Document 00007ECC02103698 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/selectors/040.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007ECC02107190 URL: about:blank?reset-web-test
-  ```
+  - Document 00007ECC02107190 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `external/wpt/css/selectors/invalidation/has-complexity.html`: **expected failure** (TIMEOUT). Chromium's test expectations already expect it to fail: CRASH PASS TIMEOUT FAIL.
 - `external/wpt/html/rendering/replaced-elements/images/abs-pos-transferred-max-width-from-percentage-max-height-in-auto-height-containing-block.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007EB40210B720 URL: about:blank?reset-web-test
-  ```
+  - Document 00007EB40210B720 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `external/wpt/html/semantics/embedded-content/the-img-element/animated-webp-update.tentative.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007E8C0210F198 URL: about:blank?reset-web-test
-  ```
+  - Document 00007E8C0210F198 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `external/wpt/html/semantics/embedded-content/the-img-element/relevant-mutations-lazy.html`: **expected failure** (TIMEOUT). Chromium's test expectations already expect it to fail: TIMEOUT FAIL.
 - `external/wpt/html/semantics/embedded-content/the-img-element/decode/image-decode-iframe.html`: **expected failure** (TIMEOUT). Chromium's test expectations already expect it to fail: CRASH PASS TIMEOUT FAIL.
 - `fast/selectors/shadow-host-div-with-text.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007ECC02108060 URL: about:blank?reset-web-test
-  ```
+  - Document 00007ECC02108060 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/selectors/shadow-host-div-with-span.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007ECC0210FB38 URL: about:blank?reset-web-test
-  ```
+  - Document 00007ECC0210FB38 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `external/wpt/html/semantics/embedded-content/the-img-element/update-the-image-data/current-request-microtask-002.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Test output:
+  <pre>Test output:
   This is a testharness.js-based test.
   [FAIL] Current request microtask handling with multiple tasks.
-    assert_equals: currentSrc should be http://web-platform.test:8001/images/green.png?0.5506481360425354 expected "http://web-platform.test:8001/images/green.png?0.5506481360425354" but got ""
-  Harness: the test ran to completion.
-  ```
+    assert_equals: currentSrc should be http://web-platform.test:8001/images/green.png?0.5506481360425354 expected &quot;http://web-platform.test:8001/images/green.png?0.5506481360425354&quot; but got &quot;&quot;
+  Harness: the test ran to completion.</pre>
+
   </details>
 - `external/wpt/html/semantics/embedded-content/the-img-element/ismap/img-ismap-coordinates-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `external/wpt/html/semantics/embedded-content/the-img-element/update-the-image-data/src-then-lazy-load.html`: **skipped**. Chromium's TestExpectations skips it (`crbug.com/375209498 crbug.com/568811068 external/wpt/html/semantics/embedded-content/the-img-element/update-the-image-data/src-then-lazy-load.html [ Skip Timeout ]`)
 
-<details><summary>357 passed</summary>
+<details markdown="1"><summary>357 passed</summary>
 
 - `external/wpt/html/semantics/embedded-content/the-img-element/update-the-image-data/fail-to-resolve.html`
 - `external/wpt/html/semantics/embedded-content/the-img-element/update-the-image-data/lazy-out-of-band-load.html`
@@ -560,155 +544,139 @@ Ran 2026-12-17 23:19 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesourc
 - `fast/selectors/visited-descendant.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00003DA40210B4B8 URL: about:blank?reset-web-test
-  ```
+  - Document 00003DA40210B4B8 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/selectors/unqualified-hover-strict.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00003DA402111708 URL: about:blank?reset-web-test
-  ```
+  - Document 00003DA402111708 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/selectors/lang-vs-xml-lang.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00003DA40210ABB8 URL: about:blank?reset-web-test
-  ```
+  - Document 00003DA40210ABB8 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/selectors/lang-inheritance.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00003DA4021070A0 URL: about:blank?reset-web-test
-  ```
+  - Document 00003DA4021070A0 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/selectors/unqualified-hover-quirks.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00003DA402110410 URL: about:blank?reset-web-test
-  ```
+  - Document 00003DA402110410 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/selectors/lang-inheritance2.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00003DA402103728 URL: about:blank?reset-web-test
-  ```
+  - Document 00003DA402103728 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/selectors/040.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00003DA40210F190 URL: about:blank?reset-web-test
-  ```
+  - Document 00003DA40210F190 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/selectors/lang-vs-xml-lang-xhtml.xhtml`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00003DA402103570 URL: about:blank?reset-web-test
-  ```
+  - Document 00003DA402103570 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/selectors/058.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00003DA402107368 URL: about:blank?reset-web-test
-  ```
+  - Document 00003DA402107368 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/selectors/062.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00003DA4021122F0 URL: about:blank?reset-web-test
-  ```
+  - Document 00003DA4021122F0 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/selectors/061.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00003DA402107130 URL: about:blank?reset-web-test
-  ```
+  - Document 00003DA402107130 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `external/wpt/html/rendering/replaced-elements/images/abs-pos-transferred-max-width-from-percentage-max-height-in-auto-height-containing-block.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 0000548402105400 URL: about:blank?reset-web-test
-  ```
+  - Document 0000548402105400 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `external/wpt/html/semantics/embedded-content/the-img-element/animated-webp-update.tentative.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 000062C4021140A8 URL: about:blank?reset-web-test
-  ```
+  - Document 000062C4021140A8 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/selectors/shadow-host-div-with-text.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00003DA402114FE8 URL: about:blank?reset-web-test
-  ```
+  - Document 00003DA402114FE8 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `external/wpt/html/semantics/embedded-content/the-img-element/decode/image-decode-iframe.html`: **expected failure** (TIMEOUT). Chromium's test expectations already expect it to fail: PASS CRASH FAIL TIMEOUT.
 - `external/wpt/html/semantics/embedded-content/the-img-element/update-the-image-data/current-request-microtask-002.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Test output:
+  <pre>Test output:
   This is a testharness.js-based test.
   [FAIL] Current request microtask handling with multiple tasks.
-    assert_equals: currentSrc should be http://web-platform.test:8001/images/green.png?0.8246150547566068 expected "http://web-platform.test:8001/images/green.png?0.8246150547566068" but got ""
-  Harness: the test ran to completion.
-  ```
+    assert_equals: currentSrc should be http://web-platform.test:8001/images/green.png?0.8246150547566068 expected &quot;http://web-platform.test:8001/images/green.png?0.8246150547566068&quot; but got &quot;&quot;
+  Harness: the test ran to completion.</pre>
+
   </details>
 - `fast/selectors/shadow-host-div-with-span.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00003DA402110808 URL: about:blank?reset-web-test
-  ```
+  - Document 00003DA402110808 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `external/wpt/html/semantics/embedded-content/the-img-element/relevant-mutations-lazy.html`: **unexpected pass** (PASS). Passes with the patch; Chromium's test expectations say it fails (FAIL TIMEOUT).
 - `external/wpt/html/semantics/embedded-content/the-img-element/ismap/img-ismap-coordinates-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `external/wpt/html/semantics/embedded-content/the-img-element/update-the-image-data/src-then-lazy-load.html`: **skipped**. Chromium's TestExpectations skips it (`crbug.com/375209498 crbug.com/568811068 external/wpt/html/semantics/embedded-content/the-img-element/update-the-image-data/src-then-lazy-load.html [ Skip Timeout ]`)
 
-<details><summary>356 passed</summary>
+<details markdown="1"><summary>356 passed</summary>
 
 - `external/wpt/html/semantics/embedded-content/the-img-element/update-the-image-data/not-broken-while-load-task-scheduled.html`
 - `external/wpt/html/semantics/embedded-content/the-img-element/update-the-image-data/fail-to-resolve.html`
@@ -1079,8 +1047,13 @@ This check is still running, or hasn't run yet for this version of the patch.
 
 ## Security review
 
-**Passed**: :broken reads the img's existing layout disposition, which the image loader already sets after the error, so it reveals nothing the error event doesn't (same for cross-origin no-cors images). PseudoStateChanged is called from SetLayoutDisposition, which already runs outside style recalc (it DCHECKs that). ::fallback reuses the existing UA-shadow pseudo-element matching (MatchesUAShadowElement) and the existing alt text shadow tree; no new GC objects or members, no new parsing of untrusted input beyond two selector names, no IPC, no script during style or layout. The style adjustment only clamps position, float and display.
+**Passed**
 
 The patch writer's review against Chromium's security guidelines.
+
+- :broken reads the img's existing layout disposition, which the image loader already sets after the error, so it reveals nothing the error event doesn't (same for cross-origin no-cors images).
+- PseudoStateChanged is called from SetLayoutDisposition, which already runs outside style recalc (it DCHECKs that).
+- ::fallback reuses the existing UA-shadow pseudo-element matching (MatchesUAShadowElement) and the existing alt text shadow tree; no new GC objects or members, no new parsing of untrusted input beyond two selector names, no IPC, no script during style or layout.
+- The style adjustment only clamps position, float and display.
 
 Config: [known failures on this PC](https://github.com/arronei/project-incubator/blob/main/config/known-failures.txt) · [how the checks work](https://github.com/arronei/project-incubator#quality-gates)

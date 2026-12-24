@@ -30,7 +30,36 @@ them cover yet.
 
 ## What the patch implements
 
-Adds `position-avoid: none | <dashed-ident>#` (not inherited, discrete, not accepted in `@position-try`, a change lays the box out). For an absolutely positioned box with a position options list, every acceptable anchor element with one of the names is an obstacle (all of them, not only the one `anchor()` would use; each element once), using the anchor map's existing checks for tree, `anchor-scope`, layout order, the top layer, containing blocks and skipped contents, and leaving out the box itself, its ancestors (so the element that generates a pseudo-element), and elements whose `visibility` isn't `visible`. Its area is the rectangle `anchor()` uses, with the same scroll compensation, cut by the clips between it and the box's containing block: overflow clips per axis at the padding edge (paint containment included, scroll containers by their scroll offset), `clip`, and the bounding box of a `clip-path` shape; the clips are carried up the fragment tree with the anchor references. While the options are tried, one whose margin box overlaps an obstacle in an area larger than zero fails as one that overflows (testing stops at the first collision); a colliding last successful option makes the box try again from the first. If every option fails and some don't overflow, the one with the smallest total collision is used, after `position-try-order`, the earlier on a tie; if every option overflows, obstacles are ignored. A position that doesn't collide narrows its scroll range so that scrolling the box onto an obstacle lays it out again, and changes of `visibility` or `clip-path` around anchors cause layout so boxes move in the same frame.
+Adds the `position-avoid` property, which keeps an absolutely positioned box from covering named anchor elements.
+
+**Syntax**
+
+- The grammar is `none | <dashed-ident>#`.
+- It isn't inherited, animates discretely, and isn't accepted in `@position-try`. A change lays the box out.
+
+**What is an obstacle**
+
+- It applies to an absolutely positioned box with a position options list.
+- Every acceptable anchor element with one of the names is an obstacle, not only the one `anchor()` would use, and each element counts once.
+- It uses the anchor map's existing checks for tree, `anchor-scope`, layout order, the top layer, containing blocks and skipped contents.
+- The box itself, its ancestors (so also the element that generates a pseudo-element), and elements whose `visibility` isn't `visible` are left out.
+
+**The obstacle's area**
+
+- It is the rectangle `anchor()` uses, with the same scroll compensation, cut by the clips between it and the box's containing block.
+- Those clips are overflow clips per axis at the padding edge (paint containment included, scroll containers by their scroll offset), `clip`, and the bounding box of a `clip-path` shape. They are carried up the fragment tree with the anchor references.
+
+**Choosing a position**
+
+- An option whose margin box overlaps an obstacle in an area larger than zero fails, like one that overflows. Testing stops at the first collision.
+- A last successful option that now collides makes the box try again from the first.
+- If every option fails and some don't overflow, the one with the smallest total collision is used, after `position-try-order`, with the earlier one on a tie.
+- If every option overflows, obstacles are ignored.
+
+**Updates**
+
+- A position that doesn't collide narrows its scroll range, so scrolling the box onto an obstacle lays it out again.
+- Changes of `visibility` or `clip-path` around anchors cause layout, so boxes move in the same frame.
 
 ### Not implemented yet
 

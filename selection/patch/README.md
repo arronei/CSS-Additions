@@ -26,11 +26,48 @@ them cover yet.
 | Memory safety: no errors under AddressSanitizer | Pending: not run yet | [Details](RESULTS.md#memory-safety) |
 | No regressions in existing Chromium tests | Pending: not run yet | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
-| Security review | Passed: One new keyword-only CSS property parsed by the generated keyword path. The new code walks ancestors and ranges of nodes already in the document, during selection, paint commit and editing operations that already require clean style and layout; it holds no pointers past the call and adds no GC members. Text is built with StringBuilder from PlainText of sub-ranges whose order is checked before each EphemeralRange is made. No script runs during style or layout, no IPC, nothing crosses frames or origins, and copied text can only lose content, never gain any. | [Details](RESULTS.md#security-review) |
+| Security review | Passed: the notes are in Details | [Details](RESULTS.md#security-review) |
 
 ## What the patch implements
 
-Adds the `selection` property (`individual | atomic | skip`, not inherited, initial `individual`). An atomic unit is the outermost element with `selection: atomic` in the flat tree, other than an input or a textarea; the walk stops at an editing host, so only units in that host count and an editing host is never a unit, and a unit has no effect on a selection anchored in an editing host inside it. A skipped element has `selection: skip`, doesn't contain the selection's anchor in the flat tree, and isn't an editing host or in one (a contenteditable=false element in a host and a document in design mode included). Selection.toString(), the selected text used for copy, cut and drag, and the highlight hold the whole of each unit that the range holds a rendered character or an image of, and leave out skipped elements as if they weren't rendered (one space, or a line break, where one was), while the range is unchanged. With the mouse, a caret, the anchor of a drag, or a focus that lands in a unit, and a focus that lands in a skipped element, goes to the element's nearer edge by which half of its box the pointer is in, in the inline direction of the text around it; a drag or a triple-click doesn't anchor the selection in a skipped element the press wasn't in; a double-click selects a whole unit and stops at the edges of units and skip elements; a triple-click in a skip element selects only what is in it. Moving or extending by character or word (keyboard and modify()) steps over a unit in one step, with a word boundary at each edge of a unit; extending goes past a skipped element and takes the next character or word; moving or extending by line puts an end that would be inside one at its nearer edge. In an editing host, deleting, Backspace, Delete, cutting, typing over and pasting over a selection remove the whole of each unit that the range holds part of, and text typed just before or after a unit goes outside it. Select All doesn't anchor the selection in a skipped element that the document starts with. A press on skipped content inside a selection starts a new selection instead of dragging the old one.
+Adds the `selection` property (`individual | atomic | skip`), which makes elements select as a whole or be left out of a selection. It isn't inherited, and its initial value is `individual`.
+
+**Atomic units**
+
+- A unit is the outermost element with `selection: atomic` in the flat tree, other than an `input` or a `textarea`.
+- The walk stops at an editing host, so only units in that host count, and an editing host is never a unit.
+- A unit has no effect on a selection anchored in an editing host inside it.
+
+**Skipped elements**
+
+- A skipped element has `selection: skip` and doesn't contain the selection's anchor in the flat tree.
+- It isn't an editing host or in one, which includes a `contenteditable=false` element in a host and a document in design mode.
+
+**Selected text and highlight**
+
+- This covers `Selection.toString()`, the text used for copy, cut and drag, and the highlight.
+- They hold the whole of each unit that the range holds a rendered character or an image of.
+- They leave out skipped elements as if they weren't rendered, with one space or a line break where one was.
+- The range itself is unchanged.
+
+**Mouse**
+
+- A caret, a drag's anchor or a focus that lands in a unit, and a focus that lands in a skipped element, goes to the element's nearer edge. That depends on which half of its box the pointer is in, in the inline direction of the text around it.
+- A drag or a triple-click doesn't anchor the selection in a skipped element the press wasn't in.
+- A double-click selects a whole unit, and stops at the edges of units and skip elements. A triple-click in a skip element selects only what is in it.
+- A press on skipped content inside a selection starts a new selection instead of dragging the old one.
+
+**Keyboard and `modify()`**
+
+- Moving or extending by character or word steps over a unit in one step, with a word boundary at each edge of a unit.
+- Extending goes past a skipped element and takes the next character or word.
+- Moving or extending by line puts an end that would be inside one at its nearer edge.
+- Select All doesn't anchor the selection in a skipped element that the document starts with.
+
+**Editing**
+
+- In an editing host, deleting, Backspace, Delete, cutting, typing over and pasting over a selection remove the whole of each unit that the range holds part of.
+- Text typed just before or after a unit goes outside it.
 
 ### Not implemented yet
 
@@ -192,8 +229,34 @@ vpython3 third_party/blink/tools/run_web_tests.py -t Default --additional-driver
 
 ## Changes since the last patch
 
-Brought up to the reviewed spec and its rewritten tests (170 subtests). atomic now excludes only input and textarea (a button can be a unit); every ancestor walk uses the flat tree and the atomic walk stops at an editing host, so units in a host count whatever the host's value and an editing host or input in a unit works as usual; skip is off anywhere inside an editing host (contenteditable=false and design mode included). The nearer edge follows the direction and writing mode of the text around the unit, also in right-to-left vertical text. New: extending past a skipped element takes the next character or word in the same step; word boundaries at unit edges for the keyboard and modify(); moving and extending by line to the nearer edge; whole-unit removal for delete, Backspace, Delete, cut, typing over and pasting over (in DeleteSelectionCommand); typed text at a unit's edge goes outside it (InsertTextCommand); double-click word boundaries and triple-click rules for skip; a drag that starts just after a skipped element isn't anchored in it; Select All isn't anchored in a leading skipped element; images count as part of a unit; the whole unit is painted when script ends a selection inside it; a skipped phrase leaves one space and a skipped block a paragraph break. Mouse adjustments now happen in one place, SelectionController::SetNonDirectionalSelectionIfNeeded, from the press node, pointer and click count recorded on the press. Every edit to a shared file is now a pure insertion (the earlier edits to selection_controller.cc, layout_selection.cc and typing_command.cc were rewritten; typing_command.cc is no longer touched). Tests resynced from the proposal; edge-cases.html's last test now expects the step past a skipped element to take the next character, and it gains tests for typing beside a unit with no text next to it and execCommand('delete') over part of a unit.
-- Only the user's own delete, cut, type-over and paste-over widen to whole units; deletes inside other editing commands don't, so indenting or listing through a unit loses nothing. Typing beside an empty unit keeps its line break.
+Brought up to the reviewed spec and its rewritten tests (170 subtests).
+
+**What changed**
+
+- atomic now excludes only input and textarea (a button can be a unit).
+- Every ancestor walk uses the flat tree and the atomic walk stops at an editing host, so units in a host count whatever the host's value and an editing host or input in a unit works as usual.
+- skip is off anywhere inside an editing host (contenteditable=false and design mode included).
+- The nearer edge follows the direction and writing mode of the text around the unit, also in right-to-left vertical text.
+- New:
+  - Extending past a skipped element takes the next character or word in the same step.
+  - Word boundaries at unit edges for the keyboard and `modify()`.
+  - Moving and extending by line to the nearer edge.
+  - Whole-unit removal for delete, Backspace, Delete, cut, typing over and pasting over (in `DeleteSelectionCommand`).
+  - Typed text at a unit's edge goes outside it (`InsertTextCommand`).
+  - Double-click word boundaries and triple-click rules for skip.
+  - A drag that starts just after a skipped element isn't anchored in it.
+  - Select All isn't anchored in a leading skipped element.
+  - Images count as part of a unit.
+  - The whole unit is painted when script ends a selection inside it.
+  - A skipped phrase leaves one space and a skipped block a paragraph break.
+- Mouse adjustments now happen in one place, `SelectionController::SetNonDirectionalSelectionIfNeeded`, from the press node, pointer and click count recorded on the press.
+- Every edit to a shared file is now a pure insertion (the earlier edits to `selection_controller.cc`, `layout_selection.cc` and `typing_command.cc` were rewritten; `typing_command.cc` is no longer touched).
+- Only the user's own delete, cut, type-over and paste-over widen to whole units; deletes inside other editing commands don't, so indenting or listing through a unit loses nothing.
+- Typing beside an empty unit keeps its line break.
+
+**Tests**
+
+- Tests resynced from the proposal; `edge-cases.html`'s last test now expects the step past a skipped element to take the next character, and it gains tests for typing beside a unit with no text next to it and `execCommand('delete')` over part of a unit.
 
 ## Feedback
 

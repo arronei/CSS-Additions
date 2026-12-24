@@ -30,7 +30,31 @@ them cover yet.
 
 ## What the patch implements
 
-Adds the `hit-area` property (`auto | [ at-least <length [0,∞]>{1,2} || outset(<length [0,∞]>{1,4}) ]`) behind the HitArea runtime flag, implied by CSSAdditions: parsing with shortest-form serialization, computed values with absolute unzoomed lengths, and a custom interpolation type (lengths interpolate, values with different parts are discrete, results clamped at 0, additive composition). A step after ordinary hit testing, in LayoutView::HitTestNoLifecycleUpdate() after the hit-test cache, implements the spec's 'hit test with extended areas' on the ordinary result: an ancestor's own text and replaced targets keep their hits; otherwise the nearest flat-tree descendant that can be hit (pointer-events, visibility, inertness, not in skipped content) whose extended area contains the point gets it. The area is computed per fragment in the element's own coordinates, so transforms apply; the border box is a hole except outside its rounded, corner-shaped or border-shape edge; ancestors' overflow, clip-path, contain: paint and the viewport clip it through the paint property tree's clip chain, without the element's own clips. Ties go to the element painted later, by layer stacking order. Because the result is replaced, events, :hover, :active, the cursor, drag and drop, focus and elementFromPoint() all follow. Each LayoutView keeps the set of objects with a non-auto value, updated in LayoutObject::SetStyle() and removed in WillBeDestroyed(), so pages that don't use the property skip the step with one emptiness check.
+Adds the `hit-area` property, which extends where an element can be clicked or tapped, behind the `HitArea` runtime flag, implied by CSSAdditions.
+
+**Syntax and values**
+
+- The grammar is `auto | [ at-least <length [0,∞]>{1,2} || outset(<length [0,∞]>{1,4}) ]`, with shortest-form serialization.
+- Computed values have absolute unzoomed lengths.
+- Lengths interpolate, clamped at 0 and with additive composition. Values with different parts are discrete.
+
+**Hit testing**
+
+- A step after ordinary hit testing, in `LayoutView::HitTestNoLifecycleUpdate()` after the hit-test cache, implements the spec's "hit test with extended areas" on the ordinary result.
+- An ancestor's own text and replaced targets keep their hits.
+- Otherwise the nearest flat-tree descendant whose extended area contains the point gets the hit, if it can be hit (`pointer-events`, visibility, inertness, not in skipped content).
+- Ties go to the element painted later, by layer stacking order.
+- Because the result is replaced, events, `:hover`, `:active`, the cursor, drag and drop, focus and `elementFromPoint()` all follow.
+
+**The area**
+
+- It is computed per fragment in the element's own coordinates, so transforms apply.
+- The border box is a hole, except outside its rounded, corner-shaped or `border-shape` edge.
+- Ancestors' `overflow`, `clip-path`, `contain: paint` and the viewport clip it through the paint property tree's clip chain, without the element's own clips.
+
+**Cost when unused**
+
+- Each `LayoutView` keeps the set of objects with a non-auto value, updated in `LayoutObject::SetStyle()` and removed in `WillBeDestroyed()`. Pages that don't use the property skip the step with one emptiness check.
 
 ### Not implemented yet
 

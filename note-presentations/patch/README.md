@@ -30,7 +30,45 @@ them cover yet.
 
 ## What the patch implements
 
-Adds `float: sidenote` and `float: popover` behind the NotePresentations runtime feature (implied by the Enable CSS Additions switch). **This patch depends on the note-element patch and applies only on top of it**; its tests need the NoteElement feature too, so `driver_flags` turns both on in content_shell. The values parse only as single keywords, compute to themselves on note elements and to `none` on every other element and on pseudo-elements, and `@supports (float: sidenote)` matches. Neither value makes a float box. A sidenote is laid out as an absolutely positioned box whose static position is set in inline layout to the inline-end edge of its containing block's content box, level with the top of the line box that has its call (in left-to-right, right-to-left and vertical text, inside inline boxes, list items, table cells and inline-blocks, whatever its display); the out-of-flow layout then moves it down past every earlier sidenote whose box it would overlap in both axes, whatever block or block formatting context that one is in, and not for sidenotes beside it or for ordinary floats. The user agent's `width: 12em` and `margin-inline-start: 1em` are applied in the style adjuster when the cascade left the initial values, so they follow the note's own font size, author values win, and `width: revert` gets 12em. A note in the popover presentation gets popover data of type auto, without a popover attribute, while its computed float is popover: it has no box until it is shown, `showPopover()`, `hidePopover()` and `togglePopover()` work on it (and throw NotSupportedError on a note in any other presentation), it fires beforetoggle/toggle, matches `:popover-open`, takes part in the auto popover stack, nesting, light dismiss and Escape like any auto popover, and while shown it is in the top layer with a user agent rule (`note:popover-open`) for `position-area: block-end span-inline-end`, `position-try-fallbacks: flip-block`, `margin: 0` and `max-inline-size: 30em`, anchored to its call, which is its implicit anchor element whoever shows it. A click or Enter on the call toggles the note: a click on the call of a shown note counts as inside the note for light dismiss, so it hides the note instead of reopening it; focus stays on the call. Enter or a click on a shown note's marker hides it and goes back to the call. A note that leaves the popover presentation while shown is hidden (in a task, since it is noticed during style recalc) and stops being a popover. Going to a fragment inside hidden popover notes shows them, outermost first. Sidenotes and popover notes have the note element's ::footnote-call and ::footnote-marker with the note mark and the footnote counter, numbered with the footnotes, and are exposed as doc-footnote named "Footnote" and their mark (aria-label wins), their calls as doc-noteref.
+Adds `float: sidenote` and `float: popover`, two more ways to present a note, behind the `NotePresentations` runtime feature (implied by the Enable CSS Additions switch).
+
+**Depends on**
+
+- **This patch depends on the note-element patch and applies only on top of it.**
+- Its tests need the `NoteElement` feature too, so `driver_flags` turns both on in content_shell.
+
+**Values**
+
+- The values parse only as single keywords, and `@supports (float: sidenote)` matches.
+- They compute to themselves on note elements, and to `none` on every other element and on pseudo-elements.
+- Neither value makes a float box.
+
+**Sidenotes**
+
+- A sidenote is laid out as an absolutely positioned box at the inline-end edge of its containing block's content box, level with the top of the line box that has its call. Its static position is set in inline layout.
+- That works in left-to-right, right-to-left and vertical text, inside inline boxes, list items, table cells and inline-blocks, whatever its `display`.
+- Out-of-flow layout then moves it down past every earlier sidenote whose box it would overlap in both axes, whatever block or block formatting context that one is in. It doesn't move for sidenotes beside it or for ordinary floats.
+- The user agent's `width: 12em` and `margin-inline-start: 1em` are applied in the style adjuster when the cascade left the initial values. So they follow the note's own font size, author values win, and `width: revert` gets 12em.
+
+**Popover notes**
+
+- While its computed `float` is `popover`, a note gets popover data of type `auto`, without a `popover` attribute. It has no box until it is shown.
+- `showPopover()`, `hidePopover()` and `togglePopover()` work on it, and throw `NotSupportedError` on a note in any other presentation.
+- It fires `beforetoggle` and `toggle`, matches `:popover-open`, and takes part in the auto popover stack, nesting, light dismiss and Escape like any auto popover.
+- While shown it is in the top layer, anchored to its call, which is its implicit anchor element whoever shows it.
+- A user agent rule (`note:popover-open`) sets `position-area: block-end span-inline-end`, `position-try-fallbacks: flip-block`, `margin: 0` and `max-inline-size: 30em`.
+
+**Opening and closing**
+
+- A click or Enter on the call toggles the note, and focus stays on the call. A click on the call of a shown note counts as inside the note for light dismiss, so it hides the note instead of reopening it.
+- Enter or a click on a shown note's marker hides it and goes back to the call.
+- A note that leaves the popover presentation while shown is hidden and stops being a popover. This happens in a task, since it is noticed during style recalc.
+- Going to a fragment inside hidden popover notes shows them, outermost first.
+
+**Marks and accessibility**
+
+- Both presentations have the note element's `::footnote-call` and `::footnote-marker`, with the note mark and the `footnote` counter, numbered with the footnotes.
+- Notes are exposed as `doc-footnote`, named "Footnote" and their mark (`aria-label` wins), and their calls as `doc-noteref`.
 
 ### Not implemented yet
 
@@ -40,7 +78,9 @@ Adds `float: sidenote` and `float: popover` behind the NotePresentations runtime
 - Find-in-page doesn't search hidden popover notes (they have no box) and so doesn't open them (#popover-presentation; manual test only). Printing doesn't turn popover notes into footnotes at the foot of the page, and footnotes are not placed in GCPM footnote areas (#paged-footnotes; print manual test).
 - The call of a popover note isn't exposed as expanded or collapsed, and isn't linked to the note in the accessibility tree (#a11y; manual test).
 - beforetoggle and toggle events have a null `source`, not the call, which is a pseudo-element (REQUIREMENTS.md, Ambiguities 5).
-- A hidden popover note computes `display` to its own value, not `none`. A popover note's popover data is created and removed during style recalc, so `showPopover()` right after script changes `float`, without a style update in between, sees the old presentation. A `popover` attribute on a note keeps its own popover data and is not tested (Ambiguities 11); removing it from a popover note leaves the note without popover data until its style is recalculated.
+- A hidden popover note computes `display` to its own value, not `none`.
+  - A popover note's popover data is created and removed during style recalc, so `showPopover()` right after script changes `float`, without a style update in between, sees the old presentation.
+  - A `popover` attribute on a note keeps its own popover data and is not tested (Ambiguities 11); removing it from a popover note leaves the note without popover data until its style is recalculated.
 - A note with `display: none` keeps the popover state it had.
 - The 'For later' section (choosing a sidenote's side) has no code.
 - Nothing here was compiled or run: everything was checked by reading. Unverified by reading alone: that changing only an earlier sidenote's height re-runs the out-of-flow layout of every later sidenote (it relies on the containing block's simplified layout re-collecting all out-of-flow descendants), that the call pseudo-element works as an implicit anchor for `position-area`, and that `::footnote-call` and `::footnote-marker` are restyled when a note changes between presentations.

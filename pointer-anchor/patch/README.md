@@ -26,11 +26,37 @@ them cover yet.
 | Memory safety: no errors under AddressSanitizer | Pending: not run yet | [Details](RESULTS.md#memory-safety) |
 | No regressions in existing Chromium tests | Pending: not run yet | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
-| Security review | Passed: No new parsing of untrusted input beyond one keyword in an existing property parser. The pointer position comes only from trusted pointer events fired at the same document (client coordinates the page already receives), so nothing crosses a frame or origin boundary. New state is plain values (std::optional<gfx::PointF>, PhysicalOffset) on Document and OutOfFlowData; the containing block is held as a WeakMember and only compared, never dereferenced. Mapping into the containing block reads geometry during layout (AbsoluteToLocalPoint, scroll offsets) but runs no script and changes no layout tree. No IPC, no integer arithmetic beyond LayoutUnit conversions, which saturate. | [Details](RESULTS.md#security-review) |
+| Security review | Passed: the notes are in Details | [Details](RESULTS.md#security-review) |
 
 ## What the patch implements
 
-Adds the `pointer` keyword to `position-anchor`. Each document keeps a last pointer position from trusted mouse and pen input (pointermove, pointerdown, pointerup; touch doesn't set it), which becomes nothing when the mouse leaves the viewport or moves over a child frame, and is nothing while the pointer is locked; whether that pointer is resting (a key event or a click from assistive technology makes it not, until the pointer has moved 8 CSS pixels or is pressed); and a triggering interaction: the point of the most recent trusted pointerdown or pointerup from any pointer, or no point after a key event or an assistive-technology click. When an element begins generating boxes with `position-anchor: pointer`, when the value changes to `pointer` while it is displayed, or when its display changes back while a transition of display to none is still running (a popover shown again during its exit transition, too), style recalc records the triggering interaction's point while the frame has transient activation, and otherwise the last pointer position if the pointer is resting. The first time layout positions the box, the point is mapped from the viewport into its containing block (the viewport itself for a fixed box such as a popover) and kept, so the box stays with its containing block when anything scrolls and position fallbacks don't move it; a containing block whose transform can't be inverted gives no point, and when the containing block changes to a different box the point is recorded again. Anchor positioning then uses a zero-size pointer anchor box as the default anchor: `anchor()` without a name resolves to the point, `anchor-size()` without a name uses its fallback, `position-area`, `anchor-center`, `position-try-fallbacks` and `position-visibility: anchor-valid` work with it, and named anchors are unchanged. With no recorded point, `pointer` behaves as `auto` (the implicit anchor element).
+Adds the `pointer` keyword to `position-anchor`, which anchors a box to where the user pointed.
+
+**What each document tracks**
+
+- The last pointer position, from trusted mouse and pen input (`pointermove`, `pointerdown`, `pointerup`; touch doesn't set it). It becomes nothing when the mouse leaves the viewport or moves over a child frame, and is nothing while the pointer is locked.
+- Whether that pointer is resting. A key event or a click from assistive technology makes it not, until the pointer has moved 8 CSS pixels or is pressed.
+- The triggering interaction: the point of the most recent trusted `pointerdown` or `pointerup` from any pointer, or no point after a key event or an assistive-technology click.
+
+**When a point is recorded**
+
+- When an element begins generating boxes with `position-anchor: pointer`.
+- When the value changes to `pointer` while it is displayed.
+- When its `display` changes back while a transition of `display` to `none` is still running, as for a popover shown again during its exit transition.
+- Style recalc records the triggering interaction's point while the frame has transient activation, and otherwise the last pointer position if the pointer is resting.
+
+**Keeping the point in place**
+
+- The first time layout positions the box, the point is mapped from the viewport into its containing block and kept. For a fixed box such as a popover, that is the viewport itself.
+- So the box stays with its containing block when anything scrolls, and position fallbacks don't move it.
+- A containing block whose transform can't be inverted gives no point. When the containing block changes to a different box, the point is recorded again.
+
+**Anchor positioning**
+
+- A zero-size pointer anchor box becomes the default anchor.
+- `anchor()` without a name resolves to the point, and `anchor-size()` without a name uses its fallback.
+- `position-area`, `anchor-center`, `position-try-fallbacks` and `position-visibility: anchor-valid` work with it, and named anchors are unchanged.
+- With no recorded point, `pointer` behaves as `auto` (the implicit anchor element).
 
 ### Not implemented yet
 
@@ -168,7 +194,20 @@ vpython3 third_party/blink/tools/run_web_tests.py -t Default --additional-driver
 
 ## Changes since the last patch
 
-Brought up to the rewritten tests (77 subtests in 10 files, REQUIREMENTS.md). The last pointer position now becomes nothing when the mouse leaves the viewport or moves over a child frame (each frame keeps its own) and while the pointer is locked. A box whose display changes back while a transition of display to none still runs records a new point, which also covers a popover shown again during its exit transition. When a box's containing block changes to a different box, layout records the point again, from the current triggering interaction or resting pointer; a box that had no point gets the chance too, since its OutOfFlowData is now always created. A containing block whose transform can't be inverted gives no point. The choice of point moved into Document::PointerAnchorInitiatingPoint() so style and layout share it. Resynced the tests byte for byte, with the new expiry, frames, interest, record and manual files, support/pointer.js, REQUIREMENTS.md and baseline-passes.json; the proposal's popover.html now has the two fixes the patch's copy carried, so those test_changes are gone. edge-cases.html gets a long timeout and two tests: a box that had no point records one when its containing block changes, and a box whose containing block couldn't be mapped into keeps no point when the transform changes.
+Brought up to the rewritten tests (77 subtests in 10 files, `REQUIREMENTS.md`).
+
+**What changed**
+
+- The last pointer position now becomes nothing when the mouse leaves the viewport or moves over a child frame (each frame keeps its own) and while the pointer is locked.
+- A box whose display changes back while a transition of display to none still runs records a new point, which also covers a popover shown again during its exit transition.
+- When a box's containing block changes to a different box, layout records the point again, from the current triggering interaction or resting pointer; a box that had no point gets the chance too, since its `OutOfFlowData` is now always created.
+- A containing block whose transform can't be inverted gives no point.
+- The choice of point moved into `Document::PointerAnchorInitiatingPoint()` so style and layout share it.
+
+**Tests**
+
+- Resynced the tests byte for byte, with the new expiry, frames, interest, record and manual files, `support/pointer.js`, `REQUIREMENTS.md` and `baseline-passes.json`; the proposal's `popover.html` now has the two fixes the patch's copy carried, so those `test_changes` are gone.
+- `edge-cases.html` gets a long timeout and two tests: a box that had no point records one when its containing block changes, and a box whose containing block couldn't be mapped into keeps no point when the transform changes.
 
 ## Feedback
 

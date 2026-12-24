@@ -16,7 +16,7 @@ Ran 2026-12-17 23:19 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesourc
 
 - `wpt_internal/native-picker-size/picker-native-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 
-<details><summary>3 passed</summary>
+<details markdown="1"><summary>3 passed</summary>
 
 - `wpt_internal/native-picker-size/picker-native-parsing.html`
 - `wpt_internal/native-picker-size/edge-cases.html`
@@ -39,399 +39,359 @@ Ran 2026-12-17 23:19 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesourc
 - `external/wpt/html/semantics/forms/the-select-element/customizable-select/select-pick-option-dirtiness.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Test output:
+  <pre>Test output:
   This is a testharness.js-based test.
   [FAIL] Picking an option that is already selected sets its dirtiness.
-    assert_equals: expected "two" but got "one"
-  Harness: the test ran to completion.
-  ```
+    assert_equals: expected &quot;two&quot; but got &quot;one&quot;
+  Harness: the test ran to completion.</pre>
+
   </details>
 - `fast/forms/select-popup/popup-menu-appearance-long.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007E9402109350 URL: about:blank?reset-web-test
-  ```
+  - Document 00007E9402109350 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/forms/select-popup/popup-menu-appearance-empty.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007E940210EFD8 URL: about:blank?reset-web-test
-  ```
+  - Document 00007E940210EFD8 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/forms/select-popup/popup-menu-mouse-operations.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Test output:
+  <pre>Test output:
   FAIL picker.selectElement_.selectedOptions[0].label should be option20. Was option1.
-  PASS picker.selectElement_.value is "1"
-  PASS menuElement.value is "bar"
-  PASS picker.selectElement_.value is "0"
-  PASS menuElement.value is "bar"
-  PASS picker.selectElement_.value is "1"
-  PASS menuElement.value is "bar"
-  PASS picker.selectElement_.value is "1"
-  PASS menuElement.value is "bar"
+  PASS picker.selectElement_.value is &quot;1&quot;
+  PASS menuElement.value is &quot;bar&quot;
+  PASS picker.selectElement_.value is &quot;0&quot;
+  PASS menuElement.value is &quot;bar&quot;
+  PASS picker.selectElement_.value is &quot;1&quot;
+  PASS menuElement.value is &quot;bar&quot;
+  PASS picker.selectElement_.value is &quot;1&quot;
+  PASS menuElement.value is &quot;bar&quot;
   PASS internals.pagePopupWindow is not null
-  PASS picker.selectElement_.value is "0"
-  PASS menuElement.value is "bar"
+  PASS picker.selectElement_.value is &quot;0&quot;
+  PASS menuElement.value is &quot;bar&quot;
   PASS clickEventCounter is 0
   PASS mouseupEventCounter is 0
-  PASS internals.pagePopupWindow is null
-  ```
+  PASS internals.pagePopupWindow is null</pre>
+
   </details>
 - `fast/forms/select-popup/popup-menu-move-after-open.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007E940210C2E0 URL: about:blank?reset-web-test
-  ```
+  - Document 00007E940210C2E0 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/forms/select-popup/popup-menu-appearance-custom-scrollbar-thumb-hover.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007E94021192F0 URL: about:blank?reset-web-test
-  ```
+  - Document 00007E94021192F0 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/forms/select-popup/popup-menu-appearance-rtl-default.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007E9402108E50 URL: about:blank?reset-web-test
-  ```
+  - Document 00007E9402108E50 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/forms/select-popup/popup-menu-appearance-custom-scrollbar-track-hover.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007E9402112860 URL: about:blank?reset-web-test
-  ```
+  - Document 00007E9402112860 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/forms/select-popup/popup-menu-appearance-transform.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007E94021059D0 URL: about:blank?reset-web-test
-  ```
+  - Document 00007E94021059D0 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/forms/select-popup/popup-menu-appearance.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007E940210C178 URL: about:blank?reset-web-test
-  ```
+  - Document 00007E940210C178 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/forms/select-popup/popup-menu-appearance-zoom110.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007E9402112228 URL: about:blank?reset-web-test
-  ```
+  - Document 00007E9402112228 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/forms/select-popup/popup-menu-appearance-zoom.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007EA402113C50 URL: about:blank?reset-web-test
-  ```
+  - Document 00007EA402113C50 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/forms/select-popup/popup-menu-resize-after-open.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Test output:
+  <pre>Test output:
   PASS internals.pagePopupWindow.innerWidth is 100
-  FAIL Popup wasn't resized.
+  FAIL Popup wasn&#39;t resized.
   PASS successfullyParsed is true
   TEST COMPLETE
   o1
-  o2
-  ```
+  o2</pre>
+
   </details>
 - `fast/forms/select-popup/popup-menu-appearance-texttransform.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007EA402585C50 URL: about:blank?reset-web-test
-  ```
+  - Document 00007EA402585C50 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/forms/select-popup/popup-menu-appearance-tall.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007EA40258C5E8 URL: about:blank?reset-web-test
-  ```
+  - Document 00007EA40258C5E8 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/forms/select-popup/popup-menu-appearance-single-option.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007E9402105A60 URL: about:blank?reset-web-test
-  ```
+  - Document 00007E9402105A60 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/forms/select-popup/popup-menu-appearance-many.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007EA402382960 URL: about:blank?reset-web-test
-  ```
+  - Document 00007EA402382960 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/forms/select-popup/popup-menu-scrollbar-button-scrolls.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Test output:
+  <pre>Test output:
   This is a testharness.js-based test.
   [FAIL] Scrollbar clicks in a popup must scroll
     assert_greater_than: expected a number greater than 0 but got 0
-  Harness: the test ran to completion.
-  ```
+  Harness: the test ran to completion.</pre>
+
   </details>
 - `external/wpt/html/semantics/forms/the-select-element/customizable-select/select-picker-hover-after-picking.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Test output:
+  <pre>Test output:
   This is a testharness.js-based test.
-  Harness: the test ran to completion.
-  ```
+  Harness: the test ran to completion.</pre>
+
   </details>
 - `external/wpt/html/semantics/forms/the-select-element/customizable-select/select-click-drag-option.optional.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Test output:
+  <pre>Test output:
   This is a testharness.js-based test.
   [FAIL] Clicking the invoker button and dragging to an option should choose that option and close the picker.
-    promise_test: Unhandled rejection with value: object "Error: element event-dispatch intercepted error"
+    promise_test: Unhandled rejection with value: object &quot;Error: element event-dispatch intercepted error&quot;
   [FAIL] mouse: Releasing the pointer on an option positioned on top of the invoker button should not close the picker.
-    promise_test: Unhandled rejection with value: object "Error: element event-dispatch intercepted error"
-  Harness: the test ran to completion.
-  ```
+    promise_test: Unhandled rejection with value: object &quot;Error: element event-dispatch intercepted error&quot;
+  Harness: the test ran to completion.</pre>
+
   </details>
 - `external/wpt/html/semantics/forms/the-select-element/customizable-select/select-picker-pseudo-target-text.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007EDC02107790 URL: about:blank?reset-web-test
-  ```
+  - Document 00007EDC02107790 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/forms/select-popup/popup-menu-appearance-coarse.html`: **expected failure** (TIMEOUT). Chromium's test expectations already expect it to fail: FAIL PASS TIMEOUT.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
-  CONSOLE ERROR: Uncaught (in promise) ReferenceError: setPopupOpenCallback is not defined
-  ```
+  <pre>Error output:
+  CONSOLE ERROR: Uncaught (in promise) ReferenceError: setPopupOpenCallback is not defined</pre>
+
   </details>
 - `external/wpt/html/semantics/forms/the-select-element/customizable-select/select-optgroup-legend-label.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007EDC02113510 URL: about:blank?reset-web-test
-  ```
+  - Document 00007EDC02113510 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `external/wpt/html/semantics/forms/the-select-element/customizable-select/select-first-child-button-change-after-rendering.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007EDC02103DD0 URL: about:blank?reset-web-test
-  ```
+  - Document 00007EDC02103DD0 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `external/wpt/html/semantics/forms/the-select-element/customizable-select/standalone-option-no-shadow-tree.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007EDC0210FC88 URL: about:blank?reset-web-test
-  ```
+  - Document 00007EDC0210FC88 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/forms/select-popup/popup-menu-position.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL PASS TIMEOUT.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Test output:
+  <pre>Test output:
   This is a testharness.js-based test.
   [FAIL] popup menu position
-    promise_test: Unhandled rejection with value: object "TypeError: internals.pagePopupWindow.global.picker._fixWindowSize is not a function"
-  Harness: the test ran to completion.
-  ```
+    promise_test: Unhandled rejection with value: object &quot;TypeError: internals.pagePopupWindow.global.picker._fixWindowSize is not a function&quot;
+  Harness: the test ran to completion.</pre>
+
   </details>
 - `external/wpt/html/semantics/forms/the-select-element/customizable-select/standalone-option-no-shadow-tree-after-select.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007EDC02110368 URL: about:blank?reset-web-test
-  ```
+  - Document 00007EDC02110368 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `external/wpt/html/semantics/forms/the-select-element/customizable-select/select-appearance-auto-button-mutation.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007EFC0210D320 URL: about:blank?reset-web-test
-  ```
+  - Document 00007EFC0210D320 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `external/wpt/html/semantics/forms/the-select-element/customizable-select/select-appearance-auto-button-descendant-mutation.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007EFC022B4520 URL: about:blank?reset-web-test
-  ```
+  - Document 00007EFC022B4520 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `external/wpt/html/semantics/forms/the-select-element/customizable-select/standalone-optgroup-no-shadow-tree-after-select.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007EDC021036D8 URL: about:blank?reset-web-test
-  ```
+  - Document 00007EDC021036D8 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `external/wpt/html/semantics/forms/the-select-element/customizable-select/select-button-text-and-icon-clipping.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007EDC022C3FC0 URL: about:blank?reset-web-test
-  ```
+  - Document 00007EDC022C3FC0 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `external/wpt/html/semantics/forms/the-select-element/customizable-select/standalone-optgroup-no-shadow-tree.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007EDC022C3550 URL: about:blank?reset-web-test
-  ```
+  - Document 00007EDC022C3550 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `external/wpt/html/semantics/forms/the-select-element/customizable-select/select-appearance-base-display.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007EDC022C7BD8 URL: about:blank?reset-web-test
-  ```
+  - Document 00007EDC022C7BD8 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `external/wpt/html/semantics/forms/the-select-element/customizable-select/select-appearance-optgroup-legend-not-first.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007EDC022C3DB0 URL: about:blank?reset-web-test
-  ```
+  - Document 00007EDC022C3DB0 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `external/wpt/html/semantics/forms/the-select-element/customizable-select/select-appearance-auto-button.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007EFC022AD9A0 URL: about:blank?reset-web-test
-  ```
+  - Document 00007EFC022AD9A0 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `external/wpt/html/semantics/forms/the-select-element/customizable-select/select-picker-option-hover-while-dragging.optional.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Test output:
+  <pre>Test output:
   This is a testharness.js-based test.
   [FAIL] An option matches :hover while the pointer is dragged over it with the button held.
-    promise_test: Unhandled rejection with value: object "Error: element event-dispatch intercepted error"
+    promise_test: Unhandled rejection with value: object &quot;Error: element event-dispatch intercepted error&quot;
   [FAIL] Dragging out of the picker does not leave an element matching :hover.
-    promise_test: Unhandled rejection with value: object "Error: element event-dispatch intercepted error"
-  Harness: the test ran to completion.
-  ```
+    promise_test: Unhandled rejection with value: object &quot;Error: element event-dispatch intercepted error&quot;
+  Harness: the test ran to completion.</pre>
+
   </details>
 - `external/wpt/html/semantics/forms/the-select-element/customizable-select/select-picker-pseudo-selection.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007EDC022C3CE0 URL: about:blank?reset-web-test
-  ```
+  - Document 00007EDC022C3CE0 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `external/wpt/html/semantics/forms/the-select-element/customizable-select/switch-picker-appearance-timing.tentative.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Test output:
+  <pre>Test output:
   This is a testharness.js-based test.
   [FAIL] A picker whose select stops having base appearance closes when the rendering is updated, not when style is computed.
     assert_true: Computing style should not close the picker. expected true got false
-  Harness: the test ran to completion.
-  ```
+  Harness: the test ran to completion.</pre>
+
   </details>
 - `external/wpt/css/css-forms/meter-base-appearance-custom-style-initial-rendering.tentative.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007EB402107358 URL: about:blank?reset-web-test
-  ```
+  - Document 00007EB402107358 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `external/wpt/css/css-forms/meter-base-appearance-custom-style-value-dynamic-rendering.tentative.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007EB402112730 URL: about:blank?reset-web-test
-  ```
+  - Document 00007EB402112730 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `external/wpt/html/semantics/forms/the-select-element/customizable-select/select-base-appearance-ordering.html`: **unexpected pass** (PASS). Passes with the patch; Chromium's test expectations say it fails (FAIL).
 - `wpt_internal/native-picker-size/picker-native-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 
-<details><summary>256 passed</summary>
+<details markdown="1"><summary>256 passed</summary>
 
 - `wpt_internal/native-picker-size/picker-native-computed.html`
 - `wpt_internal/native-picker-size/picker-native-parsing.html`
@@ -707,398 +667,358 @@ Ran 2026-12-17 23:19 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesourc
 - `fast/forms/select-popup/popup-menu-resize-after-open.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Test output:
+  <pre>Test output:
   PASS internals.pagePopupWindow.innerWidth is 100
-  FAIL Popup wasn't resized.
+  FAIL Popup wasn&#39;t resized.
   PASS successfullyParsed is true
   TEST COMPLETE
   o1
-  o2
-  ```
+  o2</pre>
+
   </details>
 - `fast/forms/select-popup/popup-menu-appearance-single-option.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 0000575C021059E8 URL: about:blank?reset-web-test
-  ```
+  - Document 0000575C021059E8 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/forms/select-popup/popup-menu-appearance-many.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 0000575C02202900 URL: about:blank?reset-web-test
-  ```
+  - Document 0000575C02202900 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `external/wpt/html/semantics/forms/the-select-element/customizable-select/select-picker-hover-after-picking.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Test output:
+  <pre>Test output:
   This is a testharness.js-based test.
-  Harness: the test ran to completion.
-  ```
+  Harness: the test ran to completion.</pre>
+
   </details>
 - `fast/forms/select-popup/popup-menu-appearance-zoom.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 0000575C02210130 URL: about:blank?reset-web-test
-  ```
+  - Document 0000575C02210130 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `external/wpt/html/semantics/forms/the-select-element/customizable-select/select-pick-option-dirtiness.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Test output:
+  <pre>Test output:
   This is a testharness.js-based test.
   [FAIL] Picking an option that is already selected sets its dirtiness.
-    assert_equals: expected "two" but got "one"
-  Harness: the test ran to completion.
-  ```
+    assert_equals: expected &quot;two&quot; but got &quot;one&quot;
+  Harness: the test ran to completion.</pre>
+
   </details>
 - `fast/forms/select-popup/popup-menu-move-after-open.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 0000575C02216610 URL: about:blank?reset-web-test
-  ```
+  - Document 0000575C02216610 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/forms/select-popup/popup-menu-appearance-long.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 0000575C022092D8 URL: about:blank?reset-web-test
-  ```
+  - Document 0000575C022092D8 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/forms/select-popup/popup-menu-scrollbar-button-scrolls.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Test output:
+  <pre>Test output:
   This is a testharness.js-based test.
   [FAIL] Scrollbar clicks in a popup must scroll
     assert_greater_than: expected a number greater than 0 but got 0
-  Harness: the test ran to completion.
-  ```
+  Harness: the test ran to completion.</pre>
+
   </details>
 - `fast/forms/select-popup/popup-menu-appearance-transform.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 0000575C0220FD90 URL: about:blank?reset-web-test
-  ```
+  - Document 0000575C0220FD90 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/forms/select-popup/popup-menu-mouse-operations.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Test output:
+  <pre>Test output:
   FAIL picker.selectElement_.selectedOptions[0].label should be option20. Was option1.
-  PASS picker.selectElement_.value is "1"
-  PASS menuElement.value is "bar"
-  PASS picker.selectElement_.value is "0"
-  PASS menuElement.value is "bar"
-  PASS picker.selectElement_.value is "1"
-  PASS menuElement.value is "bar"
-  PASS picker.selectElement_.value is "1"
-  PASS menuElement.value is "bar"
+  PASS picker.selectElement_.value is &quot;1&quot;
+  PASS menuElement.value is &quot;bar&quot;
+  PASS picker.selectElement_.value is &quot;0&quot;
+  PASS menuElement.value is &quot;bar&quot;
+  PASS picker.selectElement_.value is &quot;1&quot;
+  PASS menuElement.value is &quot;bar&quot;
+  PASS picker.selectElement_.value is &quot;1&quot;
+  PASS menuElement.value is &quot;bar&quot;
   PASS internals.pagePopupWindow is not null
-  PASS picker.selectElement_.value is "0"
-  PASS menuElement.value is "bar"
+  PASS picker.selectElement_.value is &quot;0&quot;
+  PASS menuElement.value is &quot;bar&quot;
   PASS clickEventCounter is 0
   PASS mouseupEventCounter is 0
-  PASS internals.pagePopupWindow is null
-  ```
+  PASS internals.pagePopupWindow is null</pre>
+
   </details>
 - `fast/forms/select-popup/popup-menu-appearance-empty.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 0000575C0220D8C8 URL: about:blank?reset-web-test
-  ```
+  - Document 0000575C0220D8C8 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/forms/select-popup/popup-menu-appearance-texttransform.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 0000575C02205BD8 URL: about:blank?reset-web-test
-  ```
+  - Document 0000575C02205BD8 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/forms/select-popup/popup-menu-appearance.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 0000575C0220C260 URL: about:blank?reset-web-test
-  ```
+  - Document 0000575C0220C260 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/forms/select-popup/popup-menu-appearance-tall.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 0000575C02206358 URL: about:blank?reset-web-test
-  ```
+  - Document 0000575C02206358 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/forms/select-popup/popup-menu-appearance-custom-scrollbar-thumb-hover.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 000061740210B6E8 URL: about:blank?reset-web-test
-  ```
+  - Document 000061740210B6E8 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `external/wpt/html/semantics/forms/the-select-element/customizable-select/select-click-drag-option.optional.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Test output:
+  <pre>Test output:
   This is a testharness.js-based test.
   [FAIL] Clicking the invoker button and dragging to an option should choose that option and close the picker.
-    promise_test: Unhandled rejection with value: object "Error: element event-dispatch intercepted error"
+    promise_test: Unhandled rejection with value: object &quot;Error: element event-dispatch intercepted error&quot;
   [FAIL] mouse: Releasing the pointer on an option positioned on top of the invoker button should not close the picker.
-    promise_test: Unhandled rejection with value: object "Error: element event-dispatch intercepted error"
-  Harness: the test ran to completion.
-  ```
+    promise_test: Unhandled rejection with value: object &quot;Error: element event-dispatch intercepted error&quot;
+  Harness: the test ran to completion.</pre>
+
   </details>
 - `fast/forms/select-popup/popup-menu-appearance-custom-scrollbar-track-hover.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00006174021171B8 URL: about:blank?reset-web-test
-  ```
+  - Document 00006174021171B8 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/forms/select-popup/popup-menu-appearance-zoom110.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 000061740210EF68 URL: about:blank?reset-web-test
-  ```
+  - Document 000061740210EF68 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/forms/select-popup/popup-menu-appearance-rtl-default.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 0000575C0210A9D8 URL: about:blank?reset-web-test
-  ```
+  - Document 0000575C0210A9D8 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/forms/select-popup/popup-menu-appearance-coarse.html`: **expected failure** (TIMEOUT). Chromium's test expectations already expect it to fail: FAIL TIMEOUT PASS.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
-  CONSOLE ERROR: Uncaught (in promise) ReferenceError: setPopupOpenCallback is not defined
-  ```
+  <pre>Error output:
+  CONSOLE ERROR: Uncaught (in promise) ReferenceError: setPopupOpenCallback is not defined</pre>
+
   </details>
 - `fast/forms/select-popup/popup-menu-position.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL TIMEOUT PASS.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Test output:
+  <pre>Test output:
   This is a testharness.js-based test.
   [FAIL] popup menu position
-    promise_test: Unhandled rejection with value: object "TypeError: internals.pagePopupWindow.global.picker._fixWindowSize is not a function"
-  Harness: the test ran to completion.
-  ```
+    promise_test: Unhandled rejection with value: object &quot;TypeError: internals.pagePopupWindow.global.picker._fixWindowSize is not a function&quot;
+  Harness: the test ran to completion.</pre>
+
   </details>
 - `external/wpt/html/semantics/forms/the-select-element/customizable-select/standalone-optgroup-no-shadow-tree-after-select.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 0000748C02103690 URL: about:blank?reset-web-test
-  ```
+  - Document 0000748C02103690 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `external/wpt/html/semantics/forms/the-select-element/customizable-select/select-appearance-auto-button.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 0000748C02115E08 URL: about:blank?reset-web-test
-  ```
+  - Document 0000748C02115E08 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `external/wpt/css/css-forms/meter-base-appearance-custom-style-initial-rendering.tentative.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 000041D402110418 URL: about:blank?reset-web-test
-  ```
+  - Document 000041D402110418 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `external/wpt/html/semantics/forms/the-select-element/customizable-select/select-picker-option-hover-while-dragging.optional.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Test output:
+  <pre>Test output:
   This is a testharness.js-based test.
   [FAIL] An option matches :hover while the pointer is dragged over it with the button held.
-    promise_test: Unhandled rejection with value: object "Error: element event-dispatch intercepted error"
+    promise_test: Unhandled rejection with value: object &quot;Error: element event-dispatch intercepted error&quot;
   [FAIL] Dragging out of the picker does not leave an element matching :hover.
-    promise_test: Unhandled rejection with value: object "Error: element event-dispatch intercepted error"
-  Harness: the test ran to completion.
-  ```
+    promise_test: Unhandled rejection with value: object &quot;Error: element event-dispatch intercepted error&quot;
+  Harness: the test ran to completion.</pre>
+
   </details>
 - `external/wpt/html/semantics/forms/the-select-element/customizable-select/switch-picker-appearance-timing.tentative.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Test output:
+  <pre>Test output:
   This is a testharness.js-based test.
   [FAIL] A picker whose select stops having base appearance closes when the rendering is updated, not when style is computed.
     assert_true: Computing style should not close the picker. expected true got false
-  Harness: the test ran to completion.
-  ```
+  Harness: the test ran to completion.</pre>
+
   </details>
 - `external/wpt/html/semantics/forms/the-select-element/customizable-select/standalone-optgroup-no-shadow-tree.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 0000601402103508 URL: about:blank?reset-web-test
-  ```
+  - Document 0000601402103508 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `external/wpt/html/semantics/forms/the-select-element/customizable-select/select-optgroup-legend-label.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 000060140210AE18 URL: about:blank?reset-web-test
-  ```
+  - Document 000060140210AE18 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `external/wpt/html/semantics/forms/the-select-element/customizable-select/select-button-text-and-icon-clipping.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00006014021084F0 URL: about:blank?reset-web-test
-  ```
+  - Document 00006014021084F0 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `external/wpt/html/semantics/forms/the-select-element/customizable-select/select-first-child-button-change-after-rendering.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 0000748C0230D9B8 URL: about:blank?reset-web-test
-  ```
+  - Document 0000748C0230D9B8 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `external/wpt/html/semantics/forms/the-select-element/customizable-select/select-appearance-base-display.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 000060140210B230 URL: about:blank?reset-web-test
-  ```
+  - Document 000060140210B230 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `external/wpt/html/semantics/forms/the-select-element/customizable-select/select-appearance-auto-button-mutation.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00006014021103D0 URL: about:blank?reset-web-test
-  ```
+  - Document 00006014021103D0 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `external/wpt/html/semantics/forms/the-select-element/customizable-select/select-appearance-auto-button-descendant-mutation.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 0000748C02110420 URL: about:blank?reset-web-test
-  ```
+  - Document 0000748C02110420 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `external/wpt/html/semantics/forms/the-select-element/customizable-select/standalone-option-no-shadow-tree.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 0000748C02103508 URL: about:blank?reset-web-test
-  ```
+  - Document 0000748C02103508 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `external/wpt/html/semantics/forms/the-select-element/customizable-select/standalone-option-no-shadow-tree-after-select.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 0000748C02107AA8 URL: about:blank?reset-web-test
-  ```
+  - Document 0000748C02107AA8 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `external/wpt/html/semantics/forms/the-select-element/customizable-select/select-picker-pseudo-target-text.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 0000748C02108498 URL: about:blank?reset-web-test
-  ```
+  - Document 0000748C02108498 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `external/wpt/html/semantics/forms/the-select-element/customizable-select/select-appearance-optgroup-legend-not-first.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 0000748C0210C5C8 URL: about:blank?reset-web-test
-  ```
+  - Document 0000748C0210C5C8 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `external/wpt/html/semantics/forms/the-select-element/customizable-select/select-picker-pseudo-selection.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 000060140210CB28 URL: about:blank?reset-web-test
-  ```
+  - Document 000060140210CB28 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `external/wpt/css/css-forms/meter-base-appearance-custom-style-value-dynamic-rendering.tentative.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 000041D402112838 URL: about:blank?reset-web-test
-  ```
+  - Document 000041D402112838 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `external/wpt/html/semantics/forms/the-select-element/customizable-select/select-base-appearance-ordering.html`: **unexpected pass** (PASS). Passes with the patch; Chromium's test expectations say it fails (FAIL).
 
-<details><summary>253 passed</summary>
+<details markdown="1"><summary>253 passed</summary>
 
 - `external/wpt/css/css-forms/parsing/picker-icon-pseudo-element.html`
 - `external/wpt/css/css-forms/parsing/checkmark-pseudo-element.html`
@@ -1366,8 +1286,14 @@ This check is still running, or hasn't run yet for this version of the patch.
 
 ## Security review
 
-**Passed**: No new IPC, no cross-origin data, no new parsing of untrusted bytes in C++: the selector parser takes one more fixed identifier through the existing token stream. The new UA shadow element is owned by the shadow tree like the select's other UA elements, and InternalPopupMenu only reads it while writing the popup document (no stored raw pointers). Style is resolved synchronously in WriteDocument, which already runs with a clean layout tree; no script runs during it. The resolved sizes are doubles clamped to at least 0 and written as numbers into the popup's own script, and list_picker.js clamps the window to the available screen area (adjustWindowRect), so a page can't make the picker cover more than a long option already can. The popup page is the existing trusted chooser page.
+**Passed**
 
 The patch writer's review against Chromium's security guidelines.
+
+- No new IPC, no cross-origin data, no new parsing of untrusted bytes in C++: the selector parser takes one more fixed identifier through the existing token stream.
+- The new UA shadow element is owned by the shadow tree like the select's other UA elements, and InternalPopupMenu only reads it while writing the popup document (no stored raw pointers).
+- Style is resolved synchronously in WriteDocument, which already runs with a clean layout tree; no script runs during it.
+- The resolved sizes are doubles clamped to at least 0 and written as numbers into the popup's own script, and list_picker.js clamps the window to the available screen area (adjustWindowRect), so a page can't make the picker cover more than a long option already can.
+- The popup page is the existing trusted chooser page.
 
 Config: [known failures on this PC](https://github.com/arronei/project-incubator/blob/main/config/known-failures.txt) · [how the checks work](https://github.com/arronei/project-incubator#quality-gates)

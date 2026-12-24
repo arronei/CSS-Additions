@@ -12,7 +12,7 @@ Ran 2026-12-18 05:40 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesourc
 
 7 tests: 7 passed.
 
-<details><summary>7 passed</summary>
+<details markdown="1"><summary>7 passed</summary>
 
 - `wpt_internal/pointer-anchor/position-anchor-pointer-anchor-box.html`
 - `wpt_internal/pointer-anchor/position-anchor-pointer-popover.html`
@@ -50,8 +50,14 @@ This check is still running, or hasn't run yet for this version of the patch.
 
 ## Security review
 
-**Passed**: No new parsing of untrusted input beyond one keyword in an existing property parser. The pointer position comes only from trusted pointer events fired at the same document (client coordinates the page already receives), so nothing crosses a frame or origin boundary. New state is plain values (std::optional<gfx::PointF>, PhysicalOffset) on Document and OutOfFlowData; the containing block is held as a WeakMember and only compared, never dereferenced. Mapping into the containing block reads geometry during layout (AbsoluteToLocalPoint, scroll offsets) but runs no script and changes no layout tree. No IPC, no integer arithmetic beyond LayoutUnit conversions, which saturate.
+**Passed**
 
 The patch writer's review against Chromium's security guidelines.
+
+- No new parsing of untrusted input beyond one keyword in an existing property parser.
+- The pointer position comes only from trusted pointer events fired at the same document (client coordinates the page already receives), so nothing crosses a frame or origin boundary.
+- New state is plain values (`std::optional<gfx::PointF>`, PhysicalOffset) on Document and OutOfFlowData; the containing block is held as a WeakMember and only compared, never dereferenced.
+- Mapping into the containing block reads geometry during layout (AbsoluteToLocalPoint, scroll offsets) but runs no script and changes no layout tree.
+- No IPC, no integer arithmetic beyond LayoutUnit conversions, which saturate.
 
 Config: [known failures on this PC](https://github.com/arronei/project-incubator/blob/main/config/known-failures.txt) · [how the checks work](https://github.com/arronei/project-incubator#quality-gates)

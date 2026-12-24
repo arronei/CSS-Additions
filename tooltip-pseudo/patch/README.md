@@ -26,11 +26,34 @@ them cover yet.
 | Memory safety: no errors under AddressSanitizer | Pending: not run yet | [Details](RESULTS.md#memory-safety) |
 | No regressions in existing Chromium tests | Pending: not run yet | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
-| Security review | Passed: Style-engine only. Parsing goes through the existing selector and color parsers (no new string handling in C++). No new IPC, no script during style or layout, no cross-origin data: getComputedStyle exposes only the cascaded style, not tooltip size or position. The UA sheet is a static resource. The new PseudoId and ValidPropertyFilter values stay within their bitfields (6-bit StyleType, 4-bit filter). | [Details](RESULTS.md#security-review) |
+| Security review | Passed: the notes are in Details | [Details](RESULTS.md#security-review) |
 
 ## What the patch implements
 
-Adds the ::tooltip pseudo-element behind the TooltipPseudo runtime feature: the selector parses (also after ::part(), and not before or after other pseudo-elements, combinators or pseudo-classes), author and user declarations on ::tooltip are limited to the core tooltip properties by a new ValidPropertyFilter (kTooltip) and CSSProperty flag (kValidForTooltip, computed in css_properties.py from a list plus every font-* longhand and any tooltip-* property), while the user agent origin isn't limited, so a user agent sheet (tooltip.css, loaded on first use) sets the fixed values (display, white-space, text-align, text-indent, visibility) and the defaults. max-inline-size is a tooltip property, and max-width or max-height is one only when it is the property max-inline-size maps to in the tooltip's own writing mode (checked in StyleCascade). getComputedStyle(element, '::tooltip') returns the style the tooltip would have, inheriting from the originating element, with its transform serialized as a matrix though it has no box. When a rendered HTML element with a title is styled, its tooltip's style is resolved for the renderer, so the images a ::tooltip rule names are fetched and the fonts the title needs start loading then, never when a tooltip is displayed. It also adds the TooltipText and TooltipBackground system colors, which fall back to ButtonText and ButtonFace and follow color-scheme, and maps the new pseudo-element in the DevTools protocol.
+Adds the `::tooltip` pseudo-element, which styles the tooltip of an element's `title`, behind the `TooltipPseudo` runtime feature.
+
+**Selector**
+
+- `::tooltip` parses, also after `::part()`, and not before or after other pseudo-elements, combinators or pseudo-classes.
+- The new pseudo-element is mapped in the DevTools protocol.
+
+**Which properties apply**
+
+- Author and user declarations are limited to the core tooltip properties, by a new `ValidPropertyFilter` (`kTooltip`) and `CSSProperty` flag (`kValidForTooltip`). The flag is computed in `css_properties.py` from a list plus every `font-*` longhand and any `tooltip-*` property.
+- `max-inline-size` is a tooltip property. `max-width` or `max-height` is one only when it is the property `max-inline-size` maps to in the tooltip's own writing mode (checked in `StyleCascade`).
+- The user agent origin isn't limited. A user agent sheet (`tooltip.css`, loaded on first use) sets the defaults and the fixed values: `display`, `white-space`, `text-align`, `text-indent` and `visibility`.
+
+**Computed style**
+
+- `getComputedStyle(element, '::tooltip')` returns the style the tooltip would have, inheriting from the originating element. Its transform is serialized as a matrix though it has no box.
+
+**Images and fonts**
+
+- When a rendered HTML element with a `title` is styled, its tooltip's style is resolved for the renderer. The images a `::tooltip` rule names are fetched, and the fonts the title needs start loading, then, never when a tooltip is displayed.
+
+**System colors**
+
+- The patch adds the `TooltipText` and `TooltipBackground` system colors, which fall back to `ButtonText` and `ButtonFace` and follow `color-scheme`.
 
 ### Not implemented yet
 
@@ -181,7 +204,20 @@ vpython3 third_party/blink/tools/run_web_tests.py -t Default --additional-driver
 
 ## Changes since the last patch
 
-Brought up to the rewritten tests (200 subtests in 8 automated files, REQUIREMENTS.md). The user agent origin is no longer filtered to the tooltip properties, so the UA sheet's display: block, white-space: pre-line, text-align: start, text-indent: 0 and visibility: visible apply; before, the filter dropped them. background-blend-mode is no longer a tooltip property (it isn't a longhand of background). max-width and max-height are tooltip properties when max-inline-size maps to them in the tooltip's writing mode, and are dropped otherwise. getComputedStyle() serializes a tooltip's transform as a matrix though the tooltip has no box. New: images that a ::tooltip rule names, and the fonts a title needs, are fetched when a rendered element with a title is styled. Resynced the tests byte for byte (new accessibility, cascade, images, no-box, properties and system-colors files, support/helpers.js, support/tip.svg, README.md, REQUIREMENTS.md, baseline-passes.json). edge-cases.html gets a long timeout and tests for max-width with max-inline-size, a matrix transform, the fixed values against all: unset, and no fetch for a blank or missing title.
+Brought up to the rewritten tests (200 subtests in 8 automated files, `REQUIREMENTS.md`).
+
+**What changed**
+
+- The user agent origin is no longer filtered to the tooltip properties, so the UA sheet's display: block, `white-space: pre-line`, `text-align: start`, text-indent: 0 and visibility: visible apply; before, the filter dropped them.
+- background-blend-mode is no longer a tooltip property (it isn't a longhand of background).
+- max-width and max-height are tooltip properties when max-inline-size maps to them in the tooltip's writing mode, and are dropped otherwise.
+- `getComputedStyle()` serializes a tooltip's transform as a matrix though the tooltip has no box.
+- New: images that a `::tooltip` rule names, and the fonts a title needs, are fetched when a rendered element with a title is styled.
+
+**Tests**
+
+- Resynced the tests byte for byte (new accessibility, cascade, images, no-box, properties and system-colors files, `support/helpers.js`, `support/tip.svg`, `README.md`, `REQUIREMENTS.md`, `baseline-passes.json`).
+- `edge-cases.html` gets a long timeout and tests for max-width with max-inline-size, a matrix transform, the fixed values against all: unset, and no fetch for a blank or missing title.
 
 ## Feedback
 

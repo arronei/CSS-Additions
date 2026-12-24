@@ -46,8 +46,11 @@ This check is still running, or hasn't run yet for this version of the patch.
 
 After a test failed, these tests were changed instead of the code. Each says why, and quotes the spec where the old test disagreed with it.
 
-- `holiday-function.html`: Loads the shared helper from support/media-queries.js (copied from the proposal repo's support/ folder into the test folder) instead of ../../support/media-queries.js. Harness path: the proposal repo keeps the helper two folders up, which doesn't exist under wpt_internal.
-- `parsing.html`: Loads the shared helper from support/media-queries.js (copied from the proposal repo's support/ folder into the test folder) instead of ../../support/media-queries.js. Harness path: the proposal repo keeps the helper two folders up, which doesn't exist under wpt_internal.
-- `reduced-clock.html`: Loads the shared helper from support/media-queries.js (copied from the proposal repo's support/ folder into the test folder) instead of ../../support/media-queries.js. Harness path: the proposal repo keeps the helper two folders up, which doesn't exist under wpt_internal.
+- `holiday-function.html`: Loads the shared helper from support/media-queries.js (copied from the proposal repo's support/ folder into the test folder) instead of ../../support/media-queries.js.
+  - Why: Harness path: the proposal repo keeps the helper two folders up, which doesn't exist under wpt_internal.
+- `parsing.html`: Loads the shared helper from support/media-queries.js (copied from the proposal repo's support/ folder into the test folder) instead of ../../support/media-queries.js.
+  - Why: Harness path: the proposal repo keeps the helper two folders up, which doesn't exist under wpt_internal.
+- `reduced-clock.html`: Loads the shared helper from support/media-queries.js (copied from the proposal repo's support/ folder into the test folder) instead of ../../support/media-queries.js.
+  - Why: Harness path: the proposal repo keeps the helper two folders up, which doesn't exist under wpt_internal.
 
 Config: [known failures on this PC](https://github.com/arronei/project-incubator/blob/main/config/known-failures.txt) · [how the checks work](https://github.com/arronei/project-incubator#quality-gates)

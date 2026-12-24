@@ -26,11 +26,33 @@ them cover yet.
 | Memory safety: no errors under AddressSanitizer | Passed: 618 tests ran as expected (608 passed, 10 didn't), 2 didn't: | [Details](RESULTS.md#memory-safety) |
 | No regressions in existing Chromium tests | Passed: 612 tests ran as expected (603 passed, 9 didn't); 2 more passed that Chromium expects to fail. | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
-| Security review | Passed: No new parsing beyond one keyword in the existing keyword table, gated on the runtime feature. No new allocations, pointers, IPC or cross-origin behavior. The style adjuster reads the parent's computed visibility and may set position to absolute and visibility to visually-hidden on the style being built, the same kinds of adjustment it already makes for the top layer. Paint and hit testing already skip any box whose visibility isn't visible. Focus, accessibility, innerText and the text iterator treat the new value like visible through one helper, ComputedStyle::IsVisibleOrVisuallyHidden(). Scrollable overflow skips visually hidden boxes. No script runs during style or layout. | [Details](RESULTS.md#security-review) |
+| Security review | Passed: the notes are in Details | [Details](RESULTS.md#security-review) |
 
 ## What the patch implements
 
-Adds the `visually-hidden` value to `visibility`. A visually hidden box is not painted and can't be hit, but stays focusable and in the tab order, stays in the accessibility tree with its role and name, and stays in `innerText`, selection and copy. Find-in-page doesn't match it. A visually hidden root, one whose parent isn't visually hidden, computes `position: static`, `relative` or `sticky` to `absolute`, so it takes up no space, sits at its static position at its natural size, and is blockified; visually hidden boxes add no scrollable overflow. Inside a root, a descendant's `visibility: visible` stays visually hidden, while `hidden` and `collapse` still hide it from everyone. A visible descendant of a root is drawn as visually hidden but keeps the computed value visible (an inherited VisibilityComputedVisible flag, set by StyleAdjuster and cleared by an explicit visibility value), so roots are found by the computed values the spec names. A root with an auto inline size and auto inline insets is as wide as its max-content size. A structural root (a table part, ruby text, a caption or display: contents) keeps its position and display, and the children of a display: contents root are laid out as roots.
+Adds the `visually-hidden` value to `visibility`, which hides a box from sight but keeps it for assistive technology.
+
+**What stays and what goes**
+
+- A visually hidden box is not painted and can't be hit, and find-in-page doesn't match it.
+- It stays focusable and in the tab order, stays in the accessibility tree with its role and name, and stays in `innerText`, selection and copy.
+
+**Layout of a root**
+
+- A root is a visually hidden box whose parent isn't visually hidden.
+- Its `position: static`, `relative` or `sticky` computes to `absolute`, so it takes up no space, sits at its static position at its natural size, and is blockified.
+- With an auto inline size and auto inline insets, it is as wide as its max-content size.
+- Visually hidden boxes add no scrollable overflow.
+
+**Structural roots**
+
+- A structural root (a table part, ruby text, a caption or `display: contents`) keeps its `position` and `display`.
+- The children of a `display: contents` root are laid out as roots.
+
+**Descendants**
+
+- Inside a root, a descendant's `visibility: visible` stays visually hidden, while `hidden` and `collapse` still hide it from everyone.
+- A visible descendant is drawn as visually hidden but keeps the computed value `visible`, so roots are found by the computed values the spec names. This uses an inherited `VisibilityComputedVisible` flag, set by `StyleAdjuster` and cleared by an explicit `visibility` value.
 
 ### Not implemented yet
 
@@ -163,7 +185,16 @@ vpython3 third_party/blink/tools/run_web_tests.py -t Default --additional-driver
 
 ## Changes since the last patch
 
-Synced to the proposal's rewritten spec and tests (new other-features, find-in-page, copy, paint-content, paint-selection, paint-author-rules and manual tests, support/helpers.js, README). Fixed the computed value of a visible descendant of a root (it was reported as visually-hidden; now visible, with the box still hidden), and with it which elements are roots. New per the spec: the max-content inline size of a root with auto size and insets (absolute_utils.cc), structural roots keeping their position and display, and display: contents roots making their children roots. edge-cases.html adds subtests for a visible descendant changed dynamically, the max-content size and when it doesn't apply, and structural and display: contents roots.
+Synced to the proposal's rewritten spec and tests (new other-features, find-in-page, copy, paint-content, paint-selection, paint-author-rules and manual tests, `support/helpers.js`, README).
+
+**What changed**
+
+- Fixed the computed value of a visible descendant of a root (it was reported as visually-hidden; now visible, with the box still hidden), and with it which elements are roots.
+- New per the spec: the max-content inline size of a root with auto size and insets (`absolute_utils.cc`), structural roots keeping their position and display, and display: contents roots making their children roots.
+
+**Tests**
+
+- `edge-cases.html` adds subtests for a visible descendant changed dynamically, the max-content size and when it doesn't apply, and structural and display: contents roots.
 
 ## Feedback
 

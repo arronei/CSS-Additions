@@ -30,7 +30,27 @@ them cover yet.
 
 ## What the patch implements
 
-Adds connector(), a basic shape that is a line from one anchor element to another, behind the CSSConnectors runtime feature (implied by CSSAdditions). It parses only in border-shape (alone, with an optional reference box), offset-path and clip-path, with automatic, physical, logical and center sides, straight, elbow (with reach and rounded corners) and curve routes, and gaps. The computed value has absolute lengths and leaves out defaults, and two connector() values with the same names, sides and route interpolate by their lengths. The path is found when an absolutely positioned box is laid out, from the anchors in its containing block's anchor map that are acceptable for it, and kept on the box: border-shape strokes it with the relevant border side's width, color and style (dashed and dotted too) as ink overflow, paints no background and doesn't clip contents or shape shadows; offset-path moves the box along it; clip-path fills it. A missing anchor gives an empty path.
+Adds `connector()`, a basic shape that is a line from one anchor element to another, behind the `CSSConnectors` runtime feature (implied by CSSAdditions).
+
+**Syntax and values**
+
+- It parses only in `border-shape` (alone, with an optional reference box), `offset-path` and `clip-path`.
+- Sides can be automatic, physical, logical or center.
+- Routes can be straight, elbow (with reach and rounded corners) or curve, and gaps are supported.
+- The computed value has absolute lengths and leaves out defaults.
+- Two `connector()` values with the same names, sides and route interpolate by their lengths.
+
+**Finding the path**
+
+- The path is found when an absolutely positioned box is laid out, and kept on the box.
+- It uses the anchors in the containing block's anchor map that are acceptable for the box.
+- A missing anchor gives an empty path.
+
+**What each property does with it**
+
+- `border-shape` strokes the path with the relevant border side's width, color and style (dashed and dotted too), as ink overflow. It paints no background and doesn't clip contents or shape shadows.
+- `offset-path` moves the box along the path.
+- `clip-path` fills it.
 
 ### Not implemented yet
 
@@ -39,7 +59,9 @@ Adds connector(), a basic shape that is a line from one anchor element to anothe
 - Block fragmentation: a box laid out inside a fragmentation context (columns, printing) gets an empty path.
 - Running compositor transform animations of an anchor aren't followed between main-thread frames.
 - A transform on the box itself (other than offset-path) moves the path with the box, though the spec puts the path on the page.
-- border-shape: the box isn't hit by the pointer (its border-shape path is empty for hit testing, so the box and its contents aren't hit), outline and backdrop-filter bounds use the empty shape, and double, groove, ridge, inset and outset borders are stroked solid. A border-radius overflow clip isn't rounded while a connector() border-shape is set. On a replaced element the contents are clipped away.
+- border-shape: the box isn't hit by the pointer (its border-shape path is empty for hit testing, so the box and its contents aren't hit), outline and backdrop-filter bounds use the empty shape, and double, groove, ridge, inset and outset borders are stroked solid.
+  - A border-radius overflow clip isn't rounded while a connector() border-shape is set.
+  - On a replaced element the contents are clipped away.
 - Names in a border-shape connector() that has a reference box (a CSSValuePair) and names in keyframes aren't populated with their style sheet's tree scope: they use the element's tree scope.
 - Not verified by a build: the whole patch was written without compiling, so any API mismatch is unconfirmed. A composited clip-path animation of a connector would clip everything for its duration, because the compositor path reads the empty shape.
 
@@ -204,7 +226,15 @@ vpython3 third_party/blink/tools/run_web_tests.py -t Default --additional-driver
 
 ## Changes since the last patch
 
-The spec now settles boxes that overlap: while the two anchor boxes overlap or touch and both ends are center, given or automatic, the path is empty in every route (before, only a line that would run backward was empty). A center end whose other end is inside its box still gives an empty path. The tests are re-synced from the proposal, with nine new subtests in connector-sides.html.
+The spec now settles boxes that overlap: while the two anchor boxes overlap or touch and both ends are center, given or automatic, the path is empty in every route (before, only a line that would run backward was empty).
+
+**What changed**
+
+- A center end whose other end is inside its box still gives an empty path.
+
+**Tests**
+
+- The tests are re-synced from the proposal, with nine new subtests in `connector-sides.html`.
 
 ## Feedback
 

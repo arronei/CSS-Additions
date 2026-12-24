@@ -26,11 +26,30 @@ them cover yet.
 | Memory safety: no errors under AddressSanitizer | Passed: 278 tests ran as expected (273 passed, 5 didn't), 22 didn't: 22 of them also fail without the feature. | [Details](RESULTS.md#memory-safety) |
 | No regressions in existing Chromium tests | Passed: 270 tests ran as expected (265 passed, 5 didn't), 22 didn't: 22 of them also fail without the feature. | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
-| Security review | Passed: Parsing reuses ConsumeRadii (bounded to four values per list, non-negative lengths), and ApplyValue only reads lists the parser built, with CHECKs on their length. Painting computes float radii, constrains them with FloatRoundedRect::ConstrainRadii, and only grows them by non-negative outline outsets; gfx::Rect clamps an inner edge that a negative offset collapses to zero size. No new GC objects held across calls, no script during style or paint, no IPC, nothing cross-origin. The ink-overflow rect is unchanged, so the outline can't paint outside the area it already invalidates. | [Details](RESULTS.md#security-review) |
+| Security review | Passed: the notes are in Details | [Details](RESULTS.md#security-review) |
 
 ## What the patch implements
 
-Adds the outline-radius property (auto | <length-percentage [0,inf]>{1,4} [ / <length-percentage [0,inf]>{1,4} ]?), behind the OutlineRadius runtime feature, which CSSAdditions implies. It parses with the border-radius grammar (css_parsing_utils::ConsumeRadii), serializes its specified and computed values in the shortest border-radius form, and stores the four corners in new ComputedStyle fields (auto lengths mean auto). An explicit value replaces border-radius for the outline: the radii apply to the outline's inner edge (percentages of the inner edge, so 50% is an ellipse whatever the offset), scale down together to fit it, and grow outward by the box-shadow spread rule (r + w when r is at least w, otherwise r + w(1 + (r/w - 1)^3)) for the outer edge and the stripes of double, dotted, dashed, groove and ridge outlines, so a zero radius stays square and an animation from zero doesn't jump. After Blink's limit on a negative outline-offset, an inner edge with no width or height has no radius in that direction. Both the single-rect outline path (BoxBorderPainter) and the multi-rect path (ComplexOutlinePainter, used for wrapped inline outlines) use it, and a change to the property repaints the outline. auto keeps today's behavior. It is animatable: each corner's horizontal and vertical radius interpolates as a length-percentage (a CSSLengthListInterpolationType of eight lengths), clamped at zero and additive; to or from auto it is discrete.
+Adds the `outline-radius` property, which rounds an outline separately from the border, behind the `OutlineRadius` runtime feature, which CSSAdditions implies.
+
+**Syntax and values**
+
+- The grammar is `auto | <length-percentage [0,inf]>{1,4} [ / <length-percentage [0,inf]>{1,4} ]?`, parsed with the `border-radius` grammar (`css_parsing_utils::ConsumeRadii`).
+- Specified and computed values serialize in the shortest `border-radius` form.
+- The four corners are stored in new ComputedStyle fields, where auto lengths mean `auto`.
+
+**How the radius applies**
+
+- `auto` keeps today's behavior. An explicit value replaces `border-radius` for the outline.
+- The radii apply to the outline's inner edge, and scale down together to fit it. Percentages are of the inner edge, so 50% is an ellipse whatever the offset.
+- They grow outward by the `box-shadow` spread rule for the outer edge and for the stripes of double, dotted, dashed, groove and ridge outlines. The rule is `r + w` when `r` is at least `w`, otherwise `r + w(1 + (r/w - 1)^3)`.
+- So a zero radius stays square, and an animation from zero doesn't jump.
+- After Blink's limit on a negative `outline-offset`, an inner edge with no width or height has no radius in that direction.
+
+**Painting and animation**
+
+- Both the single-rect outline path (`BoxBorderPainter`) and the multi-rect path (`ComplexOutlinePainter`, used for wrapped inline outlines) use it. A change to the property repaints the outline.
+- Each corner's horizontal and vertical radius interpolates as a length-percentage, clamped at zero and additive (a `CSSLengthListInterpolationType` of eight lengths). To or from `auto` it is discrete.
 
 ### Not implemented yet
 
@@ -203,7 +222,18 @@ vpython3 third_party/blink/tools/run_web_tests.py -t Default --additional-driver
 
 ## Changes since the last patch
 
-Synced to the proposal's rewritten spec and tests (50 test files with their references and support/). Percentages now refer to the outline's inner edge, not the border box; the outer edge uses the box-shadow spread rule (with its cubic case for a radius smaller than the width) instead of growing every non-zero radius by the width; an inner edge with no width or height (from a negative offset) has no radius in that direction. The property is now animatable (interpolable: true, with an interpolation type of eight lengths), so animation.html's interpolation, addition and transition subtests can pass. edge-cases.html adds three animation subtests (corner by corner, discrete from auto, length to percentage).
+Synced to the proposal's rewritten spec and tests (50 test files with their references and support/).
+
+**What changed**
+
+- Percentages now refer to the outline's inner edge, not the border box.
+- The outer edge uses the box-shadow spread rule (with its cubic case for a radius smaller than the width) instead of growing every non-zero radius by the width.
+- An inner edge with no width or height (from a negative offset) has no radius in that direction.
+- The property is now animatable (interpolable: true, with an interpolation type of eight lengths), so `animation.html`'s interpolation, addition and transition subtests can pass.
+
+**Tests**
+
+- `edge-cases.html` adds three animation subtests (corner by corner, discrete from auto, length to percentage).
 
 ## Feedback
 

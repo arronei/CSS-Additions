@@ -17,33 +17,31 @@ Ran 2026-12-18 05:41 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesourc
 - `wpt_internal/scroll-sync/scroll-sync-group-position.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Test output:
+  <pre>Test output:
   This is a testharness.js-based test.
   [FAIL] a wheel scroll on a member stopped at its end moves the group by that distance
     assert_array_equals: the short pane stops at its end expected property 0 to be 400 but got 415 (expected array [400, 800] got [415, 800])
-  Harness: the test ran to completion.
-  ```
+  Harness: the test ran to completion.</pre>
+
   </details>
 - `wpt_internal/scroll-sync/scroll-sync-computed.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Test output:
+  <pre>Test output:
   This is a testharness.js-based test.
   [FAIL] scroll-sync-name is not inherited
-    assert_equals: expected "none" but got "--cols, --rows"
+    assert_equals: expected &quot;none&quot; but got &quot;--cols, --rows&quot;
   [FAIL] scroll-sync-axis is not inherited
-    assert_equals: expected "both" but got "x, block, y"
+    assert_equals: expected &quot;both&quot; but got &quot;x, block, y&quot;
   [FAIL] scroll-sync-mode is not inherited
-    assert_equals: expected "offset" but got "proportional, offset, proportional"
+    assert_equals: expected &quot;offset&quot; but got &quot;proportional, offset, proportional&quot;
   [FAIL] scroll-sync-scope is not inherited
-    assert_equals: expected "none" but got "--a, --b"
-  Harness: the test ran to completion.
-  ```
+    assert_equals: expected &quot;none&quot; but got &quot;--a, --b&quot;
+  Harness: the test ran to completion.</pre>
+
   </details>
 
-<details><summary>4 passed</summary>
+<details markdown="1"><summary>4 passed</summary>
 
 - `wpt_internal/scroll-sync/scroll-sync-parsing.html`
 - `wpt_internal/scroll-sync/scroll-sync-viewport.html`
@@ -78,8 +76,15 @@ This check is still running, or hasn't run yet for this version of the patch.
 
 ## Security review
 
-**Passed**: Parsing uses the existing css_parsing_utils consumers (idents, dashed idents, comma lists, ConsumeNameScope), no hand-written bounds-sensitive parsing. Computed and serialized lists index Vectors with modulo of a non-empty size, and the serializer bails out when list lengths differ. No IPC, nothing cross-origin: candidates are only the scrollable areas of the source's own frame. Candidates are copied into a HeapVector<Member<>> before any scroll and each is re-checked (layout box, synced element, computed style) before use. Scrolling a target enqueues scroll events but runs no script synchronously; a static AutoReset guard prevents recursion. Float math is clamped; no integer arithmetic on untrusted values.
+**Passed**
 
 The patch writer's review against Chromium's security guidelines.
+
+- Parsing uses the existing css_parsing_utils consumers (idents, dashed idents, comma lists, ConsumeNameScope), no hand-written bounds-sensitive parsing.
+- Computed and serialized lists index Vectors with modulo of a non-empty size, and the serializer bails out when list lengths differ.
+- No IPC, nothing cross-origin: candidates are only the scrollable areas of the source's own frame.
+- Candidates are copied into a `HeapVector<Member<>>` before any scroll and each is re-checked (layout box, synced element, computed style) before use.
+- Scrolling a target enqueues scroll events but runs no script synchronously; a static AutoReset guard prevents recursion.
+- Float math is clamped; no integer arithmetic on untrusted values.
 
 Config: [known failures on this PC](https://github.com/arronei/project-incubator/blob/main/config/known-failures.txt) · [how the checks work](https://github.com/arronei/project-incubator#quality-gates)

@@ -12,7 +12,7 @@ Ran 2026-12-17 23:19 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesourc
 
 8 tests: 8 passed.
 
-<details><summary>8 passed</summary>
+<details markdown="1"><summary>8 passed</summary>
 
 - `wpt_internal/outline-radius/outline-radius-replaced.html`
 - `wpt_internal/outline-radius/outline-radius-explicit.html`
@@ -40,263 +40,236 @@ Ran 2026-12-17 23:19 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesourc
 - `fast/borders/bidi-002.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007E9402107528 URL: about:blank?reset-web-test
-  ```
+  - Document 00007E9402107528 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `paint/invalidation/outline/layer-outline-horizontal.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007EDC02110CD8 URL: about:blank?reset-web-test
-  ```
+  - Document 00007EDC02110CD8 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `paint/invalidation/outline/layer-outline.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007EDC0210CBC0 URL: about:blank?reset-web-test
-  ```
+  - Document 00007EDC0210CBC0 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/borders/border-image-border-radius.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007EAC02109000 URL: about:blank?reset-web-test
-  ```
+  - Document 00007EAC02109000 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/borders/scaled-border-image.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007EB40210E480 URL: about:blank?reset-web-test
-  ```
+  - Document 00007EB40210E480 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/borders/block-mask-overlay-image.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007EB4021121D8 URL: about:blank?reset-web-test
-  ```
+  - Document 00007EB4021121D8 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/borders/border-radius-huge-assert.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007EB40210AEF0 URL: about:blank?reset-web-test
-  ```
+  - Document 00007EB40210AEF0 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/borders/block-mask-overlay-image-outset.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007EB40210EBF0 URL: about:blank?reset-web-test
-  ```
+  - Document 00007EB40210EBF0 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/borders/bidi-009a.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007EB402107808 URL: about:blank?reset-web-test
-  ```
+  - Document 00007EB402107808 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/borders/border-radius-split-inline.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007EB402112D88 URL: about:blank?reset-web-test
-  ```
+  - Document 00007EB402112D88 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/borders/border-image-scaled.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007EB402107248 URL: about:blank?reset-web-test
-  ```
+  - Document 00007EB402107248 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/borders/rtl-border-05.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007EB40210B6C0 URL: about:blank?reset-web-test
-  ```
+  - Document 00007EB40210B6C0 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/borders/border-radius-mask-canvas-all.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007EB402108E88 URL: about:blank?reset-web-test
-  ```
+  - Document 00007EB402108E88 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/borders/outline-alpha-block.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007E9402108BB8 URL: about:blank?reset-web-test
-  ```
+  - Document 00007E9402108BB8 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/borders/outline-alpha-inline.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007E9402103DE8 URL: about:blank?reset-web-test
-  ```
+  - Document 00007E9402103DE8 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/borders/bidi-012.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007E94021127B0 URL: about:blank?reset-web-test
-  ```
+  - Document 00007E94021127B0 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/borders/border-radius-mask-canvas.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007E9402107648 URL: about:blank?reset-web-test
-  ```
+  - Document 00007E9402107648 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/borders/border-radius-mask-canvas-padding.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007E940210EF08 URL: about:blank?reset-web-test
-  ```
+  - Document 00007E940210EF08 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/borders/border-radius-mask-canvas-with-mask.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007E9402107268 URL: about:blank?reset-web-test
-  ```
+  - Document 00007E9402107268 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/borders/border-radius-with-composited-child.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007E94021034A0 URL: about:blank?reset-web-test
-  ```
+  - Document 00007E94021034A0 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/borders/border-radius-percent.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007EB402103608 URL: about:blank?reset-web-test
-  ```
+  - Document 00007EB402103608 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `paint/invalidation/outline/inline-outline-repaint.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007EDC0210EC90 URL: about:blank?reset-web-test
-  ```
+  - Document 00007EDC0210EC90 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `paint/invalidation/outline/inline-focus.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Test output:
+  <pre>Test output:
   {
-    "layers": [
+    &quot;layers&quot;: [
       {
-        "name": "Scrolling background of LayoutView #document",
-        "bounds": [800, 600],
-        "contentsOpaque": true,
-        "backgroundColor": "#FFFFFF",
-        "invalidations": [
+        &quot;name&quot;: &quot;Scrolling background of LayoutView #document&quot;,
+        &quot;bounds&quot;: [800, 600],
+        &quot;contentsOpaque&quot;: true,
+        &quot;backgroundColor&quot;: &quot;#FFFFFF&quot;,
+        &quot;invalidations&quot;: [
           [583, 0, 217, 235]
         ]
       }
     ]
-  }
-  ```
+  }</pre>
+
   </details>
 - `fast/borders/border-radius-mask-video-shadow.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   [24828:2496:1216/235236.113:ERROR:media\gpu\gpu_video_encode_accelerator_factory.cc:140] Failed to enum adapter by LUID
   [24828:2496:1216/235236.113:ERROR:media\gpu\gpu_video_encode_accelerator_factory.cc:162] Failed to get an adapter by LUID
   There are 1 documents currently alive:
-  - Document 00007EB402114F20 URL: about:blank?reset-web-test
-  ```
+  - Document 00007EB402114F20 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/borders/border-image-outset-split-inline-vertical-lr.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007E940210B178 URL: about:blank?reset-web-test
-  ```
+  - Document 00007E940210B178 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/borders/border-radius-mask-video-ratio.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL PASS.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007EB4021106E0 URL: about:blank?reset-web-test
-  ```
+  - Document 00007EB4021106E0 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/borders/border-radius-mask-video.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   [5372:34360:1216/235146.917:ERROR:media\gpu\gpu_video_encode_accelerator_factory.cc:140] Failed to enum adapter by LUID
   [5372:34360:1216/235146.917:ERROR:media\gpu\gpu_video_encode_accelerator_factory.cc:162] Failed to get an adapter by LUID
   There are 1 documents currently alive:
-  - Document 00007E9402112C20 URL: about:blank?reset-web-test
-  ```
+  - Document 00007E9402112C20 URL: about:blank?reset-web-test</pre>
+
   </details>
 
-<details><summary>273 passed</summary>
+<details markdown="1"><summary>273 passed</summary>
 
 - `wpt_internal/outline-radius/outline-radius-parsing.html`
 - `wpt_internal/outline-radius/edge-cases.html`
@@ -589,261 +562,234 @@ Ran 2026-12-17 23:19 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesourc
 - `fast/borders/border-image-border-radius.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00000C3C021120F8 URL: about:blank?reset-web-test
-  ```
+  - Document 00000C3C021120F8 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/borders/bidi-009a.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00001694021077E0 URL: about:blank?reset-web-test
-  ```
+  - Document 00001694021077E0 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/borders/bidi-012.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 0000169402103AD0 URL: about:blank?reset-web-test
-  ```
+  - Document 0000169402103AD0 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/borders/scaled-border-image.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 000016940210E178 URL: about:blank?reset-web-test
-  ```
+  - Document 000016940210E178 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/borders/block-mask-overlay-image-outset.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 0000169402111DB0 URL: about:blank?reset-web-test
-  ```
+  - Document 0000169402111DB0 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/borders/rtl-border-05.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 0000169402111988 URL: about:blank?reset-web-test
-  ```
+  - Document 0000169402111988 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/borders/border-radius-split-inline.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 0000169402103650 URL: about:blank?reset-web-test
-  ```
+  - Document 0000169402103650 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/borders/border-radius-mask-canvas-all.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 0000169402114370 URL: about:blank?reset-web-test
-  ```
+  - Document 0000169402114370 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/borders/border-radius-with-composited-child.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00000C3C02103458 URL: about:blank?reset-web-test
-  ```
+  - Document 00000C3C02103458 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/borders/block-mask-overlay-image.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 0000169402103448 URL: about:blank?reset-web-test
-  ```
+  - Document 0000169402103448 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/borders/border-radius-mask-canvas.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00000C3C02111288 URL: about:blank?reset-web-test
-  ```
+  - Document 00000C3C02111288 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/borders/border-radius-mask-canvas-with-mask.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 000021740210AB80 URL: about:blank?reset-web-test
-  ```
+  - Document 000021740210AB80 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/borders/border-image-scaled.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00000C3C02107080 URL: about:blank?reset-web-test
-  ```
+  - Document 00000C3C02107080 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/borders/border-radius-mask-canvas-padding.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00000C3C02112328 URL: about:blank?reset-web-test
-  ```
+  - Document 00000C3C02112328 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/borders/outline-alpha-block.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00000C3C0210BAF8 URL: about:blank?reset-web-test
-  ```
+  - Document 00000C3C0210BAF8 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/borders/border-radius-huge-assert.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00000C3C02113B80 URL: about:blank?reset-web-test
-  ```
+  - Document 00000C3C02113B80 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/borders/bidi-002.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00000C3C0210EDE8 URL: about:blank?reset-web-test
-  ```
+  - Document 00000C3C0210EDE8 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/borders/outline-alpha-inline.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00000C3C0210EDE8 URL: about:blank?reset-web-test
-  ```
+  - Document 00000C3C0210EDE8 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/borders/border-radius-percent.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00000C3C021051C0 URL: about:blank?reset-web-test
-  ```
+  - Document 00000C3C021051C0 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `paint/invalidation/outline/layer-outline-horizontal.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 000012A402112298 URL: about:blank?reset-web-test
-  ```
+  - Document 000012A402112298 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `paint/invalidation/outline/inline-outline-repaint.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 000012A4021076D0 URL: about:blank?reset-web-test
-  ```
+  - Document 000012A4021076D0 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `paint/invalidation/outline/layer-outline.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 000012A40210EB18 URL: about:blank?reset-web-test
-  ```
+  - Document 000012A40210EB18 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/borders/border-radius-mask-video-shadow.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   [23524:43252:1216/221644.858:ERROR:media\gpu\gpu_video_encode_accelerator_factory.cc:140] Failed to enum adapter by LUID
   [23524:43252:1216/221644.858:ERROR:media\gpu\gpu_video_encode_accelerator_factory.cc:162] Failed to get an adapter by LUID
   There are 1 documents currently alive:
-  - Document 0000169402109188 URL: about:blank?reset-web-test
-  ```
+  - Document 0000169402109188 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/borders/border-radius-mask-video-ratio.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: PASS FAIL.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 000016940210CD78 URL: about:blank?reset-web-test
-  ```
+  - Document 000016940210CD78 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/borders/border-image-outset-split-inline-vertical-lr.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 0000169402111C48 URL: about:blank?reset-web-test
-  ```
+  - Document 0000169402111C48 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `fast/borders/border-radius-mask-video.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Error output:
+  <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00000C3C0210CA60 URL: about:blank?reset-web-test
-  ```
+  - Document 00000C3C0210CA60 URL: about:blank?reset-web-test</pre>
+
   </details>
 - `paint/invalidation/outline/inline-focus.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Test output:
+  <pre>Test output:
   {
-    "layers": [
+    &quot;layers&quot;: [
       {
-        "name": "Scrolling background of LayoutView #document",
-        "bounds": [800, 600],
-        "contentsOpaque": true,
-        "backgroundColor": "#FFFFFF",
-        "invalidations": [
+        &quot;name&quot;: &quot;Scrolling background of LayoutView #document&quot;,
+        &quot;bounds&quot;: [800, 600],
+        &quot;contentsOpaque&quot;: true,
+        &quot;backgroundColor&quot;: &quot;#FFFFFF&quot;,
+        &quot;invalidations&quot;: [
           [583, 0, 217, 235]
         ]
       }
     ]
-  }
-  ```
+  }</pre>
+
   </details>
 
-<details><summary>265 passed</summary>
+<details markdown="1"><summary>265 passed</summary>
 
 - `paint/roundedrects/input-with-rounded-rect-and-shadow.html`
 - `paint/roundedrects/circle-with-shadow.html`
@@ -1123,8 +1069,13 @@ This check is still running, or hasn't run yet for this version of the patch.
 
 ## Security review
 
-**Passed**: Parsing reuses ConsumeRadii (bounded to four values per list, non-negative lengths), and ApplyValue only reads lists the parser built, with CHECKs on their length. Painting computes float radii, constrains them with FloatRoundedRect::ConstrainRadii, and only grows them by non-negative outline outsets; gfx::Rect clamps an inner edge that a negative offset collapses to zero size. No new GC objects held across calls, no script during style or paint, no IPC, nothing cross-origin. The ink-overflow rect is unchanged, so the outline can't paint outside the area it already invalidates.
+**Passed**
 
 The patch writer's review against Chromium's security guidelines.
+
+- Parsing reuses ConsumeRadii (bounded to four values per list, non-negative lengths), and ApplyValue only reads lists the parser built, with CHECKs on their length.
+- Painting computes float radii, constrains them with FloatRoundedRect::ConstrainRadii, and only grows them by non-negative outline outsets; gfx::Rect clamps an inner edge that a negative offset collapses to zero size.
+- No new GC objects held across calls, no script during style or paint, no IPC, nothing cross-origin.
+- The ink-overflow rect is unchanged, so the outline can't paint outside the area it already invalidates.
 
 Config: [known failures on this PC](https://github.com/arronei/project-incubator/blob/main/config/known-failures.txt) · [how the checks work](https://github.com/arronei/project-incubator#quality-gates)

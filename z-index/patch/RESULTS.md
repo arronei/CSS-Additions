@@ -17,18 +17,17 @@ Ran 2026-12-18 05:43 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesourc
 - `wpt_internal/z-index/edge-cases.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Test output:
+  <pre>Test output:
   This is a testharness.js-based test.
   [FAIL] the level follows changes to the reference
     assert_true: over its reference again: six,ref,follower,row, expected true got false
   [FAIL] removing and reinserting the reference
     assert_true: the reference is back: six,ref,follower,row, expected true got false
-  Harness: the test ran to completion.
-  ```
+  Harness: the test ran to completion.</pre>
+
   </details>
 
-<details><summary>6 passed</summary>
+<details markdown="1"><summary>6 passed</summary>
 
 - `wpt_internal/z-index/z-index-relative-parsing.html`
 - `wpt_internal/z-index/z-index-relative-anchor-top-layer.html`
@@ -65,8 +64,12 @@ This check is still running, or hasn't run yet for this version of the patch.
 
 ## Security review
 
-**Passed**: No new IPC, no new web-exposed API beyond CSS values. The resolver is stack-allocated, uses indexes into the z-order list and saturating integer math; recursion depth is bounded by the number of stacked children of one stacking context. References are only read through existing layout and paint layer pointers during the list rebuild.
+**Passed**
 
 The patch writer's review against Chromium's security guidelines.
+
+- No new IPC, no new web-exposed API beyond CSS values.
+- The resolver is stack-allocated, uses indexes into the z-order list and saturating integer math; recursion depth is bounded by the number of stacked children of one stacking context.
+- References are only read through existing layout and paint layer pointers during the list rebuild.
 
 Config: [known failures on this PC](https://github.com/arronei/project-incubator/blob/main/config/known-failures.txt) · [how the checks work](https://github.com/arronei/project-incubator#quality-gates)

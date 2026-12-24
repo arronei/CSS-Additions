@@ -17,50 +17,48 @@ Ran 2026-12-18 05:42 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesourc
 - `wpt_internal/tooltip-pseudo/edge-cases.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Test output:
+  <pre>Test output:
   This is a testharness.js-based test.
   [FAIL] specificity: an id selector before ::tooltip wins over a bare ::tooltip
-    assert_equals: expected "rgb(2, 2, 2)" but got "rgb(0, 0, 0)"
+    assert_equals: expected &quot;rgb(2, 2, 2)&quot; but got &quot;rgb(0, 0, 0)&quot;
   [FAIL] adding and removing a rule updates the computed style
-    assert_equals: after adding the rule expected "13px" but got "3.2px"
+    assert_equals: after adding the rule expected &quot;13px&quot; but got &quot;3.2px&quot;
   [FAIL] changing the title attribute re-evaluates the selector
-    assert_equals: matches expected "11px" but got "3.2px"
-  [FAIL] a nested element's tooltip doesn't inherit from an ancestor's tooltip
-    assert_equals: outer tooltip expected "rgb(3, 3, 3)" but got "rgb(0, 0, 0)"
+    assert_equals: matches expected &quot;11px&quot; but got &quot;3.2px&quot;
+  [FAIL] a nested element&#39;s tooltip doesn&#39;t inherit from an ancestor&#39;s tooltip
+    assert_equals: outer tooltip expected &quot;rgb(3, 3, 3)&quot; but got &quot;rgb(0, 0, 0)&quot;
   [FAIL] custom properties and var()
-    assert_equals: custom property expected "7px" but got ""
-  [FAIL] the font and border shorthands apply, margin doesn't
-    assert_equals: font-size expected "23px" but got "12.8px"
+    assert_equals: custom property expected &quot;7px&quot; but got &quot;&quot;
+  [FAIL] the font and border shorthands apply, margin doesn&#39;t
+    assert_equals: font-size expected &quot;23px&quot; but got &quot;12.8px&quot;
   [FAIL] an originating element in a display: none subtree still has a tooltip style
-    assert_equals: padding-top expected "6px" but got "3.2px"
-  ```
+    assert_equals: padding-top expected &quot;6px&quot; but got &quot;3.2px&quot;</pre>
+
   </details>
 - `wpt_internal/tooltip-pseudo/tooltip-computed-style.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
   <details><summary>Log excerpt</summary>
 
-  ```text
-  Test output:
+  <pre>Test output:
   This is a testharness.js-based test.
   Found 37 FAIL, 0 TIMEOUT, 0 NOTRUN.
   [FAIL] font-size applies to ::tooltip
-    assert_equals: expected "21px" but got "12.8px"
+    assert_equals: expected &quot;21px&quot; but got &quot;12.8px&quot;
   [FAIL] font-weight applies to ::tooltip
-    assert_equals: expected "700" but got "400"
+    assert_equals: expected &quot;700&quot; but got &quot;400&quot;
   [FAIL] font-style applies to ::tooltip
-    assert_equals: expected "italic" but got "normal"
+    assert_equals: expected &quot;italic&quot; but got &quot;normal&quot;
   [FAIL] font-family applies to ::tooltip
-    assert_equals: expected "monospace" but got "serif"
+    assert_equals: expected &quot;monospace&quot; but got &quot;serif&quot;
   [FAIL] line-height applies to ::tooltip
-    assert_equals: expected "31px" but got "normal"
+    assert_equals: expected &quot;31px&quot; but got &quot;normal&quot;
   [FAIL] text-transform applies to ::tooltip
-    assert_equals: expected "uppercase" but got "none"
-  [FAIL] letter-spacing applies to ::tooltip
-  ```
+    assert_equals: expected &quot;uppercase&quot; but got &quot;none&quot;
+  [FAIL] letter-spacing applies to ::tooltip</pre>
+
   </details>
 - `wpt_internal/tooltip-pseudo/tooltip-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 
-<details><summary>1 passed</summary>
+<details markdown="1"><summary>1 passed</summary>
 
 - `wpt_internal/tooltip-pseudo/tooltip-parsing.html`
 
@@ -92,8 +90,14 @@ This check is still running, or hasn't run yet for this version of the patch.
 
 ## Security review
 
-**Passed**: Style-engine only. Parsing goes through the existing selector and color parsers (no new string handling in C++). No new IPC, no script during style or layout, no cross-origin data: getComputedStyle exposes only the cascaded style, not tooltip size or position. The UA sheet is a static resource. The new PseudoId and ValidPropertyFilter values stay within their bitfields (6-bit StyleType, 4-bit filter).
+**Passed**
 
 The patch writer's review against Chromium's security guidelines.
+
+- Style-engine only.
+- Parsing goes through the existing selector and color parsers (no new string handling in C++).
+- No new IPC, no script during style or layout, no cross-origin data: getComputedStyle exposes only the cascaded style, not tooltip size or position.
+- The UA sheet is a static resource.
+- The new PseudoId and ValidPropertyFilter values stay within their bitfields (6-bit StyleType, 4-bit filter).
 
 Config: [known failures on this PC](https://github.com/arronei/project-incubator/blob/main/config/known-failures.txt) · [how the checks work](https://github.com/arronei/project-incubator#quality-gates)

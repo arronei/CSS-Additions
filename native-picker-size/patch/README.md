@@ -26,11 +26,31 @@ them cover yet.
 | Memory safety: no errors under AddressSanitizer | Passed: 276 tests ran as expected (256 passed, 20 didn't), 21 didn't: 20 of them also fail without the feature. | [Details](RESULTS.md#memory-safety) |
 | No regressions in existing Chromium tests | Passed: 273 tests ran as expected (253 passed, 20 didn't), 21 didn't: 20 of them also fail without the feature. | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
-| Security review | Passed: No new IPC, no cross-origin data, no new parsing of untrusted bytes in C++: the selector parser takes one more fixed identifier through the existing token stream. The new UA shadow element is owned by the shadow tree like the select's other UA elements, and InternalPopupMenu only reads it while writing the popup document (no stored raw pointers). Style is resolved synchronously in WriteDocument, which already runs with a clean layout tree; no script runs during it. The resolved sizes are doubles clamped to at least 0 and written as numbers into the popup's own script, and list_picker.js clamps the window to the available screen area (adjustWindowRect), so a page can't make the picker cover more than a long option already can. The popup page is the existing trusted chooser page. | [Details](RESULTS.md#security-review) |
+| Security review | Passed: the notes are in Details | [Details](RESULTS.md#security-review) |
 
 ## What the patch implements
 
-Adds `::picker(select native)`, a pseudo-element of its own for the native drop-down list of a `<select>`. The parser accepts `native` only after `select`, serializes it as `::picker(select native)`, and gives it its own UA shadow element (`pseudo="picker(select native)"`) in every drop-down select's shadow tree, so rules for `::picker(select)` and `::picker(select native)` never cross, it inherits from the select, and it matches whatever the appearance is. `getComputedStyle(select, '::picker(select native)')` reports its values. html.css gives it `display: none !important` (it is never a box) and the spec's `min-inline-size: anchor-size(self-inline)`. When the internal list picker (the page popup Chromium uses on Windows, Linux and ChromeOS) opens, Blink resolves the element's style again with an anchor evaluator that answers `anchor-size()` with the select's border box, resolves `inline-size`, `min-inline-size` and `max-inline-size` (percentages against the viewport) and passes them to `list_picker.js`, which sizes the popup with them (max, then min, then the browser's own minimum and the screen), keeping today's width when the page writes no rule (auto is the natural width plus the scroll bar a long list needs). When `::picker(select native)` has a font-size of its own, a sizing value written in one font-relative length (such as `24em`) is scaled by the ratio of the font the picker draws in (the select's) to that font-size, as the spec's font-relative rule says. Options in a sized picker wrap, even inside a word.
+Adds `::picker(select native)`, a pseudo-element of its own for sizing the native drop-down list of a `<select>`.
+
+**The pseudo-element**
+
+- The parser accepts `native` only after `select`, and serializes it as `::picker(select native)`.
+- It has its own UA shadow element (`pseudo="picker(select native)"`) in every drop-down select's shadow tree. So rules for `::picker(select)` and `::picker(select native)` never cross, it inherits from the select, and it matches whatever the appearance is.
+- `getComputedStyle(select, '::picker(select native)')` reports its values.
+- `html.css` gives it `display: none !important`, as it is never a box, and the spec's `min-inline-size: anchor-size(self-inline)`.
+
+**Sizing the popup**
+
+- This applies when the internal list picker opens: the page popup Chromium uses on Windows, Linux and ChromeOS.
+- Blink then resolves the element's style again with an anchor evaluator that answers `anchor-size()` with the select's border box.
+- It resolves `inline-size`, `min-inline-size` and `max-inline-size` (percentages against the viewport) and passes them to `list_picker.js`.
+- The popup is sized with the maximum, then the minimum, then the browser's own minimum and the screen.
+- Today's width is kept when the page writes no rule: `auto` is the natural width plus the scroll bar a long list needs.
+
+**Fonts and wrapping**
+
+- When `::picker(select native)` has a `font-size` of its own, a sizing value written in one font-relative length (such as `24em`) is scaled by the ratio of the select's font, which the picker draws in, to that `font-size`. This is the spec's font-relative rule.
+- Options in a sized picker wrap, even inside a word.
 
 ### Not implemented yet
 
@@ -159,7 +179,11 @@ vpython3 third_party/blink/tools/run_web_tests.py -t Default --additional-driver
 
 ## Changes since the last patch
 
-Synced to the proposal's rewritten tests (new picker-native-rendering.html, support/helpers.js and README.md; computed, parsing and manual updated). Implemented the spec's new font-relative rule: a sizing value in one font-relative unit is scaled by the picker's font over the computed font-size of ::picker(select native) (read from the cascaded values). Fixed auto (and so the default width with no rule of the page) dropping the scroll bar of a long list, which made the picker narrower than today's. Added popup-width.html, which opens Chromium's internal picker and reads its width through internals.pagePopupWindow: anchor-size() match, caps and floors (logical and physical), min-inline-size: 0, percentages of the viewport, em (inherited, scaled and mixed), the screen limit and the browser's minimum.
+Synced to the proposal's rewritten tests (new `picker-native-rendering.html`, `support/helpers.js` and `README.md`; computed, parsing and manual updated).
+
+- Implemented the spec's new font-relative rule: a sizing value in one font-relative unit is scaled by the picker's font over the computed font-size of `::picker(select native)` (read from the cascaded values).
+- Fixed auto (and so the default width with no rule of the page) dropping the scroll bar of a long list, which made the picker narrower than today's.
+- Added `popup-width.html`, which opens Chromium's internal picker and reads its width through `internals.pagePopupWindow`: `anchor-size()` match, caps and floors (logical and physical), min-inline-size: 0, percentages of the viewport, em (inherited, scaled and mixed), the screen limit and the browser's minimum.
 
 ## Feedback
 

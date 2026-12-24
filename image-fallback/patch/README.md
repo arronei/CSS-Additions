@@ -26,15 +26,43 @@ them cover yet.
 | Memory safety: no errors under AddressSanitizer | Passed: 365 tests ran as expected (357 passed, 8 didn't), 11 didn't: 11 of them also fail without the feature. | [Details](RESULTS.md#memory-safety) |
 | No regressions in existing Chromium tests | Passed: 362 tests ran as expected (356 passed, 6 didn't), 12 didn't: 11 of them also fail without the feature. | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
-| Security review | Passed: :broken reads the img's existing layout disposition, which the image loader already sets after the error, so it reveals nothing the error event doesn't (same for cross-origin no-cors images). PseudoStateChanged is called from SetLayoutDisposition, which already runs outside style recalc (it DCHECKs that). ::fallback reuses the existing UA-shadow pseudo-element matching (MatchesUAShadowElement) and the existing alt text shadow tree; no new GC objects or members, no new parsing of untrusted input beyond two selector names, no IPC, no script during style or layout. The style adjustment only clamps position, float and display. | [Details](RESULTS.md#security-review) |
+| Security review | Passed: the notes are in Details | [Details](RESULTS.md#security-review) |
 
 ## What the patch implements
 
-Adds the :broken pseudo-class and the ::fallback pseudo-element, behind the ImageFallback runtime feature, which CSSAdditions implies. Chromium had no :broken, so the patch adds it under the same feature: it matches an img whose current request is broken (Blink shows its fallback content or collapses it, which includes an img with no source) and an image button showing fallback, and it invalidates sibling and :has() selectors when that changes. ::fallback is a UA-shadow pseudo-element, built the way ::file-selector-button is: it selects the container Blink already builds in the UA shadow tree of an img or image button showing fallback, which lies between the element's ::before and ::after. So it inherits from the originating element, takes author style, and works with getComputedStyle(img, '::fallback'). It is an inline box by default; display: none and contents compute to inline, position: absolute or fixed to static and float to none, content: none removes the box, and any other content replaces the browser's icon and alt text. The element showing fallback is no longer replaced: it keeps its width, height and aspect-ratio, so a sized inline one behaves as inline-block (a block container laid out as an atomic inline) while its computed display stays inline, and an unsized inline one is an inline box that wraps with the line; the box is rebuilt when that changes. The UA's border and replaced-like sizing of the alt text container are dropped with the feature on, and overflow is clip from the UA style sheet (img already had it; image buttons get it under :broken).
+Adds the `:broken` pseudo-class and the `::fallback` pseudo-element for images that fail to load, behind the `ImageFallback` runtime feature, which CSSAdditions implies.
+
+**`:broken`**
+
+- Chromium had no `:broken`, so the patch adds it under the same feature.
+- It matches an `img` whose current request is broken: Blink shows its fallback content or collapses it, which includes an `img` with no source.
+- It also matches an image button showing fallback.
+- It invalidates sibling and `:has()` selectors when that changes.
+
+**`::fallback`**
+
+- It is a UA-shadow pseudo-element, built the way `::file-selector-button` is. It selects the container Blink already builds in the UA shadow tree of an `img` or image button showing fallback, which lies between the element's `::before` and `::after`.
+- It inherits from the originating element, takes author style, and works with `getComputedStyle(img, '::fallback')`.
+
+**Styling `::fallback`**
+
+- It is an inline box by default.
+- `display: none` and `contents` compute to `inline`, `position: absolute` or `fixed` to `static`, and `float` to `none`.
+- `content: none` removes the box, and any other `content` replaces the browser's icon and alt text.
+
+**The element showing fallback**
+
+- It is no longer replaced, and keeps its `width`, `height` and `aspect-ratio`.
+- A sized inline one behaves as `inline-block` (a block container laid out as an atomic inline) while its computed `display` stays `inline`.
+- An unsized inline one is an inline box that wraps with the line. The box is rebuilt when that changes.
+- The UA's border and replaced-like sizing of the alt text container are dropped with the feature on.
+- `overflow` is `clip` from the UA style sheet: `img` already had it, and image buttons get it under `:broken`.
 
 ### Not implemented yet
 
-- `content` on ::fallback other than `normal` and `none` replaces the default rendering but draws nothing in its place: strings, `attr(alt)`, counters and `url()` followed by text aren't drawn (a lone `url()` makes the box that image, as `content` does on any element). Drawing them needs ::fallback to generate its content like ::before does, not the existing shadow element; and `attr()` there would read the shadow element's attributes, not the img's. So content.html and replaces-default.html subtests that need the text drawn fail.
+- `content` on ::fallback other than `normal` and `none` replaces the default rendering but draws nothing in its place: strings, `attr(alt)`, counters and `url()` followed by text aren't drawn (a lone `url()` makes the box that image, as `content` does on any element).
+  - Drawing them needs ::fallback to generate its content like ::before does, not the existing shadow element; and `attr()` there would read the shadow element's attributes, not the img's.
+  - So content.html and replaces-default.html subtests that need the text drawn fail.
 - An image button showing fallback gets no ::before or ::after (Chromium generates none for input), so the spec's order for it isn't implemented.
 - Accessibility is unchanged and wasn't verified: the alt attribute stays the accessible name; author `content` isn't drawn, so the exposed-as-presentation rule isn't exercised.
 - `:broken` also matches an img with no `src`, and an img whose `content: url()` image failed, because both are Blink's broken state. The spec leaves that open.
@@ -176,7 +204,20 @@ vpython3 third_party/blink/tools/run_web_tests.py -t Default --additional-driver
 
 ## Changes since the last patch
 
-Synced to the proposal's rewritten spec and tests (12 test files with 5 reftests, support/, README). New in the code: ::fallback for image buttons, and :broken for them; display: none and contents on ::fallback compute to inline instead of hiding it; content other than normal hides the icon and alt text; a failed img keeps its size (inline-block behavior with a computed display of inline) or is an inline box when unsized, instead of Blink's replaced-like alt text container with its silver border; overflow: clip for image buttons showing fallback. edge-cases.html: the image button subtest now expects :broken and ::fallback (the spec added image buttons in #when), and new subtests cover display: none/contents, switching between sized and unsized, and changing content.
+Synced to the proposal's rewritten spec and tests (12 test files with 5 reftests, support/, README).
+
+**What changed**
+
+- New in the code:
+  - `::fallback` for image buttons, and `:broken` for them.
+  - display: none and contents on `::fallback` compute to inline instead of hiding it.
+  - Content other than normal hides the icon and alt text.
+  - A failed img keeps its size (inline-block behavior with a computed display of inline) or is an inline box when unsized, instead of Blink's replaced-like alt text container with its silver border.
+  - overflow: clip for image buttons showing fallback.
+
+**Tests**
+
+- `edge-cases.html`: the image button subtest now expects `:broken` and `::fallback` (the spec added image buttons in #when), and new subtests cover display: none/contents, switching between sized and unsized, and changing content.
 
 ## Feedback
 

@@ -26,22 +26,53 @@ them cover yet.
 | Memory safety: no errors under AddressSanitizer | Pending: not run yet | [Details](RESULTS.md#memory-safety) |
 | No regressions in existing Chromium tests | Pending: not run yet | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
-| Security review | Passed: No new IPC, no new web-exposed API: the command isn't supported from the DOM, so only the browser (or testRunner) can run it, on the user's request. It copies only text that is already in the document and that a select-all of the same block would copy. Serialization reuses the clipboard's own skip-unselectable behavior (user-select: none, display: none). It dispatches the existing copy event, so script runs only where plain copy already runs it. After that it re-runs layout and recomputes the range from scratch, so nothing held across the event can dangle. The range is computed from layout (InlineCursor, OffsetMapping) after UpdateStyleAndLayout, with null checks on every mapped position and parent. Positions are compared only after null checks. Text control selections are excluded. | [Details](RESULTS.md#security-review) |
+| Security review | Passed: the notes are in Details | [Details](RESULTS.md#security-review) |
 
 ## What the patch implements
 
-Adds the proposal's extended copy as a Blink editing command, CopyWithHiddenText, behind the TruncatedTextCopy runtime feature, which CSSAdditions implies, and makes an ellipsis one position for selection. A point on a text-overflow or line-clamp ellipsis now resolves to its truncation point instead of a position in the hidden text under it, so a drag that ends or starts on the ellipsis, a click on it and caretPositionFromPoint() stop where the visible text stops; a double click on it puts a caret there instead of selecting the word it cuts. The command is enabled when the selection reaches the truncation point of a line that ends in an ellipsis. It then copies the selection plus each such ellipsis's hidden run: from its first hidden character to the end of the content laid out on that line for text-overflow (across the end of any inline element, stopping before a forced break), or to the end of the box that line-clamp applies to. When the selection has no visible text (a caret on the truncation point, or a selection that starts there), it also takes the visible part of the word the ellipsis cuts through, unless whitespace touches the ellipsis. The truncation points come from the inline layout: the visible part of the text the ellipsis cuts, found beside the hidden item for its whole text, mapped to the DOM. The command fires one ordinary copy event, which a page can cancel to set the clipboard itself. It then serializes the extended range the way a selection is serialized for the clipboard, so user-select: none and display: none content stays out. It is supported only from the browser (menu or key binding), not from the DOM, so document.execCommand() and queryCommandSupported() don't see it. Plain copy is unchanged. In content_shell it runs with testRunner.execCommand('CopyWithHiddenText').
+Adds the proposal's extended copy as a Blink editing command, `CopyWithHiddenText`, and makes an ellipsis one position for selection, behind the `TruncatedTextCopy` runtime feature, which CSSAdditions implies.
+
+**Selecting at an ellipsis**
+
+- A point on a `text-overflow` or `line-clamp` ellipsis now resolves to its truncation point, instead of a position in the hidden text under it.
+- So a drag that starts or ends on the ellipsis, a click on it, and `caretPositionFromPoint()` stop where the visible text stops.
+- A double click on it puts a caret there instead of selecting the word it cuts.
+
+**What the command copies**
+
+- It is enabled when the selection reaches the truncation point of a line that ends in an ellipsis.
+- It copies the selection plus each such ellipsis's hidden run, which starts at its first hidden character.
+- For `text-overflow` the run goes to the end of the content laid out on that line, across the end of any inline element, stopping before a forced break. For `line-clamp` it goes to the end of the box it applies to.
+- When the selection has no visible text (a caret on the truncation point, or a selection that starts there), it also takes the visible part of the word the ellipsis cuts through, unless whitespace touches the ellipsis.
+
+**How it works**
+
+- The truncation points come from the inline layout: the visible part of the text the ellipsis cuts, found beside the hidden item for its whole text, mapped to the DOM.
+- The command fires one ordinary `copy` event, which a page can cancel to set the clipboard itself.
+- It then serializes the extended range the way a selection is serialized for the clipboard, so `user-select: none` and `display: none` content stays out.
+
+**Where it is available**
+
+- It is supported only from the browser (menu or key binding), not from the DOM, so `document.execCommand()` and `queryCommandSupported()` don't see it.
+- Plain copy is unchanged.
+- In content_shell it runs with `testRunner.execCommand('CopyWithHiddenText')`.
 
 ### Not implemented yet
 
-- No browser UI. The context menu item ("Copy with hidden text", shown only when the selection includes an ellipsis, optionally with a character count), the touch toolbar entry and any shortcut need chrome/app strings and command ids and a ContextMenuParams flag through content/, which this sparse checkout doesn't have. The command exists for the browser to call, by name, through the existing ExecuteEditCommand path.
-- No marker flag on selection endpoints, and the ellipsis isn't painted with ::selection: a selection the user ends on the ellipsis looks like one that ends before it, and a DOM range can't tell the end of the visible text from the ellipsis. So the command counts a selection that ends exactly where the visible text ends (also one made by script) as including the ellipsis, and "only the ellipsis" is a caret on the truncation point, or a selection that starts there. The highlight reftests (highlight, highlight-gesture, highlight-cleared-by-script, highlight-cleared-when-undrawn) fail for this.
+- No browser UI.
+  - The context menu item ("Copy with hidden text", shown only when the selection includes an ellipsis, optionally with a character count), the touch toolbar entry and any shortcut need chrome/app strings and command ids and a ContextMenuParams flag through content/, which this sparse checkout doesn't have.
+  - The command exists for the browser to call, by name, through the existing ExecuteEditCommand path.
+- No marker flag on selection endpoints, and the ellipsis isn't painted with ::selection: a selection the user ends on the ellipsis looks like one that ends before it, and a DOM range can't tell the end of the visible text from the ellipsis.
+  - So the command counts a selection that ends exactly where the visible text ends (also one made by script) as including the ellipsis, and "only the ellipsis" is a caret on the truncation point, or a selection that starts there.
+  - The highlight reftests (highlight, highlight-gesture, highlight-cleared-by-script, highlight-cleared-when-undrawn) fail for this.
 - Shift+Right and Shift+Left still step through the hidden text one character at a time (the four keyboard subtests in selecting fail), and autoscroll during a drag near the box's edge can still show hidden text.
 - Blink draws only end markers. A start marker (left-to-right text cut at its start in a right-to-left line) is handled when hit testing, but the command still takes the hidden run at the logical end.
 - Only the first fragment of a block-fragmented inline formatting context (multicol, printing) is searched for ellipses.
 - The attached word uses Blink's word boundaries, so punctuation right before the ellipsis (for example a hyphen) can count as the word.
 - The MappedEditingCommands histogram enum isn't updated for the new command id (141). The previous command, PasteFromImageUrl, isn't in it either.
-- Not built or run: everything was checked by reading only. The double click maps the hit-tested point into the block with FrameToDocument() and AbsoluteToLocalPoint(), which a build should confirm, also under transforms. The edge-cases test relies on testRunner.execCommand, testRunner.isCommandEnabled, eventSender, document.execCommand('paste') being allowed in content_shell, and on character rects from Range.getBoundingClientRect() to find the truncation point.
+- Not built or run: everything was checked by reading only.
+  - The double click maps the hit-tested point into the block with FrameToDocument() and AbsoluteToLocalPoint(), which a build should confirm, also under transforms.
+  - The edge-cases test relies on testRunner.execCommand, testRunner.isCommandEnabled, eventSender, document.execCommand('paste') being allowed in content_shell, and on character rects from Range.getBoundingClientRect() to find the truncation point.
 - A line in a line-clamp box is always treated as clamped, even if the ellipsis on it comes from text-overflow; the clamp container is found by walking up the layout tree to the first box with line-clamp, and an anonymous one falls back to the end of the line.
 
 ## Before you start
@@ -161,7 +192,17 @@ vpython3 third_party/blink/tools/run_web_tests.py -t Default --additional-driver
 
 ## Changes since the last patch
 
-Brought up to the rewritten tests (40 subtests in 8 automated files, REQUIREMENTS.md). New: the ellipsis is one position for selection. InlineCursor::PositionForPointInInlineBox() returns the truncation point for a point on an ellipsis, so drags, clicks and caretPositionFromPoint() no longer land in the hidden text (the drag, hit-testing and plain-copy subtests); SelectionController puts a caret at the truncation point on a double click on the ellipsis instead of selecting the word under it. Resynced the tests byte for byte: truncated-text-copy-selection-api.html is now truncated-text-copy-selection-api.https.html, and the accessibility, highlight reftests, hit-testing, selecting, support/ (helpers.js, highlight-after-gesture.js, reference-model.js), README.md, REQUIREMENTS.md and baseline-passes.json files are new. edge-cases.html adds a point on the ellipsis (also with the page scrolled) and a double click on it.
+Brought up to the rewritten tests (40 subtests in 8 automated files, `REQUIREMENTS.md`).
+
+**What changed**
+
+- New: the ellipsis is one position for selection.
+- `InlineCursor::PositionForPointInInlineBox()` returns the truncation point for a point on an ellipsis, so drags, clicks and `caretPositionFromPoint()` no longer land in the hidden text (the drag, hit-testing and plain-copy subtests); `SelectionController` puts a caret at the truncation point on a double click on the ellipsis instead of selecting the word under it.
+
+**Tests**
+
+- Resynced the tests byte for byte: `truncated-text-copy-selection-api.html` is now `truncated-text-copy-selection-api.https.html`, and the accessibility, highlight reftests, hit-testing, selecting, support/ (`helpers.js`, `highlight-after-gesture.js`, `reference-model.js`), `README.md`, `REQUIREMENTS.md` and `baseline-passes.json` files are new.
+- `edge-cases.html` adds a point on the ellipsis (also with the page scrolled) and a double click on it.
 
 ## Feedback
 

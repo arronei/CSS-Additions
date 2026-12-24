@@ -30,7 +30,23 @@ them cover yet.
 
 ## What the patch implements
 
-overflow-items: hide makes a single-line flex container hide the items that don't fit, lowest fit-priority first (always items stay, when-hidden indicators show only while something is hidden, a focused item is kept). Hidden items are laid out in a hidden-due-to-layout space, so they take no room or gap and aren't painted, hit, focused, exposed to accessibility or given client rects. Row intrinsic sizes leave out what can be hidden. container-type: fit-state and @container fit-state(hidden-items …) answer from a post-layout snapshot.
+Adds `overflow-items: hide`, which makes a single-line flex container hide the items that don't fit, lowest `fit-priority` first.
+
+**Which items hide**
+
+- `always` items stay.
+- `when-hidden` indicators show only while something is hidden.
+- A focused item is kept.
+
+**Layout and accessibility**
+
+- Hidden items are laid out in a hidden-due-to-layout space, so they take no room or gap.
+- They aren't painted, hit, focused, exposed to accessibility or given client rects.
+- Row intrinsic sizes leave out what can be hidden.
+
+**Container queries**
+
+- `container-type: fit-state` and `@container fit-state(hidden-items …)` answer from a post-layout snapshot.
 
 ### Not implemented yet
 
@@ -188,7 +204,16 @@ vpython3 third_party/blink/tools/run_web_tests.py -t Default --additional-driver
 
 ## Changes since the last patch
 
-Items are now hidden whenever the room is limited, also when the main size comes from the contents (float, inline-flex, fit-content, min-content, an unstretched item, max-width or max-height with an auto size) and is less than the max-content size; if it isn't less, only the indicators are hidden, even when percentage gaps overflow. A column whose height comes from max-height keeps that height when items are hidden. Tests re-synced from 61a2369 (10 new subtests in fit-priority-intrinsic.html).
+Items now hide in more cases where room is limited, and the tests are re-synced.
+
+**What changed**
+
+- Items are now hidden whenever the room is limited, also when the main size comes from the contents (float, inline-flex, fit-content, min-content, an unstretched item, max-width or max-height with an auto size) and is less than the max-content size; if it isn't less, only the indicators are hidden, even when percentage gaps overflow.
+- A column whose height comes from max-height keeps that height when items are hidden.
+
+**Tests**
+
+- Tests re-synced from 61a2369 (10 new subtests in `fit-priority-intrinsic.html`).
 
 ## Feedback
 
