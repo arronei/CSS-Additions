@@ -1,0 +1,126 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>platform: everywhere a media query can be used</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/platform/spec/#feature">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/platform/spec/#changes">
+<link rel="help" href="https://drafts.csswg.org/mediaqueries-5/#mq-list">
+<meta name="assert" content="platform has the same value in matchMedia(), nested @media rules, @import, the media attributes of link, style and source, and constructed style sheets, and doesn't change while the document exists.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="../../../support/media-queries.js"></script>
+<script src="support/helpers.js"></script>
+<body>
+<script>
+  // The three conditions each context is checked with: only the first one is true.
+  const conditions = (current) => ({
+    'current': `(platform: ${current})`,
+    'negated': `not (platform: ${current})`,
+    'unknown': `not (platform: ${NEW_KEYWORD})`,
+  });
+  const property = (name, doc = document) => doc.defaultView.getComputedStyle(doc.documentElement).getPropertyValue(name).trim();
+  const sheet = (name) => `data:text/css,${encodeURIComponent(`:root { ${name}: yes; }`)}`;
+
+  function assert_applied(prefix, where) {
+    assert_equals(property(`${prefix}-current`), 'yes', `${where}: the platform's own keyword`);
+    assert_equals(property(`${prefix}-negated`), '', `${where}: its negation`);
+    assert_equals(property(`${prefix}-unknown`), '', `${where}: the negation of an unknown keyword`);
+  }
+
+  test((t) => {
+    const style = document.createElement('style');
+    const list = Object.entries(conditions(current_platform()));
+    style.textContent = list.map(([key, condition]) => `
+      :root { @media ${condition} { --in-rule-${key}: yes; } }
+      @media (min-width: 0px) { @media ${condition} { :root { --in-media-${key}: yes; } } }
+      @media ${condition} { @media (min-width: 0px) { :root { --around-media-${key}: yes; } } }
+      @supports (color: red) { @layer { @media ${condition} { :root { --in-layer-${key}: yes; } } } }`).join('');
+    document.head.append(style);
+    t.add_cleanup(() => style.remove());
+    assert_applied('--in-rule', '@media nested in a style rule');
+    assert_applied('--in-media', '@media nested in @media');
+    assert_applied('--around-media', '@media around @media');
+    assert_applied('--in-layer', '@media in @supports and @layer');
+  }, 'platform in nested @media rules');
+
+  promise_test(async (t) => {
+    const style = document.createElement('style');
+    style.textContent = Object.entries(conditions(current_platform()))
+      .map(([key, condition]) => `@import url("${sheet(`--import-${key}`)}") ${condition};`).join('\n');
+    const loaded = new Promise((resolve) => { style.onload = resolve; });
+    document.head.append(style);
+    t.add_cleanup(() => style.remove());
+    await loaded;
+    await t.step_wait(() => property('--import-current') === 'yes', '@import with the platform\'s own keyword applies');
+    assert_applied('--import', '@import');
+  }, 'platform in the media query of an @import rule');
+
+  promise_test(async (t) => {
+    const loads = [];
+    for (const [key, condition] of Object.entries(conditions(current_platform()))) {
+      const link = document.createElement('link');
+      Object.assign(link, { rel: 'stylesheet', href: sheet(`--link-${key}`), media: condition });
+      loads.push(new Promise((resolve) => { link.onload = resolve; }));
+      const style = document.createElement('style');
+      style.media = condition;
+      style.textContent = `:root { --style-${key}: yes; }`;
+      document.head.append(link, style);
+      t.add_cleanup(() => { link.remove(); style.remove(); });
+    }
+    await Promise.all(loads);
+    await t.step_wait(() => property('--link-current') === 'yes', 'a link with the platform\'s own keyword applies');
+    assert_applied('--link', '<link media>');
+    assert_applied('--style', '<style media>');
+  }, 'platform in the media attributes of link and style');
+
+  promise_test(async (t) => {
+    const { current, negated, unknown } = conditions(current_platform());
+    const image = (color) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"><rect width="1" height="1" fill="${color}"/></svg>`)}`;
+    const picture = document.createElement('picture');
+    for (const [media, color] of [[negated, 'red'], [unknown, 'orange'], [current, 'green']]) {
+      const source = document.createElement('source');
+      Object.assign(source, { media, srcset: image(color) });
+      picture.append(source);
+    }
+    const img = document.createElement('img');
+    img.src = image('gray');
+    picture.append(img);
+    document.body.append(picture);
+    t.add_cleanup(() => picture.remove());
+    await t.step_wait(() => img.currentSrc === image('green'),
+      'the source with the platform\'s own keyword is chosen, not the ones before it or the img\'s own src');
+  }, 'platform in the media attribute of source');
+
+  test((t) => {
+    const sheets = Object.entries(conditions(current_platform())).flatMap(([key, condition]) => {
+      const rule = new CSSStyleSheet();
+      rule.replaceSync(`@media ${condition} { :root { --adopted-rule-${key}: yes; } }`);
+      const whole = new CSSStyleSheet({ media: condition });
+      whole.replaceSync(`:root { --adopted-sheet-${key}: yes; }`);
+      return [rule, whole];
+    });
+    document.adoptedStyleSheets = sheets;
+    t.add_cleanup(() => { document.adoptedStyleSheets = []; });
+    assert_applied('--adopted-rule', '@media in a constructed style sheet');
+    assert_applied('--adopted-sheet', 'the media option of a constructed style sheet');
+  }, 'platform in constructed style sheets');
+
+  promise_test(async (t) => {
+    const frame = await add_frame(t, { width: 700, height: 400 });
+    const win = frame.contentWindow;
+    const platform = current_platform(win);
+    const list = win.matchMedia(`(platform: ${platform})`);
+    const narrow = win.matchMedia('(max-width: 300px)');
+    const changes = [];
+    list.addEventListener('change', () => changes.push('platform'));
+    const resized = new Promise((resolve) => narrow.addEventListener('change', resolve, { once: true }));
+    // WebKit described a user agent that presented another platform to a narrow window (#changes, note).
+    frame.width = 250;
+    frame.contentDocument.documentElement.getBoundingClientRect();
+    await resized;
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    assert_true(narrow.matches, 'precondition: the frame is as narrow as a phone');
+    assert_true(list.matches, 'the value doesn\'t change while the document exists (#changes)');
+    assert_equals(current_platform(win), platform, 'a new query sees the same value (#changes)');
+    assert_array_equals(changes, [], 'no change event');
+  }, 'platform doesn\'t change when the viewport becomes as small as a phone\'s');
+</script>

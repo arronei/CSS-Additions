@@ -1,0 +1,107 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>platform: a user agent that presents itself as another platform (manual)</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/platform/spec/#platform-source">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/platform/spec/#changes">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/platform/spec/#reduced-exposure">
+<script src="/resources/testharness.js"></script>
+<script>setup({ explicit_timeout: true });</script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="../../../support/media-queries.js"></script>
+<script src="support/helpers.js"></script>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; }
+  button { font: inherit; margin-inline-end: .5em; }
+  table { border-collapse: collapse; }
+  th, td { border: 1px solid #8886; padding: .25rem .75rem; text-align: start; }
+  #blocked { font-weight: bold; color: #a40e26; }
+  @media (prefers-color-scheme: dark) { :root { color-scheme: dark; } #blocked { color: #ff7b72; } }
+</style>
+<h1>platform: a user agent that presents itself as another platform</h1>
+<p>No test API can make a browser present another platform, so a person does it here. Use whichever way your browser
+  has:</p>
+<ul>
+  <li><b>Chromium on a computer:</b> open DevTools, then More tools, then Network conditions. Under User agent, clear
+    "Use browser default" and choose a Chrome entry for another system, such as "Chrome — Android Mobile" or "Chrome —
+    Windows". Keep DevTools open.</li>
+  <li><b>A phone or tablet:</b> turn on "Desktop site" (or "Request Desktop Website") in the browser's menu. Some
+    browsers reload the page at once, which is steps 1 and 2 together.</li>
+</ul>
+<ol>
+  <li>Change the platform the browser presents. <b>Don't reload yet.</b> The current document's value below must stay
+    as it was.</li>
+  <li>Reload the page. The new row must show the platform you chose.</li>
+  <li>Change it back, and reload again. The value must go back too.</li>
+</ol>
+<p>The script checks each document's value. It fails the test if a value is wrong, or changes before a reload. Pass is
+  enabled after it has seen documents that present two different platforms and agree with both. Press Pass if each row
+  shows the platform you chose for it.</p>
+<table>
+  <thead><tr><th>Document</th><th>What the browser presents</th><th>Expected</th><th><code>platform</code></th></tr></thead>
+  <tbody id="documents"></tbody>
+</table>
+<p id="blocked" role="status"></p>
+<p><button id="pass" disabled>Pass</button><button id="fail" disabled>Fail</button><button id="restart">Start again</button></p>
+<h2>Optional: a private window</h2>
+<p>Open this page in a private window, or in a browser's fingerprinting protection mode, if it has one. The row must
+  still show Expected and <code>platform</code> as the same keyword.</p>
+<script>
+  'use strict';
+  const KEY = 'platform-user-agent-manual';
+  const $ = (id) => document.getElementById(id);
+
+  async_test((t) => {
+    const matching = matching_platforms();
+    const history = JSON.parse(sessionStorage.getItem(KEY) ?? '[]');
+    const { hint, userAgent } = presented();
+    const entry = { presents: hint === null ? userAgent : `userAgentData.platform: "${hint}"`, expected: reported_platform({ hint, userAgent }), actual: matching.join(', ') || 'no keyword matches' };
+    history.push(entry);
+    sessionStorage.setItem(KEY, JSON.stringify(history));
+
+    history.forEach(({ presents, expected, actual, changedTo }, i) => {
+      const row = document.createElement('tr');
+      for (const text of [i === history.length - 1 ? 'This one' : i + 1, presents, expected, changedTo ? `${actual}, then ${changedTo} without a reload` : actual]) {
+        row.insertCell().textContent = text;
+      }
+      $('documents').append(row);
+    });
+
+    const supported = matching.length === 1;
+    const right = history.every(({ expected, actual, changedTo }) => expected === actual && !changedTo);
+    const seen = new Set(history.map(({ expected }) => expected));
+    $('pass').disabled = !(supported && right && seen.size > 1);
+    $('fail').disabled = !supported;
+    $('blocked').textContent = !supported ? 'This browser doesn\'t support the platform media feature, so the test can\'t pass.'
+      : !right ? 'A value is wrong, or changed without a reload. Pass is disabled until you start again.'
+      : seen.size < 2 ? `Pass is disabled until a document has presented a platform other than ${entry.expected}.` : '';
+
+    $('restart').onclick = () => { sessionStorage.removeItem(KEY); location.reload(); };
+    $('pass').onclick = () => { sessionStorage.removeItem(KEY); t.done(); };
+    $('fail').onclick = t.step_func(() => {
+      sessionStorage.removeItem(KEY);
+      assert_unreached('a row doesn\'t show the platform that was chosen for it');
+    });
+
+    t.step(() => {
+      assert_true(supported, 'precondition: exactly one platform matches (#feature)');
+      assert_true(right, 'every document\'s platform is the one its user agent presented (#platform-source), until the document goes (#changes)');
+    });
+    // The value must not change before a reload, whatever the browser presents by then (#changes).
+    const list = matchMedia(`(platform: ${matching[0]})`);
+    const check = t.step_func(() => {
+      const now = matching_platforms().join(', ');
+      if (now !== entry.actual) {
+        // Kept for the next documents, so that a reload doesn't lose the failure.
+        entry.changedTo = now;
+        sessionStorage.setItem(KEY, JSON.stringify(history));
+        $('pass').disabled = true;
+        $('blocked').textContent = `The value changed from ${entry.actual} to ${now} without a reload.`;
+      }
+      assert_equals(now, entry.actual, 'the value doesn\'t change while the document exists (#changes)');
+      assert_true(list.matches, 'an existing MediaQueryList doesn\'t change either (#changes)');
+    });
+    const timer = setInterval(check, 250);
+    t.add_cleanup(() => clearInterval(timer));
+    list.addEventListener('change', t.unreached_func('a change event, though the value can\'t change while the document exists (#changes)'));
+  }, 'platform follows the platform the user agent presents, and only from the next document on');
+</script>

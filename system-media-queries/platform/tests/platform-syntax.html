@@ -1,0 +1,112 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>platform: a discrete feature with a closed list of keywords</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/platform/spec/#feature">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/platform/spec/#new-keywords">
+<link rel="help" href="https://drafts.csswg.org/mediaqueries-5/#mq-features">
+<link rel="help" href="https://drafts.csswg.org/mediaqueries-5/#evaluating">
+<meta name="assert" content="platform takes one keyword from its closed list, in any case, and no range, other keyword, or other type of value. A keyword outside the list is unknown, with three-valued logic, and drops only its own query.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="../../../support/media-queries.js"></script>
+<script src="support/helpers.js"></script>
+<body>
+<script>
+  // "Type: discrete" (#feature): a discrete feature has no range form.
+  for (const condition of ['(platform = windows)', '(windows = platform)', '(platform >= windows)', '(platform < windows)']) {
+    query_should_be_unknown(condition, '(platform: windows)');
+  }
+
+  // The value is one keyword from the list.
+  for (const condition of ['(platform: initial)', '(platform: windows, macos)', '(platform:)', '(platform: "")']) {
+    query_should_be_unknown(condition, '(platform: windows)');
+  }
+
+  test(() => {
+    current_platform();
+    for (const value of ['win', 'mac', 'osx', 'ipados', 'iphone', 'chrome-os', 'freebsd', 'fuchsia', 'openharmony', 'unknown', 'none']) {
+      assert_false(query_is_known(`(platform: ${value})`), `(platform: ${value}) isn't in the closed list (#feature: "must not invent keywords")`);
+    }
+  }, 'names of other systems, and other names of the listed ones, aren\'t keywords');
+
+  test(() => {
+    const current = current_platform();
+    const mixed = current[0].toUpperCase() + current.slice(1);
+    for (const query of [`(PLATFORM: ${current})`, `(platform: ${current.toUpperCase()})`, `(Platform:${mixed})`, `( platform : ${current} )`, `(platform/**/:/**/${current})`]) {
+      assert_true(matchMedia(query).matches, `${query} matches as (platform: ${current}) does`);
+      assert_true(rule_matches(query), `a style rule under ${query} applies`);
+    }
+  }, 'the feature and its keywords match in any case, and with any white space and comments');
+
+  test(() => {
+    const current = current_platform();
+    for (const value of PLATFORMS) {
+      assert_equals(matchMedia(`(platform: ${value})`).matches, value === current, `(platform: ${value})`);
+      assert_equals(matchMedia(`not (platform: ${value})`).matches, value !== current, `not (platform: ${value})`);
+      assert_equals(rule_matches(`(not (platform: ${value}))`), value !== current, `a style rule under (not (platform: ${value}))`);
+    }
+    assert_false(matchMedia('not (platform)').matches, 'not (platform) is false: the feature is always true in a boolean context (#feature)');
+  }, 'every keyword in the list is true or false, and its negation the opposite');
+
+  test(() => {
+    const current = current_platform();
+    const other = PLATFORMS.find((value) => value !== current);
+    const unknown = `(platform: ${NEW_KEYWORD})`;
+    for (const [query, expected] of [
+      [`${unknown} or (platform: ${current})`, true],
+      [`not (${unknown} and (platform: ${other}))`, true],
+      [`${unknown} and (platform: ${current})`, false],
+      [`not (${unknown} and (platform: ${current}))`, false],
+      [`${unknown} or (platform: ${other})`, false],
+      [`not (${unknown} or (platform: ${other}))`, false],
+      [`not (${unknown} or (platform: ${current}))`, false],
+    ]) {
+      assert_equals(matchMedia(query).matches, expected, `${query}, where ${NEW_KEYWORD} is unknown, not false (#new-keywords)`);
+      assert_equals(rule_matches(query), expected, `a style rule under ${query}`);
+    }
+  }, 'an unknown keyword takes part in and, or, and not as unknown');
+
+  test(() => {
+    const current = current_platform();
+    assert_false(rule_matches(`(platform: ${NEW_KEYWORD})`), 'the keyword matches nothing (#new-keywords)');
+    assert_false(rule_matches(`not (platform: ${NEW_KEYWORD})`), 'its negation matches nothing either (#new-keywords)');
+    for (const list of [
+      `(platform: ${current}), (platform: ${NEW_KEYWORD})`,
+      `(platform: ${NEW_KEYWORD}), (platform: ${current})`,
+      `not (platform: ${NEW_KEYWORD}), (platform: ${current})`,
+    ]) {
+      assert_true(rule_matches(list), `only the query that evaluates to unknown is dropped from "${list}" (#new-keywords)`);
+    }
+    assert_false(rule_matches(`(platform: ${NEW_KEYWORD}), not (platform: ${NEW_KEYWORD})`), 'a list of unknown queries matches nothing');
+  }, 'a new keyword is dropped from a style rule\'s list, and the rest of the list still applies');
+
+  test(() => {
+    const current = current_platform();
+    for (const [query, expected] of [
+      [`screen and (platform: ${current})`, true],
+      [`only screen and (platform: ${current})`, true],
+      [`not screen and (platform: ${current})`, false],
+      [`print and (platform: ${current})`, false],
+      [`not print and (platform: ${current})`, true],
+      [`(platform: ${current}) and (min-width: 0px)`, true],
+      [`(platform: ${current}) and (max-width: 0px)`, false],
+    ]) {
+      assert_equals(matchMedia(query).matches, expected, query);
+      assert_equals(rule_matches(query), expected, `a style rule under ${query}`);
+    }
+  }, 'platform combines with media types and other media features');
+
+  test(() => {
+    const current = current_platform();
+    assert_false(CSS.supports(`(platform: ${current})`), 'CSS.supports() (#new-keywords)');
+    const style = document.createElement('style');
+    style.textContent = `:root { --control: yes; }
+      @supports (platform: ${current}) { :root { --in-supports: yes; } }
+      @supports not (platform: ${current}) { :root { --in-not-supports: yes; } }`;
+    document.head.append(style);
+    const root = getComputedStyle(document.documentElement);
+    const values = ['--control', '--in-supports', '--in-not-supports'].map((name) => root.getPropertyValue(name).trim());
+    style.remove();
+    assert_array_equals(values, ['yes', '', 'yes'], '@supports reads (platform: …) as a declaration of an unknown property, not as a media query (#new-keywords)');
+  }, '@supports doesn\'t accept the feature');
+</script>

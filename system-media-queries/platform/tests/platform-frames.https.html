@@ -1,0 +1,85 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>platform: the reported platform in frames</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/platform/spec/#platform-source">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/platform/spec/#privacy-third-party">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/platform/spec/#privacy-nothing-new">
+<meta name="assert" content="Every frame, same-origin, cross-origin, nested, sandboxed, or without script, has the platform that the user agent presents, and no permissions policy restricts it.">
+<script src="/common/get-host-info.sub.js"></script>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="../../../support/media-queries.js"></script>
+<script src="support/helpers.js"></script>
+<body>
+<script>
+  const REPORT = new URL('support/report.html', location.href);
+  let count = 0;
+  const report_url = (id, origin = location.origin) => `${origin}${REPORT.pathname}?id=${id}`;
+
+  // Loads a page that reports its platform, in a frame with the given attributes.
+  async function frame_report(t, attributes, src) {
+    const id = `frame-${++count}`;
+    const report = report_from(t, id);
+    const frame = document.createElement('iframe');
+    for (const [key, value] of Object.entries(attributes)) frame.setAttribute(key, value);
+    frame.src = src(id);
+    document.body.append(frame);
+    t.add_cleanup(() => frame.remove());
+    return report;
+  }
+
+  test(() => {
+    assert_true(isSecureContext, 'precondition: a secure context');
+    assert_equals(current_platform(), reported_platform(presented()), 'the platform the user agent presents (#platform-source)');
+    for (const value of PLATFORMS.filter((value) => value !== reported_platform(presented()))) {
+      assert_true(matchMedia(`not (platform: ${value})`).matches, `not ${value}`);
+    }
+  }, 'only the reported platform matches, and the negation of every other keyword does');
+
+  const REMOTE = get_host_info().HTTPS_REMOTE_ORIGIN;
+  for (const [name, attributes, origin] of [
+    ['a cross-origin frame', {}, REMOTE],
+    ['a cross-origin frame whose policy blocks the platform client hint', { allow: "ch-ua-platform 'none'; ch-ua 'none'" }, REMOTE],
+    ['a sandboxed frame with an opaque origin', { sandbox: 'allow-scripts' }, location.origin],
+  ]) {
+    promise_test(async (t) => {
+      const report = await frame_report(t, attributes, (id) => report_url(id, origin));
+      if (attributes.sandbox) assert_equals(report.origin, 'null', 'precondition: the frame has an opaque origin');
+      else assert_equals(report.origin, REMOTE, 'precondition: the frame is cross-origin');
+      assert_reported(report, name);
+      assert_array_equals(report.matching, [current_platform()], `${name}: the same value as the top-level document (#privacy-third-party)`);
+    }, `platform is the same in ${name}`);
+  }
+
+  promise_test(async (t) => {
+    const report = await frame_report(t, {},
+      (id) => `${REMOTE}${REPORT.pathname}?nest=${encodeURIComponent(report_url(id))}`);
+    assert_equals(report.origin, location.origin, 'precondition: the inner frame has the test\'s origin');
+    assert_reported(report, 'the nested frame');
+    assert_array_equals(report.matching, [current_platform()], 'the same value as the top-level document (#privacy-third-party)');
+  }, 'platform is the same in a frame nested in a cross-origin frame');
+
+  promise_test(async (t) => {
+    const frame = document.createElement('iframe');
+    document.body.append(frame);
+    t.add_cleanup(() => frame.remove());
+    assert_equals(frame.contentDocument.URL, 'about:blank', 'precondition: the initial about:blank document');
+    assert_equals(current_platform(frame.contentWindow), reported_platform(presented()), 'about:blank (#platform-source)');
+    assert_true(rule_matches(`(platform: ${current_platform()})`, frame.contentDocument), 'a style rule in about:blank');
+  }, 'platform is the same in an initial about:blank document');
+
+  promise_test(async (t) => {
+    const platform = current_platform();
+    const frame = await add_frame(t, { sandbox: 'allow-same-origin' },
+      `<!doctype html><title>no script</title><style>
+        ${PLATFORMS.map((value) => `@media (platform: ${value}) { :root { --${value}: yes; } }`).join('\n')}
+        @media (platform) { :root { --boolean: yes; } }
+        </style><script>document.documentElement.id = 'ran';<\/script>`);
+    const root = frame.contentDocument.documentElement;
+    assert_equals(root.id, '', 'precondition: script is disabled in the frame');
+    const style = frame.contentWindow.getComputedStyle(root);
+    const applied = PLATFORMS.filter((value) => style.getPropertyValue(`--${value}`).trim() === 'yes');
+    assert_array_equals(applied, [platform], 'the frame\'s own style sheet sees the reported platform (#privacy-nothing-new)');
+    assert_equals(style.getPropertyValue('--boolean').trim(), 'yes', '(platform) is true (#feature)');
+  }, 'the style sheet of a document without script sees the same platform');
+</script>

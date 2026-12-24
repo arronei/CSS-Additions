@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>platform media feature: native implementation demo</title>
+<!-- This page tests the browser's own implementation. It must never load the polyfill. -->
+<link rel="stylesheet" href="../../../resources/native-demo.css">
+<script src="../../../resources/native-demo.js"
+        data-feature="the platform media feature"
+        data-native="matchMedia('(platform), not all and (platform)').matches"
+        data-flag="Enable CSS Additions"
+        data-polyfill-demo="../polyfill/demo.html"></script>
+<style>
+  :root { color-scheme: light dark; font-family: system-ui, sans-serif; line-height: 1.5; }
+  body { max-width: 56rem; margin: 0 auto; padding: 1rem; }
+  button { font: inherit; }
+  code { font-family: ui-monospace, monospace; }
+  h2 { margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid light-dark(#d1d9e0, #3d444d); }
+  .spec { color: light-dark(#59636e, #9198a1); }
+
+  /* One tile for each keyword. Only @media (platform: …) rules light a tile. */
+  #tiles { display: flex; flex-wrap: wrap; gap: 0.5rem; padding: 0; list-style: none; }
+  #tiles li { padding: 0.5rem 1rem; border: 2px solid light-dark(#d1d9e0, #3d444d); border-radius: 0.375rem;
+    background: var(--fill, transparent); color: var(--ink, inherit); font-weight: var(--weight, 400); }
+  #tiles li::after { content: var(--state, ": no"); }
+  @media (platform: windows) { #tile-windows { --lit: yes; --state: ": yes"; --fill: #116329; --ink: #fff; --weight: 700; } }
+  @media (platform: macos) { #tile-macos { --lit: yes; --state: ": yes"; --fill: #116329; --ink: #fff; --weight: 700; } }
+  @media (platform: ios) { #tile-ios { --lit: yes; --state: ": yes"; --fill: #116329; --ink: #fff; --weight: 700; } }
+  @media (platform: android) { #tile-android { --lit: yes; --state: ": yes"; --fill: #116329; --ink: #fff; --weight: 700; } }
+  @media (platform: linux) { #tile-linux { --lit: yes; --state: ": yes"; --fill: #116329; --ink: #fff; --weight: 700; } }
+  @media (platform: chromeos) { #tile-chromeos { --lit: yes; --state: ": yes"; --fill: #116329; --ink: #fff; --weight: 700; } }
+  @media (platform: other) { #tile-other { --lit: yes; --state: ": yes"; --fill: #116329; --ink: #fff; --weight: 700; } }
+
+  /* The spec's example (#example-intro), with a default for browsers and platforms that no query matches. */
+  #conventions { max-width: 22rem; }
+  #conventions p { margin: 0 0 0.5rem; }
+  .key-mod::after { content: "Ctrl"; }
+  @media (platform: macos), (platform: ios) { .key-mod::after { content: "⌘"; } }
+  .dialog-buttons { display: flex; gap: 0.5rem; }
+  .dialog-buttons span { border: 1px solid; border-radius: 0.25rem; padding: 0.1rem 0.75rem; }
+  @media (platform: windows) { .dialog-buttons .accept { order: -1; } }
+  .download-dmg, .download-deb, .badge-app-store, .badge-play { display: none; }
+  @media (platform: macos) { .download-exe { display: none; } .download-dmg { display: inline; } }
+  @media (platform: linux) { .download-exe { display: none; } .download-deb { display: inline; } }
+  @media (platform: ios) { .download-exe { display: none; } .badge-app-store { display: inline; } }
+  @media (platform: android) { .download-exe { display: none; } .badge-play { display: inline; } }
+</style>
+
+<div id="native-demo-banner"></div>
+
+<header>
+  <h1>platform media feature: native implementation demo</h1>
+  <p>
+    This page checks the browser’s own implementation of <code>@media (platform: …)</code> against the
+    <a href="../spec/index.html">Platform Media Query spec</a>. It loads <strong>no polyfill</strong>. In a browser
+    without the feature, every check reads <strong>NOT SUPPORTED</strong> and the checks by eye are disabled. To see the
+    behavior in any browser, use the <a href="../polyfill/demo.html">polyfill demo</a>.
+  </p>
+  <p>
+    Rows marked <strong>PASS</strong>, <strong>FAIL</strong>, or <strong>NOT SUPPORTED</strong> are checked by script
+    when the page loads; <strong>Run the checks again</strong> repeats them. Rows marked <strong>CHECK BY EYE</strong>
+    are for you: follow the instruction, then press Pass or Fail. Each row links to the part of the spec it checks.
+  </p>
+</header>
+
+<main>
+  <section aria-labelledby="value-heading">
+    <h2 id="value-heading">The platform your browser reports</h2>
+    <p class="spec">The value is the platform the browser presents to every site, in
+      <code>navigator.userAgentData.platform</code> or else its <code>User-Agent</code> header, even when that isn’t the
+      platform it runs on. One tile is lit, by a style rule alone.</p>
+    <ul id="tiles">
+      <li id="tile-windows">windows</li><li id="tile-macos">macos</li><li id="tile-ios">ios</li>
+      <li id="tile-android">android</li><li id="tile-linux">linux</li><li id="tile-chromeos">chromeos</li>
+      <li id="tile-other">other</li>
+    </ul>
+    <p>This browser presents itself as <strong id="presented"></strong> (<code id="source"></code>).</p>
+    <div id="value-checks"></div>
+  </section>
+
+  <section aria-labelledby="list-heading">
+    <h2 id="list-heading">A closed list of keywords</h2>
+    <p class="spec">There are seven keywords. Any other is unknown, and so is its negation, so a query with one matches
+      nothing. In a comma-separated list, only that query is dropped.</p>
+    <div id="list-checks"></div>
+  </section>
+
+  <section aria-labelledby="frames-heading">
+    <h2 id="frames-heading">Frames, and the life of the document</h2>
+    <p class="spec">Every frame has the same value as the page, with or without script, because its own requests carry
+      the same header. The value is set when a document is created and never changes after that.</p>
+    <div id="frame-checks"></div>
+  </section>
+
+  <section aria-labelledby="eye-heading">
+    <h2 id="eye-heading">The conventions of your platform</h2>
+    <p class="spec">The style sheet of the spec’s example, and what it should give on the platform this browser
+      presents.</p>
+    <div id="conventions">
+      <p>Search: <kbd class="key-mod"></kbd> <kbd>K</kbd></p>
+      <p class="dialog-buttons"><span>Cancel</span><span class="accept">Delete</span></p>
+      <p>Download: <span class="download-exe">Setup.exe</span><span class="download-dmg">Example.dmg</span><span
+        class="download-deb">example.deb</span><span class="badge-app-store">App Store</span><span
+        class="badge-play">Google Play</span></p>
+    </div>
+    <div id="eye-checks"></div>
+  </section>
+</main>
+
+<script>
+  'use strict';
+  const D = NativeDemo;
+  const spec = (anchor) => `../spec/index.html#${anchor}`;
+  const $ = (id) => document.getElementById(id);
+  const PLATFORMS = ['windows', 'macos', 'ios', 'android', 'linux', 'chromeos', 'other'];
+
+  // What the browser presents to a document: step 1's table, or step 2 (#platform-source). It takes the text of a
+  // hint, or null where navigator.userAgentData doesn't exist, and the User-Agent string.
+  function platformOf(hint, ua) {
+    if (hint !== null) {
+      return { 'Android': 'android', 'Chrome OS': 'chromeos', 'Chromium OS': 'chromeos', 'iOS': 'ios', 'Linux': 'linux',
+        'macOS': 'macos', 'Windows': 'windows' }[hint] ?? 'other';
+    }
+    for (const [pattern, value] of [[/Windows/, 'windows'], [/iPhone|iPad|iPod/, 'ios'], [/Android/, 'android'],
+      [/CrOS/, 'chromeos'], [/Macintosh|Mac OS X/, 'macos'], [/Linux|X11|BSD/, 'linux']]) if (pattern.test(ua)) return value;
+    return 'other';
+  }
+  const hintOf = (win) => (win.navigator.userAgentData ? win.navigator.userAgentData.platform : null);
+  // Read once, when this document was created: the value must not change after that (#changes). A frame that a check
+  // adds is a new document, so it is compared with what the browser presents to it, which may be another platform by then.
+  const hint = hintOf(window);
+  const presented = platformOf(hint, navigator.userAgent);
+  const presentedTo = (win) => platformOf(hintOf(win), win.navigator.userAgent);
+  $('presented').textContent = presented;
+  $('source').textContent = hint === null ? `navigator.userAgent: ${navigator.userAgent}` : `navigator.userAgentData.platform: "${hint}"`;
+
+  const matching = (win = window) => PLATFORMS.filter((value) => win.matchMedia(`(platform: ${value})`).matches);
+  const show = (list) => list.join(', ') || 'nothing matches';
+  const agrees = (list, platform = presented) => ({ pass: list.join() === platform, expected: `${platform}, and nothing else`, actual: show(list) });
+
+  // Whether every query in a list of [query, expected] pairs gives what is expected.
+  function table(pairs) {
+    const got = pairs.map(([query, expected]) => [query, expected, matchMedia(query).matches]);
+    const line = (index) => got.map((entry) => `${entry[0]}: ${entry[index]}`).join('; ');
+    return { pass: got.every(([, expected, actual]) => expected === actual), expected: line(1), actual: line(2) };
+  }
+
+  D.check('matchMedia() reports the platform the browser presents, and no other', spec('platform-source'),
+    () => agrees(matching()), { in: '#value-checks' });
+  D.check('Style rules light the same tile', spec('platform-source'),
+    () => agrees(PLATFORMS.filter((value) => getComputedStyle($(`tile-${value}`)).getPropertyValue('--lit').trim() === 'yes')),
+    { in: '#value-checks' });
+  D.check('(platform) on its own is always true', spec('feature'),
+    () => table([['(platform)', true], ['not (platform)', false]]), { in: '#value-checks' });
+
+  D.check('Each keyword is true or false, and its negation the opposite', spec('feature'),
+    () => table(PLATFORMS.flatMap((value) => [[`(platform: ${value})`, value === presented], [`not (platform: ${value})`, value !== presented]])),
+    { in: '#list-checks' });
+  D.check('An unknown keyword matches nothing, negated or not, and drops only its own query from a list', spec('new-keywords'),
+    () => table([['(platform: harmonyos)', false], ['not (platform: harmonyos)', false], [`(platform: harmonyos), (platform: ${presented})`, true]]),
+    { in: '#list-checks' });
+  D.check('Script can test for a keyword', spec('new-keywords'),
+    () => table([[`(platform: ${presented}), not all and (platform: ${presented})`, true], ['(platform: harmonyos), not all and (platform: harmonyos)', false]]),
+    { in: '#list-checks' });
+  D.check('There is no range form', spec('feature'),
+    () => table([[`(platform: ${presented})`, true], [`(platform = ${presented})`, false], [`not (platform = ${presented})`, false]]),
+    { in: '#list-checks' });
+
+  // A frame with the given attributes; resolves with what `read` makes of it once it has loaded.
+  async function inFrame(attributes, srcdoc, read) {
+    const frame = document.createElement('iframe');
+    for (const [name, value] of Object.entries(attributes)) frame.setAttribute(name, value);
+    frame.style.cssText = 'position: absolute; left: -9999px';
+    frame.srcdoc = srcdoc;
+    try {
+      const loaded = new Promise((resolve) => { frame.onload = resolve; });
+      document.body.append(frame);
+      await loaded;
+      return await read(frame);
+    } finally {
+      frame.remove();
+    }
+  }
+  D.checkAsync('A sandboxed frame with another origin has the same value', spec('privacy-third-party'), () => {
+    const message = new Promise((resolve) => addEventListener('message', function listen({ data }) {
+      if (!Array.isArray(data?.platforms)) return;
+      removeEventListener('message', listen);
+      resolve(data);
+    }));
+    return inFrame({ sandbox: 'allow-scripts' },
+      `<!doctype html><script>parent.postMessage({ origin: self.origin, ua: navigator.userAgent,
+        hint: navigator.userAgentData ? navigator.userAgentData.platform : null, platforms:
+        ${JSON.stringify(PLATFORMS)}.filter((value) => matchMedia('(platform: ' + value + ')').matches) }, '*');<\/script>`,
+      async () => {
+        const { origin, hint, ua, platforms } = await message;
+        return origin === 'null' ? agrees(platforms, platformOf(hint, ua)) : { skip: `The frame’s origin is ${origin}, not an opaque one.` };
+      });
+  }, { in: '#frame-checks' });
+  D.checkAsync('A document without script has the same value', spec('privacy-nothing-new'), () => inFrame({ sandbox: 'allow-same-origin' },
+    `<!doctype html><style>${PLATFORMS.map((value) => `@media (platform: ${value}) { :root { --${value}: yes; } }`).join('')}</style>`,
+    (frame) => {
+      const style = frame.contentWindow.getComputedStyle(frame.contentDocument.documentElement);
+      return agrees(PLATFORMS.filter((value) => style.getPropertyValue(`--${value}`).trim() === 'yes'), presentedTo(frame.contentWindow));
+    }), { in: '#frame-checks' });
+  D.checkAsync('A document whose viewport shrinks to a phone’s size keeps its value', spec('changes'), () => inFrame({ width: 700, height: 400 },
+    '<!doctype html><p>frame', (frame) => {
+      const win = frame.contentWindow;
+      const platform = presentedTo(win);
+      const before = matching(win);
+      frame.width = 200;
+      frame.getBoundingClientRect();
+      if (win.innerWidth > 300) return { pass: false, actual: 'the frame didn’t become narrow' };
+      const after = matching(win);
+      return { pass: before.join() === platform && after.join() === platform, expected: `${platform} before and after`, actual: `${show(before)}, then ${show(after)}` };
+    }), { in: '#frame-checks' });
+
+  // Checks by eye.
+  const PASSES = () => matching().join() === presented || `script sees (platform: ${show(matching())}) here, not ${presented}`;
+  const apple = presented === 'macos' || presented === 'ios';
+  const download = { macos: 'Example.dmg', linux: 'example.deb', ios: 'App Store', android: 'Google Play' }[presented] ?? 'Setup.exe';
+  const buttons = (names) => names.map((name) => `<span style="border: 1px solid; border-radius: 0.25rem; padding: 0.1rem 0.75rem">${name}</span>`).join('');
+  D.look('The example follows your platform', spec('example-intro'), {
+    in: '#eye-checks',
+    live: '#conventions',
+    precondition: PASSES,
+    instruction: `<p>On ${presented}, the shortcut says ${apple ? '⌘' : 'Ctrl'}, ${presented === 'windows' ? 'Delete comes before Cancel' : 'Cancel comes before Delete'},
+      and the download is “${download}”. The two should say the same, in the same order.</p>`,
+    reference: `<p style="margin: 0 0 0.5rem">Search: <kbd>${apple ? '⌘' : 'Ctrl'}</kbd> <kbd>K</kbd></p>
+      <p style="margin: 0 0 0.5rem; display: flex; gap: 0.5rem">${buttons(presented === 'windows' ? ['Delete', 'Cancel'] : ['Cancel', 'Delete'])}</p>
+      <p style="margin: 0">Download: ${download}</p>`,
+  });
+  D.look('It follows a browser that presents itself as another platform, from the next load on', spec('changes'), {
+    in: '#eye-checks',
+    precondition: PASSES,
+    instruction: `<ol><li>Make the browser present another platform, without reloading. In Chromium: DevTools, More tools,
+      Network conditions, clear “Use browser default” under User agent, and choose a Chrome entry for another system. On a
+      phone: “Desktop site”, which may reload the page itself.</li>
+      <li>Press <b>Run the checks again</b> at the top. The lit tile, and the PASS rows, stay as they were: a document’s
+      value never changes.</li>
+      <li>Reload the page. The tile of the platform you chose is lit, and the text under the tiles names it too.</li></ol>`,
+  });
+  D.look('A private window reports the same', spec('reduced-exposure'), {
+    in: '#eye-checks',
+    precondition: PASSES,
+    instruction: `<p>Open this page in a private window, or with the browser’s fingerprinting protection on. The first two
+      rows still read PASS there: the lit tile is the platform the browser presents in that window, or
+      <code>other</code> if it presents none.</p>`,
+  });
+</script>
+</html>
