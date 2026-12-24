@@ -1,4 +1,4 @@
-From 8c55e797915a48362853bd06c4aa5f2fc2bda300 Mon Sep 17 00:00:00 2001
+From b67e76d766a3f40b796bfc12e89d8088ee8feb9d Mon Sep 17 00:00:00 2001
 From: Arron Eicholz <arronei@me.com>
 Date: Wed, 23 Dec 2026 17:59:58 -0800
 Subject: [PATCH] [Project Incubator] CSS position-avoid (obstacles)
@@ -23,7 +23,7 @@ Not upstreamed: an experiment published by Project Incubator.
  .../core/layout/anchor_evaluator_impl.h       |  21 ++
  .../blink/renderer/core/layout/anchor_map.cc  |  82 ++++++
  .../blink/renderer/core/layout/anchor_map.h   |  14 +
- .../renderer/core/layout/layout_object.cc     |  11 +
+ .../renderer/core/layout/layout_object.cc     |  19 ++
  .../core/layout/out_of_flow_layout_part.cc    | 175 ++++++++++++
  .../platform/runtime_enabled_features.json5   |  14 +
  .../wpt_internal/obstacles/README.md          |  50 ++++
@@ -45,7 +45,7 @@ Not upstreamed: an experiment published by Project Incubator.
  .../wpt_internal/obstacles/support/helpers.js |  87 ++++++
  tools/metrics/histograms/enums.xml            |   2 +
  .../histograms/metadata/blink/enums.xml       |   1 +
- 33 files changed, 2346 insertions(+)
+ 33 files changed, 2354 insertions(+)
  create mode 100644 third_party/blink/web_tests/wpt_internal/obstacles/README.md
  create mode 100644 third_party/blink/web_tests/wpt_internal/obstacles/REQUIREMENTS.md
  create mode 100644 third_party/blink/web_tests/wpt_internal/obstacles/baseline-passes.json
@@ -493,10 +493,10 @@ index 2b55faa6e957c..9587423a65ea1 100644
  
  using AnchorKey = std::variant<const AnchorScopedName*, const Element*>;
 diff --git a/third_party/blink/renderer/core/layout/layout_object.cc b/third_party/blink/renderer/core/layout/layout_object.cc
-index 9a3789486d8e9..d6303aedcd6b9 100644
+index 9a3789486d8e9..d2dd6f7bf6b5d 100644
 --- a/third_party/blink/renderer/core/layout/layout_object.cc
 +++ b/third_party/blink/renderer/core/layout/layout_object.cc
-@@ -3817,6 +3817,17 @@ void LayoutObject::StyleDidChange(
+@@ -3817,6 +3817,25 @@ void LayoutObject::StyleDidChange(
        SetNeedsLayout(layout_invalidation_reason::kStyleChange);
      }
    }
@@ -505,11 +505,19 @@ index 9a3789486d8e9..d6303aedcd6b9 100644
 +  // which don't otherwise need layout. Lay out again, so that the boxes that
 +  // avoid it are placed again in this frame.
 +  // https://arronei.github.io/CSS-Additions/obstacles/spec/#stability
-+  if (RuntimeEnabledFeatures::PositionAvoidEnabled() && MayContainAnchor() &&
-+      old_style &&
-+      (old_style->Visibility() != new_style.Visibility() ||
-+       diff.clip_path_changed)) {
-+    SetNeedsLayout(layout_invalidation_reason::kStyleChange);
++  // Only in a document that uses position-avoid: the use counter records a
++  // box with it here, since a style sheet shared from the cache or parsed
++  // lazily may count it for another document.
++  if (RuntimeEnabledFeatures::PositionAvoidEnabled()) {
++    if (new_style.PositionAvoid()) {
++      GetDocument().CountProperty(CSSPropertyID::kPositionAvoid);
++    }
++    if (MayContainAnchor() && old_style &&
++        (old_style->Visibility() != new_style.Visibility() ||
++         diff.clip_path_changed) &&
++        GetDocument().IsPropertyCounted(CSSPropertyID::kPositionAvoid)) {
++      SetNeedsLayout(layout_invalidation_reason::kStyleChange);
++    }
 +  }
    const bool style_focusability = new_style.IsFocusable();
    const bool old_style_focusability = old_style && old_style->IsFocusable();

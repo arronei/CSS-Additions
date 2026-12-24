@@ -42,6 +42,8 @@ Adds `position-avoid: none | <dashed-ident>#` (not inherited, discrete, not acce
 - A box hidden by `position-visibility` is still an obstacle (Ambiguity 9), and a change of `position-avoid` itself doesn't forget the last successful option (Ambiguity 5).
 - The open questions (hiding instead, sliding, limits) have no code.
 - Not verified by a build: written by reading the code.
+- Clips from a scroller are taken at the last layout's scroll offset; scrolling without a relayout doesn't update how much of an obstacle is visible.
+- Obstacles inside a content-visibility-locked subtree don't register display locks the way anchor() does, so their area can be stale.
 
 ## Before you start
 
