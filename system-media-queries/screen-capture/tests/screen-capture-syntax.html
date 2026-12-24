@@ -1,0 +1,83 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>screen-capture: a discrete feature with two keywords</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/screen-capture/spec/#feature">
+<link rel="help" href="https://drafts.csswg.org/mediaqueries-5/#mq-features">
+<link rel="help" href="https://drafts.csswg.org/mediaqueries-5/#evaluating">
+<meta name="assert" content="screen-capture takes none or active, in any case, and no range, other keyword, or other type of value. Anything else is unknown, with three-valued logic, and drops only its own query.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="../../../support/media-queries.js"></script>
+<script src="../../../support/capture.js"></script>
+<body>
+<script>
+  'use strict';
+  const UNKNOWN = '(screen-capture: no-such-value)';
+
+  // "Type: discrete" (#feature): a discrete feature has no range form.
+  for (const condition of ['(screen-capture = active)', '(active = screen-capture)', '(screen-capture >= none)', '(screen-capture < active)']) {
+    query_should_be_unknown(condition, ACTIVE);
+  }
+
+  test(() => {
+    assert_sees_none(window, 'precondition: this page');
+    for (const value of ['initial', 'inherit', 'unset', 'revert', 'revert-layer', '1', '0', '100%', '1px', '"active"', 'url(active)', 'active, none',
+      'active none', 'var(--x)', 'calc(1)', '']) {
+      assert_false(query_is_known(`(screen-capture: ${value})`), `(screen-capture: ${value}) isn't one of the two keywords (#feature)`);
+    }
+  }, 'screen-capture takes no CSS-wide keywords, numbers, strings, functions, or lists');
+
+  test(() => {
+    assert_sees_none(window, 'precondition: this page');
+    // A value that said what is captured, or by whom, would be one more thing to protect; the spec has two values.
+    for (const value of ['inactive', 'no-preference', 'tab', 'browser', 'window', 'monitor', 'screen', 'recording', 'mirroring', 'casting', 'screenshot', 'true', 'false', 'on', 'off']) {
+      assert_false(query_is_known(`(screen-capture: ${value})`), `(screen-capture: ${value}) isn't one of the two keywords (#feature)`);
+    }
+    for (const condition of ['(prefers-screen-capture: active)', '(-webkit-screen-capture: active)', '(display-capture: active)', '(screen-capturing)']) {
+      assert_false(query_is_known(condition), `${condition} isn't the feature's name (#feature)`);
+    }
+  }, 'screen-capture has no values that say more about a capture');
+
+  test(() => {
+    for (const form of [
+      (value) => `(SCREEN-CAPTURE: ${value})`,
+      (value) => `(screen-capture: ${value.toUpperCase()})`,
+      (value) => `(Screen-Capture:${value[0].toUpperCase()}${value.slice(1)})`,
+      (value) => `( screen-capture : ${value} )`,
+      (value) => `(screen-capture/**/:/**/${value})`,
+    ]) {
+      assert_true(matchMedia(form('none')).matches, `${form('none')} matches as ${NONE} does`);
+      assert_true(rule_matches(form('none')), `a style rule under ${form('none')} applies`);
+      assert_false(matchMedia(form('active')).matches, `${form('active')} doesn't match`);
+      assert_true(matchMedia(`not ${form('active')}`).matches, `not ${form('active')} matches`);
+    }
+  }, 'screen-capture and its values are case-insensitive, with any white space and comments');
+
+  test(() => {
+    assert_sees_none(window, 'precondition: this page');
+    for (const [query, expected] of [[ACTIVE, ACTIVE], ['(SCREEN-CAPTURE:Active)', ACTIVE], [' ( screen-capture : none ) ', NONE], ['(screen-capture)', '(screen-capture)']]) {
+      assert_equals(matchMedia(query).media, expected, `matchMedia("${query}").media`);
+    }
+  }, 'screen-capture serializes as other features do');
+
+  test(() => {
+    assert_sees_none(window, 'precondition: this page');
+    for (const [query, expected] of [
+      [`${NONE} and (min-width: 0)`, true],
+      [`${ACTIVE} or (min-width: 0)`, true],
+      [`${ACTIVE} and (min-width: 0)`, false],
+      [`screen and ${NONE}`, matchMedia('screen').matches],
+      [`${UNKNOWN} or ${NONE}`, true],
+      [`not (${UNKNOWN} and ${ACTIVE})`, true],
+      [`${UNKNOWN} and ${NONE}`, false],
+      [`not (${UNKNOWN} and ${NONE})`, false],
+      [`not (${UNKNOWN} or ${ACTIVE})`, false],
+      [`${NONE}, ${UNKNOWN}`, true],
+      [`${UNKNOWN}, ${NONE}`, true],
+      [`${UNKNOWN}, not ${UNKNOWN}`, false],
+    ]) {
+      assert_equals(matchMedia(query).matches, expected, `${query}, where ${UNKNOWN} is unknown, not false`);
+      assert_equals(rule_matches(query), expected, `a style rule under ${query}`);
+    }
+  }, 'screen-capture combines with not, and, or, and lists, also with an unknown value');
+</script>

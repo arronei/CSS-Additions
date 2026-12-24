@@ -1,0 +1,75 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>screen-capture: every document sees none</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/screen-capture/spec/#feature">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/screen-capture/spec/#privacy-protected">
+<meta name="assert" content="Frames of any origin, sandboxed frames, documents without script, and other windows know the feature and see none. No allow attribute changes that.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/get-host-info.sub.js"></script>
+<script src="../../../support/media-queries.js"></script>
+<script src="../../../support/capture.js"></script>
+<body>
+<script>
+  'use strict';
+  const REMOTE = get_host_info().HTTP_REMOTE_ORIGIN;
+  const CONDITIONS = { [NONE]: true, [ACTIVE]: false, '(screen-capture)': false, [`not ${ACTIVE}`]: true };
+  const reporter = (origin, nest = false) => {
+    const url = new URL(new URL('../../../support/evaluate-frame.html', location.href).pathname, origin);
+    if (nest) url.searchParams.set('nest', '');
+    for (const condition of Object.keys(CONDITIONS)) url.searchParams.append('condition', condition);
+    return url.href;
+  };
+
+  // "Every document uses protected evaluation for it" (#feature), "with no way for a page to ask for more" and "no
+  // restriction in frames" (#privacy-protected).
+  for (const [name, origin, attributes, nest] of [
+    ['a same-origin frame', location.origin, {}],
+    ['a cross-origin frame', REMOTE, {}],
+    ['a cross-origin frame that is allowed display-capture', REMOTE, { allow: 'display-capture *; screen-capture *' }],
+    ['a frame that is allowed nothing', location.origin, { allow: "display-capture 'none'; screen-capture 'none'" }],
+    ['a frame inside a cross-origin frame', REMOTE, {}, true],
+    ['a sandboxed frame', location.origin, { sandbox: 'allow-scripts' }],
+  ]) {
+    promise_test(async (t) => {
+      const frame = document.createElement('iframe');
+      for (const [key, value] of Object.entries(attributes)) frame.setAttribute(key, value);
+      frame.src = reporter(origin, nest);
+      t.add_cleanup(() => frame.remove());
+      const { data, origin: from } = await new Promise((resolve) => {
+        const listener = (event) => {
+          if (event.source !== (nest ? frame.contentWindow?.[0] : frame.contentWindow)) return;
+          removeEventListener('message', listener);
+          resolve(event);
+        };
+        addEventListener('message', listener);
+        document.body.append(frame);
+      });
+      assert_equals(from, attributes.sandbox ? 'null' : origin, 'precondition: the origin of the frame');
+      for (const [condition, expected] of Object.entries(CONDITIONS)) {
+        const { known, matches, rule } = data.results[condition];
+        assert_true(known, `precondition: ${condition} is known in the frame`);
+        assert_equals(matches, expected, `matchMedia("${condition}") in the frame (#feature)`);
+        assert_equals(rule, expected, `a style rule under ${condition} in the frame (#feature)`);
+      }
+    }, `${name} sees none`);
+  }
+
+  for (const [name, attributes] of DOCUMENTS) {
+    promise_test(async (t) => {
+      const win = await add_document(t, attributes, '<p id="probe">text</p>',
+        `@media ${NONE} { #probe { --none: applied; } } @media ${ACTIVE} { #probe { --active: applied; } }`);
+      const style = win.getComputedStyle(win.document.getElementById('probe'));
+      assert_equals(style.getPropertyValue('--none').trim(), 'applied', 'a rule under none applies in the frame');
+      assert_equals(style.getPropertyValue('--active').trim(), '', 'a rule under active doesn\'t');
+    }, `the style rules of ${name} in a frame see none`);
+  }
+
+  test((t) => {
+    const frame = document.createElement('iframe');
+    document.body.append(frame);
+    t.add_cleanup(() => frame.remove());
+    assert_equals(frame.contentDocument.URL, 'about:blank', 'precondition: the initial about:blank document');
+    assert_sees_none(frame.contentWindow, 'about:blank');
+  }, 'an about:blank frame sees none');
+</script>

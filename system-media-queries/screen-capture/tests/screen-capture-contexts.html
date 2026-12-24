@@ -1,0 +1,70 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>screen-capture: everywhere that a media query can be</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/screen-capture/spec/#feature">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/privacy-protections/spec/#two-styles">
+<meta name="assert" content="screen-capture works in @import, link, style, and source elements, nested rules, and media lists that script changes, with the observable value, none. It isn't a container feature.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="../../../support/media-queries.js"></script>
+<script src="../../../support/capture.js"></script>
+<body>
+<div id="probe"></div>
+<script>
+  'use strict';
+  const probe = document.getElementById('probe');
+  const read = (name) => getComputedStyle(probe).getPropertyValue(name).trim();
+  const CONDITIONS = [[NONE, true], [ACTIVE, false], ['(screen-capture)', false], [`not ${ACTIVE}`, true]];
+
+  // Each way of putting a condition on a rule. It returns the element to remove; `load` says whether it has to load.
+  const element = (name, attributes, text = '') => Object.assign(document.createElement(name), attributes, text ? { textContent: text } : {});
+  const sheet = (name) => `data:text/css,%23probe{${name}:applied}`;
+  for (const [where, make, load] of [
+    ['a rule nested in a style rule', (condition, name) => element('style', {}, `#probe { @media ${condition} { ${name}: applied; } }`)],
+    ['nested conditional rules', (condition, name) => element('style', {}, `@supports (color: red) { @media ${condition} { @layer x { #probe { ${name}: applied; } } } }`)],
+    ['the media attribute of a style element', (condition, name) => element('style', { media: condition }, `#probe { ${name}: applied; }`)],
+    ['the media attribute of a link element', (condition, name) => element('link', { rel: 'stylesheet', media: condition, href: sheet(name) }), true],
+    ['@import', (condition, name) => element('style', {}, `@import url("${sheet(name)}") ${condition};`), true],
+  ]) {
+    promise_test(async (t) => {
+      assert_sees_none(window, 'precondition: this page');
+      for (const [i, [condition, expected]] of CONDITIONS.entries()) {
+        const name = `--in-${i}`;
+        const added = make(condition, name);
+        t.add_cleanup(() => added.remove());
+        const loaded = load && new Promise((resolve, reject) => { added.onload = resolve; added.onerror = reject; });
+        document.head.append(added);
+        await loaded;
+        assert_equals(read(name), expected ? 'applied' : '', `a rule under ${condition} in ${where}`);
+      }
+    }, `screen-capture in ${where} has the observable value`);
+  }
+
+  test((t) => {
+    assert_sees_none(window, 'precondition: this page');
+    const style = element('style', { media: 'not all' }, '#probe { --changed: applied; } @media not all { #probe { --changed-rule: applied; } }');
+    document.head.append(style);
+    t.add_cleanup(() => style.remove());
+    const rule = style.sheet.cssRules[1];
+    for (const [condition, expected] of [...CONDITIONS, ...CONDITIONS]) {
+      style.sheet.media.mediaText = condition;
+      assert_equals(read('--changed'), expected ? 'applied' : '', `a style sheet's media list set to ${condition}`);
+      style.sheet.media.mediaText = '';
+      rule.media.mediaText = condition;
+      assert_equals(read('--changed-rule'), expected ? 'applied' : '', `a rule's media list set to ${condition}`);
+    }
+  }, 'screen-capture in a media list that script changes has the observable value');
+
+  test((t) => {
+    assert_sees_none(window, 'precondition: this page');
+    const style = element('style', {}, `:root { container-type: inline-size; }
+      @container (min-width: 0px) { #probe { --container: applied; } }
+      @container ${NONE} { #probe { --container-none: applied; } }
+      @container not ${ACTIVE} { #probe { --container-not: applied; } }`);
+    document.head.append(style);
+    t.add_cleanup(() => style.remove());
+    assert_equals(read('--container'), 'applied', 'precondition: container queries work here');
+    assert_equals(read('--container-none'), '', '"For: @media" (#feature): the feature is unknown in a container query');
+    assert_equals(read('--container-not'), '', 'and stays unknown with not');
+  }, 'screen-capture is unknown in a container query');
+</script>

@@ -10,8 +10,11 @@ blurring an account number, but not its layout, and script can't detect the capt
 | File | What it is |
 | --- | --- |
 | [screen-capture-media-query.js](screen-capture-media-query.js) | The polyfill. Needs [media-feature-privacy.js](../../privacy-protections/polyfill/media-feature-privacy.js), loaded first. It does nothing when the browser supports the feature natively. |
-| [demo.html](demo.html) | A bank account page that hides the balance, a key, and a message while you share the tab. |
+| [demo.html](demo.html) | The Polyfill demo: a bank account page that hides the balance, a key, and a message while you share the tab. |
 | [test.html](test.html) | Self-checking tests. Open the page and it prints `PASS`/`FAIL` lines. |
+| [expected-failures.json](expected-failures.json) | The [conformance subtests](../tests/) that fail with the polyfill. |
+
+To check a browser's own implementation, use the [Native demo (no polyfill)](../demo/).
 
 ## Use it
 
@@ -19,7 +22,7 @@ blurring an account number, but not its layout, and script can't detect the capt
 <script src="../../privacy-protections/polyfill/media-feature-privacy.js"></script>
 <script src="screen-capture-media-query.js"></script>
 <style>
-  @media (screen-capture: active) { .balance { filter: blur(.4em); } }
+  @media (screen-capture: active) { .balance { color: transparent; text-shadow: 0 0 .6em rgb(0 0 0 / .6); } }
 </style>
 ```
 
@@ -52,8 +55,16 @@ All 5 tests pass in Chrome 158.
    A tab capture is matched with Capture Handle where the browser supports it.
 3. **The page can tell.** The polyfill is page script, so the page knows when it starts a capture. The spec's goal,
    that the page can't detect a capture, needs the browser.
-4. The engine's limits apply too: only `@media` rules, and the painted copy is visible to script. See its
-   [README](../../privacy-protections/polyfill/README.md).
+4. The engine's limits apply too: only `@media` rules, so `matchMedia()` doesn't know the feature, and the painted copy is visible to script
+   (polyfill gap). See its [README](../../privacy-protections/polyfill/README.md).
+5. **Only its own document.** Frames that don't load the polyfill don't have the feature. A script could reach same-origin ones, such as those
+   without script (polyfill gap), but not cross-origin ones (limit of script).
+6. **Timing.** The spec doesn't let a captured frame show the page before it is painted as captured. The polyfill repaints after the capture has started, up to half a second
+   late for a tab capture, because it recognizes its own tab by a capture handle (polyfill gap).
+
+"Limit of script" means a script can't do it, "polyfill gap" that it could but doesn't, and "polyfill bug" that it does something wrong. Because of 4 and 5, every
+conformance subtest fails with the polyfill: [expected-failures.json](expected-failures.json) lists them, and
+[REQUIREMENTS.md](../tests/REQUIREMENTS.md) says why.
 
 ## Notes for browser engines
 

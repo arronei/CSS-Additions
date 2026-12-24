@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>screen-capture media feature: native implementation demo</title>
+<!-- This page tests the browser's own implementation. It must never load the polyfill. -->
+<link rel="stylesheet" href="../../../resources/native-demo.css">
+<script src="../../../resources/native-demo.js"
+        data-feature="the screen-capture media feature"
+        data-native="matchMedia('(screen-capture: none)').matches"
+        data-flag="Enable CSS Additions"
+        data-polyfill-demo="../polyfill/demo.html"></script>
+<style>
+  :root { color-scheme: light dark; font-family: system-ui, sans-serif; line-height: 1.5; }
+  body { max-width: 56rem; margin: 0 auto; padding: 1rem; }
+  button { font: inherit; }
+  code { font-family: ui-monospace, monospace; }
+  h2 { margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid light-dark(#d1d9e0, #3d444d); }
+  .spec { color: light-dark(#59636e, #9198a1); }
+
+  /* The account page of the spec's introduction. A transition of 5 seconds would show if the change could start one. */
+  .account { box-sizing: border-box; width: 320px; max-width: 100%; border: 1px solid #9ca3af; border-radius: 8px; padding: 12px; background: white; color: #111827; color-scheme: light; font: 16px/24px Arial, sans-serif; }
+  .account p { margin: 0 0 8px; }
+  .account .balance, .account .key { transition: color 5s, text-shadow 5s; }
+  .avatar, .message { position: relative; display: inline-block; }
+  .avatar { width: 40px; height: 40px; border-radius: 8px; background: linear-gradient(135deg, #f59e0b, #db2777); }
+  .avatar::after, .message::after { content: ""; position: absolute; inset: 0; pointer-events: none; background-color: transparent; }
+  @media (screen-capture: active) {
+    .balance, .key { color: transparent; text-shadow: 0 0 0.6em rgb(0 0 0 / 0.6); }
+    .avatar::after, .message::after { background-color: #9ca3af; }
+    .account { width: 100px; } /* Not a paint-only property. */
+    .account .gone { display: none; } /* Not a paint-only property. */
+  }
+
+  /* One property a row: a sample that would change by itself, if the browser paints the property. */
+  .samples { display: grid; grid-template-columns: minmax(0, 1fr) 84px; gap: 10px 12px; align-items: center; color: #111827; background: white; padding: 12px; color-scheme: light; font: 14px/20px Arial, sans-serif; }
+  .samples b { box-sizing: border-box; width: 80px; height: 28px; padding: 2px 6px; background-color: #e5e7eb; border: 2px solid #6b7280; }
+  .isolated { isolation: isolate; }
+  .hinted { will-change: filter; }
+  @media (screen-capture: active) {
+    #c0 { color: transparent; }
+    #c1 { background-color: #2563eb; }
+    #c2 { outline: 3px dashed #dc2626; }
+    #c3 { opacity: 0.2; }
+    #c4 { filter: blur(4px); }
+    #n0 { opacity: 0.2; }
+    #n1 { filter: blur(4px); }
+    #n2 { visibility: hidden; }
+    #n3 { transform: rotate(20deg); }
+    #n4 { border-width: 10px; }
+  }
+
+  #frames { display: grid; gap: 8px; }
+  #frames div { font-size: 0.875rem; }
+  #frames iframe { display: block; box-sizing: border-box; width: 260px; max-width: 100%; height: 44px; border: 1px solid #888; background: white; color-scheme: light; }
+  .bar { position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px; background: Canvas; border: 1px solid #9ca3af; }
+  .line { margin: 0 0 8px; padding: 8px 12px; background: white; color: #111827; font: 20px/28px Arial, sans-serif; }
+  #preview { display: block; width: 100%; max-height: 320px; background: #6b7280; }
+</style>
+
+<div id="native-demo-banner"></div>
+
+<header>
+  <h1>screen-capture media feature: native implementation demo</h1>
+  <p>
+    This page checks the browser’s own implementation of <code>@media (screen-capture: …)</code> against the
+    <a href="../spec/index.html">Screen Capture Media Query spec</a>. It loads <strong>no polyfill</strong>. In a browser
+    without the feature, every check reads <strong>NOT SUPPORTED</strong> and the checks by eye are disabled. To see the
+    behavior in any browser, use the <a href="../polyfill/demo.html">polyfill demo</a>.
+  </p>
+  <p>
+    With the feature, a page can change its colors while you share or record your screen, for example to hide a balance, but it can’t find out that
+    you do. So script checks here that nothing gives a capture away, in rows marked <strong>PASS</strong>, <strong>FAIL</strong>, or <strong>NOT
+    SUPPORTED</strong>, and only you can see whether the colors change: rows marked <strong>CHECK BY EYE</strong> are
+    for you. Follow the instruction, then press Pass or Fail. Each row links to the part of the spec it checks.
+  </p>
+</header>
+
+<main>
+  <section aria-labelledby="value-heading">
+    <h2 id="value-heading">What a page can find out: nothing</h2>
+    <p class="spec">Script, layout, and the network always see <code>none</code>, whether or not a capture is running. A row marked
+      <strong>CAN’T RUN HERE</strong> needs a capture: press <strong>Share this tab</strong> below, and it runs.</p>
+    <div id="value-checks"></div>
+  </section>
+
+  <section aria-labelledby="eye-heading">
+    <h2 id="eye-heading">What you see while the page is captured</h2>
+    <p class="spec">These rows need a capture of this page. Press <strong>Share this tab</strong> and choose this tab. The page then
+      changes on your own screen too, because the people watching must see what you see. The bar stays at the bottom of the window.</p>
+    <div id="eye-checks"></div>
+    <p class="bar"><button type="button" id="share">Share this tab</button> <button type="button" id="stop" disabled>Stop sharing</button> <span id="status" role="status">Not sharing.</span></p>
+  </section>
+
+  <section aria-labelledby="other-heading">
+    <h2 id="other-heading">Other captures, and the ones that don’t count</h2>
+    <div id="other-checks"></div>
+  </section>
+
+  <div class="account" id="account">
+    <p><span class="avatar"></span></p>
+    <p>Balance: <span class="balance">$12,480.33</span></p>
+    <p>API key: <span class="key">7f3a-9c2e-1b84</span></p>
+    <p><span class="message">Mia: the code is 492-118</span></p>
+    <p class="gone">This line is always here.</p>
+  </div>
+  <div class="samples" id="changes">
+    <span>color</span><b id="c0">text</b>
+    <span>background-color</span><b id="c1">text</b>
+    <span>outline</span><b id="c2">text</b>
+    <span>opacity, with isolation: isolate</span><b id="c3" class="isolated">text</b>
+    <span>filter: blur(), with will-change: filter</span><b id="c4" class="hinted">text</b>
+  </div>
+  <div class="samples" id="stays">
+    <span>opacity, on an ordinary element</span><b id="n0">text</b>
+    <span>filter: blur(), on an ordinary element</span><b id="n1">text</b>
+    <span>visibility</span><b id="n2">text</b>
+    <span>transform</span><b id="n3">text</b>
+    <span>border-width</span><b id="n4">text</b>
+  </div>
+  <div id="frames"></div>
+  <div id="same">
+    <p class="line">Balance: <span class="balance">$12,480.33</span></p>
+    <video id="preview" muted playsinline aria-label="The capture of this tab"></video>
+  </div>
+</main>
+
+<script>
+  'use strict';
+  const D = NativeDemo;
+  const spec = (anchor) => `../spec/index.html#${anchor}`;
+  const privacy = (anchor) => `../../privacy-protections/spec/index.html#${anchor}`;
+  const $ = (id) => document.getElementById(id);
+  const ACTIVE = '(screen-capture: active)';
+  const NONE = '(screen-capture: none)';
+  const VALUES = ['none', 'active'];
+  const matching = (win = window) => VALUES.filter((value) => win.matchMedia(`(screen-capture: ${value})`).matches).join(' and ') || 'nothing matches';
+  const value = { in: '#value-checks' };
+
+  // Whether every query in a list of [query, expected] pairs gives what is expected.
+  function table(pairs) {
+    const got = pairs.map(([query, expected]) => [query, expected, matchMedia(query).matches]);
+    const line = (index) => got.map((entry) => `${entry[0]}: ${entry[index]}`).join('; ');
+    return { pass: got.every(([, expected, actual]) => expected === actual), expected: line(1), actual: line(2) };
+  }
+  const known = () => matching() === 'none' || `the value that script sees is ${matching()}, not none.`;
+
+  D.check('matchMedia() says none, always', spec('feature'), () => table([[NONE, true], [ACTIVE, false], ['(screen-capture)', false], [`not ${ACTIVE}`, true]]), value);
+  D.check('There are two values and no range form; anything else is unknown, negated or not', spec('feature'), () => table([
+    [`${NONE}, ${ACTIVE}`, true], ['(screen-capture: recording), not (screen-capture: recording)', false], ['(screen-capture = none), not (screen-capture = none)', false],
+  ]), value);
+  D.check('Style rules under none apply, and getComputedStyle() shows none under active', privacy('two-styles'), () => {
+    const style = document.createElement('style');
+    style.textContent = `@media ${NONE} { #account { --none: applied; } } @media ${ACTIVE} { #account { --active: applied; } }`;
+    document.head.append(style);
+    const computed = getComputedStyle($('account'));
+    const seen = ['--none', '--active'].map((name) => computed.getPropertyValue(name).trim() || 'not applied');
+    style.remove();
+    return { pass: seen.join() === 'applied,not applied', expected: 'none: applied; active: not applied', actual: `none: ${seen[0]}; active: ${seen[1]}` };
+  }, value);
+
+  const measure = () => {
+    const parts = ['#account', '#account .gone', '#account .balance', ...[...document.querySelectorAll('.samples b')].map(({ id }) => `#${id}`)].map((selector) => {
+      const element = document.querySelector(selector);
+      const { color, opacity, filter, visibility, display, borderTopWidth } = getComputedStyle(element);
+      return [selector, `${element.offsetWidth}x${element.offsetHeight}`, color, opacity, filter, visibility, display, borderTopWidth, element.getAnimations().length].join(' ');
+    });
+    return [matching(), ...parts];
+  };
+  let before = null;
+  const events = [];
+  for (const query of [ACTIVE, NONE, '(screen-capture)']) matchMedia(query).addEventListener('change', () => events.push(`change event for ${query}`));
+  $('account').addEventListener('transitionrun', ({ propertyName }) => events.push(`a transition of ${propertyName}`));
+  let stream = null;
+  const sharing = () => stream?.getVideoTracks()[0]?.readyState === 'live';
+  D.check('While this tab is captured, script finds no difference', spec('privacy-protected'), () => {
+    if (D.supported && !sharing()) return { skip: 'This page isn’t being captured. Press “Share this tab” below.' };
+    const now = measure();
+    const changed = before ? now.filter((line, i) => line !== before[i]) : ['nothing was measured before the capture'];
+    const found = [...changed, ...events];
+    return { pass: known() === true && !found.length, actual: found.join('; ') || 'the same queries, computed styles, box sizes, and running transitions as before, and no event' };
+  }, { ...value, expected: 'the same queries, computed styles, box sizes, and running transitions as before, and no event' });
+
+  // Loads a frame, and resolves with what `read` makes of it.
+  async function inFrame(attributes, srcdoc, read) {
+    if (!D.supported) return { pass: false, actual: 'The browser doesn’t know the feature.' };
+    const frame = document.createElement('iframe');
+    for (const [name, text] of Object.entries(attributes)) frame.setAttribute(name, text);
+    frame.style.cssText = 'position: fixed; left: 0; top: 0; width: 20px; height: 20px; opacity: 0; pointer-events: none';
+    frame.srcdoc = srcdoc;
+    try {
+      const loaded = new Promise((resolve) => { frame.onload = resolve; });
+      const message = new Promise((resolve) => {
+        addEventListener('message', function listener({ data, source }) {
+          if (source !== frame.contentWindow) return;
+          removeEventListener('message', listener);
+          resolve(data);
+        });
+      });
+      document.body.append(frame);
+      await loaded;
+      return await read(frame, message);
+    } finally {
+      frame.remove();
+    }
+  }
+  // A sandboxed frame has an origin of its own, so it stands in for a frame from another site.
+  D.checkAsync('A frame from another origin sees none too, even if it is allowed to capture', spec('privacy-protected'),
+    () => inFrame({ sandbox: 'allow-scripts', allow: 'display-capture *' }, `<!doctype html><title>frame</title><script>parent.postMessage({ origin: self.origin,
+      values: ['none', 'active'].filter((value) => matchMedia('(screen-capture: ' + value + ')').matches) }, '*');<\/script>`, async (frame, message) => {
+      const { origin, values } = await message;
+      return { pass: origin === 'null' && values.join() === 'none', actual: values.join(' and ') || 'nothing matches' };
+    }), { ...value, expected: 'none' });
+  D.checkAsync('A document without script sees none', spec('feature'),
+    () => inFrame({ sandbox: 'allow-same-origin' }, `<!doctype html><title>frame</title><style>@media ${NONE} { p { width: 77px; } } @media ${ACTIVE} { p { width: 33px; } }</style><p>text`, (frame) => {
+      const width = frame.contentWindow.getComputedStyle(frame.contentDocument.querySelector('p')).width;
+      return { pass: width === '77px', expected: 'the rule under none applies: 77px', actual: width };
+    }), value);
+  D.checkAsync('No image is fetched for a capture; a style sheet is fetched either way', privacy('two-styles'), async () => {
+    const id = Math.random().toString(36).slice(2);
+    const address = (name) => new URL(`../tests/support/${name}`, location.href).href;
+    const style = document.createElement('style');
+    style.textContent = `@media ${ACTIVE} { #account { background-image: url("${address(`marker.css?${id}-image`)}"); } }`;
+    const link = Object.assign(document.createElement('link'), { rel: 'stylesheet', media: ACTIVE, href: address(`marker.css?${id}-sheet`) });
+    if (!D.supported) return { pass: false, actual: 'The browser doesn’t know the feature.' };
+    document.head.append(style, link);
+    try {
+      const fetched = () => performance.getEntriesByType('resource').map(({ name }) => name).filter((name) => name.includes(id)).map((name) => name.split(`${id}-`)[1]);
+      for (let i = 0; i < 60 && !fetched().includes('sheet'); i++) await new Promise((resolve) => setTimeout(resolve, 50));
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      return { pass: fetched().join() === 'sheet', actual: fetched().join(' and ') || 'nothing' };
+    } finally {
+      style.remove();
+      link.remove();
+    }
+  }, { ...value, expected: 'sheet' });
+
+  // The capture that the checks by eye need.
+  function state() {
+    $('share').disabled = sharing();
+    $('stop').disabled = !sharing();
+    $('status').textContent = sharing() ? 'Sharing. Look at the rows above.' : 'Not sharing.';
+    D.rerun();
+  }
+  $('share').onclick = async () => {
+    try {
+      stream = await navigator.mediaDevices.getDisplayMedia({ video: { displaySurface: 'browser' }, preferCurrentTab: true, selfBrowserSurface: 'include' });
+    } catch (error) {
+      $('status').textContent = navigator.mediaDevices?.getDisplayMedia ? `Not sharing: ${error.message}`
+        : 'This browser can’t share a tab with a page. Record the screen with your device, or share this tab into a video call.';
+      return;
+    }
+    stream.getVideoTracks()[0].addEventListener('ended', state);
+    $('preview').srcObject = stream;
+    $('preview').play().catch(() => {});
+    state();
+  };
+  $('stop').onclick = () => {
+    stream?.getTracks().forEach((track) => track.stop());
+    state();
+  };
+
+  for (const [name, attributes] of [
+    ['A frame from another origin', { sandbox: 'allow-scripts' }],
+    ['A frame without script, such as an email', { sandbox: 'allow-same-origin' }],
+  ]) {
+    const labeled = document.createElement('div');
+    const frame = document.createElement('iframe');
+    for (const [key, text] of Object.entries(attributes)) frame.setAttribute(key, text);
+    frame.title = name;
+    frame.srcdoc = `<!doctype html><title>frame</title><style>body { margin: 10px; font: 16px/22px Arial, sans-serif; color: #111827; background: white; }
+      span { padding: 0 4px; } @media ${ACTIVE} { span { background-color: #9ca3af; color: #9ca3af; } }</style>Balance: <span>$12,480.33</span>`;
+    labeled.append(name, frame);
+    $('frames').append(labeled);
+  }
+
+  const card = (hidden) => `<div style="box-sizing: border-box; width: 320px; max-width: 100%; border: 1px solid #9ca3af; border-radius: 8px; padding: 12px; background: white; color: #111827; color-scheme: light; font: 16px/24px Arial, sans-serif">
+    <p style="margin: 0 0 8px"><span style="display: inline-block; width: 40px; height: 40px; ${hidden ? 'background: #9ca3af' : 'border-radius: 8px; background: linear-gradient(135deg, #f59e0b, #db2777)'}"></span></p>
+    ${[['Balance', '$12,480.33'], ['API key', '7f3a-9c2e-1b84']].map(([name, text]) => `<p style="margin: 0 0 8px">${name}: <span style="${hidden ? 'color: transparent; text-shadow: 0 0 0.6em rgb(0 0 0 / 0.6)' : ''}">${text}</span></p>`).join('')}
+    <p style="margin: 0 0 8px"><span style="${hidden ? 'background: #9ca3af; color: #9ca3af' : ''}">Mia: the code is 492-118</span></p>
+    <p style="margin: 0 0 8px">This line is always here.</p></div>`;
+  const rows = (list) => `<div style="display: grid; grid-template-columns: minmax(0, 1fr) 84px; gap: 10px 12px; align-items: center; color: #111827; background: white; padding: 12px; font: 14px/20px Arial, sans-serif">
+    ${list.map(([name, style]) => `<span>${name}</span><b style="box-sizing: border-box; width: 80px; height: 28px; padding: 2px 6px; background-color: #e5e7eb; border: 2px solid #6b7280; ${style}">text</b>`).join('')}</div>`;
+  const eye = (label, link, options) => D.look(label, link, { in: '#eye-checks', precondition: known, ...options });
+
+  eye('The private details disappear while you share, and nothing else moves', spec('intro'), {
+    live: '#account',
+    instruction: `<ol><li>Before you share, the live card looks like the upper picture.</li>
+      <li>Press <b>Share this tab</b> and choose this tab. The card changes to the lower picture at once, not in a fade of 5 seconds. It keeps its size, and
+      its last line stays.</li><li>Press <b>Stop sharing</b>. The details are back. The browser may do that only when it paints the page for another reason, so scroll the page if they stay hidden.</li></ol>`,
+    referenceCaption: 'Not shared, and shared',
+    reference: card(false) + '<div style="height: 8px"></div>' + card(true),
+  });
+  eye('The people watching see what you see', spec('same-picture'), {
+    live: '#same',
+    liveCaption: 'A line of this page, and the capture of this tab',
+    instruction: `<p>Keep this row in view, and share this tab. The video shows this page, with the line above it. The balance is blurred in the video and in the line above it, and it can’t be read
+      in the video even for a moment when you start to share.</p>`,
+  });
+  eye('These properties change while you share', privacy('paint-only'), {
+    live: '#changes',
+    instruction: '<p>Share this tab. Each live sample looks like the one in the picture. Stop, and they are all gray boxes with black text again.</p>',
+    referenceCaption: 'While you share',
+    reference: rows([['color', 'color: transparent'], ['background-color', 'background-color: #2563eb'], ['outline', 'outline: 3px dashed #dc2626'],
+      ['opacity, with isolation: isolate', 'opacity: 0.2'], ['filter: blur(), with will-change: filter', 'filter: blur(4px)']]),
+  });
+  eye('These don’t, because a page could measure the difference', privacy('paint-groups'), {
+    live: '#stays',
+    instruction: '<p>Share this tab. The live samples stay as they were: gray boxes with black text, as in the picture.</p>',
+    referenceCaption: 'Always',
+    reference: rows(['opacity, on an ordinary element', 'filter: blur(), on an ordinary element', 'visibility', 'transform', 'border-width'].map((name) => [name, ''])),
+  });
+  eye('A frame can hide its own content', spec('privacy-protected'), {
+    live: '#frames',
+    instruction: '<p>Share this tab. The balance in both frames turns into a gray bar, and is back when you stop.</p>',
+    referenceCaption: 'While you share',
+    reference: ['A frame from another origin', 'A frame without script, such as an email'].map((name) => `<div style="font: 14px/21px system-ui, sans-serif">${name}</div>
+      <div style="box-sizing: border-box; width: 260px; max-width: 100%; height: 44px; border: 1px solid #888; padding: 10px; background: white; color: #111827; font: 16px/22px Arial, sans-serif">Balance: <span style="padding: 0 4px; background: #9ca3af; color: #9ca3af">$12,480.33</span></div>`).join('<div style="height: 8px"></div>'),
+  });
+  eye('You can show everything again while you share', spec('user-control'), {
+    instruction: `<p>Share this tab, and find the control in the browser’s sharing indicator that turns the feature off for this capture. After you use it, the card and the
+      samples above look as if you didn’t share, on the page and in the video, and you are still sharing.</p>`,
+  });
+  eye('The browser says that something is hidden (recommended)', spec('user-control'), {
+    instruction: '<p>Share this tab. The browser’s sharing indicator, or another part of the browser, says that some content on this page looks different while you share. The spec recommends this, and doesn’t require it.</p>',
+  });
+
+  const other = (label, link, instruction) => D.look(label, link, { in: '#other-checks', precondition: known, instruction });
+  other('A capture of the window or the screen counts, and so do captures for other pages', spec('capture-definition'),
+    `<p>Start a video call or another page that can share, in this browser. Share this window into it, then the whole screen, then this tab. The card above is hidden each time. Share a different tab: the card
+      shows its details.</p>`);
+  other('A recording, or a mirrored display, that the system reports counts', spec('capture-definition'),
+    `<p>On an iPhone or iPad, or on Android 15 or later, record the screen, and then mirror it to another display. The card is hidden each time. Most desktop systems don’t tell a
+      browser about other apps: if the card doesn’t change there, that isn’t a failure.</p>`);
+  other('A single screenshot doesn’t count, and assistive technology doesn’t either', spec('capture-definition'),
+    '<p>Without sharing, take a screenshot of this page with your system: the balance can be read in it. Then turn on a screen reader, a magnifier, or live captions. The card doesn’t change.</p>');
+  other('The browser has a setting that turns the feature off', spec('user-control'),
+    '<p>In the browser’s settings, turn off this feature. Share this tab: the card doesn’t change, on the page and in the video. Turn the feature on again.</p>');
+
+  D.ready.then(() => { before = measure(); events.length = 0; });
+</script>
+</html>

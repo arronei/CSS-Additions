@@ -26,6 +26,7 @@
 <div id="overlay"></div>
 <script>
   promise_test(async (t) => {
+    assert_true(matchMedia('(screen-capture: none)').matches, 'precondition: (screen-capture: none) is known');
     const overlay = document.getElementById('overlay');
     const list = matchMedia('(screen-capture: active)');
     const seen = [];
@@ -33,10 +34,13 @@
     overlay.addEventListener('transitionrun', () => seen.push('transitionrun'));
     const width = overlay.offsetWidth;
 
-    const stream = await test_driver.bless('start a capture of this tab', () =>
+    const request = test_driver.bless('start a capture of this tab', () =>
       navigator.mediaDevices.getDisplayMedia({
         video: { displaySurface: 'browser' }, preferCurrentTab: true, selfBrowserSurface: 'include',
       }));
+    // A test runner that doesn't accept the capture leaves the request without an answer, which says nothing about the browser.
+    const stream = await Promise.race([request, new Promise((resolve) => t.step_timeout(resolve, 5000))]);
+    assert_implements_optional(!!stream, 'precondition: the test runner accepts getDisplayMedia() for this tab within 5 seconds (see README.md)');
     t.add_cleanup(() => stream.getTracks().forEach((track) => track.stop()));
 
     const video = document.createElement('video');

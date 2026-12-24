@@ -1,0 +1,124 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="timeout" content="long">
+<title>screen-capture: what a capture of the tab shows</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/screen-capture/spec/#feature">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/screen-capture/spec/#capture-definition">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/screen-capture/spec/#timing">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/screen-capture/spec/#privacy-protected">
+<meta name="assert" content="While getDisplayMedia() captures the tab, the actual value is active in every document in it, from the first captured frame until the last capture ends.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="/common/get-host-info.sub.js"></script>
+<script src="../../../support/media-queries.js"></script>
+<script src="../../../support/capture.js"></script>
+<!-- Needs a runner that accepts a capture of the tab: README.md says how. Red is what a sample has without a capture, and
+     blue is the color of a rule that must never be painted. -->
+<style>
+  body { margin: 0; padding-top: 24px; }
+  .sample { display: inline-block; width: 40px; height: 40px; margin: 0 8px 8px 0; background-color: rgb(255, 0, 0); vertical-align: top; }
+  iframe { border: 0; width: 80px; height: 60px; vertical-align: top; }
+  #slow { transition: background-color 100s; }
+  @media (screen-capture: active) { #value, #slow { background-color: rgb(0, 160, 0); } }
+  @media (screen-capture) { #boolean { background-color: rgb(0, 160, 0); } }
+  @media not (screen-capture: none) { #not-none { background-color: rgb(0, 160, 0); } }
+  @media (screen-capture: active) and (min-width: 1px), (screen-capture: no-such-value) { #combined { background-color: rgb(0, 160, 0); } }
+  #covered { background-color: rgb(0, 160, 0); }
+  @media (screen-capture: none) { #covered { background-color: rgb(0, 0, 255); } }
+  @media not (screen-capture) { #not-boolean { background-color: rgb(0, 0, 255); } }
+</style>
+<body>
+<div id="samples">
+  <span class="sample" id="value"></span><span class="sample" id="boolean"></span><span class="sample" id="not-none"></span>
+  <span class="sample" id="combined"></span><span class="sample" id="covered"></span><span class="sample" id="not-boolean"></span>
+  <span class="sample" id="slow"></span>
+</div>
+<script>
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const assert_painted = (frame, element, color, message, inside) =>
+    assert_captured_color(frame.center(element, inside), color, [RED, GREEN, BLUE].filter((other) => other !== color), message);
+
+  // This one is first, so that the page hasn't been captured yet.
+  capture_test(async (t) => {
+    const slow = $('slow');
+    const seen = [];
+    const capture = await start_own_capture(t, { onframe: (frame) => seen.push(frame) });
+    await capture.frame();
+    const mine = seen.filter((frame) => frame.number !== null);
+    assert_greater_than(mine.length, 0, 'precondition: at least one captured frame shows this page');
+    for (const [i, frame] of mine.entries()) {
+      assert_painted(frame, $('value'), GREEN, `frame ${i + 1} of ${mine.length}: "the user agent must not include a frame showing a document in the capture until it has painted that document with its new painted style" (#timing)`);
+      assert_painted(frame, slow, GREEN, `frame ${i + 1} of ${mine.length}: painted without a transition (Privacy Protections, #two-styles)`);
+    }
+  }, 'every captured frame, from the first one, has the painted style', { own: true });
+
+  // These two are next, while no other capture runs.
+  capture_test(async (t) => {
+    const first = await start_own_capture(t);
+    const second = await start_own_capture(t);
+    assert_painted(await second.frame(), $('value'), GREEN, 'precondition: painted while two captures run');
+    first.stop();
+    for (let i = 0; i < 3; i++) {
+      await after(200);
+      assert_painted(await second.frame(), $('value'), GREEN, 'the document is still in a capture after an earlier one ended (#capture-definition)');
+    }
+    const third = await start_own_capture(t);
+    third.stop();
+    for (let i = 0; i < 3; i++) {
+      await after(200);
+      assert_painted(await second.frame(), $('value'), GREEN, 'the document is still in a capture after a later one ended (#capture-definition)');
+    }
+  }, 'while any capture runs, the document is painted as captured', { own: true });
+
+  capture_test(async (t) => {
+    const capture = await start_own_capture(t);
+    const [track] = capture.stream.getVideoTracks();
+    const copy = track.clone();
+    t.add_cleanup(() => copy.stop());
+    capture.video.srcObject = new MediaStream([copy]);
+    capture.video.play().catch(() => {}); // Resolves with the next captured frame.
+    track.stop();
+    for (let i = 0; i < 3; i++) {
+      await after(200);
+      assert_painted(await capture.frame(), $('value'), GREEN, 'a capture goes on while a clone of its track is live (#capture-definition)');
+    }
+  }, 'a capture whose first track was stopped, and has a live clone, still counts', { own: true });
+
+  capture_test(async (t, capture) => {
+    const frame = await capture.frame();
+    assert_painted(frame, $('value'), GREEN, 'a rule under (screen-capture: active)');
+    assert_painted(frame, $('boolean'), GREEN, 'a rule under (screen-capture), which is true for active');
+    assert_painted(frame, $('not-none'), GREEN, 'a rule under not (screen-capture: none)');
+    assert_painted(frame, $('combined'), GREEN, 'a rule under a condition that combines active with others');
+    assert_painted(frame, $('covered'), GREEN, 'a rule under (screen-capture: none) isn\'t painted during a capture');
+    assert_painted(frame, $('not-boolean'), RED, 'a rule under not (screen-capture) isn\'t painted during a capture');
+    assert_sees_none(window, 'this page, during the capture');
+  }, 'the actual value of a captured document is active, and not none');
+
+  // "A frame can hide its own content" (#privacy-protected), and "Every document uses protected evaluation" (#feature).
+  const REMOTE = get_host_info().HTTPS_REMOTE_ORIGIN;
+  for (const [name, attributes, remote] of [
+    ['a same-origin frame', {}],
+    ['a frame with an opaque origin', { sandbox: 'allow-scripts' }],
+    ['a document without script', { sandbox: 'allow-same-origin' }],
+    ['a cross-origin frame', {}, true],
+  ]) {
+    capture_test(async (t, capture) => {
+      const element = document.createElement('iframe');
+      for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value);
+      const path = new URL('support/painted-frame.html', location.href).pathname;
+      const loaded = new Promise((resolve) => { element.onload = resolve; });
+      element.src = remote ? `${REMOTE}${path}` : path;
+      $('samples').append(element);
+      t.add_cleanup(() => element.remove());
+      await loaded;
+      await next_frame();
+      const box = element.getBoundingClientRect();
+      // The frame shows a square at the top left, 40 by 40.
+      assert_captured_color(await capture.pixel_in_frame(box.x + 20, box.y + 20), GREEN, [RED, BLUE], `${name} in the captured tab is captured too, so its actual value is active (#capture-definition)`);
+    }, `${name} in a captured tab is painted as captured`);
+  }
+</script>
