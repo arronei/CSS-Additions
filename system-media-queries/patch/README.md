@@ -51,6 +51,7 @@ Adds the system media features from the system-media-queries umbrella: prefers-r
 - regional-preferences-emulated-locale.html needs WebDriver BiDi locale emulation (`test_driver.bidi.emulation.set_locale_override`); without it its subtests end as PRECONDITION_FAILED, so the fixing at creation, the `hc` keyword and other regions are checked only there or by the manual page. window-focus-windows.html shows the timing only where opening a window takes the focus.
 - Spec changes for keyboard and the accessibility preferences (CSS-Additions 22b820b) are not applied yet.
 - Manual tests (privacy-protections, *-manual.html) are copied but not run.
+- Spec limitation: a new document gets the actual value at once, so a page that keeps creating frames can see a delayed change early.
 
 ## Before you start
 

@@ -1,4 +1,4 @@
-From a0872500e0dca384df84a27ae899fde921a868f4 Mon Sep 17 00:00:00 2001
+From ded21e5cfeb644d5d36e69c3c00d3990688790d3 Mon Sep 17 00:00:00 2001
 From: Arron Eicholz <arronei@me.com>
 Date: Thu, 17 Dec 2026 00:19:10 -0800
 Subject: [PATCH] [Project Incubator] System media queries
@@ -24,8 +24,8 @@ Not upstreamed: an experiment published by Project Incubator.
  .../core/css/media_query_evaluator.cc         |   8 +
  .../renderer/core/css/media_query_exp.cc      |   9 +
  .../core/css/parser/media_query_parser.cc     |   7 +
- .../renderer/core/css/system_media_query.cc   | 955 ++++++++++++++++++
- .../renderer/core/css/system_media_query.h    | 113 +++
+ .../renderer/core/css/system_media_query.cc   | 962 ++++++++++++++++++
+ .../renderer/core/css/system_media_query.h    | 113 ++
  .../core/css/system_media_query_delivery.cc   | 164 +++
  .../core/css/system_media_query_delivery.h    | 109 ++
  .../renderer/core/frame/local_dom_window.cc   |   7 +
@@ -83,7 +83,7 @@ Not upstreamed: an experiment published by Project Incubator.
  .../platform/support/helpers.js               |  60 ++
  .../platform/support/report.html              |  26 +
  .../power-saver/README.md                     |  45 +
- .../power-saver/REQUIREMENTS.md               | 113 +++
+ .../power-saver/REQUIREMENTS.md               | 113 ++
  .../power-saver/baseline-passes.json          |   1 +
  .../prefers-reduced-power-battery-manual.html |  77 ++
  .../prefers-reduced-power-change-manual.html  |  60 ++
@@ -135,7 +135,7 @@ Not upstreamed: an experiment published by Project Incubator.
  .../window-focus/window-focus.html            |  46 +
  tools/metrics/histograms/enums.xml            |   2 +
  .../histograms/metadata/blink/enums.xml       |   1 +
- 123 files changed, 8386 insertions(+)
+ 123 files changed, 8393 insertions(+)
  create mode 100644 third_party/blink/renderer/core/css/system_media_query.cc
  create mode 100644 third_party/blink/renderer/core/css/system_media_query.h
  create mode 100644 third_party/blink/renderer/core/css/system_media_query_delivery.cc
@@ -471,10 +471,10 @@ index f14a042b846e2..aee6c2b9c70ed 100644
    return feature == media_feature_names::kMonochromeMediaFeature ||
 diff --git a/third_party/blink/renderer/core/css/system_media_query.cc b/third_party/blink/renderer/core/css/system_media_query.cc
 new file mode 100644
-index 0000000000000..57b782e71b623
+index 0000000000000..988d9da2836c9
 --- /dev/null
 +++ b/third_party/blink/renderer/core/css/system_media_query.cc
-@@ -0,0 +1,955 @@
+@@ -0,0 +1,962 @@
 +// Copyright 2026 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -780,7 +780,9 @@ index 0000000000000..57b782e71b623
 +// client hint on the frame's own requests.
 +bool IsAllowedToUseFormFactors(Document& document) {
 +  ExecutionContext* context = document.GetExecutionContext();
-+  if (!context) {
++  // As in IsAllowedToUseWindowFocusState(): SecurityContext::IsFeatureEnabled()
++  // DCHECKs that the document has a policy.
++  if (!context || !context->GetSecurityContext().GetPermissionsPolicy()) {
 +    return false;
 +  }
 +  if (context->IsFeatureEnabled(
@@ -1082,8 +1084,13 @@ index 0000000000000..57b782e71b623
 +SystemRegionalValues RegionalValuesFor(const MediaValues& media_values) {
 +  Document* document = media_values.GetDocument();
 +  if (!document) {
-+    // The preload scanner, which has no document to fix the values in.
-+    return ComputeRegionalValues(IntlRegionalLocaleName());
++    // The preload scanner, which has no document to fix the values in, and
++    // no Accept-Language. Without script, the HTTP locale applies, so use the
++    // locale for no header rather than Intl's: a preload must not reveal
++    // Intl's locale to the server from a document without script.
++    return ComputeRegionalValues(ScriptingEnabled(media_values)
++                                     ? IntlRegionalLocaleName()
++                                     : std::string("und_001"));
 +  }
 +  return SystemMediaQueryFixedValues::From(*document).regional_values(
 +      ScriptingEnabled(media_values));
