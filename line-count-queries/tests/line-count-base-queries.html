@@ -146,6 +146,59 @@
     assert_equals(answer_of(a), 3, 'so the outermost one has three (#base)');
   }, 'three nested containers, each with an answer that depends on the one inside');
 
+  // The limit on nesting. Each container has a line of its own and the lines of the ones inside.
+  const nested = (levels) => (levels ? `<div class="lc">aa${nested(levels - 1)}</div>` : '');
+  const too_deep = 'four of its ancestors have container-type: line-count, so it has no base line count (#nesting)';
+  promise_test(async (t) => {
+    const outer = add_html(t, nested(6));
+    const all = [outer, ...outer.querySelectorAll('.lc')];
+    await settled();
+    assert_array_equals(all.map(answer_of), [6, 5, 4, 3, 'none', 'none'], `the containers with up to three line-count containers around them answer, and in the others every query is unknown: ${too_deep}`);
+    const queries = ['line-count(lines >= 0)', 'not line-count(lines >= 0)', 'line-count(lines)', 'not line-count(lines)'];
+    const result = await matching(t, all[4], queries);
+    for (const query of queries) assert_false(result[query], `${query} is unknown in the fifth container, and the fourth isn’t asked instead (#nesting, #query)`);
+    all[4].style.cssText = 'float: left; width: auto';
+    assert_equals(all[4].offsetWidth, 0, 'the fifth container still has inline-size containment (#nesting)');
+  }, 'a container with four line-count containers around it has no line count');
+
+  promise_test(async (t) => {
+    const outer = add_html(t, nested(5));
+    const fifth = [...outer.querySelectorAll('.lc')].at(-1);
+    await settled();
+    assert_equals(answer_of(fifth), 'none', too_deep);
+    outer.style.containerType = 'inline-size';
+    await settled();
+    assert_equals(answer_of(fifth), 1, 'three of its ancestors are left with line-count, so it has a line count (#nesting)');
+    outer.style.containerType = 'inline-size line-count';
+    await settled();
+    assert_equals(answer_of(fifth), 'none', `the value includes line-count: ${too_deep}`);
+  }, 'only ancestors whose container-type includes line-count are counted, and the count follows changes');
+
+  promise_test(async (t) => {
+    const outer = add_html(t, nested(5));
+    const fifth = [...outer.querySelectorAll('.lc')].at(-1);
+    outer.style.display = 'flex';
+    await settled();
+    assert_equals(answer_of(outer), 'none', 'precondition: a flex container has no line count (#query)');
+    assert_equals(answer_of(fifth), 'none', `ancestors that aren’t block containers are counted too: ${too_deep}`);
+    outer.style.containerType = 'normal';
+    await settled();
+    assert_equals(answer_of(fifth), 1, 'without line-count on the flex container it has a line count (#nesting)');
+  }, 'an ancestor that isn’t a block container counts toward the limit');
+
+  promise_test(async (t) => {
+    const outer = add_html(t, '<div class="lc"><div class="lc"><div id="host"><div class="lc">aa</div></div></div></div>');
+    const host = outer.querySelector('#host');
+    const root = host.attachShadow({ mode: 'open' });
+    root.innerHTML = '<div><div><slot></slot></div></div>';
+    for (const div of root.querySelectorAll('div')) div.style.containerType = 'line-count';
+    await settled();
+    assert_equals(answer_of(host.firstElementChild), 'none', `two are around the host, and two around the slot: ${too_deep}`);
+    root.firstElementChild.style.containerType = 'normal';
+    await settled();
+    assert_equals(answer_of(host.firstElementChild), 1, 'with three it has a line count (#nesting)');
+  }, 'the ancestors in the flat tree are counted');
+
   promise_test(async (t) => {
     add_css(t, '@container line-count(lines = 3) { .maker .made { container-type: line-count; } }');
     const outer = add_html(t, `<div class="lc maker">aa<div class="made">bb<br>cc${ANSWER}</div></div>`);

@@ -11,7 +11,7 @@ web-platform-tests server, or with `node tools/run-tests.mjs line-count-queries`
   untestable, the mutation check, and the spec's ambiguities.
 - [baseline-passes.json](baseline-passes.json) lists the only subtests that pass in a browser without the feature. If another one does, that subtest is
   broken: `node tools/run-tests.mjs --baseline line-count-queries`, in a stock Chrome, fails and names it.
-- With the polyfill (`--polyfill`), 52 of the 221 subtests fail, as [polyfill/expected-failures.json](../polyfill/expected-failures.json) lists.
+- With the polyfill (`--polyfill`), 56 of the 225 subtests fail, as [polyfill/expected-failures.json](../polyfill/expected-failures.json) lists.
   [REQUIREMENTS.md](REQUIREMENTS.md#polyfill-expected-failures) labels each one a polyfill gap or a polyfill bug. None is a limit of script. Three need a
   browser with unprefixed `line-clamp`.
 
@@ -30,7 +30,7 @@ web-platform-tests server, or with `node tools/run-tests.mjs line-count-queries`
 | [line-count-lines.html](https://github.com/arronei/CSS-Additions/blob/main/line-count-queries/tests/line-count-lines.html) | Lines that are clipped, clamped, hidden, or of any height, in every writing mode, and with `text-wrap`. |
 | [line-count-fragments.html](https://github.com/arronei/CSS-Additions/blob/main/line-count-queries/tests/line-count-fragments.html) | A container that is broken over columns. |
 | [line-count-base.html](https://github.com/arronei/CSS-Additions/blob/main/line-count-queries/tests/line-count-base.html) | The base line count: styles that add or remove lines don't change the answer. Also negation, nested containers, and changes to the page. |
-| [line-count-base-queries.html](https://github.com/arronei/CSS-Additions/blob/main/line-count-queries/tests/line-count-base-queries.html) | The base styles with several queries, negated ones, other kinds of query, and nested containers; what rules can set; and the final inline size. |
+| [line-count-base-queries.html](https://github.com/arronei/CSS-Additions/blob/main/line-count-queries/tests/line-count-base-queries.html) | The base styles with several queries, negated ones, other kinds of query, nested containers and their limit; what rules can set; and the final inline size. |
 | [line-count-animations.html](https://github.com/arronei/CSS-Additions/blob/main/line-count-queries/tests/line-count-animations.html) | Transitions and animations, in a query's rules and in the base styles, and listening for a change. |
 | [line-count-changes.html](https://github.com/arronei/CSS-Additions/blob/main/line-count-queries/tests/line-count-changes.html) | The answer comes in the same layout as a change, and doesn't depend on what the page was before. |
 | [line-count-manual.html](https://github.com/arronei/CSS-Additions/blob/main/line-count-queries/tests/line-count-manual.html) | By hand: no flicker while typing, printed pages, and the user's text size. Each step's buttons are disabled if its query isn't answered. |

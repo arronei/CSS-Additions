@@ -58,7 +58,7 @@ node tools/run-polyfill-tests.mjs line-count-queries
 All 7 tests pass in Chrome 159.
 
 The conformance tests in [tests/](tests/) also run against it: `node tools/run-tests.mjs --polyfill
-line-count-queries`. 169 of their 221 subtests pass. The other 52 are in
+line-count-queries`. 169 of their 225 subtests pass. The other 56 are in
 [expected-failures.json](polyfill/expected-failures.json), and
 [tests/REQUIREMENTS.md](tests/REQUIREMENTS.md#polyfill-expected-failures) says why each one fails.
 
@@ -86,6 +86,7 @@ Differences from the spec. None is a limit of script: a "gap" isn't done, and a 
 10. Bug: in a container that is broken over columns, most lines after the first column aren't counted.
 11. Bug: a container is counted before the ones inside it, whose answers are then still missing or those of the update before.
 12. Bug: lines with no height, text scaled to nothing, and `display: table-cell` with no table around it are counted wrong.
+13. Gap: there is no nesting limit, so a container with four or more line-count containers around it still gets an answer.
 
 ## License
 

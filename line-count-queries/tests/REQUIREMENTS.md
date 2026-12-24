@@ -10,10 +10,10 @@ is the line count, or "none" when no query matches, so 0 lines and an unknown qu
 holds ten characters of 20px. "(guard)" marks a subtest in [baseline-passes.json](baseline-passes.json); every other subtest fails in a
 browser without the feature. File names drop the `line-count-` prefix.
 
-Summary: 61 requirements. **55 covered**, **1 partly** (which properties a rule can set, checked on a sample),
+Summary: 64 requirements. **58 covered**, **1 partly** (which properties a rule can set, checked on a sample),
 **no gaps**, **2 untestable automatically** (printed pages, and the user's text size; both have manual steps), **3 n/a**.
 
-Before this work there were 36 subtests in 3 files, and 6 of them passed without the feature. Now there are 221 in 11 files, and a manual page with
+Before this work there were 36 subtests in 3 files, and 6 of them passed without the feature. Now there are 225 in 11 files, and a manual page with
 3 steps. The 4 that pass without the feature are the guards.
 
 | ID | Section | Requirement | Test and subtest | How | Status |
@@ -64,11 +64,14 @@ Before this work there were 36 subtests in 3 files, and 6 of them passed without
 | LC-44 | [#base](https://arronei.github.io/CSS-Additions/line-count-queries/spec/#base) | It is found before the queries are evaluated, and the contents are laid out again: the answer isn't a frame late. | changes: "the answer is there in the same layout as the content", "the answer follows each change in the same layout", "no frame shows the base styles of a query that matches"; manual step 1 | automated + manual | covered |
 | LC-45 | [#base](https://arronei.github.io/CSS-Additions/line-count-queries/spec/#base) | "The result doesn't depend on what the page looked like a moment ago." | changes: "the answer doesn’t depend on the text there was before", "the answer doesn’t depend on the width there was before", "text that the query’s rule hides is still counted, and comes back", "rules, the container type, and the container’s box come and go"; base: "the count follows the text, the width, and the font" | automated | covered |
 | LC-46 | [#base](https://arronei.github.io/CSS-Additions/line-count-queries/spec/#base) | "There's no limit on the properties that the rules can set." | base-queries: "a query’s rules can set display" and the same for `font-size`, `padding-left`, `white-space-collapse`, `text-wrap-mode`, `writing-mode`, `float`, `position`, `width`, `letter-spacing`, `line-height`, and `container-type` | automated | partly: a sample of the properties |
-| LC-47 | [#base](https://arronei.github.io/CSS-Additions/line-count-queries/spec/#base) | What it costs: at most two layouts for a container, four for one in another, none extra without a query (a note). | — | — | n/a (a note; script can't count layouts) |
+| LC-47 | [#base](https://arronei.github.io/CSS-Additions/line-count-queries/spec/#base) | What it costs: at most two layouts for a container, four for one in another, 16 at the nesting limit, none extra without a query (a note). | — | — | n/a (a note; script can't count layouts) |
 | LC-48 | [#base](https://arronei.github.io/CSS-Additions/line-count-queries/spec/#base) | "If it were shown there and hidden by a query, its own line would count": a button that is a block has a line. | boxes: "the line of a button that is a block counts" | automated | covered |
 | LC-49 | [#base](https://arronei.github.io/CSS-Additions/line-count-queries/spec/#base) | "Transitions and animations started by a line-count query's rules don't affect the base line count." | animations: "a transition that a query’s rule starts doesn’t affect the count", "an animation that a query’s rule starts doesn’t affect the count" | automated | covered (the transition back: Ambiguity 6) |
 | LC-50 | [#base](https://arronei.github.io/CSS-Additions/line-count-queries/spec/#base) | "An animation that runs in the base styles does, at its current value." | animations: "an animation in the base styles affects the count", "an animation that script starts affects the count" (derived: the spec doesn't name script's animations) | automated | covered |
 | LC-51 | [#base](https://arronei.github.io/CSS-Additions/line-count-queries/spec/#base) | Derived (css-transitions): the base styles are never the computed style, so finding the count starts no transition and restarts no animation. | animations: "finding the base line count starts no transitions", "an animation that a query’s rule starts isn’t restarted when the lines are counted again" | automated | covered |
+| LC-62 | [#nesting](https://arronei.github.io/CSS-Additions/line-count-queries/spec/#nesting) | With four or more ancestors that have `line-count` in their computed `container-type`, a container has no base line count, so a query for it is unknown. | base-queries: "a container with four line-count containers around it has no line count", "only ancestors whose container-type includes line-count are counted, and the count follows changes" | automated | covered |
+| LC-63 | [#nesting](https://arronei.github.io/CSS-Additions/line-count-queries/spec/#nesting) | It is still the query container, so a query doesn't look further out, and it has the same containment. | base-queries: "a container with four line-count containers around it has no line count" | automated | covered |
+| LC-64 | [#nesting](https://arronei.github.io/CSS-Additions/line-count-queries/spec/#nesting) | The ancestors are those in the flat tree, and are counted whether or not they are block containers and whether or not a query asks for them. | base-queries: "an ancestor that isn’t a block container counts toward the limit", "the ancestors in the flat tree are counted" | automated | covered |
 | LC-52 | [#interaction](https://arronei.github.io/CSS-Additions/line-count-queries/spec/#interaction) | `line-clamp` on a child: `lines > 3` with a clamp at 3 asks "is anything cut off?". | lines: "-webkit-line-clamp on a child: the lines after the clamp point count", "line-clamp on a child: the lines after the clamp point count"; native demo | automated + demo | covered |
 | LC-53 | [#interaction](https://arronei.github.io/CSS-Additions/line-count-queries/spec/#interaction) | On the container itself, the contents are cut off after the clamp point, and still count. | lines: "-webkit-line-clamp on the container itself: the lines after the clamp point count", "line-clamp on the container itself: the lines after the clamp point count" | automated | covered |
 | LC-54 | [#interaction](https://arronei.github.io/CSS-Additions/line-count-queries/spec/#interaction) | `text-wrap: balance` and `pretty`: "the lines are counted as they are laid out". | lines: "text-wrap: balance: the lines are counted as they are laid out" and the same for `pretty` and `stable` | automated | covered |
@@ -93,7 +96,7 @@ None was renamed, and no assertion was removed or loosened.
 
 ## Polyfill expected failures
 
-169 of 221 subtests pass with the polyfill; [expected-failures.json](../polyfill/expected-failures.json) lists the other 52 (3 before this work).
+169 of 225 subtests pass with the polyfill; [expected-failures.json](../polyfill/expected-failures.json) lists the other 56 (3 before this work).
 None is a limit of script: the reference model below is a script, and passes all of them. Numbers are the differences in the
 [proposal README](../README.md#polyfill).
 
@@ -110,13 +113,14 @@ None is a limit of script: the reference model below is a script, and passes all
 | query: "only containers with line-count answer, and one container answers the whole condition". containment: "line-count alone isn’t a container for size queries" | polyfill bug | The number is an inherited property, and the container is an `inline-size` one (9). |
 | fragments: all 3 | polyfill bug | A line in a new column isn't below the last one, so it isn't counted (10). |
 | base-queries: "the outer container’s base styles have the rules of queries on a container inside it" | polyfill bug | The outer container is counted before the inner one has an answer (11). |
+| base-queries: "a container with four line-count containers around it has no line count", "only ancestors whose container-type includes line-count are counted, and the count follows changes", "an ancestor that isn’t a block container counts toward the limit", "the ancestors in the flat tree are counted" | polyfill gap | The polyfill has no nesting limit (13). |
 | boxes: "lines in a table cell with no table around it don’t count". lines: "lines with no height count", "lines that aren’t shown count: transform: scale(0)" | polyfill bug | (12) |
 
 ## Mutation check
 
 The polyfill fails too many subtests to test them, so a reference model was written in a scratch folder (it isn't in the repository): a script that
 evaluates whole conditions with three values, counts lines on a copy of the container, settles nested containers from the outside in, and
-wraps CSSOM and the layout getters. It passes all 221 subtests, the three "line-clamp" ones in Chrome with `CSSLineClamp` on. Each broken variant below is
+wraps CSSOM and the layout getters. It passes all 225 subtests, the three "line-clamp" ones in Chrome with `CSSLineClamp` on. Each broken variant below is
 caught (the number is how many more subtests fail).
 
 | Mutant | Caught by |
@@ -155,10 +159,14 @@ caught (the number is how many more subtests fail).
 | Each count restarts the animations of a query's rules | "an animation that a query’s rule starts isn’t restarted when the lines are counted again" (1) |
 | An inline grid container answers | "an inline grid container isn’t a block container, so neither a query nor its negation matches" (1) |
 | Finding the count starts transitions | "finding the base line count starts no transitions" (1) |
+| No nesting limit | "a container with four line-count containers around it has no line count" (4) |
+| The nesting limit is one level less, or one more | "a container with four line-count containers around it has no line count" (4 each) |
+| Only block containers count toward the nesting limit | "an ancestor that isn’t a block container counts toward the limit" (1) |
+| The nesting limit counts the ancestors in the DOM, not the flat tree | "the ancestors in the flat tree are counted" (1) |
 
 ## Ambiguities and possible problems in the spec
 
-Listed for the editor; the spec is unchanged. None of these is asserted, except the order in 1.
+Listed for the editor. The spec is unchanged, except for 10. None of these is asserted, except the order in 1.
 
 1. **The order of the keywords.** "New values: line-count" doesn't say where it goes in the grammar, so its place in a serialized value isn't
    defined. Three subtests from before this work, and those added beside them, expect it last (`inline-size line-count`, `scroll-state line-count`).
@@ -176,7 +184,7 @@ Listed for the editor; the spec is unchanged. None of these is asserted, except 
 8. **Boxes with internal boxes.** A rendered `legend`, a block-level `textarea`, and an empty list item with an outside marker aren't settled. A block-level
    button is, by #base.
 9. **`var()` in the condition**, and which element relative values refer to, isn't said. css-conditional-5 says it only for size and style queries.
-10. **An outer query and its cost.** The note says a nested container is laid out "up to four times"; it is 2 to the power of the depth.
+10. **An outer query and its cost.** Settled: the cost is 2 to the power of the depth, so [#nesting](https://arronei.github.io/CSS-Additions/line-count-queries/spec/#nesting) now sets a limit of four levels.
 11. **Captions.** By the definition of the line count, a caption counts: a table's wrapper box is a block-level block container, and the caption is a block
     container in it. The list below the definition says that lines in tables don't count. The caption subtest follows the list.
 12. **"Final inline size" can depend on the query.** Inline-size containment doesn't prevent it: a rule that makes the contents taller can give a scroller
