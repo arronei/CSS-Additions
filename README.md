@@ -1,6 +1,4 @@
-# CSS Additions
-
-<img src="home/logo/logo.svg" alt="CSS Additions logo" width="96" height="96">
+# <img src="home/logo/logo.svg" alt="" width="48" height="48" align="center"> CSS Additions
 
 <!-- The site's home page is index.html, not this file. Its list is in _data/proposals.yml. Change a proposal in both. -->
 
