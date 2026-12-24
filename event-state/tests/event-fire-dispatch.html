@@ -1,0 +1,288 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>event-fire: collecting and applying the changes</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/event-state/spec/#collecting">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/event-state/spec/#applying">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/event-state/spec/#lifetime">
+<meta name="assert" content="The changes are worked out from the path and the styles before any listener runs, and applied to the DOM as it is after the last one. They are ordinary changes to the DOM, and stay when the rules that made them stop applying.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<style>
+  .toggle { event-fire: toggle data-on click; }
+  .set { event-fire: set data-on click; }
+  .escape { event-fire: set data-on keydown(escape); }
+  .named { event-attribute: data-first; event-fire: set click; }
+  .named.renamed { event-attribute: data-second; }
+  .change { event-fire: set data-clicked click, set data-changed change; }
+  .records { event-fire: set data-there click, clear data-absent click, toggle data-twice click, toggle data-twice click, set data-new click; }
+  .nested { event-fire: set data-inner dblclick, set data-outer click; }
+  .sticker { event-fire: set data-lifted click; }
+  .sticker[data-lifted] { event-fire: set data-faded click; }
+  .sticker[data-faded] { event-fire: none; }
+  .fade { event-fire: toggle data-on click; opacity: 1; transition: opacity 100s; }
+  .fade[data-on] { opacity: 0; }
+</style>
+<body>
+<script>
+  // ---- Collecting (#collecting) ----
+
+  function listen(t, target, type, listener, options) {
+    target.addEventListener(type, listener, options);
+    t.add_cleanup(() => target.removeEventListener(type, listener, options));
+  }
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=toggle></div>');
+    listen(t, window, 'click', () => { el.className = ''; }, { capture: true, once: true });
+    el.click();
+    assert_has(el, 'data-on', 'the styles were read before the first listener in the path, a capturing one on the window, changed them (#collecting)');
+    assert_equals(el.className, '', 'the listener ran');
+  }, 'the changes are collected before a capturing listener on the window runs');
+
+  test((t) => {
+    const el = setup(t, '<div id=target><div class=set id=from><b>x</b></div><div class=set id=to></div></div>');
+    const [from, to] = el.children;
+    const b = el.querySelector('b');
+    listen(t, el, 'click', () => to.append(b), { capture: true, once: true });
+    b.click();
+    assert_equals(b.parentNode, to, 'the listener moved the target');
+    assert_has(from, 'data-on', 'an element that was in the path when the event was dispatched (#collecting)');
+    assert_has_not(to, 'data-on', 'an element that wasn\'t (#collecting)');
+  }, 'the path from before the listeners ran is used');
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=named></div>');
+    listen(t, el, 'click', () => el.classList.add('renamed'), { once: true });
+    el.click();
+    assert_has(el, 'data-first', 'event-attribute from before the listener ran (#collecting)');
+    assert_has_not(el, 'data-second', 'event-attribute from after it');
+    el.click();
+    assert_has(el, 'data-second', 'the next click');
+  }, 'the name in event-attribute from before the listeners ran is used');
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=toggle><div class=toggle><b>x</b></div></div>');
+    const inner = el.firstChild;
+    listen(t, el, 'click', () => inner.remove(), { once: true });
+    inner.firstChild.click();
+    assert_has_not(inner, 'data-on', 'the inner element isn\'t connected any more (#applying)');
+    assert_has_not(el, 'data-on', 'the nearest toggle was the inner one when the changes were collected, so the outer one doesn\'t take over (#collecting)');
+    el.click();
+    assert_has(el, 'data-on', 'the outer one, clicked itself');
+  }, 'an outer element doesn\'t toggle when a listener removes the inner one');
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=toggle></div>');
+    const event = bubbling('click');
+    el.dispatchEvent(event);
+    assert_has(el, 'data-on', 'the first dispatch');
+    el.dispatchEvent(event);
+    assert_has_not(el, 'data-on', 'the changes are collected for each dispatch, also of the same object (#applying)');
+  }, 'an event that is dispatched twice counts twice');
+
+  test((t) => {
+    const el = setup(t, '<div style="display: none"><div id=target class=set><b></b></div></div>');
+    el.firstChild.dispatchEvent(bubbling('click'));
+    assert_has(el, 'data-on', 'an element doesn\'t need a box, in a subtree with display: none either (#collecting)');
+  }, 'an element in a subtree with display: none counts');
+
+  test((t) => {
+    const other = document.implementation.createHTMLDocument('');
+    const el = other.createElement('div');
+    el.setAttribute('style', 'event-fire: set data-on click');
+    other.body.append(el);
+    el.click();
+    assert_has_not(el, 'data-on', 'a document that isn\'t fully active (#collecting)');
+    document.body.append(el);
+    t.add_cleanup(() => el.remove());
+    el.click();
+    assert_has(el, 'data-on', 'the same element in this document (#collecting)');
+  }, 'an element in a document with no window isn\'t changed');
+
+  // ---- Applying (#applying) ----
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=toggle></div>');
+    const seen = [];
+    const note = () => seen.push(el.hasAttribute('data-on'));
+    listen(t, window, 'click', note);
+    listen(t, window, 'click', note, true);
+    el.click();
+    assert_array_equals(seen, [false, false], 'the first and the last listeners in the path, on the window, run before the changes (#applying)');
+    assert_has(el, 'data-on', 'when click() returns (#applying)');
+  }, 'the changes are made after the last listener on the window');
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=toggle></div>');
+    listen(t, el, 'click', () => el.setAttribute('data-on', 'script'), { once: true });
+    el.click();
+    assert_has_not(el, 'data-on', 'the attribute is there when the changes are made, so toggle removes it (#applying)');
+    el.click();
+    assert_has(el, 'data-on', 'the next click adds it');
+  }, 'toggle looks for the attribute when the change is made, not when it is collected');
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=set></div>');
+    listen(t, window, 'click', (e) => e.stopImmediatePropagation(), { capture: true });
+    const seen = [];
+    listen(t, el, 'click', () => seen.push('target'));
+    el.click();
+    assert_array_equals(seen, [], 'the event didn\'t get to the element');
+    assert_has(el, 'data-on', 'the change is made all the same, before click() returns (#applying)');
+  }, 'an event that a capturing listener on the window stops makes its changes');
+
+  test((t) => {
+    const el = setup(t, '<div id=target><input type=checkbox class=change></div>');
+    const box = el.firstChild;
+    listen(t, box, 'click', (e) => e.stopPropagation());
+    let clicked;
+    listen(t, box, 'change', () => { clicked = box.hasAttribute('data-clicked'); });
+    box.click();
+    assert_true(clicked, 'the change is made before the activation behavior, which fires change, also when a listener stops the click (#applying)');
+    assert_has(box, 'data-changed', 'after the change event (#applying)');
+  }, 'the changes are made before the activation behavior when a listener stops the event');
+
+  test((t) => {
+    const el = setup(t, '<form id=target><button class=set>x</button></form>');
+    const button = el.firstChild;
+    let seen = null;
+    listen(t, el, 'submit', (e) => { e.preventDefault(); seen = button.hasAttribute('data-on'); });
+    button.click();
+    assert_equals(seen, true, 'the change is made before the button submits the form (#applying)');
+  }, 'the changes are made before a button submits its form');
+
+  test((t) => {
+    const el = setup(t, '<input id=target type=checkbox class=change>');
+    listen(t, el, 'click', (e) => e.preventDefault(), { once: true });
+    el.click();
+    assert_equals(el.attributes.length, 3, 'canceled: no change for the click, and no change event (#applying)');
+    el.click();
+    assert_has(el, 'data-clicked', 'not canceled');
+    assert_has(el, 'data-changed', 'not canceled');
+  }, 'preventDefault() stops the change along with the default action');
+
+  test((t) => {
+    const el = setup(t, '<div id=target class="escape" ></div>');
+    listen(t, document, 'keydown', (e) => e.preventDefault(), { once: true });
+    el.dispatchEvent(key('Escape'));
+    assert_has_not(el, 'data-on', 'canceled by a listener on the document (#applying)');
+    el.dispatchEvent(key('Escape'));
+    assert_has(el, 'data-on', 'not canceled');
+  }, 'preventDefault() of a keydown stops its changes');
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=toggle></div>');
+    listen(t, el, 'click', (e) => e.preventDefault(), { passive: true, once: true });
+    el.click();
+    assert_has(el, 'data-on', 'a passive listener can\'t cancel the event, so its canceled flag isn\'t set (#applying)');
+    listen(t, el, 'click', (e) => e.preventDefault(), { once: true });
+    el.dispatchEvent(bubbling('click', { cancelable: false }));
+    assert_has_not(el, 'data-on', 'an event that isn\'t cancelable makes its change (#applying)');
+  }, 'preventDefault() that doesn\'t cancel the event doesn\'t stop the changes');
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=nested></div>');
+    const seen = [];
+    listen(t, el, 'click', () => {
+      el.dispatchEvent(bubbling('dblclick'));
+      seen.push(el.hasAttribute('data-inner'), el.hasAttribute('data-outer'));
+    });
+    el.click();
+    assert_array_equals(seen, [true, false], 'the change for the event that the listener dispatched is made when that dispatch ends (#applying)');
+    assert_has(el, 'data-outer', 'the change for the click is made when the click ends (#applying)');
+  }, 'an event dispatched by a listener makes its own changes first');
+
+  // ---- Ordinary changes to the DOM (#applying, #event-fire) ----
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=records data-there=value></div>');
+    const observer = new MutationObserver(() => {});
+    observer.observe(el, { attributes: true, attributeOldValue: true });
+    t.add_cleanup(() => observer.disconnect());
+    el.click();
+    assert_array_equals(observer.takeRecords().map((r) => `${r.attributeName}:${r.oldValue}`), ['data-twice:null', 'data-twice:', 'data-new:null'],
+      'one record for each change, in the order of the items; set of an attribute that is there and clear of one that isn\'t change nothing (#event-fire)');
+    assert_equals(el.getAttribute('data-there'), 'value', 'the value is kept (#event-fire)');
+  }, 'set and clear that have nothing to do make no change to the DOM');
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=set><div class=set><b>x</b></div></div>');
+    const observer = new MutationObserver(() => {});
+    observer.observe(el, { attributes: true, subtree: true });
+    t.add_cleanup(() => observer.disconnect());
+    el.querySelector('b').click();
+    assert_array_equals(observer.takeRecords().map((r) => r.target), [el.firstChild, el], 'from the target outward (#collecting)');
+  }, 'elements are changed from the target outward');
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=set></div>');
+    el.setAttributeNS('urn:x', 'data-on', 'other');
+    el.click();
+    assert_equals(el.getAttributeNS(null, 'data-on'), '', 'an attribute in a namespace isn\'t the one, so set adds one with no namespace (#applying)');
+    assert_equals(el.getAttributeNS('urn:x', 'data-on'), 'other', 'the attribute in a namespace is left alone (#applying)');
+  }, 'an attribute in a namespace doesn\'t count');
+
+  promise_test(async (t) => {
+    const calls = [];
+    customElements.define('event-state-told', class extends HTMLElement {
+      static observedAttributes = ['data-on'];
+      attributeChangedCallback(...args) { calls.push(args.slice(0, 3)); }
+    });
+    const el = setup(t, '<event-state-told id=target class=toggle></event-state-told>');
+    el.click();
+    el.click();
+    await Promise.resolve();
+    assert_array_equals(calls.map(JSON.stringify), ['["data-on",null,""]', '["data-on","",null]'], 'attributeChangedCallback is called for each change (#applying)');
+  }, 'custom elements are told');
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=fade></div>');
+    assert_equals(getComputedStyle(el).opacity, '1', 'before the click');
+    el.click();
+    assert_true(el.matches('[data-on]'), 'a selector matches the attribute (#applying)');
+    assert_equals(el.getAnimations().length, 1, 'the change starts a transition (#applying, #interactions)');
+    assert_true(el.outerHTML.includes('data-on=""'), 'the attribute is in outerHTML (#interactions)');
+  }, 'selectors match the attribute, and transitions start from the change');
+
+  // ---- Lifetime (#lifetime) ----
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=sticker></div>');
+    const names = () => el.getAttributeNames().slice(2).join();
+    el.click();
+    assert_equals(names(), 'data-lifted', 'the first click (#example-steps)');
+    el.click();
+    assert_equals(names(), 'data-lifted,data-faded', 'the second click (#example-steps)');
+    el.removeAttribute('data-lifted');
+    el.click();
+    assert_equals(names(), 'data-faded', 'event-fire is none now, so a click does nothing, and none doesn\'t remove the attribute (#lifetime)');
+  }, 'one click makes one step, until a step sets event-fire to none');
+
+  test((t) => {
+    const style = document.createElement('style');
+    style.textContent = '.sheet { event-attribute: data-on; event-fire: set click; }';
+    document.head.append(style);
+    t.add_cleanup(() => style.remove());
+    const el = setup(t, '<div id=target class=sheet></div>');
+    const click = () => { getComputedStyle(el).color; el.click(); return el.getAttributeNames().slice(2).join(); };
+    assert_equals(click(), 'data-on', 'precondition: the style sheet applies');
+    style.media = 'not all';
+    assert_equals(click(), 'data-on', 'the attribute stays when a media query stops applying (#lifetime)');
+    el.removeAttribute('data-on');
+    assert_equals(click(), '', 'and the rule doesn\'t apply any more');
+    style.media = 'all';
+    assert_equals(click(), 'data-on', 'the media query applies again');
+    style.remove();
+    assert_equals(click(), 'data-on', 'the attribute stays when the style sheet is removed (#lifetime)');
+  }, 'the attribute stays when a media query stops applying, and when the style sheet is removed');
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=named></div>');
+    el.click();
+    assert_has(el, 'data-first', 'precondition: a click');
+    el.classList.add('renamed');
+    getComputedStyle(el).color;
+    assert_array_equals(el.getAttributeNames(), ['id', 'class', 'data-first'], 'a change of event-attribute doesn\'t rename, add, or remove an attribute (#lifetime)');
+  }, 'a change of event-attribute doesn\'t rename the attribute');
+</script>

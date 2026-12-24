@@ -1,0 +1,100 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>event-fire with a held key, an input method, a finger, a pen, and assistive technology (manual)</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/event-state/spec/#events">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/event-state/spec/#applying">
+<meta name="assert" content="A held key toggles once. Enter and Escape that belong to an input method do nothing. A finger enters an element when it touches it and leaves it when it lifts. A click from assistive technology counts.">
+<script src="/resources/testharness.js"></script>
+<script>setup({ explicit_timeout: true, explicit_done: true });</script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/manual.js"></script>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; }
+  .step { border: 1px solid #8886; border-radius: 6px; margin: 1rem 0; padding: .5rem 1rem 1rem; }
+  .step > button:not(.box) { font: inherit; margin-inline-end: .5em; }
+  .precondition { font-weight: bold; color: #a40e26; }
+  h2 { font-size: 1.05rem; margin: .25rem 0; }
+
+  /* An element shows its state in words, from the attribute alone. */
+  .box { font: inherit; color: inherit; background: none; border: 2px solid #8888; border-radius: 6px; padding: .5rem 1rem; max-width: 24rem; }
+  .box::after { content: " State: off."; }
+  .box[data-on] { border-color: rgb(0, 110, 0); outline: 4px solid rgb(0, 110, 0); }
+  .box[data-on]::after { content: " State: ON."; }
+
+  #held { event-fire: toggle data-on keydown(arrowdown); }
+  #ime { event-fire: toggle data-on keydown(enter escape); }
+  .box:has(> label > [data-on]) { border-color: rgb(0, 110, 0); outline: 4px solid rgb(0, 110, 0); }
+  .box:has(> label > [data-on])::after { content: " State: ON."; }
+  #touch { event-fire: set data-on pointerenter, clear data-on pointerleave; touch-action: none; height: 4rem; }
+  #pen { event-fire: set data-on pointerenter, clear data-on pointerleave; height: 4rem; }
+  #tap, #at { event-fire: toggle data-on click; }
+</style>
+<h1>event-fire, by hand</h1>
+<p>Each step says what to do and what you should see; press Pass or Fail. Before its buttons work, each step checks by
+  script that this browser supports <code>event-fire</code> and that the step's element computes to it. If a check
+  fails, the step fails at once and its buttons are disabled. Each box says its state, "off" or "ON", and has a thick
+  green outline when it is on. Nothing but the style sheet changes it.</p>
+
+<div class="step" data-step="held">
+  <h2>1. A key that is held</h2>
+  <div class="box" id="held" tabindex="0">Focus me.</div>
+  <p>Click the box to focus it, then press the down arrow key and hold it for two seconds. The state changes once, when
+    the key goes down, and doesn't flicker while you hold it. Press it again: the state changes once more. (#events:
+    a repeated <code>keydown</code> doesn't match.)</p>
+</div>
+
+<div class="step" data-step="ime">
+  <h2>2. Enter and Escape in an input method</h2>
+  <div class="box"><label>Text: <input id="ime"></label></div>
+  <p>Turn on an input method that composes text, such as Japanese or Chinese (Pinyin). Type a few letters in the field,
+    and press Enter while the text is still being composed: the text is accepted, and the state doesn't change. Compose
+    again and press Escape: the composition is canceled, or its list closes, and the state doesn't change. Now press
+    Enter, and then Escape, when nothing is being composed: the state changes each time. (#events: Enter and Escape
+    pressed while text is being composed belong to the input method.)</p>
+</div>
+
+<div class="step" data-step="touch">
+  <h2>3. A finger enters and leaves</h2>
+  <div class="box" id="touch">Touch me.</div>
+  <p>On a touch screen, put a finger on the box and hold it there: the state is ON. Lift the finger: it is off again.
+    (#events: for touch, a pointer leaves when the finger lifts.)</p>
+</div>
+
+<div class="step" data-step="tap">
+  <h2>4. A tap</h2>
+  <button class="box" id="tap" type="button">Tap me.</button>
+  <p>On a touch screen, tap the button. The state changes once for each tap. (#events: a tap is a click.)</p>
+</div>
+
+<div class="step" data-step="pen">
+  <h2>5. A pen that hovers</h2>
+  <div class="box" id="pen">Hover over me.</div>
+  <p>With a pen that the screen notices above its surface, move the pen over the box without touching the screen: the
+    state is ON. Move it off the box, or away from the screen: it is off. (#events)</p>
+</div>
+
+<div class="step" data-step="at">
+  <h2>6. Assistive technology</h2>
+  <button class="box" id="at" type="button">Activate me.</button>
+  <p>With a screen reader, voice control, or a switch, activate the button with that tool's own command, not with the
+    mouse or a key that the page receives. The state changes once for each activation. (#events: an element that
+    assistive technology activates is clicked.)</p>
+</div>
+
+<script>
+  'use strict';
+  const check = (id, value) => () => {
+    assert_true(CSS.supports('event-fire', 'toggle click'), 'precondition: this browser doesn\'t support event-fire (#event-fire)');
+    assert_equals(getComputedStyle(document.getElementById(id)).eventFire, value, `precondition: #${id}'s computed event-fire`);
+  };
+  const hover = 'set data-on pointerenter, clear data-on pointerleave';
+  run_manual_steps({
+    held: check('held', 'toggle data-on keydown(arrowdown)'),
+    ime: check('ime', 'toggle data-on keydown(enter escape)'),
+    touch: check('touch', hover),
+    tap: check('tap', 'toggle data-on click'),
+    pen: check('pen', hover),
+    at: check('at', 'toggle data-on click'),
+  });
+  done();
+</script>

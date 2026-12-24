@@ -1,0 +1,84 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>event-fire: documents, frames, and Content Security Policy</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/event-state/spec/#attribute-names">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/event-state/spec/#collecting">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/event-state/spec/#security">
+<meta name="assert" content="In an XML document a name keeps its case. The properties work with script turned off, follow style-src, and an event in one document changes nothing in another.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<style>
+  .frame { event-fire: set data-on click; }
+</style>
+<body>
+<script>
+  // A frame with a document of its own, whose element #x has event-fire in its style attribute or a rule.
+  async function frame(t, attributes) {
+    const iframe = Object.assign(document.createElement('iframe'), attributes);
+    for (const name of ['sandbox', 'class']) if (attributes[name] !== undefined) iframe.setAttribute(name, attributes[name]);
+    const loaded = new Promise((resolve) => iframe.addEventListener('load', resolve, { once: true }));
+    document.body.append(iframe);
+    t.add_cleanup(() => iframe.remove());
+    await loaded;
+    return iframe;
+  }
+  const rule = '<style>#x { event-fire: set data-on click; }</style>';
+
+  promise_test(async (t) => {
+    const source = '<html xmlns="http://www.w3.org/1999/xhtml"><head><title>x</title></head>' +
+      '<body><p id="x" style="event-fire: set data-isOpen click"></p></body></html>';
+    const src = URL.createObjectURL(new Blob([source], { type: 'application/xhtml+xml' }));
+    t.add_cleanup(() => URL.revokeObjectURL(src));
+    const { contentDocument } = await frame(t, { src });
+    assert_equals(contentDocument.contentType, 'application/xhtml+xml', 'precondition: an XML document');
+    const x = contentDocument.getElementById('x');
+    x.click();
+    assert_array_equals(x.getAttributeNames(), ['id', 'style', 'data-isOpen'],
+      'on an HTML element in a document that isn\'t an HTML document, the name is as written (#attribute-names)');
+  }, 'the name keeps its case on an HTML element in an XML document');
+
+  promise_test(async (t) => {
+    const { contentDocument } = await frame(t, { sandbox: 'allow-same-origin',
+      srcdoc: `${rule}<p id=x></p><script>document.getElementById("x").id = "ran"<\/script>` });
+    const x = contentDocument.getElementById('x');
+    assert_not_equals(x, null, 'precondition: script is turned off in the frame');
+    x.click();
+    assert_has(x, 'data-on', 'the properties work in a sandboxed iframe without allow-scripts (#security)');
+  }, 'the properties work in a document where script is turned off');
+
+  promise_test(async (t) => {
+    const { contentDocument } = await frame(t, {
+      srcdoc: `<meta http-equiv=Content-Security-Policy content="style-src 'nonce-a'">` +
+        `<style nonce=a>#x { event-fire: set data-allowed click; }</style><style>#y { event-fire: set data-sheet click; }</style>` +
+        `<p id=x style="event-fire: set data-inline click"></p><p id=y></p>` });
+    const x = contentDocument.getElementById('x');
+    const y = contentDocument.getElementById('y');
+    x.click();
+    y.click();
+    assert_has(x, 'data-allowed', 'a style sheet that style-src allows works (#security)');
+    assert_has_not(x, 'data-inline', 'a style attribute that style-src doesn\'t allow (#security)');
+    assert_has_not(y, 'data-sheet', 'a style element that style-src doesn\'t allow (#security)');
+  }, 'Content Security Policy\'s style-src controls the properties');
+
+  promise_test(async (t) => {
+    const iframe = await frame(t, { srcdoc: `${rule}<p id=x></p>`, class: 'frame' });
+    const x = iframe.contentDocument.getElementById('x');
+    x.click();
+    assert_has(x, 'data-on', 'the frame\'s element, styled by the frame (#collecting)');
+    assert_has_not(iframe, 'data-on', 'an event in the frame\'s document isn\'t an event on the iframe element (#collecting; DOM, an event\'s path ends at its window)');
+    iframe.dispatchEvent(bubbling('click'));
+    assert_has(iframe, 'data-on', 'an event on the iframe element itself');
+  }, 'an event in a frame changes nothing in the document around it');
+
+  promise_test(async (t) => {
+    const iframe = await frame(t, { srcdoc: `${rule}<p id=x></p>` });
+    const x = iframe.contentDocument.getElementById('x');
+    x.click();
+    assert_has(x, 'data-on', 'precondition: the document is fully active');
+    x.removeAttribute('data-on');
+    iframe.remove();
+    x.click();
+    assert_has_not(x, 'data-on', 'an element whose document isn\'t fully active any more isn\'t changed (#collecting)');
+  }, 'an element in the document of a removed frame isn\'t changed');
+</script>

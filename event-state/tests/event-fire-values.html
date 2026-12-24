@@ -1,0 +1,255 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>event-attribute and event-fire: names, events, and keys that are left out, and the cascade</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/event-state/spec/#attribute-names">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/event-state/spec/#event-fire">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/event-state/spec/#events">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/event-state/spec/#privacy">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/event-state/spec/#security">
+<meta name="assert" content="Only data-* attributes, the listed events, and the listed keys can be used, also through var(). The properties take part in the cascade, aren't inherited, and can't be animated.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<style>
+  .supports { event-fire: set data-control click; }
+  @supports (event-fire: toggle click) { .supports { event-fire: set data-supported click; } }
+  @supports (event-fire: clear keydown(a)) { .supports { event-fire: set data-wrong click; } }
+  @supports (event-fire: toggle disabled click) { .supports { event-fire: set data-wrong click; } }
+  @supports (event-attribute: disabled) { .supports { event-fire: set data-wrong click; } }
+
+  .animated { event-fire: set data-on click; event-attribute: data-on; animation: fire 100s infinite paused; }
+  @keyframes fire {
+    from, to { event-fire: set data-animated click; event-attribute: data-animated; }
+  }
+  .transition { event-fire: set data-before click; transition: all 100s allow-discrete, event-fire 100s allow-discrete; }
+  .transition.after { event-fire: set data-after click; }
+
+  .on { event-fire: set data-on click; }
+  .parent { event-attribute: data-parent; event-fire: set click; }
+  .all { event-attribute: data-on; event-fire: set click; }
+  .all.reset { all: initial; }
+</style>
+<body>
+<script>
+  // ---- Attribute names (#attribute-names) ----
+
+  test((t) => {
+    for (const name of ['sandbox', 'disabled', 'hidden', 'inert', 'required', 'rel', 'class', 'id', 'style', 'onclick',
+      'aria-expanded', 'data', 'data-', 'DATA-x', 'Data-x', 'xdata-x', '--data-x', '"data-x"']) {
+      assert_true(falls_back(t, `event-fire: set ${name} click`),
+        `event-fire: set ${name} click is invalid, so the declaration before it applies: a name starts with data-, in lowercase, and has more after it (#attribute-names)`);
+      assert_true(falls_back(t, `event-fire: set data-fallback click; event-attribute: ${name}`),
+        `event-attribute: ${name}: precondition, event-fire works`);
+      const el = setup(t, '<div id=target></div>');
+      el.setAttribute('style', `event-attribute: data-ok; event-attribute: ${name}; event-fire: set click`);
+      el.click();
+      assert_array_equals(el.getAttributeNames(), ['id', 'style', 'data-ok'],
+        `event-attribute: ${name} is invalid, so the declaration before it applies (#attribute-names)`);
+    }
+  }, 'an attribute whose name doesn\'t start with data- can\'t be named, by either property');
+
+  test((t) => {
+    for (const [html, name, action] of [
+      ['<iframe id=target sandbox></iframe>', 'sandbox', 'clear'],
+      ['<input id=target required>', 'required', 'clear'],
+      ['<a id=target rel=noopener>x</a>', 'rel', 'clear'],
+      ['<button id=target type=button onclick="0">x</button>', 'onclick', 'toggle'],
+      ['<button id=target type=button>x</button>', 'disabled', 'set'],
+      ['<div id=target></div>', 'hidden', 'toggle'],
+      ['<div id=target></div>', 'inert', 'set'],
+    ]) {
+      const el = setup(t, html);
+      const before = el.hasAttribute(name);
+      el.setAttribute('style', `event-attribute: data-ok; event-attribute: ${name}; event-fire: set data-named click, ${action} click;` +
+        ` event-fire: ${action} ${name} click`);
+      el.dispatchEvent(bubbling('click'));
+      assert_has(el, 'data-named', `${name}: precondition, a click changes data-named`);
+      assert_equals(el.hasAttribute(name), before, `a style sheet can't ${action} ${name} (#attribute-names, #security)`);
+    }
+  }, 'a style sheet can\'t add or remove an attribute that has an effect of its own');
+
+  test((t) => {
+    for (const [escape, what] of [['\\9 ', 'a tab'], ['\\a ', 'a line feed'], ['\\c ', 'a form feed'],
+      ['\\d ', 'a carriage return'], ['\\20 ', 'a space'], ['\\2f ', '/'], ['\\3d ', '='], ['\\3e ', '>'], ['\\=', '=']]) {
+      assert_true(falls_back(t, `event-fire: set data-a${escape}b click`),
+        `a name with ${what}, written as an escape, is invalid (#attribute-names)`);
+    }
+  }, 'a name with a character that an attribute\'s name can\'t have is invalid');
+
+  for (const [title, names] of [
+    ['any other name that starts with data- is accepted', [['data-1', 'data-1'], ['data--x', 'data--x'], ['data-é', 'data-é'],
+      ['data-click', 'data-click'], ['data-ÉA', 'data-Éa']]],
+    ['escapes in a name are read', [['data-\\e9 t', 'data-ét'], ['d\\61 ta-x', 'data-x'], ['data-\\31 0', 'data-10']]],
+  ]) {
+    test((t) => {
+      for (const [written, name] of names) {
+        const el = setup(t, '<div id=target></div>');
+        el.setAttribute('style', `event-fire: set ${written} click`);
+        el.click();
+        assert_array_equals(el.getAttributeNames(), ['id', 'style', name],
+          `set ${written} click adds ${name}: any other identifier that starts with data- is a name, in ASCII lowercase (#attribute-names)`);
+      }
+    }, title);
+  }
+
+  test((t) => {
+    for (const name of ['data-ok', 'disabled', 'onclick', 'data-a\\20 b', 'data-ok, set disabled']) {
+      const el = setup(t, '<div id=target><p class=on></p></div>');
+      el.setAttribute('style', `--name: ${name}; event-fire: set data-earlier click; event-fire: set var(--name) click`);
+      el.click();
+      if (name === 'data-ok') {
+        assert_array_equals(el.getAttributeNames(), ['id', 'style', 'data-ok'], 'var() works in event-fire');
+      } else {
+        el.firstChild.click();
+        assert_has(el.firstChild, 'data-on', 'precondition: event-fire works');
+        assert_array_equals(el.getAttributeNames(), ['id', 'style'],
+          `with ${name} from var(), event-fire is invalid at computed-value time, so it is none (#attribute-names)`);
+      }
+    }
+  }, 'var() can\'t bring in a name that isn\'t allowed');
+
+  test((t) => {
+    for (const [name, expected] of [['data-ok', ['id', 'style', 'data-ok']], ['disabled', ['id', 'style']]]) {
+      const el = setup(t, '<div id=target><p class=on></p></div>');
+      el.setAttribute('style', `--name: ${name}; event-attribute: var(--name); event-fire: set click`);
+      el.click();
+      el.firstChild.click();
+      assert_has(el.firstChild, 'data-on', 'precondition: event-fire works');
+      assert_array_equals(el.getAttributeNames(), expected, `event-attribute: var(--name) with ${name} (#attribute-names)`);
+    }
+  }, 'var() can\'t bring a name that isn\'t allowed into event-attribute');
+
+  // ---- Events and keys (#events, #privacy) ----
+
+  test((t) => {
+    for (const event of ['input', 'beforeinput', 'keyup', 'keypress', 'keydown', 'scroll', 'resize', 'transitionend',
+      'animationend', 'load', 'toggle', 'pointerdown', 'pointerup', 'pointermove', 'pointerover', 'wheel', 'mousedown',
+      'mouseenter', 'focus', 'blur', 'submit', 'paste', 'copy', 'contextmenu', 'auxclick', 'none', '"click"', 'click()']) {
+      assert_true(falls_back(t, `event-fire: set data-x ${event}`),
+        `${event} isn't an <event-fire-event>, so the declaration is invalid (#event-fire, #events)`);
+    }
+  }, 'an event that isn\'t in the list can\'t be used');
+
+  test((t) => {
+    for (const keys of ['a', 'A', '1', 'space', '" "', 'backspace', 'delete', 'shift', 'control', 'f1', 'unidentified', 'any',
+      '*', '', 'escape a', 'a escape', 'escape, enter', '"escape"', 'esc', 'return', 'left']) {
+      assert_true(falls_back(t, `event-fire: set data-x keydown(${keys})`),
+        `keydown(${keys}) isn't valid: every key that enters or deletes text, except Enter, is left out (#event-fire, #privacy)`);
+    }
+  }, 'a key that isn\'t in the list can\'t be used');
+
+  test((t) => {
+    for (const value of ['set', 'set data-x', 'click', 'data-x click', 'set click data-x', 'data-x set click', 'set set click',
+      'set data-x data-y click', 'set click focusin', 'set click, none', 'none, set click', 'set click,', ', set click',
+      'set click set click', 'add click', 'set keydown (escape)', 'set click, set scroll', 'set click, set hidden click', '']) {
+      assert_true(falls_back(t, `event-fire: ${value}`), `event-fire: ${value} is outside the grammar (#event-fire)`);
+    }
+  }, 'an event-fire value outside the grammar is ignored as a whole');
+
+  test((t) => {
+    const el = setup(t, '<div id=target></div>');
+    el.setAttribute('style', 'event-fire: SET data-A CLICK, Set data-b KeyDown(ESCAPE Home  end)');
+    el.click();
+    assert_has(el, 'data-a', 'SET data-A CLICK (keywords are ASCII case-insensitive)');
+    assert_has_not(el, 'data-b', 'a click isn\'t a key');
+    el.dispatchEvent(key('End'));
+    assert_has(el, 'data-b', 'KeyDown(ESCAPE Home  end) (#event-fire)');
+  }, 'keywords and keydown() are case-insensitive');
+
+  test((t) => {
+    const el = setup(t, '<div id=target></div>');
+    el.setAttribute('style', 'event-fire: set/**/data-a/* x */click,\n set data-b click');
+    el.click();
+    assert_has(el, 'data-a', 'a comment separates the parts of an item (CSS Syntax)');
+    assert_has(el, 'data-b', 'after a line break');
+  }, 'comments and line breaks can separate the parts of a value');
+
+  // ---- Conditional rules and CSSOM ----
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=supports></div>');
+    el.click();
+    assert_array_equals(el.getAttributeNames(), ['id', 'class', 'data-supported'],
+      '@supports is true for toggle click, and false for keydown(a) and for names that don\'t start with data- (#example-supports)');
+  }, '@supports can test for an event, a key, and a name');
+
+  test(() => {
+    for (const [declaration, expected] of [
+      ['event-fire: toggle click', true], ['event-attribute: data-x', true], ['event-fire: none', true],
+      ['event-fire: clear keydown(escape)', true], ['event-fire: clear keydown(a)', false], ['event-fire: toggle input', false],
+      ['event-fire: toggle disabled click', false], ['event-attribute: disabled', false],
+    ]) {
+      assert_equals(CSS.supports(`(${declaration})`), expected, `CSS.supports('(${declaration})') (#event-fire)`);
+      assert_equals(CSS.supports(...declaration.split(': ')), expected, `CSS.supports() with two arguments, ${declaration} (#event-fire)`);
+    }
+  }, 'CSS.supports() knows the values');
+
+  test((t) => {
+    const el = setup(t, '<div id=target></div>');
+    el.style.eventAttribute = 'data-on';
+    el.style.eventFire = 'toggle click, set data-seen click';
+    assert_equals(el.style.cssText, 'event-attribute: data-on; event-fire: toggle click, set data-seen click;', 'cssText');
+    assert_equals(getComputedStyle(el).eventFire, 'toggle click, set data-seen click', 'the computed value (#event-fire)');
+    el.click();
+    assert_has(el, 'data-on', 'after a click');
+    assert_has(el, 'data-seen', 'after a click');
+    el.style.eventFire = 'set disabled click';
+    assert_equals(el.style.eventFire, 'toggle click, set data-seen click', 'an invalid value changes nothing (#event-fire)');
+  }, 'script can read and write the properties through style');
+
+  test((t) => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync('.constructed { event-fire: set data-on click; }');
+    document.adoptedStyleSheets.push(sheet);
+    t.add_cleanup(() => { document.adoptedStyleSheets = document.adoptedStyleSheets.filter((other) => other !== sheet); });
+    const el = setup(t, '<div id=target class=constructed></div>');
+    el.click();
+    assert_has(el, 'data-on', 'the properties work wherever a style sheet does (#security)');
+  }, 'a constructed style sheet can use the properties');
+
+  // ---- The cascade ----
+
+  test((t) => {
+    const el = setup(t, '<div class=parent><div id=target><b></b></div></div>');
+    const parent = el.parentNode;
+    el.firstChild.click();
+    assert_has(parent, 'data-parent', 'precondition: the parent\'s event-fire');
+    assert_equals(el.attributes.length, 1, 'neither property is inherited (#event-attribute, #event-fire)');
+    el.setAttribute('style', 'event-attribute: data-own; event-fire: inherit');
+    el.click();
+    assert_has(el, 'data-own', 'event-fire: inherit takes the parent\'s value, and the item uses the element\'s own event-attribute (#event-fire)');
+    assert_has_not(el, 'data-parent', 'the element\'s own event-attribute');
+    el.setAttribute('style', 'event-attribute: inherit; event-fire: inherit');
+    el.click();
+    assert_has(el, 'data-parent', 'event-attribute: inherit (#event-attribute)');
+  }, 'the properties aren\'t inherited, unless inherit asks for it');
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=all></div>');
+    el.click();
+    assert_has(el, 'data-on', 'precondition: before all: initial');
+    el.removeAttribute('data-on');
+    el.classList.add('reset');
+    el.click();
+    assert_has_not(el, 'data-on', 'all resets every property but direction, unicode-bidi, and custom properties (CSS Cascade)');
+  }, 'all: initial resets the properties');
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=animated></div>');
+    assert_equals(el.getAnimations().length, 1, 'precondition: the animation is there');
+    el.click();
+    assert_has(el, 'data-on', 'the declared value applies: the properties aren\'t animatable (#interactions)');
+    assert_has_not(el, 'data-animated', 'an animation can\'t change what an event does (#interactions)');
+  }, 'an animation can\'t set the properties');
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=transition></div>');
+    el.click();
+    assert_has(el, 'data-before', 'precondition: before the change');
+    el.removeAttribute('data-before');
+    el.classList.add('after');
+    el.click();
+    assert_array_equals(el.getAttributeNames(), ['id', 'class', 'data-after'],
+      'the new value is used at once: a property that isn\'t animatable has no transitions (#event-fire)');
+  }, 'a change of event-fire has no transition');
+</script>

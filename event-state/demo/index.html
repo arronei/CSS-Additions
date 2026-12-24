@@ -1,0 +1,521 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CSS Event State: native implementation demo</title>
+<!-- This page tests the browser's own implementation. It must never load the polyfill. -->
+<link rel="stylesheet" href="../../resources/native-demo.css">
+<script src="../../resources/native-demo.js"
+        data-feature="event-attribute and event-fire"
+        data-native="CSS.supports('event-fire', 'toggle click') &amp;&amp; CSS.supports('event-attribute', 'data-x')"
+        data-flag="Enable CSS Additions"
+        data-polyfill-demo="../polyfill/demo.html"></script>
+<style>
+  :root { color-scheme: light dark; font-family: system-ui, sans-serif; line-height: 1.5; }
+  body { max-width: 56rem; margin: 0 auto; padding: 1rem; }
+  code { font-family: ui-monospace, monospace; }
+  h2 { margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid light-dark(#d1d9e0, #3d444d); }
+  .spec { color: light-dark(#59636e, #9198a1); }
+  .example { padding: 0.75rem 1rem; border: 1px solid light-dark(#d1d9e0, #3d444d); border-radius: 0.375rem; }
+  .example > :first-child { margin-top: 0; }
+  .example > :last-child { margin-bottom: 0; }
+  :focus-visible { outline: 3px solid light-dark(#0969da, #4493f8); outline-offset: 2px; }
+
+  /* Photos (#example-intro, #example-names). */
+  .photos { display: flex; flex-wrap: wrap; gap: 5rem; padding-bottom: 3.5rem; }
+  .photo {
+    event-attribute: data-zoomed;
+    event-fire: toggle click, set data-seen click, clear keydown(Escape);
+    width: 8rem; height: 6rem; padding: 0; border: 0; border-radius: 6px; position: relative;
+    background: linear-gradient(var(--sky, #bae6fd) 60%, var(--sea, #0e7490) 60%);
+    transform-origin: top left; transition: scale 0.3s;
+  }
+  .photo[data-seen] { box-shadow: 0 0 0 3px #9ca3af; }
+  .photo[data-zoomed] { scale: 1.5; z-index: 1; }
+
+  /* Messages (#example-initial). */
+  .messages { list-style: none; padding: 0; max-width: 26rem; border: 1px solid light-dark(#d1d9e0, #3d444d); border-radius: 6px; }
+  .message { event-attribute: data-unread; event-fire: clear pointerenter, clear focusin; padding: 0.5rem 0.75rem; }
+  .message[data-unread] { font-weight: bold; background: light-dark(#ddf4ff, #12304f); }
+
+  /* Cards (#example-cards). */
+  .card { event-fire: toggle data-marked click; border: 1px solid light-dark(#d1d9e0, #3d444d); border-radius: 6px;
+    padding: 0.75rem; margin-top: 0.75rem; max-width: 26rem; background: light-dark(white, #0d1117); }
+  .card[data-marked] { background: light-dark(#fff8c5, #4b3b00); }
+
+  /* Steps (#example-steps). */
+  .sticker { event-fire: set data-lifted click; font-size: 2.5rem; width: 5rem; height: 5rem; border: 0; border-radius: 50%;
+    background: #fde68a; color: #1f2328; }
+  .sticker[data-lifted] { event-fire: set data-faded click; rotate: 8deg; }
+  .sticker[data-faded] { event-fire: none; opacity: 0.4; }
+
+  /* Boxes for the checks by eye: they say their state in words, from the attribute alone. */
+  .box { font: inherit; color: inherit; background: none; border: 2px solid #8888; border-radius: 6px; padding: 0.5rem 1rem; }
+  .box::after { content: " State: off."; }
+  .box[data-on], .box:has(> label > [data-on]) { border-color: light-dark(rgb(0, 110, 0), rgb(60, 180, 60)); outline: 4px solid light-dark(rgb(0, 110, 0), rgb(60, 180, 60)); }
+  .box[data-on]::after, .box:has(> label > [data-on])::after { content: " State: ON."; }
+  #held { event-fire: toggle data-on keydown(arrowdown); }
+  #composing { event-fire: toggle data-on keydown(enter escape); }
+  #finger { event-fire: set data-on pointerenter, clear data-on pointerleave; touch-action: none; }
+  #at { event-fire: toggle data-on click; }
+
+  /* Rules that only the checks use, on elements that they add to #lab and take away again. */
+  #lab { position: absolute; left: -9999px; }
+  .lab-toggle { event-fire: toggle data-on click; }
+  .lab-set { event-fire: set data-on click; }
+  .lab-changes { event-fire: set data-clicked click, set data-changed change; }
+  .lab-keys { event-fire: set data-escape keydown(escape), set data-enter keydown(enter); }
+  .lab-supports { event-fire: set data-control click; }
+  @supports (event-fire: toggle click) { .lab-supports { event-fire: set data-yes click; } }
+  @supports (event-fire: clear keydown(a)) { .lab-supports { event-fire: set data-no click; } }
+  .lab-animated { event-fire: set data-on click; animation: lab-fire 100s infinite paused; }
+  @keyframes lab-fire { from, to { event-fire: set data-animated click; } }
+
+  @media (prefers-reduced-motion: reduce) { .photo { transition: none; } }
+</style>
+
+<div id="native-demo-banner"></div>
+
+<header>
+  <h1>CSS Event State: native implementation demo</h1>
+  <p>
+    This page checks the browser’s own implementation of <code>event-attribute</code> and <code>event-fire</code> against
+    the <a href="../spec/index.html">CSS Event State spec</a>. It loads <strong>no polyfill</strong>. In a browser
+    without the feature, every check of the feature reads <strong>NOT SUPPORTED</strong>, checks of behavior the feature
+    must not change read <strong>UNCHANGED</strong>, and the checks by eye are disabled. To see the idea in today’s
+    browsers, use the <a href="../polyfill/demo.html">polyfill demo</a>.
+  </p>
+  <p>
+    Rows marked <strong>PASS</strong>, <strong>FAIL</strong>, <strong>NOT SUPPORTED</strong>, or
+    <strong>UNCHANGED</strong> are checked by script; <strong>Run the checks again</strong> repeats them. The script only
+    fires events, at copies of the examples, and reads the attributes: it never changes one that a check is about. Rows
+    that start with “You:” wait for you to do something to the examples, and read <strong>CAN’T RUN HERE</strong> until
+    you have. A row that reads <strong>PASSES WITHOUT THE FEATURE</strong> is a broken check. Rows marked
+    <strong>CHECK BY EYE</strong> need a held key, an input method, a finger, or assistive technology. Each row links to
+    the part of the spec it checks.
+  </p>
+</header>
+
+<main>
+  <section aria-labelledby="properties-heading">
+    <h2 id="properties-heading">The properties</h2>
+    <p class="spec"><code>event-fire</code> lists actions and events, and <code>event-attribute</code> names the attribute
+      for the items that don’t name one. Only <code>data-*</code> attributes, a short list of events, and a short list of
+      keys can be used.</p>
+    <div id="properties-checks"></div>
+  </section>
+
+  <section aria-labelledby="photo-heading">
+    <h2 id="photo-heading">A photo that enlarges</h2>
+    <p class="spec">A click toggles <code>data-zoomed</code> and sets <code>data-seen</code>, and <kbd>Escape</kbd>
+      clears <code>data-zoomed</code>. The attributes stay after the event is over.</p>
+    <div class="example">
+      <p>Click a photo, or press <kbd>Enter</kbd> on it. Do it again to put it back, or press <kbd>Escape</kbd>. A photo
+        that was opened once keeps a gray ring.</p>
+      <div class="photos" id="photos">
+        <button type="button" class="photo" style="--sky: #fdba74; --sea: #1e3a8a" aria-label="Enlarge: the harbor at dawn"></button>
+        <button type="button" class="photo" aria-label="Enlarge: the harbor at noon"></button>
+      </div>
+    </div>
+    <div id="photo-checks"></div>
+  </section>
+
+  <section aria-labelledby="messages-heading">
+    <h2 id="messages-heading">Unread messages</h2>
+    <p class="spec">The markup starts with <code>data-unread</code>. Pointing at a message, or moving focus into it,
+      clears it, and nothing brings it back.</p>
+    <div class="example">
+      <ul class="messages" id="messages">
+        <li class="message" data-unread><a href="#messages-heading">Lunch on Friday?</a></li>
+        <li class="message" data-unread><a href="#messages-heading">The harbor photos are up</a></li>
+        <li class="message" data-unread><a href="#messages-heading">Minutes from Tuesday</a></li>
+      </ul>
+    </div>
+    <div id="messages-checks"></div>
+  </section>
+
+  <section aria-labelledby="cards-heading">
+    <h2 id="cards-heading">A card in a card, with a link</h2>
+    <p class="spec">Events from descendants count, but a link keeps its own clicks, and only the nearest card toggles.</p>
+    <div class="example">
+      <p>Click “Harbor”, then “Lighthouse”, then the link.</p>
+      <div class="card" id="cards">
+        <strong>Harbor</strong> · <a href="#cards-heading">Visiting hours</a>
+        <div class="card"><strong>Lighthouse</strong></div>
+      </div>
+    </div>
+    <div id="cards-checks"></div>
+  </section>
+
+  <section aria-labelledby="steps-heading">
+    <h2 id="steps-heading">One step for each click</h2>
+    <p class="spec">The attribute can change what the next event does. The first click lifts the sticker, the second
+      fades it, and further clicks do nothing.</p>
+    <div class="example"><button type="button" class="sticker" id="sticker" aria-label="Star sticker">★</button></div>
+    <div id="steps-checks"></div>
+  </section>
+
+  <section aria-labelledby="script-heading">
+    <h2 id="script-heading">Working with script</h2>
+    <p class="spec">The changes are like a default action: worked out before the listeners run, made after them, stopped
+      by <code>preventDefault()</code>, and not by <code>stopPropagation()</code>. Script and events change the same
+      attribute.</p>
+    <div id="script-checks"></div>
+  </section>
+
+  <section aria-labelledby="limits-heading">
+    <h2 id="limits-heading">What a style sheet can’t do</h2>
+    <p class="spec">A style sheet can’t reach attributes that have an effect of their own, can’t learn what the user
+      types, and can’t change an attribute without an event.</p>
+    <div id="limits-checks"></div>
+  </section>
+
+  <section aria-labelledby="look-heading">
+    <h2 id="look-heading">Checks by eye</h2>
+    <p class="spec">These need a person: how a change looks, a key that is held, an input method, a finger, and assistive
+      technology.</p>
+    <div id="look-checks"></div>
+  </section>
+</main>
+<div id="lab"></div>
+
+<script>
+  'use strict';
+  const D = NativeDemo;
+  const spec = (anchor) => `../spec/index.html#${anchor}`;
+  const $ = (id) => document.getElementById(id);
+  const NOT = 'event-fire isn’t supported here';
+  // Before a person has done what a row asks: NOT SUPPORTED without the feature, CAN’T RUN HERE (with what to do) with it.
+  const waiting = (todo) => (D.supported ? { skip: todo } : { pass: false, actual: `${NOT}, and nothing has been done yet` });
+
+  // Adds a copy of an example to #lab for one check. The check's function gets the element.
+  const lab = (html, run) => {
+    const host = document.createElement('div');
+    host.innerHTML = html;
+    $('lab').append(host);
+    try { return run(host.firstElementChild); } finally { host.remove(); }
+  };
+  const fire = (el, type, options = {}) => el.dispatchEvent(new Event(type, { bubbles: !/^pointer/.test(type), cancelable: true, ...options }));
+  const press = (el, key, options = {}) => el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...options }));
+  const data = (el) => el.getAttributeNames().filter((name) => name.startsWith('data-')).join(' ') || 'none';
+  // Compares lists of what was seen after each step.
+  const steps = (expected, actual) => ({ pass: expected.join() === actual.join(), expected: expected.join(' → '), actual: actual.join(' → ') });
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // The properties.
+  const props = { in: '#properties-checks' };
+  D.check('The two properties accept their values', spec('properties'), () => {
+    const values = [['event-fire', 'toggle click'], ['event-fire', 'set data-seen click, clear keydown(Escape Enter)'], ['event-fire', 'none'],
+      ['event-attribute', 'data-zoomed'], ['event-attribute', 'none']];
+    const no = values.filter(([p, v]) => !CSS.supports(p, v)).map(([p, v]) => `${p}: ${v}`);
+    return { pass: !no.length, expected: 'CSS.supports() is true for all five', actual: no.length ? `false for ${no.join('; ')}` : 'true for all five' };
+  }, props);
+  D.check('The computed values are the lists that were specified', spec('event-fire'), () => {
+    const style = getComputedStyle($('photos').firstElementChild);
+    return steps(['data-zoomed', 'toggle click, set data-seen click, clear keydown(escape)'], [String(style.eventAttribute), String(style.eventFire)]);
+  }, props);
+  D.check('Neither property is inherited', spec('event-attribute'), () => lab('<div class="photo"><i></i></div>', (el) => {
+    const read = (e) => `${getComputedStyle(e).eventAttribute}, ${String(getComputedStyle(e).eventFire).split(',')[0]}`;
+    return steps(['parent: data-zoomed, toggle click', 'child: none, none'], [`parent: ${read(el)}`, `child: ${read(el.firstChild)}`]);
+  }), props);
+  D.check('@supports can test for an event and a key', spec('example-supports'), () => lab('<p class="lab-supports"></p>', (el) => {
+    el.click();
+    return { pass: data(el) === 'data-yes', expected: 'a click adds data-yes: toggle click is supported, and keydown(a) isn’t', actual: `attributes: ${data(el)}` };
+  }), props);
+  D.check('One invalid item makes the whole list invalid', spec('example-invalid'), () => lab('<p style="event-fire: set data-first click; event-fire: set data-second click, set scroll"></p>', (el) => {
+    el.click();
+    return { pass: data(el) === 'data-first', expected: 'a click adds data-first, from the declaration before the invalid one', actual: `attributes: ${data(el)}` };
+  }), props);
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Photos.
+  const photo = '<button type="button" class="photo"></button>';
+  const photoRow = { in: '#photo-checks' };
+  D.check('A click toggles data-zoomed, and data-seen stays', spec('example-names'), () => lab(photo, (el) => {
+    const seen = [];
+    for (let i = 0; i < 2; i++) { el.click(); seen.push(data(el)); }
+    return steps(['data-zoomed data-seen', 'data-seen'], seen);
+  }), photoRow);
+  D.check('Escape clears data-zoomed, and does nothing when it isn’t there', spec('example-intro'), () => lab(photo, (el) => {
+    const seen = [];
+    el.click(); seen.push(data(el));
+    press(el, 'Escape'); seen.push(data(el));
+    press(el, 'Escape'); seen.push(data(el));
+    return steps(['data-zoomed data-seen', 'data-seen', 'data-seen'], seen);
+  }), photoRow);
+  D.check('Another key, a shortcut with Ctrl, Alt, or Meta, a repeat, and a key in an input method don’t clear it', spec('events'), () => lab(photo, (el) => {
+    const zoomed = () => el.hasAttribute('data-zoomed');
+    el.click();
+    const seen = [`clicked: ${zoomed()}`];
+    press(el, 'Enter');
+    for (const option of ['ctrlKey', 'altKey', 'metaKey', 'repeat', 'isComposing']) press(el, 'Escape', { [option]: true });
+    seen.push(`after those: ${zoomed()}`);
+    press(el, 'Escape', { shiftKey: true });
+    seen.push(`Shift+Escape: ${zoomed()}`);
+    return steps(['clicked: true', 'after those: true', 'Shift+Escape: false'], seen);
+  }), photoRow);
+  D.check('A selector matches the attribute at once, and a transition starts', spec('applying'), () => lab(photo, (el) => {
+    const before = getComputedStyle(el).scale;
+    el.click();
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const transitions = el.getAnimations().length;
+    const pass = before === 'none' && el.matches('[data-zoomed]') && (still ? getComputedStyle(el).scale === '1.5' : transitions === 1);
+    return { pass, expected: still ? 'scale: 1.5 (you prefer reduced motion)' : 'one transition, of scale', actual: `[data-zoomed] matches: ${el.matches('[data-zoomed]')}, transitions: ${transitions}, scale: ${getComputedStyle(el).scale}` };
+  }), photoRow);
+
+  // What a person does to the examples: the attributes before the event, and after it is over.
+  const did = { photo: null, escape: null, message: null, inner: null, link: null };
+  const watch = (target, type, key, pick) => {
+    target.addEventListener(type, (event) => {
+      if (!event.isTrusted) return;
+      const el = pick(event);
+      if (!el) return;
+      const before = data(el);
+      const outerBefore = data($('cards'));
+      setTimeout(() => { did[key] = { before, after: data(el), outerBefore, outer: data($('cards')) }; D.rerun(); });
+    }, { capture: true });
+  };
+  watch($('photos'), 'click', 'photo', (event) => event.target.closest('.photo'));
+  watch($('photos'), 'keydown', 'escape', (event) => (event.key === 'Escape' && !event.repeat && !event.ctrlKey && !event.altKey && !event.metaKey && !event.isComposing ? event.target.closest('.photo[data-zoomed]') : null));
+  D.check('You: click a photo, or press Enter or Space on it', spec('events'), () => {
+    if (!did.photo) return waiting('Click a photo above.');
+    const { before, after } = did.photo;
+    const was = before.includes('data-zoomed');
+    return { pass: after.includes('data-seen') && after.includes('data-zoomed') !== was, expected: `${was ? 'data-seen, without data-zoomed' : 'data-zoomed and data-seen'}`, actual: `before: ${before}; after: ${after}` };
+  }, photoRow);
+  D.check('You: press Escape on an enlarged photo', spec('events'), () => {
+    if (!did.escape) return waiting('Click a photo above to enlarge it, then press Escape.');
+    return { pass: did.escape.after === 'data-seen', expected: 'data-seen only', actual: `before: ${did.escape.before}; after: ${did.escape.after}` };
+  }, photoRow);
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Messages.
+  const message = '<div class="message" data-unread="yes"><a href="#x">x</a></div>';
+  const messageRow = { in: '#messages-checks' };
+  D.check('pointerenter clears data-unread, whatever its value', spec('example-initial'), () => lab(message, (el) => {
+    const seen = [data(el)];
+    fire(el, 'pointerleave'); seen.push(data(el));
+    fire(el, 'pointerenter'); seen.push(data(el));
+    return steps(['data-unread', 'data-unread', 'none'], seen);
+  }), messageRow);
+  D.check('focusin from the link in it clears it too', spec('descendants'), () => lab(message, (el) => {
+    const seen = [data(el)];
+    fire(el.firstChild, 'focusin'); seen.push(data(el));
+    return steps(['data-unread', 'none'], seen);
+  }), messageRow);
+  $('messages').addEventListener('pointerover', (event) => {
+    const el = event.target.closest('.message');
+    if (event.isTrusted && el) setTimeout(() => { if (!did.message || did.message.after !== data(el)) { did.message = { after: data(el) }; D.rerun(); } }, 50);
+  });
+  D.check('You: point at a message', spec('events'), () => {
+    if (!did.message) return waiting('Move the pointer onto a message above, or tap one.');
+    return { pass: did.message.after === 'none', expected: 'data-unread is gone', actual: `attributes: ${did.message.after}` };
+  }, messageRow);
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Cards.
+  const card = '<div class="card"><b>x</b><a href="#cards-heading">x</a><div class="card"><i>x</i></div></div>';
+  const cardRow = { in: '#cards-checks' };
+  D.check('A click on the heading in a card marks the card', spec('descendants'), () => lab(card, (el) => {
+    fire(el.querySelector('b'), 'click');
+    return D.same('data-marked', data(el));
+  }), cardRow);
+  D.check('A click on the inner card marks only that one', spec('descendants'), () => lab(card, (el) => {
+    fire(el.querySelector('i'), 'click');
+    return steps(['inner: data-marked', 'outer: none'], [`inner: ${data(el.lastChild)}`, `outer: ${data(el)}`]);
+  }), cardRow);
+  D.check('Each kind of control in a card keeps its clicks', spec('descendants'), () => {
+    const controls = ['<a href="#x"></a>', '<area href="#x">', '<button></button>', '<input>', '<select></select>', '<textarea></textarea>', '<label></label>',
+      '<details><summary></summary></details>', '<audio controls></audio>', '<video controls></video>', '<p contenteditable></p>'];
+    const wrong = controls.filter((html) => lab(`<div class="card">${html}<i></i></div>`, (el) => {
+      fire(el.querySelector('summary') ?? el.firstChild, 'click');
+      const kept = data(el) === 'none';
+      fire(el.lastChild, 'click');
+      return !(kept && data(el) === 'data-marked');
+    }));
+    return { pass: !wrong.length, expected: 'for each of 11 controls, a click on it doesn’t mark the card, and a click beside it does', actual: wrong.length ? `wrong for ${wrong.join(' ')}` : 'right for all 11' };
+  }, cardRow);
+  D.check('Something with a tabindex, a link with no href, and a hidden field aren’t controls', spec('descendants'), () => {
+    const others = ['<p tabindex="0" role="button"></p>', '<a></a>', '<input type="hidden">', '<video></video>'];
+    const wrong = others.filter((html) => lab(`<div class="card">${html}</div>`, (el) => { fire(el.firstChild, 'click'); return data(el) !== 'data-marked'; }));
+    return { pass: !wrong.length, expected: 'a click on each of the 4 marks the card', actual: wrong.length ? `not for ${wrong.join(' ')}` : 'it does for all 4' };
+  }, cardRow);
+  D.check('A field keeps Enter, and Escape in it counts for the element around it', spec('descendants'), () => lab('<div class="lab-keys"><input></div>', (el) => {
+    press(el.firstChild, 'Enter');
+    const seen = [`Enter: ${data(el)}`];
+    press(el.firstChild, 'Escape');
+    seen.push(`Escape: ${data(el)}`);
+    return steps(['Enter: none', 'Escape: data-escape'], seen);
+  }), cardRow);
+  D.check('A click in a component’s shadow tree counts for its host, and a button in the tree keeps its click', spec('interactions'), () => lab('<div class="lab-set"></div>', (el) => {
+    const root = el.attachShadow({ mode: 'closed' });
+    root.innerHTML = '<style>p { event-fire: set data-inside click; }</style><button></button><p class="lab-set"></p>';
+    fire(root.querySelector('button'), 'click', { composed: true });
+    const seen = [`button: ${data(el)}`];
+    fire(root.querySelector('p'), 'click', { composed: true });
+    seen.push(`beside it: host ${data(el)}, inside ${data(root.querySelector('p'))}`);
+    return steps(['button: none', 'beside it: host data-on, inside data-inside'], seen);
+  }), cardRow);
+  watch($('cards'), 'click', 'inner', (event) => (event.target.closest('a') ? null : event.target.closest('.card .card')));
+  watch($('cards'), 'click', 'link', (event) => (event.target.closest('a') ? $('cards') : null));
+  D.check('You: click “Lighthouse”', spec('example-cards'), () => {
+    if (!did.inner) return waiting('Click “Lighthouse” above.');
+    const { before, after, outerBefore, outer } = did.inner;
+    return { pass: before !== after && outer === outerBefore, expected: 'the inner card changes, and the outer one doesn’t', actual: `inner: ${before}, then ${after}; outer: ${outerBefore}, then ${outer}` };
+  }, cardRow);
+  D.check('You: click the link “Visiting hours”, after “Lighthouse”', spec('example-cards'), () => {
+    // Without the feature the link marks nothing either, so this row needs a click that did mark a card.
+    if (!did.inner || did.inner.before === did.inner.after || !did.link) return waiting('Click “Lighthouse” above, and then the link.');
+    return { pass: did.link.before === did.link.after, expected: 'the link is followed, and its card doesn’t change', actual: `before: ${did.link.before}; after: ${did.link.after}` };
+  }, cardRow);
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Steps.
+  D.check('Three clicks on the sticker make two steps', spec('example-steps'), () => lab('<button type="button" class="sticker">★</button>', (el) => {
+    const seen = [];
+    for (let i = 0; i < 3; i++) { el.click(); seen.push(data(el)); }
+    return steps(['data-lifted', 'data-lifted data-faded', 'data-lifted data-faded'], seen);
+  }), { in: '#steps-checks' });
+  D.check('The attribute stays when the rule stops applying, and when the element moves', spec('lifetime'), () => lab('<p class="lab-set"></p>', (el) => {
+    el.click();
+    const seen = [data(el)];
+    el.className = '';
+    getComputedStyle(el).color;
+    seen.push(data(el));
+    $('lab').append(el);
+    seen.push(data(el));
+    el.remove();
+    return steps(['data-on', 'data-on', 'data-on'], seen);
+  }), { in: '#steps-checks' });
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Script.
+  const scriptRow = { in: '#script-checks' };
+  D.check('The change is made after the listeners, and before click() returns', spec('applying'), () => lab('<p class="lab-toggle"></p>', (el) => {
+    const seen = [];
+    const note = () => seen.push(`listener on the window: ${data(el)}`);
+    addEventListener('click', note, { once: true });
+    el.click();
+    seen.push(`after click(): ${data(el)}`);
+    return steps(['listener on the window: none', 'after click(): data-on'], seen);
+  }), scriptRow);
+  D.check('preventDefault() stops the change', spec('example-veto'), () => lab('<p class="lab-toggle"></p>', (el) => {
+    el.addEventListener('click', (event) => event.preventDefault(), { once: true });
+    el.click();
+    const seen = [`canceled: ${data(el)}`];
+    el.click();
+    seen.push(`not canceled: ${data(el)}`);
+    return steps(['canceled: none', 'not canceled: data-on'], seen);
+  }), scriptRow);
+  D.check('stopPropagation() doesn’t', spec('applying'), () => lab('<p class="lab-toggle"></p>', (el) => {
+    el.addEventListener('click', (event) => event.stopImmediatePropagation());
+    el.click();
+    return D.same('data-on', data(el));
+  }), scriptRow);
+  D.check('The styles from before the listeners ran are used', spec('collecting'), () => lab('<p class="lab-toggle"></p>', (el) => {
+    el.addEventListener('click', () => { el.className = ''; });
+    el.click();
+    const seen = [`the listener removed the rule: ${data(el)}`];
+    el.click();
+    seen.push(`the next click: ${data(el)}`);
+    return steps(['the listener removed the rule: data-on', 'the next click: data-on'], seen);
+  }), scriptRow);
+  D.check('The change comes before what the click does: a checkbox’s change event', spec('applying'), () => lab('<input type="checkbox" class="lab-changes">', (el) => {
+    let seen = 'no change event';
+    el.addEventListener('change', () => { seen = data(el); });
+    el.click();
+    return steps(['in the change event: data-clicked', 'after it: data-clicked data-changed'], [`in the change event: ${seen}`, `after it: ${data(el)}`]);
+  }), scriptRow);
+  D.check('set leaves the value of an attribute that is there', spec('event-fire'), () => lab('<p class="lab-set"></p>', (el) => {
+    el.click();
+    const seen = [`added: "${el.getAttribute('data-on')}"`];
+    el.setAttribute('data-on', 'mine');
+    el.click();
+    seen.push(`already there: "${el.getAttribute('data-on')}"`);
+    return steps(['added: ""', 'already there: "mine"'], seen);
+  }), scriptRow);
+  D.check('Script reads and changes data-* attributes as before', spec('lifetime'), () => lab('<p data-a="1"></p>', (el) => {
+    el.dataset.b = '2';
+    delete el.dataset.a;
+    el.click();
+    return D.same('data-b', data(el));
+  }), { ...scriptRow, unchanged: true });
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Limits.
+  const limitRow = { in: '#limits-checks' };
+  D.check('It can’t remove or add an attribute whose name doesn’t start with data-', spec('attribute-names'), () => {
+    const wrong = [];
+    for (const [html, name, action] of [['<input required>', 'required', 'clear'], ['<a rel="noopener"></a>', 'rel', 'clear'], ['<p></p>', 'hidden', 'set'],
+      ['<button type="button"></button>', 'disabled', 'set'], ['<p></p>', 'aria-expanded', 'toggle'], ['<p></p>', 'onclick', 'set']]) {
+      lab(html, (el) => {
+        const before = el.hasAttribute(name);
+        el.setAttribute('style', `event-fire: set data-ok click; event-fire: ${action} ${name} click`);
+        fire(el, 'click');
+        if (data(el) !== 'data-ok') wrong.push(`${name}: the declaration before it didn’t apply`);
+        else if (el.hasAttribute(name) !== before) wrong.push(`${name}: changed`);
+      });
+    }
+    return { pass: !wrong.length, expected: 'the declaration is invalid for all 6 names, so the one before it applies', actual: wrong.join('; ') || 'as expected for all 6' };
+  }, limitRow);
+  D.check('Events that follow from style, and events and keys that tell what is typed, can’t be used', spec('events'), () => {
+    const values = ['scroll', 'transitionend', 'load', 'toggle', 'input', 'beforeinput', 'keyup', 'keydown', 'keydown(a)', 'keydown(backspace)', 'pointermove', 'wheel'];
+    const wrong = values.filter((event) => lab('<p></p>', (el) => {
+      el.setAttribute('style', `event-fire: set data-ok click; event-fire: set data-x ${event}`);
+      el.click();
+      return data(el) !== 'data-ok';
+    }));
+    return { pass: !wrong.length, expected: `the declaration is invalid for all ${values.length}, so the one before it applies`, actual: wrong.length ? `not for ${wrong.join(', ')}` : `as expected for all ${values.length}` };
+  }, limitRow);
+  D.check('An animation can’t change what a click does', spec('interactions'), () => lab('<p class="lab-animated"></p>', (el) => {
+    el.click();
+    return D.same('data-on', data(el));
+  }), limitRow);
+  D.checkAsync('The properties work in a frame where script is turned off, and its events change nothing outside it', spec('security'), async () => {
+    const frame = document.createElement('iframe');
+    frame.setAttribute('sandbox', 'allow-same-origin');
+    frame.className = 'lab-set';
+    frame.srcdoc = '<p style="event-fire: set data-on click">x</p>';
+    const loaded = new Promise((resolve) => frame.addEventListener('load', resolve, { once: true }));
+    $('lab').append(frame);
+    try {
+      await loaded;
+      const p = frame.contentDocument.querySelector('p');
+      p.click();
+      return steps(['in the frame: data-on', 'the iframe element: none'], [`in the frame: ${data(p)}`, `the iframe element: ${data(frame)}`]);
+    } finally { frame.remove(); }
+  }, limitRow);
+  D.check('Attributes with an effect of their own still work: a click on a disabled button does nothing', spec('interactions'), () => lab('<button type="button" disabled class="lab-set"></button>', (el) => {
+    el.click();
+    return D.same('none', data(el));
+  }), { ...limitRow, unchanged: true });
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Checks by eye. Each needs the feature, and its element to have the event-fire that its rule sets.
+  const computes = (id, value) => () => getComputedStyle($(id)).eventFire === value || `#${id} doesn’t have event-fire: ${value} here.`;
+  const look = (label, anchor, options) => D.look(label, spec(anchor), { in: '#look-checks', ...options });
+  look('A photo grows and shrinks smoothly', 'example-intro', {
+    precondition: () => getComputedStyle($('photos').firstElementChild).eventAttribute === 'data-zoomed' || 'The photos don’t have event-attribute: data-zoomed here.',
+    instruction: '<p>Click a photo in “A photo that enlarges” above. It grows from its top-left corner in about a third of a second, and keeps a gray ring when you click it again and it shrinks. (If you prefer reduced motion, it changes at once.)</p>',
+  });
+  look('A key that is held counts once', 'events', {
+    precondition: computes('held', 'toggle data-on keydown(arrowdown)'),
+    instruction: '<p>Click the box to focus it, then press the down arrow key and hold it for two seconds. The state changes once, when the key goes down, and doesn’t flicker. Press the key again: it changes once more.</p>',
+    live: '<div class="box" id="held" tabindex="0">Focus me.</div>',
+  });
+  look('Enter and Escape in an input method don’t count', 'events', {
+    precondition: computes('composing', 'toggle data-on keydown(enter escape)'),
+    instruction: '<p>Turn on an input method that composes text, such as Japanese or Chinese (Pinyin). Type a few letters, and press Enter while the text is still being composed: the text is accepted and the state doesn’t change. Compose again and press Escape: the state doesn’t change. Then press Enter with nothing being composed: the state changes.</p>',
+    live: '<div class="box"><label>Text: <input id="composing"></label></div>',
+  });
+  look('A finger leaves when it lifts', 'events', {
+    precondition: computes('finger', 'set data-on pointerenter, clear data-on pointerleave'),
+    instruction: '<p>On a touch screen, put a finger on the box and hold it there: the state is ON. Lift it: the state is off. With a mouse or a pen that hovers, the state is ON while the pointer is over the box.</p>',
+    live: '<div class="box" id="finger">Touch me.</div>',
+  });
+  look('Assistive technology can click it', 'events', {
+    precondition: computes('at', 'toggle data-on click'),
+    instruction: '<p>With a screen reader, voice control, or a switch, activate the button with that tool’s own command. The state changes once for each activation.</p>',
+    live: '<button type="button" class="box" id="at">Activate me.</button>',
+  });
+</script>

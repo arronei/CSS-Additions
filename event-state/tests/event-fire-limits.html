@@ -1,0 +1,187 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>event-fire: the limits of controls, keys, events, and canceling</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/event-state/spec/#events">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/event-state/spec/#collecting">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/event-state/spec/#descendants">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/event-state/spec/#applying">
+<meta name="assert" content="Every kind of control keeps its keys, also in a shadow tree. Events from script count whatever their type, unless they are canceled. An event that doesn't bubble counts for its target and every host around it, and for nothing else.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<style>
+  .card { event-fire: toggle data-on click; }
+  .set { event-fire: set data-on click; }
+  .clear { event-fire: clear data-on click, set data-control click; }
+  .keys { event-fire: set data-escape keydown(escape),
+    set data-key keydown(enter tab arrowup arrowdown arrowleft arrowright home end pageup pagedown); }
+</style>
+<body>
+<script>
+  // ---- Controls (#descendants) ----
+
+  for (const [name, html] of [
+    ['a button', '<button type=button>x</button>'],
+    ['a link', '<a href="#x">x</a>'],
+    ['a label', '<label>x</label>'],
+    ['a summary', '<details><summary>x</summary></details>'],
+    ['a video with controls', '<video controls></video>'],
+    ['an editing host', '<div contenteditable>x</div>'],
+  ]) {
+    test((t) => {
+      const el = setup(t, `<div id=target class=keys>${html}<p>x</p></div>`);
+      (el.querySelector('summary') ?? el.firstChild).dispatchEvent(key('Enter'));
+      assert_has_not(el, 'data-key', `Enter on ${name} (#descendants)`);
+      el.lastChild.dispatchEvent(key('Enter'));
+      assert_has(el, 'data-key', 'Enter beside it (#descendants)');
+    }, `${name} keeps its keys`);
+  }
+
+  test((t) => {
+    for (const type of ['button', 'image', 'file', 'reset', 'radio', 'color', 'date', 'password', 'unknown']) {
+      const el = setup(t, `<div id=target class=card><input type=${type}><p>x</p></div>`);
+      el.firstChild.dispatchEvent(bubbling('click'));
+      assert_has_not(el, 'data-on', `<input type=${type}> (#descendants)`);
+      el.lastChild.click();
+      assert_has(el, 'data-on', 'beside it (#descendants)');
+    }
+  }, 'an input of every type but hidden is a control');
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=card><details open><p>y</p><summary>x</summary></details></div>');
+    el.querySelector('summary').dispatchEvent(bubbling('click'));
+    assert_has_not(el, 'data-on', 'the first summary in a details element opens it, also after another element (#descendants; HTML, "summary for its parent details")');
+    el.querySelector('p').click();
+    assert_has(el, 'data-on', 'the content of the details element (#descendants)');
+  }, 'a summary that comes after other content is a control');
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=card><div contenteditable=bogus>x</div></div>');
+    el.firstChild.click();
+    assert_has(el, 'data-on', 'an invalid value is the Inherit state, so the element isn\'t an editing host (#descendants; HTML, "contenteditable")');
+  }, 'an element with an invalid contenteditable value isn\'t a control');
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=card><button type=button style="display: none">x</button><p>x</p></div>');
+    el.firstChild.click();
+    assert_has_not(el, 'data-on', 'the list of controls doesn\'t ask for a box (#descendants)');
+    el.lastChild.click();
+    assert_has(el, 'data-on', 'beside it (#descendants)');
+  }, 'a control with display: none is a control');
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=keys><div></div></div>');
+    el.firstChild.attachShadow({ mode: 'open' }).innerHTML = '<button type=button>x</button><p>x</p>';
+    const [button, p] = el.firstChild.shadowRoot.children;
+    button.dispatchEvent(key('Enter', { composed: true }));
+    assert_has_not(el, 'data-key', 'Enter on a button in a shadow tree (#descendants, #interactions)');
+    button.dispatchEvent(key('Escape', { composed: true }));
+    assert_has(el, 'data-escape', 'Escape on it (#descendants)');
+    p.dispatchEvent(key('Enter', { composed: true }));
+    assert_has(el, 'data-key', 'Enter beside it (#interactions)');
+  }, 'a control in a shadow tree keeps its keys, but not Escape');
+
+  // ---- Keys and events (#events) ----
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=keys><input></div>');
+    el.firstChild.dispatchEvent(key('escape'));
+    assert_has_not(el, 'data-escape', 'the key isn\'t "Escape", so the event belongs to the field (#descendants)');
+    el.dispatchEvent(key('escape'));
+    assert_has(el, 'data-escape', 'keydown() is an ASCII case-insensitive match (#events)');
+    el.dispatchEvent(key('ENTER'));
+    assert_has(el, 'data-key', 'ENTER (#events)');
+  }, 'keydown() matches a key in any case, and only "Escape" passes a control');
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=keys></div>');
+    for (const [name, [value]] of Object.entries(KEYS)) {
+      const attribute = name === 'escape' ? 'data-escape' : 'data-key';
+      for (const option of ['ctrlKey', 'altKey', 'metaKey', 'repeat', 'isComposing']) {
+        el.dispatchEvent(key(value, { [option]: true }));
+        assert_has_not(el, attribute, `${value} with ${option} (#events)`);
+      }
+      el.dispatchEvent(key(value, { shiftKey: true }));
+      assert_has(el, attribute, `${value} with shiftKey (#events)`);
+      el.removeAttribute(attribute);
+    }
+  }, 'modifiers, repeats, and composition, for every key');
+
+  for (const [type, other] of [['focusin', 'focus'], ['focusout', 'blur'], ['pointerenter', 'pointerover'], ['pointerleave', 'pointerout']]) {
+    test((t) => {
+      const el = setup(t, `<div id=target style="event-fire: set data-on ${type}"></div>`);
+      el.dispatchEvent(new Event(other, { bubbles: true }));
+      assert_has_not(el, 'data-on', `after ${other} (#events)`);
+      el.dispatchEvent(new Event(type));
+      assert_has(el, 'data-on', `after ${type}, which doesn't have to be trusted (#events)`);
+    }, `${type} from script counts`);
+  }
+
+  // ---- Collecting (#collecting) ----
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=set></div>');
+    const rule = '<style>.set { event-fire: set data-on click; }</style>';
+    el.attachShadow({ mode: 'open' }).innerHTML = `${rule}<section class=set></section>`;
+    const inner = el.shadowRoot.querySelector('section');
+    inner.attachShadow({ mode: 'open' }).innerHTML = `${rule}<div class=set><p class=set>x</p></div>`;
+    const p = inner.shadowRoot.querySelector('p');
+    p.dispatchEvent(new Event('click', { composed: true }));
+    assert_has(p, 'data-on', 'the target (#collecting)');
+    assert_has_not(p.parentNode, 'data-on', 'its parent in the same tree (#collecting)');
+    assert_has(inner, 'data-on', 'the host of its tree (#collecting)');
+    assert_has(el, 'data-on', 'the host of the tree that the first host is in (#collecting)');
+  }, 'an event that doesn\'t bubble counts for the target and every host, and not for the target\'s parent');
+
+  test((t) => {
+    const el = document.createElement('div');
+    el.className = 'set';
+    t.add_cleanup(() => el.remove());
+    el.addEventListener('click', () => document.body.append(el), { once: true });
+    el.click();
+    assert_true(el.isConnected, 'precondition: the listener connected it');
+    assert_has_not(el, 'data-on', 'it wasn\'t connected when the changes were collected (#collecting)');
+    el.click();
+    assert_has(el, 'data-on', 'the next click (#collecting)');
+  }, 'an element that a listener connects isn\'t changed');
+
+  // ---- Applying (#applying) ----
+
+  test((t) => {
+    const el = setup(t, '<div id=target><p class=set>x</p><section></section></div>');
+    const [p, section] = el.children;
+    p.addEventListener('click', () => section.append(p), { once: true });
+    p.click();
+    assert_equals(p.parentNode, section, 'precondition: the listener moved it');
+    assert_has(p, 'data-on', 'it is connected when the changes are made (#applying)');
+  }, 'an element that a listener moves is changed');
+
+  test((t) => {
+    for (const type of ['click', 'dblclick', 'change', 'focusin', 'focusout', 'pointerenter', 'pointerleave']) {
+      const el = setup(t, `<div id=target style="event-fire: set data-on ${type}"></div>`);
+      el.addEventListener(type, (e) => e.preventDefault(), { once: true });
+      el.dispatchEvent(bubbling(type));
+      assert_has_not(el, 'data-on', `a ${type} that script made cancelable, and canceled (#applying)`);
+      el.dispatchEvent(bubbling(type));
+      assert_has(el, 'data-on', `a ${type} that isn't canceled (#applying)`);
+    }
+  }, 'the canceled flag counts for every type of event');
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=card></div>');
+    const event = bubbling('click');
+    event.preventDefault();
+    el.dispatchEvent(event);
+    assert_has_not(el, 'data-on', 'the canceled flag is set when the changes would be made (#applying)');
+    el.click();
+    assert_has(el, 'data-on', 'another click (#applying)');
+  }, 'an event that is canceled before it is dispatched changes nothing');
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=clear></div>');
+    el.setAttributeNS('urn:x', 'data-on', 'other');
+    el.click();
+    assert_has(el, 'data-control', 'precondition: event-fire works');
+    assert_equals(el.getAttributeNS('urn:x', 'data-on'), 'other', 'only an attribute with no namespace is removed (#applying)');
+  }, 'clear leaves an attribute in a namespace alone');
+</script>

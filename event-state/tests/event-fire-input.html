@@ -1,0 +1,236 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>event-fire: input from the user</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/event-state/spec/#events">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/event-state/spec/#descendants">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/event-state/spec/#interactions">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/event-state/spec/#privacy">
+<meta name="assert" content="Clicks, double-clicks, keys, focus, changes of a form control, and pointer movement by the user change attributes, and typing, other buttons, disabled and inert elements, and pointer-events: none don't.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="support/helpers.js"></script>
+<style>
+  /* Every pointer target is a box with a size, near the top of the page. */
+  .box { width: 200px; height: 40px; }
+  .set { event-fire: set data-on click; }
+  .toggle { event-fire: toggle data-on click; }
+  .dblclick { event-fire: set data-double dblclick, toggle data-on click; }
+  .change { event-fire: set data-on change; }
+  .pointer { event-fire: toggle data-in pointerenter, toggle data-out pointerleave; }
+  .set-or-pointer { event-fire: set data-on click, set data-in pointerenter; }
+  .focus { event-fire: set data-in focusin, set data-out focusout; }
+  .any-key { event-fire: set data-key keydown(enter escape tab arrowup arrowdown arrowleft arrowright home end pageup pagedown); }
+  .arrow { event-fire: set data-on keydown(arrowdown); }
+  .escape { event-fire: set data-on keydown(escape); }
+  .pseudo::before { content: ""; display: block; width: 200px; height: 40px; }
+  .flee { event-fire: set data-moved pointerenter, clear data-moved pointerleave; }
+  .flee[data-moved] { margin-left: 300px; }
+</style>
+<body>
+<script>
+  const actions = () => new test_driver.Actions();
+  const point_at = (el) => actions().pointerMove(0, 0, { origin: el }).send();
+  const away = () => actions().pointerMove(700, 550).send();
+  const attributes = (el) => el.getAttributeNames().filter((name) => name.startsWith('data-')).join();
+
+  promise_test(async (t) => {
+    const el = setup(t, '<div id=target class="box dblclick"></div>');
+    const seen = [];
+    for (const type of ['click', 'dblclick']) el.addEventListener(type, (e) => { assert_true(e.isTrusted); seen.push(type); });
+    await actions().pointerMove(0, 0, { origin: el }).pointerDown().pointerUp().pointerDown().pointerUp().send();
+    assert_array_equals(seen, ['click', 'click', 'dblclick'], 'precondition: a double-click');
+    assert_equals(attributes(el), 'data-double', 'the double-click sets data-double, and the two clicks before it toggle data-on twice (#events)');
+  }, 'a double-click by the user, and the two clicks before it');
+
+  promise_test(async (t) => {
+    const el = setup(t, '<div id=target class="box set"></div>');
+    let other = 0;
+    el.addEventListener('contextmenu', (e) => e.preventDefault());
+    el.addEventListener('pointerup', () => other++);
+    await actions().pointerMove(0, 0, { origin: el }).pointerDown({ button: 2 }).pointerUp({ button: 2 }).send();
+    assert_equals(other, 1, 'precondition: the right button was pressed on the element');
+    assert_has_not(el, 'data-on', 'the right button fires no click (#events; UI Events)');
+    await test_driver.click(el);
+    assert_has(el, 'data-on', 'the left button (#events)');
+  }, 'a press of the right button isn\'t a click');
+
+  promise_test(async (t) => {
+    const el = setup(t, '<div id=target class="box set pseudo"></div>');
+    let target;
+    el.addEventListener('click', (e) => { target = e.target; });
+    await test_driver.click(el);
+    assert_equals(target, el, 'precondition: the click is on the element\'s ::before, whose events are the element\'s');
+    assert_has(el, 'data-on', 'an event on a pseudo-element is an event on its element (#event-fire)');
+  }, 'a click on a pseudo-element is a click on its element');
+
+  promise_test(async (t) => {
+    const el = setup(t, '<div id=target class="toggle"><h2 class=box>x</h2><a class=box style="display: block" href="#followed">x</a>' +
+      '<details><summary class=box>x</summary><p class=box>y</p></details></div>');
+    t.add_cleanup(() => history.replaceState(null, '', location.pathname + location.search));
+    await test_driver.click(el.querySelector('h2'));
+    assert_has(el, 'data-on', 'a click on the heading of a card is a click on the card (#descendants)');
+    await test_driver.click(el.querySelector('a'));
+    assert_equals(location.hash, '#followed', 'the link is followed');
+    assert_has(el, 'data-on', 'a click that follows a link doesn\'t toggle the card (#descendants)');
+    await test_driver.click(el.querySelector('summary'));
+    assert_true(el.querySelector('details').open, 'the details element opens');
+    assert_has(el, 'data-on', 'a click that opens a details element doesn\'t toggle the card (#descendants)');
+    await test_driver.click(el.querySelector('p'));
+    assert_has_not(el, 'data-on', 'a click on the content of the details element does (#descendants)');
+  }, 'a link and a summary in a card keep the user\'s clicks');
+
+  promise_test(async (t) => {
+    const el = setup(t, '<div id=target class=set><label class=toggle><input type=checkbox><span class=box style="display: inline-block">x</span></label></div>');
+    const label = el.firstChild;
+    const targets = [];
+    el.addEventListener('click', (e) => targets.push(e.target.localName));
+    await test_driver.click(el.querySelector('span'));
+    assert_array_equals(targets, ['span', 'input'], 'precondition: a click on a label fires another one at its control');
+    assert_has(label, 'data-on', 'the label toggles for its own click, and not for the one on the control in it (#descendants)');
+    assert_has_not(el, 'data-on', 'neither click counts for the card (#descendants)');
+  }, 'a click on a label toggles the label once');
+
+  promise_test(async (t) => {
+    const el = setup(t, '<div id=target class=change><input><input type=checkbox></div>');
+    const [text, box] = el.children;
+    await test_driver.send_keys(text, 'a');
+    assert_equals(text.value, 'a', 'precondition: the text is there');
+    assert_has_not(el, 'data-on', 'the value isn\'t committed yet (#events)');
+    await test_driver.send_keys(text, KEYS.tab[1]);
+    assert_has(el, 'data-on', 'leaving the field commits it (#events)');
+    el.removeAttribute('data-on');
+    await test_driver.click(box);
+    assert_has(el, 'data-on', 'checking a checkbox (#events)');
+  }, 'change when the user commits a value');
+
+  promise_test(async (t) => {
+    const el = setup(t, '<input><div id=target class=focus><input><input></div><input>');
+    const [before, , after] = el.parentNode.children;
+    await test_driver.send_keys(before, KEYS.tab[1]);
+    assert_equals(document.activeElement, el.firstChild, 'precondition: Tab moved focus in');
+    assert_equals(attributes(el), 'data-in', 'focus moved in (#events)');
+    el.removeAttribute('data-in');
+    await test_driver.send_keys(el.firstChild, KEYS.tab[1]);
+    assert_equals(document.activeElement, el.lastChild, 'precondition: Tab moved focus to the other field');
+    assert_equals(attributes(el), 'data-out,data-in', 'both events are fired when focus moves from one descendant to another (#events)');
+    el.removeAttribute('data-in');
+    el.removeAttribute('data-out');
+    await test_driver.send_keys(el.lastChild, KEYS.tab[1]);
+    assert_equals(document.activeElement, after, 'precondition: Tab moved focus out');
+    assert_equals(attributes(el), 'data-out', 'focus moved out (#events)');
+  }, 'focusin and focusout when the user moves focus with Tab');
+
+  promise_test(async (t) => {
+    await away();
+    const el = setup(t, '<div id=target class=pointer><div class="pointer box"></div><div class=box></div></div>');
+    const [inner, beside] = el.children;
+    await point_at(inner);
+    assert_equals(attributes(inner), 'data-in', 'the pointer is in the inner element');
+    assert_equals(attributes(el), 'data-in', 'user agents fire an event at each element that the pointer enters, and each one toggles its own (#descendants)');
+    await point_at(beside);
+    assert_equals(attributes(inner), 'data-in,data-out', 'the pointer left the inner element (#events)');
+    assert_equals(attributes(el), 'data-in', 'moving from one descendant to another neither enters nor leaves the element (#events)');
+    await away();
+    assert_equals(attributes(el), 'data-in,data-out', 'the pointer left the element and its descendants (#events)');
+  }, 'pointerenter and pointerleave when the pointer moves onto descendants');
+
+  promise_test(async (t) => {
+    const el = setup(t, '<div id=target tabindex=0 class=box></div>');
+    el.setAttribute('style', `event-fire: ${Object.keys(KEYS).map((name) => `set data-${name} keydown(${name})`)}`);
+    for (const [name, [value, code]] of Object.entries(KEYS)) {
+      let pressed;
+      el.addEventListener('keydown', (e) => { pressed = e.key; }, { once: true });
+      await test_driver.send_keys(el, code);
+      assert_equals(pressed, value, 'precondition: the key was pressed');
+      assert_equals(attributes(el), `data-${name}`, `keydown(${name}) matches ${value}, and no other keydown() does (#events)`);
+      el.removeAttribute(`data-${name}`);
+    }
+  }, 'each key in the list, pressed by the user');
+
+  promise_test(async (t) => {
+    const el = setup(t, '<input id=target class="box any-key">');
+    const keys = [];
+    el.addEventListener('keydown', (e) => keys.push(e.key));
+    await test_driver.send_keys(el, 'aB1 ,');
+    await test_driver.send_keys(el, '\uE003');
+    await test_driver.send_keys(el, '\uE017');
+    assert_equals(el.value, 'aB1 ', 'precondition: the text was typed, and Backspace deleted a character');
+    assert_true(keys.includes('a') && keys.includes('Backspace') && keys.includes('Delete'), 'precondition: the keys were pressed');
+    assert_has_not(el, 'data-key', 'no key that enters or deletes text can match (#privacy)');
+    await test_driver.send_keys(el, KEYS.enter[1]);
+    assert_has(el, 'data-key', 'Enter can (#privacy)');
+  }, 'typing text changes nothing, even with every key in the list');
+
+  promise_test(async (t) => {
+    const el = setup(t, '<div id=target tabindex=0 class="box arrow"></div>');
+    let ctrl = 0;
+    el.addEventListener('keydown', (e) => { if (e.key === 'ArrowDown' && e.ctrlKey) ctrl++; });
+    el.focus();
+    await actions().keyDown('\uE009').keyDown(KEYS.arrowdown[1]).keyUp(KEYS.arrowdown[1]).keyUp('\uE009').send();
+    assert_equals(ctrl, 1, 'precondition: Ctrl and the arrow key were pressed');
+    assert_has_not(el, 'data-on', 'a key pressed with Ctrl is ignored (#events)');
+    await actions().keyDown('\uE008').keyDown(KEYS.arrowdown[1]).keyUp(KEYS.arrowdown[1]).keyUp('\uE008').send();
+    assert_has(el, 'data-on', 'a key pressed with Shift isn\'t (#events)');
+  }, 'a shortcut that the user presses with Ctrl is ignored');
+
+  promise_test(async (t) => {
+    const el = setup(t, '<div id=target class="escape"><input class=box></div>');
+    await test_driver.send_keys(el.firstChild, KEYS.escape[1]);
+    assert_has(el, 'data-on', 'Escape pressed in a field counts for the element around it (#descendants)');
+  }, 'Escape pressed in a field counts');
+
+  promise_test(async (t) => {
+    const el = setup(t, '<div id=target class="box toggle"></div>');
+    el.addEventListener('click', (e) => e.preventDefault(), { once: true });
+    await test_driver.click(el);
+    assert_has_not(el, 'data-on', 'canceled (#applying)');
+    el.addEventListener('click', (e) => e.stopImmediatePropagation(), { once: true });
+    await test_driver.click(el);
+    assert_has(el, 'data-on', 'stopped, but not canceled (#applying)');
+  }, 'preventDefault() stops the changes for the user\'s click, and stopPropagation() doesn\'t');
+
+  promise_test(async (t) => {
+    const el = setup(t, '<button id=target type=button class="box set">x</button>');
+    el.disabled = true;
+    await test_driver.click(el);
+    el.click();
+    assert_has_not(el, 'data-on', 'no click is fired at a disabled button (#interactions)');
+    el.disabled = false;
+    await test_driver.click(el);
+    assert_has(el, 'data-on', 'enabled (#interactions)');
+  }, 'a disabled form control isn\'t changed');
+
+  for (const [name, attribute] of [['an inert element', 'inert'], ['an element with pointer-events: none', 'style="pointer-events: none"']]) {
+    promise_test(async (t) => {
+      await away();
+      const el = setup(t, `<div id=target class="box set"><div class="box set-or-pointer" ${attribute}></div></div>`);
+      const inner = el.firstChild;
+      const rect = inner.getBoundingClientRect();
+      await actions().pointerMove(rect.left + 100, rect.top + 20).pointerDown().pointerUp().send();
+      assert_has(el, 'data-on', 'the click goes to the element behind it (#interactions)');
+      assert_equals(attributes(inner), '', `${name} gets no event from the pointer (#interactions)`);
+      inner.click();
+      assert_has(inner, 'data-on', 'a click from script (#interactions)');
+    }, `${name} isn't changed by the pointer`);
+  }
+
+  promise_test(async (t) => {
+    await away();
+    const el = setup(t, '<div id=target class="box flee"></div>');
+    let changes = 0;
+    let frames = 0;
+    const observer = new MutationObserver((records) => { changes += records.length; });
+    observer.observe(el, { attributes: true });
+    t.add_cleanup(() => observer.disconnect());
+    await point_at(el);
+    assert_greater_than_equal(changes, 1, 'precondition: the pointer entered the element, which moved it away');
+    while (frames < 20) {
+      await new Promise(requestAnimationFrame);
+      frames++;
+    }
+    assert_less_than_equal(changes, 2 * frames, 'moving an element out from under the pointer goes at most one step for each rendering, and doesn\'t block the page (#security)');
+  }, 'a change that moves the element away from the pointer doesn\'t block the page');
+</script>

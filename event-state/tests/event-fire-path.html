@@ -1,0 +1,223 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>event-fire: which elements in the event's path are changed</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/event-state/spec/#collecting">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/event-state/spec/#descendants">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/event-state/spec/#interactions">
+<meta name="assert" content="Each kind of control keeps its clicks, double-clicks, and keys, and nothing else is a control. Only the nearest toggle of a name counts. Shadow trees are crossed, and use their own styles.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<style>
+  .card { event-fire: toggle data-on click; }
+  .dblclick { event-fire: set data-on dblclick; }
+  .set { event-fire: set data-on click; }
+  .clear { event-fire: clear data-on click, set data-control click; }
+  .upper { event-fire: toggle data-ON click; }
+  .other-event { event-fire: toggle data-on dblclick; }
+  .no-name { event-fire: toggle click; }
+  .keys { event-fire: set data-escape keydown(escape),
+    set data-key keydown(enter tab arrowup arrowdown arrowleft arrowright home end pageup pagedown); }
+  .focus { event-fire: set data-in focusin, set data-out focusout; }
+  .change { event-fire: set data-on change; }
+  .page-rule { event-fire: set data-page click; }
+</style>
+<body>
+<script>
+  // ---- Controls (#descendants) ----
+
+  // [name, markup, a selector for the event's target if it isn't the first child]
+  const controls = [
+    ['an area with an href', '<area href="#x">'],
+    ['a link with an empty href', '<a href="">x</a>'],
+    ['an audio element with controls', '<audio controls></audio>'],
+    ['an element with contenteditable=plaintext-only', '<div contenteditable=plaintext-only>x</div>'],
+    ['something in an editing host', '<div contenteditable><p><b>x</b></p></div>', 'b'],
+    ['something in a summary', '<details><summary><b>x</b></summary></details>', 'b'],
+    ['a range input', '<input type=range>'],
+    ['a submit button', '<input type=submit>'],
+    ['a disabled button', '<button disabled>x</button>'],
+  ];
+  for (const [name, html, target] of controls) {
+    test((t) => {
+      const el = setup(t, `<div id=target class=card>${html}</div>`);
+      el.dispatchEvent(bubbling('click'));
+      assert_has(el, 'data-on', 'precondition: a click on the card itself');
+      (target ? el.querySelector(target) : el.querySelector('summary') ?? el.firstChild).dispatchEvent(bubbling('click'));
+      assert_has(el, 'data-on', `${name} is a control, so a click on it doesn't toggle the card (#descendants)`);
+    }, `${name} is a control`);
+  }
+
+  for (const [name, html, target] of [
+    ['an area with no href', '<area>'],
+    ['an audio element with no controls', '<audio></audio>'],
+    ['an element with a tabindex', '<div tabindex=0>x</div>'],
+    ['an element with role=button', '<div role=button tabindex=0>x</div>'],
+    ['a summary that isn\'t in a details element', '<summary>x</summary>'],
+    ['a second summary', '<details open><summary>x</summary><summary id=second>y</summary></details>', '#second'],
+    ['the content of a details element', '<details open><summary>x</summary><p>y</p></details>', 'p'],
+    ['an element with contenteditable=false', '<div contenteditable=false>x</div>'],
+    ['an input with type=HIDDEN', '<input type=HIDDEN>'],
+    ['a button element in the SVG namespace', '<svg><button/></svg>', null],
+  ]) {
+    test((t) => {
+      const el = setup(t, `<div id=target class=card>${html}</div>`);
+      let node = target ? el.querySelector(target) : el.firstChild;
+      if (target === null) {
+        node = document.createElementNS('http://www.w3.org/2000/svg', 'button');
+        el.querySelector('svg').append(node);
+      }
+      node.dispatchEvent(bubbling('click'));
+      assert_has(el, 'data-on', `${name} isn't in the list of controls, so a click on it counts for the card (#descendants)`);
+    }, `${name} isn't a control, so its clicks count`);
+  }
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=keys><input><p>x</p></div>');
+    for (const [name, [value]] of Object.entries(KEYS)) {
+      if (name === 'escape') continue;
+      el.querySelector('p').dispatchEvent(key(value));
+      assert_has(el, 'data-key', `precondition: ${value} on something that isn't a control`);
+      el.removeAttribute('data-key');
+      el.firstChild.dispatchEvent(key(value));
+      assert_has_not(el, 'data-key', `${value} in a field belongs to the field (#descendants)`);
+    }
+    el.firstChild.dispatchEvent(key('Escape'));
+    assert_has(el, 'data-escape', 'Escape in a field counts for the elements around it (#descendants)');
+  }, 'a control keeps every key but Escape');
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=dblclick><a href="#x"><b>x</b></a><p>x</p></div>');
+    el.querySelector('b').dispatchEvent(bubbling('dblclick'));
+    assert_has_not(el, 'data-on', 'a double-click in a link (#descendants)');
+    el.querySelector('p').dispatchEvent(bubbling('dblclick'));
+    assert_has(el, 'data-on', 'a double-click beside it (#descendants)');
+  }, 'a link keeps a double-click on something in it');
+
+  test((t) => {
+    const el = setup(t, '<div id=target class="focus"><button type=button>x</button></div>');
+    el.firstChild.focus();
+    assert_has(el, 'data-in', 'focusin from a button counts (#descendants)');
+    assert_has_not(el, 'data-out', 'focus is still in');
+    el.firstChild.blur();
+    assert_has(el, 'data-out', 'focusout from a button counts (#descendants)');
+  }, 'focusout from a control counts');
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=set><button type=button class=set><span class=set><b>x</b></span></button></div>');
+    const [button] = el.children;
+    el.querySelector('b').click();
+    assert_has(button.firstChild, 'data-on', 'an element in the control: the control comes after it in the path (#descendants)');
+    assert_has(button, 'data-on', 'the control itself (#descendants)');
+    assert_has_not(el, 'data-on', 'an element outside the control (#descendants)');
+  }, 'a click in a control counts for the elements in it, and for the control');
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=card contenteditable><div contenteditable>x</div><p>y</p></div>');
+    el.querySelector('p').click();
+    assert_has(el, 'data-on', 'an editing host uses its own clicks (#descendants)');
+    el.firstChild.click();
+    assert_has(el, 'data-on', 'an element with contenteditable in it is an editing host too, so it keeps its click (#descendants; HTML, "editing host")');
+  }, 'an editing host in an editing host is a control');
+
+  // ---- Toggles, set, and clear (#descendants, #collecting) ----
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=clear data-on><div class=clear data-on></div></div>');
+    el.firstChild.click();
+    assert_has(el, 'data-control', 'precondition: event-fire works');
+    assert_has_not(el.firstChild, 'data-on', 'the inner');
+    assert_has_not(el, 'data-on', 'the outer: clear has no limit to the nearest element (#descendants)');
+  }, 'clear applies to every element in the path');
+
+  test((t) => {
+    for (const inner of ['set', 'clear', 'other-event', 'no-name']) {
+      const el = setup(t, `<div id=target class=card><div class=${inner}></div></div>`);
+      el.firstChild.click();
+      assert_has(el, 'data-on', `an inner element with .${inner} doesn't toggle data-on for the click, so the outer one is the nearest that does (#collecting)`);
+    }
+    const el = setup(t, '<div id=target class=set><div class=card></div></div>');
+    el.firstChild.click();
+    assert_has(el.firstChild, 'data-on', 'the inner element toggles');
+    assert_has(el, 'data-on', 'set on the outer element isn\'t stopped by a toggle in it (#descendants)');
+  }, 'only a toggle in it stops an element from toggling');
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=upper><div class=card></div></div>');
+    el.firstChild.click();
+    assert_has(el.firstChild, 'data-on', 'the inner');
+    assert_has_not(el, 'data-on', 'data-ON is the same attribute on an HTML element, so it is toggled on the nearest only (#collecting, #attribute-names)');
+    el.click();
+    assert_has(el, 'data-on', 'the outer, clicked itself');
+  }, 'names that differ only in case are the same name for the nearest toggle');
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=card><div class=card><div class=card><b>x</b></div></div></div>');
+    const middle = el.firstChild;
+    const inner = middle.firstChild;
+    inner.firstChild.click();
+    assert_array_equals([inner, middle, el].map((e) => e.hasAttribute('data-on')), [true, false, false], 'one click toggles the nearest only (#descendants)');
+    inner.firstChild.click();
+    assert_array_equals([inner, middle, el].map((e) => e.hasAttribute('data-on')), [false, false, false], 'the next click does so again (#descendants)');
+    middle.click();
+    assert_array_equals([inner, middle, el].map((e) => e.hasAttribute('data-on')), [false, true, false], 'a click on the middle one (#descendants)');
+  }, 'the nearest toggle is worked out again for each event');
+
+  // ---- Shadow trees (#interactions, #collecting) ----
+
+  test((t) => {
+    const el = setup(t, '<div id=target></div>');
+    el.attachShadow({ mode: 'open' }).innerHTML =
+      '<style>:host { event-fire: set data-host click; } p { event-fire: set data-inside click; }</style><p>x</p>';
+    el.shadowRoot.querySelector('p').click();
+    assert_has(el.shadowRoot.querySelector('p'), 'data-inside', 'a rule in the tree applies in it (#interactions)');
+    assert_has(el, 'data-host', 'a :host rule applies to the host (#interactions)');
+  }, 'a component can use the properties on its host and inside its tree');
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=page-rule></div>');
+    el.attachShadow({ mode: 'open' }).innerHTML = '<p class=page-rule>x</p>';
+    el.shadowRoot.firstChild.click();
+    assert_has(el, 'data-page', 'a page\'s rule applies to the host, for a click in its tree (#interactions)');
+    assert_has_not(el.shadowRoot.firstChild, 'data-page', 'a page\'s rules can\'t reach inside the tree (#interactions)');
+  }, 'a page\'s rules apply to a host and not inside its tree');
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=set><b>x</b><i slot=button>y</i></div>');
+    el.attachShadow({ mode: 'open' }).innerHTML = '<slot></slot><button type=button><slot name=button></slot></button>';
+    el.querySelector('i').click();
+    assert_has_not(el, 'data-on', 'the page\'s element is in the component\'s button, which comes before the host in the path (#descendants, #interactions)');
+    el.querySelector('b').click();
+    assert_has(el, 'data-on', 'the page\'s element that isn\'t in the button (#interactions)');
+  }, 'an element slotted into a component\'s button is in a control');
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=card><b>x</b></div>');
+    el.attachShadow({ mode: 'open' }).innerHTML =
+      '<style>section { event-fire: toggle data-on click, set data-inside click; }</style><section><slot></slot></section>';
+    const section = el.shadowRoot.querySelector('section');
+    el.querySelector('b').click();
+    assert_has(section, 'data-inside', 'an element around the slot is in the path (#interactions)');
+    assert_has(section, 'data-on', 'it is nearer to the target than the host is');
+    assert_has_not(el, 'data-on', 'only the nearest toggles, also across a shadow tree (#descendants)');
+    el.dispatchEvent(bubbling('click'));
+    assert_has(el, 'data-on', 'a click on the host itself');
+  }, 'the nearest toggle counts across a shadow tree');
+
+  test((t) => {
+    const el = setup(t, '<div id=target class=set></div>');
+    el.attachShadow({ mode: 'open' }).innerHTML = '<p>x</p>';
+    el.shadowRoot.firstChild.dispatchEvent(bubbling('click'));
+    assert_has_not(el, 'data-on', 'an event that isn\'t composed stays in the tree, so the host isn\'t in its path (#collecting)');
+    el.shadowRoot.firstChild.dispatchEvent(bubbling('click', { composed: true }));
+    assert_has(el, 'data-on', 'a composed event (#collecting)');
+  }, 'an event that isn\'t composed doesn\'t count outside its shadow tree');
+
+  test((t) => {
+    const el = setup(t, '<div class=set><div id=target class=set></div></div>');
+    el.attachShadow({ mode: 'open' }).innerHTML = '<div><p>x</p></div>';
+    el.shadowRoot.querySelector('p').dispatchEvent(new Event('click', { composed: true }));
+    assert_has(el, 'data-on', 'the host of a shadow tree that the target is in counts, for an event that doesn\'t bubble (#collecting)');
+    assert_has_not(el.parentNode, 'data-on', 'the host\'s parent doesn\'t (#collecting)');
+  }, 'an event that doesn\'t bubble counts for the target and the hosts of its trees');
+</script>

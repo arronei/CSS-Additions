@@ -47,8 +47,9 @@ properties that do that step in a style rule:
 | Folder | Contents |
 | --- | --- |
 | [spec/](spec/) | The specification. [index.bs](spec/index.bs) is the Bikeshed source, and [index.html](spec/index.html) is the rendered spec. |
-| [polyfill/](polyfill/) | A polyfill, [event-state.js](polyfill/event-state.js); the [Polyfill demo](polyfill/demo.html), with photos, messages, nested cards, and a sticker; self-checking tests, [test.html](polyfill/test.html); and [expected-failures.json](polyfill/expected-failures.json), the conformance subtests it can't pass. |
-| [tests/](tests/) | Conformance tests in [web-platform-tests](https://web-platform-tests.org/) format, with a page that says what each one checks and how to run it. |
+| [polyfill/](polyfill/) | A polyfill, [event-state.js](polyfill/event-state.js); the [Polyfill demo](polyfill/demo.html), with photos, messages, nested cards, and a sticker; self-checking tests, [test.html](polyfill/test.html); and [expected-failures.json](polyfill/expected-failures.json), the conformance subtests it doesn't pass. |
+| [tests/](tests/) | Conformance tests in [web-platform-tests](https://web-platform-tests.org/) format, with a page that says what each one checks and how to run it, and [REQUIREMENTS.md](tests/REQUIREMENTS.md), every testable requirement of the spec and the subtests that check it. |
+| [demo/](demo/) | The [Native demo (no polyfill)](demo/): checks a browser's own implementation, with automated checks, checks that wait for a click, a key, or the pointer, and checks by eye. |
 
 ## Polyfill
 
@@ -73,17 +74,31 @@ node tools/run-polyfill-tests.mjs event-state
 
 All 11 tests pass in Chrome 159.
 
-The conformance tests in [tests/](tests/) also run against it: `node tools/run-tests.mjs --polyfill event-state`. 93 of
-their 131 subtests pass. The other 38 are in [expected-failures.json](polyfill/expected-failures.json): 36 are in the
-parsing test, which needs the real properties, and the other two are the first two limits below.
+The conformance tests in [tests/](tests/) also run against it: `node tools/run-tests.mjs --polyfill event-state`. 200 of
+their 260 subtests pass. The other 60 are in [expected-failures.json](polyfill/expected-failures.json), and
+[tests/REQUIREMENTS.md](tests/REQUIREMENTS.md#polyfill-expected-failures) says why each one fails. Each limit below is
+labelled: "limit of script" means a script can't do it, "polyfill gap" that it could but this one doesn't, and "polyfill
+bug" that it does something wrong.
 
 Limits:
 
 - If a listener calls `stopPropagation()`, the change is made in a separate task just after the event, and not before
-  `dispatchEvent()` or `click()` returns.
-- It can't see into closed shadow trees, so a button in one doesn't keep its click.
+  `dispatchEvent()` or `click()` returns, or before the activation behavior. (Polyfill gap.)
+- It can't see into closed shadow trees, so a button in one doesn't keep its click. (Polyfill gap: a script could wrap
+  `attachShadow()`. For a closed tree that the parser makes, it is a limit of script.)
 - `el.style.eventFire`, `CSS.supports()`, and `getComputedStyle(el).eventFire` don't work, because the browser doesn't
-  know the property. Set the `style` attribute instead.
-- Style sheets in shadow roots, `@import`ed sheets, and constructed style sheets aren't read.
-- `all: initial` and similar don't reset the properties, because `all` doesn't affect custom properties.
-- `@keyframes` can set them, because custom properties can be animated. The spec's properties can't.
+  know the property. Set the `style` attribute instead. (Polyfill gap.)
+- Style sheets and `style` attributes in shadow trees, `@import`ed sheets, and constructed style sheets aren't read.
+  (Polyfill gap.)
+- `all: initial` and similar don't reset the properties, because the polyfill doesn't look for `all`, and `all` doesn't
+  affect custom properties. (Polyfill gap.)
+- `@keyframes` can set them, because custom properties can be animated. The spec's properties can't. (Polyfill gap.)
+- A frame needs the polyfill in its own document. (Polyfill gap for a same-origin frame. In a document where script is
+  turned off, it is a limit of script.)
+- A hexadecimal escape that ends with a space, an escaped comma, an escape in `data-`, or a comment inside an item makes
+  it ignore the declaration. (Polyfill bug.)
+- It can't change an attribute with a colon in its name, such as `data-a\:b`. The error also stops the event's later
+  changes. (Polyfill bug.)
+- An element with `contenteditable` in another one isn't treated as a control. (Polyfill bug.)
+- An event that doesn't bubble counts for its target only, and not for the host of a shadow tree that the target is in.
+  (Polyfill bug.)
