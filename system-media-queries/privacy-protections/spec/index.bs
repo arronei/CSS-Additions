@@ -98,7 +98,7 @@ specification gives the system media query specifications better tools:
 :: The page's appearance adapts to the user, but nothing the page can measure changes: not script, not
     layout, not network requests. The only way for a page to learn the value is to ask the user.
 : [[#delayed-delivery]]
-:: When a value changes, documents learn of the change one at a time, when they are visible, after a
+:: When a value changes, pages learn of the change one at a time, when they are visible, after a
     random delay, so a tracker on two sites can't match the two visits by when the value changed.
 : [[#frame-scoped]]
 :: Embedded documents from other origins see a restricted value unless the page embedding them allows
@@ -461,31 +461,46 @@ documents that use the feature's actual value; a document that uses [=protected 
 feature doesn't observe its value, so the delay doesn't apply to its painted style, which changes as
 [[#constant-work]] says.
 
-Each [=document=] has a <dfn>delivered value</dfn> for the feature, which is the value its media queries
-use. When the document is created, its [=delivered value=] is the [=actual value=]. That isn't a delivery, so the
-minimum interval doesn't apply to the first change.
+A <dfn>page</dfn> is a top-level traversable, with the documents in it and in its frames, whatever their origins. Each
+[=page=] has a <dfn>delivered value</dfn> for the feature, which is the value that the media queries of all of its
+documents use. A document created later, such as in a new frame, uses the [=delivered value=] that its page has then,
+not the [=actual value=].
 
-To <dfn>deliver a value</dfn> to a document, cancel any delivery that is pending for it, set its delivered value to the
-actual value, restyle the document, and fire <code>change</code> events at the affected <code>MediaQueryList</code> objects, as
-for any other media feature change.
+A page's [=delivered value=] starts as follows. None of these is a delivery, so the minimum interval doesn't apply to the
+first change after it.
 
-Whenever the actual value changes, and whenever a document's [=visibility state=] becomes
-"<code>visible</code>", including when it is restored from the back/forward cache, run these steps for
-each document whose delivered value differs from the actual value:
+* When the page is created, it is the [=actual value=]. If another page's script opened it, it is that page's
+    [=delivered value=] instead.
+* When the user navigates the page, by following a link or through the user agent's own interface, including reloading
+    it, it becomes the [=actual value=] when the new document is created, and any delivery that is pending for the page is
+    canceled.
+* When the page is navigated or reloaded in any other way, such as by script or by <code>&lt;meta
+    http-equiv=refresh></code>, it doesn't change, and neither does the time of the last delivery or a pending one.
 
-1. If the document's visibility state is "<code>hidden</code>", stop. The document will be updated when
-    it becomes visible.
-1. If less than the minimum interval has passed since a value was last delivered to the document,
-    wait until it has, then start these steps again, as for a change of the actual value and not of the visibility
-    state.
-1. If these steps were run because the document's visibility state became "<code>visible</code>",
-    [=deliver a value=] to it in the same task in which the <code>visibilitychange</code> event is fired,
-    and stop.
-1. If a delivery to the document is already pending, stop.
-1. Choose a delay uniformly at random between zero and the maximum delay, independently for this
-    document and this change.
-1. After the delay, if the document is still visible and its delivered value still differs from the
-    actual value, [=deliver a value=] to it.
+To <dfn>deliver a value</dfn> to a page, cancel any delivery that is pending for it, set its delivered value to the
+actual value, restyle all of its documents, and fire <code>change</code> events at the affected
+<code>MediaQueryList</code> objects, in the same rendering update, as for any other media feature change.
+
+Whenever the actual value changes, whenever a page is created with a delivered value that differs from the actual value,
+and whenever a page's [=visibility state=] becomes "<code>visible</code>", including when a document is restored from the
+back/forward cache, run these steps for each page whose delivered value differs from the actual value:
+
+1. If the page's visibility state is "<code>hidden</code>", stop. The page will be updated when it becomes visible.
+1. If less than the minimum interval has passed since a value was last delivered to the page, wait until it has, then
+    start these steps again, as for a change of the actual value and not of the visibility state.
+1. If these steps were run because the page's visibility state became "<code>visible</code>", [=deliver a value=] to it in
+    the same task in which the <code>visibilitychange</code> event is fired, and stop.
+1. If a delivery to the page is already pending, stop.
+1. Choose a delay uniformly at random between zero and the maximum delay, independently for this page and this change.
+1. After the delay, if the page is still visible and its delivered value still differs from the actual value,
+    [=deliver a value=] to it.
+
+<div class=note>
+    One delay covers the whole page on purpose. If each document had its own, or took the actual value when it was created,
+    a tracker could add many frames, or keep adding new ones, and learn of the change from the first that saw it, within
+    moments. The documents of one page can already tell that they are together, so learning of a change at the same moment
+    tells them nothing about the user. Two pages have separate delays.
+</div>
 
 <h3 id=delivery-rationale>Why this works, and its limits</h3>
 
