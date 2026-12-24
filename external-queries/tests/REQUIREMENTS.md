@@ -12,7 +12,7 @@ there, and disable Pass and Fail without it).
 Summary: 146 requirements. **131 covered** (5 of them only by the manual page), **9 partly**,
 **5 untestable**, **1 n/a**, and **no gaps** beyond what the "partly" rows say.
 
-Before this work there were 102 subtests in 11 files and no requirement list. Now there are 598 subtests in 27 files, and
+Before this work there were 102 subtests in 11 files and no requirement list. Now there are 600 subtests in 27 files, and
 a manual page with 4 steps. In a stock browser 19 pass, as before, all of them no-regression guards in
 [baseline-passes.json](baseline-passes.json) (declarations and rules that must stay invalid, and `param()` in `if()`, which
 must stay valid); `node tools/run-tests.mjs --baseline external-queries` exits 0. All 496 new subtests fail in a stock
@@ -117,7 +117,7 @@ Subtest names are quoted exactly. A name that ends with "…" stands for every s
 | EQ-92 | [#script-module](https://arronei.github.io/CSS-Additions/external-queries/spec/#script-module) | A module is loaded when one of its tests is first needed. | script-loading.https.html: "a module is loaded when one of its questions is first needed" | automated | covered |
 | EQ-93 | [#script-module](https://arronei.github.io/CSS-Additions/external-queries/spec/#script-module) | Step 1: outside a secure context, its tests are `unavailable`. | insecure-context.html: "questions are unavailable outside a secure context"; insecure-context.html: "an https: frame in a page that isn't a secure context isn't one either", "a query module isn't fetched outside a secure context" | automated | covered |
 | EQ-94 | [#script-module](https://arronei.github.io/CSS-Additions/external-queries/spec/#script-module) | Step 1: when scripting is disabled for the document, its tests are `unavailable`. `@api` still works (#privacy-without-script). | without-script.https.html: "a sandboxed frame without allow-scripts: @api works, and @script is unavailable", "a sandboxed frame with allow-scripts: both work"; script.https.html: "in a document without script, questions to a module are unavailable" | automated | covered |
-| EQ-95 | [#script-module](https://arronei.github.io/CSS-Additions/external-queries/spec/#script-module) | Step 1: so are they when the style sheet isn't same origin with the document. A sheet made by a `<style>` element or by script has the document's origin. | script-loading.https.html: "a style sheet from another origin can't declare a query module, even when it is served with CORS", "a constructed style sheet can declare a query module", "a same-origin style sheet can declare a module on another origin"; script.https.html: "an @script rule in a style sheet from another origin is unavailable"; script-loading.https.html: "a style sheet from another origin can't declare a query module when a same-origin style sheet imports it" | automated | covered |
+| EQ-95 | [#script-module](https://arronei.github.io/CSS-Additions/external-queries/spec/#script-module) | Step 1: so are they when the style sheet isn't same origin with the document. A sheet made by a `<style>` element or by script has the document's origin. One that was fetched has the origin of its response, after redirects. | script-loading.https.html: "a style sheet from another origin can't declare a query module, even when it is served with CORS", "a constructed style sheet can declare a query module", "a same-origin style sheet can declare a module on another origin"; script.https.html: "an @script rule in a style sheet from another origin is unavailable"; script-loading.https.html: "a style sheet from another origin can't declare a query module when a same-origin style sheet imports it", "a same-origin URL that redirects to another origin's style sheet can't declare a query module: <link>", "a same-origin URL that redirects to another origin's style sheet can't declare a query module: @import" | automated | covered |
 | EQ-96 | [#script-module](https://arronei.github.io/CSS-Additions/external-queries/spec/#script-module) | Step 2: the module is fetched as `<script type=module>` would, with destination "script", in cors mode, and with the style sheet's location as the referrer. | script-loading.https.html: "the request is a module script's", "a module in a same-origin &lt;link&gt; style sheet", "a cross-origin module must allow CORS" | automated | covered |
 | EQ-97 | [#script-module](https://arronei.github.io/CSS-Additions/external-queries/spec/#script-module) | … through the document's module map, so a module that the page has imported isn't fetched or run again. | script-loading.https.html: "a module that the page has already imported isn't fetched or run again"; script.https.html: "a module runs once, in the document's module map, and watch() gets a function and a signal" | automated | covered |
 | EQ-98 | [#script-module](https://arronei.github.io/CSS-Additions/external-queries/spec/#script-module) | … with the credentials mode, integrity metadata, and referrer policy of the declaration's modifiers. | script-loading.https.html: "cross-origin(use-credentials) and referrer-policy() apply to the module's request", "integrity(): a module runs only if its contents match" | automated | covered |
@@ -176,17 +176,16 @@ No assertion was changed, removed, or loosened, no subtest was renamed, and no e
 
 | Subtest | Old behavior | New behavior | Why |
 | --- | --- | --- | --- |
-| conditions.https.html: "param() asks only with values written literally in the style sheet" | The cleanup was `() => delete …dataset.which`, which returns `true`. | `() => { delete …dataset.which; }`, which returns nothing. No assertion changed. | testharness.js accepts only `undefined` or a promise from a cleanup function in a `promise_test()`. It ended the whole file with a harness error, in every browser, after the assertions had run. |
+| conditions.https.html: "param() asks only with values written literally in the style sheet" | The cleanup was `() => delete …dataset.which`, which returns `true`. | `() => { delete …dataset.which; }`, which returns nothing. No assertion changed. | testharness.js accepts only `undefined` or a promise from a cleanup function in a `promise_test()`. It ended the whole file with a harness error, in every browser, after that subtest's assertions had run, and the file's last two subtests didn't run. |
 
-**Proposed, not made:** script.https.html, "a module that fails to evaluate makes every question unavailable". Its module
-throws while it is evaluated. A `<script type=module>` reports that to the window, and the spec says neither that a query
-module does nor that it doesn't (Ambiguity 10). In a browser that reports it, all the file's subtests can pass and the file
-still ends with a harness error. Adding `setup({ allow_uncaught_exception: true });` at its start, as the new script-loading
-and script-asking files have, would allow both.
+The whole file script.https.html also has `setup({ allow_uncaught_exception: true });` at its start, which the owner approved on
+2026-12-24. One of its modules throws on purpose while it is evaluated, and a `<script type=module>` reports that to the window. The
+spec says neither that a query module does nor that it doesn't (Ambiguity 10), and without the line a browser that reports it ends the
+file with a harness error. No assertion changed.
 
 ## Polyfill expected failures
 
-With `--polyfill`, 372 or 373 of 598 subtests pass. 225 others are in
+With `--polyfill`, 372 or 373 of 600 subtests pass. 227 others are in
 [polyfill/expected-failures.json](../polyfill/expected-failures.json), each for one of these reasons, and one, in
 [polyfill/varying-results.json](../polyfill/varying-results.json), can go either way. "Limit of script" means that a script
 can't do it, "polyfill gap" that it could and this one doesn't, and "polyfill bug" that it does something wrong. A subtest
@@ -213,6 +212,8 @@ is listed under the first reason that stops it.
 | **Polyfill bug: reading declarations and conditions.** It doesn't accept a comment, an escape, or no white space where CSS allows them, a number with an exponent or `calc()` in `timeout()`, or a last declaration with no semicolon. It accepts `timeout("1s")` and the other modifiers with a string, `or(--b)` with no space, and `404.0` as a status. | declarations.html: 7 "declares --x: …" (no space, comments, two escapes, `1e3ms`, a comment in `timeout()`, `calc()`), 3 "declares nothing: …" (a string in `timeout()`, `cross-origin()`, and `referrer-policy()`), and "source names are case-sensitive, and the end of the style sheet ends a declaration"; evaluation.https.html: "@param-error: a kind that isn't in the spec makes the test unknown", "@param: a prelude that isn't a condition never applies", "@param: not, and, or, and nesting"; timeouts.https.html: "@api: the time from when the question was asked" (15) |
 | **Polyfill bug: declarations that don't count.** A declaration counts in an `@param` rule that doesn't apply, in `@keyframes`, in a disabled style sheet, and in one whose `media` doesn't match, and the questions of a style sheet whose `media` doesn't match are asked. | api-request-parts.https.html: "what makes a question needed: an @param rule or a param() test in a style sheet that applies, and nothing else"; declarations.html: "declarations are ignored in style rules, at any depth, and in rules that hold no rules of this kind (#declaring)"; names.https.html: "@param is a conditional group rule, so a declaration in it counts only while its condition is true", "a style sheet that doesn't apply declares nothing" (4) |
 | **Polyfill bug: `change` events.** `onchange` is called before the event is dispatched, so the event has no `target`. | external-query-details.https.html: "change events: how many, and what they are like"; script-asking.https.html: "refresh() asks every question of the module again, and each new answer applies" (2) |
+| **Polyfill bug: a redirected style sheet** has the origin of the URL that was requested, so another origin's style sheet can declare a query module. | script-loading.https.html: "a same-origin URL that redirects to another origin's style sheet can't declare a query module: <link>" (1) |
+| **Polyfill gap: a redirected `@import`.** Imported style sheets aren't read. | script-loading.https.html: "a same-origin URL that redirects to another origin's style sheet can't declare a query module: @import" (1) |
 | **Polyfill bug: numbers in a request** are serialized as JavaScript does: `1.2345678` isn't rounded to 6 decimals. | api-request-parts.https.html: "the query: large and small numbers have no exponent, and at most 6 decimals" (1) |
 | **Polyfill bug: the arguments of `get()`** aren't converted or checked as Web IDL says. | external-query-details.https.html: "get() converts its arguments as its IDL says" (1) |
 
@@ -224,7 +225,7 @@ was quick.
 
 The polyfill fails too many subtests to make useful broken copies of, so the check used a **reference model**: a script, kept
 outside the repository, that does what the spec says as far as script can, in frames, shadow trees, and CSSOM too. In a
-scratch copy of the tests, it passes 594 of 598 subtests; the others are "change events are trusted", "a module in a same-origin
+scratch copy of the tests, it passes 596 of 600 subtests; the others are "change events are trusted", "a module in a same-origin
 `<link>` style sheet" and "the referrer of a style sheet on another origin is that style sheet" (script can't set those referrers), and the optional one for `@when`. Where a script can't do what a
 browser can, the scratch copy helps it: it may read a header or a cross-origin style sheet, and the test server doesn't count
 the request that it needs to check a module's header.
@@ -296,6 +297,6 @@ Listed for the editor. The tests avoid each case, except where an item says what
 18. **`refresh()` and an abandoned test.** #script-refresh: "Calling `refresh` marks every test of the module as needing to be asked again",
     and #display: "Answers to a test asked again […] always apply", but an abandoned test "stays unknown" for "the rest of the document".
     The tests don't refresh an abandoned test.
-19. **A style sheet that was redirected.** #script-module compares the origin of "the style sheet that contains the `@script` rule" with the
-    document's. For a same-origin URL that redirects to another origin, it isn't said that the origin of the response counts, as it must if
-    an open redirect isn't to let another site's style sheet run a module. #api-request's "location of the style sheet" has the same question.
+19. **A style sheet that was redirected** (settled by the owner on 2026-12-24, and now in the spec). Its origin is the one that its
+    response came from. It still isn't said whether #api-request's "location of the style sheet", the referrer, is the URL from before
+    or after redirects.

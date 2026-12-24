@@ -11,11 +11,11 @@ not the polyfill, and load no polyfill. The polyfill has its own self-checking t
   valid. Every other subtest fails without the feature, so a pass means the browser does what the spec says. If another
   subtest passes in a browser without the feature, that subtest is broken: `node tools/run-tests.mjs --baseline
   external-queries`, in a stock Chrome, fails and names it.
-- With the polyfill (`--polyfill`), 372 or 373 of the 598 subtests pass. 225 others are in
+- With the polyfill (`--polyfill`), 372 or 373 of the 600 subtests pass. 227 others are in
   [polyfill/expected-failures.json](../polyfill/expected-failures.json), each labelled in
   [REQUIREMENTS.md](REQUIREMENTS.md#polyfill-expected-failures). 5 are a **limit of script**: trusted events, the headers of
-  a module that is already loaded, a referrer or a frame on another origin, and a cross-origin style sheet without CORS. 184 are a **polyfill gap**,
-  most of them because it has no CSSOM interfaces, isn't in frames, and hears of a new style sheet only in a microtask. 35 are a
+  a module that is already loaded, a referrer or a frame on another origin, and a cross-origin style sheet without CORS. 185 are a **polyfill gap**,
+  most of them because it has no CSSOM interfaces, isn't in frames, and hears of a new style sheet only in a microtask. 36 are a
   **polyfill bug**, most of them in reading declarations and `param()`. 1 needs `@when`, which is optional. One more subtest can
   pass or fail, and is in [polyfill/varying-results.json](../polyfill/varying-results.json).
 - To see the behavior by hand, open the demos:

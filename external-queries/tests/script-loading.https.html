@@ -262,6 +262,31 @@
     assert_equals(remote.requests.length, 0, 'the module isn\'t fetched');
   }, 'a style sheet from another origin can\'t declare a query module when a same-origin style sheet imports it');
 
+  for (const [how, load_sheet] of [
+    ['<link>', (t, url) => {
+      const link = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: url, crossOrigin: 'anonymous' });
+      t.add_cleanup(() => link.remove());
+      document.head.append(link);
+    }],
+    ['@import', (t, url) => add_style(t, `@import "${url}";`)],
+  ]) {
+    promise_test(async (t) => {
+      const name = how === '<link>' ? '--moved-link' : '--moved-import';
+      const [local, remote] = ['local', 'remote'].map((where) => server.serve(() => module_answer(recorder(`${how} redirected, ${where}`)), { name: 'module.js' }));
+      const api = server.serve(() => api_answer(true));
+      const redirect_to = (url) => server.serve(() => ({ redirect: url }), { name: 'sheet.css' }).url;
+      const same = server.serve(() => sheet_answer(`@script ${name}-local url("${local.url}"); @param (${name}-local) {}`), { name: 'target.css' });
+      const other = server.serve(() => sheet_answer(`@script ${name}-remote url("${remote.url}"); @api ${name}-api url("${api.url}"); @param (${name}-remote) or (${name}-api) {}`), { name: 'target.css', origin: REMOTE });
+      load_sheet(t, redirect_to(same.url));
+      load_sheet(t, redirect_to(other.url));
+      await until(t, () => document.externalQueries?.get(`${name}-local`) && document.externalQueries.get(`${name}-remote`), 'the style sheets load');
+      await assert_outcome(t, `${name}-local`, [], 'true', 'precondition: a style sheet that was redirected within the document\'s origin can declare a module');
+      await assert_outcome(t, `${name}-api`, [], 'true', 'precondition: the rules of the one that was redirected to another origin count');
+      await assert_outcome(t, `${name}-remote`, [], 'error: unavailable', 'a style sheet has the origin its response came from, "not of the URL that was requested" (#script-module)');
+      assert_equals(remote.requests.length, 0, 'the module isn\'t fetched');
+    }, `a same-origin URL that redirects to another origin's style sheet can't declare a query module: ${how}`);
+  }
+
   promise_test(async (t) => {
     const module = server.serve(() => module_answer(recorder('constructed')), { name: 'module.js' });
     const sheet = new CSSStyleSheet();

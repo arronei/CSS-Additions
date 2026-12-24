@@ -67,9 +67,9 @@ All 17 tests pass in Chrome 158. The demo needs a server (for example `python -m
 load from `file:` URLs.
 
 The spec's [conformance tests](../tests/) can run with the polyfill too, from the repository's root:
-`node tools/run-tests.mjs --polyfill external-queries`. 372 or 373 of the 598 subtests pass. 225 others are in
+`node tools/run-tests.mjs --polyfill external-queries`. 372 or 373 of the 600 subtests pass. 227 others are in
 [expected-failures.json](expected-failures.json), and [REQUIREMENTS.md](../tests/REQUIREMENTS.md#polyfill-expected-failures)
-labels each one: 5 are a **limit of script** (difference 7), 184 a **polyfill gap** (differences 1, 3, 5, 6, and 8), and 35 a
+labels each one: 5 are a **limit of script** (difference 7), 185 a **polyfill gap** (differences 1, 3, 5, 6, and 8), and 36 a
 **polyfill bug** (differences 9 to 12); 1 needs `@when`, which the browser doesn't have. One more,
 in [varying-results.json](varying-results.json), depends on how fast the polyfill's second request for a `<link>` style sheet is:
 "rendering waits for a pending question no longer than its block period" passes only if the question is known at the first frame.
@@ -117,6 +117,8 @@ in [varying-results.json](varying-results.json), depends on how fast the polyfil
     or in one whose `media` doesn't match, still declares its name.
 12. **Script values** (a bug). `onchange` gets an event with no `target`, `get()` doesn't convert or check its arguments, and a number in a
     request has all its decimals, not at most 6.
+13. **A redirected style sheet** (a bug) has the origin of the URL in the `<link>`, not of the response, so a redirect to another
+    origin's style sheet can declare a query module.
 
 ## Notes for browser engines
 
