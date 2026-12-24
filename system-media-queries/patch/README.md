@@ -29,7 +29,7 @@ them cover yet.
 
 ## What the patch implements
 
-Adds the system media features from the system-media-queries umbrella: prefers-reduced-power (the OS battery saver on Android, or Chrome's Energy Saver, which follows the OS power saver mode by default), network (always equal to navigator.onLine, updated before the online or offline event fires), connection (metered while Save-Data is on and the browser is online), window-focus (page focus and activation; document.hasFocus() in frames that aren't allowed window-focus-state; always active without script), screen-capture (protected: always the observable value none), keyboard (the platform default), virtual-keyboard, the five accessibility preferences (protected evaluation: always no-preference; prefers-bold-text only while Chromium's own PrefersBoldText is off), hour-cycle, measurement-system, temperature-unit and first-day-of-week (from ICU for Intl's default locale, or the first Accept-Language tag without script), platform (navigator.userAgentData.platform, fixed when the document is created; unknown names such as FreeBSD are other) and form-factor (Sec-CH-UA-Form-Factors fixed at document creation, or the coarse value in insecure documents and in frames not allowed ch-ua-form-factors). prefers-reduced-power and connection reach the page through one shared delayed-delivery helper: a random delay of up to a minute, at most one change per 10 minutes after the first, and nothing while the page is hidden. Each feature takes one keyword from its closed list; anything else is unknown. Values are stored as lowercase custom idents, so no CSS keywords are added. Gated on SystemMediaQueries, implied by CSSAdditions.
+Adds the system media features from the system-media-queries umbrella: prefers-reduced-power (the OS battery saver on Android, or Chrome's Energy Saver, which follows the OS power saver mode by default), network (always equal to navigator.onLine, updated before the online or offline event fires), connection (metered while Save-Data is on and the browser is online), window-focus (the page's focus and activation, changed in every document of the page before the focus and blur events fire; document.hasFocus() in documents that aren't allowed the new window-focus-state permissions policy feature, whose default allowlist is 'self' and which is fixed when the document is created; always active without script), screen-capture (protected: always the observable value none), keyboard (the platform default), virtual-keyboard, the five accessibility preferences (protected evaluation: always no-preference; prefers-bold-text only while Chromium's own PrefersBoldText is off), hour-cycle, measurement-system, temperature-unit and first-day-of-week (fixed when the document is created: with script from Intl's default locale, whose hc keyword is the only one applied, and otherwise from CLDR data for the locale itself; without script from the first Accept-Language tag without extensions, or und-001), platform (navigator.userAgentData.platform, fixed when the document is created; unknown names such as FreeBSD are other) and form-factor (Sec-CH-UA-Form-Factors fixed at document creation, or the coarse value in insecure documents and in frames not allowed ch-ua-form-factors). prefers-reduced-power and connection reach the page through one shared delayed-delivery helper: a random delay of up to a minute, at most one change per 10 minutes after the first, and nothing while the page is hidden. Each feature takes one keyword from its closed list; anything else is unknown. Values are stored as lowercase custom idents, so no CSS keywords are added. Gated on SystemMediaQueries, implied by CSSAdditions.
 
 ### Not implemented yet
 
@@ -42,10 +42,14 @@ Adds the system media features from the system-media-queries umbrella: prefers-r
 - `form-factor` reports `tv` only on Android TV (`base::android::device_info::is_tv()`); other television platforms aren't recognized.
 - `keyboard` is always the platform default (physical on desktop, none on Android and iOS); connected keyboards aren't detected.
 - `virtual-keyboard` is always `hidden`; not wired to the on-screen keyboard.
-- `window-focus-state` isn't a real permissions policy feature (that needs services/network). The patch reads each local frame owner's `allow` attribute and otherwise applies a default 'self' allowlist; it ignores allowlist origins and treats out-of-process owners as having no `allow` attribute. `keyboard-state`, `virtual-keyboard-state` and `accessibility-preferences` aren't needed yet because their restricted values equal the values reported.
-- Regional values are recomputed with ICU on each evaluation instead of being cached per document.
+- `window-focus-state` is a real permissions policy feature, added to services/network (`PermissionsPolicyFeature::kWindowFocusState = 153`, recognized only while SystemMediaQueries is on). The mojom value and the `enums.xml` entry are fixed numbers: another stacked patch that adds a permissions policy feature would take the same number. `keyboard-state`, `virtual-keyboard-state` and `accessibility-preferences` aren't added yet because their restricted values equal the values reported.
+- window-focus changes in every document of a renderer process before that process fires the focus and blur events. A frame in another process hears about the page's focus from the browser (`RemoteFrame::SetPageFocus`), so it can change a task later than the events in the focused frame's process, as the tests allow.
+- Chromium gives Intl no clock, unit or first day of the week from the OS, so hour-cycle follows the OS clock only where an `hc` keyword reaches ICU's default locale (DevTools' locale emulation, for example); `ms`, `mu` and `fw` are never applied, as the spec requires while Intl doesn't show them.
+- The HTTP locale comes from the Accept-Language setting (or DevTools' override), the list navigator.languages uses, not from the header of an actual request. An SVG image's page has no such setting, so it takes the first ordinary page's.
 - Not shown by the automated tests: on a desktop machine the coarse form factor equals the full one (content_shell's hint is `["Desktop"]`), so the frame, Permissions-Policy header and insecure-context rules of form-factor pass whether or not they are applied; and no test changes the network, the power mode or the platform, so delayed delivery, the network timing and the platform's fixing at creation are checked only by the manual pages.
-- Unverified by reading: ICU's `DateTimePatternGenerator::getDefaultHourCycle()` and `Calendar::getFirstDayOfWeek()` honoring the `hc`/`fw` keywords.
+- Unverified by reading: that ICU's `DateTimePatternGenerator` takes timeData from the locale's own region for a locale that ICU has no data for (en-RU should give h23, the spec's "CLDR data for the regional locale itself"), and that `base::i18n::SetDefaultIcuLocale()` keeps an `hc` extension in ICU's default locale.
+- regional-preferences-emulated-locale.html needs WebDriver BiDi locale emulation (`test_driver.bidi.emulation.set_locale_override`); without it its subtests end as PRECONDITION_FAILED, so the fixing at creation, the `hc` keyword and other regions are checked only there or by the manual page. window-focus-windows.html shows the timing only where opening a window takes the focus.
+- Spec changes for keyboard and the accessibility preferences (CSS-Additions 22b820b) are not applied yet.
 - Manual tests (privacy-protections, *-manual.html) are copied but not run.
 
 ## Before you start
@@ -88,6 +92,9 @@ The patch changes these files:
 - `chrome/browser/about_flags.cc`
 - `chrome/browser/flag-metadata.json`
 - `chrome/browser/flag_descriptions.h`
+- `services/network/public/cpp/permissions_policy/permissions_policy_features.json5`
+- `services/network/public/mojom/permissions_policy/permissions_policy_feature.mojom`
+- `third_party/blink/public/devtools_protocol/domains/Page.pdl`
 - `third_party/blink/renderer/core/css/DEPS`
 - `third_party/blink/renderer/core/css/build.gni`
 - `third_party/blink/renderer/core/css/media_feature_names.json5`
@@ -105,6 +112,9 @@ The patch changes these files:
 - `third_party/blink/renderer/platform/network/network_state_notifier.cc`
 - `third_party/blink/renderer/platform/network/network_state_notifier.h`
 - `third_party/blink/renderer/platform/runtime_enabled_features.json5`
+- `third_party/blink/web_tests/virtual/remote-client-data-json-policy/webexposed/feature-policy-features-expected.txt`
+- `third_party/blink/web_tests/webexposed/feature-policy-features-expected.txt`
+- `third_party/blink/web_tests/wpt_internal/isolated-permissions-policy/permissions_policy.https.html`
 - `third_party/blink/web_tests/wpt_internal/system-media-queries/accessibility-preferences/README.md`
 - `third_party/blink/web_tests/wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences.html`
 - `third_party/blink/web_tests/wpt_internal/system-media-queries/edge-cases.html`
@@ -162,7 +172,16 @@ The patch changes these files:
 - `third_party/blink/web_tests/wpt_internal/system-media-queries/privacy-protections/delayed-change-delivery-manual.html`
 - `third_party/blink/web_tests/wpt_internal/system-media-queries/privacy-protections/protected-evaluation-manual.html`
 - `third_party/blink/web_tests/wpt_internal/system-media-queries/regional-preferences/README.md`
+- `third_party/blink/web_tests/wpt_internal/system-media-queries/regional-preferences/REQUIREMENTS.md`
+- `third_party/blink/web_tests/wpt_internal/system-media-queries/regional-preferences/baseline-passes.json`
+- `third_party/blink/web_tests/wpt_internal/system-media-queries/regional-preferences/regional-preferences-contexts.html`
+- `third_party/blink/web_tests/wpt_internal/system-media-queries/regional-preferences/regional-preferences-emulated-locale.html`
+- `third_party/blink/web_tests/wpt_internal/system-media-queries/regional-preferences/regional-preferences-locale.html`
+- `third_party/blink/web_tests/wpt_internal/system-media-queries/regional-preferences/regional-preferences-manual.html`
+- `third_party/blink/web_tests/wpt_internal/system-media-queries/regional-preferences/regional-preferences-syntax.html`
 - `third_party/blink/web_tests/wpt_internal/system-media-queries/regional-preferences/regional-preferences.html`
+- `third_party/blink/web_tests/wpt_internal/system-media-queries/regional-preferences/support/helpers.js`
+- `third_party/blink/web_tests/wpt_internal/system-media-queries/regional-preferences/support/report.html`
 - `third_party/blink/web_tests/wpt_internal/system-media-queries/screen-capture/README.md`
 - `third_party/blink/web_tests/wpt_internal/system-media-queries/screen-capture/screen-capture-display-media.https.html`
 - `third_party/blink/web_tests/wpt_internal/system-media-queries/screen-capture/screen-capture-manual.html`
@@ -172,9 +191,27 @@ The patch changes these files:
 - `third_party/blink/web_tests/wpt_internal/system-media-queries/support/evaluate-frame.html`
 - `third_party/blink/web_tests/wpt_internal/system-media-queries/support/media-queries.js`
 - `third_party/blink/web_tests/wpt_internal/system-media-queries/window-focus/README.md`
+- `third_party/blink/web_tests/wpt_internal/system-media-queries/window-focus/REQUIREMENTS.md`
+- `third_party/blink/web_tests/wpt_internal/system-media-queries/window-focus/baseline-passes.json`
+- `third_party/blink/web_tests/wpt_internal/system-media-queries/window-focus/support/helpers.js`
+- `third_party/blink/web_tests/wpt_internal/system-media-queries/window-focus/support/report-policy.html`
+- `third_party/blink/web_tests/wpt_internal/system-media-queries/window-focus/support/report-policy.html.headers`
+- `third_party/blink/web_tests/wpt_internal/system-media-queries/window-focus/support/report.html`
+- `third_party/blink/web_tests/wpt_internal/system-media-queries/window-focus/window-focus-changes.html`
+- `third_party/blink/web_tests/wpt_internal/system-media-queries/window-focus/window-focus-contexts.html`
+- `third_party/blink/web_tests/wpt_internal/system-media-queries/window-focus/window-focus-frames.html`
 - `third_party/blink/web_tests/wpt_internal/system-media-queries/window-focus/window-focus-manual.html`
+- `third_party/blink/web_tests/wpt_internal/system-media-queries/window-focus/window-focus-policy-header-delegates.html`
+- `third_party/blink/web_tests/wpt_internal/system-media-queries/window-focus/window-focus-policy-header-delegates.html.sub.headers`
+- `third_party/blink/web_tests/wpt_internal/system-media-queries/window-focus/window-focus-policy-header-self.html`
+- `third_party/blink/web_tests/wpt_internal/system-media-queries/window-focus/window-focus-policy-header-self.html.headers`
+- `third_party/blink/web_tests/wpt_internal/system-media-queries/window-focus/window-focus-policy-header.html`
+- `third_party/blink/web_tests/wpt_internal/system-media-queries/window-focus/window-focus-policy-header.html.headers`
+- `third_party/blink/web_tests/wpt_internal/system-media-queries/window-focus/window-focus-syntax.html`
+- `third_party/blink/web_tests/wpt_internal/system-media-queries/window-focus/window-focus-windows.html`
 - `third_party/blink/web_tests/wpt_internal/system-media-queries/window-focus/window-focus.html`
 - `tools/metrics/histograms/enums.xml`
+- `tools/metrics/histograms/metadata/blink/enums.xml`
 
 ## Build
 
@@ -223,7 +260,7 @@ vpython3 third_party/blink/tools/run_web_tests.py -t Default --additional-driver
 
 ## Changes since the last patch
 
-Update for the new platform, form-factor, network and power-saver specs and tests, and the delayed change delivery rules. platform and form-factor are now fixed when the document is created (LocalDOMWindow::InstallNewDocument) instead of re-reading the UA metadata on each query; platform maps navigator.userAgentData.platform only, so "FreeBSD" and "Unknown" are `other` and the User-Agent string fallback is gone. form-factor: an insecure document has the coarse form factor; the coarse form factor is also `mobile` with a "Mobile" token in the User-Agent string; an empty hint is `other`, or `tv` alone on a television; Android TV adds `tv`; a parent's Permissions-Policy header that lists the frame's origin delegates ch-ua-form-factors without an `allow` attribute. network now changes with navigator.onLine: NetworkStateNotifier calls a new main-thread hook as soon as the online state changes, instead of waiting for the window's online/offline task. connection is `metered` while Save-Data (Android's Data Saver) is on and the browser is online, through delayed change delivery. prefers-reduced-power also follows Chrome's Energy Saver (which follows the OS power saver mode), through delayed change delivery. New shared helper SystemMediaQueryDelivery (system_media_query_delivery.{h,cc}): per-document delivered values, a random delay up to the maximum, the minimum interval (not for the first change, and a rerun after it gets a random delay), no delivery while hidden, delivery in the task that fires visibilitychange, and delivering cancels a pending delivery. User controls as switches: runtime features SystemMediaQueriesHideConnection, SystemMediaQueriesHideFormFactor, SystemMediaQueriesHideReducedPower and SystemMediaQueriesAlwaysReducePower (which also applies in reduced exposure). Tests: platform, form-factor, network and power-saver resynced from the proposal, with the shared support files (media-queries.js, delayed-delivery.js, evaluate-frame.html); edge-cases.html covers the user controls and fixing at creation.
+Update for the new window-focus and regional-preferences specs and tests. window-focus: media queries are now re-evaluated at the start of FocusController::FocusHasChanged() and right after SetFocusedFrame() changes the focused frame, so the value has changed in every document of the page before the first focus or blur event, including when the focus is in a frame (the hook after the events is gone). "window-focus-state" is now a real permissions policy feature (services/network mojom and json5, the DevTools Page.pdl enum, enums.xml, and the feature listings in webexposed and isolated-permissions-policy), so the Permissions-Policy header, allowlist origins and the replicated policy of out-of-process frames all apply; whether a document is allowed is fixed when it is created. The hand-written allow attribute parser is removed. regional-preferences: the locales are fixed at document creation (Intl's default locale and the HTTP locale, with DevTools' Accept-Language override), and the values are worked out once per document; hour-cycle takes a defined hc keyword, ignores an undefined one, and otherwise uses CLDR data for the locale itself; ms, mu and fw are no longer applied, so an undefined mu no longer gives Celsius; with no Accept-Language the HTTP locale is und-001 instead of the platform language. Tests: window-focus and regional-preferences resynced from the proposal; edge-cases.html covers the new policy feature and the fixed regional values.
 
 ## Feedback
 
