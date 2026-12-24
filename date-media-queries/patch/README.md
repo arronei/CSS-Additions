@@ -8,6 +8,7 @@ Project Incubator updates the patch every day so that it still applies to the la
 | --- | --- |
 | Patch | [`date-media-queries.patch`](date-media-queries.patch) · <a href="date-media-queries.patch" download>Download</a> |
 | View the changes | [Side-by-side diff](https://arronei.github.io/CSS-Additions/diff/?patch=date-media-queries), with the changed files listed on the left |
+| Native demo | [Demo](../demo/): checks the browser's own implementation, with no polyfill, and shows pass, fail, or not supported for each behavior |
 | Chromium revision | [`1e0e8cc03e61c0029281d3878fa1d25c2400d044`](https://chromium.googlesource.com/chromium/src/+/1e0e8cc03e61c0029281d3878fa1d25c2400d044) |
 | Status | Verified 2026-12-18: it applied, built, and passed 7 of 7 tests |
 | Runtime flag | `DateMediaQueries` |
@@ -29,18 +30,20 @@ them cover yet.
 
 ## What the patch implements
 
-Implements the date and time media queries in Blink's media query parser and evaluator. The date, time, weekday, month and day range features (with min- and max- forms) and the discrete moon-phase and season features are recognized; date and time take <string> values that are parsed as Temporal's ISO 8601 date, date-time, instant (UTC offset or bracketed time zone, with Temporal's offset check and "compatible" disambiguation), month-day and time strings, with annotations, critical flags and Temporal's date limits. date compares with the current instant, rounded down to a second, or with the current date and time in the system time zone; month compares month codes in code unit order, from integers or month-code idents. calendar(<ident>, <media-condition>) evaluates month and day in any calendar Intl.DateTimeFormat supports, through ICU, with Temporal's month codes (including Hebrew and Chinese leap months), and holiday([region,] name) looks up the spec's registry, region first then the regionless entry, including Gregorian and Orthodox Easter, the Hebrew and Chinese calendar holidays and Hanukkah. moon-phase and season use Meeus chapters 49 and 27 with Delta T, compared by local date, and season's hemisphere comes from the time zone. Unsupported calendars, unknown holidays and regions, and invalid strings make the query unknown. A document that evaluates a date query re-evaluates its media queries just after each whole second, so styles and MediaQueryList change events follow the clock. Everything is gated on the DateMediaQueries runtime feature, implied by the CSSAdditions switch.
+Implements the date and time media queries in Blink's media query parser and evaluator. The date, time, weekday, month and day range features (with min- and max- forms) are recognized; date and time take <string> values parsed as Temporal's ISO 8601 date, date-time, instant (UTC offset or bracketed time zone, with Temporal's offset check, "compatible" disambiguation and GetStartOfDay for a date with a time zone, including a day whose midnight a transition skips), month-day and time strings, with annotations, critical flags and Temporal's limits to the nanosecond. Time zone names match IANA names in any ASCII case; ICU-only names such as GMT+5 and ICU's Java IDs are rejected, U+2212 isn't a sign, and a month-day's time zone annotation is parsed but not looked up. Ranges of two month-days or two times whose lower bound is after the upper one wrap. date compares with the current instant, rounded down to a second, or with the current date and time in the system time zone; month compares month codes in code unit order. calendar(<ident>, <media-condition>) evaluates month and day in the calendars CanonicalizeCalendar accepts (not islamic or islamic-rgsa), through ICU, with Temporal's month codes. A document without script (a sandboxed frame without allow-scripts, or script turned off) is a reduced clock context: UTC, and the instant rounded down to a minute. The clock is read once per evaluation pass (a media query list, a style sheet update, the MediaQueryList pass), and a page can be given an emulated instant that stands still through a new experimental DevTools command, Emulation.setDateMediaQueryInstant. A document that evaluates a date query re-evaluates its media queries just after each whole second (each whole minute in a reduced clock context), so styles and MediaQueryList change events follow the clock. Everything is gated on the DateMediaQueries runtime feature, implied by the CSSAdditions switch.
 
 ### Not implemented yet
 
-- The current instant is read for each feature, not once per evaluation of a document's queries, so queries evaluated across a second boundary can disagree for that evaluation.
-- Change detection polls: a document that uses a date query re-evaluates its media queries once a second (just after each whole second), instead of waking only at the next instant a result can change. That also re-sends the favicon and theme color to the browser each second for such documents.
-- The southern hemisphere for season is a fixed list of time zones with a negative latitude in zone.tab (plus every Australia/, Antarctica/ and America/Argentina/ zone), not the Time Zone Database's coordinates.
-- Time zone names are resolved by ICU, which is case-sensitive and also accepts some non-IANA names (such as GMT+5); Temporal matches IANA names case-insensitively.
+- The WebDriver BiDi command emulation.setDateMediaQueryInstant itself isn't implemented: BiDi commands are mapped onto CDP by the chromium-bidi mapper (and ChromeDriver), outside this patch. The patch adds the CDP command it would map onto, Emulation.setDateMediaQueryInstant { instant?: string }, handled in Blink's InspectorEmulationAgent; contexts and userContexts would be the mapper's job (one CDP call per top-level target). It sets the instant of the renderer's Page, so a client must send it to each out-of-process iframe's target too, as it does for the other Emulation commands. That the browser side forwards the new command to the renderer (as it does for setTimezoneOverride) is unverified.
+- The emulated instant is rounded down to a whole second, like the system clock (the spec can be read either way: tests/REQUIREMENTS.md, Ambiguity 6).
+- Change detection polls: a document that uses a date query re-evaluates its media queries just after each whole second (each whole minute in a reduced clock context), instead of waking only at the next instant a result can change. Every boundary, including (date > "X") one second after a whole-second X, falls on one of these wake-ups. Each re-evaluation also re-sends the favicon and theme color to the browser.
+- One current instant per evaluation: the clock is read once inside each MediaQueryEvaluator::Eval of a list or condition, StyleEngine::MediaQueryAffectingValueChanged, StyleEngine::UpdateActiveStyle and MediaQueryMatcher::MediaFeaturesChanged. Two evaluations outside those passes (for example a <source media> and a separate matchMedia() call) read the clock separately.
+- Reduced clock context: only documents whose scripting is disabled (sandbox without allow-scripts, the user's or DevTools' setting). Chrome has no mode that hides the time zone from script, so the spec's other conditions never apply. The preload scanner's cached media values have no document, so they use the system clock and time zone until the main thread evaluates the query again.
+- Time zone names are matched against ICU's system time zone IDs, minus a fixed list of ICU's three-letter Java IDs and SystemV/ IDs; that is ICU's copy of the IANA database, not V8's list of Temporal's available named time zones. A UTC offset in a string with a named time zone must equal the zone's offset to the nanosecond; Temporal accepts an offset written to the minute that rounds to a sub-minute historical offset.
 - Month codes for calendar() come from ICU's month numbers (mapped for Hebrew and Chinese/Dangi leap months), not from Temporal's own calendar code; a calendar where ICU and V8's Temporal disagree about a date would disagree here too.
-- Delta T uses the Espenak-Meeus polynomials; the astronomy is within a minute for dates near the present, as the spec requires, but less accurate far from it.
-- Not verified by a build: the ICU calls (icu::Calendar, icu::TimeZone, icu::Locale::setKeywordValue), the generated names from media_feature_names.json5 and css_value_keywords.json5, and that std::string_view table fields and the constinit thread_local pass Chromium's clang plugins were checked by reading only.
-- The tests need Temporal in V8 (Temporal.Now), as the proposal's tests do.
+- moon-phase, season and holiday() moved to the astronomy-holiday-media-queries proposal and are no longer in this patch.
+- Not verified by a build: the new ICU calls (TimeZone::createTimeZoneIDEnumeration, StringEnumeration::snext, TimeZone::getCanonicalID with isSystemID, TimeZone::getGMT), the HeapHashMap<WeakMember<Page>, int64_t>, the generated protocol handler signature for setDateMediaQueryInstant, and LocalDOMWindow::CanExecuteScripts from style code were checked by reading only.
+- The tests need Temporal in V8 (Temporal.Now), as the proposal's tests do. date-clock-change-manual.html is a manual test, which run_web_tests.py doesn't run.
 
 ## Before you start
 
@@ -82,24 +85,39 @@ The patch changes these files:
 - `chrome/browser/about_flags.cc`
 - `chrome/browser/flag-metadata.json`
 - `chrome/browser/flag_descriptions.h`
+- `third_party/blink/public/devtools_protocol/domains/Emulation.pdl`
 - `third_party/blink/renderer/core/css/DEPS`
 - `third_party/blink/renderer/core/css/build.gni`
-- `third_party/blink/renderer/core/css/conditional_exp_node.h`
 - `third_party/blink/renderer/core/css/css_value_keywords.json5`
 - `third_party/blink/renderer/core/css/date_media_query.cc`
 - `third_party/blink/renderer/core/css/date_media_query.h`
 - `third_party/blink/renderer/core/css/media_feature_names.json5`
 - `third_party/blink/renderer/core/css/media_query_evaluator.cc`
 - `third_party/blink/renderer/core/css/media_query_exp.cc`
+- `third_party/blink/renderer/core/css/media_query_matcher.cc`
 - `third_party/blink/renderer/core/css/parser/media_query_parser.cc`
+- `third_party/blink/renderer/core/css/style_engine.cc`
+- `third_party/blink/renderer/core/inspector/inspector_emulation_agent.cc`
+- `third_party/blink/renderer/core/inspector/inspector_emulation_agent.h`
+- `third_party/blink/renderer/core/inspector/inspector_protocol_config.json`
 - `third_party/blink/renderer/platform/runtime_enabled_features.json5`
+- `third_party/blink/web_tests/inspector-protocol/emulation/set-date-media-query-instant-expected.txt`
+- `third_party/blink/web_tests/inspector-protocol/emulation/set-date-media-query-instant.js`
+- `third_party/blink/web_tests/wpt_internal/date-media-queries/README.md`
+- `third_party/blink/web_tests/wpt_internal/date-media-queries/REQUIREMENTS.md`
+- `third_party/blink/web_tests/wpt_internal/date-media-queries/baseline-passes.json`
 - `third_party/blink/web_tests/wpt_internal/date-media-queries/calendar-function.html`
+- `third_party/blink/web_tests/wpt_internal/date-media-queries/date-change-boundary.html`
 - `third_party/blink/web_tests/wpt_internal/date-media-queries/date-change-event.html`
+- `third_party/blink/web_tests/wpt_internal/date-media-queries/date-clock-change-manual.html`
+- `third_party/blink/web_tests/wpt_internal/date-media-queries/date-comparison.html`
 - `third_party/blink/web_tests/wpt_internal/date-media-queries/date-evaluation.html`
 - `third_party/blink/web_tests/wpt_internal/date-media-queries/date-parsing.html`
+- `third_party/blink/web_tests/wpt_internal/date-media-queries/date-range-wrap.html`
+- `third_party/blink/web_tests/wpt_internal/date-media-queries/date-reduced-clock.html`
+- `third_party/blink/web_tests/wpt_internal/date-media-queries/date-rules.html`
 - `third_party/blink/web_tests/wpt_internal/date-media-queries/edge-cases.html`
-- `third_party/blink/web_tests/wpt_internal/date-media-queries/holiday-function.html`
-- `third_party/blink/web_tests/wpt_internal/date-media-queries/moon-phase-and-season.html`
+- `third_party/blink/web_tests/wpt_internal/date-media-queries/support/date-queries.js`
 - `third_party/blink/web_tests/wpt_internal/date-media-queries/support/media-queries.js`
 - `third_party/blink/web_tests/wpt_internal/date-media-queries/support/now.js`
 - `tools/metrics/histograms/enums.xml`
@@ -151,7 +169,7 @@ vpython3 third_party/blink/tools/run_web_tests.py -t Default --additional-driver
 
 ## Changes since the last patch
 
-First patch.
+Brought up to the proposal's rewritten tests (415 subtests in 9 files, plus a manual page) and the spec as it is now. Ranges of month-days and of times whose lower bound is after the upper one now wrap (#wrapping). Added the reduced clock context: documents without script use UTC and an instant rounded down to a minute (#reduced). The clock is now read once per evaluation pass, not once per feature (#now). Added the emulated instant (#automation) as an experimental CDP command, Emulation.setDateMediaQueryInstant, with an inspector-protocol test; the BiDi mapping is a gap. Strings: U+2212 is no longer a sign; time zone names match IANA names in any ASCII case and ICU-only names (GMT+5, PST) are rejected; a month-day's time zone is parsed and not looked up; calendars islamic and islamic-rgsa are rejected, as CanonicalizeCalendar rejects them; an instant one nanosecond past Temporal's limit is rejected; a date with a time zone starts at the transition when midnight is skipped, even when the skipped time begins before midnight. The restyle timer still wakes after every whole second (every minute in a reduced clock context), which covers the boundary one second after a whole-second (date > "X"). Removed moon-phase, season and holiday(), which moved to astronomy-holiday-media-queries, with their keywords and tests.
 
 ## Feedback
 
