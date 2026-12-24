@@ -42,6 +42,7 @@ Adds `container-type: line-count` (style and inline-size containment, an indepen
 - **Final inline size that depends on the query** (Ambiguity 12): the scrollbar re-layout after the count doesn't count again.
 - Not verified by a build: whether `-webkit-line-clamp`/`line-clamp` lines past the clamp point are always present as line items in Blink (the code counts all line items, hidden or not), and whether ruby annotation lines are always marked as ruby line boxes.
 - No use counter, DevTools or inspector support for the new container type.
+- Nested line-count containers each styled by the outer one's query cost about 2^depth layouts; there is no nesting cap yet.
 
 ## Before you start
 
