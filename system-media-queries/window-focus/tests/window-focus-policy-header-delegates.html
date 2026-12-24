@@ -1,0 +1,40 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>window-focus: a page whose Permissions-Policy header lists another origin</title>
+<!-- window-focus-policy-header-delegates.html.sub.headers sends
+  Permissions-Policy: window-focus-state=(self "<HTTP_REMOTE_ORIGIN>"). -->
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/window-focus/spec/#frames">
+<link rel="help" href="https://w3c.github.io/webappsec-permissions-policy/#algo-define-inherited-policy-in-container">
+<meta name="assert" content="A Permissions-Policy header that lists a frame's origin lets the allow attribute allow the frame, and doesn't allow it on its own.">
+<script src="/common/get-host-info.sub.js"></script>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="../../../support/media-queries.js"></script>
+<script src="support/helpers.js"></script>
+<body>
+<script>
+  const { HTTP_REMOTE_ORIGIN: LISTED, HTTP_NOTSAMESITE_ORIGIN: UNLISTED } = get_host_info();
+  const ALLOW = { allow: 'window-focus-state' };
+
+  for (const [name, origin, attributes, allowed] of [
+    ['a frame of the listed origin with an allow attribute follows the window', LISTED, ALLOW, true],
+    // Permissions Policy: without an allow attribute, the default allowlist, 'self', decides.
+    ['a frame of the listed origin with no allow attribute is active only with the focus', LISTED, {}, false],
+    ['a frame of another origin with an allow attribute is active only with the focus', UNLISTED, ALLOW, false],
+  ]) {
+    promise_test(async (t) => {
+      const header = (await fetch(location.href, { method: 'HEAD' })).headers.get('Permissions-Policy');
+      const [, listed] = /^window-focus-state=\(self "([^"]+)"\)$/.exec(header) ?? [];
+      assert_true(listed !== undefined, `precondition: the server fills in and sends the .sub.headers file; the header: ${header}`);
+      assert_equals(new URL(listed).origin, LISTED, 'precondition: the origin that the header lists');
+      require_system_focus(t);
+      const { element, read } = await report_frame(t, { origin, attributes });
+      const unfocused = await read();
+      assert_equals(unfocused.origin, origin, 'precondition: the origin of the frame');
+      assert_false(unfocused.hasFocus, 'precondition: document.hasFocus() is false in the frame');
+      assert_state(unfocused, allowed ? 'active' : 'inactive', 'without the focus (#frames)');
+      element.focus();
+      assert_state(await read_when(read, true), 'active', 'with the focus (#frames)');
+    }, name);
+  }
+</script>

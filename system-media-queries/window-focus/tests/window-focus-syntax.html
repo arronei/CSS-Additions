@@ -1,0 +1,110 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>window-focus: a discrete feature with two keywords</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/window-focus/spec/#feature">
+<link rel="help" href="https://drafts.csswg.org/mediaqueries-5/#mq-features">
+<link rel="help" href="https://drafts.csswg.org/mediaqueries-5/#evaluating">
+<meta name="assert" content="window-focus takes active or inactive, in any case, and no range, other keyword, or other type of value. Anything else is unknown, with three-valued logic, and drops only its own query.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="../../../support/media-queries.js"></script>
+<script src="support/helpers.js"></script>
+<body>
+<script>
+  // The value this document has, whichever it is. It fails the subtest in a user agent without the feature.
+  function current_value() {
+    const { values } = read_state();
+    assert_equals(values.length, 1, `precondition: exactly one value matches (#feature); matching: [${values}]`);
+    return values[0];
+  }
+  const opposite = (value) => (value === 'active' ? 'inactive' : 'active');
+  const UNKNOWN = '(window-focus: no-such-value)';
+
+  // "Type: discrete" (#feature): a discrete feature has no range form.
+  for (const condition of ['(window-focus = active)', '(active = window-focus)', '(window-focus >= inactive)', '(window-focus < active)']) {
+    query_should_be_unknown(condition, ACTIVE);
+  }
+
+  // The value is one of the two keywords.
+  for (const condition of ['(window-focus: initial)', '(window-focus: active, inactive)', '(window-focus: active inactive)', '(window-focus:)', '(window-focus: 1)']) {
+    query_should_be_unknown(condition, ACTIVE);
+  }
+
+  test(() => {
+    current_value();
+    for (const value of ['none', 'no-preference', 'focused', 'unfocused', 'blurred', 'background', 'hidden', 'visible', 'minimized', 'true', 'false']) {
+      assert_false(query_is_known(`(window-focus: ${value})`), `(window-focus: ${value}) isn't one of the two values (#feature)`);
+    }
+    for (const condition of ['(window-active)', '(window-inactive)', '(prefers-window-focus)', '(-webkit-window-focus: active)']) {
+      assert_false(query_is_known(condition), `${condition} isn't the feature's name (#feature)`);
+    }
+  }, 'other names for the values and the feature are unknown');
+
+  test(() => {
+    const current = current_value();
+    const other = opposite(current);
+    const mixed = (value) => value[0].toUpperCase() + value.slice(1);
+    for (const form of [
+      (value) => `(WINDOW-FOCUS: ${value})`,
+      (value) => `(window-focus: ${value.toUpperCase()})`,
+      (value) => `(Window-Focus:${mixed(value)})`,
+      (value) => `( window-focus : ${value} )`,
+      (value) => `(window-focus/**/:/**/${value})`,
+    ]) {
+      assert_true(matchMedia(form(current)).matches, `${form(current)} matches as (window-focus: ${current}) does`);
+      assert_true(rule_matches(form(current)), `a style rule under ${form(current)} applies`);
+      assert_false(matchMedia(form(other)).matches, `${form(other)} doesn't match, as (window-focus: ${other}) doesn't`);
+      assert_true(matchMedia(`not ${form(other)}`).matches, `not ${form(other)} matches`);
+    }
+  }, 'the feature and its keywords match in any case, and with any white space and comments');
+
+  test(() => {
+    const state = read_state();
+    assert_state(state, current_value(), 'this document');
+  }, 'the value that isn\'t the current one is false, not unknown, and (window-focus) means active');
+
+  test(() => {
+    const current = current_value();
+    const known = `(window-focus: ${current})`;
+    const other = `(window-focus: ${opposite(current)})`;
+    for (const [query, expected] of [
+      [`${UNKNOWN} or ${known}`, true],
+      [`not (${UNKNOWN} and ${other})`, true],
+      [`${UNKNOWN} and ${known}`, false],
+      [`not (${UNKNOWN} and ${known})`, false],
+      [`${UNKNOWN} or ${other}`, false],
+      [`not (${UNKNOWN} or ${other})`, false],
+      [`not (${UNKNOWN} or ${known})`, false],
+    ]) {
+      assert_equals(matchMedia(query).matches, expected, `${query}, where ${UNKNOWN} is unknown, not false`);
+      assert_equals(rule_matches(query), expected, `a style rule under ${query}`);
+    }
+  }, 'an unknown value takes part in and, or, and not as unknown');
+
+  test(() => {
+    const known = `(window-focus: ${current_value()})`;
+    for (const list of [`${known}, ${UNKNOWN}`, `${UNKNOWN}, ${known}`, `not ${UNKNOWN}, ${known}`]) {
+      assert_true(rule_matches(list), `only the query that evaluates to unknown is dropped from "${list}"`);
+      assert_true(matchMedia(list).matches, `matchMedia("${list}")`);
+    }
+    assert_false(rule_matches(`${UNKNOWN}, not ${UNKNOWN}`), 'a list of unknown queries matches nothing');
+  }, 'an unknown value drops only its own query from a list');
+
+  test(() => {
+    const current = `(window-focus: ${current_value()})`;
+    for (const [query, expected] of [
+      [`screen and ${current}`, true],
+      [`only screen and ${current}`, true],
+      [`not screen and ${current}`, false],
+      [`print and ${current}`, false],
+      [`not print and ${current}`, true],
+      [`${current} and (min-width: 0px)`, true],
+      [`${current} and (max-width: 0px)`, false],
+      [`${ACTIVE} and ${INACTIVE}`, false],
+      [`${ACTIVE} or ${INACTIVE}`, true],
+    ]) {
+      assert_equals(matchMedia(query).matches, expected, query);
+      assert_equals(rule_matches(query), expected, `a style rule under ${query}`);
+    }
+  }, 'window-focus combines with media types and other media features');
+</script>

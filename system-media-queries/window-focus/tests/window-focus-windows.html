@@ -1,0 +1,75 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>window-focus: two windows</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/window-focus/spec/#feature">
+<meta name="assert" content="Each window's documents follow the system focus of their own top-level traversable, and have the new value by the first focus or blur event.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="../../../support/media-queries.js"></script>
+<script src="support/helpers.js"></script>
+<body>
+<script>
+  // Where opening a window takes the focus away from this one, as on a desktop, this checks when the value changes. Where
+  // the test runner gives every page the focus, no event fires, and it shows only that every document stays active. It is the first subtest, because the focus doesn't always come back when
+  // the other window closes.
+  promise_test(async (t) => {
+    require_system_focus(t);
+    const focused = await add_frame(t, {}, '<!doctype html><title>frame</title><input>');
+    const other = await add_frame(t, {});
+    const windows = { 'this window': window, 'the frame with the focus': focused.contentWindow, 'a frame beside it': other.contentWindow };
+    const rules = Object.values(windows).map((win) => watch_rules(win.document));
+
+    const values = () => Object.values(windows).map((win, i) => `${read_state(win).values} ${rules[i]()}`);
+    const wanted = () => { const value = document.hasFocus() ? 'active' : 'inactive'; return Object.keys(windows).map(() => `${value} ${value}`); };
+    const names = `matchMedia() and the rules of a style sheet in ${Object.keys(windows).join(', ')}`;
+    const events = [];
+    for (const win of Object.values(windows)) {
+      for (const type of ['focus', 'blur']) {
+        const listener = ({ target }) => events.push([`a ${type} event at ${target === win ? 'a window' : 'an element'}`, values(), wanted()]);
+        win.addEventListener(type, listener, true); // Capturing, so that it also sees the events at elements.
+        t.add_cleanup(() => win.removeEventListener(type, listener, true));
+      }
+    }
+    let popup;
+    const ready = ready_from(t, () => popup);
+    popup = await test_driver.bless('open a window', () => {
+      focused.contentDocument.querySelector('input').focus(); // After the click, which moves the focus to this page.
+      assert_true(focused.contentDocument.hasFocus(), 'precondition: the focus is in the frame');
+      return window.open(report_url(location.origin), '', 'popup,width=300,height=200');
+    });
+    t.add_cleanup(() => popup.close());
+    await ready;
+    for (let i = 0; i < 20; i++) {
+      assert_array_equals(values(), wanted(), `${names}, with another window open (#feature)`);
+      await new Promise((resolve) => t.step_timeout(resolve, 50));
+    }
+    // The first event finds the new value in every document, though all the events fire in the frame.
+    for (const [event, actual, expected] of events) {
+      assert_array_equals(actual, expected, `${names}, during ${event}: the value changes before the first of the events, "in every document all the same" (#feature)`);
+    }
+  }, 'when the window loses the focus while a frame has it, every document has the new value in the first blur event');
+
+  // Which of two windows has system focus depends on the operating system and the test runner, so this subtest takes
+  // it from document.hasFocus(), which in a top-level document is true exactly when its window has system focus.
+  promise_test(async (t) => {
+    const frame = await add_frame(t, {});
+    const check = (state, where) => assert_state(state, state.hasFocus ? 'active' : 'inactive', `${where} (#feature); hasFocus(): ${state.hasFocus}`);
+    check(read_state(), 'this window, before another one opens');
+
+    let popup;
+    const ready = ready_from(t, () => popup);
+    popup = await test_driver.bless('open a window', () => window.open(report_url(location.origin), '', 'popup,width=300,height=200'));
+    t.add_cleanup(() => popup.close());
+    await ready;
+    // The operating system may move the focus a moment later, so look more than once.
+    for (let i = 0; i < 20; i++) {
+      check(await read_from(popup), 'the new window');
+      check(read_state(), 'this window, with another one open');
+      const inFrame = read_state(frame.contentWindow);
+      assert_state(inFrame, document.hasFocus() ? 'active' : 'inactive', 'a frame of this window (#feature)');
+      await new Promise((resolve) => t.step_timeout(resolve, 50));
+    }
+  }, 'the documents of each window follow that window\'s own focus');
+</script>

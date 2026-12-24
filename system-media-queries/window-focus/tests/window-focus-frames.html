@@ -1,0 +1,111 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>window-focus: frames and the window-focus-state policy</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/window-focus/spec/#frames">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/window-focus/spec/#no-script">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/privacy-protections/spec/#frame-scoped">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/webappapis.html#concept-n-noscript">
+<meta name="assert" content="A document that is allowed to use window-focus-state, whose default allowlist is 'self', follows the window. Any other is active only while document.hasFocus() is true in it.">
+<script src="/common/get-host-info.sub.js"></script>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="../../../support/media-queries.js"></script>
+<script src="support/helpers.js"></script>
+<body>
+<script>
+  const REMOTE = get_host_info().HTTP_REMOTE_ORIGIN;
+  const LOCAL = location.origin;
+  const NONE = "window-focus-state 'none'";
+
+  // Loads a frame, moves the focus into it and out again, and checks its value each time. `allowed` says whether the
+  // spec lets the document follow the window.
+  async function check_frame(t, options, allowed, reporting_origin) {
+    require_system_focus(t);
+    const { element, read } = await report_frame(t, options);
+    const unfocused = await read();
+    assert_equals(unfocused.origin, reporting_origin, 'precondition: the origin of the frame');
+    assert_false(unfocused.hasFocus, 'precondition: document.hasFocus() is false in the frame');
+    if (allowed) {
+      assert_state(unfocused, 'active', 'an allowed frame follows the window, not its own focus (#feature)');
+      return;
+    }
+    assert_state(unfocused, 'inactive', 'a frame that isn\'t allowed, without the focus (#frames)');
+    if (options.nest) return; // The focus would go to the frame around it.
+    element.focus();
+    assert_state(await read_when(read, true), 'active', 'a frame that isn\'t allowed, with the focus (#frames)');
+    focus_here(t);
+    assert_state(await read_when(read, false), 'inactive', 'a frame that isn\'t allowed, after it lost the focus (#frames)');
+  }
+
+  for (const [name, options, origin] of [
+    ['a cross-origin frame with no allow attribute', { origin: REMOTE }, REMOTE],
+    ['a cross-origin frame whose allow attribute names another feature', { origin: REMOTE, attributes: { allow: 'fullscreen; window-focus' } }, REMOTE],
+    ['a cross-origin frame allowed only for another origin', { origin: REMOTE, attributes: { allow: `window-focus-state ${LOCAL}` } }, REMOTE],
+    ['a same-origin frame with allow="window-focus-state \'none\'"', { attributes: { allow: NONE } }, LOCAL],
+    ['a sandboxed frame with an opaque origin', { attributes: { sandbox: 'allow-scripts' } }, 'null'],
+    ['a frame with the page\'s own origin, inside a cross-origin frame that isn\'t allowed,', { origin: REMOTE, nest: LOCAL }, LOCAL],
+    ['a frame with an allow attribute, inside a frame that isn\'t allowed,', { attributes: { allow: NONE }, nest: LOCAL, nestAllow: 'window-focus-state *' }, LOCAL],
+    ['a same-origin frame that turns window-focus-state off with a Permissions-Policy header', { path: 'report-policy.html' }, LOCAL],
+    ['a cross-origin frame that is allowed, but turns window-focus-state off with a Permissions-Policy header', { origin: REMOTE, path: 'report-policy.html', attributes: { allow: 'window-focus-state' } }, REMOTE],
+  ]) {
+    promise_test((t) => check_frame(t, options, false, origin), `${name} is active only with the focus`);
+  }
+
+  for (const [name, options, origin] of [
+    ['a cross-origin frame with allow="window-focus-state"', { origin: REMOTE, attributes: { allow: 'window-focus-state' } }, REMOTE],
+    ['a cross-origin frame allowed by its origin', { origin: REMOTE, attributes: { allow: `fullscreen; window-focus-state ${REMOTE}` } }, REMOTE],
+    ['a sandboxed frame with allow="window-focus-state *"', { attributes: { sandbox: 'allow-scripts', allow: 'window-focus-state *' } }, 'null'],
+    ['a frame of the same origin inside a cross-origin frame that is allowed', { origin: REMOTE, attributes: { allow: 'window-focus-state' }, nest: REMOTE }, REMOTE],
+    ['a same-origin frame inside a same-origin frame', { nest: LOCAL }, LOCAL],
+  ]) {
+    promise_test((t) => check_frame(t, options, true, origin), `${name} follows the window`);
+  }
+
+  promise_test(async (t) => {
+    require_system_focus(t);
+    const frame = document.createElement('iframe');
+    document.body.append(frame);
+    t.add_cleanup(() => frame.remove());
+    focus_here(t);
+    assert_equals(frame.contentDocument.URL, 'about:blank', 'precondition: the initial about:blank document');
+    assert_false(frame.contentDocument.hasFocus(), 'precondition: it has no focus');
+    assert_state(read_state(frame.contentWindow), 'active', 'about:blank, which has the page\'s origin (#frames)');
+  }, 'an initial about:blank document follows the window');
+
+  promise_test(async (t) => {
+    require_system_focus(t);
+    const reload = (element) => new Promise((resolve) => {
+      element.addEventListener('load', resolve, { once: true });
+      element.srcdoc = '<!doctype html><title>second document</title>';
+    });
+    const frame = await add_frame(t, {});
+    assert_state(read_state(frame.contentWindow), 'active', 'the first document');
+    frame.allow = NONE;
+    assert_state(read_state(frame.contentWindow), 'active', 'the first document keeps the policy it was created with');
+    await reload(frame);
+    assert_equals(frame.contentDocument.title, 'second document', 'precondition: another document has loaded');
+    assert_state(read_state(frame.contentWindow), 'inactive', 'the second document isn\'t allowed');
+    frame.removeAttribute('allow');
+    assert_state(read_state(frame.contentWindow), 'inactive', 'the second document keeps its policy too');
+  }, 'a changed allow attribute has no effect until the frame loads another document');
+
+  promise_test(async (t) => {
+    require_system_focus(t);
+    const inner = '<!doctype html><title>no script</title><script>document.title = `script ran`;<\/script>'.replaceAll('"', '&quot;');
+    const frame = await add_frame(t, { sandbox: 'allow-same-origin', allow: NONE }, `<!doctype html><title>outer</title><iframe srcdoc="${inner}"></iframe>`);
+    const win = frame.contentWindow[0];
+    assert_equals(win.document.title, 'no script', 'precondition: the outer frame\'s sandbox disables script in the inner one');
+    assert_false(win.document.hasFocus(), 'precondition: the inner frame has no focus');
+    assert_state(read_state(win), 'active', 'a frame inside a sandboxed frame without script (#no-script)');
+    assert_state(read_state(frame.contentWindow), 'active', 'the frame around it (#no-script)');
+  }, 'a frame inside a document without script is active too');
+
+  // HTML: scripting is disabled for a node whose document has no browsing context, and SVG runs no script in images.
+  promise_test(async (t) => {
+    const [active, inactive, boolean, unknown] = await matches_in_svg_image([ACTIVE, INACTIVE, '(window-focus)', 'not (window-focus: no-such-value)']);
+    assert_true(active, '(window-focus: active) matches in an SVG image (#no-script)');
+    assert_true(boolean, '(window-focus) matches in an SVG image (#no-script)');
+    assert_false(inactive, '(window-focus: inactive) doesn\'t match in an SVG image (#no-script)');
+    assert_false(unknown, 'precondition: an unknown value is unknown there too');
+  }, 'an SVG image, which has no script, is active');
+</script>

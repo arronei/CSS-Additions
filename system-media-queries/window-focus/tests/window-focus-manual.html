@@ -1,34 +1,271 @@
 <!doctype html>
+<html lang="en">
 <meta charset="utf-8">
 <title>window-focus: changes (manual)</title>
 <link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/window-focus/spec/#feature">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/window-focus/spec/#frames">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/window-focus/spec/#no-script">
 <style>
+  :root { color-scheme: light dark; }
   body { font: 16px/1.5 system-ui, sans-serif; max-width: 48rem; margin: 2rem auto; padding: 0 1rem; }
+  button { font: inherit; }
   #log { font: 13px ui-monospace, monospace; white-space: pre-wrap; background: #8881; padding: .5rem; }
-  #swatch { padding: 1rem; background: rgb(200 0 0); color: white; }
-  @media (window-focus: active) { #swatch { background: rgb(0 128 0); } }
+  #result, #blocked { font-weight: bold; }
+  #swatch { padding: 1rem; background: #555; color: white; font-weight: bold; }
+  #swatch::before { content: "This browser doesn't know window-focus"; }
+  @media (window-focus: active) { :root { --rule: active; } #swatch { background: rgb(0 110 0); } #swatch::before { content: "Green: active"; } }
+  @media (window-focus: inactive) { :root { --rule: inactive; } #swatch { background: rgb(190 0 0); } #swatch::before { content: "Red: inactive"; } }
+  /* Always in view, because browsers don't render frames that are scrolled out of view, so change events wait there. */
+  #frames { display: flex; gap: 1rem; position: sticky; top: 0; padding: .5rem 0; background: Canvas; }
+  #frames div { flex: 1; font-size: 13px; }
+  iframe { display: block; box-sizing: border-box; width: 100%; height: 60px; border: 2px solid #888; background: white; color-scheme: light; }
 </style>
 <h1>window-focus: changes</h1>
-<div id="swatch">Green when the window is active, red when it isn't.</div>
+<p>Script can't take the focus away from a window, so a person does it here. Use a computer, with this page in a window
+  that doesn't fill the screen. Each time you leave the page, <b>wait two seconds</b> before you come back, and again
+  before the next step.</p>
+<div id="swatch"></div>
+<div id="frames">
+  <div>Frame 1, click in here in step 5</div>
+  <div>Frame 2, may follow the window</div>
+  <div>Frame 3, has no script</div>
+  <div>Frame 4, click in here in step 6</div>
+</div>
 <ol>
-  <li>Click another application, then click this window again.</li>
-  <li>Switch to another tab, then back.</li>
-  <li>Click in the address bar, then click this page again.</li>
+  <li>Click in this text field: <input id="field" aria-label="Text field for step 1" size="12">. Then click a window of
+    another application, without covering this page, and come back by clicking this text.</li>
+  <li>Switch to another tab, then back, and click this text.</li>
+  <li>Minimize this window, then restore it, and click this text.</li>
+  <li>Click in the browser's address bar and type a letter, then click this text again.</li>
+  <li>Click inside frame 1. The box above stays green. Click the other application again, then come back and click inside
+    frame 1.</li>
+  <li>Click inside frame 4. The box stays green. Click the other application again, then come back and click inside
+    frame 4.</li>
 </ol>
-<p>The test passes if the box is red while another application, another tab, or the address bar has the focus, and green
-  otherwise; and every <code>blur</code> and <code>focus</code> event in the log says "matches: yes", so the value had
-  changed by the time the event was handled and not before.</p>
+<p>The script checks five documents and enables Pass when it has seen the whole sequence and nothing wrong:</p>
+<ul id="checks"></ul>
+<p>Press Pass if the box was green whenever your typing would have gone to this page or to a frame in it, and red while
+  you could see it and your typing would have gone somewhere else.</p>
+<p id="blocked" role="status"></p>
+<p><button type="button" id="pass" disabled>Pass</button> <button type="button" id="fail" disabled>Fail</button>
+  <button type="button" id="restart">Start again</button> <span id="result" role="status"></span></p>
 <pre id="log"></pre>
 <script>
   'use strict';
-  const log = (text) => { document.getElementById('log').textContent += `${new Date().toISOString()} ${text}\n`; };
-  const active = matchMedia('(window-focus: active)');
-  log(`start: ${active.matches ? 'active' : 'inactive'}`);
-  for (const type of ['focus', 'blur']) {
-    addEventListener(type, (event) => {
-      if (event.target !== window) return;
-      log(`${type} event; matches: ${active.matches === (type === 'focus') ? 'yes' : 'NO'}`);
-    });
+  const $ = (id) => document.getElementById(id);
+
+  // What a document's queries and its document.hasFocus() say at this moment. Also runs in the frames.
+  function read() {
+    const values = ['active', 'inactive'].filter((value) => matchMedia(`(window-focus: ${value})`).matches);
+    return { value: values.length === 1 ? values[0] : `[${values}]`, hasFocus: document.hasFocus() };
   }
-  active.addEventListener('change', () => log(`change: ${active.matches ? 'active' : 'inactive'}`));
+  const known = matchMedia('(window-focus), not all and (window-focus)').matches;
+  const log = (text) => { $('log').textContent += `${new Date().toISOString().slice(11, 23)} ${text}\n`; };
+
+  // Everything Pass needs, as [text, how often it has been seen, how often it must be].
+  const seen = {
+    field: ['a blur event at the text field, before the window\'s, with the value already inactive', 0, 1],
+    blur: ['a blur event at the window, with the value already inactive (4 times)', 0, 4],
+    focus: ['a focus event at the window, with the value already active (4 times)', 0, 4],
+    toInactive: ['a change event to inactive', 0, 1],
+    toActive: ['a change event to active', 0, 1],
+    visible: ['inactive for a second while the page was visible (3 times)', 0, 3],
+    hidden: ['inactive while the page was hidden, behind another tab or minimized', 0, 1],
+    restricted: ['frame 1: inactive while the page was active, then active with the focus in it, then inactive after you left the window', 0, 3],
+    allowed: ['frame 2: active and then inactive with the page, without having the focus', 0, 2],
+    noScript: ['frame 3: active for a second while the page was inactive', 0, 1],
+    inFrame: ['a blur event in frame 4, with the page and frame 4 already inactive, then a focus event there, with both already active', 0, 2],
+  };
+  let failure = '';
+  function render() {
+    $('checks').replaceChildren(...Object.values(seen).map(([text, count, needed]) => {
+      const item = document.createElement('li');
+      item.textContent = `${count >= needed ? 'ok' : `waiting (${count} of ${needed})`}: ${text}`;
+      return item;
+    }));
+    const complete = Object.values(seen).every(([, count, needed]) => count >= needed);
+    $('pass').disabled = !known || !!failure || !complete;
+    $('fail').disabled = !known;
+    $('blocked').textContent = !known ? 'This browser doesn\'t know window-focus, so it can\'t pass this test. The buttons are disabled.'
+      : failure ? `FAILED: ${failure}` : complete ? '' : 'Pass is disabled until every line above says ok.';
+  }
+  function see(key, count = seen[key][1] + 1) {
+    if (count <= seen[key][1]) return;
+    seen[key][1] = count;
+    render();
+  }
+  function fail(text) {
+    log(`FAILED: ${text}`);
+    failure ||= text;
+    render();
+  }
+
+  const page = { value: null, since: 0, shown: 0, atEvent: null, early: null, differs: null, counted: false };
+  const frames = { restricted: null, allowed: null };
+  const noScript = document.createElement('iframe');
+  const sameOrigin = document.createElement('iframe');
+
+  // What a document's own style sheet says.
+  const rule = (win) => win.getComputedStyle(win.document.documentElement).getPropertyValue('--rule').trim() || 'nothing';
+  // Fails unless every document of this origin has the value that this page must have at this moment, in matchMedia() and
+  // in the rules of its style sheet. The top-level document's has focus steps are true exactly when its window has system
+  // focus.
+  function check_documents(when, fail) {
+    const { value, hasFocus } = read();
+    const expected = hasFocus ? 'active' : 'inactive';
+    const inFrame = sameOrigin.contentWindow.matchMedia('(window-focus: active)').matches ? 'active' : 'inactive';
+    if (value !== expected) fail(`${when}the page is ${value}, but document.hasFocus() is ${hasFocus}`);
+    else if (inFrame !== expected) fail(`${when}frame 4 is ${inFrame}, but the page is ${value}`);
+    for (const [name, win] of [['the page', window], ['frame 4', sameOrigin.contentWindow]]) {
+      if (rule(win) !== expected) fail(`${when}the style rules of ${name} say ${rule(win)}, but document.hasFocus() of the page is ${hasFocus}`);
+    }
+    return value;
+  }
+
+  // Runs in a task of its own, never inside an event that the user agent fires for the focus.
+  function poll() {
+    const now = performance.now();
+    // A browser may change document.hasFocus() a moment before it fires the events. That isn't this test's subject, so here
+    // a difference counts only if it lasts.
+    let difference = '';
+    const value = check_documents('', (text) => { difference ||= text; });
+    if (!difference) page.differs = null;
+    else if (now - (page.differs ??= now) > 500) fail(difference);
+    const inFrame = noScript.contentWindow.matchMedia('(window-focus: active)').matches;
+    if (!inFrame) fail('frame 3 isn\'t active, but a document without script always is');
+
+    if (value !== page.value) {
+      if (page.value) log(`the page is ${value}`);
+      Object.assign(page, { value, since: now, counted: false, visible: true });
+    }
+    if (document.hidden) page.visible = false;
+    // "The user agent must not change it earlier" than the task that fires the events. They fire at the document that has
+    // the user's focus. This page hears those in itself and in frame 4, but not in the other frames.
+    const heard = document.activeElement?.localName !== 'iframe' || document.activeElement === sameOrigin;
+    if (value !== page.atEvent && heard) page.early ??= { value, at: now };
+    else page.early = null;
+
+    const settled = now - page.since > 1000;
+    if (settled && !page.counted) {
+      page.counted = true;
+      if (value === 'inactive') {
+        see('noScript');
+        if (page.visible) see('visible');
+      }
+    }
+    if (value === 'inactive' && document.hidden) see('hidden');
+
+    const { restricted, allowed } = frames;
+    if (restricted) {
+      const count = seen.restricted[1];
+      if (value === 'active' && !restricted.hasFocus && restricted.value === 'inactive' && count === 0) see('restricted', 1);
+      if (restricted.hasFocus && restricted.value === 'active' && count === 1) see('restricted', 2);
+      if (settled && value === 'inactive' && restricted.value === 'inactive' && document.activeElement?.id === 'restricted' && count === 2) see('restricted', 3);
+    }
+    if (allowed && !allowed.hasFocus) {
+      if (value === 'active' && allowed.value === 'active' && seen.allowed[1] === 0) see('allowed', 1);
+      if (settled && value === 'inactive' && allowed.value === 'inactive' && seen.allowed[1] === 1) see('allowed', 2);
+    }
+    // A frame in another process hears of the change a little later, and hidden pages run slowly.
+    if (now - Math.max(page.since, page.shown) > 3000 && !document.hidden && allowed && allowed.value !== value && now - allowed.at > 2000) {
+      fail(`frame 2 is allowed to follow the window, but is still ${allowed.value} while the page is ${value}`);
+    }
+  }
+
+  function start() {
+    page.atEvent = page.value = read().value;
+    page.since = performance.now();
+    log(`start: ${page.value}`);
+    let atField = false;
+    for (const [name, win] of [['', window], ['in frame 4, ', sameOrigin.contentWindow]]) {
+      for (const type of ['focus', 'blur']) {
+        // Capturing, so that this hears the events at elements too: "before it fires the first of them".
+        win.addEventListener(type, ({ target }) => {
+          const atWindow = target === win;
+          const value = check_documents(`during a ${type} event, ${name}`, fail);
+          log(`${name}${type} event at ${atWindow ? 'the window' : `<${target.localName ?? 'document'}>`}; the page is ${value}`);
+          if (page.early?.value === value) fail(`the value changed to ${value} ${Math.round(performance.now() - page.early.at)} ms before the ${type} event`);
+          page.early = null;
+          page.atEvent = value;
+          // A blur event that leaves the page active comes from focus that moved inside it.
+          if (type === 'blur' && value === 'inactive' && target === $('field')) atField = true;
+          if (!atWindow) return;
+          if (win !== window) {
+            if (type === 'blur' && value === 'inactive' && seen.inFrame[1] === 0) see('inFrame', 1);
+            if (type === 'focus' && value === 'active' && seen.inFrame[1] === 1) see('inFrame', 2);
+            return;
+          }
+          if (type === 'blur' && value === 'inactive') {
+            if (atField) see('field');
+            see('blur');
+          }
+          atField = false;
+          if (type === 'focus' && value === 'active' && seen.blur[1] > seen.focus[1]) see('focus');
+        }, true);
+      }
+    }
+    const list = matchMedia('(window-focus: active)');
+    list.addEventListener('change', ({ matches }) => {
+      log(`change event: ${matches ? 'active' : 'inactive'}`);
+      see(matches ? 'toActive' : 'toInactive');
+    });
+    noScript.contentWindow.matchMedia('(window-focus: active)').addEventListener('change', () => fail('a change event in frame 3, which has no script'));
+    document.addEventListener('visibilitychange', () => {
+      page.shown = performance.now();
+      log(`the page is ${document.visibilityState}`);
+    });
+    setInterval(poll, 50);
+  }
+
+  for (const id of ['pass', 'fail']) $(id).onclick = () => { $('result').textContent = `Result: ${id.toUpperCase()}`; };
+  $('restart').onclick = () => location.reload();
+  render();
+  if (known) {
+    addEventListener('message', ({ data, source }) => {
+      const name = Object.keys(frames).find((key) => $(key)?.contentWindow === source);
+      if (!name) return;
+      const before = frames[name];
+      frames[name] = data;
+      frames[name].at = before?.value === data.value ? before.at : performance.now();
+      if (before?.value !== data.value) log(`frame ${name === 'restricted' ? 1 : 2} is ${data.value}; its document.hasFocus(): ${data.hasFocus}`);
+      if (data.stale) fail(`frame 1 isn't allowed to use window-focus-state, and in one of its focus or blur events it was ${data.stale}`);
+      if (name === 'restricted' && data.value !== (data.hasFocus ? 'active' : 'inactive')) {
+        fail(`frame 1 isn't allowed to use window-focus-state and is ${data.value}, but its document.hasFocus() is ${data.hasFocus}`);
+      }
+    });
+    // A sandboxed frame has another origin than the page, so the policy's default allowlist, 'self', leaves it out.
+    const reporter = `<!doctype html><title>frame</title><style>
+      body { font: 13px system-ui, sans-serif; margin: 4px; }
+      @media (window-focus: active) { body::before { content: "active"; } }
+      @media (window-focus: inactive) { body::before { content: "inactive"; } }
+      </style><script>${read}
+      let last = '';
+      const report = () => { const state = read(); if (JSON.stringify(state) === last) return; last = JSON.stringify(state); parent.postMessage(state, '*'); };
+      setInterval(report, 50);
+      for (const type of ['focus', 'blur']) addEventListener(type, () => {
+        const state = read();
+        if (document.title === 'restricted' && state.value !== (state.hasFocus ? 'active' : 'inactive')) parent.postMessage({ ...state, stale: state.value + ' with document.hasFocus() ' + state.hasFocus }, '*');
+      }, true);<\/script>`;
+    for (const [i, [id, title, allow]] of [
+      ['restricted', 'Frame 1: another origin, not allowed window-focus-state', ''],
+      ['allowed', 'Frame 2: another origin, allowed window-focus-state', 'window-focus-state *'],
+    ].entries()) {
+      const frame = document.createElement('iframe');
+      Object.assign(frame, { id, title, allow, srcdoc: reporter.replace('<title>frame', `<title>${id}`) });
+      frame.setAttribute('sandbox', 'allow-scripts');
+      $('frames').children[i].append(frame);
+    }
+    const plain = `<!doctype html><title>frame</title><style>body { font: 13px system-ui, sans-serif; margin: 4px; }
+      @media (window-focus: active) { :root { --rule: active; } body::before { content: "active"; } }
+      @media (window-focus: inactive) { :root { --rule: inactive; } body::before { content: "inactive"; } }</style>`;
+    noScript.title = 'Frame 3: no script';
+    noScript.setAttribute('sandbox', 'allow-same-origin');
+    sameOrigin.title = 'Frame 4: the page\'s origin';
+    Promise.all([noScript, sameOrigin].map((frame, i) => new Promise((resolve) => {
+      frame.onload = resolve;
+      frame.srcdoc = plain;
+      $('frames').children[2 + i].append(frame);
+    }))).then(start);
+  }
 </script>
+</html>

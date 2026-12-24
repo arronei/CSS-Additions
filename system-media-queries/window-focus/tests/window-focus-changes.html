@@ -1,0 +1,139 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>window-focus: focus that moves inside the window</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/window-focus/spec/#feature">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/window-focus/spec/#frames">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/window-focus/spec/#no-script">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/interaction.html#has-focus-steps">
+<link rel="help" href="https://drafts.csswg.org/cssom-view/#evaluate-media-queries-and-report-changes">
+<meta name="assert" content="Focus that moves between a page and its frames doesn't change window-focus in documents that follow the window or have no script. In a document that isn't allowed to use window-focus-state, the value is always what document.hasFocus() returns.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="../../../support/media-queries.js"></script>
+<script src="support/helpers.js"></script>
+<body>
+<script>
+  // Script can't take the focus away from the window (window-focus-manual.html does that), but it can move it between
+  // the page and its frames.
+  const RESTRICTED = { allow: "window-focus-state 'none'" };
+  const PAGE = '<!doctype html><title>frame</title><input>';
+
+  function record_changes(win) {
+    const changes = [];
+    const list = win.matchMedia(ACTIVE);
+    list.addEventListener('change', ({ matches }) => changes.push(matches ? 'active' : 'inactive'));
+    return { list, changes };
+  }
+
+  promise_test(async (t) => {
+    require_system_focus(t);
+    const allowed = await add_frame(t, {}, PAGE);
+    const sibling = await add_frame(t, {}, PAGE);
+    const windows = { 'the page': window, 'the frame that gets the focus': allowed.contentWindow, 'another frame': sibling.contentWindow };
+    const records = Object.values(windows).map(record_changes);
+    const steps = {
+      'with the focus in the page': () => focus_here(t),
+      'with the focus in a frame': () => allowed.focus(),
+      'with the focus in a text control in the frame': () => allowed.contentDocument.querySelector('input').focus(),
+      'after the control is blurred': () => allowed.contentDocument.querySelector('input').blur(),
+      'with the focus back in the page': () => focus_here(t),
+      'with nothing in the page focused': () => document.activeElement.blur(),
+    };
+    for (const [step, move] of Object.entries(steps)) {
+      move();
+      assert_true(document.hasFocus(), `precondition: the window still has system focus ${step}`);
+      for (const [name, win] of Object.entries(windows)) {
+        assert_state(read_state(win), 'active', `${name}, ${step}: the top-level traversable has system focus (#feature)`);
+      }
+      await rendered();
+    }
+    records.forEach(({ changes }, i) => assert_array_equals(changes, [], `change events in ${Object.keys(windows)[i]}`));
+  }, 'moving the focus into a frame and back leaves documents that follow the window active');
+
+  promise_test(async (t) => {
+    require_system_focus(t);
+    const frame = await add_frame(t, RESTRICTED, PAGE);
+    const win = frame.contentWindow;
+    const input = frame.contentDocument.querySelector('input');
+    focus_here(t);
+    const { list, changes } = record_changes(win);
+    const check = async (expected, where, events) => {
+      assert_equals(frame.contentDocument.hasFocus(), expected === 'active', `precondition: document.hasFocus() ${where}`);
+      assert_state(read_state(win), expected, `the frame ${where} (#frames)`);
+      assert_equals(list.matches, expected === 'active', `a MediaQueryList made earlier, ${where}`);
+      await rendered(win);
+      assert_array_equals(changes, events, `change events so far, ${where}`);
+    };
+    await check('inactive', 'without the focus', []);
+    frame.focus();
+    await check('active', 'with the focus in the document', ['active']);
+    input.focus();
+    await check('active', 'with the focus in a text control', ['active']);
+    input.blur();
+    await check('active', 'after the control is blurred', ['active']);
+    focus_here(t);
+    await check('inactive', 'after the focus went back to the page', ['active', 'inactive']);
+    input.focus();
+    await check('active', 'with the focus in the text control again', ['active', 'inactive', 'active']);
+  }, 'in a frame that isn\'t allowed window-focus-state, the value changes when the focus enters and leaves it');
+
+  promise_test(async (t) => {
+    require_system_focus(t);
+    const frame = await add_frame(t, RESTRICTED, PAGE);
+    const win = frame.contentWindow;
+    focus_here(t);
+    const seen = [];
+    const rules = watch_rules(win.document);
+    assert_equals(rules(), 'inactive', 'precondition: the rules of a style sheet in the frame, before the events');
+    for (const type of ['focus', 'blur']) {
+      win.addEventListener(type, () => seen.push([type, win.matchMedia(ACTIVE).matches, win.matchMedia(INACTIVE).matches, win.document.hasFocus(), rules()]));
+    }
+    frame.focus();
+    focus_here(t);
+    assert_array_equals(seen.map(([type]) => type), ['focus', 'blur'], 'precondition: the frame\'s window gets both events');
+    // HTML fires blur before the focus has a new place, so hasFocus() may still be true there. Whatever it is, the
+    // value is the same.
+    for (const [type, active, inactive, hasFocus, rule] of seen) {
+      assert_equals(active, hasFocus, `(window-focus: active) in a ${type} event handler is document.hasFocus() (#frames)`);
+      assert_equals(inactive, !hasFocus, `(window-focus: inactive) in a ${type} event handler is the opposite (#frames)`);
+      assert_equals(rule, hasFocus ? 'active' : 'inactive', `the rules of a style sheet that was there before the ${type} event have the new value too: "The value changes whenever that result does" (#frames)`);
+    }
+  }, 'in a frame that isn\'t allowed window-focus-state, the value agrees with document.hasFocus() during focus and blur events');
+
+  promise_test(async (t) => {
+    require_system_focus(t);
+    const outer = await add_frame(t, RESTRICTED,
+      '<!doctype html><title>outer</title><iframe srcdoc="<!doctype html><title>first</title>"></iframe><iframe srcdoc="<!doctype html><title>second</title>"></iframe>');
+    const [first, second] = outer.contentDocument.querySelectorAll('iframe');
+    focus_here(t);
+    for (const [name, frame] of Object.entries({ outer, first, second })) {
+      assert_false(frame.contentDocument.hasFocus(), `precondition: ${name} has no focus`);
+      assert_state(read_state(frame.contentWindow), 'inactive', `${name}, without the focus (#frames)`);
+    }
+    for (const [focused, other] of [[first, second], [second, first]]) {
+      focused.focus();
+      assert_true(outer.contentDocument.hasFocus(), 'precondition: the has focus steps are true for a document around the focus');
+      assert_state(read_state(outer.contentWindow), 'active', 'the document around the focused frame (#frames)');
+      assert_state(read_state(focused.contentWindow), 'active', 'the focused frame (#frames)');
+      assert_state(read_state(other.contentWindow), 'inactive', 'the frame beside it (#frames)');
+    }
+  }, 'a document that isn\'t allowed window-focus-state is active while the focus is in a frame inside it');
+
+  promise_test(async (t) => {
+    require_system_focus(t);
+    const frame = await add_frame(t, { sandbox: 'allow-same-origin', ...RESTRICTED },
+      '<!doctype html><title>no script</title><input><script>document.title = "script ran";<\/script>');
+    const doc = frame.contentDocument;
+    assert_equals(doc.title, 'no script', 'precondition: scripting is disabled in the frame');
+    const { changes } = record_changes(frame.contentWindow);
+    for (const [hasFocus, move] of [
+      [false, () => focus_here(t)], [true, () => frame.focus()], [true, () => doc.querySelector('input').focus()], [false, () => focus_here(t)],
+    ]) {
+      move();
+      assert_equals(doc.hasFocus(), hasFocus, 'precondition: document.hasFocus() in the frame');
+      assert_state(read_state(frame.contentWindow), 'active', `the value is always active without script (#no-script); hasFocus(): ${hasFocus}`);
+      await rendered();
+    }
+    assert_array_equals(changes, [], 'no change event (#no-script)');
+  }, 'a document without script stays active when the focus enters and leaves it');
+</script>

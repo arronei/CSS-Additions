@@ -1,0 +1,48 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>window-focus: a page that turns window-focus-state off with a Permissions-Policy header</title>
+<!-- window-focus-policy-header.html.headers sends Permissions-Policy: window-focus-state=(). -->
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/window-focus/spec/#frames">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/window-focus/spec/#no-script">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/privacy-protections/spec/#frame-scoped">
+<meta name="assert" content="With Permissions-Policy: window-focus-state=(), a top-level document and all of its frames have the restricted value, which is document.hasFocus(), and documents without script are still always active.">
+<script src="/common/get-host-info.sub.js"></script>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="../../../support/media-queries.js"></script>
+<script src="support/helpers.js"></script>
+<body>
+<script>
+  promise_test(async (t) => {
+    // The has focus steps are true in the top-level document whenever its window has system focus, so the restricted
+    // value and the actual value are the same there.
+    assert_state(read_state(), document.hasFocus() ? 'active' : 'inactive', 'the top-level document (#frames)');
+    const frame = await add_frame(t, {});
+    assert_true(query_is_known(ACTIVE, frame.contentWindow), 'the feature is still known');
+    frame.focus();
+    assert_state(read_state(), document.hasFocus() ? 'active' : 'inactive', 'the top-level document, with the focus in a frame (#frames)');
+  }, 'a top-level document that isn\'t allowed window-focus-state has the value of document.hasFocus()');
+
+  for (const [name, options] of [
+    ['a same-origin frame', {}],
+    ['a cross-origin frame with allow="window-focus-state"', { origin: get_host_info().HTTP_REMOTE_ORIGIN, attributes: { allow: 'window-focus-state' } }],
+  ]) {
+    promise_test(async (t) => {
+      require_system_focus(t);
+      const { element, read } = await report_frame(t, options);
+      const unfocused = await read();
+      assert_false(unfocused.hasFocus, 'precondition: document.hasFocus() is false in the frame');
+      assert_state(unfocused, 'inactive', `${name}, without the focus`);
+      element.focus();
+      assert_state(await read_when(read, true), 'active', `${name}, with the focus`);
+    }, `${name}, in a page that isn't allowed window-focus-state, is active only with the focus`);
+  }
+
+  promise_test(async (t) => {
+    require_system_focus(t);
+    const frame = await add_frame(t, { sandbox: 'allow-same-origin' });
+    focus_here(t);
+    assert_false(frame.contentDocument.hasFocus(), 'precondition: the frame has no focus');
+    assert_state(read_state(frame.contentWindow), 'active', 'the policy doesn\'t apply to a document without script (#no-script)');
+  }, 'a document without script, in a page that isn\'t allowed window-focus-state, is still active');
+</script>

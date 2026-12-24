@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>window-focus media feature: native implementation demo</title>
+<!-- This page tests the browser's own implementation. It must never load the polyfill. -->
+<link rel="stylesheet" href="../../../resources/native-demo.css">
+<script src="../../../resources/native-demo.js"
+        data-feature="the window-focus media feature"
+        data-native="matchMedia('(window-focus), not all and (window-focus)').matches"
+        data-flag="Enable CSS Additions"
+        data-polyfill-demo="../polyfill/demo.html"></script>
+<style>
+  :root { color-scheme: light dark; font-family: system-ui, sans-serif; line-height: 1.5; }
+  body { max-width: 56rem; margin: 0 auto; padding: 1rem; }
+  button { font: inherit; }
+  code { font-family: ui-monospace, monospace; }
+  h2 { margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid light-dark(#d1d9e0, #3d444d); }
+  .spec { color: light-dark(#59636e, #9198a1); }
+
+  /* The spec's example (#example-title-bar): a title bar and a selection that dim in the background. */
+  .app { border: 1px solid #9ca3af; border-radius: 8px; overflow: hidden; background: white; color: #111827; color-scheme: light; }
+  .title-bar { padding: 0.4rem 0.75rem; font-weight: 600; background-color: #1e3a8a; color: white; }
+  .title-bar::after { content: " (this browser doesn’t know window-focus)"; font-weight: 400; }
+  .app p { margin: 0; padding: 0.75rem; }
+  .app ::selection { background-color: #93c5fd; color: #111827; }
+  @media (window-focus: active) { .title-bar::after { content: " (active)"; } .title-bar { --rule: active; } }
+  @media (window-focus: inactive) {
+    .title-bar { background-color: #e5e7eb; color: #4b5563; --rule: inactive; }
+    .title-bar::after { content: " (inactive)"; }
+    .app ::selection { background-color: #d1d5db; color: #111827; }
+  }
+
+  #frames { display: grid; gap: 0.5rem; }
+  #frames div { display: grid; gap: 0.15rem; font-size: 0.875rem; }
+  #frames iframe { box-sizing: border-box; width: 100%; height: 44px; border: 2px solid #888; background: white; color-scheme: light; }
+  #events { margin: 0; padding: 0.5rem; min-height: 6lh; font: 0.8125rem/1.5 ui-monospace, monospace; white-space: pre-wrap; }
+</style>
+
+<div id="native-demo-banner"></div>
+
+<header>
+  <h1>window-focus media feature: native implementation demo</h1>
+  <p>
+    This page checks the browser’s own implementation of <code>@media (window-focus: …)</code> against the
+    <a href="../spec/index.html">Window Focus Media Query spec</a>. It loads <strong>no polyfill</strong>. In a browser
+    without the feature, every check reads <strong>NOT SUPPORTED</strong> and the checks by eye are disabled. To see the
+    behavior in any browser, use the <a href="../polyfill/demo.html">polyfill demo</a>.
+  </p>
+  <p>
+    Rows marked <strong>PASS</strong>, <strong>FAIL</strong>, or <strong>NOT SUPPORTED</strong> are checked by script
+    when the page loads; <strong>Run the checks again</strong> repeats them. A row marked <strong>CAN’T RUN
+    HERE</strong> needs a window that has the focus: click the page, then run the checks again. Rows marked
+    <strong>CHECK BY EYE</strong> are for you: follow the instruction, then press Pass or Fail. Each row links to the
+    part of the spec it checks.
+  </p>
+</header>
+
+<main>
+  <section aria-labelledby="value-heading">
+    <h2 id="value-heading">This window</h2>
+    <p class="spec">The value is <code>active</code> while the window showing the page has the system’s focus, which is
+      when your typing goes to the page or to a frame in it, and <code>inactive</code> otherwise: in a background tab, in a
+      minimized window, and while you type in the browser’s address bar.</p>
+    <div id="value-checks"></div>
+  </section>
+
+  <section aria-labelledby="frames-heading">
+    <h2 id="frames-heading">Frames and documents without script</h2>
+    <p class="spec">A frame from another origin sees only whether the focus is inside it, unless the page allows it
+      <code>window-focus-state</code>. A document without script always sees an active window, so an email can’t
+      measure how long you read it.</p>
+    <div id="frame-checks"></div>
+  </section>
+
+  <section aria-labelledby="eye-heading">
+    <h2 id="eye-heading">When you leave the window</h2>
+    <p class="spec">Script can’t take the focus away from a window, so these are for you. Use a computer, with this
+      window beside another application’s window, so that you can see both.</p>
+    <div class="app" id="app">
+      <div class="title-bar">Example App</div>
+      <p id="text">Select part of this sentence, then leave the window.</p>
+    </div>
+    <div id="frames"></div>
+    <pre id="events" role="log" aria-live="off" aria-label="Focus and blur events of this window"></pre>
+    <div id="eye-checks"></div>
+  </section>
+</main>
+
+<script>
+  'use strict';
+  const D = NativeDemo;
+  const spec = (anchor) => `../spec/index.html#${anchor}`;
+  const $ = (id) => document.getElementById(id);
+  const VALUES = ['active', 'inactive'];
+  const matching = (win = window) => VALUES.filter((value) => win.matchMedia(`(window-focus: ${value})`).matches);
+  const show = (list) => list.join(' and ') || 'nothing matches';
+  // In a top-level document, document.hasFocus() is true exactly when the window has system focus.
+  const now = () => (document.hasFocus() ? 'active' : 'inactive');
+
+  // Whether every query in a list of [query, expected] pairs gives what is expected.
+  function table(pairs) {
+    const got = pairs.map(([query, expected]) => [query, expected, matchMedia(query).matches]);
+    const line = (index) => got.map((entry) => `${entry[0]}: ${entry[index]}`).join('; ');
+    return { pass: got.every(([, expected, actual]) => expected === actual), expected: line(1), actual: line(2) };
+  }
+
+  D.check('The page is active when its window has the focus', spec('feature'), () => ({
+    pass: matching().join() === now(), expected: `${now()}, as document.hasFocus() is ${document.hasFocus()}`, actual: show(matching()),
+  }), { in: '#value-checks' });
+  D.check('Style rules agree with matchMedia()', spec('feature'), () => {
+    const rule = getComputedStyle(document.querySelector('.title-bar')).getPropertyValue('--rule').trim();
+    return { pass: rule === now(), expected: now(), actual: rule || 'no rule applies' };
+  }, { in: '#value-checks' });
+  D.check('(window-focus) on its own means active', spec('valdef-media-window-focus-inactive'), () => {
+    const active = document.hasFocus();
+    return table([['(window-focus)', active], ['not (window-focus)', !active]]);
+  }, { in: '#value-checks' });
+  D.check('There are two values and no range form; anything else is unknown, negated or not', spec('feature'), () => table([
+    ['(window-focus: active), (window-focus: inactive)', true], ['(window-focus: hidden), not (window-focus: hidden)', false],
+    ['(window-focus = active), not (window-focus = active)', false],
+  ]), { in: '#value-checks' });
+
+  // Loads a frame, and resolves with what `read` makes of it. The focus is in the page, not in the frame, at the start
+  // and at the end.
+  async function inFrame(attributes, srcdoc, read) {
+    if (!D.supported) return { pass: false, actual: 'The browser doesn’t know the feature.' };
+    const marker = document.createElement('span');
+    marker.tabIndex = -1;
+    const frame = document.createElement('iframe');
+    for (const [name, value] of Object.entries(attributes)) frame.setAttribute(name, value);
+    frame.style.cssText = 'position: fixed; left: 0; top: 0; width: 20px; height: 20px; opacity: 0';
+    frame.srcdoc = srcdoc;
+    const toPage = () => marker.focus({ preventScroll: true });
+    try {
+      const loaded = new Promise((resolve) => { frame.onload = resolve; });
+      document.body.append(marker, frame);
+      toPage();
+      if (!document.hasFocus()) return { skip: 'This window doesn’t have the focus. Click the page, then run the checks again.' };
+      await loaded;
+      return await read(frame, toPage);
+    } finally {
+      toPage();
+      frame.remove();
+      marker.remove();
+    }
+  }
+  const PAGE = '<!doctype html><title>frame</title><p>frame';
+  // A sandboxed frame has an origin of its own, so it stands in for a frame from another site.
+  const REPORTER = `<!doctype html><title>frame</title><script>addEventListener('message', ({ ports }) => ports[0].postMessage({
+    origin: self.origin, hasFocus: document.hasFocus(),
+    values: ['active', 'inactive'].filter((value) => matchMedia('(window-focus: ' + value + ')').matches) }));<\/script>`;
+  const ask = (frame) => new Promise((resolve) => {
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = ({ data }) => resolve(data);
+    frame.contentWindow.postMessage('', '*', [port2]);
+  });
+  async function askWhen(frame, hasFocus) {
+    let state;
+    for (let i = 0; i < 100; i++) {
+      state = await ask(frame);
+      if (state.hasFocus === hasFocus) break;
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    return state;
+  }
+
+  D.checkAsync('Focus that moves into a frame doesn’t make the page inactive', spec('feature'),
+    () => inFrame({}, PAGE, (frame) => {
+      const states = [`${show(matching())}, ${show(matching(frame.contentWindow))}`];
+      frame.focus();
+      states.push(`${show(matching())}, ${show(matching(frame.contentWindow))}`);
+      return { pass: states.every((state) => state === 'active, active'), actual: states.join('; then ') };
+    }), { in: '#frame-checks', expected: 'the page and a same-origin frame: active, active; then active, active' });
+  D.checkAsync('A frame with another origin sees only whether the focus is inside it', spec('frames'),
+    () => inFrame({ sandbox: 'allow-scripts' }, REPORTER, async (frame, toPage) => {
+      const states = [await askWhen(frame, false)];
+      if (states[0].origin !== 'null') return { skip: `The frame’s origin is ${states[0].origin}, not an opaque one.` };
+      frame.focus();
+      states.push(await askWhen(frame, true));
+      toPage();
+      states.push(await askWhen(frame, false));
+      const values = states.map((state) => show(state.values)).join(', then ');
+      return { pass: values === 'inactive, then active, then inactive', actual: values };
+    }), { in: '#frame-checks', expected: 'inactive, then active, then inactive' });
+  D.checkAsync('…unless the page allows it window-focus-state', spec('frames'),
+    () => inFrame({ sandbox: 'allow-scripts', allow: 'window-focus-state *' }, REPORTER, async (frame) => {
+      const state = await askWhen(frame, false);
+      return { pass: !state.hasFocus && show(state.values) === 'active', actual: `${show(state.values)}; document.hasFocus(): ${state.hasFocus}` };
+    }), { in: '#frame-checks', expected: 'active; document.hasFocus(): false' });
+  D.checkAsync('allow="window-focus-state ‘none’" limits a same-origin frame too', spec('frames'),
+    () => inFrame({ allow: "window-focus-state 'none'" }, PAGE, (frame) => {
+      const before = show(matching(frame.contentWindow));
+      frame.focus();
+      const after = show(matching(frame.contentWindow));
+      return { pass: before === 'inactive' && after === 'active', actual: `${before}, then ${after}` };
+    }), { in: '#frame-checks', expected: 'inactive, then active with the focus' });
+  D.checkAsync('A document without script is always active, whatever the policy and the focus', spec('no-script'),
+    () => inFrame({ sandbox: 'allow-same-origin', allow: "window-focus-state 'none'" }, PAGE, (frame) => {
+      const { contentDocument: doc, contentWindow: win } = frame;
+      if (doc.hasFocus()) return { pass: false, actual: 'the frame has the focus too early' };
+      const states = [show(matching(win))];
+      frame.focus();
+      states.push(show(matching(win)));
+      return { pass: states.join() === 'active,active', actual: states.join(', then ') };
+    }), { in: '#frame-checks', expected: 'active, then active' });
+
+  D.checkAsync('An SVG image has no script either, so it is always active', spec('no-script'), async () => {
+    const queries = ['(window-focus: active)', '(window-focus: inactive)'];
+    const image = new Image();
+    image.src = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="2" height="1"><style>rect { fill: red; }
+      ${queries.map((query, i) => `@media ${query} { #r${i} { fill: lime; } }`).join(' ')}</style><rect id="r0" width="1" height="1"/><rect id="r1" x="1" width="1" height="1"/></svg>`)}`;
+    await image.decode();
+    const context = Object.assign(document.createElement('canvas'), { width: 2, height: 1 }).getContext('2d');
+    context.drawImage(image, 0, 0);
+    const { data } = context.getImageData(0, 0, 2, 1);
+    const actual = show(VALUES.filter((value, i) => data[i * 4 + 1] > 128));
+    return { pass: actual === 'active', actual };
+  }, { in: '#frame-checks', expected: 'active' });
+
+  // The live frames, the event log, and the checks by eye.
+  const LABELED = `<!doctype html><title>frame</title><style>body { font: 14px system-ui, sans-serif; margin: 8px; }
+    @media (window-focus: active) { body::before { content: "active"; } }
+    @media (window-focus: inactive) { body::before { content: "inactive"; } }</style>`;
+  for (const [name, attributes] of [
+    ['A: another origin', { sandbox: 'allow-scripts' }],
+    ['B: another origin, allowed window-focus-state', { sandbox: 'allow-scripts', allow: 'window-focus-state *' }],
+    ['C: a document without script, such as an email', { sandbox: 'allow-same-origin' }],
+  ]) {
+    const labeled = document.createElement('div');
+    const frame = document.createElement('iframe');
+    for (const [key, value] of Object.entries(attributes)) frame.setAttribute(key, value);
+    frame.title = name;
+    frame.srcdoc = LABELED;
+    labeled.append(name, frame);
+    $('frames').append(labeled);
+  }
+  if (D.supported) {
+    const lines = [];
+    let causedByChecks = true;
+    D.ready.then(() => { causedByChecks = false; });
+    // The value, and what the rules of this page's style sheet say, in the first of the events: the capture phase hears the
+    // events at elements too.
+    for (const type of ['blur', 'focus']) {
+      addEventListener(type, ({ target, isTrusted }) => {
+        if (!isTrusted || causedByChecks) return;
+        const value = show(matching());
+        const rule = getComputedStyle(document.querySelector('.title-bar')).getPropertyValue('--rule').trim();
+        const right = value === now() && rule === now();
+        if (target !== window && right) return; // Only a wrong value is news there.
+        lines.push(`${type}: ${value}, ${right ? 'as it should be' : `but it should be ${now()}${rule === value ? '' : `, and the style rules say ${rule}`}`}`);
+        $('events').textContent = lines.slice(-6).join('\n');
+      }, true);
+    }
+    $('events').textContent = 'Nothing yet. Leave the window and come back.';
+  }
+
+  const works = () => matching().join() === now() || `the value here is ${show(matching())}, not ${now()}.`;
+  const bar = (background, color, state, selection) => `<div style="border: 1px solid #9ca3af; border-radius: 8px; overflow: hidden; background: white; color: #111827; margin-bottom: 8px">
+    <div style="padding: 0.4rem 0.75rem; font-weight: 600; background: ${background}; color: ${color}">Example App <span style="font-weight: 400">(${state})</span></div>
+    <p style="margin: 0; padding: 0.75rem"><span style="background: ${selection}">Select part</span> of this sentence, then leave the window.</p></div>`;
+  D.look('The title bar and the selection dim when you leave the window', spec('example-title-bar'), {
+    in: '#eye-checks',
+    live: '#app',
+    precondition: works,
+    instruction: `<ol><li>Select part of the sentence in the app. It looks like the first picture.</li>
+      <li>Click a window of another application. The title bar and the selected text turn gray at once, like the second picture.</li>
+      <li>Click this page again. The title bar is blue again.</li>
+      <li>Click in the browser’s address bar, if it has one, and type a letter. The title bar is gray, because your typing no longer goes to the page.</li></ol>`,
+    referenceCaption: 'With the focus, and without it',
+    reference: bar('#1e3a8a', 'white', 'active', '#93c5fd') + bar('#e5e7eb', '#4b5563', 'inactive', '#d1d5db'),
+  });
+  D.look('Only a frame that is allowed to follows the window', spec('frames'), {
+    in: '#eye-checks',
+    live: '#frames',
+    precondition: works,
+    instruction: `<ol><li>With the focus in this page, A says inactive, and B and C say active.</li>
+      <li>Click a window of another application. B turns to inactive with the title bar above. A stays inactive, and C stays active.</li>
+      <li>Click inside frame A. A says active, and so does the title bar. Click the other window again: A and B say inactive, and C still says active.</li></ol>`,
+    referenceCaption: 'What the frames say',
+    reference: `<table style="border-collapse: collapse"><thead><tr><th style="text-align: start; padding: 4px 8px 4px 0">Focus in</th><th style="padding: 4px 6px">A</th><th style="padding: 4px 6px">B</th><th style="padding: 4px 6px">C</th></tr></thead>
+      <tbody>${[['this page', 'inactive', 'active', 'active'], ['frame A', 'active', 'active', 'active'], ['another window', 'inactive', 'inactive', 'active']]
+        .map((row) => `<tr>${row.map((cell, i) => `<td style="padding: 4px 6px 4px 0">${cell}</td>`).join('')}</tr>`).join('')}</tbody></table>`,
+  });
+  D.look('The value has changed by the time the blur and focus events arrive', spec('feature'), {
+    in: '#eye-checks',
+    live: '#events',
+    precondition: works,
+    instruction: `<p>Click this text, so that the focus is in this page and not in a frame. Then leave this window and come back a few times: another application, another tab, the address bar, and by
+      minimizing it. Each line ends in “as it
+      should be”, and there is a <code>blur: inactive</code> line for each time you left and a <code>focus: active</code> line for each time you
+      came back. A <code>blur: active</code> line is right too: it comes from clicking inside a frame of this page.</p>`,
+  });
+</script>
+</html>

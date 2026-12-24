@@ -6,8 +6,11 @@ behavior can be built and is useful. It isn't meant as a production library.
 | File | What it is |
 | --- | --- |
 | [window-focus-media-query.js](window-focus-media-query.js) | The polyfill. One script, no dependencies, no build step. It does nothing when the browser supports the feature natively. |
-| [demo.html](demo.html) | An app window whose title bar and text selection dim when you switch to another window. |
+| [demo.html](demo.html) | The Polyfill demo: an app window whose title bar and text selection dim when you switch to another window. |
 | [test.html](test.html) | Self-checking tests. Open the page and it prints `PASS`/`FAIL` lines. |
+| [expected-failures.json](expected-failures.json) | The [conformance subtests](../tests/) that fail with the polyfill. |
+
+To check a browser's own implementation, use the [Native demo (no polyfill)](../demo/).
 
 ## Use it
 
@@ -46,12 +49,24 @@ All 5 tests pass in Chrome 152.
 
 1. **Frames allowed by the embedding page.** The spec lets a cross-origin frame follow the window when the embedding
    page allows `window-focus-state`. Script in the frame can't see that permission or the top-level window, so the
-   polyfill always gives cross-origin frames the restricted value.
-2. **Timing.** The value changes one task after the `focus` or `blur` event, rather than in the same task.
+   polyfill always gives cross-origin frames the restricted value (limit of script). It also doesn't look at the policy
+   of a same-origin frame, or at the page's `Permissions-Policy` header, which it could (polyfill gap).
+2. **Timing.** The value changes one task after the `focus` or `blur` event, rather than before the first of them
+   (polyfill gap). The polyfill listens for the events at its own window and the top-level one, so when the window loses the focus
+   while another frame has it, it hears nothing, and the value doesn't change (polyfill gap: it could look at
+   `document.hasFocus()` from time to time).
 3. **Documents without script.** The spec makes the feature `active` where scripting is disabled. The polyfill is a
-   script, so it doesn't run there, and the query doesn't match at all.
+   script, so it doesn't run there, and the query doesn't match at all. The polyfill of the page around such a
+   document could reach it, if it has the same origin (polyfill gap).
 4. **Only `@media` rules.** Queries in `<link media>`, `<source media>`, `@import … media`, and `matchMedia()` aren't
-   handled, nor are cross-origin style sheets.
+   handled, nor are constructed style sheets (polyfill gap) or cross-origin style sheets (limit of script: a page can't
+   read their rules).
+5. **Only its own document.** Frames that don't load the polyfill don't have the feature. A script could reach
+   same-origin ones (polyfill gap), but not cross-origin ones (limit of script).
+
+"Limit of script" means a script can't do it, "polyfill gap" that it could but doesn't, and "polyfill bug" that it does
+something wrong. Because of 4 and 5, every conformance subtest fails with the polyfill:
+[expected-failures.json](expected-failures.json) lists them, and [REQUIREMENTS.md](../tests/REQUIREMENTS.md) says why.
 
 ## Notes for browser engines
 
