@@ -226,6 +226,8 @@
   // The points of a route, or a curve's four, or null for an empty path.
   function findRoute(a, b, sides, { type = 'straight', reach, gap: [gapA, gapB] }) {
     const facing = automaticSides(a, b);
+    // Nothing is drawn between the centers of boxes that overlap.
+    if (facing[0] === 'center' && sides[0] === 'center' && sides[1] === 'center') return null;
     if (type !== 'straight') {
       if (sides.includes('center') && facing[0] === 'center') type = 'straight';
       else {

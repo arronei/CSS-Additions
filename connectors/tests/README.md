@@ -11,7 +11,7 @@ web-platform-tests server, or with `node tools/run-tests.mjs connectors`, not fr
   mutation check, and the spec's ambiguities.
 - [baseline-passes.json](baseline-passes.json) lists the only subtests that pass in a browser without the feature: values that must stay invalid. If another one does, that
   subtest is broken: `node tools/run-tests.mjs --baseline connectors`, in a stock Chrome, fails and names it.
-- With the polyfill (`--polyfill`), 107 of the 339 subtests fail, as [polyfill/expected-failures.json](../polyfill/expected-failures.json) lists.
+- With the polyfill (`--polyfill`), 107 of the 348 subtests fail, as [polyfill/expected-failures.json](../polyfill/expected-failures.json) lists.
   [REQUIREMENTS.md](REQUIREMENTS.md#polyfill-expected-failures) labels each one a polyfill gap or a polyfill bug.
 
 | Demo | What it shows |

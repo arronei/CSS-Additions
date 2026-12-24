@@ -62,8 +62,8 @@ node tools/run-polyfill-tests.mjs connectors
 
 All 8 tests pass in Chrome 159.
 
-The conformance tests in [tests/](tests/) also run against it: `node tools/run-tests.mjs --polyfill connectors`. 232 of
-their 339 subtests pass. The other 107 are in [expected-failures.json](polyfill/expected-failures.json), and
+The conformance tests in [tests/](tests/) also run against it: `node tools/run-tests.mjs --polyfill connectors`. 241 of
+their 348 subtests pass. The other 107 are in [expected-failures.json](polyfill/expected-failures.json), and
 [tests/REQUIREMENTS.md](tests/REQUIREMENTS.md#polyfill-expected-failures) says why each one fails.
 
 To try the demos, serve the repository over HTTP (for example `python -m http.server`) and open

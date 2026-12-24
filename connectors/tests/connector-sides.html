@@ -43,6 +43,43 @@
   path_test('auto: when only the corners touch, the end is the center', {
     a: [20, 20], b: [80, 60], value: 'connector(--a, --b right)', path: 'M 80 53.333 L 140 80', why: 'a distance of 0 isn’t positive (#ends)' });
 
+  // Nothing is drawn between the centers of boxes that overlap. --a is tall and --b is wide, and they overlap from (30, 130) to
+  // (40, 140). The line between their centers, (30, 80) and (110, 140), leaves --a at (40, 87.5) and enters --b only at
+  // (96.667, 130), so there is a line that would be drawn. In the control, the line to (190, 140) leaves --a at y = 80 + 60 / 16.
+  const CROSS = anchor('--a', [20, 20, 20, 120]) + anchor('--b', [30, 130, 160, 20]);
+  const empty_test = (name, options) => promise_test((t) => assert_only_control_moves(t, options), name);
+  for (const [ends, route] of [['--a, --b', ''], ['--a center, --b center', ''], ['--a, --b center', ''], ['--a, --b', ', elbow'], ['--a center, --b center', ', curve 60px']]) {
+    empty_test(`boxes that overlap: the path between two centers is empty (${ends}${route})`, {
+      control: CROSS + box(`connector(--a center, --b right${route})`), control_point: [40, 83.75], control_why: 'with a side at the other end there is a line',
+      html: CROSS + box(`connector(${ends}${route})`), why: 'if the boxes overlap and both ends are center, the path is empty in every route, so the box isn’t moved (#ends)' });
+  }
+  // They share only the point (40, 140). In the control, the line from (30, 80) to (200, 150) leaves --a at y = 80 + 70 / 17.
+  const CORNER = anchor('--a', [20, 20, 20, 120]) + anchor('--b', [40, 140, 160, 20]);
+  empty_test('boxes that touch at a corner: the path between two centers is empty', {
+    control: CORNER + box('connector(--a, --b right)'), control_point: [40, 84.118], control_why: 'with a side at the other end there is a line',
+    html: CORNER + box('connector(--a, --b)'), why: 'a distance of 0 isn’t positive, so the boxes overlap and both ends are center (#ends)' });
+  empty_test('from an element to itself, with automatic sides, the path is empty', {
+    control: anchor('--a', [20, 20]) + box('connector(--a top, --a right)'), control_point: [50, 20], control_why: 'with sides there is a line',
+    html: anchor('--a', [20, 20]) + box('connector(--a, --a)'), why: 'a box overlaps itself (#ends)' });
+  // --a is from (20, 20) to (120, 80) with its center at (70, 50). The left of --b, (90, 50), is in it, and its right, (250, 50), isn't.
+  const INSIDE = anchor('--a', [20, 20, 100, 60]) + anchor('--b', [90, 30, 160, 40]);
+  empty_test('center: if the other end is inside the box, the path is empty', {
+    control: INSIDE + box('connector(--a center, --b right)'), control_point: [120, 50], control_why: 'the line to the other side crosses the edge',
+    html: INSIDE + box('connector(--a center, --b left)'), why: 'the line doesn’t cross the edge of the box (#ends)' });
+  promise_test(async (t) => {
+    const chart = await show(t, anchor('--a', [20, 20, 20, 120]) + anchor('--b', [130, 130, 160, 20]) + box('connector(--a, --b)'));
+    const [x, y] = position(chart);
+    const [, b, el] = chart.children;
+    // dx = 90 and dy = -10, so right, (40, 80), and left.
+    assert_point(middle(el), [x + 40, y + 80], 'precondition: the boxes are apart, and the line starts at the right of --a');
+    b.style.left = '30px';
+    await settled();
+    assert_point(middle(el), [x + 180, y + 260], 'the boxes overlap, so the path is empty and the box isn’t moved (#ends)');
+    b.style.left = '130px';
+    await settled();
+    assert_point(middle(el), [x + 40, y + 80], 'the line is back when the boxes part (#ends)');
+  }, 'the line disappears while the boxes overlap, and comes back when they part');
+
   // Named sides, with sizes that aren't whole pixels. The box is from (20.5, 30.25) to (81.75, 71).
   for (const [side, point] of Object.entries({ top: '51.125 30.25', right: '81.75 50.625', bottom: '51.125 71', left: '20.5 50.625' })) {
     path_test(`${side}: the middle of that side, without rounding`, {
