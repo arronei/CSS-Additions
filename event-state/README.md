@@ -74,8 +74,8 @@ node tools/run-polyfill-tests.mjs event-state
 
 All 11 tests pass in Chrome 159.
 
-The conformance tests in [tests/](tests/) also run against it: `node tools/run-tests.mjs --polyfill event-state`. 200 of
-their 260 subtests pass. The other 60 are in [expected-failures.json](polyfill/expected-failures.json), and
+The conformance tests in [tests/](tests/) also run against it: `node tools/run-tests.mjs --polyfill event-state`. 204 of
+their 264 subtests pass. The other 60 are in [expected-failures.json](polyfill/expected-failures.json), and
 [tests/REQUIREMENTS.md](tests/REQUIREMENTS.md#polyfill-expected-failures) says why each one fails. Each limit below is
 labelled: "limit of script" means a script can't do it, "polyfill gap" that it could but this one doesn't, and "polyfill
 bug" that it does something wrong.

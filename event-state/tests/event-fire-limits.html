@@ -184,4 +184,41 @@
     assert_has(el, 'data-control', 'precondition: event-fire works');
     assert_equals(el.getAttributeNS('urn:x', 'data-on'), 'other', 'only an attribute with no namespace is removed (#applying)');
   }, 'clear leaves an attribute in a namespace alone');
+
+  // ---- Elements that the user agent made (#collecting), and :visited (#privacy) ----
+
+  test((t) => {
+    assert_implements_optional(CSS.supports('selector(::details-content)'), '::details-content is supported');
+    // ::details-content is an element in the shadow tree of details, which is in the path of a click on its contents.
+    // If it had changes of its own, its toggle would be the nearest one, and details wouldn't toggle.
+    const el = setup(t, `<style>
+        .own, .own::details-content { event-fire: toggle data-on click; }
+      </style><details id=target class=own open><summary>x</summary><p>y</p></details>`);
+    el.querySelector('p').dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
+    assert_has(el, 'data-on', 'an element in a user agent\'s own shadow tree is skipped, so its toggle isn\'t the nearest (#collecting)');
+  }, 'an element that the user agent made for its own use has no changes');
+
+  test((t) => {
+    // The link goes to this page, which a browser with a history has visited. In another browser the subtest can't fail
+    // at the second assertion.
+    const el = setup(t, `<style>
+        .link { event-attribute: data-any; event-fire: set dblclick, set data-named dblclick; }
+        .link:visited { event-attribute: data-visited; }
+      </style><a id=target class=link>x</a>`);
+    el.href = location.href;
+    el.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    assert_has(el, 'data-any', 'the rule that applies to every link counts (#event-fire)');
+    assert_has_not(el, 'data-visited', 'event-attribute is ignored in a :visited rule (#privacy)');
+  }, 'event-attribute is ignored in a :visited rule');
+
+  test((t) => {
+    const el = setup(t, `<style>
+        .link { event-fire: set data-any dblclick; }
+        .link:visited { event-fire: set data-visited dblclick; }
+      </style><a id=target class=link>x</a>`);
+    el.href = location.href;
+    el.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    assert_has(el, 'data-any', 'the rule that applies to every link counts (#event-fire)');
+    assert_has_not(el, 'data-visited', 'event-fire is ignored in a :visited rule (#privacy)');
+  }, 'event-fire is ignored in a :visited rule');
 </script>

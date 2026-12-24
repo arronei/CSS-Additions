@@ -138,6 +138,23 @@
   }, 'pointerenter and pointerleave when the pointer moves onto descendants');
 
   promise_test(async (t) => {
+    // The browser fires one event at the host and one at each element in the tree. Those in the tree aren't composed, so
+    // the host isn't in their path.
+    const el = setup(t, '<div id=target class="box pointer"></div>');
+    const inner = document.createElement('p');
+    inner.style = 'margin: 0; height: 100%';
+    el.attachShadow({ mode: 'open' }).append(inner);
+    const entered = [];
+    inner.addEventListener('pointerenter', (e) => entered.push(e.isTrusted));
+    await away();
+    await point_at(el);
+    assert_array_equals(entered, [true], 'precondition: the pointer entered an element in the shadow tree too');
+    assert_equals(attributes(el), 'data-in', 'the host toggles once when the pointer enters it and something in its tree (#collecting)');
+    await away();
+    assert_equals(attributes(el), 'data-in,data-out', 'and once when the pointer leaves them (#collecting)');
+  }, 'a host toggles once when the pointer enters or leaves its shadow tree');
+
+  promise_test(async (t) => {
     const el = setup(t, '<div id=target tabindex=0 class=box></div>');
     el.setAttribute('style', `event-fire: ${Object.keys(KEYS).map((name) => `set data-${name} keydown(${name})`)}`);
     for (const [name, [value, code]] of Object.entries(KEYS)) {

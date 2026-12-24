@@ -10,7 +10,7 @@ polyfill, and load no polyfill. The polyfill has its own self-checking tests: se
   without the feature: each assertion that nothing changes, or that a value is invalid, comes with one in the same
   subtest that only a browser with the feature can pass. `node tools/run-tests.mjs --baseline event-state`, in a stock
   Chrome, fails if that stops being true.
-- With the polyfill (`--polyfill`), 200 of the 260 subtests pass. The 60 others are in
+- With the polyfill (`--polyfill`), 204 of the 264 subtests pass. The 60 others are in
   [polyfill/expected-failures.json](../polyfill/expected-failures.json), each labelled in REQUIREMENTS.md as a **polyfill
   gap** (the properties aren't in CSSOM; a stopped event makes its changes late; style sheets in shadow trees, frames,
   and constructed style sheets aren't read; `all` and `@keyframes`) or a **polyfill bug** (escapes and comments in a
@@ -41,7 +41,7 @@ web-platform-tests server, or with `node tools/run-tests.mjs event-state`, not f
 | [event-fire-path.html](https://github.com/arronei/CSS-Additions/blob/main/event-state/tests/event-fire-path.html) | More controls and things that aren't controls, every key in a control, which toggle is the nearest, and shadow trees: `:host`, slots, a page's rules, and events that aren't composed or don't bubble. |
 | [event-fire-dispatch.html](https://github.com/arronei/CSS-Additions/blob/main/event-state/tests/event-fire-dispatch.html) | The path and styles from before the first listener are used, and the DOM after the last one. Canceled, stopped, repeated, and nested events. Mutation records, custom elements, namespaces, and how long the attribute stays. |
 | [event-fire-input.html](https://github.com/arronei/CSS-Additions/blob/main/event-state/tests/event-fire-input.html) | The user's input: a double-click, the right button, links, labels, form controls, Tab, the pointer, each key in the list, typing, shortcuts, and disabled and inert elements. Sends trusted input with `testdriver.js`, so run it with `./wpt run` or `run-tests.mjs`. |
-| [event-fire-limits.html](https://github.com/arronei/CSS-Additions/blob/main/event-state/tests/event-fire-limits.html) | The edges of the limits: every type of `input` as a control, controls that keep their keys or aren't rendered, the case of key names, modifiers with every key, untrusted events of every type, and events that are canceled in each way. |
+| [event-fire-limits.html](https://github.com/arronei/CSS-Additions/blob/main/event-state/tests/event-fire-limits.html) | The edges of the limits: every type of `input` as a control, controls that keep their keys or aren't rendered, the case of key names, modifiers with every key, untrusted events of every type, events that are canceled in each way, elements that the browser made, and `:visited` rules. |
 | [event-fire-documents.html](https://github.com/arronei/CSS-Additions/blob/main/event-state/tests/event-fire-documents.html) | XML documents, a frame with script turned off, Content Security Policy, and events and elements in other documents. |
 
 `support/helpers.js` has the helpers that these share.

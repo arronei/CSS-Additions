@@ -9,13 +9,13 @@ from testdriver.js, as a user's), **manual** (a person, with [event-fire-manual.
 steps check by script that the feature is there and disable Pass and Fail without it, or with the
 [native demo](../demo/)).
 
-Summary: 80 requirements. **74 covered** (2 of them only by the manual page), **1 partly** (ES-76), **no gaps**,
+Summary: 82 requirements. **76 covered** (2 of them only by the manual page), **1 partly** (ES-76), **no gaps**,
 **2 untestable**, **3 n/a**.
 
-Before this work, the tests had 131 subtests in 5 files and no requirement list. Now there are 260 subtests in 12 files,
+Before this work, the tests had 131 subtests in 5 files and no requirement list. Now there are 264 subtests in 12 files,
 and a manual page with 6 steps. In a stock browser 31 pass, as before, all of them no-regression guards in
 [baseline-passes.json](baseline-passes.json) (values outside the grammar, which must stay invalid); `node
-tools/run-tests.mjs --baseline event-state` exits 0. All 129 new subtests fail in a stock browser.
+tools/run-tests.mjs --baseline event-state` exits 0. All 133 new subtests fail in a stock browser.
 
 Subtest names are quoted exactly. File names drop the `event-fire-` prefix, except for event-state-parsing.html and
 event-fire-manual.html. Every new subtest that asserts that nothing changes, or that a value is invalid, also proves in
@@ -65,7 +65,7 @@ the same subtest that the feature is active. For an invalid value, that is an ea
 | ES-39 | [#privacy](https://arronei.github.io/CSS-Additions/event-state/spec/#privacy) | No key that enters or deletes text can be named, except Enter. | values.html: "a key that isn't in the list can't be used"; input.html: "typing text changes nothing, even with every key in the list" | automated + testdriver | covered |
 | ES-40 | [#collecting](https://arronei.github.io/CSS-Additions/event-state/spec/#collecting) | Changes are collected before any listener runs: from the styles at that moment. | processing.html: "the styles from before the listeners ran are used", "a change to one element doesn't alter what the same event does to another"; dispatch.html: "the changes are collected before a capturing listener on the window runs", "the name in event-attribute from before the listeners ran is used" | automated | covered |
 | ES-41 | [#collecting](https://arronei.github.io/CSS-Additions/event-state/spec/#collecting) | The event's path from before the listeners is used, from the target outward. | dispatch.html: "the path from before the listeners ran is used", "elements are changed from the target outward" | automated | covered |
-| ES-42 | [#collecting](https://arronei.github.io/CSS-Additions/event-state/spec/#collecting) | An event that doesn't bubble counts for its target and the hosts of the shadow trees that the target is in, and nothing else. | descendants.html: "an event that doesn't bubble counts for its target only"; path.html: "an event that doesn't bubble counts for the target and the hosts of its trees"; limits.html: "an event that doesn't bubble counts for the target and every host, and not for the target's parent" | automated | covered |
+| ES-42 | [#collecting](https://arronei.github.io/CSS-Additions/event-state/spec/#collecting) | An event that doesn't bubble counts for its target and the hosts of the shadow trees that the target is in, and nothing else. | descendants.html: "an event that doesn't bubble counts for its target only"; path.html: "an event that doesn't bubble counts for the target and the hosts of its trees"; limits.html: "an event that doesn't bubble counts for the target and every host, and not for the target's parent"; input.html: "a host toggles once when the pointer enters or leaves its shadow tree" | automated | covered |
 | ES-43 | [#collecting](https://arronei.github.io/CSS-Additions/event-state/spec/#collecting) | An element that isn't connected is skipped. | processing.html: "an element that isn't connected isn't changed"; limits.html: "an element that a listener connects isn't changed" | automated | covered |
 | ES-44 | [#collecting](https://arronei.github.io/CSS-Additions/event-state/spec/#collecting) | An element whose document isn't fully active is skipped. | dispatch.html: "an element in a document with no window isn't changed"; documents.html: "an element in the document of a removed frame isn't changed" | automated | covered |
 | ES-45 | [#collecting](https://arronei.github.io/CSS-Additions/event-state/spec/#collecting) | An event toggles a given name on one element at most, the nearest to the target; that element can toggle it more than once. Names are compared as target attribute names. Also #descendants. | descendants.html: "an event toggles an attribute on the nearest element only", "toggles of different attributes don't affect each other"; path.html: "names that differ only in case are the same name for the nearest toggle", "the nearest toggle is worked out again for each event", "only a toggle in it stops an element from toggling"; dispatch.html: "an outer element doesn't toggle when a listener removes the inner one" | automated | covered |
@@ -104,6 +104,8 @@ the same subtest that the feature is active. For an invalid value, that is an ea
 | ES-78 | [#privacy](https://arronei.github.io/CSS-Additions/event-state/spec/#privacy) | What a style sheet can learn, and that nothing is stored. | — | — | n/a: consequences of the rules above, not requirements |
 | ES-79 | [#security](https://arronei.github.io/CSS-Additions/event-state/spec/#security) | Sanitizers leave the properties out. | — | — | n/a: about other software. The HTML Sanitizer API doesn't filter by property |
 | ES-80 | [#a11y](https://arronei.github.io/CSS-Additions/event-state/spec/#a11y) | Accessibility advice, developer tools, alternatives, changes to other specifications, and the questionnaire. | — | — | n/a: non-normative sections |
+| ES-81 | [#collecting](https://arronei.github.io/CSS-Additions/event-state/spec/#collecting) | An element in a shadow tree that the user agent made for one of its own elements is skipped. | limits.html: "an element that the user agent made for its own use has no changes" (through `::details-content`; a page can't see the attributes of such an element) | automated | covered |
+| ES-82 | [#privacy](https://arronei.github.io/CSS-Additions/event-state/spec/#privacy) | Both properties are ignored in a rule that applies only because a link was visited. | limits.html: "event-attribute is ignored in a :visited rule", "event-fire is ignored in a :visited rule" (they can fail only where the browser has a history, so that a link to the page itself is visited) | automated | covered |
 
 ## Changes to existing subtests (needs owner approval)
 
@@ -112,10 +114,10 @@ be wrong or to pass for the wrong reason. `support/helpers.js` has new helpers a
 
 ## Polyfill expected failures
 
-With `--polyfill`, 200 of 260 subtests pass. The 60 others are in
+With `--polyfill`, 204 of 264 subtests pass. The 60 others are in
 [polyfill/expected-failures.json](../polyfill/expected-failures.json): the 38 that were there and 22 new ones. "Limit of
 script" means that no script can do it, "polyfill gap" that a script could and this one doesn't, and "polyfill bug" that
-it does something wrong. **None is a limit of script**: the reference model below is a script, and it passes all 260. The
+it does something wrong. **None is a limit of script**: the reference model below is a script, and it passes all 264. The
 list had no labels before, and the README said that the parsing test "needs the real properties"; it doesn't.
 
 | Reason | Subtests |
@@ -135,7 +137,7 @@ list had no labels before, and the README said that the parsing test "needs the 
 ## Mutation check
 
 The polyfill fails 60 subtests, so the check used a **reference model**: a script, kept outside the repository, that
-does what the polyfill does and closes every gap and bug above. It passes all 260 subtests. Each of 84 mutants was a copy
+does what the polyfill does and closes every gap and bug above. It passes all 264 subtests. Each of 84 mutants was a copy
 of the model with one mistake, run with `--polyfill` in a scratch copy of the repository. All are caught, 31 of them only
 by the new files. The mutants:
 
@@ -171,7 +173,8 @@ Listed for the editor. The spec is unchanged.
 4. **SVG links.** A control is "An `a` or `area` element with an `href` attribute", which the spec links to HTML, so an
    SVG `a` in a card isn't one: a click follows the link and also toggles the card. That looks like an oversight. Not
    tested.
-5. **User-agent shadow trees.** The spec doesn't say whether elements in them are in the path. It matters for a
+5. **User-agent shadow trees.** The spec says that elements in them have no changes (ES-81), but not whether one can be
+   the control that keeps an event. It matters for a
    `details` element with no `summary`, whose label the user agent makes: a click on it opens the element, and no
    `summary` element is there to keep the click. Not tested.
 6. **A disabled control in a card.** #interactions says no `click` is fired at a disabled control. Browsers have differed
@@ -179,7 +182,7 @@ Listed for the editor. The spec is unchanged.
    control only.
 7. **A repeated key**, as in `keydown(escape escape)`, is valid by the grammar; whether the serialization keeps both
    isn't said. Not tested.
-8. **`pointerenter` in a shadow tree.** The rule for hosts assumes that user agents don't make `pointerenter` and
+8. **`pointerenter` in a shadow tree.** The note in #collecting and the rule for hosts assumes that user agents don't make `pointerenter` and
    `pointerleave` composed. Pointer Events says only that `composed` SHOULD be false for them; if a user agent made it true, a host would toggle once for each
    element in its tree that the pointer enters. Chromium doesn't.
 9. **"At most one step for each rendering"** (#security) is a consequence of how user agents update what the pointer is
