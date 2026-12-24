@@ -30,19 +30,17 @@ them cover yet.
 
 ## What the patch implements
 
-Adds the `selection` property (`individual | atomic | skip`, not inherited, initial `individual`). An atomic unit is the outermost element with `selection: atomic` (editing hosts and form controls excepted). A skipped element has `selection: skip`, doesn't contain the selection's anchor node, and isn't editable. Selection.toString(), the selected text used for copy and drag (FrameSelection::SelectedText and SelectedTextForClipboard), and the selection highlight leave out skipped elements; toString() and the selected text also hold the whole of any atomic unit the range holds part of, while the range itself is unchanged. With a pointer, a click or drag end inside an atomic unit, or a drag focus inside a skipped element, goes to the element's nearer edge by which half of its box the pointer is in; a double-click in a unit selects the unit, and a double-clicked word stops at a unit's edge. Moving or extending by character or word steps over an atomic unit (and, when extending, over a skipped element) in one step, so Backspace after a unit in an editing host deletes the whole unit. A press on skipped content inside a selection starts a new selection instead of dragging the old one.
+Adds the `selection` property (`individual | atomic | skip`, not inherited, initial `individual`). An atomic unit is the outermost element with `selection: atomic` in the flat tree, other than an input or a textarea; the walk stops at an editing host, so only units in that host count and an editing host is never a unit, and a unit has no effect on a selection anchored in an editing host inside it. A skipped element has `selection: skip`, doesn't contain the selection's anchor in the flat tree, and isn't an editing host or in one (a contenteditable=false element in a host and a document in design mode included). Selection.toString(), the selected text used for copy, cut and drag, and the highlight hold the whole of each unit that the range holds a rendered character or an image of, and leave out skipped elements as if they weren't rendered (one space, or a line break, where one was), while the range is unchanged. With the mouse, a caret, the anchor of a drag, or a focus that lands in a unit, and a focus that lands in a skipped element, goes to the element's nearer edge by which half of its box the pointer is in, in the inline direction of the text around it; a drag or a triple-click doesn't anchor the selection in a skipped element the press wasn't in; a double-click selects a whole unit and stops at the edges of units and skip elements; a triple-click in a skip element selects only what is in it. Moving or extending by character or word (keyboard and modify()) steps over a unit in one step, with a word boundary at each edge of a unit; extending goes past a skipped element and takes the next character or word; moving or extending by line puts an end that would be inside one at its nearer edge. In an editing host, deleting, Backspace, Delete, cutting, typing over and pasting over a selection remove the whole of each unit that the range holds part of, and text typed just before or after a unit goes outside it. Select All doesn't anchor the selection in a skipped element that the document starts with. A press on skipped content inside a selection starts a new selection instead of dragging the old one.
 
 ### Not implemented yet
 
-- The HTML put on the clipboard (`SelectedHtmlForClipboard`) still serializes the whole range: skipped elements aren't left out of it and atomic units aren't widened. Plain text is right.
-- The highlight leaves out skipped elements, but a selection that script ends inside an atomic unit is painted only up to where the range ends, not over the whole unit.
-- Skipped elements and atomic units inside shadow trees aren't found when building `toString()` (the DOM-tree walk doesn't enter shadow roots); the copied text uses the flat tree and does.
-- The nearer edge uses the element's bounding box, not its first box, for an element that wraps onto more than one line.
-- Extending into a skipped element at its very start stops at its edge first, then steps over it on the next key press.
-- A drag that continues after a double-click doesn't treat a unit as one word. Triple-click, Select All and find-in-page are unchanged (as the spec asks for find).
-- Forward Delete just before a unit isn't special-cased beyond the general one-step move; it hasn't been checked.
-- Sharing, translation and read-aloud use the selected text only where they go through FrameSelection::SelectedText.
-- Spelling and grammar suggestions can still offer to replace part of an atomic unit (#holds-ua asks that they don't). A find-in-page match that becomes the selection follows the property only through toString() and the copied text, like any other range.
+- The HTML put on the clipboard and in a drag (`SelectedHtmlForClipboard` and the drag data) still serializes the whole range: skipped elements aren't left out of it and atomic units aren't widened. Plain text is right. The HTML assertions of selection-clipboard.https.html fail for this.
+- Pasting beside a unit: only typed text (InsertTextCommand) is moved outside the unit; pasted content (ReplaceSelectionCommand) at a unit's edge can still go into it. Pasting over a selection does remove whole units (it deletes through DeleteSelectionCommand).
+- Touch: long-press, tap and selection handles aren't adjusted (the mouse press, drag, double- and triple-click are). A word selected by a right-click (context menu) isn't adjusted either.
+- The nearer edge uses the element's bounding box, not its first box, for an element on more than one line (the spec's open issue #issue-lines; the tests accept either edge).
+- `toString()` walks the DOM tree: a range that lies inside a shadow tree within a unit in the light tree isn't widened to that unit (the flat-tree paint and copy paths are).
+- In bidi text, when Blink's bidi adjustment of a drag moves an end, the adjusted end isn't checked again against units and skipped elements.
+- Spelling and grammar suggestions can still offer to replace part of an atomic unit (#holds-ua asks that they don't). Sharing, translation and read-aloud use the selected text only where they go through FrameSelection::SelectedText.
 - Not verified by a build: written by reading the code.
 
 ## Before you start
@@ -91,24 +89,53 @@ The patch changes these files:
 - `third_party/blink/renderer/core/css/css_value_keywords.json5`
 - `third_party/blink/renderer/core/css/properties/longhands/longhands_custom.cc`
 - `third_party/blink/renderer/core/editing/build.gni`
-- `third_party/blink/renderer/core/editing/commands/typing_command.cc`
+- `third_party/blink/renderer/core/editing/commands/delete_selection_command.cc`
+- `third_party/blink/renderer/core/editing/commands/insert_text_command.cc`
 - `third_party/blink/renderer/core/editing/dom_selection.cc`
 - `third_party/blink/renderer/core/editing/frame_selection.cc`
 - `third_party/blink/renderer/core/editing/layout_selection.cc`
 - `third_party/blink/renderer/core/editing/selection_controller.cc`
+- `third_party/blink/renderer/core/editing/selection_controller.h`
 - `third_party/blink/renderer/core/editing/selection_modifier.cc`
 - `third_party/blink/renderer/core/editing/selection_property.cc`
 - `third_party/blink/renderer/core/editing/selection_property.h`
 - `third_party/blink/renderer/platform/runtime_enabled_features.json5`
 - `third_party/blink/web_tests/wpt_internal/selection/README.md`
+- `third_party/blink/web_tests/wpt_internal/selection/REQUIREMENTS.md`
+- `third_party/blink/web_tests/wpt_internal/selection/baseline-passes.json`
 - `third_party/blink/web_tests/wpt_internal/selection/edge-cases.html`
+- `third_party/blink/web_tests/wpt_internal/selection/selection-animation.html`
+- `third_party/blink/web_tests/wpt_internal/selection/selection-atomic-editing.html`
+- `third_party/blink/web_tests/wpt_internal/selection/selection-atomic-geometry.html`
 - `third_party/blink/web_tests/wpt_internal/selection/selection-atomic-keyboard.html`
 - `third_party/blink/web_tests/wpt_internal/selection/selection-atomic-pointer.html`
 - `third_party/blink/web_tests/wpt_internal/selection/selection-atomic-script.html`
+- `third_party/blink/web_tests/wpt_internal/selection/selection-atomic-typing.html`
+- `third_party/blink/web_tests/wpt_internal/selection/selection-atomic-words.html`
+- `third_party/blink/web_tests/wpt_internal/selection/selection-clipboard.https.html`
 - `third_party/blink/web_tests/wpt_internal/selection/selection-copy-manual.html`
+- `third_party/blink/web_tests/wpt_internal/selection/selection-documents.html`
+- `third_party/blink/web_tests/wpt_internal/selection/selection-find.tentative.html`
+- `third_party/blink/web_tests/wpt_internal/selection/selection-highlight-atomic-ref.html`
+- `third_party/blink/web_tests/wpt_internal/selection/selection-highlight-atomic.html`
+- `third_party/blink/web_tests/wpt_internal/selection/selection-highlight-image-ref.html`
+- `third_party/blink/web_tests/wpt_internal/selection/selection-highlight-image.html`
+- `third_party/blink/web_tests/wpt_internal/selection/selection-highlight-skip-anchored-ref.html`
+- `third_party/blink/web_tests/wpt_internal/selection/selection-highlight-skip-anchored.html`
+- `third_party/blink/web_tests/wpt_internal/selection/selection-highlight-skip-ref.html`
+- `third_party/blink/web_tests/wpt_internal/selection/selection-highlight-skip.html`
+- `third_party/blink/web_tests/wpt_internal/selection/selection-holds-script.html`
 - `third_party/blink/web_tests/wpt_internal/selection/selection-parsing.html`
+- `third_party/blink/web_tests/wpt_internal/selection/selection-select-all.html`
+- `third_party/blink/web_tests/wpt_internal/selection/selection-shadow.html`
+- `third_party/blink/web_tests/wpt_internal/selection/selection-skip-editing.html`
+- `third_party/blink/web_tests/wpt_internal/selection/selection-skip-keyboard.html`
+- `third_party/blink/web_tests/wpt_internal/selection/selection-skip-pointer-ends.html`
 - `third_party/blink/web_tests/wpt_internal/selection/selection-skip-pointer.html`
 - `third_party/blink/web_tests/wpt_internal/selection/selection-skip-script.html`
+- `third_party/blink/web_tests/wpt_internal/selection/selection-unaffected.html`
+- `third_party/blink/web_tests/wpt_internal/selection/selection-user-select.html`
+- `third_party/blink/web_tests/wpt_internal/selection/support/reference-model.js`
 - `third_party/blink/web_tests/wpt_internal/selection/support/selection.js`
 - `tools/metrics/histograms/enums.xml`
 - `tools/metrics/histograms/metadata/blink/enums.xml`
@@ -160,7 +187,7 @@ vpython3 third_party/blink/tools/run_web_tests.py -t Default --additional-driver
 
 ## Changes since the last patch
 
-Fixed a harness error in edge-cases.html: two cleanup functions returned removeProperty()'s value, which stopped the file after its first test. The spec's new sections (toString() compatibility, selections the user agent makes, and selection in editable content) need no code change beyond what the patch already does; the spelling-suggestion rule is a new gap. The proposal's tests are unchanged.
+Brought up to the reviewed spec and its rewritten tests (170 subtests). atomic now excludes only input and textarea (a button can be a unit); every ancestor walk uses the flat tree and the atomic walk stops at an editing host, so units in a host count whatever the host's value and an editing host or input in a unit works as usual; skip is off anywhere inside an editing host (contenteditable=false and design mode included). The nearer edge follows the direction and writing mode of the text around the unit, also in right-to-left vertical text. New: extending past a skipped element takes the next character or word in the same step; word boundaries at unit edges for the keyboard and modify(); moving and extending by line to the nearer edge; whole-unit removal for delete, Backspace, Delete, cut, typing over and pasting over (in DeleteSelectionCommand); typed text at a unit's edge goes outside it (InsertTextCommand); double-click word boundaries and triple-click rules for skip; a drag that starts just after a skipped element isn't anchored in it; Select All isn't anchored in a leading skipped element; images count as part of a unit; the whole unit is painted when script ends a selection inside it; a skipped phrase leaves one space and a skipped block a paragraph break. Mouse adjustments now happen in one place, SelectionController::SetNonDirectionalSelectionIfNeeded, from the press node, pointer and click count recorded on the press. Every edit to a shared file is now a pure insertion (the earlier edits to selection_controller.cc, layout_selection.cc and typing_command.cc were rewritten; typing_command.cc is no longer touched). Tests resynced from the proposal; edge-cases.html's last test now expects the step past a skipped element to take the next character, and it gains tests for typing beside a unit with no text next to it and execCommand('delete') over part of a unit.
 
 ## Feedback
 
