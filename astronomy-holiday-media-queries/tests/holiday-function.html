@@ -3,78 +3,15 @@
 <title>Moon phase, season, and holiday media queries: holiday()</title>
 <link rel="help" href="https://arronei.github.io/CSS-Additions/astronomy-holiday-media-queries/spec/#holiday-function">
 <link rel="help" href="https://arronei.github.io/CSS-Additions/astronomy-holiday-media-queries/spec/#holiday-registry">
+<meta name="timeout" content="long">
 <meta name="assert" content="Each holiday in the registry matches today exactly when its rule does, the region is looked up before the regionless entry, and names and regions ignore ASCII case.">
 <script src="/resources/testharness.js"></script>
 <script src="/resources/testharnessreport.js"></script>
+<script src="../../support/media-queries.js"></script>
 <script src="support/now.js"></script>
+<script src="support/holidays.js"></script>
 <body>
 <script>
-  // The algorithms in the spec, with integer division and non-negative remainders.
-  const div = (a, b) => Math.floor(a / b);
-  const mod = (a, b) => ((a % b) + b) % b;
-
-  function gregorianEaster(Y) {
-    const a = mod(Y, 19), b = div(Y, 100), c = mod(Y, 100);
-    const d = div(b, 4), e = mod(b, 4), f = div(b + 8, 25), g = div(b - f + 1, 3);
-    const h = mod(19 * a + b - d - g + 15, 30);
-    const i = div(c, 4), k = mod(c, 4);
-    const l = mod(32 + 2 * e + 2 * i - h - k, 7);
-    const m = div(a + 11 * h + 22 * l, 451);
-    const n = h + l - 7 * m + 114;
-    return Temporal.PlainDate.from({ year: Y, month: div(n, 31), day: mod(n, 31) + 1 });
-  }
-
-  function orthodoxEaster(Y) {
-    const a = mod(Y, 4), b = mod(Y, 7), c = mod(Y, 19);
-    const d = mod(19 * c + 15, 30);
-    const e = mod(2 * a + 4 * b - d + 34, 7);
-    const n = d + e + 114;
-    const julian = Temporal.PlainDate.from({ year: Y, month: div(n, 31), day: mod(n, 31) + 1 });
-    return julian.add({ days: div(Y, 100) - div(Y, 400) - 2 });
-  }
-
-  const on = (month, day) => (date) => date.month === month && date.day === day;
-  const inCalendar = (calendar, rule) => (date) => rule(date.withCalendar(calendar));
-  const nthWeekday = (month, weekday, first, last) => (date) =>
-    date.month === month && date.dayOfWeek === weekday && date.day >= first && date.day <= last;
-  const easterPlus = (days) => (date) => date.equals(gregorianEaster(date.year).add({ days }));
-
-  // [name, region, rule]. The rule is true for the dates of the holiday.
-  const REGISTRY = [
-    ['new-years-day', '', on(1, 1)],
-    ['valentines-day', '', on(2, 14)],
-    ['halloween', '', on(10, 31)],
-    ['christmas-eve', '', on(12, 24)],
-    ['christmas', '', on(12, 25)],
-    ['new-years-eve', '', on(12, 31)],
-    ['easter', '', easterPlus(0)],
-    ['good-friday', '', easterPlus(-2)],
-    ['orthodox-easter', '', (date) => date.equals(orthodoxEaster(date.year))],
-    ['lunar-new-year', '', inCalendar('chinese', (c) => c.monthCode === 'M01' && c.day === 1)],
-    ['mid-autumn-festival', '', inCalendar('chinese', (c) => c.monthCode === 'M08' && c.day === 15)],
-    ['rosh-hashanah', '', inCalendar('hebrew', (c) => c.monthCode === 'M01' && c.day <= 2)],
-    ['yom-kippur', '', inCalendar('hebrew', (c) => c.monthCode === 'M01' && c.day === 10)],
-    ['passover', '', inCalendar('hebrew', (c) => c.monthCode === 'M07' && c.day >= 15 && c.day <= 22)],
-    ['passover', 'il', inCalendar('hebrew', (c) => c.monthCode === 'M07' && c.day >= 15 && c.day <= 21)],
-    ['hanukkah', '', (date) => [0, 1, 2, 3, 4, 5, 6, 7].some((k) => {
-      const c = date.subtract({ days: k }).withCalendar('hebrew');
-      return c.monthCode === 'M03' && c.day === 25;
-    })],
-    ['thanksgiving', 'us', nthWeekday(11, 4, 22, 28)],
-    ['independence-day', 'us', on(7, 4)],
-    ['memorial-day', 'us', nthWeekday(5, 1, 25, 31)],
-    ['labor-day', 'us', nthWeekday(9, 1, 1, 7)],
-    ['mothers-day', 'us', nthWeekday(5, 7, 8, 14)],
-    ['fathers-day', 'us', nthWeekday(6, 7, 15, 21)],
-    ['thanksgiving', 'ca', nthWeekday(10, 1, 8, 14)],
-    ['canada-day', 'ca', on(7, 1)],
-    ['mothers-day', 'gb', easterPlus(-21)],
-    ['dia-de-muertos', 'mx', (date) => date.month === 11 && (date.day === 1 || date.day === 2)],
-  ];
-
-  const call = (region, name) => `holiday(${region ? `${region}, ` : ''}${name})`;
-  const rule = (name, region) => REGISTRY.find(([n, r]) => n === name && r === region)[2];
-
   for (const [name, region, holds] of REGISTRY) {
     test(() => on_one_date((now) => {
       const today = now.toPlainDate();
@@ -87,6 +24,7 @@
   }
 
   test(() => on_one_date((now) => {
+    assert_true(query_is_known('holiday(fr, christmas)'), 'precondition: holiday(fr, christmas) is known');
     const today = now.toPlainDate();
     expect_matches([
       ['holiday(fr, christmas)', rule('christmas', '')(today)],
@@ -103,4 +41,78 @@
     assert_array_equals(dates.flat(), ['2025-04-20', '2025-04-20', '2026-04-05', '2026-04-12',
       '2027-03-28', '2027-05-02', '2028-04-16', '2028-04-16']);
   }, 'the test\'s own Easter algorithms give the published dates');
+
+  // The subtests below run away from midnight, and add to the ones above.
+
+  date_test((now) => {
+    const today = now.toPlainDate();
+    for (const [name, region, holds] of REGISTRY) {
+      const condition = CONDITIONS[`${region}:${name}`];
+      if (!condition) continue;
+      const holiday = call(region, name);
+      assert_true(query_is_known(condition), `precondition: ${condition} is known (Date and Time Media Queries)`);
+      assert_true(query_is_known(holiday), `${holiday} is known`);
+      assert_equals(matchMedia(`(${condition})`).matches, holds(today), `${condition} on ${today}`);
+      assert_equals(matchMedia(holiday).matches, holds(today),
+        `${holiday}: the dates of an entry are "the dates on which its rule's media condition is true" (#holiday-function)`);
+    }
+  }, 'holiday() gives the result of the media condition that is its rule');
+
+  date_test((now) => {
+    const today = now.toPlainDate();
+    for (const [name, entry_region, holds] of REGISTRY) {
+      if (entry_region) continue;
+      for (const region of ['us', 'gb', 'IL', 'fr', 'zz']) {
+        if (REGISTRY.some(([n, r]) => n === name && r === region.toLowerCase())) continue;
+        const holiday = call(region, name);
+        expect_matches([[holiday, holds(today)], [`not ${holiday}`, !holds(today)]]);
+      }
+    }
+  }, 'every regionless entry is used for a region that has no entry with its name');
+
+  date_test((now) => {
+    const today = now.toPlainDate();
+    for (const [name, entry_region, holds] of REGISTRY) {
+      if (!entry_region || name === 'passover') continue;
+      const own = call(entry_region, name);
+      expect_matches([[own, holds(today)], [`not ${own}`, !holds(today)]]);
+      for (const region of ['', 'us', 'ca', 'gb', 'mx', 'il', 'fr', 'zz']) {
+        if (REGISTRY.some(([n, r]) => n === name && r === region)) continue;
+        const holiday = call(region, name);
+        expect_matches([[holiday, false], [`not ${holiday}`, false]]);
+      }
+    }
+  }, 'a holiday that only some regions have is unknown without a region, whatever the user\'s own region is, and in every other region');
+
+  date_test((now) => {
+    const today = now.toPlainDate();
+    for (const [name, region, holds] of REGISTRY) {
+      const holiday = call(region, name);
+      for (const calendar of ['hebrew', 'chinese', 'islamic-umalqura', 'buddhist', 'iso8601']) {
+        expect_matches([[`calendar(${calendar}, ${holiday})`, holds(today)], [`calendar(${calendar}, not ${holiday})`, !holds(today)]]);
+      }
+      const { monthCode, day } = today.withCalendar('hebrew');
+      expect_matches([
+        [`calendar(hebrew, ${holiday} and (month: ${monthCode}) and (day: ${day}))`, holds(today)],
+        [`calendar(hebrew, (not ${holiday}) and (month: ${monthCode}) and (day: ${day}))`, !holds(today)],
+      ]);
+    }
+  }, 'holiday() uses the ISO calendar inside calendar(), and doesn\'t change the calendar of the rest of the condition');
+
+  date_test((now) => {
+    const today = now.toPlainDate();
+    const all = REGISTRY.map(([name, region]) => call(region, name));
+    const any = REGISTRY.some(([, , holds]) => holds(today));
+    expect_matches([
+      [all.join(' or '), any],
+      [`not (${all.join(' or ')})`, !any],
+      [all.map((holiday) => `(not ${holiday})`).join(' and '), !any],
+      ['holiday(christmas) and (not holiday(christmas))', false],
+      ['holiday(christmas) or (not holiday(christmas))', true],
+      // Christmas is always the day after Christmas Eve, so it is never both.
+      ['holiday(christmas) and holiday(christmas-eve)', false],
+      ['(min-width: 0px) and (not (holiday(christmas) and holiday(christmas-eve)))', true],
+      ['(holiday(christmas))', rule('christmas', '')(today)],
+    ]);
+  }, 'holiday() combines with and, or, not, and parentheses');
 </script>

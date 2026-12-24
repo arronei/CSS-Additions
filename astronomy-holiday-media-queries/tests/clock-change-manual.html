@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Moon phase, season, and holiday media queries: other dates and time zones, by hand</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/astronomy-holiday-media-queries/spec/#moon-phase-feature">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/astronomy-holiday-media-queries/spec/#season-feature">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/astronomy-holiday-media-queries/spec/#holiday-registry">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/date-media-queries/spec/#now">
+<meta name="assert" content="When the date or the time zone changes, moon-phase, season, and holiday() follow it within about a second, without a reload, and change events fire. Each holiday, principal phase, and season starts on its own date.">
+<script src="/resources/testharness.js"></script>
+<script>setup({ explicit_timeout: true, explicit_done: true });</script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/now.js"></script>
+<script src="support/sky.js"></script>
+<script src="support/holidays.js"></script>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; }
+  .step { border: 1px solid #8886; border-radius: 6px; margin: 1rem 0; padding: .5rem 1rem 1rem; }
+  .step > button { font: inherit; margin-inline-end: .5em; }
+  .precondition { font-weight: bold; color: #a40e26; }
+  h2 { font-size: 1.05rem; margin: .25rem 0; }
+  table { border-collapse: collapse; } th, td { text-align: start; padding: .1rem .75rem .1rem 0; font-variant-numeric: tabular-nums; }
+  code { font-family: ui-monospace, monospace; }
+  .css-phase::before { content: var(--phase, "no rule applies"); }
+  .css-season::before { content: var(--season, "no rule applies"); }
+</style>
+<h1>Moon phases, seasons, and holidays on other dates, by hand</h1>
+<p>Tests can't change the system's clock or time zone, so this page asks you to. Script checks everything it can: the
+  Pass and Fail buttons of a step work only when the browser has the features and script has seen the change the step
+  asks for. This page is best run in a virtual machine, or on a computer whose clock you can put back. Turn off
+  “set the time automatically” before you start, and turn it on again at the end.</p>
+<table>
+  <tr><th scope="row">The date and time zone</th><td id="today"></td></tr>
+  <tr><th scope="row">The style sheet says</th><td><span class="css-phase"></span>, <span class="css-season"></span>; holidays: <span id="css-holidays"></span></td></tr>
+  <tr><th scope="row">They should be</th><td id="expected"></td></tr>
+</table>
+<p>The second line is written by the <code>@media</code> rules that apply. The third is worked out by script, from the
+  Jet Propulsion Laboratory's positions of the Sun and the Moon and from the spec's list of holidays.</p>
+
+<div class="step" data-step="hemisphere">
+  <h2>1. The hemisphere changes while the page is open</h2>
+  <p>Without closing or reloading this page, change the computer's time zone in its settings to one in the other
+    hemisphere, such as Auckland or Santiago if yours is northern, or London if it is southern, then come back. Within
+    about a second of the browser learning of it, the season in the second line is the opposite one. (#season-feature,
+    and #now in Date and Time Media Queries.)</p>
+  <p class="status"></p>
+</div>
+
+<div class="step" data-step="midnight">
+  <h2>2. A holiday starts at midnight</h2>
+  <p>Without closing or reloading this page, set the clock to December 24, 23:59:30, of any year, and wait for
+    midnight. The second line changes from <code>christmas-eve</code> to <code>christmas</code> by itself, within about
+    a second of midnight.</p>
+  <p class="status"></p>
+</div>
+
+<div class="step" data-step="dates">
+  <h2>3. Every phase, season, and holiday</h2>
+  <p>Set the clock to noon on each of these dates, one after another, and leave it there for three seconds. A row gets
+    a check mark when the rules and the change events were right on its date. In a virtual machine, a script can do it: the box
+    under the table has the commands for Linux.</p>
+  <table id="dates"><thead><tr><th scope="col">Date</th><th scope="col">Query that is true</th><th scope="col">Checked</th></tr></thead><tbody></tbody></table>
+  <details><summary>Commands for Linux</summary><pre id="commands"></pre></details>
+  <p class="status"></p>
+</div>
+
+<script>
+  'use strict';
+  const $ = (selector) => document.querySelector(selector);
+  const now_here = () => Temporal.Now.zonedDateTimeISO();
+
+  // One rule and one MediaQueryList for each value and each holiday.
+  const queries = [
+    ...PHASES.map((value) => ({ kind: 'phase', value, query: `(moon-phase: ${value})` })),
+    ...SEASONS.map((value) => ({ kind: 'season', value, query: `(season: ${value})` })),
+    ...REGISTRY.map(([name, region, holds]) => ({ kind: 'holiday', value: region ? `${region} ${name}` : name, query: call(region, name), holds })),
+  ];
+  const sheet = new RuleSheet();
+  let events = 0;
+  for (const entry of queries) {
+    entry.applies = sheet.add(entry.query);
+    if (entry.kind !== 'holiday') sheet.rules.push(`@media ${entry.query} { :root { --${entry.kind}: "${entry.value}"; } }`);
+    const list = matchMedia(entry.query);
+    entry.list = list;
+    entry.last_event = list.matches; // What the events have said so far.
+    list.addEventListener('change', (event) => {
+      entry.last_event = event.matches;
+      events++;
+    });
+  }
+  // Each holiday writes its name in an element of its own, because several can be on one date.
+  $('#css-holidays').append(...queries.filter(({ kind }) => kind === 'holiday').map(({ query, value }, i) => {
+    const span = document.createElement('span');
+    span.id = `holiday-${i}`;
+    sheet.rules.push(`@media ${query} { #holiday-${i}::before { content: "${value} "; } }`);
+    return span;
+  }));
+  sheet.write();
+
+  // Undefined when the rules, the lists, and the events are all right for a date-time, or else what is wrong.
+  function mistake(now) {
+    const date = now.toPlainDate();
+    const accepted = { phase: accepted_phases(now), season: accepted_seasons(now) };
+    for (const [kind, values] of Object.entries(accepted)) {
+      const applying = queries.filter((entry) => entry.kind === kind && entry.applies()).map(({ value }) => value);
+      if (applying.length !== 1 || !values.includes(applying[0])) return `on ${date} in ${now.timeZoneId} the ${kind} is ${applying.join(' and ') || 'missing'}, not ${values.join(' or ')}`;
+    }
+    for (const { kind, query, holds, applies } of queries) {
+      if (kind === 'holiday' && applies() !== holds(date)) return `on ${date}, @media ${query} ${holds(date) ? 'doesn\'t apply' : 'applies'}`;
+    }
+    for (const { query, applies, list, last_event } of queries) {
+      if (list.matches !== applies()) return `on ${date}, a rule and a MediaQueryList disagree about ${query}`;
+      if (last_event !== list.matches) return `on ${date}, no change event has fired for ${query}, whose result changed`;
+    }
+    return undefined;
+  }
+
+  const supported = () => {
+    for (const query of ['(moon-phase)', '(season)', 'holiday(christmas), not holiday(christmas)']) {
+      assert_true(matchMedia(query).matches, `precondition: this browser knows ${query.replace(/,.*/, '')}`);
+    }
+  };
+
+  // Pass or Fail for a step, enabled once `watch` (called often) returns true. It may throw to fail the step.
+  function step(name, watch) {
+    const element = $(`[data-step=${name}]`);
+    const status = element.querySelector('.status');
+    const title = element.querySelector('h2').textContent.replace(/^\d+\.\s*/, '');
+    const [pass, fail] = ['Pass', 'Fail'].map((text) => {
+      const button = document.createElement('button');
+      button.textContent = text;
+      button.disabled = true;
+      element.append(button);
+      return button;
+    });
+    async_test((t) => {
+      let timer;
+      const finish = (text) => {
+        clearInterval(timer);
+        pass.disabled = fail.disabled = true;
+        status.textContent = text;
+      };
+      t.add_cleanup(() => clearInterval(timer));
+      const attempt = (check) => {
+        try {
+          return check();
+        } catch (error) {
+          status.classList.add('precondition');
+          finish(`Failed: ${error.message}`);
+          throw error;
+        }
+      };
+      let ok = false;
+      t.step(() => { attempt(supported); ok = true; });
+      if (!ok) return;
+      timer = setInterval(t.step_func(() => {
+        const message = attempt(watch);
+        if (message !== true) {
+          status.textContent = message;
+          return;
+        }
+        // The answer can be given at any time from now on, also after the clock has moved on for another step.
+        clearInterval(timer);
+        pass.disabled = fail.disabled = false;
+        status.textContent = 'Script saw the change, and the styles and events followed it. Press Pass if you saw that too.';
+      }), 200);
+      pass.onclick = t.step_func_done(() => finish('You answered: Pass.'));
+      fail.onclick = t.step_func(() => { finish('You answered: Fail.'); assert_unreached('the tester saw a different result than the step describes'); });
+    }, title);
+  }
+
+  // The date and time zone, and how long ago they last changed by a clock that settings don't move, in ms.
+  let seen = '';
+  let since = 0;
+  function settled() {
+    const now = now_here();
+    const key = `${now.toPlainDate()} ${now.timeZoneId}`;
+    if (key !== seen) {
+      seen = key;
+      since = performance.now();
+    }
+    return { now, for: performance.now() - since };
+  }
+  // A user agent should follow within one second (#now); 2 are allowed.
+  const LATEST = 2000;
+  const assert_right = (now) => {
+    const wrong = mistake(now);
+    assert_equals(wrong, undefined, `2 seconds after a change the styles and events must follow it: ${wrong}`);
+  };
+
+  const first_hemisphere = accepted_hemispheres(now_here().timeZoneId).join(' or ');
+  step('hemisphere', () => {
+    const { now, for: time } = settled();
+    const hemisphere = accepted_hemispheres(now.timeZoneId).join(' or ');
+    if (first_hemisphere.includes(' or ')) return `This test doesn't know the hemisphere of ${now.timeZoneId}. Choose another time zone and reload.`;
+    if (hemisphere === first_hemisphere || hemisphere.includes(' or ')) return `Waiting for a time zone in the other hemisphere (this one is ${hemisphere})…`;
+    if (time < LATEST) return 'Script sees the change. Checking the styles…';
+    assert_right(now);
+    return true;
+  });
+
+  let before_midnight = null;
+  step('midnight', () => {
+    const { now, for: time } = settled();
+    if (now.month === 12 && now.day === 24 && now.hour === 23) {
+      if (time < LATEST) return 'It is Christmas Eve. Checking the styles…';
+      assert_right(now);
+      before_midnight = { events, at: performance.now(), clock: Date.now() };
+      return 'It is Christmas Eve. Waiting for midnight…';
+    }
+    // Midnight must pass while the page watches, and not because the clock was set.
+    const passed = before_midnight && now.month === 12 && now.day === 25
+      && Math.abs((Date.now() - before_midnight.clock) - (performance.now() - before_midnight.at)) < 5000;
+    if (!passed) {
+      before_midnight = null;
+      return 'Waiting for December 24, 23:59…';
+    }
+    if (time < LATEST) return 'Midnight has passed. Checking the styles…';
+    assert_right(now);
+    assert_greater_than(events, before_midnight.events, 'change events fired after midnight (#now)');
+    return true;
+  });
+
+  // The next date, from the one the page opened on, on which each query is true and the day before it wasn't.
+  const opened = now_here().with({ hour: 12, minute: 0, second: 0, millisecond: 0, microsecond: 0, nanosecond: 0 });
+  const dates = [];
+  const wanted = queries.filter(({ kind, value }) => kind !== 'phase' || PHASES.indexOf(value) % 2 === 0);
+  for (const { kind, value, query, holds } of wanted) {
+    const holds_on = (day) => (kind === 'holiday' ? holds(day.toPlainDate())
+      : (kind === 'phase' ? accepted_phases : accepted_seasons)(day).join() === value);
+    let day = opened.add({ days: 1 });
+    for (let i = 0; i < 800 && !(holds_on(day) && !holds_on(day.subtract({ days: 1 }))); i++) day = day.add({ days: 1 });
+    dates.push({ date: day.toPlainDate(), query });
+    // Passover's last day is a holiday outside Israel only, and Hanukkah's eighth day is in the next month.
+    if (value === 'passover') dates.push({ date: day.toPlainDate().add({ days: 7 }), query: `${query} and (not holiday(il, passover))` });
+    if (value === 'hanukkah') dates.push({ date: day.toPlainDate().add({ days: 7 }), query });
+  }
+  dates.sort((a, b) => compare_dates(a.date, b.date));
+  for (const entry of dates) {
+    const row = $('#dates tbody').insertRow();
+    row.insertCell().textContent = entry.date;
+    row.insertCell().append(Object.assign(document.createElement('code'), { textContent: entry.query }));
+    entry.cell = row.insertCell();
+  }
+  $('#commands').textContent = [...new Set(dates.map(({ date }) => `sudo date -s "${date} 12:00:00"; sleep 4`))].join('\n');
+  step('dates', () => {
+    const { now, for: time } = settled();
+    const left = () => dates.filter(({ done }) => !done).length;
+    const today = dates.filter(({ date }) => date.equals(now.toPlainDate()));
+    if (today.some(({ done }) => !done)) {
+      if (time < LATEST) return `Checking ${now.toPlainDate()}…`;
+      assert_right(now);
+      for (const entry of today) {
+        assert_true(matchMedia(entry.query).matches, `${entry.query} on ${entry.date}`);
+        entry.done = true;
+        entry.cell.textContent = '✓';
+      }
+    }
+    return left() ? `${left()} of ${dates.length} rows are left.` : true;
+  });
+  done();
+
+  setInterval(() => {
+    const now = now_here();
+    const holidays = queries.filter(({ kind, holds }) => kind === 'holiday' && holds(now.toPlainDate())).map(({ value }) => value);
+    $('#today').textContent = `${now.toPlainDate()} ${now.toPlainTime().toString({ smallestUnit: 'second' })}, ${now.timeZoneId}`;
+    $('#expected').textContent = `${accepted_phases(now).join(' or ')}, ${accepted_seasons(now).join(' or ')}; holidays: ${holidays.join(' ') || 'none'}`;
+  }, 200);
+</script>
+</html>

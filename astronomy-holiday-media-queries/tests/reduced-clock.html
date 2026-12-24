@@ -1,0 +1,71 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Moon phase, season, and holiday media queries: documents that can't read the clock from script</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/astronomy-holiday-media-queries/spec/#privacy">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/astronomy-holiday-media-queries/spec/#season-feature">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/date-media-queries/spec/#reduced">
+<meta name="assert" content="In a sandboxed frame without allow-scripts, the season is the northern one, and the dates of the phases, seasons, and holidays are dates in UTC. A frame that can run script has the local date and hemisphere.">
+<meta name="timeout" content="long">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="../../support/media-queries.js"></script>
+<script src="support/now.js"></script>
+<script src="support/sky.js"></script>
+<script src="support/holidays.js"></script>
+<body>
+<script>
+  // Script is disabled in the frame, but it has the page's origin, so the page can read its styles.
+  const NO_SCRIPT = { sandbox: 'allow-same-origin' };
+  const SCRIPT = { sandbox: 'allow-same-origin allow-scripts' };
+
+  // The ways to ask a frame: whether a rule in it applies, and the matchMedia() of its window.
+  const WAYS = {
+    '@media': (frame, query) => rule_matches(query, frame.contentDocument),
+    'matchMedia()': (frame, query) => frame.contentWindow.matchMedia(query).matches,
+  };
+
+  function assert_value(frame, feature, values, accepted, why) {
+    for (const [way, matches] of Object.entries(WAYS)) {
+      const matching = values.filter((value) => matches(frame, `(${feature}: ${value})`));
+      assert_equals(matching.length, 1, `one value of ${feature} matches in the frame (${way}); matching: ${matching}`);
+      assert_in_array(matching[0], accepted, `${way} in the frame: ${why}`);
+    }
+  }
+  function assert_holidays(frame, date, why) {
+    for (const [way, matches] of Object.entries(WAYS)) {
+      for (const [name, region, holds] of REGISTRY) {
+        const query = call(region, name);
+        assert_equals(matches(frame, query), holds(date), `${query}, ${way} in the frame: ${why}, ${date}`);
+        assert_equals(matches(frame, `not ${query}`), !holds(date), `not ${query}, ${way} in the frame: ${why}, ${date}`);
+      }
+    }
+  }
+
+  promise_test(async (t) => {
+    const frame = await add_frame(t, NO_SCRIPT);
+    const utc = (await inside_a_minute()).withTimeZone('UTC');
+    assert_value(frame, 'season', SEASONS, accepted_seasons(utc),
+      `${utc.toPlainDate()} in UTC: "the hemisphere is northern for every user, and the dates of the phases and seasons are their dates in UTC" (#privacy)`);
+  }, 'without script, season is the northern one, by the date in UTC');
+
+  promise_test(async (t) => {
+    const frame = await add_frame(t, NO_SCRIPT);
+    const utc = (await inside_a_minute()).withTimeZone('UTC');
+    assert_value(frame, 'moon-phase', PHASES, accepted_phases(utc), `${utc.toPlainDate()} in UTC: "the dates of the phases and seasons are their dates in UTC" (#privacy)`);
+  }, 'without script, moon-phase goes by the date in UTC');
+
+  promise_test(async (t) => {
+    const frame = await add_frame(t, NO_SCRIPT);
+    const utc = (await inside_a_minute()).withTimeZone('UTC');
+    assert_holidays(frame, utc.toPlainDate(), 'the current date in UTC');
+  }, 'without script, holiday() goes by the date in UTC');
+
+  promise_test(async (t) => {
+    const frame = await add_frame(t, SCRIPT);
+    const now = await inside_a_minute();
+    const why = `the current date in ${now.timeZoneId}`;
+    assert_value(frame, 'season', SEASONS, accepted_seasons(now), `${why}, ${now.toPlainDate()}`);
+    assert_value(frame, 'moon-phase', PHASES, accepted_phases(now), `${why}, ${now.toPlainDate()}`);
+    assert_holidays(frame, now.toPlainDate(), why);
+  }, 'a sandboxed frame with allow-scripts has the local date and hemisphere');
+</script>

@@ -4,12 +4,19 @@
 <link rel="help" href="https://arronei.github.io/CSS-Additions/astronomy-holiday-media-queries/spec/#syntax">
 <link rel="help" href="https://arronei.github.io/CSS-Additions/astronomy-holiday-media-queries/spec/#media-features">
 <link rel="help" href="https://arronei.github.io/CSS-Additions/astronomy-holiday-media-queries/spec/#holiday-function">
+<link rel="help" href="https://drafts.csswg.org/mediaqueries-5/#mq-features">
+<link rel="help" href="https://drafts.csswg.org/mediaqueries-5/#evaluating">
 <meta name="assert" content="moon-phase and season are discrete features with the listed values, and holiday() takes an optional two-letter region and a name from the registry. Other values, prefixes, regions, and names make the query unknown.">
 <script src="/resources/testharness.js"></script>
 <script src="/resources/testharnessreport.js"></script>
 <script src="../../support/media-queries.js"></script>
+<script src="support/holidays.js"></script>
+<script src="support/queries.js"></script>
 <body>
 <script>
+  const PHASES = ['new-moon', 'waxing-crescent', 'first-quarter', 'waxing-gibbous', 'full-moon', 'waning-gibbous',
+    'last-quarter', 'waning-crescent'];
+  const SEASONS = ['spring', 'summer', 'autumn', 'winter'];
   const KNOWN = [
     // moon-phase and season
     '(moon-phase)',
@@ -49,6 +56,51 @@
     '(season < winter)',
   ];
 
-  KNOWN.forEach(query_should_be_known);
-  UNKNOWN.forEach(query_should_be_unknown);
+  KNOWN.forEach((query) => query_should_be_known(query));
+
+  // Every one of these queries is unknown to a user agent without the feature, so each subtest first checks that a
+  // valid query with the same feature or function is known.
+  UNKNOWN.forEach((query) => query_should_be_unknown(query, valid_counterpart(query)));
+
+  for (const queries of Object.values(VALID_QUERIES)) {
+    for (const query of queries.filter((q) => !KNOWN.includes(q))) query_should_be_known(query);
+  }
+  for (const queries of Object.values(INVALID_QUERIES)) {
+    for (const query of queries) query_should_be_unknown(query, valid_counterpart(query));
+  }
+
+  for (const [feature, values] of [['moon-phase', PHASES], ['season', SEASONS]]) {
+    test(() => {
+      for (const [query, expected] of [[`(${feature})`, true], [`not (${feature})`, false], [`calendar(hebrew, (${feature}))`, true]]) {
+        assert_equals(matchMedia(query).matches, expected, `${query}: the feature has "a value at all times", so it is always true in a boolean context (#media-features)`);
+      }
+      const any = values.map((value) => `(${feature}: ${value})`).join(' or ');
+      assert_true(matchMedia(any).matches, `${any}: the listed values are all the feature can have`);
+    }, `(${feature}) is always true in a boolean context, and one of its values always matches`);
+  }
+
+  test(() => {
+    for (const unknown of ['(moon-phase: blue-moon)', '(season: fall)', 'holiday(no-such-holiday)', 'holiday(usa, christmas)']) {
+      const known = valid_counterpart(unknown);
+      assert_true(query_is_known(known), `precondition: ${known} is known`);
+      assert_false(query_is_known(unknown), `${unknown} is unknown`);
+      assert_true(matchMedia(`${unknown} or (min-width: 0px)`).matches, `${unknown} in or`);
+      assert_true(matchMedia(`${unknown}, all`).matches, `${unknown} in a list`);
+      assert_false(matchMedia(`${unknown} and (min-width: 0px)`).matches, `${unknown} in and`);
+      assert_true(matchMedia(`${unknown} or ${known} or (not ${known})`).matches, `${unknown} beside a query of the same kind`);
+    }
+  }, 'an unknown value, region, or holiday doesn\'t stop the rest of the query from matching');
+
+  test(() => {
+    const queries = [...KNOWN, ...Object.values(VALID_QUERIES).flat()];
+    for (const query of queries) {
+      const style = document.createElement('style');
+      style.textContent = `@media ${query} {}`;
+      document.head.append(style);
+      const media = style.sheet.cssRules[0].media.mediaText;
+      style.remove();
+      assert_true(query_is_known(query), `precondition: ${query} is known`);
+      assert_true(query_is_known(media), `${query} serializes to a valid query (CSSOM): ${media}`);
+    }
+  }, 'queries serialize to valid queries');
 </script>

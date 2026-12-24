@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Moon phase, season, and holiday media queries: native implementation demo</title>
+<!-- This page tests the browser's own implementation. It must never load the polyfill. -->
+<link rel="stylesheet" href="../../resources/native-demo.css">
+<script src="../../resources/native-demo.js"
+        data-feature="moon phase, season, and holiday media queries"
+        data-native="['(moon-phase)', '(season)', 'holiday(christmas), not holiday(christmas)'].some((query) => matchMedia(query).matches)"
+        data-flag="Enable CSS Additions"
+        data-polyfill-demo="../polyfill/demo.html"></script>
+<style>
+  :root { color-scheme: light dark; font-family: system-ui, sans-serif; line-height: 1.5; }
+  body { max-width: 56rem; margin: 0 auto; padding: 1rem; }
+  code { font-family: ui-monospace, monospace; }
+  h2 { margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid light-dark(#d1d9e0, #3d444d); }
+  .spec { color: light-dark(#59636e, #9198a1); }
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; }
+  th, td { text-align: start; vertical-align: top; padding: 0.3rem 0.9rem 0.3rem 0; border-bottom: 1px solid light-dark(#d1d9e0, #3d444d); }
+  .now { display: flex; flex-wrap: wrap; gap: 1.5rem; align-items: center; font-size: 1.25rem; padding: 1rem; border: 2px solid light-dark(#8c959f, #6e7681); border-radius: 0.5rem; }
+  .now p { margin: 0; }
+  /* What the rules that apply say. Without the feature no rule applies. */
+  .css-phase::before { content: var(--css-phase, "no rule applies"); }
+  .css-season::before { content: var(--css-season, "no rule applies"); }
+  .answer::before { content: "no"; }
+  /* A dark disk, a lit half, and an ellipse over the middle, which is lit or dark. */
+  .moon { position: relative; flex: none; width: 96px; height: 96px; border-radius: 50%; overflow: hidden; background: #3b4252; }
+  .moon i { position: absolute; inset: 0 0 0 48px; background: #f4e9b8; display: none; }
+  .moon b { position: absolute; inset: 0 18px; border-radius: 50%; display: none; }
+  #frame { width: 100%; max-width: 24rem; height: 5rem; border: 2px dashed light-dark(#8c959f, #6e7681); }
+</style>
+<!-- Media attributes. On every date the first query of each pair is true and the second is false. -->
+<link rel="stylesheet" media="(moon-phase)" href="data:text/css,:root{--link-true:yes}">
+<link rel="stylesheet" media="(moon-phase: new-moon) and (moon-phase: full-moon)" href="data:text/css,:root{--link-false:yes}">
+<style media="(season)">:root { --style-true: yes; }</style>
+<style media="(season: winter) and (season: summer)">:root { --style-false: yes; }</style>
+<style>:root {
+  --if-true: if(media(not (holiday(christmas) and holiday(halloween))): yes; else: no);
+  --if-false: if(media(holiday(christmas) and holiday(halloween)): yes; else: no);
+}</style>
+
+<div id="native-demo-banner"></div>
+
+<header>
+  <h1>Moon phase, season, and holiday media queries: native implementation demo</h1>
+  <p>
+    This page checks the browser’s own implementation of <code>moon-phase</code>, <code>season</code>, and
+    <code>holiday()</code> in media queries against the
+    <a href="../spec/index.html">Moon Phase, Season, and Holiday Media Queries spec</a>. It loads
+    <strong>no polyfill</strong>. In a browser without the feature, every check of the feature reads
+    <strong>NOT SUPPORTED</strong>, checks of behavior the feature must not change read <strong>UNCHANGED</strong>, and
+    the checks by eye are disabled. To see the behavior in any browser, and on any date, use the
+    <a href="../polyfill/demo.html">polyfill demo</a>.
+  </p>
+  <p>
+    The checks use the date and time zone of this computer, so different days test different things, and most holidays
+    are only tested not to be today. The <a href="../tests/clock-change-manual.html">manual test</a> goes through every
+    phase, season, and holiday by changing the clock. What the queries should give comes from the Jet Propulsion
+    Laboratory’s positions of the Sun and the Moon and from the spec’s list of holidays. Rows marked
+    <strong>CHECK BY EYE</strong> ask you to look and press Pass or Fail. Each row links to the part of the spec it
+    checks.
+  </p>
+</header>
+
+<main>
+  <section aria-labelledby="sky-heading">
+    <h2 id="sky-heading">Today’s Moon and season</h2>
+    <p class="spec">The Moon has eight phases. New moon, first quarter, full moon, and last quarter last for the one
+      local date they happen on, and the four others fill the days between. The season is the astronomical one, and the
+      other way around in time zones south of the equator. The picture and the words are written by the
+      <code>@media</code> rules that apply.</p>
+    <div class="now">
+      <div class="moon" id="moon" role="img" aria-label="The phase of the Moon that the style rules draw"><i></i><b></b></div>
+      <p><span class="css-phase"></span><br><span class="css-season"></span></p>
+      <p class="spec" id="where"></p>
+    </div>
+    <div id="sky-checks"></div>
+  </section>
+
+  <section aria-labelledby="holidays-heading">
+    <h2 id="holidays-heading">Every holiday in the registry</h2>
+    <p class="spec">Each row is a real <code>@media</code> rule. The second column is written by the rule, and the third
+      by script. The last column is the next date from today on which it should say yes.</p>
+    <div class="scroll"><table>
+      <thead><tr><th scope="col">Query</th><th scope="col">Applies</th><th scope="col">Should apply</th><th scope="col">Next date</th></tr></thead>
+      <tbody id="holidays"></tbody>
+    </table></div>
+    <div id="holidays-checks"></div>
+  </section>
+
+  <section aria-labelledby="regions-heading">
+    <h2 id="regions-heading">Regions</h2>
+    <p class="spec"><code>holiday(us, thanksgiving)</code> and <code>holiday(ca, thanksgiving)</code> are different
+      days. A region with no entry of its own uses the entry without a region, if there is one. The page chooses the
+      region: yours plays no part, so <code>holiday(thanksgiving)</code> is a mistake everywhere.</p>
+    <div id="regions-checks"></div>
+  </section>
+
+  <section aria-labelledby="places-heading">
+    <h2 id="places-heading">Everywhere media queries go</h2>
+    <p class="spec">The queries also work in the <code>media</code> attributes of <code>&lt;link></code>,
+      <code>&lt;style></code>, and <code>&lt;source></code>, in <code>matchMedia()</code>, and in <code>if()</code>, and
+      together with every other feature.</p>
+    <picture>
+      <source media="holiday(christmas) and holiday(halloween)" srcset="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='260'%20height='40'%20id='both'%3E%3Ctext%20x='4'%20y='26'%20fill='gray'%3Eboth%20Christmas%20and%20Halloween%3C/text%3E%3C/svg%3E">
+      <source media="(moon-phase) and (season)" srcset="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='260'%20height='40'%20id='known'%3E%3Ctext%20x='4'%20y='26'%20fill='gray'%3Ea%20phase%20and%20a%20season%3C/text%3E%3C/svg%3E">
+      <img id="image" alt="A picture whose source depends on the queries" src="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='260'%20height='40'%20id='fallback'%3E%3Ctext%20x='4'%20y='26'%20fill='gray'%3Eno%20source%20matches%3C/text%3E%3C/svg%3E">
+    </picture>
+    <div id="places-checks"></div>
+  </section>
+
+  <section aria-labelledby="reduced-heading">
+    <h2 id="reduced-heading">A document without script</h2>
+    <p class="spec">Script is turned off in this frame, so its queries don’t give away this computer’s time zone: its
+      dates are in UTC, and its season is always the northern one.</p>
+    <iframe id="frame" sandbox="allow-same-origin" title="A document without script"></iframe>
+    <div id="reduced-checks"></div>
+  </section>
+
+  <section aria-labelledby="unknown-heading">
+    <h2 id="unknown-heading">Mistakes, and unchanged behavior</h2>
+    <p class="spec">A phase, season, region, or holiday that isn’t one makes a query unknown, so neither it nor its
+      negation matches. Other media features work as before.</p>
+    <div id="unknown-checks"></div>
+  </section>
+</main>
+
+<!-- The expected results: tables and rules shared with the conformance tests. They ask no media query. -->
+<script src="../tests/support/sky.js"></script>
+<script src="../tests/support/holidays.js"></script>
+<script>
+  'use strict';
+  const D = NativeDemo;
+  const spec = (anchor) => `../spec/index.html#${anchor}`;
+  const $ = (id) => document.getElementById(id);
+  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const property = (name, doc = document) =>
+    doc.defaultView.getComputedStyle(doc.documentElement).getPropertyValue(name).trim().replace(/^["']|["']$/g, '');
+  const known = (query) => matchMedia(`(${query}), not all and (${query})`).matches;
+  const matches = (query) => matchMedia(query).matches;
+
+  // The current date-time, at a moment when the date can't have changed in the last second and a half, and can't change
+  // in the next: dates change at the start of a minute, and the browser has about a second to follow.
+  async function steady() {
+    for (;;) {
+      const now = Temporal.Now.zonedDateTimeISO();
+      const s = now.second + now.millisecond / 1000;
+      if (s >= 1.5 && s <= 58.5) return now;
+      await wait(50);
+    }
+  }
+
+  // Checks [query, expected] pairs with matchMedia().
+  function matching(cases) {
+    const wrong = cases.map(([query, expected]) => [query, expected, matches(query)]).filter(([, expected, actual]) => expected !== actual);
+    return {
+      pass: wrong.length === 0,
+      expected: cases.length > 8 ? `${cases.length} queries give the expected result, such as ${cases[0][0]}: ${cases[0][1]}`
+        : cases.map(([query, expected]) => `${query}: ${expected}`).join('; '),
+      actual: wrong.length ? `${wrong.length} of ${cases.length} differ: ${wrong.slice(0, 5).map(([query, , actual]) => `${query}: ${actual}`).join('; ')}` : 'the same',
+    };
+  }
+
+  // The declarations that draw a phase, as seen from the northern hemisphere: the light grows from the right.
+  function draw(selector, phase) {
+    const i = PHASES.indexOf(phase);
+    if (i === 0) return '';
+    if (i === 4) return `${selector} { background: #f4e9b8; }`;
+    return `${selector} i { display: block; ${i > 4 ? 'inset: 0 48px 0 0;' : ''} }
+      ${i % 2 ? `${selector} b { display: block; background: ${i === 3 || i === 5 ? '#f4e9b8' : '#3b4252'}; }` : ''}`;
+  }
+
+  // The rules of the page.
+  const rules = [];
+  for (const phase of PHASES) rules.push(`@media (moon-phase: ${phase}) { :root { --css-phase: "${phase}"; } ${draw('#moon', phase)} }`);
+  for (const season of SEASONS) rules.push(`@media (season: ${season}) { :root { --css-season: "${season}"; } }`);
+  REGISTRY.forEach(([name, region], i) => {
+    const query = call(region, name);
+    const row = $('holidays').insertRow();
+    row.id = `holiday-${i}`;
+    row.insertCell().append(Object.assign(document.createElement('code'), { textContent: query }));
+    row.insertCell().className = 'answer';
+    row.insertCell().className = 'expected';
+    row.insertCell().className = 'next';
+    rules.push(`@media ${query} { #holiday-${i} { --applies: yes; } #holiday-${i} .answer::before { content: "yes"; font-weight: bold; } }`);
+    // Also where the query is false: a rule that applies only when it is known.
+    rules.push(`@media not ${query} { #holiday-${i} { --applies: no; } }`);
+  });
+  const pageRules = document.createElement('style');
+  pageRules.textContent = rules.join('\n');
+  document.head.append(pageRules);
+
+  // What script expects, kept current.
+  let shown = '';
+  function showExpected() {
+    if (!('Temporal' in globalThis)) return; // A browser without Temporal doesn't have the feature either.
+    const now = Temporal.Now.zonedDateTimeISO();
+    const today = now.toPlainDate();
+    const key = `${today} ${now.timeZoneId}`;
+    if (key === shown) return;
+    shown = key;
+    $('where').textContent = `${today}, ${now.timeZoneId} (${accepted_hemispheres(now.timeZoneId).join(' or ')})`;
+    REGISTRY.forEach(([, , holds], i) => {
+      let next = today;
+      while (!holds(next)) next = next.add({ days: 1 });
+      const row = $(`holiday-${i}`);
+      row.querySelector('.expected').textContent = holds(today) ? 'yes' : 'no';
+      row.querySelector('.next').textContent = next;
+    });
+  }
+  showExpected();
+  setInterval(showExpected, 1000);
+
+  // The Moon and the season.
+  const among = (accepted, actual) => ({ pass: accepted.includes(actual), expected: accepted.join(' or '), actual: actual || 'no rule applies' });
+  D.check('The rule that applies is the one for today’s phase', spec('moon-phase-feature'), async () => {
+    const now = await steady();
+    return among(accepted_phases(now), property('--css-phase'));
+  }, { in: '#sky-checks' });
+  D.check('The rule that applies is the one for today’s season, in this time zone’s hemisphere', spec('season-feature'), async () => {
+    const now = await steady();
+    return among(accepted_seasons(now), property('--css-season'));
+  }, { in: '#sky-checks' });
+  D.check('Exactly one phase and one season match, and the others are false', spec('media-features'), async () => {
+    await steady();
+    const count = (values, query) => values.filter((value) => matches(query(value))).length;
+    return D.same('1 of 8 phases, 7 not; 1 of 4 seasons, 3 not',
+      `${count(PHASES, (p) => `(moon-phase: ${p})`)} of 8 phases, ${count(PHASES, (p) => `not (moon-phase: ${p})`)} not; ` +
+      `${count(SEASONS, (s) => `(season: ${s})`)} of 4 seasons, ${count(SEASONS, (s) => `not (season: ${s})`)} not`);
+  }, { in: '#sky-checks' });
+  D.check('Each feature is true on its own, with no value', spec('media-features'), () =>
+    matching([['(moon-phase)', true], ['(season)', true]]), { in: '#sky-checks' });
+  const expectedMoon = 'Temporal' in globalThis ? accepted_phases(Temporal.Now.zonedDateTimeISO())[0] : 'new-moon';
+  D.look('The picture above is today’s Moon', spec('moon-phase-feature'), {
+    in: '#sky-checks',
+    precondition: () => property('--css-phase') !== '' || 'No rule for a phase applies.',
+    instruction: '<p>Compare the picture in the box above with the one here, which script drew when the page was opened. ' +
+      'Then, if you can, compare with tonight’s sky or a newspaper. From the southern hemisphere, the Moon looks like ' +
+      'the picture turned upside down.</p>',
+    reference: `<style>.moon { position: relative; width: 96px; height: 96px; border-radius: 50%; overflow: hidden; background: #3b4252; }
+      .moon i { position: absolute; inset: 0 0 0 48px; background: #f4e9b8; display: none; }
+      .moon b { position: absolute; inset: 0 18px; border-radius: 50%; display: none; } ${draw('.moon', expectedMoon)}</style>
+      <div class="moon" role="img" aria-label="${expectedMoon}"><i></i><b></b></div>`,
+    referenceCaption: 'Reference: today’s Moon',
+  });
+
+  // Holidays.
+  D.check('Each holiday’s rule applies when it is today, and only then', spec('holiday-registry'), async () => {
+    const today = (await steady()).toPlainDate();
+    const wrong = REGISTRY.filter(([, , holds], i) =>
+      getComputedStyle($(`holiday-${i}`)).getPropertyValue('--applies').trim() !== (holds(today) ? 'yes' : 'no')).map(([name, region]) => call(region, name));
+    const names = REGISTRY.filter(([, , holds]) => holds(today)).map(([name, region]) => call(region, name));
+    return { pass: wrong.length === 0, expected: `today: ${names.join(', ') || 'no holiday'}; the other queries are false, and not unknown`,
+      actual: wrong.length ? `wrong: ${wrong.join('; ')}` : 'the same' };
+  }, { in: '#holidays-checks' });
+  D.check('holiday() gives the result of the rule in the registry', spec('holiday-function'), async () => {
+    await steady();
+    const entries = REGISTRY.filter(([name, region]) => CONDITIONS[`${region}:${name}`]);
+    const wrong = entries.filter(([name, region]) => {
+      const condition = CONDITIONS[`${region}:${name}`];
+      return !known(condition) || !known(call(region, name)) || matches(`(${condition})`) !== matches(call(region, name));
+    }).map(([name, region]) => call(region, name));
+    return { pass: wrong.length === 0, expected: `${entries.length} holidays match exactly when their rule does, such as ${call('us', 'thanksgiving')} and ${CONDITIONS['us:thanksgiving']}`,
+      actual: wrong.length ? `different, or unknown: ${wrong.join('; ')}` : 'the same' };
+  }, { in: '#holidays-checks' });
+  D.check('Holidays are ISO dates inside calendar() too', spec('holiday-function'), async () => {
+    const today = (await steady()).toPlainDate();
+    return matching(REGISTRY.flatMap(([name, region, holds]) => ['hebrew', 'chinese'].flatMap((calendar) => [
+      [`calendar(${calendar}, ${call(region, name)})`, holds(today)], [`calendar(${calendar}, not ${call(region, name)})`, !holds(today)]])));
+  }, { in: '#holidays-checks' });
+
+  // Regions.
+  D.check('A region with no entry uses the entry without a region', spec('holiday-function'), async () => {
+    const today = (await steady()).toPlainDate();
+    return matching(REGISTRY.filter(([, region]) => !region).flatMap(([name, , holds]) => ['us', 'FR', 'zz'].flatMap((region) => [
+      [call(region, name), holds(today)], [`not ${call(region, name)}`, !holds(today)]])));
+  }, { in: '#regions-checks' });
+  D.check('A holiday that only some regions have is unknown without its region', spec('holiday-function'), () => {
+    const wrong = ['holiday(us, thanksgiving)', 'holiday(ca, canada-day)', 'holiday(gb, mothers-day)'].filter((query) => !known(query)).map((query) => `${query} is unknown`);
+    wrong.push(...['holiday(thanksgiving)', 'holiday(gb, thanksgiving)', 'holiday(canada-day)', 'holiday(us, canada-day)', 'holiday(mothers-day)'].filter(known).map((query) => `${query} is known`));
+    return { pass: wrong.length === 0, expected: 'holiday(us, thanksgiving) is known; holiday(thanksgiving) and holiday(gb, thanksgiving) are unknown, and so on', actual: wrong.join('; ') || 'the same' };
+  }, { in: '#regions-checks' });
+  D.check('Passover has 8 days, and 7 in Israel', spec('holiday-registry'), async () => {
+    const { monthCode, day } = (await steady()).toPlainDate().withCalendar('hebrew');
+    const within = (last) => monthCode === 'M07' && day >= 15 && day <= last;
+    return matching([['holiday(passover)', within(22)], ['not holiday(passover)', !within(22)], ['holiday(il, passover)', within(21)], ['not holiday(il, passover)', !within(21)]]);
+  }, { in: '#regions-checks' });
+
+  // Everywhere media queries go.
+  D.check('link media and style media', spec('intro'), () =>
+    D.same('yes, no, yes, no', ['--link-true', '--link-false', '--style-true', '--style-false'].map((name) => property(name) || 'no').join(', ')),
+  { in: '#places-checks' });
+  D.check('The picture uses the source whose query is true', spec('intro'), () =>
+    D.same('known', ['both', 'known', 'fallback'].find((id) => $('image').currentSrc.includes(`'${id}'`)) ?? 'none'), { in: '#places-checks' });
+  D.check('if(media()) in a property', spec('intro'), () => {
+    if (!CSS.supports('width', 'if(media(min-width: 0px): 1px; else: 2px)')) return { skip: 'This browser doesn’t support if() with media().' };
+    return D.same('yes, no', `${property('--if-true')}, ${property('--if-false')}`);
+  }, { in: '#places-checks' });
+  D.check('The queries combine with and, or, not, and other features', spec('syntax'), () => matching([
+    ['(moon-phase) and (season) and (min-width: 0px)', true],
+    ['not (holiday(christmas) and holiday(halloween))', true],
+    ['(season: spring) or (season: summer) or (season: autumn) or (season: winter)', true],
+    ['(moon-phase: new-moon) and (moon-phase: full-moon)', false],
+    ['holiday(no-such-holiday) or (season)', true],
+  ]), { in: '#places-checks' });
+
+  // A document without script.
+  const frame = $('frame');
+  frame.srcdoc = `<!doctype html><html lang="en"><meta charset="utf-8"><title>No script</title><style>
+    :root { color-scheme: light dark; font: 18px/1.4 system-ui, sans-serif; } body { margin: 0.5rem; } p { margin: 0; }
+    p::before { content: "Here: " var(--phase, "no rule applies") ", " var(--season, "no rule applies"); }
+    ${PHASES.map((phase) => `@media (moon-phase: ${phase}) { :root { --phase: "${phase}"; } }`).join('\n')}
+    ${SEASONS.map((season) => `@media (season: ${season}) { :root { --season: "${season}"; } }`).join('\n')}
+    </style><p></p>`;
+  const frameReady = new Promise((resolve) => frame.addEventListener('load', resolve, { once: true }));
+  D.check('In the frame, the season is the northern one, by the date in UTC', spec('privacy'), async () => {
+    await frameReady;
+    const utc = (await steady()).withTimeZone('UTC');
+    return among(accepted_seasons(utc), property('--season', frame.contentDocument));
+  }, { in: '#reduced-checks' });
+  D.check('In the frame, the phase is the one of the date in UTC', spec('privacy'), async () => {
+    await frameReady;
+    const utc = (await steady()).withTimeZone('UTC');
+    return among(accepted_phases(utc), property('--phase', frame.contentDocument));
+  }, { in: '#reduced-checks' });
+
+  // Mistakes.
+  D.check('A mistake makes a query unknown: neither it nor its negation matches', spec('syntax'), () => {
+    const mistakes = ['(moon-phase: blue-moon)', '(moon-phase >= new-moon)', '(min-moon-phase: full-moon)', '(season: fall)', '(season = winter)',
+      '(max-season: winter)', 'holiday(xmas)', 'holiday(usa, christmas)', 'holiday("christmas")', 'holiday(us christmas)', 'holiday()'];
+    const valid = ['(moon-phase: full-moon)', '(season: autumn)', 'holiday(christmas)', 'holiday(us, christmas)', 'HOLIDAY( US , Thanksgiving )'];
+    const wrong = [...valid.filter((query) => !known(query)).map((query) => `${query} is unknown`), ...mistakes.filter(known).map((query) => `${query} is known`)];
+    return { pass: !wrong.length, expected: `${valid.length} valid queries are known, and ${mistakes.length} with mistakes are unknown`, actual: wrong.join('; ') || 'the same' };
+  }, { in: '#unknown-checks' });
+  D.check('Other media features work as before', spec('syntax'), () =>
+    matching([['(min-width: 0px)', true], ['not all', false], ['(max-width: 0px)', false], ['(no-such-feature) or (min-width: 0px)', true], ['no-such-function(christmas) or (min-width: 0px)', true]]),
+  { in: '#unknown-checks', unchanged: true });
+</script>
+</html>
