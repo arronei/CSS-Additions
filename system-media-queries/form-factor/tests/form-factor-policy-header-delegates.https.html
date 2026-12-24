@@ -1,0 +1,41 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>form-factor: a page that delegates ch-ua-form-factors with a Permissions-Policy header</title>
+<!-- form-factor-policy-header-delegates.https.html.sub.headers sends Permissions-Policy: ch-ua-form-factors=(self "<HTTPS_REMOTE_ORIGIN>"). -->
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/form-factor/spec/#frames">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/privacy-protections/spec/#frame-scoped">
+<meta name="assert" content="A Permissions-Policy header that lists a frame's origin delegates ch-ua-form-factors to it on its own, with no allow attribute, and to no other cross-origin frame.">
+<script src="/common/get-host-info.sub.js"></script>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="../../../support/media-queries.js"></script>
+<script src="support/helpers.js"></script>
+<body>
+<script>
+  // On a device whose only form factor is the coarse one, these can't tell a frame that is allowed from one that isn't.
+  // form-factor-device-manual.https.html says how to present another device.
+  const { HTTPS_REMOTE_ORIGIN: LISTED, HTTPS_NOTSAMESITE_ORIGIN: UNLISTED } = get_host_info();
+
+  // Without this header, the test would be about the default allowlist.
+  async function assert_header_sent() {
+    const header = (await fetch(location.href, { method: 'HEAD' })).headers.get('Permissions-Policy');
+    const [, listed] = /^ch-ua-form-factors=\(self "([^"]+)"\)$/.exec(header) ?? [];
+    assert_true(listed !== undefined, `precondition: the server fills in and sends the .sub.headers file; the header: ${header}`);
+    assert_equals(new URL(listed).origin, LISTED, 'precondition: the origin that the header lists');
+  }
+
+  promise_test(async (t) => {
+    await assert_header_sent();
+    const report = await frame_report(t, {}, (id) => report_url(id, LISTED));
+    assert_equals(report.origin, LISTED, 'precondition: the frame has the listed origin');
+    assert_unrestricted(report, 'a header that lists the frame\'s origin "is enough on its own"');
+  }, 'a cross-origin frame whose origin the page\'s Permissions-Policy header lists has the page\'s form factors, with no allow attribute');
+
+  promise_test(async (t) => {
+    await assert_header_sent();
+    current_form_factors();
+    const report = await frame_report(t, {}, (id) => report_url(id, UNLISTED));
+    assert_equals(report.origin, UNLISTED, 'precondition: the frame has an origin that isn\'t listed');
+    assert_restricted(report, 'a frame whose origin the header doesn\'t list');
+  }, 'a cross-origin frame whose origin the page\'s Permissions-Policy header doesn\'t list gets the coarse form factor');
+</script>

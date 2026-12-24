@@ -16,13 +16,17 @@
   const matching = (win = window) => FORM_FACTORS.filter((value) => win.matchMedia(`(form-factor: ${value})`).matches);
 
   // The mobile bit that every site already receives.
-  const mobile = () => navigator.userAgentData?.mobile ?? /Mobile/.test(navigator.userAgent);
+  const mobile = () => navigator.userAgentData?.mobile || /\bMobile\b/.test(navigator.userAgent);
 
   promise_test(async () => {
     assert_implements_optional(navigator.userAgentData?.getHighEntropyValues, 'User-Agent Client Hints');
     const { formFactors } = await navigator.userAgentData.getHighEntropyValues(['formFactors']);
-    const hinted = formFactors.map((value) => value.toLowerCase());
-    for (const value of hinted) assert_true(matchMedia(`(form-factor: ${value})`).matches, value);
+    const hinted = [...new Set((formFactors.length ? formFactors : ['other']).map((value) => value.toLowerCase()).map((value) => (FORM_FACTORS.includes(value) ? value : 'other')))];
+    for (const value of hinted) {
+      // An empty hint is other, but tv alone on a television (#feature, #tv).
+      if (value === 'other' && !formFactors.length && matching().includes('tv')) continue;
+      assert_true(matchMedia(`(form-factor: ${value})`).matches, value);
+    }
     for (const value of matching()) assert_true(hinted.includes(value) || value === 'tv', `${value} isn't in the hint`);
   }, 'the form factors are those of the client hint, plus tv');
 

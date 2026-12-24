@@ -1,0 +1,37 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>form-factor: a page that keeps ch-ua-form-factors to itself with a Permissions-Policy header</title>
+<!-- form-factor-policy-header-self.https.html.headers sends Permissions-Policy: ch-ua-form-factors=(self). -->
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/form-factor/spec/#frames">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/privacy-protections/spec/#frame-scoped">
+<link rel="help" href="https://w3c.github.io/webappsec-permissions-policy/#algo-define-inherited-policy-in-container">
+<meta name="assert" content="With Permissions-Policy: ch-ua-form-factors=(self), an allow attribute can't delegate the feature to a cross-origin frame, and same-origin frames have it.">
+<script src="/common/get-host-info.sub.js"></script>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="../../../support/media-queries.js"></script>
+<script src="support/helpers.js"></script>
+<body>
+<script>
+  // On a device whose only form factor is the coarse one, these can't tell a frame that is allowed from one that isn't.
+  // form-factor-device-manual.https.html says how to present another device.
+  const REMOTE = get_host_info().HTTPS_REMOTE_ORIGIN;
+
+  async function assert_header_sent() {
+    const header = (await fetch(location.href, { method: 'HEAD' })).headers.get('Permissions-Policy');
+    assert_equals(header, 'ch-ua-form-factors=(self)', 'precondition: the server sends the .headers file');
+  }
+
+  promise_test(async (t) => {
+    await assert_header_sent();
+    current_form_factors();
+    const report = await frame_report(t, { allow: 'ch-ua-form-factors' }, (id) => report_url(id, REMOTE));
+    assert_equals(report.origin, REMOTE, 'precondition: the frame is cross-origin');
+    assert_restricted(report, 'the allow attribute can\'t give a frame what the page\'s own header keeps from its origin');
+  }, 'a cross-origin frame with allow="ch-ua-form-factors" gets the coarse form factor when the page\'s Permissions-Policy header lists only the page');
+
+  promise_test(async (t) => {
+    await assert_header_sent();
+    assert_unrestricted(await frame_report(t, {}, (id) => report_url(id)), 'a same-origin frame, which (self) lists');
+  }, 'a same-origin frame has the page\'s form factors when the page\'s Permissions-Policy header lists only the page');
+</script>

@@ -1,0 +1,108 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>form-factor: frames and the ch-ua-form-factors policy</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/form-factor/spec/#frames">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/form-factor/spec/#reduced-exposure">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/form-factor/spec/#changes">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/privacy-protections/spec/#frame-scoped">
+<meta name="assert" content="A document that is allowed to use ch-ua-form-factors, whose default allowlist is 'self', has the device's form factors. Any other has the coarse form factor, mobile or desktop.">
+<script src="/common/get-host-info.sub.js"></script>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="../../../support/media-queries.js"></script>
+<script src="support/helpers.js"></script>
+<body>
+<script>
+  // On a device whose only form factor is the coarse one, which most computers and phones are, the restricted and the
+  // unrestricted value are the same, so there these subtests catch wrong restricted values (none, other, or more than
+  // the coarse one) but not a policy that is ignored. form-factor-device-manual.https.html covers that.
+  const REMOTE = get_host_info().HTTPS_REMOTE_ORIGIN;
+  const remote = (id) => report_url(id, REMOTE);
+  const local = (id) => report_url(id);
+
+  for (const [name, attributes, src] of [
+    ['a cross-origin frame with no allow attribute', {}, remote],
+    ['a cross-origin frame whose allow attribute names another feature', { allow: 'ch-ua-platform; fullscreen' }, remote],
+    ['a cross-origin frame allowed only for another origin', { allow: `ch-ua-form-factors ${location.origin}` }, remote],
+    ['a same-origin frame with allow="ch-ua-form-factors \'none\'"', { allow: 'ch-ua-form-factors \'none\'' }, local],
+    ['a sandboxed frame with an opaque origin', { sandbox: 'allow-scripts' }, local],
+  ]) {
+    promise_test(async (t) => {
+      const report = await frame_report(t, attributes, src);
+      if (attributes.sandbox) assert_equals(report.origin, 'null', 'precondition: the frame has an opaque origin');
+      else assert_equals(report.origin, src === remote ? REMOTE : location.origin, 'precondition: the frame\'s origin');
+      assert_restricted(report, name);
+    }, `${name} gets the coarse form factor`);
+  }
+
+  promise_test(async (t) => {
+    const report = await frame_report(t, {}, (id) => `${REMOTE}${new URL(report_url('')).pathname}?nest=${encodeURIComponent(local(id))}`);
+    assert_equals(report.origin, location.origin, 'precondition: the inner frame has the test\'s origin');
+    assert_restricted(report, 'a frame can\'t be allowed more than the frame around it');
+  }, 'a frame with the page\'s own origin, inside a cross-origin frame that isn\'t allowed, gets the coarse form factor');
+
+  for (const [name, attributes, src] of [
+    ['a same-origin frame', {}, local],
+    ['a cross-origin frame with allow="ch-ua-form-factors"', { allow: 'ch-ua-form-factors' }, remote],
+    ['a cross-origin frame allowed by its origin', { allow: `fullscreen; ch-ua-form-factors ${REMOTE}` }, remote],
+    ['a sandboxed frame with allow="ch-ua-form-factors *"', { sandbox: 'allow-scripts', allow: 'ch-ua-form-factors *' }, local],
+  ]) {
+    promise_test(async (t) => {
+      const report = await frame_report(t, attributes, src);
+      if (attributes.sandbox) assert_equals(report.origin, 'null', 'precondition: the frame has an opaque origin');
+      else assert_equals(report.origin, src === remote ? REMOTE : location.origin, 'precondition: the frame\'s origin');
+      assert_unrestricted(report, name);
+    }, `${name} has the page's form factors`);
+  }
+
+  promise_test(async (t) => {
+    const report = await frame_report(t, { allow: 'ch-ua-form-factors' },
+      (id) => `${REMOTE}${new URL(report_url('')).pathname}?nest=${encodeURIComponent(remote(id))}`);
+    assert_equals(report.origin, REMOTE, 'precondition: the inner frame has the outer one\'s origin');
+    assert_unrestricted(report, 'a frame with the origin of the allowed frame around it');
+  }, 'a same-origin frame inside a cross-origin frame that is allowed has the page\'s form factors');
+
+  promise_test(async (t) => {
+    const frame = document.createElement('iframe');
+    document.body.append(frame);
+    t.add_cleanup(() => frame.remove());
+    assert_equals(frame.contentDocument.URL, 'about:blank', 'precondition: the initial about:blank document');
+    assert_array_equals(current_form_factors(frame.contentWindow), current_form_factors(), 'about:blank has the page\'s origin, so it is allowed (#frames)');
+  }, 'an initial about:blank document has the page\'s form factors');
+
+  promise_test(async (t) => {
+    const expected = current_form_factors();
+    const srcdoc = `<!doctype html><title>no script</title><style>
+      ${FORM_FACTORS.map((value) => `@media (form-factor: ${value}) { :root { --${value}: yes; } }`).join('\n')}
+      </style><script>document.documentElement.id = 'ran';<\/script>`;
+    const read = (frame) => {
+      const root = frame.contentDocument.documentElement;
+      assert_equals(root.id, '', 'precondition: script is disabled in the frame');
+      const style = frame.contentWindow.getComputedStyle(root);
+      return FORM_FACTORS.filter((value) => style.getPropertyValue(`--${value}`).trim() === 'yes');
+    };
+    const allowed = await add_frame(t, { sandbox: 'allow-same-origin' }, srcdoc);
+    assert_array_equals(read(allowed), expected, 'the style sheet of an allowed document without script (#frames)');
+    const blocked = await add_frame(t, { sandbox: 'allow-same-origin', allow: 'ch-ua-form-factors \'none\'' }, srcdoc);
+    assert_array_equals(read(blocked), [coarse_form_factor(presented())], 'the style sheet of a document without script that isn\'t allowed (#frames)');
+  }, 'documents without script follow the same policy');
+
+  promise_test(async (t) => {
+    const frame = await add_frame(t, { allow: 'ch-ua-form-factors \'none\'' });
+    const coarse = [coarse_form_factor(presented())];
+    assert_array_equals(current_form_factors(frame.contentWindow), coarse, 'precondition: the frame isn\'t allowed');
+    const list = frame.contentWindow.matchMedia(`(form-factor: ${coarse[0]})`);
+    let changes = 0;
+    list.addEventListener('change', () => { changes++; });
+    frame.allow = 'ch-ua-form-factors';
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    assert_array_equals(current_form_factors(frame.contentWindow), coarse, 'a new allow attribute doesn\'t change a document that exists (#changes)');
+    assert_equals(changes, 0, 'no change event');
+    // The next document in the frame gets the new policy, and a value of its own.
+    const loaded = new Promise((resolve) => { frame.onload = resolve; });
+    frame.srcdoc = '<!doctype html><title>second document</title>';
+    await loaded;
+    assert_equals(frame.contentDocument.title, 'second document', 'precondition: the frame has a new document');
+    assert_array_equals(current_form_factors(frame.contentWindow), current_form_factors(), 'the next document is allowed (#frames)');
+  }, 'a changed allow attribute has no effect until the frame loads another document');
+</script>

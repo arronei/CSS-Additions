@@ -1,0 +1,121 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>form-factor: a discrete feature that matches a set of keywords</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/form-factor/spec/#feature">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/form-factor/spec/#new-keywords">
+<link rel="help" href="https://drafts.csswg.org/mediaqueries-5/#mq-features">
+<link rel="help" href="https://drafts.csswg.org/mediaqueries-5/#evaluating">
+<meta name="assert" content="form-factor takes one keyword from its closed list, in any case, and no range, other keyword, or other type of value. Each keyword is true when it is one of the document's form factors. A keyword outside the list is unknown, with three-valued logic, and drops only its own query.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="../../../support/media-queries.js"></script>
+<script src="support/helpers.js"></script>
+<body>
+<script>
+  // "Type: discrete" (#feature): a discrete feature has no range form.
+  for (const condition of ['(form-factor = desktop)', '(desktop = form-factor)', '(form-factor >= mobile)', '(form-factor < tablet)']) {
+    query_should_be_unknown(condition, '(form-factor: desktop)');
+  }
+
+  // The value is one keyword from the list, though a device can have several form factors.
+  for (const condition of ['(form-factor: initial)', '(form-factor: watch, mobile)', '(form-factor: watch mobile)', '(form-factor:)']) {
+    query_should_be_unknown(condition, '(form-factor: desktop)');
+  }
+
+  test(() => {
+    current_form_factors();
+    for (const value of ['phone', 'laptop', 'handheld', 'television', 'vr', 'car', 'automobile', 'e-ink', 'console', 'projector', 'unknown', 'none']) {
+      assert_false(query_is_known(`(form-factor: ${value})`), `(form-factor: ${value}) isn't in the closed list (#feature: "must not invent keywords")`);
+    }
+  }, 'names of other devices, and other names of the listed ones, aren\'t keywords');
+
+  test(() => {
+    const [current] = current_form_factors();
+    const mixed = current[0].toUpperCase() + current.slice(1);
+    for (const query of [`(FORM-FACTOR: ${current})`, `(form-factor: ${current.toUpperCase()})`, `(Form-Factor:${mixed})`, `( form-factor : ${current} )`, `(form-factor/**/:/**/${current})`]) {
+      assert_true(matchMedia(query).matches, `${query} matches as (form-factor: ${current}) does`);
+      assert_true(rule_matches(query), `a style rule under ${query} applies`);
+    }
+  }, 'the feature and its keywords match in any case, and with any white space and comments');
+
+  test(() => {
+    const current = current_form_factors();
+    for (const value of FORM_FACTORS) {
+      const expected = !current.includes(value);
+      assert_equals(matchMedia(`not (form-factor: ${value})`).matches, expected, `not (form-factor: ${value})`);
+      assert_equals(rule_matches(`(not (form-factor: ${value}))`), expected, `a style rule under (not (form-factor: ${value}))`);
+    }
+    assert_false(matchMedia('not (form-factor)').matches, 'not (form-factor) is false: the feature is always true in a boolean context (#feature)');
+  }, 'every keyword in the list is true or false, and its negation the opposite');
+
+  test(() => {
+    const current = current_form_factors();
+    for (const a of FORM_FACTORS) {
+      for (const b of FORM_FACTORS) {
+        const [hasA, hasB] = [current.includes(a), current.includes(b)];
+        assert_equals(matchMedia(`(form-factor: ${a}) and (form-factor: ${b})`).matches, hasA && hasB, `${a} and ${b}: both are form factors of the document (#feature)`);
+        assert_equals(matchMedia(`(form-factor: ${a}) and (not (form-factor: ${b}))`).matches, hasA && !hasB, `${a} and not ${b} (#example-multiple)`);
+      }
+    }
+  }, 'each keyword is tested on its own against the document\'s set of form factors');
+
+  test(() => {
+    const [current] = current_form_factors();
+    const other = FORM_FACTORS.find((value) => !matchMedia(`(form-factor: ${value})`).matches);
+    assert_not_equals(other, undefined, 'precondition: some form factor doesn\'t match');
+    const unknown = `(form-factor: ${NEW_KEYWORD})`;
+    for (const [query, expected] of [
+      [`${unknown} or (form-factor: ${current})`, true],
+      [`not (${unknown} and (form-factor: ${other}))`, true],
+      [`${unknown} and (form-factor: ${current})`, false],
+      [`not (${unknown} and (form-factor: ${current}))`, false],
+      [`${unknown} or (form-factor: ${other})`, false],
+      [`not (${unknown} or (form-factor: ${other}))`, false],
+      [`not (${unknown} or (form-factor: ${current}))`, false],
+    ]) {
+      assert_equals(matchMedia(query).matches, expected, `${query}, where ${NEW_KEYWORD} is unknown, not false (#new-keywords)`);
+      assert_equals(rule_matches(query), expected, `a style rule under ${query}`);
+    }
+  }, 'an unknown keyword takes part in and, or, and not as unknown');
+
+  test(() => {
+    const [current] = current_form_factors();
+    assert_false(rule_matches(`(form-factor: ${NEW_KEYWORD})`), 'the keyword matches nothing (#new-keywords)');
+    assert_false(rule_matches(`not (form-factor: ${NEW_KEYWORD})`), 'its negation matches nothing either (#new-keywords)');
+    for (const list of [
+      `(form-factor: ${current}), (form-factor: ${NEW_KEYWORD})`,
+      `(form-factor: ${NEW_KEYWORD}), (form-factor: ${current})`,
+      `not (form-factor: ${NEW_KEYWORD}), (form-factor: ${current})`,
+    ]) {
+      assert_true(rule_matches(list), `only the query with the new keyword is dropped from "${list}" (#new-keywords)`);
+    }
+  }, 'a new keyword is dropped from a style rule\'s list, and the rest of the list still applies');
+
+  test(() => {
+    const [current] = current_form_factors();
+    for (const [query, expected] of [
+      [`only screen and (form-factor: ${current})`, true],
+      [`not screen and (form-factor: ${current})`, false],
+      [`print and (form-factor: ${current})`, false],
+      [`not print and (form-factor: ${current})`, true],
+      [`(form-factor: ${current}) and (min-width: 0px)`, true],
+      [`(form-factor: ${current}) and (max-width: 0px)`, false],
+    ]) {
+      assert_equals(matchMedia(query).matches, expected, query);
+      assert_equals(rule_matches(query), expected, `a style rule under ${query}`);
+    }
+  }, 'form-factor combines with media types and other media features');
+
+  test(() => {
+    const [current] = current_form_factors();
+    assert_false(CSS.supports(`(form-factor: ${current})`), 'CSS.supports() (#new-keywords)');
+    const style = document.createElement('style');
+    style.textContent = `@supports (form-factor: ${current}) { :root { --in-supports: yes; } }
+      @supports not (form-factor: ${current}) { :root { --in-not-supports: yes; } }`;
+    document.head.append(style);
+    const root = getComputedStyle(document.documentElement);
+    const values = ['--in-supports', '--in-not-supports'].map((name) => root.getPropertyValue(name).trim());
+    style.remove();
+    assert_array_equals(values, ['', 'yes'], '@supports reads (form-factor: …) as a declaration of an unknown property, not as a media query (#new-keywords)');
+  }, '@supports doesn\'t accept the feature');
+</script>

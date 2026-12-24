@@ -6,8 +6,11 @@ exists to show that the spec's behavior can be built and is useful. It isn't mea
 | File | What it is |
 | --- | --- |
 | [form-factor-media-query.js](form-factor-media-query.js) | The polyfill. One script, no dependencies, no build step. It does nothing when the browser supports the feature natively. |
-| [demo.html](demo.html) | A news card that adapts to a television, a watch, a car, or an e-ink screen, with checkboxes to pretend. |
+| [demo.html](demo.html) | The Polyfill demo: a news card that adapts to a television, a watch, a car, or an e-ink screen, with checkboxes to pretend. |
 | [test.html](test.html) | Self-checking tests. Open the page and it prints `PASS`/`FAIL` lines. |
+| [expected-failures.json](expected-failures.json) | The [conformance subtests](../tests/) that fail with the polyfill. |
+
+To check a browser's own implementation, use the [Native demo (no polyfill)](../demo/).
 
 ## Use it
 
@@ -53,7 +56,24 @@ All 8 tests pass in Chrome 152.
 3. **No frame or privacy limits.** The polyfill doesn't apply the `ch-ua-form-factors` policy in cross-origin frames,
    and can't detect a private mode. Those limits keep information from a page; a polyfill is part of the page.
 4. **Only `@media` rules.** Queries in `<link media>`, `<source media>`, `@import … media`, and `matchMedia()` aren't
-   handled, nor are cross-origin style sheets.
+   handled, nor are constructed style sheets (polyfill gap) or cross-origin style sheets (limit of script: a page can't
+   read their rules).
+5. **Only its own document.** Frames that don't load the polyfill don't have the feature. A script could reach
+   same-origin ones, also without script, and apply the policy to them (polyfill gap), but not cross-origin ones (limit
+   of script).
+6. **Guesses are added to the client hint** (polyfill bug). Where the browser has the hint, the spec allows only `tv`
+   beyond it, but the polyfill also adds the `xr`, `watch`, and `eink` it guesses from the `User-Agent` string.
+7. **An empty client hint** (polyfill bug). The spec makes it `other`, or `tv` alone on a television; the polyfill
+   keeps its guess, which always includes `mobile` or `desktop`.
+8. **The coarse form factor** (polyfill bug). Without `navigator.userAgentData`, the polyfill also takes "Android",
+   "iPhone", "iPad", and "Watch" in the `User-Agent` string as mobile. The spec looks only for "Mobile", so an Android
+   tablet is `desktop` there. With it, the polyfill ignores a "Mobile" token in the `User-Agent` string.
+9. **Insecure contexts** (polyfill bug). A document that isn't a secure context has only the coarse form factor in the
+   spec. The polyfill adds what it guesses from the `User-Agent` string there too.
+
+"Limit of script" means a script can't do it, "polyfill gap" that it could but doesn't, and "polyfill bug" that it does
+something wrong. Because of 4 and 5, every conformance subtest fails with the polyfill:
+[expected-failures.json](expected-failures.json) lists them, and [REQUIREMENTS.md](../tests/REQUIREMENTS.md) says why.
 
 ## Notes for browser engines
 

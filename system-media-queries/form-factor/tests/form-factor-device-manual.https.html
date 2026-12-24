@@ -1,0 +1,181 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>form-factor: devices other than a computer or a phone (manual)</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/form-factor/spec/#source">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/form-factor/spec/#tv">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/form-factor/spec/#frames">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/form-factor/spec/#changes">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/system-media-queries/form-factor/spec/#reduced-exposure">
+<script src="/common/get-host-info.sub.js"></script>
+<script src="/resources/testharness.js"></script>
+<script>setup({ explicit_timeout: true });</script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="../../../support/media-queries.js"></script>
+<script src="support/helpers.js"></script>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; }
+  button { font: inherit; margin-inline-end: .5em; }
+  table { border-collapse: collapse; }
+  th, td { border: 1px solid #8886; padding: .25rem .75rem; text-align: start; }
+  iframe { position: absolute; left: -9999px; }
+  .status { font-weight: bold; color: light-dark(#a40e26, #ff7b72); }
+</style>
+<h1>form-factor: devices other than a computer or a phone</h1>
+<p>On most computers and phones the device's form factors and the coarse form factor are the same, so the automated
+  tests can't see there whether frames are limited. Do this on a device that has another form factor, or make Chromium
+  present one:</p>
+<ol>
+  <li>Open DevTools, then More tools, then Network conditions. Under User agent, clear "Use browser default", choose
+    "Chrome — Android Mobile", and open "User agent client hints" below it. Under Form factors, choose Watch and Mobile only, and
+    press Update. <b>Don't reload yet.</b> The first row below must stay as it was.</li>
+  <li>Reload the page, with DevTools still open. The table must show <code>watch</code> and <code>mobile</code> for the
+    page and for the frame that is allowed <code>ch-ua-form-factors</code>, and only <code>mobile</code> for the frame
+    that isn't.</li>
+</ol>
+<p>The script checks every row of the first table. Pass is enabled when all are right and the device has a form factor that isn't the
+  coarse one. Press Pass if the page's form factors are the ones you chose.</p>
+<table>
+  <thead><tr><th>Document</th><th>Expected</th><th><code>form-factor</code></th></tr></thead>
+  <tbody id="rows"></tbody>
+</table>
+<p id="blocked" class="status" role="status"></p>
+<p><button id="pass" disabled>Pass</button><button id="fail" disabled>Fail</button></p>
+
+<h2>The browser's own setting</h2>
+<p>The browser must let the user turn the feature off, and only the coarse form factor, <code>mobile</code> or
+  <code>desktop</code>, is left then. This can be seen only where the page has another form factor too, so do it in the
+  same tab as the steps above:</p>
+<ol>
+  <li>Do both steps above first, so that DevTools presents Watch and Mobile, or use a device that has another form
+    factor of its own. Leave DevTools as it is until you have pressed the buttons.</li>
+  <li>In the browser's settings, turn off what lets sites see the form factor. Come back to this tab and reload. The new
+    row must show only <code>mobile</code> (or <code>desktop</code>, on a device that presents itself as one).</li>
+  <li>Turn the setting on again, and reload: both form factors are back. Then press the buttons of all three parts,
+    without another reload, which would forget them.</li>
+</ol>
+<p>Pass is enabled when the script has seen a page with more than the coarse form factor, and after it one with only
+  that. Press it if the setting made the difference, and not a change in DevTools. If the browser has no such setting,
+  press Fail.</p>
+<table>
+  <thead><tr><th>Page</th><th>Client hint</th><th>Coarse form factor</th><th><code>form-factor</code></th></tr></thead>
+  <tbody id="loads"></tbody>
+</table>
+<p id="settings-blocked" class="status" role="status"></p>
+<p><button id="settings-pass" disabled>Pass</button><button id="settings-fail" disabled>Fail</button><button id="settings-restart">Start again</button></p>
+
+<h2>A television</h2>
+<p id="page-values"></p>
+<p>On a television or a set-top device, the values must include <code>tv</code>, whatever the client hint says. On any
+  other device, and whatever DevTools presents, they must not. Press Pass if that is so here.</p>
+<p id="tv-blocked" class="status" role="status"></p>
+<p><button id="tv-pass" disabled>Pass</button><button id="tv-fail" disabled>Fail</button></p>
+
+<h2>Optional: a private window</h2>
+<p>If the browser protects private windows against fingerprinting, present Watch and Mobile in one, as above, and open
+  this page there. Only the coarse form factor must be left. All the Pass buttons above are for a normal window.</p>
+<script>
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const same = (a, b) => [...a].sort().join() === [...b].sort().join();
+  const show = (list) => list.join(', ') || 'no keyword matches';
+  const NOT_SUPPORTED = 'This browser doesn\'t support the form-factor media feature, so the test can\'t pass.';
+  const atLoad = matching_form_factors();
+  const row = (body, ...cells) => {
+    const tr = $(body).insertRow();
+    for (const text of cells) tr.insertCell().textContent = text;
+    return tr;
+  };
+
+  const policy = async_test('the form factors follow the client hint, frames get them only where the policy allows, and a document\'s don\'t change');
+  policy.step(() => {
+    if (!atLoad.length) $('blocked').textContent = NOT_SUPPORTED;
+    assert_greater_than(atLoad.length, 0, 'precondition: at least one form factor matches (#feature)');
+    $('fail').disabled = false;
+    $('fail').onclick = policy.step_func(() => assert_unreached('the page\'s form factors aren\'t the ones chosen'));
+    $('pass').onclick = () => policy.done();
+  });
+  // Shows and records a failure that the script finds.
+  const wrong = (why) => {
+    $('pass').disabled = true;
+    $('blocked').textContent = why;
+    policy.step(() => assert_unreached(why));
+  };
+
+  if (atLoad.length) (async () => {
+    const REMOTE = get_host_info().HTTPS_REMOTE_ORIGIN;
+    const [hinted, allowed, blocked] = await Promise.all([
+      hinted_form_factors(),
+      frame_report(policy, { allow: 'ch-ua-form-factors' }, (id) => report_url(id, REMOTE)),
+      frame_report(policy, {}, (id) => report_url(id, REMOTE)),
+    ]);
+    const coarse = coarse_form_factor(presented());
+    const usual = hinted ? expected_form_factors(hinted, atLoad) : atLoad;
+    // With the feature turned off, every document has the coarse form factor, whatever the hint says (#reduced-exposure).
+    const off = same(atLoad, [coarse]) && !same(usual, [coarse]);
+    const expected = off ? [coarse] : usual;
+    const page = row('rows', 'This page', off ? `${show(usual)}, or ${coarse} with the feature turned off` : show(expected) + (hinted ? ' (from the client hint)' : ' (no client hint in this browser)'), show(atLoad));
+    row('rows', 'A cross-origin frame that is allowed ch-ua-form-factors', show(expected), show(allowed.matching));
+    row('rows', 'A cross-origin frame that isn\'t', coarse, show(blocked.matching));
+
+    if (!same(expected, atLoad) || !same(expected, allowed.matching)) wrong('The page, or the frame that is allowed, doesn\'t have the form factors of the device.');
+    else if (!same([coarse], blocked.matching)) wrong('The frame that isn\'t allowed doesn\'t have the coarse form factor alone.');
+    else if (off) $('blocked').textContent = 'Only the coarse form factor is exposed. If you turned the feature off, this is right; turn it on and reload. If you didn\'t, press Fail.';
+    else if (same(atLoad, [coarse])) $('blocked').textContent = `Pass is disabled, because this device's only form factor is the coarse one, ${coarse}.`;
+    else $('pass').disabled = false;
+
+    // The value must not change before a reload, whatever the browser presents by then (#changes).
+    const timer = setInterval(() => {
+      const now = matching_form_factors();
+      if (same(now, atLoad)) return;
+      clearInterval(timer);
+      page.cells[2].textContent = `${show(atLoad)}, then ${show(now)} without a reload`;
+      wrong('The page\'s form factors changed without a reload.');
+    }, 250);
+    policy.add_cleanup(() => clearInterval(timer));
+  })().catch((error) => wrong(String(error)));
+
+  // The setting. Every load in this tab is recorded, because the evidence is the difference between two of them.
+  const KEY = 'form-factor-device-manual';
+  const settings = async_test('the user can turn the feature off, which leaves the coarse form factor');
+  settings.step(() => {
+    if (!atLoad.length) $('settings-blocked').textContent = NOT_SUPPORTED;
+    assert_greater_than(atLoad.length, 0, 'precondition: at least one form factor matches (#feature)');
+    $('settings-restart').onclick = () => { sessionStorage.removeItem(KEY); location.reload(); };
+    $('settings-pass').onclick = () => { sessionStorage.removeItem(KEY); settings.done(); };
+    $('settings-fail').disabled = false;
+    $('settings-fail').onclick = settings.step_func(() => {
+      sessionStorage.removeItem(KEY);
+      assert_unreached('the browser has no such setting, or it doesn\'t leave the coarse form factor alone (#reduced-exposure)');
+    });
+  });
+  if (atLoad.length) (async () => {
+    const { mobile, userAgent } = presented();
+    const loads = JSON.parse(sessionStorage.getItem(KEY) ?? '[]');
+    loads.push({ matching: atLoad, coarse: coarse_form_factor({ mobile, userAgent }), userAgent, hinted: await hinted_form_factors() });
+    sessionStorage.setItem(KEY, JSON.stringify(loads));
+    loads.forEach((load, i) => row('loads', i === loads.length - 1 ? 'This one' : i + 1,
+      load.hinted ? load.hinted.join(', ') || 'empty' : 'none', load.coarse, show(load.matching)));
+
+    // A page with more than the coarse form factor, then one of the same device with that alone.
+    const only_coarse = (load) => same(load.matching, [load.coarse]);
+    const seen = loads.some((load, i) => !only_coarse(load)
+      && loads.slice(i + 1).some((later) => only_coarse(later) && later.userAgent === load.userAgent));
+    $('settings-pass').disabled = !seen;
+    if (seen) return;
+    const { coarse } = loads.at(-1);
+    $('settings-blocked').textContent = loads.every(only_coarse)
+      ? `Pass is disabled until this tab has shown a page with more than the coarse form factor, ${coarse}. Do step 1.`
+      : `Pass is disabled until the feature is turned off and the page reloaded, with the browser presenting the same device: only ${coarse} must be left. Do step 2.`;
+  })().catch((error) => { $('settings-blocked').textContent = String(error); });
+
+  $('page-values').textContent = `This page's form factors: ${show(atLoad)}.`;
+  const television = async_test('tv is reported on a television, and only there');
+  television.step(() => {
+    if (!atLoad.length) $('tv-blocked').textContent = NOT_SUPPORTED;
+    assert_greater_than(atLoad.length, 0, 'precondition: at least one form factor matches (#feature)');
+    $('tv-pass').disabled = $('tv-fail').disabled = false;
+    $('tv-pass').onclick = () => television.done();
+    $('tv-fail').onclick = television.step_func(() => assert_unreached('tv is missing on a television, or reported on another device (#tv)'));
+  });
+</script>
