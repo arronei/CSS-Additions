@@ -139,7 +139,8 @@ The [polyfill's limits](../README.md#polyfill) list them too. A subtest is liste
 
 | Reason | Subtests |
 | --- | --- |
-| **Polyfill gap: the point is recorded later.** The polyfill records in a microtask, after `beforetoggle` or from a `MutationObserver`, so a box measured in the same task as `showPopover()` has no point yet. A script could record synchronously in `beforetoggle`. | anchor-box.html: all but "anchor-scope doesn't apply …" and "… keeps its place in the focus order" (16); expiry.html: all four (4); frames.html (1, the parent's precondition; behind it a limit of script: the frame doesn't load the polyfill); popover.html: "events that script dispatches don't change …", "a popover that script shows after pointer input …" (2); triggering-interaction.html: "a popover shown after the pointer drifted …", "a key press stops the pointer resting …", "events that script dispatches don't give a point after a key press", "a right-click is a triggering interaction at its point, …", "a middle-button click is a triggering interaction at its point, …" (5; the last two pass their first assertion, a box shown during the event, and fail the second, a box shown later in the same task as `showPopover()`). Behind it in anchor-box.html: `anchor-size()` resolves to 0 (polyfill gap, existing limit), the anchor is an element (limit of script, existing limit), and `match-parent` (polyfill gap: Chromium 158, which the polyfill builds on, doesn't support it, and the polyfill doesn't rewrite it). |
+| **Polyfill gap: the point is recorded later.** The polyfill records in a microtask, after `beforetoggle` or from a `MutationObserver`, so a box measured in the same task as `showPopover()` has no point yet. A script could record synchronously in `beforetoggle`. | anchor-box.html: all but "anchor-scope doesn't apply …", "… keeps its place in the focus order", and the three in the next row (13); expiry.html: all four (4); frames.html (1, the parent's precondition; behind it a limit of script: the frame doesn't load the polyfill); popover.html: "events that script dispatches don't change …", "a popover that script shows after pointer input …" (2); triggering-interaction.html: "a popover shown after the pointer drifted …", "a key press stops the pointer resting …", "events that script dispatches don't give a point after a key press", "a right-click is a triggering interaction at its point, …", "a middle-button click is a triggering interaction at its point, …" (5; the last two pass their first assertion, a box shown during the event, and fail the second, a box shown later in the same task as `showPopover()`). Behind it in anchor-box.html: `anchor-size()` resolves to 0 (polyfill gap, existing limit), the anchor is an element (limit of script, existing limit). |
+| **Polyfill gap: `match-parent`.** Chromium 158, which the polyfill builds on, doesn't support it, and the polyfill doesn't rewrite it, so the precondition fails. | anchor-box.html: the three "… position-anchor: match-parent …" (3) |
 | **Limit of script: the value isn't in CSSOM.** The browser's parser drops it, so `el.style`, `getComputedStyle()`, `CSS.supports()`, `@supports` and style rules don't know it; the polyfill rewrites it to an anchor name. | parsing.html: "e.style['position-anchor'] = \"pointer\" …", "… \"POINTER\" …", "Property position-anchor value 'pointer'", "pointer is a keyword of position-anchor only", "CSS.supports() accepts position-anchor: pointer", "a style rule keeps position-anchor: pointer, …", "position-anchor: pointer isn't inherited, …" (7); no-interaction.html: all four (4: their `assert_implements` on `CSS.supports()`; behind it, for "position-visibility: anchor-valid hides …" and "with no pointer input, anchor-size() measures …", the point recorded later) |
 | **Polyfill gap: a change of containing block isn't noticed.** | record.html: "a new point is recorded when the containing block changes" (1) |
 | **Polyfill gap: a `display` transition shown again keeps the old point** (existing limit). | record.html: "a box shown again during a display transition records a new point" (1) |
@@ -147,7 +148,7 @@ The [polyfill's limits](../README.md#polyfill) list them too. A subtest is liste
 | **Polyfill bug: transforms.** A scaled containing block puts the point in the wrong place (existing limit), and one that can't be inverted still gets a point. | record.html: "the point is mapped into a transformed containing block", "a containing block whose transform can't be inverted gives no point" (2) |
 
 `@supports (position-anchor: pointer) applies in a style sheet` passes with the polyfill only because the polyfill
-rewrites the rule; it isn't an expected failure. The reference model below passes 66 of 77. Its 11 failures, which no implementation has passed yet (the polyfill
+rewrites the rule; it isn't an expected failure. The reference model below passes 65 of 77 (worked out, not run again, since the `match-parent` preconditions of 2026-12-25). Its 12 failures, which no implementation has passed yet (the polyfill
 fails them too, and no browser ships the feature), are:
 
 - the CSSOM limit, 6: parsing.html "e.style['position-anchor'] = \"pointer\" should set the property value", "… \"POINTER\" …",
@@ -159,7 +160,8 @@ fails them too, and no browser ships the feature), are:
   anchor is an element of size 0, as the polyfill's is);
 - its anchor being an element, 1: anchor-box.html "the pointer anchor box isn't an element, isn't hit tested, and
   doesn't change the DOM";
-- `match-parent` in Chromium 158, 2: anchor-box.html "position-anchor: match-parent on a pseudo-element uses its
+- `match-parent` in Chromium 158, 3: anchor-box.html "position-anchor: match-parent uses the parent's pointer anchor box",
+  "position-anchor: match-parent on a pseudo-element uses its
   originating element's point", "a box with position-anchor: match-parent doesn't record a point of its own".
 
 ## Mutation check
@@ -170,7 +172,7 @@ point synchronously in `beforetoggle` and in `showModal()` and `show()`, and whe
 `:hover` rule shows is noticed; maps it through transforms; tracks the triggering interaction from transient activation
 and the event times; clears the position over a frame and while the pointer is locked, and loads itself into
 same-origin frames; records again on a change of containing block and on a `display` transition; and wraps
-`CSS.supports()` and `getPropertyValue()`. It passes 66 of the 77 subtests (its 11 failures are listed above). Each
+`CSS.supports()` and `getPropertyValue()`. It passes 65 of the 77 subtests (its 12 failures are listed above). Each
 mutant was a copy of the model with one mistake, swapped in for one `--polyfill` run in place of
 `polyfill/pointer-anchor.js`, which was then restored and checked with `cmp` against a copy of the original (sha256
 88ea9662…). A mutant is caught when a subtest that the model passes fails with it. The first 14 are the writer's, the
@@ -236,6 +238,8 @@ Listed for the editor; the spec is unchanged, and the tests avoid each case, exc
    position; whether a click inside a frame ends the parent's resting pointer isn't said.
 8. **The existing `match-parent` subtest** can pass without `match-parent` through the static position, when the child
    sits at its parent's corner. The new subtest "a box with position-anchor: match-parent doesn't record a point of its
-   own" pads the parent so it can't.
+   own" pads the parent so it can't. Since 2026-12-25, with the owner's approval, all three `match-parent` subtests
+   report a failed precondition where the browser doesn't support `position-anchor: match-parent`, which CSS Anchor
+   Positioning defines, so the first can't pass there.
 9. **Names.** The spec uses `anchor-visible` and `anchor-valid`; Chromium also knows the older `anchors-visible` and
    `anchors-valid`. The tests pick whichever `CSS.supports()` accepts.
