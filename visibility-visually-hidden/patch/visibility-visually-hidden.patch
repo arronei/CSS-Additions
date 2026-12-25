@@ -219,10 +219,10 @@ index 8d40bbe794c0f..72f538b762211 100644
      const ComputedStyle& style,
      const LayoutObject*,
 diff --git a/third_party/blink/renderer/core/css/resolver/style_adjuster.cc b/third_party/blink/renderer/core/css/resolver/style_adjuster.cc
-index 1ec7400d46712..dd667aa6787b5 100644
+index 1ec7400d46712..e36694e0dbdb6 100644
 --- a/third_party/blink/renderer/core/css/resolver/style_adjuster.cc
 +++ b/third_party/blink/renderer/core/css/resolver/style_adjuster.cc
-@@ -1319,6 +1319,68 @@ void StyleAdjuster::AdjustComputedStyle(StyleResolverState& state,
+@@ -1319,6 +1319,92 @@ void StyleAdjuster::AdjustComputedStyle(StyleResolverState& state,
      }
    }
  
@@ -261,11 +261,17 @@ index 1ec7400d46712..dd667aa6787b5 100644
 +    // contents) keeps its position and display, and its place in the
 +    // structure.
 +    // TODO: arronei: its contents should be laid out in an anonymous
-+    // absolutely positioned block, with no padding, border or minimum size,
-+    // so it takes no space in its table or ruby; they are laid out in place.
++    // absolutely positioned block, so it takes no space in its table; they are
++    // laid out in place. A ruby annotation takes no space (see
++    // LineBreaker::HandleRuby() and LogicalRubyColumn::is_visually_hidden).
++    // A part that is blockified below isn't a structural root: its computed
++    // display is block.
 +    const EDisplay display = builder.Display();
-+    const bool is_structural =
-+        display == EDisplay::kContents ||
++    const bool is_blockified = is_document_element ||
++                               builder.HasOutOfFlowPosition() ||
++                               builder.IsFloating() ||
++                               layout_parent_style.BlockifiesChildren();
++    const bool is_table_or_ruby_part =
 +        display == EDisplay::kTableCaption ||
 +        display == EDisplay::kTableRowGroup ||
 +        display == EDisplay::kTableHeaderGroup ||
@@ -275,6 +281,24 @@ index 1ec7400d46712..dd667aa6787b5 100644
 +        display == EDisplay::kTableColumn ||
 +        display == EDisplay::kTableCell ||
 +        display == EDisplay::kRubyText;
++    const bool is_structural = display == EDisplay::kContents ||
++                               (is_table_or_ruby_part && !is_blockified);
++    if (is_root && is_structural && display != EDisplay::kContents) {
++      // Its used padding and border are 0, and it has no minimum size.
++      // TODO: arronei: the spec changes only the used values, but this also
++      // changes the computed ones that getComputedStyle() gives.
++      const Length zero = Length::Fixed(0);
++      builder.SetPaddingTop(zero);
++      builder.SetPaddingRight(zero);
++      builder.SetPaddingBottom(zero);
++      builder.SetPaddingLeft(zero);
++      builder.SetBorderTopWidth(0);
++      builder.SetBorderRightWidth(0);
++      builder.SetBorderBottomWidth(0);
++      builder.SetBorderLeftWidth(0);
++      builder.SetMinWidth(Length::Auto());
++      builder.SetMinHeight(Length::Auto());
++    }
 +    if (((is_root && !is_structural) ||
 +         (parent_is_contents_root && display != EDisplay::kNone &&
 +          display != EDisplay::kContents)) &&
@@ -291,7 +315,7 @@ index 1ec7400d46712..dd667aa6787b5 100644
    // Top-layer positioning must precede the SVG override, which in turn must
    // precede blockification and the other position-dependent adjustments.
    if (styled_svg_element && !styled_svg_element->IsOutermostSVGSVGElement()) {
-@@ -1728,6 +1790,19 @@ bool StyleAdjuster::IsCacheCompatible(
+@@ -1728,6 +1814,19 @@ bool StyleAdjuster::IsCacheCompatible(
      // that can affect the computed values in the child.
      return false;
    }
@@ -382,10 +406,24 @@ index 68a85d038754b..43abdd70e5783 100644
          case AutoSizeBehavior::kStretchExplicit:
            return Length::Stretch();
 diff --git a/third_party/blink/renderer/core/layout/scrollable_overflow_calculator.cc b/third_party/blink/renderer/core/layout/scrollable_overflow_calculator.cc
-index c41efca764489..65c5e81e4363b 100644
+index c41efca764489..f41a33c74fcac 100644
 --- a/third_party/blink/renderer/core/layout/scrollable_overflow_calculator.cc
 +++ b/third_party/blink/renderer/core/layout/scrollable_overflow_calculator.cc
-@@ -277,6 +277,13 @@ PhysicalRect ScrollableOverflowCalculator::ScrollableOverflowForPropagation(
+@@ -174,6 +174,13 @@ void ScrollableOverflowCalculator::AddItemsInternal(
+     }
+ 
+     if (item->IsText()) {
++      // Project Incubator: nor can the text of a visually hidden annotation,
++      // which can be wider than its ruby.
++      // https://arronei.github.io/CSS-Additions/visibility-visually-hidden/#layout
++      if (item->Style().Visibility() == EVisibility::kVisuallyHidden) {
++        continue;
++      }
++
+       PhysicalRect child_overflow = item->RectInContainerFragment();
+ 
+       // Adjust the text's overflow if the line-box has hanging.
+@@ -277,6 +284,13 @@ PhysicalRect ScrollableOverflowCalculator::ScrollableOverflowForPropagation(
      return {};
    }
  
@@ -2539,6 +2577,210 @@ index 275d25563a328..33065f143cbd4 100644
    <int value="314629342" label="HiddenNetworkMigration:enabled"/>
    <int value="314727520" label="RejectNonLeafEcdsaP256ForKnownRoots:enabled"/>
    <int value="315602034" label="LauncherQueryHighlighting:disabled"/>
+diff --git a/third_party/blink/renderer/core/layout/inline/inline_box_state.h b/third_party/blink/renderer/core/layout/inline/inline_box_state.h
+index 9cb689b79c1ff..3cec29da7e39f 100644
+--- a/third_party/blink/renderer/core/layout/inline/inline_box_state.h
++++ b/third_party/blink/renderer/core/layout/inline/inline_box_state.h
+@@ -434,6 +434,11 @@ struct CORE_EXPORT LogicalRubyColumn
+   // `ruby-position` property value.
+   RubyPosition ruby_position = RubyPosition::kOver;
+ 
++  // Project Incubator: whether the annotation is a visually hidden root, which
++  // takes up no space.
++  // https://arronei.github.io/CSS-Additions/visibility-visually-hidden/#layout
++  bool is_visually_hidden = false;
++
+   InlineLayoutStateStack state_stack;
+ 
+   void Trace(Visitor* visitor) const;
+diff --git a/third_party/blink/renderer/core/layout/inline/line_breaker.cc b/third_party/blink/renderer/core/layout/inline/line_breaker.cc
+index f851e2a5a8c6a..75202bed99c18 100644
+--- a/third_party/blink/renderer/core/layout/inline/line_breaker.cc
++++ b/third_party/blink/renderer/core/layout/inline/line_breaker.cc
+@@ -371,10 +371,16 @@ inline LayoutTextCombine* MayBeTextCombine(const InlineItem* item) {
+ }
+ 
+ LayoutUnit MaxLineWidth(const LineInfo& base_line,
+-                        const HeapVector<LineInfo, 1>& annotation_lines) {
++                        const HeapVector<LineInfo, 1>& annotation_lines,
++                        const Vector<bool, 1>& visually_hidden_annotations) {
+   LayoutUnit max = base_line.Width();
+-  for (const auto& line : annotation_lines) {
+-    max = std::max(max, line.Width());
++  for (wtf_size_t i = 0; i < annotation_lines.size(); ++i) {
++    // Project Incubator: a visually hidden annotation takes up no space.
++    // https://arronei.github.io/CSS-Additions/visibility-visually-hidden/#layout
++    if (visually_hidden_annotations[i]) {
++      continue;
++    }
++    max = std::max(max, annotation_lines[i].Width());
+   }
+   return max;
+ }
+@@ -3470,7 +3476,10 @@ bool LineBreaker::HandleRuby(LineInfo* line_info, LayoutUnit retry_size) {
+   const wtf_size_t number_of_annotations = annotation_data.size();
+   HeapVector<LineInfo, 1> annotation_line_list;
+   annotation_line_list.reserve(number_of_annotations);
++  Vector<bool, 1> visually_hidden_annotations;
+   for (const auto& data : annotation_data) {
++    visually_hidden_annotations.push_back(
++        annotation_style(data).IsVisuallyHiddenRoot());
+     annotation_line_list.push_back(
+         CreateSubLineInfo(data.start, data.end_item_index,
+                           annotation_style(data), LineBreakerMode::kMaxContent,
+@@ -3478,7 +3487,8 @@ bool LineBreaker::HandleRuby(LineInfo* line_info, LayoutUnit retry_size) {
+     annotation_line_list.back().OverrideLineStyle(annotation_style(data));
+   }
+ 
+-  LayoutUnit ruby_size = MaxLineWidth(base_line_info, annotation_line_list);
++  LayoutUnit ruby_size = MaxLineWidth(base_line_info, annotation_line_list,
++                                      visually_hidden_annotations);
+   LayoutUnit available = RemainingAvailableWidth().ClampNegativeToZero();
+   wtf_size_t ruby_index = line_info->Results().size();
+   AnnotationOverhang overhang = GetOverhang(
+@@ -3559,7 +3569,8 @@ bool LineBreaker::HandleRuby(LineInfo* line_info, LayoutUnit retry_size) {
+     annotation_is_broken = annotation_is_broken || line.GetBreakToken();
+   }
+ 
+-  ruby_size = MaxLineWidth(base_line_info, annotation_line_list);
++  ruby_size = MaxLineWidth(base_line_info, annotation_line_list,
++                           visually_hidden_annotations);
+   InlineItemResult* result =
+       AddRubyColumnResult(item, base_line_info, annotation_line_list,
+                           annotation_data, ruby_size, ruby_token, *line_info);
+diff --git a/third_party/blink/renderer/core/layout/inline/logical_line_builder.cc b/third_party/blink/renderer/core/layout/inline/logical_line_builder.cc
+index 0a4af2a193eea..d196fb8d253e4 100644
+--- a/third_party/blink/renderer/core/layout/inline/logical_line_builder.cc
++++ b/third_party/blink/renderer/core/layout/inline/logical_line_builder.cc
+@@ -622,7 +622,11 @@ InlineBoxState* LogicalLineBuilder::PlaceRubyColumn(
+   for (wtf_size_t i = 0; i < ruby_column.annotation_line_list.size(); ++i) {
+     LogicalRubyColumn& logical_column =
+         box_states_->RubyColumnAt(ruby_column_start_index + i);
+-    if (!ruby_column.annotation_line_list[i].IsEmptyLine()) {
++    logical_column.is_visually_hidden = ruby_column.annotation_line_list[i]
++                                            .LineStyle()
++                                            .IsVisuallyHiddenRoot();
++    if (!ruby_column.annotation_line_list[i].IsEmptyLine() &&
++        !logical_column.is_visually_hidden) {
+       if (!line_box[start_index].has_over_annotation &&
+           logical_column.ruby_position == RubyPosition::kOver) {
+         for (wtf_size_t j = start_index; j < line_box.size(); ++j) {
+diff --git a/third_party/blink/renderer/core/layout/inline/ruby_utils.cc b/third_party/blink/renderer/core/layout/inline/ruby_utils.cc
+index fb6a1ded33aa0..00d16648d46fe 100644
+--- a/third_party/blink/renderer/core/layout/inline/ruby_utils.cc
++++ b/third_party/blink/renderer/core/layout/inline/ruby_utils.cc
+@@ -1064,12 +1064,19 @@ FontHeight RubyBlockPositionCalculator::HandleRubyLine(
+           create_level_and_update_depth(current_level, depth_stack.back());
+       RubyLine& annotation_line = EnsureRubyLine(annotation_level);
+       annotation_line.Append(*closing_depth.column);
++      if (closing_depth.column->is_visually_hidden) {
++        // Project Incubator: so are the annotations inside it.
++        for (auto& sub_column : closing_depth.column->RubyColumnList()) {
++          sub_column->is_visually_hidden = true;
++        }
++      }
+       FontHeight closing_metrics = HandleRubyLine(
+           annotation_line, closing_depth.column->RubyColumnList());
+       annotation_line.MaybeRecordBaseIndexes(*closing_depth.column);
+ 
+       LayoutUnit annotation_height = LayoutUnit();
+-      if (closing_depth.column->annotation_items) {
++      if (closing_depth.column->annotation_items &&
++          !closing_depth.column->is_visually_hidden) {
+         annotation_height =
+             ComputeLogicalLineEmHeight(*closing_depth.column->annotation_items)
+                 .LineHeight();
+@@ -1123,10 +1130,15 @@ RubyBlockPositionCalculator& RubyBlockPositionCalculator::PlaceLines(
+       ComputeRelativeOffsets(*root, base_line_items, line_box_metrics);
+   ComputeOffsetsFromBase(*root, LayoutUnit());
+ 
+-  if (!root->OverChildren().empty()) {
++  // Project Incubator: levels with only visually hidden annotations don't
++  // count.
++  auto has_visible_column = [](const Member<RubyLine>& line) {
++    return line->HasVisibleColumn();
++  };
++  if (std::ranges::any_of(root->OverChildren(), has_visible_column)) {
+     annotation_metrics_.ascent = total_subtree_metrics.ascent;
+   }
+-  if (!root->UnderChildren().empty()) {
++  if (std::ranges::any_of(root->UnderChildren(), has_visible_column)) {
+     annotation_metrics_.descent = total_subtree_metrics.descent;
+   }
+   return *this;
+@@ -1196,7 +1208,7 @@ void RubyBlockPositionCalculator::AccumulateColumnOffsets(
+     const LogicalRubyColumn& column,
+     LayoutUnit& min_offset,
+     LayoutUnit& max_offset) const {
+-  if (column.annotation_items) {
++  if (column.annotation_items && !column.is_visually_hidden) {
+     const RubyLine* associated_line = nullptr;
+     for (const auto& line : ruby_lines_) {
+       if (line->ContainsColumn(&column)) {
+@@ -1485,6 +1497,17 @@ FontHeight RubyBlockPositionCalculator::RubyLine::UpdateMetrics() {
+   DCHECK(metrics_.IsEmpty());
+   metrics_ = FontHeight();
+   for (auto& column : column_list_) {
++    // Project Incubator: a visually hidden annotation adds nothing to the
++    // metrics. Its contents are at their static position: the top of a line
++    // with no height.
++    // https://arronei.github.io/CSS-Additions/visibility-visually-hidden/#layout
++    if (column->is_visually_hidden) {
++      const LayoutUnit ascent =
++          ComputeLogicalLineEmHeight(*column->annotation_items).ascent;
++      column->annotation_items->MoveInBlockDirection(ascent);
++      column->state_stack.MoveBoxDataInBlockDirection(ascent);
++      continue;
++    }
+     const auto margins = column->state_stack.AnnotationBoxBlockAxisMargins();
+     if (!margins.has_value()) {
+       metrics_.Unite(ComputeLogicalLineEmHeight(*column->annotation_items));
+@@ -1527,7 +1550,7 @@ FontHeight RubyBlockPositionCalculator::RubyLine::ComputeLevelEmphasisHeights(
+     return ComputeEmphasisHeights(base_line_items);
+   }
+   for (const auto& column : column_list_) {
+-    if (column->annotation_items) {
++    if (column->annotation_items && !column->is_visually_hidden) {
+       heights.Unite(ComputeEmphasisHeights(*column->annotation_items));
+     }
+   }
+@@ -1552,7 +1575,7 @@ RubyBlockPositionCalculator::RubyLine::ComputeParentEmphasisHeightsForChild(
+     }
+   } else {
+     for (const auto& node_col : column_list_) {
+-      if (node_col->annotation_items) {
++      if (node_col->annotation_items && !node_col->is_visually_hidden) {
+         heights.Unite(ComputeEmphasisHeights(*node_col->annotation_items));
+       }
+     }
+@@ -1565,6 +1588,13 @@ bool RubyBlockPositionCalculator::RubyLine::ContainsColumn(
+   return std::ranges::find(column_list_, column) != column_list_.end();
+ }
+ 
++bool RubyBlockPositionCalculator::RubyLine::HasVisibleColumn() const {
++  return std::ranges::any_of(
++      column_list_, [](const Member<LogicalRubyColumn>& column) {
++        return !column->is_visually_hidden;
++      });
++}
++
+ // ================================================================
+ 
+ void RubyBlockPositionCalculator::AnnotationDepth::Trace(
+diff --git a/third_party/blink/renderer/core/layout/inline/ruby_utils.h b/third_party/blink/renderer/core/layout/inline/ruby_utils.h
+index 02fb97d8a9a4e..85bd321fee19b 100644
+--- a/third_party/blink/renderer/core/layout/inline/ruby_utils.h
++++ b/third_party/blink/renderer/core/layout/inline/ruby_utils.h
+@@ -188,6 +188,9 @@ class CORE_EXPORT RubyBlockPositionCalculator {
+ 
+     // Returns true if the given `column` is part of this ruby level.
+     bool ContainsColumn(const LogicalRubyColumn* column) const;
++    // Project Incubator: returns true if any annotation in this level isn't
++    // visually hidden.
++    bool HasVisibleColumn() const;
+ 
+     const HeapVector<Member<LogicalRubyColumn>>& ColumnListForTesting() const {
+       return column_list_;
 -- 
 2.54.0.windows.1
 
