@@ -1,0 +1,115 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Copying truncated text: the ellipsis of a line that mixes left-to-right and right-to-left text</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#mixed-direction">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#terms">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#endpoint">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#plain-copy-cmd">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#interactions">
+<meta name="timeout" content="long">
+<meta name="assert" content="With real mouse input, on lines that mix directions: the truncation point is just before the first hidden character in document order, whether the marker cuts through text of either direction or hides pieces whole, or just after the last hidden character when all the hidden text comes before all the visible text. A drag onto the marker, a drag from it, and a double click on it end there, and plain copy from the start of the line copies no hidden text. HTTPS, because reading the clipboard needs a secure context.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="support/helpers.js"></script>
+<script src="support/mixed-direction.js"></script>
+<style>
+  body { font: 16px/20px monospace; margin: 8px; }
+  .t { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; margin: 0 0 8px; }
+  .clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+           white-space: pre; margin: 0 0 8px; }
+</style>
+<body>
+<script>
+  'use strict';
+
+  for (const c of MIXED_LINES) {
+    promise_test(async (t) => {
+      const { m, el } = mixed_line(t, c);
+      // From the character of the line's text that is drawn farthest from the marker, so the drag crosses all the
+      // visible text.
+      const shown = characters(el).filter((char) => c.visible(offset_in(el, char.node, char.offset)));
+      const by_x = shown.sort((a, b) => a.rect.left - b.rect.left);
+      const far = m.on_right ? by_x[0] : by_x[by_x.length - 1];
+      const from = on_character(far.node, far.offset, m.on_right ? 0.1 : 0.9);
+      for (const fraction of [0.25, 0.8]) {
+        await drag(from, on_marker(m, fraction));
+        assert_point(selection_state().focus, m.point,
+          `a drag that ends on the ${fraction < 0.5 ? 'left' : 'right'} part of the ellipsis should end at its truncation ` +
+          `point, ${c.why} (#mixed-direction, #endpoint)`);
+      }
+      await drag(on_marker(m, 0.8), from);
+      assert_point(selection_state().anchor, m.point,
+        `a drag that starts on the ellipsis should start at its truncation point, ${c.why} (#mixed-direction, #endpoint)`);
+      await click_times(on_marker(m, 0.5), 2);
+      const state = selection_state();
+      assert_equals(state.text, '', 'a double click on the ellipsis selects the ellipsis alone, with no text (#attached)');
+      assert_point(state.focus, m.point,
+        `a double click on the ellipsis should put the selection at its truncation point, ${c.why} (#mixed-direction, #endpoint)`);
+    }, `${c.name}: a drag onto the ellipsis, a drag from it, and a double click on it are at the truncation point`);
+  }
+
+  for (const c of MIXED_LINES.filter((c) => c.plain !== undefined)) {
+    promise_test(async (t) => {
+      const { m, el } = mixed_line(t, c);
+      const [first] = characters(el);
+      // The side of the first character where the text before it would be.
+      const from = on_character(first.node, first.offset, is_rtl(first.node.data[first.offset]) ? 0.9 : 0.1);
+      for (const fraction of [0.25, 0.8]) {
+        await drag(from, on_marker(m, fraction));
+        assert_point(selection_state().focus, m.point,
+          `precondition: a drag that ends on the ${fraction < 0.5 ? 'left' : 'right'} part of the ellipsis ends at its ` +
+          'truncation point (#endpoint)');
+      }
+      const state = selection_state();
+      assert_point(state.anchor, [first.node, first.offset], 'precondition: the drag starts before the first character of the line');
+      assert_equals(state.text, c.plain,
+        'getSelection().toString() after a drag from the start of the line onto the ellipsis is the text before the first ' +
+        'hidden character (#mixed-direction, #script)');
+      const { ok, events, text } = await plain_copy(t, { bless: false });
+      assert_true(ok, 'execCommand("copy") runs');
+      assert_equals(events.length, 1, 'plain copy fires one copy event (#script)');
+      assert_equals(text.replace(/\r\n/g, '\n'), c.plain,
+        'plain copy of a selection from the start of the line through the ellipsis should contain no hidden text ' +
+        '(#mixed-direction, #plain-copy-cmd)');
+    }, `${c.name}: plain copy from the start of the line through the ellipsis copies no hidden text`);
+  }
+
+  promise_test(async (t) => {
+    const c = MIXED_LINES.find((c) => c.id === 'rtl-cut-ltr');
+    const { m, el } = mixed_line(t, c);
+    const text = el.firstChild;
+    const end = c.text.indexOf('h') + 1;
+    for (const fraction of [0.25, 0.8]) {
+      await drag(on_character(text, end - 1, 0.9), on_marker(m, fraction));
+      assert_point(selection_state().focus, m.point, 'a drag onto the ellipsis ends at its truncation point (#endpoint)');
+    }
+    assert_point(selection_state().anchor, [text, end], 'precondition: the drag starts after "h", which is visible, inside the hidden run');
+    const { text: copied } = await plain_copy(t, { bless: false });
+    assert_equals(copied, 'abcdefgh',
+      'plain copy includes the hidden "abc", which is inside the selection\'s range, as it does today for any hidden text ' +
+      'between the two ends (#mixed-direction, #plain-copy-cmd)');
+  }, 'plain copy from visible text inside the hidden run to the ellipsis copies the text between the character and the truncation point');
+
+  promise_test(async (t) => {
+    const c = MIXED_LINES.find((c) => c.id === 'cut-rtl');
+    const { m, el } = mixed_line(t, c);
+    const [first] = characters(el);
+    for (const fraction of [0.25, 0.8]) {
+      await drag(on_character(first.node, first.offset, 0.1), on_marker(m, fraction));
+      assert_point(selection_state().focus, m.point, 'precondition: a drag onto the ellipsis ends at its truncation point (#endpoint)');
+    }
+    // The visible letters of the cut word are inside the hidden run. The middle of the word's visible part:
+    const text = el.firstChild;
+    const letter = c.text.indexOf(HEB2) + 3;
+    assert_true(c.visible(letter) && c.visible(letter - 1) && compare_points(text, letter, ...m.point) > 0,
+      'precondition: the letter and the one before it are visible, after the first hidden character');
+    // The right half of a right-to-left letter is before it.
+    await drag(on_character(first.node, first.offset, 0.1), on_character(text, letter, 0.8));
+    assert_point(selection_state().focus, [text, letter],
+      'a drag that ends on a visible character between two pieces of hidden text ends at that character, as today, not at ' +
+      'the truncation point (#mixed-direction)');
+  }, 'a drag that ends on a visible character inside the hidden run ends at that character');
+</script>

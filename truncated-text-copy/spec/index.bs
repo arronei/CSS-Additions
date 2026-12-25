@@ -130,12 +130,15 @@ an ellipsis at the start of a line, and an ellipsis in the middle of a line, if 
 :: The text, in document order, that a [=truncation marker=] stands for: the text that was laid out and then not
     painted because this marker's truncation clipped it. Where the run starts and ends depends on the kind of
     truncation, and [[#run-bounds]] defines it. A hidden run is a [=range=] with a start and an end
-    [=boundary point=]. A marker has exactly one hidden run.
+    [=boundary point=]. A marker has exactly one hidden run, also when the text it hides is in several pieces, as it
+    can be on a line that mixes left-to-right and right-to-left text ([[#mixed-direction]]).
 
 : <dfn>truncation point</dfn>
 :: The boundary point between the text a [=truncation marker=] leaves visible and its [=hidden run=]. For a marker
     at the end of the text it is just before the first hidden character, and for a marker at the start it is just
-    after the last hidden character.
+    after the last hidden character. "First", "last", "start", and "end" are in document order, and a marker is at
+    the start only if all the text it hides comes before all the text its line shows. Every other marker
+    is at the end, except a marker in the middle of a line, which is also just before its first hidden character.
 
 : <dfn>truncation container</dfn>
 :: The box whose truncation drew the marker: the block container with ''text-overflow'' whose line the marker is
@@ -147,7 +150,7 @@ an ellipsis at the start of a line, and an ellipsis in the middle of a line, if 
     attached word on that side. See [[#attached]].
 
 : <dfn export>visible text</dfn>
-:: The text of the selection that is painted: the selection without any [=hidden run=].
+:: The text of the selection that is painted: the selection without the text that a [=truncation marker=] hides.
 
 : <dfn>plain copy</dfn>
 :: The copy command the user agent already has. It doesn't change.
@@ -175,7 +178,8 @@ user put on a marker is represented in two parts:
 
 1. The endpoint's [=boundary point=] is the marker's [=truncation point=]. This is the same boundary point a
     selection has today when the user drags to the last visible character, so the selection's range doesn't
-    change, and neither does anything that reads it.
+    change, and neither does anything that reads it. (On a line that mixes text directions, the two can differ. See
+    [[#mixed-direction]].)
 2. The selection has a <dfn>marker flag</dfn> for each of its two endpoints, which is internal state of the user
     agent. The flag is set when a gesture of the user's puts that endpoint on a marker. It is cleared when the
     endpoint moves for any reason, including a change made by script, and when the marker stops being drawn, for
@@ -217,6 +221,8 @@ When a selection includes a [=truncation marker=], the user agent offers two cop
     [=truncation marker=]:
 
     1. Let |run| be the marker's [=hidden run=].
+    1. If the selection's other endpoint is on visible text inside |run|, which can only happen on a line that mixes
+        text directions ([[#mixed-direction]]), return the marker's [=truncation point=].
     1. If the endpoint is the selection's **end** and the marker follows the visible text before it, return the
         start of |run|. Otherwise, if the endpoint is the selection's **start** and the marker precedes the
         visible text after it, return the end of |run|.
@@ -227,8 +233,8 @@ In plain words, an endpoint that lands on the ellipsis stops where the visible t
 left out. The marker itself contributes no characters to the copied text. A selection that contains only a marker
 copies the empty string.
 
-A hidden run that lies strictly between two selected pieces of visible text, which can only happen with a middle
-marker, is in the selection's range, and [=plain copy=] includes it as it does today. This keeps [=plain copy=]
+Hidden text that lies strictly between two selected pieces of visible text, which can only happen with a middle
+marker or on a line that mixes text directions, is in the selection's range, and [=plain copy=] includes it as it does today. This keeps [=plain copy=]
 the same as the current command in every case a user can already reach.
 
 <h3 id=extended-copy-cmd>Copy with hidden text</h3>
@@ -347,7 +353,9 @@ copy takes both.
 <h3 id=run-bounds>Where the hidden run starts and ends</h3>
 
 A [=hidden run=] is exactly the text its marker hides. It never includes text that is visible somewhere else in the
-[=truncation container=], and it doesn't stop short of text the same marker hides.
+[=truncation container=], and it doesn't stop short of text the same marker hides. The one exception is a line of mixed
+direction, where the run can also contain text that comes, in document order, between or after the pieces the marker
+hides: visible text, or text that the line's other marker hides ([[#mixed-direction]]).
 
 <h4 id=text-overflow-run>''text-overflow''</h4>
 
@@ -392,11 +400,80 @@ point is inside doesn't end the run.
     piece of missing text, and gets all of it.
 </div>
 
+<h4 id=mixed-direction>Lines that mix text directions</h4>
+
+A marker hides the text at one visual edge of the line. When all of the line's text runs in the same direction, that
+text is one piece. On a line that mixes left-to-right and right-to-left text, the order of the characters on the
+screen isn't their order in the document. A marker at the edge where the line ends that cuts through a piece of the other
+direction hides the beginning of that piece, not its end, and it can hide one piece whole while a later one is visible. Either way, visible
+text can come after hidden text in the document.
+
+The same rules apply on every line, and they don't depend on the direction of the line or of the text. The characters a
+marker hides are the ones laid out on its line, and for ''line-clamp'' also those after that line in the box, that its
+truncation keeps from being painted:
+
+* If the line shows text, and all the text the marker hides comes before all of it, the marker is at the start. The
+    [=truncation point=] is just after the last hidden character, and the [=hidden run=] goes from the start of the
+    line's content to there. This is what happens when a line holds only text of the other direction, such as a
+    file name in a right-to-left paragraph.
+* Otherwise, the marker is at the end. The [=truncation point=] is just before the first hidden character, and the
+    [=hidden run=] goes from there to the end of the line's content, or to the end of the contents of the box for
+    ''line-clamp''. If some of the line's visible text comes after the first hidden character, the run contains it too.
+    (A marker in the middle of a line has its [=truncation point=] in the same place, but its run ends just after the
+    last character it hides.)
+
+A piece that the marker hides whole counts the same as one that it cuts. The [=truncation point=] isn't always where
+the marker is drawn: it can be at the far side of a piece that the marker cuts, or not next to the marker at all.
+
+This keeps the two commands simple. When the marker is at the end, [=plain copy=] of a selection from the start of the
+line's text through the marker contains no hidden text, although it can leave out visible text that comes later in the
+document, and [=extended copy=] of the same selection gives the whole line. An endpoint the user puts on a visible
+character is where it is today, even if that character is between two pieces the marker hides, and the arrow keys stop
+at such a character too: they step over the hidden characters only. A selection between such a character and the marker
+goes to the [=truncation point=], so it can contain hidden text, and [=plain copy=] includes that text, as it does today
+for any hidden text inside the selection's range.
+
+<div class=example id=example-mixed-direction>
+    These lines are in left-to-right paragraphs. Capital letters stand for right-to-left text, so "FEDCBA" on the
+    screen is the word "ABCDEF". In each line the user drags from the start of the line through the ellipsis.
+
+    A right-to-left word is visible, the ellipsis cuts the left-to-right text after it, and another right-to-left
+    word is hidden whole. The hidden text is one piece:
+
+    <pre>
+    text:            to ABCDEF from GHIJKL now
+    page shows:      to FEDCBA fr…
+    plain copy:      to ABCDEF fr
+    extended copy:   to ABCDEF from GHIJKL now
+    </pre>
+
+    The ellipsis cuts a right-to-left word. The hidden part of the word is its beginning, which is on the right, so
+    the first hidden character is "G", and the visible "JKL" is inside the hidden run:
+
+    <pre>
+    text:            to ABCDEF from GHIJKL now
+    page shows:      to FEDCBA from LKJ…
+    plain copy:      to ABCDEF from (and a space)
+    extended copy:   to ABCDEF from GHIJKL now
+    </pre>
+
+    A number is between two right-to-left words, so the first word is drawn to the right of the number, and the
+    ellipsis hides it whole. The first hidden character is "A":
+
+    <pre>
+    text:            to ABCDEF 123 GHIJKL now
+    page shows:      to LKJIHG 123 …
+    plain copy:      to (and a space)
+    extended copy:   to ABCDEF 123 GHIJKL now
+    </pre>
+</div>
+
 <h4 id=line-clamp>Line clamping</h4>
 
 ''line-clamp'' [[CSS-OVERFLOW-4]] truncates a box once, and draws one marker at the end of the last visible line.
 Everything after that point in the box is hidden, including later lines, later paragraphs, and any other
-descendant boxes. The marker's [=hidden run=] goes from the [=truncation point=] to the end of the contents of the
+descendant boxes. (On a last line that mixes text directions, some text after that point can be visible. See
+[[#mixed-direction]].) The marker's [=hidden run=] goes from the [=truncation point=] to the end of the contents of the
 [=truncation container=], the box that ''line-clamp'' applies to.
 
 <div class=example id=example-clamp-blocks>
@@ -493,9 +570,11 @@ computed when the user chooses the command, and isn't exposed to script.
 
 : Writing modes and bidirectional text
 :: "Start", "end", "before", and "after" are in document order, as they are for a selection's range, not in
-    physical directions. A line in a right-to-left paragraph that truncates its visual left edge has a hidden
-    run at the logical end of the text, and the marker is at the visual left. Extended copy adds the run on
-    the logical side the marker stands for.
+    physical directions. A line of right-to-left text in a right-to-left paragraph that truncates its visual left
+    edge has a hidden run at the logical end of the text, and the marker is at the visual left. A line of left-to-right
+    text in the same paragraph has its hidden run at the logical start, with the marker at the visual left too.
+    Extended copy adds the run on the logical side the marker stands for. [[#mixed-direction]] defines the run of a
+    line that mixes both.
 
 : Page-supplied copy buttons
 :: A page's own "copy full text" button is unaffected. This is a browser feature for text the page didn't make

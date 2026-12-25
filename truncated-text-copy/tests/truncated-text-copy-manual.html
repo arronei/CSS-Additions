@@ -98,10 +98,14 @@ checks run again when the window is resized or zoomed.</p>
 <textarea id="out" rows="10" style="width:100%;box-sizing:border-box;font:12px ui-monospace,monospace" readonly></textarea>
 
 <script src="support/helpers.js"></script>
+<script src="support/mixed-direction.js"></script>
 <script>
 "use strict";
 const LONG_NAME = "quarterly-report-final-v3-reviewed-by-legal.pdf";
 const SENTENCE  = "Revenue grew strongly in the third quarter of the year.";
+
+// A line that mixes text directions, from support/mixed-direction.js.
+const mixed = (id) => MIXED_LINES.find((line) => line.id === id);
 
 /* Each case: id, kind (base|spec), title, demo (HTML), steps[], expected (what a pass looks like). */
 const CASES = [
@@ -279,6 +283,18 @@ const CASES = [
   steps: ["Drag from the start of the line onto the ellipsis and release. Then press on the selection and drag it into the scratch box."],
   expected: "The text dropped is the plain selection, `quarterly-report-final-v`, as plain Copy gives (#ui: other selection commands use the plain selection)."},
 
+{ id: "B25", kind: "spec", title: "The ellipsis cuts through a right-to-left word in a left-to-right line",
+  demo: `<div class="demo stage"><div class="t" id="b25" data-mixed="cut-rtl">${mixed("cut-rtl").text}</div></div>`,
+  steps: ["The line shows two left-to-right pieces, a whole Hebrew word, and the last letters of a second Hebrew word, whose first letters are hidden at the right. Drag from the left edge of the line onto the ellipsis and release there. Use plain Copy, paste, and clear.",
+          "Make the same selection again. Choose Copy with hidden text. Paste."],
+  expected: `Plain Copy: only the text before the second Hebrew word, with no hidden letters. Copy with hidden text: the whole line, \`${mixed("cut-rtl").text}\`.`},
+
+{ id: "B26", kind: "spec", title: "A right-to-left word is hidden whole, and a later one is visible",
+  demo: `<div class="demo stage"><div class="t" id="b26" data-mixed="earlier-hidden-whole">${mixed("earlier-hidden-whole").text}</div></div>`,
+  steps: ["The line shows 'ab', a Hebrew word, and '123'. The Hebrew word that comes first in the text is hidden whole, because it is drawn after the number. Drag from the left edge of the line onto the ellipsis and release there. Use plain Copy, paste, and clear.",
+          "Make the same selection again. Choose Copy with hidden text. Paste."],
+  expected: `Plain Copy: only 'ab' and a space, with no hidden letters. Copy with hidden text: the whole line, \`${mixed("earlier-hidden-whole").text}\`.`},
+
 { id: "B12", kind: "spec", title: "Triple-click and select-all unchanged",
   demo: `<div class="demo stage"><div class="t t-name">${LONG_NAME}</div></div>`,
   steps: ["Repeat A3 and A4. Open the context menu on the selection."],
@@ -341,11 +357,16 @@ host.addEventListener("input", e => {
   if (t.dataset.f === "res") checkCases(); // Updates the stale mark.
 });
 
+/* The lines that mix text directions are sized from their own text, because the width of the Hebrew letters depends on
+   the font. */
+const fitMixed = () => { for (const el of document.querySelectorAll("[data-mixed]")) fit_line(el, mixed(el.dataset.mixed)); };
+fitMixed();
+
 /* ---------- preconditions ----------
    Each case's check returns true, or why the case can't be judged here. The cases in SELECTABLE also need a selectable
    ellipsis, which hit testing detects (ellipsis_is_one_position() in helpers.js); the others, extended copy among them,
    need only their own fixtures, because script can't detect the extended command. */
-const SELECTABLE = new Set(["B1", "B5", "B6", "B12", "B13", "B20", "B21", "B22", "B24"]);
+const SELECTABLE = new Set(["B1", "B5", "B6", "B12", "B13", "B20", "B21", "B22", "B24", "B25", "B26"]);
 const ONE = (c) => document.querySelector(`#${c} .stage .t, #${c} .stage .clamp, #${c} .stage input, #${c} .stage li`);
 const cut = (el, what = "its line") => {
   const found = el ? markers(el) : [];
@@ -371,6 +392,10 @@ const selColor = (c) => () => {
   const f = name(c)(); if (f !== true) return f;
   return getComputedStyle(ONE(c), "::selection").backgroundColor === "rgb(224, 160, 0)" || "the amber ::selection rule doesn't apply";
 };
+const mixedCut = (c) => () => {
+  const el = ONE(c), line = mixed(el.dataset.mixed), f = cut(el); if (typeof f === "string") return f;
+  return same_point(...f[0].point, ...point_at(el, line.point)) || "the line isn't cut where the case says";
+};
 const PRE = {
   A1: name("A1"), A2: name("A2"), A3: name("A3"), A4: name("A4"), A5: name("A5"), A6: clamp("A6"), A7: rtl("A7"),
   A8: () => CSS.supports("text-overflow", '" [more]"') || "this browser doesn't support a string in text-overflow: record n/a",
@@ -390,7 +415,7 @@ const PRE = {
   B19: name("B19"), B20: name("B20"), B21: name("B21"), B22: name("B22"),
   B23: () => { if (!CSS.supports("text-overflow", '" [more]"')) return "this browser doesn't support a string in text-overflow";
     const f = cut(ONE("B23")); return typeof f === "string" ? f : true; },
-  B24: name("B24"), B12: name("B12"), B13: selColor("B13"), B14: name("B14"), B15: name("B15"), B16: name("B16"),
+  B24: name("B24"), B25: mixedCut("B25"), B26: mixedCut("B26"), B12: name("B12"), B13: selColor("B13"), B14: name("B14"), B15: name("B15"), B16: name("B16"),
 };
 
 let detected = false;
@@ -423,8 +448,9 @@ function checkCases() {
     for (const option of select.options) if (option.value === "pass" || option.value === "fail") option.disabled = why !== true;
   }
 }
-addEventListener("load", checkCases);
-addEventListener("resize", () => { clearTimeout(checkCases.timer); checkCases.timer = setTimeout(checkCases, 200); });
+const refit = () => { fitMixed(); checkCases(); };
+addEventListener("load", refit);
+addEventListener("resize", () => { clearTimeout(checkCases.timer); checkCases.timer = setTimeout(refit, 200); });
 
 /* Keep demo links from jumping the page. */
 host.addEventListener("click", e => { if (e.target.closest("a[href^='#']")) e.preventDefault(); });

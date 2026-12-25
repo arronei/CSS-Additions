@@ -81,12 +81,14 @@ can't do it, "polyfill gap" that it could but doesn't, and "polyfill bug" that i
    ([tests/support/reference-model.js](../tests/support/reference-model.js), which isn't a polyfill) does. All 23
    subtests of `truncated-text-copy-selecting.https.html` fail for this, since the others there first check it: the
    drags, double clicks, and Shift+arrow keys at the end of a line, the start of a line, a clamped box, several lines,
-   and a `text-overflow` string, plain copy and drag and drop of those selections. So do the three reftests that start
+   and a `text-overflow` string, plain copy and drag and drop of those selections. All 23 of
+   `truncated-text-copy-mixed-direction.https.html`, on lines that mix text directions, fail for it too. So do the three reftests that start
    with a person's drag (`truncated-text-copy-highlight-gesture.html`, `-highlight-cleared-by-script.html`,
    `-highlight-cleared-when-undrawn.html`), which check first that the drag ends at the truncation point.
 8. **Hit testing isn't changed** (polyfill gap). `document.caretPositionFromPoint()` at a point on the ellipsis still
    gives the hidden character under it, not the truncation point; a script could wrap it. Both subtests of
-   `truncated-text-copy-hit-testing.tentative.html` fail.
+   `truncated-text-copy-hit-testing.tentative.html` fail, and all 12 of
+   `truncated-text-copy-mixed-direction-hit-testing.tentative.html`.
 9. **The ellipsis isn't highlighted** (polyfill gap; 1 above). The browser draws the ellipsis, and its `::selection`
    painting doesn't reach it, so `truncated-text-copy-highlight.html` fails (and `-highlight-gesture.html`, after its
    precondition). A script could paint a box with `pointer-events: none` over each ellipsis the selection includes, in
@@ -100,4 +102,5 @@ can't do it, "polyfill gap" that it could but doesn't, and "polyfill bug" that i
 - Chrome's hit testing already maps a point over the ellipsis to the truncated text. Making the ellipsis one atomic
   position at the start of the hidden run would give plain copy the spec's result.
 - The extended range is computed from layout the engine already has: the truncation point is where text fragments
-  stop being painted.
+  stop being painted. On a line that mixes text directions, take the first character in document order that isn't
+  painted, not the end of the last painted fragment and not the place where the ellipsis is drawn.
