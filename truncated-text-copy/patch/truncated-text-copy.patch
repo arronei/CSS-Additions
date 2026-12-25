@@ -1,4 +1,4 @@
-From 5617eaf73a45c329a54e8de1b29e59194bbe317e Mon Sep 17 00:00:00 2001
+From 7a19785b6569f75c436394586d853bed2c1979fb Mon Sep 17 00:00:00 2001
 From: Arron Eicholz <arronei@me.com>
 Date: Thu, 17 Dec 2026 00:03:06 -0800
 Subject: [PATCH] [Project Incubator] Copy with hidden text (truncated text
@@ -21,12 +21,9 @@ Not upstreamed: an experiment published by Project Incubator.
  .../editing/commands/editing_command_type.h   |   5 +
  .../core/editing/commands/editor_command.cc   |   9 +
  .../editing/commands/editor_command_names.h   |   1 +
- .../renderer/core/editing/layout_selection.cc |  43 +-
- .../renderer/core/editing/layout_selection.h  |   4 +
- .../core/editing/selection_controller.cc      |  54 ++
- .../core/layout/inline/inline_cursor.cc       | 153 ++++++
- .../core/layout/inline/inline_cursor.h        |  19 +
- .../blink/renderer/core/layout/layout_text.cc |  12 +
+ .../core/editing/selection_controller.cc      |  52 ++
+ .../core/layout/inline/inline_cursor.cc       | 108 ++++
+ .../core/layout/inline/inline_cursor.h        |   9 +
  .../platform/runtime_enabled_features.json5   |  14 +
  .../truncated-text-copy/README.md             |  68 +++
  .../truncated-text-copy/REQUIREMENTS.md       | 230 +++++++++
@@ -48,7 +45,7 @@ Not upstreamed: an experiment published by Project Incubator.
  .../truncated-text-copy-selecting.https.html  | 373 ++++++++++++++
  ...uncated-text-copy-selection-api.https.html | 182 +++++++
  tools/metrics/histograms/enums.xml            |   2 +
- 35 files changed, 3084 insertions(+), 2 deletions(-)
+ 32 files changed, 2970 insertions(+)
  create mode 100644 third_party/blink/web_tests/wpt_internal/truncated-text-copy/README.md
  create mode 100644 third_party/blink/web_tests/wpt_internal/truncated-text-copy/REQUIREMENTS.md
  create mode 100644 third_party/blink/web_tests/wpt_internal/truncated-text-copy/baseline-passes.json
@@ -512,92 +509,8 @@ index abca209a6d6f7..5eb88b50ba325 100644
    V(CreateLink)                                   \
    V(Cut)                                          \
    V(DefaultParagraphSeparator)                    \
-diff --git a/third_party/blink/renderer/core/editing/layout_selection.cc b/third_party/blink/renderer/core/editing/layout_selection.cc
-index dedc67767ec71..79b90c5082e71 100644
---- a/third_party/blink/renderer/core/editing/layout_selection.cc
-+++ b/third_party/blink/renderer/core/editing/layout_selection.cc
-@@ -661,6 +661,37 @@ LayoutTextSelectionStatus FrameSelection::ComputeLayoutSelectionStatus(
-   return layout_selection_->ComputeSelectionStatus(text);
- }
- 
-+// Project Incubator: copying truncated text. A selection includes a marker if
-+// the marker's truncation point is strictly inside its range, or at an
-+// endpoint whose marker flag is set.
-+// TODO: arronei: Blink has no marker flag, so only the first case is handled:
-+// an ellipsis that a person's drag ends on isn't highlighted.
-+// https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#endpoint
-+bool LayoutSelection::IsEllipsisIncluded(const InlineCursor& cursor) const {
-+  if (!RuntimeEnabledFeatures::TruncatedTextCopyEnabled()) {
-+    return false;
-+  }
-+  const std::optional<wtf_size_t> truncation_offset =
-+      TruncationTextOffsetOfEllipsis(cursor);
-+  if (!truncation_offset) {
-+    return false;
-+  }
-+  // TruncationTextOffsetOfEllipsis() returns an offset only for an ellipsis
-+  // that belongs to a LayoutText.
-+  const SelectionState state = GetSelectionStateFor(cursor.Current());
-+  const bool starts_before =
-+      (state != SelectionState::kStart &&
-+       state != SelectionState::kStartAndEnd) ||
-+      (paint_range_->start_offset.has_value() &&
-+       *paint_range_->start_offset < *truncation_offset);
-+  const bool ends_after =
-+      (state != SelectionState::kEnd &&
-+       state != SelectionState::kStartAndEnd) ||
-+      (paint_range_->end_offset.has_value() &&
-+       *truncation_offset < *paint_range_->end_offset);
-+  return state != SelectionState::kNone && starts_before && ends_after;
-+}
-+
- // FrameSelection holds selection offsets in layout block flow at
- // LayoutSelection::Commit() if selection starts/ends within Text that
- // each LayoutObject::SelectionState indicates.
-@@ -673,8 +704,15 @@ LayoutSelectionStatus LayoutSelection::ComputeSelectionStatus(
-     return ComputeSelectionStatus(cursor, current.TextOffset());
- 
-   // We don't paint selection on ellipsis.
--  if (current.IsEllipsis())
-+  if (current.IsEllipsis()) {
-+    // Project Incubator: copying truncated text. An ellipsis whose truncation
-+    // point is strictly inside the selection is highlighted whole.
-+    // https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#endpoint
-+    if (IsEllipsisIncluded(cursor)) {
-+      return {0, current->TextLength(), SelectSoftLineBreak::kNotSelected};
-+    }
-     return {0, 0, SelectSoftLineBreak::kNotSelected};
-+  }
- 
-   // Layout-generated text does not have corresponding text in the DOM. Find if
-   // the previous character is selected. This is a soft-hyphen character if the
-@@ -815,7 +853,8 @@ SelectionState LayoutSelection::ComputePaintingSelectionStateForCursor(
- 
-   DCHECK(position.IsText());
- 
--  // Selection on ellipsis is not supported.
-+  // Selection on ellipsis is not supported. (Project Incubator: an ellipsis
-+  // the selection includes is painted, but it is never a selection bound.)
-   if (position.IsEllipsis())
-     return SelectionState::kNone;
- 
-diff --git a/third_party/blink/renderer/core/editing/layout_selection.h b/third_party/blink/renderer/core/editing/layout_selection.h
-index 71956b52c4ba9..4c688ac7f7e2c 100644
---- a/third_party/blink/renderer/core/editing/layout_selection.h
-+++ b/third_party/blink/renderer/core/editing/layout_selection.h
-@@ -76,6 +76,10 @@ class LayoutSelection final : public GarbageCollected<LayoutSelection> {
-   SelectionState ComputeSelectionStateFromOffsets(SelectionState state,
-                                                   wtf_size_t start_offset,
-                                                   wtf_size_t end_offset) const;
-+  // Project Incubator: copying truncated text. True if the selection includes
-+  // the ellipsis at `cursor`, because its truncation point is strictly inside
-+  // the selection's range.
-+  bool IsEllipsisIncluded(const InlineCursor& cursor) const;
- 
-   void AssertIsValid() const;
- 
 diff --git a/third_party/blink/renderer/core/editing/selection_controller.cc b/third_party/blink/renderer/core/editing/selection_controller.cc
-index 25f82571eaedb..9ebc88080de2c 100644
+index 25f82571eaedb..182f855c61582 100644
 --- a/third_party/blink/renderer/core/editing/selection_controller.cc
 +++ b/third_party/blink/renderer/core/editing/selection_controller.cc
 @@ -59,7 +59,10 @@
@@ -611,7 +524,7 @@ index 25f82571eaedb..9ebc88080de2c 100644
  #include "third_party/blink/renderer/core/page/autoscroll_controller.h"
  #include "third_party/blink/renderer/core/page/focus_controller.h"
  #include "third_party/blink/renderer/core/page/page.h"
-@@ -141,6 +144,39 @@ PositionInFlatTreeWithAffinity PositionWithAffinityOfHitTestResult(
+@@ -141,6 +144,37 @@ PositionInFlatTreeWithAffinity PositionWithAffinityOfHitTestResult(
        hit_test_result.GetPosition());
  }
  
@@ -625,7 +538,9 @@ index 25f82571eaedb..9ebc88080de2c 100644
 +  const Node* const node = result.InnerPossiblyPseudoNode();
 +  const LayoutObject* const layout_object =
 +      node ? node->GetLayoutObject() : nullptr;
-+  if (!layout_object || layout_object->IsOutOfFlowPositioned()) {
++  const LocalFrameView* const view =
++      node ? node->GetDocument().View() : nullptr;
++  if (!layout_object || !view || layout_object->IsOutOfFlowPositioned()) {
 +    return PositionWithAffinity();
 +  }
 +  const LayoutBlockFlow* const block_flow =
@@ -635,12 +550,8 @@ index 25f82571eaedb..9ebc88080de2c 100644
 +  if (!block_flow) {
 +    return PositionWithAffinity();
 +  }
-+  // The hit-tested point is in the frame's (viewport) coordinates, which are
-+  // the absolute coordinates AbsoluteToLocalPoint() takes: mapping through the
-+  // LayoutView applies its scroll offset. Adding the scroll offset here too
-+  // missed the ellipsis whenever the page was scrolled.
-+  PhysicalOffset point =
-+      block_flow->AbsoluteToLocalPoint(result.PointInInnerNodeFrame());
++  PhysicalOffset point = block_flow->AbsoluteToLocalPoint(
++      view->FrameToDocument(result.PointInInnerNodeFrame()));
 +  if (block_flow->IsScrollContainer()) {
 +    point += PhysicalOffset(
 +        block_flow->GetScrollableArea()->PixelSnappedScrollOffset());
@@ -651,7 +562,7 @@ index 25f82571eaedb..9ebc88080de2c 100644
  DocumentMarkerGroup* SpellCheckMarkerGroupAtPosition(
      DocumentMarkerController& document_marker_controller,
      const PositionInFlatTree& position) {
-@@ -810,6 +846,24 @@ SelectionController::SelectClosestWordFromHitTestResult(
+@@ -810,6 +844,24 @@ SelectionController::SelectClosestWordFromHitTestResult(
      return SelectWordResult::kNoWord;
    }
  
@@ -677,10 +588,10 @@ index 25f82571eaedb..9ebc88080de2c 100644
    // LayoutReplaced::positionFromPoint's advancement of the position at the
    // mid-point of the the image (which was intended for mouse-drag selection
 diff --git a/third_party/blink/renderer/core/layout/inline/inline_cursor.cc b/third_party/blink/renderer/core/layout/inline/inline_cursor.cc
-index eea53ce08bc91..5a05e5c559bdc 100644
+index eea53ce08bc91..6be3e10b97339 100644
 --- a/third_party/blink/renderer/core/layout/inline/inline_cursor.cc
 +++ b/third_party/blink/renderer/core/layout/inline/inline_cursor.cc
-@@ -725,6 +725,147 @@ PositionWithAffinity InlineCursor::PositionForPointInInlineFormattingContext(
+@@ -725,6 +725,102 @@ PositionWithAffinity InlineCursor::PositionForPointInInlineFormattingContext(
    return PositionWithAffinity();
  }
  
@@ -780,55 +691,10 @@ index eea53ce08bc91..5a05e5c559bdc 100644
 +  return PositionWithAffinity();
 +}
 +
-+std::optional<wtf_size_t> TruncationTextOffsetOfEllipsis(
-+    const InlineCursor& ellipsis) {
-+  DCHECK(ellipsis.Current().IsEllipsis());
-+  const LayoutObject* const layout_object =
-+      ellipsis.Current().GetLayoutObject();
-+  if (!layout_object || !layout_object->IsText()) {
-+    return std::nullopt;
-+  }
-+  InlineCursor line(ellipsis);
-+  line.MoveToContainingLine();
-+  if (!line) {
-+    return std::nullopt;
-+  }
-+  // As TruncationPointOfLine(), for the text the ellipsis belongs to: the text
-+  // it cuts keeps a hidden item for its whole run beside the item for its
-+  // visible part, which is its start when the marker is at the end, and its
-+  // end when the marker is at the start.
-+  std::optional<TextOffsetRange> hidden;
-+  std::optional<TextOffsetRange> visible;
-+  for (InlineCursor cursor = line.CursorForDescendants(); cursor;
-+       cursor.MoveToNext()) {
-+    const InlineCursorPosition& current = cursor.Current();
-+    if (!current.IsText() || current.IsLayoutGeneratedText() ||
-+        current.GetLayoutObject() != layout_object) {
-+      continue;
-+    }
-+    if (current.IsHiddenDueToLayout()) {
-+      if (!hidden) {
-+        hidden = current.TextOffset();
-+      }
-+      continue;
-+    }
-+    if (!visible || current.TextOffset().end > visible->end) {
-+      visible = current.TextOffset();
-+    }
-+  }
-+  if (!visible) {
-+    return std::nullopt;
-+  }
-+  if (hidden && hidden->start != visible->start) {
-+    return visible->start;
-+  }
-+  return visible->end;
-+}
-+
  PositionWithAffinity InlineCursor::PositionForPointInInlineBox(
      const PhysicalOffset& point_in) const {
    const FragmentItem* container = CurrentItem();
-@@ -750,6 +891,18 @@ PositionWithAffinity InlineCursor::PositionForPointInInlineBox(
+@@ -750,6 +846,18 @@ PositionWithAffinity InlineCursor::PositionForPointInInlineBox(
                       PhysicalSize(LayoutUnit(1), LayoutUnit(1)))
            .inline_offset;
  
@@ -848,18 +714,10 @@ index eea53ce08bc91..5a05e5c559bdc 100644
    // can't find any child |point| falls in to resolve the position.
    InlineCursorPosition closest_child_before;
 diff --git a/third_party/blink/renderer/core/layout/inline/inline_cursor.h b/third_party/blink/renderer/core/layout/inline/inline_cursor.h
-index d85a0c2221324..40d9f2447fa7e 100644
+index d85a0c2221324..42180d5fd7ada 100644
 --- a/third_party/blink/renderer/core/layout/inline/inline_cursor.h
 +++ b/third_party/blink/renderer/core/layout/inline/inline_cursor.h
-@@ -7,6 +7,7 @@
- 
- #include <unicode/ubidi.h>
- 
-+#include <optional>
- #include <utility>
- 
- #include "base/check_deref.h"
-@@ -706,6 +707,24 @@ class CORE_EXPORT InlineBackwardCursor {
+@@ -706,6 +706,15 @@ class CORE_EXPORT InlineBackwardCursor {
    friend class InlineCursor;
  };
  
@@ -872,41 +730,9 @@ index d85a0c2221324..40d9f2447fa7e 100644
 +TruncationPointForPointOnEllipsis(const LayoutBlockFlow& block_flow,
 +                                  const PhysicalOffset& point);
 +
-+// Project Incubator: copying truncated text. For `ellipsis`, a cursor on a
-+// text-overflow or line-clamp ellipsis item, returns its truncation point as
-+// an offset in the text content of the inline formatting context, if the
-+// ellipsis cuts or follows text of the LayoutText it belongs to; otherwise
-+// std::nullopt.
-+// https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#endpoint
-+CORE_EXPORT std::optional<wtf_size_t> TruncationTextOffsetOfEllipsis(
-+    const InlineCursor& ellipsis);
-+
  CORE_EXPORT std::ostream& operator<<(std::ostream&, const InlineCursor&);
  CORE_EXPORT std::ostream& operator<<(std::ostream&, const InlineCursor*);
  
-diff --git a/third_party/blink/renderer/core/layout/layout_text.cc b/third_party/blink/renderer/core/layout/layout_text.cc
-index 8dca09d61c7e8..a7fe3238db78d 100644
---- a/third_party/blink/renderer/core/layout/layout_text.cc
-+++ b/third_party/blink/renderer/core/layout/layout_text.cc
-@@ -690,6 +690,18 @@ PositionWithAffinity LayoutText::PositionForPoint(
-           PhysicalOffset(containing_block_flow->GetScrollableArea()
-                              ->PixelSnappedScrollOffset());
-     }
-+    // Project Incubator: copying truncated text. A hit on an ellipsis lands
-+    // here, because the ellipsis belongs to the text it cuts, and the hidden
-+    // item for that text's whole run would map the point into the hidden text
-+    // under the ellipsis. A point on an ellipsis is its truncation point.
-+    // https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#endpoint
-+    if (RuntimeEnabledFeatures::TruncatedTextCopyEnabled()) {
-+      if (const PositionWithAffinity truncation_point =
-+              TruncationPointForPointOnEllipsis(*containing_block_flow,
-+                                                point_in_contents)) {
-+        return AdjustForEditingBoundary(truncation_point);
-+      }
-+    }
-     const auto* const text_combine = DynamicTo<LayoutTextCombine>(Parent());
-     const PhysicalBoxFragment* container_fragment = nullptr;
-     PhysicalOffset point_in_container_fragment;
 diff --git a/third_party/blink/renderer/platform/runtime_enabled_features.json5 b/third_party/blink/renderer/platform/runtime_enabled_features.json5
 index 90770fa9e1fa2..0cae369e004ca 100644
 --- a/third_party/blink/renderer/platform/runtime_enabled_features.json5

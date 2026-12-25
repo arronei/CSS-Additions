@@ -1,4 +1,4 @@
-From 99ae923c0aa09596ff6b3e5a1de4a6c466a23f21 Mon Sep 17 00:00:00 2001
+From 9dac25a8f80df21f5fd676e69913a54000b68d9b Mon Sep 17 00:00:00 2001
 From: Arron Eicholz <arronei@me.com>
 Date: Wed, 16 Dec 2026 17:34:29 -0800
 Subject: [PATCH] [Project Incubator] visibility: visually-hidden
@@ -20,11 +20,10 @@ Not upstreamed: an experiment published by Project Incubator.
  chrome/browser/about_flags.cc                 |   3 +
  chrome/browser/flag-metadata.json             |   7 +
  chrome/browser/flag_descriptions.h            |   6 +
- .../css_visibility_interpolation_type.cc      |   7 +
  .../renderer/core/css/css_properties.json5    |   9 +-
  .../core/css/css_value_keywords.json5         |   1 +
  .../properties/longhands/longhands_custom.cc  |  18 +
- .../core/css/resolver/style_adjuster.cc       |  75 +++
+ .../core/css/resolver/style_adjuster.cc       |  61 ++
  .../core/editing/element_inner_text.cc        |   4 +-
  .../core/editing/iterators/text_iterator.cc   |   2 +-
  .../text_iterator_text_node_handler.cc        |   2 +-
@@ -55,7 +54,7 @@ Not upstreamed: an experiment published by Project Incubator.
  .../visibility-visually-hidden-paint.html     |  13 +
  .../visibility-visually-hidden-parsing.html   |  58 ++
  tools/metrics/histograms/enums.xml            |   2 +
- 38 files changed, 2066 insertions(+), 10 deletions(-)
+ 37 files changed, 2045 insertions(+), 10 deletions(-)
  create mode 100644 third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/README.md
  create mode 100644 third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/edge-cases.html
  create mode 100644 third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/support/helpers.js
@@ -125,31 +124,6 @@ index 47919e80f5d33..9450be70392bc 100644
  inline constexpr char kExperimentalWebPlatformFeaturesName[] =
      "Experimental Web Platform features";
  inline constexpr char kExperimentalWebPlatformFeaturesDescription[] =
-diff --git a/third_party/blink/renderer/core/animation/css_visibility_interpolation_type.cc b/third_party/blink/renderer/core/animation/css_visibility_interpolation_type.cc
-index 034701aa1fe91..091ce08571797 100644
---- a/third_party/blink/renderer/core/animation/css_visibility_interpolation_type.cc
-+++ b/third_party/blink/renderer/core/animation/css_visibility_interpolation_type.cc
-@@ -148,6 +148,10 @@ InterpolationValue CSSVisibilityInterpolationType::MaybeConvertValue(
-     case CSSValueID::kHidden:
-     case CSSValueID::kVisible:
-     case CSSValueID::kCollapse:
-+    // Project Incubator: visually-hidden animates like hidden, visible for the
-+    // whole animation except its end at visually-hidden.
-+    // https://arronei.github.io/CSS-Additions/visibility-visually-hidden/spec/#other-features
-+    case CSSValueID::kVisuallyHidden:
-       return CreateVisibilityValue(identifier_value->ConvertTo<EVisibility>());
-     default:
-       return nullptr;
-@@ -203,6 +207,9 @@ void CSSVisibilityInterpolationType::ApplyStandardPropertyValue(
-       To<CSSVisibilityNonInterpolableValue>(non_interpolable_value)
-           ->Visibility(fraction);
-   state.StyleBuilder().SetVisibility(visibility);
-+  // Project Incubator: an animated value is the element's own computed value,
-+  // as in Visibility::ApplyValue() (see VisibilityComputedVisible).
-+  state.StyleBuilder().SetVisibilityComputedVisible(false);
- }
- 
- }  // namespace blink
 diff --git a/third_party/blink/renderer/core/css/css_properties.json5 b/third_party/blink/renderer/core/css/css_properties.json5
 index 7c959982fd074..0d33f5e1178ba 100644
 --- a/third_party/blink/renderer/core/css/css_properties.json5
@@ -219,10 +193,10 @@ index 8d40bbe794c0f..72f538b762211 100644
      const ComputedStyle& style,
      const LayoutObject*,
 diff --git a/third_party/blink/renderer/core/css/resolver/style_adjuster.cc b/third_party/blink/renderer/core/css/resolver/style_adjuster.cc
-index 1ec7400d46712..dd667aa6787b5 100644
+index 1ec7400d46712..fc96de0452dea 100644
 --- a/third_party/blink/renderer/core/css/resolver/style_adjuster.cc
 +++ b/third_party/blink/renderer/core/css/resolver/style_adjuster.cc
-@@ -1319,6 +1319,68 @@ void StyleAdjuster::AdjustComputedStyle(StyleResolverState& state,
+@@ -1319,6 +1319,67 @@ void StyleAdjuster::AdjustComputedStyle(StyleResolverState& state,
      }
    }
  
@@ -278,11 +252,10 @@ index 1ec7400d46712..dd667aa6787b5 100644
 +    if (((is_root && !is_structural) ||
 +         (parent_is_contents_root && display != EDisplay::kNone &&
 +          display != EDisplay::kContents)) &&
-+        !builder.HasOutOfFlowPosition()) {
++        !is_document_element && !builder.HasOutOfFlowPosition()) {
 +      // A visually hidden root takes up no space: static, relative and sticky
 +      // compute to absolute, so it sits at its static position, at its natural
-+      // size, and is blockified below. This includes the root element, which
-+      // has no parent element (#the-value).
++      // size, and is blockified below.
 +      builder.SetPosition(EPosition::kAbsolute);
 +      builder.SetIsVisuallyHiddenRoot(true);
 +    }
@@ -291,26 +264,6 @@ index 1ec7400d46712..dd667aa6787b5 100644
    // Top-layer positioning must precede the SVG override, which in turn must
    // precede blockification and the other position-dependent adjustments.
    if (styled_svg_element && !styled_svg_element->IsOutermostSVGSVGElement()) {
-@@ -1728,6 +1790,19 @@ bool StyleAdjuster::IsCacheCompatible(
-     // that can affect the computed values in the child.
-     return false;
-   }
-+  // Project Incubator: `visibility: visually-hidden`. The children of a
-+  // visually hidden display: contents root become roots in
-+  // AdjustComputedStyle(), which reads the parent's non-inherited
-+  // IsVisuallyHiddenRoot() and Display(); InheritedEqual() doesn't cover them.
-+  if (RuntimeEnabledFeatures::VisibilityVisuallyHiddenEnabled()) {
-+    auto is_contents_root = [](const ComputedStyle& style) {
-+      return style.IsVisuallyHiddenRoot() &&
-+             style.Display() == EDisplay::kContents;
-+    };
-+    if (is_contents_root(parent_style_a) != is_contents_root(parent_style_b)) {
-+      return false;
-+    }
-+  }
-   if (&layout_parent_style_a == &layout_parent_style_b) {
-     // Short-circuit the rest below.
-     return true;
 diff --git a/third_party/blink/renderer/core/editing/element_inner_text.cc b/third_party/blink/renderer/core/editing/element_inner_text.cc
 index 85ca1abc6a309..587f33c625f74 100644
 --- a/third_party/blink/renderer/core/editing/element_inner_text.cc
