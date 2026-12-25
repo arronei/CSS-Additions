@@ -1583,4 +1583,12 @@ The patch writer's review against Chromium's security guidelines.
 - Mapping into the containing block reads geometry during layout (AbsoluteToLocalPoint, scroll offsets) but runs no script and changes no layout tree.
 - No IPC, no integer arithmetic beyond LayoutUnit conversions, which saturate.
 
+## Changes to tests
+
+After a test failed, these tests were changed instead of the code. Each says why, and quotes the spec where the old test disagreed with it.
+
+- `position-anchor-pointer-expiry.html`: "while the pointer is locked, there is no last pointer position" fails at once if the browser refuses to lock the pointer.
+  - Why: The test waited for the lock forever, and the unhandled rejection stopped the file, so the two subtests after it never ran. With the lock, the subtest checks the same as before.
+  - Spec: None: this was a mistake in the setup. Pointer Lock rejects the promise and fires pointerlockerror when it refuses.
+
 Config: [known failures on this PC](https://github.com/arronei/project-incubator/blob/main/config/known-failures.txt) · [how the checks work](https://github.com/arronei/project-incubator#quality-gates)

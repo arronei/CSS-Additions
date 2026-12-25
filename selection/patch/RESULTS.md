@@ -2503,4 +2503,15 @@ The patch writer's review against Chromium's security guidelines.
 - Text is built with StringBuilder from PlainText of sub-ranges whose order is checked before each EphemeralRange is made.
 - No script runs during style or layout, no IPC, nothing crosses frames or origins, and copied text can only lose content, never gain any.
 
+## Changes to tests
+
+After a test failed, these tests were changed instead of the code. Each says why, and quotes the spec where the old test disagreed with it.
+
+- `edge-cases.html`: "extending by character goes past a skipped element as if it weren't rendered" takes focus out of any editor first.
+  - Why: The synchronous subtests later in the file run before this one, and leave focus in an editor. The arrow keys then went to the editor, and the selection in the paragraph never moved. What the subtest expects is unchanged.
+  - Spec: None: this was a mistake in the setup, and the spec says nothing about focus here.
+- `selection-unaffected.html`: "controls in an element with selection: atomic (and skip) are focused and clicked as usual" has a second button after the box.
+  - Why: The button under test was the last focusable element on the page, so where Tab went from it depended on the browser's own controls. In the test runner it came back to the same button. The checks for Tab and Shift+Tab are unchanged.
+  - Spec: #property: the property doesn't change focus, so Tab goes to the next focusable element, and Shift+Tab comes back.
+
 Config: [known failures on this PC](https://github.com/arronei/project-incubator/blob/main/config/known-failures.txt) · [how the checks work](https://github.com/arronei/project-incubator#quality-gates)

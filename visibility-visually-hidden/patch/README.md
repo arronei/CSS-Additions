@@ -59,7 +59,7 @@ Adds the `visually-hidden` value to `visibility`, which hides a box from sight b
 - The user agent's own focus indicator for a focused, :focus-visible visually hidden box (#focus-indicator, a should) isn't drawn: focus on it shows nothing.
 - A structural root's contents aren't moved into an anonymous absolutely positioned block, and its padding, border and minimum size still count, so a visually hidden table cell, row or caption still takes space in its table (the layout.html subtests that measure that fail). Text directly inside a display: contents root is laid out in place.
 - `visibility` is no longer an independent inherited property (needed to tell an explicit value from an inherited one), so changing it on an element recalculates its descendants' styles instead of taking the fast path.
-- `force-hidden` is another proposal's value and isn't in this patch, so the subtests that use it fail here.
+- `force-hidden` is another proposal's value and isn't in this patch, so the subtest that uses it can't run here (PRECONDITION_FAILED).
 - An animation of visibility that crosses into visually-hidden switches position with it at the same moment only because both are computed together; this wasn't checked against the Web Animations subtests.
 - Not built or run: everything was checked by reading only.
 

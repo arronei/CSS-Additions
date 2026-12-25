@@ -3235,4 +3235,18 @@ The patch writer's review against Chromium's security guidelines.
 - Scrollable overflow skips visually hidden boxes.
 - No script runs during style or layout.
 
+## Changes to tests
+
+After a test failed, these tests were changed instead of the code. Each says why, and quotes the spec where the old test disagreed with it.
+
+- `edge-cases.html`: The 50px box in "the max-content inline size of a root, and when it doesn't apply" has position: relative.
+  - Why: The root is absolutely positioned. Without a positioned ancestor its containing block was the whole page, where the text fits on one line, so the test's narrow box had no effect on the last check.
+  - Spec: #layout: "If its inline size computes to auto and its inline insets are both auto, its used inline size is its max-content size…" With an inset set, the usual fit-content size applies, within the containing block.
+- `edge-cases.html`: "unusual elements lay out without crashing" expects a visually hidden td to have position: static, not absolute.
+  - Why: A table cell is a structural root, so it is not taken out of its row. Another subtest in the same file already checks this for th.
+  - Spec: #layout: "For a structural root: Its position and display are not changed, and it keeps its place in the table or ruby structure."
+- `visibility-visually-hidden-accessibility.html`: "under an ancestor with visibility: force-hidden, visually hidden content is invisible" uses assert_implements_optional, so a browser without force-hidden gets PRECONDITION_FAILED, not FAIL.
+  - Why: force-hidden is a value from CSS Display Level 4 that Chromium doesn't have. This proposal doesn't add it. In a browser that has it, the subtest checks the same as before.
+  - Spec: #visually-hidden-boxes: "If an ancestor of a visually hidden root has visibility: force-hidden, its boxes are invisible, not visually hidden." The value itself is defined in css-display-4.
+
 Config: [known failures on this PC](https://github.com/arronei/project-incubator/blob/main/config/known-failures.txt) · [how the checks work](https://github.com/arronei/project-incubator#quality-gates)
