@@ -1,4 +1,4 @@
-From fc9c98e398f2521641c8838ee9dd71f92242dccd Mon Sep 17 00:00:00 2001
+From 6fcaf8ab957b64bbc9510c950d54cb14bdf1cc7e Mon Sep 17 00:00:00 2001
 From: Arron Eicholz <arronei@me.com>
 Date: Wed, 23 Dec 2026 22:19:14 -0800
 Subject: [PATCH] [Project Incubator] CSS hit-area property
@@ -44,7 +44,7 @@ Not upstreamed: an experiment published by Project Incubator.
  .../hit-area/hit-area-arbitration.html        |  64 +++
  .../wpt_internal/hit-area/hit-area-area.html  | 193 +++++++
  .../hit-area/hit-area-clipping.html           | 158 ++++++
- .../hit-area/hit-area-events.html             |  69 +++
+ .../hit-area/hit-area-events.html             |  71 +++
  .../hit-area/hit-area-fragments.html          |  62 ++
  .../wpt_internal/hit-area/hit-area-input.html | 235 ++++++++
  .../hit-area/hit-area-manual.html             |  82 +++
@@ -60,7 +60,7 @@ Not upstreamed: an experiment published by Project Incubator.
  .../wpt_internal/hit-area/support/helpers.js  |  90 +++
  tools/metrics/histograms/enums.xml            |   2 +
  .../histograms/metadata/blink/enums.xml       |   1 +
- 48 files changed, 3629 insertions(+)
+ 48 files changed, 3631 insertions(+)
  create mode 100644 third_party/blink/renderer/core/animation/css_hit_area_interpolation_type.cc
  create mode 100644 third_party/blink/renderer/core/animation/css_hit_area_interpolation_type.h
  create mode 100644 third_party/blink/renderer/core/css/properties/longhands/hit_area_custom.cc
@@ -1719,7 +1719,7 @@ index 90770fa9e1fa2..46bc8050449b9 100644
        // and can be removed in M152.
 diff --git a/third_party/blink/web_tests/wpt_internal/hit-area/README.md b/third_party/blink/web_tests/wpt_internal/hit-area/README.md
 new file mode 100644
-index 0000000000000..e0cbb6c30b44a
+index 0000000000000..a26cd72f74f2b
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/hit-area/README.md
 @@ -0,0 +1,42 @@
@@ -1730,7 +1730,7 @@ index 0000000000000..e0cbb6c30b44a
 +
 +They use [testharness.js](https://web-platform-tests.org/writing-tests/testharness.html), so they run from a
 +web-platform-tests server, or with `node tools/run-tests.mjs hit-area`, not from this site.
-+[Running the tests](../../#tests) says how. Select a test to read it.
++[Running the tests](../../tests/) says how. Select a test to read it.
 +
 +- [REQUIREMENTS.md](REQUIREMENTS.md) lists every testable requirement in the spec, the subtests that check it, what is manual or
 +  untestable, the mutation check, and the spec's ambiguities.
@@ -1767,7 +1767,7 @@ index 0000000000000..e0cbb6c30b44a
 +`support/helpers.js` has the helpers these share.
 diff --git a/third_party/blink/web_tests/wpt_internal/hit-area/REQUIREMENTS.md b/third_party/blink/web_tests/wpt_internal/hit-area/REQUIREMENTS.md
 new file mode 100644
-index 0000000000000..9c691a4f81c0a
+index 0000000000000..8297953a0e119
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/hit-area/REQUIREMENTS.md
 @@ -0,0 +1,230 @@
@@ -1855,12 +1855,12 @@ index 0000000000000..9c691a4f81c0a
 +| events: "a press outside it" | Checked that a click outside the area goes to the ancestor. | First checks that the button has an area. The assertion has a message. | As above. |
 +| size: "no effect on geometry or overflow" | Checked the box's width and the parent's `scrollWidth`. | First checks that the element has an area. | As above. The area it uses doesn't reach outside the parent, so the overflow part can't fail; unchanged: "the area adds no scrollable overflow" checks that. |
 +
-+Proposed, and not done, because they change an existing check:
++The spec's editor approved these two on 2026-12-23. Their expected values are the same:
 +
-+| Subtest | Problem | Change |
-+| --- | --- | --- |
-+| events: "the event is trusted, and its offset is from the box" | It reads `offsetX` after the event was dispatched. By cssom-view-1 it is then `pageX`, so a browser that follows that fails. Chrome returns the offset. | Read it in the listener, and expect the same value. |
-+| events: "a press in the extended area" | It expects a click to focus the button. The spec doesn't promise that, and Safari on macOS doesn't focus buttons on a click. | Take the focus assertion out, or use an element with `tabindex`. |
++| Subtest | Old behavior | New behavior | Why |
++| --- | --- | --- | --- |
++| events: "the event is trusted, and its offset is from the box" | Read `offsetX` after the event was dispatched. | Reads it in the listener. | By cssom-view-1 it is `pageX` after the dispatch, so a browser that follows that would fail. |
++| events: "a press in the extended area" | Expected a click to focus a `button`. | Uses a `div` with `tabindex`, and expects the same. | The spec doesn't promise focus for a button, and Safari on macOS doesn't focus one on a click. |
 +
 +## Polyfill expected failures
 +
@@ -2982,10 +2982,10 @@ index 0000000000000..264ba92e58e2a
 +</script>
 diff --git a/third_party/blink/web_tests/wpt_internal/hit-area/hit-area-events.html b/third_party/blink/web_tests/wpt_internal/hit-area/hit-area-events.html
 new file mode 100644
-index 0000000000000..2b7cb44af7376
+index 0000000000000..a9f38fc467dbc
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/hit-area/hit-area-events.html
-@@ -0,0 +1,69 @@
+@@ -0,0 +1,71 @@
 +<!doctype html>
 +<meta charset="utf-8">
 +<title>hit-area: events, hover, and focus</title>
@@ -3018,7 +3018,8 @@ index 0000000000000..2b7cb44af7376
 +  const press = (x, y) => new test_driver.Actions().pointerMove(x, y).pointerDown().pointerUp().send();
 +
 +  promise_test(async (t) => {
-+    await setUp(t, button);
++    // Not a button, since some browsers don't focus a button that is clicked.
++    await setUp(t, button.replace('<button', '<div tabindex="0"').replace('</button>', '</div>'));
 +    const targets = [];
 +    for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) {
 +      const listener = (event) => targets.push(`${event.type} ${event.target.id}`);
@@ -3048,10 +3049,11 @@ index 0000000000000..2b7cb44af7376
 +  }, ':hover styles apply in the extended area');
 +  promise_test(async (t) => {
 +    await setUp(t, button);
-+    let event;
-+    a.addEventListener('click', (e) => { event = e; }, { once: true });
++    let event, offset;
++    // offsetX is only from the box while the event is dispatched.
++    a.addEventListener('click', (e) => { event = e; offset = e.offsetX; }, { once: true });
 +    await press(90, 110);
-+    assert_equals(event.offsetX, -10);
++    assert_equals(offset, -10);
 +    assert_true(event.isTrusted);
 +  }, 'the event is trusted, and its offset is from the box');
 +</script>
