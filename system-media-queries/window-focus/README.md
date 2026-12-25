@@ -32,10 +32,7 @@ bars and selections in the background, as native apps do.
 
 ## License and credit
 
-- **Code** (the polyfills, demos, tests, tools and patches, and the code examples in the specs):
-  [BSD 3-Clause](../../LICENSE)
-- **Text and pictures** (the specs and these pages): [CC BY 4.0](../../LICENSE-DOCS)
-
-To give credit, you can copy this line:
+You can use, change and share anything here under [CC BY 4.0](../../LICENSE), as long as you credit Arron Eicholz. To give credit,
+you can copy this line:
 
 > Based on [Window focus media query](https://github.com/arronei/CSS-Additions/tree/main/system-media-queries/window-focus) by Arron Eicholz

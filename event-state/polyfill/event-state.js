@@ -6,7 +6,7 @@
 // before the page's own listeners run (the spec's "collect attribute changes"), and change the attributes after them
 // (the spec's "apply attribute changes").
 //
-// Copyright (c) 2026 Arron Eicholz. BSD 3-Clause License: https://github.com/arronei/CSS-Additions/blob/main/LICENSE
+// Copyright (c) 2026 Arron Eicholz. CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
 (() => {
   'use strict';
 

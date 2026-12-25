@@ -5,7 +5,7 @@
 // else. Needs Temporal. Other polyfills add features and functions with DateMediaQueries.extend(), as the one for
 // Moon Phase, Season, and Holiday Media Queries does.
 //
-// Copyright (c) 2026 Arron Eicholz. BSD 3-Clause License: https://github.com/arronei/CSS-Additions/blob/main/LICENSE
+// Copyright (c) 2026 Arron Eicholz. CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
 (() => {
   'use strict';
 

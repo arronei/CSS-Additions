@@ -4,7 +4,7 @@
 // property on each container to its base line count: the lines it has while the property isn't set, so that no line-count
 // query on it matches. It counts them from the rectangles of the text, again whenever the page or a container's size changes.
 //
-// Copyright (c) 2026 Arron Eicholz. BSD 3-Clause License: https://github.com/arronei/CSS-Additions/blob/main/LICENSE
+// Copyright (c) 2026 Arron Eicholz. CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
 (() => {
   'use strict';
 

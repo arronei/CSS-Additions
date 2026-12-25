@@ -6,7 +6,7 @@
 //   <script src="../../date-media-queries/polyfill/date-media-queries.js"></script>
 //   <script src="astronomy-holiday-media-queries.js"></script>
 //
-// Copyright (c) 2026 Arron Eicholz. BSD 3-Clause License: https://github.com/arronei/CSS-Additions/blob/main/LICENSE
+// Copyright (c) 2026 Arron Eicholz. CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
 (() => {
   'use strict';
 

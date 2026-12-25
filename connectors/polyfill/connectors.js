@@ -4,7 +4,7 @@
 // custom property and points the real property at another one. In each frame it finds both anchors, works out the route, and,
 // if it changed, sets that second property to the same line as a path().
 //
-// Copyright (c) 2026 Arron Eicholz. BSD 3-Clause License: https://github.com/arronei/CSS-Additions/blob/main/LICENSE
+// Copyright (c) 2026 Arron Eicholz. CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
 (() => {
   'use strict';
 

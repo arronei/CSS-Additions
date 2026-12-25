@@ -5,7 +5,7 @@
 // comes from navigator.userAgentData.platform where it exists, and from the User-Agent string otherwise, which is
 // what the spec requires: the feature agrees with the platform the browser already reports.
 //
-// Copyright (c) 2026 Arron Eicholz. BSD 3-Clause License: https://github.com/arronei/CSS-Additions/blob/main/LICENSE
+// Copyright (c) 2026 Arron Eicholz. CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
 (() => {
   'use strict';
 

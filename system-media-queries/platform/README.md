@@ -45,10 +45,7 @@ example `(modifier-key: command)`, and asks as an open issue whether they should
 
 ## License and credit
 
-- **Code** (the polyfills, demos, tests, tools and patches, and the code examples in the specs):
-  [BSD 3-Clause](../../LICENSE)
-- **Text and pictures** (the specs and these pages): [CC BY 4.0](../../LICENSE-DOCS)
-
-To give credit, you can copy this line:
+You can use, change and share anything here under [CC BY 4.0](../../LICENSE), as long as you credit Arron Eicholz. To give credit,
+you can copy this line:
 
 > Based on [Platform media query](https://github.com/arronei/CSS-Additions/tree/main/system-media-queries/platform) by Arron Eicholz

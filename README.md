@@ -90,18 +90,12 @@ and says how to run them. To build the specs, see [Building the specs](tools/#bu
 
 ## License and credit
 
-Use anything here, change it and share it, including in a browser or a product. Just credit Arron Eicholz.
-
-- **Code** (the polyfills, demos, tests, tools and patches, and the code examples in the specs):
-  [BSD 3-Clause](LICENSE)
-- **Text and pictures** (the specs and these pages): [CC BY 4.0](LICENSE-DOCS)
-
-To give credit, you can copy this line:
+You can use, change and share anything here under [CC BY 4.0](LICENSE), as long as you credit Arron Eicholz. To give credit,
+you can copy this line:
 
 > Based on [CSS Additions](https://github.com/arronei/CSS-Additions) by Arron Eicholz
 
-If you build one of these ideas from scratch, the licenses ask nothing of you. A mention would still be appreciated.
+Building one of these ideas from scratch isn't covered by the license, but a mention would still be appreciated.
 
-The [test files copied from web-platform-tests](resources/) and the Chromium code in the patches keep their own BSD
-licenses. Versions published before this change were [CC0](https://creativecommons.org/publicdomain/zero/1.0/), and those
-copies still are.
+Other people's work keeps its own license: Chromium's code in the patches, and the
+[test files copied from web-platform-tests](resources/). Earlier versions of this repository keep the license they had.

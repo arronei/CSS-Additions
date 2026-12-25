@@ -11,7 +11,7 @@
 // TODO: arronei: the ring is redrawn from getBoundingClientRect() every frame while it is shown. It isn't clipped by
 // scrolling ancestors as a real outline is, and it doesn't rotate or skew with the element.
 //
-// Copyright (c) 2026 Arron Eicholz. BSD 3-Clause License: https://github.com/arronei/CSS-Additions/blob/main/LICENSE
+// Copyright (c) 2026 Arron Eicholz. CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
 (() => {
   'use strict';
 

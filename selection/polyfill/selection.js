@@ -10,7 +10,7 @@
 //   unit in the direction the keyboard moved it. A double-click inside a unit selects the unit. In editable content,
 //   deleting into a unit deletes all of it.
 //
-// Copyright (c) 2026 Arron Eicholz. BSD 3-Clause License: https://github.com/arronei/CSS-Additions/blob/main/LICENSE
+// Copyright (c) 2026 Arron Eicholz. CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
 (() => {
   'use strict';
 

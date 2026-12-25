@@ -51,10 +51,7 @@ bikeshed spec spec/index.bs spec/index.html
 
 ## License and credit
 
-- **Code** (the polyfills, demos, tests, tools and patches, and the code examples in the specs):
-  [BSD 3-Clause](../LICENSE)
-- **Text and pictures** (the specs and these pages): [CC BY 4.0](../LICENSE-DOCS)
-
-To give credit, you can copy this line:
+You can use, change and share anything here under [CC BY 4.0](../LICENSE), as long as you credit Arron Eicholz. To give credit,
+you can copy this line:
 
 > Based on [Date and time media queries](https://github.com/arronei/CSS-Additions/tree/main/date-media-queries) by Arron Eicholz
