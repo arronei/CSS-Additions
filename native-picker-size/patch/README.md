@@ -9,8 +9,8 @@ Project Incubator updates the patch every day so that it still applies to the la
 | Patch | [`native-picker-size.patch`](native-picker-size.patch) · <a href="native-picker-size.patch" download>Download</a> |
 | View the changes | [Side-by-side diff](https://arronei.github.io/CSS-Additions/diff/?patch=native-picker-size), with the changed files listed on the left |
 | Native demo | [Demo](../demo/): checks the browser's own implementation, with no polyfill, and shows pass, fail, or not supported for each behavior |
-| Chromium revision | [`1e0e8cc03e61c0029281d3878fa1d25c2400d044`](https://chromium.googlesource.com/chromium/src/+/1e0e8cc03e61c0029281d3878fa1d25c2400d044) |
-| Status | Verified 2026-12-17: it applied, built, and passed 3 of 3 tests |
+| Chromium revision | [`82d80ef58c5649e3c0adce480df0e1e476d55c7e`](https://chromium.googlesource.com/chromium/src/+/82d80ef58c5649e3c0adce480df0e1e476d55c7e) |
+| Status | Verified 2026-12-17: it applied, built, and passed 43 of 43 tests |
 | Runtime flag | `NativePickerSize` |
 
 ## Checks
@@ -86,8 +86,8 @@ In your Chromium `src` folder, start a branch at the revision the patch was made
 which keeps the patch's commit message and author:
 
 ```sh
-git fetch origin 1e0e8cc03e61c0029281d3878fa1d25c2400d044
-git checkout -b incubator/native-picker-size 1e0e8cc03e61c0029281d3878fa1d25c2400d044
+git fetch origin 82d80ef58c5649e3c0adce480df0e1e476d55c7e
+git checkout -b incubator/native-picker-size 82d80ef58c5649e3c0adce480df0e1e476d55c7e
 gclient sync
 python3 path/to/apply-patches.py path/to/native-picker-size.patch
 ```
@@ -190,3 +190,12 @@ Synced to the proposal's rewritten tests (new `picker-native-rendering.html`, `s
 Report problems with the patch, such as a crash or a difference from the spec, in this repository's
 [issues](https://github.com/arronei/CSS-Additions/issues) with "native-picker-size patch" in the title. Say which patch and revision you used. Feedback on
 the design goes in the proposal's issues too, without "patch" in the title.
+
+## License and credit
+
+You can use, change and share the patch under [CC BY 4.0](https://github.com/arronei/CSS-Additions/blob/main/LICENSE), as long as you credit
+Arron Eicholz. To give credit, you can copy this line:
+
+> Based on [Native picker size](https://github.com/arronei/CSS-Additions/tree/main/native-picker-size) by Arron Eicholz
+
+Chromium's own code in it stays under [Chromium's license](https://chromium.googlesource.com/chromium/src/+/main/LICENSE).
