@@ -606,7 +606,7 @@ index 732348339cfa5..62a67f221a236 100644
    // CanvasImageSource interface implementation.
    gfx::SizeF DefaultDestinationSize(
 diff --git a/third_party/blink/renderer/core/html/html_image_fallback_helper.cc b/third_party/blink/renderer/core/html/html_image_fallback_helper.cc
-index 66bd9c0ddafa5..b187edc9450a5 100644
+index 66bd9c0ddafa5..8a0c30e1dde9e 100644
 --- a/third_party/blink/renderer/core/html/html_image_fallback_helper.cc
 +++ b/third_party/blink/renderer/core/html/html_image_fallback_helper.cc
 @@ -7,15 +7,24 @@
@@ -660,7 +660,7 @@ index 66bd9c0ddafa5..b187edc9450a5 100644
  class HTMLAltTextContainerElement : public HTMLSpanElement {
   public:
    explicit HTMLAltTextContainerElement(Document& document)
-@@ -72,6 +100,85 @@ class HTMLAltTextContainerElement : public HTMLSpanElement {
+@@ -72,6 +100,88 @@ class HTMLAltTextContainerElement : public HTMLSpanElement {
    }
  
    void AdjustStyle(ComputedStyleBuilder& builder) override {
@@ -708,12 +708,19 @@ index 66bd9c0ddafa5..b187edc9450a5 100644
 +        // Alternative text after "/" isn't drawn.
 +        continue;
 +      }
++      const ComputedStyle* child_style =
++          resolver
++              .CreateAnonymousStyleBuilderWithDisplay(style, EDisplay::kInline)
++              .TakeStyle();
 +      LayoutObject* child = nullptr;
 +      if (const auto* text = DynamicTo<TextContentData>(content)) {
 +        child = LayoutTextFragment::CreateAnonymous(GetDocument(),
 +                                                    text->GetText());
++        child->SetStyle(*child_style);
 +      } else if (const auto* image = DynamicTo<ImageContentData>(content)) {
 +        LayoutImage* layout_image = LayoutImage::CreateAnonymous(GetDocument());
++        // Before the image, which reads the style when it has already loaded.
++        layout_image->SetStyle(*child_style);
 +        if (StyleImage* style_image =
 +                const_cast<StyleImage*>(image->GetImage())) {
 +          layout_image->SetImageResource(
@@ -730,10 +737,6 @@ index 66bd9c0ddafa5..b187edc9450a5 100644
 +        // PseudoElement::AttachLayoutTree() does.
 +        continue;
 +      }
-+      child->SetStyle(
-+          *resolver
-+               .CreateAnonymousStyleBuilderWithDisplay(style, EDisplay::kInline)
-+               .TakeStyle());
 +      if (layout_object->IsChildAllowed(child, style)) {
 +        layout_object->AddChild(child);
 +      } else {
@@ -746,7 +749,7 @@ index 66bd9c0ddafa5..b187edc9450a5 100644
      if (!builder.UAShadowHostData()) {
        return;
      }
-@@ -100,7 +207,32 @@ class HTMLAltTextContainerElement : public HTMLSpanElement {
+@@ -100,7 +210,22 @@ class HTMLAltTextContainerElement : public HTMLSpanElement {
      }
    }
  
@@ -755,22 +758,12 @@ index 66bd9c0ddafa5..b187edc9450a5 100644
 +  // showing fallback.
 +  // https://arronei.github.io/CSS-Additions/image-fallback/spec/#properties
 +  void AdjustFallbackStyle(ComputedStyleBuilder& builder) {
-+    // The box can't leave the image's box.
-+    if (builder.HasOutOfFlowPosition()) {
-+      builder.SetPosition(EPosition::kStatic);
-+    }
-+    if (builder.IsFloating()) {
-+      builder.SetFloating(EFloat::kNone);
-+    }
++    // StyleAdjuster::AdjustComputedStyle() keeps position and float from taking
++    // the box out of the image's box, and display from generating no box.
 +    if (const ContentData* content = builder.GetContentData();
 +        content && content->IsNone()) {
 +      // content: none draws nothing, and ::fallback generates no box.
 +      builder.SetDisplay(EDisplay::kNone);
-+    } else if (builder.Display() == EDisplay::kNone ||
-+               builder.Display() == EDisplay::kContents) {
-+      // display values that generate no box or change the box tree compute
-+      // to inline.
-+      builder.SetDisplay(EDisplay::kInline);
 +    }
 +    // Any other content replaces the icon and the alt text (see
 +    // DefaultFallbackIsReplaced()) and is drawn by GenerateFallbackContent().
@@ -780,7 +773,7 @@ index 66bd9c0ddafa5..b187edc9450a5 100644
    void ShowAsReplaced(ComputedStyleBuilder& builder,
                        const StyleUAShadowHostData& host_data) {
      builder.SetOverflowX(EOverflow::kHidden);
-@@ -156,6 +288,13 @@ class HTMLAltTextImageElement : public HTMLImageElement {
+@@ -156,6 +281,13 @@ class HTMLAltTextImageElement : public HTMLImageElement {
      SetHasCustomStyleCallbacks();
    }
  
@@ -794,7 +787,7 @@ index 66bd9c0ddafa5..b187edc9450a5 100644
    void AdjustStyle(ComputedStyleBuilder& builder) override {
      if (!builder.UAShadowHostData()) {
        return;
-@@ -163,7 +302,13 @@ class HTMLAltTextImageElement : public HTMLImageElement {
+@@ -163,7 +295,13 @@ class HTMLAltTextImageElement : public HTMLImageElement {
  
      const StyleUAShadowHostData& host_data = *builder.UAShadowHostData();
  
@@ -809,7 +802,7 @@ index 66bd9c0ddafa5..b187edc9450a5 100644
        if (ImageSmallerThanAltImage(host_data.Width(), host_data.Height())) {
          HideBrokenImageIcon(builder);
        } else {
-@@ -212,6 +357,18 @@ class HTMLAltTextImageElement : public HTMLImageElement {
+@@ -212,6 +350,18 @@ class HTMLAltTextImageElement : public HTMLImageElement {
    }
  };
  
@@ -828,7 +821,7 @@ index 66bd9c0ddafa5..b187edc9450a5 100644
  }  // namespace
  
  void HTMLImageFallbackHelper::CreateAltTextShadowTree(Element& element) {
-@@ -220,6 +377,12 @@ void HTMLImageFallbackHelper::CreateAltTextShadowTree(Element& element) {
+@@ -220,6 +370,12 @@ void HTMLImageFallbackHelper::CreateAltTextShadowTree(Element& element) {
    auto* container = MakeGarbageCollected<HTMLAltTextContainerElement>(document);
    container->setAttribute(html_names::kIdAttr,
                            AtomicString("alttext-container"));
@@ -841,7 +834,7 @@ index 66bd9c0ddafa5..b187edc9450a5 100644
  
    auto* broken_image = MakeGarbageCollected<HTMLAltTextImageElement>(document);
    broken_image->SetIsFallbackImage();
-@@ -232,7 +395,7 @@ void HTMLImageFallbackHelper::CreateAltTextShadowTree(Element& element) {
+@@ -232,7 +388,7 @@ void HTMLImageFallbackHelper::CreateAltTextShadowTree(Element& element) {
                                         CSSPrimitiveValue::UnitType::kPixels);
    container->AppendChild(broken_image);
  
@@ -850,7 +843,7 @@ index 66bd9c0ddafa5..b187edc9450a5 100644
    alt_text->setAttribute(html_names::kIdAttr, AtomicString("alttext"));
  
    auto* text = Text::Create(document, To<HTMLElement>(element).AltText());
-@@ -272,7 +435,12 @@ void HTMLImageFallbackHelper::AdjustHostStyle(HTMLElement& element,
+@@ -272,7 +428,12 @@ void HTMLImageFallbackHelper::AdjustHostStyle(HTMLElement& element,
        element.getAttribute(html_names::kAltAttr),
        element.getAttribute(html_names::kSrcAttr), /* has_appearance */ false));
  
@@ -864,7 +857,7 @@ index 66bd9c0ddafa5..b187edc9450a5 100644
                              *builder.UAShadowHostData())) {
      if (builder.Display() == EDisplay::kInline) {
        builder.SetWidth(Length());
-@@ -282,4 +450,19 @@ void HTMLImageFallbackHelper::AdjustHostStyle(HTMLElement& element,
+@@ -282,4 +443,19 @@ void HTMLImageFallbackHelper::AdjustHostStyle(HTMLElement& element,
    }
  }
  
@@ -2804,6 +2797,33 @@ index 275d25563a328..33065f143cbd4 100644
    <int value="314629342" label="HiddenNetworkMigration:enabled"/>
    <int value="314727520" label="RejectNonLeafEcdsaP256ForKnownRoots:enabled"/>
    <int value="315602034" label="LauncherQueryHighlighting:disabled"/>
+diff --git a/third_party/blink/renderer/core/css/resolver/style_adjuster.cc b/third_party/blink/renderer/core/css/resolver/style_adjuster.cc
+index 1ec7400d46712..3f61855ee5750 100644
+--- a/third_party/blink/renderer/core/css/resolver/style_adjuster.cc
++++ b/third_party/blink/renderer/core/css/resolver/style_adjuster.cc
+@@ -1295,6 +1295,22 @@ void StyleAdjuster::AdjustComputedStyle(StyleResolverState& state,
+     }
+   }
+ 
++  // Project Incubator: ::fallback can't leave the image's box, so absolute and
++  // fixed compute to static, and float to none. display: none and contents
++  // compute to inline. All before the display is adjusted below.
++  // https://arronei.github.io/CSS-Additions/image-fallback/spec/#properties
++  if (RuntimeEnabledFeatures::ImageFallbackEnabled() && element &&
++      element->ShadowPseudoId() == shadow_element_names::kPseudoImageFallback) {
++    if (builder.HasOutOfFlowPosition()) {
++      builder.SetPosition(EPosition::kStatic);
++    }
++    builder.SetFloating(EFloat::kNone);
++    if (builder.Display() == EDisplay::kNone ||
++        builder.Display() == EDisplay::kContents) {
++      builder.SetDisplay(EDisplay::kInline);
++    }
++  }
++
+   if (builder.Display() != EDisplay::kNone) {
+     // https://drafts.csswg.org/css-position-4/#top-styling
+     // Elements in the top layer must be out-of-flow positioned.
 -- 
 2.54.0.windows.1
 
