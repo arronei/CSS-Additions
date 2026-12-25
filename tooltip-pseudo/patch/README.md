@@ -10,7 +10,7 @@ Project Incubator updates the patch every day so that it still applies to the la
 | View the changes | [Side-by-side diff](https://arronei.github.io/CSS-Additions/diff/?patch=tooltip-pseudo), with the changed files listed on the left |
 | Native demo | [Demo](../demo/): checks the browser's own implementation, with no polyfill, and shows pass, fail, or not supported for each behavior |
 | Chromium revision | [`82d80ef58c5649e3c0adce480df0e1e476d55c7e`](https://chromium.googlesource.com/chromium/src/+/82d80ef58c5649e3c0adce480df0e1e476d55c7e) |
-| Status | **Latest run 2026-12-25 on Chromium 82d80ef58c:** didn't pass works, memory; see the results page. |
+| Status | **Built; passed 37 of 200 tests.** See the Checks table and the results page. |
 | Runtime flag | `TooltipPseudo` |
 
 ## Checks
@@ -22,9 +22,9 @@ them cover yet.
 
 | Check | Result | |
 | --- | --- | --- |
-| Works: the proposal's tests and the patch's own tests pass | Not passed: 37/200 proposal tests; web_tests: 1 tests ran as expected, 8 didn't: New failures: wpt_internal/tooltip-pseudo/edge-cases.html, wpt_internal/tooltip-pseudo/tooltip-system-colors.html, wpt_internal/tooltip-pseudo/tooltip-accessibility.html, wpt_internal/tooltip-pseudo/tooltip-cascade.html, wpt_internal/tooltip-pseudo/tooltip-no-box.html, wpt_internal/tooltip-pseudo/tooltip-images.html, wpt_internal/tooltip-pseudo/tooltip-properties.html, wpt_internal/tooltip-pseudo/tooltip-computed-style.html | [Details](RESULTS.md#works) |
-| Memory safety: no errors under AddressSanitizer | Not passed: 153 tests ran as expected, 10 didn't: 2 of them also fail without the feature. New failures: wpt_internal/tooltip-pseudo/tooltip-accessibility.html, wpt_internal/tooltip-pseudo/tooltip-no-box.html, wpt_internal/tooltip-pseudo/tooltip-properties.html, wpt_internal/tooltip-pseudo/tooltip-computed-style.html, wpt_internal/tooltip-pseudo/tooltip-cascade.html, wpt_internal/tooltip-pseudo/tooltip-system-colors.html, wpt_internal/tooltip-pseudo/tooltip-images.html, wpt_internal/tooltip-pseudo/edge-cases.html | [Details](RESULTS.md#memory-safety) |
-| No regressions in existing Chromium tests | Passed: 152 tests ran as expected, 2 didn't: 2 of them also fail without the feature. | [Details](RESULTS.md#regressions) |
+| Works: the proposal's tests and the patch's own tests pass | Not passed: web_tests (the proposal's tests and the patch's own): [2/2] wpt_internal/tooltip-pseudo/tooltip-computed-style.html failed unexpectedly (asserts failed) New failures: wpt_internal/tooltip-pseudo/edge-cases.html, wpt_internal/tooltip-pseudo/tooltip-computed-style.html | [Details](RESULTS.md#works) |
+| Memory safety: no errors under AddressSanitizer | Pending: not run yet | [Details](RESULTS.md#memory-safety) |
+| No regressions in existing Chromium tests | Pending: not run yet | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
 | Security review | Passed: the notes are in Details | [Details](RESULTS.md#security-review) |
 
@@ -64,7 +64,7 @@ Adds the `::tooltip` pseudo-element, which styles the tooltip of an element's `t
 - Forced colors handling (forcing the box's colors and dropping its shadows) isn't implemented.
 - Transition and animation events aren't suppressed for ::tooltip (none run today, as the pseudo-element has no element).
 - A tooltip's transform with percentages resolves them against an empty box in getComputedStyle().
-- Not checked by a compiler: the new CSSProperty flag uses bit 50 to stay clear of flags other patches may add; DOM.pdl gains a `tooltip` PseudoType (DevTools frontend not updated).
+- The new CSSProperty flag is bit 43. The flags field was only 42 bits wide, which dropped the earlier bit 50 and with it every author and user declaration on ::tooltip; the patch widens the field to 44 bits (property IDs need 10 of the 12 left), in a hunk identical to image-placeholder-attribute's. DOM.pdl gains a `tooltip` PseudoType (DevTools frontend not updated).
 - -webkit- surrogate longhands (for example -webkit-writing-mode) aren't tooltip properties.
 - getComputedStyle(element, '::tooltip') resolves the style on every call instead of caching it on the originating element (nothing restyles the element when only ::tooltip rules change).
 
