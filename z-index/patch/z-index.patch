@@ -423,34 +423,32 @@ index 8d40bbe794c0f..c3f51c7227622 100644
      CSSParserTokenStream& stream,
      const CSSParserContext& context,
 diff --git a/third_party/blink/renderer/core/css/resolver/style_adjuster.cc b/third_party/blink/renderer/core/css/resolver/style_adjuster.cc
-index 1ec7400d46712..93ec465879da2 100644
+index 1ec7400d46712..f33fcf7111f7e 100644
 --- a/third_party/blink/renderer/core/css/resolver/style_adjuster.cc
 +++ b/third_party/blink/renderer/core/css/resolver/style_adjuster.cc
-@@ -1440,9 +1440,22 @@ void StyleAdjuster::AdjustComputedStyle(StyleResolverState& state,
+@@ -1440,9 +1440,20 @@ void StyleAdjuster::AdjustComputedStyle(StyleResolverState& state,
    if (builder.GetPosition() != EPosition::kStatic ||
        layout_parent_style.AllowsZIndexOnChildren()) {
      builder.SetAllowsZIndex(true);
-+    // Project Incubator: stack() on a positioned box makes a stacking context
-+    // only if it doesn't resolve to auto, which is found with the layers
-+    // (LayoutObject::IsStackingContext() and PaintLayerStackingNode). On a
-+    // flex or grid item that isn't positioned it always makes one.
++    // Project Incubator: stack() makes a stacking context only if it doesn't
++    // resolve to auto, which is found with the layers
++    // (LayoutObject::IsStackingContext() and PaintLayerStackingNode).
 +    // https://arronei.github.io/CSS-Additions/z-index/spec/#relative
-+    const bool is_positioned_stack =
-+        builder.GetPosition() != EPosition::kStatic &&
-+        (builder.ZIndexRelative() == EZIndexRelative::kStack ||
-+         builder.ZIndexRelative() == EZIndexRelative::kStackWithInteger);
++    const bool is_stack =
++        builder.ZIndexRelative() == EZIndexRelative::kStack ||
++        builder.ZIndexRelative() == EZIndexRelative::kStackWithInteger;
 +    const bool forced_stacking_context = builder.ForcesStackingContext();
      if (!builder.HasAutoZIndex()) {
        builder.SetForcesStackingContext(true);
      }
-+    if (is_positioned_stack && !forced_stacking_context) {
++    if (is_stack && !forced_stacking_context) {
 +      builder.SetForcesStackingContext(false);
 +    }
    } else {
      builder.SetAllowsZIndex(false);
    }
 diff --git a/third_party/blink/renderer/core/layout/layout_object.cc b/third_party/blink/renderer/core/layout/layout_object.cc
-index 584d2bc5ce178..edb6d6e167479 100644
+index 584d2bc5ce178..c40338973bbbe 100644
 --- a/third_party/blink/renderer/core/layout/layout_object.cc
 +++ b/third_party/blink/renderer/core/layout/layout_object.cc
 @@ -862,6 +862,23 @@ void LayoutObject::RemoveChild(LayoutObject* old_child) {
@@ -460,10 +458,10 @@ index 584d2bc5ce178..edb6d6e167479 100644
 +bool LayoutObject::IsStackingContextForRelativeZIndex(
 +    const ComputedStyle& style) const {
 +  NOT_DESTROYED();
-+  // top-most, bottom-most, and stack() on a flex or grid item that isn't
-+  // positioned, make a stacking context through ForcesStackingContext() (see
-+  // StyleAdjuster). stack() on a positioned box makes one unless the
-+  // PaintLayerStackingNode of its stacking context found that it is auto.
++  // top-most and bottom-most make a stacking context through
++  // ForcesStackingContext() (see StyleAdjuster). stack() makes one unless the
++  // PaintLayerStackingNode of the box's stacking context found that it is
++  // auto.
 +  if (!style.AllowsZIndex() ||
 +      (style.ZIndexRelative() != EZIndexRelative::kStack &&
 +       style.ZIndexRelative() != EZIndexRelative::kStackWithInteger)) {
@@ -505,10 +503,18 @@ index 64aeedee62ab6..62e7a58b5a848 100644
      NOT_DESTROYED();
      return false;
 diff --git a/third_party/blink/renderer/core/paint/paint_layer.h b/third_party/blink/renderer/core/paint/paint_layer.h
-index ae657dcb47acb..f5be95dc5add8 100644
+index ae657dcb47acb..3fd82efdbee92 100644
 --- a/third_party/blink/renderer/core/paint/paint_layer.h
 +++ b/third_party/blink/renderer/core/paint/paint_layer.h
-@@ -566,6 +566,15 @@ class CORE_EXPORT PaintLayer : public GarbageCollected<PaintLayer>,
+@@ -60,6 +60,7 @@
+ #include "third_party/blink/renderer/core/paint/paint_layer_stacking_node.h"
+ #include "third_party/blink/renderer/core/paint/paint_result.h"
+ #include "third_party/blink/renderer/platform/graphics/overlay_scrollbar_clip_behavior.h"
++#include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_map.h"
+ #include "third_party/blink/renderer/platform/wtf/allocator/allocator.h"
+ 
+ namespace blink {
+@@ -566,6 +567,39 @@ class CORE_EXPORT PaintLayer : public GarbageCollected<PaintLayer>,
    bool HasAncestorInvisibleForPositionVisibility() const;
    bool HasViewTransitionName() const { return has_view_transition_name_; }
  
@@ -520,22 +526,49 @@ index ae657dcb47acb..f5be95dc5add8 100644
 +  void SetRelativeZIndexIsAuto(bool is_auto) {
 +    relative_z_index_is_auto_ = is_auto;
 +  }
++  // Project Incubator: true if this layer's box is a flex or grid item that
++  // isn't positioned and has z-index: stack(). Unlike a positioned box, it is
++  // stacked only while the value doesn't resolve to auto.
++  bool HasUnpositionedStackZIndex() const;
++  // Project Incubator: such a box starts or stops being stacked when
++  // RelativeZIndexIsAuto() changes, and then its layer starts or stops being
++  // self-painting. That can't change during UpdateDescendantDependentFlags(),
++  // which finds it, so the change is recorded, and
++  // LocalFrameView::RunPrePaintLifecyclePhase() makes it afterwards.
++  void SetNeedsRelativeZIndexIsAutoChange(bool needs_change);
++  bool HasPendingRelativeZIndexIsAutoChange() const {
++    return needs_relative_z_index_is_auto_change_ ||
++           descendant_needs_relative_z_index_is_auto_change_;
++  }
++  // Clears the recorded changes in this layer's subtree, and makes them if
++  // `apply` is true. `became_auto` has the layers that became auto in this
++  // lifecycle update, each with the stacking context that it was in. They stay
++  // auto in it: only a cycle would change them back. In another stacking
++  // context, stack() can find another box.
++  using RelativeZIndexAutoContexts =
++      HeapHashMap<Member<PaintLayer>, Member<PaintLayer>>;
++  void UpdatePendingRelativeZIndexIsAuto(
++      bool apply,
++      RelativeZIndexAutoContexts& became_auto);
 +
   private:
    void UpdateHasVisibleContent();
    void SetHasVisibleSelfPaintingDescendant(bool);
-@@ -808,6 +817,9 @@ class CORE_EXPORT PaintLayer : public GarbageCollected<PaintLayer>,
+@@ -808,6 +842,12 @@ class CORE_EXPORT PaintLayer : public GarbageCollected<PaintLayer>,
  
    unsigned has_view_transition_name_ : 1 = false;
  
 +  // Project Incubator: see RelativeZIndexIsAuto().
 +  unsigned relative_z_index_is_auto_ : 1 = false;
++  // Project Incubator: see SetNeedsRelativeZIndexIsAutoChange().
++  unsigned needs_relative_z_index_is_auto_change_ : 1 = false;
++  unsigned descendant_needs_relative_z_index_is_auto_change_ : 1 = false;
 +
  #if DCHECK_IS_ON()
    mutable unsigned layer_list_mutation_allowed_ : 1;
    bool is_destroyed_ = false;
 diff --git a/third_party/blink/renderer/core/paint/paint_layer_stacking_node.cc b/third_party/blink/renderer/core/paint/paint_layer_stacking_node.cc
-index d5ca9d5e6f26c..0ebd5fe57c330 100644
+index d5ca9d5e6f26c..bb5d0b285fe44 100644
 --- a/third_party/blink/renderer/core/paint/paint_layer_stacking_node.cc
 +++ b/third_party/blink/renderer/core/paint/paint_layer_stacking_node.cc
 @@ -48,12 +48,23 @@
@@ -562,7 +595,7 @@ index d5ca9d5e6f26c..0ebd5fe57c330 100644
  
  namespace blink {
  
-@@ -280,6 +291,354 @@ static void ForAllChildrenSortedByOrder(
+@@ -280,6 +291,356 @@ static void ForAllChildrenSortedByOrder(
    }
  }
  
@@ -854,10 +887,6 @@ index d5ca9d5e6f26c..0ebd5fe57c330 100644
 +    std::optional<wtf_size_t> peer;
 +    for (const PaintLayer* layer = reference->EnclosingLayer(); layer;
 +         layer = layer->Parent()) {
-+      if (layer->IsInTopOrViewTransitionLayer()) {
-+        // A box in the top layer isn't in the stacking context.
-+        return Peer();
-+      }
 +      if (layer == box_layer) {
 +        // The reference is in the box itself, which is its peer as long as
 +        // the box is a stacking context: a cycle, so auto. Checked whether or
@@ -868,6 +897,12 @@ index d5ca9d5e6f26c..0ebd5fe57c330 100644
 +      if (layer == context_) {
 +        // Content of the context that isn't stacked is auto, which is 0.
 +        return Peer{true, peer};
++      }
++      if (layer->IsRootLayer() || layer->IsInTopOrViewTransitionLayer()) {
++        // The reference is outside the stacking context, or in a box in the
++        // top layer, which isn't in it either. Checked after `context_`,
++        // which can be the root layer or in the top layer itself.
++        return Peer();
 +      }
 +      if (!peer) {
 +        auto it = index_of_.find(layer);
@@ -917,7 +952,7 @@ index d5ca9d5e6f26c..0ebd5fe57c330 100644
  void PaintLayerStackingNode::RebuildZOrderLists() {
  #if DCHECK_IS_ON()
    DCHECK(layer_->LayerListMutationAllowed());
-@@ -294,9 +653,93 @@ void PaintLayerStackingNode::RebuildZOrderLists() {
+@@ -294,9 +655,106 @@ void PaintLayerStackingNode::RebuildZOrderLists() {
          CollectLayers(child, nullptr, overscroll_area_parents);
        });
  
@@ -936,21 +971,22 @@ index d5ca9d5e6f26c..0ebd5fe57c330 100644
 +        })) {
 +      RelativeZIndexResolver::Result result =
 +          RelativeZIndexResolver(*layer_, pos_z_order_list_).Resolve();
-+      // A positioned stack() box that resolves to auto makes no stacking
-+      // context, as z-index: auto doesn't, so the stacked boxes in it are
-+      // children of this stacking context (and the other way when it stops
-+      // being auto). That changes the list, so update the boxes and collect
-+      // it again, a bounded number of times.
++      // A stack() box that resolves to auto makes no stacking context, as
++      // z-index: auto doesn't, so the stacked boxes in it are children of this
++      // stacking context (and the other way when it stops being auto). That
++      // changes the list, so update the boxes and collect it again, a bounded
++      // number of times.
 +      // https://arronei.github.io/CSS-Additions/z-index/spec/#relative
 +      for (int pass = 1; pass < kMaxRelativeZIndexPasses; ++pass) {
 +        bool structure_changed = false;
 +        for (wtf_size_t i = 0; i < pos_z_order_list_.size(); ++i) {
 +          PaintLayer& child = *pos_z_order_list_[i];
 +          const LayoutObject& object = child.GetLayoutObject();
-+          const bool is_auto =
-+              result.is_auto[i] &&
-+              object.Style().GetPosition() != EPosition::kStatic;
-+          if (child.RelativeZIndexIsAuto() == is_auto) {
++          const bool is_auto = result.is_auto[i];
++          if (child.HasUnpositionedStackZIndex() ||
++              child.RelativeZIndexIsAuto() == is_auto) {
++            // A flex or grid item that isn't positioned also starts or stops
++            // being stacked, which is done after this (below).
 +            continue;
 +          }
 +          const bool was_stacking_context = object.IsStackingContext();
@@ -979,7 +1015,19 @@ index d5ca9d5e6f26c..0ebd5fe57c330 100644
 +      Vector<wtf_size_t> order;
 +      order.reserve(levels.size());
 +      for (wtf_size_t i = 0; i < levels.size(); ++i) {
-+        order.push_back(i);
++        PaintLayer& child = *pos_z_order_list_[i];
++        if (child.HasUnpositionedStackZIndex()) {
++          const bool needs_change =
++              child.RelativeZIndexIsAuto() != result.is_auto[i];
++          child.SetNeedsRelativeZIndexIsAutoChange(needs_change);
++          if (needs_change) {
++            child.GetLayoutObject().SetSubtreeShouldDoFullPaintInvalidation();
++          }
++        }
++        // CollectLayers() also collected the ones that aren't stacked.
++        if (child.GetLayoutObject().IsStacked()) {
++          order.push_back(i);
++        }
 +      }
 +      const PaintLayers& unsorted = pos_z_order_list_;
 +      std::ranges::stable_sort(
@@ -1014,9 +1062,15 @@ index d5ca9d5e6f26c..0ebd5fe57c330 100644
  
    // Append overscroll area parent layers after all normal layers in this
    // stacking context. Note that these are appended in reverse order to match
-@@ -348,8 +791,14 @@ void PaintLayerStackingNode::CollectLayers(
+@@ -346,10 +804,19 @@ void PaintLayerStackingNode::CollectLayers(
+   const auto& object = paint_layer.GetLayoutObject();
+   const auto& style = object.Style();
  
-   if (object.IsStacked()) {
+-  if (object.IsStacked()) {
++  // Project Incubator: a flex or grid item that isn't positioned and has
++  // stack() isn't stacked while the value resolves to auto, but is collected so
++  // RebuildZOrderLists() can resolve it again. It removes it from the list.
++  if (object.IsStacked() || paint_layer.HasUnpositionedStackZIndex()) {
      if (paint_layer.IsZOrderListVisible()) {
 -      auto& list =
 -          style.EffectiveZIndex() >= 0 ? pos_z_order_list_ : neg_z_order_list_;
@@ -1031,7 +1085,7 @@ index d5ca9d5e6f26c..0ebd5fe57c330 100644
        list.push_back(paint_layer);
      }
    }
-@@ -418,6 +867,28 @@ bool PaintLayerStackingNode::StyleDidChange(PaintLayer& paint_layer,
+@@ -418,6 +885,28 @@ bool PaintLayerStackingNode::StyleDidChange(PaintLayer& paint_layer,
    bool should_be_stacking_context =
        paint_layer.GetLayoutObject().IsStackingContext();
    bool should_be_stacked = paint_layer.GetLayoutObject().IsStacked();
@@ -2873,6 +2927,161 @@ index 275d25563a328..33065f143cbd4 100644
    <int value="314629342" label="HiddenNetworkMigration:enabled"/>
    <int value="314727520" label="RejectNonLeafEcdsaP256ForKnownRoots:enabled"/>
    <int value="315602034" label="LauncherQueryHighlighting:disabled"/>
+diff --git a/third_party/blink/renderer/core/frame/local_frame_view.cc b/third_party/blink/renderer/core/frame/local_frame_view.cc
+index d42231f27fef7..eb0fefd475544 100644
+--- a/third_party/blink/renderer/core/frame/local_frame_view.cc
++++ b/third_party/blink/renderer/core/frame/local_frame_view.cc
+@@ -3393,6 +3393,26 @@ bool LocalFrameView::RunPrePaintLifecyclePhase(
+             layout_view->CommitPendingSelection();
+             layout_view->Layer()->UpdateDescendantDependentFlags();
+ 
++            // Project Incubator: a flex or grid item that isn't positioned
++            // starts or stops being stacked when its z-index: stack() stops or
++            // starts resolving to auto, which the walk above found. Make those
++            // changes and walk again, a bounded number of times.
++            // https://arronei.github.io/CSS-Additions/z-index/spec/#relative
++            constexpr int kMaxRelativeZIndexUpdates = 4;
++            PaintLayer::RelativeZIndexAutoContexts became_auto;
++            PaintLayer& root_layer = *layout_view->Layer();
++            for (int i = 0; root_layer.HasPendingRelativeZIndexIsAutoChange();
++                 ++i) {
++              const bool apply = i < kMaxRelativeZIndexUpdates;
++              frame_view.is_updating_descendant_dependent_flags_ = false;
++              root_layer.UpdatePendingRelativeZIndexIsAuto(apply,
++                                                           became_auto);
++              frame_view.is_updating_descendant_dependent_flags_ = true;
++              if (apply) {
++                root_layer.UpdateDescendantDependentFlags();
++              }
++            }
++
+             // Propagate dirty bits in the frame into the parent frame so that
+             // pre-paint reaches into this frame.
+             if (auto* owner = frame_view.GetFrame().OwnerLayoutObject()) {
+diff --git a/third_party/blink/renderer/core/layout/layout_box.cc b/third_party/blink/renderer/core/layout/layout_box.cc
+index 90f24e9ea4e81..f0bc87e4e8263 100644
+--- a/third_party/blink/renderer/core/layout/layout_box.cc
++++ b/third_party/blink/renderer/core/layout/layout_box.cc
+@@ -575,6 +575,15 @@ PaintLayerType LayoutBox::LayerTypeRequired() const {
+     return kForcedPaintLayer;
+   }
+ 
++  // Project Incubator: a flex or grid item that isn't positioned, with a
++  // stack() that resolved to auto, isn't stacked. It keeps its layer, which
++  // the PaintLayerStackingNode of its stacking context needs to find it and
++  // resolve the value again.
++  // https://arronei.github.io/CSS-Additions/z-index/spec/#relative
++  if (Layer() && Layer()->HasUnpositionedStackZIndex()) {
++    return kForcedPaintLayer;
++  }
++
+   return kNoPaintLayer;
+ }
+ 
+diff --git a/third_party/blink/renderer/core/paint/paint_layer.cc b/third_party/blink/renderer/core/paint/paint_layer.cc
+index e5bb8eddd21c2..49ef5a032bdd7 100644
+--- a/third_party/blink/renderer/core/paint/paint_layer.cc
++++ b/third_party/blink/renderer/core/paint/paint_layer.cc
+@@ -443,7 +443,10 @@ void PaintLayer::UpdateDescendantDependentFlags() {
+       }
+ 
+       if (!has_stacked_descendant_in_current_stacking_context_) {
+-        if (child->GetLayoutObject().IsStacked()) {
++        // Project Incubator: a stack() box that isn't stacked now can be when
++        // PaintLayerStackingNode resolves it again.
++        if (child->GetLayoutObject().IsStacked() ||
++            child->HasUnpositionedStackZIndex()) {
+           has_stacked_descendant_in_current_stacking_context_ = true;
+         } else if (!child->GetLayoutObject().IsStackingContext()) {
+           has_stacked_descendant_in_current_stacking_context_ =
+@@ -889,6 +892,87 @@ void PaintLayer::UpdateStackingNode() {
+     stacking_node_->UpdateZOrderLists();
+ }
+ 
++bool PaintLayer::HasUnpositionedStackZIndex() const {
++  const ComputedStyle& style = GetLayoutObject().Style();
++  return style.AllowsZIndex() && style.GetPosition() == EPosition::kStatic &&
++         (style.ZIndexRelative() == EZIndexRelative::kStack ||
++          style.ZIndexRelative() == EZIndexRelative::kStackWithInteger);
++}
++
++void PaintLayer::SetNeedsRelativeZIndexIsAutoChange(bool needs_change) {
++  needs_relative_z_index_is_auto_change_ = needs_change;
++  if (!needs_change) {
++    return;
++  }
++  for (PaintLayer* layer = Parent();
++       layer && !layer->descendant_needs_relative_z_index_is_auto_change_;
++       layer = layer->Parent()) {
++    layer->descendant_needs_relative_z_index_is_auto_change_ = true;
++  }
++}
++
++void PaintLayer::UpdatePendingRelativeZIndexIsAuto(
++    bool apply,
++    RelativeZIndexAutoContexts& became_auto) {
++  if (descendant_needs_relative_z_index_is_auto_change_) {
++    descendant_needs_relative_z_index_is_auto_change_ = false;
++    for (PaintLayer* child = FirstChild(); child;
++         child = child->NextSibling()) {
++      child->UpdatePendingRelativeZIndexIsAuto(apply, became_auto);
++    }
++  }
++  if (!needs_relative_z_index_is_auto_change_) {
++    return;
++  }
++  needs_relative_z_index_is_auto_change_ = false;
++  if (!apply) {
++    return;
++  }
++  // Two items that each refer to a box in the other are a cycle while both are
++  // stacking contexts, so they become auto, and then aren't one any more. Every
++  // box in a cycle is auto.
++  if (relative_z_index_is_auto_) {
++    auto it = became_auto.find(this);
++    if (it != became_auto.end() && it->value == AncestorStackingContext()) {
++      return;
++    }
++  } else {
++    became_auto.Set(this, AncestorStackingContext());
++  }
++  const bool was_stacking_context = GetLayoutObject().IsStackingContext();
++  relative_z_index_is_auto_ = !relative_z_index_is_auto_;
++  if (GetLayoutObject().IsStackingContext() == was_stacking_context) {
++    // Something else, such as opacity, makes it a stacking context.
++    return;
++  }
++  // The stacked boxes in this one move to or from its stacking context.
++  // RebuildZOrderLists() invalidates their paint. That can't be done here,
++  // because LocalFrameView only allows it while it updates the flags.
++  DirtyStackingContextZOrderLists();
++  if (stacking_node_) {
++    stacking_node_->DirtyZOrderLists();
++  }
++  MarkAncestorChainForFlagsUpdate();
++  // The box moves to or from the contents of the enclosing self-painting
++  // layer.
++  UpdateSelfPaintingLayer();
++  if (Parent()) {
++    if (PaintLayer* enclosing_layer = Parent()->EnclosingSelfPaintingLayer()) {
++      enclosing_layer->SetNeedsVisualOverflowRecalc();
++      enclosing_layer->SetNeedsRepaint();
++    }
++  }
++  // As when the z-index property changes: the order of the boxes changes what
++  // is occluded, and which draggable region is on top.
++  Document& document = GetLayoutObject().GetDocument();
++  if (LocalFrameView* frame_view = document.View()) {
++    frame_view->SetIntersectionObservationState(LocalFrameView::kDesired);
++  }
++  if (document.HasDraggableRegions()) {
++    document.SetDraggableRegionsDirty(true);
++  }
++}
++
+ bool PaintLayer::RequiresScrollableArea() const {
+   const LayoutBox* box = GetLayoutBox();
+   if (!box) {
 -- 
 2.54.0.windows.1
 
