@@ -1,4 +1,4 @@
-From 9de0495495279da9759d0e6b0c05172a8d5b8677 Mon Sep 17 00:00:00 2001
+From 5c59e45dda12a1236f4d4dd5606fe2f20e3b2c2d Mon Sep 17 00:00:00 2001
 From: Arron Eicholz <arronei@me.com>
 Date: Wed, 23 Dec 2026 21:51:29 -0800
 Subject: [PATCH] [Project Incubator] Note presentations: sidenotes and popover
@@ -19,6 +19,7 @@ Not upstreamed: an experiment published by Project Incubator.
  .../core/css/css_identifier_value_mappings.h  |  12 +
  .../renderer/core/css/css_properties.json5    |   4 +
  .../core/css/css_value_keywords.json5         |   5 +
+ .../properties/longhands/longhands_custom.cc  |   9 +
  .../core/css/resolver/style_adjuster.cc       |  44 +++
  .../blink/renderer/core/dom/element.cc        |  16 ++
  .../blink/renderer/core/html/build.gni        |   2 +
@@ -57,7 +58,7 @@ Not upstreamed: an experiment published by Project Incubator.
  .../note-presentations/support/manual.js      |  67 +++++
  .../support/media-frame.html                  |  16 ++
  tools/metrics/histograms/enums.xml            |   2 +
- 44 files changed, 2651 insertions(+)
+ 45 files changed, 2660 insertions(+)
  create mode 100644 third_party/blink/renderer/core/html/note_presentations.cc
  create mode 100644 third_party/blink/renderer/core/html/note_presentations.h
  create mode 100644 third_party/blink/web_tests/wpt_internal/note-presentations/README.md
@@ -191,6 +192,26 @@ index d856b6b2cb039..adfa8818e5fa1 100644
 +    "popover",
    ],
  }
+diff --git a/third_party/blink/renderer/core/css/properties/longhands/longhands_custom.cc b/third_party/blink/renderer/core/css/properties/longhands/longhands_custom.cc
+index 8d40bbe794c0f..125ed18eb8afd 100644
+--- a/third_party/blink/renderer/core/css/properties/longhands/longhands_custom.cc
++++ b/third_party/blink/renderer/core/css/properties/longhands/longhands_custom.cc
+@@ -4507,6 +4507,15 @@ const CSSValue* Float::CSSValueFromComputedStyleInternal(
+     const LayoutObject*,
+     bool allow_visited_style,
+     CSSValuePhase value_phase) const {
++  // Project Incubator: note presentations. A sidenote is laid out as an
++  // absolutely positioned box (see StyleAdjuster), and a shown popover note is
++  // in the top layer, but a note's presentation is given by its computed
++  // float, so it stays sidenote or popover. Only notes keep these values.
++  // https://arronei.github.io/CSS-Additions/note-presentations/spec/#presentations
++  if (RuntimeEnabledFeatures::NotePresentationsEnabled() &&
++      (style.HasSidenoteFloat() || style.HasPopoverFloat())) {
++    return CSSIdentifierValue::Create(style.Floating());
++  }
+   if (style.HasOutOfFlowPosition()) {
+     return CSSIdentifierValue::Create(CSSValueID::kNone);
+   }
 diff --git a/third_party/blink/renderer/core/css/resolver/style_adjuster.cc b/third_party/blink/renderer/core/css/resolver/style_adjuster.cc
 index ce7517210264e..8c2c55140248f 100644
 --- a/third_party/blink/renderer/core/css/resolver/style_adjuster.cc
