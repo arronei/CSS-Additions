@@ -1,4 +1,4 @@
-From 4402b1d63c7b679c7ad09a0009d1f82eae0a2510 Mon Sep 17 00:00:00 2001
+From c91665b6108c328cc31ee8ffdf90316920a61f5c Mon Sep 17 00:00:00 2001
 From: Arron Eicholz <arronei@me.com>
 Date: Wed, 16 Dec 2026 17:17:55 -0800
 Subject: [PATCH] [Project Incubator] ::picker(select native): size the native
@@ -24,7 +24,7 @@ Not upstreamed: an experiment published by Project Incubator.
  .../blink/renderer/core/dom/pseudo_element.cc |   3 +
  .../core/html/forms/internal_popup_menu.cc    | 211 ++++++++++++
  .../core/html/forms/resources/list_picker.css |   8 +
- .../core/html/forms/resources/list_picker.js  |  77 ++++-
+ .../core/html/forms/resources/list_picker.js  |  87 ++++-
  .../renderer/core/html/forms/select_type.cc   |  11 +
  .../renderer/core/html/resources/html.css     |  10 +
  .../html/shadow/shadow_element_names.json5    |   5 +
@@ -41,7 +41,7 @@ Not upstreamed: an experiment published by Project Incubator.
  .../native-picker-size/popup-width.html       | 182 +++++++++++
  .../native-picker-size/support/helpers.js     | 102 ++++++
  tools/metrics/histograms/enums.xml            |   2 +
- 29 files changed, 1691 insertions(+), 6 deletions(-)
+ 29 files changed, 1701 insertions(+), 6 deletions(-)
  create mode 100644 third_party/blink/web_tests/wpt_internal/native-picker-size/README.md
  create mode 100644 third_party/blink/web_tests/wpt_internal/native-picker-size/edge-cases.html
  create mode 100644 third_party/blink/web_tests/wpt_internal/native-picker-size/picker-native-computed.html
@@ -499,7 +499,7 @@ index fb19ba79cc5ba..b950e12327a60 100644
 +    overflow-wrap: anywhere;
 +}
 diff --git a/third_party/blink/renderer/core/html/forms/resources/list_picker.js b/third_party/blink/renderer/core/html/forms/resources/list_picker.js
-index 991e884c4b07f..a3f1439b8e980 100644
+index 991e884c4b07f..4f539fdf9aa21 100644
 --- a/third_party/blink/renderer/core/html/forms/resources/list_picker.js
 +++ b/third_party/blink/renderer/core/html/forms/resources/list_picker.js
 @@ -276,6 +276,11 @@ class ListPicker extends Picker {
@@ -525,7 +525,7 @@ index 991e884c4b07f..a3f1439b8e980 100644
 +      // The page's width is the whole picker, scroll bar included. Only the
 +      // user agent's minimum may stop the screen from narrowing it.
 +      desiredWindowWidth = nativeWidth;
-+      minWindowWidth = this.nativePickerMinimumWidth_();
++      minWindowWidth = this.nativePickerMinimum_;
 +    } else {
 +      desiredWindowWidth = Math.max(
 +          this.config_.anchorRectInScreen.width * scale, desiredWindowWidth);
@@ -543,7 +543,7 @@ index 991e884c4b07f..a3f1439b8e980 100644
        windowRect = adjustWindowRect(
            desiredWindowWidth / scale, windowRect.height, windowRect.width,
            windowRect.height);
-@@ -321,6 +335,55 @@ class ListPicker extends Picker {
+@@ -321,6 +335,65 @@ class ListPicker extends Picker {
      setWindowRect(windowRect);
    }
  
@@ -564,30 +564,40 @@ index 991e884c4b07f..a3f1439b8e980 100644
 +    // room for the scroll bar a long list needs, as the picker has today.
 +    this.selectElement_.classList.remove('native-picker-size');
 +    this.selectElement_.style.width = '';
++    const scrollbarWidth = getScrollbarWidth();
++    let naturalWidth = this.selectElement_.offsetWidth;
++    if (this.selectElement_.scrollHeight > this.selectElement_.clientHeight)
++      naturalWidth -= scrollbarWidth;
++    const noScrollHeight =
++        this.calculateScrollHeight_() + ListPicker.LISTBOX_SELECT_BORDER * 2;
++    if (this.selectElement_.children.length &&
++        noScrollHeight > this.selectElement_.offsetHeight)
++      naturalWidth += scrollbarWidth;
++    // The width with no author sizes, only the user agent's rule
++    // (min-inline-size: anchor-size(self-inline)): today's width. The user
++    // agent's minimum never makes the picker wider than that.
++    // https://arronei.github.io/CSS-Additions/native-picker-size/spec/#limits
++    const unsizedWidth = Math.max(
++        naturalWidth,
++        this.config_.anchorRectInScreen.width * this.config_.scaleFactor);
++    this.nativePickerMinimum_ =
++        Math.min(this.nativePickerMinimumWidth_(), unsizedWidth);
 +    let width = size.inlineSize;
-+    if (width === undefined) {
-+      const scrollbarWidth = getScrollbarWidth();
-+      width = this.selectElement_.offsetWidth;
-+      if (this.selectElement_.scrollHeight > this.selectElement_.clientHeight)
-+        width -= scrollbarWidth;
-+      const noScrollHeight = this.calculateScrollHeight_() +
-+          ListPicker.LISTBOX_SELECT_BORDER * 2;
-+      if (this.selectElement_.children.length &&
-+          noScrollHeight > this.selectElement_.offsetHeight)
-+        width += scrollbarWidth;
-+    }
++    if (width === undefined)
++      width = naturalWidth;
 +    if (size.maxInlineSize !== undefined)
 +      width = Math.min(width, size.maxInlineSize);
 +    if (size.minInlineSize !== undefined)
 +      width = Math.max(width, size.minInlineSize);
 +    // Options narrower than the picker's width wrap from here on.
 +    this.selectElement_.classList.add('native-picker-size');
-+    return Math.ceil(Math.max(width, this.nativePickerMinimumWidth_()));
++    return Math.ceil(Math.max(width, this.nativePickerMinimum_));
 +  }
 +
 +  /**
-+   * Project Incubator: native-picker-size. The user agent's minimum, which
-+   * wins over the page's sizes: room for a short word and the scroll bar.
++   * Project Incubator: native-picker-size. The user agent's own minimum, before
++   * it is limited to the width the picker has with no author sizes: room for a
++   * short word and the scroll bar.
 +   * TODO: arronei: a fixed guess, not measured from the options.
 +   * @return {number} in the popup's CSS pixels.
 +   */
@@ -599,7 +609,7 @@ index 991e884c4b07f..a3f1439b8e980 100644
    handleWindowResize_() {
      if (window.innerHeight > 0 &&
          this.selectElement_.offsetHeight > window.innerHeight) {
-@@ -330,8 +393,10 @@ class ListPicker extends Picker {
+@@ -330,8 +403,10 @@ class ListPicker extends Picker {
            this.selectElement_.scrollHeight > this.selectElement_.clientHeight) {
          this.expectingScrollbar_ = true;
          const scale = this.config_.scaleFactor;
