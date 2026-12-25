@@ -9,8 +9,8 @@ Project Incubator updates the patch every day so that it still applies to the la
 | Patch | [`image-rendering.patch`](image-rendering.patch) · <a href="image-rendering.patch" download>Download</a> |
 | View the changes | [Side-by-side diff](https://arronei.github.io/CSS-Additions/diff/?patch=image-rendering), with the changed files listed on the left |
 | Native demo | [Demo](../demo/): checks the browser's own implementation, with no polyfill, and shows pass, fail, or not supported for each behavior |
-| Chromium revision | [`1e0e8cc03e61c0029281d3878fa1d25c2400d044`](https://chromium.googlesource.com/chromium/src/+/1e0e8cc03e61c0029281d3878fa1d25c2400d044) |
-| Status | Verified 2026-12-18: it applied, built, and passed 17 of 17 tests |
+| Chromium revision | [`82d80ef58c5649e3c0adce480df0e1e476d55c7e`](https://chromium.googlesource.com/chromium/src/+/82d80ef58c5649e3c0adce480df0e1e476d55c7e) |
+| Status | **Latest run 2026-12-25 on Chromium 82d80ef58c:** didn't pass works, memory; see the results page. Last verified 2026-12-18. |
 | Runtime flag | `ImageRenderingFilters` |
 
 ## Checks
@@ -22,9 +22,9 @@ them cover yet.
 
 | Check | Result | |
 | --- | --- | --- |
-| Works: the proposal's tests and the patch's own tests pass | Passed: web_tests (the proposal's tests and the patch's own): All 17 tests ran as expected. | [Details](RESULTS.md#works) |
-| Memory safety: no errors under AddressSanitizer | Pending: not run yet | [Details](RESULTS.md#memory-safety) |
-| No regressions in existing Chromium tests | Pending: not run yet | [Details](RESULTS.md#regressions) |
+| Works: the proposal's tests and the patch's own tests pass | Not passed: 195/199 proposal tests; web_tests: 69 tests ran as expected, 4 didn't: New failures: wpt_internal/image-rendering/image-rendering-border-image.html, wpt_internal/image-rendering/image-rendering-canvas.html, wpt_internal/image-rendering/image-rendering-video.html, wpt_internal/image-rendering/image-rendering-after-transition.html | [Details](RESULTS.md#works) |
+| Memory safety: no errors under AddressSanitizer | Not passed: 314 tests ran as expected (306 passed, 8 didn't), 25 didn't: 21 of them also fail without the feature. New failures: wpt_internal/image-rendering/image-rendering-canvas.html, wpt_internal/image-rendering/image-rendering-after-transition.html, wpt_internal/image-rendering/image-rendering-video.html, wpt_internal/image-rendering/image-rendering-border-image.html | [Details](RESULTS.md#memory-safety) |
+| No regressions in existing Chromium tests | Passed: 245 tests ran as expected (237 passed, 8 didn't), 21 didn't: 21 of them also fail without the feature. | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
 | Security review | Passed: the notes are in Details | [Details](RESULTS.md#security-review) |
 
@@ -112,8 +112,8 @@ In your Chromium `src` folder, start a branch at the revision the patch was made
 which keeps the patch's commit message and author:
 
 ```sh
-git fetch origin 1e0e8cc03e61c0029281d3878fa1d25c2400d044
-git checkout -b incubator/image-rendering 1e0e8cc03e61c0029281d3878fa1d25c2400d044
+git fetch origin 82d80ef58c5649e3c0adce480df0e1e476d55c7e
+git checkout -b incubator/image-rendering 82d80ef58c5649e3c0adce480df0e1e476d55c7e
 gclient sync
 python3 path/to/apply-patches.py path/to/image-rendering.patch
 ```
@@ -363,3 +363,13 @@ Brought up to the reviewed spec and tests (CSS-Additions 9e611f8, 199 subtests i
 Report problems with the patch, such as a crash or a difference from the spec, in this repository's
 [issues](https://github.com/arronei/CSS-Additions/issues) with "image-rendering patch" in the title. Say which patch and revision you used. Feedback on
 the design goes in the proposal's issues too, without "patch" in the title.
+
+## License and credit
+
+You can use, change and share the patch under the [BSD 3-Clause License](https://github.com/arronei/CSS-Additions/blob/main/LICENSE), as long as you keep its
+copyright notice. If keeping the notice isn't practical, a credit to Arron Eicholz with a link is enough.
+To give credit, you can copy this line:
+
+> Based on [Exact filters for `image-rendering`](https://github.com/arronei/CSS-Additions/tree/main/image-rendering) by Arron Eicholz
+
+Chromium's own code in it stays under [Chromium's license](https://chromium.googlesource.com/chromium/src/+/main/LICENSE).
