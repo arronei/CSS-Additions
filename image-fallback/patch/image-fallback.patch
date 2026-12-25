@@ -1,4 +1,4 @@
-From accc0e560edb0d011fd294228b88fd076bf579c4 Mon Sep 17 00:00:00 2001
+From 65f2ba6b3129ae8f1a4ffc6a6b520bd951d16145 Mon Sep 17 00:00:00 2001
 From: Arron Eicholz <arronei@me.com>
 Date: Wed, 16 Dec 2026 17:33:10 -0800
 Subject: [PATCH] [Project Incubator] image-fallback: :broken and ::fallback
@@ -22,13 +22,14 @@ Not upstreamed: an experiment published by Project Incubator.
  .../renderer/core/css/css_test_helpers.cc     |   2 +
  .../rule_invalidation_data_visitor.cc         |   4 +
  .../core/css/parser/css_selector_parser.cc    |   4 +
+ .../core/css/resolver/style_cascade.cc        |  15 +-
  .../blink/renderer/core/css/rule_set.cc       |  12 +
  .../renderer/core/css/selector_checker.cc     |  19 ++
  .../blink/renderer/core/dom/element.cc        |   1 +
  .../core/html/forms/image_input_type.cc       |  18 +-
- .../renderer/core/html/html_image_element.cc  |  20 ++
+ .../renderer/core/html/html_image_element.cc  |  32 +++
  .../renderer/core/html/html_image_element.h   |   5 +
- .../core/html/html_image_fallback_helper.cc   | 121 +++++++++-
+ .../core/html/html_image_fallback_helper.cc   | 191 ++++++++++++++-
  .../core/html/html_image_fallback_helper.h    |  11 +
  .../renderer/core/html/resources/html.css     |   9 +
  .../html/shadow/shadow_element_names.json5    |   6 +
@@ -61,7 +62,7 @@ Not upstreamed: an experiment published by Project Incubator.
  .../image-fallback/support/photo.svg          |   5 +
  .../image-fallback/support/reftest-wait.js    |  33 +++
  tools/metrics/histograms/enums.xml            |   2 +
- 48 files changed, 1904 insertions(+), 5 deletions(-)
+ 49 files changed, 2000 insertions(+), 6 deletions(-)
  create mode 100644 third_party/blink/web_tests/wpt_internal/image-fallback/README.md
  create mode 100644 third_party/blink/web_tests/wpt_internal/image-fallback/edge-cases.html
  create mode 100644 third_party/blink/web_tests/wpt_internal/image-fallback/fallback-accessibility.html
@@ -348,6 +349,32 @@ index 360de6c415ae8..b0c55357a594e 100644
      case CSSSelector::kPseudoFileSelectorButton:
        return IsUserActionPseudoClass(pseudo_class);
      case CSSSelector::kPseudoViewTransitionGroup:
+diff --git a/third_party/blink/renderer/core/css/resolver/style_cascade.cc b/third_party/blink/renderer/core/css/resolver/style_cascade.cc
+index cbf9d2e967cd5..71d5432c768b2 100644
+--- a/third_party/blink/renderer/core/css/resolver/style_cascade.cc
++++ b/third_party/blink/renderer/core/css/resolver/style_cascade.cc
+@@ -2513,7 +2513,20 @@ bool StyleCascade::ResolveAttrInto(CSSParserTokenStream& stream,
+   }
+   CascadeResolver::AutoLock lock(cycle_node, resolver);
+ 
+-  Element& element = state_.GetUltimateOriginatingElementOrSelf();
++  Element* attr_element = &state_.GetUltimateOriginatingElementOrSelf();
++  // Project Incubator: image-fallback. ::fallback is an element in the UA
++  // shadow tree of its originating element (an img or an image button), so
++  // attr() there reads the originating element's attributes, as it does on
++  // ::before.
++  // https://arronei.github.io/CSS-Additions/image-fallback/spec/#content
++  if (RuntimeEnabledFeatures::ImageFallbackEnabled() &&
++      attr_element->ShadowPseudoId() ==
++          shadow_element_names::kPseudoImageFallback) {
++    if (Element* host = attr_element->OwnerShadowHost()) {
++      attr_element = host;
++    }
++  }
++  Element& element = *attr_element;
+   // TODO(crbug.com/387281256): Support namespaces.
+   const String& attribute_value = element.getAttributeNS(
+       /*namespace_uri=*/g_null_atom, element.LowercaseIfNecessary(local_name));
 diff --git a/third_party/blink/renderer/core/css/rule_set.cc b/third_party/blink/renderer/core/css/rule_set.cc
 index e38820b414b23..6611d3c32d954 100644
 --- a/third_party/blink/renderer/core/css/rule_set.cc
@@ -493,10 +520,29 @@ index 8b85070120600..20288e102d746 100644
      GetElement().SetNeedsStyleRecalc(
          kLocalStyleChange,
 diff --git a/third_party/blink/renderer/core/html/html_image_element.cc b/third_party/blink/renderer/core/html/html_image_element.cc
-index d8293e82adf3d..11710cf1a7f83 100644
+index d8293e82adf3d..e1c832c7fcc06 100644
 --- a/third_party/blink/renderer/core/html/html_image_element.cc
 +++ b/third_party/blink/renderer/core/html/html_image_element.cc
-@@ -614,6 +614,14 @@ LayoutObject* HTMLImageElement::CreateLayoutObject(const ComputedStyle& style) {
+@@ -347,6 +347,18 @@ void HTMLImageElement::ParseAttribute(
+       String alt_text_content = AltText();
+       if (text && text->textContent() != alt_text_content)
+         text->setTextContent(alt_text_content);
++      // Project Incubator: image-fallback. attr() in the content of ::fallback
++      // reads this element's attributes (see StyleCascade::ResolveAttrInto()).
++      // TODO: arronei: only alt and title are invalidated here, and not on an
++      // image button.
++      if (RuntimeEnabledFeatures::ImageFallbackEnabled()) {
++        if (Element* container = UserAgentShadowRoot()->getElementById(
++                AtomicString("alttext-container"))) {
++          container->SetNeedsStyleRecalc(
++              kLocalStyleChange,
++              StyleChangeReasonForTracing::FromAttribute(name));
++        }
++      }
+     }
+   } else if (name == html_names::kSrcAttr || name == html_names::kSrcsetAttr ||
+              name == html_names::kSizesAttr) {
+@@ -614,6 +626,14 @@ LayoutObject* HTMLImageElement::CreateLayoutObject(const ComputedStyle& style) {
  
    switch (layout_disposition_) {
      case LayoutDisposition::kFallbackContent:
@@ -511,7 +557,7 @@ index d8293e82adf3d..11710cf1a7f83 100644
        return LayoutObject::CreateBlockFlowOrListItem(this, style);
      case LayoutDisposition::kImageReplacement:
      case LayoutDisposition::kPrimaryContent: {
-@@ -1353,6 +1361,11 @@ bool HTMLImageElement::IsPrimaryContent() const {
+@@ -1353,6 +1373,11 @@ bool HTMLImageElement::IsPrimaryContent() const {
    return layout_disposition_ == LayoutDisposition::kPrimaryContent;
  }
  
@@ -523,7 +569,7 @@ index d8293e82adf3d..11710cf1a7f83 100644
  void HTMLImageElement::SetLayoutDisposition(
      LayoutDisposition layout_disposition,
      bool force_reattach) {
-@@ -1377,12 +1390,19 @@ void HTMLImageElement::SetLayoutDisposition(
+@@ -1377,12 +1402,19 @@ void HTMLImageElement::SetLayoutDisposition(
      shadow_root->RemoveChildren();
    }
  
@@ -560,10 +606,14 @@ index 732348339cfa5..62a67f221a236 100644
    // CanvasImageSource interface implementation.
    gfx::SizeF DefaultDestinationSize(
 diff --git a/third_party/blink/renderer/core/html/html_image_fallback_helper.cc b/third_party/blink/renderer/core/html/html_image_fallback_helper.cc
-index 66bd9c0ddafa5..bf8ec02360c05 100644
+index 66bd9c0ddafa5..b187edc9450a5 100644
 --- a/third_party/blink/renderer/core/html/html_image_fallback_helper.cc
 +++ b/third_party/blink/renderer/core/html/html_image_fallback_helper.cc
-@@ -10,12 +10,16 @@
+@@ -7,15 +7,24 @@
+ #include "third_party/blink/renderer/core/css/css_identifier_value.h"
+ #include "third_party/blink/renderer/core/css/css_primitive_value.h"
+ #include "third_party/blink/renderer/core/css/css_property_value_set.h"
++#include "third_party/blink/renderer/core/css/resolver/style_resolver.h"
  #include "third_party/blink/renderer/core/dom/document.h"
  #include "third_party/blink/renderer/core/dom/shadow_root.h"
  #include "third_party/blink/renderer/core/dom/text.h"
@@ -574,13 +624,17 @@ index 66bd9c0ddafa5..bf8ec02360c05 100644
 +#include "third_party/blink/renderer/core/html/shadow/shadow_element_names.h"
  #include "third_party/blink/renderer/core/html_names.h"
  #include "third_party/blink/renderer/core/input_type_names.h"
++#include "third_party/blink/renderer/core/layout/layout_image.h"
++#include "third_party/blink/renderer/core/layout/layout_image_resource.h"
++#include "third_party/blink/renderer/core/layout/layout_image_resource_style_image.h"
++#include "third_party/blink/renderer/core/layout/layout_text_fragment.h"
  #include "third_party/blink/renderer/core/style/computed_style.h"
 +#include "third_party/blink/renderer/core/style/content_data.h"
 +#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
  
  namespace blink {
  
-@@ -64,6 +68,25 @@ static bool TreatImageAsReplaced(const Document& document,
+@@ -64,6 +73,25 @@ static bool TreatImageAsReplaced(const Document& document,
  
  namespace {
  
@@ -606,7 +660,7 @@ index 66bd9c0ddafa5..bf8ec02360c05 100644
  class HTMLAltTextContainerElement : public HTMLSpanElement {
   public:
    explicit HTMLAltTextContainerElement(Document& document)
-@@ -72,6 +95,17 @@ class HTMLAltTextContainerElement : public HTMLSpanElement {
+@@ -72,6 +100,85 @@ class HTMLAltTextContainerElement : public HTMLSpanElement {
    }
  
    void AdjustStyle(ComputedStyleBuilder& builder) override {
@@ -619,12 +673,80 @@ index 66bd9c0ddafa5..bf8ec02360c05 100644
 +    AdjustAltTextStyle(builder);
 +  }
 +
++  void AttachLayoutTree(AttachContext& context) override {
++    HTMLSpanElement::AttachLayoutTree(context);
++    if (IsFallbackBox(*this)) {
++      GenerateFallbackContent();
++    }
++  }
++
 + private:
++  // Project Incubator: image-fallback. content on ::fallback other than normal
++  // and none is drawn in place of the icon and the alt text (whose elements
++  // then generate no box, see DefaultFallbackIsReplaced()), the way
++  // PseudoElement::AttachLayoutTree() draws the content of ::before.
++  // https://arronei.github.io/CSS-Additions/image-fallback/spec/#content
++  void GenerateFallbackContent() {
++    LayoutObject* layout_object = GetLayoutObject();
++    if (!layout_object || layout_object->IsLayoutImage()) {
++      // No box (content: none), or a lone url(), which made this box that
++      // image in LayoutObject::CreateObject().
++      return;
++    }
++    const ComputedStyle& style = layout_object->Style();
++    if (style.ContentBehavesAsNormal()) {
++      return;
++    }
++    StyleResolver& resolver = GetDocument().GetStyleResolver();
++    for (const ContentData* content = style.GetContentData(); content;
++         content = content->Next()) {
++      // ContentData::CreateLayoutObject() can't be used: it styles the child
++      // with SetPseudoElementStyle(), which expects a PseudoElement's style.
++      // The children get anonymous styles, as
++      // LayoutObject::PropagateStyleToAnonymousChildren() refreshes them.
++      if (content->IsAlt()) {
++        // Alternative text after "/" isn't drawn.
++        continue;
++      }
++      LayoutObject* child = nullptr;
++      if (const auto* text = DynamicTo<TextContentData>(content)) {
++        child = LayoutTextFragment::CreateAnonymous(GetDocument(),
++                                                    text->GetText());
++      } else if (const auto* image = DynamicTo<ImageContentData>(content)) {
++        LayoutImage* layout_image = LayoutImage::CreateAnonymous(GetDocument());
++        if (StyleImage* style_image =
++                const_cast<StyleImage*>(image->GetImage())) {
++          layout_image->SetImageResource(
++              MakeGarbageCollected<LayoutImageResourceStyleImage>(
++                  style_image));
++        } else {
++          layout_image->SetImageResource(
++              MakeGarbageCollected<LayoutImageResource>());
++        }
++        child = layout_image;
++      } else {
++        // TODO: arronei: counter() and quotes aren't drawn in ::fallback.
++        // They need the counters and quotes bookkeeping that
++        // PseudoElement::AttachLayoutTree() does.
++        continue;
++      }
++      child->SetStyle(
++          *resolver
++               .CreateAnonymousStyleBuilderWithDisplay(style, EDisplay::kInline)
++               .TakeStyle());
++      if (layout_object->IsChildAllowed(child, style)) {
++        layout_object->AddChild(child);
++      } else {
++        child->Destroy();
++      }
++    }
++  }
++
 +  void AdjustAltTextStyle(ComputedStyleBuilder& builder) {
      if (!builder.UAShadowHostData()) {
        return;
      }
-@@ -100,7 +134,35 @@ class HTMLAltTextContainerElement : public HTMLSpanElement {
+@@ -100,7 +207,32 @@ class HTMLAltTextContainerElement : public HTMLSpanElement {
      }
    }
  
@@ -651,17 +773,14 @@ index 66bd9c0ddafa5..bf8ec02360c05 100644
 +      builder.SetDisplay(EDisplay::kInline);
 +    }
 +    // Any other content replaces the icon and the alt text (see
-+    // DefaultFallbackIsReplaced()). A lone url() makes the box that image,
-+    // as content does on any element.
-+    // TODO: arronei: strings, attr() and url() followed by text aren't drawn:
-+    // the box is empty. Drawing them needs ::fallback to generate its content
-+    // like ::before does.
++    // DefaultFallbackIsReplaced()) and is drawn by GenerateFallbackContent().
++    // A lone url() makes the box that image, as content does on any element.
 +  }
 +
    void ShowAsReplaced(ComputedStyleBuilder& builder,
                        const StyleUAShadowHostData& host_data) {
      builder.SetOverflowX(EOverflow::kHidden);
-@@ -156,6 +218,13 @@ class HTMLAltTextImageElement : public HTMLImageElement {
+@@ -156,6 +288,13 @@ class HTMLAltTextImageElement : public HTMLImageElement {
      SetHasCustomStyleCallbacks();
    }
  
@@ -675,7 +794,7 @@ index 66bd9c0ddafa5..bf8ec02360c05 100644
    void AdjustStyle(ComputedStyleBuilder& builder) override {
      if (!builder.UAShadowHostData()) {
        return;
-@@ -163,7 +232,13 @@ class HTMLAltTextImageElement : public HTMLImageElement {
+@@ -163,7 +302,13 @@ class HTMLAltTextImageElement : public HTMLImageElement {
  
      const StyleUAShadowHostData& host_data = *builder.UAShadowHostData();
  
@@ -690,7 +809,7 @@ index 66bd9c0ddafa5..bf8ec02360c05 100644
        if (ImageSmallerThanAltImage(host_data.Width(), host_data.Height())) {
          HideBrokenImageIcon(builder);
        } else {
-@@ -212,6 +287,18 @@ class HTMLAltTextImageElement : public HTMLImageElement {
+@@ -212,6 +357,18 @@ class HTMLAltTextImageElement : public HTMLImageElement {
    }
  };
  
@@ -709,7 +828,7 @@ index 66bd9c0ddafa5..bf8ec02360c05 100644
  }  // namespace
  
  void HTMLImageFallbackHelper::CreateAltTextShadowTree(Element& element) {
-@@ -220,6 +307,12 @@ void HTMLImageFallbackHelper::CreateAltTextShadowTree(Element& element) {
+@@ -220,6 +377,12 @@ void HTMLImageFallbackHelper::CreateAltTextShadowTree(Element& element) {
    auto* container = MakeGarbageCollected<HTMLAltTextContainerElement>(document);
    container->setAttribute(html_names::kIdAttr,
                            AtomicString("alttext-container"));
@@ -722,7 +841,7 @@ index 66bd9c0ddafa5..bf8ec02360c05 100644
  
    auto* broken_image = MakeGarbageCollected<HTMLAltTextImageElement>(document);
    broken_image->SetIsFallbackImage();
-@@ -232,7 +325,7 @@ void HTMLImageFallbackHelper::CreateAltTextShadowTree(Element& element) {
+@@ -232,7 +395,7 @@ void HTMLImageFallbackHelper::CreateAltTextShadowTree(Element& element) {
                                         CSSPrimitiveValue::UnitType::kPixels);
    container->AppendChild(broken_image);
  
@@ -731,7 +850,7 @@ index 66bd9c0ddafa5..bf8ec02360c05 100644
    alt_text->setAttribute(html_names::kIdAttr, AtomicString("alttext"));
  
    auto* text = Text::Create(document, To<HTMLElement>(element).AltText());
-@@ -272,7 +365,12 @@ void HTMLImageFallbackHelper::AdjustHostStyle(HTMLElement& element,
+@@ -272,7 +435,12 @@ void HTMLImageFallbackHelper::AdjustHostStyle(HTMLElement& element,
        element.getAttribute(html_names::kAltAttr),
        element.getAttribute(html_names::kSrcAttr), /* has_appearance */ false));
  
@@ -745,7 +864,7 @@ index 66bd9c0ddafa5..bf8ec02360c05 100644
                              *builder.UAShadowHostData())) {
      if (builder.Display() == EDisplay::kInline) {
        builder.SetWidth(Length());
-@@ -282,4 +380,19 @@ void HTMLImageFallbackHelper::AdjustHostStyle(HTMLElement& element,
+@@ -282,4 +450,19 @@ void HTMLImageFallbackHelper::AdjustHostStyle(HTMLElement& element,
    }
  }
  
