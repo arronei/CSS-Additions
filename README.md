@@ -2,8 +2,8 @@
 
 <!-- The site's home page is index.html, not this file. Its list is in _data/proposals.yml. Change a proposal in both. -->
 
-Ideas for new CSS features, each with a spec, tests, a polyfill, and a demo you can try today. Most also have an
-experimental [Chromium patch](daily-patch/), so you can run them natively.
+Ideas for new CSS features, each with a spec, tests, a polyfill, and a demo. Most also have an experimental
+[Chromium patch](daily-patch/), so you can test them out today.
 
 **These are ideas, not finished designs.** Start with a demo, which works in the browser you have. Every proposal is at
 [stage 0](process/): no standards group is considering it yet.
