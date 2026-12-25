@@ -1,4 +1,4 @@
-From 4abfd239ab79a0d3571c4a200fcf36cedcc25eed Mon Sep 17 00:00:00 2001
+From 4402b1d63c7b679c7ad09a0009d1f82eae0a2510 Mon Sep 17 00:00:00 2001
 From: Arron Eicholz <arronei@me.com>
 Date: Wed, 16 Dec 2026 17:17:55 -0800
 Subject: [PATCH] [Project Incubator] ::picker(select native): size the native
@@ -22,9 +22,9 @@ Not upstreamed: an experiment published by Project Incubator.
  .../renderer/core/css/selector_checker.cc     |   4 +
  .../blink/renderer/core/dom/element.cc        |   1 +
  .../blink/renderer/core/dom/pseudo_element.cc |   3 +
- .../core/html/forms/internal_popup_menu.cc    | 194 +++++++++++
+ .../core/html/forms/internal_popup_menu.cc    | 211 ++++++++++++
  .../core/html/forms/resources/list_picker.css |   8 +
- .../core/html/forms/resources/list_picker.js  |  74 ++++-
+ .../core/html/forms/resources/list_picker.js  |  77 ++++-
  .../renderer/core/html/forms/select_type.cc   |  11 +
  .../renderer/core/html/resources/html.css     |  10 +
  .../html/shadow/shadow_element_names.json5    |   5 +
@@ -41,7 +41,7 @@ Not upstreamed: an experiment published by Project Incubator.
  .../native-picker-size/popup-width.html       | 182 +++++++++++
  .../native-picker-size/support/helpers.js     | 102 ++++++
  tools/metrics/histograms/enums.xml            |   2 +
- 29 files changed, 1671 insertions(+), 6 deletions(-)
+ 29 files changed, 1691 insertions(+), 6 deletions(-)
  create mode 100644 third_party/blink/web_tests/wpt_internal/native-picker-size/README.md
  create mode 100644 third_party/blink/web_tests/wpt_internal/native-picker-size/edge-cases.html
  create mode 100644 third_party/blink/web_tests/wpt_internal/native-picker-size/picker-native-computed.html
@@ -226,10 +226,19 @@ index ca1283673a484..7e0a79c480856 100644
        return true;
    }
 diff --git a/third_party/blink/renderer/core/html/forms/internal_popup_menu.cc b/third_party/blink/renderer/core/html/forms/internal_popup_menu.cc
-index 940d71dbfea9f..f55a2b2ed77a3 100644
+index 940d71dbfea9f..4ed3fb11a37b5 100644
 --- a/third_party/blink/renderer/core/html/forms/internal_popup_menu.cc
 +++ b/third_party/blink/renderer/core/html/forms/internal_popup_menu.cc
-@@ -11,11 +11,17 @@
+@@ -4,6 +4,8 @@
+ 
+ #include "third_party/blink/renderer/core/html/forms/internal_popup_menu.h"
+ 
++#include <cmath>
++
+ #include "base/containers/span.h"
+ #include "base/strings/string_view_util.h"
+ #include "build/build_config.h"
+@@ -11,11 +13,17 @@
  #include "third_party/blink/public/platform/platform.h"
  #include "third_party/blink/public/platform/task_type.h"
  #include "third_party/blink/renderer/core/accessibility/ax_object_cache.h"
@@ -247,7 +256,7 @@ index 940d71dbfea9f..f55a2b2ed77a3 100644
  #include "third_party/blink/renderer/core/css/style_request.h"
  #include "third_party/blink/renderer/core/dom/element.h"
  #include "third_party/blink/renderer/core/dom/element_traversal.h"
-@@ -43,8 +49,11 @@
+@@ -43,8 +51,11 @@
  #include "third_party/blink/renderer/core/page/chrome_client.h"
  #include "third_party/blink/renderer/core/page/page_popup.h"
  #include "third_party/blink/renderer/core/scroll/scrollable_area.h"
@@ -259,7 +268,7 @@ index 940d71dbfea9f..f55a2b2ed77a3 100644
  #include "third_party/blink/renderer/platform/text/platform_locale.h"
  #include "third_party/blink/renderer/platform/wtf/shared_buffer.h"
  #include "third_party/blink/renderer/platform/wtf/text/format.h"
-@@ -163,6 +172,190 @@ const ComputedStyle* StyleForHoveredScrollbarPart(HTMLSelectElement& element,
+@@ -163,6 +174,205 @@ const ComputedStyle* StyleForHoveredScrollbarPart(HTMLSelectElement& element,
    return part_style;
  }
  
@@ -434,6 +443,21 @@ index 940d71dbfea9f..f55a2b2ed77a3 100644
 +    scale(min_inline_size, CSSPropertyID::kMinWidth);
 +    scale(max_inline_size, CSSPropertyID::kMaxWidth);
 +  }
++  // With only the user agent's rule (min-inline-size:
++  // anchor-size(self-inline), inline-size: auto, no maximum), the picker is
++  // the width it is today, so leave the popup's own sizing untouched. Its
++  // minimum and option wrapping would otherwise change pages that write no
++  // rule for ::picker(select native).
++  // https://arronei.github.io/CSS-Additions/native-picker-size/spec/#unchanged
++  const LayoutUnit anchor_inline_size =
++      horizontal ? anchor->StitchedSize().width
++                 : anchor->StitchedSize().height;
++  // Within half a pixel, as anchor-size() goes through a float Length (and
++  // zoom) on its way here.
++  if (!inline_size && !max_inline_size && min_inline_size &&
++      std::abs(*min_inline_size - anchor_inline_size.ToDouble()) < 0.5) {
++    return;
++  }
 +  PagePopupClient::AddLiteral("nativePickerSize: {", data);
 +  if (inline_size) {
 +    PagePopupClient::AddProperty("inlineSize", *inline_size, data);
@@ -450,7 +474,7 @@ index 940d71dbfea9f..f55a2b2ed77a3 100644
  }  // anonymous namespace
  
  class PopupMenuCSSFontSelector : public CSSFontSelector,
-@@ -460,6 +653,7 @@ void InternalPopupMenu::WriteDocument(SegmentedBuffer& data) {
+@@ -460,6 +670,7 @@ void InternalPopupMenu::WriteDocument(SegmentedBuffer& data) {
                is_rtl ? owner_element.ClientPaddingRight().ToDouble()
                       : owner_element.ClientPaddingLeft().ToDouble(),
                data);
@@ -475,7 +499,7 @@ index fb19ba79cc5ba..b950e12327a60 100644
 +    overflow-wrap: anywhere;
 +}
 diff --git a/third_party/blink/renderer/core/html/forms/resources/list_picker.js b/third_party/blink/renderer/core/html/forms/resources/list_picker.js
-index 991e884c4b07f..fd04b39b5e639 100644
+index 991e884c4b07f..a3f1439b8e980 100644
 --- a/third_party/blink/renderer/core/html/forms/resources/list_picker.js
 +++ b/third_party/blink/renderer/core/html/forms/resources/list_picker.js
 @@ -276,6 +276,11 @@ class ListPicker extends Picker {
@@ -519,7 +543,7 @@ index 991e884c4b07f..fd04b39b5e639 100644
        windowRect = adjustWindowRect(
            desiredWindowWidth / scale, windowRect.height, windowRect.width,
            windowRect.height);
-@@ -321,6 +335,52 @@ class ListPicker extends Picker {
+@@ -321,6 +335,55 @@ class ListPicker extends Picker {
      setWindowRect(windowRect);
    }
  
@@ -534,10 +558,11 @@ index 991e884c4b07f..fd04b39b5e639 100644
 +    const size = this.config_.nativePickerSize;
 +    if (!size)
 +      return null;
-+    this.selectElement_.classList.add('native-picker-size');
 +    // auto is the picker's fit-content size: its natural width, measured
-+    // without the width an earlier call set, with room for the scroll bar a
-+    // long list needs, as the picker has today.
++    // without the width an earlier call set and with options on one line (the
++    // wrapping class would let them shrink to the popup's current width), with
++    // room for the scroll bar a long list needs, as the picker has today.
++    this.selectElement_.classList.remove('native-picker-size');
 +    this.selectElement_.style.width = '';
 +    let width = size.inlineSize;
 +    if (width === undefined) {
@@ -555,6 +580,8 @@ index 991e884c4b07f..fd04b39b5e639 100644
 +      width = Math.min(width, size.maxInlineSize);
 +    if (size.minInlineSize !== undefined)
 +      width = Math.max(width, size.minInlineSize);
++    // Options narrower than the picker's width wrap from here on.
++    this.selectElement_.classList.add('native-picker-size');
 +    return Math.ceil(Math.max(width, this.nativePickerMinimumWidth_()));
 +  }
 +
@@ -572,7 +599,7 @@ index 991e884c4b07f..fd04b39b5e639 100644
    handleWindowResize_() {
      if (window.innerHeight > 0 &&
          this.selectElement_.offsetHeight > window.innerHeight) {
-@@ -330,8 +390,10 @@ class ListPicker extends Picker {
+@@ -330,8 +393,10 @@ class ListPicker extends Picker {
            this.selectElement_.scrollHeight > this.selectElement_.clientHeight) {
          this.expectingScrollbar_ = true;
          const scale = this.config_.scaleFactor;
