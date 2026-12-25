@@ -6,6 +6,8 @@
 //   @param and @param-error preludes -> @media rules this script turns on ('all') and off ('not all') as answers arrive.
 //   param(--name, …) in if()   -> style(--xq-N: true), with --xq-N set on :root while the answer is true.
 // Load it in <head>, before the style sheets, so it can hold the first paint for `block` sources.
+//
+// Copyright (c) 2026 Arron Eicholz. BSD 3-Clause License: https://github.com/arronei/CSS-Additions/blob/main/LICENSE
 (() => {
   'use strict';
 

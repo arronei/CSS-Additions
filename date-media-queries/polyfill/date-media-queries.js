@@ -4,6 +4,8 @@
 // with a condition the browser already understands, so the browser still handles and/or/not, width, and everything
 // else. Needs Temporal. Other polyfills add features and functions with DateMediaQueries.extend(), as the one for
 // Moon Phase, Season, and Holiday Media Queries does.
+//
+// Copyright (c) 2026 Arron Eicholz. BSD 3-Clause License: https://github.com/arronei/CSS-Additions/blob/main/LICENSE
 (() => {
   'use strict';
 

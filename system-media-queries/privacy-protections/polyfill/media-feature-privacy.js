@@ -11,6 +11,8 @@
 //
 // Delayed change delivery: in full evaluation, a document gets a new value after a random delay, at most once per
 // interval, and a hidden document gets it when it becomes visible.
+//
+// Copyright (c) 2026 Arron Eicholz. BSD 3-Clause License: https://github.com/arronei/CSS-Additions/blob/main/LICENSE
 (() => {
   'use strict';
 

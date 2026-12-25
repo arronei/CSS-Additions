@@ -4,6 +4,8 @@
 // Needs ../../privacy-protections/polyfill/media-feature-privacy.js, loaded first, which rewrites the @media rules.
 // This script defines (prefers-reduced-power) there, with delayed change delivery: a random delay of up to 60 seconds,
 // at most once every 10 minutes, and at once when a hidden page becomes visible.
+//
+// Copyright (c) 2026 Arron Eicholz. BSD 3-Clause License: https://github.com/arronei/CSS-Additions/blob/main/LICENSE
 (() => {
   'use strict';
 

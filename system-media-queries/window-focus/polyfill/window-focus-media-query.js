@@ -3,6 +3,8 @@
 // Rewrites @media rules in the page's style sheets. Each (window-focus) feature is evaluated here and replaced with a
 // condition the browser already understands, so the browser still handles and/or/not and everything else.
 // Re-evaluates when the window gains or loses focus.
+//
+// Copyright (c) 2026 Arron Eicholz. BSD 3-Clause License: https://github.com/arronei/CSS-Additions/blob/main/LICENSE
 (() => {
   'use strict';
 

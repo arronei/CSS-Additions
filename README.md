@@ -88,10 +88,20 @@ and says how to run them. To build the specs, see [Building the specs](tools/#bu
 > tests, and patches as exploratory work, the beginning of a future design. I hope some of them spark the right
 > conversations and the right implementations in the future.
 
-## License
+## License and credit
 
-This document and all associated files in the github project are licensed under [CC0](https://creativecommons.org/publicdomain/zero/1.0/) ![](https://licensebuttons.net/p/zero/1.0/80x15.png).
-This means you can reuse, remix, or otherwise appropriate this project for your own use **without restriction**.
-(The actual legal meaning can be found at the above link.)
-Don't ask me for permission to use any part of this project, **just use it**.
-I would appreciate attribution, but that is not required by the license.
+Use anything here, change it and share it, including in a browser or a product. Just credit Arron Eicholz.
+
+- **Code** (the polyfills, demos, tests, tools and patches, and the code examples in the specs):
+  [BSD 3-Clause](LICENSE)
+- **Text and pictures** (the specs and these pages): [CC BY 4.0](LICENSE-DOCS)
+
+To give credit, you can copy this line:
+
+> Based on [CSS Additions](https://github.com/arronei/CSS-Additions) by Arron Eicholz
+
+If you build one of these ideas from scratch, the licenses ask nothing of you. A mention would still be appreciated.
+
+The [test files copied from web-platform-tests](resources/) and the Chromium code in the patches keep their own BSD
+licenses. Versions published before this change were [CC0](https://creativecommons.org/publicdomain/zero/1.0/), and those
+copies still are.

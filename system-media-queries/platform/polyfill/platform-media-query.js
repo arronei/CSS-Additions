@@ -4,6 +4,8 @@
 // condition the browser already understands, so the browser still handles and/or/not and everything else. The value
 // comes from navigator.userAgentData.platform where it exists, and from the User-Agent string otherwise, which is
 // what the spec requires: the feature agrees with the platform the browser already reports.
+//
+// Copyright (c) 2026 Arron Eicholz. BSD 3-Clause License: https://github.com/arronei/CSS-Additions/blob/main/LICENSE
 (() => {
   'use strict';
 

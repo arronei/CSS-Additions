@@ -45,10 +45,12 @@ pip install bikeshed
 for spec in */spec/index.bs; do bikeshed spec "$spec" "${spec%.bs}.html"; done
 ```
 
-## License
+## License and credit
 
-This document and all associated files in the github project are licensed under [CC0](https://creativecommons.org/publicdomain/zero/1.0/) ![](https://licensebuttons.net/p/zero/1.0/80x15.png).
-This means you can reuse, remix, or otherwise appropriate this project for your own use **without restriction**.
-(The actual legal meaning can be found at the above link.)
-Don't ask me for permission to use any part of this project, **just use it**.
-I would appreciate attribution, but that is not required by the license.
+- **Code** (the polyfills, demos, tests, tools and patches, and the code examples in the specs):
+  [BSD 3-Clause](../LICENSE)
+- **Text and pictures** (the specs and these pages): [CC BY 4.0](../LICENSE-DOCS)
+
+To give credit, you can copy this line:
+
+> Based on [System media queries](https://github.com/arronei/CSS-Additions/tree/main/system-media-queries) by Arron Eicholz

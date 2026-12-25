@@ -5,6 +5,8 @@
 // @media rules. Load date-media-queries.js first:
 //   <script src="../../date-media-queries/polyfill/date-media-queries.js"></script>
 //   <script src="astronomy-holiday-media-queries.js"></script>
+//
+// Copyright (c) 2026 Arron Eicholz. BSD 3-Clause License: https://github.com/arronei/CSS-Additions/blob/main/LICENSE
 (() => {
   'use strict';
 

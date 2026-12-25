@@ -4,6 +4,8 @@
 // attributes to registered custom properties: `scroll-sync-name` becomes `--scroll-sync-name`, and so on, and the
 // `scroll-sync` shorthand is expanded to the three longhands. It reads their computed values to find each element's
 // sync entries, and copies scroll positions by the spec's algorithm when a scroll event fires.
+//
+// Copyright (c) 2026 Arron Eicholz. BSD 3-Clause License: https://github.com/arronei/CSS-Additions/blob/main/LICENSE
 (() => {
   'use strict';
 

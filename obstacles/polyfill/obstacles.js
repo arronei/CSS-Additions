@@ -3,6 +3,8 @@
 // This script renames `position-avoid` to a registered custom property. While the box that has it collides with an obstacle, the
 // script tries its position-try-fallbacks itself: it applies one option at a time in the style attribute, lets the browser say
 // whether that option overflows, by way of a fallback that is only used then, and compares rectangles for the rest.
+//
+// Copyright (c) 2026 Arron Eicholz. BSD 3-Clause License: https://github.com/arronei/CSS-Additions/blob/main/LICENSE
 (() => {
   'use strict';
 

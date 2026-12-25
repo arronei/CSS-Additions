@@ -166,7 +166,12 @@ The [polyfill README](polyfill/README.md#differences-from-the-spec) says which o
 - Post the filter definitions and the `in` clause on #6252, and ask which browsers would implement them.
 - Draw background images in the polyfill, and resample in a worker.
 
-## License
+## License and credit
 
-This document and all associated files in the github project are licensed under [CC0](https://creativecommons.org/publicdomain/zero/1.0/) ![](https://licensebuttons.net/p/zero/1.0/80x15.png).
-This means you can reuse, remix, or otherwise appropriate this project for your own use **without restriction**.
+- **Code** (the polyfills, demos, tests, tools and patches, and the code examples in the specs):
+  [BSD 3-Clause](../LICENSE)
+- **Text and pictures** (the specs and these pages): [CC BY 4.0](../LICENSE-DOCS)
+
+To give credit, you can copy this line:
+
+> Based on [Exact filters for `image-rendering`](https://github.com/arronei/CSS-Additions/tree/main/image-rendering) by Arron Eicholz

@@ -1,5 +1,7 @@
 // A query module for the demo: @script --moon url("moon.js"); @param(--moon, "full") { … }
 // The default export answers whether the moon is in the named phase now.
+//
+// Copyright (c) 2026 Arron Eicholz. BSD 3-Clause License: https://github.com/arronei/CSS-Additions/blob/main/LICENSE
 
 const SYNODIC_MONTH = 29.530588853; // Days from one new moon to the next.
 const KNOWN_NEW_MOON = Date.UTC(2000, 0, 6, 18, 14); // 6 January 2000, 18:14 UTC.

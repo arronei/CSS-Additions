@@ -7,6 +7,8 @@
 // line-clamped, the truncation point is the first character laid out where the ellipsis is, or past it.
 // The hidden run goes from there to the end of the line for text-overflow, and to the end of the box for line-clamp. The ellipsis can't be selected (the
 // browser draws it), so a selection includes it when it reaches the truncation point.
+//
+// Copyright (c) 2026 Arron Eicholz. BSD 3-Clause License: https://github.com/arronei/CSS-Additions/blob/main/LICENSE
 (() => {
   'use strict';
 

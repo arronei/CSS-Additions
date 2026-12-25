@@ -82,10 +82,12 @@ Limits:
   animations of the properties, shadow trees, `@import`ed sheets, and constructed style sheets don't work. (Gap)
 - An item with `visibility: collapse` keeps its room in a browser that doesn't collapse flex items, such as Chrome.
 
-## License
+## License and credit
 
-This document and all associated files in the github project are licensed under [CC0](https://creativecommons.org/publicdomain/zero/1.0/) ![](https://licensebuttons.net/p/zero/1.0/80x15.png).
-This means you can reuse, remix, or otherwise appropriate this project for your own use **without restriction**.
-(The actual legal meaning can be found at the above link.)
-Don't ask me for permission to use any part of this project, **just use it**.
-I would appreciate attribution, but that is not required by the license.
+- **Code** (the polyfills, demos, tests, tools and patches, and the code examples in the specs):
+  [BSD 3-Clause](../LICENSE)
+- **Text and pictures** (the specs and these pages): [CC BY 4.0](../LICENSE-DOCS)
+
+To give credit, you can copy this line:
+
+> Based on [CSS Fit Priority](https://github.com/arronei/CSS-Additions/tree/main/fit-priority) by Arron Eicholz

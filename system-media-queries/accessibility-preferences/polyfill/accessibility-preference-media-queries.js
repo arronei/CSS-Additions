@@ -4,6 +4,8 @@
 // Needs ../../privacy-protections/polyfill/media-feature-privacy.js, loaded first, which rewrites the @media rules.
 // This script defines the five features there. Each is protected (paint-only) until the user shares it; a shared
 // feature changes anything, and gets new values by delayed change delivery.
+//
+// Copyright (c) 2026 Arron Eicholz. BSD 3-Clause License: https://github.com/arronei/CSS-Additions/blob/main/LICENSE
 (() => {
   'use strict';
 

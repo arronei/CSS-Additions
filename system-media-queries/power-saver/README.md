@@ -36,10 +36,12 @@ The feature isn't restricted in cross-origin frames, because embedded ads and vi
 Browsers don't expose power-saving modes to script, so the polyfill can't read the real mode. It implements the
 feature's delayed change delivery and lets a page pretend the mode is on, to try its styles.
 
-## License
+## License and credit
 
-This document and all associated files in the github project are licensed under [CC0](https://creativecommons.org/publicdomain/zero/1.0/) ![](https://licensebuttons.net/p/zero/1.0/80x15.png).
-This means you can reuse, remix, or otherwise appropriate this project for your own use **without restriction**.
-(The actual legal meaning can be found at the above link.)
-Don't ask me for permission to use any part of this project, **just use it**.
-I would appreciate attribution, but that is not required by the license.
+- **Code** (the polyfills, demos, tests, tools and patches, and the code examples in the specs):
+  [BSD 3-Clause](../../LICENSE)
+- **Text and pictures** (the specs and these pages): [CC BY 4.0](../../LICENSE-DOCS)
+
+To give credit, you can copy this line:
+
+> Based on [Reduced power preference media query](https://github.com/arronei/CSS-Additions/tree/main/system-media-queries/power-saver) by Arron Eicholz

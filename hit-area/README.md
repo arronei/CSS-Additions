@@ -79,10 +79,12 @@ Differences from the spec. A "gap" isn't done, and a "bug" is wrong.
 9. Bug: the border box itself isn't left out of the area, so a part of the box that its `clip-path` or an ancestor's background hides is hit.
 10. With transforms, the area is found from the rectangle around the element on the screen, not in the element's own coordinate system (a bug), and the `zoom` property doesn't scale the lengths (a gap).
 
-## License
+## License and credit
 
-This document and all associated files in the github project are licensed under [CC0](https://creativecommons.org/publicdomain/zero/1.0/) ![](https://licensebuttons.net/p/zero/1.0/80x15.png).
-This means you can reuse, remix, or otherwise appropriate this project for your own use **without restriction**.
-(The actual legal meaning can be found at the above link.)
-Don't ask me for permission to use any part of this project, **just use it**.
-I would appreciate attribution, but that is not required by the license.
+- **Code** (the polyfills, demos, tests, tools and patches, and the code examples in the specs):
+  [BSD 3-Clause](../LICENSE)
+- **Text and pictures** (the specs and these pages): [CC BY 4.0](../LICENSE-DOCS)
+
+To give credit, you can copy this line:
+
+> Based on [CSS Hit Area](https://github.com/arronei/CSS-Additions/tree/main/hit-area) by Arron Eicholz

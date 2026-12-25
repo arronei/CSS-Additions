@@ -103,7 +103,12 @@ pip install bikeshed
 bikeshed spec spec/index.bs spec/index.html
 ```
 
-## License
+## License and credit
 
-This document and all associated files in the github project are licensed under [CC0](https://creativecommons.org/publicdomain/zero/1.0/) ![](https://licensebuttons.net/p/zero/1.0/80x15.png).
-This means you can reuse, remix, or otherwise appropriate this project for your own use **without restriction**.
+- **Code** (the polyfills, demos, tests, tools and patches, and the code examples in the specs):
+  [BSD 3-Clause](../LICENSE)
+- **Text and pictures** (the specs and these pages): [CC BY 4.0](../LICENSE-DOCS)
+
+To give credit, you can copy this line:
+
+> Based on [The `::fallback` pseudo-element](https://github.com/arronei/CSS-Additions/tree/main/image-fallback) by Arron Eicholz

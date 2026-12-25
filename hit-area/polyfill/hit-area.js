@@ -4,6 +4,8 @@
 // browser resolves their lengths. Listeners on the window see each pointer event first. If the event is in an element's
 // extended area, by the spec's hit test, they stop it and dispatch a copy on that element. `:hover` and `:active` in the
 // page's style sheets also match attributes that the script sets.
+//
+// Copyright (c) 2026 Arron Eicholz. BSD 3-Clause License: https://github.com/arronei/CSS-Additions/blob/main/LICENSE
 (() => {
   'use strict';
 

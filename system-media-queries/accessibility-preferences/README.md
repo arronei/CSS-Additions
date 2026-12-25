@@ -64,10 +64,12 @@ avoid fingerprinting. None of the features may be derived from whether assistive
 Browsers don't expose these settings to script, so the polyfill can't read them. It lets a page pretend them, to try
 its styles, and implements protected evaluation, sharing, and delayed change delivery.
 
-## License
+## License and credit
 
-This document and all associated files in the github project are licensed under [CC0](https://creativecommons.org/publicdomain/zero/1.0/) ![](https://licensebuttons.net/p/zero/1.0/80x15.png).
-This means you can reuse, remix, or otherwise appropriate this project for your own use **without restriction**.
-(The actual legal meaning can be found at the above link.)
-Don't ask me for permission to use any part of this project, **just use it**.
-I would appreciate attribution, but that is not required by the license.
+- **Code** (the polyfills, demos, tests, tools and patches, and the code examples in the specs):
+  [BSD 3-Clause](../../LICENSE)
+- **Text and pictures** (the specs and these pages): [CC BY 4.0](../../LICENSE-DOCS)
+
+To give credit, you can copy this line:
+
+> Based on [Accessibility preference media queries](https://github.com/arronei/CSS-Additions/tree/main/system-media-queries/accessibility-preferences) by Arron Eicholz

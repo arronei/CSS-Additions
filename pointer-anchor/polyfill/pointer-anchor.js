@@ -5,6 +5,8 @@
 // records the point: it puts a zero-size anchor element at the last pointer position, in the box's containing block,
 // and anchors the box to it. Everything else (position-area, anchor(), fallbacks, scrolling) is the browser's own
 // anchor positioning.
+//
+// Copyright (c) 2026 Arron Eicholz. BSD 3-Clause License: https://github.com/arronei/CSS-Additions/blob/main/LICENSE
 (() => {
   'use strict';
 

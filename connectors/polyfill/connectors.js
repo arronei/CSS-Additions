@@ -3,6 +3,8 @@
 // Browsers drop a `border-shape`, `offset-path`, or `clip-path` with an unknown shape in it, so this script moves the value to a
 // custom property and points the real property at another one. In each frame it finds both anchors, works out the route, and,
 // if it changed, sets that second property to the same line as a path().
+//
+// Copyright (c) 2026 Arron Eicholz. BSD 3-Clause License: https://github.com/arronei/CSS-Additions/blob/main/LICENSE
 (() => {
   'use strict';
 

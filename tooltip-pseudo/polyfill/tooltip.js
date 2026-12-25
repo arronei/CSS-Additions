@@ -10,6 +10,8 @@
 //   TooltipText            -> ButtonText, and TooltipBackground -> ButtonFace, the spec's fallbacks.
 // The tooltip box is a <tooltip-polyfill> element in a popover, so it is above the top layer. Its host copies the
 // originating element's inherited properties, so the box inherits from the originating element.
+//
+// Copyright (c) 2026 Arron Eicholz. BSD 3-Clause License: https://github.com/arronei/CSS-Additions/blob/main/LICENSE
 (() => {
   'use strict';
 

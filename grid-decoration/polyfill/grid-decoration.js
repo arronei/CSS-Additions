@@ -4,6 +4,8 @@
 // box for each decorated track, cell, or area. The boxes are absolutely positioned grid children, so they are placed
 // by the browser and never move an item. `::grid-row(even)` becomes `::part(grid-1)`, a pseudo-element with the same
 // specificity, and every box whose number matches has that part, so the cascade works.
+//
+// Copyright (c) 2026 Arron Eicholz. BSD 3-Clause License: https://github.com/arronei/CSS-Additions/blob/main/LICENSE
 (() => {
   'use strict';
 

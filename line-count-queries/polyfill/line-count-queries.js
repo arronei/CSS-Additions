@@ -3,6 +3,8 @@
 // This script rewrites `@container line-count(lines > 3)` to a style query, `style(--line-count > 3)`, and sets that custom
 // property on each container to its base line count: the lines it has while the property isn't set, so that no line-count
 // query on it matches. It counts them from the rectangles of the text, again whenever the page or a container's size changes.
+//
+// Copyright (c) 2026 Arron Eicholz. BSD 3-Clause License: https://github.com/arronei/CSS-Additions/blob/main/LICENSE
 (() => {
   'use strict';
 

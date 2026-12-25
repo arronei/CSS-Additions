@@ -4,6 +4,8 @@
 // Rewrites @media rules in the page's style sheets. Each (hour-cycle), (measurement-system), (temperature-unit), and
 // (first-day-of-week) feature is evaluated here, from the locale Intl uses, and replaced with a condition the browser
 // already understands. The values don't change while the page is open, as the spec requires.
+//
+// Copyright (c) 2026 Arron Eicholz. BSD 3-Clause License: https://github.com/arronei/CSS-Additions/blob/main/LICENSE
 (() => {
   'use strict';
 

@@ -5,6 +5,8 @@
 // condition the browser already understands. A device can have several form factors, so the feature matches a keyword
 // when that keyword is one of them. The values come from the Sec-CH-UA-Form-Factors client hint where the browser
 // exposes it, and from the coarse mobile signal plus a few User-Agent tokens otherwise.
+//
+// Copyright (c) 2026 Arron Eicholz. BSD 3-Clause License: https://github.com/arronei/CSS-Additions/blob/main/LICENSE
 (() => {
   'use strict';
 

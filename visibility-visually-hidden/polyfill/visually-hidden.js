@@ -12,6 +12,8 @@
  * overflow, clip-path, or white-space still win over it. The box is also 1px, not its natural size.
  * TODO: arronei: constructed style sheets, @import, cross-origin sheets, and el.style.visibility = '...' (which the
  * browser drops before script sees it) aren't rewritten. Add them if a page needs it.
+ *
+ * Copyright (c) 2026 Arron Eicholz. BSD 3-Clause License: https://github.com/arronei/CSS-Additions/blob/main/LICENSE
  */
 (() => {
   'use strict';

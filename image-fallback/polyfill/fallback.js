@@ -13,6 +13,8 @@
  * ::before for ::fallback, so a page's own img::before rule and its ::fallback rule land on the same box.
  * TODO: arronei: the browser's own icon and alt text still draw next to the ::before content. Hiding
  * them without a spec'd hook isn't possible, so `content: normal` and the author's content show together.
+ *
+ * Copyright (c) 2026 Arron Eicholz. BSD 3-Clause License: https://github.com/arronei/CSS-Additions/blob/main/LICENSE
  */
 (() => {
   if (CSS.supports('selector(::fallback)')) return; // Supported natively.

@@ -5,6 +5,8 @@
 // integer the author won't use, and tells the script that the rewritten declaration won the cascade. The script then
 // finds each such element's stack level by the spec's rules and sets it in --zr-level, which the declaration reads.
 // Painting is the browser's own.
+//
+// Copyright (c) 2026 Arron Eicholz. BSD 3-Clause License: https://github.com/arronei/CSS-Additions/blob/main/LICENSE
 (() => {
   'use strict';
 

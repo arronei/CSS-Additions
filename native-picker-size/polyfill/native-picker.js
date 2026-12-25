@@ -18,6 +18,8 @@
  * that isn't followed: call NativePickerPolyfill.update() after one.
  * TODO: arronei: only <style> elements and same-origin <link rel=stylesheet> are read, not constructed style sheets
  * or @import. Add them if a page needs it.
+ *
+ * Copyright (c) 2026 Arron Eicholz. BSD 3-Clause License: https://github.com/arronei/CSS-Additions/blob/main/LICENSE
  */
 (() => {
   if (CSS.supports('selector(::picker(select native))') || !CSS.supports('appearance', 'base-select') ||

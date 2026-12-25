@@ -5,6 +5,8 @@
 // media queries, and var() then work as they do for any property. Listeners on the window read the computed values
 // before the page's own listeners run (the spec's "collect attribute changes"), and change the attributes after them
 // (the spec's "apply attribute changes").
+//
+// Copyright (c) 2026 Arron Eicholz. BSD 3-Clause License: https://github.com/arronei/CSS-Additions/blob/main/LICENSE
 (() => {
   'use strict';
 

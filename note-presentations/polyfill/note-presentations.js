@@ -4,6 +4,8 @@
 // note-element.js, beside this file, is this proposal's own copy of one: it holds the numbering, calls, and
 // placement of notes, with sidenotes and popover notes behind a switch. This file turns the switch on and loads it.
 // Load this file with a plain <script>, and keep the two files side by side.
+//
+// Copyright (c) 2026 Arron Eicholz. BSD 3-Clause License: https://github.com/arronei/CSS-Additions/blob/main/LICENSE
 (() => {
   'use strict';
   if (CSS.supports('float', 'sidenote')) return;

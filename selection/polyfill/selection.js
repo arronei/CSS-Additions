@@ -9,6 +9,8 @@
 // - atomic: after every selection change, an end inside an atomic unit moves to the unit's nearer edge, or past the
 //   unit in the direction the keyboard moved it. A double-click inside a unit selects the unit. In editable content,
 //   deleting into a unit deletes all of it.
+//
+// Copyright (c) 2026 Arron Eicholz. BSD 3-Clause License: https://github.com/arronei/CSS-Additions/blob/main/LICENSE
 (() => {
   'use strict';
 
