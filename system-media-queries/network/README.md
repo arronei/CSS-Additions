@@ -39,7 +39,8 @@ Media features for whether the browser is online and whether the connection is m
 
 ## License and credit
 
-You can use, change and share anything here under [CC BY 4.0](../../LICENSE), as long as you credit Arron Eicholz. To give credit,
-you can copy this line:
+You can use, change and share anything here under the [BSD 3-Clause License](../../LICENSE), as long as you keep its
+copyright notice. If keeping the notice isn't practical, a credit to Arron Eicholz with a link is enough.
+To give credit, you can copy this line:
 
 > Based on [Network media queries](https://github.com/arronei/CSS-Additions/tree/main/system-media-queries/network) by Arron Eicholz

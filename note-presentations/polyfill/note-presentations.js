@@ -5,7 +5,7 @@
 // placement of notes, with sidenotes and popover notes behind a switch. This file turns the switch on and loads it.
 // Load this file with a plain <script>, and keep the two files side by side.
 //
-// Copyright (c) 2026 Arron Eicholz. CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+// Copyright (c) 2026 Arron Eicholz. BSD 3-Clause License: https://github.com/arronei/CSS-Additions#license-and-credit
 (() => {
   'use strict';
   if (CSS.supports('float', 'sidenote')) return;

@@ -227,8 +227,9 @@ the design goes in the proposal's issues too, without "patch" in the title.
 
 ## License and credit
 
-You can use, change and share the patch under [CC BY 4.0](../../LICENSE), as long as you credit Arron Eicholz. To give credit,
-you can copy this line:
+You can use, change and share the patch under the [BSD 3-Clause License](https://github.com/arronei/CSS-Additions/blob/main/LICENSE), as long as you keep its
+copyright notice. If keeping the notice isn't practical, a credit to Arron Eicholz with a link is enough.
+To give credit, you can copy this line:
 
 > Based on [The `::fallback` pseudo-element](https://github.com/arronei/CSS-Additions/tree/main/image-fallback) by Arron Eicholz
 

@@ -168,7 +168,8 @@ The [polyfill README](polyfill/README.md#differences-from-the-spec) says which o
 
 ## License and credit
 
-You can use, change and share anything here under [CC BY 4.0](../LICENSE), as long as you credit Arron Eicholz. To give credit,
-you can copy this line:
+You can use, change and share anything here under the [BSD 3-Clause License](../LICENSE), as long as you keep its
+copyright notice. If keeping the notice isn't practical, a credit to Arron Eicholz with a link is enough.
+To give credit, you can copy this line:
 
 > Based on [Exact filters for `image-rendering`](https://github.com/arronei/CSS-Additions/tree/main/image-rendering) by Arron Eicholz

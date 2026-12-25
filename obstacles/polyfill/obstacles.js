@@ -4,7 +4,7 @@
 // script tries its position-try-fallbacks itself: it applies one option at a time in the style attribute, lets the browser say
 // whether that option overflows, by way of a fallback that is only used then, and compares rectangles for the rest.
 //
-// Copyright (c) 2026 Arron Eicholz. CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+// Copyright (c) 2026 Arron Eicholz. BSD 3-Clause License: https://github.com/arronei/CSS-Additions#license-and-credit
 (() => {
   'use strict';
 

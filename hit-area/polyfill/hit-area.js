@@ -5,7 +5,7 @@
 // extended area, by the spec's hit test, they stop it and dispatch a copy on that element. `:hover` and `:active` in the
 // page's style sheets also match attributes that the script sets.
 //
-// Copyright (c) 2026 Arron Eicholz. CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+// Copyright (c) 2026 Arron Eicholz. BSD 3-Clause License: https://github.com/arronei/CSS-Additions#license-and-credit
 (() => {
   'use strict';
 

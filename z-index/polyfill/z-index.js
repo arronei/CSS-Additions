@@ -6,7 +6,7 @@
 // finds each such element's stack level by the spec's rules and sets it in --zr-level, which the declaration reads.
 // Painting is the browser's own.
 //
-// Copyright (c) 2026 Arron Eicholz. CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+// Copyright (c) 2026 Arron Eicholz. BSD 3-Clause License: https://github.com/arronei/CSS-Additions#license-and-credit
 (() => {
   'use strict';
 

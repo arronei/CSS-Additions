@@ -4,7 +4,7 @@
 // sheets to registered custom properties that aren't inherited. The cascade, media queries, and var() then work. When the
 // page or a container's size changes, it shows every item, runs the spec's algorithm, and hides the items that don't fit.
 //
-// Copyright (c) 2026 Arron Eicholz. CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+// Copyright (c) 2026 Arron Eicholz. BSD 3-Clause License: https://github.com/arronei/CSS-Additions#license-and-credit
 (() => {
   'use strict';
 

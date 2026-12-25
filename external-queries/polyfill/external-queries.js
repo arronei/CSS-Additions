@@ -7,7 +7,7 @@
 //   param(--name, …) in if()   -> style(--xq-N: true), with --xq-N set on :root while the answer is true.
 // Load it in <head>, before the style sheets, so it can hold the first paint for `block` sources.
 //
-// Copyright (c) 2026 Arron Eicholz. CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+// Copyright (c) 2026 Arron Eicholz. BSD 3-Clause License: https://github.com/arronei/CSS-Additions#license-and-credit
 (() => {
   'use strict';
 

@@ -14,7 +14,7 @@
  * TODO: arronei: the browser's own icon and alt text still draw next to the ::before content. Hiding
  * them without a spec'd hook isn't possible, so `content: normal` and the author's content show together.
  *
- * Copyright (c) 2026 Arron Eicholz. CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+ * Copyright (c) 2026 Arron Eicholz. BSD 3-Clause License: https://github.com/arronei/CSS-Additions#license-and-credit
  */
 (() => {
   if (CSS.supports('selector(::fallback)')) return; // Supported natively.
