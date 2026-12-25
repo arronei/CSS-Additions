@@ -271,11 +271,11 @@ Ran 2026-12-25 00:37 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
 
 ### Memory safety: Not passed
 
-369 tests ran as expected (360 passed, 9 didn't), 22 didn't: 12 of them also fail without the feature. New failures: wpt_internal/image-fallback/fallback-properties.html, wpt_internal/image-fallback/fallback-accessibility.html, wpt_internal/image-fallback/fallback-order.html, wpt_internal/image-fallback/fallback-out-of-scope.html, wpt_internal/image-fallback/fallback-box.html, wpt_internal/image-fallback/fallback-sized-clip.html, wpt_internal/image-fallback/fallback-alt-empty.html, wpt_internal/image-fallback/fallback-content.html, wpt_internal/image-fallback/fallback-replaces-default.html, wpt_internal/image-fallback/fallback-box-model.html
+369 tests ran as expected (360 passed, 9 didn't), 22 didn't: 12 of them also fail without the feature. New failures: wpt_internal/image-fallback/fallback-properties.html, wpt_internal/image-fallback/fallback-accessibility.html, wpt_internal/image-fallback/fallback-order.html, wpt_internal/image-fallback/fallback-out-of-scope.html, wpt_internal/image-fallback/fallback-box.html, wpt_internal/image-fallback/fallback-sized-clip.html, wpt_internal/image-fallback/fallback-alt-empty.html, wpt_internal/image-fallback/fallback-content.html, wpt_internal/image-fallback/fallback-replaces-default.html, wpt_internal/image-fallback/fallback-box-model.html Rechecked 2026-12-25: 1 of the failures excused as also failing without the feature pass once every proposal feature is off, so they are new failures in the combined build (this patch or another; the next build checks which).
 
 Ran 2026-12-25 00:37 UTC on Chromium [`82d80ef58c`](https://chromium.googlesource.com/chromium/src/+/82d80ef58c5649e3c0adce480df0e1e476d55c7e), in 6.2 minutes.
 
-394 tests: 360 passed, 3 skipped, 9 expected failures, 12 known failures, 10 failed.
+394 tests: 360 passed, 3 skipped, 9 expected failures, 11 known failures, 11 failed.
 
 #### Didn't pass or didn't run
 
@@ -287,12 +287,33 @@ Ran 2026-12-25 00:37 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   - Document 00007EFC021038E8 URL: about:blank?reset-web-test</pre>
 
   </details>
-- `wpt_internal/image-fallback/fallback-replaces-default.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
+- `wpt_internal/image-fallback/fallback-alt-empty.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007EFC02112280 URL: about:blank?reset-web-test</pre>
+  - Document 00007EFC0210B4C8 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `wpt_internal/image-fallback/fallback-box-model.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Test output:
+  This is a testharness.js-based test.
+  [FAIL] a failed inline img with only a width behaves as inline-block
+    assert_array_equals: an inline element showing fallback whose width isn&#39;t auto behaves as inline-block: it is 200px wide, and as tall as its one line of content (#box) expected property 1 to be 20 but got 0 (expected array [200, 20] got [200, 0])
+  [FAIL] a failed inline img with only a height behaves as inline-block
+    assert_array_equals: an inline element showing fallback whose height isn&#39;t auto behaves as inline-block: it is 50px tall, and as wide as &quot;abc&quot; (#box) expected property 0 to be 60 but got 0 (expected array [60, 50] got [0, 50])
+  [FAIL] a failed inline img with only an aspect-ratio behaves as inline-block
+    assert_array_equals: an inline element showing fallback whose aspect-ratio isn&#39;t auto behaves as inline-block: as wide as &quot;abc&quot;, and half as tall as it is wide (#box) expected property 0 to be 60 but got 0 (expected array [60, 30] got [0, 0])
+  [FAIL] an unsized failed img is an inline box that wraps with the line
+    assert_greater_than_equal: an element showing fallback with no size is an inline box that wraps with the line: &quot;aa bb cc&quot; doesn&#39;t fit on one line of 100px, so its box is on more than one line (#box) expected a number greater than or equal to 2 but got 1
+  [FAIL] min- and max- sizes don&#39;t apply to an unsized failed img, which is an inline box
+    assert_equals: min-width doesn&#39;t make the box inline-block, and doesn&#39;t apply to an inline box: it is as wide as &quot;abc&quot; (#box) expected 60 but got 0
+  [FAIL] padding and border apply to the box of a failed img
+    assert_equals: padding and border apply to the inline box: 60px of &quot;abc&quot;, 20px of padding, 10px of border (#box) expected 90 but got 30
+  [FAIL] margin applies to the box of a failed img
+    assert_equals: precondition: the img is as wide as &quot;abc&quot; (#box) expected 60 but got 0</pre>
 
   </details>
 - `wpt_internal/image-fallback/fallback-box.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
@@ -361,35 +382,6 @@ Ran 2026-12-25 00:37 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   Harness: the test ran to completion.</pre>
 
   </details>
-- `wpt_internal/image-fallback/fallback-box-model.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] a failed inline img with only a width behaves as inline-block
-    assert_array_equals: an inline element showing fallback whose width isn&#39;t auto behaves as inline-block: it is 200px wide, and as tall as its one line of content (#box) expected property 1 to be 20 but got 0 (expected array [200, 20] got [200, 0])
-  [FAIL] a failed inline img with only a height behaves as inline-block
-    assert_array_equals: an inline element showing fallback whose height isn&#39;t auto behaves as inline-block: it is 50px tall, and as wide as &quot;abc&quot; (#box) expected property 0 to be 60 but got 0 (expected array [60, 50] got [0, 50])
-  [FAIL] a failed inline img with only an aspect-ratio behaves as inline-block
-    assert_array_equals: an inline element showing fallback whose aspect-ratio isn&#39;t auto behaves as inline-block: as wide as &quot;abc&quot;, and half as tall as it is wide (#box) expected property 0 to be 60 but got 0 (expected array [60, 30] got [0, 0])
-  [FAIL] an unsized failed img is an inline box that wraps with the line
-    assert_greater_than_equal: an element showing fallback with no size is an inline box that wraps with the line: &quot;aa bb cc&quot; doesn&#39;t fit on one line of 100px, so its box is on more than one line (#box) expected a number greater than or equal to 2 but got 1
-  [FAIL] min- and max- sizes don&#39;t apply to an unsized failed img, which is an inline box
-    assert_equals: min-width doesn&#39;t make the box inline-block, and doesn&#39;t apply to an inline box: it is as wide as &quot;abc&quot; (#box) expected 60 but got 0
-  [FAIL] padding and border apply to the box of a failed img
-    assert_equals: padding and border apply to the inline box: 60px of &quot;abc&quot;, 20px of padding, 10px of border (#box) expected 90 but got 30
-  [FAIL] margin applies to the box of a failed img
-    assert_equals: precondition: the img is as wide as &quot;abc&quot; (#box) expected 60 but got 0</pre>
-
-  </details>
-- `wpt_internal/image-fallback/fallback-alt-empty.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007EFC0210B4C8 URL: about:blank?reset-web-test</pre>
-
-  </details>
 - `wpt_internal/image-fallback/fallback-content.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
   <details><summary>Log excerpt</summary>
 
@@ -408,12 +400,41 @@ Ran 2026-12-25 00:37 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   Harness: the test ran to completion.</pre>
 
   </details>
-- `fast/selectors/061.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `wpt_internal/image-fallback/fallback-replaces-default.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007E8C0210D068 URL: about:blank?reset-web-test</pre>
+  - Document 00007EFC02112280 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `external/wpt/html/semantics/embedded-content/the-img-element/current-pixel-density/error.html`: **failed** (FAIL FAIL FAIL FAIL). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Test output:
+  This is a testharness.js-based test.
+  [FAIL] &lt;img id=&quot;ref&quot; src=&quot;404&quot; alt=&quot;testing&quot;&gt;
+    assert_not_equals: expected_width got disallowed value 0
+  [FAIL] &lt;img srcset=&quot;404&quot; alt=&quot;testing&quot;&gt;
+    assert_not_equals: expected_width got disallowed value 0
+  [FAIL] &lt;img srcset=&quot;404 0.5x&quot; alt=&quot;testing&quot;&gt;
+    assert_not_equals: expected_width got disallowed value 0
+  [FAIL] &lt;img srcset=&quot;404 2x&quot; alt=&quot;testing&quot;&gt;
+    assert_not_equals: expected_width got disallowed value 0
+  [FAIL] &lt;img srcset=&quot;404 100w&quot; alt=&quot;testing&quot;&gt;
+    assert_not_equals: expected_width got disallowed value 0
+  [FAIL] &lt;img srcset=&quot;404 100w&quot; sizes=&quot;500px&quot; alt=&quot;testing&quot;&gt;
+    assert_not_equals: expected_width got disallowed value 0
+  [FAIL] &lt;img src=&quot;404 100w&quot; sizes=&quot;500px&quot; alt=&quot;testing&quot;&gt;
+    assert_not_equals: expected_width got disallowed value 0</pre>
+
+  </details>
+- `fast/selectors/lang-vs-xml-lang.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007E8C021072C0 URL: about:blank?reset-web-test</pre>
 
   </details>
 - `fast/selectors/visited-descendant.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
@@ -464,6 +485,14 @@ Ran 2026-12-25 00:37 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   - Document 00007E8C021126D0 URL: about:blank?reset-web-test</pre>
 
   </details>
+- `fast/selectors/061.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007E8C0210D068 URL: about:blank?reset-web-test</pre>
+
+  </details>
 - `fast/selectors/lang-inheritance2.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
@@ -472,41 +501,12 @@ Ran 2026-12-25 00:37 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   - Document 00007E8C0210F7A8 URL: about:blank?reset-web-test</pre>
 
   </details>
-- `fast/selectors/lang-vs-xml-lang.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007E8C021072C0 URL: about:blank?reset-web-test</pre>
-
-  </details>
 - `fast/selectors/lang-vs-xml-lang-xhtml.xhtml`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
   There are 1 documents currently alive:
   - Document 00007E8C02103660 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `external/wpt/html/semantics/embedded-content/the-img-element/current-pixel-density/error.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] &lt;img id=&quot;ref&quot; src=&quot;404&quot; alt=&quot;testing&quot;&gt;
-    assert_not_equals: expected_width got disallowed value 0
-  [FAIL] &lt;img srcset=&quot;404&quot; alt=&quot;testing&quot;&gt;
-    assert_not_equals: expected_width got disallowed value 0
-  [FAIL] &lt;img srcset=&quot;404 0.5x&quot; alt=&quot;testing&quot;&gt;
-    assert_not_equals: expected_width got disallowed value 0
-  [FAIL] &lt;img srcset=&quot;404 2x&quot; alt=&quot;testing&quot;&gt;
-    assert_not_equals: expected_width got disallowed value 0
-  [FAIL] &lt;img srcset=&quot;404 100w&quot; alt=&quot;testing&quot;&gt;
-    assert_not_equals: expected_width got disallowed value 0
-  [FAIL] &lt;img srcset=&quot;404 100w&quot; sizes=&quot;500px&quot; alt=&quot;testing&quot;&gt;
-    assert_not_equals: expected_width got disallowed value 0
-  [FAIL] &lt;img src=&quot;404 100w&quot; sizes=&quot;500px&quot; alt=&quot;testing&quot;&gt;
-    assert_not_equals: expected_width got disallowed value 0</pre>
 
   </details>
 - `fast/selectors/unqualified-hover-strict.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
@@ -536,7 +536,6 @@ Ran 2026-12-25 00:37 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
 
   </details>
 - `external/wpt/html/semantics/embedded-content/the-img-element/decode/image-decode-not-fully-active.html`: **expected failure** (TIMEOUT). Chromium's test expectations already expect it to fail: TIMEOUT.
-- `external/wpt/html/semantics/embedded-content/the-img-element/decode/image-decode-iframe.html`: **expected failure** (TIMEOUT). Chromium's test expectations already expect it to fail: FAIL CRASH PASS TIMEOUT.
 - `fast/selectors/shadow-host-div-with-text.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
@@ -545,6 +544,7 @@ Ran 2026-12-25 00:37 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   - Document 00007E8C02113A70 URL: about:blank?reset-web-test</pre>
 
   </details>
+- `external/wpt/html/semantics/embedded-content/the-img-element/decode/image-decode-iframe.html`: **expected failure** (TIMEOUT). Chromium's test expectations already expect it to fail: FAIL CRASH PASS TIMEOUT.
 - `external/wpt/html/semantics/embedded-content/the-img-element/update-the-image-data/current-request-microtask-002.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
@@ -932,16 +932,37 @@ Ran 2026-12-25 00:37 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
 
 </details>
 
-### Regressions: Passed
+### Regressions: Not passed
 
-365 tests ran as expected (358 passed, 7 didn't), 13 didn't: 12 of them also fail without the feature.
+365 tests ran as expected (358 passed, 7 didn't), 13 didn't: 12 of them also fail without the feature. Rechecked 2026-12-25: 1 of the failures excused as also failing without the feature pass once every proposal feature is off, so they are new failures in the combined build (this patch or another; the next build checks which).
 
 Ran 2026-12-25 00:37 UTC on Chromium [`82d80ef58c`](https://chromium.googlesource.com/chromium/src/+/82d80ef58c5649e3c0adce480df0e1e476d55c7e), in 3.3 minutes.
 
-380 tests: 358 passed, 2 skipped, 1 unexpected pass, 7 expected failures, 12 known failures.
+380 tests: 358 passed, 2 skipped, 1 unexpected pass, 7 expected failures, 11 known failures, 1 failed.
 
 #### Didn't pass or didn't run
 
+- `external/wpt/html/semantics/embedded-content/the-img-element/current-pixel-density/error.html`: **failed** (FAIL FAIL FAIL FAIL). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Test output:
+  This is a testharness.js-based test.
+  [FAIL] &lt;img id=&quot;ref&quot; src=&quot;404&quot; alt=&quot;testing&quot;&gt;
+    assert_not_equals: expected_width got disallowed value 0
+  [FAIL] &lt;img srcset=&quot;404&quot; alt=&quot;testing&quot;&gt;
+    assert_not_equals: expected_width got disallowed value 0
+  [FAIL] &lt;img srcset=&quot;404 0.5x&quot; alt=&quot;testing&quot;&gt;
+    assert_not_equals: expected_width got disallowed value 0
+  [FAIL] &lt;img srcset=&quot;404 2x&quot; alt=&quot;testing&quot;&gt;
+    assert_not_equals: expected_width got disallowed value 0
+  [FAIL] &lt;img srcset=&quot;404 100w&quot; alt=&quot;testing&quot;&gt;
+    assert_not_equals: expected_width got disallowed value 0
+  [FAIL] &lt;img srcset=&quot;404 100w&quot; sizes=&quot;500px&quot; alt=&quot;testing&quot;&gt;
+    assert_not_equals: expected_width got disallowed value 0
+  [FAIL] &lt;img src=&quot;404 100w&quot; sizes=&quot;500px&quot; alt=&quot;testing&quot;&gt;
+    assert_not_equals: expected_width got disallowed value 0</pre>
+
+  </details>
 - `fast/selectors/040.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
@@ -1014,14 +1035,6 @@ Ran 2026-12-25 00:37 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   - Document 00006634021121E8 URL: about:blank?reset-web-test</pre>
 
   </details>
-- `fast/selectors/unqualified-hover-strict.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00006634021088F0 URL: about:blank?reset-web-test</pre>
-
-  </details>
 - `fast/selectors/lang-vs-xml-lang.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
@@ -1030,25 +1043,20 @@ Ran 2026-12-25 00:37 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   - Document 0000663402110670 URL: about:blank?reset-web-test</pre>
 
   </details>
-- `external/wpt/html/semantics/embedded-content/the-img-element/current-pixel-density/error.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `fast/selectors/unqualified-hover-strict.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] &lt;img id=&quot;ref&quot; src=&quot;404&quot; alt=&quot;testing&quot;&gt;
-    assert_not_equals: expected_width got disallowed value 0
-  [FAIL] &lt;img srcset=&quot;404&quot; alt=&quot;testing&quot;&gt;
-    assert_not_equals: expected_width got disallowed value 0
-  [FAIL] &lt;img srcset=&quot;404 0.5x&quot; alt=&quot;testing&quot;&gt;
-    assert_not_equals: expected_width got disallowed value 0
-  [FAIL] &lt;img srcset=&quot;404 2x&quot; alt=&quot;testing&quot;&gt;
-    assert_not_equals: expected_width got disallowed value 0
-  [FAIL] &lt;img srcset=&quot;404 100w&quot; alt=&quot;testing&quot;&gt;
-    assert_not_equals: expected_width got disallowed value 0
-  [FAIL] &lt;img srcset=&quot;404 100w&quot; sizes=&quot;500px&quot; alt=&quot;testing&quot;&gt;
-    assert_not_equals: expected_width got disallowed value 0
-  [FAIL] &lt;img src=&quot;404 100w&quot; sizes=&quot;500px&quot; alt=&quot;testing&quot;&gt;
-    assert_not_equals: expected_width got disallowed value 0</pre>
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00006634021088F0 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `fast/selectors/shadow-host-div-with-text.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 0000663402106378 URL: about:blank?reset-web-test</pre>
 
   </details>
 - `external/wpt/html/rendering/replaced-elements/images/abs-pos-transferred-max-width-from-percentage-max-height-in-auto-height-containing-block.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
@@ -1059,20 +1067,20 @@ Ran 2026-12-25 00:37 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   - Document 00004C04021038A8 URL: about:blank?reset-web-test</pre>
 
   </details>
-- `external/wpt/html/semantics/embedded-content/the-img-element/animated-webp-update.tentative.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00002A1C0210B070 URL: about:blank?reset-web-test</pre>
-
-  </details>
 - `fast/selectors/shadow-host-div-with-span.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
   There are 1 documents currently alive:
   - Document 000066340210F268 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `external/wpt/html/semantics/embedded-content/the-img-element/animated-webp-update.tentative.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00002A1C0210B070 URL: about:blank?reset-web-test</pre>
 
   </details>
 - `external/wpt/html/semantics/embedded-content/the-img-element/decode/image-decode-not-fully-active.html`: **expected failure** (TIMEOUT). Chromium's test expectations already expect it to fail: TIMEOUT.
@@ -1085,14 +1093,6 @@ Ran 2026-12-25 00:37 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   [FAIL] Current request microtask handling with multiple tasks.
     assert_equals: currentSrc should be http://web-platform.test:8001/images/green.png?0.4283281426033546 expected &quot;http://web-platform.test:8001/images/green.png?0.4283281426033546&quot; but got &quot;&quot;
   Harness: the test ran to completion.</pre>
-
-  </details>
-- `fast/selectors/shadow-host-div-with-text.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 0000663402106378 URL: about:blank?reset-web-test</pre>
 
   </details>
 - `external/wpt/html/semantics/embedded-content/the-img-element/relevant-mutations-lazy.html`: **unexpected pass** (PASS). Passes with the patch; Chromium's test expectations say it fails (FAIL TIMEOUT).

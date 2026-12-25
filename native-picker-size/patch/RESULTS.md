@@ -48,49 +48,23 @@ Ran 2026-12-25 00:49 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
 
 ### Memory safety: Not passed
 
-282 tests ran as expected (262 passed, 20 didn't), 23 didn't: 21 of them also fail without the feature. New failures: wpt_internal/native-picker-size/popup-width.html
+282 tests ran as expected (262 passed, 20 didn't), 23 didn't: 21 of them also fail without the feature. New failures: wpt_internal/native-picker-size/popup-width.html Rechecked 2026-12-25: 15 of the failures excused as also failing without the feature pass once every proposal feature is off, so they are new failures in the combined build (this patch or another; the next build checks which).
 
 Ran 2026-12-25 00:49 UTC on Chromium [`82d80ef58c`](https://chromium.googlesource.com/chromium/src/+/82d80ef58c5649e3c0adce480df0e1e476d55c7e), in 7.8 minutes.
 
-306 tests: 262 passed, 1 skipped, 1 unexpected pass, 20 expected failures, 21 known failures, 1 failed.
+306 tests: 262 passed, 1 skipped, 1 unexpected pass, 20 expected failures, 6 known failures, 16 failed.
 
 #### Didn't pass or didn't run
 
-- `wpt_internal/native-picker-size/popup-width.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] with no rule of the page, a long option makes the picker wider than the select
-    assert_greater_than: auto is the natural width, wider than the select for a long option expected a number greater than 200 but got 200
-  [FAIL] with no rule of the page, a long list leaves room for its scroll bar
-    assert_equals: auto is the natural width plus the scroll bar, so no option wraps expected 27 but got 84
-  [FAIL] max-inline-size is a cap
-    assert_equals: max-inline-size: 300px caps the natural width of a long option expected 300 but got 100
-  [FAIL] the physical max-width is a cap too
-    assert_equals: max-width is the picker&#39;s max-inline-size in a horizontal writing mode expected 120 but got 100
-  Harness: the test ran to completion.</pre>
-
-  </details>
-- `external/wpt/html/semantics/forms/the-select-element/customizable-select/select-click-option-overlap.optional.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] Clicking the select and dragging to an option selects the option and closes the picker.
-    promise_test: Unhandled rejection with value: object &quot;Error: element event-dispatch intercepted error&quot;
-  Harness: the test ran to completion.</pre>
-
-  </details>
-- `fast/forms/select-popup/popup-menu-appearance-texttransform.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `fast/forms/select-popup/popup-menu-appearance-empty.html`: **failed** (FAIL FAIL FAIL FAIL). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007ED402114090 URL: about:blank?reset-web-test</pre>
+  - Document 00007ECC025A57D8 URL: about:blank?reset-web-test</pre>
 
   </details>
-- `fast/forms/select-popup/popup-menu-appearance-many.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `fast/forms/select-popup/popup-menu-appearance-many.html`: **failed** (FAIL FAIL FAIL FAIL). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
@@ -98,7 +72,7 @@ Ran 2026-12-25 00:49 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   - Document 00007ED4022C2A90 URL: about:blank?reset-web-test</pre>
 
   </details>
-- `fast/forms/select-popup/popup-menu-resize-after-open.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `fast/forms/select-popup/popup-menu-resize-after-open.html`: **failed** (FAIL FAIL FAIL FAIL). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
   <details><summary>Log excerpt</summary>
 
   <pre>Test output:
@@ -110,7 +84,7 @@ Ran 2026-12-25 00:49 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   o2</pre>
 
   </details>
-- `fast/forms/select-popup/popup-menu-appearance-custom-scrollbar-thumb-hover.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `fast/forms/select-popup/popup-menu-appearance-custom-scrollbar-thumb-hover.html`: **failed** (FAIL FAIL FAIL FAIL). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
@@ -118,7 +92,7 @@ Ran 2026-12-25 00:49 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   - Document 00007ED4022D06D8 URL: about:blank?reset-web-test</pre>
 
   </details>
-- `fast/forms/select-popup/popup-menu-mouse-operations.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `fast/forms/select-popup/popup-menu-mouse-operations.html`: **failed** (FAIL FAIL FAIL FAIL). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
   <details><summary>Log excerpt</summary>
 
   <pre>Test output:
@@ -139,7 +113,7 @@ Ran 2026-12-25 00:49 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   PASS internals.pagePopupWindow is null</pre>
 
   </details>
-- `fast/forms/select-popup/popup-menu-appearance-custom-scrollbar-track-hover.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `fast/forms/select-popup/popup-menu-appearance-custom-scrollbar-track-hover.html`: **failed** (FAIL FAIL FAIL FAIL). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
@@ -147,7 +121,7 @@ Ran 2026-12-25 00:49 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   - Document 00007ED4022CC848 URL: about:blank?reset-web-test</pre>
 
   </details>
-- `fast/forms/select-popup/popup-menu-appearance-transform.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `fast/forms/select-popup/popup-menu-appearance-transform.html`: **failed** (FAIL FAIL FAIL FAIL). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
@@ -155,7 +129,15 @@ Ran 2026-12-25 00:49 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   - Document 00007ED4022CFEF0 URL: about:blank?reset-web-test</pre>
 
   </details>
-- `fast/forms/select-popup/popup-menu-scrollbar-button-scrolls.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `fast/forms/select-popup/popup-menu-appearance-single-option.html`: **failed** (FAIL FAIL FAIL FAIL). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007ED4022D63E0 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `fast/forms/select-popup/popup-menu-scrollbar-button-scrolls.html`: **failed** (FAIL FAIL FAIL FAIL). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
   <details><summary>Log excerpt</summary>
 
   <pre>Test output:
@@ -165,23 +147,7 @@ Ran 2026-12-25 00:49 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   Harness: the test ran to completion.</pre>
 
   </details>
-- `fast/forms/select-popup/popup-menu-appearance-single-option.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007ED4022D63E0 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `fast/forms/select-popup/popup-menu-appearance-long.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007ED4022C9468 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `fast/forms/select-popup/popup-menu-move-after-open.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `fast/forms/select-popup/popup-menu-move-after-open.html`: **failed** (FAIL FAIL FAIL FAIL). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
@@ -189,7 +155,7 @@ Ran 2026-12-25 00:49 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   - Document 00007ED4022D0380 URL: about:blank?reset-web-test</pre>
 
   </details>
-- `fast/forms/select-popup/popup-menu-appearance.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `fast/forms/select-popup/popup-menu-appearance.html`: **failed** (FAIL FAIL FAIL FAIL). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
@@ -197,7 +163,7 @@ Ran 2026-12-25 00:49 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   - Document 00007ED4022D6BE8 URL: about:blank?reset-web-test</pre>
 
   </details>
-- `fast/forms/select-popup/popup-menu-appearance-rtl-default.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `fast/forms/select-popup/popup-menu-appearance-rtl-default.html`: **failed** (FAIL FAIL FAIL FAIL). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
@@ -205,7 +171,7 @@ Ran 2026-12-25 00:49 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   - Document 00007ED4022CFAE0 URL: about:blank?reset-web-test</pre>
 
   </details>
-- `fast/forms/select-popup/popup-menu-appearance-zoom.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `fast/forms/select-popup/popup-menu-appearance-zoom.html`: **failed** (FAIL FAIL FAIL FAIL). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
@@ -213,12 +179,36 @@ Ran 2026-12-25 00:49 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   - Document 00007ED4022C6A78 URL: about:blank?reset-web-test</pre>
 
   </details>
-- `fast/forms/select-popup/popup-menu-appearance-tall.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `fast/forms/select-popup/popup-menu-appearance-tall.html`: **failed** (FAIL FAIL FAIL FAIL). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
   There are 1 documents currently alive:
   - Document 00007ECC0210CAB0 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `wpt_internal/native-picker-size/popup-width.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Test output:
+  This is a testharness.js-based test.
+  [FAIL] with no rule of the page, a long option makes the picker wider than the select
+    assert_greater_than: auto is the natural width, wider than the select for a long option expected a number greater than 200 but got 200
+  [FAIL] with no rule of the page, a long list leaves room for its scroll bar
+    assert_equals: auto is the natural width plus the scroll bar, so no option wraps expected 27 but got 84
+  [FAIL] max-inline-size is a cap
+    assert_equals: max-inline-size: 300px caps the natural width of a long option expected 300 but got 100
+  [FAIL] the physical max-width is a cap too
+    assert_equals: max-width is the picker&#39;s max-inline-size in a horizontal writing mode expected 120 but got 100
+  Harness: the test ran to completion.</pre>
+
+  </details>
+- `fast/forms/select-popup/popup-menu-appearance-long.html`: **failed** (FAIL FAIL FAIL FAIL). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007ED4022C9468 URL: about:blank?reset-web-test</pre>
 
   </details>
 - `external/wpt/html/semantics/forms/the-select-element/customizable-select/select-pick-option-dirtiness.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
@@ -231,6 +221,14 @@ Ran 2026-12-25 00:49 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   Harness: the test ran to completion.</pre>
 
   </details>
+- `fast/forms/select-popup/popup-menu-appearance-texttransform.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007ED402114090 URL: about:blank?reset-web-test</pre>
+
+  </details>
 - `fast/forms/select-popup/popup-menu-appearance-zoom110.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
@@ -239,12 +237,14 @@ Ran 2026-12-25 00:49 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   - Document 00007ECC025AA6E0 URL: about:blank?reset-web-test</pre>
 
   </details>
-- `fast/forms/select-popup/popup-menu-appearance-empty.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `external/wpt/html/semantics/forms/the-select-element/customizable-select/select-click-option-overlap.optional.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007ECC025A57D8 URL: about:blank?reset-web-test</pre>
+  <pre>Test output:
+  This is a testharness.js-based test.
+  [FAIL] Clicking the select and dragging to an option selects the option and closes the picker.
+    promise_test: Unhandled rejection with value: object &quot;Error: element event-dispatch intercepted error&quot;
+  Harness: the test ran to completion.</pre>
 
   </details>
 - `external/wpt/html/semantics/forms/the-select-element/customizable-select/select-click-drag-option.optional.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
@@ -702,37 +702,25 @@ Ran 2026-12-25 00:49 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
 
 </details>
 
-### Regressions: Passed
+### Regressions: Not passed
 
-278 tests ran as expected (258 passed, 20 didn't), 22 didn't: 21 of them also fail without the feature.
+278 tests ran as expected (258 passed, 20 didn't), 22 didn't: 21 of them also fail without the feature. Rechecked 2026-12-25: 15 of the failures excused as also failing without the feature pass once every proposal feature is off, so they are new failures in the combined build (this patch or another; the next build checks which).
 
 Ran 2026-12-25 00:49 UTC on Chromium [`82d80ef58c`](https://chromium.googlesource.com/chromium/src/+/82d80ef58c5649e3c0adce480df0e1e476d55c7e), in 3.7 minutes.
 
-300 tests: 258 passed, 1 unexpected pass, 20 expected failures, 21 known failures.
+300 tests: 258 passed, 1 unexpected pass, 20 expected failures, 6 known failures, 15 failed.
 
 #### Didn't pass or didn't run
 
-- `external/wpt/html/semantics/forms/the-select-element/customizable-select/select-click-drag-option.optional.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] Clicking the invoker button and dragging to an option should choose that option and close the picker.
-    promise_test: Unhandled rejection with value: object &quot;Error: element event-dispatch intercepted error&quot;
-  [FAIL] mouse: Releasing the pointer on an option positioned on top of the invoker button should not close the picker.
-    promise_test: Unhandled rejection with value: object &quot;Error: element event-dispatch intercepted error&quot;
-  Harness: the test ran to completion.</pre>
-
-  </details>
-- `fast/forms/select-popup/popup-menu-appearance-zoom110.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `fast/forms/select-popup/popup-menu-appearance-transform.html`: **failed** (FAIL FAIL FAIL FAIL). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
   There are 1 documents currently alive:
-  - Document 000015B40210E550 URL: about:blank?reset-web-test</pre>
+  - Document 00002B4402450750 URL: about:blank?reset-web-test</pre>
 
   </details>
-- `fast/forms/select-popup/popup-menu-resize-after-open.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `fast/forms/select-popup/popup-menu-resize-after-open.html`: **failed** (FAIL FAIL FAIL FAIL). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
   <details><summary>Log excerpt</summary>
 
   <pre>Test output:
@@ -744,7 +732,7 @@ Ran 2026-12-25 00:49 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   o2</pre>
 
   </details>
-- `fast/forms/select-popup/popup-menu-mouse-operations.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `fast/forms/select-popup/popup-menu-mouse-operations.html`: **failed** (FAIL FAIL FAIL FAIL). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
   <details><summary>Log excerpt</summary>
 
   <pre>Test output:
@@ -765,7 +753,7 @@ Ran 2026-12-25 00:49 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   PASS internals.pagePopupWindow is null</pre>
 
   </details>
-- `fast/forms/select-popup/popup-menu-appearance.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `fast/forms/select-popup/popup-menu-appearance.html`: **failed** (FAIL FAIL FAIL FAIL). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
@@ -773,7 +761,7 @@ Ran 2026-12-25 00:49 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   - Document 000015B40266FCA0 URL: about:blank?reset-web-test</pre>
 
   </details>
-- `fast/forms/select-popup/popup-menu-appearance-tall.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `fast/forms/select-popup/popup-menu-appearance-tall.html`: **failed** (FAIL FAIL FAIL FAIL). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
@@ -781,12 +769,86 @@ Ran 2026-12-25 00:49 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   - Document 00002B4402111B90 URL: about:blank?reset-web-test</pre>
 
   </details>
-- `fast/forms/select-popup/popup-menu-appearance-custom-scrollbar-thumb-hover.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `fast/forms/select-popup/popup-menu-appearance-custom-scrollbar-thumb-hover.html`: **failed** (FAIL FAIL FAIL FAIL). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
   There are 1 documents currently alive:
   - Document 00002B440210FCE8 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `fast/forms/select-popup/popup-menu-appearance-zoom.html`: **failed** (FAIL FAIL FAIL FAIL). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00002B440210D698 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `fast/forms/select-popup/popup-menu-appearance-custom-scrollbar-track-hover.html`: **failed** (FAIL FAIL FAIL FAIL). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00002B4402110308 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `fast/forms/select-popup/popup-menu-appearance-empty.html`: **failed** (FAIL FAIL FAIL FAIL). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00002B440210C130 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `fast/forms/select-popup/popup-menu-appearance-single-option.html`: **failed** (FAIL FAIL FAIL FAIL). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00002B440210C4D0 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `fast/forms/select-popup/popup-menu-appearance-many.html`: **failed** (FAIL FAIL FAIL FAIL). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00002B4402442A30 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `fast/forms/select-popup/popup-menu-appearance-rtl-default.html`: **failed** (FAIL FAIL FAIL FAIL). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00002B440244BF08 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `fast/forms/select-popup/popup-menu-move-after-open.html`: **failed** (FAIL FAIL FAIL FAIL). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00002B4402452538 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `fast/forms/select-popup/popup-menu-scrollbar-button-scrolls.html`: **failed** (FAIL FAIL FAIL FAIL). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Test output:
+  This is a testharness.js-based test.
+  [FAIL] Scrollbar clicks in a popup must scroll
+    assert_greater_than: expected a number greater than 0 but got 0
+  Harness: the test ran to completion.</pre>
+
+  </details>
+- `fast/forms/select-popup/popup-menu-appearance-long.html`: **failed** (FAIL FAIL FAIL FAIL). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00002B44024493F0 URL: about:blank?reset-web-test</pre>
 
   </details>
 - `fast/forms/select-popup/popup-menu-appearance-texttransform.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
@@ -797,86 +859,24 @@ Ran 2026-12-25 00:49 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   - Document 000015B402107960 URL: about:blank?reset-web-test</pre>
 
   </details>
-- `fast/forms/select-popup/popup-menu-appearance-custom-scrollbar-track-hover.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `fast/forms/select-popup/popup-menu-appearance-zoom110.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00002B4402110308 URL: about:blank?reset-web-test</pre>
+  - Document 000015B40210E550 URL: about:blank?reset-web-test</pre>
 
   </details>
-- `fast/forms/select-popup/popup-menu-scrollbar-button-scrolls.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `external/wpt/html/semantics/forms/the-select-element/customizable-select/select-click-drag-option.optional.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
   <pre>Test output:
   This is a testharness.js-based test.
-  [FAIL] Scrollbar clicks in a popup must scroll
-    assert_greater_than: expected a number greater than 0 but got 0
+  [FAIL] Clicking the invoker button and dragging to an option should choose that option and close the picker.
+    promise_test: Unhandled rejection with value: object &quot;Error: element event-dispatch intercepted error&quot;
+  [FAIL] mouse: Releasing the pointer on an option positioned on top of the invoker button should not close the picker.
+    promise_test: Unhandled rejection with value: object &quot;Error: element event-dispatch intercepted error&quot;
   Harness: the test ran to completion.</pre>
-
-  </details>
-- `fast/forms/select-popup/popup-menu-appearance-empty.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00002B440210C130 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `fast/forms/select-popup/popup-menu-appearance-single-option.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00002B440210C4D0 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `fast/forms/select-popup/popup-menu-appearance-many.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00002B4402442A30 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `fast/forms/select-popup/popup-menu-appearance-rtl-default.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00002B440244BF08 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `fast/forms/select-popup/popup-menu-move-after-open.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00002B4402452538 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `fast/forms/select-popup/popup-menu-appearance-zoom.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00002B440210D698 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `fast/forms/select-popup/popup-menu-appearance-long.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00002B44024493F0 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `fast/forms/select-popup/popup-menu-appearance-transform.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00002B4402450750 URL: about:blank?reset-web-test</pre>
 
   </details>
 - `external/wpt/html/semantics/forms/the-select-element/customizable-select/select-pick-option-dirtiness.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
@@ -1374,27 +1374,27 @@ Ran 2026-12-17 23:19 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesourc
 
 ## Memory safety
 
-**Passed**: 276 tests ran as expected (256 passed, 20 didn't), 21 didn't: 20 of them also fail without the feature.
+**Not passed**: 276 tests ran as expected (256 passed, 20 didn't), 21 didn't: 20 of them also fail without the feature. Rechecked 2026-12-25: 15 of the failures excused as also failing without the feature pass once every proposal feature is off, so they are new failures in the combined build (this patch or another; the next build checks which).
 
 The patch's web_tests and the regression folders below, in an AddressSanitizer build with leak detection. A crash, memory error or leak fails a test.
 
 Ran 2026-12-17 23:19 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesource.com/chromium/src/+/1e0e8cc03e61c0029281d3878fa1d25c2400d044), in 8.6 minutes.
 
-298 tests: 256 passed, 1 skipped, 1 unexpected pass, 20 expected failures, 20 known failures.
+298 tests: 256 passed, 1 skipped, 1 unexpected pass, 20 expected failures, 5 known failures, 15 failed.
 
 ### Didn't pass or didn't run
 
-- `external/wpt/html/semantics/forms/the-select-element/customizable-select/select-pick-option-dirtiness.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `fast/forms/select-popup/popup-menu-scrollbar-button-scrolls.html`: **failed** (FAIL FAIL FAIL FAIL). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
   <details><summary>Log excerpt</summary>
 
   <pre>Test output:
   This is a testharness.js-based test.
-  [FAIL] Picking an option that is already selected sets its dirtiness.
-    assert_equals: expected &quot;two&quot; but got &quot;one&quot;
+  [FAIL] Scrollbar clicks in a popup must scroll
+    assert_greater_than: expected a number greater than 0 but got 0
   Harness: the test ran to completion.</pre>
 
   </details>
-- `fast/forms/select-popup/popup-menu-appearance-long.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `fast/forms/select-popup/popup-menu-appearance-long.html`: **failed** (FAIL FAIL FAIL FAIL). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
@@ -1402,7 +1402,7 @@ Ran 2026-12-17 23:19 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesourc
   - Document 00007E9402109350 URL: about:blank?reset-web-test</pre>
 
   </details>
-- `fast/forms/select-popup/popup-menu-appearance-empty.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `fast/forms/select-popup/popup-menu-appearance-empty.html`: **failed** (FAIL FAIL FAIL FAIL). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
@@ -1410,7 +1410,7 @@ Ran 2026-12-17 23:19 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesourc
   - Document 00007E940210EFD8 URL: about:blank?reset-web-test</pre>
 
   </details>
-- `fast/forms/select-popup/popup-menu-mouse-operations.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `fast/forms/select-popup/popup-menu-mouse-operations.html`: **failed** (FAIL FAIL FAIL FAIL). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
   <details><summary>Log excerpt</summary>
 
   <pre>Test output:
@@ -1431,7 +1431,7 @@ Ran 2026-12-17 23:19 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesourc
   PASS internals.pagePopupWindow is null</pre>
 
   </details>
-- `fast/forms/select-popup/popup-menu-move-after-open.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `fast/forms/select-popup/popup-menu-move-after-open.html`: **failed** (FAIL FAIL FAIL FAIL). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
@@ -1439,7 +1439,7 @@ Ran 2026-12-17 23:19 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesourc
   - Document 00007E940210C2E0 URL: about:blank?reset-web-test</pre>
 
   </details>
-- `fast/forms/select-popup/popup-menu-appearance-custom-scrollbar-thumb-hover.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `fast/forms/select-popup/popup-menu-appearance-custom-scrollbar-thumb-hover.html`: **failed** (FAIL FAIL FAIL FAIL). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
@@ -1447,7 +1447,7 @@ Ran 2026-12-17 23:19 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesourc
   - Document 00007E94021192F0 URL: about:blank?reset-web-test</pre>
 
   </details>
-- `fast/forms/select-popup/popup-menu-appearance-rtl-default.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `fast/forms/select-popup/popup-menu-appearance-rtl-default.html`: **failed** (FAIL FAIL FAIL FAIL). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
@@ -1455,7 +1455,7 @@ Ran 2026-12-17 23:19 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesourc
   - Document 00007E9402108E50 URL: about:blank?reset-web-test</pre>
 
   </details>
-- `fast/forms/select-popup/popup-menu-appearance-custom-scrollbar-track-hover.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `fast/forms/select-popup/popup-menu-appearance-custom-scrollbar-track-hover.html`: **failed** (FAIL FAIL FAIL FAIL). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
@@ -1463,7 +1463,7 @@ Ran 2026-12-17 23:19 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesourc
   - Document 00007E9402112860 URL: about:blank?reset-web-test</pre>
 
   </details>
-- `fast/forms/select-popup/popup-menu-appearance-transform.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `fast/forms/select-popup/popup-menu-appearance-transform.html`: **failed** (FAIL FAIL FAIL FAIL). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
@@ -1471,7 +1471,7 @@ Ran 2026-12-17 23:19 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesourc
   - Document 00007E94021059D0 URL: about:blank?reset-web-test</pre>
 
   </details>
-- `fast/forms/select-popup/popup-menu-appearance.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `fast/forms/select-popup/popup-menu-appearance.html`: **failed** (FAIL FAIL FAIL FAIL). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
@@ -1479,15 +1479,7 @@ Ran 2026-12-17 23:19 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesourc
   - Document 00007E940210C178 URL: about:blank?reset-web-test</pre>
 
   </details>
-- `fast/forms/select-popup/popup-menu-appearance-zoom110.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007E9402112228 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `fast/forms/select-popup/popup-menu-appearance-zoom.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `fast/forms/select-popup/popup-menu-appearance-zoom.html`: **failed** (FAIL FAIL FAIL FAIL). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
@@ -1495,7 +1487,7 @@ Ran 2026-12-17 23:19 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesourc
   - Document 00007EA402113C50 URL: about:blank?reset-web-test</pre>
 
   </details>
-- `fast/forms/select-popup/popup-menu-resize-after-open.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `fast/forms/select-popup/popup-menu-resize-after-open.html`: **failed** (FAIL FAIL FAIL FAIL). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
   <details><summary>Log excerpt</summary>
 
   <pre>Test output:
@@ -1507,6 +1499,38 @@ Ran 2026-12-17 23:19 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesourc
   o2</pre>
 
   </details>
+- `fast/forms/select-popup/popup-menu-appearance-tall.html`: **failed** (FAIL FAIL FAIL FAIL). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007EA40258C5E8 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `fast/forms/select-popup/popup-menu-appearance-single-option.html`: **failed** (FAIL FAIL FAIL FAIL). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007E9402105A60 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `fast/forms/select-popup/popup-menu-appearance-many.html`: **failed** (FAIL FAIL FAIL FAIL). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007EA402382960 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `fast/forms/select-popup/popup-menu-appearance-zoom110.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007E9402112228 URL: about:blank?reset-web-test</pre>
+
+  </details>
 - `fast/forms/select-popup/popup-menu-appearance-texttransform.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
@@ -1515,37 +1539,13 @@ Ran 2026-12-17 23:19 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesourc
   - Document 00007EA402585C50 URL: about:blank?reset-web-test</pre>
 
   </details>
-- `fast/forms/select-popup/popup-menu-appearance-tall.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007EA40258C5E8 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `fast/forms/select-popup/popup-menu-appearance-single-option.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007E9402105A60 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `fast/forms/select-popup/popup-menu-appearance-many.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007EA402382960 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `fast/forms/select-popup/popup-menu-scrollbar-button-scrolls.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `external/wpt/html/semantics/forms/the-select-element/customizable-select/select-pick-option-dirtiness.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
   <pre>Test output:
   This is a testharness.js-based test.
-  [FAIL] Scrollbar clicks in a popup must scroll
-    assert_greater_than: expected a number greater than 0 but got 0
+  [FAIL] Picking an option that is already selected sets its dirtiness.
+    assert_equals: expected &quot;two&quot; but got &quot;one&quot;
   Harness: the test ran to completion.</pre>
 
   </details>
@@ -2002,17 +2002,17 @@ Ran 2026-12-17 23:19 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesourc
 
 ## Regressions
 
-**Passed**: 273 tests ran as expected (253 passed, 20 didn't), 21 didn't: 20 of them also fail without the feature.
+**Not passed**: 273 tests ran as expected (253 passed, 20 didn't), 21 didn't: 20 of them also fail without the feature. Rechecked 2026-12-25: 15 of the failures excused as also failing without the feature pass once every proposal feature is off, so they are new failures in the combined build (this patch or another; the next build checks which).
 
 Chromium's existing web_tests in the folders patch.json lists, with the feature on. Only a test that fails with the patch and not without it counts.
 
 Ran 2026-12-17 23:19 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesource.com/chromium/src/+/1e0e8cc03e61c0029281d3878fa1d25c2400d044), in 10.8 minutes.
 
-294 tests: 253 passed, 1 unexpected pass, 20 expected failures, 20 known failures.
+294 tests: 253 passed, 1 unexpected pass, 20 expected failures, 5 known failures, 15 failed.
 
 ### Didn't pass or didn't run
 
-- `fast/forms/select-popup/popup-menu-resize-after-open.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `fast/forms/select-popup/popup-menu-resize-after-open.html`: **failed** (FAIL FAIL FAIL FAIL). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
   <details><summary>Log excerpt</summary>
 
   <pre>Test output:
@@ -2024,7 +2024,7 @@ Ran 2026-12-17 23:19 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesourc
   o2</pre>
 
   </details>
-- `fast/forms/select-popup/popup-menu-appearance-single-option.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `fast/forms/select-popup/popup-menu-appearance-single-option.html`: **failed** (FAIL FAIL FAIL FAIL). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
@@ -2032,7 +2032,7 @@ Ran 2026-12-17 23:19 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesourc
   - Document 0000575C021059E8 URL: about:blank?reset-web-test</pre>
 
   </details>
-- `fast/forms/select-popup/popup-menu-appearance-many.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `fast/forms/select-popup/popup-menu-appearance-many.html`: **failed** (FAIL FAIL FAIL FAIL). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
@@ -2040,15 +2040,7 @@ Ran 2026-12-17 23:19 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesourc
   - Document 0000575C02202900 URL: about:blank?reset-web-test</pre>
 
   </details>
-- `external/wpt/html/semantics/forms/the-select-element/customizable-select/select-picker-hover-after-picking.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  Harness: the test ran to completion.</pre>
-
-  </details>
-- `fast/forms/select-popup/popup-menu-appearance-zoom.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `fast/forms/select-popup/popup-menu-appearance-zoom.html`: **failed** (FAIL FAIL FAIL FAIL). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
@@ -2056,17 +2048,7 @@ Ran 2026-12-17 23:19 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesourc
   - Document 0000575C02210130 URL: about:blank?reset-web-test</pre>
 
   </details>
-- `external/wpt/html/semantics/forms/the-select-element/customizable-select/select-pick-option-dirtiness.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] Picking an option that is already selected sets its dirtiness.
-    assert_equals: expected &quot;two&quot; but got &quot;one&quot;
-  Harness: the test ran to completion.</pre>
-
-  </details>
-- `fast/forms/select-popup/popup-menu-move-after-open.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `fast/forms/select-popup/popup-menu-move-after-open.html`: **failed** (FAIL FAIL FAIL FAIL). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
@@ -2074,7 +2056,7 @@ Ran 2026-12-17 23:19 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesourc
   - Document 0000575C02216610 URL: about:blank?reset-web-test</pre>
 
   </details>
-- `fast/forms/select-popup/popup-menu-appearance-long.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `fast/forms/select-popup/popup-menu-appearance-long.html`: **failed** (FAIL FAIL FAIL FAIL). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
@@ -2082,7 +2064,7 @@ Ran 2026-12-17 23:19 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesourc
   - Document 0000575C022092D8 URL: about:blank?reset-web-test</pre>
 
   </details>
-- `fast/forms/select-popup/popup-menu-scrollbar-button-scrolls.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `fast/forms/select-popup/popup-menu-scrollbar-button-scrolls.html`: **failed** (FAIL FAIL FAIL FAIL). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
   <details><summary>Log excerpt</summary>
 
   <pre>Test output:
@@ -2092,7 +2074,7 @@ Ran 2026-12-17 23:19 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesourc
   Harness: the test ran to completion.</pre>
 
   </details>
-- `fast/forms/select-popup/popup-menu-appearance-transform.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `fast/forms/select-popup/popup-menu-appearance-transform.html`: **failed** (FAIL FAIL FAIL FAIL). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
@@ -2100,7 +2082,15 @@ Ran 2026-12-17 23:19 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesourc
   - Document 0000575C0220FD90 URL: about:blank?reset-web-test</pre>
 
   </details>
-- `fast/forms/select-popup/popup-menu-mouse-operations.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `fast/forms/select-popup/popup-menu-appearance-empty.html`: **failed** (FAIL FAIL FAIL FAIL). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 0000575C0220D8C8 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `fast/forms/select-popup/popup-menu-mouse-operations.html`: **failed** (FAIL FAIL FAIL FAIL). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
   <details><summary>Log excerpt</summary>
 
   <pre>Test output:
@@ -2121,23 +2111,7 @@ Ran 2026-12-17 23:19 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesourc
   PASS internals.pagePopupWindow is null</pre>
 
   </details>
-- `fast/forms/select-popup/popup-menu-appearance-empty.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 0000575C0220D8C8 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `fast/forms/select-popup/popup-menu-appearance-texttransform.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 0000575C02205BD8 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `fast/forms/select-popup/popup-menu-appearance.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `fast/forms/select-popup/popup-menu-appearance.html`: **failed** (FAIL FAIL FAIL FAIL). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
@@ -2145,7 +2119,7 @@ Ran 2026-12-17 23:19 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesourc
   - Document 0000575C0220C260 URL: about:blank?reset-web-test</pre>
 
   </details>
-- `fast/forms/select-popup/popup-menu-appearance-tall.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `fast/forms/select-popup/popup-menu-appearance-tall.html`: **failed** (FAIL FAIL FAIL FAIL). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
@@ -2153,12 +2127,46 @@ Ran 2026-12-17 23:19 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesourc
   - Document 0000575C02206358 URL: about:blank?reset-web-test</pre>
 
   </details>
-- `fast/forms/select-popup/popup-menu-appearance-custom-scrollbar-thumb-hover.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `fast/forms/select-popup/popup-menu-appearance-custom-scrollbar-thumb-hover.html`: **failed** (FAIL FAIL FAIL FAIL). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
   There are 1 documents currently alive:
   - Document 000061740210B6E8 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `fast/forms/select-popup/popup-menu-appearance-custom-scrollbar-track-hover.html`: **failed** (FAIL FAIL FAIL FAIL). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00006174021171B8 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `fast/forms/select-popup/popup-menu-appearance-rtl-default.html`: **failed** (FAIL FAIL FAIL FAIL). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 0000575C0210A9D8 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `fast/forms/select-popup/popup-menu-appearance-zoom110.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 000061740210EF68 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `external/wpt/html/semantics/forms/the-select-element/customizable-select/select-pick-option-dirtiness.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Test output:
+  This is a testharness.js-based test.
+  [FAIL] Picking an option that is already selected sets its dirtiness.
+    assert_equals: expected &quot;two&quot; but got &quot;one&quot;
+  Harness: the test ran to completion.</pre>
 
   </details>
 - `external/wpt/html/semantics/forms/the-select-element/customizable-select/select-click-drag-option.optional.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
@@ -2173,28 +2181,20 @@ Ran 2026-12-17 23:19 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesourc
   Harness: the test ran to completion.</pre>
 
   </details>
-- `fast/forms/select-popup/popup-menu-appearance-custom-scrollbar-track-hover.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `external/wpt/html/semantics/forms/the-select-element/customizable-select/select-picker-hover-after-picking.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00006174021171B8 URL: about:blank?reset-web-test</pre>
+  <pre>Test output:
+  This is a testharness.js-based test.
+  Harness: the test ran to completion.</pre>
 
   </details>
-- `fast/forms/select-popup/popup-menu-appearance-zoom110.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `fast/forms/select-popup/popup-menu-appearance-texttransform.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
   There are 1 documents currently alive:
-  - Document 000061740210EF68 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `fast/forms/select-popup/popup-menu-appearance-rtl-default.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 0000575C0210A9D8 URL: about:blank?reset-web-test</pre>
+  - Document 0000575C02205BD8 URL: about:blank?reset-web-test</pre>
 
   </details>
 - `fast/forms/select-popup/popup-menu-appearance-coarse.html`: **expected failure** (TIMEOUT). Chromium's test expectations already expect it to fail: FAIL TIMEOUT PASS.

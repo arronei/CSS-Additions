@@ -224,14 +224,22 @@ Ran 2026-12-25 03:02 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
 
 ### Memory safety: Not passed
 
-314 tests ran as expected (306 passed, 8 didn't), 25 didn't: 21 of them also fail without the feature. New failures: wpt_internal/image-rendering/image-rendering-canvas.html, wpt_internal/image-rendering/image-rendering-after-transition.html, wpt_internal/image-rendering/image-rendering-video.html, wpt_internal/image-rendering/image-rendering-border-image.html
+314 tests ran as expected (306 passed, 8 didn't), 25 didn't: 21 of them also fail without the feature. New failures: wpt_internal/image-rendering/image-rendering-canvas.html, wpt_internal/image-rendering/image-rendering-after-transition.html, wpt_internal/image-rendering/image-rendering-video.html, wpt_internal/image-rendering/image-rendering-border-image.html Rechecked 2026-12-25: 2 of the failures excused as also failing without the feature pass once every proposal feature is off, so they are new failures in the combined build (this patch or another; the next build checks which).
 
 Ran 2026-12-25 03:02 UTC on Chromium [`82d80ef58c`](https://chromium.googlesource.com/chromium/src/+/82d80ef58c5649e3c0adce480df0e1e476d55c7e), in 5.8 minutes.
 
-340 tests: 306 passed, 1 skipped, 8 expected failures, 21 known failures, 4 failed.
+340 tests: 306 passed, 1 skipped, 8 expected failures, 19 known failures, 6 failed.
 
 #### Didn't pass or didn't run
 
+- `external/wpt/css/css-images/parsing/image-rendering-valid.html`: **failed** (FAIL FAIL FAIL FAIL). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Test output:
+  This is a testharness.js-based test.
+  Harness: the test ran to completion.</pre>
+
+  </details>
 - `wpt_internal/image-rendering/image-rendering-canvas.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
   <details><summary>Log excerpt</summary>
 
@@ -266,12 +274,12 @@ Ran 2026-12-25 03:02 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   - Document 00007E9C02107318 URL: about:blank?reset-web-test</pre>
 
   </details>
-- `images/png-with-color-profile.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `external/wpt/css/css-images/parsing/image-rendering-computed.html`: **failed** (FAIL FAIL FAIL FAIL). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
   <details><summary>Log excerpt</summary>
 
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007E9402103418 URL: about:blank?reset-web-test</pre>
+  <pre>Test output:
+  This is a testharness.js-based test.
+  Harness: the test ran to completion.</pre>
 
   </details>
 - `images/rendering-broken-10px-images.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
@@ -354,20 +362,12 @@ Ran 2026-12-25 03:02 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   - Document 00007E8C02103610 URL: about:blank?reset-web-test</pre>
 
   </details>
-- `external/wpt/css/css-images/parsing/image-rendering-computed.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `images/png-with-color-profile.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  <pre>Test output:
-  This is a testharness.js-based test.
-  Harness: the test ran to completion.</pre>
-
-  </details>
-- `external/wpt/css/css-images/parsing/image-rendering-valid.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  Harness: the test ran to completion.</pre>
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007E9402103418 URL: about:blank?reset-web-test</pre>
 
   </details>
 - `images/imagemap-focus-ring-zoom.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
@@ -811,22 +811,30 @@ Ran 2026-12-25 03:02 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
 
 </details>
 
-### Regressions: Passed
+### Regressions: Not passed
 
-245 tests ran as expected (237 passed, 8 didn't), 21 didn't: 21 of them also fail without the feature.
+245 tests ran as expected (237 passed, 8 didn't), 21 didn't: 21 of them also fail without the feature. Rechecked 2026-12-25: 2 of the failures excused as also failing without the feature pass once every proposal feature is off, so they are new failures in the combined build (this patch or another; the next build checks which).
 
 Ran 2026-12-25 03:02 UTC on Chromium [`82d80ef58c`](https://chromium.googlesource.com/chromium/src/+/82d80ef58c5649e3c0adce480df0e1e476d55c7e), in 2.8 minutes.
 
-266 tests: 237 passed, 8 expected failures, 21 known failures.
+266 tests: 237 passed, 8 expected failures, 19 known failures, 2 failed.
 
 #### Didn't pass or didn't run
 
-- `images/png-suite/test.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `external/wpt/css/css-images/parsing/image-rendering-valid.html`: **failed** (FAIL FAIL FAIL FAIL). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
   <details><summary>Log excerpt</summary>
 
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 0000135402109060 URL: about:blank?reset-web-test</pre>
+  <pre>Test output:
+  This is a testharness.js-based test.
+  Harness: the test ran to completion.</pre>
+
+  </details>
+- `external/wpt/css/css-images/parsing/image-rendering-computed.html`: **failed** (FAIL FAIL FAIL FAIL). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Test output:
+  This is a testharness.js-based test.
+  Harness: the test ran to completion.</pre>
 
   </details>
 - `images/image-map-anchor-children.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
@@ -875,14 +883,6 @@ Ran 2026-12-25 03:02 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   <pre>Error output:
   There are 1 documents currently alive:
   - Document 0000297C02103438 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `external/wpt/css/css-images/parsing/image-rendering-computed.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  Harness: the test ran to completion.</pre>
 
   </details>
 - `images/favicon-as-image.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
@@ -957,12 +957,12 @@ Ran 2026-12-25 03:02 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   - Document 00000B740210C378 URL: about:blank?reset-web-test</pre>
 
   </details>
-- `external/wpt/css/css-images/parsing/image-rendering-valid.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `images/png-suite/test.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
   <details><summary>Log excerpt</summary>
 
-  <pre>Test output:
-  This is a testharness.js-based test.
-  Harness: the test ran to completion.</pre>
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 0000135402109060 URL: about:blank?reset-web-test</pre>
 
   </details>
 - `images/pixel-crack-image-background-webkit-transform-scale.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.

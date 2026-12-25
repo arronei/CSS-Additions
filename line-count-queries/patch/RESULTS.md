@@ -86,11 +86,11 @@ Ran 2026-12-25 07:28 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
 
 ### Memory safety: Not passed
 
-492 tests ran as expected, 12 didn't: 7 of them also fail without the feature. New failures: wpt_internal/line-count-queries/edge-cases.html, wpt_internal/line-count-queries/line-count-animations.html, wpt_internal/line-count-queries/line-count-changes.html
+492 tests ran as expected, 12 didn't: 7 of them also fail without the feature. New failures: wpt_internal/line-count-queries/edge-cases.html, wpt_internal/line-count-queries/line-count-animations.html, wpt_internal/line-count-queries/line-count-changes.html Rechecked 2026-12-25: 7 of the failures excused as also failing without the feature pass once every proposal feature is off, so they are new failures in the combined build (this patch or another; the next build checks which).
 
 Ran 2026-12-25 07:28 UTC on Chromium [`82d80ef58c`](https://chromium.googlesource.com/chromium/src/+/82d80ef58c5649e3c0adce480df0e1e476d55c7e).
 
-560 tests: 489 passed, 56 skipped, 2 unexpected pass, 2 expected failures, 7 known failures, 1 flaky, 3 failed.
+560 tests: 489 passed, 56 skipped, 2 unexpected pass, 2 expected failures, 1 flaky, 10 failed.
 
 #### Didn't pass or didn't run
 
@@ -104,36 +104,7 @@ Ran 2026-12-25 07:28 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   Harness: the test ran to completion.</pre>
 
   </details>
-- `wpt_internal/line-count-queries/line-count-animations.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] an animation that script starts affects the count
-    assert_equals: at 0ms of 1000ms: an animation that script starts runs in the base styles, and affects the count (#base) expected 2 but got 3
-  Harness: the test ran to completion.</pre>
-
-  </details>
-- `wpt_internal/line-count-queries/edge-cases.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  Harness Error. harness_status.status = 1 , harness_status.message = `test` invoked after `promise_setup`
-  Harness: the test ran to completion.</pre>
-
-  </details>
-- `external/wpt/css/css-conditional/container-queries/container-for-cue.html`: **flaky** (TIMEOUT PASS). Passed on a retry: TIMEOUT PASS.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  [11708:25948:1224/225832.544:ERROR:media\gpu\gpu_video_encode_accelerator_factory.cc:139] Failed to enum adapter by LUID
-  [11708:25948:1224/225832.544:ERROR:media\gpu\gpu_video_encode_accelerator_factory.cc:161] Failed to get an adapter by LUID
-  [27432:15860:1224/225832.548:ERROR:media\filters\ffmpeg_demuxer.cc:1702] FFmpegDemuxer: no supported streams
-  [27432:19044:1224/225832.553:WARNING:media\filters\ffmpeg_demuxer.cc:1704] PipelineStatus::DEMUXER_ERROR_NO_SUPPORTED_STREAMS</pre>
-
-  </details>
-- `external/wpt/css/css-conditional/container-queries/query-evaluation-style-range-negative.html`: **known failure** (CRASH CRASH CRASH CRASH). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `external/wpt/css/css-conditional/container-queries/query-evaluation-style.html`: **failed** (CRASH CRASH CRASH CRASH). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
   <details><summary>Log excerpt</summary>
 
   <pre>Crash log:
@@ -142,7 +113,7 @@ Ran 2026-12-25 07:28 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   STDOUT: Content-Type: text/plain
   STDOUT: #EOF
   STDOUT: #EOF
-  STDERR: [28376:50452:1224/225808.582:FATAL:third_party\blink\renderer\core\css\media_query_exp.h:359] DCHECK failed: HasMediaFeature() || IsCustomMedia(). 
+  STDERR: [11904:40104:1224/225455.559:FATAL:third_party\blink\renderer\core\css\media_query_exp.h:359] DCHECK failed: HasMediaFeature() || IsCustomMedia(). 
   STDERR: 	content_shell!base::debug::CollectStackTrace [0x7ff66fdb5cba+3a] (D:\src\chromium\src\base\debug\stack_trace_win.cc:428)
   STDERR: 	content_shell!base::debug::StackTrace::StackTrace [0x7ff66fddae5b+24b] (D:\src\chromium\src\base\debug\stack_trace.cc:281)
   STDERR: 	content_shell!logging::LogMessage::Flush [0x7ff66ffe8583+2c3] (D:\src\chromium\src\base\logging.cc:688)
@@ -154,91 +125,7 @@ Ran 2026-12-25 07:28 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   STDERR: 	content_shell!blink::MediaQueryEvaluator::Eval [0x7ff67a95ed1e+2ee]</pre>
 
   </details>
-- `external/wpt/css/css-conditional/container-queries/at-container-style-parsing.html`: **known failure** (CRASH CRASH CRASH CRASH). Also fails with the feature turned off in this build, so the feature didn't cause it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Crash log:
-  crash log for renderer (pid &lt;unknown&gt;):
-  STDOUT: #CRASHED - renderer
-  STDOUT: Content-Type: text/plain
-  STDOUT: #EOF
-  STDOUT: #EOF
-  STDERR: [51460:11464:1224/225719.520:FATAL:third_party\blink\renderer\core\css\media_query_exp.h:359] DCHECK failed: HasMediaFeature() || IsCustomMedia(). 
-  STDERR: 	content_shell!base::debug::CollectStackTrace [0x7ff66fdb5cba+3a] (D:\src\chromium\src\base\debug\stack_trace_win.cc:428)
-  STDERR: 	content_shell!base::debug::StackTrace::StackTrace [0x7ff66fddae5b+24b] (D:\src\chromium\src\base\debug\stack_trace.cc:281)
-  STDERR: 	content_shell!logging::LogMessage::Flush [0x7ff66ffe8583+2c3] (D:\src\chromium\src\base\logging.cc:688)
-  STDERR: 	content_shell!logging::LogMessage::~LogMessage [0x7ff66ffe8076+36] (D:\src\chromium\src\base\logging.cc:678)
-  STDERR: 	content_shell!logging::`anonymous namespace&#39;::DCheckLogMessage::~DCheckLogMessage [0x7ff6700493dc+9c] (D:\src\chromium\src\base\check.cc:187)
-  STDERR: 	content_shell!logging::CheckError::~CheckError [0x7ff670048268+78] (D:\src\chromium\src\base\check.cc:352)
-  STDERR: 	content_shell!blink::MediaQueryFeatureExpNode::Name [0x7ff67a97cb47+167]
-  STDERR: 	content_shell!blink::MediaQueryEvaluator::EvalFeature [0x7ff67a979d0c+86c]
-  STDERR: 	content_shell!blink::ConditionalExpNodeOr::Evaluate [0x7ff681c01090+130]</pre>
-
-  </details>
-- `external/wpt/css/css-conditional/container-queries/style-container-viewport-unit-invalidation.html`: **known failure** (CRASH CRASH CRASH CRASH). Also fails with the feature turned off in this build, so the feature didn't cause it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Crash log:
-  crash log for renderer (pid &lt;unknown&gt;):
-  STDOUT: #CRASHED - renderer
-  STDOUT: Content-Type: text/plain
-  STDOUT: #EOF
-  STDOUT: #EOF
-  STDERR: [41300:35700:1224/225657.414:FATAL:third_party\blink\renderer\core\css\media_query_exp.h:359] DCHECK failed: HasMediaFeature() || IsCustomMedia(). 
-  STDERR: 	content_shell!base::debug::CollectStackTrace [0x7ff66fdb5cba+3a] (D:\src\chromium\src\base\debug\stack_trace_win.cc:428)
-  STDERR: 	content_shell!base::debug::StackTrace::StackTrace [0x7ff66fddae5b+24b] (D:\src\chromium\src\base\debug\stack_trace.cc:281)
-  STDERR: 	content_shell!logging::LogMessage::Flush [0x7ff66ffe8583+2c3] (D:\src\chromium\src\base\logging.cc:688)
-  STDERR: 	content_shell!logging::LogMessage::~LogMessage [0x7ff66ffe8076+36] (D:\src\chromium\src\base\logging.cc:678)
-  STDERR: 	content_shell!logging::`anonymous namespace&#39;::DCheckLogMessage::~DCheckLogMessage [0x7ff6700493dc+9c] (D:\src\chromium\src\base\check.cc:187)
-  STDERR: 	content_shell!logging::CheckError::~CheckError [0x7ff670048268+78] (D:\src\chromium\src\base\check.cc:352)
-  STDERR: 	content_shell!blink::MediaQueryFeatureExpNode::Name [0x7ff67a97cb47+167]
-  STDERR: 	content_shell!blink::MediaQueryEvaluator::EvalFeature [0x7ff67a979d0c+86c]
-  STDERR: 	content_shell!blink::MediaQueryEvaluator::Eval [0x7ff67a95ed1e+2ee]</pre>
-
-  </details>
-- `external/wpt/css/css-conditional/container-queries/style-container-size-unit-invalidation.html`: **known failure** (CRASH CRASH CRASH CRASH). Also fails with the feature turned off in this build, so the feature didn't cause it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Crash log:
-  crash log for renderer (pid &lt;unknown&gt;):
-  STDOUT: #CRASHED - renderer
-  STDOUT: Content-Type: text/plain
-  STDOUT: #EOF
-  STDOUT: #EOF
-  STDERR: [13540:23164:1224/225632.115:FATAL:third_party\blink\renderer\core\css\media_query_exp.h:359] DCHECK failed: HasMediaFeature() || IsCustomMedia(). 
-  STDERR: 	content_shell!base::debug::CollectStackTrace [0x7ff66fdb5cba+3a] (D:\src\chromium\src\base\debug\stack_trace_win.cc:428)
-  STDERR: 	content_shell!base::debug::StackTrace::StackTrace [0x7ff66fddae5b+24b] (D:\src\chromium\src\base\debug\stack_trace.cc:281)
-  STDERR: 	content_shell!logging::LogMessage::Flush [0x7ff66ffe8583+2c3] (D:\src\chromium\src\base\logging.cc:688)
-  STDERR: 	content_shell!logging::LogMessage::~LogMessage [0x7ff66ffe8076+36] (D:\src\chromium\src\base\logging.cc:678)
-  STDERR: 	content_shell!logging::`anonymous namespace&#39;::DCheckLogMessage::~DCheckLogMessage [0x7ff6700493dc+9c] (D:\src\chromium\src\base\check.cc:187)
-  STDERR: 	content_shell!logging::CheckError::~CheckError [0x7ff670048268+78] (D:\src\chromium\src\base\check.cc:352)
-  STDERR: 	content_shell!blink::MediaQueryFeatureExpNode::Name [0x7ff67a97cb47+167]
-  STDERR: 	content_shell!blink::MediaQueryEvaluator::EvalFeature [0x7ff67a979d0c+86c]
-  STDERR: 	content_shell!blink::MediaQueryEvaluator::Eval [0x7ff67a95ed1e+2ee]</pre>
-
-  </details>
-- `external/wpt/css/css-conditional/container-queries/style-range-dynamic.html`: **known failure** (CRASH CRASH CRASH CRASH). Also fails with the feature turned off in this build, so the feature didn't cause it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Crash log:
-  crash log for renderer (pid &lt;unknown&gt;):
-  STDOUT: #CRASHED - renderer
-  STDOUT: Content-Type: text/plain
-  STDOUT: #EOF
-  STDOUT: #EOF
-  STDERR: [23940:52756:1224/225618.889:FATAL:third_party\blink\renderer\core\css\media_query_exp.h:359] DCHECK failed: HasMediaFeature() || IsCustomMedia(). 
-  STDERR: 	content_shell!base::debug::CollectStackTrace [0x7ff66fdb5cba+3a] (D:\src\chromium\src\base\debug\stack_trace_win.cc:428)
-  STDERR: 	content_shell!base::debug::StackTrace::StackTrace [0x7ff66fddae5b+24b] (D:\src\chromium\src\base\debug\stack_trace.cc:281)
-  STDERR: 	content_shell!logging::LogMessage::Flush [0x7ff66ffe8583+2c3] (D:\src\chromium\src\base\logging.cc:688)
-  STDERR: 	content_shell!logging::LogMessage::~LogMessage [0x7ff66ffe8076+36] (D:\src\chromium\src\base\logging.cc:678)
-  STDERR: 	content_shell!logging::`anonymous namespace&#39;::DCheckLogMessage::~DCheckLogMessage [0x7ff6700493dc+9c] (D:\src\chromium\src\base\check.cc:187)
-  STDERR: 	content_shell!logging::CheckError::~CheckError [0x7ff670048268+78] (D:\src\chromium\src\base\check.cc:352)
-  STDERR: 	content_shell!blink::MediaQueryFeatureExpNode::Name [0x7ff67a97cb47+167]
-  STDERR: 	content_shell!blink::MediaQueryEvaluator::EvalFeature [0x7ff67a979d0c+86c]
-  STDERR: 	content_shell!blink::MediaQueryEvaluator::Eval [0x7ff67a95ed1e+2ee]</pre>
-
-  </details>
-- `external/wpt/css/css-conditional/container-queries/style-range-var-in-function-change.html`: **known failure** (CRASH CRASH CRASH CRASH). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `external/wpt/css/css-conditional/container-queries/style-range-var-in-function-change.html`: **failed** (CRASH CRASH CRASH CRASH). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
   <details><summary>Log excerpt</summary>
 
   <pre>Crash log:
@@ -259,7 +146,7 @@ Ran 2026-12-25 07:28 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   STDERR: 	content_shell!blink::MediaQueryEvaluator::Eval [0x7ff67a95ed1e+2ee]</pre>
 
   </details>
-- `external/wpt/css/css-conditional/container-queries/query-evaluation-style.html`: **known failure** (CRASH CRASH CRASH CRASH). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `external/wpt/css/css-conditional/container-queries/style-range-dynamic.html`: **failed** (CRASH CRASH CRASH CRASH). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
   <details><summary>Log excerpt</summary>
 
   <pre>Crash log:
@@ -268,7 +155,7 @@ Ran 2026-12-25 07:28 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   STDOUT: Content-Type: text/plain
   STDOUT: #EOF
   STDOUT: #EOF
-  STDERR: [11904:40104:1224/225455.559:FATAL:third_party\blink\renderer\core\css\media_query_exp.h:359] DCHECK failed: HasMediaFeature() || IsCustomMedia(). 
+  STDERR: [23940:52756:1224/225618.889:FATAL:third_party\blink\renderer\core\css\media_query_exp.h:359] DCHECK failed: HasMediaFeature() || IsCustomMedia(). 
   STDERR: 	content_shell!base::debug::CollectStackTrace [0x7ff66fdb5cba+3a] (D:\src\chromium\src\base\debug\stack_trace_win.cc:428)
   STDERR: 	content_shell!base::debug::StackTrace::StackTrace [0x7ff66fddae5b+24b] (D:\src\chromium\src\base\debug\stack_trace.cc:281)
   STDERR: 	content_shell!logging::LogMessage::Flush [0x7ff66ffe8583+2c3] (D:\src\chromium\src\base\logging.cc:688)
@@ -278,6 +165,127 @@ Ran 2026-12-25 07:28 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   STDERR: 	content_shell!blink::MediaQueryFeatureExpNode::Name [0x7ff67a97cb47+167]
   STDERR: 	content_shell!blink::MediaQueryEvaluator::EvalFeature [0x7ff67a979d0c+86c]
   STDERR: 	content_shell!blink::MediaQueryEvaluator::Eval [0x7ff67a95ed1e+2ee]</pre>
+
+  </details>
+- `external/wpt/css/css-conditional/container-queries/style-container-size-unit-invalidation.html`: **failed** (CRASH CRASH CRASH CRASH). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Crash log:
+  crash log for renderer (pid &lt;unknown&gt;):
+  STDOUT: #CRASHED - renderer
+  STDOUT: Content-Type: text/plain
+  STDOUT: #EOF
+  STDOUT: #EOF
+  STDERR: [13540:23164:1224/225632.115:FATAL:third_party\blink\renderer\core\css\media_query_exp.h:359] DCHECK failed: HasMediaFeature() || IsCustomMedia(). 
+  STDERR: 	content_shell!base::debug::CollectStackTrace [0x7ff66fdb5cba+3a] (D:\src\chromium\src\base\debug\stack_trace_win.cc:428)
+  STDERR: 	content_shell!base::debug::StackTrace::StackTrace [0x7ff66fddae5b+24b] (D:\src\chromium\src\base\debug\stack_trace.cc:281)
+  STDERR: 	content_shell!logging::LogMessage::Flush [0x7ff66ffe8583+2c3] (D:\src\chromium\src\base\logging.cc:688)
+  STDERR: 	content_shell!logging::LogMessage::~LogMessage [0x7ff66ffe8076+36] (D:\src\chromium\src\base\logging.cc:678)
+  STDERR: 	content_shell!logging::`anonymous namespace&#39;::DCheckLogMessage::~DCheckLogMessage [0x7ff6700493dc+9c] (D:\src\chromium\src\base\check.cc:187)
+  STDERR: 	content_shell!logging::CheckError::~CheckError [0x7ff670048268+78] (D:\src\chromium\src\base\check.cc:352)
+  STDERR: 	content_shell!blink::MediaQueryFeatureExpNode::Name [0x7ff67a97cb47+167]
+  STDERR: 	content_shell!blink::MediaQueryEvaluator::EvalFeature [0x7ff67a979d0c+86c]
+  STDERR: 	content_shell!blink::MediaQueryEvaluator::Eval [0x7ff67a95ed1e+2ee]</pre>
+
+  </details>
+- `external/wpt/css/css-conditional/container-queries/style-container-viewport-unit-invalidation.html`: **failed** (CRASH CRASH CRASH CRASH). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Crash log:
+  crash log for renderer (pid &lt;unknown&gt;):
+  STDOUT: #CRASHED - renderer
+  STDOUT: Content-Type: text/plain
+  STDOUT: #EOF
+  STDOUT: #EOF
+  STDERR: [41300:35700:1224/225657.414:FATAL:third_party\blink\renderer\core\css\media_query_exp.h:359] DCHECK failed: HasMediaFeature() || IsCustomMedia(). 
+  STDERR: 	content_shell!base::debug::CollectStackTrace [0x7ff66fdb5cba+3a] (D:\src\chromium\src\base\debug\stack_trace_win.cc:428)
+  STDERR: 	content_shell!base::debug::StackTrace::StackTrace [0x7ff66fddae5b+24b] (D:\src\chromium\src\base\debug\stack_trace.cc:281)
+  STDERR: 	content_shell!logging::LogMessage::Flush [0x7ff66ffe8583+2c3] (D:\src\chromium\src\base\logging.cc:688)
+  STDERR: 	content_shell!logging::LogMessage::~LogMessage [0x7ff66ffe8076+36] (D:\src\chromium\src\base\logging.cc:678)
+  STDERR: 	content_shell!logging::`anonymous namespace&#39;::DCheckLogMessage::~DCheckLogMessage [0x7ff6700493dc+9c] (D:\src\chromium\src\base\check.cc:187)
+  STDERR: 	content_shell!logging::CheckError::~CheckError [0x7ff670048268+78] (D:\src\chromium\src\base\check.cc:352)
+  STDERR: 	content_shell!blink::MediaQueryFeatureExpNode::Name [0x7ff67a97cb47+167]
+  STDERR: 	content_shell!blink::MediaQueryEvaluator::EvalFeature [0x7ff67a979d0c+86c]
+  STDERR: 	content_shell!blink::MediaQueryEvaluator::Eval [0x7ff67a95ed1e+2ee]</pre>
+
+  </details>
+- `wpt_internal/line-count-queries/line-count-animations.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Test output:
+  This is a testharness.js-based test.
+  [FAIL] an animation that script starts affects the count
+    assert_equals: at 0ms of 1000ms: an animation that script starts runs in the base styles, and affects the count (#base) expected 2 but got 3
+  Harness: the test ran to completion.</pre>
+
+  </details>
+- `external/wpt/css/css-conditional/container-queries/query-evaluation-style-range-negative.html`: **failed** (CRASH CRASH CRASH CRASH). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Crash log:
+  crash log for renderer (pid &lt;unknown&gt;):
+  STDOUT: #CRASHED - renderer
+  STDOUT: Content-Type: text/plain
+  STDOUT: #EOF
+  STDOUT: #EOF
+  STDERR: [28376:50452:1224/225808.582:FATAL:third_party\blink\renderer\core\css\media_query_exp.h:359] DCHECK failed: HasMediaFeature() || IsCustomMedia(). 
+  STDERR: 	content_shell!base::debug::CollectStackTrace [0x7ff66fdb5cba+3a] (D:\src\chromium\src\base\debug\stack_trace_win.cc:428)
+  STDERR: 	content_shell!base::debug::StackTrace::StackTrace [0x7ff66fddae5b+24b] (D:\src\chromium\src\base\debug\stack_trace.cc:281)
+  STDERR: 	content_shell!logging::LogMessage::Flush [0x7ff66ffe8583+2c3] (D:\src\chromium\src\base\logging.cc:688)
+  STDERR: 	content_shell!logging::LogMessage::~LogMessage [0x7ff66ffe8076+36] (D:\src\chromium\src\base\logging.cc:678)
+  STDERR: 	content_shell!logging::`anonymous namespace&#39;::DCheckLogMessage::~DCheckLogMessage [0x7ff6700493dc+9c] (D:\src\chromium\src\base\check.cc:187)
+  STDERR: 	content_shell!logging::CheckError::~CheckError [0x7ff670048268+78] (D:\src\chromium\src\base\check.cc:352)
+  STDERR: 	content_shell!blink::MediaQueryFeatureExpNode::Name [0x7ff67a97cb47+167]
+  STDERR: 	content_shell!blink::MediaQueryEvaluator::EvalFeature [0x7ff67a979d0c+86c]
+  STDERR: 	content_shell!blink::MediaQueryEvaluator::Eval [0x7ff67a95ed1e+2ee]</pre>
+
+  </details>
+- `wpt_internal/line-count-queries/edge-cases.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Test output:
+  This is a testharness.js-based test.
+  Harness Error. harness_status.status = 1 , harness_status.message = `test` invoked after `promise_setup`
+  Harness: the test ran to completion.</pre>
+
+  </details>
+- `external/wpt/css/css-conditional/container-queries/at-container-style-parsing.html`: **failed** (CRASH CRASH CRASH CRASH). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Crash log:
+  crash log for renderer (pid &lt;unknown&gt;):
+  STDOUT: #CRASHED - renderer
+  STDOUT: Content-Type: text/plain
+  STDOUT: #EOF
+  STDOUT: #EOF
+  STDERR: [51460:11464:1224/225719.520:FATAL:third_party\blink\renderer\core\css\media_query_exp.h:359] DCHECK failed: HasMediaFeature() || IsCustomMedia(). 
+  STDERR: 	content_shell!base::debug::CollectStackTrace [0x7ff66fdb5cba+3a] (D:\src\chromium\src\base\debug\stack_trace_win.cc:428)
+  STDERR: 	content_shell!base::debug::StackTrace::StackTrace [0x7ff66fddae5b+24b] (D:\src\chromium\src\base\debug\stack_trace.cc:281)
+  STDERR: 	content_shell!logging::LogMessage::Flush [0x7ff66ffe8583+2c3] (D:\src\chromium\src\base\logging.cc:688)
+  STDERR: 	content_shell!logging::LogMessage::~LogMessage [0x7ff66ffe8076+36] (D:\src\chromium\src\base\logging.cc:678)
+  STDERR: 	content_shell!logging::`anonymous namespace&#39;::DCheckLogMessage::~DCheckLogMessage [0x7ff6700493dc+9c] (D:\src\chromium\src\base\check.cc:187)
+  STDERR: 	content_shell!logging::CheckError::~CheckError [0x7ff670048268+78] (D:\src\chromium\src\base\check.cc:352)
+  STDERR: 	content_shell!blink::MediaQueryFeatureExpNode::Name [0x7ff67a97cb47+167]
+  STDERR: 	content_shell!blink::MediaQueryEvaluator::EvalFeature [0x7ff67a979d0c+86c]
+  STDERR: 	content_shell!blink::ConditionalExpNodeOr::Evaluate [0x7ff681c01090+130]</pre>
+
+  </details>
+- `external/wpt/css/css-conditional/container-queries/container-for-cue.html`: **flaky** (TIMEOUT PASS). Passed on a retry: TIMEOUT PASS.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  [11708:25948:1224/225832.544:ERROR:media\gpu\gpu_video_encode_accelerator_factory.cc:139] Failed to enum adapter by LUID
+  [11708:25948:1224/225832.544:ERROR:media\gpu\gpu_video_encode_accelerator_factory.cc:161] Failed to get an adapter by LUID
+  [27432:15860:1224/225832.548:ERROR:media\filters\ffmpeg_demuxer.cc:1702] FFmpegDemuxer: no supported streams
+  [27432:19044:1224/225832.553:WARNING:media\filters\ffmpeg_demuxer.cc:1704] PipelineStatus::DEMUXER_ERROR_NO_SUPPORTED_STREAMS</pre>
+
+  </details>
+- `external/wpt/css/css-conditional/container-queries/query-style-color.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007EAC0210B7F0 URL: about:blank?reset-web-test</pre>
 
   </details>
 - `external/wpt/css/css-transitions/properties-value-inherit-001.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL PASS.
@@ -301,35 +309,27 @@ Ran 2026-12-25 07:28 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   [FAIL] background-position-x length(mm) / events</pre>
 
   </details>
-- `external/wpt/css/css-conditional/container-queries/query-style-color.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007EAC0210B7F0 URL: about:blank?reset-web-test</pre>
-
-  </details>
 - `external/wpt/css/css-transitions/transitioncancel-002.html`: **unexpected pass** (PASS). Passes with the patch; Chromium's test expectations say it fails (TIMEOUT).
 - `external/wpt/css/css-transitions/transition-events-with-document-change.html`: **unexpected pass** (PASS). Passes with the patch; Chromium's test expectations say it fails (TIMEOUT).
+- `external/wpt/css/css-transitions/transition-property-040-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `external/wpt/css/css-transitions/transition-property-033-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `external/wpt/css/css-transitions/transition-property-044-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `external/wpt/css/css-transitions/transition-duration-004-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `wpt_internal/line-count-queries/line-count-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `external/wpt/css/css-transitions/transition-delay-003-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `external/wpt/css/css-transitions/transition-property-010-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `external/wpt/css/css-transitions/transition-property-040-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `external/wpt/css/css-transitions/transition-property-004-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `external/wpt/css/css-transitions/transition-property-017-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `external/wpt/css/css-transitions/transition-property-023-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `external/wpt/css/css-transitions/transition-property-039-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-010-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-duration-004-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-019-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-036-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `external/wpt/css/css-transitions/transition-property-041-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `external/wpt/css/css-transitions/transition-property-030-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `external/wpt/css/css-transitions/transition-property-036-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `external/wpt/css/css-transitions/transition-property-003-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-023-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `external/wpt/css/css-transitions/transition-property-042-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `external/wpt/css/css-transitions/transition-property-034-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `external/wpt/css/css-transitions/transition-property-012-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `external/wpt/css/css-transitions/transition-property-019-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `wpt_internal/line-count-queries/line-count-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-039-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `external/wpt/css/css-transitions/transition-property-028-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `external/wpt/css/css-transitions/transition-property-038-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `external/wpt/css/css-transitions/transition-timing-function-003-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
@@ -862,17 +862,17 @@ Ran 2026-12-25 07:28 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
 
 </details>
 
-### Regressions: Passed
+### Regressions: Not passed
 
-483 tests ran as expected, 9 didn't: 7 of them also fail without the feature.
+483 tests ran as expected, 9 didn't: 7 of them also fail without the feature. Rechecked 2026-12-25: 7 of the failures excused as also failing without the feature pass once every proposal feature is off, so they are new failures in the combined build (this patch or another; the next build checks which).
 
 Ran 2026-12-25 07:28 UTC on Chromium [`82d80ef58c`](https://chromium.googlesource.com/chromium/src/+/82d80ef58c5649e3c0adce480df0e1e476d55c7e).
 
-547 tests: 481 passed, 55 skipped, 2 unexpected pass, 2 expected failures, 7 known failures.
+547 tests: 481 passed, 55 skipped, 2 unexpected pass, 2 expected failures, 7 failed.
 
 #### Didn't pass or didn't run
 
-- `external/wpt/css/css-conditional/container-queries/query-evaluation-style.html`: **known failure** (CRASH CRASH CRASH CRASH). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `external/wpt/css/css-conditional/container-queries/query-evaluation-style.html`: **failed** (CRASH CRASH CRASH CRASH). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
   <details><summary>Log excerpt</summary>
 
   <pre>Crash log:
@@ -893,7 +893,7 @@ Ran 2026-12-25 07:28 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   STDERR: 	blink_core!blink::ContainerQueryEvaluator::EvalAndAdd [0x7fffc9a8b030+2c0]</pre>
 
   </details>
-- `external/wpt/css/css-conditional/container-queries/style-container-size-unit-invalidation.html`: **known failure** (CRASH CRASH CRASH CRASH). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `external/wpt/css/css-conditional/container-queries/style-container-size-unit-invalidation.html`: **failed** (CRASH CRASH CRASH CRASH). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
   <details><summary>Log excerpt</summary>
 
   <pre>Crash log:
@@ -914,7 +914,7 @@ Ran 2026-12-25 07:28 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   STDERR: 	blink_core!blink::ContainerQueryEvaluator::EvalAndAdd [0x7fffc9a8b030+2c0]</pre>
 
   </details>
-- `external/wpt/css/css-conditional/container-queries/at-container-style-parsing.html`: **known failure** (CRASH CRASH CRASH CRASH). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `external/wpt/css/css-conditional/container-queries/at-container-style-parsing.html`: **failed** (CRASH CRASH CRASH CRASH). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
   <details><summary>Log excerpt</summary>
 
   <pre>Crash log:
@@ -935,7 +935,7 @@ Ran 2026-12-25 07:28 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   STDERR: 	blink_core!blink::ContainerQueryEvaluator::EvalAndAdd [0x7fffc9a8b68f+16f]</pre>
 
   </details>
-- `external/wpt/css/css-conditional/container-queries/style-container-viewport-unit-invalidation.html`: **known failure** (CRASH CRASH CRASH CRASH). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `external/wpt/css/css-conditional/container-queries/style-container-viewport-unit-invalidation.html`: **failed** (CRASH CRASH CRASH CRASH). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
   <details><summary>Log excerpt</summary>
 
   <pre>Crash log:
@@ -956,7 +956,7 @@ Ran 2026-12-25 07:28 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   STDERR: 	blink_core!blink::ContainerQueryEvaluator::EvalAndAdd [0x7fffc9a8b030+2c0]</pre>
 
   </details>
-- `external/wpt/css/css-conditional/container-queries/style-range-var-in-function-change.html`: **known failure** (CRASH CRASH CRASH CRASH). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `external/wpt/css/css-conditional/container-queries/style-range-var-in-function-change.html`: **failed** (CRASH CRASH CRASH CRASH). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
   <details><summary>Log excerpt</summary>
 
   <pre>Crash log:
@@ -977,7 +977,7 @@ Ran 2026-12-25 07:28 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   STDERR: 	blink_core!blink::ContainerQueryEvaluator::EvalAndAdd [0x7fffc9a8b030+2c0]</pre>
 
   </details>
-- `external/wpt/css/css-conditional/container-queries/query-evaluation-style-range-negative.html`: **known failure** (CRASH CRASH CRASH CRASH). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `external/wpt/css/css-conditional/container-queries/query-evaluation-style-range-negative.html`: **failed** (CRASH CRASH CRASH CRASH). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
   <details><summary>Log excerpt</summary>
 
   <pre>Crash log:
@@ -998,7 +998,7 @@ Ran 2026-12-25 07:28 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   STDERR: 	blink_core!blink::ContainerQueryEvaluator::EvalAndAdd [0x7fffc9a8b030+2c0]</pre>
 
   </details>
-- `external/wpt/css/css-conditional/container-queries/style-range-dynamic.html`: **known failure** (CRASH CRASH CRASH CRASH). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `external/wpt/css/css-conditional/container-queries/style-range-dynamic.html`: **failed** (CRASH CRASH CRASH CRASH). Passes once every proposal feature is off (rechecked 2026-12-25 with HTMLAdditions and CSSAdditions off too), so a feature in the combined build causes it: this one or another. The next build checks which.
   <details><summary>Log excerpt</summary>
 
   <pre>Crash log:
