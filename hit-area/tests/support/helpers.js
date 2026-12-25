@@ -6,8 +6,10 @@ async function settled() {
 }
 
 // Puts HTML in the page's #stage, a box at the top left of the viewport that every point the tests use is in, unless they say otherwise.
+// A page that uses Ahem gets it loaded first, because its font would otherwise load only once text uses it.
 // It is emptied when the test ends.
 async function place(t, html) {
+  await document.fonts.load('20px Ahem'); // Resolves at once in a page without the font.
   const stage = document.getElementById('stage');
   stage.innerHTML = html;
   t.add_cleanup(() => { stage.innerHTML = ''; });
