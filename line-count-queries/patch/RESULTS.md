@@ -8,11 +8,11 @@ The daily run on 2026-12-25 rebuilt this patch on Chromium [`82d80ef58c`](https:
 
 ### Works: Not passed
 
-220/191 proposal tests; web_tests: 9 tests ran as expected, 3 didn't: New failures: wpt_internal/line-count-queries/line-count-animations.html, wpt_internal/line-count-queries/line-count-changes.html, wpt_internal/line-count-queries/edge-cases.html
+220/222 proposal tests; web_tests: 9 tests ran as expected, 3 didn't: New failures: wpt_internal/line-count-queries/line-count-animations.html, wpt_internal/line-count-queries/line-count-changes.html, wpt_internal/line-count-queries/edge-cases.html
 
 Ran 2026-12-25 07:28 UTC on Chromium [`82d80ef58c`](https://chromium.googlesource.com/chromium/src/+/82d80ef58c5649e3c0adce480df0e1e476d55c7e).
 
-24 tests: 17 passed, 2 skipped, 5 failed.
+24 tests: 18 passed, 1 skipped, 5 failed.
 
 #### Didn't pass or didn't run
 
@@ -59,20 +59,9 @@ Ran 2026-12-25 07:28 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   Harness: the test ran to completion.</pre>
 
   </details>
-- `line-count-queries/tests/line-count-lines.html`: **skipped**. Couldn't run in Chrome here: every subtest's precondition failed.
-  <details><summary>Log excerpt</summary>
-
-  <pre>PRECONDITION_FAILED  line-clamp on a child: the lines after the clamp point count
-  line-clamp isnΓ&#199;&#214;t supported
-  PRECONDITION_FAILED  line-clamp on a child with blocks in it: the lines after the clamp point count
-  line-clamp isnΓ&#199;&#214;t supported
-  PRECONDITION_FAILED  line-clamp on the container itself: the lines after the clamp point count
-  line-clamp isnΓ&#199;&#214;t supported</pre>
-
-  </details>
 - `wpt_internal/line-count-queries/line-count-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 
-<details markdown="1"><summary>17 passed</summary>
+<details markdown="1"><summary>18 passed</summary>
 
 - `line-count-queries/tests/line-count-base-queries.html` (40/40 subtests)
 - `line-count-queries/tests/line-count-base.html` (7/7 subtests)
@@ -80,6 +69,7 @@ Ran 2026-12-25 07:28 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
 - `line-count-queries/tests/line-count-containment.html` (10/10 subtests)
 - `line-count-queries/tests/line-count-counting.html` (22/22 subtests)
 - `line-count-queries/tests/line-count-fragments.html` (3/3 subtests)
+- `line-count-queries/tests/line-count-lines.html` (31/34 subtests)
 - `line-count-queries/tests/line-count-parsing.html` (18/18 subtests)
 - `line-count-queries/tests/line-count-query.html` (31/31 subtests)
 - `wpt_internal/line-count-queries/line-count-containment.html`

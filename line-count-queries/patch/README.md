@@ -22,7 +22,7 @@ them cover yet.
 
 | Check | Result | |
 | --- | --- | --- |
-| Works: the proposal's tests and the patch's own tests pass | Not passed: 220/191 proposal tests; web_tests: 9 tests ran as expected, 3 didn't: New failures: wpt_internal/line-count-queries/line-count-animations.html, wpt_internal/line-count-queries/line-count-changes.html, wpt_internal/line-count-queries/edge-cases.html | [Details](RESULTS.md#works) |
+| Works: the proposal's tests and the patch's own tests pass | Not passed: 220/222 proposal tests; web_tests: 9 tests ran as expected, 3 didn't: New failures: wpt_internal/line-count-queries/line-count-animations.html, wpt_internal/line-count-queries/line-count-changes.html, wpt_internal/line-count-queries/edge-cases.html | [Details](RESULTS.md#works) |
 | Memory safety: no errors under AddressSanitizer | Not passed: 492 tests ran as expected, 12 didn't: 7 of them also fail without the feature. New failures: wpt_internal/line-count-queries/edge-cases.html, wpt_internal/line-count-queries/line-count-animations.html, wpt_internal/line-count-queries/line-count-changes.html | [Details](RESULTS.md#memory-safety) |
 | No regressions in existing Chromium tests | Passed: 483 tests ran as expected, 9 didn't: 7 of them also fail without the feature. | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |

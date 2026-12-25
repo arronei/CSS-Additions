@@ -8,11 +8,11 @@ The daily run on 2026-12-25 rebuilt this patch on Chromium [`82d80ef58c`](https:
 
 ### Works: Not passed
 
-208/190 proposal tests; web_tests: 10 tests ran as expected, 5 didn't: New failures: wpt_internal/fit-priority/fit-priority-query.html, wpt_internal/fit-priority/fit-priority-intrinsic.html, wpt_internal/fit-priority/fit-priority-collapse.html, wpt_internal/fit-priority/fit-priority-focus.html, wpt_internal/fit-priority/fit-priority-algorithm.html
+208/212 proposal tests; web_tests: 10 tests ran as expected, 5 didn't: New failures: wpt_internal/fit-priority/fit-priority-query.html, wpt_internal/fit-priority/fit-priority-intrinsic.html, wpt_internal/fit-priority/fit-priority-collapse.html, wpt_internal/fit-priority/fit-priority-focus.html, wpt_internal/fit-priority/fit-priority-algorithm.html
 
 Ran 2026-12-25 09:06 UTC on Chromium [`82d80ef58c`](https://chromium.googlesource.com/chromium/src/+/82d80ef58c5649e3c0adce480df0e1e476d55c7e).
 
-30 tests: 18 passed, 3 skipped, 9 failed.
+30 tests: 19 passed, 2 skipped, 9 failed.
 
 #### Didn't pass or didn't run
 
@@ -105,16 +105,9 @@ Ran 2026-12-25 09:06 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   flex items with visibility: collapse arenΓ&#199;&#214;t collapsed in this browser</pre>
 
   </details>
-- `fit-priority/tests/fit-priority-sizes.html`: **skipped**. Couldn't run in Chrome here: every subtest's precondition failed.
-  <details><summary>Log excerpt</summary>
-
-  <pre>PRECONDITION_FAILED  the containerΓ&#199;&#214;s scrollbar isnΓ&#199;&#214;t room for items
-  scrollbars that take up room</pre>
-
-  </details>
 - `wpt_internal/fit-priority/fit-priority-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 
-<details markdown="1"><summary>18 passed</summary>
+<details markdown="1"><summary>19 passed</summary>
 
 - `fit-priority/tests/fit-priority-changes.html` (22/22 subtests)
 - `fit-priority/tests/fit-priority-computed.html` (17/17 subtests)
@@ -124,6 +117,7 @@ Ran 2026-12-25 09:06 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
 - `fit-priority/tests/fit-priority-order.html` (13/13 subtests)
 - `fit-priority/tests/fit-priority-paint.html` (1/1 subtests)
 - `fit-priority/tests/fit-priority-parsing.html` (27/27 subtests)
+- `fit-priority/tests/fit-priority-sizes.html` (22/23 subtests)
 - `wpt_internal/fit-priority/fit-priority-computed.html`
 - `wpt_internal/fit-priority/edge-cases.html`
 - `wpt_internal/fit-priority/fit-priority-fit.html`

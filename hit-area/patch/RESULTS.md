@@ -8,11 +8,11 @@ The daily run on 2026-12-25 rebuilt this patch on Chromium [`82d80ef58c`](https:
 
 ### Works: Not passed
 
-285/259 proposal tests; web_tests: 16 tests ran as expected, 1 didn't: New failures: wpt_internal/hit-area/hit-area-input.html
+285/287 proposal tests; web_tests: 16 tests ran as expected, 1 didn't: New failures: wpt_internal/hit-area/hit-area-input.html
 
 Ran 2026-12-25 07:28 UTC on Chromium [`82d80ef58c`](https://chromium.googlesource.com/chromium/src/+/82d80ef58c5649e3c0adce480df0e1e476d55c7e).
 
-34 tests: 29 passed, 3 skipped, 2 failed.
+34 tests: 30 passed, 2 skipped, 2 failed.
 
 #### Didn't pass or didn't run
 
@@ -46,13 +46,6 @@ Ran 2026-12-25 07:28 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   Harness: the test ran to completion.</pre>
 
   </details>
-- `hit-area/tests/hit-area-clipping.html`: **skipped**. Couldn't run in Chrome here: every subtest's precondition failed.
-  <details><summary>Log excerpt</summary>
-
-  <pre>PRECONDITION_FAILED  the area doesnΓ&#199;&#214;t cover an ancestorΓ&#199;&#214;s scrollbar
-  this subtest needs scrollbars that take space</pre>
-
-  </details>
 - `hit-area/tests/hit-area-touch.html`: **skipped**. Couldn't run in Chrome here: every subtest's precondition failed.
   <details><summary>Log excerpt</summary>
 
@@ -66,12 +59,13 @@ Ran 2026-12-25 07:28 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   </details>
 - `wpt_internal/hit-area/hit-area-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 
-<details markdown="1"><summary>29 passed</summary>
+<details markdown="1"><summary>30 passed</summary>
 
 - `hit-area/tests/hit-area-ancestors.html` (35/35 subtests)
 - `hit-area/tests/hit-area-animation.html` (13/13 subtests)
 - `hit-area/tests/hit-area-arbitration.html` (7/7 subtests)
 - `hit-area/tests/hit-area-area.html` (46/46 subtests)
+- `hit-area/tests/hit-area-clipping.html` (28/29 subtests)
 - `hit-area/tests/hit-area-events.html` (4/4 subtests)
 - `hit-area/tests/hit-area-fragments.html` (4/4 subtests)
 - `hit-area/tests/hit-area-nearest.html` (15/15 subtests)
