@@ -677,10 +677,18 @@ index 25f82571eaedb..9ebc88080de2c 100644
    // LayoutReplaced::positionFromPoint's advancement of the position at the
    // mid-point of the the image (which was intended for mouse-drag selection
 diff --git a/third_party/blink/renderer/core/layout/inline/inline_cursor.cc b/third_party/blink/renderer/core/layout/inline/inline_cursor.cc
-index eea53ce08bc91..5a05e5c559bdc 100644
+index eea53ce08bc91..ed28a6f2c6828 100644
 --- a/third_party/blink/renderer/core/layout/inline/inline_cursor.cc
 +++ b/third_party/blink/renderer/core/layout/inline/inline_cursor.cc
-@@ -725,6 +725,147 @@ PositionWithAffinity InlineCursor::PositionForPointInInlineFormattingContext(
+@@ -15,6 +15,7 @@
+ #include "third_party/blink/renderer/core/layout/block_break_token.h"
+ #include "third_party/blink/renderer/core/layout/geometry/writing_mode_converter.h"
+ #include "third_party/blink/renderer/core/layout/inline/fragment_items.h"
++#include "third_party/blink/renderer/core/layout/inline/inline_caret_position.h"
+ #include "third_party/blink/renderer/core/layout/inline/inline_item_span.h"
+ #include "third_party/blink/renderer/core/layout/inline/inline_node_data.h"
+ #include "third_party/blink/renderer/core/layout/inline/physical_line_box_fragment.h"
+@@ -725,6 +726,171 @@ PositionWithAffinity InlineCursor::PositionForPointInInlineFormattingContext(
    return PositionWithAffinity();
  }
  
@@ -690,6 +698,28 @@ index eea53ce08bc91..5a05e5c559bdc 100644
 +// position: the truncation point of its hidden run, where the line's visible
 +// text stops.
 +// https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#selecting
++
++// Returns the position at `text_offset` of the text at `cursor`. Not
++// PositionForPointInText(), whose bidi adjustment for hit testing moves an edge
++// of text whose direction isn't the line's to the text's other end.
++PositionWithAffinity PositionAtTextOffset(const InlineCursor& cursor,
++                                          wtf_size_t text_offset) {
++  return InlineCaretPosition{cursor, InlineCaretPositionType::kAtTextOffset,
++                             text_offset}
++      .ToPositionInDOMTreeWithAffinity();
++}
++
++// Returns true if `visible` is the part that the ellipsis left of `hidden`, the
++// hidden item for that text. One text can have more items on the line, such as
++// the runs of mixed directions, and an ellipsis can hide some of them whole.
++bool IsVisiblePartOf(const InlineCursorPosition& visible,
++                     const InlineCursorPosition& hidden) {
++  return hidden.IsText() && hidden.IsHiddenDueToLayout() &&
++         !hidden.IsLayoutGeneratedText() &&
++         hidden.GetLayoutObject() == visible.GetLayoutObject() &&
++         hidden.TextOffset().start <= visible.TextOffset().start &&
++         visible.TextOffset().end <= hidden.TextOffset().end;
++}
 +
 +// Returns the truncation point of the ellipsis on `line`.
 +PositionWithAffinity TruncationPointOfLine(const InlineCursor& line) {
@@ -708,9 +738,9 @@ index eea53ce08bc91..5a05e5c559bdc 100644
 +    // start.
 +    for (InlineCursor hidden = line.CursorForDescendants(); hidden;
 +         hidden.MoveToNext()) {
-+      if (hidden.Current().IsText() && hidden.Current().IsHiddenDueToLayout() &&
-+          hidden.Current().GetLayoutObject() == current.GetLayoutObject()) {
-+        return cursor.PositionForPointInText(
++      if (IsVisiblePartOf(current, hidden.Current())) {
++        return PositionAtTextOffset(
++            cursor,
 +            hidden.Current().TextOffset().start == current.TextOffset().start
 +                ? current.TextOffset().end
 +                : current.TextOffset().start);
@@ -728,8 +758,8 @@ index eea53ce08bc91..5a05e5c559bdc 100644
 +  if (!last_visible) {
 +    return PositionWithAffinity();
 +  }
-+  return last_visible.PositionForPointInText(
-+      last_visible.Current().TextOffset().end);
++  return PositionAtTextOffset(last_visible,
++                              last_visible.Current().TextOffset().end);
 +}
 +
 +// Returns true if `point`, in the coordinates of the line's container fragment,
@@ -797,7 +827,6 @@ index eea53ce08bc91..5a05e5c559bdc 100644
 +  // it cuts keeps a hidden item for its whole run beside the item for its
 +  // visible part, which is its start when the marker is at the end, and its
 +  // end when the marker is at the start.
-+  std::optional<TextOffsetRange> hidden;
 +  std::optional<TextOffsetRange> visible;
 +  for (InlineCursor cursor = line.CursorForDescendants(); cursor;
 +       cursor.MoveToNext()) {
@@ -807,10 +836,16 @@ index eea53ce08bc91..5a05e5c559bdc 100644
 +      continue;
 +    }
 +    if (current.IsHiddenDueToLayout()) {
-+      if (!hidden) {
-+        hidden = current.TextOffset();
-+      }
 +      continue;
++    }
++    for (InlineCursor hidden = line.CursorForDescendants(); hidden;
++         hidden.MoveToNext()) {
++      if (IsVisiblePartOf(current, hidden.Current())) {
++        return hidden.Current().TextOffset().start ==
++                       current.TextOffset().start
++                   ? current.TextOffset().end
++                   : current.TextOffset().start;
++      }
 +    }
 +    if (!visible || current.TextOffset().end > visible->end) {
 +      visible = current.TextOffset();
@@ -819,16 +854,13 @@ index eea53ce08bc91..5a05e5c559bdc 100644
 +  if (!visible) {
 +    return std::nullopt;
 +  }
-+  if (hidden && hidden->start != visible->start) {
-+    return visible->start;
-+  }
 +  return visible->end;
 +}
 +
  PositionWithAffinity InlineCursor::PositionForPointInInlineBox(
      const PhysicalOffset& point_in) const {
    const FragmentItem* container = CurrentItem();
-@@ -750,6 +891,18 @@ PositionWithAffinity InlineCursor::PositionForPointInInlineBox(
+@@ -750,6 +916,18 @@ PositionWithAffinity InlineCursor::PositionForPointInInlineBox(
                       PhysicalSize(LayoutUnit(1), LayoutUnit(1)))
            .inline_offset;
  
