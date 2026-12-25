@@ -10,7 +10,7 @@ Project Incubator updates the patch every day so that it still applies to the la
 | View the changes | [Side-by-side diff](https://arronei.github.io/CSS-Additions/diff/?patch=native-picker-size), with the changed files listed on the left |
 | Native demo | [Demo](../demo/): checks the browser's own implementation, with no polyfill, and shows pass, fail, or not supported for each behavior |
 | Chromium revision | [`82d80ef58c5649e3c0adce480df0e1e476d55c7e`](https://chromium.googlesource.com/chromium/src/+/82d80ef58c5649e3c0adce480df0e1e476d55c7e) |
-| Status | Verified 2026-12-17: it applied, built, and passed 43 of 43 tests |
+| Status | **Latest run 2026-12-25 on Chromium 82d80ef58c:** didn't pass works, memory; see the results page. Last verified 2026-12-17. |
 | Runtime flag | `NativePickerSize` |
 
 ## Checks
@@ -22,9 +22,9 @@ them cover yet.
 
 | Check | Result | |
 | --- | --- | --- |
-| Works: the proposal's tests and the patch's own tests pass | Passed: web_tests (the proposal's tests and the patch's own): All 3 tests ran as expected. | [Details](RESULTS.md#works) |
-| Memory safety: no errors under AddressSanitizer | Passed: 276 tests ran as expected (256 passed, 20 didn't), 21 didn't: 20 of them also fail without the feature. | [Details](RESULTS.md#memory-safety) |
-| No regressions in existing Chromium tests | Passed: 273 tests ran as expected (253 passed, 20 didn't), 21 didn't: 20 of them also fail without the feature. | [Details](RESULTS.md#regressions) |
+| Works: the proposal's tests and the patch's own tests pass | Not passed: 43/43 proposal tests; web_tests: 4 tests ran as expected, 1 didn't: New failures: wpt_internal/native-picker-size/popup-width.html | [Details](RESULTS.md#works) |
+| Memory safety: no errors under AddressSanitizer | Not passed: 282 tests ran as expected (262 passed, 20 didn't), 23 didn't: 21 of them also fail without the feature. New failures: wpt_internal/native-picker-size/popup-width.html | [Details](RESULTS.md#memory-safety) |
+| No regressions in existing Chromium tests | Passed: 278 tests ran as expected (258 passed, 20 didn't), 22 didn't: 21 of them also fail without the feature. | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
 | Security review | Passed: the notes are in Details | [Details](RESULTS.md#security-review) |
 

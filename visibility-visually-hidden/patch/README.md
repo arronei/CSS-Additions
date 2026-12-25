@@ -10,7 +10,7 @@ Project Incubator updates the patch every day so that it still applies to the la
 | View the changes | [Side-by-side diff](https://arronei.github.io/CSS-Additions/diff/?patch=visibility-visually-hidden), with the changed files listed on the left |
 | Native demo | [Demo](../demo/): checks the browser's own implementation, with no polyfill, and shows pass, fail, or not supported for each behavior |
 | Chromium revision | [`82d80ef58c5649e3c0adce480df0e1e476d55c7e`](https://chromium.googlesource.com/chromium/src/+/82d80ef58c5649e3c0adce480df0e1e476d55c7e) |
-| Status | Verified 2026-12-17: it applied, built, and passed 71 of 82 tests |
+| Status | **Latest run 2026-12-25 on Chromium 82d80ef58c:** didn't pass works, memory; see the results page. Last verified 2026-12-17. |
 | Runtime flag | `VisibilityVisuallyHidden` |
 
 ## Checks
@@ -22,9 +22,9 @@ them cover yet.
 
 | Check | Result | |
 | --- | --- | --- |
-| Works: the proposal's tests and the patch's own tests pass | Passed: web_tests (the proposal's tests and the patch's own): All 6 tests ran as expected. | [Details](RESULTS.md#works) |
-| Memory safety: no errors under AddressSanitizer | Passed: 618 tests ran as expected (608 passed, 10 didn't), 2 didn't: | [Details](RESULTS.md#memory-safety) |
-| No regressions in existing Chromium tests | Passed: 612 tests ran as expected (603 passed, 9 didn't); 2 more passed that Chromium expects to fail. | [Details](RESULTS.md#regressions) |
+| Works: the proposal's tests and the patch's own tests pass | Not passed: 71/82 proposal tests; web_tests: 7 tests ran as expected, 5 didn't: New failures: wpt_internal/visibility-visually-hidden/visibility-visually-hidden-other-features.html, wpt_internal/visibility-visually-hidden/visibility-visually-hidden-accessibility.html, wpt_internal/visibility-visually-hidden/visibility-visually-hidden-interaction.html, wpt_internal/visibility-visually-hidden/edge-cases.html, wpt_internal/visibility-visually-hidden/visibility-visually-hidden-layout.html | [Details](RESULTS.md#works) |
+| Memory safety: no errors under AddressSanitizer | Not passed: 627 tests ran as expected (617 passed, 10 didn't), 7 didn't: New failures: wpt_internal/visibility-visually-hidden/edge-cases.html, wpt_internal/visibility-visually-hidden/visibility-visually-hidden-accessibility.html, wpt_internal/visibility-visually-hidden/visibility-visually-hidden-layout.html, wpt_internal/visibility-visually-hidden/visibility-visually-hidden-interaction.html, wpt_internal/visibility-visually-hidden/visibility-visually-hidden-other-features.html | [Details](RESULTS.md#memory-safety) |
+| No regressions in existing Chromium tests | Passed: 620 tests ran as expected (611 passed, 9 didn't), 2 didn't: | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
 | Security review | Passed: the notes are in Details | [Details](RESULTS.md#security-review) |
 
@@ -201,3 +201,13 @@ Synced to the proposal's rewritten spec and tests (new other-features, find-in-p
 Report problems with the patch, such as a crash or a difference from the spec, in this repository's
 [issues](https://github.com/arronei/CSS-Additions/issues) with "visibility-visually-hidden patch" in the title. Say which patch and revision you used. Feedback on
 the design goes in the proposal's issues too, without "patch" in the title.
+
+## License and credit
+
+You can use, change and share the patch under the [BSD 3-Clause License](https://github.com/arronei/CSS-Additions/blob/main/LICENSE), as long as you keep its
+copyright notice. If keeping the notice isn't practical, a credit to Arron Eicholz with a link is enough.
+To give credit, you can copy this line:
+
+> Based on [`visibility: visually-hidden`](https://github.com/arronei/CSS-Additions/tree/main/visibility-visually-hidden) by Arron Eicholz
+
+Chromium's own code in it stays under [Chromium's license](https://chromium.googlesource.com/chromium/src/+/main/LICENSE).

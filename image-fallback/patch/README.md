@@ -10,7 +10,7 @@ Project Incubator updates the patch every day so that it still applies to the la
 | View the changes | [Side-by-side diff](https://arronei.github.io/CSS-Additions/diff/?patch=image-fallback), with the changed files listed on the left |
 | Native demo | [Demo](../demo/): checks the browser's own implementation, with no polyfill, and shows pass, fail, or not supported for each behavior |
 | Chromium revision | [`82d80ef58c5649e3c0adce480df0e1e476d55c7e`](https://chromium.googlesource.com/chromium/src/+/82d80ef58c5649e3c0adce480df0e1e476d55c7e) |
-| Status | Verified 2026-12-17: it applied, built, and passed 51 of 82 tests |
+| Status | **Latest run 2026-12-25 on Chromium 82d80ef58c:** didn't pass works, memory; see the results page. Last verified 2026-12-17. |
 | Runtime flag | `ImageFallback` |
 
 ## Checks
@@ -22,9 +22,9 @@ them cover yet.
 
 | Check | Result | |
 | --- | --- | --- |
-| Works: the proposal's tests and the patch's own tests pass | Passed: web_tests (the proposal's tests and the patch's own): All 2 tests ran as expected. | [Details](RESULTS.md#works) |
-| Memory safety: no errors under AddressSanitizer | Passed: 365 tests ran as expected (357 passed, 8 didn't), 11 didn't: 11 of them also fail without the feature. | [Details](RESULTS.md#memory-safety) |
-| No regressions in existing Chromium tests | Passed: 362 tests ran as expected (356 passed, 6 didn't), 12 didn't: 11 of them also fail without the feature. | [Details](RESULTS.md#regressions) |
+| Works: the proposal's tests and the patch's own tests pass | Not passed: 51/82 proposal tests; web_tests: 3 tests ran as expected, 10 didn't: New failures: wpt_internal/image-fallback/fallback-sized-clip.html, wpt_internal/image-fallback/fallback-box.html, wpt_internal/image-fallback/fallback-box-model.html, wpt_internal/image-fallback/fallback-alt-empty.html, wpt_internal/image-fallback/fallback-properties.html, wpt_internal/image-fallback/fallback-out-of-scope.html, wpt_internal/image-fallback/fallback-content.html, wpt_internal/image-fallback/fallback-order.html, wpt_internal/image-fallback/fallback-accessibility.html, wpt_internal/image-fallback/fallback-replaces-default.html | [Details](RESULTS.md#works) |
+| Memory safety: no errors under AddressSanitizer | Not passed: 369 tests ran as expected (360 passed, 9 didn't), 22 didn't: 12 of them also fail without the feature. New failures: wpt_internal/image-fallback/fallback-properties.html, wpt_internal/image-fallback/fallback-accessibility.html, wpt_internal/image-fallback/fallback-order.html, wpt_internal/image-fallback/fallback-out-of-scope.html, wpt_internal/image-fallback/fallback-box.html, wpt_internal/image-fallback/fallback-sized-clip.html, wpt_internal/image-fallback/fallback-alt-empty.html, wpt_internal/image-fallback/fallback-content.html, wpt_internal/image-fallback/fallback-replaces-default.html, wpt_internal/image-fallback/fallback-box-model.html | [Details](RESULTS.md#memory-safety) |
+| No regressions in existing Chromium tests | Passed: 365 tests ran as expected (358 passed, 7 didn't), 13 didn't: 12 of them also fail without the feature. | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
 | Security review | Passed: the notes are in Details | [Details](RESULTS.md#security-review) |
 
