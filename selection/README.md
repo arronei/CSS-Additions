@@ -115,7 +115,7 @@ Limits:
 - Script doesn't see the property: not in `CSS.supports()`, `style`, computed styles, or animations. The mark on a
   skipped element is a `data-selection-skipped` attribute in the page's DOM.
 
-With `--polyfill`, 71 of the 170 conformance subtests fail for these reasons.
+With `--polyfill`, 70 of the 170 conformance subtests fail for these reasons.
 [tests/REQUIREMENTS.md](tests/REQUIREMENTS.md) says which, and labels each one a polyfill gap (a script could do it) or a
 polyfill bug (it's wrong). None is a limit of script.
 

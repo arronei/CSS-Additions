@@ -98,4 +98,54 @@
     assert_above(o, 'static2-child', 'three', 'likewise stack() makes no stacking context on a static block, so its child at 4 should paint over the box at 3 (#property)');
     assert_above(o, 'three', 'static', 'the static block with top-most paints with the in-flow content, under the positioned box at 3 (#property)');
   }, 'a static block that isn\'t a flex or grid item gets no level and no stacking context from the values');
+
+  // A flex or grid item without position, whose stack() is auto, is as with z-index: auto: it makes no stacking context
+  // and paints with the in-flow content. The boxes around it are positioned, so they aren't items.
+  const ITEM = (value, name = '') => `<div id="item" style="flex: none; width: 100px; height: 100px; z-index: ${value}">` +
+    `<div id="child" style="position: relative; height: 100px; z-index: 5; ${name}"></div></div>`;
+  const THREE = '<div class="box" id="three" style="z-index: 3"></div>';
+  for (const display of ['flex', 'grid']) {
+    const items = (t, html) => { const $ = stage(t, html, AT); $.stage.style.display = display; return $; };
+    const check_auto = (why) => assert_order(paint_order(X, Y), ['child', 'three', 'before', 'item'],
+      `${why}: the value should be auto, so the item makes no stacking context, its child at 5 paints over the box at 3, and the item paints with the in-flow content, under the earlier positioned box with auto (#relative, #property)`);
+    const BEFORE = '<div class="box" id="before"></div>';
+
+    promise_test(async (t) => {
+      await assert_relative_stacking_active();
+      items(t, BEFORE + ITEM('stack(--zi-nobody, 4)') + THREE);
+      await rendered();
+      check_auto('no element has the name');
+    }, `a ${display} item whose stack() names nothing is auto, and makes no stacking context`);
+
+    promise_test(async (t) => {
+      await assert_relative_stacking_active();
+      const outside = stage(t, '<div class="box" id="outside" style="anchor-name: --zi-outside; z-index: 7"></div>', { left: 200, top: 200 });
+      assert_true(!!outside('outside'), 'precondition: the named box is in another stacking context');
+      items(t, BEFORE + ITEM('stack(--zi-outside, 4)') + THREE);
+      await rendered();
+      check_auto('the named box is outside the stacking context');
+    }, `a ${display} item whose stack() names a box outside its stacking context is auto, and makes no stacking context`);
+
+    promise_test(async (t) => {
+      await assert_relative_stacking_active();
+      items(t, BEFORE + ITEM('stack(--zi-child)', 'anchor-name: --zi-child') + THREE);
+      await rendered();
+      check_auto('the named box is in the item');
+    }, `a ${display} item whose stack() names its own child is auto, and makes no stacking context`);
+
+    promise_test(async (t) => {
+      await assert_relative_stacking_active();
+      const $ = items(t, BEFORE + '<div class="box" id="ten" style="z-index: 10"></div>' + ITEM('stack(--zi-later, 4)') + THREE +
+        '<div class="box" id="twelve" style="z-index: 12"></div><div class="box" id="twenty" style="z-index: 20"></div>');
+      await rendered();
+      check_auto('no element has the name yet');
+      $('ten').style.anchorName = '--zi-later';
+      await rendered();
+      assert_order(paint_order(X, Y), ['twenty', 'child', 'item', 'twelve', 'ten', 'three', 'before'],
+        'with the name on the box at 10 the item is at 14, over the box at 12 and under the one at 20, and is a stacking context that holds its child (#relative)');
+      $('ten').style.anchorName = '';
+      await rendered();
+      check_auto('the name is gone again');
+    }, `a ${display} item makes a stacking context while its stack() resolves, and none before and after`);
+  }
 </script>

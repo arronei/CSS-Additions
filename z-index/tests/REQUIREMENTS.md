@@ -21,7 +21,7 @@ later sibling at 3 overlaps both; with `auto` the box is no stacking context, so
 the box itself below it, and no integer gives that order. Two reftests check the painting itself against pages drawn with
 the integers the spec finds.
 
-Summary: 54 requirements. **48 covered**, **1 partly** (ZI-52: the accessibility tree order has no testdriver.js
+Summary: 55 requirements. **49 covered**, **1 partly** (ZI-52: the accessibility tree order has no testdriver.js
 command; the focus order and hit testing are tested), **no gaps**, **3 untestable** (ZI-25, "nothing else is laid out
 again", which script can't observe; ZI-46, the name "adds nothing", which has no observable effect; ZI-45, the implicit
 anchor of a popover or dialog, whose box is in the top layer where `z-index` has no effect: Ambiguity 7), **2 n/a**
@@ -29,7 +29,7 @@ anchor of a popover or dialog, whose box is in the top layer where `z-index` has
 
 Before this work, the tests had 56 subtests in 6 files and no requirement list, and 28 of the subtests passed in a
 browser without the feature: 20 were parsing and computed-value guards, and 8 were vacuous (listed in the approval
-table below). Now there are 139 subtests in 10 files (8 testharness.js files and 2 reftests). In a stock browser 32 pass,
+table below). Now there are 147 subtests in 10 files (8 testharness.js files and 2 reftests). In a stock browser 32 pass,
 all of them no-regression guards listed in [baseline-passes.json](baseline-passes.json); `node tools/run-tests.mjs
 --baseline z-index` exits 0.
 
@@ -73,7 +73,8 @@ precondition in its own fixture (the same box with the reference in place, or a 
 | ZI-29 | [#relative](https://arronei.github.io/CSS-Additions/z-index/spec/#relative), [#interaction](https://arronei.github.io/CSS-Additions/z-index/spec/#interaction) | Step 3: a peer with `auto` counts as 0. | stack.html: "a referenced box with z-index: auto counts as level 0, and its positioned descendants keep their own levels", "the badge example: …", "a negative level paints behind the in-flow content, as z-index: -1 does" | automated | covered |
 | ZI-30 | [#relative](https://arronei.github.io/CSS-Additions/z-index/spec/#relative), [#property](https://arronei.github.io/CSS-Additions/z-index/spec/#property) | Step 4: the level is the peer's + n, n is 1 if omitted; positive is above, negative below, 0 the same level. | stack.html: "stack() paints the number of levels from the named box, above for a positive integer and below for a negative one", "stack() without an integer is exactly one level above the referenced box", "stack() with 0 is exactly the referenced box's level"; applies.html: grid and flex subtests; native demo "stack() with 0, with no integer, and with a later name" | automated + manual | covered |
 | ZI-31 | [#relative](https://arronei.github.io/CSS-Additions/z-index/spec/#relative) | A peer with `stack()` is resolved first, whatever the tree order. | stack.html: "a chain of stack() references is resolved in order, whatever the tree order" | automated | covered |
-| ZI-32 | [#relative](https://arronei.github.io/CSS-Additions/z-index/spec/#relative) | A cycle of `stack()` references: every box in it is `auto` (and a box outside it that refers to one counts it as 0). | stack.html: "every box in a cycle is auto, and a box that refers to one of them counts it as 0" (its names, `--cyc-x` and `--cyc-y`, are used nowhere else in the document, so the last match before each box is the other box of the cycle), "a box that refers to itself is auto", "a cycle, and a name that nothing has, are auto"; native demo "A cycle gives auto for both boxes" | automated + manual | covered (a self-reference: Ambiguity 13) |
+| ZI-32 | [#relative](https://arronei.github.io/CSS-Additions/z-index/spec/#relative) | A cycle of `stack()` references: every box in it is `auto` (and a box outside it that refers to one counts it as 0). | stack.html: "every box in a cycle is auto, and a box that refers to one of them counts it as 0" (its names, `--cyc-x` and `--cyc-y`, are used nowhere else in the document, so the last match before each box is the other box of the cycle), "a box that refers to itself is auto", "a cycle, and a name that nothing has, are auto"; native demo "A cycle gives auto for both boxes" | automated + manual | covered |
+| ZI-55 | [#relative](https://arronei.github.io/CSS-Additions/z-index/spec/#relative), [#property](https://arronei.github.io/CSS-Additions/z-index/spec/#property) | A flex or grid item without position whose `stack()` is `auto` (no named element, one outside the stacking context, or the box itself or a descendant of it) makes no stacking context and paints with the in-flow content, as with `z-index: auto`. It makes one while the reference resolves. | applies.html: "a flex item whose stack() names nothing …", "… names a box outside its stacking context …", "… names its own child …", "a flex item makes a stacking context while its stack() resolves, …", and the same four for a grid item; stack.html: "a box that refers to itself is auto" | automated | covered |
 | ZI-33 | [#relative](https://arronei.github.io/CSS-Additions/z-index/spec/#relative) | A box whose peer is an extreme uses that box's level and depends on the extreme. | extremes.html: "a box placed relative to a top-most box is above it, …", "a chain of stack() references to a top-most box isn't counted by it" | automated | covered |
 | ZI-34 | [#note-negative](https://arronei.github.io/CSS-Additions/z-index/spec/#note-negative) | A negative level paints behind the stacking context's in-flow content; with the card at 1, `stack(--card, -1)` is 0, in front of it. | stack.html: "a negative level paints behind the in-flow content, as z-index: -1 does" | automated | covered |
 | ZI-35 | [#note-negative](https://arronei.github.io/CSS-Additions/z-index/spec/#note-negative) | A peer with `auto` isn't a stacking context: its positioned descendants keep their own levels in the box's stacking context. | stack.html: "a referenced box with z-index: auto counts as level 0, and its positioned descendants keep their own levels" | automated | covered |
@@ -115,7 +116,7 @@ new subtests and new files. Six files now load [support/helpers.js](support/help
 
 ## Polyfill expected failures
 
-With `--polyfill`, 68 of 139 subtests pass; the 71 others are in
+With `--polyfill`, 76 of 147 subtests pass; the 71 others are in
 [polyfill/expected-failures.json](../polyfill/expected-failures.json), each for one of these reasons. "Limit of script"
 means a script can't do it, "polyfill gap" that it could but doesn't, and "polyfill bug" that it does something wrong.
 The [polyfill's limits](../README.md#polyfill) list them too.
@@ -135,7 +136,7 @@ The [polyfill's limits](../README.md#polyfill) list them too.
 
 ## Mutation check
 
-The polyfill passes the new subtests of the algorithms (68 subtests in all), so its broken copies test them. Each
+The polyfill passes the new subtests of the algorithms (76 subtests in all), so its broken copies test them. Each
 mutant was a copy of `polyfill/z-index.js` in a scratch folder, swapped in for one `--polyfill` run and restored, checked
 with `cmp`, after each. A mutant is caught when a subtest that the real polyfill passes fails with it.
 
@@ -177,7 +178,7 @@ caught by the subtests listed above as its expected failures.
 
 ## Ambiguities and possible problems in the spec
 
-Listed for the editor; the spec is unchanged, and the tests avoid each case, except where an item says what they assume.
+Listed for the editor; the spec is unchanged except for item 13, and the tests avoid each case, except where an item says what they assume.
 
 1. **Do positioned boxes with `z-index: auto` count for `top-most` and `bottom-most`?** An ordinary box is one "with a
    stack level", and #interaction says an `auto` box "counts as level 0" when it is referenced, but not whether it
@@ -217,5 +218,4 @@ Listed for the editor; the spec is unchanged, and the tests avoid each case, exc
 12. **"Its name made tree-scoped"** in the computed value has no serialization, so `getComputedStyle()` shows the same
     string in any tree; how a computed value is compared (for transitions, for inheritance into another tree) isn't
     said.
-13. **A box that names itself.** Whether it is a cycle of one, or has no referenced element because the box isn't
-    "before the box", isn't said; either gives `auto`, which the test accepts.
+13. **A box that names itself, or a descendant of its own.** Settled: #relative step 2 says that it is `auto`.

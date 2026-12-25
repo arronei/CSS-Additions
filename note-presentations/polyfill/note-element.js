@@ -31,6 +31,7 @@
     :where(note) { --note-float: footnote; list-style-type: decimal; }
     :where(notes, note-area) { display: block; }
     :where(note-call, note-marker) { vertical-align: super; font-size: smaller; line-height: normal; cursor: pointer; }
+    :where(note-call) { font-size: calc(var(--note-size, 1em) / 1.2); } /* smaller, but than the note's own text. */
     :where(note-marker) { margin-inline-end: 0.25em; }
     :where(note-call)::before { content: var(--note-mark) / "Footnote " var(--note-mark); }
     :where(note-marker)::before { content: var(--note-mark) / "Back to reference " var(--note-mark); }
@@ -204,8 +205,9 @@
       if (presentation === 'popover' && printing) presentation = 'footnote';
       const moved = presentation !== 'in place';
 
+      if (!record.area) record.size = style.fontSize; // In a notes area the note inherits from the area.
       for (const element of [call, marker]) {
-        element.style.cssText = `counter-reset: footnote ${number}; --note-mark: ${noteMark(style.listStyleType)}`;
+        element.style.cssText = `counter-reset: footnote ${number}; --note-mark: ${noteMark(style.listStyleType)}; --note-size: ${record.size}`;
         element.hidden = !moved;
       }
       call.setAttribute('presentation', presentation);

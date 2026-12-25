@@ -111,7 +111,7 @@ of that name. **highlight-…** are the reftests.
 | SEL-67 | [#user-select](https://arronei.github.io/CSS-Additions/selection/spec/#user-select) | Neither property changes the other's value. | user-select: "neither user-select nor selection changes the other's value" | automated | covered |
 | SEL-68 | [#user-select](https://arronei.github.io/CSS-Additions/selection/spec/#user-select) | `skip` with `none`, `all`, `contain`, or `text`: left out of a selection from outside. | user-select: "a selection from outside leaves out selection: skip with user-select: …" (4) | automated | partly: that a selection started in a `contain` island stays there is CSS UI's, and Chromium, which runs these tests, has no `contain` |
 | SEL-69 | [#user-select](https://arronei.github.io/CSS-Additions/selection/spec/#user-select) | `none` with `atomic`: held whole or not at all. | user-select: "a unit with user-select: none is left out or held whole, never in part" | automated | covered |
-| SEL-70 | [#user-select](https://arronei.github.io/CSS-Additions/selection/spec/#user-select) | `all` with `atomic`: atomic adds nothing. | geometry: "atomic adds nothing to user-select: all" | testdriver | covered |
+| SEL-70 | [#user-select](https://arronei.github.io/CSS-Additions/selection/spec/#user-select) | `all` with `atomic`: atomic adds nothing. A drag into either half selects the whole element. Chromium's own `user-select: all` selects only part of it when a drag ends in the second half, so this fails there until that is fixed too. | geometry: "atomic adds nothing to user-select: all" | testdriver | covered |
 | SEL-71 | [#a11y](https://arronei.github.io/CSS-Additions/selection/spec/#a11y) | Nothing is hidden from assistive technology. | unaffected (roles and names); manual 10 | testdriver + manual | covered |
 | SEL-72 | [#a11y](https://arronei.github.io/CSS-Additions/selection/spec/#a11y) | Assistive technology reports the selected content as the selection. | manual 10 | manual | untestable automatically: testdriver can't read the selection in the accessibility tree |
 | SEL-73 | [#a11y](https://arronei.github.io/CSS-Additions/selection/spec/#a11y) | Caret browsing: the caret can go inside a skipped element, and not inside a unit. | skip-ends: "a selection can start with a click in a skipped element" (derived); manual 7 | testdriver + manual | partly: caret browsing itself by hand |
@@ -139,7 +139,7 @@ Fail buttons.
 
 ## Expected failures with the polyfill
 
-71 of the 170 subtests fail with the polyfill, listed in
+70 of the 170 subtests fail with the polyfill, listed in
 [polyfill/expected-failures.json](../polyfill/expected-failures.json). None is a limit of script: the
 [reference model](support/reference-model.js) is a script and passes them all but one, whose failure is a shortcut of the
 model's own (below).
@@ -155,7 +155,6 @@ model's own (below).
 | Polyfill gap: typing (1) | typing: "text typed beside a unit goes outside the unit" | It leaves typing to the browser, which types into the unit |
 | Polyfill gap: lines and `modify()` (3) | editing: "… moving by line …"; skip-keys: "extending by line …"; words: "modify() …" | It takes every key as a move by character or word, and `modify()` as a pointer |
 | Polyfill bug: the nearer edge (4) | geometry: "… not by the number of characters", "… counts the unit's padding …", "… by the direction of the text around it …", "the halves of a unit meet …" | It halves the text, not the box |
-| Polyfill bug: `user-select: all` (1) | geometry: "atomic adds nothing to user-select: all" | It moves the end of a selection in an `all` element too |
 | Polyfill bug: words and steps (5) | words: "moving by word stops at each edge …", "a double-click selects a unit, or the text that touches it …"; skip-keys: "extending by character moves over …", "extending by word …"; skip-ends: "a double-click selects a word, or the skipped element …" | It has no word boundary at the edge of a unit or a skipped element, a step over a skipped element takes a press of its own, and a step back by word over one puts the focus back where it was |
 | Polyfill bug: the ends of a selection (4) | skip-ends: "a drag that starts on the text just after a skipped element …", "extending a selection with Shift and a click …", "a triple-click in a skipped element …"; geometry: "a drag that stays inside a unit …" | The browser's caret can be in the element when the press isn't, a Shift press in a skipped element drops the selection, the browser ends a triple-click at the mark, and moving an end out of a unit in the middle of a drag ends the drag |
 

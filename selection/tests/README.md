@@ -8,7 +8,7 @@ the polyfill, and load no polyfill. The polyfill has its own self-checking tests
 - [baseline-passes.json](baseline-passes.json) lists the only subtests that pass in a browser without the feature: the
   invalid values. Every other subtest fails there. If another one passes, it's broken:
   `node tools/run-tests.mjs --baseline selection`, in a stock Chrome, fails and names it.
-- With the polyfill (`--polyfill`), 71 subtests fail, as
+- With the polyfill (`--polyfill`), 70 subtests fail, as
   [polyfill/expected-failures.json](../polyfill/expected-failures.json) lists, each a polyfill gap or a polyfill bug.
 - [support/reference-model.js](support/reference-model.js) is **not a polyfill**, and no test or page loads it: it is the
   script model of the spec that the mutation check in REQUIREMENTS.md breaks, to check that the tests catch broken
