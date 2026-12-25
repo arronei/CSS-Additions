@@ -84,8 +84,8 @@ The names of files are in this folder; subtest names are quoted exactly, with "â
 | Subtest | Kind | Change |
 | --- | --- | --- |
 | regional-preferences.html: "values outside the closed lists are unknown" | added precondition | It passed in a browser without the features. It now first checks that a listed value of each feature it names is known. Its four assertions are unchanged. |
-| regional-preferences.html: `expected()`, which "the features follow Intl's default locale" and "in a document without script, the features follow the first Accept-Language tag" use | corrected, **approved by Arron on 2026-12-23** | The regular expression in `keyword()` skipped only parts of three to eight characters, so it missed `ms` in `en-US-u-hc-h23-ms-metric`. It now skips parts of two to eight. |
-| regional-preferences.html: "the features follow Intl's default locale" | corrected, **approved by Arron on 2026-12-23** | It no longer checks `hour-cycle`, which it took from the locale alone. "`cycle` [is] the hour cycle that Intl.DateTimeFormat uses to format an hour" (#hour-cycle), which can be the operating system's clock. "hour-cycle agrees with Intl.DateTimeFormat without a locale", before it, checks that. |
+| regional-preferences.html: `expected()`, which "the features follow Intl's default locale" and "in a document without script, the features follow the first Accept-Language tag" use | corrected, **approved by the spec's editor on 2026-12-23** | The regular expression in `keyword()` skipped only parts of three to eight characters, so it missed `ms` in `en-US-u-hc-h23-ms-metric`. It now skips parts of two to eight. |
+| regional-preferences.html: "the features follow Intl's default locale" | corrected, **approved by the spec's editor on 2026-12-23** | It no longer checks `hour-cycle`, which it took from the locale alone. "`cycle` [is] the hour cycle that Intl.DateTimeFormat uses to format an hour" (#hour-cycle), which can be the operating system's clock. "hour-cycle agrees with Intl.DateTimeFormat without a locale", before it, checks that. |
 
 ### Proposed change, not made
 

@@ -88,13 +88,13 @@ about it, so it isn't tested.
 
 ## Changes to existing subtests (needs owner approval)
 
-Two corrections, both in form-factor.https.html, and both approved by Arron on 2026-12-23. The other 22
+Two corrections, both in form-factor.https.html, and both approved by the spec's editor on 2026-12-23. The other 22
 existing subtests are as they were, and the new cases are in new files.
 
 | Subtest | Old behavior | New behavior | Why | Approved |
 | --- | --- | --- | --- | --- |
-| "the form factors are those of the client hint, plus tv" | Failed a browser that is `other` because its hint is empty ("other isn't in the hint"), and expected every value of the hint to be a keyword. | An empty hint, and a value with no keyword, count as `other`. With an empty hint, `other` isn't expected where `tv` matches. | "A document whose form factors are empty or unknown has other as its only form factor, except on a television, where #tv makes it tv alone", and "A user agent must report other for a kind of device with no keyword" (#feature). | Arron, 2026-12-23 |
-| "a frame that isn't allowed ch-ua-form-factors gets the coarse form factor", through the `mobile()` helper | `navigator.userAgentData?.mobile ?? /Mobile/.test(navigator.userAgent)`: the `User-Agent` string counted only without the hint, and any word with "Mobile" in it counted. | `navigator.userAgentData?.mobile \|\| /\bMobile\b/.test(navigator.userAgent)`. | The coarse form factor is `mobile` if the user agent reports itself as mobile in the hint, in `userAgentData.mobile`, "or with a "Mobile" token in its User-Agent header" (#reduced-exposure). | Arron, 2026-12-23 |
+| "the form factors are those of the client hint, plus tv" | Failed a browser that is `other` because its hint is empty ("other isn't in the hint"), and expected every value of the hint to be a keyword. | An empty hint, and a value with no keyword, count as `other`. With an empty hint, `other` isn't expected where `tv` matches. | "A document whose form factors are empty or unknown has other as its only form factor, except on a television, where #tv makes it tv alone", and "A user agent must report other for a kind of device with no keyword" (#feature). | The spec's editor, 2026-12-23 |
+| "a frame that isn't allowed ch-ua-form-factors gets the coarse form factor", through the `mobile()` helper | `navigator.userAgentData?.mobile ?? /Mobile/.test(navigator.userAgent)`: the `User-Agent` string counted only without the hint, and any word with "Mobile" in it counted. | `navigator.userAgentData?.mobile \|\| /\bMobile\b/.test(navigator.userAgent)`. | The coarse form factor is `mobile` if the user agent reports itself as mobile in the hint, in `userAgentData.mobile`, "or with a "Mobile" token in its User-Agent header" (#reduced-exposure). | The spec's editor, 2026-12-23 |
 
 ## Polyfill expected failures
 

@@ -94,7 +94,7 @@ No subtest was renamed, and no assertion was removed or loosened. 30 of the 31 e
 | --- | --- | --- | --- | --- |
 | keyboard.html: "a same-origin frame has the same values as the page" | added precondition | Compared `matchMedia()` in the frame and in the page, which are both false in a browser without the features. | First proves that each query is known. | It passed without the features, and so proved nothing. |
 | keyboard-manual.html | changed (needs approval) | One page for both features, with no buttons and no check of whether the browser knows them. The tester compared one line of text with the steps. | `keyboard` only, in three parts. Script watches the page, an allowed frame, and a frame that isn't, and enables Pass only after it has seen each expected change. The steps for `virtual-keyboard` are in virtual-keyboard-manual.html, and delayed change delivery has keyboard-change-manual.html. | A person could judge the page in a browser where nothing can be right. Every condition of the old page is on one of the new pages, and none is looser: see below. |
-| keyboard-change-manual.html | changed | Expected each of the five documents to get the change at its own random moment, and failed four that got it within a sixth of a second of each other. | The page and its four frames must get it together, new frames must have the page's value, and two more windows show that each page has a random delay of its own. Every other check is as it was. | The spec changed: "Choose a delay uniformly at random between zero and the maximum delay, independently for this page and this change", and a page is "a top-level traversable, with the documents in it and in its frames, whatever their origins" (Privacy Protections, #delivery-definitions). Approved by Arron, 2026-12-24. |
+| keyboard-change-manual.html | changed | Expected each of the five documents to get the change at its own random moment, and failed four that got it within a sixth of a second of each other. | The page and its four frames must get it together, new frames must have the page's value, and two more windows show that each page has a random delay of its own. Every other check is as it was. | The spec changed: "Choose a delay uniformly at random between zero and the maximum delay, independently for this page and this change", and a page is "a top-level traversable, with the documents in it and in its frames, whatever their origins" (Privacy Protections, #delivery-definitions). Approved by the spec's editor, 2026-12-24. |
 
 Where each condition of the old keyboard-manual.html is now:
 
@@ -165,7 +165,7 @@ windows that script reloads, get the actual value.
 
 One condition of the old keyboard-manual.html was stricter than the spec: a barcode scanner must never make `keyboard`
 `physical`. The spec excludes barcode scanners only "when the user agent can tell" (#keyboard-feature), so the page failed a
-correct browser that can't. Part 2 now says "when the browser can tell that it is one". Arron approved this on 2026-12-24.
+correct browser that can't. Part 2 now says "when the browser can tell that it is one". The spec's editor approved this on 2026-12-24.
 
 ## Ambiguities and possible problems in the spec
 

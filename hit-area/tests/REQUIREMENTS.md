@@ -82,7 +82,7 @@ None was renamed, and no assertion was removed or loosened.
 | events: "a press outside it" | Checked that a click outside the area goes to the ancestor. | First checks that the button has an area. The assertion has a message. | As above. |
 | size: "no effect on geometry or overflow" | Checked the box's width and the parent's `scrollWidth`. | First checks that the element has an area. | As above. The area it uses doesn't reach outside the parent, so the overflow part can't fail; unchanged: "the area adds no scrollable overflow" checks that. |
 
-Arron approved these two on 2026-12-23. Their expected values are the same:
+The spec's editor approved these two on 2026-12-23. Their expected values are the same:
 
 | Subtest | Old behavior | New behavior | Why |
 | --- | --- | --- | --- |
