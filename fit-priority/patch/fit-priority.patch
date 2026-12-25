@@ -170,7 +170,7 @@ index 42a11453ef218..598b1abd9c1f3 100644
    "properties/longhands/variable.cc",
    "properties/longhands/variable.h",
 diff --git a/third_party/blink/renderer/core/css/container_query_evaluator.cc b/third_party/blink/renderer/core/css/container_query_evaluator.cc
-index cd21d408aa996..7fabb09916d5e 100644
+index cd21d408aa996..2daf6cb7c4ebe 100644
 --- a/third_party/blink/renderer/core/css/container_query_evaluator.cc
 +++ b/third_party/blink/renderer/core/css/container_query_evaluator.cc
 @@ -59,6 +59,13 @@ bool TypeMatches(const ComputedStyle& style,
@@ -187,7 +187,21 @@ index cd21d408aa996..7fabb09916d5e 100644
    return TypeMatches(style, container_selector) &&
           NameMatches(style, container_selector);
  }
-@@ -277,6 +284,11 @@ bool ContainerQueryEvaluator::EvalAndAdd(const ContainerQuery& query,
+@@ -223,6 +230,13 @@ void ContainerQueryEvaluator::SetDependencyFlags(const ContainerQuery& query,
+   if (selector.SelectsScrollStateContainers()) {
+     match_result.SetDependsOnScrollStateContainerQueries();
+   }
++  // Project Incubator: fit-state() is a snapshot too, so its queries are
++  // restyled the way scroll-state() queries are, for example when a
++  // container's container-type or container-name changes.
++  // https://arronei.github.io/CSS-Additions/fit-priority/spec/#query
++  if (selector.SelectsFitStateContainers()) {
++    match_result.SetDependsOnScrollStateContainerQueries();
++  }
+   if (selector.SelectsAnchoredContainers()) {
+     match_result.SetDependsOnAnchoredContainerQueries();
+   }
+@@ -277,6 +291,11 @@ bool ContainerQueryEvaluator::EvalAndAdd(const ContainerQuery& query,
                              MediaQueryExpValue::UnitFlags::kStaticViewport |
                              MediaQueryExpValue::UnitFlags::kContainer)) == 0;
    bool has_cached = !entry.is_new_entry;
@@ -824,7 +838,7 @@ index 975bdf096b6c0..8996eca5b20a8 100644
      cache->HandleFocusedUIElementChanged(old_focused_element,
                                           new_focused_element);
 diff --git a/third_party/blink/renderer/core/dom/element.cc b/third_party/blink/renderer/core/dom/element.cc
-index 31202e2644b58..429c0a5b36ff9 100644
+index 31202e2644b58..ff959396f5a5d 100644
 --- a/third_party/blink/renderer/core/dom/element.cc
 +++ b/third_party/blink/renderer/core/dom/element.cc
 @@ -258,6 +258,7 @@
@@ -860,6 +874,46 @@ index 31202e2644b58..429c0a5b36ff9 100644
  
    // Foreign objects need to convert between SVG and HTML coordinate spaces and
    // cannot use LocalToAbsoluteQuad directly with ObjectBoundingBox which is
+@@ -8972,6 +8984,26 @@ void Element::Focus(const FocusOptions* options) {
+                     options));
+ }
+ 
++// Project Incubator: whether `element` is in an item of a flex container that
++// hides the items that don't fit. Layout decides which ones are hidden.
++// https://arronei.github.io/CSS-Additions/fit-priority/spec/#hidden-items
++static bool IsInContainerThatHidesItems(const Element& element) {
++  if (!FlexFitPriority::MayHaveFitHiddenItems()) {
++    return false;
++  }
++  for (const Node* node = &element; node;
++       node = node->ParentOrShadowHostNode()) {
++    const LayoutObject* layout_object = node->GetLayoutObject();
++    const LayoutObject* parent =
++        layout_object ? layout_object->Parent() : nullptr;
++    if (parent && parent->IsFlexibleBox() &&
++        FlexFitPriority::HidesItems(parent->Style())) {
++      return true;
++    }
++  }
++  return false;
++}
++
+ void Element::Focus(const FocusParams& params) {
+   if (!isConnected()) {
+     return;
+@@ -9033,6 +9065,12 @@ void Element::Focus(const FocusParams& params) {
+   // Ensure we have clean style (including forced display locks).
+   GetDocument().UpdateStyleAndLayoutTreeForElement(
+       this, DocumentUpdateReason::kFocus);
++  // Project Incubator: a fit-hidden item can't be focused, and an item that
++  // the last change made room for can, so IsFocusable() needs clean layout.
++  if (IsInContainerThatHidesItems(*this)) {
++    GetDocument().UpdateStyleAndLayoutForNode(this,
++                                              DocumentUpdateReason::kFocus);
++  }
+ 
+   // https://html.spec.whatwg.org/C/#focusing-steps
+   //
 diff --git a/third_party/blink/renderer/core/layout/build.gni b/third_party/blink/renderer/core/layout/build.gni
 index 71ef4d02a084e..14bdf6ef0395d 100644
 --- a/third_party/blink/renderer/core/layout/build.gni
@@ -4279,6 +4333,42 @@ index 7afe668b0ce75..14961f928b9d0 100644
  </enum>
  
  <!-- LINT.ThenChange(//third_party/blink/public/mojom/use_counter/metrics/css_property_id.mojom:CSSSampleId) -->
+diff --git a/third_party/blink/renderer/core/dom/range.cc b/third_party/blink/renderer/core/dom/range.cc
+index 90e8349f1aabf..dba9397aa62ac 100644
+--- a/third_party/blink/renderer/core/dom/range.cc
++++ b/third_party/blink/renderer/core/dom/range.cc
+@@ -62,6 +62,7 @@
+ #include "third_party/blink/renderer/core/html/html_element.h"
+ #include "third_party/blink/renderer/core/html/html_html_element.h"
+ #include "third_party/blink/renderer/core/html/parser/fragment_parser.h"
++#include "third_party/blink/renderer/core/layout/flex/fit_priority.h"
+ #include "third_party/blink/renderer/core/layout/layout_object.h"
+ #include "third_party/blink/renderer/core/layout/layout_text.h"
+ #include "third_party/blink/renderer/core/layout/layout_text_fragment.h"
+@@ -1741,6 +1742,12 @@ void Range::GetBorderAndTextQuads(Vector<gfx::QuadF>& quads) const {
+       LayoutObject* const layout_object = element_node->GetLayoutObject();
+       if (!layout_object)
+         continue;
++      // Project Incubator: a fit-hidden flex item, and everything in it, has
++      // no fragments, so no client rects.
++      // https://arronei.github.io/CSS-Additions/fit-priority/spec/#hidden-items
++      if (FlexFitPriority::IsInsideFitHiddenItem(*layout_object)) {
++        continue;
++      }
+       Vector<gfx::QuadF> element_quads;
+       layout_object->AbsoluteQuads(element_quads);
+       owner_document_->AdjustQuadsForScrollAndAbsoluteZoom(element_quads,
+@@ -1756,6 +1763,10 @@ void Range::GetBorderAndTextQuads(Vector<gfx::QuadF>& quads) const {
+     LayoutText* const layout_text = text_node->GetLayoutObject();
+     if (!layout_text)
+       continue;
++    // Project Incubator: see above.
++    if (FlexFitPriority::IsInsideFitHiddenItem(*layout_text)) {
++      continue;
++    }
+ 
+     // TODO(editing-dev): Offset in |LayoutText| doesn't match to DOM offset
+     // when |text-transform| applied. We should map DOM offset to offset in
 -- 
 2.54.0.windows.1
 
