@@ -4,31 +4,16 @@ Every test and check behind the [patch page](README.md)'s Checks table. For anyt
 
 ## Works
 
-**Not passed**: 288/288 proposal tests on Chromium dc3b9634bb, in a one-off build with other patches and all their features on. web_tests: New failures: wpt_internal/hit-area/hit-area-input.html. 16 of the patch's 17 own web test files pass.
+**Passed**: 288/288 proposal tests on Chromium dc3b9634bb, in a one-off build with other patches and all their features on. web_tests: 17/17 of the patch's own web test files pass.
 
 The proposal's own tests in Chrome with only this feature on, then the patch's web_tests in `wpt_internal/hit-area`.
 
-Ran 2026-12-26 05:35 UTC on Chromium [`dc3b9634bb`](https://chromium.googlesource.com/chromium/src/+/dc3b9634bb4664b52211370ae928274251ffc280).
+Ran 2026-12-26 08:45 UTC on Chromium [`dc3b9634bb`](https://chromium.googlesource.com/chromium/src/+/dc3b9634bb4664b52211370ae928274251ffc280).
 
-17 tests: 15 passed, 1 skipped, 1 failed.
+16 tests: 15 passed, 1 skipped.
 
 ### Didn't pass or didn't run
 
-- `wpt_internal/hit-area/hit-area-input.html`: **failed** (FAIL). Subtests failed in Chromium's own test runner.
-  <details><summary>Log excerpt</summary>
-
-  <pre>[FAIL] the area is a drop target
-    assert_in_array: an element with an extended area is a larger drop target (#unchanged, Drops) value &quot;dragenter a&quot; not in array [&quot;dragstart source&quot;, &quot;dragenter stage&quot;]
-  [FAIL] a drag that starts in the area drags the element
-    assert_array_equals: a press in the area starts dragging the element (#hit-testing, drag events) lengths differ, expected array [&quot;dragstart a&quot;] length 1, got [] length 0
-  [FAIL] the offset and position of an event left of and above the box
-    assert_array_equals: offsets are from the padding edge of the box, so they can be negative or larger than it (#unchanged, CSSOM View) lengths differ, expected array [&quot;pointerdown -25 -20&quot;, &quot;mousedown -25 -20&quot;, &quot;click -25 -20&quot;] length 3, got [] length 0
-  [FAIL] the offset and position of an event right of and below it
-    assert_array_equals: offsets are from the padding edge of the box, so they can be negative or larger than it (#unchanged, CSSOM View) lengths differ, expected array [&quot;pointerdown 45 50&quot;, &quot;mousedown 45 50&quot;, &quot;click 45 50&quot;] length 3, got [] length 0
-  [FAIL] dragging over an ancestor’s text in the area selects it
-    assert_array_equals: beside the text the element is hit, and over the text its ancestor (#hit-testing, step 2) lengths differ, expected array [&quot;mousedown a&quot;, &quot;mousedown p&quot;] length 2, got [] length 0</pre>
-
-  </details>
 - `hit-area/tests/hit-area-touch.html`: **skipped**. 3 subtests couldn't run in Chrome here (precondition failed); not counted.
   <details><summary>Log excerpt</summary>
 

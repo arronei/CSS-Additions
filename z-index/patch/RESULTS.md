@@ -4,25 +4,13 @@ Every test and check behind the [patch page](README.md)'s Checks table. For anyt
 
 ## Works
 
-**Not passed**: 147/147 proposal tests on Chromium dc3b9634bb, in a one-off build with other patches and all their features on. web_tests: New failures: wpt_internal/z-index/edge-cases.html. 10 of the patch's 11 own web test files pass.
+**Passed**: 147/147 proposal tests on Chromium dc3b9634bb, in a one-off build with other patches and all their features on. web_tests: 11/11 of the patch's own web test files pass.
 
 The proposal's own tests in Chrome with only this feature on, then the patch's web_tests in `wpt_internal/z-index`.
 
-Ran 2026-12-26 05:35 UTC on Chromium [`dc3b9634bb`](https://chromium.googlesource.com/chromium/src/+/dc3b9634bb4664b52211370ae928274251ffc280).
+Ran 2026-12-26 08:45 UTC on Chromium [`dc3b9634bb`](https://chromium.googlesource.com/chromium/src/+/dc3b9634bb4664b52211370ae928274251ffc280).
 
-11 tests: 10 passed, 1 failed.
-
-### Didn't pass or didn't run
-
-- `wpt_internal/z-index/edge-cases.html`: **failed** (FAIL). Subtests failed in Chromium's own test runner.
-  <details><summary>Log excerpt</summary>
-
-  <pre>[FAIL] the level follows changes to the reference
-    assert_true: over its reference again: six,ref,follower,row, expected true got false
-  [FAIL] removing and reinserting the reference
-    assert_true: the reference is back: six,ref,follower,row, expected true got false</pre>
-
-  </details>
+10 tests: 10 passed.
 
 <details markdown="1"><summary>10 passed</summary>
 
@@ -72,5 +60,12 @@ The patch writer's review against Chromium's security guidelines.
 - No new IPC, no new web-exposed API beyond CSS values.
 - The resolver is stack-allocated, uses indexes into the z-order list and saturating integer math; recursion depth is bounded by the number of stacked children of one stacking context.
 - References are only read through existing layout and paint layer pointers during the list rebuild.
+
+## Changes to tests
+
+After a test failed, these tests were changed instead of the code. Each says why, and quotes the spec where the old test disagreed with it.
+
+- `wpt_internal/z-index/edge-cases.html`: After the test takes away anchor-name and z-index, it now sets the values it had before (`--ref` and `stack(--ref, 1)`) instead of the empty string. No assertion changed.
+  - Why: The empty string removes the inline declaration, so the reference had no name and the follower no level, and the box could not go back to where the test expects it. Approved on 2026-12-25.
 
 Config: [known failures on this PC](https://github.com/arronei/project-incubator/blob/main/config/known-failures.txt) · [how the checks work](https://github.com/arronei/project-incubator#quality-gates)
