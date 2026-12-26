@@ -1,4 +1,4 @@
-From 0fe4344189c251021db4ff37de9d20372608b832 Mon Sep 17 00:00:00 2001
+From fdeacbef3ea53581905dcfa2969ade80532740ef Mon Sep 17 00:00:00 2001
 From: Arron Eicholz <arronei@me.com>
 Date: Thu, 24 Dec 2026 02:24:54 -0800
 Subject: [PATCH] [Project Incubator] CSS fit-priority and overflow-items
@@ -16,7 +16,7 @@ Not upstreamed: an experiment published by Project Incubator.
  chrome/browser/flag_descriptions.h            |   6 +
  .../use_counter/metrics/css_property_id.mojom |   3 +
  third_party/blink/renderer/core/css/build.gni |   1 +
- .../core/css/container_query_evaluator.cc     |  12 +
+ .../core/css/container_query_evaluator.cc     |  19 +
  .../renderer/core/css/container_selector.cc   |  11 +
  .../renderer/core/css/container_selector.h    |  15 +
  .../core/css/css_identifier_value_mappings.h  |   4 +
@@ -33,12 +33,13 @@ Not upstreamed: an experiment published by Project Incubator.
  .../properties/longhands/longhands_custom.cc  |  12 +
  .../css/resolver/style_builder_converter.h    |  10 +
  .../blink/renderer/core/dom/document.cc       |   8 +
- .../blink/renderer/core/dom/element.cc        |  12 +
+ .../blink/renderer/core/dom/element.cc        |  38 ++
+ third_party/blink/renderer/core/dom/range.cc  |  11 +
  .../blink/renderer/core/layout/build.gni      |   2 +
- .../renderer/core/layout/flex/fit_priority.cc | 495 ++++++++++++++++++
- .../renderer/core/layout/flex/fit_priority.h  |  98 ++++
- .../core/layout/flex/flex_layout_algorithm.cc | 164 ++++++
- .../core/layout/flex/flex_layout_algorithm.h  |   6 +
+ .../renderer/core/layout/flex/fit_priority.cc | 510 ++++++++++++++++++
+ .../renderer/core/layout/flex/fit_priority.h  | 103 ++++
+ .../core/layout/flex/flex_layout_algorithm.cc | 195 +++++++
+ .../core/layout/flex/flex_layout_algorithm.h  |  18 +-
  .../core/paint/box_fragment_painter.cc        |  14 +
  .../core/paint/pre_paint_tree_walk.cc         |   9 +
  .../renderer/core/style/computed_style.cc     |   4 +
@@ -48,11 +49,11 @@ Not upstreamed: an experiment published by Project Incubator.
  .../wpt_internal/fit-priority/README.md       |  55 ++
  .../wpt_internal/fit-priority/REQUIREMENTS.md | 188 +++++++
  .../fit-priority/baseline-passes.json         |  18 +
- .../wpt_internal/fit-priority/edge-cases.html |  89 ++++
+ .../wpt_internal/fit-priority/edge-cases.html | 104 ++++
  .../fit-priority/fit-priority-algorithm.html  | 218 ++++++++
  .../fit-priority/fit-priority-changes.html    |  92 ++++
  .../fit-priority/fit-priority-collapse.html   |  38 ++
- .../fit-priority/fit-priority-computed.html   | 118 +++++
+ .../fit-priority/fit-priority-computed.html   | 118 ++++
  .../fit-priority/fit-priority-fit.html        |  64 +++
  .../fit-priority/fit-priority-focus.html      | 153 ++++++
  .../fit-priority-hidden-boxes.html            | 166 ++++++
@@ -65,10 +66,10 @@ Not upstreamed: an experiment published by Project Incubator.
  .../fit-priority/fit-priority-parsing.html    |  43 ++
  .../fit-priority/fit-priority-query.html      | 250 +++++++++
  .../fit-priority/fit-priority-sizes.html      | 174 ++++++
- .../fit-priority/support/helpers.js           | 117 +++++
+ .../fit-priority/support/helpers.js           | 117 ++++
  tools/metrics/histograms/enums.xml            |   2 +
  .../histograms/metadata/blink/enums.xml       |   2 +
- 57 files changed, 3461 insertions(+)
+ 58 files changed, 3582 insertions(+), 1 deletion(-)
  create mode 100644 third_party/blink/renderer/core/css/properties/longhands/fit_priority_longhands.cc
  create mode 100644 third_party/blink/renderer/core/layout/flex/fit_priority.cc
  create mode 100644 third_party/blink/renderer/core/layout/flex/fit_priority.h
@@ -109,10 +110,10 @@ index a306559577d2c..87238b44805c9 100644
       flag_descriptions::kExperimentalWebPlatformFeaturesName,
       flag_descriptions::kExperimentalWebPlatformFeaturesDescription, kOsAll,
 diff --git a/chrome/browser/flag-metadata.json b/chrome/browser/flag-metadata.json
-index cedf4a6153944..212e3ccb5a32c 100644
+index 0fdfe4ba40fcf..3488236003ca6 100644
 --- a/chrome/browser/flag-metadata.json
 +++ b/chrome/browser/flag-metadata.json
-@@ -3841,6 +3841,13 @@
+@@ -3846,6 +3846,13 @@
      "owners": [ "bwwilliams@google.com", "hiramahmood@google.com", "jhimawan@google.com", "scottyoder@google.com", "treib@google.com" ],
      "expiry_milestone": 180
    },
@@ -914,6 +915,42 @@ index 31202e2644b58..ff959396f5a5d 100644
  
    // https://html.spec.whatwg.org/C/#focusing-steps
    //
+diff --git a/third_party/blink/renderer/core/dom/range.cc b/third_party/blink/renderer/core/dom/range.cc
+index 90e8349f1aabf..dba9397aa62ac 100644
+--- a/third_party/blink/renderer/core/dom/range.cc
++++ b/third_party/blink/renderer/core/dom/range.cc
+@@ -62,6 +62,7 @@
+ #include "third_party/blink/renderer/core/html/html_element.h"
+ #include "third_party/blink/renderer/core/html/html_html_element.h"
+ #include "third_party/blink/renderer/core/html/parser/fragment_parser.h"
++#include "third_party/blink/renderer/core/layout/flex/fit_priority.h"
+ #include "third_party/blink/renderer/core/layout/layout_object.h"
+ #include "third_party/blink/renderer/core/layout/layout_text.h"
+ #include "third_party/blink/renderer/core/layout/layout_text_fragment.h"
+@@ -1741,6 +1742,12 @@ void Range::GetBorderAndTextQuads(Vector<gfx::QuadF>& quads) const {
+       LayoutObject* const layout_object = element_node->GetLayoutObject();
+       if (!layout_object)
+         continue;
++      // Project Incubator: a fit-hidden flex item, and everything in it, has
++      // no fragments, so no client rects.
++      // https://arronei.github.io/CSS-Additions/fit-priority/spec/#hidden-items
++      if (FlexFitPriority::IsInsideFitHiddenItem(*layout_object)) {
++        continue;
++      }
+       Vector<gfx::QuadF> element_quads;
+       layout_object->AbsoluteQuads(element_quads);
+       owner_document_->AdjustQuadsForScrollAndAbsoluteZoom(element_quads,
+@@ -1756,6 +1763,10 @@ void Range::GetBorderAndTextQuads(Vector<gfx::QuadF>& quads) const {
+     LayoutText* const layout_text = text_node->GetLayoutObject();
+     if (!layout_text)
+       continue;
++    // Project Incubator: see above.
++    if (FlexFitPriority::IsInsideFitHiddenItem(*layout_text)) {
++      continue;
++    }
+ 
+     // TODO(editing-dev): Offset in |LayoutText| doesn't match to DOM offset
+     // when |text-transform| applied. We should map DOM offset to offset in
 diff --git a/third_party/blink/renderer/core/layout/build.gni b/third_party/blink/renderer/core/layout/build.gni
 index 71ef4d02a084e..14bdf6ef0395d 100644
 --- a/third_party/blink/renderer/core/layout/build.gni
@@ -929,10 +966,10 @@ index 71ef4d02a084e..14bdf6ef0395d 100644
    "flex/flex_child_iterator.h",
 diff --git a/third_party/blink/renderer/core/layout/flex/fit_priority.cc b/third_party/blink/renderer/core/layout/flex/fit_priority.cc
 new file mode 100644
-index 0000000000000..fc9c9c141a3b1
+index 0000000000000..56b829c4d4add
 --- /dev/null
 +++ b/third_party/blink/renderer/core/layout/flex/fit_priority.cc
-@@ -0,0 +1,495 @@
+@@ -0,0 +1,510 @@
 +// Copyright 2026 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -1120,6 +1157,30 @@ index 0000000000000..fc9c9c141a3b1
 +                                     WrapWeakPersistent(node)));
 +}
 +
++// The sum of the outer hypothetical main sizes of the |items| that aren't of
++// |left_out_kind|, and the gaps between them.
++LayoutUnit SumWithoutKind(FlexFitPriority::ItemKind left_out_kind,
++                          const HeapVector<FlexItem, 4>& items,
++                          LayoutUnit gap_between_items) {
++  if (items.empty()) {
++    return LayoutUnit();
++  }
++  const Element* focused =
++      items.front().block_node.GetDocument().FocusedElement();
++  LayoutUnit size;
++  wtf_size_t count = 0;
++  for (const FlexItem& item : items) {
++    if (FlexFitPriority::KindOf(item.block_node, focused) != left_out_kind) {
++      size += item.HypotheticalMainAxisMarginBoxSize();
++      ++count;
++    }
++  }
++  if (count) {
++    size += (count - 1u) * gap_between_items;
++  }
++  return size;
++}
++
 +}  // namespace
 +
 +// static
@@ -1305,23 +1366,14 @@ index 0000000000000..fc9c9c141a3b1
 +LayoutUnit FlexFitPriority::MaxContentMainSize(
 +    const HeapVector<FlexItem, 4>& items,
 +    LayoutUnit gap_between_items) {
-+  if (items.empty()) {
-+    return LayoutUnit();
-+  }
-+  const Element* focused =
-+      items.front().block_node.GetDocument().FocusedElement();
-+  LayoutUnit size;
-+  wtf_size_t count = 0;
-+  for (const FlexItem& item : items) {
-+    if (KindOf(item.block_node, focused) != ItemKind::kIndicator) {
-+      size += item.HypotheticalMainAxisMarginBoxSize();
-+      ++count;
-+    }
-+  }
-+  if (count) {
-+    size += (count - 1u) * gap_between_items;
-+  }
-+  return size;
++  return SumWithoutKind(ItemKind::kIndicator, items, gap_between_items);
++}
++
++// static
++LayoutUnit FlexFitPriority::MinContentMainSize(
++    const HeapVector<FlexItem, 4>& items,
++    LayoutUnit gap_between_items) {
++  return SumWithoutKind(ItemKind::kCandidate, items, gap_between_items);
 +}
 +
 +// static
@@ -1430,10 +1482,10 @@ index 0000000000000..fc9c9c141a3b1
 +}  // namespace blink
 diff --git a/third_party/blink/renderer/core/layout/flex/fit_priority.h b/third_party/blink/renderer/core/layout/flex/fit_priority.h
 new file mode 100644
-index 0000000000000..b5a497e9c5d81
+index 0000000000000..999a1092eddb7
 --- /dev/null
 +++ b/third_party/blink/renderer/core/layout/flex/fit_priority.h
-@@ -0,0 +1,98 @@
+@@ -0,0 +1,103 @@
 +// Copyright 2026 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -1499,6 +1551,11 @@ index 0000000000000..b5a497e9c5d81
 +  static LayoutUnit MaxContentMainSize(const HeapVector<FlexItem, 4>& items,
 +                                       LayoutUnit gap_between_items);
 +
++  // The same sum of only the 'always' items (a focused one counts) and the
++  // indicator items: the min-content main size of a single-line column.
++  static LayoutUnit MinContentMainSize(const HeapVector<FlexItem, 4>& items,
++                                       LayoutUnit gap_between_items);
++
 +  // True if |object| is an in-flow child of a flex container that hides
 +  // items, and its last layout hid it.
 +  static bool IsFitHiddenItem(const LayoutObject& object);
@@ -1533,7 +1590,7 @@ index 0000000000000..b5a497e9c5d81
 +
 +#endif  // THIRD_PARTY_BLINK_RENDERER_CORE_LAYOUT_FLEX_FIT_PRIORITY_H_
 diff --git a/third_party/blink/renderer/core/layout/flex/flex_layout_algorithm.cc b/third_party/blink/renderer/core/layout/flex/flex_layout_algorithm.cc
-index e90c65f646e15..e532c1100d16f 100644
+index e90c65f646e15..5faeff2babf05 100644
 --- a/third_party/blink/renderer/core/layout/flex/flex_layout_algorithm.cc
 +++ b/third_party/blink/renderer/core/layout/flex/flex_layout_algorithm.cc
 @@ -11,6 +11,7 @@
@@ -1568,7 +1625,52 @@ index e90c65f646e15..e532c1100d16f 100644
      const LayoutUnit border_scrollbar_padding =
          BorderScrollbarPadding().BlockSum();
  
-@@ -1466,6 +1477,83 @@ void FlexLayoutAlgorithm::PlaceFlexItems(
+@@ -1159,6 +1170,29 @@ void FlexLayoutAlgorithm::ConstructAndAppendFlexItems(
+                   : BlockSizeFunc(SizeType::kIntrinsic));
+         }
+ 
++        // Project Incubator: fit-priority. A column that hides items can be
++        // shorter than its items, down to its min-content size, so that it can
++        // shrink in another column. Without a |layout_result| the content size
++        // isn't from the items (size containment). In block fragmentation
++        // nothing is hidden (see PlaceFlexItems()), so nothing shrinks either.
++        // https://arronei.github.io/CSS-Additions/fit-priority/spec/#intrinsic
++        // The min-content size can be larger than the content size, which has
++        // no indicators (Ambiguity 2 in REQUIREMENTS.md); it isn't used then.
++        if (!is_main_axis_inline_axis && layout_result &&
++            !GetConstraintSpace().HasBlockFragmentation() &&
++            child.IsFlexibleBox() &&
++            child_style.ResolvedIsColumnFlexDirection() &&
++            FlexFitPriority::HidesItems(child_style)) {
++          const FragmentGeometry child_geometry =
++              CalculateInitialFragmentGeometry(child_space, child,
++                                               /* break_token */ nullptr);
++          FlexLayoutAlgorithm child_algorithm(
++              LayoutAlgorithmParams(child, child_geometry, child_space));
++          return std::min(
++              content_size,
++              child_algorithm.ComputeFitPriorityMinContentBlockSize());
++        }
++
+         return content_size;
+       })();
+       DCHECK_GE(content_size_suggestion, main_axis_border_padding);
+@@ -1233,6 +1267,14 @@ void FlexLayoutAlgorithm::ConstructAndAppendFlexItems(
+   }
+ }
+ 
++LayoutUnit FlexLayoutAlgorithm::ComputeFitPriorityMinContentBlockSize() {
++  DCHECK(is_column_);
++  DCHECK(FlexFitPriority::HidesItems(Style()));
++  ConstructAndAppendFlexItems(Phase::kColumnFitPriorityIntrinsicSize);
++  return FlexFitPriority::MinContentMainSize(flex_items_, gap_between_items_) +
++         BorderScrollbarPadding().BlockSum();
++}
++
+ const LayoutResult* FlexLayoutAlgorithm::Layout() {
+   auto* result = LayoutInternal();
+   switch (result->Status()) {
+@@ -1466,6 +1508,83 @@ void FlexLayoutAlgorithm::PlaceFlexItems(
    DCHECK(oof_children || phase != Phase::kLayout);
    ConstructAndAppendFlexItems(phase, oof_children);
  
@@ -1652,7 +1754,7 @@ index e90c65f646e15..e532c1100d16f 100644
    const LayoutUnit line_break_size = MainAxisContentExtent();
    const FlexLineBreakerResult result = BreakFlexItemsIntoLines(
        base::span(flex_items_), line_break_size, gap_between_items_,
-@@ -1654,6 +1742,21 @@ void FlexLayoutAlgorithm::PlaceFlexItems(
+@@ -1654,6 +1773,21 @@ void FlexLayoutAlgorithm::PlaceFlexItems(
                                       size);
      })();
    }
@@ -1674,7 +1776,7 @@ index e90c65f646e15..e532c1100d16f 100644
  }
  
  void FlexLayoutAlgorithm::ApplyReversals(FlexLineVector* flex_lines) {
-@@ -2929,6 +3032,67 @@ MinMaxSizesResult FlexLayoutAlgorithm::ComputeMinMaxSizeOfRowContainer(
+@@ -2929,6 +3063,67 @@ MinMaxSizesResult FlexLayoutAlgorithm::ComputeMinMaxSizeOfRowContainer(
    // the flex basis is not definite.
    ConstructAndAppendFlexItems(Phase::kRowIntrinsicSize);
  
@@ -1743,10 +1845,32 @@ index e90c65f646e15..e532c1100d16f 100644
    // "flex-wrap: balance" to ensure correct wrapping during intrinsic size
    // calculation.
 diff --git a/third_party/blink/renderer/core/layout/flex/flex_layout_algorithm.h b/third_party/blink/renderer/core/layout/flex/flex_layout_algorithm.h
-index 5994029dd5dce..cccf531994925 100644
+index 5994029dd5dce..ab28bde9c90a6 100644
 --- a/third_party/blink/renderer/core/layout/flex/flex_layout_algorithm.h
 +++ b/third_party/blink/renderer/core/layout/flex/flex_layout_algorithm.h
-@@ -214,6 +214,12 @@ class CORE_EXPORT FlexLayoutAlgorithm
+@@ -30,10 +30,20 @@ class CORE_EXPORT FlexLayoutAlgorithm
+   MinMaxSizesResult ComputeMinMaxSizes(const MinMaxSizesInput&);
+   const LayoutResult* Layout();
+ 
++  // Project Incubator: fit-priority. The border-box min-content block size of
++  // a column that hides items: that of its 'always' and indicator items only.
++  // https://arronei.github.io/CSS-Additions/fit-priority/spec/#intrinsic
++  LayoutUnit ComputeFitPriorityMinContentBlockSize();
++
+  private:
+   const LayoutResult* LayoutInternal();
+ 
+-  enum class Phase { kLayout, kRowIntrinsicSize, kColumnWrapIntrinsicSize };
++  enum class Phase {
++    kLayout,
++    kRowIntrinsicSize,
++    kColumnWrapIntrinsicSize,
++    kColumnFitPriorityIntrinsicSize
++  };
+ 
+   void PlaceFlexItems(Phase phase,
+                       FlexLineVector* flex_lines,
+@@ -214,6 +224,12 @@ class CORE_EXPORT FlexLayoutAlgorithm
  
    HeapVector<FlexItem, 4> flex_items_;
  
@@ -2212,10 +2336,10 @@ index 0000000000000..51302ecedde2e
 +}
 diff --git a/third_party/blink/web_tests/wpt_internal/fit-priority/edge-cases.html b/third_party/blink/web_tests/wpt_internal/fit-priority/edge-cases.html
 new file mode 100644
-index 0000000000000..5f3e12c6c9468
+index 0000000000000..a168525cf46dd
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/fit-priority/edge-cases.html
-@@ -0,0 +1,89 @@
+@@ -0,0 +1,104 @@
 +<!doctype html>
 +<meta charset="utf-8">
 +<title>overflow-items and fit-priority: edge cases</title>
@@ -2303,6 +2427,21 @@ index 0000000000000..5f3e12c6c9468
 +    assert_shown(bar, [0, 1], 'it can shrink to nothing, so it is never hidden for lack of room (#intrinsic)');
 +    assert_shown(bar.children[1], [], 'and then it hides all its items (#algorithm)');
 +  }, 'nested containers each hide their own items');
++
++  promise_test(async (t) => {
++    const tall = (priority, height) => `<div style="fit-priority: ${priority}; width: 50px; height: ${height}px"></div>`;
++    const items = [tall(A, 20), tall(0, 50), tall(1, 50), tall(W, 10)];
++    const column = (height, style, contents = items) => add_html(t, `<div style="display: flex; flex-direction: column; height: ${height}px">${bar_html(contents, { style: `flex-direction: column; width: 80px; padding: 5px; row-gap: 2px; ${style}` })}</div>`);
++    let bar = (await column(60, '')).firstChild;
++    assert_equals(bar.offsetHeight, 60, 'the column shrinks to the 60px it gets (#intrinsic)');
++    assert_shown(bar, [0, 3], '20 + 2 + 10 fit in 50px, and another 50 doesn’t (#algorithm)');
++    bar = (await column(30, '')).firstChild;
++    assert_equals(bar.offsetHeight, 42, 'it doesn’t get shorter than the always and indicator items, their gap and the padding (#intrinsic)');
++    bar = (await column(60, 'overflow-items: show')).firstChild;
++    assert_equals(bar.offsetHeight, 146, 'control: with show, the minimum height has every item (#overflow-items)');
++    bar = (await column(10, '', [tall(A, 20), tall(W, 10)])).firstChild;
++    assert_equals(bar.offsetHeight, 30, 'with nothing to hide, the minimum height isn’t more than the height of the contents');
++  }, 'the minimum height of a column in a column, with padding and gaps');
 +</script>
 +</body>
 diff --git a/third_party/blink/web_tests/wpt_internal/fit-priority/fit-priority-algorithm.html b/third_party/blink/web_tests/wpt_internal/fit-priority/fit-priority-algorithm.html
@@ -4301,10 +4440,10 @@ index 0000000000000..0e1c8c9e3948a
 +  return result;
 +}
 diff --git a/tools/metrics/histograms/enums.xml b/tools/metrics/histograms/enums.xml
-index 275d25563a328..33065f143cbd4 100644
+index 07b8fa5c7d750..f27810ffabe8a 100644
 --- a/tools/metrics/histograms/enums.xml
 +++ b/tools/metrics/histograms/enums.xml
-@@ -9340,6 +9340,7 @@ from previous Chrome versions.
+@@ -9341,6 +9341,7 @@ from previous Chrome versions.
    <int value="-1689444567"
        label="AutofillUpdateChromeSettingsLinkToGPayWeb:disabled"/>
    <int value="-1689416978" label="AccessibilityDeprecateTypeAnnounce:enabled"/>
@@ -4312,7 +4451,7 @@ index 275d25563a328..33065f143cbd4 100644
    <int value="-1689041503" label="MigrateSyncingUserToSignedIn:enabled"/>
    <int value="-1688631209"
        label="AutofillEnableRankingFormulaAddressProfiles:enabled"/>
-@@ -16240,6 +16241,7 @@ from previous Chrome versions.
+@@ -16241,6 +16242,7 @@ from previous Chrome versions.
    <int value="313253630" label="AutofillRefreshStyleAndroid:enabled"/>
    <int value="313303258" label="WebPaymentsModifiers:disabled"/>
    <int value="313332551" label="PromiseIcons:disabled"/>
@@ -4333,42 +4472,6 @@ index 7afe668b0ce75..14961f928b9d0 100644
  </enum>
  
  <!-- LINT.ThenChange(//third_party/blink/public/mojom/use_counter/metrics/css_property_id.mojom:CSSSampleId) -->
-diff --git a/third_party/blink/renderer/core/dom/range.cc b/third_party/blink/renderer/core/dom/range.cc
-index 90e8349f1aabf..dba9397aa62ac 100644
---- a/third_party/blink/renderer/core/dom/range.cc
-+++ b/third_party/blink/renderer/core/dom/range.cc
-@@ -62,6 +62,7 @@
- #include "third_party/blink/renderer/core/html/html_element.h"
- #include "third_party/blink/renderer/core/html/html_html_element.h"
- #include "third_party/blink/renderer/core/html/parser/fragment_parser.h"
-+#include "third_party/blink/renderer/core/layout/flex/fit_priority.h"
- #include "third_party/blink/renderer/core/layout/layout_object.h"
- #include "third_party/blink/renderer/core/layout/layout_text.h"
- #include "third_party/blink/renderer/core/layout/layout_text_fragment.h"
-@@ -1741,6 +1742,12 @@ void Range::GetBorderAndTextQuads(Vector<gfx::QuadF>& quads) const {
-       LayoutObject* const layout_object = element_node->GetLayoutObject();
-       if (!layout_object)
-         continue;
-+      // Project Incubator: a fit-hidden flex item, and everything in it, has
-+      // no fragments, so no client rects.
-+      // https://arronei.github.io/CSS-Additions/fit-priority/spec/#hidden-items
-+      if (FlexFitPriority::IsInsideFitHiddenItem(*layout_object)) {
-+        continue;
-+      }
-       Vector<gfx::QuadF> element_quads;
-       layout_object->AbsoluteQuads(element_quads);
-       owner_document_->AdjustQuadsForScrollAndAbsoluteZoom(element_quads,
-@@ -1756,6 +1763,10 @@ void Range::GetBorderAndTextQuads(Vector<gfx::QuadF>& quads) const {
-     LayoutText* const layout_text = text_node->GetLayoutObject();
-     if (!layout_text)
-       continue;
-+    // Project Incubator: see above.
-+    if (FlexFitPriority::IsInsideFitHiddenItem(*layout_text)) {
-+      continue;
-+    }
- 
-     // TODO(editing-dev): Offset in |LayoutText| doesn't match to DOM offset
-     // when |text-transform| applied. We should map DOM offset to offset in
 -- 
 2.54.0.windows.1
 

@@ -55,7 +55,7 @@ Adds `connector()`, a basic shape that is a line from one anchor element to anot
 ### Not implemented yet
 
 - Open spec questions (review notes, Ambiguities 4, 6, 8, 9) are built on the current spec text: "the gaps leave nothing" is read as "the ends meet or have passed each other along the line", a curve with a reach and one without interpolate discretely, and the elbow reach is always explicit in the computed value (16px, dropped from serialization). Overlapping or touching boxes with two center ends, given or automatic, now give an empty path in every route, as settled on 2026-12-24.
-- Scrolling: anchors inside a scroll container between them and the containing block are placed at their unscrolled positions; anchor() follows such scrolling through the default anchor, and connector() doesn't yet (the "anchor in another scroll container that is already scrolled" test fails).
+- Scrolling: an anchor in a scroll container inside the containing block is placed where anchor() puts it, which counts the scroll offset only if the anchor scrolls with the box's default anchor (`position-anchor`). When that container is scrolled later, the line moves only at the next layout of the box, or with the box if it uses anchor() itself (Ambiguity 8).
 - Block fragmentation: a box laid out inside a fragmentation context (columns, printing) gets an empty path.
 - Running compositor transform animations of an anchor aren't followed between main-thread frames.
 - A transform on the box itself (other than offset-path) moves the path with the box, though the spec puts the path on the page.
@@ -225,6 +225,8 @@ vpython3 third_party/blink/tools/run_web_tests.py -t Default --additional-driver
 ```
 
 ## Changes since the last patch
+
+An anchor in a scroll container that is already scrolled is now where `anchor()` puts it for the same box. Before, the line went to its place without the scroll offset. A new check in `edge-cases.html` compares the two with three default anchors.
 
 The spec now settles boxes that overlap: while the two anchor boxes overlap or touch and both ends are center, given or automatic, the path is empty in every route (before, only a line that would run backward was empty).
 

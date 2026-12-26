@@ -51,7 +51,7 @@ Adds `overflow-items: hide`, which makes a single-line flex container hide the i
 ### Not implemented yet
 
 - Fragmented flex containers (printing, multicol) hide nothing: the algorithm runs only without block fragmentation.
-- A column container's min-content main size isn't changed (Ambiguity 6); only row intrinsic sizes leave items out. The test "the automatic minimum height of a column" is expected to fail.
+- A column's min-content height (its always and indicator items) is used only for its automatic minimum height in another column, and only when it's less than the height of its contents. `height: min-content` is the same as `auto`, as for other boxes.
 - A popover or modal dialog in the top layer inside a hidden item can't be hit or focused, but may stay painted after the item is hidden, since pre-paint doesn't revisit the top layer.
 - `container-type: inherit` (and `revert`) doesn't carry fit-state, which is kept in its own field because ContainerType's bits are full.
 - `focus()` and Tab right after a change and before the next layout use the previous layout's hidden set.
@@ -122,6 +122,7 @@ The patch changes these files:
 - `third_party/blink/renderer/core/css/resolver/style_builder_converter.h`
 - `third_party/blink/renderer/core/dom/document.cc`
 - `third_party/blink/renderer/core/dom/element.cc`
+- `third_party/blink/renderer/core/dom/range.cc`
 - `third_party/blink/renderer/core/layout/build.gni`
 - `third_party/blink/renderer/core/layout/flex/fit_priority.cc`
 - `third_party/blink/renderer/core/layout/flex/fit_priority.h`
@@ -156,7 +157,6 @@ The patch changes these files:
 - `third_party/blink/web_tests/wpt_internal/fit-priority/support/helpers.js`
 - `tools/metrics/histograms/enums.xml`
 - `tools/metrics/histograms/metadata/blink/enums.xml`
-- `third_party/blink/renderer/core/dom/range.cc`
 
 ## Build
 
@@ -204,6 +204,8 @@ vpython3 third_party/blink/tools/run_web_tests.py -t Default --additional-driver
 ```
 
 ## Changes since the last patch
+
+A column that hides items can now shrink in another column, down to its always and indicator items. Before, its automatic minimum height had every item, so it never got short enough to hide any. New checks in `edge-cases.html` cover padding, gaps, and a column with nothing to hide.
 
 Items now hide in more cases where room is limited, and the tests are re-synced.
 
