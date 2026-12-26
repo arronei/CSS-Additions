@@ -1,4 +1,4 @@
-From 63dc38b1418eacf5a5a1e88a5aceba91e5da30c4 Mon Sep 17 00:00:00 2001
+From 0550edeb72e90ab14f0458059707698a3908c69b Mon Sep 17 00:00:00 2001
 From: Arron Eicholz <arronei@me.com>
 Date: Thu, 17 Dec 2026 00:04:19 -0800
 Subject: [PATCH] [Project Incubator] selection: what a selection holds
@@ -47,7 +47,7 @@ Not upstreamed: an experiment published by Project Incubator.
  .../wpt_internal/selection/edge-cases.html    | 170 ++++
  .../selection/selection-animation.html        |  48 +
  .../selection/selection-atomic-editing.html   | 201 ++++
- .../selection/selection-atomic-geometry.html  | 212 ++++
+ .../selection/selection-atomic-geometry.html  | 210 ++++
  .../selection/selection-atomic-keyboard.html  |  62 ++
  .../selection/selection-atomic-pointer.html   |  83 ++
  .../selection/selection-atomic-script.html    |  57 ++
@@ -77,10 +77,10 @@ Not upstreamed: an experiment published by Project Incubator.
  .../selection/selection-unaffected.html       |  79 ++
  .../selection/selection-user-select.html      |  69 ++
  .../selection/support/reference-model.js      | 600 ++++++++++++
- .../selection/support/selection.js            | 157 +++
+ .../selection/support/selection.js            | 176 ++++
  tools/metrics/histograms/enums.xml            |   2 +
  .../histograms/metadata/blink/enums.xml       |   1 +
- 68 files changed, 5409 insertions(+), 3 deletions(-)
+ 68 files changed, 5426 insertions(+), 3 deletions(-)
  create mode 100644 third_party/blink/renderer/core/editing/selection_property.cc
  create mode 100644 third_party/blink/renderer/core/editing/selection_property.h
  create mode 100644 third_party/blink/web_tests/wpt_internal/selection/README.md
@@ -136,10 +136,10 @@ index a306559577d2c..87238b44805c9 100644
       flag_descriptions::kExperimentalWebPlatformFeaturesName,
       flag_descriptions::kExperimentalWebPlatformFeaturesDescription, kOsAll,
 diff --git a/chrome/browser/flag-metadata.json b/chrome/browser/flag-metadata.json
-index cedf4a6153944..212e3ccb5a32c 100644
+index 0fdfe4ba40fcf..3488236003ca6 100644
 --- a/chrome/browser/flag-metadata.json
 +++ b/chrome/browser/flag-metadata.json
-@@ -3841,6 +3841,13 @@
+@@ -3846,6 +3846,13 @@
      "owners": [ "bwwilliams@google.com", "hiramahmood@google.com", "jhimawan@google.com", "scottyoder@google.com", "treib@google.com" ],
      "expiry_milestone": 180
    },
@@ -923,7 +923,7 @@ index 93c4ff1556b52..764043431db32 100644
          position.DeepEquivalent() == original_start_position.DeepEquivalent())
 diff --git a/third_party/blink/renderer/core/editing/selection_property.cc b/third_party/blink/renderer/core/editing/selection_property.cc
 new file mode 100644
-index 0000000000000..35da07023e9fd
+index 0000000000000..1b4d97f3f0052
 --- /dev/null
 +++ b/third_party/blink/renderer/core/editing/selection_property.cc
 @@ -0,0 +1,924 @@
@@ -2985,10 +2985,10 @@ index 0000000000000..75a44b3f42b00
 +</script>
 diff --git a/third_party/blink/web_tests/wpt_internal/selection/selection-atomic-geometry.html b/third_party/blink/web_tests/wpt_internal/selection/selection-atomic-geometry.html
 new file mode 100644
-index 0000000000000..e5722e6fae5ce
+index 0000000000000..5f689d5da7479
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/selection/selection-atomic-geometry.html
-@@ -0,0 +1,212 @@
+@@ -0,0 +1,210 @@
 +<!doctype html>
 +<meta charset="utf-8">
 +<title>selection: atomic, and which edge of a unit is nearer</title>
@@ -3114,20 +3114,18 @@ index 0000000000000..e5722e6fae5ce
 +  promise_test(async (t) => {
 +    const $ = fixture(t, LINE);
 +    const unit = $('unit');
-+    const move = ([x, y]) => new test_driver.Actions().pointerMove(x, y).send();
-+    const [x, y] = at_char($('line').firstChild, 0);
-+    await gesture(new test_driver.Actions().pointerMove(x, y).pointerDown());
++    await press_at(at_char($('line').firstChild, 0));
 +    try {
 +      const seen = [];
 +      for (const fraction of [0.15, 0.4, 0.6, 0.85]) {
-+        await move(point_in(unit, fraction));
++        await move_to(point_in(unit, fraction));
 +        await frames();
 +        seen.push(held());
 +      }
 +      assert_array_equals(seen, ['Order ', 'Order ', 'Order 4417-XK-0093', 'Order 4417-XK-0093'],
 +        'while the button is down, at 15%, 40%, 60%, and 85% of the unit: a drag passes over the unit as it passes over a letter, and doesn\'t jump at its near edge as user-select: all does (#atomic-vs-all)');
 +    } finally {
-+      await new test_driver.Actions().pointerUp().send();
++      await release();
 +    }
 +  }, 'during a drag, the selection takes the unit when the pointer passes its middle');
 +
@@ -6127,10 +6125,10 @@ index 0000000000000..fc60d8f4e4ba4
 +})();
 diff --git a/third_party/blink/web_tests/wpt_internal/selection/support/selection.js b/third_party/blink/web_tests/wpt_internal/selection/support/selection.js
 new file mode 100644
-index 0000000000000..4e02a092c05cc
+index 0000000000000..aebe11ffe73ee
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/selection/support/selection.js
-@@ -0,0 +1,157 @@
+@@ -0,0 +1,176 @@
 +// Helpers for the selection property tests. Load after testharness.js, and for trusted input after testdriver.js,
 +// testdriver-vendor.js, and testdriver-actions.js.
 +'use strict';
@@ -6284,15 +6282,34 @@ index 0000000000000..4e02a092c05cc
 +}
 +
 +// Trusted input with a key held, and three presses in a row.
-+const shift_click_at = ([x, y]) => gesture(new test_driver.Actions()
++// Chromium's own test runner can't mix keys and the pointer in one sequence of actions, or keep the pointer down from
++// one sequence to the next. There, its eventSender sends the same trusted mouse input.
++const shift_click_at = ([x, y]) => gesture(window.eventSender ? { send() {
++  eventSender.mouseMoveTo(x, y);
++  eventSender.mouseDown(0, ['shiftKey']);
++  eventSender.mouseUp(0, ['shiftKey']);
++} } : new test_driver.Actions()
 +  .keyDown(SHIFT).addTick().pointerMove(x, y).pointerDown().pointerUp().addTick().keyUp(SHIFT));
++// The parts of a drag that a test looks at while the button is down.
++const press_at = ([x, y]) => gesture(window.eventSender ? { send() {
++  eventSender.dragMode = false; // Otherwise it holds the moves back until the button is up.
++  eventSender.mouseMoveTo(x, y);
++  eventSender.mouseDown();
++} } : new test_driver.Actions().pointerMove(x, y).pointerDown());
++const move_to = async ([x, y]) => (window.eventSender ? eventSender.mouseMoveTo(x, y)
++  : new test_driver.Actions().pointerMove(x, y).send());
++const release = async () => {
++  if (!window.eventSender) return new test_driver.Actions().pointerUp().send();
++  eventSender.mouseUp();
++  eventSender.dragMode = true;
++};
 +const triple_click_at = ([x, y]) => gesture(new test_driver.Actions().pointerMove(x, y)
 +  .pointerDown().pointerUp().pointerDown().pointerUp().pointerDown().pointerUp());
 diff --git a/tools/metrics/histograms/enums.xml b/tools/metrics/histograms/enums.xml
-index 275d25563a328..33065f143cbd4 100644
+index 07b8fa5c7d750..f27810ffabe8a 100644
 --- a/tools/metrics/histograms/enums.xml
 +++ b/tools/metrics/histograms/enums.xml
-@@ -9340,6 +9340,7 @@ from previous Chrome versions.
+@@ -9341,6 +9341,7 @@ from previous Chrome versions.
    <int value="-1689444567"
        label="AutofillUpdateChromeSettingsLinkToGPayWeb:disabled"/>
    <int value="-1689416978" label="AccessibilityDeprecateTypeAnnounce:enabled"/>
@@ -6300,7 +6317,7 @@ index 275d25563a328..33065f143cbd4 100644
    <int value="-1689041503" label="MigrateSyncingUserToSignedIn:enabled"/>
    <int value="-1688631209"
        label="AutofillEnableRankingFormulaAddressProfiles:enabled"/>
-@@ -16240,6 +16241,7 @@ from previous Chrome versions.
+@@ -16241,6 +16242,7 @@ from previous Chrome versions.
    <int value="313253630" label="AutofillRefreshStyleAndroid:enabled"/>
    <int value="313303258" label="WebPaymentsModifiers:disabled"/>
    <int value="313332551" label="PromiseIcons:disabled"/>
