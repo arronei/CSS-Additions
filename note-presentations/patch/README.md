@@ -9,8 +9,8 @@ Project Incubator updates the patch every day so that it still applies to the la
 | Patch | [`note-presentations.patch`](note-presentations.patch) · <a href="note-presentations.patch" download>Download</a> |
 | View the changes | [Side-by-side diff](https://arronei.github.io/CSS-Additions/diff/?patch=note-presentations), with the changed files listed on the left |
 | Native demo | [Demo](../demo/): checks the browser's own implementation, with no polyfill, and shows pass, fail, or not supported for each behavior |
-| Chromium revision | [`82d80ef58c5649e3c0adce480df0e1e476d55c7e`](https://chromium.googlesource.com/chromium/src/+/82d80ef58c5649e3c0adce480df0e1e476d55c7e) |
-| Status | **Latest run 2026-12-25 on Chromium 82d80ef58c:** didn't pass works, memory; see the results page. |
+| Chromium revision | [`dc3b9634bb4664b52211370ae928274251ffc280`](https://chromium.googlesource.com/chromium/src/+/dc3b9634bb4664b52211370ae928274251ffc280) |
+| Status | **Built; passed 90 of 90 tests on 2026-12-26.** See the Checks table and the results page. |
 | Runtime flag | `NotePresentations` |
 
 ## Checks
@@ -22,9 +22,9 @@ them cover yet.
 
 | Check | Result | |
 | --- | --- | --- |
-| Works: the proposal's tests and the patch's own tests pass | Not passed: 0/90 proposal tests; web_tests: 7 tests ran as expected, 4 didn't: New failures: wpt_internal/note-presentations/note-presentations-keyboard.html, wpt_internal/note-presentations/note-presentations-parsing.html, wpt_internal/note-presentations/note-presentations-popover-position.html, wpt_internal/note-presentations/edge-cases.html | [Details](RESULTS.md#works) |
-| Memory safety: no errors under AddressSanitizer | Not passed: 360 tests ran as expected, 13 didn't: 9 of them also fail without the feature. New failures: wpt_internal/note-presentations/note-presentations-popover-position.html, wpt_internal/note-presentations/edge-cases.html, wpt_internal/note-presentations/note-presentations-keyboard.html, wpt_internal/note-presentations/note-presentations-parsing.html | [Details](RESULTS.md#memory-safety) |
-| No regressions in existing Chromium tests | Passed: 353 tests ran as expected, 9 didn't: 9 of them also fail without the feature. | [Details](RESULTS.md#regressions) |
+| Works: the proposal's tests and the patch's own tests pass | Pending: 90/90 proposal tests on Chromium dc3b9634bb, in a one-off build with other patches and all their features on. The patch's own web tests haven't been run on this version yet. | [Details](RESULTS.md#works) |
+| Memory safety: no errors under AddressSanitizer | Pending: not run yet | [Details](RESULTS.md#memory-safety) |
+| No regressions in existing Chromium tests | Pending: not run yet | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
 | Security review | Passed: the notes are in Details | [Details](RESULTS.md#security-review) |
 
@@ -108,8 +108,8 @@ In your Chromium `src` folder, start a branch at the revision the patch was made
 which keeps the patch's commit message and author:
 
 ```sh
-git fetch origin 82d80ef58c5649e3c0adce480df0e1e476d55c7e
-git checkout -b incubator/note-presentations 82d80ef58c5649e3c0adce480df0e1e476d55c7e
+git fetch origin dc3b9634bb4664b52211370ae928274251ffc280
+git checkout -b incubator/note-presentations dc3b9634bb4664b52211370ae928274251ffc280
 gclient sync
 python3 path/to/apply-patches.py path/to/note-presentations.patch
 ```
@@ -130,6 +130,7 @@ The patch changes these files:
 - `third_party/blink/renderer/core/css/css_identifier_value_mappings.h`
 - `third_party/blink/renderer/core/css/css_properties.json5`
 - `third_party/blink/renderer/core/css/css_value_keywords.json5`
+- `third_party/blink/renderer/core/css/properties/longhands/longhands_custom.cc`
 - `third_party/blink/renderer/core/css/resolver/style_adjuster.cc`
 - `third_party/blink/renderer/core/dom/element.cc`
 - `third_party/blink/renderer/core/html/build.gni`

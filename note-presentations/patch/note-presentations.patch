@@ -1,4 +1,4 @@
-From 9de0495495279da9759d0e6b0c05172a8d5b8677 Mon Sep 17 00:00:00 2001
+From 6c801b372affa1efea85af5b12669edb085b076d Mon Sep 17 00:00:00 2001
 From: Arron Eicholz <arronei@me.com>
 Date: Wed, 23 Dec 2026 21:51:29 -0800
 Subject: [PATCH] [Project Incubator] Note presentations: sidenotes and popover
@@ -19,6 +19,7 @@ Not upstreamed: an experiment published by Project Incubator.
  .../core/css/css_identifier_value_mappings.h  |  12 +
  .../renderer/core/css/css_properties.json5    |   4 +
  .../core/css/css_value_keywords.json5         |   5 +
+ .../properties/longhands/longhands_custom.cc  |   9 +
  .../core/css/resolver/style_adjuster.cc       |  44 +++
  .../blink/renderer/core/dom/element.cc        |  16 ++
  .../blink/renderer/core/html/build.gni        |   2 +
@@ -46,7 +47,7 @@ Not upstreamed: an experiment published by Project Incubator.
  .../note-presentations-keyboard.html          | 169 ++++++++++++
  .../note-presentations-manual.html            |  74 +++++
  .../note-presentations-parsing.html           |  99 +++++++
- .../note-presentations-popover-position.html  |  92 +++++++
+ .../note-presentations-popover-position.html  |  95 +++++++
  .../note-presentations-popover.html           | 256 ++++++++++++++++++
  .../note-presentations-print-manual.html      |  74 +++++
  .../note-presentations-rendering.html         |  51 ++++
@@ -57,7 +58,7 @@ Not upstreamed: an experiment published by Project Incubator.
  .../note-presentations/support/manual.js      |  67 +++++
  .../support/media-frame.html                  |  16 ++
  tools/metrics/histograms/enums.xml            |   2 +
- 44 files changed, 2651 insertions(+)
+ 45 files changed, 2663 insertions(+)
  create mode 100644 third_party/blink/renderer/core/html/note_presentations.cc
  create mode 100644 third_party/blink/renderer/core/html/note_presentations.h
  create mode 100644 third_party/blink/web_tests/wpt_internal/note-presentations/README.md
@@ -191,6 +192,26 @@ index d856b6b2cb039..adfa8818e5fa1 100644
 +    "popover",
    ],
  }
+diff --git a/third_party/blink/renderer/core/css/properties/longhands/longhands_custom.cc b/third_party/blink/renderer/core/css/properties/longhands/longhands_custom.cc
+index 8d40bbe794c0f..125ed18eb8afd 100644
+--- a/third_party/blink/renderer/core/css/properties/longhands/longhands_custom.cc
++++ b/third_party/blink/renderer/core/css/properties/longhands/longhands_custom.cc
+@@ -4507,6 +4507,15 @@ const CSSValue* Float::CSSValueFromComputedStyleInternal(
+     const LayoutObject*,
+     bool allow_visited_style,
+     CSSValuePhase value_phase) const {
++  // Project Incubator: note presentations. A sidenote is laid out as an
++  // absolutely positioned box (see StyleAdjuster), and a shown popover note is
++  // in the top layer, but a note's presentation is given by its computed
++  // float, so it stays sidenote or popover. Only notes keep these values.
++  // https://arronei.github.io/CSS-Additions/note-presentations/spec/#presentations
++  if (RuntimeEnabledFeatures::NotePresentationsEnabled() &&
++      (style.HasSidenoteFloat() || style.HasPopoverFloat())) {
++    return CSSIdentifierValue::Create(style.Floating());
++  }
+   if (style.HasOutOfFlowPosition()) {
+     return CSSIdentifierValue::Create(CSSValueID::kNone);
+   }
 diff --git a/third_party/blink/renderer/core/css/resolver/style_adjuster.cc b/third_party/blink/renderer/core/css/resolver/style_adjuster.cc
 index ce7517210264e..8c2c55140248f 100644
 --- a/third_party/blink/renderer/core/css/resolver/style_adjuster.cc
@@ -1324,7 +1345,7 @@ index 0000000000000..0967ef424bce6
 +{}
 diff --git a/third_party/blink/web_tests/wpt_internal/note-presentations/edge-cases.html b/third_party/blink/web_tests/wpt_internal/note-presentations/edge-cases.html
 new file mode 100644
-index 0000000000000..c13b5e4a2b53d
+index 0000000000000..3772e6a4fe11f
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/note-presentations/edge-cases.html
 @@ -0,0 +1,157 @@
@@ -1382,7 +1403,7 @@ index 0000000000000..c13b5e4a2b53d
 +    assert_false($('#n').matches(':popover-open'), 'a shown popover note that becomes a sidenote is hidden');
 +    assert_greater_than_equal(box($('#n')).left, box($('#p')).right, 'and is a sidenote, in the margin');
 +    assert_throws_dom('NotSupportedError', () => $('#n').showPopover(), 'and is no longer a popover');
-+    $('#n').style.float = '';
++    $('#n').style.float = 'footnote';
 +    await rendered();
 +    assert_throws_dom('NotSupportedError', () => $('#n').showPopover(), 'nor as a footnote');
 +    $('#n').style.float = 'popover';
@@ -2218,10 +2239,10 @@ index 0000000000000..17f4e3f9f4afb
 +</script>
 diff --git a/third_party/blink/web_tests/wpt_internal/note-presentations/note-presentations-popover-position.html b/third_party/blink/web_tests/wpt_internal/note-presentations/note-presentations-popover-position.html
 new file mode 100644
-index 0000000000000..28e7744361a5e
+index 0000000000000..133d9bb13f839
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/note-presentations/note-presentations-popover-position.html
-@@ -0,0 +1,92 @@
+@@ -0,0 +1,95 @@
 +<!doctype html>
 +<meta charset="utf-8">
 +<title>note presentations: where a popover note is</title>
@@ -2252,8 +2273,11 @@ index 0000000000000..28e7744361a5e
 +    assert_true(isDrawn($('#n')), 'when the call is activated and the note is hidden, show it (#interaction)');
 +  }
 +  const LONG = Array(60).fill('words').join(' ');
-+  // The call, for comparison, in the same line: it has the same vertical position.
-+  const line = (note) => `<span id="b">Text</span><note id="n">${note}</note><span id="a">after</span>${like_call('ref')}`;
++  // The call, for comparison, in the same line: it has the same vertical position. The call inherits from the note, so
++  // its size is relative to the note's 16px, but its box is in the paragraph, so it is raised as 40px text raises it
++  // (#popover-presentation).
++  const CALL = `<span style="display: contents; font-size: 16px">${like_call('ref')}</span>`;
++  const line = (note) => `<span id="b">Text</span><note id="n">${note}</note><span id="a">after</span>${CALL}`;
 +
 +  presentations_test(async (t) => {
 +    const $ = await fixture(t, `<article class="pop"><p style="padding: 100px 0 0 100px">${line('The note.')}</p></article>`);
@@ -2273,7 +2297,7 @@ index 0000000000000..28e7744361a5e
 +  presentations_test(async (t) => {
 +    document.documentElement.dir = 'rtl';
 +    t.add_cleanup(() => document.documentElement.removeAttribute('dir'));
-+    const $ = await fixture(t, `<article class="pop"><p style="padding: 100px 300px 0 0"><span id="b">&#x5D0;&#x5D1;</span><note id="n">&#x5D0;&#x5D1;&#x5D2;</note><span id="a">&#x5D2;&#x5D3;</span>${like_call('ref')}</p></article>`);
++    const $ = await fixture(t, `<article class="pop"><p style="padding: 100px 300px 0 0"><span id="b">&#x5D0;&#x5D1;</span><note id="n">&#x5D0;&#x5D1;&#x5D2;</note><span id="a">&#x5D2;&#x5D3;</span>${CALL}</p></article>`);
 +    assert_false(isDrawn($('#n')), 'precondition: the note is hidden (#popover-presentation)');
 +    const [left, right] = [box($('#a')).right, box($('#b')).left];
 +    assert_greater_than(right - left, 4, 'precondition: the call is to the left of the text before it');

@@ -9,8 +9,8 @@ Project Incubator updates the patch every day so that it still applies to the la
 | Patch | [`hit-area.patch`](hit-area.patch) · <a href="hit-area.patch" download>Download</a> |
 | View the changes | [Side-by-side diff](https://arronei.github.io/CSS-Additions/diff/?patch=hit-area), with the changed files listed on the left |
 | Native demo | [Demo](../demo/): checks the browser's own implementation, with no polyfill, and shows pass, fail, or not supported for each behavior |
-| Chromium revision | [`82d80ef58c5649e3c0adce480df0e1e476d55c7e`](https://chromium.googlesource.com/chromium/src/+/82d80ef58c5649e3c0adce480df0e1e476d55c7e) |
-| Status | **Built; passed 285 of 287 tests.** See the Checks table and the results page. |
+| Chromium revision | [`dc3b9634bb4664b52211370ae928274251ffc280`](https://chromium.googlesource.com/chromium/src/+/dc3b9634bb4664b52211370ae928274251ffc280) |
+| Status | **Built; passed 288 of 288 tests on 2026-12-26.** See the Checks table and the results page. |
 | Runtime flag | `HitArea` |
 
 ## Checks
@@ -22,11 +22,11 @@ them cover yet.
 
 | Check | Result | |
 | --- | --- | --- |
-| Works: the proposal's tests and the patch's own tests pass | Pending: not run yet | [Details](RESULTS.md#works) |
+| Works: the proposal's tests and the patch's own tests pass | Pending: 288/288 proposal tests on Chromium dc3b9634bb, in a one-off build with other patches and all their features on. The patch's own web tests haven't been run on this version yet. | [Details](RESULTS.md#works) |
 | Memory safety: no errors under AddressSanitizer | Pending: not run yet | [Details](RESULTS.md#memory-safety) |
 | No regressions in existing Chromium tests | Pending: not run yet | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
-| Security review | Pending: not run yet | [Details](RESULTS.md#security-review) |
+| Security review | Passed: the notes are in Details | [Details](RESULTS.md#security-review) |
 
 ## What the patch implements
 
@@ -58,7 +58,10 @@ Adds the `hit-area` property, which extends where an element can be clicked or t
 
 ### Not implemented yet
 
-- **Compositor (off the main thread).** The compositor's touch-action regions, wheel and touch handler regions, and scroll hit testing don't know extended areas. The wheel in the area of a scroller scrolls what the compositor finds there, not the element; `touch-action` in the area applies only where the main thread decides the touch action (a blocking touch listener covers the point).
+- **Compositor (off the main thread).** The compositor's touch-action regions and wheel and touch handler regions don't know extended areas: `touch-action` in the area applies only where the main thread decides the touch action (a blocking touch listener covers the point).
+  - A scroll that starts in the area of a scroller is hit tested on the main thread, and so is one over that scroller's own box while it isn't composited, which is slower.
+  - The scroller's own `clip-path` wrongly clips the area for this, and so does its own `clip`.
+  - The areas of elements that don't scroll aren't recorded, which matters only for a positioned element whose containing block skips a scroller.
 - **List-based and rect-based hit tests keep their ordinary results:** `elementsFromPoint()`, touch adjustment and the tap highlight's rect test (Ambiguity 8). The point test that follows touch adjustment does use extended areas.
 - **Paint order for ties** uses the stacking order of layers (z-index, negative z-index, stacking contexts) and, inside one painting layer, tree order with `order` for flex and grid items. The separate paint phases inside a layer (block backgrounds, floats, inline content) aren't modelled.
 - **Fragments.** An inline box's fragments are holes up to their border box: their rounded or shaped corners aren't put back, and `box-decoration-break` isn't taken into account. A block's fragments use the full radii. Inlines drawn into a canvas and ruby text fragments aren't handled.
@@ -93,8 +96,8 @@ In your Chromium `src` folder, start a branch at the revision the patch was made
 which keeps the patch's commit message and author:
 
 ```sh
-git fetch origin 82d80ef58c5649e3c0adce480df0e1e476d55c7e
-git checkout -b incubator/hit-area 82d80ef58c5649e3c0adce480df0e1e476d55c7e
+git fetch origin dc3b9634bb4664b52211370ae928274251ffc280
+git checkout -b incubator/hit-area dc3b9634bb4664b52211370ae928274251ffc280
 gclient sync
 python3 path/to/apply-patches.py path/to/hit-area.patch
 ```
@@ -129,8 +132,13 @@ The patch changes these files:
 - `third_party/blink/renderer/core/layout/layout_object.cc`
 - `third_party/blink/renderer/core/layout/layout_view.cc`
 - `third_party/blink/renderer/core/layout/layout_view.h`
+- `third_party/blink/renderer/core/paint/box_painter.cc`
 - `third_party/blink/renderer/core/style/build.gni`
 - `third_party/blink/renderer/core/style/style_hit_area.h`
+- `third_party/blink/renderer/platform/graphics/compositing/paint_artifact_compositor.cc`
+- `third_party/blink/renderer/platform/graphics/paint/display_item.cc`
+- `third_party/blink/renderer/platform/graphics/paint/display_item.h`
+- `third_party/blink/renderer/platform/graphics/paint/paint_chunker.cc`
 - `third_party/blink/renderer/platform/runtime_enabled_features.json5`
 - `third_party/blink/web_tests/wpt_internal/hit-area/README.md`
 - `third_party/blink/web_tests/wpt_internal/hit-area/REQUIREMENTS.md`
@@ -205,7 +213,10 @@ vpython3 third_party/blink/tools/run_web_tests.py -t Default --additional-driver
 
 ## Changes since the last patch
 
-First patch.
+**Scrolling in the extended area**
+
+- A wheel or a finger in the extended area of a scroller now scrolls that scroller. While painting, `BoxPainter::RecordScrollHitTestData()` records the area as a region where the compositor asks the main thread's hit test, which knows extended areas, what to scroll.
+- A change of `hit-area` at runtime updates that region, and so does scrolling an outer scroller.
 
 ## Feedback
 

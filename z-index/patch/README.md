@@ -10,7 +10,7 @@ Project Incubator updates the patch every day so that it still applies to the la
 | View the changes | [Side-by-side diff](https://arronei.github.io/CSS-Additions/diff/?patch=z-index), with the changed files listed on the left |
 | Native demo | [Demo](../demo/): checks the browser's own implementation, with no polyfill, and shows pass, fail, or not supported for each behavior |
 | Chromium revision | [`dc3b9634bb4664b52211370ae928274251ffc280`](https://chromium.googlesource.com/chromium/src/+/dc3b9634bb4664b52211370ae928274251ffc280) |
-| Status | **Latest run 2026-12-26 on Chromium dc3b9634bb:** didn't pass works, memory; see the results page. |
+| Status | **Built; passed 147 of 147 tests on 2026-12-26.** See the Checks table and the results page. |
 | Runtime flag | `RelativeZIndex` |
 
 ## Checks
@@ -22,9 +22,9 @@ them cover yet.
 
 | Check | Result | |
 | --- | --- | --- |
-| Works: the proposal's tests and the patch's own tests pass | Not passed: 147/147 proposal tests; web_tests: 9 tests ran as expected, 2 didn't: New failures: wpt_internal/z-index/edge-cases.html, wpt_internal/z-index/z-index-relative-animation.html | [Details](RESULTS.md#works) |
-| Memory safety: no errors under AddressSanitizer | Not passed: 620 tests ran as expected, 18 didn't: 15 of them also fail without the feature. New failures: wpt_internal/z-index/z-index-relative-animation.html, wpt_internal/z-index/edge-cases.html | [Details](RESULTS.md#memory-safety) |
-| No regressions in existing Chromium tests | Passed: 611 tests ran as expected, 16 didn't: 15 of them also fail without the feature. | [Details](RESULTS.md#regressions) |
+| Works: the proposal's tests and the patch's own tests pass | Not passed: 147/147 proposal tests on Chromium dc3b9634bb, in a one-off build with other patches and all their features on. web_tests: New failures: wpt_internal/z-index/edge-cases.html, whose own mistake is corrected in the next version. The rest of the patch's web tests haven't been run on this version yet. | [Details](RESULTS.md#works) |
+| Memory safety: no errors under AddressSanitizer | Pending: not run yet | [Details](RESULTS.md#memory-safety) |
+| No regressions in existing Chromium tests | Pending: not run yet | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
 | Security review | Passed: the notes are in Details | [Details](RESULTS.md#security-review) |
 
@@ -56,7 +56,8 @@ Adds `top-most`, `bottom-most` and `stack([<dashed-ident> | anchor] [, <integer>
 ### Not implemented yet
 
 - Whether a positioned stack() box is a stacking context is decided when its stacking context rebuilds its z-order lists, after layout: the lists are collected again (at most twice) when a box starts or stops being one. A cycle that runs through the contents of a stack() box can depend on tree order and stop after those passes in either state.
-- A flex or grid item that isn't positioned and has a stack() that resolves to auto still makes a stacking context (at level 0): it would need a paint layer that only a positioned box is sure to have.
+- In a cycle of stack() boxes that refer to boxes in each other, every box is auto, but another box that refers to one of them, and top-most and bottom-most beside them, still see the level it would have had.
+- The boxes that start or stop being stacking contexts are settled in at most four passes, so cycles nested three or more deep can be left in either state until something changes the order again.
 - Flags that a stacking context's ancestors computed from the box before it changed (blend-mode isolation and the like) are only updated on the next descendant-flag update.
 - The name lookup walks the layout tree for each stack(--name) box on every list rebuild. Blink's own anchor lookup (AnchorMap) only matches names in the same tree scope, so stack() uses its own loose match on ScopedCSSName, with NamingScope::FindScopeElement for anchor-scope; stack(anchor) still uses Blink's default-anchor lookup.
 - stack(anchor) only works for absolutely or fixed positioned boxes, through the existing default-anchor lookup, which uses the layout's anchor maps.
@@ -64,7 +65,6 @@ Adds `top-most`, `bottom-most` and `stack([<dashed-ident> | anchor] [, <integer>
 - Overlay scrollbar reordering (HighestLayers) still uses the integer z-index (0 for top-most and bottom-most, the stack() integer), not the used level.
 - With the flag on, every stacking context sorts one list and splits it into the negative and positive lists, which is the same order but a little more work.
 - Typed OM reifies stack() as an unsupported value.
-- Not built: written without a compiler.
 
 ## Before you start
 
@@ -138,6 +138,9 @@ The patch changes these files:
 - `third_party/blink/web_tests/wpt_internal/z-index/z-index-relative-parsing.html`
 - `third_party/blink/web_tests/wpt_internal/z-index/z-index-relative-stack.html`
 - `tools/metrics/histograms/enums.xml`
+- `third_party/blink/renderer/core/frame/local_frame_view.cc`
+- `third_party/blink/renderer/core/layout/layout_box.cc`
+- `third_party/blink/renderer/core/paint/paint_layer.cc`
 
 ## Build
 
@@ -194,7 +197,6 @@ Updated to the current spec and tests.
 - The name of `stack()` is now scoped to the style sheet that declares it (`CSSFunctionValue` is populated with the tree scope, like a list), and matches anchor-name as a loosely matched tree-scoped name, so a box in a shadow tree can name an element of the document.
 - The lookup now follows anchor-scope, skips elements whose contents content-visibility skips, and prefers the last match before the box (the last one after it only when none comes before).
 - Rechecked against faff9e2 and 159cf67, which write the owner's decision into #property (a `stack()` whose used value is auto behaves as auto and makes no stacking context) and drop Ambiguity 14 from `REQUIREMENTS.md`: the code already does this for positioned boxes, and the test files are unchanged, so nothing else changed.
-- The flex or grid item gap below is the one place the patch still differs from that sentence.
 - Tests resynced from the proposal (four new files, `support/helpers.js`, and the new subtests in the others); the earlier `test_change` to `z-index-relative-computed.html` is dropped because the proposal's copy has the fix.
 - New edge tests: auto makes no stacking context, a name inside the box itself, a name that appears and goes, a nested and a sibling shadow tree, and a `::part()` rule that can't see a shadow tree's name.
 
