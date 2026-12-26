@@ -903,5 +903,8 @@ After a test failed, these tests were changed instead of the code. Each says why
   - Why: Harness path: the proposal repo keeps the helper two folders up, which doesn't exist under wpt_internal.
 - `inspector-protocol/emulation/astronomy-holiday-media-queries-expected.txt`: The stored output ends with a blank line, as Chromium's own stored results for these tests do.
   - Why: The test runner prints one, so the test failed though every line matched.
+- `edge-cases.html`: The patch's own test: `(season) and not holiday(christmas)` is now `(season) and (not holiday(christmas))`.
+  - Why: Without the parentheses the query isn't valid, so the test passed only on Christmas Day.
+  - Spec: Media Queries: `<media-and>` takes a `<media-in-parens>`, and a `<media-not>` needs parentheses to be one.
 
 Config: [known failures on this PC](https://github.com/arronei/project-incubator/blob/main/config/known-failures.txt) · [how the checks work](https://github.com/arronei/project-incubator#quality-gates)
