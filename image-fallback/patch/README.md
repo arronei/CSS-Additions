@@ -24,7 +24,7 @@ them cover yet.
 | --- | --- | --- |
 | Works: the proposal's tests and the patch's own tests pass | Passed: 82/82 proposal tests on Chromium dc3b9634bb, in a one-off build with other patches and all their features on. web_tests: All 13 tests ran as expected. | [Details](RESULTS.md#works) |
 | Memory safety: no errors under AddressSanitizer | Pending: not run yet | [Details](RESULTS.md#memory-safety) |
-| No regressions in existing Chromium tests | Not passed: 377 tests ran as expected, 2 didn't: 1 of them also fails without the feature. New failures: external/wpt/html/semantics/embedded-content/the-img-element/current-pixel-density/basic.html | [Details](RESULTS.md#regressions) |
+| No regressions in existing Chromium tests | Passed: 378 tests ran as expected, 1 didn't: it passes unexpectedly, and did so in one of two runs with every proposal feature off. | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
 | Security review | Passed: the notes are in Details | [Details](RESULTS.md#security-review) |
 
@@ -70,11 +70,10 @@ Adds the `:broken` pseudo-class and the `::fallback` pseudo-element for images t
 - Images turned off by the user aren't handled specially: Chromium holds those requests back, so the element isn't showing fallback.
 - DevTools can't force :broken from the Styles pane, and the protocol gains a `fallback` PseudoType, which the DevTools frontend doesn't know.
 - Unverified: that a LayoutInline for an unsized fallback img (as Blink used before it switched to a block flow) has no remaining assumption elsewhere that the img's box is a block, and that the reattach rule in ComputedStyle::NeedsReattachLayoutTree catches every change between sized and unsized.
-- `width`, `height` and `sizes=auto` on an unsized img showing fallback measure its text, not the broken image icon, which is a float. With no alternative text they are 0.
 - A broken image that has alternative text and a size keeps that size, as the spec says; Chromium shrinks it to its text.
-  - Because broken images look different with this patch, 13 screenshot tests and `width-on-broken-data-src.html` in Chromium's `images/` folder give new results with the feature on.
-  - They pass with it off.
-  - So do `fast/media/media-svg-crash.html`, `editing/selection/select-missing-image.html` and `editing/pasteboard/drag-image-to-contenteditable-in-iframe.html`, whose differences haven't been looked at closely yet.
+- Not a gap, but a difference that follows from the spec: a failed image keeps its size, clips its alternative text and has no gray border, so 11 screenshot tests in Chromium's `images/` folder and `editing/selection/select-missing-image.html` give new results with the feature on. They pass with it off.
+- When only the `display` of a failed image changes, between inline and another value, the broken-image icon keeps its old placement until the image's style changes in another way.
+- When a page gives `::fallback` its own block (`display: inline-block`, for example), a click in it can put the caret on the wrong side of the image.
 
 ## Before you start
 
@@ -136,6 +135,8 @@ The patch changes these files:
 - `third_party/blink/renderer/core/html/shadow/shadow_element_names.json5`
 - `third_party/blink/renderer/core/html/shadow/shadow_element_utils.cc`
 - `third_party/blink/renderer/core/inspector/inspector_dom_agent.cc`
+- `third_party/blink/renderer/core/layout/inline/inline_cursor.cc`
+- `third_party/blink/renderer/core/layout/layout_replaced.cc`
 - `third_party/blink/renderer/core/style/computed_style.cc`
 - `third_party/blink/renderer/core/style/computed_style_constants.h`
 - `third_party/blink/renderer/platform/runtime_enabled_features.json5`
@@ -229,6 +230,13 @@ Synced to the proposal's rewritten spec and tests (12 test files with 5 reftests
 **Since then**
 
 - An unsized img that shows its fallback has a `width` and `height` for script again, and a size for `sizes=auto`: that of its inline content. They were 0, which failed Chromium's own current-pixel-density test.
+
+**Fixed in the newest version**
+
+- `width` and `height` of a failed image with no size are 0 when it shows no text, as before. The height was that of an empty line, which failed Chromium's own `current-pixel-density/basic.html`.
+- The broken-image icon of an inline image with no size stays in its place in the line. It floated to the edge of the containing block, away from the image.
+- The icon follows changes of the `alt` attribute.
+- In an editable area the caret goes before or after such an image, no longer into its icon or alt text, so text can be typed and an image dropped next to it.
 
 ## Feedback
 

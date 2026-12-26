@@ -8,7 +8,7 @@ Every test and check behind the [patch page](README.md)'s Checks table. For anyt
 
 The proposal's own tests in Chrome with only this feature on, then the patch's web_tests in `wpt_internal/image-fallback`.
 
-Ran 2026-12-26 08:45 UTC on Chromium [`dc3b9634bb`](https://chromium.googlesource.com/chromium/src/+/dc3b9634bb4664b52211370ae928274251ffc280).
+Ran 2026-12-26 10:05 UTC on Chromium [`dc3b9634bb`](https://chromium.googlesource.com/chromium/src/+/dc3b9634bb4664b52211370ae928274251ffc280).
 
 12 tests: 12 passed.
 
@@ -39,25 +39,17 @@ This check is still running, or hasn't run yet for this version of the patch.
 
 ## Regressions
 
-**Not passed**: 377 tests ran as expected, 2 didn't: 1 of them also fails without the feature. New failures: external/wpt/html/semantics/embedded-content/the-img-element/current-pixel-density/basic.html
+**Passed**: 378 tests ran as expected, 1 didn't: it passes unexpectedly, and did so in one of two runs with every proposal feature off.
 
 Chromium's existing web_tests in the folders patch.json lists, with the feature on. Only a test that fails with the patch and not without it counts.
 
-Ran 2026-12-26 08:45 UTC on Chromium [`dc3b9634bb`](https://chromium.googlesource.com/chromium/src/+/dc3b9634bb4664b52211370ae928274251ffc280).
+Ran 2026-12-26 10:05 UTC on Chromium [`dc3b9634bb`](https://chromium.googlesource.com/chromium/src/+/dc3b9634bb4664b52211370ae928274251ffc280).
 
-2 tests: 1 known failure, 1 failed.
+1 test: 1 known failure.
 
 ### Didn't pass or didn't run
 
-- `external/wpt/html/semantics/embedded-content/the-img-element/current-pixel-density/basic.html`: **failed** (FAIL). Failed.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  [FAIL] &lt;img srcset=&quot;/images/green-256x256.png 9e99999999999999999999999x&quot; data-expect=&quot;0&quot;&gt;
-    assert_equals: height expected 0 but got 19</pre>
-
-  </details>
-- `external/wpt/html/semantics/embedded-content/the-img-element/relevant-mutations-lazy.html`: **known failure** (PASS). Passes unexpectedly, also with every proposal feature turned off in this build, so no proposal caused it.
+- `external/wpt/html/semantics/embedded-content/the-img-element/relevant-mutations-lazy.html`: **known failure** (PASS). Passes unexpectedly, also in one of two runs with every proposal feature turned off, so it is flaky and no proposal caused it.
 
 ## Performance
 
