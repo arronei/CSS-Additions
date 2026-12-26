@@ -4,98 +4,18 @@ Every test and check behind the [patch page](README.md)'s Checks table. For anyt
 
 ## Latest attempt, not published
 
-The daily run on 2026-12-25 rebuilt this patch on Chromium [`82d80ef58c`](https://chromium.googlesource.com/chromium/src/+/82d80ef58c5649e3c0adce480df0e1e476d55c7e), and it didn't pass every check, so the patch below stays the published one.
+The daily run on 2026-12-26 rebuilt this patch on Chromium [`dc3b9634bb`](https://chromium.googlesource.com/chromium/src/+/dc3b9634bb4664b52211370ae928274251ffc280), and it didn't pass every check, so the patch below stays the published one.
 
 ### Works: Not passed
 
-697/698 proposal tests; web_tests: 54 tests ran as expected, 8 didn't: New failures: wpt_internal/system-media-queries/regional-preferences/regional-preferences.html, wpt_internal/system-media-queries/regional-preferences/regional-preferences-emulated-locale.html, wpt_internal/system-media-queries/regional-preferences/regional-preferences-locale.html, wpt_internal/system-media-queries/screen-capture/screen-capture-display-media.https.html, wpt_internal/system-media-queries/screen-capture/screen-capture-painted.https.html, wpt_internal/system-media-queries/window-focus/window-focus-windows.html, wpt_internal/system-media-queries/privacy-protections/protected-evaluation-painted.https.html, wpt_internal/system-media-queries/privacy-protections/protected-evaluation-capture.https.html
+697/698 proposal tests; web_tests: 54 tests ran as expected, 4 didn't: New failures: wpt_internal/system-media-queries/window-focus/window-focus-windows.html, wpt_internal/system-media-queries/regional-preferences/regional-preferences.html, wpt_internal/system-media-queries/regional-preferences/regional-preferences-locale.html, wpt_internal/system-media-queries/screen-capture/screen-capture-display-media.https.html
 
-Ran 2026-12-25 05:21 UTC on Chromium [`82d80ef58c`](https://chromium.googlesource.com/chromium/src/+/82d80ef58c5649e3c0adce480df0e1e476d55c7e).
+Ran 2026-12-26 03:00 UTC on Chromium [`dc3b9634bb`](https://chromium.googlesource.com/chromium/src/+/dc3b9634bb4664b52211370ae928274251ffc280).
 
-141 tests: 109 passed, 22 skipped, 1 flaky, 9 failed.
+141 tests: 110 passed, 26 skipped, 5 failed.
 
 #### Didn't pass or didn't run
 
-- `wpt_internal/system-media-queries/window-focus/window-focus-windows.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] the documents of each window follow that window&#39;s own focus
-    assert_array_equals: this window, before another one opens (#feature); hasFocus(): false: exactly one value matches, inactive expected property 0 to be &quot;inactive&quot; but got &quot;active&quot; (expected array [&quot;inactive&quot;] got [&quot;active&quot;])
-  Harness: the test ran to completion.</pre>
-
-  </details>
-- `wpt_internal/system-media-queries/privacy-protections/protected-evaluation-painted.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [PRECONDITION_FAILED] painted: color
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page
-  [PRECONDITION_FAILED] painted: background-color
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page
-  [PRECONDITION_FAILED] painted: background-image: linear-gradient(90deg, yellow, red)
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page
-  [PRECONDITION_FAILED] painted: background-image: radial-gradient(yellow, red)
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page
-  [PRECONDITION_FAILED] painted: background-image: conic-gradient(yellow, red)
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page
-  [PRECONDITION_FAILED] painted: background-image: repeating-linear-gradient(red 0 5px, yellow 5px 10px)
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page
-  [PRECONDITION_FAILED] painted: background-image: none, linear-gradient(transparent, red), linear-gradient(blue, yellow)
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page</pre>
-
-  </details>
-- `wpt_internal/system-media-queries/privacy-protections/protected-evaluation-capture.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [PRECONDITION_FAILED] the start and the end of a capture cause no events, observer callbacks, or performance entries
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page
-  [PRECONDITION_FAILED] a document: the APIs that return styles return the observable style, during a capture
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page
-  [PRECONDITION_FAILED] a document: layout, scrolling, focus, selection, and hit testing use the observable style, during a capture
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page
-  [PRECONDITION_FAILED] a document: opacity and filter under the feature don&#39;t change which element is hit, or the layout of fixed descendants, during a capture
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page
-  [PRECONDITION_FAILED] a document: transitions and animations start only from the observable style, during a capture
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page
-  [PRECONDITION_FAILED] a document: a style sheet whose media query uses the feature is fetched either way, during a capture
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page
-  [PRECONDITION_FAILED] a document: no image or font is fetched for a rule under the feature, during a capture
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page</pre>
-
-  </details>
-- `wpt_internal/system-media-queries/screen-capture/screen-capture-painted.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [PRECONDITION_FAILED] every captured frame, from the first one, has the painted style
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page
-  [PRECONDITION_FAILED] while any capture runs, the document is painted as captured
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page
-  [PRECONDITION_FAILED] a capture whose first track was stopped, and has a live clone, still counts
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page
-  [PRECONDITION_FAILED] the actual value of a captured document is active, and not none
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page
-  [PRECONDITION_FAILED] a same-origin frame in a captured tab is painted as captured
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page
-  [PRECONDITION_FAILED] a frame with an opaque origin in a captured tab is painted as captured
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page
-  [PRECONDITION_FAILED] a document without script in a captured tab is painted as captured
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page</pre>
-
-  </details>
-- `system-media-queries/window-focus/tests/window-focus-windows.html`: **failed** (1/2 subtests). Subtests failed in Chrome with only this feature on.
-  <details><summary>Log excerpt</summary>
-
-  <pre>FAIL  the documents of each window follow that window&#39;s own focus
-  assert_array_equals: this window, before another one opens (#feature); hasFocus(): false: exactly one value matches, inactive expected property 0 to be &quot;inactive&quot; but got &quot;active&quot; (expected array [&quot;inactive&quot;] got [&quot;active&quot;])</pre>
-
-  </details>
 - `wpt_internal/system-media-queries/screen-capture/screen-capture-display-media.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
   <details><summary>Log excerpt</summary>
 
@@ -106,36 +26,11 @@ Ran 2026-12-25 05:21 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   Harness: the test ran to completion.</pre>
 
   </details>
-- `wpt_internal/system-media-queries/regional-preferences/regional-preferences.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
+- `system-media-queries/window-focus/tests/window-focus-windows.html`: **failed** (1/2 subtests). Subtests failed in Chrome with only this feature on.
   <details><summary>Log excerpt</summary>
 
-  <pre>Test output:
-  This is a testharness.js-based test.
-  Found 1 FAIL, 0 TIMEOUT, 0 NOTRUN.
-  [FAIL] in a document without script, the features follow the first Accept-Language tag
-    assert_true: (measurement-system: ussystem) for en-US expected true got false
-  Harness: the test ran to completion.</pre>
-
-  </details>
-- `wpt_internal/system-media-queries/regional-preferences/regional-preferences-emulated-locale.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [PRECONDITION_FAILED] a new document has the values of en-US: h12, ussystem, fahrenheit, sunday
-    precondition: the test runner can emulate a locale
-  [PRECONDITION_FAILED] a new document has the values of en-GB: h23, uksystem, celsius, monday
-    precondition: the test runner can emulate a locale
-  [PRECONDITION_FAILED] a new document has the values of de-DE: h23, metric, celsius, monday
-    precondition: the test runner can emulate a locale
-  [PRECONDITION_FAILED] a new document has the values of ja-JP: h23, metric, celsius, sunday
-    precondition: the test runner can emulate a locale
-  [PRECONDITION_FAILED] a new document has the values of ar-EG: h12, metric, celsius, saturday
-    precondition: the test runner can emulate a locale
-  [PRECONDITION_FAILED] a new document has the values of en-MV: h23, metric, celsius, friday
-    precondition: the test runner can emulate a locale
-  [PRECONDITION_FAILED] a new document has the values of en-MM: h23, uksystem, celsius, sunday
-    precondition: the test runner can emulate a locale</pre>
+  <pre>FAIL  the documents of each window follow that window&#39;s own focus
+  assert_array_equals: this window, before another one opens (#feature); hasFocus(): false: exactly one value matches, inactive expected property 0 to be &quot;inactive&quot; but got &quot;active&quot; (expected array [&quot;inactive&quot;] got [&quot;active&quot;])</pre>
 
   </details>
 - `wpt_internal/system-media-queries/regional-preferences/regional-preferences-locale.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
@@ -154,24 +49,90 @@ Ran 2026-12-25 05:21 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   Harness: the test ran to completion.</pre>
 
   </details>
-- `wpt_internal/system-media-queries/edge-cases.html`: **flaky** (TIMEOUT PASS). Passed on a retry: TIMEOUT PASS.
-- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-sharing-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `wpt_internal/system-media-queries/network/connection-change-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-private-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `wpt_internal/system-media-queries/regional-preferences/regional-preferences.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Test output:
+  This is a testharness.js-based test.
+  Found 1 FAIL, 0 TIMEOUT, 0 NOTRUN.
+  [FAIL] in a document without script, the features follow the first Accept-Language tag
+    assert_true: (measurement-system: ussystem) for en-US expected true got false
+  Harness: the test ran to completion.</pre>
+
+  </details>
+- `wpt_internal/system-media-queries/window-focus/window-focus-windows.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Test output:
+  This is a testharness.js-based test.
+  [FAIL] the documents of each window follow that window&#39;s own focus
+    assert_array_equals: this window, before another one opens (#feature); hasFocus(): false: exactly one value matches, inactive expected property 0 to be &quot;inactive&quot; but got &quot;active&quot; (expected array [&quot;inactive&quot;] got [&quot;active&quot;])
+  Harness: the test ran to completion.</pre>
+
+  </details>
+- `system-media-queries/privacy-protections/tests/protected-evaluation-capture.https.html`: **skipped**. Couldn't run in Chrome here: every subtest's precondition failed.
+  <details><summary>Log excerpt</summary>
+
+  <pre>PRECONDITION_FAILED  the start and the end of a capture cause no events, observer callbacks, or performance entries
+  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
+  PRECONDITION_FAILED  a document: the APIs that return styles return the observable style, during a capture
+  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
+  PRECONDITION_FAILED  a document: layout, scrolling, focus, selection, and hit testing use the observable style, during a capture
+  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
+  PRECONDITION_FAILED  a document: opacity and filter under the feature don&#39;t change which element is hit, or the layout of fixed descendants, during a capture
+  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
+  PRECONDITION_FAILED  a document: transitions and animations start only from the observable style, during a capture
+  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
+  PRECONDITION_FAILED  a document: a style sheet whose media query uses the feature is fetched either way, during a capture
+  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
+  PRECONDITION_FAILED  a document: no image or font is fetched for a rule under the feature, during a capture
+  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
+  PRECONDITION_FAILED  a document: a source element is chosen by the observable value, during a capture
+  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
+  PRECONDITION_FAILED  a document: the sizes attribute of an image, and the media attribute of a preload, use the observable value, during a capture
+  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
+  PRECONDITION_FAILED  a document without script: the APIs that return styles return the observable style, during a capture
+  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
+  PRECONDITION_FAILED  a document without script: layout, scrolling, focus, selection, and hit testing use the observable style, during a capture
+  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
+  PRECONDITION_FAILED  a document without script: opacity and filter under the feature don&#39;t change which element is hit, or the layout of fixed descendants, during a capture
+  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
+  PRECONDITION_FAILED  a document without script: transitions and animations start only from the observable style, during a capture
+  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
+  PRECONDITION_FAILED  a document without script: a style sheet whose media query uses the feature is fetched either way, during a capture
+  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
+  PRECONDITION_FAILED  a document without script: no image or font is fetched for a rule under the feature, during a capture
+  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
+  PRECONDITION_FAILED  a document without script: a source element is chosen by the observable value, during a capture
+  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
+  PRECONDITION_FAILED  a document without script: the sizes attribute of an image, and the media attribute of a preload, use the observable value, during a capture
+  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
+  PRECONDITION_FAILED  the accessibility tree uses the observable style, during a capture
+  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
+  PRECONDITION_FAILED  an SVG image drawn into a canvas shows the observable style, during a capture
+  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()</pre>
+
+  </details>
+- `wpt_internal/system-media-queries/screen-capture/screen-capture-manual.https.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `wpt_internal/system-media-queries/regional-preferences/regional-preferences-emulated-locale.html`: **skipped**. Couldn't be checked in Chrome here: every subtest that didn't pass had a failed precondition (PRECONDITION_FAILED).
+- `wpt_internal/system-media-queries/regional-preferences/regional-preferences-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `wpt_internal/system-media-queries/power-saver/prefers-reduced-power-battery-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `wpt_internal/system-media-queries/power-saver/prefers-reduced-power-change-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `wpt_internal/system-media-queries/platform/platform-user-agent-manual.https.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `wpt_internal/system-media-queries/network/network-change-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `wpt_internal/system-media-queries/form-factor/form-factor-device-manual.https.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `wpt_internal/system-media-queries/network/connection-change-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `wpt_internal/system-media-queries/window-focus/window-focus-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `wpt_internal/system-media-queries/keyboard/keyboard-change-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `wpt_internal/system-media-queries/keyboard/keyboard-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `wpt_internal/system-media-queries/keyboard/virtual-keyboard-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `wpt_internal/system-media-queries/privacy-protections/protected-evaluation-painted.https.html`: **skipped**. Couldn't be checked in Chrome here: every subtest that didn't pass had a failed precondition (PRECONDITION_FAILED).
+- `wpt_internal/system-media-queries/privacy-protections/protected-evaluation-capture.https.html`: **skipped**. Couldn't be checked in Chrome here: every subtest that didn't pass had a failed precondition (PRECONDITION_FAILED).
+- `wpt_internal/system-media-queries/privacy-protections/delayed-change-delivery-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `wpt_internal/system-media-queries/privacy-protections/protected-evaluation-manual.https.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `wpt_internal/system-media-queries/privacy-protections/protected-evaluation-preferences-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `wpt_internal/system-media-queries/privacy-protections/delayed-change-delivery-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-private-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-change-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `wpt_internal/system-media-queries/keyboard/keyboard-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `wpt_internal/system-media-queries/keyboard/keyboard-change-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `wpt_internal/system-media-queries/platform/platform-user-agent-manual.https.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `wpt_internal/system-media-queries/keyboard/virtual-keyboard-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `wpt_internal/system-media-queries/power-saver/prefers-reduced-power-change-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `wpt_internal/system-media-queries/power-saver/prefers-reduced-power-battery-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `wpt_internal/system-media-queries/screen-capture/screen-capture-manual.https.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `wpt_internal/system-media-queries/regional-preferences/regional-preferences-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-sharing-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `system-media-queries/screen-capture/tests/screen-capture-painted.https.html`: **skipped**. Couldn't run in Chrome here: every subtest's precondition failed.
   <details><summary>Log excerpt</summary>
 
@@ -445,52 +406,10 @@ Ran 2026-12-25 05:21 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()</pre>
 
   </details>
-- `wpt_internal/system-media-queries/window-focus/window-focus-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `system-media-queries/privacy-protections/tests/protected-evaluation-capture.https.html`: **skipped**. Couldn't run in Chrome here: every subtest's precondition failed.
-  <details><summary>Log excerpt</summary>
+- `wpt_internal/system-media-queries/screen-capture/screen-capture-painted.https.html`: **skipped**. Couldn't be checked in Chrome here: every subtest that didn't pass had a failed precondition (PRECONDITION_FAILED).
+- `wpt_internal/system-media-queries/form-factor/form-factor-device-manual.https.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 
-  <pre>PRECONDITION_FAILED  the start and the end of a capture cause no events, observer callbacks, or performance entries
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  a document: the APIs that return styles return the observable style, during a capture
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  a document: layout, scrolling, focus, selection, and hit testing use the observable style, during a capture
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  a document: opacity and filter under the feature don&#39;t change which element is hit, or the layout of fixed descendants, during a capture
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  a document: transitions and animations start only from the observable style, during a capture
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  a document: a style sheet whose media query uses the feature is fetched either way, during a capture
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  a document: no image or font is fetched for a rule under the feature, during a capture
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  a document: a source element is chosen by the observable value, during a capture
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  a document: the sizes attribute of an image, and the media attribute of a preload, use the observable value, during a capture
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  a document without script: the APIs that return styles return the observable style, during a capture
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  a document without script: layout, scrolling, focus, selection, and hit testing use the observable style, during a capture
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  a document without script: opacity and filter under the feature don&#39;t change which element is hit, or the layout of fixed descendants, during a capture
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  a document without script: transitions and animations start only from the observable style, during a capture
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  a document without script: a style sheet whose media query uses the feature is fetched either way, during a capture
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  a document without script: no image or font is fetched for a rule under the feature, during a capture
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  a document without script: a source element is chosen by the observable value, during a capture
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  a document without script: the sizes attribute of an image, and the media attribute of a preload, use the observable value, during a capture
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  the accessibility tree uses the observable style, during a capture
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  an SVG image drawn into a canvas shows the observable style, during a capture
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()</pre>
-
-  </details>
-
-<details markdown="1"><summary>109 passed</summary>
+<details markdown="1"><summary>110 passed</summary>
 
 - `system-media-queries/accessibility-preferences/tests/accessibility-preferences-contexts.html` (30/30 subtests)
 - `system-media-queries/accessibility-preferences/tests/accessibility-preferences-frames.html` (11/11 subtests)
@@ -548,69 +467,70 @@ Ran 2026-12-25 05:21 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
 - `system-media-queries/window-focus/tests/window-focus-policy-header.html` (4/4 subtests)
 - `system-media-queries/window-focus/tests/window-focus-syntax.html` (15/15 subtests)
 - `system-media-queries/window-focus/tests/window-focus.html` (18/18 subtests)
-- `wpt_internal/system-media-queries/regional-preferences/regional-preferences-syntax.html`
-- `wpt_internal/system-media-queries/regional-preferences/regional-preferences-contexts.html`
-- `wpt_internal/system-media-queries/screen-capture/screen-capture.html`
-- `wpt_internal/system-media-queries/screen-capture/screen-capture-frames.html`
-- `wpt_internal/system-media-queries/screen-capture/screen-capture-syntax.html`
-- `wpt_internal/system-media-queries/screen-capture/screen-capture-screenshot.html`
-- `wpt_internal/system-media-queries/screen-capture/screen-capture-contexts.html`
-- `wpt_internal/system-media-queries/power-saver/prefers-reduced-power-frames.html`
-- `wpt_internal/system-media-queries/power-saver/prefers-reduced-power-syntax.html`
-- `wpt_internal/system-media-queries/power-saver/prefers-reduced-power-contexts.html`
-- `wpt_internal/system-media-queries/power-saver/prefers-reduced-power.html`
-- `wpt_internal/system-media-queries/keyboard/keyboard-contexts.html`
-- `wpt_internal/system-media-queries/keyboard/keyboard-computer.html`
-- `wpt_internal/system-media-queries/keyboard/keyboard-policy.html`
-- `wpt_internal/system-media-queries/keyboard/keyboard.html`
-- `wpt_internal/system-media-queries/keyboard/keyboard-frames.html`
-- `wpt_internal/system-media-queries/keyboard/keyboard-syntax.html`
-- `wpt_internal/system-media-queries/keyboard/keyboard-policy-header.html`
-- `wpt_internal/system-media-queries/window-focus/window-focus-frames.html`
-- `wpt_internal/system-media-queries/window-focus/window-focus-policy-header-self.html`
-- `wpt_internal/system-media-queries/window-focus/window-focus-contexts.html`
-- `wpt_internal/system-media-queries/window-focus/window-focus-policy-header-delegates.html`
-- `wpt_internal/system-media-queries/window-focus/window-focus-policy-header.html`
-- `wpt_internal/system-media-queries/window-focus/window-focus-syntax.html`
-- `wpt_internal/system-media-queries/window-focus/window-focus-changes.html`
-- `wpt_internal/system-media-queries/window-focus/window-focus.html`
-- `wpt_internal/system-media-queries/privacy-protections/protected-evaluation.html`
+- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences.html`
+- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-protected-paint.html`
+- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-frames.html`
+- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-contexts.html`
+- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-policy-header.html`
+- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-syntax.html`
 - `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-policy.html`
 - `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-protected.html`
-- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-contexts.html`
-- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences.html`
-- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-frames.html`
-- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-syntax.html`
-- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-policy-header.html`
-- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-protected-paint.html`
-- `wpt_internal/system-media-queries/network/network-syntax.html`
-- `wpt_internal/system-media-queries/network/network.html`
-- `wpt_internal/system-media-queries/network/network-contexts.html`
+- `wpt_internal/system-media-queries/privacy-protections/protected-evaluation.html`
+- `wpt_internal/system-media-queries/keyboard/keyboard-syntax.html`
+- `wpt_internal/system-media-queries/keyboard/keyboard.html`
+- `wpt_internal/system-media-queries/keyboard/keyboard-frames.html`
+- `wpt_internal/system-media-queries/keyboard/keyboard-policy-header.html`
+- `wpt_internal/system-media-queries/keyboard/keyboard-policy.html`
+- `wpt_internal/system-media-queries/keyboard/keyboard-contexts.html`
+- `wpt_internal/system-media-queries/keyboard/keyboard-computer.html`
+- `wpt_internal/system-media-queries/window-focus/window-focus-frames.html`
+- `wpt_internal/system-media-queries/window-focus/window-focus-policy-header-delegates.html`
+- `wpt_internal/system-media-queries/window-focus/window-focus-syntax.html`
+- `wpt_internal/system-media-queries/window-focus/window-focus.html`
+- `wpt_internal/system-media-queries/window-focus/window-focus-policy-header.html`
+- `wpt_internal/system-media-queries/window-focus/window-focus-changes.html`
+- `wpt_internal/system-media-queries/window-focus/window-focus-contexts.html`
+- `wpt_internal/system-media-queries/window-focus/window-focus-policy-header-self.html`
 - `wpt_internal/system-media-queries/network/network-frames.html`
-- `wpt_internal/system-media-queries/form-factor/form-factor-policy-header-self.https.html`
-- `wpt_internal/system-media-queries/form-factor/form-factor-frames.https.html`
-- `wpt_internal/system-media-queries/form-factor/form-factor-hint.https.html`
+- `wpt_internal/system-media-queries/network/network-syntax.html`
+- `wpt_internal/system-media-queries/network/network-contexts.html`
+- `wpt_internal/system-media-queries/network/network.html`
+- `wpt_internal/system-media-queries/platform/platform-insecure-context.html`
+- `wpt_internal/system-media-queries/platform/platform-contexts.html`
+- `wpt_internal/system-media-queries/platform/platform-syntax.html`
+- `wpt_internal/system-media-queries/platform/platform.https.html`
+- `wpt_internal/system-media-queries/platform/platform-frames.https.html`
+- `wpt_internal/system-media-queries/power-saver/prefers-reduced-power.html`
+- `wpt_internal/system-media-queries/power-saver/prefers-reduced-power-syntax.html`
+- `wpt_internal/system-media-queries/power-saver/prefers-reduced-power-contexts.html`
+- `wpt_internal/system-media-queries/power-saver/prefers-reduced-power-frames.html`
+- `wpt_internal/system-media-queries/regional-preferences/regional-preferences-contexts.html`
+- `wpt_internal/system-media-queries/regional-preferences/regional-preferences-syntax.html`
+- `wpt_internal/system-media-queries/screen-capture/screen-capture.html`
+- `wpt_internal/system-media-queries/screen-capture/screen-capture-screenshot.html`
+- `wpt_internal/system-media-queries/screen-capture/screen-capture-syntax.html`
+- `wpt_internal/system-media-queries/screen-capture/screen-capture-contexts.html`
+- `wpt_internal/system-media-queries/screen-capture/screen-capture-frames.html`
 - `wpt_internal/system-media-queries/form-factor/form-factor-policy-header.https.html`
+- `wpt_internal/system-media-queries/form-factor/form-factor-hint.https.html`
+- `wpt_internal/system-media-queries/form-factor/form-factor-contexts.html`
+- `wpt_internal/system-media-queries/form-factor/form-factor-insecure-context.html`
+- `wpt_internal/system-media-queries/form-factor/form-factor-syntax.html`
+- `wpt_internal/system-media-queries/form-factor/form-factor-policy-header-self.https.html`
 - `wpt_internal/system-media-queries/form-factor/form-factor-policy-header-delegates.https.html`
 - `wpt_internal/system-media-queries/form-factor/form-factor.https.html`
-- `wpt_internal/system-media-queries/form-factor/form-factor-contexts.html`
-- `wpt_internal/system-media-queries/form-factor/form-factor-syntax.html`
-- `wpt_internal/system-media-queries/form-factor/form-factor-insecure-context.html`
-- `wpt_internal/system-media-queries/platform/platform-contexts.html`
-- `wpt_internal/system-media-queries/platform/platform-frames.https.html`
-- `wpt_internal/system-media-queries/platform/platform.https.html`
-- `wpt_internal/system-media-queries/platform/platform-syntax.html`
-- `wpt_internal/system-media-queries/platform/platform-insecure-context.html`
+- `wpt_internal/system-media-queries/form-factor/form-factor-frames.https.html`
+- `wpt_internal/system-media-queries/edge-cases.html`
 
 </details>
 
 ### Memory safety: Not passed
 
-301 tests ran as expected, 23 didn't: 15 of them also fail without the feature. New failures: wpt_internal/system-media-queries/privacy-protections/protected-evaluation-painted.https.html, wpt_internal/system-media-queries/privacy-protections/protected-evaluation-capture.https.html, wpt_internal/system-media-queries/screen-capture/screen-capture-painted.https.html, wpt_internal/system-media-queries/screen-capture/screen-capture-display-media.https.html, wpt_internal/system-media-queries/window-focus/window-focus-windows.html, wpt_internal/system-media-queries/regional-preferences/regional-preferences-emulated-locale.html, wpt_internal/system-media-queries/regional-preferences/regional-preferences-locale.html, wpt_internal/system-media-queries/regional-preferences/regional-preferences.html
+301 tests ran as expected, 19 didn't: 15 of them also fail without the feature. New failures: wpt_internal/system-media-queries/window-focus/window-focus-windows.html, wpt_internal/system-media-queries/regional-preferences/regional-preferences.html, wpt_internal/system-media-queries/regional-preferences/regional-preferences-locale.html, wpt_internal/system-media-queries/screen-capture/screen-capture-display-media.https.html
 
-Ran 2026-12-25 05:21 UTC on Chromium [`82d80ef58c`](https://chromium.googlesource.com/chromium/src/+/82d80ef58c5649e3c0adce480df0e1e476d55c7e).
+Ran 2026-12-26 03:00 UTC on Chromium [`dc3b9634bb`](https://chromium.googlesource.com/chromium/src/+/dc3b9634bb4664b52211370ae928274251ffc280).
 
-343 tests: 292 passed, 19 skipped, 9 expected failures, 15 known failures, 8 failed.
+343 tests: 292 passed, 23 skipped, 9 expected failures, 15 known failures, 4 failed.
 
 #### Didn't pass or didn't run
 
@@ -622,6 +542,26 @@ Ran 2026-12-25 05:21 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   Found 1 FAIL, 0 TIMEOUT, 0 NOTRUN.
   [FAIL] in a document without script, the features follow the first Accept-Language tag
     assert_true: (measurement-system: ussystem) for en-US expected true got false
+  Harness: the test ran to completion.</pre>
+
+  </details>
+- `wpt_internal/system-media-queries/window-focus/window-focus-windows.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Test output:
+  This is a testharness.js-based test.
+  [FAIL] the documents of each window follow that window&#39;s own focus
+    assert_array_equals: this window, before another one opens (#feature); hasFocus(): false: exactly one value matches, inactive expected property 0 to be &quot;inactive&quot; but got &quot;active&quot; (expected array [&quot;inactive&quot;] got [&quot;active&quot;])
+  Harness: the test ran to completion.</pre>
+
+  </details>
+- `wpt_internal/system-media-queries/screen-capture/screen-capture-display-media.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Test output:
+  This is a testharness.js-based test.
+  [FAIL] a capture paints the paint-only properties of rules under screen-capture: active, and nothing else changes
+    assert_true: the capture shows the painted style, rgb(1, 0, 243) expected true got false
   Harness: the test ran to completion.</pre>
 
   </details>
@@ -641,118 +581,17 @@ Ran 2026-12-25 05:21 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   Harness: the test ran to completion.</pre>
 
   </details>
-- `wpt_internal/system-media-queries/regional-preferences/regional-preferences-emulated-locale.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
+- `external/wpt/focus/activeelement-after-focusing-different-site-iframe-then-immediately-focusing-back.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, so no proposal caused it.
   <details><summary>Log excerpt</summary>
 
   <pre>Test output:
   This is a testharness.js-based test.
-  [PRECONDITION_FAILED] a new document has the values of en-US: h12, ussystem, fahrenheit, sunday
-    precondition: the test runner can emulate a locale
-  [PRECONDITION_FAILED] a new document has the values of en-GB: h23, uksystem, celsius, monday
-    precondition: the test runner can emulate a locale
-  [PRECONDITION_FAILED] a new document has the values of de-DE: h23, metric, celsius, monday
-    precondition: the test runner can emulate a locale
-  [PRECONDITION_FAILED] a new document has the values of ja-JP: h23, metric, celsius, sunday
-    precondition: the test runner can emulate a locale
-  [PRECONDITION_FAILED] a new document has the values of ar-EG: h12, metric, celsius, saturday
-    precondition: the test runner can emulate a locale
-  [PRECONDITION_FAILED] a new document has the values of en-MV: h23, metric, celsius, friday
-    precondition: the test runner can emulate a locale
-  [PRECONDITION_FAILED] a new document has the values of en-MM: h23, uksystem, celsius, sunday
-    precondition: the test runner can emulate a locale</pre>
-
-  </details>
-- `wpt_internal/system-media-queries/privacy-protections/protected-evaluation-painted.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [PRECONDITION_FAILED] painted: color
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page
-  [PRECONDITION_FAILED] painted: background-color
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page
-  [PRECONDITION_FAILED] painted: background-image: linear-gradient(90deg, yellow, red)
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page
-  [PRECONDITION_FAILED] painted: background-image: radial-gradient(yellow, red)
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page
-  [PRECONDITION_FAILED] painted: background-image: conic-gradient(yellow, red)
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page
-  [PRECONDITION_FAILED] painted: background-image: repeating-linear-gradient(red 0 5px, yellow 5px 10px)
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page
-  [PRECONDITION_FAILED] painted: background-image: none, linear-gradient(transparent, red), linear-gradient(blue, yellow)
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page</pre>
-
-  </details>
-- `wpt_internal/system-media-queries/privacy-protections/protected-evaluation-capture.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [PRECONDITION_FAILED] the start and the end of a capture cause no events, observer callbacks, or performance entries
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page
-  [PRECONDITION_FAILED] a document: the APIs that return styles return the observable style, during a capture
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page
-  [PRECONDITION_FAILED] a document: layout, scrolling, focus, selection, and hit testing use the observable style, during a capture
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page
-  [PRECONDITION_FAILED] a document: opacity and filter under the feature don&#39;t change which element is hit, or the layout of fixed descendants, during a capture
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page
-  [PRECONDITION_FAILED] a document: transitions and animations start only from the observable style, during a capture
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page
-  [PRECONDITION_FAILED] a document: a style sheet whose media query uses the feature is fetched either way, during a capture
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page
-  [PRECONDITION_FAILED] a document: no image or font is fetched for a rule under the feature, during a capture
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page</pre>
-
-  </details>
-- `wpt_internal/system-media-queries/screen-capture/screen-capture-painted.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [PRECONDITION_FAILED] every captured frame, from the first one, has the painted style
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page
-  [PRECONDITION_FAILED] while any capture runs, the document is painted as captured
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page
-  [PRECONDITION_FAILED] a capture whose first track was stopped, and has a live clone, still counts
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page
-  [PRECONDITION_FAILED] the actual value of a captured document is active, and not none
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page
-  [PRECONDITION_FAILED] a same-origin frame in a captured tab is painted as captured
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page
-  [PRECONDITION_FAILED] a frame with an opaque origin in a captured tab is painted as captured
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page
-  [PRECONDITION_FAILED] a document without script in a captured tab is painted as captured
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page</pre>
-
-  </details>
-- `wpt_internal/system-media-queries/screen-capture/screen-capture-display-media.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] a capture paints the paint-only properties of rules under screen-capture: active, and nothing else changes
-    assert_true: the capture shows the painted style, rgb(1, 0, 243) expected true got false
+  [FAIL] Check focus event and active element after focusing different site iframe then immediately focusing back
+    assert_equals: expected &quot;outerlog:willfocusiframe,didfocusiframe,willfocusinput,inputfocus,didfocusinput,innerlog:windowfocus,windowblur,&quot; but got &quot;outerlog:willfocusiframe,didfocusiframe,willfocusinput,didfocusinput,innerlog:windowblur,&quot;
   Harness: the test ran to completion.</pre>
 
   </details>
-- `wpt_internal/system-media-queries/window-focus/window-focus-windows.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] the documents of each window follow that window&#39;s own focus
-    assert_array_equals: this window, before another one opens (#feature); hasFocus(): false: exactly one value matches, inactive expected property 0 to be &quot;inactive&quot; but got &quot;active&quot; (expected array [&quot;inactive&quot;] got [&quot;active&quot;])
-  Harness: the test ran to completion.</pre>
-
-  </details>
-- `fast/media/media-svg-crash.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  PASS - SVG image with media type does not crash.</pre>
-
-  </details>
-- `external/wpt/focus/activeelement-after-focusing-different-site-iframe-contentwindow.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `external/wpt/focus/activeelement-after-focusing-different-site-iframe-contentwindow.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, so no proposal caused it.
   <details><summary>Log excerpt</summary>
 
   <pre>Test output:
@@ -762,7 +601,39 @@ Ran 2026-12-25 05:21 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   Harness: the test ran to completion.</pre>
 
   </details>
-- `external/wpt/focus/activeelement-after-calling-window-focus.sub.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `external/wpt/focus/hasfocus-same-site.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, so no proposal caused it.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Test output:
+  This is a testharness.js-based test.
+  [FAIL] Check result
+    assert_equals: Check result expected &quot;PASS&quot; but got &quot;FAIL: did not have initial focus&quot;
+  Harness: the test ran to completion.</pre>
+
+  </details>
+- `external/wpt/focus/focus-event-after-focusing-iframes.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, so no proposal caused it.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Test output:
+  This is a testharness.js-based test.
+  [FAIL] Check focus event after focusing different site iframe
+    assert_equals: expected &quot;outerlog:willfocusiframe,windowblur,didfocusiframe,innerlog:windowfocus,&quot; but got &quot;outerlog:willfocusiframe,windowblur,didfocusiframe,innerlog:&quot;
+  [FAIL] Check focus event after focusing same site iframe
+    assert_equals: expected &quot;outerlog:willfocusiframe,windowblur,didfocusiframe,innerlog:windowfocus,&quot; but got &quot;outerlog:willfocusiframe,windowblur,didfocusiframe,innerlog:&quot;
+  Harness: the test ran to completion.</pre>
+
+  </details>
+- `external/wpt/focus/activeelement-after-focusing-same-site-iframe.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, so no proposal caused it.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Test output:
+  This is a testharness.js-based test.
+  [FAIL] Check result
+    assert_equals: Check log expected &quot;outeronload,activeElement:BODY,willfocusiframe,didfocusiframe,activeElement:IFRAME,willbluriframe,didbluriframe,activeElement:BODY,willspineventloop,innerbodyfocus,innerbodyblur,&quot; but got &quot;outeronload,activeElement:BODY,willfocusiframe,didfocusiframe,activeElement:IFRAME,willbluriframe,didbluriframe,activeElement:BODY,willspineventloop,innerbodyblur,&quot;
+  Harness: the test ran to completion.</pre>
+
+  </details>
+- `external/wpt/focus/activeelement-after-calling-window-focus.sub.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, so no proposal caused it.
   <details><summary>Log excerpt</summary>
 
   <pre>Test output:
@@ -780,7 +651,7 @@ Ran 2026-12-25 05:21 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   Harness: the test ran to completion.</pre>
 
   </details>
-- `external/wpt/focus/iframe-focus-with-same-as-top-intermediate-frame.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `external/wpt/focus/iframe-contentwindow-focus-with-different-site-intermediate-frame.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, so no proposal caused it.
   <details><summary>Log excerpt</summary>
 
   <pre>Test output:
@@ -790,7 +661,7 @@ Ran 2026-12-25 05:21 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   Harness: the test ran to completion.</pre>
 
   </details>
-- `external/wpt/focus/activeelement-after-focusing-different-site-iframe.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `external/wpt/focus/activeelement-after-focusing-different-site-iframe.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, so no proposal caused it.
   <details><summary>Log excerpt</summary>
 
   <pre>Test output:
@@ -800,7 +671,7 @@ Ran 2026-12-25 05:21 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   Harness: the test ran to completion.</pre>
 
   </details>
-- `external/wpt/focus/iframe-contentwindow-focus-with-different-site-intermediate-frame.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `external/wpt/focus/iframe-focus-with-different-site-intermediate-frame.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, so no proposal caused it.
   <details><summary>Log excerpt</summary>
 
   <pre>Test output:
@@ -810,7 +681,7 @@ Ran 2026-12-25 05:21 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   Harness: the test ran to completion.</pre>
 
   </details>
-- `external/wpt/focus/activeelement-after-focusing-same-site-iframe-contentwindow.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `external/wpt/focus/activeelement-after-focusing-same-site-iframe-contentwindow.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, so no proposal caused it.
   <details><summary>Log excerpt</summary>
 
   <pre>Test output:
@@ -820,7 +691,7 @@ Ran 2026-12-25 05:21 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   Harness: the test ran to completion.</pre>
 
   </details>
-- `external/wpt/focus/iframe-contentwindow-focus-with-same-as-top-intermediate-frame.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `external/wpt/focus/iframe-focus-with-same-as-top-intermediate-frame.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, so no proposal caused it.
   <details><summary>Log excerpt</summary>
 
   <pre>Test output:
@@ -830,19 +701,7 @@ Ran 2026-12-25 05:21 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   Harness: the test ran to completion.</pre>
 
   </details>
-- `external/wpt/focus/focus-event-after-focusing-iframes.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] Check focus event after focusing different site iframe
-    assert_equals: expected &quot;outerlog:willfocusiframe,windowblur,didfocusiframe,innerlog:windowfocus,&quot; but got &quot;outerlog:willfocusiframe,windowblur,didfocusiframe,innerlog:&quot;
-  [FAIL] Check focus event after focusing same site iframe
-    assert_equals: expected &quot;outerlog:willfocusiframe,windowblur,didfocusiframe,innerlog:windowfocus,&quot; but got &quot;outerlog:willfocusiframe,windowblur,didfocusiframe,innerlog:&quot;
-  Harness: the test ran to completion.</pre>
-
-  </details>
-- `external/wpt/focus/iframe-focus-with-different-site-intermediate-frame.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `external/wpt/focus/iframe-contentwindow-focus-with-same-as-top-intermediate-frame.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, so no proposal caused it.
   <details><summary>Log excerpt</summary>
 
   <pre>Test output:
@@ -852,7 +711,14 @@ Ran 2026-12-25 05:21 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   Harness: the test ran to completion.</pre>
 
   </details>
-- `external/wpt/focus/hasfocus-same-site.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `fast/media/media-svg-crash.html`: **known failure** (FAIL FAIL FAIL FAIL). Passes with only this feature on, and with every proposal feature off: another proposal in the combined build causes it.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Test output:
+  PASS - SVG image with media type does not crash.</pre>
+
+  </details>
+- `external/wpt/focus/hasfocus-different-site.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, so no proposal caused it.
   <details><summary>Log excerpt</summary>
 
   <pre>Test output:
@@ -862,27 +728,7 @@ Ran 2026-12-25 05:21 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   Harness: the test ran to completion.</pre>
 
   </details>
-- `external/wpt/focus/activeelement-after-focusing-different-site-iframe-then-immediately-focusing-back.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] Check focus event and active element after focusing different site iframe then immediately focusing back
-    assert_equals: expected &quot;outerlog:willfocusiframe,didfocusiframe,willfocusinput,inputfocus,didfocusinput,innerlog:windowfocus,windowblur,&quot; but got &quot;outerlog:willfocusiframe,didfocusiframe,willfocusinput,didfocusinput,innerlog:windowblur,&quot;
-  Harness: the test ran to completion.</pre>
-
-  </details>
-- `external/wpt/focus/activeelement-after-focusing-same-site-iframe.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] Check result
-    assert_equals: Check log expected &quot;outeronload,activeElement:BODY,willfocusiframe,didfocusiframe,activeElement:IFRAME,willbluriframe,didbluriframe,activeElement:BODY,willspineventloop,innerbodyfocus,innerbodyblur,&quot; but got &quot;outeronload,activeElement:BODY,willfocusiframe,didfocusiframe,activeElement:IFRAME,willbluriframe,didbluriframe,activeElement:BODY,willspineventloop,innerbodyblur,&quot;
-  Harness: the test ran to completion.</pre>
-
-  </details>
-- `external/wpt/focus/focus-event-after-iframe-gets-focus.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `external/wpt/focus/focus-event-after-iframe-gets-focus.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, so no proposal caused it.
   <details><summary>Log excerpt</summary>
 
   <pre>Test output:
@@ -896,14 +742,12 @@ Ran 2026-12-25 05:21 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   Harness: the test ran to completion.</pre>
 
   </details>
-- `external/wpt/focus/hasfocus-different-site.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `external/wpt/focus/focus-already-focused-iframe-different-site.html`: **expected failure** (TIMEOUT (alone: TIMEOUT)). Chromium's test expectations already expect it to fail: TIMEOUT.
+- `fast/media/mq-color-gamut-picture.html`: **expected failure** (TIMEOUT (alone: TIMEOUT)). Chromium's test expectations already expect it to fail: TIMEOUT PASS FAIL.
   <details><summary>Log excerpt</summary>
 
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] Check result
-    assert_equals: Check result expected &quot;PASS&quot; but got &quot;FAIL: did not have initial focus&quot;
-  Harness: the test ran to completion.</pre>
+  <pre>Error output:
+  CONSOLE ERROR: Uncaught TypeError: Cannot set properties of null (setting &#39;innerHTML&#39;)</pre>
 
   </details>
 - `external/wpt/focus/iframe-activeelement-after-focusing-out-iframes.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: PASS FAIL.
@@ -919,23 +763,15 @@ Ran 2026-12-25 05:21 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
 
   </details>
 - `external/wpt/focus/focus-already-focused-iframe-same-site.html`: **expected failure** (TIMEOUT (alone: TIMEOUT)). Chromium's test expectations already expect it to fail: TIMEOUT.
-- `external/wpt/focus/focus-already-focused-iframe-deep-same-site.html`: **expected failure** (TIMEOUT (alone: TIMEOUT)). Chromium's test expectations already expect it to fail: CRASH TIMEOUT.
-- `external/wpt/focus/focus-already-focused-iframe-deep-different-site.html`: **expected failure** (TIMEOUT (alone: TIMEOUT)). Chromium's test expectations already expect it to fail: TIMEOUT.
 - `external/wpt/focus/focus-event-after-switching-iframes.sub.html`: **expected failure** (TIMEOUT (alone: TIMEOUT)). Chromium's test expectations already expect it to fail: TIMEOUT.
-- `external/wpt/focus/focus-already-focused-iframe-different-site.html`: **expected failure** (TIMEOUT (alone: TIMEOUT)). Chromium's test expectations already expect it to fail: TIMEOUT.
-- `fast/media/mq-color-gamut-picture.html`: **expected failure** (TIMEOUT (alone: TIMEOUT)). Chromium's test expectations already expect it to fail: FAIL TIMEOUT PASS.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  CONSOLE ERROR: Uncaught TypeError: Cannot set properties of null (setting &#39;innerHTML&#39;)</pre>
-
-  </details>
+- `external/wpt/focus/focus-already-focused-iframe-deep-different-site.html`: **expected failure** (TIMEOUT (alone: TIMEOUT)). Chromium's test expectations already expect it to fail: TIMEOUT.
+- `external/wpt/focus/focus-already-focused-iframe-deep-same-site.html`: **expected failure** (TIMEOUT (alone: TIMEOUT)). Chromium's test expectations already expect it to fail: CRASH TIMEOUT.
 - `external/wpt/css/mediaqueries/at-custom-media-basic.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007E9C021073E8 URL: about:blank?reset-web-test</pre>
+  - Document 00007EE4021126E8 URL: about:blank?reset-web-test</pre>
 
   </details>
 - `external/wpt/css/mediaqueries/mq-non-matching-lazy-load.tentative.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
@@ -944,324 +780,328 @@ Ran 2026-12-25 05:21 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   <pre>Test output:
   This is a testharness.js-based test.
   [FAIL] Ensure browser renders the page without waiting for non matching @import style
-    assert_less_than: expected a number less than 1000 but got 1022.2000000476837
+    assert_less_than: expected a number less than 1000 but got 1017.4000000059605
   Harness: the test ran to completion.</pre>
 
   </details>
-- `wpt_internal/system-media-queries/privacy-protections/protected-evaluation-manual.https.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `wpt_internal/system-media-queries/privacy-protections/protected-evaluation-preferences-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `wpt_internal/system-media-queries/privacy-protections/delayed-change-delivery-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `wpt_internal/system-media-queries/screen-capture/screen-capture-painted.https.html`: **skipped**. Couldn't be checked in Chrome here: every subtest that didn't pass had a failed precondition (PRECONDITION_FAILED).
 - `wpt_internal/system-media-queries/screen-capture/screen-capture-manual.https.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-change-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-private-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-sharing-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `wpt_internal/system-media-queries/network/network-change-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `wpt_internal/system-media-queries/network/connection-change-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `wpt_internal/system-media-queries/keyboard/virtual-keyboard-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `wpt_internal/system-media-queries/keyboard/keyboard-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `wpt_internal/system-media-queries/keyboard/keyboard-change-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `wpt_internal/system-media-queries/power-saver/prefers-reduced-power-battery-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `wpt_internal/system-media-queries/platform/platform-user-agent-manual.https.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-private-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-change-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-sharing-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `wpt_internal/system-media-queries/privacy-protections/protected-evaluation-preferences-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `wpt_internal/system-media-queries/privacy-protections/delayed-change-delivery-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `wpt_internal/system-media-queries/privacy-protections/protected-evaluation-manual.https.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `wpt_internal/system-media-queries/privacy-protections/protected-evaluation-capture.https.html`: **skipped**. Couldn't be checked in Chrome here: every subtest that didn't pass had a failed precondition (PRECONDITION_FAILED).
+- `wpt_internal/system-media-queries/privacy-protections/protected-evaluation-painted.https.html`: **skipped**. Couldn't be checked in Chrome here: every subtest that didn't pass had a failed precondition (PRECONDITION_FAILED).
+- `wpt_internal/system-media-queries/network/network-change-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `wpt_internal/system-media-queries/network/connection-change-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `wpt_internal/system-media-queries/power-saver/prefers-reduced-power-change-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `wpt_internal/system-media-queries/power-saver/prefers-reduced-power-battery-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `wpt_internal/system-media-queries/window-focus/window-focus-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `wpt_internal/system-media-queries/regional-preferences/regional-preferences-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `external/wpt/css/mediaqueries/viewport-script-dynamic.html`: **skipped**. Chromium's NeverFixTests skips it: Tests that require support for `<meta name="viewport">` (`crbug.com/1343368 external/wpt/css/mediaqueries/viewport-script-dynamic.html [ Skip ]`)
-- `wpt_internal/system-media-queries/platform/platform-user-agent-manual.https.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `wpt_internal/system-media-queries/regional-preferences/regional-preferences-emulated-locale.html`: **skipped**. Couldn't be checked in Chrome here: every subtest that didn't pass had a failed precondition (PRECONDITION_FAILED).
 - `wpt_internal/system-media-queries/form-factor/form-factor-device-manual.https.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/mediaqueries/viewport-script-dynamic.html`: **skipped**. Chromium's NeverFixTests skips it: Tests that require support for `<meta name="viewport">` (`crbug.com/1343368 external/wpt/css/mediaqueries/viewport-script-dynamic.html [ Skip ]`)
+- `wpt_internal/system-media-queries/keyboard/virtual-keyboard-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 
 <details markdown="1"><summary>292 passed</summary>
 
-- `wpt_internal/system-media-queries/form-factor/form-factor-syntax.html`
-- `wpt_internal/system-media-queries/form-factor/form-factor-policy-header-delegates.https.html`
-- `wpt_internal/system-media-queries/form-factor/form-factor-hint.https.html`
-- `wpt_internal/system-media-queries/form-factor/form-factor-policy-header-self.https.html`
-- `wpt_internal/system-media-queries/form-factor/form-factor.https.html`
-- `wpt_internal/system-media-queries/form-factor/form-factor-frames.https.html`
-- `wpt_internal/system-media-queries/form-factor/form-factor-contexts.html`
-- `wpt_internal/system-media-queries/form-factor/form-factor-policy-header.https.html`
-- `wpt_internal/system-media-queries/form-factor/form-factor-insecure-context.html`
-- `wpt_internal/system-media-queries/privacy-protections/protected-evaluation.html`
-- `wpt_internal/system-media-queries/screen-capture/screen-capture.html`
-- `wpt_internal/system-media-queries/screen-capture/screen-capture-contexts.html`
-- `wpt_internal/system-media-queries/screen-capture/screen-capture-syntax.html`
-- `wpt_internal/system-media-queries/screen-capture/screen-capture-screenshot.html`
-- `wpt_internal/system-media-queries/screen-capture/screen-capture-frames.html`
-- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-contexts.html`
-- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-syntax.html`
-- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-protected-paint.html`
-- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-policy-header.html`
-- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-protected.html`
-- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences.html`
-- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-frames.html`
-- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-policy.html`
-- `wpt_internal/system-media-queries/network/network-syntax.html`
-- `wpt_internal/system-media-queries/network/network.html`
-- `wpt_internal/system-media-queries/network/network-contexts.html`
-- `wpt_internal/system-media-queries/network/network-frames.html`
-- `wpt_internal/system-media-queries/platform/platform-syntax.html`
-- `wpt_internal/system-media-queries/platform/platform.https.html`
-- `wpt_internal/system-media-queries/platform/platform-insecure-context.html`
-- `wpt_internal/system-media-queries/platform/platform-contexts.html`
-- `wpt_internal/system-media-queries/platform/platform-frames.https.html`
 - `wpt_internal/system-media-queries/keyboard/keyboard-syntax.html`
+- `wpt_internal/system-media-queries/keyboard/keyboard.html`
 - `wpt_internal/system-media-queries/keyboard/keyboard-computer.html`
-- `wpt_internal/system-media-queries/keyboard/keyboard-policy-header.html`
+- `wpt_internal/system-media-queries/keyboard/keyboard-policy.html`
 - `wpt_internal/system-media-queries/keyboard/keyboard-frames.html`
 - `wpt_internal/system-media-queries/keyboard/keyboard-contexts.html`
-- `wpt_internal/system-media-queries/keyboard/keyboard-policy.html`
-- `wpt_internal/system-media-queries/keyboard/keyboard.html`
-- `wpt_internal/system-media-queries/power-saver/prefers-reduced-power-syntax.html`
-- `wpt_internal/system-media-queries/power-saver/prefers-reduced-power-frames.html`
+- `wpt_internal/system-media-queries/keyboard/keyboard-policy-header.html`
+- `wpt_internal/system-media-queries/platform/platform-insecure-context.html`
+- `wpt_internal/system-media-queries/platform/platform.https.html`
+- `wpt_internal/system-media-queries/platform/platform-frames.https.html`
+- `wpt_internal/system-media-queries/platform/platform-contexts.html`
+- `wpt_internal/system-media-queries/platform/platform-syntax.html`
+- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-policy.html`
+- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences.html`
+- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-protected.html`
+- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-contexts.html`
+- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-protected-paint.html`
+- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-syntax.html`
+- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-policy-header.html`
+- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-frames.html`
+- `wpt_internal/system-media-queries/privacy-protections/protected-evaluation.html`
+- `wpt_internal/system-media-queries/network/network-contexts.html`
+- `wpt_internal/system-media-queries/network/network.html`
+- `wpt_internal/system-media-queries/network/network-syntax.html`
+- `wpt_internal/system-media-queries/network/network-frames.html`
 - `wpt_internal/system-media-queries/power-saver/prefers-reduced-power.html`
+- `wpt_internal/system-media-queries/power-saver/prefers-reduced-power-syntax.html`
 - `wpt_internal/system-media-queries/power-saver/prefers-reduced-power-contexts.html`
-- `wpt_internal/system-media-queries/window-focus/window-focus-policy-header.html`
-- `wpt_internal/system-media-queries/window-focus/window-focus-policy-header-delegates.html`
-- `wpt_internal/system-media-queries/window-focus/window-focus-changes.html`
+- `wpt_internal/system-media-queries/power-saver/prefers-reduced-power-frames.html`
+- `wpt_internal/system-media-queries/window-focus/window-focus-contexts.html`
 - `wpt_internal/system-media-queries/window-focus/window-focus-frames.html`
 - `wpt_internal/system-media-queries/window-focus/window-focus.html`
-- `wpt_internal/system-media-queries/window-focus/window-focus-syntax.html`
 - `wpt_internal/system-media-queries/window-focus/window-focus-policy-header-self.html`
-- `wpt_internal/system-media-queries/window-focus/window-focus-contexts.html`
-- `wpt_internal/system-media-queries/regional-preferences/regional-preferences-syntax.html`
+- `wpt_internal/system-media-queries/window-focus/window-focus-changes.html`
+- `wpt_internal/system-media-queries/window-focus/window-focus-policy-header.html`
+- `wpt_internal/system-media-queries/window-focus/window-focus-policy-header-delegates.html`
+- `wpt_internal/system-media-queries/window-focus/window-focus-syntax.html`
 - `wpt_internal/system-media-queries/regional-preferences/regional-preferences-contexts.html`
+- `wpt_internal/system-media-queries/regional-preferences/regional-preferences-syntax.html`
+- `wpt_internal/system-media-queries/form-factor/form-factor-policy-header-self.https.html`
+- `wpt_internal/system-media-queries/form-factor/form-factor-policy-header-delegates.https.html`
+- `wpt_internal/system-media-queries/form-factor/form-factor-frames.https.html`
+- `wpt_internal/system-media-queries/form-factor/form-factor-policy-header.https.html`
+- `wpt_internal/system-media-queries/form-factor/form-factor-insecure-context.html`
+- `wpt_internal/system-media-queries/form-factor/form-factor-hint.https.html`
+- `wpt_internal/system-media-queries/form-factor/form-factor.https.html`
+- `wpt_internal/system-media-queries/form-factor/form-factor-syntax.html`
+- `wpt_internal/system-media-queries/form-factor/form-factor-contexts.html`
+- `wpt_internal/system-media-queries/screen-capture/screen-capture-contexts.html`
+- `wpt_internal/system-media-queries/screen-capture/screen-capture-syntax.html`
+- `wpt_internal/system-media-queries/screen-capture/screen-capture.html`
+- `wpt_internal/system-media-queries/screen-capture/screen-capture-frames.html`
+- `wpt_internal/system-media-queries/screen-capture/screen-capture-screenshot.html`
 - `wpt_internal/system-media-queries/edge-cases.html`
-- `external/wpt/css/mediaqueries/scripting-print-script.html`
-- `external/wpt/css/mediaqueries/at-custom-media-parsing.html`
-- `external/wpt/css/mediaqueries/mq-calc-sign-function-006.html`
-- `external/wpt/css/mediaqueries/mq-negative-range-001.html`
-- `external/wpt/css/mediaqueries/device-aspect-ratio-006.html`
-- `external/wpt/css/mediaqueries/prefers-color-scheme-svg-image-normal.html`
-- `external/wpt/css/mediaqueries/mq-calc-sign-function-005.html`
-- `external/wpt/css/mediaqueries/mq-calc-sign-function-003.html`
-- `external/wpt/css/mediaqueries/mq-calc-003.html`
-- `external/wpt/css/mediaqueries/negation-002.html`
-- `external/wpt/css/mediaqueries/mq-invalid-media-type-003.html`
-- `external/wpt/css/mediaqueries/negation-001.html`
-- `external/wpt/css/mediaqueries/aspect-ratio-002.html`
-- `external/wpt/css/mediaqueries/min-width-001.xht`
-- `external/wpt/css/mediaqueries/mq-deprecated-001.html`
-- `external/wpt/css/mediaqueries/mq-invalid-media-type-004.html`
-- `external/wpt/css/mediaqueries/mq-escaped-serialization.html`
-- `external/wpt/css/mediaqueries/mq-gamut-005.html`
-- `external/wpt/css/mediaqueries/mq-invalid-media-type-005.html`
-- `external/wpt/css/mediaqueries/aspect-ratio-006.html`
-- `external/wpt/css/mediaqueries/mq-gamut-001.html`
-- `external/wpt/css/mediaqueries/forced-colors.html`
-- `external/wpt/css/mediaqueries/preferences-reducedTransparency.tentative.https.html`
-- `external/wpt/css/mediaqueries/min-width-tables-001.html`
 - `external/wpt/css/mediaqueries/navigation-controls.tentative.html`
-- `external/wpt/css/mediaqueries/dynamic-range.html`
-- `external/wpt/css/mediaqueries/mq-calc-006.html`
-- `external/wpt/css/mediaqueries/relative-units-001.html`
-- `external/wpt/css/mediaqueries/aspect-ratio-serialization.html`
-- `external/wpt/css/mediaqueries/prefers-reduced-data.html`
-- `external/wpt/css/mediaqueries/mq-calc-008.html`
-- `external/wpt/css/mediaqueries/mq-invalid-media-type-002.html`
-- `external/wpt/css/mediaqueries/prefers-reduced-transparency.html`
-- `external/wpt/css/mediaqueries/at-custom-media-cssom.html`
-- `external/wpt/css/mediaqueries/aspect-ratio-001.html`
-- `external/wpt/css/mediaqueries/mq-gamut-004.html`
-- `external/wpt/css/mediaqueries/prefers-reduced-motion.html`
-- `external/wpt/css/mediaqueries/device-aspect-ratio-003.html`
-- `external/wpt/css/mediaqueries/mq-calc-sign-function-002.html`
-- `external/wpt/css/mediaqueries/display-state.tentative.html`
-- `external/wpt/css/mediaqueries/prefers-color-scheme.html`
 - `external/wpt/css/mediaqueries/mq-calc-sign-function-001.html`
-- `external/wpt/css/mediaqueries/mq-case-insensitive-001.html`
-- `external/wpt/css/mediaqueries/device-aspect-ratio-002.html`
-- `external/wpt/css/mediaqueries/mq-calc-005.html`
-- `external/wpt/css/mediaqueries/inverted-colors.html`
-- `external/wpt/css/mediaqueries/style-media-attribute-change-in-iframe.html`
-- `external/wpt/css/mediaqueries/match-media-parsing.html`
-- `external/wpt/css/mediaqueries/scripting.html`
-- `external/wpt/css/mediaqueries/aspect-ratio-003.html`
-- `external/wpt/css/mediaqueries/mq-calc-001.html`
-- `external/wpt/css/mediaqueries/aspect-ratio-005.html`
-- `external/wpt/css/mediaqueries/display-mode.html`
-- `external/wpt/css/mediaqueries/resizable.tentative.html`
-- `external/wpt/css/mediaqueries/media-query-matches-in-iframe.html`
-- `external/wpt/css/mediaqueries/prefers-contrast.html`
-- `external/wpt/css/mediaqueries/preferences-contrast.tentative.https.html`
-- `external/wpt/css/mediaqueries/mq-calc-sign-function-004.html`
-- `external/wpt/css/mediaqueries/duplicate-media-stylesheet-crash.html`
-- `external/wpt/css/mediaqueries/prefers-color-scheme-svg-image-normal-with-meta-light.html`
-- `external/wpt/css/mediaqueries/aspect-ratio-004.html`
-- `external/wpt/css/mediaqueries/relative-units-004.html`
-- `external/wpt/css/mediaqueries/mq-calc-004.html`
-- `external/wpt/css/mediaqueries/test_media_queries.html`
-- `external/wpt/css/mediaqueries/device-aspect-ratio-004.html`
-- `external/wpt/css/mediaqueries/relative-units-003.html`
-- `external/wpt/css/mediaqueries/preferences-reducedData.tentative.https.html`
-- `external/wpt/css/mediaqueries/mq-calc-007.html`
-- `external/wpt/css/mediaqueries/mq-unknown-feature-custom-property.html`
-- `external/wpt/css/mediaqueries/aspect-ratio-calc-negative.html`
-- `external/wpt/css/mediaqueries/prefers-color-scheme-svg-image.html`
-- `external/wpt/css/mediaqueries/preferences-reducedMotion.tentative.https.html`
-- `external/wpt/css/mediaqueries/update-media-feature.html`
-- `external/wpt/css/mediaqueries/mq-range-001.html`
-- `external/wpt/css/mediaqueries/mq-invalid-media-type-layer-002.html`
-- `external/wpt/css/mediaqueries/preferences-colorScheme.tentative.https.html`
-- `external/wpt/css/mediaqueries/relative-units-005.html`
-- `external/wpt/css/mediaqueries/mq-dynamic-empty-children.html`
-- `external/wpt/css/mediaqueries/prefers-color-scheme-svg-image-normal-with-meta-dark.html`
-- `external/wpt/css/mediaqueries/mq-invalid-media-type-layer-001.html`
 - `external/wpt/css/mediaqueries/display-mode.tentative.html`
-- `external/wpt/css/mediaqueries/nested-media-queries.html`
-- `external/wpt/css/mediaqueries/prefers-bold-text.html`
-- `external/wpt/css/mediaqueries/mq-gamut-003.html`
-- `external/wpt/css/mediaqueries/prefers-color-scheme-svg-as-image.html`
-- `external/wpt/css/mediaqueries/overflow-media-features.html`
-- `external/wpt/css/mediaqueries/mq-invalid-media-type-001.html`
-- `external/wpt/css/mediaqueries/mq-gamut-002.html`
-- `external/wpt/css/mediaqueries/mq-calc-002.html`
-- `external/wpt/css/mediaqueries/mq-calc-resolution.html`
-- `external/wpt/css/mediaqueries/scripting-print-noscript.html`
-- `external/wpt/css/mediaqueries/mq-negative-range-002.html`
-- `external/wpt/css/mediaqueries/relative-units-002.html`
+- `external/wpt/css/mediaqueries/aspect-ratio-serialization.html`
+- `external/wpt/css/mediaqueries/preferences-colorScheme.tentative.https.html`
+- `external/wpt/css/mediaqueries/prefers-reduced-motion.html`
+- `external/wpt/css/mediaqueries/mq-invalid-media-type-003.html`
+- `external/wpt/css/mediaqueries/device-aspect-ratio-004.html`
+- `external/wpt/css/mediaqueries/mq-dynamic-empty-children.html`
+- `external/wpt/css/mediaqueries/mq-calc-008.html`
+- `external/wpt/css/mediaqueries/min-width-001.xht`
+- `external/wpt/css/mediaqueries/mq-negative-range-001.html`
+- `external/wpt/css/mediaqueries/mq-calc-006.html`
 - `external/wpt/css/mediaqueries/mq-invalid-media-type-006.html`
-- `external/wpt/focus/nested-focus-within-iframe-focus-event.html`
+- `external/wpt/css/mediaqueries/mq-invalid-media-type-004.html`
+- `external/wpt/css/mediaqueries/display-mode.html`
+- `external/wpt/css/mediaqueries/mq-invalid-media-type-layer-002.html`
+- `external/wpt/css/mediaqueries/prefers-reduced-data.html`
+- `external/wpt/css/mediaqueries/at-custom-media-parsing.html`
+- `external/wpt/css/mediaqueries/mq-deprecated-001.html`
+- `external/wpt/css/mediaqueries/mq-case-insensitive-001.html`
+- `external/wpt/css/mediaqueries/mq-calc-002.html`
+- `external/wpt/css/mediaqueries/relative-units-003.html`
+- `external/wpt/css/mediaqueries/inverted-colors.html`
+- `external/wpt/css/mediaqueries/mq-invalid-media-type-005.html`
+- `external/wpt/css/mediaqueries/aspect-ratio-003.html`
+- `external/wpt/css/mediaqueries/forced-colors.html`
+- `external/wpt/css/mediaqueries/scripting.html`
+- `external/wpt/css/mediaqueries/mq-calc-sign-function-002.html`
+- `external/wpt/css/mediaqueries/aspect-ratio-004.html`
+- `external/wpt/css/mediaqueries/preferences-reducedData.tentative.https.html`
+- `external/wpt/css/mediaqueries/dynamic-range.html`
+- `external/wpt/css/mediaqueries/mq-calc-001.html`
+- `external/wpt/css/mediaqueries/preferences-contrast.tentative.https.html`
+- `external/wpt/css/mediaqueries/media-query-matches-in-iframe.html`
+- `external/wpt/css/mediaqueries/relative-units-001.html`
+- `external/wpt/css/mediaqueries/duplicate-media-stylesheet-crash.html`
+- `external/wpt/css/mediaqueries/mq-gamut-003.html`
+- `external/wpt/css/mediaqueries/at-custom-media-cssom.html`
+- `external/wpt/css/mediaqueries/mq-gamut-005.html`
+- `external/wpt/css/mediaqueries/mq-calc-005.html`
+- `external/wpt/css/mediaqueries/aspect-ratio-005.html`
+- `external/wpt/css/mediaqueries/prefers-color-scheme-svg-image.html`
+- `external/wpt/css/mediaqueries/overflow-media-features.html`
+- `external/wpt/css/mediaqueries/prefers-color-scheme-svg-image-normal.html`
+- `external/wpt/css/mediaqueries/nested-media-queries.html`
+- `external/wpt/css/mediaqueries/test_media_queries.html`
+- `external/wpt/css/mediaqueries/mq-invalid-media-type-layer-001.html`
+- `external/wpt/css/mediaqueries/mq-unknown-feature-custom-property.html`
+- `external/wpt/css/mediaqueries/device-aspect-ratio-006.html`
+- `external/wpt/css/mediaqueries/mq-calc-resolution.html`
+- `external/wpt/css/mediaqueries/prefers-reduced-transparency.html`
+- `external/wpt/css/mediaqueries/aspect-ratio-001.html`
+- `external/wpt/css/mediaqueries/resizable.tentative.html`
+- `external/wpt/css/mediaqueries/device-aspect-ratio-002.html`
+- `external/wpt/css/mediaqueries/negation-001.html`
+- `external/wpt/css/mediaqueries/mq-gamut-002.html`
+- `external/wpt/css/mediaqueries/mq-calc-004.html`
+- `external/wpt/css/mediaqueries/mq-invalid-media-type-001.html`
+- `external/wpt/css/mediaqueries/prefers-bold-text.html`
+- `external/wpt/css/mediaqueries/mq-calc-007.html`
+- `external/wpt/css/mediaqueries/scripting-print-noscript.html`
+- `external/wpt/css/mediaqueries/prefers-color-scheme.html`
+- `external/wpt/css/mediaqueries/min-width-tables-001.html`
+- `external/wpt/css/mediaqueries/mq-calc-003.html`
+- `external/wpt/css/mediaqueries/aspect-ratio-006.html`
+- `external/wpt/css/mediaqueries/mq-gamut-004.html`
+- `external/wpt/css/mediaqueries/preferences-reducedTransparency.tentative.https.html`
+- `external/wpt/css/mediaqueries/relative-units-005.html`
+- `external/wpt/css/mediaqueries/mq-gamut-001.html`
+- `external/wpt/css/mediaqueries/negation-002.html`
+- `external/wpt/css/mediaqueries/prefers-color-scheme-svg-image-normal-with-meta-light.html`
+- `external/wpt/css/mediaqueries/mq-negative-range-002.html`
+- `external/wpt/css/mediaqueries/mq-escaped-serialization.html`
+- `external/wpt/css/mediaqueries/mq-calc-sign-function-003.html`
+- `external/wpt/css/mediaqueries/aspect-ratio-002.html`
+- `external/wpt/css/mediaqueries/update-media-feature.html`
+- `external/wpt/css/mediaqueries/style-media-attribute-change-in-iframe.html`
+- `external/wpt/css/mediaqueries/display-state.tentative.html`
+- `external/wpt/css/mediaqueries/scripting-print-script.html`
+- `external/wpt/css/mediaqueries/mq-calc-sign-function-004.html`
+- `external/wpt/css/mediaqueries/mq-calc-sign-function-006.html`
+- `external/wpt/css/mediaqueries/relative-units-002.html`
+- `external/wpt/css/mediaqueries/prefers-color-scheme-svg-as-image.html`
+- `external/wpt/css/mediaqueries/mq-invalid-media-type-002.html`
+- `external/wpt/css/mediaqueries/match-media-parsing.html`
+- `external/wpt/css/mediaqueries/mq-range-001.html`
+- `external/wpt/css/mediaqueries/device-aspect-ratio-003.html`
+- `external/wpt/css/mediaqueries/prefers-contrast.html`
+- `external/wpt/css/mediaqueries/prefers-color-scheme-svg-image-normal-with-meta-dark.html`
+- `external/wpt/css/mediaqueries/aspect-ratio-calc-negative.html`
+- `external/wpt/css/mediaqueries/mq-calc-sign-function-005.html`
+- `external/wpt/css/mediaqueries/relative-units-004.html`
+- `external/wpt/css/mediaqueries/preferences-reducedMotion.tentative.https.html`
+- `external/wpt/focus/focus-centers-element.html`
 - `external/wpt/focus/focus-double-sync-calls.html`
-- `external/wpt/focus/activeelement-after-immediately-focusing-different-site-iframe.html`
-- `external/wpt/focus/focus-large-element-in-overflow-hidden-container.html`
-- `external/wpt/focus/activeelement-after-immediately-focusing-same-site-iframe.html`
-- `external/wpt/focus/synthetic-focus-event-crash.html`
-- `external/wpt/focus/iframe-focuses-parent-different-site.html`
-- `external/wpt/focus/focus-visible-element-in-overflow-hidden-container.html`
-- `external/wpt/focus/focus-sync-when-blur.html`
-- `external/wpt/focus/scroll-matches-focus.html`
-- `external/wpt/focus/focus-contenteditable-element-in-iframe-scroll-into-view.html`
 - `external/wpt/focus/activeelement-after-nested-loses-focus.html`
 - `external/wpt/focus/focus-restoration-in-different-site-iframes-window.html`
-- `external/wpt/focus/focus-restoration-in-same-site-iframes-window.html`
-- `external/wpt/focus/activeelement-after-immediately-focusing-same-site-iframe-contentwindow.html`
-- `external/wpt/focus/anchor-remove-href.html`
-- `external/wpt/focus/ancestor-activeelement-after-child-lose-focus.html`
 - `external/wpt/focus/activeelement-after-immediately-focusing-different-site-iframe-contentwindow.html`
-- `external/wpt/focus/focus-restoration-in-different-site-iframes.html`
-- `external/wpt/focus/focus-centers-element.html`
-- `external/wpt/focus/iframe-focuses-parent-same-site.html`
 - `external/wpt/focus/focus-element-crash.html`
+- `external/wpt/focus/focus-restoration-in-different-site-iframes.html`
+- `external/wpt/focus/iframe-focuses-parent-different-site.html`
+- `external/wpt/focus/focus-visible-element-in-overflow-hidden-container.html`
 - `external/wpt/focus/cross-origin-ancestor-activeelement-after-child-lose-focus.sub.html`
-- `fast/media/mq-js-stylesheet-media-04.html`
-- `fast/media/media-query-list-missing-arguments.html`
-- `fast/media/mq-unknown-ident-values.html`
-- `fast/media/media-type-syntax-02.html`
-- `fast/media/mq-simple-query-01.html`
-- `fast/media/mq-display-mode-fullscreen.html`
-- `fast/media/mq-resolution.html`
-- `fast/media/media-query-overflow-value.html`
-- `fast/media/media-query-list-dom-events.html`
+- `external/wpt/focus/ancestor-activeelement-after-child-lose-focus.html`
+- `external/wpt/focus/focus-contenteditable-element-in-iframe-scroll-into-view.html`
+- `external/wpt/focus/focus-sync-when-blur.html`
+- `external/wpt/focus/nested-focus-within-iframe-focus-event.html`
+- `external/wpt/focus/activeelement-after-immediately-focusing-same-site-iframe.html`
+- `external/wpt/focus/iframe-focuses-parent-same-site.html`
+- `external/wpt/focus/synthetic-focus-event-crash.html`
+- `external/wpt/focus/focus-large-element-in-overflow-hidden-container.html`
+- `external/wpt/focus/focus-restoration-in-same-site-iframes-window.html`
+- `external/wpt/focus/activeelement-after-immediately-focusing-different-site-iframe.html`
+- `external/wpt/focus/anchor-remove-href.html`
+- `external/wpt/focus/scroll-matches-focus.html`
+- `external/wpt/focus/activeelement-after-immediately-focusing-same-site-iframe-contentwindow.html`
+- `fast/media/media-descriptor-syntax-03.html`
+- `fast/media/mq-invalid-media-feature-03.html`
+- `fast/media/mq-js-stylesheet-media-03.html`
+- `fast/media/viewport-media-query-synchronous.html`
+- `fast/media/mq-scan-02.html`
+- `fast/media/mq-simple-query-02.html`
+- `fast/media/mq-invalid-syntax-05.html`
 - `fast/media/media-query-and.html`
+- `fast/media/mq-unknown-ident-values.html`
+- `fast/media/resolution-change-on-page-zoom.html`
+- `fast/media/media-query-invalid-value.html`
+- `fast/media/color-does-not-include-alpha.html`
+- `fast/media/mq-resolution.html`
+- `fast/media/media-element-move-to-new-document-crash.html`
+- `fast/media/mq-relative-constraints-02.html`
+- `fast/media/media-descriptor-syntax-05.html`
+- `fast/media/media-descriptor-syntax-01.html`
+- `fast/media/media-type-syntax-02.html`
+- `fast/media/content-visibility-video-insert-crash.html`
+- `fast/media/mq-js-media-forward-syntax.html`
+- `fast/media/implicit-media-all.html`
+- `fast/media/mq-hover.html`
+- `fast/media/mq-display-mode-fullscreen.html`
+- `fast/media/update-media-query-css-parser.html`
+- `fast/media/mq-grid-01.html`
+- `fast/media/mq-js-stylesheet-media-02.html`
+- `fast/media/mq-min-pixel-ratio.html`
+- `fast/media/mq-compound-query-05.html`
+- `fast/media/mq-relative-constraints-05.html`
+- `fast/media/media-query-list-syntax.html`
+- `fast/media/import-media-01.html`
+- `fast/media/mq-width-on-zoom.html`
+- `fast/media/mq-resolution-pagezoom.html`
+- `fast/media/mq-relative-constraints-03.html`
+- `fast/media/mq-js-stylesheet-media-04.html`
+- `fast/media/mq-simple-query-03.html`
+- `fast/media/mq-js-media-except-03.html`
+- `fast/media/mq-aspect-ratio.html`
+- `fast/media/mq-orientation.html`
+- `fast/media/mq-size-include-scrollbars.html`
 - `fast/media/mq-simple-neg-query-02.html`
 - `fast/media/mq-parsing.html`
-- `fast/media/mq-resolution-pagezoom.html`
-- `fast/media/mq-width-absolute-01.html`
-- `fast/media/mq-color-gamut-api.html`
-- `fast/media/mq-simple-neg-query-04.html`
-- `fast/media/media-feature-monochrome.html`
-- `fast/media/mq-grid-02.html`
-- `fast/media/mq-relative-constraints-09.html`
-- `fast/media/mq-scan-02.html`
-- `fast/media/mq-compound-query-05.html`
-- `fast/media/import-media-01.html`
-- `fast/media/mq-width-absolute-02.html`
-- `fast/media/media-query-list-detached-document.html`
-- `fast/media/mq-relative-constraints-10.html`
-- `fast/media/mq-js-stylesheet-media-01.html`
-- `fast/media/mq-js-update-media.html`
-- `fast/media/mq-relative-constraints-08.html`
-- `fast/media/mq-relative-constraints-07.html`
-- `fast/media/mq-size-include-scrollbars.html`
-- `fast/media/mq-simple-query-02.html`
-- `fast/media/mq-simple-neg-query-01.html`
-- `fast/media/mq-relative-constraints-04.html`
-- `fast/media/mq-color-index-01.html`
-- `fast/media/mq-simple-neg-query-05.html`
-- `fast/media/color-does-not-include-alpha.html`
-- `fast/media/implicit-media-all.html`
-- `fast/media/mq-scan-01.html`
-- `fast/media/readystate-update-in-detached-context.html`
-- `fast/media/mq-invalid-syntax-02.html`
-- `fast/media/move-video-to-new-document-crash.html`
-- `fast/media/mq-width-absolute-03.html`
-- `fast/media/mq-pixel-ratio.html`
-- `fast/media/mq-compound-query-04.html`
-- `fast/media/mq-with-screen-size-in-physical-pixels-quirk.html`
-- `fast/media/media-element-move-to-new-document-crash.html`
-- `fast/media/mq-invalid-media-feature-01.html`
-- `fast/media/mq-relative-constraints-02.html`
-- `fast/media/empty-media-rule.html`
-- `fast/media/mq-orientation.html`
-- `fast/media/mq-transform-02.html`
-- `fast/media/content-visibility-video-insert-crash.html`
-- `fast/media/mq-valueless.html`
-- `fast/media/print-restores-previous-mediatype.html`
-- `fast/media/media-descriptor-syntax-04.html`
-- `fast/media/mq-simple-query-03.html`
 - `fast/media/mq-compound-query-01.html`
-- `fast/media/mq-width-absolute-04.html`
-- `fast/media/mq-grid-01.html`
-- `fast/media/media-query-list-01.html`
-- `fast/media/monochrome.html`
-- `fast/media/viewport-media-query.html`
-- `fast/media/mq-relative-constraints-03.html`
-- `fast/media/mq-hover.html`
-- `fast/media/mq-color-index-02.html`
-- `fast/media/mq-relative-constraints-05.html`
-- `fast/media/media-query-list-callback.html`
-- `fast/media/mq-js-stylesheet-media-02.html`
-- `fast/media/mq-invalid-media-type.html`
-- `fast/media/media-query-list-syntax.html`
-- `fast/media/mq-invalid-syntax-05.html`
-- `fast/media/media-descriptor-syntax-06.html`
-- `fast/media/mq-js-media-except-02.html`
-- `fast/media/mq-invalid-media-feature-02.html`
-- `fast/media/HTMLMediaElement-construction-in-detached-document.html`
-- `fast/media/mq-width-on-zoom.html`
-- `fast/media/mq-js-stylesheet-media-03.html`
-- `fast/media/matchmedium-query-api.html`
-- `fast/media/media-query-invalid-value.html`
-- `fast/media/resolution-change-on-page-zoom.html`
-- `fast/media/media-query-list-listener.html`
-- `fast/media/update-media-query-css-parser.html`
-- `fast/media/mq-max-pixel-ratio.html`
-- `fast/media/mq-aspect-ratio-overflow.html`
-- `fast/media/media-descriptor-syntax-03.html`
-- `fast/media/mq-pixel-ratio-print.html`
-- `fast/media/mq-js-media-except-01.html`
-- `fast/media/mq-width-pagezoom.html`
-- `fast/media/mq-invalid-syntax-04.html`
-- `fast/media/mq-simple-query-04.html`
-- `fast/media/mq-invalid-media-feature-03.html`
-- `fast/media/mq-display-mode.html`
-- `fast/media/media-type-syntax-01.html`
-- `fast/media/mq-simple-query-05.html`
-- `fast/media/mq-relative-constraints-06.html`
-- `fast/media/viewport-media-query-synchronous.html`
-- `fast/media/mq-invalid-syntax-01.html`
-- `fast/media/mq-viewport-units.html`
-- `fast/media/mq-js-media-except-03.html`
-- `fast/media/mq-resolution-dpi-dpcm-warning.html`
-- `fast/media/invalid-lengths.html`
-- `fast/media/mq-js-media-forward-syntax.html`
-- `fast/media/media-query-list-listener-ordering.html`
-- `fast/media/mq-compound-query-02.html`
-- `fast/media/mq-invalid-syntax-03.html`
-- `fast/media/media-descriptor-syntax-01.html`
+- `fast/media/media-descriptor-syntax-04.html`
 - `fast/media/media-query-listener-gc.html`
-- `fast/media/mq-compound-query-03.html`
+- `fast/media/mq-pixel-ratio.html`
+- `fast/media/mq-aspect-ratio-overflow.html`
+- `fast/media/media-query-list-listener.html`
+- `fast/media/media-query-overflow-value.html`
+- `fast/media/mq-viewport-units.html`
+- `fast/media/mq-relative-constraints-04.html`
+- `fast/media/mq-simple-query-04.html`
+- `fast/media/mq-transform-02.html`
+- `fast/media/monochrome.html`
+- `fast/media/mq-relative-constraints-07.html`
+- `fast/media/media-query-list-callback.html`
+- `fast/media/media-feature-monochrome.html`
 - `fast/media/mq-invalid-media-feature-04.html`
-- `fast/media/media-descriptor-syntax-05.html`
-- `fast/media/mq-min-pixel-ratio.html`
+- `fast/media/mq-color-index-02.html`
+- `fast/media/viewport-media-query.html`
+- `fast/media/mq-max-pixel-ratio.html`
+- `fast/media/invalid-lengths.html`
+- `fast/media/media-query-list-detached-document.html`
+- `fast/media/readystate-update-in-detached-context.html`
+- `fast/media/HTMLMediaElement-construction-in-detached-document.html`
+- `fast/media/mq-invalid-syntax-04.html`
+- `fast/media/mq-js-media-except-01.html`
+- `fast/media/mq-simple-neg-query-05.html`
+- `fast/media/mq-invalid-syntax-02.html`
+- `fast/media/mq-resolution-dpi-dpcm-warning.html`
+- `fast/media/mq-js-update-media.html`
+- `fast/media/mq-with-screen-size-in-physical-pixels-quirk.html`
 - `fast/media/mq-min-constraint.html`
-- `fast/media/lifetime.html`
+- `fast/media/mq-invalid-media-feature-01.html`
+- `fast/media/mq-invalid-syntax-01.html`
+- `fast/media/media-query-list-listener-ordering.html`
 - `fast/media/mq-simple-neg-query-03.html`
-- `fast/media/mq-append-delete.html`
-- `fast/media/mq-aspect-ratio.html`
-- `fast/media/mq-pointer.html`
+- `fast/media/mq-invalid-media-type.html`
+- `fast/media/mq-simple-query-05.html`
+- `fast/media/lifetime.html`
+- `fast/media/mq-js-stylesheet-media-01.html`
+- `fast/media/media-query-list-missing-arguments.html`
+- `fast/media/mq-js-media-except-02.html`
+- `fast/media/empty-media-rule.html`
+- `fast/media/mq-invalid-media-feature-02.html`
+- `fast/media/media-query-list-01.html`
+- `fast/media/mq-invalid-syntax-03.html`
+- `fast/media/mq-scan-01.html`
+- `fast/media/matchmedium-query-api.html`
+- `fast/media/mq-simple-neg-query-04.html`
+- `fast/media/mq-relative-constraints-06.html`
+- `fast/media/print-restores-previous-mediatype.html`
+- `fast/media/mq-valueless.html`
+- `fast/media/mq-compound-query-04.html`
+- `fast/media/media-descriptor-syntax-06.html`
 - `fast/media/media-descriptor-syntax-02.html`
-- `inspector-protocol/emulation/set-css-media-feature-override.js`
-- `inspector-protocol/emulation/restore-emulated-media-on-disconnect.js`
+- `fast/media/mq-simple-query-01.html`
+- `fast/media/mq-simple-neg-query-01.html`
+- `fast/media/mq-color-index-01.html`
+- `fast/media/mq-width-absolute-03.html`
+- `fast/media/move-video-to-new-document-crash.html`
+- `fast/media/media-type-syntax-01.html`
+- `fast/media/mq-relative-constraints-09.html`
+- `fast/media/mq-width-absolute-04.html`
+- `fast/media/mq-pointer.html`
+- `fast/media/mq-relative-constraints-08.html`
+- `fast/media/mq-width-absolute-01.html`
+- `fast/media/mq-width-pagezoom.html`
+- `fast/media/mq-width-absolute-02.html`
+- `fast/media/media-query-list-dom-events.html`
+- `fast/media/mq-color-gamut-api.html`
+- `fast/media/mq-append-delete.html`
+- `fast/media/mq-compound-query-02.html`
+- `fast/media/mq-compound-query-03.html`
+- `fast/media/mq-pixel-ratio-print.html`
+- `fast/media/mq-relative-constraints-10.html`
+- `fast/media/mq-display-mode.html`
+- `fast/media/mq-grid-02.html`
 - `inspector-protocol/emulation/system-media-queries-developer-tools.js`
+- `inspector-protocol/emulation/restore-emulated-media-on-disconnect.js`
+- `inspector-protocol/emulation/set-css-media-feature-override.js`
 
 </details>
 
@@ -1269,13 +1109,13 @@ Ran 2026-12-25 05:21 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
 
 247 tests ran as expected, 15 didn't: 15 of them also fail without the feature.
 
-Ran 2026-12-25 05:21 UTC on Chromium [`82d80ef58c`](https://chromium.googlesource.com/chromium/src/+/82d80ef58c5649e3c0adce480df0e1e476d55c7e).
+Ran 2026-12-26 03:00 UTC on Chromium [`dc3b9634bb`](https://chromium.googlesource.com/chromium/src/+/dc3b9634bb4664b52211370ae928274251ffc280).
 
 263 tests: 238 passed, 1 skipped, 9 expected failures, 15 known failures.
 
 #### Didn't pass or didn't run
 
-- `external/wpt/focus/iframe-contentwindow-focus-with-same-as-top-intermediate-frame.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `external/wpt/focus/iframe-contentwindow-focus-with-different-site-intermediate-frame.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, so no proposal caused it.
   <details><summary>Log excerpt</summary>
 
   <pre>Test output:
@@ -1285,17 +1125,17 @@ Ran 2026-12-25 05:21 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   Harness: the test ran to completion.</pre>
 
   </details>
-- `external/wpt/focus/hasfocus-same-site.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `external/wpt/focus/iframe-focus-with-same-as-top-intermediate-frame.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, so no proposal caused it.
   <details><summary>Log excerpt</summary>
 
   <pre>Test output:
   This is a testharness.js-based test.
   [FAIL] Check result
-    assert_equals: Check result expected &quot;PASS&quot; but got &quot;FAIL: did not have initial focus&quot;
+    assert_equals: Check log expected &quot;outeronload;outeractivelement:body;starttest;middleactivelement:body;callfocus;middleactivelement:iframe;innerfocus;middletimer;middleactivelement:iframe;outeractivelement:iframe;&quot; but got &quot;outeronload;outeractivelement:body;starttest;middleactivelement:body;callfocus;middleactivelement:iframe;middletimer;middleactivelement:iframe;outeractivelement:iframe;&quot;
   Harness: the test ran to completion.</pre>
 
   </details>
-- `external/wpt/focus/activeelement-after-focusing-different-site-iframe.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `external/wpt/focus/activeelement-after-focusing-same-site-iframe.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, so no proposal caused it.
   <details><summary>Log excerpt</summary>
 
   <pre>Test output:
@@ -1305,24 +1145,37 @@ Ran 2026-12-25 05:21 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   Harness: the test ran to completion.</pre>
 
   </details>
-- `fast/media/media-svg-crash.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  PASS - SVG image with media type does not crash.</pre>
-
-  </details>
-- `external/wpt/focus/iframe-focus-with-same-as-top-intermediate-frame.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `external/wpt/focus/hasfocus-different-site.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, so no proposal caused it.
   <details><summary>Log excerpt</summary>
 
   <pre>Test output:
   This is a testharness.js-based test.
   [FAIL] Check result
-    assert_equals: Check log expected &quot;outeronload;outeractivelement:body;starttest;middleactivelement:body;callfocus;middleactivelement:iframe;innerfocus;middletimer;middleactivelement:iframe;outeractivelement:iframe;&quot; but got &quot;outeronload;outeractivelement:body;starttest;middleactivelement:body;callfocus;middleactivelement:iframe;middletimer;middleactivelement:iframe;outeractivelement:iframe;&quot;
+    assert_equals: Check result expected &quot;PASS&quot; but got &quot;FAIL: did not have initial focus&quot;
   Harness: the test ran to completion.</pre>
 
   </details>
-- `external/wpt/focus/focus-event-after-focusing-iframes.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `external/wpt/focus/activeelement-after-focusing-different-site-iframe-then-immediately-focusing-back.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, so no proposal caused it.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Test output:
+  This is a testharness.js-based test.
+  [FAIL] Check focus event and active element after focusing different site iframe then immediately focusing back
+    assert_equals: expected &quot;outerlog:willfocusiframe,didfocusiframe,willfocusinput,inputfocus,didfocusinput,innerlog:windowfocus,windowblur,&quot; but got &quot;outerlog:willfocusiframe,didfocusiframe,willfocusinput,didfocusinput,innerlog:windowblur,&quot;
+  Harness: the test ran to completion.</pre>
+
+  </details>
+- `external/wpt/focus/activeelement-after-focusing-different-site-iframe-contentwindow.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, so no proposal caused it.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Test output:
+  This is a testharness.js-based test.
+  [FAIL] Check trailing events
+    assert_false: Should have gotten innerbodyfocus after willspineventloop expected false got true
+  Harness: the test ran to completion.</pre>
+
+  </details>
+- `external/wpt/focus/focus-event-after-focusing-iframes.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, so no proposal caused it.
   <details><summary>Log excerpt</summary>
 
   <pre>Test output:
@@ -1334,7 +1187,7 @@ Ran 2026-12-25 05:21 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   Harness: the test ran to completion.</pre>
 
   </details>
-- `external/wpt/focus/iframe-focus-with-different-site-intermediate-frame.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `external/wpt/focus/iframe-contentwindow-focus-with-same-as-top-intermediate-frame.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, so no proposal caused it.
   <details><summary>Log excerpt</summary>
 
   <pre>Test output:
@@ -1344,7 +1197,7 @@ Ran 2026-12-25 05:21 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   Harness: the test ran to completion.</pre>
 
   </details>
-- `external/wpt/focus/iframe-contentwindow-focus-with-different-site-intermediate-frame.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `external/wpt/focus/iframe-focus-with-different-site-intermediate-frame.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, so no proposal caused it.
   <details><summary>Log excerpt</summary>
 
   <pre>Test output:
@@ -1354,7 +1207,7 @@ Ran 2026-12-25 05:21 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   Harness: the test ran to completion.</pre>
 
   </details>
-- `external/wpt/focus/hasfocus-different-site.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `external/wpt/focus/hasfocus-same-site.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, so no proposal caused it.
   <details><summary>Log excerpt</summary>
 
   <pre>Test output:
@@ -1364,7 +1217,7 @@ Ran 2026-12-25 05:21 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   Harness: the test ran to completion.</pre>
 
   </details>
-- `external/wpt/focus/activeelement-after-focusing-different-site-iframe-contentwindow.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `external/wpt/focus/activeelement-after-focusing-same-site-iframe-contentwindow.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, so no proposal caused it.
   <details><summary>Log excerpt</summary>
 
   <pre>Test output:
@@ -1374,27 +1227,7 @@ Ran 2026-12-25 05:21 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   Harness: the test ran to completion.</pre>
 
   </details>
-- `external/wpt/focus/activeelement-after-focusing-different-site-iframe-then-immediately-focusing-back.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] Check focus event and active element after focusing different site iframe then immediately focusing back
-    assert_equals: expected &quot;outerlog:willfocusiframe,didfocusiframe,willfocusinput,inputfocus,didfocusinput,innerlog:windowfocus,windowblur,&quot; but got &quot;outerlog:willfocusiframe,didfocusiframe,willfocusinput,didfocusinput,innerlog:windowblur,&quot;
-  Harness: the test ran to completion.</pre>
-
-  </details>
-- `external/wpt/focus/activeelement-after-focusing-same-site-iframe.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] Check result
-    assert_equals: Check log expected &quot;outeronload,activeElement:BODY,willfocusiframe,didfocusiframe,activeElement:IFRAME,willbluriframe,didbluriframe,activeElement:BODY,willspineventloop,innerbodyfocus,innerbodyblur,&quot; but got &quot;outeronload,activeElement:BODY,willfocusiframe,didfocusiframe,activeElement:IFRAME,willbluriframe,didbluriframe,activeElement:BODY,willspineventloop,innerbodyblur,&quot;
-  Harness: the test ran to completion.</pre>
-
-  </details>
-- `external/wpt/focus/focus-event-after-iframe-gets-focus.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `external/wpt/focus/focus-event-after-iframe-gets-focus.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, so no proposal caused it.
   <details><summary>Log excerpt</summary>
 
   <pre>Test output:
@@ -1408,7 +1241,24 @@ Ran 2026-12-25 05:21 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   Harness: the test ran to completion.</pre>
 
   </details>
-- `external/wpt/focus/activeelement-after-calling-window-focus.sub.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `fast/media/media-svg-crash.html`: **known failure** (FAIL FAIL FAIL FAIL). Passes with only this feature on, and with every proposal feature off: another proposal in the combined build causes it.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Test output:
+  PASS - SVG image with media type does not crash.</pre>
+
+  </details>
+- `external/wpt/focus/activeelement-after-focusing-different-site-iframe.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, so no proposal caused it.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Test output:
+  This is a testharness.js-based test.
+  [FAIL] Check result
+    assert_equals: Check log expected &quot;outeronload,activeElement:BODY,willfocusiframe,didfocusiframe,activeElement:IFRAME,willbluriframe,didbluriframe,activeElement:BODY,willspineventloop,innerbodyfocus,innerbodyblur,&quot; but got &quot;outeronload,activeElement:BODY,willfocusiframe,didfocusiframe,activeElement:IFRAME,willbluriframe,didbluriframe,activeElement:BODY,willspineventloop,innerbodyblur,&quot;
+  Harness: the test ran to completion.</pre>
+
+  </details>
+- `external/wpt/focus/activeelement-after-calling-window-focus.sub.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, so no proposal caused it.
   <details><summary>Log excerpt</summary>
 
   <pre>Test output:
@@ -1426,47 +1276,14 @@ Ran 2026-12-25 05:21 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   Harness: the test ran to completion.</pre>
 
   </details>
-- `external/wpt/focus/activeelement-after-focusing-same-site-iframe-contentwindow.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] Check trailing events
-    assert_false: Should have gotten innerbodyfocus after willspineventloop expected false got true
-  Harness: the test ran to completion.</pre>
-
-  </details>
-- `external/wpt/focus/focus-already-focused-iframe-deep-same-site.html`: **expected failure** (TIMEOUT (alone: TIMEOUT)). Chromium's test expectations already expect it to fail: CRASH TIMEOUT.
-- `external/wpt/focus/focus-already-focused-iframe-different-site.html`: **expected failure** (TIMEOUT (alone: TIMEOUT)). Chromium's test expectations already expect it to fail: TIMEOUT.
-- `fast/media/mq-color-gamut-picture.html`: **expected failure** (TIMEOUT (alone: TIMEOUT)). Chromium's test expectations already expect it to fail: PASS FAIL TIMEOUT.
+- `fast/media/mq-color-gamut-picture.html`: **expected failure** (TIMEOUT (alone: TIMEOUT)). Chromium's test expectations already expect it to fail: TIMEOUT FAIL PASS.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:
   CONSOLE ERROR: Uncaught TypeError: Cannot set properties of null (setting &#39;innerHTML&#39;)</pre>
 
   </details>
-- `external/wpt/focus/focus-already-focused-iframe-deep-different-site.html`: **expected failure** (TIMEOUT (alone: TIMEOUT)). Chromium's test expectations already expect it to fail: TIMEOUT.
-- `external/wpt/focus/focus-event-after-switching-iframes.sub.html`: **expected failure** (TIMEOUT (alone: TIMEOUT)). Chromium's test expectations already expect it to fail: TIMEOUT.
-- `external/wpt/focus/focus-already-focused-iframe-same-site.html`: **expected failure** (TIMEOUT (alone: TIMEOUT)). Chromium's test expectations already expect it to fail: TIMEOUT.
-- `external/wpt/css/mediaqueries/at-custom-media-basic.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 000029EC02107348 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `external/wpt/css/mediaqueries/mq-non-matching-lazy-load.tentative.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] Ensure browser renders the page without waiting for non matching @import style
-    assert_less_than: expected a number less than 1000 but got 1082.8999999761581
-  Harness: the test ran to completion.</pre>
-
-  </details>
-- `external/wpt/focus/iframe-activeelement-after-focusing-out-iframes.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL PASS.
+- `external/wpt/focus/iframe-activeelement-after-focusing-out-iframes.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: PASS FAIL.
   <details><summary>Log excerpt</summary>
 
   <pre>Test output:
@@ -1478,248 +1295,271 @@ Ran 2026-12-25 05:21 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   Harness: the test ran to completion.</pre>
 
   </details>
+- `external/wpt/focus/focus-already-focused-iframe-different-site.html`: **expected failure** (TIMEOUT (alone: TIMEOUT)). Chromium's test expectations already expect it to fail: TIMEOUT.
+- `external/wpt/focus/focus-event-after-switching-iframes.sub.html`: **expected failure** (TIMEOUT (alone: TIMEOUT)). Chromium's test expectations already expect it to fail: TIMEOUT.
+- `external/wpt/focus/focus-already-focused-iframe-deep-different-site.html`: **expected failure** (TIMEOUT (alone: TIMEOUT)). Chromium's test expectations already expect it to fail: TIMEOUT.
+- `external/wpt/focus/focus-already-focused-iframe-deep-same-site.html`: **expected failure** (TIMEOUT (alone: TIMEOUT)). Chromium's test expectations already expect it to fail: CRASH TIMEOUT.
+- `external/wpt/css/mediaqueries/mq-non-matching-lazy-load.tentative.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Test output:
+  This is a testharness.js-based test.
+  [FAIL] Ensure browser renders the page without waiting for non matching @import style
+    assert_less_than: expected a number less than 1000 but got 1145.5
+  Harness: the test ran to completion.</pre>
+
+  </details>
+- `external/wpt/css/mediaqueries/at-custom-media-basic.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00001C5402103638 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `external/wpt/focus/focus-already-focused-iframe-same-site.html`: **expected failure** (TIMEOUT (alone: TIMEOUT)). Chromium's test expectations already expect it to fail: TIMEOUT.
 - `external/wpt/css/mediaqueries/viewport-script-dynamic.html`: **skipped**. Chromium's NeverFixTests skips it: Tests that require support for `<meta name="viewport">` (`crbug.com/1343368 external/wpt/css/mediaqueries/viewport-script-dynamic.html [ Skip ]`)
 
 <details markdown="1"><summary>238 passed</summary>
 
-- `external/wpt/css/mediaqueries/mq-negative-range-001.html`
-- `external/wpt/css/mediaqueries/test_media_queries.html`
-- `external/wpt/css/mediaqueries/prefers-reduced-motion.html`
-- `external/wpt/css/mediaqueries/mq-gamut-004.html`
-- `external/wpt/css/mediaqueries/mq-escaped-serialization.html`
+- `external/wpt/css/mediaqueries/prefers-color-scheme-svg-image-normal-with-meta-dark.html`
+- `external/wpt/css/mediaqueries/prefers-color-scheme-svg-as-image.html`
+- `external/wpt/css/mediaqueries/min-width-001.xht`
+- `external/wpt/css/mediaqueries/relative-units-004.html`
+- `external/wpt/css/mediaqueries/mq-invalid-media-type-006.html`
+- `external/wpt/css/mediaqueries/mq-case-insensitive-001.html`
+- `external/wpt/css/mediaqueries/mq-calc-resolution.html`
+- `external/wpt/css/mediaqueries/aspect-ratio-004.html`
+- `external/wpt/css/mediaqueries/mq-gamut-002.html`
+- `external/wpt/css/mediaqueries/navigation-controls.tentative.html`
+- `external/wpt/css/mediaqueries/prefers-bold-text.html`
+- `external/wpt/css/mediaqueries/mq-dynamic-empty-children.html`
+- `external/wpt/css/mediaqueries/mq-calc-sign-function-002.html`
+- `external/wpt/css/mediaqueries/mq-invalid-media-type-layer-001.html`
+- `external/wpt/css/mediaqueries/overflow-media-features.html`
+- `external/wpt/css/mediaqueries/mq-range-001.html`
+- `external/wpt/css/mediaqueries/aspect-ratio-001.html`
+- `external/wpt/css/mediaqueries/mq-calc-sign-function-003.html`
+- `external/wpt/css/mediaqueries/aspect-ratio-005.html`
+- `external/wpt/css/mediaqueries/prefers-color-scheme.html`
+- `external/wpt/css/mediaqueries/mq-calc-003.html`
+- `external/wpt/css/mediaqueries/mq-deprecated-001.html`
+- `external/wpt/css/mediaqueries/mq-calc-005.html`
+- `external/wpt/css/mediaqueries/prefers-color-scheme-svg-image.html`
+- `external/wpt/css/mediaqueries/scripting.html`
+- `external/wpt/css/mediaqueries/mq-calc-sign-function-004.html`
 - `external/wpt/css/mediaqueries/prefers-reduced-transparency.html`
+- `external/wpt/css/mediaqueries/mq-calc-006.html`
+- `external/wpt/css/mediaqueries/display-mode.tentative.html`
+- `external/wpt/css/mediaqueries/aspect-ratio-003.html`
+- `external/wpt/css/mediaqueries/scripting-print-noscript.html`
+- `external/wpt/css/mediaqueries/mq-gamut-001.html`
+- `external/wpt/css/mediaqueries/prefers-color-scheme-svg-image-normal.html`
+- `external/wpt/css/mediaqueries/relative-units-005.html`
 - `external/wpt/css/mediaqueries/media-query-matches-in-iframe.html`
 - `external/wpt/css/mediaqueries/prefers-color-scheme-svg-image-normal-with-meta-light.html`
-- `external/wpt/css/mediaqueries/mq-calc-005.html`
-- `external/wpt/css/mediaqueries/min-width-001.xht`
-- `external/wpt/css/mediaqueries/mq-range-001.html`
-- `external/wpt/css/mediaqueries/relative-units-002.html`
-- `external/wpt/css/mediaqueries/mq-calc-resolution.html`
-- `external/wpt/css/mediaqueries/relative-units-004.html`
-- `external/wpt/css/mediaqueries/display-mode.tentative.html`
-- `external/wpt/css/mediaqueries/scripting-print-script.html`
-- `external/wpt/css/mediaqueries/mq-dynamic-empty-children.html`
-- `external/wpt/css/mediaqueries/prefers-color-scheme-svg-image.html`
-- `external/wpt/css/mediaqueries/duplicate-media-stylesheet-crash.html`
-- `external/wpt/css/mediaqueries/prefers-bold-text.html`
-- `external/wpt/css/mediaqueries/resizable.tentative.html`
-- `external/wpt/css/mediaqueries/aspect-ratio-003.html`
-- `external/wpt/css/mediaqueries/mq-invalid-media-type-003.html`
-- `external/wpt/css/mediaqueries/mq-calc-002.html`
-- `external/wpt/css/mediaqueries/mq-invalid-media-type-001.html`
-- `external/wpt/css/mediaqueries/at-custom-media-cssom.html`
-- `external/wpt/css/mediaqueries/navigation-controls.tentative.html`
-- `external/wpt/css/mediaqueries/overflow-media-features.html`
-- `external/wpt/css/mediaqueries/match-media-parsing.html`
-- `external/wpt/css/mediaqueries/device-aspect-ratio-004.html`
-- `external/wpt/css/mediaqueries/prefers-contrast.html`
-- `external/wpt/css/mediaqueries/preferences-reducedTransparency.tentative.https.html`
-- `external/wpt/css/mediaqueries/prefers-color-scheme-svg-as-image.html`
-- `external/wpt/css/mediaqueries/mq-gamut-005.html`
-- `external/wpt/css/mediaqueries/update-media-feature.html`
-- `external/wpt/css/mediaqueries/negation-002.html`
-- `external/wpt/css/mediaqueries/mq-case-insensitive-001.html`
-- `external/wpt/css/mediaqueries/mq-calc-004.html`
-- `external/wpt/css/mediaqueries/scripting-print-noscript.html`
-- `external/wpt/css/mediaqueries/scripting.html`
-- `external/wpt/css/mediaqueries/mq-calc-sign-function-001.html`
-- `external/wpt/css/mediaqueries/mq-invalid-media-type-layer-002.html`
-- `external/wpt/css/mediaqueries/prefers-color-scheme-svg-image-normal.html`
-- `external/wpt/css/mediaqueries/display-mode.html`
-- `external/wpt/css/mediaqueries/mq-calc-sign-function-002.html`
-- `external/wpt/css/mediaqueries/device-aspect-ratio-006.html`
-- `external/wpt/css/mediaqueries/mq-gamut-003.html`
-- `external/wpt/css/mediaqueries/mq-unknown-feature-custom-property.html`
 - `external/wpt/css/mediaqueries/aspect-ratio-006.html`
-- `external/wpt/css/mediaqueries/aspect-ratio-serialization.html`
-- `external/wpt/css/mediaqueries/mq-gamut-001.html`
-- `external/wpt/css/mediaqueries/mq-calc-008.html`
-- `external/wpt/css/mediaqueries/relative-units-005.html`
-- `external/wpt/css/mediaqueries/preferences-colorScheme.tentative.https.html`
-- `external/wpt/css/mediaqueries/aspect-ratio-calc-negative.html`
-- `external/wpt/css/mediaqueries/mq-negative-range-002.html`
-- `external/wpt/css/mediaqueries/mq-calc-001.html`
-- `external/wpt/css/mediaqueries/prefers-color-scheme-svg-image-normal-with-meta-dark.html`
-- `external/wpt/css/mediaqueries/relative-units-003.html`
-- `external/wpt/css/mediaqueries/mq-deprecated-001.html`
-- `external/wpt/css/mediaqueries/negation-001.html`
-- `external/wpt/css/mediaqueries/mq-calc-007.html`
-- `external/wpt/css/mediaqueries/mq-gamut-002.html`
-- `external/wpt/css/mediaqueries/aspect-ratio-005.html`
-- `external/wpt/css/mediaqueries/display-state.tentative.html`
-- `external/wpt/css/mediaqueries/at-custom-media-parsing.html`
-- `external/wpt/css/mediaqueries/mq-calc-sign-function-003.html`
-- `external/wpt/css/mediaqueries/preferences-reducedMotion.tentative.https.html`
-- `external/wpt/css/mediaqueries/relative-units-001.html`
-- `external/wpt/css/mediaqueries/aspect-ratio-002.html`
-- `external/wpt/css/mediaqueries/min-width-tables-001.html`
-- `external/wpt/css/mediaqueries/aspect-ratio-001.html`
-- `external/wpt/css/mediaqueries/device-aspect-ratio-003.html`
+- `external/wpt/css/mediaqueries/scripting-print-script.html`
 - `external/wpt/css/mediaqueries/nested-media-queries.html`
-- `external/wpt/css/mediaqueries/forced-colors.html`
-- `external/wpt/css/mediaqueries/mq-invalid-media-type-layer-001.html`
-- `external/wpt/css/mediaqueries/mq-invalid-media-type-004.html`
-- `external/wpt/css/mediaqueries/preferences-contrast.tentative.https.html`
-- `external/wpt/css/mediaqueries/mq-invalid-media-type-005.html`
-- `external/wpt/css/mediaqueries/mq-invalid-media-type-006.html`
-- `external/wpt/css/mediaqueries/mq-calc-sign-function-004.html`
 - `external/wpt/css/mediaqueries/mq-calc-sign-function-005.html`
-- `external/wpt/css/mediaqueries/mq-invalid-media-type-002.html`
-- `external/wpt/css/mediaqueries/style-media-attribute-change-in-iframe.html`
-- `external/wpt/css/mediaqueries/aspect-ratio-004.html`
-- `external/wpt/css/mediaqueries/prefers-color-scheme.html`
+- `external/wpt/css/mediaqueries/preferences-reducedData.tentative.https.html`
+- `external/wpt/css/mediaqueries/mq-gamut-003.html`
+- `external/wpt/css/mediaqueries/prefers-reduced-motion.html`
+- `external/wpt/css/mediaqueries/min-width-tables-001.html`
+- `external/wpt/css/mediaqueries/display-state.tentative.html`
+- `external/wpt/css/mediaqueries/mq-calc-004.html`
 - `external/wpt/css/mediaqueries/mq-calc-sign-function-006.html`
+- `external/wpt/css/mediaqueries/mq-invalid-media-type-005.html`
+- `external/wpt/css/mediaqueries/mq-calc-007.html`
+- `external/wpt/css/mediaqueries/mq-calc-001.html`
+- `external/wpt/css/mediaqueries/test_media_queries.html`
+- `external/wpt/css/mediaqueries/mq-invalid-media-type-002.html`
+- `external/wpt/css/mediaqueries/negation-001.html`
+- `external/wpt/css/mediaqueries/update-media-feature.html`
 - `external/wpt/css/mediaqueries/inverted-colors.html`
 - `external/wpt/css/mediaqueries/prefers-reduced-data.html`
-- `external/wpt/css/mediaqueries/mq-calc-003.html`
-- `external/wpt/css/mediaqueries/device-aspect-ratio-002.html`
-- `external/wpt/css/mediaqueries/preferences-reducedData.tentative.https.html`
-- `external/wpt/css/mediaqueries/mq-calc-006.html`
+- `external/wpt/css/mediaqueries/duplicate-media-stylesheet-crash.html`
 - `external/wpt/css/mediaqueries/dynamic-range.html`
-- `external/wpt/focus/iframe-focuses-parent-same-site.html`
-- `external/wpt/focus/cross-origin-ancestor-activeelement-after-child-lose-focus.sub.html`
-- `external/wpt/focus/focus-large-element-in-overflow-hidden-container.html`
-- `external/wpt/focus/focus-centers-element.html`
-- `external/wpt/focus/scroll-matches-focus.html`
-- `external/wpt/focus/activeelement-after-immediately-focusing-same-site-iframe.html`
-- `external/wpt/focus/nested-focus-within-iframe-focus-event.html`
-- `external/wpt/focus/focus-restoration-in-different-site-iframes-window.html`
-- `external/wpt/focus/activeelement-after-immediately-focusing-same-site-iframe-contentwindow.html`
-- `external/wpt/focus/focus-double-sync-calls.html`
-- `external/wpt/focus/activeelement-after-nested-loses-focus.html`
+- `external/wpt/css/mediaqueries/preferences-contrast.tentative.https.html`
+- `external/wpt/css/mediaqueries/preferences-reducedTransparency.tentative.https.html`
+- `external/wpt/css/mediaqueries/prefers-contrast.html`
+- `external/wpt/css/mediaqueries/device-aspect-ratio-004.html`
+- `external/wpt/css/mediaqueries/mq-invalid-media-type-001.html`
+- `external/wpt/css/mediaqueries/preferences-colorScheme.tentative.https.html`
+- `external/wpt/css/mediaqueries/mq-calc-002.html`
+- `external/wpt/css/mediaqueries/mq-unknown-feature-custom-property.html`
+- `external/wpt/css/mediaqueries/aspect-ratio-calc-negative.html`
+- `external/wpt/css/mediaqueries/display-mode.html`
+- `external/wpt/css/mediaqueries/negation-002.html`
+- `external/wpt/css/mediaqueries/mq-invalid-media-type-004.html`
+- `external/wpt/css/mediaqueries/at-custom-media-cssom.html`
+- `external/wpt/css/mediaqueries/style-media-attribute-change-in-iframe.html`
+- `external/wpt/css/mediaqueries/preferences-reducedMotion.tentative.https.html`
+- `external/wpt/css/mediaqueries/resizable.tentative.html`
+- `external/wpt/css/mediaqueries/device-aspect-ratio-006.html`
+- `external/wpt/css/mediaqueries/relative-units-001.html`
+- `external/wpt/css/mediaqueries/mq-gamut-005.html`
+- `external/wpt/css/mediaqueries/mq-invalid-media-type-layer-002.html`
+- `external/wpt/css/mediaqueries/device-aspect-ratio-002.html`
+- `external/wpt/css/mediaqueries/device-aspect-ratio-003.html`
+- `external/wpt/css/mediaqueries/forced-colors.html`
+- `external/wpt/css/mediaqueries/mq-negative-range-001.html`
+- `external/wpt/css/mediaqueries/relative-units-003.html`
+- `external/wpt/css/mediaqueries/mq-gamut-004.html`
+- `external/wpt/css/mediaqueries/mq-escaped-serialization.html`
+- `external/wpt/css/mediaqueries/mq-invalid-media-type-003.html`
+- `external/wpt/css/mediaqueries/at-custom-media-parsing.html`
+- `external/wpt/css/mediaqueries/relative-units-002.html`
+- `external/wpt/css/mediaqueries/aspect-ratio-serialization.html`
+- `external/wpt/css/mediaqueries/match-media-parsing.html`
+- `external/wpt/css/mediaqueries/aspect-ratio-002.html`
+- `external/wpt/css/mediaqueries/mq-calc-008.html`
+- `external/wpt/css/mediaqueries/mq-negative-range-002.html`
+- `external/wpt/css/mediaqueries/mq-calc-sign-function-001.html`
 - `external/wpt/focus/activeelement-after-immediately-focusing-different-site-iframe-contentwindow.html`
 - `external/wpt/focus/activeelement-after-immediately-focusing-different-site-iframe.html`
-- `external/wpt/focus/focus-contenteditable-element-in-iframe-scroll-into-view.html`
-- `external/wpt/focus/focus-visible-element-in-overflow-hidden-container.html`
-- `external/wpt/focus/focus-element-crash.html`
-- `external/wpt/focus/iframe-focuses-parent-different-site.html`
-- `external/wpt/focus/synthetic-focus-event-crash.html`
-- `external/wpt/focus/focus-restoration-in-same-site-iframes-window.html`
-- `external/wpt/focus/anchor-remove-href.html`
 - `external/wpt/focus/ancestor-activeelement-after-child-lose-focus.html`
+- `external/wpt/focus/activeelement-after-immediately-focusing-same-site-iframe.html`
 - `external/wpt/focus/focus-restoration-in-different-site-iframes.html`
+- `external/wpt/focus/activeelement-after-immediately-focusing-same-site-iframe-contentwindow.html`
+- `external/wpt/focus/focus-element-crash.html`
+- `external/wpt/focus/nested-focus-within-iframe-focus-event.html`
+- `external/wpt/focus/activeelement-after-nested-loses-focus.html`
+- `external/wpt/focus/synthetic-focus-event-crash.html`
+- `external/wpt/focus/anchor-remove-href.html`
+- `external/wpt/focus/focus-visible-element-in-overflow-hidden-container.html`
+- `external/wpt/focus/scroll-matches-focus.html`
+- `external/wpt/focus/cross-origin-ancestor-activeelement-after-child-lose-focus.sub.html`
+- `external/wpt/focus/iframe-focuses-parent-same-site.html`
+- `external/wpt/focus/focus-contenteditable-element-in-iframe-scroll-into-view.html`
+- `external/wpt/focus/focus-restoration-in-different-site-iframes-window.html`
+- `external/wpt/focus/focus-restoration-in-same-site-iframes-window.html`
+- `external/wpt/focus/focus-double-sync-calls.html`
 - `external/wpt/focus/focus-sync-when-blur.html`
-- `fast/media/media-query-list-listener-ordering.html`
-- `fast/media/mq-simple-query-03.html`
-- `fast/media/media-descriptor-syntax-04.html`
-- `fast/media/mq-width-pagezoom.html`
-- `fast/media/mq-relative-constraints-03.html`
-- `fast/media/media-query-and.html`
-- `fast/media/mq-simple-neg-query-01.html`
-- `fast/media/mq-display-mode.html`
-- `fast/media/media-descriptor-syntax-01.html`
-- `fast/media/media-query-list-detached-document.html`
-- `fast/media/mq-invalid-media-feature-03.html`
-- `fast/media/media-query-list-dom-events.html`
-- `fast/media/mq-pixel-ratio-print.html`
-- `fast/media/mq-simple-query-05.html`
-- `fast/media/mq-max-pixel-ratio.html`
-- `fast/media/media-feature-monochrome.html`
-- `fast/media/invalid-lengths.html`
-- `fast/media/mq-compound-query-04.html`
-- `fast/media/content-visibility-video-insert-crash.html`
-- `fast/media/media-descriptor-syntax-02.html`
-- `fast/media/media-type-syntax-02.html`
-- `fast/media/mq-with-screen-size-in-physical-pixels-quirk.html`
+- `external/wpt/focus/focus-centers-element.html`
+- `external/wpt/focus/focus-large-element-in-overflow-hidden-container.html`
+- `external/wpt/focus/iframe-focuses-parent-different-site.html`
+- `fast/media/mq-color-gamut-api.html`
 - `fast/media/mq-simple-query-02.html`
-- `fast/media/mq-relative-constraints-09.html`
-- `fast/media/mq-relative-constraints-04.html`
-- `fast/media/mq-color-index-01.html`
-- `fast/media/mq-relative-constraints-06.html`
-- `fast/media/mq-compound-query-01.html`
-- `fast/media/media-query-overflow-value.html`
+- `fast/media/media-descriptor-syntax-03.html`
+- `fast/media/mq-simple-query-05.html`
+- `fast/media/mq-invalid-syntax-05.html`
+- `fast/media/mq-aspect-ratio-overflow.html`
+- `fast/media/mq-invalid-syntax-03.html`
+- `fast/media/mq-js-media-except-03.html`
+- `fast/media/mq-unknown-ident-values.html`
+- `fast/media/mq-valueless.html`
+- `fast/media/mq-simple-query-04.html`
+- `fast/media/mq-invalid-media-feature-04.html`
+- `fast/media/media-query-list-callback.html`
+- `fast/media/mq-relative-constraints-03.html`
+- `fast/media/mq-resolution-dpi-dpcm-warning.html`
+- `fast/media/mq-js-stylesheet-media-01.html`
+- `fast/media/mq-invalid-media-feature-03.html`
+- `fast/media/mq-min-constraint.html`
+- `fast/media/mq-js-media-except-02.html`
+- `fast/media/media-query-list-missing-arguments.html`
+- `fast/media/mq-width-absolute-01.html`
+- `fast/media/mq-relative-constraints-05.html`
+- `fast/media/mq-simple-neg-query-02.html`
+- `fast/media/media-query-invalid-value.html`
+- `fast/media/lifetime.html`
+- `fast/media/mq-viewport-units.html`
+- `fast/media/mq-width-on-zoom.html`
+- `fast/media/mq-scan-01.html`
+- `fast/media/readystate-update-in-detached-context.html`
+- `fast/media/mq-width-pagezoom.html`
+- `fast/media/media-type-syntax-02.html`
 - `fast/media/mq-size-include-scrollbars.html`
+- `fast/media/media-query-list-01.html`
+- `fast/media/media-query-and.html`
+- `fast/media/mq-pixel-ratio-print.html`
 - `fast/media/mq-invalid-syntax-02.html`
 - `fast/media/mq-compound-query-02.html`
-- `fast/media/media-element-move-to-new-document-crash.html`
-- `fast/media/mq-js-stylesheet-media-02.html`
-- `fast/media/mq-invalid-syntax-03.html`
-- `fast/media/mq-resolution-dpi-dpcm-warning.html`
-- `fast/media/mq-relative-constraints-08.html`
-- `fast/media/mq-relative-constraints-10.html`
-- `fast/media/media-type-syntax-01.html`
-- `fast/media/implicit-media-all.html`
-- `fast/media/mq-min-constraint.html`
-- `fast/media/mq-js-stylesheet-media-03.html`
-- `fast/media/import-media-01.html`
-- `fast/media/mq-width-absolute-01.html`
-- `fast/media/move-video-to-new-document-crash.html`
-- `fast/media/mq-js-update-media.html`
-- `fast/media/mq-viewport-units.html`
-- `fast/media/mq-resolution.html`
-- `fast/media/mq-append-delete.html`
-- `fast/media/mq-js-stylesheet-media-01.html`
-- `fast/media/mq-js-stylesheet-media-04.html`
-- `fast/media/mq-width-on-zoom.html`
-- `fast/media/mq-width-absolute-03.html`
-- `fast/media/mq-color-gamut-api.html`
-- `fast/media/mq-simple-query-04.html`
-- `fast/media/mq-pixel-ratio.html`
-- `fast/media/mq-js-media-forward-syntax.html`
-- `fast/media/matchmedium-query-api.html`
-- `fast/media/print-restores-previous-mediatype.html`
-- `fast/media/mq-valueless.html`
-- `fast/media/media-query-listener-gc.html`
-- `fast/media/mq-invalid-media-feature-01.html`
-- `fast/media/resolution-change-on-page-zoom.html`
-- `fast/media/readystate-update-in-detached-context.html`
-- `fast/media/media-descriptor-syntax-05.html`
-- `fast/media/media-query-invalid-value.html`
-- `fast/media/mq-min-pixel-ratio.html`
-- `fast/media/mq-unknown-ident-values.html`
-- `fast/media/mq-relative-constraints-05.html`
-- `fast/media/mq-grid-02.html`
-- `fast/media/mq-scan-01.html`
-- `fast/media/mq-simple-neg-query-02.html`
-- `fast/media/mq-invalid-media-feature-04.html`
-- `fast/media/mq-simple-neg-query-03.html`
-- `fast/media/mq-display-mode-fullscreen.html`
-- `fast/media/mq-grid-01.html`
-- `fast/media/mq-aspect-ratio-overflow.html`
-- `fast/media/mq-transform-02.html`
-- `fast/media/viewport-media-query.html`
-- `fast/media/mq-invalid-syntax-01.html`
-- `fast/media/mq-compound-query-05.html`
-- `fast/media/media-query-list-listener.html`
-- `fast/media/media-query-list-missing-arguments.html`
-- `fast/media/viewport-media-query-synchronous.html`
-- `fast/media/mq-orientation.html`
-- `fast/media/mq-hover.html`
-- `fast/media/mq-width-absolute-02.html`
-- `fast/media/mq-invalid-syntax-05.html`
-- `fast/media/mq-relative-constraints-02.html`
-- `fast/media/mq-invalid-syntax-04.html`
-- `fast/media/mq-resolution-pagezoom.html`
-- `fast/media/mq-color-index-02.html`
-- `fast/media/mq-width-absolute-04.html`
-- `fast/media/mq-pointer.html`
-- `fast/media/mq-aspect-ratio.html`
-- `fast/media/mq-invalid-media-feature-02.html`
-- `fast/media/media-query-list-01.html`
-- `fast/media/monochrome.html`
 - `fast/media/mq-invalid-media-type.html`
-- `fast/media/mq-parsing.html`
-- `fast/media/media-query-list-syntax.html`
-- `fast/media/lifetime.html`
-- `fast/media/media-query-list-callback.html`
-- `fast/media/mq-js-media-except-02.html`
-- `fast/media/media-descriptor-syntax-06.html`
-- `fast/media/mq-js-media-except-01.html`
-- `fast/media/update-media-query-css-parser.html`
-- `fast/media/empty-media-rule.html`
-- `fast/media/media-descriptor-syntax-03.html`
-- `fast/media/color-does-not-include-alpha.html`
-- `fast/media/mq-compound-query-03.html`
-- `fast/media/mq-simple-query-01.html`
-- `fast/media/HTMLMediaElement-construction-in-detached-document.html`
-- `fast/media/mq-js-media-except-03.html`
-- `fast/media/mq-relative-constraints-07.html`
-- `fast/media/mq-simple-neg-query-04.html`
-- `fast/media/mq-scan-02.html`
+- `fast/media/mq-width-absolute-04.html`
+- `fast/media/media-query-listener-gc.html`
 - `fast/media/mq-simple-neg-query-05.html`
-- `inspector-protocol/emulation/system-media-queries-developer-tools.js`
+- `fast/media/mq-compound-query-04.html`
+- `fast/media/mq-relative-constraints-06.html`
+- `fast/media/media-type-syntax-01.html`
+- `fast/media/mq-simple-query-03.html`
+- `fast/media/mq-simple-neg-query-03.html`
+- `fast/media/mq-display-mode.html`
+- `fast/media/print-restores-previous-mediatype.html`
+- `fast/media/matchmedium-query-api.html`
+- `fast/media/viewport-media-query.html`
+- `fast/media/mq-append-delete.html`
+- `fast/media/mq-color-index-02.html`
+- `fast/media/update-media-query-css-parser.html`
+- `fast/media/mq-simple-neg-query-04.html`
+- `fast/media/mq-transform-02.html`
+- `fast/media/mq-hover.html`
+- `fast/media/mq-pixel-ratio.html`
+- `fast/media/mq-invalid-syntax-01.html`
+- `fast/media/mq-min-pixel-ratio.html`
+- `fast/media/mq-relative-constraints-09.html`
+- `fast/media/invalid-lengths.html`
+- `fast/media/monochrome.html`
+- `fast/media/mq-js-stylesheet-media-03.html`
+- `fast/media/mq-resolution.html`
+- `fast/media/mq-aspect-ratio.html`
+- `fast/media/mq-grid-02.html`
+- `fast/media/mq-invalid-syntax-04.html`
+- `fast/media/HTMLMediaElement-construction-in-detached-document.html`
+- `fast/media/move-video-to-new-document-crash.html`
+- `fast/media/mq-compound-query-05.html`
+- `fast/media/mq-relative-constraints-02.html`
+- `fast/media/mq-relative-constraints-04.html`
+- `fast/media/mq-relative-constraints-10.html`
+- `fast/media/viewport-media-query-synchronous.html`
+- `fast/media/empty-media-rule.html`
+- `fast/media/mq-parsing.html`
+- `fast/media/mq-relative-constraints-08.html`
+- `fast/media/mq-with-screen-size-in-physical-pixels-quirk.html`
+- `fast/media/mq-compound-query-01.html`
+- `fast/media/mq-display-mode-fullscreen.html`
+- `fast/media/mq-simple-query-01.html`
+- `fast/media/mq-max-pixel-ratio.html`
+- `fast/media/mq-compound-query-03.html`
+- `fast/media/mq-invalid-media-feature-01.html`
+- `fast/media/mq-width-absolute-03.html`
+- `fast/media/media-query-overflow-value.html`
+- `fast/media/mq-js-stylesheet-media-02.html`
+- `fast/media/mq-relative-constraints-07.html`
+- `fast/media/media-descriptor-syntax-04.html`
+- `fast/media/media-descriptor-syntax-05.html`
+- `fast/media/media-feature-monochrome.html`
+- `fast/media/media-query-list-listener.html`
+- `fast/media/mq-scan-02.html`
+- `fast/media/mq-js-update-media.html`
+- `fast/media/media-descriptor-syntax-01.html`
+- `fast/media/mq-invalid-media-feature-02.html`
+- `fast/media/media-query-list-syntax.html`
+- `fast/media/mq-pointer.html`
+- `fast/media/mq-js-media-except-01.html`
+- `fast/media/color-does-not-include-alpha.html`
+- `fast/media/mq-js-stylesheet-media-04.html`
+- `fast/media/media-query-list-detached-document.html`
+- `fast/media/media-element-move-to-new-document-crash.html`
+- `fast/media/content-visibility-video-insert-crash.html`
+- `fast/media/mq-js-media-forward-syntax.html`
+- `fast/media/media-query-list-dom-events.html`
+- `fast/media/mq-width-absolute-02.html`
+- `fast/media/implicit-media-all.html`
+- `fast/media/mq-resolution-pagezoom.html`
+- `fast/media/import-media-01.html`
+- `fast/media/resolution-change-on-page-zoom.html`
+- `fast/media/mq-simple-neg-query-01.html`
+- `fast/media/media-descriptor-syntax-06.html`
+- `fast/media/mq-orientation.html`
+- `fast/media/media-query-list-listener-ordering.html`
+- `fast/media/media-descriptor-syntax-02.html`
+- `fast/media/mq-grid-01.html`
+- `fast/media/mq-color-index-01.html`
 - `inspector-protocol/emulation/restore-emulated-media-on-disconnect.js`
 - `inspector-protocol/emulation/set-css-media-feature-override.js`
+- `inspector-protocol/emulation/system-media-queries-developer-tools.js`
 
 </details>
 
@@ -1749,7 +1589,7 @@ Ran 2026-12-25 05:21 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
 - Cross-origin frames without virtual-keyboard-state see only their own keyboard state, and a script-opened window takes only its opener page's delivered values.
 - Residual privacy risk: the delay is per page and per renderer process, so a fresh cross-site iframe or window in another process, or a cross-site self-navigation, starts from the actual value; several windows in one process also narrow the delay.
 
-Ran 2026-12-25 05:21 UTC on Chromium [`82d80ef58c`](https://chromium.googlesource.com/chromium/src/+/82d80ef58c5649e3c0adce480df0e1e476d55c7e).
+Ran 2026-12-26 03:00 UTC on Chromium [`dc3b9634bb`](https://chromium.googlesource.com/chromium/src/+/dc3b9634bb4664b52211370ae928274251ffc280).
 No per-test record: this check ran before the results page existed, or has no tests.
 
 ## Published patch

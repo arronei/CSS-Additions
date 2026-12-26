@@ -8,8 +8,8 @@ Project Incubator updates the patch every day so that it still applies to the la
 | --- | --- |
 | Patch | [`system-media-queries.patch`](system-media-queries.patch) · <a href="system-media-queries.patch" download>Download</a> |
 | View the changes | [Side-by-side diff](https://arronei.github.io/CSS-Additions/diff/?patch=system-media-queries), with the changed files listed on the left |
-| Chromium revision | [`82d80ef58c5649e3c0adce480df0e1e476d55c7e`](https://chromium.googlesource.com/chromium/src/+/82d80ef58c5649e3c0adce480df0e1e476d55c7e) |
-| Status | **Latest run 2026-12-25 on Chromium 82d80ef58c:** didn't pass works, memory; see the results page. |
+| Chromium revision | [`dc3b9634bb4664b52211370ae928274251ffc280`](https://chromium.googlesource.com/chromium/src/+/dc3b9634bb4664b52211370ae928274251ffc280) |
+| Status | **Latest run 2026-12-26 on Chromium dc3b9634bb:** didn't pass works, memory; see the results page. |
 | Runtime flag | `SystemMediaQueries` |
 
 ## Checks
@@ -21,8 +21,8 @@ them cover yet.
 
 | Check | Result | |
 | --- | --- | --- |
-| Works: the proposal's tests and the patch's own tests pass | Not passed: 697/698 proposal tests; web_tests: 54 tests ran as expected, 8 didn't: New failures: wpt_internal/system-media-queries/regional-preferences/regional-preferences.html, wpt_internal/system-media-queries/regional-preferences/regional-preferences-emulated-locale.html, wpt_internal/system-media-queries/regional-preferences/regional-preferences-locale.html, wpt_internal/system-media-queries/screen-capture/screen-capture-display-media.https.html, wpt_internal/system-media-queries/screen-capture/screen-capture-painted.https.html, wpt_internal/system-media-queries/window-focus/window-focus-windows.html, wpt_internal/system-media-queries/privacy-protections/protected-evaluation-painted.https.html, wpt_internal/system-media-queries/privacy-protections/protected-evaluation-capture.https.html | [Details](RESULTS.md#works) |
-| Memory safety: no errors under AddressSanitizer | Not passed: 301 tests ran as expected, 23 didn't: 15 of them also fail without the feature. New failures: wpt_internal/system-media-queries/privacy-protections/protected-evaluation-painted.https.html, wpt_internal/system-media-queries/privacy-protections/protected-evaluation-capture.https.html, wpt_internal/system-media-queries/screen-capture/screen-capture-painted.https.html, wpt_internal/system-media-queries/screen-capture/screen-capture-display-media.https.html, wpt_internal/system-media-queries/window-focus/window-focus-windows.html, wpt_internal/system-media-queries/regional-preferences/regional-preferences-emulated-locale.html, wpt_internal/system-media-queries/regional-preferences/regional-preferences-locale.html, wpt_internal/system-media-queries/regional-preferences/regional-preferences.html | [Details](RESULTS.md#memory-safety) |
+| Works: the proposal's tests and the patch's own tests pass | Not passed: 697/698 proposal tests; web_tests: 54 tests ran as expected, 4 didn't: New failures: wpt_internal/system-media-queries/window-focus/window-focus-windows.html, wpt_internal/system-media-queries/regional-preferences/regional-preferences.html, wpt_internal/system-media-queries/regional-preferences/regional-preferences-locale.html, wpt_internal/system-media-queries/screen-capture/screen-capture-display-media.https.html | [Details](RESULTS.md#works) |
+| Memory safety: no errors under AddressSanitizer | Not passed: 301 tests ran as expected, 19 didn't: 15 of them also fail without the feature. New failures: wpt_internal/system-media-queries/window-focus/window-focus-windows.html, wpt_internal/system-media-queries/regional-preferences/regional-preferences.html, wpt_internal/system-media-queries/regional-preferences/regional-preferences-locale.html, wpt_internal/system-media-queries/screen-capture/screen-capture-display-media.https.html | [Details](RESULTS.md#memory-safety) |
 | No regressions in existing Chromium tests | Passed: 247 tests ran as expected, 15 didn't: 15 of them also fail without the feature. | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
 | Security review | Passed: the notes are in Details | [Details](RESULTS.md#security-review) |
@@ -172,8 +172,8 @@ In your Chromium `src` folder, start a branch at the revision the patch was made
 which keeps the patch's commit message and author:
 
 ```sh
-git fetch origin 82d80ef58c5649e3c0adce480df0e1e476d55c7e
-git checkout -b incubator/system-media-queries 82d80ef58c5649e3c0adce480df0e1e476d55c7e
+git fetch origin dc3b9634bb4664b52211370ae928274251ffc280
+git checkout -b incubator/system-media-queries dc3b9634bb4664b52211370ae928274251ffc280
 gclient sync
 python3 path/to/apply-patches.py path/to/system-media-queries.patch
 ```
