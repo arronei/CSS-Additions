@@ -4,7 +4,7 @@ Every test and check behind the [patch page](README.md)'s Checks table. For anyt
 
 ## Works
 
-**Not passed**: 147/147 proposal tests on Chromium dc3b9634bb, in a one-off build with other patches and all their features on. web_tests: New failures: wpt_internal/z-index/edge-cases.html, whose own mistake is corrected in the next version. The rest of the patch's web tests haven't been run on this version yet.
+**Not passed**: 147/147 proposal tests on Chromium dc3b9634bb, in a one-off build with other patches and all their features on. web_tests: New failures: wpt_internal/z-index/edge-cases.html. 10 of the patch's 11 own web test files pass.
 
 The proposal's own tests in Chrome with only this feature on, then the patch's web_tests in `wpt_internal/z-index`.
 
@@ -14,7 +14,15 @@ Ran 2026-12-26 05:35 UTC on Chromium [`dc3b9634bb`](https://chromium.googlesourc
 
 ### Didn't pass or didn't run
 
-- `wpt_internal/z-index/edge-cases.html`: **failed** (FAIL). A mistake in the test: it cleared a declaration it meant to put back. The next version corrects it.
+- `wpt_internal/z-index/edge-cases.html`: **failed** (FAIL). Subtests failed in Chromium's own test runner.
+  <details><summary>Log excerpt</summary>
+
+  <pre>[FAIL] the level follows changes to the reference
+    assert_true: over its reference again: six,ref,follower,row, expected true got false
+  [FAIL] removing and reinserting the reference
+    assert_true: the reference is back: six,ref,follower,row, expected true got false</pre>
+
+  </details>
 
 <details markdown="1"><summary>10 passed</summary>
 

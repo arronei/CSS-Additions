@@ -4,13 +4,13 @@ Every test and check behind the [patch page](README.md)'s Checks table. For anyt
 
 ## Works
 
-**Not passed**: 343/356 proposal tests on Chromium dc3b9634bb, in a one-off build with other patches and all their features on. The patch's own web tests haven't been run on this version yet.
+**Not passed**: 343/356 proposal tests on Chromium dc3b9634bb, in a one-off build with other patches and all their features on. web_tests: New failures: wpt_internal/grid-decoration/grid-decoration-animation.html, wpt_internal/grid-decoration/grid-decoration-clip.html, wpt_internal/grid-decoration/grid-decoration-fragmentation-moved.html, wpt_internal/grid-decoration/grid-decoration-fragmentation.html, wpt_internal/grid-decoration/grid-decoration-hosts.html, wpt_internal/grid-decoration/grid-decoration-lanes.html, wpt_internal/grid-decoration/grid-decoration-properties.html. 32 of the patch's 39 own web test files pass.
 
 The proposal's own tests in Chrome with only this feature on, then the patch's web_tests in `wpt_internal/grid-decoration`.
 
 Ran 2026-12-26 02:36 UTC on Chromium [`dc3b9634bb`](https://chromium.googlesource.com/chromium/src/+/dc3b9634bb4664b52211370ae928274251ffc280).
 
-38 tests: 31 passed, 7 failed.
+45 tests: 31 passed, 14 failed.
 
 ### Didn't pass or didn't run
 
@@ -75,6 +75,37 @@ Ran 2026-12-26 02:36 UTC on Chromium [`dc3b9634bb`](https://chromium.googlesourc
   17290 pixels differ, by up to 254 (allowed: 0-0 in 0-0 pixels).</pre>
 
   </details>
+- `wpt_internal/grid-decoration/grid-decoration-animation.html`: **failed** (FAIL). Subtests failed in Chromium's own test runner.
+  <details><summary>Log excerpt</summary>
+
+  <pre>[FAIL] an animation on ::grid-row(2)
+    assert_equals: an animation in the middle (#box) expected &quot;rgb(100, 50, 25)&quot; but got &quot;rgb(1, 1, 1)&quot;
+  [FAIL] an animation on ::grid-column(1)
+    assert_equals: an animation in the middle (#box) expected &quot;rgb(100, 50, 25)&quot; but got &quot;rgb(1, 1, 1)&quot;
+  [FAIL] an animation on ::grid-cell(2 / 2)
+    assert_equals: an animation in the middle (#box) expected &quot;rgb(100, 50, 25)&quot; but got &quot;rgb(1, 1, 1)&quot;
+  [FAIL] an animation on ::grid-area(a)
+    assert_equals: an animation in the middle (#box) expected &quot;rgb(100, 50, 25)&quot; but got &quot;rgb(1, 1, 1)&quot;
+  [FAIL] an animation of inset and opacity
+    assert_equals: opacity is animated (#box) expected &quot;0.5&quot; but got &quot;1&quot;
+  [FAIL] a transition, when another rule starts to match
+    assert_between_inclusive: the red part is in the middle of the transition (#box) expected a number greater than or equal to 100 and less than or equal to 120 but got 200</pre>
+
+  </details>
+- `wpt_internal/grid-decoration/grid-decoration-clip.html`: **failed** (FAIL). The picture didn't match its reference.
+- `wpt_internal/grid-decoration/grid-decoration-fragmentation-moved.html`: **failed** (FAIL). The picture didn't match its reference.
+- `wpt_internal/grid-decoration/grid-decoration-fragmentation.html`: **failed** (FAIL). The picture didn't match its reference.
+- `wpt_internal/grid-decoration/grid-decoration-hosts.html`: **failed** (FAIL). Subtests failed in Chromium's own test runner.
+  <details><summary>Log excerpt</summary>
+
+  <pre>[FAIL] display: grid-lanes with columns: only the columns have decorations
+    assert_array_equals: the columns match, and rows, cells, and areas don’t (#other-grids) lengths differ, expected array [&quot;::grid-column(1)&quot;] length 1, got [] length 0
+  [FAIL] display: grid-lanes with rows: only the rows have decorations
+    assert_array_equals: the rows match, and columns, cells, and areas don’t (#other-grids) lengths differ, expected array [&quot;::grid-row(1)&quot;] length 1, got [] length 0</pre>
+
+  </details>
+- `wpt_internal/grid-decoration/grid-decoration-lanes.html`: **failed** (FAIL). The picture didn't match its reference.
+- `wpt_internal/grid-decoration/grid-decoration-properties.html`: **failed** (FAIL). The picture didn't match its reference.
 
 <details markdown="1"><summary>31 passed</summary>
 

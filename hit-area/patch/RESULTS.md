@@ -4,11 +4,62 @@ Every test and check behind the [patch page](README.md)'s Checks table. For anyt
 
 ## Works
 
-**Pending**: 288/288 proposal tests on Chromium dc3b9634bb, in a one-off build with other patches and all their features on. The patch's own web tests haven't been run on this version yet.
+**Not passed**: 288/288 proposal tests on Chromium dc3b9634bb, in a one-off build with other patches and all their features on. web_tests: New failures: wpt_internal/hit-area/hit-area-input.html. 16 of the patch's 17 own web test files pass.
 
 The proposal's own tests in Chrome with only this feature on, then the patch's web_tests in `wpt_internal/hit-area`.
 
-This check is still running, or hasn't run yet for this version of the patch.
+Ran 2026-12-26 05:35 UTC on Chromium [`dc3b9634bb`](https://chromium.googlesource.com/chromium/src/+/dc3b9634bb4664b52211370ae928274251ffc280).
+
+17 tests: 15 passed, 1 skipped, 1 failed.
+
+### Didn't pass or didn't run
+
+- `wpt_internal/hit-area/hit-area-input.html`: **failed** (FAIL). Subtests failed in Chromium's own test runner.
+  <details><summary>Log excerpt</summary>
+
+  <pre>[FAIL] the area is a drop target
+    assert_in_array: an element with an extended area is a larger drop target (#unchanged, Drops) value &quot;dragenter a&quot; not in array [&quot;dragstart source&quot;, &quot;dragenter stage&quot;]
+  [FAIL] a drag that starts in the area drags the element
+    assert_array_equals: a press in the area starts dragging the element (#hit-testing, drag events) lengths differ, expected array [&quot;dragstart a&quot;] length 1, got [] length 0
+  [FAIL] the offset and position of an event left of and above the box
+    assert_array_equals: offsets are from the padding edge of the box, so they can be negative or larger than it (#unchanged, CSSOM View) lengths differ, expected array [&quot;pointerdown -25 -20&quot;, &quot;mousedown -25 -20&quot;, &quot;click -25 -20&quot;] length 3, got [] length 0
+  [FAIL] the offset and position of an event right of and below it
+    assert_array_equals: offsets are from the padding edge of the box, so they can be negative or larger than it (#unchanged, CSSOM View) lengths differ, expected array [&quot;pointerdown 45 50&quot;, &quot;mousedown 45 50&quot;, &quot;click 45 50&quot;] length 3, got [] length 0
+  [FAIL] dragging over an ancestor’s text in the area selects it
+    assert_array_equals: beside the text the element is hit, and over the text its ancestor (#hit-testing, step 2) lengths differ, expected array [&quot;mousedown a&quot;, &quot;mousedown p&quot;] length 2, got [] length 0</pre>
+
+  </details>
+- `hit-area/tests/hit-area-touch.html`: **skipped**. 3 subtests couldn't run in Chrome here (precondition failed); not counted.
+  <details><summary>Log excerpt</summary>
+
+  <pre>PRECONDITION_FAILED  a tap in the area goes to the element
+  this subtest needs a test runner that sends touches
+  PRECONDITION_FAILED  touch-action: none applies in the area
+  this subtest needs a test runner that sends touches
+  PRECONDITION_FAILED  touch-action of an ancestor counts in the area too
+  this subtest needs a test runner that sends touches</pre>
+
+  </details>
+
+<details markdown="1"><summary>15 passed</summary>
+
+- `hit-area/tests/hit-area-ancestors.html` (35/35 subtests)
+- `hit-area/tests/hit-area-animation.html` (13/13 subtests)
+- `hit-area/tests/hit-area-arbitration.html` (7/7 subtests)
+- `hit-area/tests/hit-area-area.html` (46/46 subtests)
+- `hit-area/tests/hit-area-clipping.html` (29/29 subtests)
+- `hit-area/tests/hit-area-events.html` (4/4 subtests)
+- `hit-area/tests/hit-area-fragments.html` (4/4 subtests)
+- `hit-area/tests/hit-area-input.html` (22/22 subtests)
+- `hit-area/tests/hit-area-nearest.html` (15/15 subtests)
+- `hit-area/tests/hit-area-paint.html` (1/1 subtests)
+- `hit-area/tests/hit-area-parsing.html` (25/25 subtests)
+- `hit-area/tests/hit-area-size.html` (7/7 subtests)
+- `hit-area/tests/hit-area-transforms.html` (14/14 subtests)
+- `hit-area/tests/hit-area-unchanged.html` (6/6 subtests)
+- `hit-area/tests/hit-area-values.html` (60/60 subtests)
+
+</details>
 
 ## Memory safety
 

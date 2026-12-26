@@ -4,13 +4,13 @@ Every test and check behind the [patch page](README.md)'s Checks table. For anyt
 
 ## Works
 
-**Not passed**: 70/75 proposal tests on Chromium dc3b9634bb, in a one-off build with other patches and all their features on. The patch's own web tests haven't been run on this version yet. The two mixed-direction files ran again on the same build after their test helper was corrected.
+**Not passed**: 70/75 proposal tests on Chromium dc3b9634bb, in a one-off build with other patches and all their features on. web_tests: New failures: wpt_internal/truncated-text-copy/truncated-text-copy-highlight-gesture.html, wpt_internal/truncated-text-copy/truncated-text-copy-selecting.https.html. 9 of the patch's 11 own web test files pass.
 
 The proposal's own tests in Chrome with only this feature on, then the patch's web_tests in `wpt_internal/truncated-text-copy`.
 
 Ran 2026-12-26 00:02 UTC on Chromium [`dc3b9634bb`](https://chromium.googlesource.com/chromium/src/+/dc3b9634bb4664b52211370ae928274251ffc280).
 
-10 tests: 8 passed, 2 failed.
+12 tests: 8 passed, 4 failed.
 
 ### Didn't pass or didn't run
 
@@ -32,6 +32,20 @@ Ran 2026-12-26 00:02 UTC on Chromium [`dc3b9634bb`](https://chromium.googlesourc
   assert_false: after Shift+Right 3 time(s), the focus should never be inside the first line&#39;s hidden run (#selecting); got &quot;v2/ord|ers?id&quot; expected false got true
   FAIL  Shift+Right steps over the ellipsis of a clamped box in one key press, and never stops in the hidden lines
   assert_false: after Shift+Right 3 time(s), the focus should never be inside the clamp&#39;s hidden run, on a hidden line or the rest of the last line shown: one press steps over the marker (#selecting, #line-clamp); got &quot;efghij|klmnop&quot; expected false got true</pre>
+
+  </details>
+- `wpt_internal/truncated-text-copy/truncated-text-copy-highlight-gesture.html`: **failed** (FAIL). The picture didn't match its reference.
+- `wpt_internal/truncated-text-copy/truncated-text-copy-selecting.https.html`: **failed** (FAIL). Subtests failed in Chromium's own test runner.
+  <details><summary>Log excerpt</summary>
+
+  <pre>[FAIL] Shift+Right steps over the ellipsis in one key press, and never stops inside the hidden run
+    assert_false: after Shift+Right 3 time(s), the focus should never be inside the hidden run (19–47): the arrow keys step over the marker in one key press (#selecting); got offset 20 expected false got true
+  [FAIL] Shift+Left from the end of a truncated line steps back over the ellipsis in one key press, and never stops inside the hidden run
+    assert_false: after Shift+Left 1 time(s) from the end of the line, the focus should never be inside the hidden run: the arrow keys step over the marker in one key press (#selecting); got &quot;gal.pd|f&quot; expected false got true
+  [FAIL] in a block with several truncated lines, Shift+Right steps over each line&#39;s ellipsis and never lands past the end of that line&#39;s hidden run
+    assert_false: after Shift+Right 3 time(s), the focus should never be inside the first line&#39;s hidden run (#selecting); got &quot;v2/ord|ers?id&quot; expected false got true
+  [FAIL] Shift+Right steps over the ellipsis of a clamped box in one key press, and never stops in the hidden lines
+    assert_false: after Shift+Right 3 time(s), the focus should never be inside the clamp&#39;s hidden run, on a hidden line or the rest of the last line shown: one press steps over the marker (#selecting, #line-clamp); got &quot;efghij|klmnop&quot; expected false got true</pre>
 
   </details>
 

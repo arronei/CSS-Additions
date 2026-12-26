@@ -4,11 +4,30 @@ Every test and check behind the [patch page](README.md)'s Checks table. For anyt
 
 ## Works
 
-**Pending**: 264/264 proposal tests on Chromium dc3b9634bb, in a one-off build with other patches and all their features on. The patch's own web tests haven't been run on this version yet.
+**Passed**: 264/264 proposal tests on Chromium dc3b9634bb, in a one-off build with other patches and all their features on. web_tests: 13/13 of the patch's own web test files pass.
 
 The proposal's own tests in Chrome with only this feature on, then the patch's web_tests in `wpt_internal/event-state`.
 
-This check is still running, or hasn't run yet for this version of the patch.
+Ran 2026-12-25 23:54 UTC on Chromium [`dc3b9634bb`](https://chromium.googlesource.com/chromium/src/+/dc3b9634bb4664b52211370ae928274251ffc280).
+
+12 tests: 12 passed.
+
+<details markdown="1"><summary>12 passed</summary>
+
+- `event-state/tests/event-fire-actions.html` (14/14 subtests)
+- `event-state/tests/event-fire-descendants.html` (26/26 subtests)
+- `event-state/tests/event-fire-dispatch.html` (24/24 subtests)
+- `event-state/tests/event-fire-documents.html` (5/5 subtests)
+- `event-state/tests/event-fire-escaped-names.html` (6/6 subtests)
+- `event-state/tests/event-fire-events.html` (11/11 subtests)
+- `event-state/tests/event-fire-input.html` (18/18 subtests)
+- `event-state/tests/event-fire-limits.html` (26/26 subtests)
+- `event-state/tests/event-fire-path.html` (34/34 subtests)
+- `event-state/tests/event-fire-processing.html` (13/13 subtests)
+- `event-state/tests/event-fire-values.html` (20/20 subtests)
+- `event-state/tests/event-state-parsing.html` (67/67 subtests)
+
+</details>
 
 ## Memory safety
 
