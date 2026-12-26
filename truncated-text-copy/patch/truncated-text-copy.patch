@@ -119,7 +119,7 @@ index 47919e80f5d33..9450be70392bc 100644
      "Experimental Web Platform features";
  inline constexpr char kExperimentalWebPlatformFeaturesDescription[] =
 diff --git a/third_party/blink/renderer/core/editing/commands/clipboard_commands.cc b/third_party/blink/renderer/core/editing/commands/clipboard_commands.cc
-index 9df9a42841607..a04217d69c574 100644
+index 9df9a42841607..dd9bc8f8df014 100644
 --- a/third_party/blink/renderer/core/editing/commands/clipboard_commands.cc
 +++ b/third_party/blink/renderer/core/editing/commands/clipboard_commands.cc
 @@ -31,6 +31,7 @@
@@ -171,70 +171,12 @@ index 9df9a42841607..a04217d69c574 100644
  
  namespace blink {
  
-@@ -149,6 +163,190 @@ DataTransfer* CreateBeforeInputDataTransfer(
+@@ -149,6 +163,240 @@ DataTransfer* CreateBeforeInputDataTransfer(
                                DataTransferAccessPolicy::kReadable, data_object);
  }
  
 +// Project Incubator: copying truncated text.
 +// https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/
-+
-+// A line of a block that ends in an ellipsis: the text content offsets of its
-+// truncation point (its first hidden character, where the line's visible text
-+// ends) and of the end of the content laid out on the line.
-+struct TruncatedLine {
-+  wtf_size_t truncation_point;
-+  wtf_size_t line_end;
-+};
-+
-+// Returns the lines of `block_flow` that have an ellipsis. Blink only draws end
-+// markers, so the hidden run always follows the visible text.
-+// TODO: arronei: only the first fragment of a block-fragmented inline
-+// formatting context is searched.
-+Vector<TruncatedLine> TruncatedLinesInBlock(const LayoutBlockFlow& block_flow) {
-+  Vector<TruncatedLine> lines;
-+  bool in_line = false;
-+  bool has_ellipsis = false;
-+  wtf_size_t visible_end = 0;
-+  wtf_size_t line_end = 0;
-+  auto finish_line = [&]() {
-+    if (in_line && has_ellipsis) {
-+      lines.push_back(
-+          TruncatedLine{visible_end, std::max(visible_end, line_end)});
-+    }
-+  };
-+  for (InlineCursor cursor(block_flow); cursor; cursor.MoveToNext()) {
-+    const InlineCursorPosition& current = cursor.Current();
-+    if (current.IsLineBox()) {
-+      finish_line();
-+      in_line = true;
-+      has_ellipsis = false;
-+      visible_end = 0;
-+      line_end = 0;
-+      continue;
-+    }
-+    if (!current.IsText()) {
-+      continue;
-+    }
-+    if (current.IsEllipsis()) {
-+      has_ellipsis = true;
-+      continue;
-+    }
-+    // Hyphens and the ellipsis have offsets in their own string, not in the
-+    // text content. A forced line break ends the line's content before it.
-+    if (current.IsLayoutGeneratedText() || current.IsLineBreak()) {
-+      continue;
-+    }
-+    // A truncated text keeps a hidden item for its whole text, next to the
-+    // item for its visible part: the hidden item reaches the end of the line.
-+    line_end = std::max(line_end, current.TextOffset().end);
-+    if (current.IsHiddenDueToLayout()) {
-+      continue;
-+    }
-+    visible_end = std::max(visible_end, current.TextOffset().end);
-+  }
-+  finish_line();
-+  return lines;
-+}
 +
 +// The node of the box that line-clamp applies to, if `block_flow` is in one.
 +const Node* LineClampContainer(const LayoutBlockFlow& block_flow) {
@@ -245,6 +187,43 @@ index 9df9a42841607..a04217d69c574 100644
 +    }
 +  }
 +  return nullptr;
++}
++
++// Returns true if visible text of `blocks` is between `start` and `end`.
++// https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#visible-text
++bool HasVisibleTextInRange(const HeapHashSet<Member<LayoutBlockFlow>>& blocks,
++                           const Position& start,
++                           const Position& end) {
++  for (LayoutBlockFlow* block_flow : blocks) {
++    const OffsetMapping* mapping = InlineNode::GetOffsetMapping(block_flow);
++    if (!mapping) {
++      continue;
++    }
++    for (InlineCursor cursor(*block_flow); cursor; cursor.MoveToNext()) {
++      const InlineCursorPosition& current = cursor.Current();
++      // Hyphens and the ellipsis have offsets in their own string, not in the
++      // text content.
++      if (!current.IsText() || current.IsLayoutGeneratedText() ||
++          current->IsGeneratedText() || current.IsLineBreak() ||
++          current.IsHiddenDueToLayout() || !current.TextOffset().Length()) {
++        continue;
++      }
++      const Position text_start =
++          mapping->GetLastPosition(current.TextOffset().start);
++      const Position text_end =
++          mapping->GetFirstPosition(current.TextOffset().end);
++      if (text_start.IsNull() || text_end.IsNull() || start >= text_end ||
++          end <= text_start) {
++        continue;
++      }
++      InlineCursor line(cursor);
++      line.MoveToContainingLine();
++      if (!line || !IsLineCutByLegacyLineClamp(line)) {
++        return true;
++      }
++    }
++  }
++  return false;
 +}
 +
 +// Returns the extended copy range of the frame's selection, or a null range if
@@ -289,70 +268,141 @@ index 9df9a42841607..a04217d69c574 100644
 +
 +  Position extended_start = start;
 +  Position extended_end = end;
-+  Position first_hidden;
-+  wtf_size_t marker_count = 0;
++  // The first and last markers.
++  struct Marker {
++    STACK_ALLOCATED();
++
++   public:
++    Position point;
++    bool is_at_start;
++    bool has_adjoining_text;
++    // Where the visible text that adjoins the marker stops at hidden text of
++    // the line. Null if it reaches the edge of the line.
++    Position adjoining_text_limit;
++  };
++  std::optional<Marker> first_marker;
++  std::optional<Marker> last_marker;
 +  for (LayoutBlockFlow* block_flow : blocks) {
 +    const OffsetMapping* mapping = InlineNode::GetOffsetMapping(block_flow);
 +    if (!mapping) {
 +      continue;
 +    }
 +    const Node* clamp_container = LineClampContainer(*block_flow);
-+    for (const TruncatedLine& line : TruncatedLinesInBlock(*block_flow)) {
++    // TODO: arronei: only the first fragment of a block-fragmented inline
++    // formatting context is searched.
++    InlineCursor line(*block_flow);
++    for (line.MoveToFirstLine(); line; line.MoveToNextLine()) {
++      const std::optional<TruncationOfLine> truncation =
++          ComputeTruncationOfLine(line);
++      if (!truncation) {
++        continue;
++      }
 +      // The first and last DOM positions of the truncation point. They differ
 +      // when it is at a node boundary or in collapsed white space.
-+      const Position hidden_first =
-+          mapping->GetFirstPosition(line.truncation_point);
-+      const Position hidden_last =
-+          mapping->GetLastPosition(line.truncation_point);
-+      if (hidden_first.IsNull() || hidden_last.IsNull()) {
++      const Position point_first =
++          mapping->GetFirstPosition(truncation->truncation_point);
++      const Position point_last =
++          mapping->GetLastPosition(truncation->truncation_point);
++      if (point_first.IsNull() || point_last.IsNull()) {
 +        continue;
 +      }
 +      // The selection includes the marker when it reaches the truncation
-+      // point. A DOM range can't tell the end of the visible text from the
-+      // marker, so a selection that ends at the visible end includes it.
-+      if (start > hidden_last || end < hidden_first) {
++      // point. A DOM range can't tell the edge of the visible text from the
++      // marker, so a selection that stops at that edge includes it.
++      if (start > point_last || end < point_first) {
 +        continue;
 +      }
-+      // Where the hidden run ends: for line-clamp, the end of the contents of
-+      // the box it applies to; for text-overflow, the end of the content laid
-+      // out on the marker's line.
++      // The hidden run. For a marker at the start, it is from the start of the
++      // content laid out on the line to the truncation point. For one at the
++      // end, it is from there to the end of the contents of the box that
++      // line-clamp applies to, or for text-overflow, to the end of the content
++      // laid out on the line.
 +      // https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#run-bounds
 +      // TODO: arronei: a line in a line-clamp box that also has text-overflow
 +      // is treated as clamped.
-+      const Position hidden_end =
-+          clamp_container ? Position::LastPositionInNode(*clamp_container)
-+                          : mapping->GetLastPosition(line.line_end);
-+      if (hidden_end.IsNull() || hidden_end <= hidden_last) {
-+        continue;
++      if (truncation->is_marker_at_start) {
++        const Position line_start =
++            mapping->GetFirstPosition(truncation->line.start);
++        if (line_start.IsNull() || line_start >= point_first) {
++          continue;
++        }
++        if (line_start < extended_start) {
++          extended_start = line_start;
++        }
++      } else {
++        const Position run_end =
++            clamp_container ? Position::LastPositionInNode(*clamp_container)
++                            : mapping->GetLastPosition(truncation->line.end);
++        if (run_end.IsNull() || run_end <= point_last) {
++          continue;
++        }
++        if (run_end > extended_end) {
++          extended_end = run_end;
++        }
 +      }
-+      ++marker_count;
-+      if (first_hidden.IsNull() || hidden_first < first_hidden) {
-+        first_hidden = hidden_first;
++      const TextOffsetRange& adjoining =
++          truncation->visible_at_truncation_point;
++      Marker marker{truncation->is_marker_at_start ? point_last : point_first,
++                    truncation->is_marker_at_start, adjoining.Length() > 0};
++      if (truncation->is_marker_at_start) {
++        if (adjoining.end < truncation->line.end) {
++          marker.adjoining_text_limit =
++              mapping->GetFirstPosition(adjoining.end);
++        }
++      } else if (adjoining.start > truncation->line.start) {
++        marker.adjoining_text_limit = mapping->GetLastPosition(adjoining.start);
 +      }
-+      if (hidden_end > extended_end) {
-+        extended_end = hidden_end;
++      if (!first_marker || marker.point < first_marker->point) {
++        first_marker = marker;
++      }
++      if (!last_marker || last_marker->point < marker.point) {
++        last_marker = marker;
 +      }
 +    }
 +  }
-+  if (!marker_count) {
++  if (!first_marker) {
 +    return EphemeralRange();
 +  }
 +
 +  // When the selection has no visible text (only the ellipsis, or a caret on
-+  // it), also take the visible part of the word the ellipsis cuts through.
++  // it), also take the visible part of the word the ellipsis cuts through: the
++  // text just before a marker at the end, or just after one at the start. The
++  // rest of the word can be hidden on a line that mixes text directions.
 +  // https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#attached
 +  const bool has_visible_text =
-+      !range.IsCollapsed() && !(marker_count == 1 && start >= first_hidden);
++      !range.IsCollapsed() && HasVisibleTextInRange(blocks, start, end);
 +  if (!has_visible_text) {
-+    const Position word_start =
-+        StartOfWordPosition(first_hidden, kPreviousWordIfOnBoundary);
-+    if (word_start.IsNotNull() && word_start < first_hidden) {
-+      const String word = PlainText(EphemeralRange(word_start, first_hidden));
-+      // Whitespace next to the marker means it has no attached word.
-+      if (!word.empty() &&
-+          !unicode::IsSpaceOrNewline(word[word.length() - 1]) &&
-+          word_start < extended_start) {
-+        extended_start = word_start;
++    // Whitespace next to the marker means it has no attached word.
++    if (!first_marker->is_at_start && first_marker->has_adjoining_text) {
++      const Position& point = first_marker->point;
++      const Position& limit = first_marker->adjoining_text_limit;
++      Position word_start =
++          StartOfWordPosition(point, kPreviousWordIfOnBoundary);
++      if (word_start.IsNotNull() && limit.IsNotNull() && word_start < limit) {
++        word_start = limit;
++      }
++      if (word_start.IsNotNull() && word_start < point) {
++        const String word = PlainText(EphemeralRange(word_start, point));
++        if (!word.empty() &&
++            !unicode::IsSpaceOrNewline(word[word.length() - 1]) &&
++            word_start < extended_start) {
++          extended_start = word_start;
++        }
++      }
++    }
++    if (last_marker->is_at_start && last_marker->has_adjoining_text) {
++      const Position& point = last_marker->point;
++      const Position& limit = last_marker->adjoining_text_limit;
++      Position word_end = EndOfWordPosition(point, kNextWordIfOnBoundary);
++      if (word_end.IsNotNull() && limit.IsNotNull() && word_end > limit) {
++        word_end = limit;
++      }
++      if (word_end.IsNotNull() && point < word_end) {
++        const String word = PlainText(EphemeralRange(point, word_end));
++        if (!word.empty() && !unicode::IsSpaceOrNewline(word[0]) &&
++            word_end > extended_end) {
++          extended_end = word_end;
++        }
 +      }
 +    }
 +  }
@@ -362,7 +412,7 @@ index 9df9a42841607..a04217d69c574 100644
  }  // namespace
  
  bool ClipboardCommands::CanReadClipboard(LocalFrame& frame,
-@@ -505,6 +703,78 @@ bool ClipboardCommands::ExecuteCopy(LocalFrame& frame,
+@@ -505,6 +753,78 @@ bool ClipboardCommands::ExecuteCopy(LocalFrame& frame,
    return true;
  }
  
@@ -513,10 +563,10 @@ index abca209a6d6f7..5eb88b50ba325 100644
    V(Cut)                                          \
    V(DefaultParagraphSeparator)                    \
 diff --git a/third_party/blink/renderer/core/editing/layout_selection.cc b/third_party/blink/renderer/core/editing/layout_selection.cc
-index dedc67767ec71..79b90c5082e71 100644
+index dedc67767ec71..159a2d0b389a6 100644
 --- a/third_party/blink/renderer/core/editing/layout_selection.cc
 +++ b/third_party/blink/renderer/core/editing/layout_selection.cc
-@@ -661,6 +661,37 @@ LayoutTextSelectionStatus FrameSelection::ComputeLayoutSelectionStatus(
+@@ -661,6 +661,42 @@ LayoutTextSelectionStatus FrameSelection::ComputeLayoutSelectionStatus(
    return layout_selection_->ComputeSelectionStatus(text);
  }
  
@@ -530,31 +580,36 @@ index dedc67767ec71..79b90c5082e71 100644
 +  if (!RuntimeEnabledFeatures::TruncatedTextCopyEnabled()) {
 +    return false;
 +  }
-+  const std::optional<wtf_size_t> truncation_offset =
-+      TruncationTextOffsetOfEllipsis(cursor);
-+  if (!truncation_offset) {
++  InlineCursor line(cursor);
++  line.MoveToContainingLine();
++  if (!line) {
 +    return false;
 +  }
-+  // TruncationTextOffsetOfEllipsis() returns an offset only for an ellipsis
-+  // that belongs to a LayoutText.
-+  const SelectionState state = GetSelectionStateFor(cursor.Current());
-+  const bool starts_before =
-+      (state != SelectionState::kStart &&
-+       state != SelectionState::kStartAndEnd) ||
-+      (paint_range_->start_offset.has_value() &&
-+       *paint_range_->start_offset < *truncation_offset);
-+  const bool ends_after =
-+      (state != SelectionState::kEnd &&
-+       state != SelectionState::kStartAndEnd) ||
-+      (paint_range_->end_offset.has_value() &&
-+       *truncation_offset < *paint_range_->end_offset);
++  const std::optional<TruncationOfLine> truncation =
++      ComputeTruncationOfLine(line);
++  if (!truncation) {
++    return false;
++  }
++  // The text at the truncation point can be in another LayoutText than the one
++  // that the ellipsis belongs to.
++  const wtf_size_t truncation_offset = truncation->truncation_point;
++  const SelectionState state =
++      GetSelectionStateFor(truncation->item_at_truncation_point.Current());
++  const bool starts_before = (state != SelectionState::kStart &&
++                              state != SelectionState::kStartAndEnd) ||
++                             (paint_range_->start_offset.has_value() &&
++                              *paint_range_->start_offset < truncation_offset);
++  const bool ends_after = (state != SelectionState::kEnd &&
++                           state != SelectionState::kStartAndEnd) ||
++                          (paint_range_->end_offset.has_value() &&
++                           truncation_offset < *paint_range_->end_offset);
 +  return state != SelectionState::kNone && starts_before && ends_after;
 +}
 +
  // FrameSelection holds selection offsets in layout block flow at
  // LayoutSelection::Commit() if selection starts/ends within Text that
  // each LayoutObject::SelectionState indicates.
-@@ -673,8 +704,15 @@ LayoutSelectionStatus LayoutSelection::ComputeSelectionStatus(
+@@ -673,8 +709,15 @@ LayoutSelectionStatus LayoutSelection::ComputeSelectionStatus(
      return ComputeSelectionStatus(cursor, current.TextOffset());
  
    // We don't paint selection on ellipsis.
@@ -571,7 +626,7 @@ index dedc67767ec71..79b90c5082e71 100644
  
    // Layout-generated text does not have corresponding text in the DOM. Find if
    // the previous character is selected. This is a soft-hyphen character if the
-@@ -815,7 +853,8 @@ SelectionState LayoutSelection::ComputePaintingSelectionStateForCursor(
+@@ -815,7 +858,8 @@ SelectionState LayoutSelection::ComputePaintingSelectionStateForCursor(
  
    DCHECK(position.IsText());
  
@@ -677,10 +732,18 @@ index 25f82571eaedb..9ebc88080de2c 100644
    // LayoutReplaced::positionFromPoint's advancement of the position at the
    // mid-point of the the image (which was intended for mouse-drag selection
 diff --git a/third_party/blink/renderer/core/layout/inline/inline_cursor.cc b/third_party/blink/renderer/core/layout/inline/inline_cursor.cc
-index eea53ce08bc91..ed28a6f2c6828 100644
+index eea53ce08bc91..185038a492bfa 100644
 --- a/third_party/blink/renderer/core/layout/inline/inline_cursor.cc
 +++ b/third_party/blink/renderer/core/layout/inline/inline_cursor.cc
-@@ -15,6 +15,7 @@
+@@ -5,6 +5,7 @@
+ #include "third_party/blink/renderer/core/layout/inline/inline_cursor.h"
+ 
+ #include <algorithm>
++#include <limits>
+ #include <ranges>
+ 
+ #include "base/compiler_specific.h"
+@@ -15,6 +16,7 @@
  #include "third_party/blink/renderer/core/layout/block_break_token.h"
  #include "third_party/blink/renderer/core/layout/geometry/writing_mode_converter.h"
  #include "third_party/blink/renderer/core/layout/inline/fragment_items.h"
@@ -688,7 +751,7 @@ index eea53ce08bc91..ed28a6f2c6828 100644
  #include "third_party/blink/renderer/core/layout/inline/inline_item_span.h"
  #include "third_party/blink/renderer/core/layout/inline/inline_node_data.h"
  #include "third_party/blink/renderer/core/layout/inline/physical_line_box_fragment.h"
-@@ -725,6 +726,171 @@ PositionWithAffinity InlineCursor::PositionForPointInInlineFormattingContext(
+@@ -725,6 +727,330 @@ PositionWithAffinity InlineCursor::PositionForPointInInlineFormattingContext(
    return PositionWithAffinity();
  }
  
@@ -709,57 +772,129 @@ index eea53ce08bc91..ed28a6f2c6828 100644
 +      .ToPositionInDOMTreeWithAffinity();
 +}
 +
-+// Returns true if `visible` is the part that the ellipsis left of `hidden`, the
-+// hidden item for that text. One text can have more items on the line, such as
-+// the runs of mixed directions, and an ellipsis can hide some of them whole.
-+bool IsVisiblePartOf(const InlineCursorPosition& visible,
-+                     const InlineCursorPosition& hidden) {
-+  return hidden.IsText() && hidden.IsHiddenDueToLayout() &&
-+         !hidden.IsLayoutGeneratedText() &&
-+         hidden.GetLayoutObject() == visible.GetLayoutObject() &&
-+         hidden.TextOffset().start <= visible.TextOffset().start &&
-+         visible.TextOffset().end <= hidden.TextOffset().end;
++// Returns true if `cursor` is on text of the document. Hyphens and the ellipsis
++// have offsets in their own string, not in the text content, and a forced line
++// break ends the line's content before it.
++bool IsTextOfLine(const InlineCursor& cursor) {
++  const InlineCursorPosition& current = cursor.Current();
++  return current.IsText() && current.GetLayoutObject() &&
++         !current.IsLayoutGeneratedText() && !current->IsGeneratedText() &&
++         !current.IsLineBreak();
++}
++
++bool HasText(const InlineCursor& line) {
++  for (InlineCursor cursor = line.CursorForDescendants(); cursor;
++       cursor.MoveToNext()) {
++    if (IsTextOfLine(cursor) && cursor.Current().TextOffset().Length()) {
++      return true;
++    }
++  }
++  return false;
++}
++
++// The box that legacy `-webkit-line-clamp` applies to, if `line` is in one.
++const LayoutBox* LegacyLineClampContainer(const InlineCursor& line) {
++  if (RuntimeEnabledFeatures::CSSLineClampEnabled()) {
++    return nullptr;
++  }
++  for (const LayoutObject* object = line.Current().GetLayoutObject(); object;
++       object = object->Parent()) {
++    if (object->Style().HasLineClamp()) {
++      return DynamicTo<LayoutBox>(object);
++    }
++    // Lines in these boxes aren't counted.
++    const auto* block_flow = DynamicTo<LayoutBlockFlow>(object);
++    if (object->IsOutOfFlowPositioned() ||
++        (block_flow && block_flow->CreatesNewFormattingContext())) {
++      return nullptr;
++    }
++  }
++  return nullptr;
++}
++
++// The block-start of a line in `container`, which is the line's block or an
++// ancestor of it.
++LayoutUnit BlockStartInContainer(const InlineCursor& line,
++                                 const LayoutBox& container) {
++  const PhysicalRect rect =
++      line.Current().GetLayoutObject()->LocalToAncestorRect(
++          line.Current().RectInContainerFragment(), &container,
++          {MapCoordinatesMode::kIgnoreTransforms,
++           MapCoordinatesMode::kIgnoreScrollOriginAndOffset});
++  return WritingModeConverter(container.Style().GetWritingDirection(),
++                              container.StitchedSize())
++      .ToLogical(rect)
++      .offset.block_offset;
++}
++
++LayoutUnit ContentBlockEnd(const LayoutBox& box) {
++  return WritingModeConverter(box.Style().GetWritingDirection(),
++                              box.StitchedSize())
++      .ToLogical(box.PhysicalContentBoxRect())
++      .BlockEndOffset();
++}
++
++// Returns true if `line`, which has an ellipsis and hidden text, is the last
++// line that line-clamp shows, and it hides text after the line too.
++bool IsClampedWithTextAfter(const InlineCursor& line) {
++  // With CSSLineClamp, the line breaker makes room for the ellipsis, and what
++  // doesn't fit goes to the next line. The line then has no hidden text, so
++  // the ellipsis of a line that has some is from text-overflow.
++  const LayoutBox* container = LegacyLineClampContainer(line);
++  if (!container) {
++    return false;
++  }
++  // Legacy line-clamp doesn't mark what it hides. It ends the box after the
++  // last line, and lays the rest out below that. Only text counts, so not an
++  // empty or out-of-flow box.
++  const LayoutUnit line_start = BlockStartInContainer(line, *container);
++  const LayoutUnit content_end = ContentBlockEnd(*container);
++  bool has_text_after = false;
++  const LayoutObject* object = container;
++  while (object) {
++    if (object != container && object->IsOutOfFlowPositioned()) {
++      object = object->NextInPreOrderAfterChildren(container);
++      continue;
++    }
++    // The items of a block that needs layout, such as one in a display-locked
++    // subtree, are stale.
++    const auto* block_flow = DynamicTo<LayoutBlockFlow>(object);
++    if (block_flow && !block_flow->NeedsLayout() &&
++        block_flow->HasFragmentItems()) {
++      InlineCursor other(*block_flow);
++      for (other.MoveToFirstLine(); other; other.MoveToNextLine()) {
++        if (!HasText(other)) {
++          continue;
++        }
++        const LayoutUnit start = BlockStartInContainer(other, *container);
++        if (start <= line_start) {
++          continue;
++        }
++        if (start < content_end) {
++          // Text beside the last line, such as in a float, isn't a later line.
++          if (LegacyLineClampContainer(other) != container) {
++            continue;
++          }
++          // A later line is shown, so `line` isn't the last one.
++          return false;
++        }
++        has_text_after = true;
++      }
++    }
++    object = object->ChildLayoutBlockedByDisplayLock()
++                 ? object->NextInPreOrderAfterChildren(container)
++                 : object->NextInPreOrder(container);
++  }
++  return has_text_after;
 +}
 +
 +// Returns the truncation point of the ellipsis on `line`.
 +PositionWithAffinity TruncationPointOfLine(const InlineCursor& line) {
-+  InlineCursor last_visible;
-+  for (InlineCursor cursor = line.CursorForDescendants(); cursor;
-+       cursor.MoveToNext()) {
-+    const InlineCursorPosition& current = cursor.Current();
-+    if (!current.IsText() || current.IsLayoutGeneratedText() ||
-+        current->IsGeneratedText() || current.IsLineBreak() ||
-+        current.IsHiddenDueToLayout()) {
-+      continue;
-+    }
-+    // The text the ellipsis cuts keeps a hidden item for its whole text on the
-+    // line, beside the item for its visible part. The visible part is its
-+    // start when the marker is at the end, and its end when it is at the
-+    // start.
-+    for (InlineCursor hidden = line.CursorForDescendants(); hidden;
-+         hidden.MoveToNext()) {
-+      if (IsVisiblePartOf(current, hidden.Current())) {
-+        return PositionAtTextOffset(
-+            cursor,
-+            hidden.Current().TextOffset().start == current.TextOffset().start
-+                ? current.TextOffset().end
-+                : current.TextOffset().start);
-+      }
-+    }
-+    if (!last_visible ||
-+        current.TextOffset().end > last_visible.Current().TextOffset().end) {
-+      last_visible = cursor;
-+    }
-+  }
-+  // No text is cut, as when line-clamp adds an ellipsis after the line's last
-+  // word: the visible text stops at the end of the line's text.
-+  // TODO: arronei: a marker at the start that falls on a text boundary is
-+  // treated as one at the end.
-+  if (!last_visible) {
-+    return PositionWithAffinity();
-+  }
-+  return PositionAtTextOffset(last_visible,
-+                              last_visible.Current().TextOffset().end);
++  const std::optional<TruncationOfLine> truncation =
++      ComputeTruncationOfLine(line);
++  return truncation ? PositionAtTextOffset(truncation->item_at_truncation_point,
++                                           truncation->truncation_point)
++                    : PositionWithAffinity();
 +}
 +
 +// Returns true if `point`, in the coordinates of the line's container fragment,
@@ -810,57 +945,144 @@ index eea53ce08bc91..ed28a6f2c6828 100644
 +  return PositionWithAffinity();
 +}
 +
-+std::optional<wtf_size_t> TruncationTextOffsetOfEllipsis(
-+    const InlineCursor& ellipsis) {
-+  DCHECK(ellipsis.Current().IsEllipsis());
-+  const LayoutObject* const layout_object =
-+      ellipsis.Current().GetLayoutObject();
-+  if (!layout_object || !layout_object->IsText()) {
-+    return std::nullopt;
-+  }
-+  InlineCursor line(ellipsis);
-+  line.MoveToContainingLine();
-+  if (!line) {
-+    return std::nullopt;
-+  }
-+  // As TruncationPointOfLine(), for the text the ellipsis belongs to: the text
-+  // it cuts keeps a hidden item for its whole run beside the item for its
-+  // visible part, which is its start when the marker is at the end, and its
-+  // end when the marker is at the start.
-+  std::optional<TextOffsetRange> visible;
++std::optional<TruncationOfLine> ComputeTruncationOfLine(
++    const InlineCursor& line) {
++  DCHECK(line.Current().IsLineBox());
++  TruncationOfLine result;
++  // The text the ellipsis cuts keeps a hidden item for its whole text on the
++  // line, beside the item for its visible part. One text can have more items on
++  // the line, such as the runs of mixed directions, and an ellipsis can hide
++  // some of them whole.
++  Vector<TextOffsetRange, 8> hidden;
++  Vector<TextOffsetRange, 8> visible;
++  bool has_ellipsis = false;
 +  for (InlineCursor cursor = line.CursorForDescendants(); cursor;
 +       cursor.MoveToNext()) {
-+    const InlineCursorPosition& current = cursor.Current();
-+    if (!current.IsText() || current.IsLayoutGeneratedText() ||
-+        current.GetLayoutObject() != layout_object) {
-+      continue;
-+    }
-+    if (current.IsHiddenDueToLayout()) {
-+      continue;
-+    }
-+    for (InlineCursor hidden = line.CursorForDescendants(); hidden;
-+         hidden.MoveToNext()) {
-+      if (IsVisiblePartOf(current, hidden.Current())) {
-+        return hidden.Current().TextOffset().start ==
-+                       current.TextOffset().start
-+                   ? current.TextOffset().end
-+                   : current.TextOffset().start;
++    if (cursor.Current().IsEllipsis()) {
++      has_ellipsis = true;
++    } else if (IsTextOfLine(cursor)) {
++      const TextOffsetRange range = cursor.Current().TextOffset();
++      if (range.start < range.end) {
++        (cursor.Current().IsHiddenDueToLayout() ? hidden : visible)
++            .push_back(range);
 +      }
 +    }
-+    if (!visible || current.TextOffset().end > visible->end) {
-+      visible = current.TextOffset();
-+    }
 +  }
-+  if (!visible) {
++  if (!has_ellipsis || (hidden.empty() && visible.empty())) {
 +    return std::nullopt;
 +  }
-+  return visible->end;
++  auto by_start = [](const TextOffsetRange& a, const TextOffsetRange& b) {
++    return a.start < b.start;
++  };
++  std::ranges::sort(visible, by_start);
++
++  // The first hidden offset, and the end of the last hidden one: the hidden
++  // items' text, less the visible text.
++  std::optional<wtf_size_t> first_hidden;
++  wtf_size_t hidden_end = 0;
++  wtf_size_t line_start = std::numeric_limits<wtf_size_t>::max();
++  wtf_size_t line_end = 0;
++  for (const TextOffsetRange& range : hidden) {
++    line_start = std::min(line_start, range.start);
++    line_end = std::max(line_end, range.end);
++    wtf_size_t offset = range.start;
++    auto add_hidden = [&](wtf_size_t end) {
++      if (offset < end) {
++        first_hidden = std::min(first_hidden.value_or(offset), offset);
++        hidden_end = std::max(hidden_end, end);
++      }
++    };
++    for (const TextOffsetRange& visible_range : visible) {
++      if (visible_range.end <= offset) {
++        continue;
++      }
++      if (visible_range.start >= range.end) {
++        break;
++      }
++      add_hidden(visible_range.start);
++      offset = visible_range.end;
++    }
++    add_hidden(range.end);
++  }
++  wtf_size_t visible_end = 0;
++  for (const TextOffsetRange& range : visible) {
++    line_start = std::min(line_start, range.start);
++    line_end = std::max(line_end, range.end);
++    visible_end = std::max(visible_end, range.end);
++  }
++  result.line = TextOffsetRange(line_start, line_end);
++
++  if (!first_hidden) {
++    // No text of the line is hidden, as when line-clamp adds an ellipsis after
++    // the line's last word.
++    result.truncation_point = visible_end;
++  } else if (!visible.empty() && hidden_end <= visible.front().start &&
++             !IsClampedWithTextAfter(line)) {
++    result.is_marker_at_start = true;
++    result.truncation_point = hidden_end;
++  } else {
++    result.truncation_point = *first_hidden;
++  }
++
++  // The pieces of visible text from the truncation point on that have no hidden
++  // text between them.
++  wtf_size_t adjoining = result.truncation_point;
++  if (result.is_marker_at_start) {
++    for (const TextOffsetRange& range : visible) {
++      if (range.start == adjoining) {
++        adjoining = range.end;
++      }
++    }
++    result.visible_at_truncation_point =
++        TextOffsetRange(result.truncation_point, adjoining);
++  } else {
++    for (const TextOffsetRange& range : std::views::reverse(visible)) {
++      if (range.end == adjoining) {
++        adjoining = range.start;
++      }
++    }
++    result.visible_at_truncation_point =
++        TextOffsetRange(adjoining, result.truncation_point);
++  }
++
++  // Visible text that touches the truncation point is best, then the text that
++  // the point is before, and the text that it is after.
++  int best_rank = 0;
++  for (InlineCursor cursor = line.CursorForDescendants(); cursor;
++       cursor.MoveToNext()) {
++    if (!IsTextOfLine(cursor)) {
++      continue;
++    }
++    const TextOffsetRange range = cursor.Current().TextOffset();
++    if (range.start >= range.end || result.truncation_point < range.start ||
++        result.truncation_point > range.end) {
++      continue;
++    }
++    int rank = result.truncation_point < range.end ? 2 : 1;
++    if (!cursor.Current().IsHiddenDueToLayout()) {
++      rank += 2;
++    }
++    if (rank > best_rank) {
++      best_rank = rank;
++      result.item_at_truncation_point = cursor;
++    }
++  }
++  DCHECK(result.item_at_truncation_point);
++  return result;
++}
++
++bool IsLineCutByLegacyLineClamp(const InlineCursor& line) {
++  DCHECK(line.Current().IsLineBox());
++  const LayoutBox* container = LegacyLineClampContainer(line);
++  // The content box ends after the last line that is shown.
++  return container &&
++         BlockStartInContainer(line, *container) >= ContentBlockEnd(*container);
 +}
 +
  PositionWithAffinity InlineCursor::PositionForPointInInlineBox(
      const PhysicalOffset& point_in) const {
    const FragmentItem* container = CurrentItem();
-@@ -750,6 +916,18 @@ PositionWithAffinity InlineCursor::PositionForPointInInlineBox(
+@@ -750,6 +1076,18 @@ PositionWithAffinity InlineCursor::PositionForPointInInlineBox(
                       PhysicalSize(LayoutUnit(1), LayoutUnit(1)))
            .inline_offset;
  
@@ -880,7 +1102,7 @@ index eea53ce08bc91..ed28a6f2c6828 100644
    // can't find any child |point| falls in to resolve the position.
    InlineCursorPosition closest_child_before;
 diff --git a/third_party/blink/renderer/core/layout/inline/inline_cursor.h b/third_party/blink/renderer/core/layout/inline/inline_cursor.h
-index d85a0c2221324..40d9f2447fa7e 100644
+index d85a0c2221324..8ea4927d707f3 100644
 --- a/third_party/blink/renderer/core/layout/inline/inline_cursor.h
 +++ b/third_party/blink/renderer/core/layout/inline/inline_cursor.h
 @@ -7,6 +7,7 @@
@@ -891,7 +1113,7 @@ index d85a0c2221324..40d9f2447fa7e 100644
  #include <utility>
  
  #include "base/check_deref.h"
-@@ -706,6 +707,24 @@ class CORE_EXPORT InlineBackwardCursor {
+@@ -706,6 +707,47 @@ class CORE_EXPORT InlineBackwardCursor {
    friend class InlineCursor;
  };
  
@@ -904,14 +1126,37 @@ index d85a0c2221324..40d9f2447fa7e 100644
 +TruncationPointForPointOnEllipsis(const LayoutBlockFlow& block_flow,
 +                                  const PhysicalOffset& point);
 +
-+// Project Incubator: copying truncated text. For `ellipsis`, a cursor on a
-+// text-overflow or line-clamp ellipsis item, returns its truncation point as
-+// an offset in the text content of the inline formatting context, if the
-+// ellipsis cuts or follows text of the LayoutText it belongs to; otherwise
-+// std::nullopt.
-+// https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#endpoint
-+CORE_EXPORT std::optional<wtf_size_t> TruncationTextOffsetOfEllipsis(
-+    const InlineCursor& ellipsis);
++// Project Incubator: copying truncated text. What the ellipsis of a line hides.
++// The offsets are in the text content of the inline formatting context.
++// https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#mixed-direction
++struct TruncationOfLine {
++  STACK_ALLOCATED();
++
++ public:
++  // Whether all the hidden text comes before all the visible text. The hidden
++  // run is then from the start of the line's text to the truncation point.
++  // Otherwise it is from there to the end of the line's text (or of the box
++  // that line-clamp applies to), and can contain visible text.
++  bool is_marker_at_start = false;
++  wtf_size_t truncation_point = 0;
++  // The text laid out on the line.
++  TextOffsetRange line;
++  // The visible text that adjoins the truncation point: before it for a marker
++  // at the end, after it for one at the start. Empty if there is none.
++  TextOffsetRange visible_at_truncation_point;
++  // The text item that starts or ends at the truncation point, or contains it.
++  InlineCursor item_at_truncation_point;
++};
++
++// Returns std::nullopt if `line`, a cursor on a line box, has no ellipsis or no
++// text.
++CORE_EXPORT std::optional<TruncationOfLine> ComputeTruncationOfLine(
++    const InlineCursor& line);
++
++// Returns true if legacy `-webkit-line-clamp` leaves `line`, a cursor on a line
++// box, out of the box that it applies to. With CSSLineClamp, the items of such
++// a line are hidden due to layout instead, and this returns false.
++CORE_EXPORT bool IsLineCutByLegacyLineClamp(const InlineCursor& line);
 +
  CORE_EXPORT std::ostream& operator<<(std::ostream&, const InlineCursor&);
  CORE_EXPORT std::ostream& operator<<(std::ostream&, const InlineCursor*);
