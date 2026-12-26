@@ -4,7 +4,7 @@ Every test and check behind the [patch page](README.md)'s Checks table. For anyt
 
 ## Works
 
-**Passed**: 288/288 proposal tests on Chromium dc3b9634bb, in a one-off build with other patches and all their features on. web_tests: 17/17 of the patch's own web test files pass.
+**Passed**: 288/288 proposal tests on Chromium dc3b9634bb, in a one-off build with other patches and all their features on. 3 more subtests need a test runner that sends touches, so they couldn't run and aren't counted. web_tests: 17/17 of the patch's own web test files pass.
 
 The proposal's own tests in Chrome with only this feature on, then the patch's web_tests in `wpt_internal/hit-area`.
 
