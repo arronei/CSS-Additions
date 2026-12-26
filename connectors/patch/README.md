@@ -9,8 +9,8 @@ Project Incubator updates the patch every day so that it still applies to the la
 | Patch | [`connectors.patch`](connectors.patch) · <a href="connectors.patch" download>Download</a> |
 | View the changes | [Side-by-side diff](https://arronei.github.io/CSS-Additions/diff/?patch=connectors), with the changed files listed on the left |
 | Native demo | [Demo](../demo/): checks the browser's own implementation, with no polyfill, and shows pass, fail, or not supported for each behavior |
-| Chromium revision | [`dc3b9634bb4664b52211370ae928274251ffc280`](https://chromium.googlesource.com/chromium/src/+/dc3b9634bb4664b52211370ae928274251ffc280) |
-| Status | **Built; passed 347 of 348 tests on 2026-12-26.** See the Checks table and the results page. |
+| Chromium revision | [`82d80ef58c5649e3c0adce480df0e1e476d55c7e`](https://chromium.googlesource.com/chromium/src/+/82d80ef58c5649e3c0adce480df0e1e476d55c7e) |
+| Status | **Built; passed 348 of 348 tests on 2026-12-26.** See the Checks table and the results page. |
 | Runtime flag | `CSSConnectors` |
 
 ## Checks
@@ -22,7 +22,7 @@ them cover yet.
 
 | Check | Result | |
 | --- | --- | --- |
-| Works: the proposal's tests and the patch's own tests pass | Not passed: 347/348 proposal tests on Chromium dc3b9634bb, in a one-off build with other patches and all their features on. web_tests: 25 tests ran as expected, 1 didn't: New failures: wpt_internal/connectors/connector-placement.html | [Details](RESULTS.md#works) |
+| Works: the proposal's tests and the patch's own tests pass | Passed: 348/348 proposal tests on Chromium 82d80ef58c, in a one-off build with other patches and all their features on. web_tests: 26 tests ran as expected. | [Details](RESULTS.md#works) |
 | Memory safety: no errors under AddressSanitizer | Pending: not run yet | [Details](RESULTS.md#memory-safety) |
 | No regressions in existing Chromium tests | Pending: not run yet | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
@@ -63,7 +63,7 @@ Adds `connector()`, a basic shape that is a line from one anchor element to anot
   - A border-radius overflow clip isn't rounded while a connector() border-shape is set.
   - On a replaced element the contents are clipped away.
 - Names in a border-shape connector() that has a reference box (a CSSValuePair) and names in keyframes aren't populated with their style sheet's tree scope: they use the element's tree scope.
-- Not verified by a build: the whole patch was written without compiling, so any API mismatch is unconfirmed. A composited clip-path animation of a connector would clip everything for its duration, because the compositor path reads the empty shape.
+- A composited clip-path animation of a connector would clip everything for its duration, because the compositor path reads the empty shape.
 
 ## Before you start
 
@@ -86,8 +86,8 @@ In your Chromium `src` folder, start a branch at the revision the patch was made
 which keeps the patch's commit message and author:
 
 ```sh
-git fetch origin dc3b9634bb4664b52211370ae928274251ffc280
-git checkout -b incubator/connectors dc3b9634bb4664b52211370ae928274251ffc280
+git fetch origin 82d80ef58c5649e3c0adce480df0e1e476d55c7e
+git checkout -b incubator/connectors 82d80ef58c5649e3c0adce480df0e1e476d55c7e
 gclient sync
 python3 path/to/apply-patches.py path/to/connectors.patch
 ```

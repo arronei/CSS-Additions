@@ -4,33 +4,15 @@ Every test and check behind the [patch page](README.md)'s Checks table. For anyt
 
 ## Works
 
-**Not passed**: 347/348 proposal tests on Chromium dc3b9634bb, in a one-off build with other patches and all their features on. web_tests: 25 tests ran as expected, 1 didn't: New failures: wpt_internal/connectors/connector-placement.html
+**Passed**: 348/348 proposal tests on Chromium 82d80ef58c, in a one-off build with other patches and all their features on. web_tests: 26 tests ran as expected.
 
 The proposal's own tests in Chrome with only this feature on, then the patch's web_tests in `wpt_internal/connectors`.
 
-Ran 2026-12-26 05:48 UTC on Chromium [`dc3b9634bb`](https://chromium.googlesource.com/chromium/src/+/dc3b9634bb4664b52211370ae928274251ffc280).
+Ran 2026-12-26 20:00 UTC on Chromium [`82d80ef58c`](https://chromium.googlesource.com/chromium/src/+/82d80ef58c5649e3c0adce480df0e1e476d55c7e).
 
-26 tests: 24 passed, 2 failed.
+51 tests: 51 passed.
 
-### Didn't pass or didn't run
-
-- `connectors/tests/connector-placement.html`: **failed** (19/20 subtests). Subtests failed in Chrome.
-  <details><summary>Log excerpt</summary>
-
-  <pre>FAIL  an anchor in another scroll container that is already scrolled
-  assert_true: “it follows scrolling … in the same way, and to the same extent, as a box positioned with anchor()” (#ends): the start: expected (98, 87), got (98, 127) expected true got false</pre>
-
-  </details>
-- `wpt_internal/connectors/connector-placement.html`: **failed** (FAIL). Failed.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  [FAIL] an anchor in another scroll container that is already scrolled
-    assert_true: “it follows scrolling … in the same way, and to the same extent, as a box positioned with anchor()” (#ends): the start: expected (98, 68), got (98, 108) expected true got false</pre>
-
-  </details>
-
-<details markdown="1"><summary>24 passed</summary>
+<details markdown="1"><summary>51 passed</summary>
 
 - `connectors/tests/connector-animation.html` (15/15 subtests)
 - `connectors/tests/connector-background.html` (1/1 subtests)
@@ -53,9 +35,36 @@ Ran 2026-12-26 05:48 UTC on Chromium [`dc3b9634bb`](https://chromium.googlesourc
 - `connectors/tests/connector-paint-sides.html` (1/1 subtests)
 - `connectors/tests/connector-paint-transform.html` (1/1 subtests)
 - `connectors/tests/connector-parsing.html` (46/46 subtests)
+- `connectors/tests/connector-placement.html` (20/20 subtests)
 - `connectors/tests/connector-routes.html` (10/10 subtests)
 - `connectors/tests/connector-sides.html` (47/47 subtests)
 - `connectors/tests/connector-values.html` (50/50 subtests)
+- `wpt_internal/connectors/connector-animation.html`
+- `wpt_internal/connectors/connector-background.html`
+- `wpt_internal/connectors/connector-border-shape.html`
+- `wpt_internal/connectors/connector-changes.html`
+- `wpt_internal/connectors/connector-clip-path.html`
+- `wpt_internal/connectors/connector-computed.html`
+- `wpt_internal/connectors/connector-curve.html`
+- `wpt_internal/connectors/connector-elbow.html`
+- `wpt_internal/connectors/connector-ends.html`
+- `wpt_internal/connectors/connector-names.html`
+- `wpt_internal/connectors/connector-offset.html`
+- `wpt_internal/connectors/connector-paint-box.html`
+- `wpt_internal/connectors/connector-paint-changes.html`
+- `wpt_internal/connectors/connector-paint-clip.html`
+- `wpt_internal/connectors/connector-paint-contents.html`
+- `wpt_internal/connectors/connector-paint-dashes.html`
+- `wpt_internal/connectors/connector-paint-nothing.html`
+- `wpt_internal/connectors/connector-paint-routes.html`
+- `wpt_internal/connectors/connector-paint-sides.html`
+- `wpt_internal/connectors/connector-paint-transform.html`
+- `wpt_internal/connectors/connector-parsing.html`
+- `wpt_internal/connectors/connector-placement.html`
+- `wpt_internal/connectors/connector-routes.html`
+- `wpt_internal/connectors/connector-sides.html`
+- `wpt_internal/connectors/connector-values.html`
+- `wpt_internal/connectors/edge-cases.html`
 
 </details>
 

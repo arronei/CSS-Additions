@@ -4,43 +4,20 @@ Every test and check behind the [patch page](README.md)'s Checks table. For anyt
 
 ## Works
 
-**Not passed**: 212/213 proposal tests on Chromium dc3b9634bb, in a one-off build with other patches and all their features on. web_tests: 13 tests ran as expected, 1 couldn't be checked here (precondition failed), 1 didn't: New failures: wpt_internal/fit-priority/fit-priority-intrinsic.html
+**Passed**: 213/213 proposal tests on Chromium 82d80ef58c, in a one-off build with other patches and all their features on. 2 more subtests need flex items with visibility: collapse to collapse, which Chromium doesn't do, so they couldn't run and aren't counted. web_tests: 14 tests ran as expected, 1 couldn't be checked here (precondition failed).
 
 The proposal's own tests in Chrome with only this feature on, then the patch's web_tests in `wpt_internal/fit-priority`.
 
-Ran 2026-12-26 05:48 UTC on Chromium [`dc3b9634bb`](https://chromium.googlesource.com/chromium/src/+/dc3b9634bb4664b52211370ae928274251ffc280).
+Ran 2026-12-26 20:00 UTC on Chromium [`82d80ef58c`](https://chromium.googlesource.com/chromium/src/+/82d80ef58c5649e3c0adce480df0e1e476d55c7e).
 
-16 tests: 12 passed, 2 skipped, 2 failed.
+29 tests: 27 passed, 2 skipped.
 
 ### Didn't pass or didn't run
 
-- `fit-priority/tests/fit-priority-intrinsic.html`: **failed** (19/20 subtests). Subtests failed in Chrome.
-  <details><summary>Log excerpt</summary>
+- `fit-priority/tests/fit-priority-collapse.html`: **skipped**. Couldn't run here: every subtest's precondition failed.
+- `wpt_internal/fit-priority/fit-priority-collapse.html`: **skipped**. Couldn't be checked here: every subtest that didn't pass had a failed precondition (PRECONDITION_FAILED).
 
-  <pre>FAIL  the automatic minimum height of a column
-  assert_equals: a column container in a 100px column shrinks to it: its min-content main size has only the always and indicator items (#intrinsic) expected 100 but got 120</pre>
-
-  </details>
-- `wpt_internal/fit-priority/fit-priority-intrinsic.html`: **failed** (FAIL). Failed.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  [FAIL] the automatic minimum height of a column
-    assert_equals: a column container in a 100px column shrinks to it: its min-content main size has only the always and indicator items (#intrinsic) expected 100 but got 120</pre>
-
-  </details>
-- `fit-priority/tests/fit-priority-collapse.html`: **skipped**. Couldn't run in Chrome here: every subtest's precondition failed.
-  <details><summary>Log excerpt</summary>
-
-  <pre>PRECONDITION_FAILED  a collapsed item takes no room and isn’t counted when everything fits
-  flex items with visibility: collapse aren’t collapsed in this browser
-  PRECONDITION_FAILED  a collapsed item isn’t counted beside a hidden one
-  flex items with visibility: collapse aren’t collapsed in this browser</pre>
-
-  </details>
-- `wpt_internal/fit-priority/fit-priority-collapse.html`: **skipped**. Couldn't be checked in Chrome here: every subtest that didn't pass had a failed precondition (PRECONDITION_FAILED).
-
-<details markdown="1"><summary>12 passed</summary>
+<details markdown="1"><summary>27 passed</summary>
 
 - `fit-priority/tests/fit-priority-algorithm.html` (33/33 subtests)
 - `fit-priority/tests/fit-priority-changes.html` (22/22 subtests)
@@ -49,11 +26,26 @@ Ran 2026-12-26 05:48 UTC on Chromium [`dc3b9634bb`](https://chromium.googlesourc
 - `fit-priority/tests/fit-priority-focus.html` (13/13 subtests)
 - `fit-priority/tests/fit-priority-hidden-boxes.html` (10/10 subtests)
 - `fit-priority/tests/fit-priority-hidden-items.html` (4/4 subtests)
+- `fit-priority/tests/fit-priority-intrinsic.html` (20/20 subtests)
 - `fit-priority/tests/fit-priority-order.html` (13/13 subtests)
 - `fit-priority/tests/fit-priority-paint.html` (1/1 subtests)
 - `fit-priority/tests/fit-priority-parsing.html` (27/27 subtests)
 - `fit-priority/tests/fit-priority-query.html` (20/20 subtests)
 - `fit-priority/tests/fit-priority-sizes.html` (23/23 subtests)
+- `wpt_internal/fit-priority/edge-cases.html`
+- `wpt_internal/fit-priority/fit-priority-algorithm.html`
+- `wpt_internal/fit-priority/fit-priority-changes.html`
+- `wpt_internal/fit-priority/fit-priority-computed.html`
+- `wpt_internal/fit-priority/fit-priority-fit.html`
+- `wpt_internal/fit-priority/fit-priority-focus.html`
+- `wpt_internal/fit-priority/fit-priority-hidden-boxes.html`
+- `wpt_internal/fit-priority/fit-priority-hidden-items.html`
+- `wpt_internal/fit-priority/fit-priority-intrinsic.html`
+- `wpt_internal/fit-priority/fit-priority-order.html`
+- `wpt_internal/fit-priority/fit-priority-paint.html`
+- `wpt_internal/fit-priority/fit-priority-parsing.html`
+- `wpt_internal/fit-priority/fit-priority-query.html`
+- `wpt_internal/fit-priority/fit-priority-sizes.html`
 
 </details>
 
