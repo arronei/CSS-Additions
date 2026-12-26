@@ -71,7 +71,10 @@ Adds the `:broken` pseudo-class and the `::fallback` pseudo-element for images t
 - DevTools can't force :broken from the Styles pane, and the protocol gains a `fallback` PseudoType, which the DevTools frontend doesn't know.
 - Unverified: that a LayoutInline for an unsized fallback img (as Blink used before it switched to a block flow) has no remaining assumption elsewhere that the img's box is a block, and that the reattach rule in ComputedStyle::NeedsReattachLayoutTree catches every change between sized and unsized.
 - `width`, `height` and `sizes=auto` on an unsized img showing fallback measure its text, not the broken image icon, which is a float. With no alternative text they are 0.
-- A broken image that has alternative text and a size keeps that size, as the spec says; Chromium shrinks it to its text. In a build with every patch on, 13 screenshot tests and `width-on-broken-data-src.html` in Chromium's `images/` folder gave new results. This patch is the likely cause, which a run without it hasn't confirmed yet.
+- A broken image that has alternative text and a size keeps that size, as the spec says; Chromium shrinks it to its text.
+  - Because broken images look different with this patch, 13 screenshot tests and `width-on-broken-data-src.html` in Chromium's `images/` folder give new results with the feature on.
+  - They pass with it off.
+  - So do `fast/media/media-svg-crash.html`, `editing/selection/select-missing-image.html` and `editing/pasteboard/drag-image-to-contenteditable-in-iframe.html`, whose differences haven't been looked at closely yet.
 
 ## Before you start
 
