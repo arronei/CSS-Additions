@@ -9,8 +9,8 @@ Project Incubator updates the patch every day so that it still applies to the la
 | Patch | [`grid-decoration.patch`](grid-decoration.patch) · <a href="grid-decoration.patch" download>Download</a> |
 | View the changes | [Side-by-side diff](https://arronei.github.io/CSS-Additions/diff/?patch=grid-decoration), with the changed files listed on the left |
 | Native demo | [Demo](../demo/): checks the browser's own implementation, with no polyfill, and shows pass, fail, or not supported for each behavior |
-| Chromium revision | [`82d80ef58c5649e3c0adce480df0e1e476d55c7e`](https://chromium.googlesource.com/chromium/src/+/82d80ef58c5649e3c0adce480df0e1e476d55c7e) |
-| Status | **Latest run 2026-12-25 on Chromium 82d80ef58c:** didn't pass memory; see the results page. |
+| Chromium revision | [`dc3b9634bb4664b52211370ae928274251ffc280`](https://chromium.googlesource.com/chromium/src/+/dc3b9634bb4664b52211370ae928274251ffc280) |
+| Status | **Built; passed 343 of 356 tests on 2026-12-26.** See the Checks table and the results page. |
 | Runtime flag | `GridDecoration` |
 
 ## Checks
@@ -22,9 +22,9 @@ them cover yet.
 
 | Check | Result | |
 | --- | --- | --- |
-| Works: the proposal's tests and the patch's own tests pass | Pending: Couldn't run: no test results | [Details](RESULTS.md#works) |
-| Memory safety: no errors under AddressSanitizer | Not passed: 384 tests ran as expected, 35 didn't: New failures: wpt_internal/grid-decoration/grid-decoration-paint-tracks.html, wpt_internal/grid-decoration/grid-decoration-animation.html, wpt_internal/grid-decoration/grid-decoration-repaint.html, wpt_internal/grid-decoration/grid-decoration-boxes.html, wpt_internal/grid-decoration/grid-decoration-subgrid.html, wpt_internal/grid-decoration/grid-decoration-syntax.html, wpt_internal/grid-decoration/grid-decoration-ignored-properties.html, wpt_internal/grid-decoration/grid-decoration-areas.html, wpt_internal/grid-decoration/grid-decoration-clip.html, wpt_internal/grid-decoration/grid-decoration-gap-rules.html, wpt_internal/grid-decoration/grid-decoration-lanes.html, wpt_internal/grid-decoration/grid-decoration-layout.html, wpt_internal/grid-decoration/grid-decoration-subpixel.html, wpt_internal/grid-decoration/grid-decoration-hosts.html, wpt_internal/grid-decoration/grid-decoration-once.html, wpt_internal/grid-decoration/grid-decoration-inset.html, wpt_internal/grid-decoration/grid-decoration-unaffected.html, wpt_internal/grid-decoration/grid-decoration-collapsed.html, wpt_internal/grid-decoration/grid-decoration-properties.html, wpt_internal/grid-decoration/grid-decoration-scroll.html, wpt_internal/grid-decoration/grid-decoration-tracks.html, wpt_internal/grid-decoration/grid-decoration-paint-groups.html, wpt_internal/grid-decoration/grid-decoration-area-boxes.html, wpt_internal/grid-decoration/grid-decoration-matching.html, wpt_internal/grid-decoration/grid-decoration-fragmentation-moved.html, wpt_internal/grid-decoration/grid-decoration-fragmentation.html, wpt_internal/grid-decoration/grid-decoration-cascade.html, wpt_internal/grid-decoration/grid-decoration-alignment.html, wpt_internal/grid-decoration/edge-cases.html, wpt_internal/grid-decoration/grid-decoration-writing-modes.html, wpt_internal/grid-decoration/grid-decoration-paint-order.html, wpt_internal/grid-decoration/grid-decoration-display.html, wpt_internal/grid-decoration/grid-decoration-paint-around.html, wpt_internal/grid-decoration/grid-decoration-paint-atomic.html, wpt_internal/grid-decoration/grid-decoration-cssom.html | [Details](RESULTS.md#memory-safety) |
-| No regressions in existing Chromium tests | Passed: All 380 tests ran as expected. | [Details](RESULTS.md#regressions) |
+| Works: the proposal's tests and the patch's own tests pass | Not passed: 343/356 proposal tests on Chromium dc3b9634bb, in a one-off build with other patches and all their features on. The patch's own web tests haven't been run on this version yet. | [Details](RESULTS.md#works) |
+| Memory safety: no errors under AddressSanitizer | Pending: not run yet | [Details](RESULTS.md#memory-safety) |
+| No regressions in existing Chromium tests | Pending: not run yet | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
 | Security review | Passed: the notes are in Details | [Details](RESULTS.md#security-review) |
 
@@ -94,8 +94,8 @@ In your Chromium `src` folder, start a branch at the revision the patch was made
 which keeps the patch's commit message and author:
 
 ```sh
-git fetch origin 82d80ef58c5649e3c0adce480df0e1e476d55c7e
-git checkout -b incubator/grid-decoration 82d80ef58c5649e3c0adce480df0e1e476d55c7e
+git fetch origin dc3b9634bb4664b52211370ae928274251ffc280
+git checkout -b incubator/grid-decoration dc3b9634bb4664b52211370ae928274251ffc280
 gclient sync
 python3 path/to/apply-patches.py path/to/grid-decoration.patch
 ```
@@ -129,11 +129,15 @@ The patch changes these files:
 - `third_party/blink/renderer/core/css/selector_checker.cc`
 - `third_party/blink/renderer/core/dom/element.cc`
 - `third_party/blink/renderer/core/inspector/inspector_dom_agent.cc`
+- `third_party/blink/renderer/core/layout/layout_object.cc`
 - `third_party/blink/renderer/core/paint/box_fragment_painter.cc`
 - `third_party/blink/renderer/core/paint/box_paint_invalidator.cc`
+- `third_party/blink/renderer/core/paint/box_painter.cc`
 - `third_party/blink/renderer/core/paint/build.gni`
 - `third_party/blink/renderer/core/paint/grid_decoration_painter.cc`
 - `third_party/blink/renderer/core/paint/grid_decoration_painter.h`
+- `third_party/blink/renderer/core/paint/object_paint_invalidator.cc`
+- `third_party/blink/renderer/core/paint/paint_layer.cc`
 - `third_party/blink/renderer/core/style/computed_style_constants.h`
 - `third_party/blink/renderer/core/style/computed_style_extra_fields.json5`
 - `third_party/blink/renderer/platform/graphics/paint/display_item.cc`

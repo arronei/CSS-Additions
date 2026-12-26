@@ -9,8 +9,8 @@ Project Incubator updates the patch every day so that it still applies to the la
 | Patch | [`truncated-text-copy.patch`](truncated-text-copy.patch) · <a href="truncated-text-copy.patch" download>Download</a> |
 | View the changes | [Side-by-side diff](https://arronei.github.io/CSS-Additions/diff/?patch=truncated-text-copy), with the changed files listed on the left |
 | Native demo | [Demo](../demo/): checks the browser's own implementation, with no polyfill, and shows pass, fail, or not supported for each behavior |
-| Chromium revision | [`82d80ef58c5649e3c0adce480df0e1e476d55c7e`](https://chromium.googlesource.com/chromium/src/+/82d80ef58c5649e3c0adce480df0e1e476d55c7e) |
-| Status | **Latest run 2026-12-25 on Chromium 82d80ef58c:** didn't pass works, memory; see the results page. |
+| Chromium revision | [`dc3b9634bb4664b52211370ae928274251ffc280`](https://chromium.googlesource.com/chromium/src/+/dc3b9634bb4664b52211370ae928274251ffc280) |
+| Status | **Built; passed 70 of 75 tests on 2026-12-26.** See the Checks table and the results page. |
 | Runtime flag | `TruncatedTextCopy` |
 
 ## Checks
@@ -22,9 +22,9 @@ them cover yet.
 
 | Check | Result | |
 | --- | --- | --- |
-| Works: the proposal's tests and the patch's own tests pass | Not passed: 14/40 proposal tests; web_tests: 2 tests ran as expected, 7 didn't: New failures: wpt_internal/truncated-text-copy/truncated-text-copy-highlight-cleared-by-script.html, wpt_internal/truncated-text-copy/truncated-text-copy-highlight-cleared-when-undrawn.html, wpt_internal/truncated-text-copy/truncated-text-copy-hit-testing.tentative.html, wpt_internal/truncated-text-copy/truncated-text-copy-highlight-gesture.html, wpt_internal/truncated-text-copy/truncated-text-copy-selecting.https.html, wpt_internal/truncated-text-copy/edge-cases.html, wpt_internal/truncated-text-copy/truncated-text-copy-highlight.html | [Details](RESULTS.md#works) |
-| Memory safety: no errors under AddressSanitizer | Not passed: 306 tests ran as expected (302 passed, 4 didn't), 16 didn't: 9 of them also fail without the feature. New failures: wpt_internal/truncated-text-copy/truncated-text-copy-hit-testing.tentative.html, wpt_internal/truncated-text-copy/truncated-text-copy-highlight-cleared-by-script.html, wpt_internal/truncated-text-copy/truncated-text-copy-highlight.html, wpt_internal/truncated-text-copy/truncated-text-copy-selecting.https.html, wpt_internal/truncated-text-copy/truncated-text-copy-highlight-gesture.html, wpt_internal/truncated-text-copy/truncated-text-copy-highlight-cleared-when-undrawn.html, wpt_internal/truncated-text-copy/edge-cases.html | [Details](RESULTS.md#memory-safety) |
-| No regressions in existing Chromium tests | Passed: 300 tests ran as expected (297 passed, 3 didn't), 13 didn't: 9 of them also fail without the feature. | [Details](RESULTS.md#regressions) |
+| Works: the proposal's tests and the patch's own tests pass | Not passed: 70/75 proposal tests on Chromium dc3b9634bb, in a one-off build with other patches and all their features on. The patch's own web tests haven't been run on this version yet. The two mixed-direction files ran again on the same build after their test helper was corrected. | [Details](RESULTS.md#works) |
+| Memory safety: no errors under AddressSanitizer | Pending: not run yet | [Details](RESULTS.md#memory-safety) |
+| No regressions in existing Chromium tests | Pending: not run yet | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
 | Security review | Passed: the notes are in Details | [Details](RESULTS.md#security-review) |
 
@@ -66,14 +66,12 @@ Adds the proposal's extended copy as a Blink editing command, `CopyWithHiddenTex
   - So the command counts a selection that ends exactly where the visible text ends (also one made by script) as including the ellipsis, and "only the ellipsis" is a caret on the truncation point, or a selection that starts there.
   - The highlight reftests (highlight, highlight-gesture, highlight-cleared-by-script, highlight-cleared-when-undrawn) fail for this.
 - Shift+Right and Shift+Left still step through the hidden text one character at a time (the four keyboard subtests in selecting fail), and autoscroll during a drag near the box's edge can still show hidden text.
-- Blink draws only end markers. A start marker (left-to-right text cut at its start in a right-to-left line) is handled when hit testing, but the command still takes the hidden run at the logical end.
 - Only the first fragment of a block-fragmented inline formatting context (multicol, printing) is searched for ellipses.
 - The attached word uses Blink's word boundaries, so punctuation right before the ellipsis (for example a hyphen) can count as the word.
 - The MappedEditingCommands histogram enum isn't updated for the new command id (141). The previous command, PasteFromImageUrl, isn't in it either.
-- Not built or run: everything was checked by reading only.
-  - The double click maps the hit-tested point into the block with FrameToDocument() and AbsoluteToLocalPoint(), which a build should confirm, also under transforms.
-  - The edge-cases test relies on testRunner.execCommand, testRunner.isCommandEnabled, eventSender, document.execCommand('paste') being allowed in content_shell, and on character rects from Range.getBoundingClientRect() to find the truncation point.
-- A line in a line-clamp box is always treated as clamped, even if the ellipsis on it comes from text-overflow; the clamp container is found by walking up the layout tree to the first box with line-clamp, and an anonymous one falls back to the end of the line.
+- The double click's mapping from the hit-tested point into the block isn't tested under transforms.
+- A line in a line-clamp box is always treated as clamped, even if the ellipsis on it comes from text-overflow, so a copy from it goes on to the end of the box.
+- The tests run only with Blink's CSSLineClamp feature on; there is no virtual suite with it off.
 
 ## Before you start
 
@@ -96,8 +94,8 @@ In your Chromium `src` folder, start a branch at the revision the patch was made
 which keeps the patch's commit message and author:
 
 ```sh
-git fetch origin 82d80ef58c5649e3c0adce480df0e1e476d55c7e
-git checkout -b incubator/truncated-text-copy 82d80ef58c5649e3c0adce480df0e1e476d55c7e
+git fetch origin dc3b9634bb4664b52211370ae928274251ffc280
+git checkout -b incubator/truncated-text-copy dc3b9634bb4664b52211370ae928274251ffc280
 gclient sync
 python3 path/to/apply-patches.py path/to/truncated-text-copy.patch
 ```
@@ -120,9 +118,12 @@ The patch changes these files:
 - `third_party/blink/renderer/core/editing/commands/editing_command_type.h`
 - `third_party/blink/renderer/core/editing/commands/editor_command.cc`
 - `third_party/blink/renderer/core/editing/commands/editor_command_names.h`
+- `third_party/blink/renderer/core/editing/layout_selection.cc`
+- `third_party/blink/renderer/core/editing/layout_selection.h`
 - `third_party/blink/renderer/core/editing/selection_controller.cc`
 - `third_party/blink/renderer/core/layout/inline/inline_cursor.cc`
 - `third_party/blink/renderer/core/layout/inline/inline_cursor.h`
+- `third_party/blink/renderer/core/layout/layout_text.cc`
 - `third_party/blink/renderer/platform/runtime_enabled_features.json5`
 - `third_party/blink/web_tests/wpt_internal/truncated-text-copy/README.md`
 - `third_party/blink/web_tests/wpt_internal/truncated-text-copy/REQUIREMENTS.md`
@@ -130,6 +131,7 @@ The patch changes these files:
 - `third_party/blink/web_tests/wpt_internal/truncated-text-copy/edge-cases.html`
 - `third_party/blink/web_tests/wpt_internal/truncated-text-copy/support/helpers.js`
 - `third_party/blink/web_tests/wpt_internal/truncated-text-copy/support/highlight-after-gesture.js`
+- `third_party/blink/web_tests/wpt_internal/truncated-text-copy/support/mixed-direction.js`
 - `third_party/blink/web_tests/wpt_internal/truncated-text-copy/support/reference-model.js`
 - `third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-accessibility.html`
 - `third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-highlight-cleared-by-script.html`
@@ -141,6 +143,8 @@ The patch changes these files:
 - `third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-highlight.html`
 - `third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-hit-testing.tentative.html`
 - `third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-manual.html`
+- `third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-mixed-direction-hit-testing.tentative.html`
+- `third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-mixed-direction.https.html`
 - `third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-selecting.https.html`
 - `third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-selection-api.https.html`
 - `tools/metrics/histograms/enums.xml`
