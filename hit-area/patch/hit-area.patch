@@ -51,7 +51,7 @@ Not upstreamed: an experiment published by Project Incubator.
  .../hit-area/hit-area-clipping.html           | 158 +++++
  .../hit-area/hit-area-events.html             |  71 +++
  .../hit-area/hit-area-fragments.html          |  62 ++
- .../wpt_internal/hit-area/hit-area-input.html | 235 ++++++++
+ .../wpt_internal/hit-area/hit-area-input.html | 233 ++++++++
  .../hit-area/hit-area-manual.html             |  82 +++
  .../hit-area/hit-area-nearest.html            | 107 ++++
  .../hit-area/hit-area-paint-ref.html          |  12 +
@@ -62,10 +62,10 @@ Not upstreamed: an experiment published by Project Incubator.
  .../hit-area/hit-area-transforms.html         |  55 ++
  .../hit-area/hit-area-unchanged.html          |  71 +++
  .../hit-area/hit-area-values.html             |  95 +++
- .../wpt_internal/hit-area/support/helpers.js  |  92 +++
+ .../wpt_internal/hit-area/support/helpers.js  | 112 ++++
  tools/metrics/histograms/enums.xml            |   2 +
  .../histograms/metadata/blink/enums.xml       |   1 +
- 53 files changed, 3686 insertions(+)
+ 53 files changed, 3704 insertions(+)
  create mode 100644 third_party/blink/renderer/core/animation/css_hit_area_interpolation_type.cc
  create mode 100644 third_party/blink/renderer/core/animation/css_hit_area_interpolation_type.h
  create mode 100644 third_party/blink/renderer/core/css/properties/longhands/hit_area_custom.cc
@@ -159,7 +159,7 @@ index ef5a037548fa4..9c3a02e957058 100644
      //    the existing items).
      // 2. Run the src/tools/metrics/histograms/update_use_counter_css.py script
 diff --git a/third_party/blink/renderer/build/scripts/core/style/make_computed_style_base.py b/third_party/blink/renderer/build/scripts/core/style/make_computed_style_base.py
-index 7f66c0573d21e..be8c3bfc2d862
+index 7f66c0573d21e..be8c3bfc2d862 100644
 --- a/third_party/blink/renderer/build/scripts/core/style/make_computed_style_base.py
 +++ b/third_party/blink/renderer/build/scripts/core/style/make_computed_style_base.py
 @@ -64,6 +64,7 @@ ALIGNMENT_ORDER = [
@@ -3253,10 +3253,10 @@ index 0000000000000..0a280adf6f5af
 +</script>
 diff --git a/third_party/blink/web_tests/wpt_internal/hit-area/hit-area-input.html b/third_party/blink/web_tests/wpt_internal/hit-area/hit-area-input.html
 new file mode 100644
-index 0000000000000..537596b4f142c
+index 0000000000000..c1cb3b24547a0
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/hit-area/hit-area-input.html
-@@ -0,0 +1,235 @@
+@@ -0,0 +1,233 @@
 +<!doctype html>
 +<meta charset="utf-8">
 +<title>hit-area: real input in the extended area</title>
@@ -3444,8 +3444,7 @@ index 0000000000000..537596b4f142c
 +    const allow = (event) => event.preventDefault();
 +    for (const type of ['dragenter', 'dragover', 'drop']) a.addEventListener(type, allow);
 +    source.addEventListener('dragstart', (event) => event.dataTransfer.setData('text/plain', 'x'));
-+    await pointer().pointerMove(320, 120).pointerDown().pointerMove(310, 120).pointerMove(200, 120).pointerMove(142, 112).pointerMove(140, 110).pause(100).pointerUp().send();
-+    await settled();
++    await drag([320, 120], [310, 120], [200, 120], [142, 112], [140, 110]);
 +    assert_in_array('dragstart source', log, 'precondition: the drag started');
 +    for (const type of ['dragenter', 'dragover', 'drop']) assert_in_array(`${type} a`, log, 'an element with an extended area is a larger drop target (#unchanged, Drops)');
 +  }, 'the area is a drop target');
@@ -3454,8 +3453,7 @@ index 0000000000000..537596b4f142c
 +    await place(t, '<div class="box" id="a" draggable="true" style="hit-area: outset(40px)"></div>');
 +    const log = record(t, stage, ['dragstart']);
 +    a.addEventListener('dragstart', (event) => event.dataTransfer.setData('text/plain', 'x'));
-+    await pointer().pointerMove(80, 110).pointerDown().pointerMove(85, 115).pointerMove(100, 140).pointerMove(120, 150).pointerUp().send();
-+    await settled();
++    await drag([80, 110], [85, 115], [100, 140], [120, 150]);
 +    assert_array_equals(log, ['dragstart a'], 'a press in the area starts dragging the element (#hit-testing, drag events)');
 +  }, 'a drag that starts in the area drags the element');
 +
@@ -4161,10 +4159,10 @@ index 0000000000000..39ff12c78d19d
 +</body>
 diff --git a/third_party/blink/web_tests/wpt_internal/hit-area/support/helpers.js b/third_party/blink/web_tests/wpt_internal/hit-area/support/helpers.js
 new file mode 100644
-index 0000000000000..953db901c9bdc
+index 0000000000000..3682b7d09ca8d
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/hit-area/support/helpers.js
-@@ -0,0 +1,92 @@
+@@ -0,0 +1,112 @@
 +// Helpers for the CSS Hit Area tests.
 +
 +// Waits until layout has settled: sizes and positions that depend on a query's answer or on another box are final after a frame.
@@ -4205,6 +4203,26 @@ index 0000000000000..953db901c9bdc
 +// Real input, through testdriver.js.
 +const pointer = () => new test_driver.Actions();
 +const moveTo = async (x, y) => { await pointer().pointerMove(x, y).send(); await settled(); };
++// Presses at the first point, drags through the others, and releases at the last one.
++async function drag(start, ...points) {
++  if (window.eventSender) {
++    // In Chromium's own test runner, only its eventSender can carry out a drag and drop.
++    eventSender.dragMode = false; // Otherwise it holds the moves back until the button is up.
++    eventSender.mouseMoveTo(...start);
++    eventSender.mouseDown();
++    for (const point of points) {
++      eventSender.mouseMoveTo(...point);
++      await settled();
++    }
++    eventSender.mouseUp();
++    eventSender.dragMode = true;
++  } else {
++    let actions = pointer().pointerMove(...start).pointerDown();
++    for (const point of points) actions = actions.pointerMove(...point);
++    await actions.pause(100).pointerUp().send();
++  }
++  await settled();
++}
 +// Leaves the pointer where nothing listens, so its position doesn't affect the next subtest. Call it first in a subtest that uses the pointer.
 +async function park(t) {
 +  t.add_cleanup(() => pointer().pointerMove(780, 580).send());
