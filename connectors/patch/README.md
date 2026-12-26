@@ -9,8 +9,8 @@ Project Incubator updates the patch every day so that it still applies to the la
 | Patch | [`connectors.patch`](connectors.patch) · <a href="connectors.patch" download>Download</a> |
 | View the changes | [Side-by-side diff](https://arronei.github.io/CSS-Additions/diff/?patch=connectors), with the changed files listed on the left |
 | Native demo | [Demo](../demo/): checks the browser's own implementation, with no polyfill, and shows pass, fail, or not supported for each behavior |
-| Chromium revision | [`dc3b9634bb4664b52211370ae928274251ffc280`](https://chromium.googlesource.com/chromium/src/+/dc3b9634bb4664b52211370ae928274251ffc280) |
-| Status | **Built; passed 347 of 348 tests on 2026-12-26.** See the Checks table and the results page. |
+| Chromium revision | [`82d80ef58c5649e3c0adce480df0e1e476d55c7e`](https://chromium.googlesource.com/chromium/src/+/82d80ef58c5649e3c0adce480df0e1e476d55c7e) |
+| Status | **Built; passed 348 of 348 tests on 2026-12-26.** See the Checks table and the results page. |
 | Runtime flag | `CSSConnectors` |
 
 ## Checks
@@ -22,7 +22,7 @@ them cover yet.
 
 | Check | Result | |
 | --- | --- | --- |
-| Works: the proposal's tests and the patch's own tests pass | Not passed: 347/348 proposal tests on Chromium dc3b9634bb, in a one-off build with other patches and all their features on. web_tests: 25 tests ran as expected, 1 didn't: New failures: wpt_internal/connectors/connector-placement.html | [Details](RESULTS.md#works) |
+| Works: the proposal's tests and the patch's own tests pass | Passed: 348/348 proposal tests on Chromium 82d80ef58c, in a one-off build with other patches and all their features on. web_tests: 26 tests ran as expected. | [Details](RESULTS.md#works) |
 | Memory safety: no errors under AddressSanitizer | Pending: not run yet | [Details](RESULTS.md#memory-safety) |
 | No regressions in existing Chromium tests | Pending: not run yet | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
@@ -55,7 +55,7 @@ Adds `connector()`, a basic shape that is a line from one anchor element to anot
 ### Not implemented yet
 
 - Open spec questions (review notes, Ambiguities 4, 6, 8, 9) are built on the current spec text: "the gaps leave nothing" is read as "the ends meet or have passed each other along the line", a curve with a reach and one without interpolate discretely, and the elbow reach is always explicit in the computed value (16px, dropped from serialization). Overlapping or touching boxes with two center ends, given or automatic, now give an empty path in every route, as settled on 2026-12-24.
-- Scrolling: anchors inside a scroll container between them and the containing block are placed at their unscrolled positions; anchor() follows such scrolling through the default anchor, and connector() doesn't yet (the "anchor in another scroll container that is already scrolled" test fails).
+- Scrolling: an anchor in a scroll container inside the containing block is placed where anchor() puts it, which counts the scroll offset only if the anchor scrolls with the box's default anchor (`position-anchor`). When that container is scrolled later, the line moves only at the next layout of the box, or with the box if it uses anchor() itself (Ambiguity 8).
 - Block fragmentation: a box laid out inside a fragmentation context (columns, printing) gets an empty path.
 - Running compositor transform animations of an anchor aren't followed between main-thread frames.
 - A transform on the box itself (other than offset-path) moves the path with the box, though the spec puts the path on the page.
@@ -63,7 +63,7 @@ Adds `connector()`, a basic shape that is a line from one anchor element to anot
   - A border-radius overflow clip isn't rounded while a connector() border-shape is set.
   - On a replaced element the contents are clipped away.
 - Names in a border-shape connector() that has a reference box (a CSSValuePair) and names in keyframes aren't populated with their style sheet's tree scope: they use the element's tree scope.
-- Not verified by a build: the whole patch was written without compiling, so any API mismatch is unconfirmed. A composited clip-path animation of a connector would clip everything for its duration, because the compositor path reads the empty shape.
+- A composited clip-path animation of a connector would clip everything for its duration, because the compositor path reads the empty shape.
 
 ## Before you start
 
@@ -86,8 +86,8 @@ In your Chromium `src` folder, start a branch at the revision the patch was made
 which keeps the patch's commit message and author:
 
 ```sh
-git fetch origin dc3b9634bb4664b52211370ae928274251ffc280
-git checkout -b incubator/connectors dc3b9634bb4664b52211370ae928274251ffc280
+git fetch origin 82d80ef58c5649e3c0adce480df0e1e476d55c7e
+git checkout -b incubator/connectors 82d80ef58c5649e3c0adce480df0e1e476d55c7e
 gclient sync
 python3 path/to/apply-patches.py path/to/connectors.patch
 ```
@@ -225,6 +225,8 @@ vpython3 third_party/blink/tools/run_web_tests.py -t Default --additional-driver
 ```
 
 ## Changes since the last patch
+
+An anchor in a scroll container that is already scrolled is now where `anchor()` puts it for the same box. Before, the line went to its place without the scroll offset. A new check in `edge-cases.html` compares the two with three default anchors.
 
 The spec now settles boxes that overlap: while the two anchor boxes overlap or touch and both ends are center, given or automatic, the path is empty in every route (before, only a line that would run backward was empty).
 

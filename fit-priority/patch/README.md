@@ -9,8 +9,8 @@ Project Incubator updates the patch every day so that it still applies to the la
 | Patch | [`fit-priority.patch`](fit-priority.patch) · <a href="fit-priority.patch" download>Download</a> |
 | View the changes | [Side-by-side diff](https://arronei.github.io/CSS-Additions/diff/?patch=fit-priority), with the changed files listed on the left |
 | Native demo | [Demo](../demo/): checks the browser's own implementation, with no polyfill, and shows pass, fail, or not supported for each behavior |
-| Chromium revision | [`dc3b9634bb4664b52211370ae928274251ffc280`](https://chromium.googlesource.com/chromium/src/+/dc3b9634bb4664b52211370ae928274251ffc280) |
-| Status | **Built; passed 212 of 213 tests on 2026-12-26.** See the Checks table and the results page. |
+| Chromium revision | [`82d80ef58c5649e3c0adce480df0e1e476d55c7e`](https://chromium.googlesource.com/chromium/src/+/82d80ef58c5649e3c0adce480df0e1e476d55c7e) |
+| Status | **Built; passed 213 of 213 tests on 2026-12-26.** See the Checks table and the results page. |
 | Runtime flag | `FitPriority` |
 
 ## Checks
@@ -22,7 +22,7 @@ them cover yet.
 
 | Check | Result | |
 | --- | --- | --- |
-| Works: the proposal's tests and the patch's own tests pass | Not passed: 212/213 proposal tests on Chromium dc3b9634bb, in a one-off build with other patches and all their features on. web_tests: 13 tests ran as expected, 1 couldn't be checked here (precondition failed), 1 didn't: New failures: wpt_internal/fit-priority/fit-priority-intrinsic.html | [Details](RESULTS.md#works) |
+| Works: the proposal's tests and the patch's own tests pass | Passed: 213/213 proposal tests on Chromium 82d80ef58c, in a one-off build with other patches and all their features on. 2 more subtests need flex items with visibility: collapse to collapse, which Chromium doesn't do, so they couldn't run and aren't counted. web_tests: 14 tests ran as expected, 1 couldn't be checked here (precondition failed). | [Details](RESULTS.md#works) |
 | Memory safety: no errors under AddressSanitizer | Pending: not run yet | [Details](RESULTS.md#memory-safety) |
 | No regressions in existing Chromium tests | Pending: not run yet | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
@@ -51,7 +51,7 @@ Adds `overflow-items: hide`, which makes a single-line flex container hide the i
 ### Not implemented yet
 
 - Fragmented flex containers (printing, multicol) hide nothing: the algorithm runs only without block fragmentation.
-- A column container's min-content main size isn't changed (Ambiguity 6); only row intrinsic sizes leave items out. The test "the automatic minimum height of a column" is expected to fail.
+- A column's min-content height (its always and indicator items) is used only for its automatic minimum height in another column, and only when it's less than the height of its contents. `height: min-content` is the same as `auto`, as for other boxes.
 - A popover or modal dialog in the top layer inside a hidden item can't be hit or focused, but may stay painted after the item is hidden, since pre-paint doesn't revisit the top layer.
 - `container-type: inherit` (and `revert`) doesn't carry fit-state, which is kept in its own field because ContainerType's bits are full.
 - `focus()` and Tab right after a change and before the next layout use the previous layout's hidden set.
@@ -83,8 +83,8 @@ In your Chromium `src` folder, start a branch at the revision the patch was made
 which keeps the patch's commit message and author:
 
 ```sh
-git fetch origin dc3b9634bb4664b52211370ae928274251ffc280
-git checkout -b incubator/fit-priority dc3b9634bb4664b52211370ae928274251ffc280
+git fetch origin 82d80ef58c5649e3c0adce480df0e1e476d55c7e
+git checkout -b incubator/fit-priority 82d80ef58c5649e3c0adce480df0e1e476d55c7e
 gclient sync
 python3 path/to/apply-patches.py path/to/fit-priority.patch
 ```
@@ -122,6 +122,7 @@ The patch changes these files:
 - `third_party/blink/renderer/core/css/resolver/style_builder_converter.h`
 - `third_party/blink/renderer/core/dom/document.cc`
 - `third_party/blink/renderer/core/dom/element.cc`
+- `third_party/blink/renderer/core/dom/range.cc`
 - `third_party/blink/renderer/core/layout/build.gni`
 - `third_party/blink/renderer/core/layout/flex/fit_priority.cc`
 - `third_party/blink/renderer/core/layout/flex/fit_priority.h`
@@ -156,7 +157,6 @@ The patch changes these files:
 - `third_party/blink/web_tests/wpt_internal/fit-priority/support/helpers.js`
 - `tools/metrics/histograms/enums.xml`
 - `tools/metrics/histograms/metadata/blink/enums.xml`
-- `third_party/blink/renderer/core/dom/range.cc`
 
 ## Build
 
@@ -204,6 +204,8 @@ vpython3 third_party/blink/tools/run_web_tests.py -t Default --additional-driver
 ```
 
 ## Changes since the last patch
+
+A column that hides items can now shrink in another column, down to its always and indicator items. Before, its automatic minimum height had every item, so it never got short enough to hide any. New checks in `edge-cases.html` cover padding, gaps, and a column with nothing to hide.
 
 Items now hide in more cases where room is limited, and the tests are re-synced.
 
