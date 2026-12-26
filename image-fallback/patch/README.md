@@ -23,7 +23,7 @@ them cover yet.
 | Check | Result | |
 | --- | --- | --- |
 | Works: the proposal's tests and the patch's own tests pass | Passed: 82/82 proposal tests on Chromium dc3b9634bb, in a one-off build with other patches and all their features on. web_tests: All 13 tests ran as expected. | [Details](RESULTS.md#works) |
-| Memory safety: no errors under AddressSanitizer | Pending: not run yet | [Details](RESULTS.md#memory-safety) |
+| Memory safety: no errors under AddressSanitizer | Passed: No memory errors and no leaks under AddressSanitizer, in a one-off build with other patches and all their features on. 392 of 392 tests ran as expected. | [Details](RESULTS.md#memory-safety) |
 | No regressions in existing Chromium tests | Passed: 378 tests ran as expected, 1 didn't: it passes unexpectedly, and did so in one of two runs with every proposal feature off. | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
 | Security review | Passed: the notes are in Details | [Details](RESULTS.md#security-review) |

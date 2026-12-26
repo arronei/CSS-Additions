@@ -45,11 +45,26 @@ Ran 2026-12-26 08:45 UTC on Chromium [`dc3b9634bb`](https://chromium.googlesourc
 
 ## Memory safety
 
-**Pending**
+**Passed**: No memory errors and no leaks under AddressSanitizer, in a one-off build with other patches and all their features on. 990 of 1000 tests ran as expected; 10 didn't, and all of those also fail with every proposal feature off.
 
 The patch's web_tests and the regression folders below, in an AddressSanitizer build with leak detection. A crash, memory error or leak fails a test.
 
-This check is still running, or hasn't run yet for this version of the patch.
+Ran 2026-12-26 14:00 UTC on Chromium [`dc3b9634bb`](https://chromium.googlesource.com/chromium/src/+/dc3b9634bb4664b52211370ae928274251ffc280).
+
+10 tests: 10 known failures.
+
+### Didn't pass or didn't run
+
+- `external/wpt/editing/other/insert-text-in-void-element.tentative.html`: **known failure** (FAIL). Also fails with every proposal feature off in this build, so no proposal caused it.
+- `external/wpt/editing/other/paste-as-plaintext-data.tentative.https.html`: **known failure** (TIMEOUT). Also fails with every proposal feature off in this build, so no proposal caused it.
+- `external/wpt/editing/other/paste-multiline-text-as-plaintext.tentative.https.html?white-space=pre`: **known failure** (FAIL). Also fails with every proposal feature off in this build, so no proposal caused it.
+- `external/wpt/editing/other/paste-multiline-text-as-plaintext.tentative.https.html?white-space=pre-line`: **known failure** (FAIL). Also fails with every proposal feature off in this build, so no proposal caused it.
+- `external/wpt/editing/other/paste-multiline-text-as-plaintext.tentative.https.html?white-space=pre-wrap`: **known failure** (FAIL). Also fails with every proposal feature off in this build, so no proposal caused it.
+- `external/wpt/selection/contenteditable/modifying-selection-with-non-primary-mouse-button.tentative.html?middle`: **known failure** (FAIL). Also fails with every proposal feature off in this build, so no proposal caused it.
+- `external/wpt/selection/contenteditable/modifying-selection-with-non-primary-mouse-button.tentative.html?secondary`: **known failure** (FAIL). Also fails with every proposal feature off in this build, so no proposal caused it.
+- `external/wpt/selection/contenteditable/modifying-selection-with-primary-mouse-button.tentative.html`: **known failure** (FAIL). Also fails with every proposal feature off in this build, so no proposal caused it.
+- `external/wpt/selection/selection-direction-on-double-click.tentative.html`: **known failure** (FAIL). Also fails with every proposal feature off in this build, so no proposal caused it.
+- `external/wpt/selection/selection-direction-on-triple-click.tentative.html`: **known failure** (FAIL). Also fails with every proposal feature off in this build, so no proposal caused it.
 
 ## Regressions
 
