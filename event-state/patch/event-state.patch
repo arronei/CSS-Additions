@@ -146,10 +146,10 @@ index 42a11453ef218..f0e108eefa591 100644
    "css_font_face.cc",
 diff --git a/third_party/blink/renderer/core/css/css_event_state.cc b/third_party/blink/renderer/core/css/css_event_state.cc
 new file mode 100644
-index 0000000000000..137b999e2e5ed
+index 0000000000000..a0fc585e15a90
 --- /dev/null
 +++ b/third_party/blink/renderer/core/css/css_event_state.cc
-@@ -0,0 +1,532 @@
+@@ -0,0 +1,574 @@
 +// Copyright 2026 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -213,8 +213,9 @@ index 0000000000000..137b999e2e5ed
 +namespace {
 +
 +// Present on a document once a style for it could hold an event-fire value
-+// other than none: a style sheet, a style attribute or a CSSOM change parsed
-+// one with the document as its context, or a style was computed with one.
++// other than none: the text of one of its style sheets names event-fire, a
++// style attribute or a CSSOM change parsed a value with the document as its
++// context, or a style was computed with one.
 +// Events in a document without it change nothing and don't update style.
 +// Its presence is the whole state, and it stays for the document's lifetime.
 +// https://arronei.github.io/CSS-Additions/event-state/spec/#applying
@@ -579,6 +580,47 @@ index 0000000000000..137b999e2e5ed
 +
 +CSSEventStateChanges::~CSSEventStateChanges() = default;
 +
++// static
++bool CSSEventStateChanges::NeedsPointerBoundaryEvent(const Node& target) {
++  const Document& document = target.GetDocument();
++  if (!CSSEventStateUsage::IsUsed(document)) {
++    return false;
++  }
++  // These events don't bubble and, from user input, aren't composed, so only
++  // the target's own style counts.
++  const auto* element = DynamicTo<Element>(target);
++  if (!element) {
++    return false;
++  }
++  // With style changes pending, let the dispatch update the style and decide.
++  if (document.NeedsLayoutTreeUpdate()) {
++    return true;
++  }
++  const ComputedStyle* style = element->GetComputedStyle();
++  return style && style->EventFire();
++}
++
++// static
++bool CSSEventStateChanges::SheetTextUsesEventFire(const String& sheet_text) {
++  // Look for the hyphen, which is quick to find, and then around it.
++  constexpr wtf_size_t kHyphen = 5;
++  constexpr wtf_size_t kLength = 10;
++  for (wtf_size_t i = sheet_text.find('-'); i != String::npos;
++       i = sheet_text.find('-', i + 1)) {
++    if (i >= kHyphen && sheet_text.length() - (i - kHyphen) >= kLength &&
++        EqualIgnoringAsciiCase(StringView(sheet_text, i - kHyphen, kLength),
++                               StringView("event-fire"))) {
++      return true;
++    }
++  }
++  return false;
++}
++
++// static
++void CSSEventStateChanges::MarkUsedIn(Document& document) {
++  CSSEventStateUsage::MarkUsed(document);
++}
++
 +// https://arronei.github.io/CSS-Additions/event-state/spec/#apply-attribute-changes
 +void CSSEventStateChanges::Apply(const Event& event) {
 +  if (elements_.empty() || event.defaultPrevented()) {
@@ -684,10 +726,10 @@ index 0000000000000..137b999e2e5ed
 +}  // namespace blink
 diff --git a/third_party/blink/renderer/core/css/css_event_state.h b/third_party/blink/renderer/core/css/css_event_state.h
 new file mode 100644
-index 0000000000000..a490694eed305
+index 0000000000000..b37fd8af09fc1
 --- /dev/null
 +++ b/third_party/blink/renderer/core/css/css_event_state.h
-@@ -0,0 +1,48 @@
+@@ -0,0 +1,63 @@
 +// Copyright 2026 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -701,12 +743,15 @@ index 0000000000000..a490694eed305
 +#include "third_party/blink/renderer/platform/heap/member.h"
 +#include "third_party/blink/renderer/platform/wtf/allocator/allocator.h"
 +#include "third_party/blink/renderer/platform/wtf/text/atomic_string.h"
++#include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
 +#include "third_party/blink/renderer/platform/wtf/vector.h"
 +
 +namespace blink {
 +
++class Document;
 +class Element;
 +class Event;
++class Node;
 +
 +// Project Incubator: the attribute changes that 'event-fire' calls for, for
 +// one dispatch of an event. The constructor collects them, once the event's
@@ -723,6 +768,18 @@ index 0000000000000..a490694eed305
 +  CSSEventStateChanges& operator=(const CSSEventStateChanges&) = delete;
 +
 +  void Apply(const Event&);
++
++  // Whether a pointerenter or pointerleave at `target` could change an
++  // attribute. Those events are otherwise dispatched only where something
++  // listens for them. Call it only when CSSEventState is enabled.
++  static bool NeedsPointerBoundaryEvent(const Node& target);
++
++  // Whether the text of a style sheet names event-fire. Declarations are
++  // parsed lazily, so parsing the sheet doesn't tell.
++  static bool SheetTextUsesEventFire(const String& sheet_text);
++
++  // Events in `document` collect changes from now on.
++  static void MarkUsedIn(Document& document);
 +
 + private:
 +  enum class Action : uint8_t { kSet, kClear, kToggle };
@@ -3562,6 +3619,151 @@ index 7afe668b0ce75..26a7169ccc286 100644
  </enum>
  
  <!-- LINT.ThenChange(//third_party/blink/public/mojom/use_counter/metrics/css_property_id.mojom:CSSSampleId) -->
+diff --git a/third_party/blink/renderer/core/css/parser/css_parser_impl.cc b/third_party/blink/renderer/core/css/parser/css_parser_impl.cc
+index 86543905645e2..5a94c508a368f 100644
+--- a/third_party/blink/renderer/core/css/parser/css_parser_impl.cc
++++ b/third_party/blink/renderer/core/css/parser/css_parser_impl.cc
+@@ -18,6 +18,7 @@
+ #include "third_party/blink/renderer/core/animation/timeline_offset.h"
+ #include "third_party/blink/renderer/core/core_probes_inl.h"
+ #include "third_party/blink/renderer/core/css/css_custom_ident_value.h"
++#include "third_party/blink/renderer/core/css/css_event_state.h"
+ #include "third_party/blink/renderer/core/css/css_font_family_value.h"
+ #include "third_party/blink/renderer/core/css/css_identifier_value_mappings.h"
+ #include "third_party/blink/renderer/core/css/css_keyframes_rule.h"
+@@ -528,6 +529,13 @@ ParseSheetResult CSSParserImpl::ParseStyleSheet(
+ 
+   TRACE_EVENT_BEGIN("blink,blink_style",
+                     "CSSParserImpl::parseStyleSheet.parse");
++  // Project Incubator: event-state. Whether a sheet uses event-fire can't wait
++  // for its declarations to be parsed, which may be only once they match.
++  // https://arronei.github.io/CSS-Additions/event-state/spec/#applying
++  if (RuntimeEnabledFeatures::CSSEventStateEnabled() &&
++      CSSEventStateChanges::SheetTextUsesEventFire(string)) {
++    style_sheet->SetUsesEventFire();
++  }
+   CSSParserTokenStream stream(string);
+   CSSParserImpl parser(context, style_sheet);
+   if (defer_property_parsing == CSSDeferPropertyParsing::kYes) {
+diff --git a/third_party/blink/renderer/core/css/style_sheet_contents.cc b/third_party/blink/renderer/core/css/style_sheet_contents.cc
+index ea77ead814bb3..b7c3d3b80b8b1 100644
+--- a/third_party/blink/renderer/core/css/style_sheet_contents.cc
++++ b/third_party/blink/renderer/core/css/style_sheet_contents.cc
+@@ -20,6 +20,7 @@
+ 
+ #include "third_party/blink/renderer/core/css/style_sheet_contents.h"
+ 
++#include "third_party/blink/renderer/core/css/css_event_state.h"
+ #include "third_party/blink/renderer/core/css/css_property_value_set.h"
+ #include "third_party/blink/renderer/core/css/css_style_sheet.h"
+ #include "third_party/blink/renderer/core/css/parser/css_parser.h"
+@@ -85,6 +86,7 @@ StyleSheetContents::StyleSheetContents(const CSSParserContext* context,
+       has_single_owner_document_(true),
+       is_used_from_text_cache_(false),
+       is_used_from_resource_cache_(false),
++      uses_event_fire_(false),
+       parser_context_(context) {}
+ 
+ StyleSheetContents::StyleSheetContents(const StyleSheetContents& o)
+@@ -107,6 +109,7 @@ StyleSheetContents::StyleSheetContents(const StyleSheetContents& o)
+       has_single_owner_document_(true),
+       is_used_from_text_cache_(false),
+       is_used_from_resource_cache_(false),
++      uses_event_fire_(o.uses_event_fire_),
+       parser_context_(o.parser_context_),
+       source_map_url_(o.source_map_url_) {
+   if (o.private_property_registry_) {
+@@ -231,6 +234,13 @@ void StyleSheetContents::SetHasMediaQueries() {
+   }
+ }
+ 
++void StyleSheetContents::SetUsesEventFire() {
++  uses_event_fire_ = true;
++  if (Document* document = AnyOwnerDocument()) {
++    CSSEventStateChanges::MarkUsedIn(*document);
++  }
++}
++
+ void StyleSheetContents::SetHasMixinRules() {
+   if (has_mixin_rules_) {
+     return;
+@@ -733,6 +743,12 @@ void StyleSheetContents::RegisterClient(CSSStyleSheet* sheet) {
+     return;
+   }
+ 
++  // Project Incubator: event-state. The memory cache can share these contents
++  // with a document that didn't parse them.
++  if (uses_event_fire_) {
++    CSSEventStateChanges::MarkUsedIn(*sheet->OwnerDocument());
++  }
++
+   if (Document* document = ClientSingleOwnerDocument()) {
+     if (sheet->OwnerDocument() != document) {
+       has_single_owner_document_ = false;
+diff --git a/third_party/blink/renderer/core/css/style_sheet_contents.h b/third_party/blink/renderer/core/css/style_sheet_contents.h
+index b32a3b900aa67..0f1d3bfc7c27d 100644
+--- a/third_party/blink/renderer/core/css/style_sheet_contents.h
++++ b/third_party/blink/renderer/core/css/style_sheet_contents.h
+@@ -127,6 +127,10 @@ class CORE_EXPORT StyleSheetContents final
+   void SetHasFontFaceRule() { has_font_face_rule_ = true; }
+   bool HasFontFaceRule() const { return has_font_face_rule_; }
+ 
++  // Project Incubator: event-state. The sheet's text names event-fire, so the
++  // documents that use the sheet, now or later, collect attribute changes.
++  void SetUsesEventFire();
++
+   void ParserAddNamespace(const AtomicString& prefix, const AtomicString& uri);
+   void ParserAppendRule(StyleRuleBase*);
+ 
+@@ -328,6 +332,7 @@ class CORE_EXPORT StyleSheetContents final
+   bool has_single_owner_document_ : 1;
+   bool is_used_from_text_cache_ : 1;
+   bool is_used_from_resource_cache_ : 1;
++  bool uses_event_fire_ : 1;
+ 
+   Member<const CSSParserContext> parser_context_;
+   Member<PropertyRegistry> private_property_registry_;
+diff --git a/third_party/blink/renderer/core/input/pointer_event_manager.cc b/third_party/blink/renderer/core/input/pointer_event_manager.cc
+index 24417e17666ad..6fd8adabed23b 100644
+--- a/third_party/blink/renderer/core/input/pointer_event_manager.cc
++++ b/third_party/blink/renderer/core/input/pointer_event_manager.cc
+@@ -9,6 +9,7 @@
+ #include "third_party/blink/public/common/features.h"
+ #include "third_party/blink/public/mojom/frame/user_activation_notification_type.mojom-blink.h"
+ #include "third_party/blink/public/mojom/input/input_handler.mojom-blink.h"
++#include "third_party/blink/renderer/core/css/css_event_state.h"
+ #include "third_party/blink/renderer/core/dom/element.h"
+ #include "third_party/blink/renderer/core/dom/events/event_path.h"
+ #include "third_party/blink/renderer/core/dom/pseudo_element.h"
+@@ -246,7 +247,18 @@ WebInputEventResult PointerEventManager::DispatchPointerEvent(
+       RuntimeEnabledFeatures::DispatchDiscretePointerEventsEnabled() &&
+       IsDiscretePointerEventType(event_type);
+ 
+-  if (!always_dispatch &&
++  // Project Incubator: event-state. event-fire makes its changes for
++  // pointerenter and pointerleave also when nothing listens for them. Only
++  // targets whose style has event-fire are added, not every ancestor entered
++  // or left.
++  // https://arronei.github.io/CSS-Additions/event-state/spec/#events
++  const bool css_event_state =
++      RuntimeEnabledFeatures::CSSEventStateEnabled() && target_node &&
++      (event_type == event_type_names::kPointerenter ||
++       event_type == event_type_names::kPointerleave) &&
++      CSSEventStateChanges::NeedsPointerBoundaryEvent(*target_node);
++
++  if (!always_dispatch && !css_event_state &&
+       !HasPointerEventListener(frame_->GetEventHandlerRegistry())) {
+     return WebInputEventResult::kNotHandled;
+   }
+@@ -262,7 +274,7 @@ WebInputEventResult PointerEventManager::DispatchPointerEvent(
+   bool listeners_exist =
+       !check_for_listener || target->HasEventListeners(event_type);
+ 
+-  if (always_dispatch || listeners_exist) {
++  if (always_dispatch || listeners_exist || css_event_state) {
+     DispatchEventResult dispatch_result = target->DispatchEvent(*pointer_event);
+     return event_handling_util::ToWebInputEventResult(dispatch_result);
+   }
 -- 
 2.54.0.windows.1
 

@@ -9,8 +9,8 @@ Project Incubator updates the patch every day so that it still applies to the la
 | Patch | [`event-state.patch`](event-state.patch) · <a href="event-state.patch" download>Download</a> |
 | View the changes | [Side-by-side diff](https://arronei.github.io/CSS-Additions/diff/?patch=event-state), with the changed files listed on the left |
 | Native demo | [Demo](../demo/): checks the browser's own implementation, with no polyfill, and shows pass, fail, or not supported for each behavior |
-| Chromium revision | [`82d80ef58c5649e3c0adce480df0e1e476d55c7e`](https://chromium.googlesource.com/chromium/src/+/82d80ef58c5649e3c0adce480df0e1e476d55c7e) |
-| Status | **Latest run 2026-12-25 on Chromium 82d80ef58c:** didn't pass works, memory; see the results page. |
+| Chromium revision | [`dc3b9634bb4664b52211370ae928274251ffc280`](https://chromium.googlesource.com/chromium/src/+/dc3b9634bb4664b52211370ae928274251ffc280) |
+| Status | **Built; passed 264 of 264 tests on 2026-12-25.** See the Checks table and the results page. |
 | Runtime flag | `CSSEventState` |
 
 ## Checks
@@ -22,9 +22,9 @@ them cover yet.
 
 | Check | Result | |
 | --- | --- | --- |
-| Works: the proposal's tests and the patch's own tests pass | Not passed: 254/264 proposal tests; web_tests: 10 tests ran as expected, 3 didn't: New failures: wpt_internal/event-state/event-fire-dispatch.html, wpt_internal/event-state/event-fire-input.html, wpt_internal/event-state/event-fire-events.html | [Details](RESULTS.md#works) |
-| Memory safety: no errors under AddressSanitizer | Not passed: 278 tests ran as expected, 19 didn't: 16 of them also fail without the feature. New failures: wpt_internal/event-state/event-fire-events.html, wpt_internal/event-state/event-fire-dispatch.html, wpt_internal/event-state/event-fire-input.html | [Details](RESULTS.md#memory-safety) |
-| No regressions in existing Chromium tests | Passed: 267 tests ran as expected, 17 didn't: 16 of them also fail without the feature. | [Details](RESULTS.md#regressions) |
+| Works: the proposal's tests and the patch's own tests pass | Pending: 264/264 proposal tests on Chromium dc3b9634bb, in a one-off build with other patches and all their features on. The patch's own web tests haven't been run on this version yet. | [Details](RESULTS.md#works) |
+| Memory safety: no errors under AddressSanitizer | Pending: not run yet | [Details](RESULTS.md#memory-safety) |
+| No regressions in existing Chromium tests | Pending: not run yet | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
 | Security review | Passed: the notes are in Details | [Details](RESULTS.md#security-review) |
 
@@ -60,14 +60,12 @@ Adds the `event-attribute` and `event-fire` properties, which let CSS toggle `da
 
 ### Not implemented yet
 
-- The spec's optional skip is per document, and set when event-fire is parsed for that document, when a style with it is computed there, or when an event's path holds a style attribute with it.
-  - One case is left: a linked style sheet that the memory cache shares from a document that parsed it, when an event comes before any style with event-fire was computed in this document.
-  - That event changes nothing.
+- The spec's optional skip is per document, and set when event-fire is parsed for that document, when a style with it is computed there, or when an event's path holds a style attribute with it. One case is left: a style sheet that writes the property's name with a CSS escape, when an event comes before any style with event-fire was computed in this document. That event changes nothing.
 - Collecting is skipped where script is forbidden or the document lifecycle doesn't allow DOM changes (during style, layout or paint). No event of the listed types is expected there, but if one were, it would change nothing.
 - Developer tools don't show which rule changed an attribute, and don't warn about click on an element that can't get focus (the spec's "should").
 - Typed OM reifies only the keyword none; other values are CSSUnsupportedStyleValue.
 - Use counters are only the automatic per-property CSS counters (CSSSampleId 1057 and 1058, picked to avoid the numbers other Project Incubator patches use).
-- Not compiled yet: written by reading only.
+- For touch, pointerenter and pointerleave fire only where something already makes the browser send pointer events for the touch: a pointer or touch event listener, or a touch-action region. event-attribute alone doesn't ask for them.
 
 ## Before you start
 
@@ -90,8 +88,8 @@ In your Chromium `src` folder, start a branch at the revision the patch was made
 which keeps the patch's commit message and author:
 
 ```sh
-git fetch origin 82d80ef58c5649e3c0adce480df0e1e476d55c7e
-git checkout -b incubator/event-state 82d80ef58c5649e3c0adce480df0e1e476d55c7e
+git fetch origin dc3b9634bb4664b52211370ae928274251ffc280
+git checkout -b incubator/event-state dc3b9634bb4664b52211370ae928274251ffc280
 gclient sync
 python3 path/to/apply-patches.py path/to/event-state.patch
 ```
@@ -139,6 +137,10 @@ The patch changes these files:
 - `third_party/blink/web_tests/wpt_internal/event-state/support/manual.js`
 - `tools/metrics/histograms/enums.xml`
 - `tools/metrics/histograms/metadata/blink/enums.xml`
+- `third_party/blink/renderer/core/css/parser/css_parser_impl.cc`
+- `third_party/blink/renderer/core/css/style_sheet_contents.cc`
+- `third_party/blink/renderer/core/css/style_sheet_contents.h`
+- `third_party/blink/renderer/core/input/pointer_event_manager.cc`
 
 ## Build
 
