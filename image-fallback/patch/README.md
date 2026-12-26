@@ -75,6 +75,7 @@ Adds the `:broken` pseudo-class and the `::fallback` pseudo-element for images t
   - Because broken images look different with this patch, 13 screenshot tests and `width-on-broken-data-src.html` in Chromium's `images/` folder give new results with the feature on.
   - They pass with it off.
   - So do `fast/media/media-svg-crash.html`, `editing/selection/select-missing-image.html` and `editing/pasteboard/drag-image-to-contenteditable-in-iframe.html`, whose differences haven't been looked at closely yet.
+- When only the `display` of a failed image changes, between inline and another value, the broken-image icon keeps its old placement until the image's style changes in another way.
 
 ## Before you start
 
@@ -233,6 +234,8 @@ Synced to the proposal's rewritten spec and tests (12 test files with 5 reftests
 **Since the last test run**
 
 - `width` and `height` of a failed image with no size are 0 when it shows no text, as before. The height was that of an empty line, which failed Chromium's own `current-pixel-density/basic.html`.
+- The broken-image icon of an inline image with no size stays in its place in the line. It floated to the edge of the containing block, away from the image.
+- The icon follows changes of the `alt` attribute.
 - Not compiled or run yet.
 
 ## Feedback

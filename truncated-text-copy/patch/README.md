@@ -72,6 +72,7 @@ Adds the proposal's extended copy as a Blink editing command, `CopyWithHiddenTex
 - The double click's mapping from the hit-tested point into the block isn't tested under transforms.
 - A line in a line-clamp box is always treated as clamped, even if the ellipsis on it comes from text-overflow, so a copy from it goes on to the end of the box.
 - The tests run only with Blink's CSSLineClamp feature on; there is no virtual suite with it off.
+- Not a gap, but a difference that the spec asks for: a selection that runs past an ellipsis includes and highlights it, so seven of Chromium's own tests (`editing/selection/*text-overflow-ellipsis*`), which expect it unhighlighted, fail with the feature on. They pass with it off.
 
 ## Before you start
 

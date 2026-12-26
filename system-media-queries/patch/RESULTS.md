@@ -2,495 +2,348 @@
 
 Every test and check behind the [patch page](README.md)'s Checks table. For anything that didn't pass or didn't run, it says why when that's known, with an excerpt of the test's log.
 
-## Latest attempt, not published
+## Works
 
-The daily run on 2026-12-25 rebuilt this patch on Chromium [`82d80ef58c`](https://chromium.googlesource.com/chromium/src/+/82d80ef58c5649e3c0adce480df0e1e476d55c7e), and it didn't pass every check, so the patch below stays the published one.
+**Not passed**: 698/846 proposal tests on Chromium dc3b9634bb, in a one-off build with other patches and all their features on. web_tests: 57 tests ran as expected, 4 couldn't be checked here (precondition failed), 1 didn't: New failures: wpt_internal/system-media-queries/screen-capture/screen-capture-display-media.https.html
 
-### Works: Not passed
+The proposal's own tests in Chrome with only this feature on, then the patch's web_tests in `wpt_internal/system-media-queries`.
 
-697/698 proposal tests; web_tests: 54 tests ran as expected, 8 didn't: New failures: wpt_internal/system-media-queries/regional-preferences/regional-preferences.html, wpt_internal/system-media-queries/regional-preferences/regional-preferences-emulated-locale.html, wpt_internal/system-media-queries/regional-preferences/regional-preferences-locale.html, wpt_internal/system-media-queries/screen-capture/screen-capture-display-media.https.html, wpt_internal/system-media-queries/screen-capture/screen-capture-painted.https.html, wpt_internal/system-media-queries/window-focus/window-focus-windows.html, wpt_internal/system-media-queries/privacy-protections/protected-evaluation-painted.https.html, wpt_internal/system-media-queries/privacy-protections/protected-evaluation-capture.https.html
+Ran 2026-12-26 09:05 UTC on Chromium [`dc3b9634bb`](https://chromium.googlesource.com/chromium/src/+/dc3b9634bb4664b52211370ae928274251ffc280).
 
-Ran 2026-12-25 05:21 UTC on Chromium [`82d80ef58c`](https://chromium.googlesource.com/chromium/src/+/82d80ef58c5649e3c0adce480df0e1e476d55c7e).
+66 tests: 57 passed, 4 skipped, 5 failed.
 
-141 tests: 109 passed, 22 skipped, 1 flaky, 9 failed.
+### Didn't pass or didn't run
 
-#### Didn't pass or didn't run
+- `system-media-queries/privacy-protections/tests/protected-evaluation-capture.https.html`: **failed** (0/19 subtests). Subtests failed in Chrome.
+  <details><summary>Log excerpt</summary>
 
-- `wpt_internal/system-media-queries/window-focus/window-focus-windows.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
+  <pre>FAIL  the start and the end of a capture cause no events, observer callbacks, or performance entries
+  assert_equals: precondition: the frame is painted as captured; captured rgb(255, 255, 255), which is nearest to expected &quot;rgb(1, 2, 3)&quot; but got &quot;rgb(255, 255, 255)&quot;
+  FAIL  a document: the APIs that return styles return the observable style, during a capture
+  assert_equals: precondition: the page is painted as captured; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  a document: layout, scrolling, focus, selection, and hit testing use the observable style, during a capture
+  assert_equals: precondition: the page is painted as captured; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  a document: opacity and filter under the feature don&#39;t change which element is hit, or the layout of fixed descendants, during a capture
+  assert_equals: precondition: the page is painted as captured; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  a document: transitions and animations start only from the observable style, during a capture
+  assert_equals: precondition: the page is painted as captured; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  a document: a style sheet whose media query uses the feature is fetched either way, during a capture
+  assert_equals: precondition: the page is painted as captured; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  a document: no image or font is fetched for a rule under the feature, during a capture
+  assert_equals: precondition: the page is painted as captured; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  a document: a source element is chosen by the observable value, during a capture
+  assert_equals: precondition: the page is painted as captured; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  a document: the sizes attribute of an image, and the media attribute of a preload, use the observable value, during a capture
+  assert_equals: precondition: the page is painted as captured; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  a document without script: the APIs that return styles return the observable style, during a capture
+  assert_equals: precondition: the page is painted as captured; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  a document without script: layout, scrolling, focus, selection, and hit testing use the observable style, during a capture
+  assert_equals: precondition: the page is painted as captured; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  a document without script: opacity and filter under the feature don&#39;t change which element is hit, or the layout of fixed descendants, during a capture
+  assert_equals: precondition: the page is painted as captured; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  a document without script: transitions and animations start only from the observable style, during a capture
+  assert_equals: precondition: the page is painted as captured; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  a document without script: a style sheet whose media query uses the feature is fetched either way, during a capture
+  assert_equals: precondition: the page is painted as captured; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  a document without script: no image or font is fetched for a rule under the feature, during a capture
+  assert_equals: precondition: the page is painted as captured; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  a document without script: a source element is chosen by the observable value, during a capture
+  assert_equals: precondition: the page is painted as captured; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  a document without script: the sizes attribute of an image, and the media attribute of a preload, use the observable value, during a capture
+  assert_equals: precondition: the page is painted as captured; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  the accessibility tree uses the observable style, during a capture
+  assert_equals: precondition: the page is painted as captured; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  an SVG image drawn into a canvas shows the observable style, during a capture
+  assert_equals: precondition: the page is painted as captured; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;</pre>
+
+  </details>
+- `system-media-queries/privacy-protections/tests/protected-evaluation-painted.https.html`: **failed** (0/120 subtests). Subtests failed in Chrome.
+  <details><summary>Log excerpt</summary>
+
+  <pre>FAIL  painted: color
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: background-color
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: background-image: linear-gradient(90deg, yellow, red)
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: background-image: radial-gradient(yellow, red)
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: background-image: conic-gradient(yellow, red)
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: background-image: repeating-linear-gradient(red 0 5px, yellow 5px 10px)
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: background-image: none, linear-gradient(transparent, red), linear-gradient(blue, yellow)
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: background-image: none, over an image
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: border-top-color
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: border-right-color
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: border-bottom-color
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: border-left-color
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: border-block-start-color
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: border-block-end-color
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: border-inline-start-color
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: border-inline-end-color
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: outline-color
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: outline-style
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: outline-width
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: outline-offset
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: box-shadow
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: text-shadow
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: text-decoration-line
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: text-decoration-style
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: text-decoration-color
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: text-decoration-thickness
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: text-underline-offset
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: text-underline-position
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: -webkit-text-stroke-color
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: -webkit-text-stroke-width
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: -webkit-text-fill-color
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: text-emphasis-color
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: column-rule-color
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: accent-color
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: fill
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: fill: url() of an element in the same document
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: fill-opacity
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: stroke
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: stroke: url() of an element in the same document
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: stroke-opacity
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: stroke-width
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: stroke-dasharray
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: stroke-dashoffset
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: the border shorthand sets only the color
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: the border-color shorthand
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: the outline shorthand
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: the background shorthand sets only the color and the image
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: the text-decoration shorthand
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: the text-emphasis shorthand sets only the color
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: the -webkit-text-stroke shorthand
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: the column-rule shorthand sets only the color
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: var() of a custom property that has another value under the feature
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: currentcolor
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: a color that a child inherits
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: em units of a font size that has another value under the feature
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: a declaration with !important
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: a rule for a pseudo-element
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: opacity, on an element with isolation: isolate
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: opacity, on an element with position: relative; z-index: 0
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: opacity, on an element with will-change: opacity
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: opacity, on an element with mix-blend-mode: multiply
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: opacity, on an element with opacity: 0.9
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: opacity, on an element with will-change: filter
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: opacity, on an element with contain: paint
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: opacity, on an element with transform: translateX(0)
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: opacity, on an element with filter: contrast(1)
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: filter, on an element with will-change: filter
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: filter, on an element with contain: paint
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: filter, on an element with transform: translateX(0)
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: filter, on an element with filter: contrast(1)
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  not painted: width
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  not painted: height
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  not painted: display
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  not painted: visibility
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  not painted: margin
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  not painted: position
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  not painted: font-size
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  not painted: font-weight
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  not painted: font-style
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  not painted: letter-spacing
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  not painted: text-transform
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  not painted: border-width
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  not painted: border-style
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  not painted: border-radius
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  not painted: border-image
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  not painted: background-position
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  not painted: background-size
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  not painted: transform
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  not painted: translate
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  not painted: clip-path
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  not painted: mask-image
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  not painted: mix-blend-mode
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  not painted: backdrop-filter
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  not painted: text-emphasis-style
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  not painted: stroke-linecap
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  not painted: background-image: url()
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  not painted: background-image: a gradient over a url()
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  not painted: fill: url() of an element in another document
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  not painted: stroke: url() of an element in another document
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  not painted: generated content
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  not painted: a gradient that loses the cascade to an image; the observable value is used
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  not painted: opacity, on an element that isn&#39;t a stacking context
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  not painted: filter, on an element with position: static, which isn&#39;t a containing block for fixed descendants
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  not painted: filter, on an element with isolation: isolate, which isn&#39;t a containing block for fixed descendants
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  not painted: filter, on an element with position: relative; z-index: 0, which isn&#39;t a containing block for fixed descendants
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  not painted: filter, on an element with will-change: opacity, which isn&#39;t a containing block for fixed descendants
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  not painted: filter, on an element with mix-blend-mode: multiply, which isn&#39;t a containing block for fixed descendants
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  not painted: filter, on an element with opacity: 0.9, which isn&#39;t a containing block for fixed descendants
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  not painted: filter: url(#flood), on a stable paint group
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  not painted: filter: blur(1px) url(#flood), on a stable paint group
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: a rule that has the media query of a &lt;link&gt; element
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: a rule that has the media query of an @import rule
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: a rule that has the media query of an outer @media rule
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: a rule that has the media query nested in a style rule
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: a declaration that wins, while a transition of the observable style runs on the property
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: a declaration that wins, while an animation of the observable style runs on the property
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  not painted: a declaration that loses the cascade, while a transition of the observable style runs on the property; the transition is painted
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  not painted: a rule under the feature in an SVG image in an &lt;img&gt; element
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  not painted: a rule under the feature in an SVG image in a style sheet
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  painted: scrollbar-color
+  assert_equals: precondition: active is the actual value in the captured frame; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;</pre>
+
+  </details>
+- `system-media-queries/screen-capture/tests/screen-capture-display-media.https.html`: **failed** (0/1 subtests). Subtests failed in Chrome.
+  <details><summary>Log excerpt</summary>
+
+  <pre>FAIL  a capture paints the paint-only properties of rules under screen-capture: active, and nothing else changes
+  assert_true: the capture shows the painted style, rgb(0, 14, 251) expected true got false</pre>
+
+  </details>
+- `system-media-queries/screen-capture/tests/screen-capture-painted.https.html`: **failed** (0/8 subtests). Subtests failed in Chrome.
+  <details><summary>Log excerpt</summary>
+
+  <pre>FAIL  every captured frame, from the first one, has the painted style
+  assert_equals: frame 1 of 3: &quot;the user agent must not include a frame showing a document in the capture until it has painted that document with its new painted style&quot; (#timing); captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  while any capture runs, the document is painted as captured
+  assert_equals: precondition: painted while two captures run; captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  a capture whose first track was stopped, and has a live clone, still counts
+  assert_equals: a capture goes on while a clone of its track is live (#capture-definition); captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  the actual value of a captured document is active, and not none
+  assert_equals: a rule under (screen-capture: active); captured rgb(255, 26, 1), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(255, 0, 0)&quot;
+  FAIL  a same-origin frame in a captured tab is painted as captured
+  assert_equals: a same-origin frame in the captured tab is captured too, so its actual value is active (#capture-definition); captured rgb(0, 14, 251), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(0, 0, 255)&quot;
+  FAIL  a frame with an opaque origin in a captured tab is painted as captured
+  assert_equals: a frame with an opaque origin in the captured tab is captured too, so its actual value is active (#capture-definition); captured rgb(0, 14, 251), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(0, 0, 255)&quot;
+  FAIL  a document without script in a captured tab is painted as captured
+  assert_equals: a document without script in the captured tab is captured too, so its actual value is active (#capture-definition); captured rgb(0, 14, 251), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(0, 0, 255)&quot;
+  FAIL  a cross-origin frame in a captured tab is painted as captured
+  assert_equals: a cross-origin frame in the captured tab is captured too, so its actual value is active (#capture-definition); captured rgb(0, 14, 251), which is nearest to expected &quot;rgb(0, 160, 0)&quot; but got &quot;rgb(0, 0, 255)&quot;</pre>
+
+  </details>
+- `wpt_internal/system-media-queries/screen-capture/screen-capture-display-media.https.html`: **failed** (FAIL). Failed.
   <details><summary>Log excerpt</summary>
 
   <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] the documents of each window follow that window&#39;s own focus
-    assert_array_equals: this window, before another one opens (#feature); hasFocus(): false: exactly one value matches, inactive expected property 0 to be &quot;inactive&quot; but got &quot;active&quot; (expected array [&quot;inactive&quot;] got [&quot;active&quot;])
-  Harness: the test ran to completion.</pre>
-
-  </details>
-- `wpt_internal/system-media-queries/privacy-protections/protected-evaluation-painted.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [PRECONDITION_FAILED] painted: color
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page
-  [PRECONDITION_FAILED] painted: background-color
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page
-  [PRECONDITION_FAILED] painted: background-image: linear-gradient(90deg, yellow, red)
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page
-  [PRECONDITION_FAILED] painted: background-image: radial-gradient(yellow, red)
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page
-  [PRECONDITION_FAILED] painted: background-image: conic-gradient(yellow, red)
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page
-  [PRECONDITION_FAILED] painted: background-image: repeating-linear-gradient(red 0 5px, yellow 5px 10px)
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page
-  [PRECONDITION_FAILED] painted: background-image: none, linear-gradient(transparent, red), linear-gradient(blue, yellow)
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page</pre>
-
-  </details>
-- `wpt_internal/system-media-queries/privacy-protections/protected-evaluation-capture.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [PRECONDITION_FAILED] the start and the end of a capture cause no events, observer callbacks, or performance entries
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page
-  [PRECONDITION_FAILED] a document: the APIs that return styles return the observable style, during a capture
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page
-  [PRECONDITION_FAILED] a document: layout, scrolling, focus, selection, and hit testing use the observable style, during a capture
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page
-  [PRECONDITION_FAILED] a document: opacity and filter under the feature don&#39;t change which element is hit, or the layout of fixed descendants, during a capture
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page
-  [PRECONDITION_FAILED] a document: transitions and animations start only from the observable style, during a capture
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page
-  [PRECONDITION_FAILED] a document: a style sheet whose media query uses the feature is fetched either way, during a capture
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page
-  [PRECONDITION_FAILED] a document: no image or font is fetched for a rule under the feature, during a capture
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page</pre>
-
-  </details>
-- `wpt_internal/system-media-queries/screen-capture/screen-capture-painted.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [PRECONDITION_FAILED] every captured frame, from the first one, has the painted style
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page
-  [PRECONDITION_FAILED] while any capture runs, the document is painted as captured
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page
-  [PRECONDITION_FAILED] a capture whose first track was stopped, and has a live clone, still counts
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page
-  [PRECONDITION_FAILED] the actual value of a captured document is active, and not none
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page
-  [PRECONDITION_FAILED] a same-origin frame in a captured tab is painted as captured
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page
-  [PRECONDITION_FAILED] a frame with an opaque origin in a captured tab is painted as captured
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page
-  [PRECONDITION_FAILED] a document without script in a captured tab is painted as captured
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page</pre>
-
-  </details>
-- `system-media-queries/window-focus/tests/window-focus-windows.html`: **failed** (1/2 subtests). Subtests failed in Chrome with only this feature on.
-  <details><summary>Log excerpt</summary>
-
-  <pre>FAIL  the documents of each window follow that window&#39;s own focus
-  assert_array_equals: this window, before another one opens (#feature); hasFocus(): false: exactly one value matches, inactive expected property 0 to be &quot;inactive&quot; but got &quot;active&quot; (expected array [&quot;inactive&quot;] got [&quot;active&quot;])</pre>
-
-  </details>
-- `wpt_internal/system-media-queries/screen-capture/screen-capture-display-media.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
   [FAIL] a capture paints the paint-only properties of rules under screen-capture: active, and nothing else changes
-    assert_true: the capture shows the painted style, rgb(1, 0, 243) expected true got false
-  Harness: the test ran to completion.</pre>
+    assert_true: the capture shows the painted style, rgb(1, 0, 255) expected true got false</pre>
 
   </details>
-- `wpt_internal/system-media-queries/regional-preferences/regional-preferences.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
-  <details><summary>Log excerpt</summary>
+- `wpt_internal/system-media-queries/privacy-protections/protected-evaluation-capture.https.html`: **skipped**. Couldn't be checked in Chrome here: every subtest that didn't pass had a failed precondition (PRECONDITION_FAILED).
+- `wpt_internal/system-media-queries/privacy-protections/protected-evaluation-painted.https.html`: **skipped**. Couldn't be checked in Chrome here: every subtest that didn't pass had a failed precondition (PRECONDITION_FAILED).
+- `wpt_internal/system-media-queries/regional-preferences/regional-preferences-emulated-locale.html`: **skipped**. Couldn't be checked in Chrome here: every subtest that didn't pass had a failed precondition (PRECONDITION_FAILED).
+- `wpt_internal/system-media-queries/screen-capture/screen-capture-painted.https.html`: **skipped**. Couldn't be checked in Chrome here: every subtest that didn't pass had a failed precondition (PRECONDITION_FAILED).
 
-  <pre>Test output:
-  This is a testharness.js-based test.
-  Found 1 FAIL, 0 TIMEOUT, 0 NOTRUN.
-  [FAIL] in a document without script, the features follow the first Accept-Language tag
-    assert_true: (measurement-system: ussystem) for en-US expected true got false
-  Harness: the test ran to completion.</pre>
-
-  </details>
-- `wpt_internal/system-media-queries/regional-preferences/regional-preferences-emulated-locale.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [PRECONDITION_FAILED] a new document has the values of en-US: h12, ussystem, fahrenheit, sunday
-    precondition: the test runner can emulate a locale
-  [PRECONDITION_FAILED] a new document has the values of en-GB: h23, uksystem, celsius, monday
-    precondition: the test runner can emulate a locale
-  [PRECONDITION_FAILED] a new document has the values of de-DE: h23, metric, celsius, monday
-    precondition: the test runner can emulate a locale
-  [PRECONDITION_FAILED] a new document has the values of ja-JP: h23, metric, celsius, sunday
-    precondition: the test runner can emulate a locale
-  [PRECONDITION_FAILED] a new document has the values of ar-EG: h12, metric, celsius, saturday
-    precondition: the test runner can emulate a locale
-  [PRECONDITION_FAILED] a new document has the values of en-MV: h23, metric, celsius, friday
-    precondition: the test runner can emulate a locale
-  [PRECONDITION_FAILED] a new document has the values of en-MM: h23, uksystem, celsius, sunday
-    precondition: the test runner can emulate a locale</pre>
-
-  </details>
-- `wpt_internal/system-media-queries/regional-preferences/regional-preferences-locale.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] in a document without script, all four features follow the first Accept-Language tag, without its extensions
-    assert_equals: a document without script, whose regional locale is the HTTP locale, en-US (#locale): measurement-system expected &quot;ussystem&quot; but got &quot;metric&quot;
-  [FAIL] the style sheet of a document without script, and a frame inside it, follow the Accept-Language locale too
-    assert_equals: the frame&#39;s own style sheet (#locale): measurement-system expected &quot;ussystem&quot; but got &quot;metric&quot;
-  [FAIL] an SVG image, which has no script, follows the Accept-Language locale
-    assert_equals: an SVG image, whose regional locale is the HTTP locale, en-US (#locale): measurement-system expected &quot;ussystem&quot; but got &quot;metric&quot;
-  [FAIL] the language of the document doesn&#39;t matter
-    assert_equals: a document without script with lang=&quot;en-US&quot; (#locale): measurement-system expected &quot;ussystem&quot; but got &quot;metric&quot;
-  Harness: the test ran to completion.</pre>
-
-  </details>
-- `wpt_internal/system-media-queries/edge-cases.html`: **flaky** (TIMEOUT PASS). Passed on a retry: TIMEOUT PASS.
-- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-sharing-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `wpt_internal/system-media-queries/network/connection-change-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-private-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `wpt_internal/system-media-queries/network/network-change-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `wpt_internal/system-media-queries/form-factor/form-factor-device-manual.https.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `wpt_internal/system-media-queries/privacy-protections/protected-evaluation-manual.https.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `wpt_internal/system-media-queries/privacy-protections/protected-evaluation-preferences-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `wpt_internal/system-media-queries/privacy-protections/delayed-change-delivery-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-change-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `wpt_internal/system-media-queries/keyboard/keyboard-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `wpt_internal/system-media-queries/keyboard/keyboard-change-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `wpt_internal/system-media-queries/platform/platform-user-agent-manual.https.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `wpt_internal/system-media-queries/keyboard/virtual-keyboard-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `wpt_internal/system-media-queries/power-saver/prefers-reduced-power-change-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `wpt_internal/system-media-queries/power-saver/prefers-reduced-power-battery-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `wpt_internal/system-media-queries/screen-capture/screen-capture-manual.https.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `wpt_internal/system-media-queries/regional-preferences/regional-preferences-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `system-media-queries/screen-capture/tests/screen-capture-painted.https.html`: **skipped**. Couldn't run in Chrome here: every subtest's precondition failed.
-  <details><summary>Log excerpt</summary>
-
-  <pre>PRECONDITION_FAILED  every captured frame, from the first one, has the painted style
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  while any capture runs, the document is painted as captured
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  a capture whose first track was stopped, and has a live clone, still counts
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  the actual value of a captured document is active, and not none
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  a same-origin frame in a captured tab is painted as captured
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  a frame with an opaque origin in a captured tab is painted as captured
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  a document without script in a captured tab is painted as captured
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  a cross-origin frame in a captured tab is painted as captured
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()</pre>
-
-  </details>
-- `system-media-queries/screen-capture/tests/screen-capture-display-media.https.html`: **skipped**. Couldn't run in Chrome here: every subtest's precondition failed.
-  <details><summary>Log excerpt</summary>
-
-  <pre>PRECONDITION_FAILED  a capture paints the paint-only properties of rules under screen-capture: active, and nothing else changes
-  precondition: the test runner accepts getDisplayMedia() for this tab within 5 seconds (see README.md)</pre>
-
-  </details>
-- `system-media-queries/privacy-protections/tests/protected-evaluation-painted.https.html`: **skipped**. Couldn't run in Chrome here: every subtest's precondition failed.
-  <details><summary>Log excerpt</summary>
-
-  <pre>PRECONDITION_FAILED  painted: color
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: background-color
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: background-image: linear-gradient(90deg, yellow, red)
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: background-image: radial-gradient(yellow, red)
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: background-image: conic-gradient(yellow, red)
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: background-image: repeating-linear-gradient(red 0 5px, yellow 5px 10px)
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: background-image: none, linear-gradient(transparent, red), linear-gradient(blue, yellow)
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: background-image: none, over an image
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: border-top-color
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: border-right-color
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: border-bottom-color
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: border-left-color
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: border-block-start-color
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: border-block-end-color
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: border-inline-start-color
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: border-inline-end-color
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: outline-color
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: outline-style
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: outline-width
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: outline-offset
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: box-shadow
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: text-shadow
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: text-decoration-line
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: text-decoration-style
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: text-decoration-color
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: text-decoration-thickness
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: text-underline-offset
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: text-underline-position
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: -webkit-text-stroke-color
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: -webkit-text-stroke-width
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: -webkit-text-fill-color
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: text-emphasis-color
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: column-rule-color
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: accent-color
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: fill
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: fill: url() of an element in the same document
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: fill-opacity
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: stroke
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: stroke: url() of an element in the same document
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: stroke-opacity
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: stroke-width
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: stroke-dasharray
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: stroke-dashoffset
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: the border shorthand sets only the color
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: the border-color shorthand
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: the outline shorthand
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: the background shorthand sets only the color and the image
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: the text-decoration shorthand
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: the text-emphasis shorthand sets only the color
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: the -webkit-text-stroke shorthand
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: the column-rule shorthand sets only the color
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: var() of a custom property that has another value under the feature
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: currentcolor
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: a color that a child inherits
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: em units of a font size that has another value under the feature
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: a declaration with !important
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: a rule for a pseudo-element
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: opacity, on an element with isolation: isolate
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: opacity, on an element with position: relative; z-index: 0
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: opacity, on an element with will-change: opacity
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: opacity, on an element with mix-blend-mode: multiply
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: opacity, on an element with opacity: 0.9
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: opacity, on an element with will-change: filter
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: opacity, on an element with contain: paint
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: opacity, on an element with transform: translateX(0)
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: opacity, on an element with filter: contrast(1)
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: filter, on an element with will-change: filter
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: filter, on an element with contain: paint
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: filter, on an element with transform: translateX(0)
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: filter, on an element with filter: contrast(1)
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  not painted: width
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  not painted: height
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  not painted: display
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  not painted: visibility
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  not painted: margin
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  not painted: position
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  not painted: font-size
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  not painted: font-weight
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  not painted: font-style
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  not painted: letter-spacing
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  not painted: text-transform
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  not painted: border-width
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  not painted: border-style
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  not painted: border-radius
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  not painted: border-image
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  not painted: background-position
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  not painted: background-size
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  not painted: transform
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  not painted: translate
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  not painted: clip-path
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  not painted: mask-image
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  not painted: mix-blend-mode
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  not painted: backdrop-filter
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  not painted: text-emphasis-style
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  not painted: stroke-linecap
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  not painted: background-image: url()
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  not painted: background-image: a gradient over a url()
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  not painted: fill: url() of an element in another document
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  not painted: stroke: url() of an element in another document
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  not painted: generated content
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  not painted: a gradient that loses the cascade to an image; the observable value is used
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  not painted: opacity, on an element that isn&#39;t a stacking context
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  not painted: filter, on an element with position: static, which isn&#39;t a containing block for fixed descendants
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  not painted: filter, on an element with isolation: isolate, which isn&#39;t a containing block for fixed descendants
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  not painted: filter, on an element with position: relative; z-index: 0, which isn&#39;t a containing block for fixed descendants
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  not painted: filter, on an element with will-change: opacity, which isn&#39;t a containing block for fixed descendants
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  not painted: filter, on an element with mix-blend-mode: multiply, which isn&#39;t a containing block for fixed descendants
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  not painted: filter, on an element with opacity: 0.9, which isn&#39;t a containing block for fixed descendants
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  not painted: filter: url(#flood), on a stable paint group
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  not painted: filter: blur(1px) url(#flood), on a stable paint group
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: a rule that has the media query of a &lt;link&gt; element
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: a rule that has the media query of an @import rule
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: a rule that has the media query of an outer @media rule
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: a rule that has the media query nested in a style rule
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: a declaration that wins, while a transition of the observable style runs on the property
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: a declaration that wins, while an animation of the observable style runs on the property
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  not painted: a declaration that loses the cascade, while a transition of the observable style runs on the property; the transition is painted
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  not painted: a rule under the feature in an SVG image in an &lt;img&gt; element
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  not painted: a rule under the feature in an SVG image in a style sheet
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  painted: scrollbar-color
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()</pre>
-
-  </details>
-- `wpt_internal/system-media-queries/window-focus/window-focus-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `system-media-queries/privacy-protections/tests/protected-evaluation-capture.https.html`: **skipped**. Couldn't run in Chrome here: every subtest's precondition failed.
-  <details><summary>Log excerpt</summary>
-
-  <pre>PRECONDITION_FAILED  the start and the end of a capture cause no events, observer callbacks, or performance entries
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  a document: the APIs that return styles return the observable style, during a capture
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  a document: layout, scrolling, focus, selection, and hit testing use the observable style, during a capture
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  a document: opacity and filter under the feature don&#39;t change which element is hit, or the layout of fixed descendants, during a capture
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  a document: transitions and animations start only from the observable style, during a capture
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  a document: a style sheet whose media query uses the feature is fetched either way, during a capture
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  a document: no image or font is fetched for a rule under the feature, during a capture
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  a document: a source element is chosen by the observable value, during a capture
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  a document: the sizes attribute of an image, and the media attribute of a preload, use the observable value, during a capture
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  a document without script: the APIs that return styles return the observable style, during a capture
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  a document without script: layout, scrolling, focus, selection, and hit testing use the observable style, during a capture
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  a document without script: opacity and filter under the feature don&#39;t change which element is hit, or the layout of fixed descendants, during a capture
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  a document without script: transitions and animations start only from the observable style, during a capture
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  a document without script: a style sheet whose media query uses the feature is fetched either way, during a capture
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  a document without script: no image or font is fetched for a rule under the feature, during a capture
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  a document without script: a source element is chosen by the observable value, during a capture
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  a document without script: the sizes attribute of an image, and the media attribute of a preload, use the observable value, during a capture
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  the accessibility tree uses the observable style, during a capture
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()
-  PRECONDITION_FAILED  an SVG image drawn into a canvas shows the observable style, during a capture
-  precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()</pre>
-
-  </details>
-
-<details markdown="1"><summary>109 passed</summary>
+<details markdown="1"><summary>57 passed</summary>
 
 - `system-media-queries/accessibility-preferences/tests/accessibility-preferences-contexts.html` (30/30 subtests)
 - `system-media-queries/accessibility-preferences/tests/accessibility-preferences-frames.html` (11/11 subtests)
@@ -547,1183 +400,60 @@ Ran 2026-12-25 05:21 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
 - `system-media-queries/window-focus/tests/window-focus-policy-header-self.html` (2/2 subtests)
 - `system-media-queries/window-focus/tests/window-focus-policy-header.html` (4/4 subtests)
 - `system-media-queries/window-focus/tests/window-focus-syntax.html` (15/15 subtests)
+- `system-media-queries/window-focus/tests/window-focus-windows.html` (2/2 subtests)
 - `system-media-queries/window-focus/tests/window-focus.html` (18/18 subtests)
-- `wpt_internal/system-media-queries/regional-preferences/regional-preferences-syntax.html`
-- `wpt_internal/system-media-queries/regional-preferences/regional-preferences-contexts.html`
-- `wpt_internal/system-media-queries/screen-capture/screen-capture.html`
-- `wpt_internal/system-media-queries/screen-capture/screen-capture-frames.html`
-- `wpt_internal/system-media-queries/screen-capture/screen-capture-syntax.html`
-- `wpt_internal/system-media-queries/screen-capture/screen-capture-screenshot.html`
-- `wpt_internal/system-media-queries/screen-capture/screen-capture-contexts.html`
-- `wpt_internal/system-media-queries/power-saver/prefers-reduced-power-frames.html`
-- `wpt_internal/system-media-queries/power-saver/prefers-reduced-power-syntax.html`
-- `wpt_internal/system-media-queries/power-saver/prefers-reduced-power-contexts.html`
-- `wpt_internal/system-media-queries/power-saver/prefers-reduced-power.html`
-- `wpt_internal/system-media-queries/keyboard/keyboard-contexts.html`
-- `wpt_internal/system-media-queries/keyboard/keyboard-computer.html`
-- `wpt_internal/system-media-queries/keyboard/keyboard-policy.html`
-- `wpt_internal/system-media-queries/keyboard/keyboard.html`
-- `wpt_internal/system-media-queries/keyboard/keyboard-frames.html`
-- `wpt_internal/system-media-queries/keyboard/keyboard-syntax.html`
-- `wpt_internal/system-media-queries/keyboard/keyboard-policy-header.html`
-- `wpt_internal/system-media-queries/window-focus/window-focus-frames.html`
-- `wpt_internal/system-media-queries/window-focus/window-focus-policy-header-self.html`
-- `wpt_internal/system-media-queries/window-focus/window-focus-contexts.html`
-- `wpt_internal/system-media-queries/window-focus/window-focus-policy-header-delegates.html`
-- `wpt_internal/system-media-queries/window-focus/window-focus-policy-header.html`
-- `wpt_internal/system-media-queries/window-focus/window-focus-syntax.html`
-- `wpt_internal/system-media-queries/window-focus/window-focus-changes.html`
-- `wpt_internal/system-media-queries/window-focus/window-focus.html`
-- `wpt_internal/system-media-queries/privacy-protections/protected-evaluation.html`
-- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-policy.html`
-- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-protected.html`
-- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-contexts.html`
-- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences.html`
-- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-frames.html`
-- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-syntax.html`
-- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-policy-header.html`
-- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-protected-paint.html`
-- `wpt_internal/system-media-queries/network/network-syntax.html`
-- `wpt_internal/system-media-queries/network/network.html`
-- `wpt_internal/system-media-queries/network/network-contexts.html`
-- `wpt_internal/system-media-queries/network/network-frames.html`
-- `wpt_internal/system-media-queries/form-factor/form-factor-policy-header-self.https.html`
-- `wpt_internal/system-media-queries/form-factor/form-factor-frames.https.html`
-- `wpt_internal/system-media-queries/form-factor/form-factor-hint.https.html`
-- `wpt_internal/system-media-queries/form-factor/form-factor-policy-header.https.html`
-- `wpt_internal/system-media-queries/form-factor/form-factor-policy-header-delegates.https.html`
-- `wpt_internal/system-media-queries/form-factor/form-factor.https.html`
-- `wpt_internal/system-media-queries/form-factor/form-factor-contexts.html`
-- `wpt_internal/system-media-queries/form-factor/form-factor-syntax.html`
-- `wpt_internal/system-media-queries/form-factor/form-factor-insecure-context.html`
-- `wpt_internal/system-media-queries/platform/platform-contexts.html`
-- `wpt_internal/system-media-queries/platform/platform-frames.https.html`
-- `wpt_internal/system-media-queries/platform/platform.https.html`
-- `wpt_internal/system-media-queries/platform/platform-syntax.html`
-- `wpt_internal/system-media-queries/platform/platform-insecure-context.html`
 
 </details>
 
-### Memory safety: Not passed
+## Memory safety
 
-301 tests ran as expected, 23 didn't: 15 of them also fail without the feature. New failures: wpt_internal/system-media-queries/privacy-protections/protected-evaluation-painted.https.html, wpt_internal/system-media-queries/privacy-protections/protected-evaluation-capture.https.html, wpt_internal/system-media-queries/screen-capture/screen-capture-painted.https.html, wpt_internal/system-media-queries/screen-capture/screen-capture-display-media.https.html, wpt_internal/system-media-queries/window-focus/window-focus-windows.html, wpt_internal/system-media-queries/regional-preferences/regional-preferences-emulated-locale.html, wpt_internal/system-media-queries/regional-preferences/regional-preferences-locale.html, wpt_internal/system-media-queries/regional-preferences/regional-preferences.html
+**Pending**
 
-Ran 2026-12-25 05:21 UTC on Chromium [`82d80ef58c`](https://chromium.googlesource.com/chromium/src/+/82d80ef58c5649e3c0adce480df0e1e476d55c7e).
+The patch's web_tests and the regression folders below, in an AddressSanitizer build with leak detection. A crash, memory error or leak fails a test.
 
-343 tests: 292 passed, 19 skipped, 9 expected failures, 15 known failures, 8 failed.
+This check is still running, or hasn't run yet for this version of the patch.
 
-#### Didn't pass or didn't run
+## Regressions
 
-- `wpt_internal/system-media-queries/regional-preferences/regional-preferences.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
-  <details><summary>Log excerpt</summary>
+**Passed**: 247 tests ran as expected, 15 didn't: 14 of them also fail with every proposal feature off, and image-fallback, which was in the same build, causes the other.
 
-  <pre>Test output:
-  This is a testharness.js-based test.
-  Found 1 FAIL, 0 TIMEOUT, 0 NOTRUN.
-  [FAIL] in a document without script, the features follow the first Accept-Language tag
-    assert_true: (measurement-system: ussystem) for en-US expected true got false
-  Harness: the test ran to completion.</pre>
+Chromium's existing web_tests in the folders patch.json lists, with the feature on. Only a test that fails with the patch and not without it counts.
 
-  </details>
-- `wpt_internal/system-media-queries/regional-preferences/regional-preferences-locale.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
-  <details><summary>Log excerpt</summary>
+Ran 2026-12-26 09:05 UTC on Chromium [`dc3b9634bb`](https://chromium.googlesource.com/chromium/src/+/dc3b9634bb4664b52211370ae928274251ffc280).
 
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] in a document without script, all four features follow the first Accept-Language tag, without its extensions
-    assert_equals: a document without script, whose regional locale is the HTTP locale, en-US (#locale): measurement-system expected &quot;ussystem&quot; but got &quot;metric&quot;
-  [FAIL] the style sheet of a document without script, and a frame inside it, follow the Accept-Language locale too
-    assert_equals: the frame&#39;s own style sheet (#locale): measurement-system expected &quot;ussystem&quot; but got &quot;metric&quot;
-  [FAIL] an SVG image, which has no script, follows the Accept-Language locale
-    assert_equals: an SVG image, whose regional locale is the HTTP locale, en-US (#locale): measurement-system expected &quot;ussystem&quot; but got &quot;metric&quot;
-  [FAIL] the language of the document doesn&#39;t matter
-    assert_equals: a document without script with lang=&quot;en-US&quot; (#locale): measurement-system expected &quot;ussystem&quot; but got &quot;metric&quot;
-  Harness: the test ran to completion.</pre>
+15 tests: 15 known failures.
 
-  </details>
-- `wpt_internal/system-media-queries/regional-preferences/regional-preferences-emulated-locale.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
-  <details><summary>Log excerpt</summary>
+### Didn't pass or didn't run
 
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [PRECONDITION_FAILED] a new document has the values of en-US: h12, ussystem, fahrenheit, sunday
-    precondition: the test runner can emulate a locale
-  [PRECONDITION_FAILED] a new document has the values of en-GB: h23, uksystem, celsius, monday
-    precondition: the test runner can emulate a locale
-  [PRECONDITION_FAILED] a new document has the values of de-DE: h23, metric, celsius, monday
-    precondition: the test runner can emulate a locale
-  [PRECONDITION_FAILED] a new document has the values of ja-JP: h23, metric, celsius, sunday
-    precondition: the test runner can emulate a locale
-  [PRECONDITION_FAILED] a new document has the values of ar-EG: h12, metric, celsius, saturday
-    precondition: the test runner can emulate a locale
-  [PRECONDITION_FAILED] a new document has the values of en-MV: h23, metric, celsius, friday
-    precondition: the test runner can emulate a locale
-  [PRECONDITION_FAILED] a new document has the values of en-MM: h23, uksystem, celsius, sunday
-    precondition: the test runner can emulate a locale</pre>
+- `external/wpt/focus/activeelement-after-calling-window-focus.sub.html`: **known failure** (FAIL). Also fails with every proposal feature off in this build, so no proposal caused it.
+- `external/wpt/focus/activeelement-after-focusing-different-site-iframe-contentwindow.html`: **known failure** (FAIL). Also fails with every proposal feature off in this build, so no proposal caused it.
+- `external/wpt/focus/activeelement-after-focusing-different-site-iframe-then-immediately-focusing-back.html`: **known failure** (FAIL). Also fails with every proposal feature off in this build, so no proposal caused it.
+- `external/wpt/focus/activeelement-after-focusing-different-site-iframe.html`: **known failure** (FAIL). Also fails with every proposal feature off in this build, so no proposal caused it.
+- `external/wpt/focus/activeelement-after-focusing-same-site-iframe-contentwindow.html`: **known failure** (FAIL). Also fails with every proposal feature off in this build, so no proposal caused it.
+- `external/wpt/focus/activeelement-after-focusing-same-site-iframe.html`: **known failure** (FAIL). Also fails with every proposal feature off in this build, so no proposal caused it.
+- `external/wpt/focus/focus-event-after-focusing-iframes.html`: **known failure** (FAIL). Also fails with every proposal feature off in this build, so no proposal caused it.
+- `external/wpt/focus/focus-event-after-iframe-gets-focus.html`: **known failure** (FAIL). Also fails with every proposal feature off in this build, so no proposal caused it.
+- `external/wpt/focus/hasfocus-different-site.html`: **known failure** (FAIL). Also fails with every proposal feature off in this build, so no proposal caused it.
+- `external/wpt/focus/hasfocus-same-site.html`: **known failure** (FAIL). Also fails with every proposal feature off in this build, so no proposal caused it.
+- `external/wpt/focus/iframe-contentwindow-focus-with-different-site-intermediate-frame.html`: **known failure** (FAIL). Also fails with every proposal feature off in this build, so no proposal caused it.
+- `external/wpt/focus/iframe-contentwindow-focus-with-same-as-top-intermediate-frame.html`: **known failure** (FAIL). Also fails with every proposal feature off in this build, so no proposal caused it.
+- `external/wpt/focus/iframe-focus-with-different-site-intermediate-frame.html`: **known failure** (FAIL). Also fails with every proposal feature off in this build, so no proposal caused it.
+- `external/wpt/focus/iframe-focus-with-same-as-top-intermediate-frame.html`: **known failure** (FAIL). Also fails with every proposal feature off in this build, so no proposal caused it.
+- `fast/media/media-svg-crash.html`: **known failure** (FAIL). Caused by the image-fallback patch, which was in the same build, not by this one.
 
-  </details>
-- `wpt_internal/system-media-queries/privacy-protections/protected-evaluation-painted.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
-  <details><summary>Log excerpt</summary>
+## Performance
 
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [PRECONDITION_FAILED] painted: color
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page
-  [PRECONDITION_FAILED] painted: background-color
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page
-  [PRECONDITION_FAILED] painted: background-image: linear-gradient(90deg, yellow, red)
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page
-  [PRECONDITION_FAILED] painted: background-image: radial-gradient(yellow, red)
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page
-  [PRECONDITION_FAILED] painted: background-image: conic-gradient(yellow, red)
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page
-  [PRECONDITION_FAILED] painted: background-image: repeating-linear-gradient(red 0 5px, yellow 5px 10px)
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page
-  [PRECONDITION_FAILED] painted: background-image: none, linear-gradient(transparent, red), linear-gradient(blue, yellow)
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page</pre>
+**Pending**
 
-  </details>
-- `wpt_internal/system-media-queries/privacy-protections/protected-evaluation-capture.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
-  <details><summary>Log excerpt</summary>
+Chromium's blink_perf suites, with the feature on and off in the same build, alternating, medians of 3 rounds. A suite fails if it's more than 10% slower overall. Each story's change is listed; it runs on a PC that's also in use, so single stories are noisy.
 
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [PRECONDITION_FAILED] the start and the end of a capture cause no events, observer callbacks, or performance entries
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page
-  [PRECONDITION_FAILED] a document: the APIs that return styles return the observable style, during a capture
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page
-  [PRECONDITION_FAILED] a document: layout, scrolling, focus, selection, and hit testing use the observable style, during a capture
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page
-  [PRECONDITION_FAILED] a document: opacity and filter under the feature don&#39;t change which element is hit, or the layout of fixed descendants, during a capture
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page
-  [PRECONDITION_FAILED] a document: transitions and animations start only from the observable style, during a capture
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page
-  [PRECONDITION_FAILED] a document: a style sheet whose media query uses the feature is fetched either way, during a capture
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page
-  [PRECONDITION_FAILED] a document: no image or font is fetched for a rule under the feature, during a capture
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page</pre>
+This check is still running, or hasn't run yet for this version of the patch.
 
-  </details>
-- `wpt_internal/system-media-queries/screen-capture/screen-capture-painted.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
-  <details><summary>Log excerpt</summary>
+## Security review
 
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [PRECONDITION_FAILED] every captured frame, from the first one, has the painted style
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page
-  [PRECONDITION_FAILED] while any capture runs, the document is painted as captured
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page
-  [PRECONDITION_FAILED] a capture whose first track was stopped, and has a live clone, still counts
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page
-  [PRECONDITION_FAILED] the actual value of a captured document is active, and not none
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page
-  [PRECONDITION_FAILED] a same-origin frame in a captured tab is painted as captured
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page
-  [PRECONDITION_FAILED] a frame with an opaque origin in a captured tab is painted as captured
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page
-  [PRECONDITION_FAILED] a document without script in a captured tab is painted as captured
-    precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): the captured frames don&#39;t show this page</pre>
+**Passed**
 
-  </details>
-- `wpt_internal/system-media-queries/screen-capture/screen-capture-display-media.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] a capture paints the paint-only properties of rules under screen-capture: active, and nothing else changes
-    assert_true: the capture shows the painted style, rgb(1, 0, 243) expected true got false
-  Harness: the test ran to completion.</pre>
-
-  </details>
-- `wpt_internal/system-media-queries/window-focus/window-focus-windows.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] the documents of each window follow that window&#39;s own focus
-    assert_array_equals: this window, before another one opens (#feature); hasFocus(): false: exactly one value matches, inactive expected property 0 to be &quot;inactive&quot; but got &quot;active&quot; (expected array [&quot;inactive&quot;] got [&quot;active&quot;])
-  Harness: the test ran to completion.</pre>
-
-  </details>
-- `fast/media/media-svg-crash.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  PASS - SVG image with media type does not crash.</pre>
-
-  </details>
-- `external/wpt/focus/activeelement-after-focusing-different-site-iframe-contentwindow.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] Check trailing events
-    assert_false: Should have gotten innerbodyfocus after willspineventloop expected false got true
-  Harness: the test ran to completion.</pre>
-
-  </details>
-- `external/wpt/focus/activeelement-after-calling-window-focus.sub.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] Tests for all frames are in same origin
-    assert_equals: expected &quot;outerlog:windowblur,middlelog:innerlog:windowfocus,INPUT,&quot; but got &quot;outerlog:middlelog:innerlog:INPUT,&quot;
-  [FAIL] Tests for middle frame and inner frame are in same origin and outer frame is in different origin
-    assert_equals: expected &quot;outerlog:windowblur,middlelog:innerlog:windowfocus,INPUT,&quot; but got &quot;outerlog:middlelog:innerlog:INPUT,&quot;
-  [FAIL] Tests for outer frame and middle frame are in same origin and inner frame is in different origin
-    assert_equals: expected &quot;outerlog:windowblur,middlelog:innerlog:windowfocus,INPUT,&quot; but got &quot;outerlog:middlelog:innerlog:INPUT,&quot;
-  [FAIL] Tests for outer frame and inner frame are in same origin and middle frame is in different origin
-    assert_equals: expected &quot;outerlog:windowblur,middlelog:innerlog:windowfocus,INPUT,&quot; but got &quot;outerlog:middlelog:innerlog:INPUT,&quot;
-  [FAIL] Tests for all frames are in different origin
-    assert_equals: expected &quot;outerlog:windowblur,middlelog:innerlog:windowfocus,INPUT,&quot; but got &quot;outerlog:middlelog:innerlog:INPUT,&quot;
-  Harness: the test ran to completion.</pre>
-
-  </details>
-- `external/wpt/focus/iframe-focus-with-same-as-top-intermediate-frame.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] Check result
-    assert_equals: Check log expected &quot;outeronload;outeractivelement:body;starttest;middleactivelement:body;callfocus;middleactivelement:iframe;innerfocus;middletimer;middleactivelement:iframe;outeractivelement:iframe;&quot; but got &quot;outeronload;outeractivelement:body;starttest;middleactivelement:body;callfocus;middleactivelement:iframe;middletimer;middleactivelement:iframe;outeractivelement:iframe;&quot;
-  Harness: the test ran to completion.</pre>
-
-  </details>
-- `external/wpt/focus/activeelement-after-focusing-different-site-iframe.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] Check result
-    assert_equals: Check log expected &quot;outeronload,activeElement:BODY,willfocusiframe,didfocusiframe,activeElement:IFRAME,willbluriframe,didbluriframe,activeElement:BODY,willspineventloop,innerbodyfocus,innerbodyblur,&quot; but got &quot;outeronload,activeElement:BODY,willfocusiframe,didfocusiframe,activeElement:IFRAME,willbluriframe,didbluriframe,activeElement:BODY,willspineventloop,innerbodyblur,&quot;
-  Harness: the test ran to completion.</pre>
-
-  </details>
-- `external/wpt/focus/iframe-contentwindow-focus-with-different-site-intermediate-frame.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] Check result
-    assert_equals: Check log expected &quot;outeronload;outeractivelement:body;starttest;middleactivelement:body;callfocus;middleactivelement:iframe;innerfocus;middletimer;middleactivelement:iframe;outeractivelement:iframe;&quot; but got &quot;outeronload;outeractivelement:body;starttest;middleactivelement:body;callfocus;middleactivelement:iframe;middletimer;middleactivelement:iframe;outeractivelement:iframe;&quot;
-  Harness: the test ran to completion.</pre>
-
-  </details>
-- `external/wpt/focus/activeelement-after-focusing-same-site-iframe-contentwindow.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] Check trailing events
-    assert_false: Should have gotten innerbodyfocus after willspineventloop expected false got true
-  Harness: the test ran to completion.</pre>
-
-  </details>
-- `external/wpt/focus/iframe-contentwindow-focus-with-same-as-top-intermediate-frame.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] Check result
-    assert_equals: Check log expected &quot;outeronload;outeractivelement:body;starttest;middleactivelement:body;callfocus;middleactivelement:iframe;innerfocus;middletimer;middleactivelement:iframe;outeractivelement:iframe;&quot; but got &quot;outeronload;outeractivelement:body;starttest;middleactivelement:body;callfocus;middleactivelement:iframe;middletimer;middleactivelement:iframe;outeractivelement:iframe;&quot;
-  Harness: the test ran to completion.</pre>
-
-  </details>
-- `external/wpt/focus/focus-event-after-focusing-iframes.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] Check focus event after focusing different site iframe
-    assert_equals: expected &quot;outerlog:willfocusiframe,windowblur,didfocusiframe,innerlog:windowfocus,&quot; but got &quot;outerlog:willfocusiframe,windowblur,didfocusiframe,innerlog:&quot;
-  [FAIL] Check focus event after focusing same site iframe
-    assert_equals: expected &quot;outerlog:willfocusiframe,windowblur,didfocusiframe,innerlog:windowfocus,&quot; but got &quot;outerlog:willfocusiframe,windowblur,didfocusiframe,innerlog:&quot;
-  Harness: the test ran to completion.</pre>
-
-  </details>
-- `external/wpt/focus/iframe-focus-with-different-site-intermediate-frame.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] Check result
-    assert_equals: Check log expected &quot;outeronload;outeractivelement:body;starttest;middleactivelement:body;callfocus;middleactivelement:iframe;innerfocus;middletimer;middleactivelement:iframe;outeractivelement:iframe;&quot; but got &quot;outeronload;outeractivelement:body;starttest;middleactivelement:body;callfocus;middleactivelement:iframe;middletimer;middleactivelement:iframe;outeractivelement:iframe;&quot;
-  Harness: the test ran to completion.</pre>
-
-  </details>
-- `external/wpt/focus/hasfocus-same-site.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] Check result
-    assert_equals: Check result expected &quot;PASS&quot; but got &quot;FAIL: did not have initial focus&quot;
-  Harness: the test ran to completion.</pre>
-
-  </details>
-- `external/wpt/focus/activeelement-after-focusing-different-site-iframe-then-immediately-focusing-back.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] Check focus event and active element after focusing different site iframe then immediately focusing back
-    assert_equals: expected &quot;outerlog:willfocusiframe,didfocusiframe,willfocusinput,inputfocus,didfocusinput,innerlog:windowfocus,windowblur,&quot; but got &quot;outerlog:willfocusiframe,didfocusiframe,willfocusinput,didfocusinput,innerlog:windowblur,&quot;
-  Harness: the test ran to completion.</pre>
-
-  </details>
-- `external/wpt/focus/activeelement-after-focusing-same-site-iframe.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] Check result
-    assert_equals: Check log expected &quot;outeronload,activeElement:BODY,willfocusiframe,didfocusiframe,activeElement:IFRAME,willbluriframe,didbluriframe,activeElement:BODY,willspineventloop,innerbodyfocus,innerbodyblur,&quot; but got &quot;outeronload,activeElement:BODY,willfocusiframe,didfocusiframe,activeElement:IFRAME,willbluriframe,didbluriframe,activeElement:BODY,willspineventloop,innerbodyblur,&quot;
-  Harness: the test ran to completion.</pre>
-
-  </details>
-- `external/wpt/focus/focus-event-after-iframe-gets-focus.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] Check focus event after same site iframe gets focus
-    assert_equals: expected &quot;outerlog:windowblur,innerlog:willfocuswindow,windowfocus,didfocuswindow,&quot; but got &quot;outerlog:innerlog:willfocuswindow,didfocuswindow,&quot;
-  [FAIL] Check focus event after different site iframe gets focus
-    assert_equals: expected &quot;outerlog:windowblur,innerlog:willfocuswindow,windowfocus,didfocuswindow,&quot; but got &quot;outerlog:innerlog:willfocuswindow,didfocuswindow,&quot;
-  [FAIL] Check focus event after innermost different site iframe gets focus
-    assert_equals: expected &quot;outerlog:windowblur,middlelog:innerlog:willfocuswindow,windowfocus,didfocuswindow,&quot; but got &quot;outerlog:middlelog:innerlog:willfocuswindow,didfocuswindow,&quot;
-  Harness: the test ran to completion.</pre>
-
-  </details>
-- `external/wpt/focus/hasfocus-different-site.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] Check result
-    assert_equals: Check result expected &quot;PASS&quot; but got &quot;FAIL: did not have initial focus&quot;
-  Harness: the test ran to completion.</pre>
-
-  </details>
-- `external/wpt/focus/iframe-activeelement-after-focusing-out-iframes.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: PASS FAIL.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] Check iframe activeElement after focusing out different site iframe
-    assert_equals: expected &quot;outerlog:willfocusinput,windowfocus,didfocusinput,innerlog:willfocusinput,windowfocus,didfocusinput,activeElement:INPUT,windowblur,activeElement:BODY,&quot; but got &quot;outerlog:willfocusinput,didfocusinput,innerlog:willfocusinput,didfocusinput,activeElement:INPUT,windowblur,activeElement:BODY,&quot;
-  [FAIL] Check iframe activeElement after focusing out same site iframe
-    assert_equals: expected &quot;outerlog:willfocusinput,windowfocus,didfocusinput,innerlog:willfocusinput,windowfocus,didfocusinput,activeElement:INPUT,windowblur,activeElement:BODY,&quot; but got &quot;outerlog:willfocusinput,didfocusinput,innerlog:willfocusinput,didfocusinput,activeElement:INPUT,windowblur,activeElement:BODY,&quot;
-  Harness: the test ran to completion.</pre>
-
-  </details>
-- `external/wpt/focus/focus-already-focused-iframe-same-site.html`: **expected failure** (TIMEOUT (alone: TIMEOUT)). Chromium's test expectations already expect it to fail: TIMEOUT.
-- `external/wpt/focus/focus-already-focused-iframe-deep-same-site.html`: **expected failure** (TIMEOUT (alone: TIMEOUT)). Chromium's test expectations already expect it to fail: CRASH TIMEOUT.
-- `external/wpt/focus/focus-already-focused-iframe-deep-different-site.html`: **expected failure** (TIMEOUT (alone: TIMEOUT)). Chromium's test expectations already expect it to fail: TIMEOUT.
-- `external/wpt/focus/focus-event-after-switching-iframes.sub.html`: **expected failure** (TIMEOUT (alone: TIMEOUT)). Chromium's test expectations already expect it to fail: TIMEOUT.
-- `external/wpt/focus/focus-already-focused-iframe-different-site.html`: **expected failure** (TIMEOUT (alone: TIMEOUT)). Chromium's test expectations already expect it to fail: TIMEOUT.
-- `fast/media/mq-color-gamut-picture.html`: **expected failure** (TIMEOUT (alone: TIMEOUT)). Chromium's test expectations already expect it to fail: FAIL TIMEOUT PASS.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  CONSOLE ERROR: Uncaught TypeError: Cannot set properties of null (setting &#39;innerHTML&#39;)</pre>
-
-  </details>
-- `external/wpt/css/mediaqueries/at-custom-media-basic.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00007E9C021073E8 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `external/wpt/css/mediaqueries/mq-non-matching-lazy-load.tentative.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] Ensure browser renders the page without waiting for non matching @import style
-    assert_less_than: expected a number less than 1000 but got 1022.2000000476837
-  Harness: the test ran to completion.</pre>
-
-  </details>
-- `wpt_internal/system-media-queries/privacy-protections/protected-evaluation-manual.https.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `wpt_internal/system-media-queries/privacy-protections/protected-evaluation-preferences-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `wpt_internal/system-media-queries/privacy-protections/delayed-change-delivery-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `wpt_internal/system-media-queries/screen-capture/screen-capture-manual.https.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-change-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-private-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-sharing-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `wpt_internal/system-media-queries/network/network-change-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `wpt_internal/system-media-queries/network/connection-change-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `wpt_internal/system-media-queries/keyboard/virtual-keyboard-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `wpt_internal/system-media-queries/keyboard/keyboard-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `wpt_internal/system-media-queries/keyboard/keyboard-change-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `wpt_internal/system-media-queries/power-saver/prefers-reduced-power-battery-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `wpt_internal/system-media-queries/power-saver/prefers-reduced-power-change-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `wpt_internal/system-media-queries/window-focus/window-focus-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `wpt_internal/system-media-queries/regional-preferences/regional-preferences-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `external/wpt/css/mediaqueries/viewport-script-dynamic.html`: **skipped**. Chromium's NeverFixTests skips it: Tests that require support for `<meta name="viewport">` (`crbug.com/1343368 external/wpt/css/mediaqueries/viewport-script-dynamic.html [ Skip ]`)
-- `wpt_internal/system-media-queries/platform/platform-user-agent-manual.https.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `wpt_internal/system-media-queries/form-factor/form-factor-device-manual.https.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-
-<details markdown="1"><summary>292 passed</summary>
-
-- `wpt_internal/system-media-queries/form-factor/form-factor-syntax.html`
-- `wpt_internal/system-media-queries/form-factor/form-factor-policy-header-delegates.https.html`
-- `wpt_internal/system-media-queries/form-factor/form-factor-hint.https.html`
-- `wpt_internal/system-media-queries/form-factor/form-factor-policy-header-self.https.html`
-- `wpt_internal/system-media-queries/form-factor/form-factor.https.html`
-- `wpt_internal/system-media-queries/form-factor/form-factor-frames.https.html`
-- `wpt_internal/system-media-queries/form-factor/form-factor-contexts.html`
-- `wpt_internal/system-media-queries/form-factor/form-factor-policy-header.https.html`
-- `wpt_internal/system-media-queries/form-factor/form-factor-insecure-context.html`
-- `wpt_internal/system-media-queries/privacy-protections/protected-evaluation.html`
-- `wpt_internal/system-media-queries/screen-capture/screen-capture.html`
-- `wpt_internal/system-media-queries/screen-capture/screen-capture-contexts.html`
-- `wpt_internal/system-media-queries/screen-capture/screen-capture-syntax.html`
-- `wpt_internal/system-media-queries/screen-capture/screen-capture-screenshot.html`
-- `wpt_internal/system-media-queries/screen-capture/screen-capture-frames.html`
-- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-contexts.html`
-- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-syntax.html`
-- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-protected-paint.html`
-- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-policy-header.html`
-- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-protected.html`
-- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences.html`
-- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-frames.html`
-- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-policy.html`
-- `wpt_internal/system-media-queries/network/network-syntax.html`
-- `wpt_internal/system-media-queries/network/network.html`
-- `wpt_internal/system-media-queries/network/network-contexts.html`
-- `wpt_internal/system-media-queries/network/network-frames.html`
-- `wpt_internal/system-media-queries/platform/platform-syntax.html`
-- `wpt_internal/system-media-queries/platform/platform.https.html`
-- `wpt_internal/system-media-queries/platform/platform-insecure-context.html`
-- `wpt_internal/system-media-queries/platform/platform-contexts.html`
-- `wpt_internal/system-media-queries/platform/platform-frames.https.html`
-- `wpt_internal/system-media-queries/keyboard/keyboard-syntax.html`
-- `wpt_internal/system-media-queries/keyboard/keyboard-computer.html`
-- `wpt_internal/system-media-queries/keyboard/keyboard-policy-header.html`
-- `wpt_internal/system-media-queries/keyboard/keyboard-frames.html`
-- `wpt_internal/system-media-queries/keyboard/keyboard-contexts.html`
-- `wpt_internal/system-media-queries/keyboard/keyboard-policy.html`
-- `wpt_internal/system-media-queries/keyboard/keyboard.html`
-- `wpt_internal/system-media-queries/power-saver/prefers-reduced-power-syntax.html`
-- `wpt_internal/system-media-queries/power-saver/prefers-reduced-power-frames.html`
-- `wpt_internal/system-media-queries/power-saver/prefers-reduced-power.html`
-- `wpt_internal/system-media-queries/power-saver/prefers-reduced-power-contexts.html`
-- `wpt_internal/system-media-queries/window-focus/window-focus-policy-header.html`
-- `wpt_internal/system-media-queries/window-focus/window-focus-policy-header-delegates.html`
-- `wpt_internal/system-media-queries/window-focus/window-focus-changes.html`
-- `wpt_internal/system-media-queries/window-focus/window-focus-frames.html`
-- `wpt_internal/system-media-queries/window-focus/window-focus.html`
-- `wpt_internal/system-media-queries/window-focus/window-focus-syntax.html`
-- `wpt_internal/system-media-queries/window-focus/window-focus-policy-header-self.html`
-- `wpt_internal/system-media-queries/window-focus/window-focus-contexts.html`
-- `wpt_internal/system-media-queries/regional-preferences/regional-preferences-syntax.html`
-- `wpt_internal/system-media-queries/regional-preferences/regional-preferences-contexts.html`
-- `wpt_internal/system-media-queries/edge-cases.html`
-- `external/wpt/css/mediaqueries/scripting-print-script.html`
-- `external/wpt/css/mediaqueries/at-custom-media-parsing.html`
-- `external/wpt/css/mediaqueries/mq-calc-sign-function-006.html`
-- `external/wpt/css/mediaqueries/mq-negative-range-001.html`
-- `external/wpt/css/mediaqueries/device-aspect-ratio-006.html`
-- `external/wpt/css/mediaqueries/prefers-color-scheme-svg-image-normal.html`
-- `external/wpt/css/mediaqueries/mq-calc-sign-function-005.html`
-- `external/wpt/css/mediaqueries/mq-calc-sign-function-003.html`
-- `external/wpt/css/mediaqueries/mq-calc-003.html`
-- `external/wpt/css/mediaqueries/negation-002.html`
-- `external/wpt/css/mediaqueries/mq-invalid-media-type-003.html`
-- `external/wpt/css/mediaqueries/negation-001.html`
-- `external/wpt/css/mediaqueries/aspect-ratio-002.html`
-- `external/wpt/css/mediaqueries/min-width-001.xht`
-- `external/wpt/css/mediaqueries/mq-deprecated-001.html`
-- `external/wpt/css/mediaqueries/mq-invalid-media-type-004.html`
-- `external/wpt/css/mediaqueries/mq-escaped-serialization.html`
-- `external/wpt/css/mediaqueries/mq-gamut-005.html`
-- `external/wpt/css/mediaqueries/mq-invalid-media-type-005.html`
-- `external/wpt/css/mediaqueries/aspect-ratio-006.html`
-- `external/wpt/css/mediaqueries/mq-gamut-001.html`
-- `external/wpt/css/mediaqueries/forced-colors.html`
-- `external/wpt/css/mediaqueries/preferences-reducedTransparency.tentative.https.html`
-- `external/wpt/css/mediaqueries/min-width-tables-001.html`
-- `external/wpt/css/mediaqueries/navigation-controls.tentative.html`
-- `external/wpt/css/mediaqueries/dynamic-range.html`
-- `external/wpt/css/mediaqueries/mq-calc-006.html`
-- `external/wpt/css/mediaqueries/relative-units-001.html`
-- `external/wpt/css/mediaqueries/aspect-ratio-serialization.html`
-- `external/wpt/css/mediaqueries/prefers-reduced-data.html`
-- `external/wpt/css/mediaqueries/mq-calc-008.html`
-- `external/wpt/css/mediaqueries/mq-invalid-media-type-002.html`
-- `external/wpt/css/mediaqueries/prefers-reduced-transparency.html`
-- `external/wpt/css/mediaqueries/at-custom-media-cssom.html`
-- `external/wpt/css/mediaqueries/aspect-ratio-001.html`
-- `external/wpt/css/mediaqueries/mq-gamut-004.html`
-- `external/wpt/css/mediaqueries/prefers-reduced-motion.html`
-- `external/wpt/css/mediaqueries/device-aspect-ratio-003.html`
-- `external/wpt/css/mediaqueries/mq-calc-sign-function-002.html`
-- `external/wpt/css/mediaqueries/display-state.tentative.html`
-- `external/wpt/css/mediaqueries/prefers-color-scheme.html`
-- `external/wpt/css/mediaqueries/mq-calc-sign-function-001.html`
-- `external/wpt/css/mediaqueries/mq-case-insensitive-001.html`
-- `external/wpt/css/mediaqueries/device-aspect-ratio-002.html`
-- `external/wpt/css/mediaqueries/mq-calc-005.html`
-- `external/wpt/css/mediaqueries/inverted-colors.html`
-- `external/wpt/css/mediaqueries/style-media-attribute-change-in-iframe.html`
-- `external/wpt/css/mediaqueries/match-media-parsing.html`
-- `external/wpt/css/mediaqueries/scripting.html`
-- `external/wpt/css/mediaqueries/aspect-ratio-003.html`
-- `external/wpt/css/mediaqueries/mq-calc-001.html`
-- `external/wpt/css/mediaqueries/aspect-ratio-005.html`
-- `external/wpt/css/mediaqueries/display-mode.html`
-- `external/wpt/css/mediaqueries/resizable.tentative.html`
-- `external/wpt/css/mediaqueries/media-query-matches-in-iframe.html`
-- `external/wpt/css/mediaqueries/prefers-contrast.html`
-- `external/wpt/css/mediaqueries/preferences-contrast.tentative.https.html`
-- `external/wpt/css/mediaqueries/mq-calc-sign-function-004.html`
-- `external/wpt/css/mediaqueries/duplicate-media-stylesheet-crash.html`
-- `external/wpt/css/mediaqueries/prefers-color-scheme-svg-image-normal-with-meta-light.html`
-- `external/wpt/css/mediaqueries/aspect-ratio-004.html`
-- `external/wpt/css/mediaqueries/relative-units-004.html`
-- `external/wpt/css/mediaqueries/mq-calc-004.html`
-- `external/wpt/css/mediaqueries/test_media_queries.html`
-- `external/wpt/css/mediaqueries/device-aspect-ratio-004.html`
-- `external/wpt/css/mediaqueries/relative-units-003.html`
-- `external/wpt/css/mediaqueries/preferences-reducedData.tentative.https.html`
-- `external/wpt/css/mediaqueries/mq-calc-007.html`
-- `external/wpt/css/mediaqueries/mq-unknown-feature-custom-property.html`
-- `external/wpt/css/mediaqueries/aspect-ratio-calc-negative.html`
-- `external/wpt/css/mediaqueries/prefers-color-scheme-svg-image.html`
-- `external/wpt/css/mediaqueries/preferences-reducedMotion.tentative.https.html`
-- `external/wpt/css/mediaqueries/update-media-feature.html`
-- `external/wpt/css/mediaqueries/mq-range-001.html`
-- `external/wpt/css/mediaqueries/mq-invalid-media-type-layer-002.html`
-- `external/wpt/css/mediaqueries/preferences-colorScheme.tentative.https.html`
-- `external/wpt/css/mediaqueries/relative-units-005.html`
-- `external/wpt/css/mediaqueries/mq-dynamic-empty-children.html`
-- `external/wpt/css/mediaqueries/prefers-color-scheme-svg-image-normal-with-meta-dark.html`
-- `external/wpt/css/mediaqueries/mq-invalid-media-type-layer-001.html`
-- `external/wpt/css/mediaqueries/display-mode.tentative.html`
-- `external/wpt/css/mediaqueries/nested-media-queries.html`
-- `external/wpt/css/mediaqueries/prefers-bold-text.html`
-- `external/wpt/css/mediaqueries/mq-gamut-003.html`
-- `external/wpt/css/mediaqueries/prefers-color-scheme-svg-as-image.html`
-- `external/wpt/css/mediaqueries/overflow-media-features.html`
-- `external/wpt/css/mediaqueries/mq-invalid-media-type-001.html`
-- `external/wpt/css/mediaqueries/mq-gamut-002.html`
-- `external/wpt/css/mediaqueries/mq-calc-002.html`
-- `external/wpt/css/mediaqueries/mq-calc-resolution.html`
-- `external/wpt/css/mediaqueries/scripting-print-noscript.html`
-- `external/wpt/css/mediaqueries/mq-negative-range-002.html`
-- `external/wpt/css/mediaqueries/relative-units-002.html`
-- `external/wpt/css/mediaqueries/mq-invalid-media-type-006.html`
-- `external/wpt/focus/nested-focus-within-iframe-focus-event.html`
-- `external/wpt/focus/focus-double-sync-calls.html`
-- `external/wpt/focus/activeelement-after-immediately-focusing-different-site-iframe.html`
-- `external/wpt/focus/focus-large-element-in-overflow-hidden-container.html`
-- `external/wpt/focus/activeelement-after-immediately-focusing-same-site-iframe.html`
-- `external/wpt/focus/synthetic-focus-event-crash.html`
-- `external/wpt/focus/iframe-focuses-parent-different-site.html`
-- `external/wpt/focus/focus-visible-element-in-overflow-hidden-container.html`
-- `external/wpt/focus/focus-sync-when-blur.html`
-- `external/wpt/focus/scroll-matches-focus.html`
-- `external/wpt/focus/focus-contenteditable-element-in-iframe-scroll-into-view.html`
-- `external/wpt/focus/activeelement-after-nested-loses-focus.html`
-- `external/wpt/focus/focus-restoration-in-different-site-iframes-window.html`
-- `external/wpt/focus/focus-restoration-in-same-site-iframes-window.html`
-- `external/wpt/focus/activeelement-after-immediately-focusing-same-site-iframe-contentwindow.html`
-- `external/wpt/focus/anchor-remove-href.html`
-- `external/wpt/focus/ancestor-activeelement-after-child-lose-focus.html`
-- `external/wpt/focus/activeelement-after-immediately-focusing-different-site-iframe-contentwindow.html`
-- `external/wpt/focus/focus-restoration-in-different-site-iframes.html`
-- `external/wpt/focus/focus-centers-element.html`
-- `external/wpt/focus/iframe-focuses-parent-same-site.html`
-- `external/wpt/focus/focus-element-crash.html`
-- `external/wpt/focus/cross-origin-ancestor-activeelement-after-child-lose-focus.sub.html`
-- `fast/media/mq-js-stylesheet-media-04.html`
-- `fast/media/media-query-list-missing-arguments.html`
-- `fast/media/mq-unknown-ident-values.html`
-- `fast/media/media-type-syntax-02.html`
-- `fast/media/mq-simple-query-01.html`
-- `fast/media/mq-display-mode-fullscreen.html`
-- `fast/media/mq-resolution.html`
-- `fast/media/media-query-overflow-value.html`
-- `fast/media/media-query-list-dom-events.html`
-- `fast/media/media-query-and.html`
-- `fast/media/mq-simple-neg-query-02.html`
-- `fast/media/mq-parsing.html`
-- `fast/media/mq-resolution-pagezoom.html`
-- `fast/media/mq-width-absolute-01.html`
-- `fast/media/mq-color-gamut-api.html`
-- `fast/media/mq-simple-neg-query-04.html`
-- `fast/media/media-feature-monochrome.html`
-- `fast/media/mq-grid-02.html`
-- `fast/media/mq-relative-constraints-09.html`
-- `fast/media/mq-scan-02.html`
-- `fast/media/mq-compound-query-05.html`
-- `fast/media/import-media-01.html`
-- `fast/media/mq-width-absolute-02.html`
-- `fast/media/media-query-list-detached-document.html`
-- `fast/media/mq-relative-constraints-10.html`
-- `fast/media/mq-js-stylesheet-media-01.html`
-- `fast/media/mq-js-update-media.html`
-- `fast/media/mq-relative-constraints-08.html`
-- `fast/media/mq-relative-constraints-07.html`
-- `fast/media/mq-size-include-scrollbars.html`
-- `fast/media/mq-simple-query-02.html`
-- `fast/media/mq-simple-neg-query-01.html`
-- `fast/media/mq-relative-constraints-04.html`
-- `fast/media/mq-color-index-01.html`
-- `fast/media/mq-simple-neg-query-05.html`
-- `fast/media/color-does-not-include-alpha.html`
-- `fast/media/implicit-media-all.html`
-- `fast/media/mq-scan-01.html`
-- `fast/media/readystate-update-in-detached-context.html`
-- `fast/media/mq-invalid-syntax-02.html`
-- `fast/media/move-video-to-new-document-crash.html`
-- `fast/media/mq-width-absolute-03.html`
-- `fast/media/mq-pixel-ratio.html`
-- `fast/media/mq-compound-query-04.html`
-- `fast/media/mq-with-screen-size-in-physical-pixels-quirk.html`
-- `fast/media/media-element-move-to-new-document-crash.html`
-- `fast/media/mq-invalid-media-feature-01.html`
-- `fast/media/mq-relative-constraints-02.html`
-- `fast/media/empty-media-rule.html`
-- `fast/media/mq-orientation.html`
-- `fast/media/mq-transform-02.html`
-- `fast/media/content-visibility-video-insert-crash.html`
-- `fast/media/mq-valueless.html`
-- `fast/media/print-restores-previous-mediatype.html`
-- `fast/media/media-descriptor-syntax-04.html`
-- `fast/media/mq-simple-query-03.html`
-- `fast/media/mq-compound-query-01.html`
-- `fast/media/mq-width-absolute-04.html`
-- `fast/media/mq-grid-01.html`
-- `fast/media/media-query-list-01.html`
-- `fast/media/monochrome.html`
-- `fast/media/viewport-media-query.html`
-- `fast/media/mq-relative-constraints-03.html`
-- `fast/media/mq-hover.html`
-- `fast/media/mq-color-index-02.html`
-- `fast/media/mq-relative-constraints-05.html`
-- `fast/media/media-query-list-callback.html`
-- `fast/media/mq-js-stylesheet-media-02.html`
-- `fast/media/mq-invalid-media-type.html`
-- `fast/media/media-query-list-syntax.html`
-- `fast/media/mq-invalid-syntax-05.html`
-- `fast/media/media-descriptor-syntax-06.html`
-- `fast/media/mq-js-media-except-02.html`
-- `fast/media/mq-invalid-media-feature-02.html`
-- `fast/media/HTMLMediaElement-construction-in-detached-document.html`
-- `fast/media/mq-width-on-zoom.html`
-- `fast/media/mq-js-stylesheet-media-03.html`
-- `fast/media/matchmedium-query-api.html`
-- `fast/media/media-query-invalid-value.html`
-- `fast/media/resolution-change-on-page-zoom.html`
-- `fast/media/media-query-list-listener.html`
-- `fast/media/update-media-query-css-parser.html`
-- `fast/media/mq-max-pixel-ratio.html`
-- `fast/media/mq-aspect-ratio-overflow.html`
-- `fast/media/media-descriptor-syntax-03.html`
-- `fast/media/mq-pixel-ratio-print.html`
-- `fast/media/mq-js-media-except-01.html`
-- `fast/media/mq-width-pagezoom.html`
-- `fast/media/mq-invalid-syntax-04.html`
-- `fast/media/mq-simple-query-04.html`
-- `fast/media/mq-invalid-media-feature-03.html`
-- `fast/media/mq-display-mode.html`
-- `fast/media/media-type-syntax-01.html`
-- `fast/media/mq-simple-query-05.html`
-- `fast/media/mq-relative-constraints-06.html`
-- `fast/media/viewport-media-query-synchronous.html`
-- `fast/media/mq-invalid-syntax-01.html`
-- `fast/media/mq-viewport-units.html`
-- `fast/media/mq-js-media-except-03.html`
-- `fast/media/mq-resolution-dpi-dpcm-warning.html`
-- `fast/media/invalid-lengths.html`
-- `fast/media/mq-js-media-forward-syntax.html`
-- `fast/media/media-query-list-listener-ordering.html`
-- `fast/media/mq-compound-query-02.html`
-- `fast/media/mq-invalid-syntax-03.html`
-- `fast/media/media-descriptor-syntax-01.html`
-- `fast/media/media-query-listener-gc.html`
-- `fast/media/mq-compound-query-03.html`
-- `fast/media/mq-invalid-media-feature-04.html`
-- `fast/media/media-descriptor-syntax-05.html`
-- `fast/media/mq-min-pixel-ratio.html`
-- `fast/media/mq-min-constraint.html`
-- `fast/media/lifetime.html`
-- `fast/media/mq-simple-neg-query-03.html`
-- `fast/media/mq-append-delete.html`
-- `fast/media/mq-aspect-ratio.html`
-- `fast/media/mq-pointer.html`
-- `fast/media/media-descriptor-syntax-02.html`
-- `inspector-protocol/emulation/set-css-media-feature-override.js`
-- `inspector-protocol/emulation/restore-emulated-media-on-disconnect.js`
-- `inspector-protocol/emulation/system-media-queries-developer-tools.js`
-
-</details>
-
-### Regressions: Passed
-
-247 tests ran as expected, 15 didn't: 15 of them also fail without the feature.
-
-Ran 2026-12-25 05:21 UTC on Chromium [`82d80ef58c`](https://chromium.googlesource.com/chromium/src/+/82d80ef58c5649e3c0adce480df0e1e476d55c7e).
-
-263 tests: 238 passed, 1 skipped, 9 expected failures, 15 known failures.
-
-#### Didn't pass or didn't run
-
-- `external/wpt/focus/iframe-contentwindow-focus-with-same-as-top-intermediate-frame.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] Check result
-    assert_equals: Check log expected &quot;outeronload;outeractivelement:body;starttest;middleactivelement:body;callfocus;middleactivelement:iframe;innerfocus;middletimer;middleactivelement:iframe;outeractivelement:iframe;&quot; but got &quot;outeronload;outeractivelement:body;starttest;middleactivelement:body;callfocus;middleactivelement:iframe;middletimer;middleactivelement:iframe;outeractivelement:iframe;&quot;
-  Harness: the test ran to completion.</pre>
-
-  </details>
-- `external/wpt/focus/hasfocus-same-site.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] Check result
-    assert_equals: Check result expected &quot;PASS&quot; but got &quot;FAIL: did not have initial focus&quot;
-  Harness: the test ran to completion.</pre>
-
-  </details>
-- `external/wpt/focus/activeelement-after-focusing-different-site-iframe.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] Check result
-    assert_equals: Check log expected &quot;outeronload,activeElement:BODY,willfocusiframe,didfocusiframe,activeElement:IFRAME,willbluriframe,didbluriframe,activeElement:BODY,willspineventloop,innerbodyfocus,innerbodyblur,&quot; but got &quot;outeronload,activeElement:BODY,willfocusiframe,didfocusiframe,activeElement:IFRAME,willbluriframe,didbluriframe,activeElement:BODY,willspineventloop,innerbodyblur,&quot;
-  Harness: the test ran to completion.</pre>
-
-  </details>
-- `fast/media/media-svg-crash.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  PASS - SVG image with media type does not crash.</pre>
-
-  </details>
-- `external/wpt/focus/iframe-focus-with-same-as-top-intermediate-frame.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] Check result
-    assert_equals: Check log expected &quot;outeronload;outeractivelement:body;starttest;middleactivelement:body;callfocus;middleactivelement:iframe;innerfocus;middletimer;middleactivelement:iframe;outeractivelement:iframe;&quot; but got &quot;outeronload;outeractivelement:body;starttest;middleactivelement:body;callfocus;middleactivelement:iframe;middletimer;middleactivelement:iframe;outeractivelement:iframe;&quot;
-  Harness: the test ran to completion.</pre>
-
-  </details>
-- `external/wpt/focus/focus-event-after-focusing-iframes.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] Check focus event after focusing different site iframe
-    assert_equals: expected &quot;outerlog:willfocusiframe,windowblur,didfocusiframe,innerlog:windowfocus,&quot; but got &quot;outerlog:willfocusiframe,windowblur,didfocusiframe,innerlog:&quot;
-  [FAIL] Check focus event after focusing same site iframe
-    assert_equals: expected &quot;outerlog:willfocusiframe,windowblur,didfocusiframe,innerlog:windowfocus,&quot; but got &quot;outerlog:willfocusiframe,windowblur,didfocusiframe,innerlog:&quot;
-  Harness: the test ran to completion.</pre>
-
-  </details>
-- `external/wpt/focus/iframe-focus-with-different-site-intermediate-frame.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] Check result
-    assert_equals: Check log expected &quot;outeronload;outeractivelement:body;starttest;middleactivelement:body;callfocus;middleactivelement:iframe;innerfocus;middletimer;middleactivelement:iframe;outeractivelement:iframe;&quot; but got &quot;outeronload;outeractivelement:body;starttest;middleactivelement:body;callfocus;middleactivelement:iframe;middletimer;middleactivelement:iframe;outeractivelement:iframe;&quot;
-  Harness: the test ran to completion.</pre>
-
-  </details>
-- `external/wpt/focus/iframe-contentwindow-focus-with-different-site-intermediate-frame.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] Check result
-    assert_equals: Check log expected &quot;outeronload;outeractivelement:body;starttest;middleactivelement:body;callfocus;middleactivelement:iframe;innerfocus;middletimer;middleactivelement:iframe;outeractivelement:iframe;&quot; but got &quot;outeronload;outeractivelement:body;starttest;middleactivelement:body;callfocus;middleactivelement:iframe;middletimer;middleactivelement:iframe;outeractivelement:iframe;&quot;
-  Harness: the test ran to completion.</pre>
-
-  </details>
-- `external/wpt/focus/hasfocus-different-site.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] Check result
-    assert_equals: Check result expected &quot;PASS&quot; but got &quot;FAIL: did not have initial focus&quot;
-  Harness: the test ran to completion.</pre>
-
-  </details>
-- `external/wpt/focus/activeelement-after-focusing-different-site-iframe-contentwindow.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] Check trailing events
-    assert_false: Should have gotten innerbodyfocus after willspineventloop expected false got true
-  Harness: the test ran to completion.</pre>
-
-  </details>
-- `external/wpt/focus/activeelement-after-focusing-different-site-iframe-then-immediately-focusing-back.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] Check focus event and active element after focusing different site iframe then immediately focusing back
-    assert_equals: expected &quot;outerlog:willfocusiframe,didfocusiframe,willfocusinput,inputfocus,didfocusinput,innerlog:windowfocus,windowblur,&quot; but got &quot;outerlog:willfocusiframe,didfocusiframe,willfocusinput,didfocusinput,innerlog:windowblur,&quot;
-  Harness: the test ran to completion.</pre>
-
-  </details>
-- `external/wpt/focus/activeelement-after-focusing-same-site-iframe.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] Check result
-    assert_equals: Check log expected &quot;outeronload,activeElement:BODY,willfocusiframe,didfocusiframe,activeElement:IFRAME,willbluriframe,didbluriframe,activeElement:BODY,willspineventloop,innerbodyfocus,innerbodyblur,&quot; but got &quot;outeronload,activeElement:BODY,willfocusiframe,didfocusiframe,activeElement:IFRAME,willbluriframe,didbluriframe,activeElement:BODY,willspineventloop,innerbodyblur,&quot;
-  Harness: the test ran to completion.</pre>
-
-  </details>
-- `external/wpt/focus/focus-event-after-iframe-gets-focus.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] Check focus event after same site iframe gets focus
-    assert_equals: expected &quot;outerlog:windowblur,innerlog:willfocuswindow,windowfocus,didfocuswindow,&quot; but got &quot;outerlog:innerlog:willfocuswindow,didfocuswindow,&quot;
-  [FAIL] Check focus event after different site iframe gets focus
-    assert_equals: expected &quot;outerlog:windowblur,innerlog:willfocuswindow,windowfocus,didfocuswindow,&quot; but got &quot;outerlog:innerlog:willfocuswindow,didfocuswindow,&quot;
-  [FAIL] Check focus event after innermost different site iframe gets focus
-    assert_equals: expected &quot;outerlog:windowblur,middlelog:innerlog:willfocuswindow,windowfocus,didfocuswindow,&quot; but got &quot;outerlog:middlelog:innerlog:willfocuswindow,didfocuswindow,&quot;
-  Harness: the test ran to completion.</pre>
-
-  </details>
-- `external/wpt/focus/activeelement-after-calling-window-focus.sub.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] Tests for all frames are in same origin
-    assert_equals: expected &quot;outerlog:windowblur,middlelog:innerlog:windowfocus,INPUT,&quot; but got &quot;outerlog:middlelog:innerlog:INPUT,&quot;
-  [FAIL] Tests for middle frame and inner frame are in same origin and outer frame is in different origin
-    assert_equals: expected &quot;outerlog:windowblur,middlelog:innerlog:windowfocus,INPUT,&quot; but got &quot;outerlog:middlelog:innerlog:INPUT,&quot;
-  [FAIL] Tests for outer frame and middle frame are in same origin and inner frame is in different origin
-    assert_equals: expected &quot;outerlog:windowblur,middlelog:innerlog:windowfocus,INPUT,&quot; but got &quot;outerlog:middlelog:innerlog:INPUT,&quot;
-  [FAIL] Tests for outer frame and inner frame are in same origin and middle frame is in different origin
-    assert_equals: expected &quot;outerlog:windowblur,middlelog:innerlog:windowfocus,INPUT,&quot; but got &quot;outerlog:middlelog:innerlog:INPUT,&quot;
-  [FAIL] Tests for all frames are in different origin
-    assert_equals: expected &quot;outerlog:windowblur,middlelog:innerlog:windowfocus,INPUT,&quot; but got &quot;outerlog:middlelog:innerlog:INPUT,&quot;
-  Harness: the test ran to completion.</pre>
-
-  </details>
-- `external/wpt/focus/activeelement-after-focusing-same-site-iframe-contentwindow.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] Check trailing events
-    assert_false: Should have gotten innerbodyfocus after willspineventloop expected false got true
-  Harness: the test ran to completion.</pre>
-
-  </details>
-- `external/wpt/focus/focus-already-focused-iframe-deep-same-site.html`: **expected failure** (TIMEOUT (alone: TIMEOUT)). Chromium's test expectations already expect it to fail: CRASH TIMEOUT.
-- `external/wpt/focus/focus-already-focused-iframe-different-site.html`: **expected failure** (TIMEOUT (alone: TIMEOUT)). Chromium's test expectations already expect it to fail: TIMEOUT.
-- `fast/media/mq-color-gamut-picture.html`: **expected failure** (TIMEOUT (alone: TIMEOUT)). Chromium's test expectations already expect it to fail: PASS FAIL TIMEOUT.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  CONSOLE ERROR: Uncaught TypeError: Cannot set properties of null (setting &#39;innerHTML&#39;)</pre>
-
-  </details>
-- `external/wpt/focus/focus-already-focused-iframe-deep-different-site.html`: **expected failure** (TIMEOUT (alone: TIMEOUT)). Chromium's test expectations already expect it to fail: TIMEOUT.
-- `external/wpt/focus/focus-event-after-switching-iframes.sub.html`: **expected failure** (TIMEOUT (alone: TIMEOUT)). Chromium's test expectations already expect it to fail: TIMEOUT.
-- `external/wpt/focus/focus-already-focused-iframe-same-site.html`: **expected failure** (TIMEOUT (alone: TIMEOUT)). Chromium's test expectations already expect it to fail: TIMEOUT.
-- `external/wpt/css/mediaqueries/at-custom-media-basic.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 000029EC02107348 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `external/wpt/css/mediaqueries/mq-non-matching-lazy-load.tentative.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] Ensure browser renders the page without waiting for non matching @import style
-    assert_less_than: expected a number less than 1000 but got 1082.8999999761581
-  Harness: the test ran to completion.</pre>
-
-  </details>
-- `external/wpt/focus/iframe-activeelement-after-focusing-out-iframes.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL PASS.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] Check iframe activeElement after focusing out different site iframe
-    assert_equals: expected &quot;outerlog:willfocusinput,windowfocus,didfocusinput,innerlog:willfocusinput,windowfocus,didfocusinput,activeElement:INPUT,windowblur,activeElement:BODY,&quot; but got &quot;outerlog:willfocusinput,didfocusinput,innerlog:willfocusinput,didfocusinput,activeElement:INPUT,windowblur,activeElement:BODY,&quot;
-  [FAIL] Check iframe activeElement after focusing out same site iframe
-    assert_equals: expected &quot;outerlog:willfocusinput,windowfocus,didfocusinput,innerlog:willfocusinput,windowfocus,didfocusinput,activeElement:INPUT,windowblur,activeElement:BODY,&quot; but got &quot;outerlog:willfocusinput,didfocusinput,innerlog:willfocusinput,didfocusinput,activeElement:INPUT,windowblur,activeElement:BODY,&quot;
-  Harness: the test ran to completion.</pre>
-
-  </details>
-- `external/wpt/css/mediaqueries/viewport-script-dynamic.html`: **skipped**. Chromium's NeverFixTests skips it: Tests that require support for `<meta name="viewport">` (`crbug.com/1343368 external/wpt/css/mediaqueries/viewport-script-dynamic.html [ Skip ]`)
-
-<details markdown="1"><summary>238 passed</summary>
-
-- `external/wpt/css/mediaqueries/mq-negative-range-001.html`
-- `external/wpt/css/mediaqueries/test_media_queries.html`
-- `external/wpt/css/mediaqueries/prefers-reduced-motion.html`
-- `external/wpt/css/mediaqueries/mq-gamut-004.html`
-- `external/wpt/css/mediaqueries/mq-escaped-serialization.html`
-- `external/wpt/css/mediaqueries/prefers-reduced-transparency.html`
-- `external/wpt/css/mediaqueries/media-query-matches-in-iframe.html`
-- `external/wpt/css/mediaqueries/prefers-color-scheme-svg-image-normal-with-meta-light.html`
-- `external/wpt/css/mediaqueries/mq-calc-005.html`
-- `external/wpt/css/mediaqueries/min-width-001.xht`
-- `external/wpt/css/mediaqueries/mq-range-001.html`
-- `external/wpt/css/mediaqueries/relative-units-002.html`
-- `external/wpt/css/mediaqueries/mq-calc-resolution.html`
-- `external/wpt/css/mediaqueries/relative-units-004.html`
-- `external/wpt/css/mediaqueries/display-mode.tentative.html`
-- `external/wpt/css/mediaqueries/scripting-print-script.html`
-- `external/wpt/css/mediaqueries/mq-dynamic-empty-children.html`
-- `external/wpt/css/mediaqueries/prefers-color-scheme-svg-image.html`
-- `external/wpt/css/mediaqueries/duplicate-media-stylesheet-crash.html`
-- `external/wpt/css/mediaqueries/prefers-bold-text.html`
-- `external/wpt/css/mediaqueries/resizable.tentative.html`
-- `external/wpt/css/mediaqueries/aspect-ratio-003.html`
-- `external/wpt/css/mediaqueries/mq-invalid-media-type-003.html`
-- `external/wpt/css/mediaqueries/mq-calc-002.html`
-- `external/wpt/css/mediaqueries/mq-invalid-media-type-001.html`
-- `external/wpt/css/mediaqueries/at-custom-media-cssom.html`
-- `external/wpt/css/mediaqueries/navigation-controls.tentative.html`
-- `external/wpt/css/mediaqueries/overflow-media-features.html`
-- `external/wpt/css/mediaqueries/match-media-parsing.html`
-- `external/wpt/css/mediaqueries/device-aspect-ratio-004.html`
-- `external/wpt/css/mediaqueries/prefers-contrast.html`
-- `external/wpt/css/mediaqueries/preferences-reducedTransparency.tentative.https.html`
-- `external/wpt/css/mediaqueries/prefers-color-scheme-svg-as-image.html`
-- `external/wpt/css/mediaqueries/mq-gamut-005.html`
-- `external/wpt/css/mediaqueries/update-media-feature.html`
-- `external/wpt/css/mediaqueries/negation-002.html`
-- `external/wpt/css/mediaqueries/mq-case-insensitive-001.html`
-- `external/wpt/css/mediaqueries/mq-calc-004.html`
-- `external/wpt/css/mediaqueries/scripting-print-noscript.html`
-- `external/wpt/css/mediaqueries/scripting.html`
-- `external/wpt/css/mediaqueries/mq-calc-sign-function-001.html`
-- `external/wpt/css/mediaqueries/mq-invalid-media-type-layer-002.html`
-- `external/wpt/css/mediaqueries/prefers-color-scheme-svg-image-normal.html`
-- `external/wpt/css/mediaqueries/display-mode.html`
-- `external/wpt/css/mediaqueries/mq-calc-sign-function-002.html`
-- `external/wpt/css/mediaqueries/device-aspect-ratio-006.html`
-- `external/wpt/css/mediaqueries/mq-gamut-003.html`
-- `external/wpt/css/mediaqueries/mq-unknown-feature-custom-property.html`
-- `external/wpt/css/mediaqueries/aspect-ratio-006.html`
-- `external/wpt/css/mediaqueries/aspect-ratio-serialization.html`
-- `external/wpt/css/mediaqueries/mq-gamut-001.html`
-- `external/wpt/css/mediaqueries/mq-calc-008.html`
-- `external/wpt/css/mediaqueries/relative-units-005.html`
-- `external/wpt/css/mediaqueries/preferences-colorScheme.tentative.https.html`
-- `external/wpt/css/mediaqueries/aspect-ratio-calc-negative.html`
-- `external/wpt/css/mediaqueries/mq-negative-range-002.html`
-- `external/wpt/css/mediaqueries/mq-calc-001.html`
-- `external/wpt/css/mediaqueries/prefers-color-scheme-svg-image-normal-with-meta-dark.html`
-- `external/wpt/css/mediaqueries/relative-units-003.html`
-- `external/wpt/css/mediaqueries/mq-deprecated-001.html`
-- `external/wpt/css/mediaqueries/negation-001.html`
-- `external/wpt/css/mediaqueries/mq-calc-007.html`
-- `external/wpt/css/mediaqueries/mq-gamut-002.html`
-- `external/wpt/css/mediaqueries/aspect-ratio-005.html`
-- `external/wpt/css/mediaqueries/display-state.tentative.html`
-- `external/wpt/css/mediaqueries/at-custom-media-parsing.html`
-- `external/wpt/css/mediaqueries/mq-calc-sign-function-003.html`
-- `external/wpt/css/mediaqueries/preferences-reducedMotion.tentative.https.html`
-- `external/wpt/css/mediaqueries/relative-units-001.html`
-- `external/wpt/css/mediaqueries/aspect-ratio-002.html`
-- `external/wpt/css/mediaqueries/min-width-tables-001.html`
-- `external/wpt/css/mediaqueries/aspect-ratio-001.html`
-- `external/wpt/css/mediaqueries/device-aspect-ratio-003.html`
-- `external/wpt/css/mediaqueries/nested-media-queries.html`
-- `external/wpt/css/mediaqueries/forced-colors.html`
-- `external/wpt/css/mediaqueries/mq-invalid-media-type-layer-001.html`
-- `external/wpt/css/mediaqueries/mq-invalid-media-type-004.html`
-- `external/wpt/css/mediaqueries/preferences-contrast.tentative.https.html`
-- `external/wpt/css/mediaqueries/mq-invalid-media-type-005.html`
-- `external/wpt/css/mediaqueries/mq-invalid-media-type-006.html`
-- `external/wpt/css/mediaqueries/mq-calc-sign-function-004.html`
-- `external/wpt/css/mediaqueries/mq-calc-sign-function-005.html`
-- `external/wpt/css/mediaqueries/mq-invalid-media-type-002.html`
-- `external/wpt/css/mediaqueries/style-media-attribute-change-in-iframe.html`
-- `external/wpt/css/mediaqueries/aspect-ratio-004.html`
-- `external/wpt/css/mediaqueries/prefers-color-scheme.html`
-- `external/wpt/css/mediaqueries/mq-calc-sign-function-006.html`
-- `external/wpt/css/mediaqueries/inverted-colors.html`
-- `external/wpt/css/mediaqueries/prefers-reduced-data.html`
-- `external/wpt/css/mediaqueries/mq-calc-003.html`
-- `external/wpt/css/mediaqueries/device-aspect-ratio-002.html`
-- `external/wpt/css/mediaqueries/preferences-reducedData.tentative.https.html`
-- `external/wpt/css/mediaqueries/mq-calc-006.html`
-- `external/wpt/css/mediaqueries/dynamic-range.html`
-- `external/wpt/focus/iframe-focuses-parent-same-site.html`
-- `external/wpt/focus/cross-origin-ancestor-activeelement-after-child-lose-focus.sub.html`
-- `external/wpt/focus/focus-large-element-in-overflow-hidden-container.html`
-- `external/wpt/focus/focus-centers-element.html`
-- `external/wpt/focus/scroll-matches-focus.html`
-- `external/wpt/focus/activeelement-after-immediately-focusing-same-site-iframe.html`
-- `external/wpt/focus/nested-focus-within-iframe-focus-event.html`
-- `external/wpt/focus/focus-restoration-in-different-site-iframes-window.html`
-- `external/wpt/focus/activeelement-after-immediately-focusing-same-site-iframe-contentwindow.html`
-- `external/wpt/focus/focus-double-sync-calls.html`
-- `external/wpt/focus/activeelement-after-nested-loses-focus.html`
-- `external/wpt/focus/activeelement-after-immediately-focusing-different-site-iframe-contentwindow.html`
-- `external/wpt/focus/activeelement-after-immediately-focusing-different-site-iframe.html`
-- `external/wpt/focus/focus-contenteditable-element-in-iframe-scroll-into-view.html`
-- `external/wpt/focus/focus-visible-element-in-overflow-hidden-container.html`
-- `external/wpt/focus/focus-element-crash.html`
-- `external/wpt/focus/iframe-focuses-parent-different-site.html`
-- `external/wpt/focus/synthetic-focus-event-crash.html`
-- `external/wpt/focus/focus-restoration-in-same-site-iframes-window.html`
-- `external/wpt/focus/anchor-remove-href.html`
-- `external/wpt/focus/ancestor-activeelement-after-child-lose-focus.html`
-- `external/wpt/focus/focus-restoration-in-different-site-iframes.html`
-- `external/wpt/focus/focus-sync-when-blur.html`
-- `fast/media/media-query-list-listener-ordering.html`
-- `fast/media/mq-simple-query-03.html`
-- `fast/media/media-descriptor-syntax-04.html`
-- `fast/media/mq-width-pagezoom.html`
-- `fast/media/mq-relative-constraints-03.html`
-- `fast/media/media-query-and.html`
-- `fast/media/mq-simple-neg-query-01.html`
-- `fast/media/mq-display-mode.html`
-- `fast/media/media-descriptor-syntax-01.html`
-- `fast/media/media-query-list-detached-document.html`
-- `fast/media/mq-invalid-media-feature-03.html`
-- `fast/media/media-query-list-dom-events.html`
-- `fast/media/mq-pixel-ratio-print.html`
-- `fast/media/mq-simple-query-05.html`
-- `fast/media/mq-max-pixel-ratio.html`
-- `fast/media/media-feature-monochrome.html`
-- `fast/media/invalid-lengths.html`
-- `fast/media/mq-compound-query-04.html`
-- `fast/media/content-visibility-video-insert-crash.html`
-- `fast/media/media-descriptor-syntax-02.html`
-- `fast/media/media-type-syntax-02.html`
-- `fast/media/mq-with-screen-size-in-physical-pixels-quirk.html`
-- `fast/media/mq-simple-query-02.html`
-- `fast/media/mq-relative-constraints-09.html`
-- `fast/media/mq-relative-constraints-04.html`
-- `fast/media/mq-color-index-01.html`
-- `fast/media/mq-relative-constraints-06.html`
-- `fast/media/mq-compound-query-01.html`
-- `fast/media/media-query-overflow-value.html`
-- `fast/media/mq-size-include-scrollbars.html`
-- `fast/media/mq-invalid-syntax-02.html`
-- `fast/media/mq-compound-query-02.html`
-- `fast/media/media-element-move-to-new-document-crash.html`
-- `fast/media/mq-js-stylesheet-media-02.html`
-- `fast/media/mq-invalid-syntax-03.html`
-- `fast/media/mq-resolution-dpi-dpcm-warning.html`
-- `fast/media/mq-relative-constraints-08.html`
-- `fast/media/mq-relative-constraints-10.html`
-- `fast/media/media-type-syntax-01.html`
-- `fast/media/implicit-media-all.html`
-- `fast/media/mq-min-constraint.html`
-- `fast/media/mq-js-stylesheet-media-03.html`
-- `fast/media/import-media-01.html`
-- `fast/media/mq-width-absolute-01.html`
-- `fast/media/move-video-to-new-document-crash.html`
-- `fast/media/mq-js-update-media.html`
-- `fast/media/mq-viewport-units.html`
-- `fast/media/mq-resolution.html`
-- `fast/media/mq-append-delete.html`
-- `fast/media/mq-js-stylesheet-media-01.html`
-- `fast/media/mq-js-stylesheet-media-04.html`
-- `fast/media/mq-width-on-zoom.html`
-- `fast/media/mq-width-absolute-03.html`
-- `fast/media/mq-color-gamut-api.html`
-- `fast/media/mq-simple-query-04.html`
-- `fast/media/mq-pixel-ratio.html`
-- `fast/media/mq-js-media-forward-syntax.html`
-- `fast/media/matchmedium-query-api.html`
-- `fast/media/print-restores-previous-mediatype.html`
-- `fast/media/mq-valueless.html`
-- `fast/media/media-query-listener-gc.html`
-- `fast/media/mq-invalid-media-feature-01.html`
-- `fast/media/resolution-change-on-page-zoom.html`
-- `fast/media/readystate-update-in-detached-context.html`
-- `fast/media/media-descriptor-syntax-05.html`
-- `fast/media/media-query-invalid-value.html`
-- `fast/media/mq-min-pixel-ratio.html`
-- `fast/media/mq-unknown-ident-values.html`
-- `fast/media/mq-relative-constraints-05.html`
-- `fast/media/mq-grid-02.html`
-- `fast/media/mq-scan-01.html`
-- `fast/media/mq-simple-neg-query-02.html`
-- `fast/media/mq-invalid-media-feature-04.html`
-- `fast/media/mq-simple-neg-query-03.html`
-- `fast/media/mq-display-mode-fullscreen.html`
-- `fast/media/mq-grid-01.html`
-- `fast/media/mq-aspect-ratio-overflow.html`
-- `fast/media/mq-transform-02.html`
-- `fast/media/viewport-media-query.html`
-- `fast/media/mq-invalid-syntax-01.html`
-- `fast/media/mq-compound-query-05.html`
-- `fast/media/media-query-list-listener.html`
-- `fast/media/media-query-list-missing-arguments.html`
-- `fast/media/viewport-media-query-synchronous.html`
-- `fast/media/mq-orientation.html`
-- `fast/media/mq-hover.html`
-- `fast/media/mq-width-absolute-02.html`
-- `fast/media/mq-invalid-syntax-05.html`
-- `fast/media/mq-relative-constraints-02.html`
-- `fast/media/mq-invalid-syntax-04.html`
-- `fast/media/mq-resolution-pagezoom.html`
-- `fast/media/mq-color-index-02.html`
-- `fast/media/mq-width-absolute-04.html`
-- `fast/media/mq-pointer.html`
-- `fast/media/mq-aspect-ratio.html`
-- `fast/media/mq-invalid-media-feature-02.html`
-- `fast/media/media-query-list-01.html`
-- `fast/media/monochrome.html`
-- `fast/media/mq-invalid-media-type.html`
-- `fast/media/mq-parsing.html`
-- `fast/media/media-query-list-syntax.html`
-- `fast/media/lifetime.html`
-- `fast/media/media-query-list-callback.html`
-- `fast/media/mq-js-media-except-02.html`
-- `fast/media/media-descriptor-syntax-06.html`
-- `fast/media/mq-js-media-except-01.html`
-- `fast/media/update-media-query-css-parser.html`
-- `fast/media/empty-media-rule.html`
-- `fast/media/media-descriptor-syntax-03.html`
-- `fast/media/color-does-not-include-alpha.html`
-- `fast/media/mq-compound-query-03.html`
-- `fast/media/mq-simple-query-01.html`
-- `fast/media/HTMLMediaElement-construction-in-detached-document.html`
-- `fast/media/mq-js-media-except-03.html`
-- `fast/media/mq-relative-constraints-07.html`
-- `fast/media/mq-simple-neg-query-04.html`
-- `fast/media/mq-scan-02.html`
-- `fast/media/mq-simple-neg-query-05.html`
-- `inspector-protocol/emulation/system-media-queries-developer-tools.js`
-- `inspector-protocol/emulation/restore-emulated-media-on-disconnect.js`
-- `inspector-protocol/emulation/set-css-media-feature-override.js`
-
-</details>
-
-### Security review: Passed
+The patch writer's review against Chromium's security guidelines.
 
 - No new IPC and no new parsing of binary data.
 - Media feature values are matched against fixed keyword lists.
@@ -1748,92 +478,6 @@ Ran 2026-12-25 05:21 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
 - No memory-safety, lifetime or lifecycle problems: delayed deliveries hold only weak references, and restyling runs from tasks or IPC handlers, never inside style or layout.
 - Cross-origin frames without virtual-keyboard-state see only their own keyboard state, and a script-opened window takes only its opener page's delivered values.
 - Residual privacy risk: the delay is per page and per renderer process, so a fresh cross-site iframe or window in another process, or a cross-site self-navigation, starts from the actual value; several windows in one process also narrow the delay.
-
-Ran 2026-12-25 05:21 UTC on Chromium [`82d80ef58c`](https://chromium.googlesource.com/chromium/src/+/82d80ef58c5649e3c0adce480df0e1e476d55c7e).
-No per-test record: this check ran before the results page existed, or has no tests.
-
-## Published patch
-
-## Works
-
-**Not passed**: web_tests (the proposal's tests and the patch's own): 10 tests ran as expected, 1 didn't: New failures: wpt_internal/system-media-queries/screen-capture/screen-capture-display-media.https.html
-
-The proposal's own tests in Chrome with only this feature on, then the patch's web_tests in `wpt_internal/system-media-queries`.
-
-Ran 2026-12-18 05:42 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesource.com/chromium/src/+/1e0e8cc03e61c0029281d3878fa1d25c2400d044), in 0.4 minutes.
-
-17 tests: 10 passed, 6 skipped, 1 failed.
-
-### Didn't pass or didn't run
-
-- `wpt_internal/system-media-queries/screen-capture/screen-capture-display-media.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] a capture paints the paint-only properties of rules under screen-capture: active, and nothing else changes
-    assert_true: the capture shows the painted style, rgb(1, 0, 243) expected true got false
-  Harness: the test ran to completion.</pre>
-
-  </details>
-- `wpt_internal/system-media-queries/screen-capture/screen-capture-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `wpt_internal/system-media-queries/window-focus/window-focus-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `wpt_internal/system-media-queries/keyboard/keyboard-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `wpt_internal/system-media-queries/network/network-change-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `wpt_internal/system-media-queries/privacy-protections/protected-evaluation-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `wpt_internal/system-media-queries/privacy-protections/delayed-change-delivery-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-
-<details markdown="1"><summary>10 passed</summary>
-
-- `wpt_internal/system-media-queries/screen-capture/screen-capture.html`
-- `wpt_internal/system-media-queries/window-focus/window-focus.html`
-- `wpt_internal/system-media-queries/keyboard/keyboard.html`
-- `wpt_internal/system-media-queries/network/network.html`
-- `wpt_internal/system-media-queries/form-factor/form-factor.https.html`
-- `wpt_internal/system-media-queries/edge-cases.html`
-- `wpt_internal/system-media-queries/platform/platform.https.html`
-- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences.html`
-- `wpt_internal/system-media-queries/power-saver/prefers-reduced-power.html`
-- `wpt_internal/system-media-queries/regional-preferences/regional-preferences.html`
-
-</details>
-
-## Memory safety
-
-**Pending**
-
-The patch's web_tests and the regression folders below, in an AddressSanitizer build with leak detection. A crash, memory error or leak fails a test.
-
-This check is still running, or hasn't run yet for this version of the patch.
-
-## Regressions
-
-**Pending**
-
-Chromium's existing web_tests in the folders patch.json lists, with the feature on. Only a test that fails with the patch and not without it counts.
-
-This check is still running, or hasn't run yet for this version of the patch.
-
-## Performance
-
-**Pending**
-
-Chromium's blink_perf suites, with the feature on and off in the same build, alternating, medians of 3 rounds. A suite fails if it's more than 10% slower overall. Each story's change is listed; it runs on a PC that's also in use, so single stories are noisy.
-
-This check is still running, or hasn't run yet for this version of the patch.
-
-## Security review
-
-**Passed**
-
-The patch writer's review against Chromium's security guidelines.
-
-- No new IPC and no new parsing of binary data.
-- Media feature values are matched against fixed keyword lists.
-- The iframe allow attribute is split with WTF::String (bounds-checked), and the Accept-Language tag goes to ICU's Locale::forLanguageTag, which accepts untrusted input.
-- Cross-origin: window-focus in a frame that isn't allowed reads only that frame's own document.hasFocus(); the allow check reads only in-process frame owners and otherwise needs same-origin, so out-of-process cross-origin frames get the restricted value.
-- form-factor uses the real ch-ua-form-factors policy.
-- Focus and online changes call Document::MediaQueryAffectingValueChanged on active documents only; it marks style dirty and queues MediaQueryList change events asynchronously, so no script runs during style or layout.
 
 ## Changes to tests
 

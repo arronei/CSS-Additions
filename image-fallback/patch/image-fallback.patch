@@ -1,4 +1,4 @@
-From 61edab90994ac572c66cf692d9f86a496f4badfb Mon Sep 17 00:00:00 2001
+From b5056dd9a044e717239ff115cc1cd9341f76aa8d Mon Sep 17 00:00:00 2001
 From: Arron Eicholz <arronei@me.com>
 Date: Wed, 16 Dec 2026 17:33:10 -0800
 Subject: [PATCH] [Project Incubator] image-fallback: :broken and ::fallback
@@ -22,15 +22,15 @@ Not upstreamed: an experiment published by Project Incubator.
  .../renderer/core/css/css_test_helpers.cc     |   2 +
  .../rule_invalidation_data_visitor.cc         |   4 +
  .../core/css/parser/css_selector_parser.cc    |   4 +
- .../core/css/resolver/style_adjuster.cc       |  16 ++
+ .../core/css/resolver/style_adjuster.cc       |  16 +
  .../core/css/resolver/style_cascade.cc        |  15 +-
  .../blink/renderer/core/css/rule_set.cc       |  12 +
  .../renderer/core/css/selector_checker.cc     |  19 ++
  .../blink/renderer/core/dom/element.cc        |   1 +
  .../core/html/forms/image_input_type.cc       |  18 +-
- .../renderer/core/html/html_image_element.cc  |  71 +++++-
+ .../renderer/core/html/html_image_element.cc  |  75 ++++-
  .../renderer/core/html/html_image_element.h   |   5 +
- .../core/html/html_image_fallback_helper.cc   | 184 +++++++++++++-
+ .../core/html/html_image_fallback_helper.cc   | 214 +++++++++++++-
  .../core/html/html_image_fallback_helper.h    |  11 +
  .../renderer/core/html/resources/html.css     |   9 +
  .../html/shadow/shadow_element_names.json5    |   6 +
@@ -38,32 +38,32 @@ Not upstreamed: an experiment published by Project Incubator.
  .../core/inspector/inspector_dom_agent.cc     |   5 +
  .../renderer/core/style/computed_style.cc     |  10 +
  .../core/style/computed_style_constants.h     |   3 +
- .../platform/runtime_enabled_features.json5   |  14 ++
- .../wpt_internal/image-fallback/README.md     |  70 ++++++
- .../image-fallback/edge-cases.html            | 238 ++++++++++++++++++
- .../fallback-accessibility.html               |  90 +++++++
+ .../platform/runtime_enabled_features.json5   |  14 +
+ .../wpt_internal/image-fallback/README.md     |  70 +++++
+ .../image-fallback/edge-cases.html            | 279 ++++++++++++++++++
+ .../fallback-accessibility.html               |  90 ++++++
  .../fallback-alt-empty-ref.html               |  12 +
  .../image-fallback/fallback-alt-empty.html    |  17 ++
- .../image-fallback/fallback-box-model.html    | 138 ++++++++++
- .../image-fallback/fallback-box.html          | 117 +++++++++
- .../image-fallback/fallback-content.html      |  96 +++++++
- .../image-fallback/fallback-generation.html   | 152 +++++++++++
- .../image-fallback/fallback-manual.html       | 157 ++++++++++++
+ .../image-fallback/fallback-box-model.html    | 138 +++++++++
+ .../image-fallback/fallback-box.html          | 117 ++++++++
+ .../image-fallback/fallback-content.html      |  96 ++++++
+ .../image-fallback/fallback-generation.html   | 152 ++++++++++
+ .../image-fallback/fallback-manual.html       | 157 ++++++++++
  .../image-fallback/fallback-order-ref.html    |  12 +
  .../image-fallback/fallback-order.html        |  18 ++
- .../fallback-out-of-scope-ref.html            |  14 ++
+ .../fallback-out-of-scope-ref.html            |  14 +
  .../image-fallback/fallback-out-of-scope.html |  19 ++
- .../image-fallback/fallback-parsing.html      |  94 +++++++
- .../image-fallback/fallback-properties.html   |  99 ++++++++
+ .../image-fallback/fallback-parsing.html      |  94 ++++++
+ .../image-fallback/fallback-properties.html   |  99 +++++++
  .../fallback-replaces-default-ref.html        |  13 +
  .../fallback-replaces-default.html            |  22 ++
  .../fallback-sized-clip-ref.html              |  13 +
  .../image-fallback/fallback-sized-clip.html   |  18 ++
- .../image-fallback/support/helpers.js         | 145 +++++++++++
+ .../image-fallback/support/helpers.js         | 145 +++++++++
  .../image-fallback/support/photo.svg          |   5 +
  .../image-fallback/support/reftest-wait.js    |  33 +++
  tools/metrics/histograms/enums.xml            |   2 +
- 50 files changed, 2063 insertions(+), 7 deletions(-)
+ 50 files changed, 2138 insertions(+), 7 deletions(-)
  create mode 100644 third_party/blink/web_tests/wpt_internal/image-fallback/README.md
  create mode 100644 third_party/blink/web_tests/wpt_internal/image-fallback/edge-cases.html
  create mode 100644 third_party/blink/web_tests/wpt_internal/image-fallback/fallback-accessibility.html
@@ -548,7 +548,7 @@ index 8b85070120600..20288e102d746 100644
      GetElement().SetNeedsStyleRecalc(
          kLocalStyleChange,
 diff --git a/third_party/blink/renderer/core/html/html_image_element.cc b/third_party/blink/renderer/core/html/html_image_element.cc
-index d8293e82adf3d..01a0495480e35 100644
+index d8293e82adf3d..aec6463d116e4 100644
 --- a/third_party/blink/renderer/core/html/html_image_element.cc
 +++ b/third_party/blink/renderer/core/html/html_image_element.cc
 @@ -70,6 +70,7 @@
@@ -559,7 +559,7 @@ index d8293e82adf3d..01a0495480e35 100644
  #include "third_party/blink/renderer/core/lcp_critical_path_predictor/element_locator.h"
  #include "third_party/blink/renderer/core/lcp_critical_path_predictor/lcp_critical_path_predictor.h"
  #include "third_party/blink/renderer/core/loader/resource/image_resource.h"
-@@ -347,6 +348,18 @@ void HTMLImageElement::ParseAttribute(
+@@ -347,6 +348,22 @@ void HTMLImageElement::ParseAttribute(
        String alt_text_content = AltText();
        if (text && text->textContent() != alt_text_content)
          text->setTextContent(alt_text_content);
@@ -574,11 +574,15 @@ index d8293e82adf3d..01a0495480e35 100644
 +              kLocalStyleChange,
 +              StyleChangeReasonForTracing::FromAttribute(name));
 +        }
++        // The icon's style depends on the alternative text, which it gets from
++        // this element's style (see HTMLImageFallbackHelper::AdjustHostStyle()).
++        SetNeedsStyleRecalc(kLocalStyleChange,
++                            StyleChangeReasonForTracing::FromAttribute(name));
 +      }
      }
    } else if (name == html_names::kSrcAttr || name == html_names::kSrcsetAttr ||
               name == html_names::kSizesAttr) {
-@@ -614,6 +627,14 @@ LayoutObject* HTMLImageElement::CreateLayoutObject(const ComputedStyle& style) {
+@@ -614,6 +631,14 @@ LayoutObject* HTMLImageElement::CreateLayoutObject(const ComputedStyle& style) {
  
    switch (layout_disposition_) {
      case LayoutDisposition::kFallbackContent:
@@ -593,7 +597,7 @@ index d8293e82adf3d..01a0495480e35 100644
        return LayoutObject::CreateBlockFlowOrListItem(this, style);
      case LayoutDisposition::kImageReplacement:
      case LayoutDisposition::kPrimaryContent: {
-@@ -856,7 +877,34 @@ unsigned HTMLImageElement::naturalHeight() const {
+@@ -856,7 +881,34 @@ unsigned HTMLImageElement::naturalHeight() const {
    return DensityCorrectedIntrinsicDimensions().height();
  }
  
@@ -612,8 +616,8 @@ index d8293e82adf3d..01a0495480e35 100644
 +  size.height =
 +      (size.height - border_padding.VerticalSum()).ClampNegativeToZero();
 +  if (size.IsEmpty()) {
-+    // With no text in it (the icon floats) the box still has the height of its
-+    // line, which isn't the size of an image.
++    // With no icon and no text in it the box still has the height of its line,
++    // which isn't the size of an image.
 +    return PhysicalSize();
 +  }
 +  return absolute_zoom::AdjustPhysicalSize(size, layout_inline.Style());
@@ -628,7 +632,7 @@ index d8293e82adf3d..01a0495480e35 100644
    LayoutBox* box = GetLayoutBox();
    return box ? absolute_zoom::AdjustLayoutUnit(
                     box->PhysicalContentBoxRect().Width(), *box)
-@@ -865,6 +913,9 @@ unsigned HTMLImageElement::LayoutBoxWidth() const {
+@@ -865,6 +917,9 @@ unsigned HTMLImageElement::LayoutBoxWidth() const {
  }
  
  unsigned HTMLImageElement::LayoutBoxHeight() const {
@@ -638,7 +642,7 @@ index d8293e82adf3d..01a0495480e35 100644
    LayoutBox* box = GetLayoutBox();
    return box ? absolute_zoom::AdjustLayoutUnit(
                     box->PhysicalContentBoxRect().Height(), *box)
-@@ -877,7 +928,9 @@ bool HTMLImageElement::IsBeingRendered() const {
+@@ -877,7 +932,9 @@ bool HTMLImageElement::IsBeingRendered() const {
    // https://html.spec.whatwg.org/#being-rendered
    // An element is being rendered if it has any associated CSS layout boxes,
    // SVG layout boxes, or some equivalent in other styling languages.
@@ -649,7 +653,7 @@ index d8293e82adf3d..01a0495480e35 100644
  }
  
  bool HTMLImageElement::AllowAutoSizes() const {
-@@ -1184,6 +1237,10 @@ TargetBoxSize HTMLImageElement::AutoSizesSize() const {
+@@ -1184,6 +1241,10 @@ TargetBoxSize HTMLImageElement::AutoSizesSize() const {
    // https://html.spec.whatwg.org/#parsing-a-sizes-attribute
    // Use the unrounded content box width and height, and map the computed
    // 'object-fit' to the source size's fit ("contain", "cover", or "fill").
@@ -660,7 +664,7 @@ index d8293e82adf3d..01a0495480e35 100644
    const LayoutBox* box = GetLayoutBox();
    if (!box) {
      return {0, 0, EObjectFit::kFill};
-@@ -1353,6 +1410,11 @@ bool HTMLImageElement::IsPrimaryContent() const {
+@@ -1353,6 +1414,11 @@ bool HTMLImageElement::IsPrimaryContent() const {
    return layout_disposition_ == LayoutDisposition::kPrimaryContent;
  }
  
@@ -672,7 +676,7 @@ index d8293e82adf3d..01a0495480e35 100644
  void HTMLImageElement::SetLayoutDisposition(
      LayoutDisposition layout_disposition,
      bool force_reattach) {
-@@ -1377,12 +1439,19 @@ void HTMLImageElement::SetLayoutDisposition(
+@@ -1377,12 +1443,19 @@ void HTMLImageElement::SetLayoutDisposition(
      shadow_root->RemoveChildren();
    }
  
@@ -709,7 +713,7 @@ index 732348339cfa5..62a67f221a236 100644
    // CanvasImageSource interface implementation.
    gfx::SizeF DefaultDestinationSize(
 diff --git a/third_party/blink/renderer/core/html/html_image_fallback_helper.cc b/third_party/blink/renderer/core/html/html_image_fallback_helper.cc
-index 66bd9c0ddafa5..8a0c30e1dde9e 100644
+index 66bd9c0ddafa5..fc3185048c614 100644
 --- a/third_party/blink/renderer/core/html/html_image_fallback_helper.cc
 +++ b/third_party/blink/renderer/core/html/html_image_fallback_helper.cc
 @@ -7,15 +7,24 @@
@@ -905,7 +909,49 @@ index 66bd9c0ddafa5..8a0c30e1dde9e 100644
        if (ImageSmallerThanAltImage(host_data.Width(), host_data.Height())) {
          HideBrokenImageIcon(builder);
        } else {
-@@ -212,6 +350,18 @@ class HTMLAltTextImageElement : public HTMLImageElement {
+@@ -185,11 +323,41 @@ class HTMLAltTextImageElement : public HTMLImageElement {
+         // missing, so that the user can request the image be displayed or
+         // investigate why it is not rendering."
+         ShowBrokenImageIcon(builder);
++        if (in_fallback_box && HostIsInlineBox() &&
++            !builder.IsFlexOrGridOrCustomItem()) {
++          KeepIconInLine(builder, host_data);
++        }
+       }
+     }
+   }
+ 
+  private:
++  // Project Incubator: image-fallback. Whether the element showing fallback is
++  // an inline box. An image button never is.
++  // TODO: arronei: a change of only the element's display doesn't restyle the
++  // icon.
++  bool HostIsInlineBox() const {
++    const auto* host = DynamicTo<HTMLImageElement>(OwnerShadowHost());
++    const ComputedStyle* style = host ? host->GetComputedStyle() : nullptr;
++    return style && HTMLImageFallbackHelper::IsInlineBox(*style);
++  }
++
++  // Project Incubator: image-fallback. An inline element showing fallback and
++  // its ::fallback are inline boxes, which don't contain floats: a floating
++  // icon would leave them for the edge of the containing block. The
++  // icon is in the line instead, where the inline-block that Chromium otherwise
++  // makes of the element puts it: at the top of the alt text, or, when there is
++  // none, on the baseline.
++  // https://arronei.github.io/CSS-Additions/image-fallback/spec/#box
++  void KeepIconInLine(ComputedStyleBuilder& builder,
++                      const StyleUAShadowHostData& host_data) {
++    builder.SetDisplay(EDisplay::kInline);
++    builder.SetFloating(EFloat::kNone);
++    builder.SetVerticalAlign(host_data.AltText().empty()
++                                 ? EVerticalAlign::kBaseline
++                                 : EVerticalAlign::kTextTop);
++  }
++
+   void ShowBrokenImageIcon(ComputedStyleBuilder& builder) {
+     // See AdjustStyleForDisplay() in style_adjuster.cc.
+     if (builder.IsInInlinifyingDisplay()) {
+@@ -212,6 +380,18 @@ class HTMLAltTextImageElement : public HTMLImageElement {
    }
  };
  
@@ -924,7 +970,7 @@ index 66bd9c0ddafa5..8a0c30e1dde9e 100644
  }  // namespace
  
  void HTMLImageFallbackHelper::CreateAltTextShadowTree(Element& element) {
-@@ -220,6 +370,12 @@ void HTMLImageFallbackHelper::CreateAltTextShadowTree(Element& element) {
+@@ -220,6 +400,12 @@ void HTMLImageFallbackHelper::CreateAltTextShadowTree(Element& element) {
    auto* container = MakeGarbageCollected<HTMLAltTextContainerElement>(document);
    container->setAttribute(html_names::kIdAttr,
                            AtomicString("alttext-container"));
@@ -937,7 +983,7 @@ index 66bd9c0ddafa5..8a0c30e1dde9e 100644
  
    auto* broken_image = MakeGarbageCollected<HTMLAltTextImageElement>(document);
    broken_image->SetIsFallbackImage();
-@@ -232,7 +388,7 @@ void HTMLImageFallbackHelper::CreateAltTextShadowTree(Element& element) {
+@@ -232,7 +418,7 @@ void HTMLImageFallbackHelper::CreateAltTextShadowTree(Element& element) {
                                         CSSPrimitiveValue::UnitType::kPixels);
    container->AppendChild(broken_image);
  
@@ -946,7 +992,7 @@ index 66bd9c0ddafa5..8a0c30e1dde9e 100644
    alt_text->setAttribute(html_names::kIdAttr, AtomicString("alttext"));
  
    auto* text = Text::Create(document, To<HTMLElement>(element).AltText());
-@@ -272,7 +428,12 @@ void HTMLImageFallbackHelper::AdjustHostStyle(HTMLElement& element,
+@@ -272,7 +458,12 @@ void HTMLImageFallbackHelper::AdjustHostStyle(HTMLElement& element,
        element.getAttribute(html_names::kAltAttr),
        element.getAttribute(html_names::kSrcAttr), /* has_appearance */ false));
  
@@ -960,7 +1006,7 @@ index 66bd9c0ddafa5..8a0c30e1dde9e 100644
                              *builder.UAShadowHostData())) {
      if (builder.Display() == EDisplay::kInline) {
        builder.SetWidth(Length());
-@@ -282,4 +443,19 @@ void HTMLImageFallbackHelper::AdjustHostStyle(HTMLElement& element,
+@@ -282,4 +473,19 @@ void HTMLImageFallbackHelper::AdjustHostStyle(HTMLElement& element,
    }
  }
  
@@ -1244,10 +1290,10 @@ index 0000000000000..4b78d006a55aa
 +| [fallback-out-of-scope.html](fallback-out-of-scope.html) | Reftest: a failed `img` draws its `::fallback`; an SVG `image`, a video's poster, and an `object` that fail never draw one. |
 diff --git a/third_party/blink/web_tests/wpt_internal/image-fallback/edge-cases.html b/third_party/blink/web_tests/wpt_internal/image-fallback/edge-cases.html
 new file mode 100644
-index 0000000000000..045694d95624b
+index 0000000000000..d1e8bac47ac5b
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/image-fallback/edge-cases.html
-@@ -0,0 +1,238 @@
+@@ -0,0 +1,279 @@
 +<!doctype html>
 +<meta charset="utf-8">
 +<title>:broken and ::fallback: edge cases</title>
@@ -1444,6 +1490,47 @@ index 0000000000000..045694d95624b
 +    assert_greater_than(img.width, 0, 'with alternative text, width is that of the text');
 +    assert_greater_than(img.height, 0, 'and height too');
 +  }, 'width and height of a failed img with no size are 0 when it draws nothing');
++
++  for (const alt of [null, 'some alternative text']) {
++    promise_test(async t => {
++      const img = await brokenImage(t, {alt});
++      if (alt === null) img.removeAttribute('alt');
++      const [before, after] = ['before', 'after'].map(text => {
++        const span = document.createElement('span');
++        span.textContent = text;
++        t.add_cleanup(() => span.remove());
++        return span;
++      });
++      img.before(before);
++      img.after(after);
++      await new Promise(resolve => requestAnimationFrame(resolve));
++      const area = document.getElementById('area').getBoundingClientRect();
++      assert_equals(before.getBoundingClientRect().left, area.left, 'the text before the img starts the line');
++      assert_greater_than_equal(after.getBoundingClientRect().left - before.getBoundingClientRect().right, 16,
++        'the icon is between the text before the img and the text after it');
++    }, `The icon of a failed img with no size stays in its place in the line, ${alt === null ? 'without' : 'with'} alternative text`);
++  }
++
++  promise_test(async t => {
++    const img = await brokenImage(t, {alt: ''});
++    await new Promise(resolve => requestAnimationFrame(resolve));
++    assert_equals(img.getBoundingClientRect().width, 0, 'nothing is drawn for an empty alternative text');
++    img.removeAttribute('alt');
++    await new Promise(resolve => requestAnimationFrame(resolve));
++    assert_equals(img.getBoundingClientRect().width, 16, 'without the attribute the icon is drawn');
++    img.alt = '';
++    await new Promise(resolve => requestAnimationFrame(resolve));
++    assert_equals(img.getBoundingClientRect().width, 0, 'and it goes away again');
++  }, 'The icon of a failed img follows changes of the alt attribute');
++
++  promise_test(async t => {
++    const img = await brokenImage(t, {alt: ''});
++    img.removeAttribute('alt');
++    img.style.display = 'inline-block';
++    img.style.lineHeight = '50px';
++    await new Promise(resolve => requestAnimationFrame(resolve));
++    assert_equals(img.getBoundingClientRect().height, 16, 'the box is as high as the icon, with no line in it');
++  }, 'A failed inline-block img without alternative text is as high as its icon');
 +
 +  promise_test(async t => {
 +    const img = await brokenImage(t, {alt: 'some alternative text'});
