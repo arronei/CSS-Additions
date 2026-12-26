@@ -10,7 +10,7 @@ Project Incubator updates the patch every day so that it still applies to the la
 | View the changes | [Side-by-side diff](https://arronei.github.io/CSS-Additions/diff/?patch=image-fallback), with the changed files listed on the left |
 | Native demo | [Demo](../demo/): checks the browser's own implementation, with no polyfill, and shows pass, fail, or not supported for each behavior |
 | Chromium revision | [`dc3b9634bb4664b52211370ae928274251ffc280`](https://chromium.googlesource.com/chromium/src/+/dc3b9634bb4664b52211370ae928274251ffc280) |
-| Status | **Latest run 2026-12-25 on Chromium dc3b9634bb:** didn't pass works, memory, regressions; see the results page. Last verified 2026-12-17. |
+| Status | Verified 2026-12-26: it applied, built, and passed 82 of 82 tests |
 | Runtime flag | `ImageFallback` |
 
 ## Checks
@@ -22,8 +22,8 @@ them cover yet.
 
 | Check | Result | |
 | --- | --- | --- |
-| Works: the proposal's tests and the patch's own tests pass | Not passed: 51/82 proposal tests; web_tests: 3 tests ran as expected, 10 didn't: New failures: wpt_internal/image-fallback/fallback-accessibility.html, wpt_internal/image-fallback/fallback-properties.html, wpt_internal/image-fallback/fallback-order.html, wpt_internal/image-fallback/fallback-box.html, wpt_internal/image-fallback/fallback-replaces-default.html, wpt_internal/image-fallback/fallback-sized-clip.html, wpt_internal/image-fallback/fallback-alt-empty.html, wpt_internal/image-fallback/fallback-box-model.html, wpt_internal/image-fallback/fallback-out-of-scope.html, wpt_internal/image-fallback/fallback-content.html | [Details](RESULTS.md#works) |
-| Memory safety: no errors under AddressSanitizer | Not passed: 369 tests ran as expected, 23 didn't: 12 of them also fail without the feature. New failures: external/wpt/html/semantics/embedded-content/the-img-element/current-pixel-density/error.html, wpt_internal/image-fallback/fallback-alt-empty.html, wpt_internal/image-fallback/fallback-out-of-scope.html, wpt_internal/image-fallback/fallback-properties.html, wpt_internal/image-fallback/fallback-accessibility.html, wpt_internal/image-fallback/fallback-sized-clip.html, wpt_internal/image-fallback/fallback-box-model.html, wpt_internal/image-fallback/fallback-order.html, wpt_internal/image-fallback/fallback-box.html, wpt_internal/image-fallback/fallback-replaces-default.html, wpt_internal/image-fallback/fallback-content.html | [Details](RESULTS.md#memory-safety) |
+| Works: the proposal's tests and the patch's own tests pass | Passed: 82/82 proposal tests; web_tests: All 13 tests ran as expected. | [Details](RESULTS.md#works) |
+| Memory safety: no errors under AddressSanitizer | Not passed: 379 tests ran as expected, 13 didn't: 12 of them also fail without the feature. New failures: external/wpt/html/semantics/embedded-content/the-img-element/current-pixel-density/error.html | [Details](RESULTS.md#memory-safety) |
 | No regressions in existing Chromium tests | Not passed: 366 tests ran as expected, 13 didn't: 11 of them also fail without the feature. New failures: external/wpt/html/semantics/embedded-content/the-img-element/current-pixel-density/error.html | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
 | Security review | Passed: the notes are in Details | [Details](RESULTS.md#security-review) |
@@ -60,16 +60,14 @@ Adds the `:broken` pseudo-class and the `::fallback` pseudo-element for images t
 
 ### Not implemented yet
 
-- `content` on ::fallback other than `normal` and `none` replaces the default rendering but draws nothing in its place: strings, `attr(alt)`, counters and `url()` followed by text aren't drawn (a lone `url()` makes the box that image, as `content` does on any element).
-  - Drawing them needs ::fallback to generate its content like ::before does, not the existing shadow element; and `attr()` there would read the shadow element's attributes, not the img's.
-  - So content.html and replaces-default.html subtests that need the text drawn fail.
+- `counter()` and quotes in `content` on ::fallback aren't drawn. Strings, `attr(alt)` and `url()` with text are drawn now, as in ::before.
+- A gradient mixed with other content in ::fallback isn't sized as it would be in ::before.
 - An image button showing fallback gets no ::before or ::after (Chromium generates none for input), so the spec's order for it isn't implemented.
 - Accessibility is unchanged and wasn't verified: the alt attribute stays the accessible name; author `content` isn't drawn, so the exposed-as-presentation rule isn't exercised.
 - `:broken` also matches an img with no `src`, and an img whose `content: url()` image failed, because both are Blink's broken state. The spec leaves that open.
 - An img with `overflow-clip-margin: content-box` (Blink's UA value for img) clips ::fallback content at the content box, so padding clips too (Ambiguity 8 in the tests).
 - Images turned off by the user aren't handled specially: Chromium holds those requests back, so the element isn't showing fallback.
 - DevTools can't force :broken from the Styles pane, and the protocol gains a `fallback` PseudoType, which the DevTools frontend doesn't know.
-- Not built or run: everything was checked by reading only. In particular unverified: that a LayoutInline for an unsized fallback img (as Blink used before it switched to a block flow) has no remaining assumption elsewhere that the img's box is a block, and that the reattach rule in ComputedStyle::NeedsReattachLayoutTree catches every change between sized and unsized.
 
 ## Before you start
 
@@ -117,6 +115,7 @@ The patch changes these files:
 - `third_party/blink/renderer/core/css/css_test_helpers.cc`
 - `third_party/blink/renderer/core/css/invalidation/rule_invalidation_data_visitor.cc`
 - `third_party/blink/renderer/core/css/parser/css_selector_parser.cc`
+- `third_party/blink/renderer/core/css/resolver/style_cascade.cc`
 - `third_party/blink/renderer/core/css/rule_set.cc`
 - `third_party/blink/renderer/core/css/selector_checker.cc`
 - `third_party/blink/renderer/core/dom/element.cc`
@@ -156,6 +155,7 @@ The patch changes these files:
 - `third_party/blink/web_tests/wpt_internal/image-fallback/support/photo.svg`
 - `third_party/blink/web_tests/wpt_internal/image-fallback/support/reftest-wait.js`
 - `tools/metrics/histograms/enums.xml`
+- `third_party/blink/renderer/core/css/resolver/style_adjuster.cc`
 
 ## Build
 
