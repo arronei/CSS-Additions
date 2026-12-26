@@ -1,4 +1,4 @@
-From b5056dd9a044e717239ff115cc1cd9341f76aa8d Mon Sep 17 00:00:00 2001
+From 35b0993bef535164eb6979bf40ee58691c59b151 Mon Sep 17 00:00:00 2001
 From: Arron Eicholz <arronei@me.com>
 Date: Wed, 16 Dec 2026 17:33:10 -0800
 Subject: [PATCH] [Project Incubator] image-fallback: :broken and ::fallback
@@ -30,40 +30,42 @@ Not upstreamed: an experiment published by Project Incubator.
  .../core/html/forms/image_input_type.cc       |  18 +-
  .../renderer/core/html/html_image_element.cc  |  75 ++++-
  .../renderer/core/html/html_image_element.h   |   5 +
- .../core/html/html_image_fallback_helper.cc   | 214 +++++++++++++-
+ .../core/html/html_image_fallback_helper.cc   | 214 +++++++++++-
  .../core/html/html_image_fallback_helper.h    |  11 +
  .../renderer/core/html/resources/html.css     |   9 +
  .../html/shadow/shadow_element_names.json5    |   6 +
  .../core/html/shadow/shadow_element_utils.cc  |   5 +
  .../core/inspector/inspector_dom_agent.cc     |   5 +
+ .../core/layout/inline/inline_cursor.cc       |  49 +++
+ .../renderer/core/layout/layout_replaced.cc   |  20 ++
  .../renderer/core/style/computed_style.cc     |  10 +
  .../core/style/computed_style_constants.h     |   3 +
  .../platform/runtime_enabled_features.json5   |  14 +
- .../wpt_internal/image-fallback/README.md     |  70 +++++
- .../image-fallback/edge-cases.html            | 279 ++++++++++++++++++
- .../fallback-accessibility.html               |  90 ++++++
+ .../wpt_internal/image-fallback/README.md     |  70 ++++
+ .../image-fallback/edge-cases.html            | 318 ++++++++++++++++++
+ .../fallback-accessibility.html               |  90 +++++
  .../fallback-alt-empty-ref.html               |  12 +
- .../image-fallback/fallback-alt-empty.html    |  17 ++
- .../image-fallback/fallback-box-model.html    | 138 +++++++++
- .../image-fallback/fallback-box.html          | 117 ++++++++
+ .../image-fallback/fallback-alt-empty.html    |  17 +
+ .../image-fallback/fallback-box-model.html    | 138 ++++++++
+ .../image-fallback/fallback-box.html          | 117 +++++++
  .../image-fallback/fallback-content.html      |  96 ++++++
- .../image-fallback/fallback-generation.html   | 152 ++++++++++
- .../image-fallback/fallback-manual.html       | 157 ++++++++++
+ .../image-fallback/fallback-generation.html   | 152 +++++++++
+ .../image-fallback/fallback-manual.html       | 157 +++++++++
  .../image-fallback/fallback-order-ref.html    |  12 +
- .../image-fallback/fallback-order.html        |  18 ++
+ .../image-fallback/fallback-order.html        |  18 +
  .../fallback-out-of-scope-ref.html            |  14 +
  .../image-fallback/fallback-out-of-scope.html |  19 ++
  .../image-fallback/fallback-parsing.html      |  94 ++++++
- .../image-fallback/fallback-properties.html   |  99 +++++++
+ .../image-fallback/fallback-properties.html   |  99 ++++++
  .../fallback-replaces-default-ref.html        |  13 +
  .../fallback-replaces-default.html            |  22 ++
  .../fallback-sized-clip-ref.html              |  13 +
- .../image-fallback/fallback-sized-clip.html   |  18 ++
- .../image-fallback/support/helpers.js         | 145 +++++++++
+ .../image-fallback/fallback-sized-clip.html   |  18 +
+ .../image-fallback/support/helpers.js         | 145 ++++++++
  .../image-fallback/support/photo.svg          |   5 +
- .../image-fallback/support/reftest-wait.js    |  33 +++
+ .../image-fallback/support/reftest-wait.js    |  33 ++
  tools/metrics/histograms/enums.xml            |   2 +
- 50 files changed, 2138 insertions(+), 7 deletions(-)
+ 52 files changed, 2246 insertions(+), 7 deletions(-)
  create mode 100644 third_party/blink/web_tests/wpt_internal/image-fallback/README.md
  create mode 100644 third_party/blink/web_tests/wpt_internal/image-fallback/edge-cases.html
  create mode 100644 third_party/blink/web_tests/wpt_internal/image-fallback/fallback-accessibility.html
@@ -1138,6 +1140,136 @@ index 8bba3d7689e44..ff22084e853d9 100644
    if (type == protocol::DOM::PseudoTypeEnum::Picker) {
      return kPseudoIdPickerSelect;
    }
+diff --git a/third_party/blink/renderer/core/layout/inline/inline_cursor.cc b/third_party/blink/renderer/core/layout/inline/inline_cursor.cc
+index eea53ce08bc91..17cc19ffaa37d 100644
+--- a/third_party/blink/renderer/core/layout/inline/inline_cursor.cc
++++ b/third_party/blink/renderer/core/layout/inline/inline_cursor.cc
+@@ -12,6 +12,7 @@
+ #include "third_party/blink/renderer/core/editing/frame_selection.h"
+ #include "third_party/blink/renderer/core/editing/position_with_affinity.h"
+ #include "third_party/blink/renderer/core/html/html_br_element.h"
++#include "third_party/blink/renderer/core/html/html_image_element.h"
+ #include "third_party/blink/renderer/core/layout/block_break_token.h"
+ #include "third_party/blink/renderer/core/layout/geometry/writing_mode_converter.h"
+ #include "third_party/blink/renderer/core/layout/inline/fragment_items.h"
+@@ -19,6 +20,7 @@
+ #include "third_party/blink/renderer/core/layout/inline/inline_node_data.h"
+ #include "third_party/blink/renderer/core/layout/inline/physical_line_box_fragment.h"
+ #include "third_party/blink/renderer/core/layout/layout_block_flow.h"
++#include "third_party/blink/renderer/core/layout/layout_inline.h"
+ #include "third_party/blink/renderer/core/layout/layout_text.h"
+ #include "third_party/blink/renderer/core/layout/layout_text_combine.h"
+ #include "third_party/blink/renderer/core/layout/physical_box_fragment.h"
+@@ -841,10 +843,51 @@ PositionWithAffinity InlineCursor::PositionForPointInInlineBox(
+   return PositionWithAffinity();
+ }
+ 
++namespace {
++
++// Project Incubator: image-fallback. A failed img with no size is an inline
++// box, so the icon and the alt text of its shadow tree are in the line. The
++// caret can't be in them: returns the img if `layout_object` is one of them.
++// https://arronei.github.io/CSS-Additions/image-fallback/spec/#box
++const HTMLImageElement* InlineFallbackImage(const LayoutObject& layout_object) {
++  if (!RuntimeEnabledFeatures::ImageFallbackEnabled()) {
++    return nullptr;
++  }
++  const Node* node = layout_object.NonPseudoNode();
++  const auto* image =
++      node ? DynamicTo<HTMLImageElement>(node->OwnerShadowHost()) : nullptr;
++  return image && IsA<LayoutInline>(image->GetLayoutObject()) ? image : nullptr;
++}
++
++// The position before or after `image`, whichever side `point` is closer to, as
++// LayoutReplaced::PositionForPoint() does for an image that loaded.
++PositionWithAffinity PositionForPointInInlineFallback(
++    const HTMLImageElement& image,
++    const PhysicalOffset& point) {
++  const auto& layout_inline = To<LayoutInline>(*image.GetLayoutObject());
++  const PhysicalRect rect = layout_inline.PhysicalLinesBoundingBox();
++  const LogicalOffset offset =
++      WritingModeConverter(layout_inline.Style().GetWritingDirection(),
++                           rect.size)
++          .ToLogical(point - rect.offset, PhysicalSize());
++  const LayoutUnit inline_size =
++      layout_inline.IsHorizontalWritingMode() ? rect.Width() : rect.Height();
++  return offset.inline_offset <= inline_size / 2
++             ? layout_inline.PositionBeforeThis()
++             : layout_inline.PositionAfterThis();
++}
++
++}  // namespace
++
+ PositionWithAffinity InlineCursor::PositionForPointInChild(
+     const PhysicalOffset& point_in_container) const {
+   DCHECK(CurrentItem());
+   const FragmentItem& child_item = *CurrentItem();
++  if (const LayoutObject* layout_object = child_item.GetLayoutObject()) {
++    if (const HTMLImageElement* image = InlineFallbackImage(*layout_object)) {
++      return PositionForPointInInlineFallback(*image, point_in_container);
++    }
++  }
+   switch (child_item.Type()) {
+     case FragmentItem::kText:
+       return child_item.PositionForPointInText(
+@@ -897,6 +940,9 @@ PositionWithAffinity InlineCursor::PositionForStartOfLine() const {
+   if (!node) {
+     NOTREACHED() << "MoveToFirstLeaf returns invalid node: " << first_leaf;
+   }
++  if (const HTMLImageElement* image = InlineFallbackImage(layout_object)) {
++    return PositionWithAffinity(Position::BeforeNode(*image));
++  }
+   if (!IsA<Text>(node))
+     return PositionWithAffinity(Position::BeforeNode(*node));
+   const wtf_size_t text_offset =
+@@ -922,6 +968,9 @@ PositionWithAffinity InlineCursor::PositionForEndOfLine() const {
+   if (!node) {
+     NOTREACHED() << "MoveToLastLeaf returns invalid node: " << last_leaf;
+   }
++  if (const HTMLImageElement* image = InlineFallbackImage(layout_object)) {
++    return PositionWithAffinity(Position::AfterNode(*image));
++  }
+   if (IsA<HTMLBRElement>(node))
+     return PositionWithAffinity(Position::BeforeNode(*node));
+   if (!IsA<Text>(node))
+diff --git a/third_party/blink/renderer/core/layout/layout_replaced.cc b/third_party/blink/renderer/core/layout/layout_replaced.cc
+index 9abe792d04bb9..008cee838484c 100644
+--- a/third_party/blink/renderer/core/layout/layout_replaced.cc
++++ b/third_party/blink/renderer/core/layout/layout_replaced.cc
+@@ -26,6 +26,7 @@
+ #include "base/memory/scoped_refptr.h"
+ #include "third_party/blink/renderer/core/editing/position_with_affinity.h"
+ #include "third_party/blink/renderer/core/html/html_dimension.h"
++#include "third_party/blink/renderer/core/html/html_image_element.h"
+ #include "third_party/blink/renderer/core/inspector/console_message.h"
+ #include "third_party/blink/renderer/core/layout/fragmentation_utils.h"
+ #include "third_party/blink/renderer/core/layout/geometry/logical_offset.h"
+@@ -518,6 +519,25 @@ PositionWithAffinity LayoutReplaced::PositionForPoint(
+     const PhysicalOffset& point) const {
+   NOT_DESTROYED();
+ 
++  // Project Incubator: image-fallback. The icon of a failed img that is an
++  // inline box: the caret goes before or after the img, not into its shadow
++  // tree. The condition is the one of InlineCursor::PositionForPointInChild(),
++  // which otherwise calls this function.
++  // https://arronei.github.io/CSS-Additions/image-fallback/spec/#box
++  if (RuntimeEnabledFeatures::ImageFallbackEnabled() && NonPseudoNode() &&
++      IsInline() && IsInLayoutNGInlineFormattingContext()) {
++    const auto* image =
++        DynamicTo<HTMLImageElement>(NonPseudoNode()->OwnerShadowHost());
++    if (image && IsA<LayoutInline>(image->GetLayoutObject())) {
++      InlineCursor cursor;
++      cursor.MoveTo(*this);
++      if (cursor) {
++        return cursor.PositionForPointInChild(
++            point + cursor.Current().OffsetInContainerFragment());
++      }
++    }
++  }
++
+   const PhysicalRect rect_in_container(PhysicalLocation(), StitchedSize());
+ 
+   WritingModeConverter converter =
 diff --git a/third_party/blink/renderer/core/style/computed_style.cc b/third_party/blink/renderer/core/style/computed_style.cc
 index fd4854a180fa4..92e0ce52874dd 100644
 --- a/third_party/blink/renderer/core/style/computed_style.cc
@@ -1290,10 +1422,10 @@ index 0000000000000..4b78d006a55aa
 +| [fallback-out-of-scope.html](fallback-out-of-scope.html) | Reftest: a failed `img` draws its `::fallback`; an SVG `image`, a video's poster, and an `object` that fail never draw one. |
 diff --git a/third_party/blink/web_tests/wpt_internal/image-fallback/edge-cases.html b/third_party/blink/web_tests/wpt_internal/image-fallback/edge-cases.html
 new file mode 100644
-index 0000000000000..d1e8bac47ac5b
+index 0000000000000..b95f9bf5287fe
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/image-fallback/edge-cases.html
-@@ -0,0 +1,279 @@
+@@ -0,0 +1,318 @@
 +<!doctype html>
 +<meta charset="utf-8">
 +<title>:broken and ::fallback: edge cases</title>
@@ -1531,6 +1663,45 @@ index 0000000000000..d1e8bac47ac5b
 +    await new Promise(resolve => requestAnimationFrame(resolve));
 +    assert_equals(img.getBoundingClientRect().height, 16, 'the box is as high as the icon, with no line in it');
 +  }, 'A failed inline-block img without alternative text is as high as its icon');
++
++  for (const alt of [null, 'some alternative text']) {
++    const what = `a failed img with no size, ${alt === null ? 'without' : 'with'} alternative text`;
++
++    async function editorWithBrokenImage(t) {
++      const editor = document.createElement('div');
++      editor.contentEditable = 'true';
++      t.add_cleanup(() => editor.remove());
++      area.append(editor);
++      const img = await brokenImage(t, {alt, parent: editor});
++      if (alt === null) img.removeAttribute('alt');
++      await new Promise(resolve => requestAnimationFrame(resolve));
++      return {editor, img};
++    }
++
++    promise_test(async t => {
++      const {editor, img} = await editorWithBrokenImage(t);
++      const rect = img.getBoundingClientRect();
++      const y = rect.bottom - 6;
++      for (const [x, offset] of [[rect.left + 2, 0], [rect.right - 2, 1]]) {
++        const caret = document.caretPositionFromPoint(x, y);
++        assert_equals(caret.offsetNode, editor, 'the caret is next to the img');
++        assert_equals(caret.offset, offset, offset ? 'after it, for a point in its second half' : 'before it, for a point in its first half');
++      }
++    }, `A point in ${what}, puts the caret before or after it`);
++
++    promise_test(async t => {
++      const {editor, img} = await editorWithBrokenImage(t);
++      editor.focus();
++      const selection = getSelection();
++      selection.collapse(editor, 0);
++      selection.modify('move', 'forward', 'lineboundary');
++      document.execCommand('insertText', false, 'after');
++      selection.modify('move', 'backward', 'lineboundary');
++      document.execCommand('insertText', false, 'before');
++      assert_equals(img.previousSibling?.data, 'before', 'text typed at the start of the line is before the img');
++      assert_equals(img.nextSibling?.data, 'after', 'text typed at the end of the line is after the img');
++    }, `Typing at the start and end of a line that has only ${what}`);
++  }
 +
 +  promise_test(async t => {
 +    const img = await brokenImage(t, {alt: 'some alternative text'});

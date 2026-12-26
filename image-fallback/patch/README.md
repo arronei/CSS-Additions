@@ -76,6 +76,7 @@ Adds the `:broken` pseudo-class and the `::fallback` pseudo-element for images t
   - They pass with it off.
   - So do `fast/media/media-svg-crash.html`, `editing/selection/select-missing-image.html` and `editing/pasteboard/drag-image-to-contenteditable-in-iframe.html`, whose differences haven't been looked at closely yet.
 - When only the `display` of a failed image changes, between inline and another value, the broken-image icon keeps its old placement until the image's style changes in another way.
+- When a page gives `::fallback` its own block (`display: inline-block`, for example), a click in it can put the caret on the wrong side of the image.
 
 ## Before you start
 
@@ -137,6 +138,8 @@ The patch changes these files:
 - `third_party/blink/renderer/core/html/shadow/shadow_element_names.json5`
 - `third_party/blink/renderer/core/html/shadow/shadow_element_utils.cc`
 - `third_party/blink/renderer/core/inspector/inspector_dom_agent.cc`
+- `third_party/blink/renderer/core/layout/inline/inline_cursor.cc`
+- `third_party/blink/renderer/core/layout/layout_replaced.cc`
 - `third_party/blink/renderer/core/style/computed_style.cc`
 - `third_party/blink/renderer/core/style/computed_style_constants.h`
 - `third_party/blink/renderer/platform/runtime_enabled_features.json5`
@@ -236,6 +239,7 @@ Synced to the proposal's rewritten spec and tests (12 test files with 5 reftests
 - `width` and `height` of a failed image with no size are 0 when it shows no text, as before. The height was that of an empty line, which failed Chromium's own `current-pixel-density/basic.html`.
 - The broken-image icon of an inline image with no size stays in its place in the line. It floated to the edge of the containing block, away from the image.
 - The icon follows changes of the `alt` attribute.
+- In an editable area the caret goes before or after such an image, no longer into its icon or alt text, so text can be typed and an image dropped next to it.
 - Not compiled or run yet.
 
 ## Feedback
