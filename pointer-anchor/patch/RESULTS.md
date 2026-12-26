@@ -2,33 +2,24 @@
 
 Every test and check behind the [patch page](README.md)'s Checks table. For anything that didn't pass or didn't run, it says why when that's known, with an excerpt of the test's log.
 
-## Latest attempt, not published
+## Works
 
-The daily run on 2026-12-26 rebuilt this patch on Chromium [`dc3b9634bb`](https://chromium.googlesource.com/chromium/src/+/dc3b9634bb4664b52211370ae928274251ffc280), and it didn't pass every check, so the patch below stays the published one.
+**Passed**: 74/74 proposal tests on Chromium dc3b9634bb, in a one-off build with other patches and all their features on. web_tests: 10 tests ran as expected, 1 couldn't be checked here (precondition failed).
 
-### Works: Not passed
+The proposal's own tests in Chrome with only this feature on, then the patch's web_tests in `wpt_internal/pointer-anchor`.
 
-73/74 proposal tests; web_tests: All 10 tests ran as expected.
+Ran 2026-12-26 05:48 UTC on Chromium [`dc3b9634bb`](https://chromium.googlesource.com/chromium/src/+/dc3b9634bb4664b52211370ae928274251ffc280).
 
-Ran 2026-12-26 01:40 UTC on Chromium [`dc3b9634bb`](https://chromium.googlesource.com/chromium/src/+/dc3b9634bb4664b52211370ae928274251ffc280).
+11 tests: 10 passed, 1 skipped.
 
-22 tests: 19 passed, 2 skipped, 1 failed.
+### Didn't pass or didn't run
 
-#### Didn't pass or didn't run
-
-- `pointer-anchor/tests/position-anchor-pointer-expiry.html`: **failed** (3/4 subtests). Subtests failed in Chrome with only this feature on.
-  <details><summary>Log excerpt</summary>
-
-  <pre>FAIL  while the pointer is locked, there is no last pointer position
-  assert_equals: precondition: the browser lets the page lock the pointer expected &quot;locked&quot; but got &quot;refused&quot;</pre>
-
-  </details>
-- `wpt_internal/pointer-anchor/position-anchor-pointer-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `wpt_internal/pointer-anchor/position-anchor-pointer-anchor-box.html`: **skipped**. Couldn't be checked in Chrome here: every subtest that didn't pass had a failed precondition (PRECONDITION_FAILED).
 
-<details markdown="1"><summary>19 passed</summary>
+<details markdown="1"><summary>10 passed</summary>
 
 - `pointer-anchor/tests/position-anchor-pointer-anchor-box.html` (15/18 subtests)
+- `pointer-anchor/tests/position-anchor-pointer-expiry.html` (4/4 subtests)
 - `pointer-anchor/tests/position-anchor-pointer-frames.html` (1/1 subtests)
 - `pointer-anchor/tests/position-anchor-pointer-interest.html` (1/1 subtests)
 - `pointer-anchor/tests/position-anchor-pointer-no-interaction.html` (4/4 subtests)
@@ -37,28 +28,20 @@ Ran 2026-12-26 01:40 UTC on Chromium [`dc3b9634bb`](https://chromium.googlesourc
 - `pointer-anchor/tests/position-anchor-pointer-record.html` (9/9 subtests)
 - `pointer-anchor/tests/position-anchor-pointer-scroll.html` (7/7 subtests)
 - `pointer-anchor/tests/position-anchor-pointer-triggering-interaction.html` (9/9 subtests)
-- `wpt_internal/pointer-anchor/position-anchor-pointer-popover.html`
-- `wpt_internal/pointer-anchor/position-anchor-pointer-record.html`
-- `wpt_internal/pointer-anchor/position-anchor-pointer-no-interaction.html`
-- `wpt_internal/pointer-anchor/position-anchor-pointer-triggering-interaction.html`
-- `wpt_internal/pointer-anchor/position-anchor-pointer-expiry.html`
-- `wpt_internal/pointer-anchor/position-anchor-pointer-interest.html`
-- `wpt_internal/pointer-anchor/position-anchor-pointer-frames.html`
-- `wpt_internal/pointer-anchor/position-anchor-pointer-parsing.html`
-- `wpt_internal/pointer-anchor/position-anchor-pointer-scroll.html`
-- `wpt_internal/pointer-anchor/edge-cases.html`
 
 </details>
 
-### Memory safety: Passed
+## Memory safety
 
-593 tests ran as expected, 1 didn't: 1 of them also fail without the feature.
+**Passed**: 593 tests ran as expected, 1 didn't: 1 of them also fail without the feature.
+
+The patch's web_tests and the regression folders below, in an AddressSanitizer build with leak detection. A crash, memory error or leak fails a test.
 
 Ran 2026-12-26 01:40 UTC on Chromium [`dc3b9634bb`](https://chromium.googlesource.com/chromium/src/+/dc3b9634bb4664b52211370ae928274251ffc280).
 
 596 tests: 578 passed, 2 skipped, 14 expected failures, 1 known failure, 1 flaky.
 
-#### Didn't pass or didn't run
+### Didn't pass or didn't run
 
 - `fast/events/pointerevents/synthesized-middle-click-area-use-counter.html`: **flaky** (FAIL PASS). Passed on a retry: FAIL PASS.
   <details><summary>Log excerpt</summary>
@@ -787,15 +770,17 @@ Ran 2026-12-26 01:40 UTC on Chromium [`dc3b9634bb`](https://chromium.googlesourc
 
 </details>
 
-### Regressions: Passed
+## Regressions
 
-All 584 tests ran as expected.
+**Passed**: All 584 tests ran as expected.
+
+Chromium's existing web_tests in the folders patch.json lists, with the feature on. Only a test that fails with the patch and not without it counts.
 
 Ran 2026-12-26 01:40 UTC on Chromium [`dc3b9634bb`](https://chromium.googlesource.com/chromium/src/+/dc3b9634bb4664b52211370ae928274251ffc280).
 
 584 tests: 571 passed, 13 expected failures.
 
-#### Didn't pass or didn't run
+### Didn't pass or didn't run
 
 - `external/wpt/css/css-anchor-position/position-area-overflow-icb-006-rtl.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
@@ -1491,57 +1476,6 @@ Ran 2026-12-26 01:40 UTC on Chromium [`dc3b9634bb`](https://chromium.googlesourc
 
 </details>
 
-### Security review: Passed
-
-- No new parsing of untrusted input beyond one keyword in an existing property parser.
-- The pointer position comes only from trusted pointer events fired at the same document (client coordinates the page already receives), so nothing crosses a frame or origin boundary.
-- New state is plain values (`std::optional<gfx::PointF>`, PhysicalOffset) on Document and OutOfFlowData; the containing block is held as a WeakMember and only compared, never dereferenced.
-- Mapping into the containing block reads geometry during layout (AbsoluteToLocalPoint, scroll offsets) but runs no script and changes no layout tree.
-- No IPC, no integer arithmetic beyond LayoutUnit conversions, which saturate.
-
-Ran 2026-12-26 01:40 UTC on Chromium [`dc3b9634bb`](https://chromium.googlesource.com/chromium/src/+/dc3b9634bb4664b52211370ae928274251ffc280).
-No per-test record: this check ran before the results page existed, or has no tests.
-
-## Published patch
-
-## Works
-
-**Passed**: web_tests (the proposal's tests and the patch's own): All 7 tests ran as expected.
-
-The proposal's own tests in Chrome with only this feature on, then the patch's web_tests in `wpt_internal/pointer-anchor`.
-
-Ran 2026-12-18 05:40 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesource.com/chromium/src/+/1e0e8cc03e61c0029281d3878fa1d25c2400d044), in 0.2 minutes.
-
-7 tests: 7 passed.
-
-<details markdown="1"><summary>7 passed</summary>
-
-- `wpt_internal/pointer-anchor/position-anchor-pointer-anchor-box.html`
-- `wpt_internal/pointer-anchor/position-anchor-pointer-popover.html`
-- `wpt_internal/pointer-anchor/position-anchor-pointer-scroll.html`
-- `wpt_internal/pointer-anchor/edge-cases.html`
-- `wpt_internal/pointer-anchor/position-anchor-pointer-triggering-interaction.html`
-- `wpt_internal/pointer-anchor/position-anchor-pointer-parsing.html`
-- `wpt_internal/pointer-anchor/position-anchor-pointer-no-interaction.html`
-
-</details>
-
-## Memory safety
-
-**Pending**
-
-The patch's web_tests and the regression folders below, in an AddressSanitizer build with leak detection. A crash, memory error or leak fails a test.
-
-This check is still running, or hasn't run yet for this version of the patch.
-
-## Regressions
-
-**Pending**
-
-Chromium's existing web_tests in the folders patch.json lists, with the feature on. Only a test that fails with the patch and not without it counts.
-
-This check is still running, or hasn't run yet for this version of the patch.
-
 ## Performance
 
 **Pending**
@@ -1561,13 +1495,5 @@ The patch writer's review against Chromium's security guidelines.
 - New state is plain values (`std::optional<gfx::PointF>`, PhysicalOffset) on Document and OutOfFlowData; the containing block is held as a WeakMember and only compared, never dereferenced.
 - Mapping into the containing block reads geometry during layout (AbsoluteToLocalPoint, scroll offsets) but runs no script and changes no layout tree.
 - No IPC, no integer arithmetic beyond LayoutUnit conversions, which saturate.
-
-## Changes to tests
-
-After a test failed, these tests were changed instead of the code. Each says why, and quotes the spec where the old test disagreed with it.
-
-- `position-anchor-pointer-expiry.html`: "while the pointer is locked, there is no last pointer position" fails at once if the browser refuses to lock the pointer.
-  - Why: The test waited for the lock forever, and the unhandled rejection stopped the file, so the two subtests after it never ran. With the lock, the subtest checks the same as before.
-  - Spec: None: this was a mistake in the setup. Pointer Lock rejects the promise and fires pointerlockerror when it refuses.
 
 Config: [known failures on this PC](https://github.com/arronei/project-incubator/blob/main/config/known-failures.txt) · [how the checks work](https://github.com/arronei/project-incubator#quality-gates)

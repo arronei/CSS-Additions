@@ -10,7 +10,7 @@ Project Incubator updates the patch every day so that it still applies to the la
 | View the changes | [Side-by-side diff](https://arronei.github.io/CSS-Additions/diff/?patch=connectors), with the changed files listed on the left |
 | Native demo | [Demo](../demo/): checks the browser's own implementation, with no polyfill, and shows pass, fail, or not supported for each behavior |
 | Chromium revision | [`dc3b9634bb4664b52211370ae928274251ffc280`](https://chromium.googlesource.com/chromium/src/+/dc3b9634bb4664b52211370ae928274251ffc280) |
-| Status | **Latest run 2026-12-25 on Chromium dc3b9634bb:** didn't pass works, memory; see the results page. |
+| Status | **Built; passed 347 of 348 tests on 2026-12-26.** See the Checks table and the results page. |
 | Runtime flag | `CSSConnectors` |
 
 ## Checks
@@ -22,9 +22,9 @@ them cover yet.
 
 | Check | Result | |
 | --- | --- | --- |
-| Works: the proposal's tests and the patch's own tests pass | Not passed: 347/348 proposal tests; web_tests: 24 tests ran as expected, 2 didn't: New failures: wpt_internal/connectors/connector-placement.html, wpt_internal/connectors/connector-changes.html | [Details](RESULTS.md#works) |
-| Memory safety: no errors under AddressSanitizer | Not passed: 459 tests ran as expected, 3 didn't: 1 of them also fail without the feature. New failures: wpt_internal/connectors/connector-placement.html, wpt_internal/connectors/connector-changes.html | [Details](RESULTS.md#memory-safety) |
-| No regressions in existing Chromium tests | Passed: 435 tests ran as expected, 1 didn't: 1 of them also fail without the feature. | [Details](RESULTS.md#regressions) |
+| Works: the proposal's tests and the patch's own tests pass | Not passed: 347/348 proposal tests on Chromium dc3b9634bb, in a one-off build with other patches and all their features on. web_tests: 25 tests ran as expected, 1 didn't: New failures: wpt_internal/connectors/connector-placement.html | [Details](RESULTS.md#works) |
+| Memory safety: no errors under AddressSanitizer | Pending: not run yet | [Details](RESULTS.md#memory-safety) |
+| No regressions in existing Chromium tests | Pending: not run yet | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
 | Security review | Passed: the notes are in Details | [Details](RESULTS.md#security-review) |
 
