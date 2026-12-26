@@ -16,25 +16,26 @@ Not upstreamed: an experiment published by Project Incubator.
  chrome/browser/about_flags.cc                 |   3 +
  chrome/browser/flag-metadata.json             |   7 +
  chrome/browser/flag_descriptions.h            |   6 +
- .../editing/commands/clipboard_commands.cc    | 270 ++++++++++
+ .../editing/commands/clipboard_commands.cc    | 320 +++++++++++
  .../editing/commands/clipboard_commands.h     |  12 +
  .../editing/commands/editing_command_type.h   |   5 +
  .../core/editing/commands/editor_command.cc   |   9 +
  .../editing/commands/editor_command_names.h   |   1 +
- .../renderer/core/editing/layout_selection.cc |  43 +-
+ .../renderer/core/editing/layout_selection.cc |  48 +-
  .../renderer/core/editing/layout_selection.h  |   4 +
  .../core/editing/selection_controller.cc      |  54 ++
- .../core/layout/inline/inline_cursor.cc       | 153 ++++++
- .../core/layout/inline/inline_cursor.h        |  19 +
+ .../core/layout/inline/inline_cursor.cc       | 338 ++++++++++++
+ .../core/layout/inline/inline_cursor.h        |  42 ++
  .../blink/renderer/core/layout/layout_text.cc |  12 +
  .../platform/runtime_enabled_features.json5   |  14 +
- .../truncated-text-copy/README.md             |  68 +++
- .../truncated-text-copy/REQUIREMENTS.md       | 230 +++++++++
+ .../truncated-text-copy/README.md             |  70 +++
+ .../truncated-text-copy/REQUIREMENTS.md       | 240 +++++++++
  .../truncated-text-copy/baseline-passes.json  |  17 +
- .../truncated-text-copy/edge-cases.html       | 336 +++++++++++++
- .../truncated-text-copy/support/helpers.js    | 329 ++++++++++++
+ .../truncated-text-copy/edge-cases.html       | 336 ++++++++++++
+ .../truncated-text-copy/support/helpers.js    | 330 ++++++++++++
  .../support/highlight-after-gesture.js        |  34 ++
- .../support/reference-model.js                | 183 +++++++
+ .../support/mixed-direction.js                | 214 ++++++++
+ .../support/reference-model.js                | 202 +++++++
  .../truncated-text-copy-accessibility.html    |  34 ++
  ...text-copy-highlight-cleared-by-script.html |  27 +
  ...cated-text-copy-highlight-cleared-ref.html |  14 +
@@ -43,18 +44,21 @@ Not upstreamed: an experiment published by Project Incubator.
  ...truncated-text-copy-highlight-gesture.html |  26 +
  .../truncated-text-copy-highlight-ref.html    |  18 +
  .../truncated-text-copy-highlight.html        |  27 +
- ...cated-text-copy-hit-testing.tentative.html |  57 +++
- .../truncated-text-copy-manual.html           | 469 ++++++++++++++++++
- .../truncated-text-copy-selecting.https.html  | 373 ++++++++++++++
+ ...cated-text-copy-hit-testing.tentative.html |  57 ++
+ .../truncated-text-copy-manual.html           | 495 ++++++++++++++++++
+ ...mixed-direction-hit-testing.tentative.html |  34 ++
+ ...cated-text-copy-mixed-direction.https.html | 115 ++++
+ .../truncated-text-copy-selecting.https.html  | 373 +++++++++++++
  ...uncated-text-copy-selection-api.https.html | 182 +++++++
  tools/metrics/histograms/enums.xml            |   2 +
- 35 files changed, 3084 insertions(+), 2 deletions(-)
+ 38 files changed, 3768 insertions(+), 2 deletions(-)
  create mode 100644 third_party/blink/web_tests/wpt_internal/truncated-text-copy/README.md
  create mode 100644 third_party/blink/web_tests/wpt_internal/truncated-text-copy/REQUIREMENTS.md
  create mode 100644 third_party/blink/web_tests/wpt_internal/truncated-text-copy/baseline-passes.json
  create mode 100644 third_party/blink/web_tests/wpt_internal/truncated-text-copy/edge-cases.html
  create mode 100644 third_party/blink/web_tests/wpt_internal/truncated-text-copy/support/helpers.js
  create mode 100644 third_party/blink/web_tests/wpt_internal/truncated-text-copy/support/highlight-after-gesture.js
+ create mode 100644 third_party/blink/web_tests/wpt_internal/truncated-text-copy/support/mixed-direction.js
  create mode 100644 third_party/blink/web_tests/wpt_internal/truncated-text-copy/support/reference-model.js
  create mode 100644 third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-accessibility.html
  create mode 100644 third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-highlight-cleared-by-script.html
@@ -66,6 +70,8 @@ Not upstreamed: an experiment published by Project Incubator.
  create mode 100644 third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-highlight.html
  create mode 100644 third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-hit-testing.tentative.html
  create mode 100644 third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-manual.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-mixed-direction-hit-testing.tentative.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-mixed-direction.https.html
  create mode 100644 third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-selecting.https.html
  create mode 100644 third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-selection-api.https.html
 
@@ -1218,16 +1224,16 @@ index 90770fa9e1fa2..0cae369e004ca 100644
        // script running rules.
 diff --git a/third_party/blink/web_tests/wpt_internal/truncated-text-copy/README.md b/third_party/blink/web_tests/wpt_internal/truncated-text-copy/README.md
 new file mode 100644
-index 0000000000000..74f02970ff197
+index 0000000000000..c08f3f261b359
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/truncated-text-copy/README.md
-@@ -0,0 +1,68 @@
+@@ -0,0 +1,70 @@
 +# Copying truncated text: tests
 +
 +Conformance tests for the [Copying truncated text spec](../spec/), for browsers that implement it. They test the spec,
 +not the polyfill, and load no polyfill unless the URL has `?polyfill`. The polyfill has its own self-checking tests:
 +see [the polyfill](../polyfill/). These are in [web-platform-tests](https://web-platform-tests.org/) format, so they run
-+from a WPT server or this repository's runner: [Running the tests](../../#tests) says how.
++from a WPT server or this repository's runner: [Running the tests](../../tests/) says how.
 +
 +- [REQUIREMENTS.md](REQUIREMENTS.md) lists every testable requirement in the spec, the subtests that check it, and
 +  what is still manual or untestable. The two copy commands are browser interface, which a page can't open or read, so
@@ -1264,10 +1270,10 @@ index 0000000000000..74f02970ff197
 +
 +- [truncated-text-copy-manual.html](truncated-text-copy-manual.html): selecting the ellipsis, plain copy, and copy
 +  with hidden text, at the end and the start of a line, through a link, over several items and lines, with line clamp,
-+  and with text the user can't select. Cases tagged "baseline" record what a browser does today, and cases tagged
++  on lines that mix left-to-right and right-to-left text, and with text the user can't select. Cases tagged "baseline" record what a browser does today, and cases tagged
 +  "spec" pass only in a browser that implements the proposal. Before a result can be recorded, the page checks by
 +  script that the case's line is cut where the case says, and, for the cases that need a selectable ellipsis (B1, B5,
-+  B6, B12, B13, B20–B22, B24), that the ellipsis is one position (by hit testing, as the native demo does). Copy with
++  B6, B12, B13, B20–B22, B24–B26), that the ellipsis is one position (by hit testing, as the native demo does). Copy with
 +  hidden text can't be detected by script, so its cases stay open. When a check fails, the case says why and its pass
 +  and fail results are disabled; a pass or fail saved earlier is kept and marked stale, never cleared.
 +
@@ -1285,6 +1291,8 @@ index 0000000000000..74f02970ff197
 +| [truncated-text-copy-selecting.https.html](https://github.com/arronei/CSS-Additions/blob/main/truncated-text-copy/tests/truncated-text-copy-selecting.https.html) | With real mouse and key input: a drag that ends or starts on any part of the ellipsis, at the end or the start of a line, of a clamped box, of one line of several, or inside a link, has its endpoint at the truncation point; a double click selects only the ellipsis; Shift+→ and Shift+← step over it in one press and never stop inside the hidden text, on one line of several (never past that line's run) or in a clamped box (never on a hidden line). The same for a `text-overflow` string, where the browser draws one. Plain copy then copies only the visible text, or nothing, with one ordinary copy event, and drag and drop carries the same text; nothing scrolls; a triple click and a page's copy handler work as today; text that fits draws no ellipsis, and a typed "…" is text. |
 +| [truncated-text-copy-selection-api.https.html](https://github.com/arronei/CSS-Additions/blob/main/truncated-text-copy/tests/truncated-text-copy-selection-api.https.html) | Guards, with selections made by script: the Selection API reports them as before, also after selectionchange; plain copy copies what it does today, of a selection ended inside the hidden run, across several items, a clamped box, several lines, and a link; the copy event is the same as for any selection; nothing scrolls; a typed "…" is copied. |
 +| [truncated-text-copy-hit-testing.tentative.html](https://github.com/arronei/CSS-Additions/blob/main/truncated-text-copy/tests/truncated-text-copy-hit-testing.tentative.html) | Tentative, because it is derived: `caretPositionFromPoint()` at any point on the ellipsis gives the truncation point, and over visible characters is unchanged. |
++| [truncated-text-copy-mixed-direction.https.html](https://github.com/arronei/CSS-Additions/blob/main/truncated-text-copy/tests/truncated-text-copy-mixed-direction.https.html) | With real mouse input, on twelve lines that mix left-to-right and right-to-left text or run against their paragraph's direction (words of the other direction cut, hidden whole after the cut, or hidden whole before visible text; in elements; in a clamped box): drags onto and from the ellipsis and a double click on it are at the truncation point, the first hidden character in document order; plain copy from the start of the line copies no hidden text; a drag that ends on visible text inside the hidden run stays there, and one from there to the ellipsis copies what is between. The lines are in [support/mixed-direction.js](https://github.com/arronei/CSS-Additions/blob/main/truncated-text-copy/tests/support/mixed-direction.js). |
++| [truncated-text-copy-mixed-direction-hit-testing.tentative.html](https://github.com/arronei/CSS-Additions/blob/main/truncated-text-copy/tests/truncated-text-copy-mixed-direction-hit-testing.tentative.html) | Tentative, as above: `caretPositionFromPoint()` on the ellipsis of the same twelve lines. |
 +| [truncated-text-copy-highlight.html](https://github.com/arronei/CSS-Additions/blob/main/truncated-text-copy/tests/truncated-text-copy-highlight.html) | Reftest: a selection that runs past an ellipsis highlights it with the `::selection` style of the element that drew it (the root's for a line, the box's own rule for a clamped box), and the ellipsis at the end of a selection that script made isn't highlighted. |
 +| [truncated-text-copy-highlight-gesture.html](https://github.com/arronei/CSS-Additions/blob/main/truncated-text-copy/tests/truncated-text-copy-highlight-gesture.html) | Reftest with real mouse input: after a person's drag onto the ellipsis (the marker flag set), the ellipsis is highlighted, in its element's own `::selection` rule. |
 +| [truncated-text-copy-highlight-cleared-by-script.html](https://github.com/arronei/CSS-Additions/blob/main/truncated-text-copy/tests/truncated-text-copy-highlight-cleared-by-script.html) | Reftest with real mouse input: after a person's drag onto the ellipsis, script calls `extend()` with the same end, which clears the marker flag, so the ellipsis isn't highlighted. |
@@ -1292,10 +1300,10 @@ index 0000000000000..74f02970ff197
 +| [truncated-text-copy-accessibility.html](https://github.com/arronei/CSS-Additions/blob/main/truncated-text-copy/tests/truncated-text-copy-accessibility.html) | Guard: the accessible name of truncated text is the full text, with no ellipsis. |
 diff --git a/third_party/blink/web_tests/wpt_internal/truncated-text-copy/REQUIREMENTS.md b/third_party/blink/web_tests/wpt_internal/truncated-text-copy/REQUIREMENTS.md
 new file mode 100644
-index 0000000000000..a234d7fa23ba7
+index 0000000000000..430aa2ce35e8e
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/truncated-text-copy/REQUIREMENTS.md
-@@ -0,0 +1,230 @@
+@@ -0,0 +1,240 @@
 +# Copying truncated text: requirements and tests
 +
 +Every testable requirement in the [Copying Truncated Text spec](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/),
@@ -1327,7 +1335,7 @@ index 0000000000000..a234d7fa23ba7
 +can run the extended command with `testRunner.execCommand('CopyWithHiddenText')`; that hook isn't web-exposed or in
 +WPT, so these tests don't use it.
 +
-+Summary: 56 requirements. **22 covered**, **12 partly** (a person's gestures are checked by script, but the copy
++Summary: 59 requirements. **24 covered**, **13 partly** (a person's gestures are checked by script, but the copy
 +commands' menus, what extended copy takes, and the extended command's copy event aren't observable), **no gaps**,
 +**16 untestable automatically** (the extended command, the context menu, touch, and the absence of APIs; 14 of them
 +have manual cases, and the native demo checks the extended-copy results once pasted; TTC-36 can't be drawn in
@@ -1337,14 +1345,15 @@ index 0000000000000..a234d7fa23ba7
 +Before this work there were three automated subtests, in a file that wasn't `.https.html`, so the two that read the
 +clipboard couldn't get the permission (`set_permission` is refused in an insecure context) and failed, and the third
 +passed without the feature; the core behavior was manual only, and the manual page didn't check that its lines were
-+cut where it said, or that the feature was there. Now there are 40 automated subtests in eight files. The 11 that pass
-+without the feature are the guards in [baseline-passes.json](baseline-passes.json); the 29 others fail in stock
++cut where it said, or that the feature was there. Now there are 75 automated subtests in ten files. The 11 that pass
++without the feature are the guards in [baseline-passes.json](baseline-passes.json); the 64 others fail in stock
 +Chromium, each for the feature's own reason (a drag onto the ellipsis ends inside the hidden text, a double click
 +selects a word, Shift+→ and Shift+← step into the hidden text, the ellipsis isn't highlighted, and the reftests that
 +start with a drag show their failed precondition).
 +
 +File names drop the `truncated-text-copy-` prefix: **selecting** is `selecting.https.html`, **api** is
-+`selection-api.https.html`, **hit** is `hit-testing.tentative.html`, **highlight** is `highlight.html` (a reftest),
++`selection-api.https.html`, **hit** is `hit-testing.tentative.html`, **mixed** is `mixed-direction.https.html`, **mixed-hit** is
++`mixed-direction-hit-testing.tentative.html`, **highlight** is `highlight.html` (a reftest),
 +**highlight-gesture**, **highlight-cleared-by-script**, and **highlight-cleared-when-undrawn** are the reftests of those
 +names that start with a person's drag, and **a11y** is `accessibility.html`. "(guard)" marks a subtest in
 +baseline-passes.json. Every other subtest that asserts that something is unchanged, isn't exposed, or doesn't move
@@ -1411,9 +1420,12 @@ index 0000000000000..a234d7fa23ba7
 +| TTC-54 | [#script](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#script) | A page that handles the event and calls `preventDefault()` sets the clipboard itself. | selecting: "after a drag onto the ellipsis, a page's copy handler that calls preventDefault() still sets the clipboard" | testdriver | partly: plain copy only |
 +| TTC-55 | [#script](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#script) | The Selection API is unchanged: `toString()` and the ranges describe the same selection, a marker adds no range, an endpoint on a marker is reported as its truncation point, the flag isn't exposed, and the extended range isn't exposed. | api: "a selection that ends where the ellipsis begins reports the same range and text", "a selection made by script that ends at the truncation point or inside the hidden run stays as it is …" (guards); selecting: TTC-3's subtests (`toString()`, one range), TTC-5 | automated + testdriver | covered (the extended range's absence: untestable, as TTC-53) |
 +| TTC-56 | [#interactions](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#interactions), [#privacy](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#privacy), [#security](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#security) | Informative: `visibility: hidden`, scrolling overflow, shadow trees and iframes, bidi, privacy, and security. Spoofed markers ("a page can draw its own '…' … which is ordinary text") are checked anyway. | selecting: "a line that fits draws no marker to select, and a \"…\" typed in the text is ordinary text"; api: "plain copy of a \"…\" typed in the text copies it" (guard); bidi as TTC-24, TTC-35 | testdriver + automated | n/a (informative) |
++| TTC-57 | [#mixed-direction](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#mixed-direction), [#terms](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#terms) | On every line, whatever its directions, the truncation point is just before the first hidden character in document order; if all the hidden text comes before all the visible text, it is just after the last hidden character. A piece the marker hides whole counts the same as one it cuts. | mixed: the twelve "…: a drag onto the ellipsis, a drag from it, and a double click on it are at the truncation point"; mixed-hit: all twelve | testdriver, hit testing | covered |
++| TTC-58 | [#mixed-direction](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#mixed-direction) | With the marker at the end, the hidden run goes from the truncation point to the end of the line's content (or of the clamped box), visible text between hidden pieces included: plain copy from the start of the line's text through the marker contains no hidden text, and extended copy gives the whole line. A selection between visible text inside the run and the marker goes to the truncation point, hidden text included. | mixed: the nine "…: plain copy from the start of the line through the ellipsis copies no hidden text", "plain copy from visible text inside the hidden run to the ellipsis …"; manual B25, B26 | testdriver + manual | partly: plain copy is checked; what extended copy takes, by hand |
++| TTC-59 | [#mixed-direction](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#mixed-direction) | An endpoint the user puts on a visible character stays there, also when the character is between two pieces the marker hides; the arrow keys step over the hidden characters only. | mixed: "a drag that ends on a visible character inside the hidden run ends at that character" | testdriver | covered; the arrow keys on such a line aren't tested, because browsers may move by the order of the text or of the screen there |
 +
-+Counts: covered TTC-2, 3, 5, 7, 8, 9, 10, 11, 12, 13, 16, 17, 19, 21, 26, 28, 38, 40, 42, 49, 50, 55 (22); partly
-+TTC-6, 14, 15, 33, 34, 35, 37, 39, 41, 48, 52, 54 (12); untestable automatically TTC-4, 18, 22, 23, 24, 27, 29, 30, 31,
++Counts: covered TTC-2, 3, 5, 7, 8, 9, 10, 11, 12, 13, 16, 17, 19, 21, 26, 28, 38, 40, 42, 49, 50, 55, 57, 59
++(24); partly TTC-6, 14, 15, 33, 34, 35, 37, 39, 41, 48, 52, 54, 58 (13); untestable automatically TTC-4, 18, 22, 23, 24, 27, 29, 30, 31,
 +36, 43, 44, 46, 47, 51, 53 (16); n/a TTC-1, 20, 25, 32, 45, 56 (6).
 +
 +## Changes to existing subtests (needs owner approval)
@@ -1430,13 +1442,14 @@ index 0000000000000..a234d7fa23ba7
 +
 +[polyfill/expected-failures.json](../polyfill/expected-failures.json) is new; it was written with
 +`--update-expectations` after every failure was triaged. Before this work, 2 of 3 subtests failed with the polyfill
-+(the insecure-context bug above) and none was listed. Now 29 of 40 fail, all listed, each a polyfill gap; `--polyfill`
++(the insecure-context bug above) and none was listed. Now 64 of 75 fail, all listed, each a polyfill gap; `--polyfill`
 +exits 0 (run twice). The 11 that pass are the guards. The polyfill README's differences list has the new entries 7–9.
 +
 +| Subtests | Label | Why |
 +| --- | --- | --- |
 +| All 23 in selecting | polyfill gap | The polyfill leaves a person's selection where the browser puts it (its README, differences 1 and 2): a drag onto the ellipsis or a string marker ends inside the hidden text, a double click selects a word, Shift+→ and Shift+← step into the hidden text, so plain copy and drag and drop carry hidden characters. A script could move those endpoints after the gesture, as the reference model below does, so this isn't a limit of script. The subtests that check unchanged behavior fail at their positive precondition for the same reason. |
-+| Both in hit | polyfill gap | `caretPositionFromPoint()` isn't wrapped; a script could wrap it (the model does). |
++| All 23 in mixed | polyfill gap | As selecting: the drags and double clicks aren't moved to the truncation point. The polyfill's own command gives the whole of each of the twelve lines. |
++| Both in hit, and all 12 in mixed-hit | polyfill gap | `caretPositionFromPoint()` isn't wrapped; a script could wrap it (the model does). |
 +| highlight-cleared-by-script, highlight-cleared-when-undrawn | polyfill gap | They fail at their precondition, as selecting does: the drag isn't moved to the truncation point. |
 +| highlight, highlight-gesture | polyfill gap | The polyfill doesn't highlight the ellipsis (highlight-gesture also fails at its precondition first). The browser draws the ellipsis, and its `::selection` painting doesn't reach it, but a script could paint a `pointer-events: none` box over each ellipsis the selection includes, in the colors of `getComputedStyle(element, '::selection')`, which leaves hit testing alone and would match these reftests. It wouldn't be the browser's own selection painting (it would have to track every selection and layout change, and wouldn't combine with decorations, shadows, or other highlights as selected text does), which is why the polyfill doesn't; it is still possible, so it's a gap, not a limit of script. |
 +
@@ -1448,10 +1461,11 @@ index 0000000000000..a234d7fa23ba7
 +person's gesture it moves an endpoint that lies inside a hidden run to the truncation point, makes a double click on a
 +marker select it alone, makes Shift+→ at a truncation point step over the run and Shift+← at the end of the run step
 +back, keeps the box from scrolling, measures a `text-overflow` string as the helpers do, and wraps
-+`caretPositionFromPoint()`. It passes 38 of 40 subtests: all but highlight and highlight-gesture, because it doesn't
++`caretPositionFromPoint()`. It passes 73 of 75 subtests: all but highlight and highlight-gesture, because it doesn't
 +model the highlight. Each variant was swapped in for `polyfill/truncated-text-copy.js` for a full `--polyfill` run, and
-+the file was restored and checked with `cmp`. Every one of the 21 below was caught (failures beyond the model's, or
-+beyond the polyfill's, in parentheses); all were rerun on the final tests. The mutants marked "Model" were first written
++the file was restored and checked with `cmp`. Every one of the 27 below was caught (failures beyond the model's, or
++beyond the polyfill's, in parentheses); all were rerun on the final tests. The six about mixed direction were added with
++those tests, and were run on the two mixed-direction files only. The mutants marked "Model" were first written
 +against an earlier draft of the model, in a scratch folder; their counts are beyond that draft's failures. An
 +independent review's mutants were caught too: six more of the model (an inclusive run end, an anchor not moved, an
 +ellipsis added to a flagged copy, a double click that selects the hidden run, no line-clamp, a double click that
@@ -1465,6 +1479,12 @@ index 0000000000000..a234d7fa23ba7
 +| Model: only mouse gestures; Shift+arrow steps into the hidden text | selecting: Shift+Right at the end of a line, of several lines, of a clamped box (3) |
 +| Model: Shift+→ over a marker jumps to the end of the box, not the end of its run | selecting: "in a block with several truncated lines, Shift+Right … never lands past the end of that line's hidden run" (1) |
 +| Model: Shift+← isn't modeled, so it steps back into the hidden run | selecting: "Shift+Left from the end of a truncated line …" (1) |
++| Model: on a line of mixed direction, the truncation point is where the ellipsis is drawn, next to the character it touches | mixed: lines cut in a word of the other direction, a word hidden whole before visible text, the visible character inside the run; mixed-hit (10) |
++| Model: the truncation point is always after the last visible character in document order | mixed, mixed-hit: the same lines, and right-to-left text in a left-to-right line (12) |
++| Model: a marker is always at the end | mixed, mixed-hit: a left-to-right line of right-to-left text (2) |
++| Model: a marker is at the start whenever the line's first character is hidden | mixed, mixed-hit: the line that hides its first and last words (2) |
++| Model: a clamped line of right-to-left text has its marker at the start | mixed, mixed-hit: the clamped box whose last line is right-to-left (2) |
++| Model: every endpoint inside the hidden run moves to the truncation point, also one on visible text | mixed: "a drag that ends on a visible character inside the hidden run …" (1) |
 +| Model: a `text-overflow` string is measured as "…" | selecting: the drag, double click, and plain copy of a string marker (3) |
 +| Model: a double click selects the word the ellipsis cuts | selecting: double click, plain copy of only the ellipsis (2) |
 +| Model: selections made by script are moved too (the flag set by script) | api: "a selection made by script … stays as it is …", "plain copy of a selection that script ends inside the hidden run …" (2) |
@@ -1491,14 +1511,12 @@ index 0000000000000..a234d7fa23ba7
 +
 +## Ambiguities and possible problems in the spec
 +
-+Listed for the editor; the spec is unchanged.
++Listed for the editor; the spec is unchanged, except where an entry says it is settled.
 +
-+1. **Left-to-right text in a right-to-left line.** #interactions says a right-to-left line that truncates its visual
-+   left edge "has a hidden run at the logical end of the text". That holds for right-to-left text. For left-to-right
-+   text in a right-to-left paragraph (a file name in an Arabic or Hebrew page), Chromium cuts the visual left, which is
-+   the logical *start*: the marker precedes the visible text in document order, so by #terms it is a marker at the
-+   start. The tests and manual B7 treat it so. The Chromium patch takes the run at the logical end in every right-to-left
-+   line (its gaps say so), which would copy the wrong text here.
++1. **Left-to-right text in a right-to-left line.** Settled on 2026-12-25: #mixed-direction defines the truncation point
++   and the hidden run for every line by document order, so left-to-right text in a right-to-left paragraph, which is cut
++   at its logical start, has its marker at the start, as the tests and manual B7 already had it. On a line that mixes
++   directions, the hidden run is still one range, which can contain visible text.
 +2. **Hit testing.** The spec says the marker "occupies one position" for selection purposes, but not what
 +   `caretPositionFromPoint()` (or `caretRangeFromPoint()`) returns for a point on it. The hit-testing test is tentative
 +   for that reason. The native demo and the manual page don't detect the feature with it: they use it only to gate the
@@ -1893,10 +1911,10 @@ index 0000000000000..56b5275b8e41f
 +</script>
 diff --git a/third_party/blink/web_tests/wpt_internal/truncated-text-copy/support/helpers.js b/third_party/blink/web_tests/wpt_internal/truncated-text-copy/support/helpers.js
 new file mode 100644
-index 0000000000000..c49f060c76837
+index 0000000000000..3ff15b3afd131
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/truncated-text-copy/support/helpers.js
-@@ -0,0 +1,329 @@
+@@ -0,0 +1,330 @@
 +// Shared by the truncated-text-copy tests. Each assertion message says what the spec expects and which section says
 +// so: "<what>: <expectation> (#<section>)", followed by the harness's "expected … but got …".
 +//
@@ -1993,8 +2011,9 @@ index 0000000000000..c49f060c76837
 +//     run: [[node, offset], [node, offset]] (its hidden run), visible: the visible text of its line }.
 +// Handles text-overflow: ellipsis on each line (a marker at the end or, for a line whose overflow is on its start
 +// side, at the start), and line-clamp (one marker at the end of the last line shown, whose run ends at the end of the
-+// box). The marker is "…", or the <string> of text-overflow (marker_string()). Assumes one bidi direction per line,
-+// which the fixtures keep to.
++// box). The marker is "…", or the <string> of text-overflow (marker_string()). side, point, and run are in document
++// order, by the rules of #mixed-direction, which hold for every line; visible is in document order too. A clamped box is
++// expected to be in a left-to-right paragraph.
 +function markers(el, string = marker_string(el)) {
 +  const style = getComputedStyle(el);
 +  const box = el.getBoundingClientRect();
@@ -2019,9 +2038,8 @@ index 0000000000000..c49f060c76837
 +    if (shown.length === lines.length || !shown.length) return found;
 +    const chars = shown[shown.length - 1].chars;
 +    const visible = chars.filter((c) => c.rect.right + width <= right + 0.05);
-+    const first_hidden = lines.flatMap((l) => l.chars).find((c) =>
-+      compare_points(c.node, c.offset, ...(visible.length ? after(visible[visible.length - 1]) : before(chars[0]))) >= 0);
-+    const edge = visible.length ? visible[visible.length - 1].rect.right : left;
++    const first_hidden = chars.find((c) => !visible.includes(c)) ?? lines[shown.length].chars[0];
++    const edge = visible.length ? Math.max(...visible.map((c) => c.rect.right)) : left;
 +    found.push({
 +      side: 'end', point: before(first_hidden), run: [before(first_hidden), [el, el.childNodes.length]],
 +      rect: new DOMRect(edge, chars[0].rect.top, width, chars[0].rect.height), visible: text(visible),
@@ -2035,23 +2053,24 @@ index 0000000000000..c49f060c76837
 +    // rounding.
 +    const past_right = Math.max(...chars.map((c) => c.rect.right)) - right;
 +    const past_left = left - Math.min(...chars.map((c) => c.rect.left));
-+    if (past_right > 0.05 && past_right >= past_left) {
-+      const visible = chars.filter((c) => c.rect.right + width <= right + 0.05);
-+      const hidden = chars.filter((c) => !visible.includes(c));
-+      const edge = visible.length ? visible[visible.length - 1].rect.right : left;
-+      found.push({
-+        side: 'end', point: before(hidden[0]), run: [before(hidden[0]), after(chars[chars.length - 1])],
-+        rect: new DOMRect(edge, top, width, height), visible: text(visible),
-+      });
-+    } else if (past_left > 0.05) {
-+      const visible = chars.filter((c) => c.rect.left - width >= left - 0.05);
-+      const hidden = chars.filter((c) => !visible.includes(c));
-+      const edge = visible.length ? Math.min(...visible.map((c) => c.rect.left)) : right;
-+      found.push({
-+        side: 'start', point: after(hidden[hidden.length - 1]), run: [before(chars[0]), after(hidden[hidden.length - 1])],
-+        rect: new DOMRect(edge - width, top, width, height), visible: text(visible),
-+      });
-+    }
++    const overflows_right = past_right > 0.05 && past_right >= past_left;
++    if (!overflows_right && past_left <= 0.05) continue;
++    const is_visible = (c) => overflows_right ? c.rect.right + width <= right + 0.05 : c.rect.left - width >= left - 0.05;
++    const visible = chars.filter(is_visible);
++    const hidden = chars.filter((c) => !is_visible(c));
++    // Where the marker is drawn: past the visible text, on the side the line overflows on.
++    let edge;
++    if (overflows_right) edge = visible.length ? Math.max(...visible.map((c) => c.rect.right)) : left;
++    else edge = (visible.length ? Math.min(...visible.map((c) => c.rect.left)) : right) - width;
++    // Which side it is on in the text: at the start only if all the hidden text comes before all the visible text.
++    const last_hidden = hidden[hidden.length - 1];
++    const at_start = visible.length > 0 && chars.indexOf(last_hidden) < chars.indexOf(visible[0]);
++    const point = at_start ? after(last_hidden) : before(hidden[0]);
++    found.push({
++      side: at_start ? 'start' : 'end', point,
++      run: at_start ? [before(chars[0]), point] : [point, after(chars[chars.length - 1])],
++      rect: new DOMRect(edge, top, width, height), visible: text(visible),
++    });
 +  }
 +  return found;
 +}
@@ -2266,12 +2285,232 @@ index 0000000000000..ad18b0817ccd4
 +    document.documentElement.classList.remove('reftest-wait');
 +  }
 +}
+diff --git a/third_party/blink/web_tests/wpt_internal/truncated-text-copy/support/mixed-direction.js b/third_party/blink/web_tests/wpt_internal/truncated-text-copy/support/mixed-direction.js
+new file mode 100644
+index 0000000000000..d959260bc3b9b
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/truncated-text-copy/support/mixed-direction.js
+@@ -0,0 +1,214 @@
++// The lines that the truncated-text-copy-mixed-direction tests share: text that mixes left-to-right and right-to-left
++// pieces, and where its ellipsis cuts it. Load after helpers.js.
++//
++// The expected values are written out for each line, in offsets into the line's text, rather than computed as markers()
++// computes them, so the tests don't depend on the rule they check being coded twice. The page only measures widths:
++// mixed_line() makes the box exactly wide enough for the character `last` and the ellipsis, so the cut doesn't depend on
++// the font that draws the Hebrew letters, then checks from the characters' boxes that the characters on the
++// ellipsis's side of the cut are the ones the line says are hidden.
++'use strict';
++
++const HEB1 = '\u05D0\u05D1\u05D2\u05D3\u05D4'; // Five letters each; the first letter of a word is drawn at its right.
++const HEB2 = '\u05D5\u05D6\u05D7\u05D8\u05D9';
++const HEB3 = '\u05DB\u05DC\u05DE\u05E0\u05E1';
++const is_rtl = (char) => /[\u0590-\u05FF]/.test(char);
++
++// Whether an offset is in one of the [start, end) ranges.
++const in_ranges = (...ranges) => (i) => ranges.some(([start, end]) => i >= start && i < end);
++
++// Each line:
++//   name     used in subtest names
++//   text     the text of the line; html is its markup when it isn't just the text
++//   dir      the direction of the paragraph (default ltr)
++//   last     the offset of the visible character that the ellipsis touches
++//   visible  whether the character at an offset is visible
++//   point    the offset of the truncation point
++//   why      why it is there, for messages
++//   plain    what plain copy of a drag from the start of the line onto the ellipsis copies; left out where the drag
++//            can't start before the line's first character, because that one is hidden
++// On the last line of a clamped box, a browser may make room for the ellipsis by breaking the line again, so that the
++// characters that don't fit are laid out on the next line, which is hidden (CSS Overflow 4, block-ellipsis). They are
++// hidden all the same (#mixed-direction), but others are left on the line, so mixed_line() then replaces `visible`,
++// `point`, `why`, and `plain` with the values for that layout.
++const MIXED_LINES = [
++  {
++    // Shows "ab [HEB1] cde…". HEB2 is hidden whole.
++    id: 'hidden-whole',
++    name: 'a left-to-right line cut in left-to-right text, with one right-to-left word visible and another hidden whole',
++    text: `ab ${HEB1} cdefgh ${HEB2} ij`, last: 11, visible: in_ranges([0, 12]), point: 12,
++    why: 'before "f", the first hidden character: the word that is hidden whole isn\'t the one that is cut',
++    plain: `ab ${HEB1} cde`,
++  },
++  {
++    // Shows "ab [HEB1] cd…". HEB2 and HEB3 are hidden whole.
++    id: 'several-hidden-whole',
++    name: 'a left-to-right line with three right-to-left words, two of them hidden whole',
++    text: `ab ${HEB1} cdef ${HEB2} gh ${HEB3} ij`, last: 10, visible: in_ranges([0, 11]), point: 11,
++    why: 'before "e", the first hidden character',
++    plain: `ab ${HEB1} cd`,
++  },
++  {
++    // The same, with each word in its own element.
++    id: 'elements',
++    name: 'a left-to-right line whose right-to-left words are in elements of their own, one of them hidden whole',
++    text: `ab ${HEB1} cdefgh ${HEB2} ij`, html: `ab <b>${HEB1}</b> cdefgh <i>${HEB2}</i> ij`,
++    last: 11, visible: in_ranges([0, 12]), point: 12,
++    why: 'before "f", the first hidden character',
++    plain: `ab ${HEB1} cde`,
++  },
++  {
++    // Shows "ab [HEB1] cd [the last three letters of HEB2]…": the word's first letters are at its right.
++    id: 'cut-rtl',
++    name: 'a left-to-right line cut in the second of three right-to-left words, with the third hidden whole',
++    text: `ab ${HEB1} cd ${HEB2} ef ${HEB3} gh`, last: 14, visible: in_ranges([0, 12], [14, 17]), point: 12,
++    why: 'before the first letter of the word it cuts, which is hidden, although the word\'s last letters are visible',
++    plain: `ab ${HEB1} cd `,
++  },
++  {
++    // Drawn as "ab [HEB2] 123 [HEB1] cd", because the number joins the right-to-left text around it.
++    id: 'earlier-hidden-whole',
++    name: 'a left-to-right line with two right-to-left words around a number, where the first word is hidden whole and the second is visible',
++    text: `ab ${HEB1} 123 ${HEB2} cd`, last: 8, visible: in_ranges([0, 3], [8, 18]), point: 3,
++    why: 'before the word that is hidden whole, which comes first in the document, although the ellipsis is drawn after the number',
++    plain: 'ab ',
++  },
++  {
++    // The marker is at the left. HEB1 is at the right, then "abc", then the first letters of HEB2.
++    id: 'rtl-hidden-whole',
++    name: 'a right-to-left line cut in right-to-left text, with one left-to-right word visible and another hidden whole',
++    dir: 'rtl', text: `${HEB1} abc ${HEB2} defghi ${HEB3}`, last: 12, visible: in_ranges([0, 13]), point: 13,
++    why: 'before the first hidden letter: the left-to-right word that is hidden whole isn\'t the one that is cut',
++    plain: `${HEB1} abc ${HEB2.slice(0, 3)}`,
++  },
++  {
++    // Shows "…defgh [HEB1]", read from the right.
++    id: 'rtl-cut-ltr',
++    name: 'a right-to-left line cut in a left-to-right word, with right-to-left text hidden after it',
++    dir: 'rtl', text: `${HEB1} abcdefgh ${HEB2}`, last: 9, visible: in_ranges([0, 6], [9, 14]), point: 6,
++    why: 'before "a", the first hidden character, although "defgh" is visible',
++    plain: `${HEB1} `,
++  },
++  {
++    id: 'rtl-only',
++    name: 'a right-to-left line of right-to-left text',
++    dir: 'rtl', text: `${HEB1} ${HEB2} ${HEB3}`, last: 8, visible: in_ranges([0, 9]), point: 9,
++    why: 'before the first hidden letter: the ellipsis is at the left, which is the end of the text',
++    plain: `${HEB1} ${HEB2.slice(0, 3)}`,
++  },
++  {
++    // All the hidden text comes before all the visible text, so the marker is at the start.
++    id: 'all-rtl-in-ltr',
++    name: 'a left-to-right line of right-to-left text, whose beginning is hidden',
++    text: `${HEB1} ${HEB2} ${HEB3}`, last: 8, visible: in_ranges([8, 17]), point: 8,
++    why: 'after the last hidden letter, because all the hidden text comes before all the visible text',
++  },
++  {
++    // Drawn as "[HEB2] 123 [HEB1] cd": the line's first word is hidden, but so is "cd" at its end.
++    id: 'first-and-last-hidden',
++    name: 'a left-to-right line that hides both its first word, which is right-to-left, and its last',
++    text: `${HEB1} 123 ${HEB2} cd`, last: 5, visible: in_ranges([5, 15]), point: 0,
++    why: 'before the first hidden letter: hidden text comes both before and after the visible text, so the marker is at the end',
++  },
++  {
++    // The last line shown of a clamped box is right-to-left text in a left-to-right box. Its beginning is hidden, and so
++    // is the next line.
++    id: 'clamp-all-rtl',
++    name: 'a left-to-right clamped box whose last line is right-to-left text',
++    clamp: true, text: `first\n${HEB1} ${HEB2}\nthird line`, line: [6, 17], last: 9, visible: in_ranges([9, 17]), point: 6,
++    why: 'before the first hidden letter: the later lines are hidden too, so the marker is at the end',
++  },
++  {
++    // The last line shown of a clamped box, cut in a right-to-left word; the third line is hidden.
++    id: 'clamp',
++    name: 'a clamped box whose last line is cut in a right-to-left word',
++    clamp: true, text: `first line\nab ${HEB1} cd ${HEB2}\nthird line`, line: [11, 28], last: 25,
++    visible: in_ranges([11, 23], [25, 28]), point: 23,
++    why: 'before the first hidden letter of the word it cuts',
++    plain: `first line\nab ${HEB1} cd `,
++  },
++];
++
++// The offset in the text of el of (node, offset).
++function offset_in(el, node, offset) {
++  const range = document.createRange();
++  range.setStart(el, 0);
++  range.setEnd(node, offset);
++  return range.toString().length;
++}
++
++// The boundary point at an offset in the text of el: at a node boundary, the start of the later node.
++function point_at(el, offset) {
++  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
++  for (let node; (node = walker.nextNode());) {
++    if (offset < node.length) return [node, offset];
++    offset -= node.length;
++  }
++  throw new Error('offset past the end');
++}
++
++// The box of the character at an offset in the text of el.
++function box_of(el, offset) {
++  const [node, i] = point_at(el, offset);
++  const range = document.createRange();
++  range.setStart(node, i);
++  range.setEnd(node, i + 1);
++  return range.getClientRects()[0];
++}
++
++// Makes el, which holds the line c, exactly wide enough for the character `last` and the ellipsis. One pixel is left
++// over, less than any character's width, so the next character doesn't fit.
++function fit_line(el, c) {
++  const line = el.getBoundingClientRect();
++  const last = box_of(el, c.last);
++  const start = c.dir === 'rtl' ? line.right - last.right : last.left - line.left;
++  el.style.width = `${start + last.width + ellipsis_width(el) + 1}px`;
++}
++
++// The offset of the first character of the clamped line c that is laid out below the line, or -1 if all of it is on the line.
++function first_moved(el, c) {
++  const [from, to] = c.line;
++  const first = box_of(el, from);
++  const below = (i) => box_of(el, i).top > first.top + first.height / 2;
++  for (let i = from; i < to; i++) {
++    if (!below(i)) continue;
++    for (let j = i; j < to; j++) {
++      assert_true(below(j), `precondition: character ${j - from + 1} of the line comes after one that moved to the next line, so it moved too`);
++    }
++    return i;
++  }
++  return -1;
++}
++
++// Adds the line to the page, in a box that cuts it after the character `last`. Returns the element, and its marker:
++// { rect, point, on_right }, as on_marker() takes it.
++function mixed_line(t, c) {
++  const $ = fixture(t, `<div class="${c.clamp ? 'clamp' : 't'}" id="line" dir="${c.dir ?? 'ltr'}">${c.html ?? c.text}</div>`);
++  const el = $('line');
++  const on_right = c.dir !== 'rtl';
++  const [from, to] = c.line ?? [0, c.text.length];
++  fit_line(el, c);
++  const moved = c.clamp ? first_moved(el, c) : -1;
++  if (moved !== -1) {
++    c.visible = in_ranges([from, moved]);
++    c.point = moved;
++    c.why = 'before the first character that moved to the next line to make room for the ellipsis';
++    if (c.plain !== undefined) c.plain = c.text.slice(0, moved);
++    const right = Math.max(...Array.from({ length: moved - from }, (_, i) => box_of(el, from + i).right));
++    const line = box_of(el, from);
++    return { el, m: { point: point_at(el, moved), on_right, rect: new DOMRect(right, line.top, ellipsis_width(el), line.height) } };
++  }
++  const last = box_of(el, c.last);
++  for (let i = from; i < to; i++) {
++    const rect = box_of(el, i);
++    const past = on_right ? rect.left > last.left + 0.5 : rect.right < last.right - 0.5;
++    assert_equals(!past, c.visible(i),
++      `precondition: character ${i - from + 1} of the line, ${JSON.stringify(c.text[i])}, should be ${c.visible(i) ? 'on the visible side' : 'past the cut'}`);
++  }
++  assert_true(el.scrollWidth > el.clientWidth || !!c.clamp, 'precondition: the line overflows, so it draws an ellipsis');
++  return {
++    el, m: {
++      point: point_at(el, c.point), on_right,
++      rect: new DOMRect(on_right ? last.right : last.left - ellipsis_width(el), last.top, ellipsis_width(el), last.height),
++    },
++  };
++}
 diff --git a/third_party/blink/web_tests/wpt_internal/truncated-text-copy/support/reference-model.js b/third_party/blink/web_tests/wpt_internal/truncated-text-copy/support/reference-model.js
 new file mode 100644
-index 0000000000000..4cdaa74e8d03c
+index 0000000000000..ef8955d2353b8
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/truncated-text-copy/support/reference-model.js
-@@ -0,0 +1,183 @@
+@@ -0,0 +1,202 @@
 +// Reference model of the script-visible behavior of Copying Truncated Text. NOT A POLYFILL, and no test or page loads
 +// it: the proposal's polyfill is ../../polyfill/truncated-text-copy.js.
 +//
@@ -2356,9 +2595,8 @@ index 0000000000000..4cdaa74e8d03c
 +      if (shown.length === lines.length || !shown.length) return found;
 +      const chars = shown[shown.length - 1].chars;
 +      const visible = chars.filter((c) => c.rect.right + width <= right + 0.05);
-+      const first_hidden = lines.flatMap((l) => l.chars).find((c) =>
-+        compare_points(c.node, c.offset, ...(visible.length ? after(visible[visible.length - 1]) : before(chars[0]))) >= 0);
-+      const edge = visible.length ? visible[visible.length - 1].rect.right : left;
++      const first_hidden = chars.find((c) => !visible.includes(c)) ?? lines[shown.length].chars[0];
++      const edge = visible.length ? Math.max(...visible.map((c) => c.rect.right)) : left;
 +      found.push({
 +        el, side: 'end', point: before(first_hidden), run: [before(first_hidden), [el, el.childNodes.length]],
 +        rect: new DOMRect(edge, chars[0].rect.top, width, chars[0].rect.height), visible: text(visible),
@@ -2370,23 +2608,24 @@ index 0000000000000..4cdaa74e8d03c
 +      const height = chars[0].rect.height;
 +      const past_right = Math.max(...chars.map((c) => c.rect.right)) - right;
 +      const past_left = left - Math.min(...chars.map((c) => c.rect.left));
-+      if (past_right > 0.05 && past_right >= past_left) {
-+        const visible = chars.filter((c) => c.rect.right + width <= right + 0.05);
-+        const hidden = chars.filter((c) => !visible.includes(c));
-+        const edge = visible.length ? visible[visible.length - 1].rect.right : left;
-+        found.push({
-+          el, side: 'end', point: before(hidden[0]), run: [before(hidden[0]), after(chars[chars.length - 1])],
-+          rect: new DOMRect(edge, top, width, height), visible: text(visible),
-+        });
-+      } else if (past_left > 0.05) {
-+        const visible = chars.filter((c) => c.rect.left - width >= left - 0.05);
-+        const hidden = chars.filter((c) => !visible.includes(c));
-+        const edge = visible.length ? Math.min(...visible.map((c) => c.rect.left)) : right;
-+        found.push({
-+          el, side: 'start', point: after(hidden[hidden.length - 1]), run: [before(chars[0]), after(hidden[hidden.length - 1])],
-+          rect: new DOMRect(edge - width, top, width, height), visible: text(visible),
-+        });
-+      }
++      const overflows_right = past_right > 0.05 && past_right >= past_left;
++      if (!overflows_right && past_left <= 0.05) continue;
++      const is_visible = (c) => overflows_right ? c.rect.right + width <= right + 0.05 : c.rect.left - width >= left - 0.05;
++      const visible = chars.filter(is_visible);
++      const hidden = chars.filter((c) => !is_visible(c));
++      // Where the marker is drawn: past the visible text, on the side the line overflows on.
++      let edge;
++      if (overflows_right) edge = visible.length ? Math.max(...visible.map((c) => c.rect.right)) : left;
++      else edge = (visible.length ? Math.min(...visible.map((c) => c.rect.left)) : right) - width;
++      // Which side it is on in the text: at the start only if all the hidden text comes before all the visible text.
++      const last_hidden = hidden[hidden.length - 1];
++      const at_start = visible.length > 0 && chars.indexOf(last_hidden) < chars.indexOf(visible[0]);
++      const point = at_start ? after(last_hidden) : before(hidden[0]);
++      found.push({
++        el, shown: visible, side: at_start ? 'start' : 'end', point,
++        run: at_start ? [before(chars[0]), point] : [point, after(chars[chars.length - 1])],
++        rect: new DOMRect(edge, top, width, height), visible: text(visible),
++      });
 +    }
 +    return found;
 +  }
@@ -2400,6 +2639,8 @@ index 0000000000000..4cdaa74e8d03c
 +  // Whether (node, offset) is strictly inside m's hidden run, away from its truncation point.
 +  function inside(m, node, offset) {
 +    const [[sn, so], [en, eo]] = m.run;
++    // A run on a line of mixed direction can contain visible text, where an endpoint stays (#mixed-direction).
++    if (m.shown?.some((c) => c.node === node && (offset === c.offset || offset === c.offset + 1))) return false;
 +    if (m.side === 'end') return compare_points(node, offset, ...m.point) > 0 && compare_points(node, offset, en, eo) < 0;
 +    return compare_points(node, offset, sn, so) > 0 && compare_points(node, offset, ...m.point) < 0;
 +  }
@@ -2420,8 +2661,25 @@ index 0000000000000..4cdaa74e8d03c
 +  let pressed = false;
 +  const start = () => { gesture = true; clearTimeout(timer); };
 +  const end = () => { clearTimeout(timer); timer = setTimeout(() => { gesture = false; }, 300); };
-+  addEventListener('mousedown', () => { pressed = true; start(); }, true);
-+  addEventListener('mouseup', () => { pressed = false; end(); setTimeout(snap); }, true);
++  // The markers that the pointer was pressed and released on. On a line of mixed direction, the position the browser
++  // gives for a point on the marker can be next to visible text, so inside() can't tell that it came from the marker.
++  let pressed_on;
++  addEventListener('mousedown', (e) => { pressed = true; pressed_on = over(e.clientX, e.clientY); start(); }, true);
++  addEventListener('mouseup', (e) => {
++    pressed = false;
++    end();
++    const released_on = over(e.clientX, e.clientY);
++    const from = pressed_on;
++    setTimeout(() => {
++      const s = getSelection();
++      if (s.rangeCount && (from || released_on) && from !== released_on && e.detail < 2) {
++        const anchor = from?.point ?? [s.anchorNode, s.anchorOffset];
++        s.setBaseAndExtent(...anchor, ...(released_on?.point ?? [s.focusNode, s.focusOffset]));
++        for (const m of [from, released_on]) if (m) unscroll(m);
++      }
++      snap();
++    });
++  }, true);
 +  addEventListener('keydown', (e) => {
 +    start();
 +    if (!e.shiftKey || (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft')) return;
@@ -2762,10 +3020,10 @@ index 0000000000000..c2034c87a50a9
 +</script>
 diff --git a/third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-manual.html b/third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-manual.html
 new file mode 100644
-index 0000000000000..4049ddf7565c7
+index 0000000000000..a9f76a4330f44
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-manual.html
-@@ -0,0 +1,469 @@
+@@ -0,0 +1,495 @@
 +<!DOCTYPE html>
 +<html lang="en">
 +<head>
@@ -2866,10 +3124,14 @@ index 0000000000000..4049ddf7565c7
 +<textarea id="out" rows="10" style="width:100%;box-sizing:border-box;font:12px ui-monospace,monospace" readonly></textarea>
 +
 +<script src="support/helpers.js"></script>
++<script src="support/mixed-direction.js"></script>
 +<script>
 +"use strict";
 +const LONG_NAME = "quarterly-report-final-v3-reviewed-by-legal.pdf";
 +const SENTENCE  = "Revenue grew strongly in the third quarter of the year.";
++
++// A line that mixes text directions, from support/mixed-direction.js.
++const mixed = (id) => MIXED_LINES.find((line) => line.id === id);
 +
 +/* Each case: id, kind (base|spec), title, demo (HTML), steps[], expected (what a pass looks like). */
 +const CASES = [
@@ -3047,6 +3309,18 @@ index 0000000000000..4049ddf7565c7
 +  steps: ["Drag from the start of the line onto the ellipsis and release. Then press on the selection and drag it into the scratch box."],
 +  expected: "The text dropped is the plain selection, `quarterly-report-final-v`, as plain Copy gives (#ui: other selection commands use the plain selection)."},
 +
++{ id: "B25", kind: "spec", title: "The ellipsis cuts through a right-to-left word in a left-to-right line",
++  demo: `<div class="demo stage"><div class="t" id="b25" data-mixed="cut-rtl">${mixed("cut-rtl").text}</div></div>`,
++  steps: ["The line shows two left-to-right pieces, a whole Hebrew word, and the last letters of a second Hebrew word, whose first letters are hidden at the right. Drag from the left edge of the line onto the ellipsis and release there. Use plain Copy, paste, and clear.",
++          "Make the same selection again. Choose Copy with hidden text. Paste."],
++  expected: `Plain Copy: only the text before the second Hebrew word, with no hidden letters. Copy with hidden text: the whole line, \`${mixed("cut-rtl").text}\`.`},
++
++{ id: "B26", kind: "spec", title: "A right-to-left word is hidden whole, and a later one is visible",
++  demo: `<div class="demo stage"><div class="t" id="b26" data-mixed="earlier-hidden-whole">${mixed("earlier-hidden-whole").text}</div></div>`,
++  steps: ["The line shows 'ab', a Hebrew word, and '123'. The Hebrew word that comes first in the text is hidden whole, because it is drawn after the number. Drag from the left edge of the line onto the ellipsis and release there. Use plain Copy, paste, and clear.",
++          "Make the same selection again. Choose Copy with hidden text. Paste."],
++  expected: `Plain Copy: only 'ab' and a space, with no hidden letters. Copy with hidden text: the whole line, \`${mixed("earlier-hidden-whole").text}\`.`},
++
 +{ id: "B12", kind: "spec", title: "Triple-click and select-all unchanged",
 +  demo: `<div class="demo stage"><div class="t t-name">${LONG_NAME}</div></div>`,
 +  steps: ["Repeat A3 and A4. Open the context menu on the selection."],
@@ -3109,11 +3383,16 @@ index 0000000000000..4049ddf7565c7
 +  if (t.dataset.f === "res") checkCases(); // Updates the stale mark.
 +});
 +
++/* The lines that mix text directions are sized from their own text, because the width of the Hebrew letters depends on
++   the font. */
++const fitMixed = () => { for (const el of document.querySelectorAll("[data-mixed]")) fit_line(el, mixed(el.dataset.mixed)); };
++fitMixed();
++
 +/* ---------- preconditions ----------
 +   Each case's check returns true, or why the case can't be judged here. The cases in SELECTABLE also need a selectable
 +   ellipsis, which hit testing detects (ellipsis_is_one_position() in helpers.js); the others, extended copy among them,
 +   need only their own fixtures, because script can't detect the extended command. */
-+const SELECTABLE = new Set(["B1", "B5", "B6", "B12", "B13", "B20", "B21", "B22", "B24"]);
++const SELECTABLE = new Set(["B1", "B5", "B6", "B12", "B13", "B20", "B21", "B22", "B24", "B25", "B26"]);
 +const ONE = (c) => document.querySelector(`#${c} .stage .t, #${c} .stage .clamp, #${c} .stage input, #${c} .stage li`);
 +const cut = (el, what = "its line") => {
 +  const found = el ? markers(el) : [];
@@ -3139,6 +3418,10 @@ index 0000000000000..4049ddf7565c7
 +  const f = name(c)(); if (f !== true) return f;
 +  return getComputedStyle(ONE(c), "::selection").backgroundColor === "rgb(224, 160, 0)" || "the amber ::selection rule doesn't apply";
 +};
++const mixedCut = (c) => () => {
++  const el = ONE(c), line = mixed(el.dataset.mixed), f = cut(el); if (typeof f === "string") return f;
++  return same_point(...f[0].point, ...point_at(el, line.point)) || "the line isn't cut where the case says";
++};
 +const PRE = {
 +  A1: name("A1"), A2: name("A2"), A3: name("A3"), A4: name("A4"), A5: name("A5"), A6: clamp("A6"), A7: rtl("A7"),
 +  A8: () => CSS.supports("text-overflow", '" [more]"') || "this browser doesn't support a string in text-overflow: record n/a",
@@ -3158,7 +3441,7 @@ index 0000000000000..4049ddf7565c7
 +  B19: name("B19"), B20: name("B20"), B21: name("B21"), B22: name("B22"),
 +  B23: () => { if (!CSS.supports("text-overflow", '" [more]"')) return "this browser doesn't support a string in text-overflow";
 +    const f = cut(ONE("B23")); return typeof f === "string" ? f : true; },
-+  B24: name("B24"), B12: name("B12"), B13: selColor("B13"), B14: name("B14"), B15: name("B15"), B16: name("B16"),
++  B24: name("B24"), B25: mixedCut("B25"), B26: mixedCut("B26"), B12: name("B12"), B13: selColor("B13"), B14: name("B14"), B15: name("B15"), B16: name("B16"),
 +};
 +
 +let detected = false;
@@ -3191,8 +3474,9 @@ index 0000000000000..4049ddf7565c7
 +    for (const option of select.options) if (option.value === "pass" || option.value === "fail") option.disabled = why !== true;
 +  }
 +}
-+addEventListener("load", checkCases);
-+addEventListener("resize", () => { clearTimeout(checkCases.timer); checkCases.timer = setTimeout(checkCases, 200); });
++const refit = () => { fitMixed(); checkCases(); };
++addEventListener("load", refit);
++addEventListener("resize", () => { clearTimeout(checkCases.timer); checkCases.timer = setTimeout(refit, 200); });
 +
 +/* Keep demo links from jumping the page. */
 +host.addEventListener("click", e => { if (e.target.closest("a[href^='#']")) e.preventDefault(); });
@@ -3235,6 +3519,167 @@ index 0000000000000..4049ddf7565c7
 +</script>
 +</body>
 +</html>
+diff --git a/third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-mixed-direction-hit-testing.tentative.html b/third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-mixed-direction-hit-testing.tentative.html
+new file mode 100644
+index 0000000000000..b374924bcd058
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-mixed-direction-hit-testing.tentative.html
+@@ -0,0 +1,34 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>Copying truncated text: hit testing the ellipsis of a line that mixes text directions (tentative)</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#mixed-direction">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#selecting">
++<link rel="help" href="https://drafts.csswg.org/cssom-view/#dom-document-caretpositionfrompoint">
++<meta name="assert" content="Derived, so tentative, as truncated-text-copy-hit-testing.tentative.html says: at any point over the marker, document.caretPositionFromPoint() should return its truncation point, which on a line that mixes directions is just before the first hidden character in document order, or just after the last one when all the hidden text comes before all the visible text.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="support/helpers.js"></script>
++<script src="support/mixed-direction.js"></script>
++<style>
++  body { font: 16px/20px monospace; margin: 8px; }
++  .t { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; margin: 0 0 8px; }
++  .clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
++           white-space: pre; margin: 0 0 8px; }
++</style>
++<body>
++<script>
++  'use strict';
++  for (const c of MIXED_LINES) {
++    test((t) => {
++      const { m } = mixed_line(t, c);
++      for (const fraction of [0.2, 0.5, 0.8]) {
++        const { x, y } = on_marker(m, fraction);
++        const position = document.caretPositionFromPoint(x, y);
++        assert_not_equals(position, null, 'caretPositionFromPoint() over the ellipsis returns a position');
++        assert_point([position.offsetNode, position.offset], m.point,
++          `caretPositionFromPoint() at ${Math.round(fraction * 100)}% across the ellipsis should be its truncation point, ` +
++          `${c.why} (#mixed-direction, #selecting)`);
++      }
++    }, `${c.name}: caretPositionFromPoint() over the ellipsis returns the truncation point`);
++  }
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-mixed-direction.https.html b/third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-mixed-direction.https.html
+new file mode 100644
+index 0000000000000..0409e481e2cfa
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-mixed-direction.https.html
+@@ -0,0 +1,115 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>Copying truncated text: the ellipsis of a line that mixes left-to-right and right-to-left text</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#mixed-direction">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#terms">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#endpoint">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#plain-copy-cmd">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#interactions">
++<meta name="timeout" content="long">
++<meta name="assert" content="With real mouse input, on lines that mix directions: the truncation point is just before the first hidden character in document order, whether the marker cuts through text of either direction or hides pieces whole, or just after the last hidden character when all the hidden text comes before all the visible text. A drag onto the marker, a drag from it, and a double click on it end there, and plain copy from the start of the line copies no hidden text. HTTPS, because reading the clipboard needs a secure context.">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="/resources/testdriver.js"></script>
++<script src="/resources/testdriver-actions.js"></script>
++<script src="/resources/testdriver-vendor.js"></script>
++<script src="support/helpers.js"></script>
++<script src="support/mixed-direction.js"></script>
++<style>
++  body { font: 16px/20px monospace; margin: 8px; }
++  .t { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; margin: 0 0 8px; }
++  .clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
++           white-space: pre; margin: 0 0 8px; }
++</style>
++<body>
++<script>
++  'use strict';
++
++  for (const c of MIXED_LINES) {
++    promise_test(async (t) => {
++      const { m, el } = mixed_line(t, c);
++      // From the character of the line's text that is drawn farthest from the marker, so the drag crosses all the
++      // visible text.
++      const shown = characters(el).filter((char) => c.visible(offset_in(el, char.node, char.offset)));
++      const by_x = shown.sort((a, b) => a.rect.left - b.rect.left);
++      const far = m.on_right ? by_x[0] : by_x[by_x.length - 1];
++      const from = on_character(far.node, far.offset, m.on_right ? 0.1 : 0.9);
++      for (const fraction of [0.25, 0.8]) {
++        await drag(from, on_marker(m, fraction));
++        assert_point(selection_state().focus, m.point,
++          `a drag that ends on the ${fraction < 0.5 ? 'left' : 'right'} part of the ellipsis should end at its truncation ` +
++          `point, ${c.why} (#mixed-direction, #endpoint)`);
++      }
++      await drag(on_marker(m, 0.8), from);
++      assert_point(selection_state().anchor, m.point,
++        `a drag that starts on the ellipsis should start at its truncation point, ${c.why} (#mixed-direction, #endpoint)`);
++      await click_times(on_marker(m, 0.5), 2);
++      const state = selection_state();
++      assert_equals(state.text, '', 'a double click on the ellipsis selects the ellipsis alone, with no text (#attached)');
++      assert_point(state.focus, m.point,
++        `a double click on the ellipsis should put the selection at its truncation point, ${c.why} (#mixed-direction, #endpoint)`);
++    }, `${c.name}: a drag onto the ellipsis, a drag from it, and a double click on it are at the truncation point`);
++  }
++
++  for (const c of MIXED_LINES.filter((c) => c.plain !== undefined)) {
++    promise_test(async (t) => {
++      const { m, el } = mixed_line(t, c);
++      const [first] = characters(el);
++      // The side of the first character where the text before it would be.
++      const from = on_character(first.node, first.offset, is_rtl(first.node.data[first.offset]) ? 0.9 : 0.1);
++      for (const fraction of [0.25, 0.8]) {
++        await drag(from, on_marker(m, fraction));
++        assert_point(selection_state().focus, m.point,
++          `precondition: a drag that ends on the ${fraction < 0.5 ? 'left' : 'right'} part of the ellipsis ends at its ` +
++          'truncation point (#endpoint)');
++      }
++      const state = selection_state();
++      assert_point(state.anchor, [first.node, first.offset], 'precondition: the drag starts before the first character of the line');
++      assert_equals(state.text, c.plain,
++        'getSelection().toString() after a drag from the start of the line onto the ellipsis is the text before the first ' +
++        'hidden character (#mixed-direction, #script)');
++      const { ok, events, text } = await plain_copy(t, { bless: false });
++      assert_true(ok, 'execCommand("copy") runs');
++      assert_equals(events.length, 1, 'plain copy fires one copy event (#script)');
++      assert_equals(text.replace(/\r\n/g, '\n'), c.plain,
++        'plain copy of a selection from the start of the line through the ellipsis should contain no hidden text ' +
++        '(#mixed-direction, #plain-copy-cmd)');
++    }, `${c.name}: plain copy from the start of the line through the ellipsis copies no hidden text`);
++  }
++
++  promise_test(async (t) => {
++    const c = MIXED_LINES.find((c) => c.id === 'rtl-cut-ltr');
++    const { m, el } = mixed_line(t, c);
++    const text = el.firstChild;
++    const end = c.text.indexOf('h') + 1;
++    for (const fraction of [0.25, 0.8]) {
++      await drag(on_character(text, end - 1, 0.9), on_marker(m, fraction));
++      assert_point(selection_state().focus, m.point, 'a drag onto the ellipsis ends at its truncation point (#endpoint)');
++    }
++    assert_point(selection_state().anchor, [text, end], 'precondition: the drag starts after "h", which is visible, inside the hidden run');
++    const { text: copied } = await plain_copy(t, { bless: false });
++    assert_equals(copied, 'abcdefgh',
++      'plain copy includes the hidden "abc", which is inside the selection\'s range, as it does today for any hidden text ' +
++      'between the two ends (#mixed-direction, #plain-copy-cmd)');
++  }, 'plain copy from visible text inside the hidden run to the ellipsis copies the text between the character and the truncation point');
++
++  promise_test(async (t) => {
++    const c = MIXED_LINES.find((c) => c.id === 'cut-rtl');
++    const { m, el } = mixed_line(t, c);
++    const [first] = characters(el);
++    for (const fraction of [0.25, 0.8]) {
++      await drag(on_character(first.node, first.offset, 0.1), on_marker(m, fraction));
++      assert_point(selection_state().focus, m.point, 'precondition: a drag onto the ellipsis ends at its truncation point (#endpoint)');
++    }
++    // The visible letters of the cut word are inside the hidden run. The middle of the word's visible part:
++    const text = el.firstChild;
++    const letter = c.text.indexOf(HEB2) + 3;
++    assert_true(c.visible(letter) && c.visible(letter - 1) && compare_points(text, letter, ...m.point) > 0,
++      'precondition: the letter and the one before it are visible, after the first hidden character');
++    // The right half of a right-to-left letter is before it.
++    await drag(on_character(first.node, first.offset, 0.1), on_character(text, letter, 0.8));
++    assert_point(selection_state().focus, [text, letter],
++      'a drag that ends on a visible character between two pieces of hidden text ends at that character, as today, not at ' +
++      'the truncation point (#mixed-direction)');
++  }, 'a drag that ends on a visible character inside the hidden run ends at that character');
++</script>
 diff --git a/third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-selecting.https.html b/third_party/blink/web_tests/wpt_internal/truncated-text-copy/truncated-text-copy-selecting.https.html
 new file mode 100644
 index 0000000000000..7e9942409fcf3
