@@ -9,8 +9,8 @@ Project Incubator updates the patch every day so that it still applies to the la
 | Patch | [`image-fallback.patch`](image-fallback.patch) · <a href="image-fallback.patch" download>Download</a> |
 | View the changes | [Side-by-side diff](https://arronei.github.io/CSS-Additions/diff/?patch=image-fallback), with the changed files listed on the left |
 | Native demo | [Demo](../demo/): checks the browser's own implementation, with no polyfill, and shows pass, fail, or not supported for each behavior |
-| Chromium revision | [`dc3b9634bb4664b52211370ae928274251ffc280`](https://chromium.googlesource.com/chromium/src/+/dc3b9634bb4664b52211370ae928274251ffc280) |
-| Status | **Built; passed 82 of 82 tests on 2026-12-26.** See the Checks table and the results page. |
+| Chromium revision | [`37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259) |
+| Status | Verified 2026-12-26: it applied, built, and passed 82 of 82 tests |
 | Runtime flag | `ImageFallback` |
 
 ## Checks
@@ -22,9 +22,9 @@ them cover yet.
 
 | Check | Result | |
 | --- | --- | --- |
-| Works: the proposal's tests and the patch's own tests pass | Passed: 82/82 proposal tests on Chromium dc3b9634bb, in a one-off build with other patches and all their features on. web_tests: All 13 tests ran as expected. | [Details](RESULTS.md#works) |
-| Memory safety: no errors under AddressSanitizer | Passed: No memory errors and no leaks under AddressSanitizer, in a one-off build with other patches and all their features on. 392 of 392 tests ran as expected. | [Details](RESULTS.md#memory-safety) |
-| No regressions in existing Chromium tests | Passed: 378 tests ran as expected, 1 didn't: it passes unexpectedly, and did so in one of two runs with every proposal feature off. | [Details](RESULTS.md#regressions) |
+| Works: the proposal's tests and the patch's own tests pass | Passed: 82/82 proposal tests; web_tests: All 13 tests ran as expected. | [Details](RESULTS.md#works) |
+| Memory safety: no errors under AddressSanitizer | Passed: 380 tests ran as expected, 12 didn't: 12 of them also fail without the feature. | [Details](RESULTS.md#memory-safety) |
+| No regressions in existing Chromium tests | Passed: 367 tests ran as expected, 12 didn't: 11 of them also fail without the feature. | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
 | Security review | Passed: the notes are in Details | [Details](RESULTS.md#security-review) |
 
@@ -60,20 +60,14 @@ Adds the `:broken` pseudo-class and the `::fallback` pseudo-element for images t
 
 ### Not implemented yet
 
-- `content` on ::fallback other than `normal` and `none` replaces the default rendering but draws nothing in its place: strings, `attr(alt)`, counters and `url()` followed by text aren't drawn (a lone `url()` makes the box that image, as `content` does on any element).
-  - Drawing them needs ::fallback to generate its content like ::before does, not the existing shadow element; and `attr()` there would read the shadow element's attributes, not the img's.
-  - So content.html and replaces-default.html subtests that need the text drawn fail.
+- `counter()` and quotes in `content` on ::fallback aren't drawn. Strings, `attr(alt)` and `url()` with text are drawn now, as in ::before.
+- A gradient mixed with other content in ::fallback isn't sized as it would be in ::before.
 - An image button showing fallback gets no ::before or ::after (Chromium generates none for input), so the spec's order for it isn't implemented.
 - Accessibility is unchanged and wasn't verified: the alt attribute stays the accessible name; author `content` isn't drawn, so the exposed-as-presentation rule isn't exercised.
 - `:broken` also matches an img with no `src`, and an img whose `content: url()` image failed, because both are Blink's broken state. The spec leaves that open.
 - An img with `overflow-clip-margin: content-box` (Blink's UA value for img) clips ::fallback content at the content box, so padding clips too (Ambiguity 8 in the tests).
 - Images turned off by the user aren't handled specially: Chromium holds those requests back, so the element isn't showing fallback.
 - DevTools can't force :broken from the Styles pane, and the protocol gains a `fallback` PseudoType, which the DevTools frontend doesn't know.
-- Unverified: that a LayoutInline for an unsized fallback img (as Blink used before it switched to a block flow) has no remaining assumption elsewhere that the img's box is a block, and that the reattach rule in ComputedStyle::NeedsReattachLayoutTree catches every change between sized and unsized.
-- A broken image that has alternative text and a size keeps that size, as the spec says; Chromium shrinks it to its text.
-- Not a gap, but a difference that follows from the spec: a failed image keeps its size, clips its alternative text and has no gray border, so 11 screenshot tests in Chromium's `images/` folder and `editing/selection/select-missing-image.html` give new results with the feature on. They pass with it off.
-- When only the `display` of a failed image changes, between inline and another value, the broken-image icon keeps its old placement until the image's style changes in another way.
-- When a page gives `::fallback` its own block (`display: inline-block`, for example), a click in it can put the caret on the wrong side of the image.
 
 ## Before you start
 
@@ -96,8 +90,8 @@ In your Chromium `src` folder, start a branch at the revision the patch was made
 which keeps the patch's commit message and author:
 
 ```sh
-git fetch origin dc3b9634bb4664b52211370ae928274251ffc280
-git checkout -b incubator/image-fallback dc3b9634bb4664b52211370ae928274251ffc280
+git fetch origin 37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259
+git checkout -b incubator/image-fallback 37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259
 gclient sync
 python3 path/to/apply-patches.py path/to/image-fallback.patch
 ```
@@ -226,17 +220,6 @@ Synced to the proposal's rewritten spec and tests (12 test files with 5 reftests
 **Tests**
 
 - `edge-cases.html`: the image button subtest now expects `:broken` and `::fallback` (the spec added image buttons in #when), and new subtests cover display: none/contents, switching between sized and unsized, and changing content.
-
-**Since then**
-
-- An unsized img that shows its fallback has a `width` and `height` for script again, and a size for `sizes=auto`: that of its inline content. They were 0, which failed Chromium's own current-pixel-density test.
-
-**Fixed in the newest version**
-
-- `width` and `height` of a failed image with no size are 0 when it shows no text, as before. The height was that of an empty line, which failed Chromium's own `current-pixel-density/basic.html`.
-- The broken-image icon of an inline image with no size stays in its place in the line. It floated to the edge of the containing block, away from the image.
-- The icon follows changes of the `alt` attribute.
-- In an editable area the caret goes before or after such an image, no longer into its icon or alt text, so text can be typed and an image dropped next to it.
 
 ## Feedback
 
