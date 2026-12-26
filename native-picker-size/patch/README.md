@@ -10,7 +10,7 @@ Project Incubator updates the patch every day so that it still applies to the la
 | View the changes | [Side-by-side diff](https://arronei.github.io/CSS-Additions/diff/?patch=native-picker-size), with the changed files listed on the left |
 | Native demo | [Demo](../demo/): checks the browser's own implementation, with no polyfill, and shows pass, fail, or not supported for each behavior |
 | Chromium revision | [`dc3b9634bb4664b52211370ae928274251ffc280`](https://chromium.googlesource.com/chromium/src/+/dc3b9634bb4664b52211370ae928274251ffc280) |
-| Status | **Latest run 2026-12-25 on Chromium dc3b9634bb:** didn't pass works, memory, regressions; see the results page. Last verified 2026-12-17. |
+| Status | Verified 2026-12-26: it applied, built, and passed 43 of 43 tests |
 | Runtime flag | `NativePickerSize` |
 
 ## Checks
@@ -22,9 +22,9 @@ them cover yet.
 
 | Check | Result | |
 | --- | --- | --- |
-| Works: the proposal's tests and the patch's own tests pass | Not passed: 43/43 proposal tests; web_tests: 4 tests ran as expected, 1 didn't: New failures: wpt_internal/native-picker-size/popup-width.html | [Details](RESULTS.md#works) |
-| Memory safety: no errors under AddressSanitizer | Not passed: 282 tests ran as expected, 23 didn't: 6 of them also fail without the feature. New failures: wpt_internal/native-picker-size/popup-width.html, fast/forms/select-popup/popup-menu-appearance-custom-scrollbar-track-hover.html, fast/forms/select-popup/popup-menu-appearance.html, fast/forms/select-popup/popup-menu-appearance-rtl-default.html, fast/forms/select-popup/popup-menu-scrollbar-button-scrolls.html, fast/forms/select-popup/popup-menu-mouse-operations.html, fast/forms/select-popup/popup-menu-appearance-custom-scrollbar-thumb-hover.html, fast/forms/select-popup/popup-menu-appearance-tall.html, fast/forms/select-popup/popup-menu-appearance-transform.html, fast/forms/select-popup/popup-menu-appearance-zoom.html, fast/forms/select-popup/popup-menu-appearance-single-option.html, fast/forms/select-popup/popup-menu-appearance-long.html, fast/forms/select-popup/popup-menu-move-after-open.html, fast/forms/select-popup/popup-menu-appearance-empty.html, fast/forms/select-popup/popup-menu-appearance-many.html, fast/forms/select-popup/popup-menu-resize-after-open.html | [Details](RESULTS.md#memory-safety) |
-| No regressions in existing Chromium tests | Not passed: 278 tests ran as expected, 22 didn't: 6 of them also fail without the feature. New failures: fast/forms/select-popup/popup-menu-appearance-rtl-default.html, fast/forms/select-popup/popup-menu-appearance-custom-scrollbar-thumb-hover.html, fast/forms/select-popup/popup-menu-appearance-empty.html, fast/forms/select-popup/popup-menu-appearance-long.html, fast/forms/select-popup/popup-menu-appearance-many.html, fast/forms/select-popup/popup-menu-appearance-transform.html, fast/forms/select-popup/popup-menu-scrollbar-button-scrolls.html, fast/forms/select-popup/popup-menu-appearance.html, fast/forms/select-popup/popup-menu-appearance-custom-scrollbar-track-hover.html, fast/forms/select-popup/popup-menu-appearance-single-option.html, fast/forms/select-popup/popup-menu-resize-after-open.html, fast/forms/select-popup/popup-menu-appearance-zoom.html, fast/forms/select-popup/popup-menu-move-after-open.html, fast/forms/select-popup/popup-menu-appearance-tall.html, fast/forms/select-popup/popup-menu-mouse-operations.html | [Details](RESULTS.md#regressions) |
+| Works: the proposal's tests and the patch's own tests pass | Passed: 43/43 proposal tests; web_tests: All 5 tests ran as expected. | [Details](RESULTS.md#works) |
+| Memory safety: no errors under AddressSanitizer | Passed: 298 tests ran as expected, 7 didn't: 6 of them also fail without the feature. | [Details](RESULTS.md#memory-safety) |
+| No regressions in existing Chromium tests | Passed: 293 tests ran as expected, 7 didn't: 6 of them also fail without the feature. | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
 | Security review | Passed: the notes are in Details | [Details](RESULTS.md#security-review) |
 
