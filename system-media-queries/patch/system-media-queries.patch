@@ -1,4 +1,4 @@
-From 82b7e6bbecc908ca42243910ba291d3f9c771c9b Mon Sep 17 00:00:00 2001
+From fa5877e2ab91b0a4bce16d92e6b23c58d7605fee Mon Sep 17 00:00:00 2001
 From: Arron Eicholz <arronei@me.com>
 Date: Thu, 17 Dec 2026 00:19:10 -0800
 Subject: [PATCH] [Project Incubator] System media queries
@@ -25,7 +25,7 @@ Not upstreamed: an experiment published by Project Incubator.
  .../core/css/media_query_evaluator.cc         |    9 +
  .../renderer/core/css/media_query_exp.cc      |    9 +
  .../core/css/parser/media_query_parser.cc     |    7 +
- .../renderer/core/css/system_media_query.cc   | 1331 +++++++++++++++++
+ .../renderer/core/css/system_media_query.cc   | 1337 +++++++++++++++++
  .../renderer/core/css/system_media_query.h    |  135 ++
  .../core/css/system_media_query_delivery.cc   |  275 ++++
  .../core/css/system_media_query_delivery.h    |  144 ++
@@ -195,11 +195,11 @@ Not upstreamed: an experiment published by Project Incubator.
  .../window-focus-policy-header.html           |   48 +
  .../window-focus-policy-header.html.headers   |    1 +
  .../window-focus/window-focus-syntax.html     |  110 ++
- .../window-focus/window-focus-windows.html    |   75 +
+ .../window-focus/window-focus-windows.html    |   78 +
  .../window-focus/window-focus.html            |   46 +
  tools/metrics/histograms/enums.xml            |    2 +
  .../histograms/metadata/blink/enums.xml       |    4 +
- 187 files changed, 15122 insertions(+)
+ 187 files changed, 15131 insertions(+)
  create mode 100644 third_party/blink/renderer/core/css/system_media_query.cc
  create mode 100644 third_party/blink/renderer/core/css/system_media_query.h
  create mode 100644 third_party/blink/renderer/core/css/system_media_query_delivery.cc
@@ -373,10 +373,10 @@ index a306559577d2c..87238b44805c9 100644
       flag_descriptions::kExperimentalWebPlatformFeaturesName,
       flag_descriptions::kExperimentalWebPlatformFeaturesDescription, kOsAll,
 diff --git a/chrome/browser/flag-metadata.json b/chrome/browser/flag-metadata.json
-index cedf4a6153944..212e3ccb5a32c 100644
+index 0fdfe4ba40fcf..3488236003ca6 100644
 --- a/chrome/browser/flag-metadata.json
 +++ b/chrome/browser/flag-metadata.json
-@@ -3841,6 +3841,13 @@
+@@ -3846,6 +3846,13 @@
      "owners": [ "bwwilliams@google.com", "hiramahmood@google.com", "jhimawan@google.com", "scottyoder@google.com", "treib@google.com" ],
      "expiry_milestone": 180
    },
@@ -703,10 +703,10 @@ index f14a042b846e2..aee6c2b9c70ed 100644
    return feature == media_feature_names::kMonochromeMediaFeature ||
 diff --git a/third_party/blink/renderer/core/css/system_media_query.cc b/third_party/blink/renderer/core/css/system_media_query.cc
 new file mode 100644
-index 0000000000000..4b24cc9998742
+index 0000000000000..7915a97a504b5
 --- /dev/null
 +++ b/third_party/blink/renderer/core/css/system_media_query.cc
-@@ -0,0 +1,1331 @@
+@@ -0,0 +1,1337 @@
 +// Copyright 2026 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -758,6 +758,7 @@ index 0000000000000..4b24cc9998742
 +#include "third_party/blink/renderer/core/probe/core_probes.h"
 +#include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 +#include "third_party/blink/renderer/platform/heap/member.h"
++#include "third_party/blink/renderer/platform/language.h"
 +#include "third_party/blink/renderer/platform/network/network_state_notifier.h"
 +#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 +#include "third_party/blink/renderer/platform/scheduler/public/main_thread.h"
@@ -1123,7 +1124,8 @@ index 0000000000000..4b24cc9998742
 +}
 +
 +// The HTTP locale: the first tag of the Accept-Language header that a request
-+// from the document would carry, without extensions, or und-001 without one.
++// from the document would carry, without extensions, or und-001 when that tag
++// isn't a locale.
 +std::string HttpRegionalLocaleName(Document& document) {
 +  constexpr char kNoHeader[] = "und_001";
 +  // DevTools' override applies to the header as it does to
@@ -1144,10 +1146,12 @@ index 0000000000000..4b24cc9998742
 +    }
 +  }
 +  Vector<String> tags = accept_languages.SplitSkippingEmpty(',');
-+  if (tags.empty()) {
-+    return kNoHeader;
-+  }
-+  String tag = tags[0];
++  // An empty preference is taken to mean that the embedder sets the header
++  // itself, as content_shell does, so this is the default language, as in
++  // navigator.languages (NavigatorLanguage's ParseAndSanitize()).
++  // TODO: an embedder that sends no header at all should get und-001, but the
++  // renderer can't tell the two apart.
++  String tag = tags.empty() ? String(DefaultLanguage()) : tags[0];
 +  const wtf_size_t quality = tag.find(';');
 +  if (quality != kNotFound) {
 +    tag = tag.substr(0, quality);
@@ -1421,8 +1425,10 @@ index 0000000000000..4b24cc9998742
 +  if (IsTurnedOffByUser(UserControlledFeature::kConnection)) {
 +    return false;
 +  }
-+  return GetNetworkStateNotifier().OnLine() &&
-+         GetNetworkStateNotifier().SaveDataEnabled();
++  // Save-Data first: unit tests make pages without setting the online state,
++  // which OnLine() DCHECKs, and Save-Data is off there.
++  return GetNetworkStateNotifier().SaveDataEnabled() &&
++         GetNetworkStateNotifier().OnLine();
 +}
 +
 +// https://arronei.github.io/CSS-Additions/system-media-queries/keyboard/spec/#keyboard-feature
@@ -2976,7 +2982,7 @@ index 90770fa9e1fa2..2f711840c62bc 100644
        name: "SystemWakeLock",
        status: "experimental",
 diff --git a/third_party/blink/web_tests/TestExpectations b/third_party/blink/web_tests/TestExpectations
-index 7ef79a2a44482..d47261157d441 100644
+index ac2ebd68040b0..32763eedae716 100644
 --- a/third_party/blink/web_tests/TestExpectations
 +++ b/third_party/blink/web_tests/TestExpectations
 @@ -1086,6 +1086,9 @@ crbug.com/393395931 external/wpt/css/css-shadow/slotted-has-004.html [ Failure ]
@@ -16795,10 +16801,10 @@ index 0000000000000..e322740cfda66
 +</script>
 diff --git a/third_party/blink/web_tests/wpt_internal/system-media-queries/window-focus/window-focus-windows.html b/third_party/blink/web_tests/wpt_internal/system-media-queries/window-focus/window-focus-windows.html
 new file mode 100644
-index 0000000000000..b03e7d76b66c5
+index 0000000000000..829363be62302
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/system-media-queries/window-focus/window-focus-windows.html
-@@ -0,0 +1,75 @@
+@@ -0,0 +1,78 @@
 +<!doctype html>
 +<meta charset="utf-8">
 +<title>window-focus: two windows</title>
@@ -16855,6 +16861,9 @@ index 0000000000000..b03e7d76b66c5
 +  // Which of two windows has system focus depends on the operating system and the test runner, so this subtest takes
 +  // it from document.hasFocus(), which in a top-level document is true exactly when its window has system focus.
 +  promise_test(async (t) => {
++    // The frame that had the focus in the subtest above is gone, and Chromium's document.hasFocus() is false until
++    // something in this document is focused, although the window still has system focus.
++    if (!document.hasFocus()) focus_here(t);
 +    const frame = await add_frame(t, {});
 +    const check = (state, where) => assert_state(state, state.hasFocus ? 'active' : 'inactive', `${where} (#feature); hasFocus(): ${state.hasFocus}`);
 +    check(read_state(), 'this window, before another one opens');
@@ -16927,10 +16936,10 @@ index 0000000000000..6458209e1004b
 +  }, 'a document without script is always active');
 +</script>
 diff --git a/tools/metrics/histograms/enums.xml b/tools/metrics/histograms/enums.xml
-index 275d25563a328..33065f143cbd4 100644
+index 07b8fa5c7d750..f27810ffabe8a 100644
 --- a/tools/metrics/histograms/enums.xml
 +++ b/tools/metrics/histograms/enums.xml
-@@ -9340,6 +9340,7 @@ from previous Chrome versions.
+@@ -9341,6 +9341,7 @@ from previous Chrome versions.
    <int value="-1689444567"
        label="AutofillUpdateChromeSettingsLinkToGPayWeb:disabled"/>
    <int value="-1689416978" label="AccessibilityDeprecateTypeAnnounce:enabled"/>
@@ -16938,7 +16947,7 @@ index 275d25563a328..33065f143cbd4 100644
    <int value="-1689041503" label="MigrateSyncingUserToSignedIn:enabled"/>
    <int value="-1688631209"
        label="AutofillEnableRankingFormulaAddressProfiles:enabled"/>
-@@ -16240,6 +16241,7 @@ from previous Chrome versions.
+@@ -16241,6 +16242,7 @@ from previous Chrome versions.
    <int value="313253630" label="AutofillRefreshStyleAndroid:enabled"/>
    <int value="313303258" label="WebPaymentsModifiers:disabled"/>
    <int value="313332551" label="PromiseIcons:disabled"/>

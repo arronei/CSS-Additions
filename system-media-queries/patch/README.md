@@ -9,7 +9,7 @@ Project Incubator updates the patch every day so that it still applies to the la
 | Patch | [`system-media-queries.patch`](system-media-queries.patch) · <a href="system-media-queries.patch" download>Download</a> |
 | View the changes | [Side-by-side diff](https://arronei.github.io/CSS-Additions/diff/?patch=system-media-queries), with the changed files listed on the left |
 | Chromium revision | [`dc3b9634bb4664b52211370ae928274251ffc280`](https://chromium.googlesource.com/chromium/src/+/dc3b9634bb4664b52211370ae928274251ffc280) |
-| Status | **Latest run 2026-12-26 on Chromium dc3b9634bb:** didn't pass works, memory; see the results page. |
+| Status | **Built; passed 698 of 846 tests on 2026-12-26.** See the Checks table and the results page. |
 | Runtime flag | `SystemMediaQueries` |
 
 ## Checks
@@ -21,9 +21,9 @@ them cover yet.
 
 | Check | Result | |
 | --- | --- | --- |
-| Works: the proposal's tests and the patch's own tests pass | Not passed: 697/698 proposal tests; web_tests: 54 tests ran as expected, 4 didn't: New failures: wpt_internal/system-media-queries/window-focus/window-focus-windows.html, wpt_internal/system-media-queries/regional-preferences/regional-preferences.html, wpt_internal/system-media-queries/regional-preferences/regional-preferences-locale.html, wpt_internal/system-media-queries/screen-capture/screen-capture-display-media.https.html | [Details](RESULTS.md#works) |
-| Memory safety: no errors under AddressSanitizer | Not passed: 301 tests ran as expected, 19 didn't: 15 of them also fail without the feature. New failures: wpt_internal/system-media-queries/window-focus/window-focus-windows.html, wpt_internal/system-media-queries/regional-preferences/regional-preferences.html, wpt_internal/system-media-queries/regional-preferences/regional-preferences-locale.html, wpt_internal/system-media-queries/screen-capture/screen-capture-display-media.https.html | [Details](RESULTS.md#memory-safety) |
-| No regressions in existing Chromium tests | Passed: 247 tests ran as expected, 15 didn't: 15 of them also fail without the feature. | [Details](RESULTS.md#regressions) |
+| Works: the proposal's tests and the patch's own tests pass | Not passed: 698/846 proposal tests on Chromium dc3b9634bb, in a one-off build with other patches and all their features on. web_tests: 57 tests ran as expected, 4 couldn't be checked here (precondition failed), 1 didn't: New failures: wpt_internal/system-media-queries/screen-capture/screen-capture-display-media.https.html | [Details](RESULTS.md#works) |
+| Memory safety: no errors under AddressSanitizer | Pending: not run yet | [Details](RESULTS.md#memory-safety) |
+| No regressions in existing Chromium tests | Passed: 247 tests ran as expected, 15 didn't: 14 of them also fail with every proposal feature off, and image-fallback, which was in the same build, causes the other. | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
 | Security review | Passed: the notes are in Details | [Details](RESULTS.md#security-review) |
 
@@ -66,7 +66,7 @@ Adds the system media features from the system-media-queries umbrella proposal, 
 
 - These are `hour-cycle`, `measurement-system`, `temperature-unit` and `first-day-of-week`, fixed when the document is created.
 - With script, they come from Intl's default locale, whose `hc` keyword is the only one applied, and otherwise from CLDR data for the locale itself.
-- Without script, they come from the first Accept-Language tag without extensions, or `und-001`.
+- Without script, they come from the first Accept-Language tag without extensions, or the browser's default language when that preference is empty.
 
 **Platform and form factor**
 
@@ -150,6 +150,7 @@ Adds the system media features from the system-media-queries umbrella proposal, 
 - Manual tests (`*-manual.html`, `*-manual.https.html`) are copied but not run.
 - A new renderer process starts from the actual values (a re-created cross-site iframe, a cross-site script navigation, a noopener window), so the delay can be bypassed until the browser carries delivered state between processes.
 - A geometrychange listener sees the previous virtual-keyboard value (same rendering update, as the spec allows).
+- The regional preferences use the browser's default language when Chromium's Accept-Language preference is empty. A browser that really sends no such header should get `und-001`, but Blink can't tell the two apart.
 
 ## Before you start
 
@@ -448,6 +449,11 @@ Update for the screen-capture and privacy-protections reviews (CSS-Additions a53
 
 - Tests: screen-capture and privacy-protections resynced (new syntax, contexts, frames, screenshot, painted and capture tests; manual pages now `.https.html`), the shared support folder gains `capture.js`, `capture-manual.js`, `codes-image.svg` and `delayed-delivery-window.html`, and `delayed-delivery.js` and the change-manual pages of keyboard, network, power-saver and accessibility-preferences now expect one delay per page, which the patch does.
 - New `inspector-protocol/emulation/system-media-queries-developer-tools.js` checks a chosen value in full evaluation and the actual value at once when it is removed.
+
+**Since then**
+
+- Creating a page no longer needs the network's online state to be set first, which crashed Chromium's unit tests in builds with DCHECKs.
+- An empty Accept-Language preference gives the browser's default language, as `navigator.languages` does.
 
 ## Feedback
 
