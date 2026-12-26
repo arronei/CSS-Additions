@@ -111,4 +111,11 @@ The patch writer's review against Chromium's security guidelines.
 - The remaining risk is availability, not memory safety: nested line-count containers multiply layout work (about 2^depth) and a page can hang its own renderer.
 - The spec's nesting limit is now implemented: a container with four or more line-count container ancestors does no base pass or count, which caps the work at 16 layouts and closes that availability risk.
 
+## Changes to tests
+
+After a test failed, these tests were changed instead of the code. Each says why, and quotes the spec where the old test disagreed with it.
+
+- `wpt_internal/line-count-queries/edge-cases.html`: 'a container removed during the frame that counted its lines' disconnects its ResizeObserver before it removes the container. No assertion changed.
+  - Why: Removing an observed element resizes it, which by the standard is a 'ResizeObserver loop' error that fails the file.
+
 Config: [known failures on this PC](https://github.com/arronei/project-incubator/blob/main/config/known-failures.txt) · [how the checks work](https://github.com/arronei/project-incubator#quality-gates)
