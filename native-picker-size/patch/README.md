@@ -10,7 +10,7 @@ Project Incubator updates the patch every day so that it still applies to the la
 | View the changes | [Side-by-side diff](https://arronei.github.io/CSS-Additions/diff/?patch=native-picker-size), with the changed files listed on the left |
 | Native demo | [Demo](../demo/): checks the browser's own implementation, with no polyfill, and shows pass, fail, or not supported for each behavior |
 | Chromium revision | [`dc3b9634bb4664b52211370ae928274251ffc280`](https://chromium.googlesource.com/chromium/src/+/dc3b9634bb4664b52211370ae928274251ffc280) |
-| Status | Verified 2026-12-26: it applied, built, and passed 43 of 43 tests |
+| Status | **Built; passed 43 of 43 tests on 2026-12-26.** See the Checks table and the results page. |
 | Runtime flag | `NativePickerSize` |
 
 ## Checks
@@ -22,9 +22,9 @@ them cover yet.
 
 | Check | Result | |
 | --- | --- | --- |
-| Works: the proposal's tests and the patch's own tests pass | Passed: 43/43 proposal tests; web_tests: All 5 tests ran as expected. | [Details](RESULTS.md#works) |
-| Memory safety: no errors under AddressSanitizer | Passed: 298 tests ran as expected, 7 didn't: 6 of them also fail without the feature. | [Details](RESULTS.md#memory-safety) |
-| No regressions in existing Chromium tests | Passed: 293 tests ran as expected, 7 didn't: 6 of them also fail without the feature. | [Details](RESULTS.md#regressions) |
+| Works: the proposal's tests and the patch's own tests pass | Passed: 43/43 proposal tests on Chromium dc3b9634bb, in a one-off build with other patches and all their features on. web_tests: All 5 tests ran as expected. | [Details](RESULTS.md#works) |
+| Memory safety: no errors under AddressSanitizer | Passed: No memory errors and no leaks under AddressSanitizer, in a one-off build with other patches and all their features on. 303 of 307 tests ran as expected; 4 didn't, and all of those also fail with every proposal feature off. | [Details](RESULTS.md#memory-safety) |
+| No regressions in existing Chromium tests | Passed: 459 tests ran as expected, 5 didn't: they do the same with every proposal feature off. | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
 | Security review | Passed: the notes are in Details | [Details](RESULTS.md#security-review) |
 
@@ -184,6 +184,10 @@ Synced to the proposal's rewritten tests (new `picker-native-rendering.html`, `s
 - Implemented the spec's new font-relative rule: a sizing value in one font-relative unit is scaled by the picker's font over the computed font-size of `::picker(select native)` (read from the cascaded values).
 - Fixed auto (and so the default width with no rule of the page) dropping the scroll bar of a long list, which made the picker narrower than today's.
 - Added `popup-width.html`, which opens Chromium's internal picker and reads its width through `internals.pagePopupWindow`: `anchor-size()` match, caps and floors (logical and physical), min-inline-size: 0, percentages of the viewport, em (inherited, scaled and mixed), the screen limit and the browser's minimum.
+
+**Since the last test run**
+
+- The hidden element that `::picker(select native)` matches is no longer in the accessibility tree. It added a container to every drop-down box, which failed two of Chromium's own accessibility tests.
 
 ## Feedback
 
