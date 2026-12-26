@@ -111,7 +111,7 @@ Not upstreamed: an experiment published by Project Incubator.
  .../grid-decoration-writing-modes.html        |  19 +
  .../grid-decoration/support/helpers.js        |  57 ++
  tools/metrics/histograms/enums.xml            |   2 +
- 100 files changed, 4065 insertions(+), 1 deletion(-)
+ 104 files changed, 4124 insertions(+), 8 deletions(-)
  create mode 100644 third_party/blink/renderer/core/css/grid_decoration.cc
  create mode 100644 third_party/blink/renderer/core/css/grid_decoration.h
  create mode 100644 third_party/blink/renderer/core/paint/grid_decoration_painter.cc
@@ -202,10 +202,10 @@ index a306559577d2c..87238b44805c9 100644
       flag_descriptions::kExperimentalWebPlatformFeaturesName,
       flag_descriptions::kExperimentalWebPlatformFeaturesDescription, kOsAll,
 diff --git a/chrome/browser/flag-metadata.json b/chrome/browser/flag-metadata.json
-index cedf4a6153944..212e3ccb5a32c 100644
+index 0fdfe4ba40..3488236003 100644
 --- a/chrome/browser/flag-metadata.json
 +++ b/chrome/browser/flag-metadata.json
-@@ -3841,6 +3841,13 @@
+@@ -3846,6 +3846,13 @@
      "owners": [ "bwwilliams@google.com", "hiramahmood@google.com", "jhimawan@google.com", "scottyoder@google.com", "treib@google.com" ],
      "expiry_milestone": 180
    },
@@ -1455,10 +1455,10 @@ index 7fc990ba92956..7c723ebe4810e 100644
        if (element.IsPseudoElement()) {
          return element.GetPseudoId() == kPseudoIdHighlight &&
 diff --git a/third_party/blink/renderer/core/dom/element.cc b/third_party/blink/renderer/core/dom/element.cc
-index 31202e2644b58..4d49c05b8bbb8 100644
+index 31202e2644..690f933ec7 100644
 --- a/third_party/blink/renderer/core/dom/element.cc
 +++ b/third_party/blink/renderer/core/dom/element.cc
-@@ -6508,6 +6508,15 @@ StyleRecalcChange Element::RecalcOwnStyle(
+@@ -6508,6 +6508,22 @@ StyleRecalcChange Element::RecalcOwnStyle(
            LayoutTreeBuilderTraversal::NextSiblingLayoutObject(*this));
        layout_object->UpdateAfterReinsert(old_layout_style);
      }
@@ -1470,6 +1470,13 @@ index 31202e2644b58..4d49c05b8bbb8 100644
 +    if (layout_style->GridDecorationKinds() ||
 +        old_layout_style.GridDecorationKinds()) {
 +      layout_object->SetShouldCheckForPaintInvalidationWithoutLayoutChange();
++      // The decorations of a hidden grid are visible content of its layer.
++      if (!layout_style->GridDecorationKinds() !=
++          !old_layout_style.GridDecorationKinds()) {
++        if (PaintLayer* layer = layout_object->EnclosingLayer()) {
++          layer->DirtyVisibleContentStatus();
++        }
++      }
 +    }
    }
  
@@ -1489,8 +1496,31 @@ index 8bba3d7689e44..be4e0b7883a58 100644
      case kPseudoIdResizer:
        return protocol::DOM::PseudoTypeEnum::Resizer;
      case kPseudoIdInputListButton:
+diff --git a/third_party/blink/renderer/core/layout/layout_object.cc b/third_party/blink/renderer/core/layout/layout_object.cc
+index 584d2bc5ce..2143e46a53 100644
+--- a/third_party/blink/renderer/core/layout/layout_object.cc
++++ b/third_party/blink/renderer/core/layout/layout_object.cc
+@@ -142,6 +142,7 @@
+ #include "third_party/blink/renderer/core/page/autoscroll_controller.h"
+ #include "third_party/blink/renderer/core/page/page.h"
+ #include "third_party/blink/renderer/core/paint/fragment_data_iterator.h"
++#include "third_party/blink/renderer/core/paint/grid_decoration_painter.h"
+ #include "third_party/blink/renderer/core/paint/object_paint_invalidator.h"
+ #include "third_party/blink/renderer/core/paint/paint_layer.h"
+ #include "third_party/blink/renderer/core/paint/paint_layer_scrollable_area.h"
+@@ -4635,7 +4636,9 @@ void LayoutObject::InsertedIntoTree() {
+   // visible content that needs to be drawn and layer visibility optimization
+   // can't be used
+   if (Parent()->Style().Visibility() != EVisibility::kVisible &&
+-      Style().Visibility() == EVisibility::kVisible && !HasLayer()) {
++      (Style().Visibility() == EVisibility::kVisible ||
++       GridDecorationPainter::MayHaveDecorations(*this)) &&
++      !HasLayer()) {
+     if (!layer)
+       layer = Parent()->EnclosingLayer();
+     if (layer)
 diff --git a/third_party/blink/renderer/core/paint/box_fragment_painter.cc b/third_party/blink/renderer/core/paint/box_fragment_painter.cc
-index 0785a5d83602b..681b1bca5ebcd 100644
+index 0785a5d836..09c7965854 100644
 --- a/third_party/blink/renderer/core/paint/box_fragment_painter.cc
 +++ b/third_party/blink/renderer/core/paint/box_fragment_painter.cc
 @@ -51,6 +51,7 @@
@@ -1501,7 +1531,30 @@ index 0785a5d83602b..681b1bca5ebcd 100644
  #include "third_party/blink/renderer/core/paint/gap_decorations_painter.h"
  #include "third_party/blink/renderer/core/paint/inline_box_fragment_painter.h"
  #include "third_party/blink/renderer/core/paint/mathml_painter.h"
-@@ -1623,6 +1624,34 @@ void BoxFragmentPainter::PaintBoxDecorationBackground(
+@@ -1065,7 +1066,10 @@ void BoxFragmentPainter::PaintObject(const PaintInfo& paint_info,
+   const ComputedStyle& style = fragment.Style();
+   const bool is_visible = IsVisibleToPaint(fragment, style);
+   if (ShouldPaintSelfBlockBackground(paint_phase)) {
+-    if (is_visible) {
++    // Project Incubator: a hidden grid can have visible decorations.
++    if (is_visible || (style.Visibility() != EVisibility::kVisible &&
++                       !fragment.IsHiddenDueToLayout() &&
++                       GridDecorationPainter::MayHaveDecorations(fragment))) {
+       PaintBoxDecorationBackground(paint_info, paint_offset,
+                                    suppress_box_decoration_background);
+     }
+@@ -1610,7 +1614,9 @@ void BoxFragmentPainter::PaintBoxDecorationBackground(
+     visual_rect = VisualRect(paint_offset);
+   }
+ 
+-  if (!suppress_box_decoration_background &&
++  const bool is_visible =
++      IsVisibleToPaint(box_fragment_, box_fragment_.Style());
++  if (is_visible && !suppress_box_decoration_background &&
+       !(paint_info.IsPaintingBackgroundInContentsSpace() &&
+         paint_info.ShouldSkipBackground())) {
+     PaintBoxDecorationBackgroundWithRect(
+@@ -1623,6 +1629,38 @@ void BoxFragmentPainter::PaintBoxDecorationBackground(
                                               *background_client);
    }
  
@@ -1532,12 +1585,16 @@ index 0785a5d83602b..681b1bca5ebcd 100644
 +        .Paint(*grid_paint_info, grid_paint_offset, *background_client,
 +               grid_visual_rect);
 +  }
++  // A hidden grid paints nothing else of its own.
++  if (!is_visible) {
++    return;
++  }
 +
    if (!suppress_box_decoration_background && box_fragment_.GetGapGeometry() &&
        !paint_info.ShouldSkipGapDecorations()) {
      // TODO(crbug.com/357648037): Currently painting gap decorations after
 diff --git a/third_party/blink/renderer/core/paint/box_paint_invalidator.cc b/third_party/blink/renderer/core/paint/box_paint_invalidator.cc
-index 4b0e3462b2d75..f2b1c3022a77d 100644
+index 4b0e3462b2..de00ae7009 100644
 --- a/third_party/blink/renderer/core/paint/box_paint_invalidator.cc
 +++ b/third_party/blink/renderer/core/paint/box_paint_invalidator.cc
 @@ -13,6 +13,7 @@
@@ -1548,7 +1605,7 @@ index 4b0e3462b2d75..f2b1c3022a77d 100644
  #include "third_party/blink/renderer/core/paint/object_paint_invalidator.h"
  #include "third_party/blink/renderer/core/paint/paint_invalidator.h"
  #include "third_party/blink/renderer/core/paint/paint_layer.h"
-@@ -329,6 +330,15 @@ BoxPaintInvalidator::ComputeViewBackgroundInvalidation() {
+@@ -329,6 +330,20 @@ BoxPaintInvalidator::ComputeViewBackgroundInvalidation() {
  BoxPaintInvalidator::BackgroundInvalidationType
  BoxPaintInvalidator::ComputeBackgroundInvalidation(
      bool& should_invalidate_all_layers) {
@@ -1557,6 +1614,11 @@ index 4b0e3462b2d75..f2b1c3022a77d 100644
 +  // return below skips it.
 +  // https://arronei.github.io/CSS-Additions/grid-decoration/
 +  if (GridDecorationPainter::UpdateDecorations(box_)) {
++    if (box_.Style().Visibility() != EVisibility::kVisible) {
++      // A hidden box isn't invalidated below once its last decoration is gone.
++      context_.painting_layer->SetNeedsRepaint();
++      box_.InvalidateDisplayItemClients(PaintInvalidationReason::kBackground);
++    }
 +    should_invalidate_all_layers = true;
 +    return BackgroundInvalidationType::kFull;
 +  }
@@ -1564,6 +1626,29 @@ index 4b0e3462b2d75..f2b1c3022a77d 100644
    // If background changed, we may paint the background on different graphics
    // layer, so we need to fully invalidate the background on all layers.
    //
+diff --git a/third_party/blink/renderer/core/paint/box_painter.cc b/third_party/blink/renderer/core/paint/box_painter.cc
+index f20c5e5078..86d142d7d8 100644
+--- a/third_party/blink/renderer/core/paint/box_painter.cc
++++ b/third_party/blink/renderer/core/paint/box_painter.cc
+@@ -7,6 +7,7 @@
+ #include <optional>
+ 
+ #include "third_party/blink/renderer/core/layout/layout_box.h"
++#include "third_party/blink/renderer/core/paint/grid_decoration_painter.h"
+ #include "third_party/blink/renderer/core/paint/object_painter.h"
+ #include "third_party/blink/renderer/core/paint/paint_info.h"
+ #include "third_party/blink/renderer/core/paint/paint_layer_scrollable_area.h"
+@@ -102,7 +103,9 @@ void BoxPainter::RecordScrollHitTestData(
+ 
+ gfx::Rect BoxPainter::VisualRect(const PhysicalOffset& paint_offset) {
+   DCHECK(!layout_box_.VisualRectRespectsVisibility() ||
+-         layout_box_.Style().Visibility() == EVisibility::kVisible);
++         layout_box_.Style().Visibility() == EVisibility::kVisible ||
++         // Project Incubator: a hidden grid can have visible decorations.
++         GridDecorationPainter::MayHaveDecorations(layout_box_));
+   PhysicalRect rect = layout_box_.SelfVisualOverflowRect();
+   rect.Move(paint_offset);
+   return ToEnclosingRect(rect);
 diff --git a/third_party/blink/renderer/core/paint/build.gni b/third_party/blink/renderer/core/paint/build.gni
 index fc9232da33b28..e27d15d394fb1 100644
 --- a/third_party/blink/renderer/core/paint/build.gni
@@ -1579,10 +1664,10 @@ index fc9232da33b28..e27d15d394fb1 100644
    "highlight_painter.cc",
 diff --git a/third_party/blink/renderer/core/paint/grid_decoration_painter.cc b/third_party/blink/renderer/core/paint/grid_decoration_painter.cc
 new file mode 100644
-index 0000000000000..b9d3acbb46512
+index 0000000000..444a9b93a0
 --- /dev/null
 +++ b/third_party/blink/renderer/core/paint/grid_decoration_painter.cc
-@@ -0,0 +1,466 @@
+@@ -0,0 +1,480 @@
 +// Copyright 2026 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -1653,6 +1738,10 @@ index 0000000000000..b9d3acbb46512
 +    const GridLayoutTrackCollection& collection) {
 +  Vector<TrackSpan> spans;
 +  LayoutUnit offset = collection.GetSetOffset(0);
++  // The end of the last track that isn't collapsed. A collapsed track's
++  // gutters collapse too, so a box that starts at one starts after the gutter,
++  // and a box that ends at one ends before it.
++  LayoutUnit last_end = offset;
 +  for (wtf_size_t range = 0; range < collection.RangeCount(); ++range) {
 +    const Vector<LayoutUnit> sizes =
 +        LayoutGrid::ComputeTrackSizeRepeaterForRange(collection, range);
@@ -1664,7 +1753,10 @@ index 0000000000000..b9d3acbb46512
 +    const wtf_size_t track_count = collection.RangeTrackCount(range);
 +    for (wtf_size_t i = 0; i < track_count; ++i) {
 +      const LayoutUnit size = sizes[i % sizes.size()];
-+      spans.push_back(TrackSpan{offset, offset + size, collapsed});
++      if (!collapsed) {
++        last_end = offset + size;
++      }
++      spans.push_back(TrackSpan{offset, last_end, collapsed});
 +      offset += size + gutter;
 +      if (spans.size() == kMaxDecoratedTracks) {
 +        return spans;
@@ -1957,6 +2049,13 @@ index 0000000000000..b9d3acbb46512
 +}
 +
 +// static
++bool GridDecorationPainter::MayHaveDecorations(const LayoutObject& object) {
++  return object.Style().GridDecorationKinds() &&
++         RuntimeEnabledFeatures::GridDecorationEnabled() &&
++         IsA<LayoutGrid>(object);
++}
++
++// static
 +bool GridDecorationPainter::UpdateDecorations(const LayoutBox& box) {
 +  const auto* layout_grid = DynamicTo<LayoutGrid>(box);
 +  if (!layout_grid) {
@@ -2051,10 +2150,10 @@ index 0000000000000..b9d3acbb46512
 +}  // namespace blink
 diff --git a/third_party/blink/renderer/core/paint/grid_decoration_painter.h b/third_party/blink/renderer/core/paint/grid_decoration_painter.h
 new file mode 100644
-index 0000000000000..bc8e64e17b9fb
+index 0000000000..b61e76e72f
 --- /dev/null
 +++ b/third_party/blink/renderer/core/paint/grid_decoration_painter.h
-@@ -0,0 +1,57 @@
+@@ -0,0 +1,61 @@
 +// Copyright 2026 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -2070,6 +2169,7 @@ index 0000000000000..bc8e64e17b9fb
 +
 +class DisplayItemClient;
 +class LayoutBox;
++class LayoutObject;
 +class PhysicalBoxFragment;
 +struct PaintInfo;
 +
@@ -2089,6 +2189,9 @@ index 0000000000000..bc8e64e17b9fb
 +
 +  // Whether the grid may have decorations to paint.
 +  static bool MayHaveDecorations(const PhysicalBoxFragment&);
++  // The same for any layout object. A grid with visibility: hidden can have
++  // visible decorations.
++  static bool MayHaveDecorations(const LayoutObject&);
 +
 +  // Called during pre-paint (from BoxPaintInvalidator), after layout and never
 +  // during paint: resolves the styles and boxes of `box`'s decorations if it
@@ -2112,6 +2215,60 @@ index 0000000000000..bc8e64e17b9fb
 +}  // namespace blink
 +
 +#endif  // THIRD_PARTY_BLINK_RENDERER_CORE_PAINT_GRID_DECORATION_PAINTER_H_
+diff --git a/third_party/blink/renderer/core/paint/object_paint_invalidator.cc b/third_party/blink/renderer/core/paint/object_paint_invalidator.cc
+index 95412fd430..943a1b3d2f 100644
+--- a/third_party/blink/renderer/core/paint/object_paint_invalidator.cc
++++ b/third_party/blink/renderer/core/paint/object_paint_invalidator.cc
+@@ -9,6 +9,7 @@
+ #include "third_party/blink/renderer/core/layout/layout_embedded_content.h"
+ #include "third_party/blink/renderer/core/layout/layout_view.h"
+ #include "third_party/blink/renderer/core/page/chrome_client.h"
++#include "third_party/blink/renderer/core/paint/grid_decoration_painter.h"
+ #include "third_party/blink/renderer/core/paint/paint_invalidator.h"
+ #include "third_party/blink/renderer/core/paint/paint_layer.h"
+ #include "third_party/blink/renderer/platform/instrumentation/tracing/trace_event.h"
+@@ -66,7 +67,8 @@ ObjectPaintInvalidatorWithContext::ComputePaintInvalidationReason() {
+   // mask-based clip-path (kSVGClip) that affects its visible descendants.
+   if (object_.VisualRectRespectsVisibility() && !previous_visibility_visible &&
+       object_.Style().Visibility() != EVisibility::kVisible &&
+-      !object_.HasMask() && !object_.HasClipPath()) {
++      !object_.HasMask() && !object_.HasClipPath() &&
++      !GridDecorationPainter::MayHaveDecorations(object_)) {
+     return PaintInvalidationReason::kNone;
+   }
+ 
+diff --git a/third_party/blink/renderer/core/paint/paint_layer.cc b/third_party/blink/renderer/core/paint/paint_layer.cc
+index e5bb8eddd2..98751d7edb 100644
+--- a/third_party/blink/renderer/core/paint/paint_layer.cc
++++ b/third_party/blink/renderer/core/paint/paint_layer.cc
+@@ -91,6 +91,7 @@
+ #include "third_party/blink/renderer/core/paint/cull_rect_updater.h"
+ #include "third_party/blink/renderer/core/paint/filter_effect_builder.h"
+ #include "third_party/blink/renderer/core/paint/fragment_data.h"
++#include "third_party/blink/renderer/core/paint/grid_decoration_painter.h"
+ #include "third_party/blink/renderer/core/paint/hit_testing_transform_state.h"
+ #include "third_party/blink/renderer/core/paint/object_paint_invalidator.h"
+ #include "third_party/blink/renderer/core/paint/paint_info.h"
+@@ -527,7 +528,8 @@ void PaintLayer::UpdateHasVisibleContent() {
+   const LayoutObject& object = GetLayoutObject();
+   if (object.Style().Visibility() == EVisibility::kVisible ||
+       (object.Style().HasReferenceFilter() &&
+-       RuntimeEnabledFeatures::SvgFilterPaintsForHiddenContentEnabled())) {
++       RuntimeEnabledFeatures::SvgFilterPaintsForHiddenContentEnabled()) ||
++      GridDecorationPainter::MayHaveDecorations(object)) {
+     has_visible_content_ = true;
+   } else {
+     // layer may be hidden but still have some visible content, check for this
+@@ -541,7 +543,8 @@ void PaintLayer::UpdateHasVisibleContent() {
+       }
+       if (r->Style().Visibility() == EVisibility::kVisible ||
+           (r->Style().HasReferenceFilter() &&
+-           RuntimeEnabledFeatures::SvgFilterPaintsForHiddenContentEnabled())) {
++           RuntimeEnabledFeatures::SvgFilterPaintsForHiddenContentEnabled()) ||
++          GridDecorationPainter::MayHaveDecorations(*r)) {
+         has_visible_content_ = true;
+         break;
+       }
 diff --git a/third_party/blink/renderer/core/style/computed_style_constants.h b/third_party/blink/renderer/core/style/computed_style_constants.h
 index e77f6ecf61a4e..10558c0037098 100644
 --- a/third_party/blink/renderer/core/style/computed_style_constants.h
@@ -4151,7 +4308,7 @@ index 0000000000000..c22a2aa94925f
 +<div class="case"><div class="float"></div><div class="block"><br>before the grid</div><div class="grid"></div><div class="block">after the grid</div></div>
 diff --git a/third_party/blink/web_tests/wpt_internal/grid-decoration/grid-decoration-paint-atomic-ref.html b/third_party/blink/web_tests/wpt_internal/grid-decoration/grid-decoration-paint-atomic-ref.html
 new file mode 100644
-index 0000000000000..71d6b1178d545
+index 0000000000..c80636928f
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/grid-decoration/grid-decoration-paint-atomic-ref.html
 @@ -0,0 +1,9 @@
@@ -4159,14 +4316,14 @@ index 0000000000000..71d6b1178d545
 +<meta charset="utf-8">
 +<title>Each decoration is painted as if it were a stacking context (reference)</title>
 +<style>
-+  .grid { position: relative; float: left; margin: 20px; width: 170px; height: 140px; background: white; isolation: isolate; }
++  .grid { position: relative; float: left; margin: 20px; width: 170px; height: 140px; background: white; box-shadow: 0 0 0 10px white; isolation: isolate; }
 +  b { position: absolute; isolation: isolate; box-sizing: border-box; }
 +</style>
 +<div class="grid"><b style="left: 90px; top: 0px; width: 80px; height: 140px; background: silver; outline: 8px solid red"></b><b style="left: 0px; top: 0px; width: 170px; height: 40px; background: orange; outline: 8px solid blue"></b><b style="left: 30px; top: 40px; width: 110px; height: 60px; background: green"></b><b style="left: 0px; top: 100px; width: 80px; height: 40px; background: teal; box-shadow: 20px -20px gray"></b><b style="left: 90px; top: 100px; width: 80px; height: 40px; background: olive"></b></div>
 +<div class="grid"><b style="left: 0px; top: 50px; width: 170px; height: 40px; background: green; border: 10px solid blue; outline: 5px solid orange; opacity: 0.5"></b><b style="left: 20px; top: 80px; width: 130px; height: 60px; background: yellow; border: 5px solid lime; mix-blend-mode: difference"></b></div>
 diff --git a/third_party/blink/web_tests/wpt_internal/grid-decoration/grid-decoration-paint-atomic.html b/third_party/blink/web_tests/wpt_internal/grid-decoration/grid-decoration-paint-atomic.html
 new file mode 100644
-index 0000000000000..48f2620ce799c
+index 0000000000..6e761ce574
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/grid-decoration/grid-decoration-paint-atomic.html
 @@ -0,0 +1,18 @@
@@ -4177,7 +4334,7 @@ index 0000000000000..48f2620ce799c
 +<link rel="match" href="grid-decoration-paint-atomic-ref.html">
 +<meta name="assert" content="A decoration is painted completely, with its outline, before the next one, and it is a group for opacity and blending.">
 +<style>
-+  .grid { display: grid; float: left; margin: 20px; grid-template: 40px 40px 40px / 80px 80px; gap: 10px; background: white; }
++  .grid { display: grid; float: left; margin: 20px; grid-template: 40px 40px 40px / 80px 80px; gap: 10px; background: white; box-shadow: 0 0 0 10px white; }
 +  #outline::grid-row(1) { background: orange; outline: 8px solid blue; }
 +  #outline::grid-row(2) { background: green; inset: -10px 30px; }
 +  #outline::grid-column(2) { background: silver; outline: 8px solid red; }
@@ -5092,10 +5249,10 @@ index 0000000000000..f6f1c21134cb4
 +  }
 +}
 diff --git a/tools/metrics/histograms/enums.xml b/tools/metrics/histograms/enums.xml
-index 275d25563a328..33065f143cbd4 100644
+index 07b8fa5c7d..f27810ffab 100644
 --- a/tools/metrics/histograms/enums.xml
 +++ b/tools/metrics/histograms/enums.xml
-@@ -9340,6 +9340,7 @@ from previous Chrome versions.
+@@ -9341,6 +9341,7 @@ from previous Chrome versions.
    <int value="-1689444567"
        label="AutofillUpdateChromeSettingsLinkToGPayWeb:disabled"/>
    <int value="-1689416978" label="AccessibilityDeprecateTypeAnnounce:enabled"/>
@@ -5103,7 +5260,7 @@ index 275d25563a328..33065f143cbd4 100644
    <int value="-1689041503" label="MigrateSyncingUserToSignedIn:enabled"/>
    <int value="-1688631209"
        label="AutofillEnableRankingFormulaAddressProfiles:enabled"/>
-@@ -16240,6 +16241,7 @@ from previous Chrome versions.
+@@ -16241,6 +16242,7 @@ from previous Chrome versions.
    <int value="313253630" label="AutofillRefreshStyleAndroid:enabled"/>
    <int value="313303258" label="WebPaymentsModifiers:disabled"/>
    <int value="313332551" label="PromiseIcons:disabled"/>
