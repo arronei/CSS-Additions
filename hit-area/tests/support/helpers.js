@@ -38,6 +38,26 @@ function assert_reach(el, [top, right, bottom, left], why, rect = el.getBounding
 // Real input, through testdriver.js.
 const pointer = () => new test_driver.Actions();
 const moveTo = async (x, y) => { await pointer().pointerMove(x, y).send(); await settled(); };
+// Presses at the first point, drags through the others, and releases at the last one.
+async function drag(start, ...points) {
+  if (window.eventSender) {
+    // In Chromium's own test runner, only its eventSender can carry out a drag and drop.
+    eventSender.dragMode = false; // Otherwise it holds the moves back until the button is up.
+    eventSender.mouseMoveTo(...start);
+    eventSender.mouseDown();
+    for (const point of points) {
+      eventSender.mouseMoveTo(...point);
+      await settled();
+    }
+    eventSender.mouseUp();
+    eventSender.dragMode = true;
+  } else {
+    let actions = pointer().pointerMove(...start).pointerDown();
+    for (const point of points) actions = actions.pointerMove(...point);
+    await actions.pause(100).pointerUp().send();
+  }
+  await settled();
+}
 // Leaves the pointer where nothing listens, so its position doesn't affect the next subtest. Call it first in a subtest that uses the pointer.
 async function park(t) {
   t.add_cleanup(() => pointer().pointerMove(780, 580).send());

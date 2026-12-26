@@ -7,6 +7,10 @@
 // reads the rendering the spec describes, whatever the implementation is.
 'use strict';
 
+// Chromium's own test runner leaves links out of the Tab order unless a test asks for them. Browsers on Windows and
+// Linux, and Chrome on macOS, have them in it, and these tests count on that.
+if (window.testRunner) testRunner.overridePreference('WebKitTabToLinksPreferenceKey', true);
+
 // WebDriver's code points for the keys the tests press.
 const Keys = { TAB: '\uE004', ENTER: '\uE007', SHIFT: '\uE008', ESCAPE: '\uE00C', SPACE: ' ' };
 
