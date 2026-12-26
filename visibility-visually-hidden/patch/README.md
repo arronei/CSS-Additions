@@ -57,7 +57,8 @@ Adds the `visually-hidden` value to `visibility`, which hides a box from sight b
 ### Not implemented yet
 
 - The user agent's own focus indicator for a focused, :focus-visible visually hidden box (#focus-indicator, a should) isn't drawn: focus on it shows nothing.
-- A structural root's contents aren't moved into an anonymous absolutely positioned block, and its padding, border and minimum size still count, so a visually hidden table cell, row or caption still takes space in its table (the layout.html subtests that measure that fail). Text directly inside a display: contents root is laid out in place.
+- The contents of a visually hidden table cell are laid out at the width of the cell's column, so they wrap there. The spec lays them out in an anonymous absolutely positioned block, at their max-content size. They take up no space either way, and neither do hidden captions, rows, row groups and columns. Text directly inside a `display: contents` root is laid out in place.
+- `break-before` and `break-after` on a visually hidden caption, row or row group can still break a page or column. Those inside it can't.
 - `visibility` is no longer an independent inherited property (needed to tell an explicit value from an inherited one), so changing it on an element recalculates its descendants' styles instead of taking the fast path.
 - `force-hidden` is another proposal's value and isn't in this patch, so the subtests that use it fail here.
 - An animation of visibility that crosses into visually-hidden switches position with it at the same moment only because both are computed together; this wasn't checked against the Web Animations subtests.
@@ -111,7 +112,24 @@ The patch changes these files:
 - `third_party/blink/renderer/core/editing/iterators/text_iterator.cc`
 - `third_party/blink/renderer/core/editing/iterators/text_iterator_text_node_handler.cc`
 - `third_party/blink/renderer/core/layout/absolute_utils.cc`
+- `third_party/blink/renderer/core/layout/inline/inline_box_state.h`
+- `third_party/blink/renderer/core/layout/inline/line_breaker.cc`
+- `third_party/blink/renderer/core/layout/inline/logical_line_builder.cc`
+- `third_party/blink/renderer/core/layout/inline/ruby_utils.cc`
+- `third_party/blink/renderer/core/layout/inline/ruby_utils.h`
 - `third_party/blink/renderer/core/layout/scrollable_overflow_calculator.cc`
+- `third_party/blink/renderer/core/layout/table/layout_table_cell.cc`
+- `third_party/blink/renderer/core/layout/table/layout_table_column.cc`
+- `third_party/blink/renderer/core/layout/table/layout_table_row.cc`
+- `third_party/blink/renderer/core/layout/table/layout_table_section.cc`
+- `third_party/blink/renderer/core/layout/table/table_borders.cc`
+- `third_party/blink/renderer/core/layout/table/table_layout_algorithm.cc`
+- `third_party/blink/renderer/core/layout/table/table_layout_algorithm_types.cc`
+- `third_party/blink/renderer/core/layout/table/table_layout_algorithm_types.h`
+- `third_party/blink/renderer/core/layout/table/table_layout_utils.cc`
+- `third_party/blink/renderer/core/layout/table/table_layout_utils.h`
+- `third_party/blink/renderer/core/layout/table/table_row_layout_algorithm.cc`
+- `third_party/blink/renderer/core/layout/table/table_section_layout_algorithm.cc`
 - `third_party/blink/renderer/core/style/computed_style.h`
 - `third_party/blink/renderer/core/style/computed_style_extra_fields.json5`
 - `third_party/blink/renderer/modules/accessibility/ax_node_object.cc`
@@ -137,11 +155,6 @@ The patch changes these files:
 - `third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/visibility-visually-hidden-paint.html`
 - `third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/visibility-visually-hidden-parsing.html`
 - `tools/metrics/histograms/enums.xml`
-- `third_party/blink/renderer/core/layout/inline/inline_box_state.h`
-- `third_party/blink/renderer/core/layout/inline/line_breaker.cc`
-- `third_party/blink/renderer/core/layout/inline/logical_line_builder.cc`
-- `third_party/blink/renderer/core/layout/inline/ruby_utils.cc`
-- `third_party/blink/renderer/core/layout/inline/ruby_utils.h`
 
 ## Build
 
@@ -189,6 +202,21 @@ vpython3 third_party/blink/tools/run_web_tests.py -t Default --additional-driver
 ```
 
 ## Changes since the last patch
+
+Hidden table parts take up no space any more.
+
+**What changed**
+
+- A visually hidden cell, row, row group, column or caption adds nothing to the size of its table, whatever its own size, padding, borders, margins or contents (`core/layout/table/`). A hidden row or row group has no border spacing around it either, and isn't the baseline of the table.
+- With collapsed borders, hidden parts have no borders to share. A table's extra height never goes to hidden rows.
+- A hidden caption has its max-content size. The contents of a hidden caption or cell can't cause a page or column break.
+- A table part in a visually hidden `display: contents` element keeps its place in the table.
+
+**Tests**
+
+- `edge-cases.html` adds subtests for a table with every kind of hidden part, hidden rows in a table with a height and under a spanning cell, a row group with only hidden rows, collapsed borders, and the baseline.
+
+**Before that**
 
 Synced to the proposal's rewritten spec and tests (new other-features, find-in-page, copy, paint-content, paint-selection, paint-author-rules and manual tests, `support/helpers.js`, README).
 
