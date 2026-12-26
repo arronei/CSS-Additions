@@ -27,23 +27,28 @@ Not upstreamed: an experiment published by Project Incubator.
  .../core/css/css_value_keywords.json5         |   4 +
  .../properties/longhands/hit_area_custom.cc   | 242 ++++++++
  .../blink/renderer/core/layout/build.gni      |   2 +
- .../blink/renderer/core/layout/hit_area.cc    | 536 ++++++++++++++++++
- .../blink/renderer/core/layout/hit_area.h     |  45 ++
+ .../blink/renderer/core/layout/hit_area.cc    | 544 ++++++++++++++++++
+ .../blink/renderer/core/layout/hit_area.h     |  54 ++
  .../renderer/core/layout/layout_object.cc     |   9 +
  .../blink/renderer/core/layout/layout_view.cc |  10 +
  .../blink/renderer/core/layout/layout_view.h  |   9 +
+ .../blink/renderer/core/paint/box_painter.cc  |  27 +
  .../blink/renderer/core/style/build.gni       |   1 +
  .../renderer/core/style/style_hit_area.h      |  75 +++
+ .../compositing/paint_artifact_compositor.cc  |   4 +
+ .../platform/graphics/paint/display_item.cc   |   1 +
+ .../platform/graphics/paint/display_item.h    |   3 +
+ .../platform/graphics/paint/paint_chunker.cc  |   1 +
  .../platform/runtime_enabled_features.json5   |  14 +
  .../web_tests/wpt_internal/hit-area/README.md |  42 ++
  .../wpt_internal/hit-area/REQUIREMENTS.md     | 230 ++++++++
  .../hit-area/baseline-passes.json             |  19 +
- .../wpt_internal/hit-area/edge-cases.html     | 190 +++++++
+ .../wpt_internal/hit-area/edge-cases.html     | 190 ++++++
  .../hit-area/hit-area-ancestors.html          | 231 ++++++++
  .../hit-area/hit-area-animation.html          |  82 +++
  .../hit-area/hit-area-arbitration.html        |  64 +++
  .../wpt_internal/hit-area/hit-area-area.html  | 193 +++++++
- .../hit-area/hit-area-clipping.html           | 158 ++++++
+ .../hit-area/hit-area-clipping.html           | 158 +++++
  .../hit-area/hit-area-events.html             |  71 +++
  .../hit-area/hit-area-fragments.html          |  62 ++
  .../wpt_internal/hit-area/hit-area-input.html | 235 ++++++++
@@ -56,11 +61,11 @@ Not upstreamed: an experiment published by Project Incubator.
  .../wpt_internal/hit-area/hit-area-touch.html |  65 +++
  .../hit-area/hit-area-transforms.html         |  55 ++
  .../hit-area/hit-area-unchanged.html          |  71 +++
- .../hit-area/hit-area-values.html             |  95 ++++
+ .../hit-area/hit-area-values.html             |  95 +++
  .../wpt_internal/hit-area/support/helpers.js  |  92 +++
  tools/metrics/histograms/enums.xml            |   2 +
  .../histograms/metadata/blink/enums.xml       |   1 +
- 48 files changed, 3633 insertions(+)
+ 53 files changed, 3686 insertions(+)
  create mode 100644 third_party/blink/renderer/core/animation/css_hit_area_interpolation_type.cc
  create mode 100644 third_party/blink/renderer/core/animation/css_hit_area_interpolation_type.h
  create mode 100644 third_party/blink/renderer/core/css/properties/longhands/hit_area_custom.cc
@@ -106,10 +111,10 @@ index a306559577d2c..87238b44805c9 100644
       flag_descriptions::kExperimentalWebPlatformFeaturesName,
       flag_descriptions::kExperimentalWebPlatformFeaturesDescription, kOsAll,
 diff --git a/chrome/browser/flag-metadata.json b/chrome/browser/flag-metadata.json
-index cedf4a6153944..212e3ccb5a32c 100644
+index 0fdfe4ba40fcf..3488236003ca6 100644
 --- a/chrome/browser/flag-metadata.json
 +++ b/chrome/browser/flag-metadata.json
-@@ -3841,6 +3841,13 @@
+@@ -3846,6 +3846,13 @@
      "owners": [ "bwwilliams@google.com", "hiramahmood@google.com", "jhimawan@google.com", "scottyoder@google.com", "treib@google.com" ],
      "expiry_milestone": 180
    },
@@ -154,7 +159,7 @@ index ef5a037548fa4..9c3a02e957058 100644
      //    the existing items).
      // 2. Run the src/tools/metrics/histograms/update_use_counter_css.py script
 diff --git a/third_party/blink/renderer/build/scripts/core/style/make_computed_style_base.py b/third_party/blink/renderer/build/scripts/core/style/make_computed_style_base.py
-index 7f66c0573d21e..be8c3bfc2d862 100755
+index 7f66c0573d21e..be8c3bfc2d862
 --- a/third_party/blink/renderer/build/scripts/core/style/make_computed_style_base.py
 +++ b/third_party/blink/renderer/build/scripts/core/style/make_computed_style_base.py
 @@ -64,6 +64,7 @@ ALIGNMENT_ORDER = [
@@ -905,10 +910,10 @@ index 71ef4d02a084e..3b1900e63f977 100644
    "hit_test_location.cc",
 diff --git a/third_party/blink/renderer/core/layout/hit_area.cc b/third_party/blink/renderer/core/layout/hit_area.cc
 new file mode 100644
-index 0000000000000..8536b1c4ab737
+index 0000000000000..983f0dd34be23
 --- /dev/null
 +++ b/third_party/blink/renderer/core/layout/hit_area.cc
-@@ -0,0 +1,536 @@
+@@ -0,0 +1,544 @@
 +// Copyright 2026 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -1258,6 +1263,25 @@ index 0000000000000..8536b1c4ab737
 +
 +}  // namespace
 +
++gfx::RectF OuterRect(const StyleHitArea& hit_area, const gfx::RectF& border) {
++  float left = border.x() - hit_area.OutsetLeft();
++  float top = border.y() - hit_area.OutsetTop();
++  float width = border.width() + hit_area.OutsetLeft() + hit_area.OutsetRight();
++  float height =
++      border.height() + hit_area.OutsetTop() + hit_area.OutsetBottom();
++  if (hit_area.HasAtLeast()) {
++    if (width < hit_area.MinWidth()) {
++      left -= (hit_area.MinWidth() - width) / 2;
++      width = hit_area.MinWidth();
++    }
++    if (height < hit_area.MinHeight()) {
++      top -= (hit_area.MinHeight() - height) / 2;
++      height = hit_area.MinHeight();
++    }
++  }
++  return gfx::RectF(left, top, width, height);
++}
++
 +void StyleChanged(LayoutObject& object,
 +                  const ComputedStyle* old_style,
 +                  const ComputedStyle& new_style) {
@@ -1284,6 +1308,11 @@ index 0000000000000..8536b1c4ab737
 +    view->HitAreaObjects().insert(&object);
 +  } else {
 +    view->HitAreaObjects().erase(&object);
++  }
++  // The compositor's hit test data for the area is recorded in paint
++  // (BoxPainter::RecordScrollHitTestData()). A new object is painted anyway.
++  if (old_style) {
++    object.SetShouldInvalidatePaintForHitTest();
 +  }
 +  // What is under the pointer may have changed, with no layout to say so.
 +  if (LocalFrame* frame = object.GetFrame()) {
@@ -1375,23 +1404,7 @@ index 0000000000000..8536b1c4ab737
 +      // The extended area of the fragment (#area): step 1, the border box
 +      // moved out by outset(); step 2, grown to at-least around its middle.
 +      const gfx::RectF border(border_rect);
-+      float left = border.x() - hit_area.OutsetLeft();
-+      float top = border.y() - hit_area.OutsetTop();
-+      float width =
-+          border.width() + hit_area.OutsetLeft() + hit_area.OutsetRight();
-+      float height =
-+          border.height() + hit_area.OutsetTop() + hit_area.OutsetBottom();
-+      if (hit_area.HasAtLeast()) {
-+        if (width < hit_area.MinWidth()) {
-+          left -= (hit_area.MinWidth() - width) / 2;
-+          width = hit_area.MinWidth();
-+        }
-+        if (height < hit_area.MinHeight()) {
-+          top -= (hit_area.MinHeight() - height) / 2;
-+          height = hit_area.MinHeight();
-+        }
-+      }
-+      const gfx::RectF outer(left, top, width, height);
++      const gfx::RectF outer = OuterRect(hit_area, border);
 +      // Step 3: without the border box, but with the part of it that is
 +      // outside the border's rounded or shaped edge.
 +      if (outer.Contains(local_point) &&
@@ -1447,16 +1460,18 @@ index 0000000000000..8536b1c4ab737
 +}  // namespace blink
 diff --git a/third_party/blink/renderer/core/layout/hit_area.h b/third_party/blink/renderer/core/layout/hit_area.h
 new file mode 100644
-index 0000000000000..c589e8ed97061
+index 0000000000000..4317226ed2273
 --- /dev/null
 +++ b/third_party/blink/renderer/core/layout/hit_area.h
-@@ -0,0 +1,45 @@
+@@ -0,0 +1,54 @@
 +// Copyright 2026 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
 +
 +#ifndef THIRD_PARTY_BLINK_RENDERER_CORE_LAYOUT_HIT_AREA_H_
 +#define THIRD_PARTY_BLINK_RENDERER_CORE_LAYOUT_HIT_AREA_H_
++
++#include "ui/gfx/geometry/rect_f.h"
 +
 +namespace blink {
 +
@@ -1465,6 +1480,7 @@ index 0000000000000..c589e8ed97061
 +class HitTestResult;
 +class LayoutObject;
 +class LayoutView;
++class StyleHitArea;
 +
 +// Project Incubator: 'hit-area'. An element whose 'hit-area' isn't 'auto' has
 +// an extended area around its border box, which takes the hits that ordinary
@@ -1490,6 +1506,12 @@ index 0000000000000..c589e8ed97061
 +// isn't empty. Point-based tests only: list-based and rect-based tests keep
 +// their ordinary results.
 +void ApplyToHitTestResult(LayoutView&, const HitTestLocation&, HitTestResult&);
++
++// The outer edge of the extended area around `border_rect`, a fragment's border
++// box (#area, steps 1 and 2): moved out by outset(), then grown to at-least
++// around its middle. BoxPainter also uses it, to send wheel and touch scrolls
++// that start in the area of a scroller to the main thread's hit test.
++gfx::RectF OuterRect(const StyleHitArea&, const gfx::RectF& border_rect);
 +
 +}  // namespace hit_area
 +
@@ -1592,6 +1614,57 @@ index 56e23385af96d..c029c90ef8381 100644
  
    // FrameViewAutoSizeInfo controls scrollbar appearance manually rather than
    // relying on layout. These members are used to override the ScrollbarModes
+diff --git a/third_party/blink/renderer/core/paint/box_painter.cc b/third_party/blink/renderer/core/paint/box_painter.cc
+index f20c5e5078159..334b195196b97 100644
+--- a/third_party/blink/renderer/core/paint/box_painter.cc
++++ b/third_party/blink/renderer/core/paint/box_painter.cc
+@@ -6,12 +6,16 @@
+ 
+ #include <optional>
+ 
++#include "third_party/blink/renderer/core/layout/hit_area.h"
+ #include "third_party/blink/renderer/core/layout/layout_box.h"
+ #include "third_party/blink/renderer/core/paint/object_painter.h"
+ #include "third_party/blink/renderer/core/paint/paint_info.h"
+ #include "third_party/blink/renderer/core/paint/paint_layer_scrollable_area.h"
+ #include "third_party/blink/renderer/core/paint/scrollable_area_painter.h"
++#include "third_party/blink/renderer/core/style/style_hit_area.h"
++#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
+ #include "ui/gfx/geometry/rect_conversions.h"
++#include "ui/gfx/geometry/rect_f.h"
+ 
+ namespace blink {
+ 
+@@ -87,6 +91,29 @@ void BoxPainter::RecordScrollHitTestData(
+         << border_box_properties.Clip().ToTreeString().Utf8()
+         << current_properties.Clip().ToTreeString().Utf8();
+ #endif
++    // Project Incubator: hit-area. The compositor doesn't know the extended
++    // area of a scroller, so a wheel or a finger there would scroll what is
++    // behind it. A scroll that starts in the area is hit tested on the main
++    // thread, which finds the scroller. That goes for its own box too while it
++    // isn't composited.
++    // TODO: arronei: Other elements aren't recorded: a scroll in their area
++    // nearly always starts from the same scrollers as without it, but not when
++    // a positioned element's containing block skips a scroller. The scroller's
++    // own clip-path clips the recorded area, and shouldn't.
++    // https://arronei.github.io/CSS-Additions/hit-area/spec/#hit-testing
++    if (RuntimeEnabledFeatures::HitAreaEnabled() && !style.HitArea().IsAuto() &&
++        hit_test_opaqueness != cc::HitTestOpaqueness::kTransparent)
++        [[unlikely]] {
++      paint_controller.RecordScrollHitTestData(
++          background_client, DisplayItem::kHitAreaScrollHitTest,
++          /*scroll_translation=*/nullptr,
++          gfx::ToEnclosingRect(hit_area::OuterRect(
++              style.HitArea(),
++              gfx::RectF(PhysicalRect(fragment->PaintOffset(),
++                                      layout_box_.StitchedSize())))),
++          // Most of it isn't the scroller's box.
++          cc::HitTestOpaqueness::kMixed);
++    }
+     paint_controller.RecordScrollHitTestData(
+         background_client, DisplayItem::kScrollHitTest,
+         properties->ScrollTranslation(), VisualRect(fragment->PaintOffset()),
 diff --git a/third_party/blink/renderer/core/style/build.gni b/third_party/blink/renderer/core/style/build.gni
 index 137e42a8ccb81..6070272209494 100644
 --- a/third_party/blink/renderer/core/style/build.gni
@@ -1685,6 +1758,59 @@ index 0000000000000..06d9c84bac07c
 +}  // namespace blink
 +
 +#endif  // THIRD_PARTY_BLINK_RENDERER_CORE_STYLE_STYLE_HIT_AREA_H_
+diff --git a/third_party/blink/renderer/platform/graphics/compositing/paint_artifact_compositor.cc b/third_party/blink/renderer/platform/graphics/compositing/paint_artifact_compositor.cc
+index b4c561b7a04b2..7f87e110cb57e 100644
+--- a/third_party/blink/renderer/platform/graphics/compositing/paint_artifact_compositor.cc
++++ b/third_party/blink/renderer/platform/graphics/compositing/paint_artifact_compositor.cc
+@@ -397,6 +397,10 @@ void PaintArtifactCompositor::UpdatePaintedScrollTranslationsBeforeLayerization(
+       ((hit_test_data &&
+         (!hit_test_data->touch_action_rects.empty() ||
+          !hit_test_data->wheel_event_rects.empty() ||
++         // Project Incubator: hit-area. The extended area of a scroller isn't
++         // covered by a parent scroller that is non-composited, when the
++         // scroller itself is composited.
++         chunk.id.type == DisplayItem::Type::kHitAreaScrollHitTest ||
+          // HitTestData of these types induce touch action regions.
+          chunk.id.type == DisplayItem::Type::kScrollbarHitTest ||
+          chunk.id.type == DisplayItem::Type::kResizerScrollHitTest)) ||
+diff --git a/third_party/blink/renderer/platform/graphics/paint/display_item.cc b/third_party/blink/renderer/platform/graphics/paint/display_item.cc
+index 9566d343ef91d..3351745bfee52 100644
+--- a/third_party/blink/renderer/platform/graphics/paint/display_item.cc
++++ b/third_party/blink/renderer/platform/graphics/paint/display_item.cc
+@@ -190,6 +190,7 @@ String DisplayItem::TypeAsDebugString(Type type) {
+     DEBUG_STRING_CASE(TrackedElement);
+     DEBUG_STRING_CASE(ScrollHitTest);
+     DEBUG_STRING_CASE(ResizerScrollHitTest);
++    DEBUG_STRING_CASE(HitAreaScrollHitTest);
+     DEBUG_STRING_CASE(ScrollbarHitTest);
+     DEBUG_STRING_CASE(LayerChunk);
+     DEBUG_STRING_CASE(LayerChunkForeground);
+diff --git a/third_party/blink/renderer/platform/graphics/paint/display_item.h b/third_party/blink/renderer/platform/graphics/paint/display_item.h
+index de83b1c8fce61..1e6abf2921cc1 100644
+--- a/third_party/blink/renderer/platform/graphics/paint/display_item.h
++++ b/third_party/blink/renderer/platform/graphics/paint/display_item.h
+@@ -143,6 +143,9 @@ class PLATFORM_EXPORT DisplayItem {
+     kScrollHitTest,
+     // Used to prevent composited scrolling on the resize handle.
+     kResizerScrollHitTest,
++    // Project Incubator: hit-area. Used to prevent composited scrolling in the
++    // extended area of a scroller, which only the main thread's hit test knows.
++    kHitAreaScrollHitTest,
+     // Used to prevent composited scrolling and set touch action region, on
+     // custom scrollbars and non-composited native scrollbars.
+     kScrollbarHitTest,
+diff --git a/third_party/blink/renderer/platform/graphics/paint/paint_chunker.cc b/third_party/blink/renderer/platform/graphics/paint/paint_chunker.cc
+index 27b230841556d..867458fcde387 100644
+--- a/third_party/blink/renderer/platform/graphics/paint/paint_chunker.cc
++++ b/third_party/blink/renderer/platform/graphics/paint/paint_chunker.cc
+@@ -309,6 +309,7 @@ void PaintChunker::CreateScrollHitTestChunk(
+ #if DCHECK_IS_ON()
+   CheckNotFinished();
+   if (id.type == DisplayItem::Type::kResizerScrollHitTest ||
++      id.type == DisplayItem::Type::kHitAreaScrollHitTest ||
+       id.type == DisplayItem::Type::kWebPluginHitTest ||
+       id.type == DisplayItem::Type::kScrollbarHitTest) {
+     // Resizer, plugin, and scrollbar hit tests are only used to prevent
 diff --git a/third_party/blink/renderer/platform/runtime_enabled_features.json5 b/third_party/blink/renderer/platform/runtime_enabled_features.json5
 index 90770fa9e1fa2..46bc8050449b9 100644
 --- a/third_party/blink/renderer/platform/runtime_enabled_features.json5
@@ -4132,10 +4258,10 @@ index 0000000000000..953db901c9bdc
 +  }
 +}
 diff --git a/tools/metrics/histograms/enums.xml b/tools/metrics/histograms/enums.xml
-index 275d25563a328..33065f143cbd4 100644
+index 07b8fa5c7d750..f27810ffabe8a 100644
 --- a/tools/metrics/histograms/enums.xml
 +++ b/tools/metrics/histograms/enums.xml
-@@ -9340,6 +9340,7 @@ from previous Chrome versions.
+@@ -9341,6 +9341,7 @@ from previous Chrome versions.
    <int value="-1689444567"
        label="AutofillUpdateChromeSettingsLinkToGPayWeb:disabled"/>
    <int value="-1689416978" label="AccessibilityDeprecateTypeAnnounce:enabled"/>
@@ -4143,7 +4269,7 @@ index 275d25563a328..33065f143cbd4 100644
    <int value="-1689041503" label="MigrateSyncingUserToSignedIn:enabled"/>
    <int value="-1688631209"
        label="AutofillEnableRankingFormulaAddressProfiles:enabled"/>
-@@ -16240,6 +16241,7 @@ from previous Chrome versions.
+@@ -16241,6 +16242,7 @@ from previous Chrome versions.
    <int value="313253630" label="AutofillRefreshStyleAndroid:enabled"/>
    <int value="313303258" label="WebPaymentsModifiers:disabled"/>
    <int value="313332551" label="PromiseIcons:disabled"/>
