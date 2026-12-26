@@ -26,6 +26,10 @@ const in_ranges = (...ranges) => (i) => ranges.some(([start, end]) => i >= start
 //   why      why it is there, for messages
 //   plain    what plain copy of a drag from the start of the line onto the ellipsis copies; left out where the drag
 //            can't start before the line's first character, because that one is hidden
+// On the last line of a clamped box, a browser may make room for the ellipsis by breaking the line again, so that the
+// characters that don't fit are laid out on the next line, which is hidden (CSS Overflow 4, block-ellipsis). They are
+// hidden all the same (#mixed-direction), but others are left on the line, so mixed_line() then replaces `visible`,
+// `point`, `why`, and `plain` with the values for that layout.
 const MIXED_LINES = [
   {
     // Shows "ab [HEB1] cde…". HEB2 is hidden whole.
@@ -160,6 +164,21 @@ function fit_line(el, c) {
   el.style.width = `${start + last.width + ellipsis_width(el) + 1}px`;
 }
 
+// The offset of the first character of the clamped line c that is laid out below the line, or -1 if all of it is on the line.
+function first_moved(el, c) {
+  const [from, to] = c.line;
+  const first = box_of(el, from);
+  const below = (i) => box_of(el, i).top > first.top + first.height / 2;
+  for (let i = from; i < to; i++) {
+    if (!below(i)) continue;
+    for (let j = i; j < to; j++) {
+      assert_true(below(j), `precondition: character ${j - from + 1} of the line comes after one that moved to the next line, so it moved too`);
+    }
+    return i;
+  }
+  return -1;
+}
+
 // Adds the line to the page, in a box that cuts it after the character `last`. Returns the element, and its marker:
 // { rect, point, on_right }, as on_marker() takes it.
 function mixed_line(t, c) {
@@ -168,6 +187,16 @@ function mixed_line(t, c) {
   const on_right = c.dir !== 'rtl';
   const [from, to] = c.line ?? [0, c.text.length];
   fit_line(el, c);
+  const moved = c.clamp ? first_moved(el, c) : -1;
+  if (moved !== -1) {
+    c.visible = in_ranges([from, moved]);
+    c.point = moved;
+    c.why = 'before the first character that moved to the next line to make room for the ellipsis';
+    if (c.plain !== undefined) c.plain = c.text.slice(0, moved);
+    const right = Math.max(...Array.from({ length: moved - from }, (_, i) => box_of(el, from + i).right));
+    const line = box_of(el, from);
+    return { el, m: { point: point_at(el, moved), on_right, rect: new DOMRect(right, line.top, ellipsis_width(el), line.height) } };
+  }
   const last = box_of(el, c.last);
   for (let i = from; i < to; i++) {
     const rect = box_of(el, i);
