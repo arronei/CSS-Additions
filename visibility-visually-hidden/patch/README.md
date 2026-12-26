@@ -9,8 +9,8 @@ Project Incubator updates the patch every day so that it still applies to the la
 | Patch | [`visibility-visually-hidden.patch`](visibility-visually-hidden.patch) · <a href="visibility-visually-hidden.patch" download>Download</a> |
 | View the changes | [Side-by-side diff](https://arronei.github.io/CSS-Additions/diff/?patch=visibility-visually-hidden), with the changed files listed on the left |
 | Native demo | [Demo](../demo/): checks the browser's own implementation, with no polyfill, and shows pass, fail, or not supported for each behavior |
-| Chromium revision | [`82d80ef58c5649e3c0adce480df0e1e476d55c7e`](https://chromium.googlesource.com/chromium/src/+/82d80ef58c5649e3c0adce480df0e1e476d55c7e) |
-| Status | **Latest run 2026-12-25 on Chromium 82d80ef58c:** didn't pass works, memory; see the results page. Last verified 2026-12-17. |
+| Chromium revision | [`dc3b9634bb4664b52211370ae928274251ffc280`](https://chromium.googlesource.com/chromium/src/+/dc3b9634bb4664b52211370ae928274251ffc280) |
+| Status | **Built; passed 78 of 81 tests on 2026-12-26.** See the Checks table and the results page. |
 | Runtime flag | `VisibilityVisuallyHidden` |
 
 ## Checks
@@ -22,9 +22,9 @@ them cover yet.
 
 | Check | Result | |
 | --- | --- | --- |
-| Works: the proposal's tests and the patch's own tests pass | Not passed: 71/82 proposal tests; web_tests: 7 tests ran as expected, 5 didn't: New failures: wpt_internal/visibility-visually-hidden/visibility-visually-hidden-other-features.html, wpt_internal/visibility-visually-hidden/visibility-visually-hidden-accessibility.html, wpt_internal/visibility-visually-hidden/visibility-visually-hidden-interaction.html, wpt_internal/visibility-visually-hidden/edge-cases.html, wpt_internal/visibility-visually-hidden/visibility-visually-hidden-layout.html | [Details](RESULTS.md#works) |
-| Memory safety: no errors under AddressSanitizer | Not passed: 627 tests ran as expected (617 passed, 10 didn't), 7 didn't: New failures: wpt_internal/visibility-visually-hidden/edge-cases.html, wpt_internal/visibility-visually-hidden/visibility-visually-hidden-accessibility.html, wpt_internal/visibility-visually-hidden/visibility-visually-hidden-layout.html, wpt_internal/visibility-visually-hidden/visibility-visually-hidden-interaction.html, wpt_internal/visibility-visually-hidden/visibility-visually-hidden-other-features.html | [Details](RESULTS.md#memory-safety) |
-| No regressions in existing Chromium tests | Passed: 620 tests ran as expected (611 passed, 9 didn't), 2 didn't: | [Details](RESULTS.md#regressions) |
+| Works: the proposal's tests and the patch's own tests pass | Not passed: 78/81 proposal tests on Chromium dc3b9634bb, in a one-off build with other patches and all their features on. web_tests: 9 tests ran as expected, 1 couldn't be checked here (precondition failed), 2 didn't: New failures: wpt_internal/visibility-visually-hidden/visibility-visually-hidden-interaction.html, wpt_internal/visibility-visually-hidden/visibility-visually-hidden-layout.html | [Details](RESULTS.md#works) |
+| Memory safety: no errors under AddressSanitizer | Pending: not run yet | [Details](RESULTS.md#memory-safety) |
+| No regressions in existing Chromium tests | Pending: not run yet | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
 | Security review | Passed: the notes are in Details | [Details](RESULTS.md#security-review) |
 
@@ -61,7 +61,6 @@ Adds the `visually-hidden` value to `visibility`, which hides a box from sight b
 - `visibility` is no longer an independent inherited property (needed to tell an explicit value from an inherited one), so changing it on an element recalculates its descendants' styles instead of taking the fast path.
 - `force-hidden` is another proposal's value and isn't in this patch, so the subtests that use it fail here.
 - An animation of visibility that crosses into visually-hidden switches position with it at the same moment only because both are computed together; this wasn't checked against the Web Animations subtests.
-- Not built or run: everything was checked by reading only.
 
 ## Before you start
 
@@ -84,8 +83,8 @@ In your Chromium `src` folder, start a branch at the revision the patch was made
 which keeps the patch's commit message and author:
 
 ```sh
-git fetch origin 82d80ef58c5649e3c0adce480df0e1e476d55c7e
-git checkout -b incubator/visibility-visually-hidden 82d80ef58c5649e3c0adce480df0e1e476d55c7e
+git fetch origin dc3b9634bb4664b52211370ae928274251ffc280
+git checkout -b incubator/visibility-visually-hidden dc3b9634bb4664b52211370ae928274251ffc280
 gclient sync
 python3 path/to/apply-patches.py path/to/visibility-visually-hidden.patch
 ```
@@ -103,6 +102,7 @@ The patch changes these files:
 - `chrome/browser/about_flags.cc`
 - `chrome/browser/flag-metadata.json`
 - `chrome/browser/flag_descriptions.h`
+- `third_party/blink/renderer/core/animation/css_visibility_interpolation_type.cc`
 - `third_party/blink/renderer/core/css/css_properties.json5`
 - `third_party/blink/renderer/core/css/css_value_keywords.json5`
 - `third_party/blink/renderer/core/css/properties/longhands/longhands_custom.cc`
@@ -137,6 +137,11 @@ The patch changes these files:
 - `third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/visibility-visually-hidden-paint.html`
 - `third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/visibility-visually-hidden-parsing.html`
 - `tools/metrics/histograms/enums.xml`
+- `third_party/blink/renderer/core/layout/inline/inline_box_state.h`
+- `third_party/blink/renderer/core/layout/inline/line_breaker.cc`
+- `third_party/blink/renderer/core/layout/inline/logical_line_builder.cc`
+- `third_party/blink/renderer/core/layout/inline/ruby_utils.cc`
+- `third_party/blink/renderer/core/layout/inline/ruby_utils.h`
 
 ## Build
 
