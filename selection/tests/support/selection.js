@@ -151,7 +151,26 @@ function assert_whole_or_none(unit, description) {
 }
 
 // Trusted input with a key held, and three presses in a row.
-const shift_click_at = ([x, y]) => gesture(new test_driver.Actions()
+// Chromium's own test runner can't mix keys and the pointer in one sequence of actions, or keep the pointer down from
+// one sequence to the next. There, its eventSender sends the same trusted mouse input.
+const shift_click_at = ([x, y]) => gesture(window.eventSender ? { send() {
+  eventSender.mouseMoveTo(x, y);
+  eventSender.mouseDown(0, ['shiftKey']);
+  eventSender.mouseUp(0, ['shiftKey']);
+} } : new test_driver.Actions()
   .keyDown(SHIFT).addTick().pointerMove(x, y).pointerDown().pointerUp().addTick().keyUp(SHIFT));
+// The parts of a drag that a test looks at while the button is down.
+const press_at = ([x, y]) => gesture(window.eventSender ? { send() {
+  eventSender.dragMode = false; // Otherwise it holds the moves back until the button is up.
+  eventSender.mouseMoveTo(x, y);
+  eventSender.mouseDown();
+} } : new test_driver.Actions().pointerMove(x, y).pointerDown());
+const move_to = async ([x, y]) => (window.eventSender ? eventSender.mouseMoveTo(x, y)
+  : new test_driver.Actions().pointerMove(x, y).send());
+const release = async () => {
+  if (!window.eventSender) return new test_driver.Actions().pointerUp().send();
+  eventSender.mouseUp();
+  eventSender.dragMode = true;
+};
 const triple_click_at = ([x, y]) => gesture(new test_driver.Actions().pointerMove(x, y)
   .pointerDown().pointerUp().pointerDown().pointerUp().pointerDown().pointerUp());
