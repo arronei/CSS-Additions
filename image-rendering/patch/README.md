@@ -9,8 +9,8 @@ Project Incubator updates the patch every day so that it still applies to the la
 | Patch | [`image-rendering.patch`](image-rendering.patch) · <a href="image-rendering.patch" download>Download</a> |
 | View the changes | [Side-by-side diff](https://arronei.github.io/CSS-Additions/diff/?patch=image-rendering), with the changed files listed on the left |
 | Native demo | [Demo](../demo/): checks the browser's own implementation, with no polyfill, and shows pass, fail, or not supported for each behavior |
-| Chromium revision | [`82d80ef58c5649e3c0adce480df0e1e476d55c7e`](https://chromium.googlesource.com/chromium/src/+/82d80ef58c5649e3c0adce480df0e1e476d55c7e) |
-| Status | Verified 2026-12-18: it applied, built, and passed 195 of 199 tests |
+| Chromium revision | [`dc3b9634bb4664b52211370ae928274251ffc280`](https://chromium.googlesource.com/chromium/src/+/dc3b9634bb4664b52211370ae928274251ffc280) |
+| Status | **Built; passed 195 of 199 tests on 2026-12-26.** See the Checks table and the results page. |
 | Runtime flag | `ImageRenderingFilters` |
 
 ## Checks
@@ -22,7 +22,7 @@ them cover yet.
 
 | Check | Result | |
 | --- | --- | --- |
-| Works: the proposal's tests and the patch's own tests pass | Passed: web_tests (the proposal's tests and the patch's own): All 17 tests ran as expected. | [Details](RESULTS.md#works) |
+| Works: the proposal's tests and the patch's own tests pass | Not passed: 195/199 proposal tests on Chromium dc3b9634bb, in a one-off build with other patches and all their features on. web_tests: 69 tests ran as expected, 4 didn't: New failures: wpt_internal/image-rendering/image-rendering-after-transition.html, wpt_internal/image-rendering/image-rendering-border-image.html, wpt_internal/image-rendering/image-rendering-canvas.html, wpt_internal/image-rendering/image-rendering-video.html | [Details](RESULTS.md#works) |
 | Memory safety: no errors under AddressSanitizer | Pending: not run yet | [Details](RESULTS.md#memory-safety) |
 | No regressions in existing Chromium tests | Pending: not run yet | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
@@ -89,7 +89,7 @@ Adds five filter keywords and an interpolation color space to `image-rendering`,
 - `smooth` and `high-quality` are added as hints that behave like `auto` (with `in`, all three resample with bilinear in that space).
 - Typed OM reifies a value with `in` as an unsupported CSSStyleValue.
 - Web tests run with experimental features on, so existing image-rendering parsing tests that expect `smooth` or `high-quality` to be invalid may change result.
-- Not built. Not sure by reading alone: that Skia's F32 readPixels converts between color spaces without clamping (wide-gamut.html, space-lab.html and space-oklab.html depend on it), and that cc animates a PaintImage whose generator is ours as it does Blink's own.
+- Not sure by reading alone: that Skia's F32 readPixels converts between color spaces without clamping (wide-gamut.html, space-lab.html and space-oklab.html depend on it), and that cc animates a PaintImage whose generator is ours as it does Blink's own.
 
 ## Before you start
 
@@ -112,8 +112,8 @@ In your Chromium `src` folder, start a branch at the revision the patch was made
 which keeps the patch's commit message and author:
 
 ```sh
-git fetch origin 82d80ef58c5649e3c0adce480df0e1e476d55c7e
-git checkout -b incubator/image-rendering 82d80ef58c5649e3c0adce480df0e1e476d55c7e
+git fetch origin dc3b9634bb4664b52211370ae928274251ffc280
+git checkout -b incubator/image-rendering dc3b9634bb4664b52211370ae928274251ffc280
 gclient sync
 python3 path/to/apply-patches.py path/to/image-rendering.patch
 ```

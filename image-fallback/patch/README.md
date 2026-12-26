@@ -9,8 +9,8 @@ Project Incubator updates the patch every day so that it still applies to the la
 | Patch | [`image-fallback.patch`](image-fallback.patch) · <a href="image-fallback.patch" download>Download</a> |
 | View the changes | [Side-by-side diff](https://arronei.github.io/CSS-Additions/diff/?patch=image-fallback), with the changed files listed on the left |
 | Native demo | [Demo](../demo/): checks the browser's own implementation, with no polyfill, and shows pass, fail, or not supported for each behavior |
-| Chromium revision | [`82d80ef58c5649e3c0adce480df0e1e476d55c7e`](https://chromium.googlesource.com/chromium/src/+/82d80ef58c5649e3c0adce480df0e1e476d55c7e) |
-| Status | Verified 2026-12-17: it applied, built, and passed 51 of 82 tests |
+| Chromium revision | [`dc3b9634bb4664b52211370ae928274251ffc280`](https://chromium.googlesource.com/chromium/src/+/dc3b9634bb4664b52211370ae928274251ffc280) |
+| Status | **Built; passed 82 of 82 tests on 2026-12-26.** See the Checks table and the results page. |
 | Runtime flag | `ImageFallback` |
 
 ## Checks
@@ -22,9 +22,9 @@ them cover yet.
 
 | Check | Result | |
 | --- | --- | --- |
-| Works: the proposal's tests and the patch's own tests pass | Passed: web_tests (the proposal's tests and the patch's own): All 2 tests ran as expected. | [Details](RESULTS.md#works) |
-| Memory safety: no errors under AddressSanitizer | Passed: 365 tests ran as expected (357 passed, 8 didn't), 11 didn't: 11 of them also fail without the feature. | [Details](RESULTS.md#memory-safety) |
-| No regressions in existing Chromium tests | Passed: 362 tests ran as expected (356 passed, 6 didn't), 12 didn't: 11 of them also fail without the feature. | [Details](RESULTS.md#regressions) |
+| Works: the proposal's tests and the patch's own tests pass | Passed: 82/82 proposal tests on Chromium dc3b9634bb, in a one-off build with other patches and all their features on. web_tests: All 13 tests ran as expected. | [Details](RESULTS.md#works) |
+| Memory safety: no errors under AddressSanitizer | Pending: not run yet | [Details](RESULTS.md#memory-safety) |
+| No regressions in existing Chromium tests | Not passed: 377 tests ran as expected, 2 didn't: 1 of them also fails without the feature. New failures: external/wpt/html/semantics/embedded-content/the-img-element/current-pixel-density/basic.html | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
 | Security review | Passed: the notes are in Details | [Details](RESULTS.md#security-review) |
 
@@ -69,8 +69,9 @@ Adds the `:broken` pseudo-class and the `::fallback` pseudo-element for images t
 - An img with `overflow-clip-margin: content-box` (Blink's UA value for img) clips ::fallback content at the content box, so padding clips too (Ambiguity 8 in the tests).
 - Images turned off by the user aren't handled specially: Chromium holds those requests back, so the element isn't showing fallback.
 - DevTools can't force :broken from the Styles pane, and the protocol gains a `fallback` PseudoType, which the DevTools frontend doesn't know.
-- Not built or run: everything was checked by reading only. In particular unverified: that a LayoutInline for an unsized fallback img (as Blink used before it switched to a block flow) has no remaining assumption elsewhere that the img's box is a block, and that the reattach rule in ComputedStyle::NeedsReattachLayoutTree catches every change between sized and unsized.
+- Unverified: that a LayoutInline for an unsized fallback img (as Blink used before it switched to a block flow) has no remaining assumption elsewhere that the img's box is a block, and that the reattach rule in ComputedStyle::NeedsReattachLayoutTree catches every change between sized and unsized.
 - `width`, `height` and `sizes=auto` on an unsized img showing fallback measure its text, not the broken image icon, which is a float. With no alternative text they are 0.
+- A broken image that has alternative text and a size keeps that size, as the spec says; Chromium shrinks it to its text. In a build with every patch on, 13 screenshot tests and `width-on-broken-data-src.html` in Chromium's `images/` folder gave new results. This patch is the likely cause, which a run without it hasn't confirmed yet.
 
 ## Before you start
 
@@ -93,8 +94,8 @@ In your Chromium `src` folder, start a branch at the revision the patch was made
 which keeps the patch's commit message and author:
 
 ```sh
-git fetch origin 82d80ef58c5649e3c0adce480df0e1e476d55c7e
-git checkout -b incubator/image-fallback 82d80ef58c5649e3c0adce480df0e1e476d55c7e
+git fetch origin dc3b9634bb4664b52211370ae928274251ffc280
+git checkout -b incubator/image-fallback dc3b9634bb4664b52211370ae928274251ffc280
 gclient sync
 python3 path/to/apply-patches.py path/to/image-fallback.patch
 ```
@@ -225,7 +226,6 @@ Synced to the proposal's rewritten spec and tests (12 test files with 5 reftests
 **Since then**
 
 - An unsized img that shows its fallback has a `width` and `height` for script again, and a size for `sizes=auto`: that of its inline content. They were 0, which failed Chromium's own current-pixel-density test.
-- Not compiled yet.
 
 ## Feedback
 
