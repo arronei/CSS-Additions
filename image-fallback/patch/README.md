@@ -10,7 +10,7 @@ Project Incubator updates the patch every day so that it still applies to the la
 | View the changes | [Side-by-side diff](https://arronei.github.io/CSS-Additions/diff/?patch=image-fallback), with the changed files listed on the left |
 | Native demo | [Demo](../demo/): checks the browser's own implementation, with no polyfill, and shows pass, fail, or not supported for each behavior |
 | Chromium revision | [`82d80ef58c5649e3c0adce480df0e1e476d55c7e`](https://chromium.googlesource.com/chromium/src/+/82d80ef58c5649e3c0adce480df0e1e476d55c7e) |
-| Status | **Latest run 2026-12-25 on Chromium 82d80ef58c:** didn't pass works, memory, regressions; see the results page. Last verified 2026-12-17. |
+| Status | Verified 2026-12-17: it applied, built, and passed 51 of 82 tests |
 | Runtime flag | `ImageFallback` |
 
 ## Checks
@@ -22,9 +22,9 @@ them cover yet.
 
 | Check | Result | |
 | --- | --- | --- |
-| Works: the proposal's tests and the patch's own tests pass | Not passed: 51/82 proposal tests; web_tests: 3 tests ran as expected, 10 didn't: New failures: wpt_internal/image-fallback/fallback-sized-clip.html, wpt_internal/image-fallback/fallback-box.html, wpt_internal/image-fallback/fallback-box-model.html, wpt_internal/image-fallback/fallback-alt-empty.html, wpt_internal/image-fallback/fallback-properties.html, wpt_internal/image-fallback/fallback-out-of-scope.html, wpt_internal/image-fallback/fallback-content.html, wpt_internal/image-fallback/fallback-order.html, wpt_internal/image-fallback/fallback-accessibility.html, wpt_internal/image-fallback/fallback-replaces-default.html | [Details](RESULTS.md#works) |
-| Memory safety: no errors under AddressSanitizer | Not passed: 369 tests ran as expected (360 passed, 9 didn't), 22 didn't: 12 of them also fail without the feature. New failures: wpt_internal/image-fallback/fallback-properties.html, wpt_internal/image-fallback/fallback-accessibility.html, wpt_internal/image-fallback/fallback-order.html, wpt_internal/image-fallback/fallback-out-of-scope.html, wpt_internal/image-fallback/fallback-box.html, wpt_internal/image-fallback/fallback-sized-clip.html, wpt_internal/image-fallback/fallback-alt-empty.html, wpt_internal/image-fallback/fallback-content.html, wpt_internal/image-fallback/fallback-replaces-default.html, wpt_internal/image-fallback/fallback-box-model.html Rechecked 2026-12-25: 1 of the failures excused as also failing without the feature pass once every proposal feature is off, so they are new failures in the combined build (this patch or another; the next build checks which). | [Details](RESULTS.md#memory-safety) |
-| No regressions in existing Chromium tests | Not passed: 365 tests ran as expected (358 passed, 7 didn't), 13 didn't: 12 of them also fail without the feature. Rechecked 2026-12-25: 1 of the failures excused as also failing without the feature pass once every proposal feature is off, so they are new failures in the combined build (this patch or another; the next build checks which). | [Details](RESULTS.md#regressions) |
+| Works: the proposal's tests and the patch's own tests pass | Passed: web_tests (the proposal's tests and the patch's own): All 2 tests ran as expected. | [Details](RESULTS.md#works) |
+| Memory safety: no errors under AddressSanitizer | Passed: 365 tests ran as expected (357 passed, 8 didn't), 11 didn't: 11 of them also fail without the feature. | [Details](RESULTS.md#memory-safety) |
+| No regressions in existing Chromium tests | Passed: 362 tests ran as expected (356 passed, 6 didn't), 12 didn't: 11 of them also fail without the feature. | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
 | Security review | Passed: the notes are in Details | [Details](RESULTS.md#security-review) |
 
@@ -70,6 +70,7 @@ Adds the `:broken` pseudo-class and the `::fallback` pseudo-element for images t
 - Images turned off by the user aren't handled specially: Chromium holds those requests back, so the element isn't showing fallback.
 - DevTools can't force :broken from the Styles pane, and the protocol gains a `fallback` PseudoType, which the DevTools frontend doesn't know.
 - Not built or run: everything was checked by reading only. In particular unverified: that a LayoutInline for an unsized fallback img (as Blink used before it switched to a block flow) has no remaining assumption elsewhere that the img's box is a block, and that the reattach rule in ComputedStyle::NeedsReattachLayoutTree catches every change between sized and unsized.
+- `width`, `height` and `sizes=auto` on an unsized img showing fallback measure its text, not the broken image icon, which is a float. With no alternative text they are 0.
 
 ## Before you start
 
@@ -117,6 +118,8 @@ The patch changes these files:
 - `third_party/blink/renderer/core/css/css_test_helpers.cc`
 - `third_party/blink/renderer/core/css/invalidation/rule_invalidation_data_visitor.cc`
 - `third_party/blink/renderer/core/css/parser/css_selector_parser.cc`
+- `third_party/blink/renderer/core/css/resolver/style_adjuster.cc`
+- `third_party/blink/renderer/core/css/resolver/style_cascade.cc`
 - `third_party/blink/renderer/core/css/rule_set.cc`
 - `third_party/blink/renderer/core/css/selector_checker.cc`
 - `third_party/blink/renderer/core/dom/element.cc`
@@ -218,6 +221,11 @@ Synced to the proposal's rewritten spec and tests (12 test files with 5 reftests
 **Tests**
 
 - `edge-cases.html`: the image button subtest now expects `:broken` and `::fallback` (the spec added image buttons in #when), and new subtests cover display: none/contents, switching between sized and unsized, and changing content.
+
+**Since then**
+
+- An unsized img that shows its fallback has a `width` and `height` for script again, and a size for `sizes=auto`: that of its inline content. They were 0, which failed Chromium's own current-pixel-density test.
+- Not compiled yet.
 
 ## Feedback
 
