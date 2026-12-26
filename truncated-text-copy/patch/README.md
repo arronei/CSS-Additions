@@ -10,7 +10,7 @@ Project Incubator updates the patch every day so that it still applies to the la
 | View the changes | [Side-by-side diff](https://arronei.github.io/CSS-Additions/diff/?patch=truncated-text-copy), with the changed files listed on the left |
 | Native demo | [Demo](../demo/): checks the browser's own implementation, with no polyfill, and shows pass, fail, or not supported for each behavior |
 | Chromium revision | [`dc3b9634bb4664b52211370ae928274251ffc280`](https://chromium.googlesource.com/chromium/src/+/dc3b9634bb4664b52211370ae928274251ffc280) |
-| Status | **Latest run 2026-12-25 on Chromium dc3b9634bb:** didn't pass works, memory; see the results page. |
+| Status | **Latest run 2026-12-26 on Chromium dc3b9634bb:** didn't pass works, memory; see the results page. |
 | Runtime flag | `TruncatedTextCopy` |
 
 ## Checks
@@ -22,8 +22,8 @@ them cover yet.
 
 | Check | Result | |
 | --- | --- | --- |
-| Works: the proposal's tests and the patch's own tests pass | Not passed: 14/40 proposal tests; web_tests: 2 tests ran as expected, 7 didn't: New failures: wpt_internal/truncated-text-copy/truncated-text-copy-selecting.https.html, wpt_internal/truncated-text-copy/edge-cases.html, wpt_internal/truncated-text-copy/truncated-text-copy-highlight.html, wpt_internal/truncated-text-copy/truncated-text-copy-highlight-cleared-by-script.html, wpt_internal/truncated-text-copy/truncated-text-copy-hit-testing.tentative.html, wpt_internal/truncated-text-copy/truncated-text-copy-highlight-cleared-when-undrawn.html, wpt_internal/truncated-text-copy/truncated-text-copy-highlight-gesture.html | [Details](RESULTS.md#works) |
-| Memory safety: no errors under AddressSanitizer | Not passed: 306 tests ran as expected, 16 didn't: 9 of them also fail without the feature. New failures: wpt_internal/truncated-text-copy/truncated-text-copy-highlight-cleared-when-undrawn.html, wpt_internal/truncated-text-copy/truncated-text-copy-highlight-gesture.html, wpt_internal/truncated-text-copy/truncated-text-copy-highlight-cleared-by-script.html, wpt_internal/truncated-text-copy/truncated-text-copy-highlight.html, wpt_internal/truncated-text-copy/truncated-text-copy-hit-testing.tentative.html, wpt_internal/truncated-text-copy/truncated-text-copy-selecting.https.html, wpt_internal/truncated-text-copy/edge-cases.html | [Details](RESULTS.md#memory-safety) |
+| Works: the proposal's tests and the patch's own tests pass | Not passed: 52/75 proposal tests; web_tests: 7 tests ran as expected, 2 didn't: New failures: wpt_internal/truncated-text-copy/truncated-text-copy-selecting.https.html, wpt_internal/truncated-text-copy/truncated-text-copy-highlight-gesture.html | [Details](RESULTS.md#works) |
+| Memory safety: no errors under AddressSanitizer | Not passed: 311 tests ran as expected, 11 didn't: 9 of them also fail without the feature. New failures: wpt_internal/truncated-text-copy/truncated-text-copy-highlight-gesture.html, wpt_internal/truncated-text-copy/truncated-text-copy-selecting.https.html | [Details](RESULTS.md#memory-safety) |
 | No regressions in existing Chromium tests | Passed: 304 tests ran as expected, 9 didn't: 9 of them also fail without the feature. | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
 | Security review | Passed: the notes are in Details | [Details](RESULTS.md#security-review) |
