@@ -1,4 +1,4 @@
-From 22e06987c53df66535426a82c41eff76db38f8e3 Mon Sep 17 00:00:00 2001
+From 183907d8d31b629aa4f09652e89c67d4a5609b08 Mon Sep 17 00:00:00 2001
 From: Arron Eicholz <arronei@me.com>
 Date: Wed, 23 Dec 2026 18:05:12 -0800
 Subject: [PATCH] [Project Incubator] CSS line-count container queries
@@ -15,13 +15,14 @@ Not upstreamed: an experiment published by Project Incubator.
  chrome/browser/flag-metadata.json             |   7 +
  chrome/browser/flag_descriptions.h            |   6 +
  .../core/animation/css/css_animations.cc      |   9 +
- .../core/css/container_query_evaluator.cc     |  81 ++++++
- .../core/css/container_query_evaluator.h      |  38 +++
+ .../core/css/container_query_evaluator.cc     |  90 +++++++
+ .../core/css/container_query_evaluator.h      |  40 +++
  .../renderer/core/css/container_selector.cc   |  17 ++
  .../renderer/core/css/container_selector.h    |  15 ++
  .../core/css/css_identifier_value_mappings.h  |   3 +
  .../renderer/core/css/css_properties.json5    |   2 +-
  .../core/css/css_value_keywords.json5         |   3 +
+ .../css/invalidation/style_invalidator.cc     |   8 +
  .../core/css/media_feature_names.json5        |   5 +
  .../core/css/media_query_evaluator.cc         |  44 ++++
  .../renderer/core/css/media_query_exp.cc      |   8 +
@@ -29,12 +30,14 @@ Not upstreamed: an experiment published by Project Incubator.
  .../core/css/parser/media_query_parser.cc     |   6 +
  .../core/css/properties/css_parsing_utils.cc  |  13 +
  .../properties/longhands/longhands_custom.cc  |   5 +
- .../blink/renderer/core/css/style_engine.cc   |  58 ++++
- .../blink/renderer/core/css/style_engine.h    |  14 +
- .../blink/renderer/core/dom/element.cc        |  14 +
+ .../blink/renderer/core/css/style_engine.cc   | 107 ++++++++
+ .../blink/renderer/core/css/style_engine.h    |  35 +++
+ .../blink/renderer/core/dom/container_node.cc |   2 +
+ .../blink/renderer/core/dom/element.cc        |  31 +++
+ third_party/blink/renderer/core/dom/node.cc   |   2 +
  .../blink/renderer/core/layout/block_node.cc  |  57 ++++
  .../blink/renderer/core/layout/build.gni      |   2 +
- .../renderer/core/layout/line_count_query.cc  | 140 ++++++++++
+ .../renderer/core/layout/line_count_query.cc  | 141 ++++++++++
  .../renderer/core/layout/line_count_query.h   |  48 ++++
  .../renderer/core/style/computed_style.h      |  17 ++
  .../core/style/computed_style_constants.h     |   5 +-
@@ -42,7 +45,7 @@ Not upstreamed: an experiment published by Project Incubator.
  .../wpt_internal/line-count-queries/README.md |  38 +++
  .../line-count-queries/REQUIREMENTS.md        | 198 ++++++++++++++
  .../line-count-queries/baseline-passes.json   |   8 +
- .../line-count-queries/edge-cases.html        | 162 ++++++++++++
+ .../line-count-queries/edge-cases.html        | 215 +++++++++++++++
  .../line-count-animations.html                | 137 ++++++++++
  .../line-count-base-queries.html              | 247 ++++++++++++++++++
  .../line-count-queries/line-count-base.html   |  97 +++++++
@@ -57,7 +60,7 @@ Not upstreamed: an experiment published by Project Incubator.
  .../line-count-queries/line-count-query.html  | 192 ++++++++++++++
  .../line-count-queries/support/helpers.js     | 126 +++++++++
  tools/metrics/histograms/enums.xml            |   2 +
- 46 files changed, 2688 insertions(+), 2 deletions(-)
+ 49 files changed, 2852 insertions(+), 2 deletions(-)
  create mode 100644 third_party/blink/renderer/core/layout/line_count_query.cc
  create mode 100644 third_party/blink/renderer/core/layout/line_count_query.h
  create mode 100644 third_party/blink/web_tests/wpt_internal/line-count-queries/README.md
@@ -93,10 +96,10 @@ index a306559577d2c..87238b44805c9 100644
       flag_descriptions::kExperimentalWebPlatformFeaturesName,
       flag_descriptions::kExperimentalWebPlatformFeaturesDescription, kOsAll,
 diff --git a/chrome/browser/flag-metadata.json b/chrome/browser/flag-metadata.json
-index cedf4a6153944..212e3ccb5a32c 100644
+index 0fdfe4ba40fcf..3488236003ca6 100644
 --- a/chrome/browser/flag-metadata.json
 +++ b/chrome/browser/flag-metadata.json
-@@ -3841,6 +3841,13 @@
+@@ -3846,6 +3846,13 @@
      "owners": [ "bwwilliams@google.com", "hiramahmood@google.com", "jhimawan@google.com", "scottyoder@google.com", "treib@google.com" ],
      "expiry_milestone": 180
    },
@@ -148,7 +151,7 @@ index ef71a5435e1f4..a4c1d68dbf753 100644
    // transitions but do not start them.
    if (!state.transition_data) {
 diff --git a/third_party/blink/renderer/core/css/container_query_evaluator.cc b/third_party/blink/renderer/core/css/container_query_evaluator.cc
-index cd21d408aa996..42928a8911aa1 100644
+index cd21d408aa996..3655f605bf482 100644
 --- a/third_party/blink/renderer/core/css/container_query_evaluator.cc
 +++ b/third_party/blink/renderer/core/css/container_query_evaluator.cc
 @@ -8,6 +8,7 @@
@@ -183,7 +186,7 @@ index cd21d408aa996..42928a8911aa1 100644
    bool has_cached = !entry.is_new_entry;
  
    if (has_cached && use_cached) {
-@@ -401,6 +412,76 @@ ContainerQueryEvaluator::Change ContainerQueryEvaluator::SizeContainerChanged(
+@@ -401,6 +412,85 @@ ContainerQueryEvaluator::Change ContainerQueryEvaluator::SizeContainerChanged(
    return referenced_by_unit_ ? Change::kDescendantContainers : change;
  }
  
@@ -235,6 +238,15 @@ index cd21d408aa996..42928a8911aa1 100644
 +  return false;
 +}
 +
++bool ContainerQueryEvaluator::HasLineCountQueries() const {
++  for (const auto& result : results_) {
++    if (result.key->Selector().SelectsLineCountContainers()) {
++      return true;
++    }
++  }
++  return false;
++}
++
 +ContainerQueryEvaluator::Change
 +ContainerQueryEvaluator::LineCountContainerChanged(
 +    std::optional<wtf_size_t> line_count) {
@@ -261,7 +273,7 @@ index cd21d408aa996..42928a8911aa1 100644
      const SnappedQueryScrollSnapshot& snapshot) {
    Element* container = ContainerElement();
 diff --git a/third_party/blink/renderer/core/css/container_query_evaluator.h b/third_party/blink/renderer/core/css/container_query_evaluator.h
-index df5e9052271e1..1e591bc3f6f9e 100644
+index df5e9052271e1..96dea2cdb82aa 100644
 --- a/third_party/blink/renderer/core/css/container_query_evaluator.h
 +++ b/third_party/blink/renderer/core/css/container_query_evaluator.h
 @@ -5,6 +5,9 @@
@@ -282,7 +294,7 @@ index df5e9052271e1..1e591bc3f6f9e 100644
  class PositionTryFallback;
  class ScrollStateQuerySnapshot;
  class SnappedQueryScrollSnapshot;
-@@ -142,6 +146,37 @@ class CORE_EXPORT ContainerQueryEvaluator final
+@@ -142,6 +146,39 @@ class CORE_EXPORT ContainerQueryEvaluator final
    void SetPendingSnappedStateFromScrollSnapshot(
        const SnappedQueryScrollSnapshot&);
  
@@ -300,6 +312,8 @@ index df5e9052271e1..1e591bc3f6f9e 100644
 +  // line count, whatever its own box is.
 +  // https://arronei.github.io/CSS-Additions/line-count-queries/spec/#nesting
 +  static bool IsBeyondLineCountNestingLimit(const Element&);
++  // True if an element asked this container a line-count() query.
++  bool HasLineCountQueries() const;
 +  // Sets the base line count (nullopt while the base styles are found), and
 +  // returns which elements have to be styled again.
 +  Change LineCountContainerChanged(std::optional<wtf_size_t> line_count);
@@ -320,7 +334,7 @@ index df5e9052271e1..1e591bc3f6f9e 100644
    // We may need to update the internal CSSContainerValues of this evaluator
    // when e.g. the rem unit changes.
    void UpdateContainerValuesFromUnitChanges(StyleRecalcChange);
-@@ -302,6 +337,9 @@ class CORE_EXPORT ContainerQueryEvaluator final
+@@ -302,6 +339,9 @@ class CORE_EXPORT ContainerQueryEvaluator final
    bool depends_on_scrollable_ = false;
    bool depends_on_scrolled_ = false;
    bool depends_on_size_ = false;
@@ -475,6 +489,32 @@ index fa32aebb9af2c..5b6fcb38421b2 100644
  
      // grid auto-repeat
      "auto-fill",
+diff --git a/third_party/blink/renderer/core/css/invalidation/style_invalidator.cc b/third_party/blink/renderer/core/css/invalidation/style_invalidator.cc
+index 4035a526e01e4..87514e40a574b 100644
+--- a/third_party/blink/renderer/core/css/invalidation/style_invalidator.cc
++++ b/third_party/blink/renderer/core/css/invalidation/style_invalidator.cc
+@@ -8,6 +8,7 @@
+ #include "third_party/blink/renderer/core/css/invalidation/invalidation_set.h"
+ #include "third_party/blink/renderer/core/css/invalidation/invalidation_tracing_flag.h"
+ #include "third_party/blink/renderer/core/css/style_change_reason.h"
++#include "third_party/blink/renderer/core/css/style_engine.h"
+ #include "third_party/blink/renderer/core/dom/document.h"
+ #include "third_party/blink/renderer/core/dom/element.h"
+ #include "third_party/blink/renderer/core/dom/element_traversal.h"
+@@ -364,6 +365,13 @@ void StyleInvalidator::Invalidate(Element& element, SiblingData& sibling_data) {
+     ClearPendingNthSiblingInvalidationSets();
+   }
+ 
++  // Project Incubator: line-count() container queries. The sets may apply to
++  // the contents of an element that a query hides.
++  if (!WholeSubtreeInvalid() && HasInvalidationSets() &&
++      !element.GetComputedStyle()) {
++    element.GetDocument().GetStyleEngine().HiddenContentsChanged(element);
++  }
++
+   element.ClearChildNeedsStyleInvalidation();
+   element.ClearNeedsStyleInvalidation();
+ }
 diff --git a/third_party/blink/renderer/core/css/media_feature_names.json5 b/third_party/blink/renderer/core/css/media_feature_names.json5
 index 8a8d33a177d8b..528b232edd7b2 100644
 --- a/third_party/blink/renderer/core/css/media_feature_names.json5
@@ -718,10 +758,21 @@ index 8d40bbe794c0f..0ca36b1b44dab 100644
  }
  
 diff --git a/third_party/blink/renderer/core/css/style_engine.cc b/third_party/blink/renderer/core/css/style_engine.cc
-index 6ddb9b383ea31..6893e923ccbbe 100644
+index 6ddb9b383ea31..8fa66478e80ea 100644
 --- a/third_party/blink/renderer/core/css/style_engine.cc
 +++ b/third_party/blink/renderer/core/css/style_engine.cc
-@@ -4069,6 +4069,12 @@ void StyleEngine::UpdateStyleForNonEligibleSizeContainer(Element& container) {
+@@ -2865,6 +2865,10 @@ void StyleEngine::ApplyRuleSetInvalidationForSubtree(
+     }
+ 
+     selector_filter.PopTo(mark);
++  } else if (!element.GetComputedStyle()) {
++    // Project Incubator: line-count() container queries. The rules may apply
++    // to the contents of an element that a query hides.
++    HiddenContentsChanged(element);
+   }
+ }
+ 
+@@ -4069,6 +4073,12 @@ void StyleEngine::UpdateStyleForNonEligibleSizeContainer(Element& container) {
        container.EnsureContainerQueryEvaluator();
    ContainerQueryEvaluator::Change query_change =
        evaluator.SizeContainerChanged(PhysicalSize(), kPhysicalAxesNone);
@@ -734,7 +785,7 @@ index 6ddb9b383ea31..6893e923ccbbe 100644
    switch (query_change) {
      case ContainerQueryEvaluator::Change::kNone:
        DCHECK(cq_data->SkippedStyleRecalc());
-@@ -4198,6 +4204,58 @@ void StyleEngine::UpdateStyleAndLayoutTreeForSizeContainer(
+@@ -4198,6 +4208,103 @@ void StyleEngine::UpdateStyleAndLayoutTreeForSizeContainer(
    PostInterleavedRecalcUpdate(container);
  }
  
@@ -790,11 +841,56 @@ index 6ddb9b383ea31..6893e923ccbbe 100644
 +  PostInterleavedRecalcUpdate(container);
 +}
 +
++// static
++void StyleEngine::InvalidateLineCount(const Element& element,
++                                      bool only_if_queried) {
++  const ComputedStyle* style = element.GetComputedStyle();
++  if (!style || !style->IsLineCountContainer()) {
++    return;
++  }
++  if (only_if_queried) {
++    const ContainerQueryEvaluator* evaluator =
++        element.GetContainerQueryEvaluator();
++    if (!evaluator || !evaluator->HasLineCountQueries()) {
++      return;
++    }
++  }
++  if (LayoutObject* layout_object = element.GetLayoutObject();
++      layout_object && !layout_object->NeedsLayout()) {
++    layout_object->SetNeedsLayout(layout_invalidation_reason::kStyleChange);
++  }
++}
++
++void StyleEngine::InvalidateLineCountsAroundHiddenContents(const Node& node) {
++  if (!node.InActiveDocument()) {
++    return;
++  }
++  const auto* element = DynamicTo<Element>(node);
++  if (!element) {
++    element = node.ParentOrShadowHostElement();
++  }
++  if (!element) {
++    return;
++  }
++  // In a rendered element, new style or layout reaches the container.
++  const ComputedStyle* style = element->GetComputedStyle();
++  bool hidden = !style || style->IsEnsuredInDisplayNone() ||
++                element->ChildStyleRecalcBlockedByDisplayLock();
++  for (const Element* ancestor = element->GetStyleRecalcParent(); ancestor;
++       ancestor = ancestor->GetStyleRecalcParent()) {
++    if (hidden) {
++      InvalidateLineCount(*ancestor, /*only_if_queried=*/true);
++    } else {
++      hidden = ancestor->ChildStyleRecalcBlockedByDisplayLock();
++    }
++  }
++}
++
  std::optional<const CSSPropertyValueSet*> StyleEngine::TrySetFromFallback(
      const PositionTryFallback& fallback) {
    if (!fallback.GetPositionArea().IsNone()) {
 diff --git a/third_party/blink/renderer/core/css/style_engine.h b/third_party/blink/renderer/core/css/style_engine.h
-index 87e792803dfa0..746825136b12a 100644
+index 87e792803dfa0..0f1de44a17785 100644
 --- a/third_party/blink/renderer/core/css/style_engine.h
 +++ b/third_party/blink/renderer/core/css/style_engine.h
 @@ -45,6 +45,7 @@
@@ -805,7 +901,7 @@ index 87e792803dfa0..746825136b12a 100644
  #include "third_party/blink/renderer/core/css/css_global_rule_set.h"
  #include "third_party/blink/renderer/core/css/css_keyframes_rule.h"
  #include "third_party/blink/renderer/core/css/css_to_length_conversion_data.h"
-@@ -809,6 +810,17 @@ class CORE_EXPORT StyleEngine final : public GarbageCollected<StyleEngine>,
+@@ -809,6 +810,34 @@ class CORE_EXPORT StyleEngine final : public GarbageCollected<StyleEngine>,
    // recalcs when we found out the container is eligible for size containment
    // after all.
    void UpdateStyleForNonEligibleSizeContainer(Element& container);
@@ -820,23 +916,83 @@ index 87e792803dfa0..746825136b12a 100644
 +      ContainerQueryEvaluator::Change query_change,
 +      bool base_pass);
 +  bool InLineCountBaseRecalc() const { return in_line_count_base_recalc_; }
++  // Lays out `element` again if it is a line-count container, which finds its
++  // base styles and its base line count again. With `only_if_queried`, only if
++  // an element asked it a line-count() query.
++  static void InvalidateLineCount(const Element& element, bool only_if_queried);
++  // To be called when `node`, or something in it, changed in a way that may
++  // need no new style or layout because it isn't rendered. A line-count() query
++  // may be what hides it, and it then shows, and counts, in the base styles of
++  // the container.
++  void HiddenContentsChanged(const Node& node) {
++    if (may_have_line_count_containers_) [[unlikely]] {
++      InvalidateLineCountsAroundHiddenContents(node);
++    }
++  }
++  // The document has, or had, a line-count container that was laid out.
++  void SetMayHaveLineCountContainers() {
++    may_have_line_count_containers_ = true;
++  }
    // Updates the style of `element`, and descendants if needed.
    // The provided `fallback` represents which of the position-try-fallbacks
    // alternatives should be applied, null if no fallback should be applied.
-@@ -1220,6 +1232,8 @@ class CORE_EXPORT StyleEngine final : public GarbageCollected<StyleEngine>,
+@@ -942,6 +971,9 @@ class CORE_EXPORT StyleEngine final : public GarbageCollected<StyleEngine>,
+                                   const Element* element);
+ 
+  private:
++  // Project Incubator: see HiddenContentsChanged().
++  void InvalidateLineCountsAroundHiddenContents(const Node& node);
++
+   void UpdateCounters(const Element& element,
+                       CountersAttachmentContext& context);
+   // FontSelectorClient implementation.
+@@ -1220,6 +1252,9 @@ class CORE_EXPORT StyleEngine final : public GarbageCollected<StyleEngine>,
    bool in_layout_tree_rebuild_{false};
    bool in_container_query_style_recalc_{false};
    bool in_position_try_style_recalc_{false};
 +  // Project Incubator: see UpdateStyleAndLayoutTreeForLineCountContainer.
 +  bool in_line_count_base_recalc_{false};
++  bool may_have_line_count_containers_{false};
    bool in_scroll_markers_attachment_{false};
    bool in_dom_removal_{false};
    bool in_detach_scope_{false};
+diff --git a/third_party/blink/renderer/core/dom/container_node.cc b/third_party/blink/renderer/core/dom/container_node.cc
+index 74d1341d5f26b..abce6b60e8016 100644
+--- a/third_party/blink/renderer/core/dom/container_node.cc
++++ b/third_party/blink/renderer/core/dom/container_node.cc
+@@ -1675,6 +1675,8 @@ bool ContainerNode::ChildrenChange::IsStatePreservingAtomicMove() const {
+ }
+ 
+ void ContainerNode::ChildrenChanged(const ChildrenChange& change) {
++  // Project Incubator: line-count() container queries.
++  GetDocument().GetStyleEngine().HiddenContentsChanged(*this);
+   GetDocument().IncDOMTreeVersion();
+   GetDocument().NotifyChangeChildren(*this, change);
+   if (change.type ==
 diff --git a/third_party/blink/renderer/core/dom/element.cc b/third_party/blink/renderer/core/dom/element.cc
-index 31202e2644b58..620cfdf309ca0 100644
+index 31202e2644b58..bef868a1c6e47 100644
 --- a/third_party/blink/renderer/core/dom/element.cc
 +++ b/third_party/blink/renderer/core/dom/element.cc
-@@ -5510,6 +5510,20 @@ bool Element::SkipStyleRecalcForContainer(
+@@ -3976,6 +3976,8 @@ AtomicString Element::TrustedTypesCheckForAttribute(
+ DISABLE_CFI_PERF
+ void Element::AttributeChanged(const AttributeModificationParams& params) {
+   ParseAttribute(params);
++  // Project Incubator: line-count() container queries.
++  GetDocument().GetStyleEngine().HiddenContentsChanged(*this);
+ 
+   const QualifiedName& name = params.name;
+   if (name == html_names::kIdAttr) {
+@@ -5498,6 +5500,9 @@ const ComputedStyle* Element::OriginalStyleForLayoutObject(
+ }
+ 
+ void Element::RecalcStyleForTraversalRootAncestor() {
++  // Project Incubator: something in this element was restyled. See
++  // SkipStyleRecalcForContainer().
++  StyleEngine::InvalidateLineCount(*this, /*only_if_queried=*/true);
+   if (!ChildNeedsReattachLayoutTree()) {
+     UpdateFirstLetterPseudoElement(StyleUpdatePhase::kRecalc);
+   }
+@@ -5510,6 +5515,16 @@ bool Element::SkipStyleRecalcForContainer(
      const ComputedStyle& style,
      const StyleRecalcChange& child_change,
      const StyleRecalcContext& style_recalc_context) {
@@ -846,17 +1002,49 @@ index 31202e2644b58..620cfdf309ca0 100644
 +  // So a restyle of the contents lays the container out again, which finds
 +  // the base styles.
 +  // https://arronei.github.io/CSS-Additions/line-count-queries/spec/#base
-+  if (style.IsLineCountContainer() &&
-+      child_change.TraversePseudoElements(*this)) {
-+    if (LayoutObject* layout_object = GetLayoutObject();
-+        layout_object && !layout_object->NeedsLayout()) {
-+      layout_object->SetNeedsLayout(layout_invalidation_reason::kStyleChange);
-+    }
++  if (child_change.TraversePseudoElements(*this)) {
++    StyleEngine::InvalidateLineCount(*this, /*only_if_queried=*/false);
 +  }
 +
    if (!GetDocument().GetStyleEngine().SkipStyleRecalcAllowed()) {
      return false;
    }
+@@ -6404,6 +6419,22 @@ StyleRecalcChange Element::RecalcOwnStyle(
+     }
+   }
+ 
++  // Project Incubator: a line-count container that becomes a block container,
++  // or stops being one, gets or loses its line count. Its contents may need no
++  // other new style.
++  // https://arronei.github.io/CSS-Additions/line-count-queries/spec/#container-type
++  if (old_style && new_style && new_style->IsLineCountContainer() &&
++      old_style->IsDisplayBlockContainer() !=
++          new_style->IsDisplayBlockContainer()) {
++    if (ContainerQueryEvaluator* evaluator = GetContainerQueryEvaluator();
++        evaluator && !new_style->IsDisplayBlockContainer()) {
++      // The contents are restyled either way, so the result isn't needed.
++      evaluator->LineCountContainerChanged(std::nullopt);
++    }
++    child_change =
++        child_change.EnsureAtLeast(StyleRecalcChange::kRecalcDescendants);
++  }
++
+   if (child_change.ReattachLayoutTree()) {
+     if (new_style || old_style) {
+       SetNeedsReattachLayoutTree();
+diff --git a/third_party/blink/renderer/core/dom/node.cc b/third_party/blink/renderer/core/dom/node.cc
+index 5c9f98146887e..70f3835ee7df7 100644
+--- a/third_party/blink/renderer/core/dom/node.cc
++++ b/third_party/blink/renderer/core/dom/node.cc
+@@ -1847,6 +1847,8 @@ void Node::SetNeedsStyleRecalc(StyleChangeType change_type,
+     return;
+   }
+   if (ShouldSkipMarkingStyleDirty()) {
++    // Project Incubator: line-count() container queries.
++    GetDocument().GetStyleEngine().HiddenContentsChanged(*this);
+     return;
+   }
+ 
 diff --git a/third_party/blink/renderer/core/layout/block_node.cc b/third_party/blink/renderer/core/layout/block_node.cc
 index c9d9574b159e3..e49c0b9753099 100644
 --- a/third_party/blink/renderer/core/layout/block_node.cc
@@ -968,10 +1156,10 @@ index 71ef4d02a084e..58cfbc7c46f4e 100644
    "logical_fragment.h",
 diff --git a/third_party/blink/renderer/core/layout/line_count_query.cc b/third_party/blink/renderer/core/layout/line_count_query.cc
 new file mode 100644
-index 0000000000000..27ceb21d9e174
+index 0000000000000..8e278c4beb382
 --- /dev/null
 +++ b/third_party/blink/renderer/core/layout/line_count_query.cc
-@@ -0,0 +1,140 @@
+@@ -0,0 +1,141 @@
 +// Copyright 2026 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -1012,6 +1200,7 @@ index 0000000000000..27ceb21d9e174
 +
 +  ContainerQueryEvaluator& evaluator = container.EnsureContainerQueryEvaluator();
 +  StyleEngine& style_engine = container.GetDocument().GetStyleEngine();
++  style_engine.SetMayHaveLineCountContainers();
 +  ContainerQueryEvaluator::Change change =
 +      evaluator.LineCountContainerChanged(std::nullopt);
 +
@@ -1520,10 +1709,10 @@ index 0000000000000..1e13d28fb407c
 +}
 diff --git a/third_party/blink/web_tests/wpt_internal/line-count-queries/edge-cases.html b/third_party/blink/web_tests/wpt_internal/line-count-queries/edge-cases.html
 new file mode 100644
-index 0000000000000..59f1a12c9d272
+index 0000000000000..fcce98faa8c6e
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/line-count-queries/edge-cases.html
-@@ -0,0 +1,162 @@
+@@ -0,0 +1,215 @@
 +<!doctype html>
 +<meta charset="utf-8">
 +<title>line-count(lines): edge cases of the Chromium patch</title>
@@ -1659,6 +1848,59 @@ index 0000000000000..59f1a12c9d272
 +    await settled();
 +    assert_equals(answer_of(container), 2, 'a ::before isn’t a query container, and its line counts for the element');
 +  }, 'a pseudo-element with container-type: line-count');
++
++  // Changes in an element that a query hides.
++  promise_test(async (t) => {
++    add_css(t, '@container line-count(lines > 2) { .hides p { display: none; } }');
++    const container = add_html(t, '<div class="lc hides"><p>aa<br>bb<br><span>cc</span></p></div>');
++    const p = container.firstElementChild;
++    const span = p.lastElementChild;
++    await settled();
++    assert_equals(answer_of(container), 3, 'three lines in the base styles');
++    assert_equals(getComputedStyle(p).display, 'none', 'the query hides the paragraph');
++    span.hidden = true;
++    await settled();
++    assert_equals(answer_of(container), 2, 'an attribute in the hidden paragraph hides its third line');
++    assert_equals(getComputedStyle(p).display, 'block', 'the query doesn’t match');
++    span.hidden = false;
++    await settled();
++    assert_equals(answer_of(container), 3, 'shown again: three lines');
++    span.append(document.createElement('br'), 'dd');
++    await settled();
++    assert_equals(answer_of(container), 4, 'nodes added inside the hidden paragraph count');
++    span.replaceChildren();
++    await settled();
++    assert_equals(answer_of(container), 2, 'nodes removed inside the hidden paragraph don’t count');
++    assert_equals(getComputedStyle(p).display, 'block', 'the query doesn’t match');
++  }, 'attributes and nodes that change inside an element hidden by a query');
++
++  promise_test(async (t) => {
++    add_css(t, '@container line-count(lines > 2) { .far p { display: none; } } .far.big span { display: none; }');
++    const container = add_html(t, '<div class="lc far"><p>aa<br>bb<br><span>cc</span></p></div>');
++    // The style of the hidden paragraph isn't read, so nothing in it has a computed style.
++    await settled();
++    assert_equals(answer_of(container), 3, 'three lines in the base styles');
++    container.classList.add('big');
++    await settled();
++    assert_equals(answer_of(container), 2, 'a class of the container hides the third line');
++    container.classList.remove('big');
++    await settled();
++    assert_equals(answer_of(container), 3, 'and shows it again');
++    add_css(t, '.far p span { display: none; }');
++    await settled();
++    assert_equals(answer_of(container), 2, 'a new style sheet hides it too');
++  }, 'rules that start to match inside an element hidden by a query');
++
++  promise_test(async (t) => {
++    add_css(t, '@container line-count(lines > 2) { .locked p { content-visibility: hidden; } }');
++    const container = add_html(t, '<div class="lc locked"><p>aa<br>bb<br>cc</p></div>');
++    await settled();
++    assert_equals(answer_of(container), 3, 'three lines in the base styles');
++    container.firstElementChild.lastChild.remove();
++    container.firstElementChild.lastChild.remove();
++    await settled();
++    assert_equals(answer_of(container), 2, 'the contents that the query skips still count');
++  }, 'content that a query hides with content-visibility');
 +
 +  // Many lines.
 +  promise_test(async (t) => {
@@ -3370,10 +3612,10 @@ index 0000000000000..fb048231c5fb3
 +  }
 +}
 diff --git a/tools/metrics/histograms/enums.xml b/tools/metrics/histograms/enums.xml
-index 275d25563a328..33065f143cbd4 100644
+index 07b8fa5c7d750..f27810ffabe8a 100644
 --- a/tools/metrics/histograms/enums.xml
 +++ b/tools/metrics/histograms/enums.xml
-@@ -9340,6 +9340,7 @@ from previous Chrome versions.
+@@ -9341,6 +9341,7 @@ from previous Chrome versions.
    <int value="-1689444567"
        label="AutofillUpdateChromeSettingsLinkToGPayWeb:disabled"/>
    <int value="-1689416978" label="AccessibilityDeprecateTypeAnnounce:enabled"/>
@@ -3381,7 +3623,7 @@ index 275d25563a328..33065f143cbd4 100644
    <int value="-1689041503" label="MigrateSyncingUserToSignedIn:enabled"/>
    <int value="-1688631209"
        label="AutofillEnableRankingFormulaAddressProfiles:enabled"/>
-@@ -16240,6 +16241,7 @@ from previous Chrome versions.
+@@ -16241,6 +16242,7 @@ from previous Chrome versions.
    <int value="313253630" label="AutofillRefreshStyleAndroid:enabled"/>
    <int value="313303258" label="WebPaymentsModifiers:disabled"/>
    <int value="313332551" label="PromiseIcons:disabled"/>

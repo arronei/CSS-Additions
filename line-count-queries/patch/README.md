@@ -63,13 +63,13 @@ Adds `container-type: line-count` and the `line-count()` container query, so sty
 - **Animations in the base styles that a query replaces** (Ambiguity 14) and **new CSS animations** started only in the base styles still apply at their start value during the base layout; only new *transitions* are suppressed there.
 - **Cost**: every layout of a line-count container that has a matching query restyles its contents twice and lays them out twice.
   - The nesting limit (#nesting) is implemented: a container with four or more flat-tree ancestors whose computed container-type includes line-count does neither the base pass nor the counting, and its queries are unknown, which caps the work at 16 layouts.
-  - A restyle of anything inside a line-count container forces the container to lay out again, even when the change can't affect layout.
+  - A restyle of anything inside a line-count container that a `line-count()` query asks forces the container to lay out again, even when the change can't affect layout, and so does any change of an attribute or a node inside an element that isn't rendered.
   - No caching of the base count.
 - **Multicol contents** inside the container are counted (Ambiguity 2); table cells and other `LayoutBlockFlow` boxes such as a block-level `textarea` or `fieldset` answer as block containers (Ambiguities 3, 8).
 - **Final inline size that depends on the query** (Ambiguity 12): the scrollbar re-layout after the count doesn't count again.
 - Not verified by a build: whether `-webkit-line-clamp`/`line-clamp` lines past the clamp point are always present as line items in Blink (the code counts all line items, hidden or not), and whether ruby annotation lines are always marked as ruby line boxes.
 - No use counter, DevTools or inspector support for the new container type.
-- Nested line-count containers each styled by the outer one's query cost about 2^depth layouts; there is no nesting cap yet.
+- An image without dimensions, or a web font, that loads inside content that a query hides doesn't make the container count again until something else does.
 
 ## Before you start
 
@@ -119,6 +119,7 @@ The patch changes these files:
 - `third_party/blink/renderer/core/css/css_identifier_value_mappings.h`
 - `third_party/blink/renderer/core/css/css_properties.json5`
 - `third_party/blink/renderer/core/css/css_value_keywords.json5`
+- `third_party/blink/renderer/core/css/invalidation/style_invalidator.cc`
 - `third_party/blink/renderer/core/css/media_feature_names.json5`
 - `third_party/blink/renderer/core/css/media_query_evaluator.cc`
 - `third_party/blink/renderer/core/css/media_query_exp.cc`
@@ -128,7 +129,9 @@ The patch changes these files:
 - `third_party/blink/renderer/core/css/properties/longhands/longhands_custom.cc`
 - `third_party/blink/renderer/core/css/style_engine.cc`
 - `third_party/blink/renderer/core/css/style_engine.h`
+- `third_party/blink/renderer/core/dom/container_node.cc`
 - `third_party/blink/renderer/core/dom/element.cc`
+- `third_party/blink/renderer/core/dom/node.cc`
 - `third_party/blink/renderer/core/layout/block_node.cc`
 - `third_party/blink/renderer/core/layout/build.gni`
 - `third_party/blink/renderer/core/layout/line_count_query.cc`
@@ -205,6 +208,10 @@ vpython3 third_party/blink/tools/run_web_tests.py -t Default --additional-driver
 First patch.
 
 - Then: the nesting limit from the spec (#nesting): a container with four or more flat-tree ancestors whose computed container-type includes line-count has no base line count, so its queries are unknown and it does neither the base pass nor the counting; tests re-synced (225 subtests).
+
+- Text, nodes, attributes and animations that change inside an element that a `line-count()` query hides (`display: none`) now make the container count its lines again: the element shows, and counts, in the base styles.
+- A container whose `display` changes from a block container to another box, or back, restyles its contents, so its queries stop or start matching (they kept the old line count for `display: inline`).
+- `edge-cases.html` has new subtests for attributes, nodes, classes of the container and style sheets that change what is inside a hidden element, and for `content-visibility: hidden`.
 
 ## Feedback
 
