@@ -10,7 +10,7 @@ Project Incubator updates the patch every day so that it still applies to the la
 | View the changes | [Side-by-side diff](https://arronei.github.io/CSS-Additions/diff/?patch=image-rendering), with the changed files listed on the left |
 | Native demo | [Demo](../demo/): checks the browser's own implementation, with no polyfill, and shows pass, fail, or not supported for each behavior |
 | Chromium revision | [`dc3b9634bb4664b52211370ae928274251ffc280`](https://chromium.googlesource.com/chromium/src/+/dc3b9634bb4664b52211370ae928274251ffc280) |
-| Status | **Latest run 2026-12-26 on Chromium dc3b9634bb:** didn't pass works, memory, regressions; see the results page. Last verified 2026-12-18. |
+| Status | **Built; passed 195 of 199 tests on 2026-12-26.** See the Checks table and the results page. |
 | Runtime flag | `ImageRenderingFilters` |
 
 ## Checks
@@ -22,9 +22,9 @@ them cover yet.
 
 | Check | Result | |
 | --- | --- | --- |
-| Works: the proposal's tests and the patch's own tests pass | Not passed: 195/199 proposal tests; web_tests: 69 tests ran as expected, 4 didn't: New failures: wpt_internal/image-rendering/image-rendering-canvas.html, wpt_internal/image-rendering/image-rendering-video.html, wpt_internal/image-rendering/image-rendering-border-image.html, wpt_internal/image-rendering/image-rendering-after-transition.html | [Details](RESULTS.md#works) |
-| Memory safety: no errors under AddressSanitizer | Not passed: 314 tests ran as expected, 25 didn't: 19 of them also fail without the feature. New failures: wpt_internal/image-rendering/image-rendering-video.html, wpt_internal/image-rendering/image-rendering-canvas.html, wpt_internal/image-rendering/image-rendering-after-transition.html, wpt_internal/image-rendering/image-rendering-border-image.html, external/wpt/css/css-images/parsing/image-rendering-valid.html, external/wpt/css/css-images/parsing/image-rendering-computed.html | [Details](RESULTS.md#memory-safety) |
-| No regressions in existing Chromium tests | Not passed: 245 tests ran as expected, 21 didn't: 19 of them also fail without the feature. New failures: external/wpt/css/css-images/parsing/image-rendering-computed.html, external/wpt/css/css-images/parsing/image-rendering-valid.html | [Details](RESULTS.md#regressions) |
+| Works: the proposal's tests and the patch's own tests pass | Not passed: 195/199 proposal tests on Chromium dc3b9634bb, in a one-off build with other patches and all their features on. web_tests: 69 tests ran as expected, 4 didn't: New failures: wpt_internal/image-rendering/image-rendering-after-transition.html, wpt_internal/image-rendering/image-rendering-border-image.html, wpt_internal/image-rendering/image-rendering-canvas.html, wpt_internal/image-rendering/image-rendering-video.html | [Details](RESULTS.md#works) |
+| Memory safety: no errors under AddressSanitizer | Pending: not run yet | [Details](RESULTS.md#memory-safety) |
+| No regressions in existing Chromium tests | Pending: not run yet | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
 | Security review | Passed: the notes are in Details | [Details](RESULTS.md#security-review) |
 
@@ -89,7 +89,7 @@ Adds five filter keywords and an interpolation color space to `image-rendering`,
 - `smooth` and `high-quality` are added as hints that behave like `auto` (with `in`, all three resample with bilinear in that space).
 - Typed OM reifies a value with `in` as an unsupported CSSStyleValue.
 - Web tests run with experimental features on, so existing image-rendering parsing tests that expect `smooth` or `high-quality` to be invalid may change result.
-- Not built. Not sure by reading alone: that Skia's F32 readPixels converts between color spaces without clamping (wide-gamut.html, space-lab.html and space-oklab.html depend on it), and that cc animates a PaintImage whose generator is ours as it does Blink's own.
+- Not sure by reading alone: that Skia's F32 readPixels converts between color spaces without clamping (wide-gamut.html, space-lab.html and space-oklab.html depend on it), and that cc animates a PaintImage whose generator is ours as it does Blink's own.
 
 ## Before you start
 
@@ -148,6 +148,9 @@ The patch changes these files:
 - `third_party/blink/renderer/platform/graphics/exact_image_resampler.cc`
 - `third_party/blink/renderer/platform/graphics/exact_image_resampler.h`
 - `third_party/blink/renderer/platform/runtime_enabled_features.json5`
+- `third_party/blink/web_tests/external/wpt/css/css-images/parsing/image-rendering-computed-expected.txt`
+- `third_party/blink/web_tests/external/wpt/css/css-images/parsing/image-rendering-valid-expected.txt`
+- `third_party/blink/web_tests/external/wpt/css/css-typed-om/the-stylepropertymap/properties/image-rendering-expected.txt`
 - `third_party/blink/web_tests/wpt_internal/image-rendering/README.md`
 - `third_party/blink/web_tests/wpt_internal/image-rendering/REQUIREMENTS.md`
 - `third_party/blink/web_tests/wpt_internal/image-rendering/baseline-passes.json`
@@ -357,6 +360,10 @@ Brought up to the reviewed spec and tests (CSS-Additions 9e611f8, 199 subtests i
 **Review follow-up**
 
 - A resampled image now keeps one `PaintImage` id and generator for as long as its source image (id, content, frames), orientation, filter, color space and result geometry stay the same, through a bounded (64 entries, least recently used) main-thread cache, so repaints keep cc's decoded frames and an animated image's animation state instead of restarting it at frame 0.
+
+**Since then**
+
+- Removed three of Chromium's expected-failure files for `image-rendering`: the values they list as unsupported now parse.
 
 ## Feedback
 

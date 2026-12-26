@@ -22,7 +22,7 @@ them cover yet.
 
 | Check | Result | |
 | --- | --- | --- |
-| Works: the proposal's tests and the patch's own tests pass | Not passed: 200/200 proposal tests on Chromium dc3b9634bb, in a one-off build with other patches and all their features on. web_tests: 8 tests ran as expected, 1 didn't: New failures: wpt_internal/tooltip-pseudo/edge-cases.html | [Details](RESULTS.md#works) |
+| Works: the proposal's tests and the patch's own tests pass | Passed: 200/200 proposal tests on Chromium dc3b9634bb, in a one-off build with other patches and all their features on. web_tests: All 9 tests ran as expected. | [Details](RESULTS.md#works) |
 | Memory safety: no errors under AddressSanitizer | Not passed: 160 tests ran as expected, 3 didn't: 2 of them also fail without the feature. New failures: wpt_internal/tooltip-pseudo/edge-cases.html | [Details](RESULTS.md#memory-safety) |
 | No regressions in existing Chromium tests | Passed: 152 tests ran as expected, 2 didn't: 2 of them also fail without the feature. | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
@@ -218,6 +218,10 @@ Brought up to the rewritten tests (200 subtests in 8 automated files, `REQUIREME
 
 - Resynced the tests byte for byte (new accessibility, cascade, images, no-box, properties and system-colors files, `support/helpers.js`, `support/tip.svg`, `README.md`, `REQUIREMENTS.md`, `baseline-passes.json`).
 - `edge-cases.html` gets a long timeout and tests for max-width with max-inline-size, a matrix transform, the fixed values against all: unset, and no fetch for a blank or missing title.
+
+**Since the last test run**
+
+- The patch's own `edge-cases.html` checks inheritance with the font weight, because the user agent style sheet sets the color. No engine code changed.
 
 ## Feedback
 

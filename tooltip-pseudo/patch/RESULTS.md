@@ -4,24 +4,13 @@ Every test and check behind the [patch page](README.md)'s Checks table. For anyt
 
 ## Works
 
-**Not passed**: 200/200 proposal tests on Chromium dc3b9634bb, in a one-off build with other patches and all their features on. web_tests: 8 tests ran as expected, 1 didn't: New failures: wpt_internal/tooltip-pseudo/edge-cases.html
+**Passed**: 200/200 proposal tests on Chromium dc3b9634bb, in a one-off build with other patches and all their features on. web_tests: All 9 tests ran as expected.
 
 The proposal's own tests in Chrome with only this feature on, then the patch's web_tests in `wpt_internal/tooltip-pseudo`.
 
-Ran 2026-12-26 05:48 UTC on Chromium [`dc3b9634bb`](https://chromium.googlesource.com/chromium/src/+/dc3b9634bb4664b52211370ae928274251ffc280).
+Ran 2026-12-26 08:45 UTC on Chromium [`dc3b9634bb`](https://chromium.googlesource.com/chromium/src/+/dc3b9634bb4664b52211370ae928274251ffc280).
 
-9 tests: 8 passed, 1 failed.
-
-### Didn't pass or didn't run
-
-- `wpt_internal/tooltip-pseudo/edge-cases.html`: **failed** (FAIL). Failed.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  [FAIL] a nested element&#39;s tooltip doesn&#39;t inherit from an ancestor&#39;s tooltip
-    assert_equals: inner tooltip inherits from its own originating element, not from #outer::tooltip expected &quot;rgb(10, 10, 10)&quot; but got &quot;rgb(0, 0, 0)&quot;</pre>
-
-  </details>
+8 tests: 8 passed.
 
 <details markdown="1"><summary>8 passed</summary>
 

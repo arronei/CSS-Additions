@@ -10,7 +10,7 @@ Project Incubator updates the patch every day so that it still applies to the la
 | View the changes | [Side-by-side diff](https://arronei.github.io/CSS-Additions/diff/?patch=selection), with the changed files listed on the left |
 | Native demo | [Demo](../demo/): checks the browser's own implementation, with no polyfill, and shows pass, fail, or not supported for each behavior |
 | Chromium revision | [`dc3b9634bb4664b52211370ae928274251ffc280`](https://chromium.googlesource.com/chromium/src/+/dc3b9634bb4664b52211370ae928274251ffc280) |
-| Status | **Latest run 2026-12-26 on Chromium dc3b9634bb:** didn't pass works, memory; see the results page. Last verified 2026-12-18. |
+| Status | **Built; passed 170 of 170 tests on 2026-12-26.** See the Checks table and the results page. |
 | Runtime flag | `SelectionProperty` |
 
 ## Checks
@@ -22,9 +22,9 @@ them cover yet.
 
 | Check | Result | |
 | --- | --- | --- |
-| Works: the proposal's tests and the patch's own tests pass | Not passed: 170/170 proposal tests; web_tests: 25 tests ran as expected, 2 didn't: New failures: wpt_internal/selection/selection-skip-pointer-ends.html, wpt_internal/selection/selection-atomic-geometry.html | [Details](RESULTS.md#works) |
-| Memory safety: no errors under AddressSanitizer | Not passed: 986 tests ran as expected, 13 didn't: 10 of them also fail without the feature. New failures: wpt_internal/selection/selection-skip-pointer-ends.html, wpt_internal/selection/selection-atomic-geometry.html | [Details](RESULTS.md#memory-safety) |
-| No regressions in existing Chromium tests | Passed: 961 tests ran as expected, 11 didn't: 10 of them also fail without the feature. | [Details](RESULTS.md#regressions) |
+| Works: the proposal's tests and the patch's own tests pass | Passed: 170/170 proposal tests on Chromium dc3b9634bb, in a one-off build with other patches and all their features on. web_tests: All 27 tests ran as expected. | [Details](RESULTS.md#works) |
+| Memory safety: no errors under AddressSanitizer | Pending: not run yet | [Details](RESULTS.md#memory-safety) |
+| No regressions in existing Chromium tests | Pending: not run yet | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
 | Security review | Passed: the notes are in Details | [Details](RESULTS.md#security-review) |
 
@@ -141,6 +141,10 @@ The patch changes these files:
 - `third_party/blink/renderer/core/editing/selection_modifier.cc`
 - `third_party/blink/renderer/core/editing/selection_property.cc`
 - `third_party/blink/renderer/core/editing/selection_property.h`
+- `third_party/blink/renderer/core/editing/serializers/create_markup_options.cc`
+- `third_party/blink/renderer/core/editing/serializers/create_markup_options.h`
+- `third_party/blink/renderer/core/editing/serializers/styled_markup_accumulator.h`
+- `third_party/blink/renderer/core/editing/serializers/styled_markup_serializer.cc`
 - `third_party/blink/renderer/platform/runtime_enabled_features.json5`
 - `third_party/blink/web_tests/wpt_internal/selection/README.md`
 - `third_party/blink/web_tests/wpt_internal/selection/REQUIREMENTS.md`

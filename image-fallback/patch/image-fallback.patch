@@ -1,4 +1,4 @@
-From 65f2ba6b3129ae8f1a4ffc6a6b520bd951d16145 Mon Sep 17 00:00:00 2001
+From bbdda831e45371e72929f8fd6b8ae2ce28bf73e1 Mon Sep 17 00:00:00 2001
 From: Arron Eicholz <arronei@me.com>
 Date: Wed, 16 Dec 2026 17:33:10 -0800
 Subject: [PATCH] [Project Incubator] image-fallback: :broken and ::fallback
@@ -22,14 +22,15 @@ Not upstreamed: an experiment published by Project Incubator.
  .../renderer/core/css/css_test_helpers.cc     |   2 +
  .../rule_invalidation_data_visitor.cc         |   4 +
  .../core/css/parser/css_selector_parser.cc    |   4 +
+ .../core/css/resolver/style_adjuster.cc       |  16 ++
  .../core/css/resolver/style_cascade.cc        |  15 +-
  .../blink/renderer/core/css/rule_set.cc       |  12 +
  .../renderer/core/css/selector_checker.cc     |  19 ++
  .../blink/renderer/core/dom/element.cc        |   1 +
  .../core/html/forms/image_input_type.cc       |  18 +-
- .../renderer/core/html/html_image_element.cc  |  32 +++
+ .../renderer/core/html/html_image_element.cc  |  66 +++++-
  .../renderer/core/html/html_image_element.h   |   5 +
- .../core/html/html_image_fallback_helper.cc   | 191 ++++++++++++++-
+ .../core/html/html_image_fallback_helper.cc   | 184 ++++++++++++++-
  .../core/html/html_image_fallback_helper.h    |  11 +
  .../renderer/core/html/resources/html.css     |   9 +
  .../html/shadow/shadow_element_names.json5    |   6 +
@@ -62,7 +63,7 @@ Not upstreamed: an experiment published by Project Incubator.
  .../image-fallback/support/photo.svg          |   5 +
  .../image-fallback/support/reftest-wait.js    |  33 +++
  tools/metrics/histograms/enums.xml            |   2 +
- 49 files changed, 2000 insertions(+), 6 deletions(-)
+ 50 files changed, 2042 insertions(+), 7 deletions(-)
  create mode 100644 third_party/blink/web_tests/wpt_internal/image-fallback/README.md
  create mode 100644 third_party/blink/web_tests/wpt_internal/image-fallback/edge-cases.html
  create mode 100644 third_party/blink/web_tests/wpt_internal/image-fallback/fallback-accessibility.html
@@ -102,10 +103,10 @@ index a306559577d2c..87238b44805c9 100644
       flag_descriptions::kExperimentalWebPlatformFeaturesName,
       flag_descriptions::kExperimentalWebPlatformFeaturesDescription, kOsAll,
 diff --git a/chrome/browser/flag-metadata.json b/chrome/browser/flag-metadata.json
-index cedf4a6153944..212e3ccb5a32c 100644
+index 0fdfe4ba40fcf..3488236003ca6 100644
 --- a/chrome/browser/flag-metadata.json
 +++ b/chrome/browser/flag-metadata.json
-@@ -3841,6 +3841,13 @@
+@@ -3846,6 +3846,13 @@
      "owners": [ "bwwilliams@google.com", "hiramahmood@google.com", "jhimawan@google.com", "scottyoder@google.com", "treib@google.com" ],
      "expiry_milestone": 180
    },
@@ -349,6 +350,33 @@ index 360de6c415ae8..b0c55357a594e 100644
      case CSSSelector::kPseudoFileSelectorButton:
        return IsUserActionPseudoClass(pseudo_class);
      case CSSSelector::kPseudoViewTransitionGroup:
+diff --git a/third_party/blink/renderer/core/css/resolver/style_adjuster.cc b/third_party/blink/renderer/core/css/resolver/style_adjuster.cc
+index 1ec7400d46712..3f61855ee5750 100644
+--- a/third_party/blink/renderer/core/css/resolver/style_adjuster.cc
++++ b/third_party/blink/renderer/core/css/resolver/style_adjuster.cc
+@@ -1295,6 +1295,22 @@ void StyleAdjuster::AdjustComputedStyle(StyleResolverState& state,
+     }
+   }
+ 
++  // Project Incubator: ::fallback can't leave the image's box, so absolute and
++  // fixed compute to static, and float to none. display: none and contents
++  // compute to inline. All before the display is adjusted below.
++  // https://arronei.github.io/CSS-Additions/image-fallback/spec/#properties
++  if (RuntimeEnabledFeatures::ImageFallbackEnabled() && element &&
++      element->ShadowPseudoId() == shadow_element_names::kPseudoImageFallback) {
++    if (builder.HasOutOfFlowPosition()) {
++      builder.SetPosition(EPosition::kStatic);
++    }
++    builder.SetFloating(EFloat::kNone);
++    if (builder.Display() == EDisplay::kNone ||
++        builder.Display() == EDisplay::kContents) {
++      builder.SetDisplay(EDisplay::kInline);
++    }
++  }
++
+   if (builder.Display() != EDisplay::kNone) {
+     // https://drafts.csswg.org/css-position-4/#top-styling
+     // Elements in the top layer must be out-of-flow positioned.
 diff --git a/third_party/blink/renderer/core/css/resolver/style_cascade.cc b/third_party/blink/renderer/core/css/resolver/style_cascade.cc
 index cbf9d2e967cd5..71d5432c768b2 100644
 --- a/third_party/blink/renderer/core/css/resolver/style_cascade.cc
@@ -520,10 +548,18 @@ index 8b85070120600..20288e102d746 100644
      GetElement().SetNeedsStyleRecalc(
          kLocalStyleChange,
 diff --git a/third_party/blink/renderer/core/html/html_image_element.cc b/third_party/blink/renderer/core/html/html_image_element.cc
-index d8293e82adf3d..e1c832c7fcc06 100644
+index d8293e82adf3d..6d937c3863d87 100644
 --- a/third_party/blink/renderer/core/html/html_image_element.cc
 +++ b/third_party/blink/renderer/core/html/html_image_element.cc
-@@ -347,6 +347,18 @@ void HTMLImageElement::ParseAttribute(
+@@ -70,6 +70,7 @@
+ #include "third_party/blink/renderer/core/layout/layout_block_flow.h"
+ #include "third_party/blink/renderer/core/layout/layout_image.h"
+ #include "third_party/blink/renderer/core/layout/layout_image_replacement.h"
++#include "third_party/blink/renderer/core/layout/layout_inline.h"
+ #include "third_party/blink/renderer/core/lcp_critical_path_predictor/element_locator.h"
+ #include "third_party/blink/renderer/core/lcp_critical_path_predictor/lcp_critical_path_predictor.h"
+ #include "third_party/blink/renderer/core/loader/resource/image_resource.h"
+@@ -347,6 +348,18 @@ void HTMLImageElement::ParseAttribute(
        String alt_text_content = AltText();
        if (text && text->textContent() != alt_text_content)
          text->setTextContent(alt_text_content);
@@ -542,7 +578,7 @@ index d8293e82adf3d..e1c832c7fcc06 100644
      }
    } else if (name == html_names::kSrcAttr || name == html_names::kSrcsetAttr ||
               name == html_names::kSizesAttr) {
-@@ -614,6 +626,14 @@ LayoutObject* HTMLImageElement::CreateLayoutObject(const ComputedStyle& style) {
+@@ -614,6 +627,14 @@ LayoutObject* HTMLImageElement::CreateLayoutObject(const ComputedStyle& style) {
  
    switch (layout_disposition_) {
      case LayoutDisposition::kFallbackContent:
@@ -557,7 +593,69 @@ index d8293e82adf3d..e1c832c7fcc06 100644
        return LayoutObject::CreateBlockFlowOrListItem(this, style);
      case LayoutDisposition::kImageReplacement:
      case LayoutDisposition::kPrimaryContent: {
-@@ -1353,6 +1373,11 @@ bool HTMLImageElement::IsPrimaryContent() const {
+@@ -856,7 +877,29 @@ unsigned HTMLImageElement::naturalHeight() const {
+   return DensityCorrectedIntrinsicDimensions().height();
+ }
+ 
++namespace {
++
++// Project Incubator: image-fallback. An unsized inline element showing
++// fallback is a LayoutInline rather than a LayoutBox. Its content size is that
++// of the box around its line fragments, without padding and borders.
++// https://arronei.github.io/CSS-Additions/image-fallback/spec/#box
++PhysicalSize InlineFallbackContentSize(const LayoutInline& layout_inline) {
++  const PhysicalBoxStrut border_padding =
++      layout_inline.BorderOutsets() + layout_inline.PaddingOutsets();
++  PhysicalSize size = layout_inline.PhysicalLinesBoundingBox().size;
++  size.width =
++      (size.width - border_padding.HorizontalSum()).ClampNegativeToZero();
++  size.height =
++      (size.height - border_padding.VerticalSum()).ClampNegativeToZero();
++  return absolute_zoom::AdjustPhysicalSize(size, layout_inline.Style());
++}
++
++}  // namespace
++
+ unsigned HTMLImageElement::LayoutBoxWidth() const {
++  if (const auto* layout_inline = DynamicTo<LayoutInline>(GetLayoutObject())) {
++    return InlineFallbackContentSize(*layout_inline).width.Round();
++  }
+   LayoutBox* box = GetLayoutBox();
+   return box ? absolute_zoom::AdjustLayoutUnit(
+                    box->PhysicalContentBoxRect().Width(), *box)
+@@ -865,6 +908,9 @@ unsigned HTMLImageElement::LayoutBoxWidth() const {
+ }
+ 
+ unsigned HTMLImageElement::LayoutBoxHeight() const {
++  if (const auto* layout_inline = DynamicTo<LayoutInline>(GetLayoutObject())) {
++    return InlineFallbackContentSize(*layout_inline).height.Round();
++  }
+   LayoutBox* box = GetLayoutBox();
+   return box ? absolute_zoom::AdjustLayoutUnit(
+                    box->PhysicalContentBoxRect().Height(), *box)
+@@ -877,7 +923,9 @@ bool HTMLImageElement::IsBeingRendered() const {
+   // https://html.spec.whatwg.org/#being-rendered
+   // An element is being rendered if it has any associated CSS layout boxes,
+   // SVG layout boxes, or some equivalent in other styling languages.
+-  return GetLayoutBox() != nullptr;
++  // Project Incubator: image-fallback. An unsized inline element showing
++  // fallback is a LayoutInline.
++  return GetLayoutBox() != nullptr || IsA<LayoutInline>(GetLayoutObject());
+ }
+ 
+ bool HTMLImageElement::AllowAutoSizes() const {
+@@ -1184,6 +1232,10 @@ TargetBoxSize HTMLImageElement::AutoSizesSize() const {
+   // https://html.spec.whatwg.org/#parsing-a-sizes-attribute
+   // Use the unrounded content box width and height, and map the computed
+   // 'object-fit' to the source size's fit ("contain", "cover", or "fill").
++  if (const auto* layout_inline = DynamicTo<LayoutInline>(GetLayoutObject())) {
++    const PhysicalSize size = InlineFallbackContentSize(*layout_inline);
++    return {size.width.ToFloat(), size.height.ToFloat(), EObjectFit::kFill};
++  }
+   const LayoutBox* box = GetLayoutBox();
+   if (!box) {
+     return {0, 0, EObjectFit::kFill};
+@@ -1353,6 +1405,11 @@ bool HTMLImageElement::IsPrimaryContent() const {
    return layout_disposition_ == LayoutDisposition::kPrimaryContent;
  }
  
@@ -569,7 +667,7 @@ index d8293e82adf3d..e1c832c7fcc06 100644
  void HTMLImageElement::SetLayoutDisposition(
      LayoutDisposition layout_disposition,
      bool force_reattach) {
-@@ -1377,12 +1402,19 @@ void HTMLImageElement::SetLayoutDisposition(
+@@ -1377,12 +1434,19 @@ void HTMLImageElement::SetLayoutDisposition(
      shadow_root->RemoveChildren();
    }
  
@@ -2778,10 +2876,10 @@ index 0000000000000..dae3ed063f92f
 +  });
 +})();
 diff --git a/tools/metrics/histograms/enums.xml b/tools/metrics/histograms/enums.xml
-index 275d25563a328..33065f143cbd4 100644
+index 07b8fa5c7d750..f27810ffabe8a 100644
 --- a/tools/metrics/histograms/enums.xml
 +++ b/tools/metrics/histograms/enums.xml
-@@ -9340,6 +9340,7 @@ from previous Chrome versions.
+@@ -9341,6 +9341,7 @@ from previous Chrome versions.
    <int value="-1689444567"
        label="AutofillUpdateChromeSettingsLinkToGPayWeb:disabled"/>
    <int value="-1689416978" label="AccessibilityDeprecateTypeAnnounce:enabled"/>
@@ -2789,7 +2887,7 @@ index 275d25563a328..33065f143cbd4 100644
    <int value="-1689041503" label="MigrateSyncingUserToSignedIn:enabled"/>
    <int value="-1688631209"
        label="AutofillEnableRankingFormulaAddressProfiles:enabled"/>
-@@ -16240,6 +16241,7 @@ from previous Chrome versions.
+@@ -16241,6 +16242,7 @@ from previous Chrome versions.
    <int value="313253630" label="AutofillRefreshStyleAndroid:enabled"/>
    <int value="313303258" label="WebPaymentsModifiers:disabled"/>
    <int value="313332551" label="PromiseIcons:disabled"/>
@@ -2797,33 +2895,6 @@ index 275d25563a328..33065f143cbd4 100644
    <int value="314629342" label="HiddenNetworkMigration:enabled"/>
    <int value="314727520" label="RejectNonLeafEcdsaP256ForKnownRoots:enabled"/>
    <int value="315602034" label="LauncherQueryHighlighting:disabled"/>
-diff --git a/third_party/blink/renderer/core/css/resolver/style_adjuster.cc b/third_party/blink/renderer/core/css/resolver/style_adjuster.cc
-index 1ec7400d46712..3f61855ee5750 100644
---- a/third_party/blink/renderer/core/css/resolver/style_adjuster.cc
-+++ b/third_party/blink/renderer/core/css/resolver/style_adjuster.cc
-@@ -1295,6 +1295,22 @@ void StyleAdjuster::AdjustComputedStyle(StyleResolverState& state,
-     }
-   }
- 
-+  // Project Incubator: ::fallback can't leave the image's box, so absolute and
-+  // fixed compute to static, and float to none. display: none and contents
-+  // compute to inline. All before the display is adjusted below.
-+  // https://arronei.github.io/CSS-Additions/image-fallback/spec/#properties
-+  if (RuntimeEnabledFeatures::ImageFallbackEnabled() && element &&
-+      element->ShadowPseudoId() == shadow_element_names::kPseudoImageFallback) {
-+    if (builder.HasOutOfFlowPosition()) {
-+      builder.SetPosition(EPosition::kStatic);
-+    }
-+    builder.SetFloating(EFloat::kNone);
-+    if (builder.Display() == EDisplay::kNone ||
-+        builder.Display() == EDisplay::kContents) {
-+      builder.SetDisplay(EDisplay::kInline);
-+    }
-+  }
-+
-   if (builder.Display() != EDisplay::kNone) {
-     // https://drafts.csswg.org/css-position-4/#top-styling
-     // Elements in the top layer must be out-of-flow positioned.
 -- 
 2.54.0.windows.1
 
