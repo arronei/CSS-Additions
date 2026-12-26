@@ -10,7 +10,7 @@ Project Incubator updates the patch every day so that it still applies to the la
 | View the changes | [Side-by-side diff](https://arronei.github.io/CSS-Additions/diff/?patch=visibility-visually-hidden), with the changed files listed on the left |
 | Native demo | [Demo](../demo/): checks the browser's own implementation, with no polyfill, and shows pass, fail, or not supported for each behavior |
 | Chromium revision | [`dc3b9634bb4664b52211370ae928274251ffc280`](https://chromium.googlesource.com/chromium/src/+/dc3b9634bb4664b52211370ae928274251ffc280) |
-| Status | **Latest run 2026-12-25 on Chromium dc3b9634bb:** didn't pass works, memory; see the results page. Last verified 2026-12-17. |
+| Status | **Latest run 2026-12-26 on Chromium dc3b9634bb:** didn't pass works, memory; see the results page. Last verified 2026-12-17. |
 | Runtime flag | `VisibilityVisuallyHidden` |
 
 ## Checks
@@ -22,8 +22,8 @@ them cover yet.
 
 | Check | Result | |
 | --- | --- | --- |
-| Works: the proposal's tests and the patch's own tests pass | Not passed: 71/81 proposal tests; web_tests: 7 tests ran as expected, 5 didn't: New failures: wpt_internal/visibility-visually-hidden/visibility-visually-hidden-layout.html, wpt_internal/visibility-visually-hidden/visibility-visually-hidden-other-features.html, wpt_internal/visibility-visually-hidden/visibility-visually-hidden-interaction.html, wpt_internal/visibility-visually-hidden/visibility-visually-hidden-accessibility.html, wpt_internal/visibility-visually-hidden/edge-cases.html | [Details](RESULTS.md#works) |
-| Memory safety: no errors under AddressSanitizer | Not passed: 627 tests ran as expected, 7 didn't: New failures: wpt_internal/visibility-visually-hidden/visibility-visually-hidden-other-features.html, wpt_internal/visibility-visually-hidden/visibility-visually-hidden-accessibility.html, wpt_internal/visibility-visually-hidden/visibility-visually-hidden-interaction.html, wpt_internal/visibility-visually-hidden/visibility-visually-hidden-layout.html, wpt_internal/visibility-visually-hidden/edge-cases.html | [Details](RESULTS.md#memory-safety) |
+| Works: the proposal's tests and the patch's own tests pass | Not passed: 78/81 proposal tests; web_tests: 9 tests ran as expected, 2 didn't: New failures: wpt_internal/visibility-visually-hidden/visibility-visually-hidden-interaction.html, wpt_internal/visibility-visually-hidden/visibility-visually-hidden-layout.html | [Details](RESULTS.md#works) |
+| Memory safety: no errors under AddressSanitizer | Not passed: 629 tests ran as expected, 4 didn't: New failures: wpt_internal/visibility-visually-hidden/visibility-visually-hidden-interaction.html, wpt_internal/visibility-visually-hidden/visibility-visually-hidden-layout.html | [Details](RESULTS.md#memory-safety) |
 | No regressions in existing Chromium tests | Passed: 620 tests ran as expected, 2 didn't: | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
 | Security review | Passed: the notes are in Details | [Details](RESULTS.md#security-review) |
