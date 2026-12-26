@@ -9,8 +9,8 @@ Project Incubator updates the patch every day so that it still applies to the la
 | Patch | [`astronomy-holiday-media-queries.patch`](astronomy-holiday-media-queries.patch) · <a href="astronomy-holiday-media-queries.patch" download>Download</a> |
 | View the changes | [Side-by-side diff](https://arronei.github.io/CSS-Additions/diff/?patch=astronomy-holiday-media-queries), with the changed files listed on the left |
 | Native demo | [Demo](../demo/): checks the browser's own implementation, with no polyfill, and shows pass, fail, or not supported for each behavior |
-| Chromium revision | [`dc3b9634bb4664b52211370ae928274251ffc280`](https://chromium.googlesource.com/chromium/src/+/dc3b9634bb4664b52211370ae928274251ffc280) |
-| Status | Verified 2026-12-26: it applied, built, and passed 245 of 245 tests |
+| Chromium revision | [`37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259) |
+| Status | **Latest run 2026-12-26 on Chromium 37b5b9c89f:** didn't pass works, memory, regressions; see the results page. Last verified 2026-12-26. |
 | Runtime flag | `AstronomyHolidayMediaQueries` |
 
 ## Checks
@@ -22,9 +22,9 @@ them cover yet.
 
 | Check | Result | |
 | --- | --- | --- |
-| Works: the proposal's tests and the patch's own tests pass | Passed: 245/245 proposal tests; web_tests: All 7 tests ran as expected. | [Details](RESULTS.md#works) |
-| Memory safety: no errors under AddressSanitizer | Passed: 283 tests ran as expected, 3 didn't: 3 of them also fail without the feature. | [Details](RESULTS.md#memory-safety) |
-| No regressions in existing Chromium tests | Passed: 276 tests ran as expected, 3 didn't: 3 of them also fail without the feature. | [Details](RESULTS.md#regressions) |
+| Works: the proposal's tests and the patch's own tests pass | Not passed: 245/245 proposal tests; web_tests: 6 tests ran as expected, 1 didn't: New failures: wpt_internal/astronomy-holiday-media-queries/edge-cases.html | [Details](RESULTS.md#works) |
+| Memory safety: no errors under AddressSanitizer | Not passed: 283 tests ran as expected, 3 didn't: New failures: wpt_internal/astronomy-holiday-media-queries/edge-cases.html, inspector-protocol/emulation/set-date-media-query-instant.js, inspector-protocol/emulation/astronomy-holiday-media-queries.js | [Details](RESULTS.md#memory-safety) |
+| No regressions in existing Chromium tests | Not passed: 277 tests ran as expected, 2 didn't: New failures: inspector-protocol/emulation/set-date-media-query-instant.js, inspector-protocol/emulation/astronomy-holiday-media-queries.js | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
 | Security review | Passed: the notes are in Details | [Details](RESULTS.md#security-review) |
 
@@ -91,8 +91,8 @@ In your Chromium `src` folder, start a branch at the revision the patch was made
 which keeps the patch's commit message and author:
 
 ```sh
-git fetch origin dc3b9634bb4664b52211370ae928274251ffc280
-git checkout -b incubator/astronomy-holiday-media-queries dc3b9634bb4664b52211370ae928274251ffc280
+git fetch origin 37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259
+git checkout -b incubator/astronomy-holiday-media-queries 37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259
 gclient sync
 python3 path/to/apply-patches.py path/to/astronomy-holiday-media-queries.patch
 ```
