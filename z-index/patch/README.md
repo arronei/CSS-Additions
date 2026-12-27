@@ -65,7 +65,6 @@ Adds `top-most`, `bottom-most` and `stack([<dashed-ident> | anchor] [, <integer>
 - Overlay scrollbar reordering (HighestLayers) still uses the integer z-index (0 for top-most and bottom-most, the stack() integer), not the used level.
 - With the flag on, every stacking context sorts one list and splits it into the negative and positive lists, which is the same order but a little more work.
 - Typed OM reifies stack() as an unsupported value.
-- Not built: written without a compiler.
 
 ## Before you start
 

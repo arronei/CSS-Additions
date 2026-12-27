@@ -221,6 +221,17 @@ Synced to the proposal's rewritten spec and tests (12 test files with 5 reftests
 
 - `edge-cases.html`: the image button subtest now expects `:broken` and `::fallback` (the spec added image buttons in #when), and new subtests cover display: none/contents, switching between sized and unsized, and changing content.
 
+**Since then**
+
+- An unsized img that shows its fallback has a `width` and `height` for script again, and a size for `sizes=auto`: that of its inline content. They were 0, which failed Chromium's own current-pixel-density test.
+
+**Fixed in the newest version**
+
+- `width` and `height` of a failed image with no size are 0 when it shows no text, as before. The height was that of an empty line, which failed Chromium's own `current-pixel-density/basic.html`.
+- The broken-image icon of an inline image with no size stays in its place in the line. It floated to the edge of the containing block, away from the image.
+- The icon follows changes of the `alt` attribute.
+- In an editable area the caret goes before or after such an image, no longer into its icon or alt text, so text can be typed and an image dropped next to it.
+
 ## Feedback
 
 Report problems with the patch, such as a crash or a difference from the spec, in this repository's
