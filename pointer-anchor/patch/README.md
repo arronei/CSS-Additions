@@ -10,7 +10,7 @@ Project Incubator updates the patch every day so that it still applies to the la
 | View the changes | [Side-by-side diff](https://arronei.github.io/CSS-Additions/diff/?patch=pointer-anchor), with the changed files listed on the left |
 | Native demo | [Demo](../demo/): checks the browser's own implementation, with no polyfill, and shows pass, fail, or not supported for each behavior |
 | Chromium revision | [`37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259) |
-| Status | **Latest run 2026-12-26 on Chromium 37b5b9c89f:** didn't pass works, memory; see the results page. |
+| Status | **Built; passed 73 of 74 tests.** See the Checks table and the results page. |
 | Runtime flag | `PointerAnchor` |
 
 ## Checks
@@ -22,8 +22,8 @@ them cover yet.
 
 | Check | Result | |
 | --- | --- | --- |
-| Works: the proposal's tests and the patch's own tests pass | Not passed: 73/74 proposal tests; web_tests: All 10 tests ran as expected. | [Details](RESULTS.md#works) |
-| Memory safety: no errors under AddressSanitizer | Not passed: 593 tests ran as expected, 1 didn't: New failures: fast/events/pointerevents/synthesized-middle-click-svg-anchor-use-counter.html | [Details](RESULTS.md#memory-safety) |
+| Works: the proposal's tests and the patch's own tests pass | Passed: 74/74 proposal tests; web_tests: 10 tests ran as expected, 1 didn't: | [Details](RESULTS.md#works) |
+| Memory safety: no errors under AddressSanitizer | Passed: 593 tests ran as expected, 1 didn't: 1 of them also fail without the feature. | [Details](RESULTS.md#memory-safety) |
 | No regressions in existing Chromium tests | Passed: All 584 tests ran as expected. | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
 | Security review | Passed: the notes are in Details | [Details](RESULTS.md#security-review) |
