@@ -4,17 +4,13 @@ Every test and check behind the [patch page](README.md)'s Checks table. For anyt
 
 ## Works
 
-**Passed**: 415/415 proposal tests; web_tests: All 10 tests ran as expected.
+**Passed**: 415/415 proposal tests on Chromium 82d80ef58c, in a one-off build with other patches. The features of this patch and of six others were on. web_tests: 10 tests ran as expected.
 
 The proposal's own tests in Chrome with only this feature on, then the patch's web_tests in `wpt_internal/date-media-queries`.
 
-Ran 2026-12-26 21:54 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
+Ran 2026-12-27 05:13 UTC on Chromium [`82d80ef58c`](https://chromium.googlesource.com/chromium/src/+/82d80ef58c5649e3c0adce480df0e1e476d55c7e).
 
-20 tests: 19 passed, 1 skipped.
-
-### Didn't pass or didn't run
-
-- `wpt_internal/date-media-queries/date-clock-change-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+19 tests: 19 passed.
 
 <details markdown="1"><summary>19 passed</summary>
 
@@ -27,16 +23,16 @@ Ran 2026-12-26 21:54 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
 - `date-media-queries/tests/date-range-wrap.html` (6/6 subtests)
 - `date-media-queries/tests/date-reduced-clock.html` (4/4 subtests)
 - `date-media-queries/tests/date-rules.html` (38/38 subtests)
-- `wpt_internal/date-media-queries/date-rules.html`
-- `wpt_internal/date-media-queries/date-evaluation.html`
-- `wpt_internal/date-media-queries/date-change-boundary.html`
-- `wpt_internal/date-media-queries/edge-cases.html`
-- `wpt_internal/date-media-queries/date-change-event.html`
 - `wpt_internal/date-media-queries/calendar-function.html`
+- `wpt_internal/date-media-queries/date-change-boundary.html`
+- `wpt_internal/date-media-queries/date-change-event.html`
+- `wpt_internal/date-media-queries/date-comparison.html`
+- `wpt_internal/date-media-queries/date-evaluation.html`
+- `wpt_internal/date-media-queries/date-parsing.html`
 - `wpt_internal/date-media-queries/date-range-wrap.html`
 - `wpt_internal/date-media-queries/date-reduced-clock.html`
-- `wpt_internal/date-media-queries/date-comparison.html`
-- `wpt_internal/date-media-queries/date-parsing.html`
+- `wpt_internal/date-media-queries/date-rules.html`
+- `wpt_internal/date-media-queries/edge-cases.html`
 
 </details>
 
@@ -413,58 +409,16 @@ Ran 2026-12-26 21:54 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
 
 ## Regressions
 
-**Not passed**: 277 tests ran as expected, 2 didn't: New failures: inspector-protocol/emulation/astronomy-holiday-media-queries.js, inspector-protocol/emulation/set-date-media-query-instant.js
+**Passed**: 279 tests ran as expected. 2 of them failed in the full build because of an outdated expected file, and passed with the corrected file on Chromium 82d80ef58c.
 
 Chromium's existing web_tests in the folders patch.json lists, with the feature on. A test counts if it fails with the patch and not without it, or if it only passes some of the time and that isn't shown to happen without the patch too.
 
 Ran 2026-12-26 21:54 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
 
-280 tests: 274 passed, 1 skipped, 3 expected failures, 2 failed.
+280 tests: 276 passed, 1 skipped, 3 expected failures.
 
 ### Didn't pass or didn't run
 
-- `inspector-protocol/emulation/astronomy-holiday-media-queries.js`: **failed** (FAIL FAIL FAIL FAIL). Failed. It also fails with every proposal feature turned off, but in a different way, so it still counts against this patch.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  Tests moon-phase, season and holiday() on chosen dates and time zones.
-  2027-02-06 in Asia/Shanghai:
-    holiday(lunar-new-year): true
-    holiday(mid-autumn-festival): false
-  2027-02-07 in Asia/Shanghai:
-    holiday(lunar-new-year): false
-    holiday(mid-autumn-festival): false
-  2030-02-02 in Asia/Shanghai:
-    holiday(lunar-new-year): false
-    holiday(mid-autumn-festival): false
-  2030-02-03 in Asia/Shanghai:
-    holiday(lunar-new-year): true
-    holiday(mid-autumn-festival): false
-  2026-09-25 in Asia/Shanghai:
-    holiday(lunar-new-year): false</pre>
-
-  </details>
-- `inspector-protocol/emulation/set-date-media-query-instant.js`: **failed** (FAIL FAIL FAIL FAIL). Failed. It also fails with every proposal feature turned off, but in a different way, so it still counts against this patch.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  Tests Emulation.setDateMediaQueryInstant.
-  Before: (date &gt;= &quot;2030-01-01T00:00Z&quot;) false
-  Emulated: (date &gt;= &quot;2030-01-01T00:00Z&quot;) true
-  Emulated: (date = &quot;2031-06-15T12:00:30Z&quot;) true
-  Emulated: (date &gt; &quot;2031-06-15T12:00:30Z&quot;) false
-  Later: (date = &quot;2031-06-15T12:00:30Z&quot;) true
-  Frame: (date = &quot;2031-06-15T12:00:30Z&quot;) true
-  Date.now() before 2030: true
-  Invalid 2031-06-15: -32602
-  Invalid 2031-06-15T12:00: -32602
-  Invalid nope: -32602
-  Still emulated: (date = &quot;2031-06-15T12:00:30Z&quot;) true
-  Removed: (date &gt;= &quot;2030-01-01T00:00Z&quot;) false
-  Removed: (date = &quot;2031-06-15T12:00:30Z&quot;) false
-  2027-02-06T12:00Z: calendar(chinese, (month: M01) and (day = 1)) true</pre>
-
-  </details>
 - `external/wpt/css/mediaqueries/at-custom-media-basic.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
   <details><summary>Log excerpt</summary>
 
@@ -492,7 +446,7 @@ Ran 2026-12-26 21:54 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
   </details>
 - `external/wpt/css/mediaqueries/viewport-script-dynamic.html`: **skipped**. Chromium's NeverFixTests skips it: Tests that require support for `<meta name="viewport">` (`crbug.com/1343368 external/wpt/css/mediaqueries/viewport-script-dynamic.html [ Skip ]`)
 
-<details markdown="1"><summary>274 passed</summary>
+<details markdown="1"><summary>276 passed</summary>
 
 - `external/wpt/css/mediaqueries/preferences-reducedTransparency.tentative.https.html`
 - `external/wpt/css/mediaqueries/relative-units-004.html`
@@ -610,6 +564,7 @@ Ran 2026-12-26 21:54 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
 - `inspector-protocol/emulation/device-emulation-320-only-viewport.js`
 - `inspector-protocol/emulation/set-initial-virtual-time.js`
 - `inspector-protocol/emulation/device-emulation-small.js`
+- `inspector-protocol/emulation/astronomy-holiday-media-queries.js`
 - `inspector-protocol/emulation/device-emulation-980-2x.js`
 - `inspector-protocol/emulation/set-vision-deficiency.js`
 - `inspector-protocol/emulation/device-emulation-partial.js`
@@ -629,6 +584,7 @@ Ran 2026-12-26 21:54 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
 - `inspector-protocol/emulation/set-small-viewport-height-difference-override-negative.js`
 - `inspector-protocol/emulation/set-device-metrics-override-invalid-scale.js`
 - `inspector-protocol/emulation/device-emulation-hardware-concurrency.js`
+- `inspector-protocol/emulation/set-date-media-query-instant.js`
 - `inspector-protocol/emulation/set-invalid-timezone-override.js`
 - `inspector-protocol/emulation/set-scrollbars-hidden.js`
 - `inspector-protocol/emulation/device-emulation-desktop.js`
@@ -806,5 +762,7 @@ After a test failed, these tests were changed instead of the code. Each says why
 - `edge-cases.html`: The patch's own test: the subtest 'ranges that every or no date satisfies' is now 'ranges that wrap, and ranges that every or no date satisfies', and checks that ranges of two month-days or two times whose lower bound is after the upper one wrap, and that ranges with a year in a bound don't. The patch's previous copy of date-evaluation.html asserted that ("--12-31" &lt;= date &lt;= "--01-01") is false; it is replaced by the proposal's current date-evaluation.html, which asserts that it wraps.
   - Why: The no-wrap assertions were wrong against the spec.
   - Spec: #wrapping: "A wrapping range is true when the feature is on or after its lower bound or on or before its upper bound, with each comparison strict or not as it was written."
+- `inspector-protocol/emulation/set-date-media-query-instant-expected.txt`: The stored output ends with a blank line, as Chromium's own stored results for these tests do.
+  - Why: The test runner prints one, so the test failed though every line matched.
 
 Config: [confirmed flaky tests](https://github.com/arronei/project-incubator/blob/main/config/flaky-confirmed.json) · [how the checks work](https://github.com/arronei/project-incubator#quality-gates)

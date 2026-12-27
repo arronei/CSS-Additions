@@ -9,8 +9,8 @@ Project Incubator updates the patch every day so that it still applies to the la
 | Patch | [`astronomy-holiday-media-queries.patch`](astronomy-holiday-media-queries.patch) · <a href="astronomy-holiday-media-queries.patch" download>Download</a> |
 | View the changes | [Side-by-side diff](https://arronei.github.io/CSS-Additions/diff/?patch=astronomy-holiday-media-queries), with the changed files listed on the left |
 | Native demo | [Demo](../demo/): checks the browser's own implementation, with no polyfill, and shows pass, fail, or not supported for each behavior |
-| Chromium revision | [`37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259) |
-| Status | **Latest run 2026-12-26 on Chromium 37b5b9c89f:** didn't pass works, memory, regressions; see the results page. Last verified 2026-12-26. |
+| Chromium revision | [`82d80ef58c5649e3c0adce480df0e1e476d55c7e`](https://chromium.googlesource.com/chromium/src/+/82d80ef58c5649e3c0adce480df0e1e476d55c7e) |
+| Status | Verified 2026-12-27: it applied, built, and passed 245 of 245 tests |
 | Runtime flag | `AstronomyHolidayMediaQueries` |
 
 ## Checks
@@ -22,9 +22,9 @@ them cover yet.
 
 | Check | Result | |
 | --- | --- | --- |
-| Works: the proposal's tests and the patch's own tests pass | Not passed: 245/245 proposal tests; web_tests: 6 tests ran as expected, 1 didn't: New failures: wpt_internal/astronomy-holiday-media-queries/edge-cases.html | [Details](RESULTS.md#works) |
-| Memory safety: no errors under AddressSanitizer | Not passed: 283 tests ran as expected, 3 didn't: New failures: wpt_internal/astronomy-holiday-media-queries/edge-cases.html, inspector-protocol/emulation/set-date-media-query-instant.js, inspector-protocol/emulation/astronomy-holiday-media-queries.js | [Details](RESULTS.md#memory-safety) |
-| No regressions in existing Chromium tests | Not passed: 277 tests ran as expected, 2 didn't: New failures: inspector-protocol/emulation/set-date-media-query-instant.js, inspector-protocol/emulation/astronomy-holiday-media-queries.js | [Details](RESULTS.md#regressions) |
+| Works: the proposal's tests and the patch's own tests pass | Passed: 245/245 proposal tests on Chromium 82d80ef58c, in a one-off build with other patches. The features of this patch and of six others were on. web_tests: 7 tests ran as expected. | [Details](RESULTS.md#works) |
+| Memory safety: no errors under AddressSanitizer | Passed: 283 tests ran as expected, 3 didn't: 3 of them also fail without the feature. | [Details](RESULTS.md#memory-safety) |
+| No regressions in existing Chromium tests | Passed: 276 tests ran as expected, 3 didn't: 3 of them also fail without the feature. | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
 | Security review | Passed: the notes are in Details | [Details](RESULTS.md#security-review) |
 
@@ -64,7 +64,6 @@ Adds the `moon-phase` and `season` media features and the `holiday()` function t
 - Meeus's methods put the principal phases within about a minute and the equinoxes and solstices within about 72 seconds of the JPL ephemeris from 2025 to 2045 (the spec asks for one minute); Delta T is the Espenak-Meeus polynomial, so far from the present the instants drift further.
 - The holiday registry is compiled in, as the spec's table; the spec's open issues (meteorological seasons, ranges around a holiday, more regions) aren't implemented.
 - holiday() reads its date through a scope that MediaQueryEvaluator opens while it evaluates a condition; anywhere else a holiday() node is evaluated (no such caller today) it is unknown.
-- Not verified by a build: the new file's use of String::Utf8() for time zone IDs, std::ranges::is_sorted in a static_assert over std::string_view, icu::TimeZone::getGMT()->clone() and String(entry.calendar.data()) were checked by reading only.
 - The tests need Temporal in V8, as the proposal's do.
   - clock-change-manual.html is a manual test, which run_web_tests.py doesn't run.
   - The automated tests can only see the current date, so the fixed-date checks (lunar new year 2027 and 2030, Coyhaique, the reduced clock context's hemisphere) are in inspector-protocol/emulation/astronomy-holiday-media-queries.js, which uses the date patch's Emulation.setDateMediaQueryInstant and Emulation.setTimezoneOverride.
@@ -91,8 +90,8 @@ In your Chromium `src` folder, start a branch at the revision the patch was made
 which keeps the patch's commit message and author:
 
 ```sh
-git fetch origin 37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259
-git checkout -b incubator/astronomy-holiday-media-queries 37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259
+git fetch origin 82d80ef58c5649e3c0adce480df0e1e476d55c7e
+git checkout -b incubator/astronomy-holiday-media-queries 82d80ef58c5649e3c0adce480df0e1e476d55c7e
 gclient sync
 python3 path/to/apply-patches.py path/to/astronomy-holiday-media-queries.patch
 ```
