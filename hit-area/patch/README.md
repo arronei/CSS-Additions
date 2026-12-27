@@ -23,7 +23,7 @@ them cover yet.
 | Check | Result | |
 | --- | --- | --- |
 | Works: the proposal's tests and the patch's own tests pass | Passed: 287/287 proposal tests; web_tests: All 17 tests ran as expected. | [Details](RESULTS.md#works) |
-| Memory safety: no errors under AddressSanitizer | Not passed: 535 tests ran as expected, 29 didn't: 24 of them also fail without the feature. Unsteady: external/wpt/pointerevents/pointerevent-drag-interaction.html, external/wpt/css/cssom-view/cssom-geometryutils-connected-callback.html. | [Details](RESULTS.md#memory-safety) |
+| Memory safety: no errors under AddressSanitizer | Passed: 538 tests ran as expected (526 passed, 12 didn't), 26 didn't: 23 of them also fail without the feature. | [Details](RESULTS.md#memory-safety) |
 | No regressions in existing Chromium tests | Passed: 521 tests ran as expected, 26 didn't: 23 of them also fail without the feature. | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
 | Security review | Passed: the notes are in Details | [Details](RESULTS.md#security-review) |
