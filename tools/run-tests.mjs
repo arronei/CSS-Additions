@@ -384,6 +384,9 @@ async function reset() {
   }
   modifiers = 0;
   pointer = { x: 0, y: 0, buttons: 0 };
+  // The browser refuses fullscreen and pointer lock to a page whose view doesn't have the focus, which the focus
+  // emulation below doesn't change. Headless Chrome on Windows doesn't give it the focus.
+  await send('Page.bringToFront');
   await send('Network.clearBrowserCookies');
   for (const origin of server.takeOrigins()) await send('Storage.clearDataForOrigin', { origin, storageTypes: 'all' });
 }
