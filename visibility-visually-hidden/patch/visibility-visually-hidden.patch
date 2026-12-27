@@ -1,4 +1,4 @@
-From 31a73df32a7eaf0945ae9accfac04b6f7fbb2f8a Mon Sep 17 00:00:00 2001
+From 2f4b0988f40a01a70a7eab29085214a133406e21 Mon Sep 17 00:00:00 2001
 From: Arron Eicholz <arronei@me.com>
 Date: Wed, 16 Dec 2026 17:34:29 -0800
 Subject: [PATCH] [Project Incubator] visibility: visually-hidden
@@ -21,29 +21,50 @@ Not upstreamed: an experiment published by Project Incubator.
  chrome/browser/flag-metadata.json             |   7 +
  chrome/browser/flag_descriptions.h            |   6 +
  .../css_visibility_interpolation_type.cc      |   7 +
- .../renderer/core/css/css_properties.json5    |   9 +-
+ .../renderer/core/css/css_properties.json5    |  10 +
  .../core/css/css_value_keywords.json5         |   1 +
- .../properties/longhands/longhands_custom.cc  |  18 +
- .../core/css/resolver/style_adjuster.cc       |  75 +++
+ .../properties/longhands/longhands_custom.cc  |  19 +
+ .../core/css/resolver/style_adjuster.cc       | 100 ++++
  .../core/editing/element_inner_text.cc        |   4 +-
  .../core/editing/iterators/text_iterator.cc   |   2 +-
  .../text_iterator_text_node_handler.cc        |   2 +-
  .../renderer/core/layout/absolute_utils.cc    |  11 +
- .../layout/scrollable_overflow_calculator.cc  |   7 +
+ .../core/layout/block_layout_algorithm.cc     |  47 +-
+ .../core/layout/box_fragment_builder.h        |   6 +
+ .../core/layout/inline/inline_box_state.h     |   5 +
+ .../core/layout/inline/line_breaker.cc        |  21 +-
+ .../layout/inline/logical_line_builder.cc     |   6 +-
+ .../renderer/core/layout/inline/ruby_utils.cc |  42 +-
+ .../renderer/core/layout/inline/ruby_utils.h  |   3 +
+ .../layout/scrollable_overflow_calculator.cc  |  14 +
+ .../core/layout/table/layout_table_cell.cc    |   3 +
+ .../core/layout/table/layout_table_column.cc  |  17 +-
+ .../core/layout/table/layout_table_row.cc     |  18 +
+ .../core/layout/table/layout_table_row.h      |   5 +
+ .../core/layout/table/layout_table_section.cc |  10 +
+ .../core/layout/table/table_borders.cc        |  50 +-
+ .../layout/table/table_layout_algorithm.cc    |  67 ++-
+ .../table/table_layout_algorithm_types.cc     |  13 +-
+ .../table/table_layout_algorithm_types.h      |   6 +
+ .../core/layout/table/table_layout_utils.cc   | 137 ++++-
+ .../core/layout/table/table_layout_utils.h    |   6 +
+ .../table/table_row_layout_algorithm.cc       |  32 +-
+ .../table/table_section_layout_algorithm.cc   |  12 +-
+ .../renderer/core/style/computed_style.cc     |  17 +
  .../renderer/core/style/computed_style.h      |  13 +-
  .../style/computed_style_extra_fields.json5   |  24 +
  .../modules/accessibility/ax_node_object.cc   |   2 +-
  .../modules/accessibility/ax_object.cc        |   6 +-
  .../platform/runtime_enabled_features.json5   |  14 +
  .../visibility-visually-hidden/README.md      |  67 +++
- .../edge-cases.html                           | 138 +++++
+ .../edge-cases.html                           | 280 +++++++++
  .../support/helpers.js                        | 123 ++++
  ...ibility-visually-hidden-accessibility.html | 136 +++++
  ...ly-hidden-assistive-technology-manual.html |  84 +++
  ...visibility-visually-hidden-copy.https.html |  33 ++
  ...y-visually-hidden-find-in-page-manual.html |  66 +++
  ...isually-hidden-find-in-page.tentative.html |  53 ++
- ...isibility-visually-hidden-interaction.html | 163 ++++++
+ ...isibility-visually-hidden-interaction.html | 168 ++++++
  .../visibility-visually-hidden-layout.html    | 534 ++++++++++++++++++
  ...bility-visually-hidden-other-features.html | 282 +++++++++
  ...ty-visually-hidden-paint-author-rules.html |  19 +
@@ -55,7 +76,7 @@ Not upstreamed: an experiment published by Project Incubator.
  .../visibility-visually-hidden-paint.html     |  13 +
  .../visibility-visually-hidden-parsing.html   |  58 ++
  tools/metrics/histograms/enums.xml            |   2 +
- 38 files changed, 2067 insertions(+), 10 deletions(-)
+ 59 files changed, 2688 insertions(+), 93 deletions(-)
  create mode 100644 third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/README.md
  create mode 100644 third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/edge-cases.html
  create mode 100644 third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/support/helpers.js
@@ -91,10 +112,10 @@ index a306559577d2c..87238b44805c9 100644
       flag_descriptions::kExperimentalWebPlatformFeaturesName,
       flag_descriptions::kExperimentalWebPlatformFeaturesDescription, kOsAll,
 diff --git a/chrome/browser/flag-metadata.json b/chrome/browser/flag-metadata.json
-index cedf4a6153944..212e3ccb5a32c 100644
+index 0fdfe4ba40fcf..3488236003ca6 100644
 --- a/chrome/browser/flag-metadata.json
 +++ b/chrome/browser/flag-metadata.json
-@@ -3841,6 +3841,13 @@
+@@ -3846,6 +3846,13 @@
      "owners": [ "bwwilliams@google.com", "hiramahmood@google.com", "jhimawan@google.com", "scottyoder@google.com", "treib@google.com" ],
      "expiry_milestone": 180
    },
@@ -151,15 +172,17 @@ index 034701aa1fe91..091ce08571797 100644
  
  }  // namespace blink
 diff --git a/third_party/blink/renderer/core/css/css_properties.json5 b/third_party/blink/renderer/core/css/css_properties.json5
-index 7c959982fd074..0d33f5e1178ba 100644
+index 7c959982fd074..6373385815415 100644
 --- a/third_party/blink/renderer/core/css/css_properties.json5
 +++ b/third_party/blink/renderer/core/css/css_properties.json5
-@@ -7053,11 +7053,18 @@
+@@ -7053,11 +7053,21 @@
      {
        name: "visibility",
        property_methods: ["CSSValueFromComputedStyleInternal"],
--      independent: true,
-+      // Project Incubator: not independent, and a custom ApplyValue, so that
++      // Independent, except that ComputedStyle::ComputeDifference() asks for a
++      // full recalc when visually-hidden comes or goes (Project Incubator).
+       independent: true,
++      // Project Incubator: a custom ApplyValue, so that
 +      // visibility: visually-hidden can tell an explicit value from an
 +      // inherited one (see VisibilityComputedVisible).
 +      style_builder_custom_functions: ["value"],
@@ -187,10 +210,10 @@ index fa32aebb9af2c..acabdea42f67e 100644
      // white-space and its longhands (white-space-collapse and text-wrap)
      // https://w3c.github.io/csswg-drafts/css-text-4/#white-space-property
 diff --git a/third_party/blink/renderer/core/css/properties/longhands/longhands_custom.cc b/third_party/blink/renderer/core/css/properties/longhands/longhands_custom.cc
-index 8d40bbe794c0f..72f538b762211 100644
+index 8d40bbe794c0f..74a5325856d03 100644
 --- a/third_party/blink/renderer/core/css/properties/longhands/longhands_custom.cc
 +++ b/third_party/blink/renderer/core/css/properties/longhands/longhands_custom.cc
-@@ -11259,9 +11259,27 @@ const CSSValue* Visibility::CSSValueFromComputedStyleInternal(
+@@ -11259,9 +11259,28 @@ const CSSValue* Visibility::CSSValueFromComputedStyleInternal(
      const LayoutObject*,
      bool allow_visited_style,
      CSSValuePhase value_phase) const {
@@ -210,6 +233,7 @@ index 8d40bbe794c0f..72f538b762211 100644
 +  ComputedStyleBuilder& builder = state.StyleBuilder();
 +  builder.SetVisibility(
 +      To<CSSIdentifierValue>(value).ConvertTo<EVisibility>());
++  builder.SetVisibilityIsInherited(false);
 +  // Project Incubator: an explicit value is the element's own computed value,
 +  // not one coerced inside a visually hidden root (see StyleAdjuster).
 +  builder.SetVisibilityComputedVisible(false);
@@ -219,10 +243,10 @@ index 8d40bbe794c0f..72f538b762211 100644
      const ComputedStyle& style,
      const LayoutObject*,
 diff --git a/third_party/blink/renderer/core/css/resolver/style_adjuster.cc b/third_party/blink/renderer/core/css/resolver/style_adjuster.cc
-index 1ec7400d46712..e36694e0dbdb6 100644
+index 1ec7400d46712..c92f99b9b4544 100644
 --- a/third_party/blink/renderer/core/css/resolver/style_adjuster.cc
 +++ b/third_party/blink/renderer/core/css/resolver/style_adjuster.cc
-@@ -1319,6 +1319,92 @@ void StyleAdjuster::AdjustComputedStyle(StyleResolverState& state,
+@@ -1319,6 +1319,93 @@ void StyleAdjuster::AdjustComputedStyle(StyleResolverState& state,
      }
    }
  
@@ -256,14 +280,19 @@ index 1ec7400d46712..e36694e0dbdb6 100644
 +    const bool parent_is_contents_root =
 +        parent_style.IsVisuallyHiddenRoot() &&
 +        parent_style.Display() == EDisplay::kContents;
-+    builder.SetIsVisuallyHiddenRoot(is_root);
++    const bool is_layout_root =
++        is_root ||
++        (parent_is_contents_root && builder.Display() != EDisplay::kNone);
++    builder.SetIsVisuallyHiddenRoot(is_layout_root);
 +    // A structural root (a table part, a ruby part, a caption or display:
 +    // contents) keeps its position and display, and its place in the
 +    // structure.
-+    // TODO: arronei: its contents should be laid out in an anonymous
-+    // absolutely positioned block, so it takes no space in its table; they are
-+    // laid out in place. A ruby annotation takes no space (see
-+    // LineBreaker::HandleRuby() and LogicalRubyColumn::is_visually_hidden).
++    // It takes up no space there: see IsInVisuallyHiddenTablePart() for a cell,
++    // a row and a row group, TableLayoutAlgorithm for a caption, CreateColumn()
++    // for a column, and LineBreaker::HandleRuby() and
++    // LogicalRubyColumn::is_visually_hidden for a ruby annotation.
++    // BlockLayoutAlgorithm::Layout() gives the contents of a cell their
++    // max-content size.
 +    // A part that is blockified below isn't a structural root: its computed
 +    // display is block.
 +    const EDisplay display = builder.Display();
@@ -283,7 +312,7 @@ index 1ec7400d46712..e36694e0dbdb6 100644
 +        display == EDisplay::kRubyText;
 +    const bool is_structural = display == EDisplay::kContents ||
 +                               (is_table_or_ruby_part && !is_blockified);
-+    if (is_root && is_structural && display != EDisplay::kContents) {
++    if (is_layout_root && is_structural && display != EDisplay::kContents) {
 +      // Its used padding and border are 0, and it has no minimum size.
 +      // TODO: arronei: the spec changes only the used values, but this also
 +      // changes the computed ones that getComputedStyle() gives.
@@ -299,23 +328,19 @@ index 1ec7400d46712..e36694e0dbdb6 100644
 +      builder.SetMinWidth(Length::Auto());
 +      builder.SetMinHeight(Length::Auto());
 +    }
-+    if (((is_root && !is_structural) ||
-+         (parent_is_contents_root && display != EDisplay::kNone &&
-+          display != EDisplay::kContents)) &&
-+        !builder.HasOutOfFlowPosition()) {
++    if (is_layout_root && !is_structural && !builder.HasOutOfFlowPosition()) {
 +      // A visually hidden root takes up no space: static, relative and sticky
 +      // compute to absolute, so it sits at its static position, at its natural
 +      // size, and is blockified below. This includes the root element, which
 +      // has no parent element (#the-value).
 +      builder.SetPosition(EPosition::kAbsolute);
-+      builder.SetIsVisuallyHiddenRoot(true);
 +    }
 +  }
 +
    // Top-layer positioning must precede the SVG override, which in turn must
    // precede blockification and the other position-dependent adjustments.
    if (styled_svg_element && !styled_svg_element->IsOutermostSVGSVGElement()) {
-@@ -1728,6 +1814,19 @@ bool StyleAdjuster::IsCacheCompatible(
+@@ -1728,6 +1815,19 @@ bool StyleAdjuster::IsCacheCompatible(
      // that can affect the computed values in the child.
      return false;
    }
@@ -405,6 +430,306 @@ index 68a85d038754b..43abdd70e5783 100644
            return Length::FitContent();
          case AutoSizeBehavior::kStretchExplicit:
            return Length::Stretch();
+diff --git a/third_party/blink/renderer/core/layout/block_layout_algorithm.cc b/third_party/blink/renderer/core/layout/block_layout_algorithm.cc
+index 92215dd66a621..c9efd73271d93 100644
+--- a/third_party/blink/renderer/core/layout/block_layout_algorithm.cc
++++ b/third_party/blink/renderer/core/layout/block_layout_algorithm.cc
+@@ -577,6 +577,32 @@ LogicalOffset BlockLayoutAlgorithm::CalculateLogicalOffset(
+ 
+ const LayoutResult* BlockLayoutAlgorithm::Layout() {
+   const LayoutResult* result = nullptr;
++
++  // Project Incubator: the contents of a visually hidden table cell have their
++  // max-content inline-size and start at the start edge of the cell, whatever
++  // the inline-size of its column.
++  // https://arronei.github.io/CSS-Additions/visibility-visually-hidden/spec/#layout
++  if (GetConstraintSpace().IsTableCell() && IsInVisuallyHiddenTablePart(Node()))
++      [[unlikely]] {
++    const LayoutUnit max_content_size =
++        Node()
++            .ComputeMinMaxSizes(Style().GetWritingMode(), SizeType::kIntrinsic,
++                                GetConstraintSpace(),
++                                MinMaxSizesInput::Unconstrained())
++            .sizes.max_size -
++        BorderScrollbarPadding().InlineSum();
++    if (max_content_size != ChildAvailableSize().inline_size) {
++      container_builder_.SetChildAvailableInlineSize(max_content_size);
++      // Its lines may have been aligned in another inline-size.
++      previous_result_ = nullptr;
++      child_percentage_size_ = CalculateChildPercentageSize(
++          GetConstraintSpace(), Node(), ChildAvailableSize());
++      replaced_child_percentage_size_ = CalculateReplacedChildPercentageSize(
++          GetConstraintSpace(), Node(), ChildAvailableSize(),
++          BorderScrollbarPadding(), BorderPadding());
++    }
++  }
++
+   // Inline children require an inline child layout context to be
+   // passed between siblings. We want to stack-allocate that one, but
+   // only on demand, as it's quite big.
+@@ -693,6 +719,13 @@ const LayoutResult* BlockLayoutAlgorithm::LayoutInlineChild(
+       cloned_algorithm.pending_margin_end_trim_child_ =
+           pending_margin_end_trim_child_;
+       cloned_algorithm.is_measuring_text_fit_ = true;
++      // Project Incubator: these can differ in a visually hidden table cell
++      // (see Layout()).
++      cloned_algorithm.container_builder_.SetChildAvailableInlineSize(
++          ChildAvailableSize().inline_size);
++      cloned_algorithm.child_percentage_size_ = child_percentage_size_;
++      cloned_algorithm.replaced_child_percentage_size_ =
++          replaced_child_percentage_size_;
+       const LayoutResult* result =
+           cloned_algorithm.LayoutInlineChild(node, nullptr);
+       // The layout might abort with non-success status. For example, it may
+@@ -814,6 +847,16 @@ inline const LayoutResult* BlockLayoutAlgorithm::Layout(
+   const auto& constraint_space = GetConstraintSpace();
+   container_builder_.SetBfcLineOffset(
+       constraint_space.GetBfcOffset().line_offset);
++  // Project Incubator: the contents of a visually hidden table cell have their
++  // own inline-size (see Layout()). They start at the start edge of the cell,
++  // which is the line-right one in right-to-left text.
++  if (constraint_space.IsTableCell() && IsRtl(constraint_space.Direction()) &&
++      IsInVisuallyHiddenTablePart(Node())) [[unlikely]] {
++    container_builder_.SetBfcLineOffset(
++        constraint_space.GetBfcOffset().line_offset +
++        ChildAvailableSize().inline_size +
++        BorderScrollbarPadding().InlineSum() - container_builder_.InlineSize());
++  }
+ 
+   if (auto adjoining_object_types =
+           constraint_space.GetAdjoiningObjectTypes()) {
+@@ -1825,7 +1868,9 @@ void BlockLayoutAlgorithm::HandleFloat(
+       LogicalFragment(constraint_space.GetWritingDirection(), physical_fragment)
+           .InlineSize();
+ 
+-  BfcOffset bfc_offset = {constraint_space.GetBfcOffset().line_offset,
++  // Project Incubator: the builder's offset, because it isn't the constraint
++  // space's in a visually hidden table cell (see Layout()).
++  BfcOffset bfc_offset = {container_builder_.BfcLineOffset(),
+                           container_builder_.BfcBlockOffset().value_or(
+                               constraint_space.ExpectedBfcBlockOffset())};
+ 
+diff --git a/third_party/blink/renderer/core/layout/box_fragment_builder.h b/third_party/blink/renderer/core/layout/box_fragment_builder.h
+index 2a069f30b6249..eb30637855938 100644
+--- a/third_party/blink/renderer/core/layout/box_fragment_builder.h
++++ b/third_party/blink/renderer/core/layout/box_fragment_builder.h
+@@ -327,6 +327,12 @@ class CORE_EXPORT BoxFragmentBuilder final : public FragmentBuilder {
+     DCHECK(initial_fragment_geometry_);
+     return child_available_size_;
+   }
++  // Project Incubator: for a visually hidden table cell, whose contents aren't
++  // laid out at the inline-size of the cell.
++  // https://arronei.github.io/CSS-Additions/visibility-visually-hidden/spec/#layout
++  void SetChildAvailableInlineSize(LayoutUnit inline_size) {
++    child_available_size_.inline_size = inline_size;
++  }
+   const BlockNode& Node() const {
+     DCHECK(node_);
+     return To<BlockNode>(node_);
+diff --git a/third_party/blink/renderer/core/layout/inline/inline_box_state.h b/third_party/blink/renderer/core/layout/inline/inline_box_state.h
+index 9cb689b79c1ff..3cec29da7e39f 100644
+--- a/third_party/blink/renderer/core/layout/inline/inline_box_state.h
++++ b/third_party/blink/renderer/core/layout/inline/inline_box_state.h
+@@ -434,6 +434,11 @@ struct CORE_EXPORT LogicalRubyColumn
+   // `ruby-position` property value.
+   RubyPosition ruby_position = RubyPosition::kOver;
+ 
++  // Project Incubator: whether the annotation is a visually hidden root, which
++  // takes up no space.
++  // https://arronei.github.io/CSS-Additions/visibility-visually-hidden/#layout
++  bool is_visually_hidden = false;
++
+   InlineLayoutStateStack state_stack;
+ 
+   void Trace(Visitor* visitor) const;
+diff --git a/third_party/blink/renderer/core/layout/inline/line_breaker.cc b/third_party/blink/renderer/core/layout/inline/line_breaker.cc
+index f851e2a5a8c6a..75202bed99c18 100644
+--- a/third_party/blink/renderer/core/layout/inline/line_breaker.cc
++++ b/third_party/blink/renderer/core/layout/inline/line_breaker.cc
+@@ -371,10 +371,16 @@ inline LayoutTextCombine* MayBeTextCombine(const InlineItem* item) {
+ }
+ 
+ LayoutUnit MaxLineWidth(const LineInfo& base_line,
+-                        const HeapVector<LineInfo, 1>& annotation_lines) {
++                        const HeapVector<LineInfo, 1>& annotation_lines,
++                        const Vector<bool, 1>& visually_hidden_annotations) {
+   LayoutUnit max = base_line.Width();
+-  for (const auto& line : annotation_lines) {
+-    max = std::max(max, line.Width());
++  for (wtf_size_t i = 0; i < annotation_lines.size(); ++i) {
++    // Project Incubator: a visually hidden annotation takes up no space.
++    // https://arronei.github.io/CSS-Additions/visibility-visually-hidden/#layout
++    if (visually_hidden_annotations[i]) {
++      continue;
++    }
++    max = std::max(max, annotation_lines[i].Width());
+   }
+   return max;
+ }
+@@ -3470,7 +3476,10 @@ bool LineBreaker::HandleRuby(LineInfo* line_info, LayoutUnit retry_size) {
+   const wtf_size_t number_of_annotations = annotation_data.size();
+   HeapVector<LineInfo, 1> annotation_line_list;
+   annotation_line_list.reserve(number_of_annotations);
++  Vector<bool, 1> visually_hidden_annotations;
+   for (const auto& data : annotation_data) {
++    visually_hidden_annotations.push_back(
++        annotation_style(data).IsVisuallyHiddenRoot());
+     annotation_line_list.push_back(
+         CreateSubLineInfo(data.start, data.end_item_index,
+                           annotation_style(data), LineBreakerMode::kMaxContent,
+@@ -3478,7 +3487,8 @@ bool LineBreaker::HandleRuby(LineInfo* line_info, LayoutUnit retry_size) {
+     annotation_line_list.back().OverrideLineStyle(annotation_style(data));
+   }
+ 
+-  LayoutUnit ruby_size = MaxLineWidth(base_line_info, annotation_line_list);
++  LayoutUnit ruby_size = MaxLineWidth(base_line_info, annotation_line_list,
++                                      visually_hidden_annotations);
+   LayoutUnit available = RemainingAvailableWidth().ClampNegativeToZero();
+   wtf_size_t ruby_index = line_info->Results().size();
+   AnnotationOverhang overhang = GetOverhang(
+@@ -3559,7 +3569,8 @@ bool LineBreaker::HandleRuby(LineInfo* line_info, LayoutUnit retry_size) {
+     annotation_is_broken = annotation_is_broken || line.GetBreakToken();
+   }
+ 
+-  ruby_size = MaxLineWidth(base_line_info, annotation_line_list);
++  ruby_size = MaxLineWidth(base_line_info, annotation_line_list,
++                           visually_hidden_annotations);
+   InlineItemResult* result =
+       AddRubyColumnResult(item, base_line_info, annotation_line_list,
+                           annotation_data, ruby_size, ruby_token, *line_info);
+diff --git a/third_party/blink/renderer/core/layout/inline/logical_line_builder.cc b/third_party/blink/renderer/core/layout/inline/logical_line_builder.cc
+index 0a4af2a193eea..d196fb8d253e4 100644
+--- a/third_party/blink/renderer/core/layout/inline/logical_line_builder.cc
++++ b/third_party/blink/renderer/core/layout/inline/logical_line_builder.cc
+@@ -622,7 +622,11 @@ InlineBoxState* LogicalLineBuilder::PlaceRubyColumn(
+   for (wtf_size_t i = 0; i < ruby_column.annotation_line_list.size(); ++i) {
+     LogicalRubyColumn& logical_column =
+         box_states_->RubyColumnAt(ruby_column_start_index + i);
+-    if (!ruby_column.annotation_line_list[i].IsEmptyLine()) {
++    logical_column.is_visually_hidden = ruby_column.annotation_line_list[i]
++                                            .LineStyle()
++                                            .IsVisuallyHiddenRoot();
++    if (!ruby_column.annotation_line_list[i].IsEmptyLine() &&
++        !logical_column.is_visually_hidden) {
+       if (!line_box[start_index].has_over_annotation &&
+           logical_column.ruby_position == RubyPosition::kOver) {
+         for (wtf_size_t j = start_index; j < line_box.size(); ++j) {
+diff --git a/third_party/blink/renderer/core/layout/inline/ruby_utils.cc b/third_party/blink/renderer/core/layout/inline/ruby_utils.cc
+index fb6a1ded33aa0..00d16648d46fe 100644
+--- a/third_party/blink/renderer/core/layout/inline/ruby_utils.cc
++++ b/third_party/blink/renderer/core/layout/inline/ruby_utils.cc
+@@ -1064,12 +1064,19 @@ FontHeight RubyBlockPositionCalculator::HandleRubyLine(
+           create_level_and_update_depth(current_level, depth_stack.back());
+       RubyLine& annotation_line = EnsureRubyLine(annotation_level);
+       annotation_line.Append(*closing_depth.column);
++      if (closing_depth.column->is_visually_hidden) {
++        // Project Incubator: so are the annotations inside it.
++        for (auto& sub_column : closing_depth.column->RubyColumnList()) {
++          sub_column->is_visually_hidden = true;
++        }
++      }
+       FontHeight closing_metrics = HandleRubyLine(
+           annotation_line, closing_depth.column->RubyColumnList());
+       annotation_line.MaybeRecordBaseIndexes(*closing_depth.column);
+ 
+       LayoutUnit annotation_height = LayoutUnit();
+-      if (closing_depth.column->annotation_items) {
++      if (closing_depth.column->annotation_items &&
++          !closing_depth.column->is_visually_hidden) {
+         annotation_height =
+             ComputeLogicalLineEmHeight(*closing_depth.column->annotation_items)
+                 .LineHeight();
+@@ -1123,10 +1130,15 @@ RubyBlockPositionCalculator& RubyBlockPositionCalculator::PlaceLines(
+       ComputeRelativeOffsets(*root, base_line_items, line_box_metrics);
+   ComputeOffsetsFromBase(*root, LayoutUnit());
+ 
+-  if (!root->OverChildren().empty()) {
++  // Project Incubator: levels with only visually hidden annotations don't
++  // count.
++  auto has_visible_column = [](const Member<RubyLine>& line) {
++    return line->HasVisibleColumn();
++  };
++  if (std::ranges::any_of(root->OverChildren(), has_visible_column)) {
+     annotation_metrics_.ascent = total_subtree_metrics.ascent;
+   }
+-  if (!root->UnderChildren().empty()) {
++  if (std::ranges::any_of(root->UnderChildren(), has_visible_column)) {
+     annotation_metrics_.descent = total_subtree_metrics.descent;
+   }
+   return *this;
+@@ -1196,7 +1208,7 @@ void RubyBlockPositionCalculator::AccumulateColumnOffsets(
+     const LogicalRubyColumn& column,
+     LayoutUnit& min_offset,
+     LayoutUnit& max_offset) const {
+-  if (column.annotation_items) {
++  if (column.annotation_items && !column.is_visually_hidden) {
+     const RubyLine* associated_line = nullptr;
+     for (const auto& line : ruby_lines_) {
+       if (line->ContainsColumn(&column)) {
+@@ -1485,6 +1497,17 @@ FontHeight RubyBlockPositionCalculator::RubyLine::UpdateMetrics() {
+   DCHECK(metrics_.IsEmpty());
+   metrics_ = FontHeight();
+   for (auto& column : column_list_) {
++    // Project Incubator: a visually hidden annotation adds nothing to the
++    // metrics. Its contents are at their static position: the top of a line
++    // with no height.
++    // https://arronei.github.io/CSS-Additions/visibility-visually-hidden/#layout
++    if (column->is_visually_hidden) {
++      const LayoutUnit ascent =
++          ComputeLogicalLineEmHeight(*column->annotation_items).ascent;
++      column->annotation_items->MoveInBlockDirection(ascent);
++      column->state_stack.MoveBoxDataInBlockDirection(ascent);
++      continue;
++    }
+     const auto margins = column->state_stack.AnnotationBoxBlockAxisMargins();
+     if (!margins.has_value()) {
+       metrics_.Unite(ComputeLogicalLineEmHeight(*column->annotation_items));
+@@ -1527,7 +1550,7 @@ FontHeight RubyBlockPositionCalculator::RubyLine::ComputeLevelEmphasisHeights(
+     return ComputeEmphasisHeights(base_line_items);
+   }
+   for (const auto& column : column_list_) {
+-    if (column->annotation_items) {
++    if (column->annotation_items && !column->is_visually_hidden) {
+       heights.Unite(ComputeEmphasisHeights(*column->annotation_items));
+     }
+   }
+@@ -1552,7 +1575,7 @@ RubyBlockPositionCalculator::RubyLine::ComputeParentEmphasisHeightsForChild(
+     }
+   } else {
+     for (const auto& node_col : column_list_) {
+-      if (node_col->annotation_items) {
++      if (node_col->annotation_items && !node_col->is_visually_hidden) {
+         heights.Unite(ComputeEmphasisHeights(*node_col->annotation_items));
+       }
+     }
+@@ -1565,6 +1588,13 @@ bool RubyBlockPositionCalculator::RubyLine::ContainsColumn(
+   return std::ranges::find(column_list_, column) != column_list_.end();
+ }
+ 
++bool RubyBlockPositionCalculator::RubyLine::HasVisibleColumn() const {
++  return std::ranges::any_of(
++      column_list_, [](const Member<LogicalRubyColumn>& column) {
++        return !column->is_visually_hidden;
++      });
++}
++
+ // ================================================================
+ 
+ void RubyBlockPositionCalculator::AnnotationDepth::Trace(
+diff --git a/third_party/blink/renderer/core/layout/inline/ruby_utils.h b/third_party/blink/renderer/core/layout/inline/ruby_utils.h
+index 02fb97d8a9a4e..85bd321fee19b 100644
+--- a/third_party/blink/renderer/core/layout/inline/ruby_utils.h
++++ b/third_party/blink/renderer/core/layout/inline/ruby_utils.h
+@@ -188,6 +188,9 @@ class CORE_EXPORT RubyBlockPositionCalculator {
+ 
+     // Returns true if the given `column` is part of this ruby level.
+     bool ContainsColumn(const LogicalRubyColumn* column) const;
++    // Project Incubator: returns true if any annotation in this level isn't
++    // visually hidden.
++    bool HasVisibleColumn() const;
+ 
+     const HeapVector<Member<LogicalRubyColumn>>& ColumnListForTesting() const {
+       return column_list_;
 diff --git a/third_party/blink/renderer/core/layout/scrollable_overflow_calculator.cc b/third_party/blink/renderer/core/layout/scrollable_overflow_calculator.cc
 index c41efca764489..f41a33c74fcac 100644
 --- a/third_party/blink/renderer/core/layout/scrollable_overflow_calculator.cc
@@ -437,6 +762,882 @@ index c41efca764489..f41a33c74fcac 100644
    // If the fragment is anonymous, just return its scrollable-overflow (don't
    // apply any incorrect transforms, etc).
    if (!child_fragment.IsCSSBox())
+diff --git a/third_party/blink/renderer/core/layout/table/layout_table_cell.cc b/third_party/blink/renderer/core/layout/table/layout_table_cell.cc
+index eb6ebb7c7ef8c..91913b90f43c7 100644
+--- a/third_party/blink/renderer/core/layout/table/layout_table_cell.cc
++++ b/third_party/blink/renderer/core/layout/table/layout_table_cell.cc
+@@ -97,6 +97,9 @@ void LayoutTableCell::StyleDidChange(
+   if (LayoutTable* table = Table()) {
+     if (old_style &&
+         (!old_style->BorderVisuallyEqual(new_style) ||
++         // Project Incubator: a visually hidden root has no borders.
++         old_style->IsVisuallyHiddenRoot() !=
++             new_style.IsVisuallyHiddenRoot() ||
+          old_style->GetWritingDirection() != new_style.GetWritingDirection())) {
+       table->GridBordersChanged();
+     }
+diff --git a/third_party/blink/renderer/core/layout/table/layout_table_column.cc b/third_party/blink/renderer/core/layout/table/layout_table_column.cc
+index 2ed571923cba8..0a51f01d954a1 100644
+--- a/third_party/blink/renderer/core/layout/table/layout_table_column.cc
++++ b/third_party/blink/renderer/core/layout/table/layout_table_column.cc
+@@ -76,13 +76,18 @@ void LayoutTableColumn::StyleDidChange(
+       }
+       if (diff.NeedsFullLayout()) {
+         table->SetIntrinsicLogicalWidthsDirty();
++        // Project Incubator: a visually hidden column or column group has no
++        // borders, and its columns can be merged.
+         if (old_style &&
+-            TableTypes::CreateColumn(*old_style,
+-                                     /* default_inline_size */ std::nullopt,
+-                                     table->Style().IsFixedTableLayout()) !=
+-                TableTypes::CreateColumn(new_style,
+-                                         /* default_inline_size */ std::nullopt,
+-                                         table->Style().IsFixedTableLayout())) {
++            (old_style->IsVisuallyHiddenRoot() !=
++                 new_style.IsVisuallyHiddenRoot() ||
++             TableTypes::CreateColumn(*old_style,
++                                      /* default_inline_size */ std::nullopt,
++                                      table->Style().IsFixedTableLayout()) !=
++                 TableTypes::CreateColumn(
++                     new_style,
++                     /* default_inline_size */ std::nullopt,
++                     table->Style().IsFixedTableLayout()))) {
+           table->GridBordersChanged();
+         }
+       }
+diff --git a/third_party/blink/renderer/core/layout/table/layout_table_row.cc b/third_party/blink/renderer/core/layout/table/layout_table_row.cc
+index ea10be4fe93cb..cdff6555e430b 100644
+--- a/third_party/blink/renderer/core/layout/table/layout_table_row.cc
++++ b/third_party/blink/renderer/core/layout/table/layout_table_row.cc
+@@ -6,6 +6,7 @@
+ 
+ #include "third_party/blink/renderer/core/css/resolver/style_resolver.h"
+ #include "third_party/blink/renderer/core/editing/position_with_affinity.h"
++#include "third_party/blink/renderer/core/layout/layout_object_inlines.h"
+ #include "third_party/blink/renderer/core/layout/table/layout_table.h"
+ #include "third_party/blink/renderer/core/layout/table/layout_table_cell.h"
+ #include "third_party/blink/renderer/core/layout/table/layout_table_section.h"
+@@ -100,13 +101,30 @@ void LayoutTableRow::StyleDidChange(
+   if (LayoutTable* table = Table()) {
+     if (old_style &&
+         (!old_style->BorderVisuallyEqual(new_style) ||
++         // Project Incubator: a visually hidden root has no borders.
++         old_style->IsVisuallyHiddenRoot() !=
++             new_style.IsVisuallyHiddenRoot() ||
+          old_style->GetWritingDirection() != new_style.GetWritingDirection())) {
+       table->GridBordersChanged();
+     }
+   }
++  // Project Incubator: the contents of the cells are laid out in another way
++  // in a visually hidden row (see BlockLayoutAlgorithm::Layout()).
++  if (old_style &&
++      old_style->IsVisuallyHiddenRoot() != new_style.IsVisuallyHiddenRoot()) {
++    SetCellsNeedLayout();
++  }
+   LayoutBlock::StyleDidChange(diff, old_style, new_style, style_change_context);
+ }
+ 
++void LayoutTableRow::SetCellsNeedLayout() {
++  NOT_DESTROYED();
++  for (LayoutTableCell* cell = FirstCell(); cell; cell = cell->NextCell()) {
++    cell->SetNeedsLayoutAndIntrinsicWidthsRecalc(
++        layout_invalidation_reason::kStyleChange);
++  }
++}
++
+ LayoutBlock* LayoutTableRow::CreateAnonymousChild() const {
+   NOT_DESTROYED();
+   return LayoutTableCell::CreateAnonymousWithParent(*this);
+diff --git a/third_party/blink/renderer/core/layout/table/layout_table_row.h b/third_party/blink/renderer/core/layout/table/layout_table_row.h
+index 7d522df274a6c..1ae0efae36d7d 100644
+--- a/third_party/blink/renderer/core/layout/table/layout_table_row.h
++++ b/third_party/blink/renderer/core/layout/table/layout_table_row.h
+@@ -30,6 +30,11 @@ class CORE_EXPORT LayoutTableRow : public LayoutBlock {
+   LayoutTableSection* Section() const;
+   LayoutTable* Table() const;
+ 
++  // Project Incubator: for when the row or its section becomes visually hidden
++  // or stops being so.
++  // https://arronei.github.io/CSS-Additions/visibility-visually-hidden/spec/#layout
++  void SetCellsNeedLayout();
++
+   // LayoutBlock methods start.
+ 
+   const char* GetName() const override {
+diff --git a/third_party/blink/renderer/core/layout/table/layout_table_section.cc b/third_party/blink/renderer/core/layout/table/layout_table_section.cc
+index fa483700306d1..3ae08c945ecc8 100644
+--- a/third_party/blink/renderer/core/layout/table/layout_table_section.cc
++++ b/third_party/blink/renderer/core/layout/table/layout_table_section.cc
+@@ -79,10 +79,20 @@ void LayoutTableSection::StyleDidChange(
+   if (LayoutTable* table = Table()) {
+     if (old_style &&
+         (!old_style->BorderVisuallyEqual(new_style) ||
++         // Project Incubator: a visually hidden root has no borders.
++         old_style->IsVisuallyHiddenRoot() !=
++             new_style.IsVisuallyHiddenRoot() ||
+          old_style->GetWritingDirection() != new_style.GetWritingDirection())) {
+       table->GridBordersChanged();
+     }
+   }
++  // Project Incubator: see LayoutTableRow::StyleDidChange().
++  if (old_style &&
++      old_style->IsVisuallyHiddenRoot() != new_style.IsVisuallyHiddenRoot()) {
++    for (LayoutTableRow* row = FirstRow(); row; row = row->NextRow()) {
++      row->SetCellsNeedLayout();
++    }
++  }
+   LayoutBlock::StyleDidChange(diff, old_style, new_style, style_change_context);
+ }
+ 
+diff --git a/third_party/blink/renderer/core/layout/table/table_borders.cc b/third_party/blink/renderer/core/layout/table/table_borders.cc
+index e96e9fda86536..5789db7a2da6f 100644
+--- a/third_party/blink/renderer/core/layout/table/table_borders.cc
++++ b/third_party/blink/renderer/core/layout/table/table_borders.cc
+@@ -54,6 +54,10 @@ class ColBordersMarker {
+   void VisitCol(const LayoutInputNode& column,
+                 wtf_size_t start_column_index,
+                 wtf_size_t span) {
++    // Project Incubator: nothing of a visually hidden column is painted.
++    if (is_colgroup_visually_hidden || column.Style().IsVisuallyHiddenRoot()) {
++      return;
++    }
+     for (wtf_size_t i = 0; i < span; ++i) {
+       wtf_size_t current_column_index = start_column_index + i;
+       borders.MergeBorders(0, current_column_index, table_row_count, 1,
+@@ -62,11 +66,15 @@ class ColBordersMarker {
+     }
+   }
+   void EnterColgroup(const LayoutInputNode& colgroup,
+-                     wtf_size_t start_column_index) {}
++                     wtf_size_t start_column_index) {
++    is_colgroup_visually_hidden = colgroup.Style().IsVisuallyHiddenRoot();
++  }
+   void LeaveColgroup(const LayoutInputNode& colgroup,
+                      wtf_size_t start_column_index,
+                      wtf_size_t span,
+-                     bool has_children) {}
++                     bool has_children) {
++    is_colgroup_visually_hidden = false;
++  }
+   ColBordersMarker(wtf_size_t table_row_count,
+                    wtf_size_t box_order,
+                    WritingDirectionMode table_writing_direction,
+@@ -79,6 +87,7 @@ class ColBordersMarker {
+   const wtf_size_t box_order;
+   const WritingDirectionMode table_writing_direction;
+   TableBorders& borders;
++  bool is_colgroup_visually_hidden = false;
+ };
+ 
+ class ColgroupBordersMarker {
+@@ -94,6 +103,9 @@ class ColgroupBordersMarker {
+                      wtf_size_t start_column_index,
+                      wtf_size_t span,
+                      bool has_children) {
++    if (colgroup.Style().IsVisuallyHiddenRoot()) {
++      return;
++    }
+     borders.MergeBorders(0, start_column_index, table_row_count, span,
+                          colgroup.Style(), TableBorders::EdgeSource::kColumn,
+                          box_order, table_writing_direction);
+@@ -153,7 +165,9 @@ const TableBorders* TableBorders::ComputeTableBorders(const BlockNode& table) {
+             std::max(table_column_count,
+                      ComputeMaxColumn(tabulator.CurrentColumn(), cell_colspan,
+                                       table.Style().IsFixedTableLayout()));
+-        if (!found_multispan_cells) {
++        // Project Incubator: nothing of a visually hidden cell is painted, and
++        // its borders take up no space. The same goes for rows and sections.
++        if (!found_multispan_cells && !IsInVisuallyHiddenTablePart(cell)) {
+           table_borders->MergeBorders(
+               table_row_index, tabulator.CurrentColumn(),
+               cell.TableCellRowspan(), cell_colspan, cell.Style(),
+@@ -185,11 +199,13 @@ const TableBorders* TableBorders::ComputeTableBorders(const BlockNode& table) {
+         for (BlockNode cell = To<BlockNode>(row.FirstChild()); cell;
+              cell = To<BlockNode>(cell.NextSibling())) {
+           tabulator.FindNextFreeColumn();
+-          table_borders->MergeBorders(
+-              table_row_index, tabulator.CurrentColumn(),
+-              cell.TableCellRowspan(), cell.TableCellColspan(), cell.Style(),
+-              TableBorders::EdgeSource::kCell, ++box_order,
+-              table_writing_direction, section_index);
++          if (!IsInVisuallyHiddenTablePart(cell)) {
++            table_borders->MergeBorders(
++                table_row_index, tabulator.CurrentColumn(),
++                cell.TableCellRowspan(), cell.TableCellColspan(), cell.Style(),
++                TableBorders::EdgeSource::kCell, ++box_order,
++                table_writing_direction, section_index);
++          }
+           tabulator.ProcessCell(cell);
+         }
+         tabulator.EndRow();
+@@ -204,9 +220,11 @@ const TableBorders* TableBorders::ComputeTableBorders(const BlockNode& table) {
+   for (BlockNode section : grouped_children) {
+     for (BlockNode row = To<BlockNode>(section.FirstChild()); row;
+          row = To<BlockNode>(row.NextSibling())) {
+-      table_borders->MergeBorders(table_row_index, 0, 1, table_column_count,
+-                                  row.Style(), TableBorders::EdgeSource::kRow,
+-                                  ++box_order, table_writing_direction);
++      if (!IsInVisuallyHiddenTablePart(row)) {
++        table_borders->MergeBorders(table_row_index, 0, 1, table_column_count,
++                                    row.Style(), TableBorders::EdgeSource::kRow,
++                                    ++box_order, table_writing_direction);
++      }
+       ++table_row_index;
+     }
+   }
+@@ -218,10 +236,12 @@ const TableBorders* TableBorders::ComputeTableBorders(const BlockNode& table) {
+   for (BlockNode section : grouped_children) {
+     TableBorders::Section section_info =
+         table_borders->GetSection(section_index);
+-    table_borders->MergeBorders(
+-        section_info.start_row, 0, section_info.row_count, table_column_count,
+-        section.Style(), TableBorders::EdgeSource::kSection, ++box_order,
+-        table_writing_direction);
++    if (!section.Style().IsVisuallyHiddenRoot()) {
++      table_borders->MergeBorders(
++          section_info.start_row, 0, section_info.row_count, table_column_count,
++          section.Style(), TableBorders::EdgeSource::kSection, ++box_order,
++          table_writing_direction);
++    }
+     ++section_index;
+   }
+ 
+diff --git a/third_party/blink/renderer/core/layout/table/table_layout_algorithm.cc b/third_party/blink/renderer/core/layout/table/table_layout_algorithm.cc
+index 6235c186708e9..f0c2af656a121 100644
+--- a/third_party/blink/renderer/core/layout/table/table_layout_algorithm.cc
++++ b/third_party/blink/renderer/core/layout/table/table_layout_algorithm.cc
+@@ -43,6 +43,10 @@ TableTypes::Caption ComputeCaptionConstraint(
+   // Caption inline size constraints.
+   TableTypes::Caption caption_min_max;
+   for (const BlockNode& caption : grouped_children.captions) {
++    // Project Incubator: a visually hidden caption takes up no space.
++    if (caption.Style().IsVisuallyHiddenRoot()) {
++      continue;
++    }
+     // Caption %-block-sizes are treated as auto, as there isn't a reasonable
+     // block-size to resolve against.
+     MinMaxConstraintSpaceBuilder builder(table_space, table_style, caption,
+@@ -99,8 +103,21 @@ ConstraintSpace CreateCaptionConstraintSpace(
+                                  caption.Style().GetWritingDirection(),
+                                  /* is_new_fc */ true);
+   SetOrthogonalFallbackInlineSizeIfNeeded(table_style, caption, &builder);
+-  builder.SetAvailableSize(available_size);
++  // Project Incubator: a visually hidden caption has its max-content
++  // inline-size, takes up no space, and isn't fragmented, so it can't cause a
++  // break.
++  // https://arronei.github.io/CSS-Additions/visibility-visually-hidden/spec/#layout
++  const bool is_visually_hidden = caption.Style().IsVisuallyHiddenRoot();
++  builder.SetAvailableSize(
++      is_visually_hidden ? LogicalSize(LayoutUnit::NearlyMax(), kIndefiniteSize)
++                         : available_size);
+   builder.SetPercentageResolutionSize(available_size);
++  if (is_visually_hidden) {
++    builder.SetInlineAutoBehavior(AutoSizeBehavior::kFitContent);
++    builder.SetShouldPropagateChildBreakValues(false);
++    builder.DisableMonolithicOverflowPropagation();
++    return builder.ToConstraintSpace();
++  }
+   builder.SetInlineAutoBehavior(AutoSizeBehavior::kStretchImplicit);
+ 
+   // If a block-offset is specified, it means that table captions are laid out
+@@ -134,12 +151,21 @@ TableLayoutAlgorithm::CaptionResult LayoutCaption(
+ 
+   LogicalFragment fragment(table_constraint_space.GetWritingDirection(),
+                            layout_result->GetPhysicalFragment());
+-  ResolveInlineAutoMargins(caption.Style(), table_style, table_inline_size,
+-                           fragment.InlineSize(), &margins);
++  if (!caption.Style().IsVisuallyHiddenRoot()) {
++    ResolveInlineAutoMargins(caption.Style(), table_style, table_inline_size,
++                             fragment.InlineSize(), &margins);
++  }
+ 
+   return {caption, layout_result, margins};
+ }
+ 
++// The block-size that a caption takes up, without its margins.
++LayoutUnit UsedCaptionBlockSize(const BlockNode& caption,
++                                const LogicalFragment& fragment) {
++  return caption.Style().IsVisuallyHiddenRoot() ? LayoutUnit()
++                                                : fragment.BlockSize();
++}
++
+ // Compute the margins of a caption as best as we can before layout (we need to
+ // lay out before we can resolve auto inline-margins). Remember that captions
+ // aren't actually inside the table, so its the *border-box* size of the table
+@@ -150,6 +176,9 @@ BoxStrut ComputeCaptionMargins(
+     const BlockNode& caption,
+     LayoutUnit table_border_box_inline_size,
+     const BlockBreakToken* caption_break_token = nullptr) {
++  if (caption.Style().IsVisuallyHiddenRoot()) {
++    return BoxStrut();
++  }
+   BoxStrut margins =
+       ComputeMarginsFor(caption.Style(), table_border_box_inline_size,
+                         table_constraint_space.GetWritingDirection());
+@@ -193,8 +222,8 @@ void ComputeCaptionFragments(
+     LogicalFragment fragment(
+         table_constraint_space.GetWritingDirection(),
+         caption_result.layout_result->GetPhysicalFragment());
+-    captions_block_size +=
+-        fragment.BlockSize() + caption_result.margins.BlockSum();
++    captions_block_size += UsedCaptionBlockSize(caption, fragment) +
++                           caption_result.margins.BlockSum();
+     if (captions)
+       captions->push_back(caption_result);
+   }
+@@ -861,6 +890,13 @@ void TableLayoutAlgorithm::ComputeRows(
+     if (!row.is_collapsed)
+       continue;
+ 
++    // Project Incubator: a visually hidden row never had a block-size, and
++    // doesn't make its table smaller than it is specified to be.
++    if (row.is_visually_hidden) {
++      row.block_size = LayoutUnit();
++      continue;
++    }
++
+     // Collapsed rows get zero block-size, and shrink the minimum table size.
+     // TODO(ikilpatrick): As written |minimal_table_grid_block_size| can go
+     // negative. Investigate.
+@@ -1006,9 +1042,10 @@ const LayoutResult* TableLayoutAlgorithm::GenerateFragment(
+         caption.margins);
+ 
+     *block_offset +=
+-        LogicalFragment(table_writing_direction,
+-                        caption.layout_result->GetPhysicalFragment())
+-            .BlockSize() +
++        UsedCaptionBlockSize(
++            caption.node,
++            LogicalFragment(table_writing_direction,
++                            caption.layout_result->GetPhysicalFragment())) +
+         caption.margins.block_end;
+   };
+ 
+@@ -1384,7 +1421,8 @@ const LayoutResult* TableLayoutAlgorithm::GenerateFragment(
+ 
+       border_spacing_after_last_section = border_spacing.block_size;
+       if (To<PhysicalBoxFragment>(child_result->GetPhysicalFragment())
+-              .HasDescendantsForTablePart()) {
++              .HasDescendantsForTablePart() &&
++          !sections[entry.GetSectionIndex()].is_visually_hidden) {
+         // We want to add border-spacing after this section, but not if the
+         // current fragment is past the block-end of the section. This might
+         // happen if there are overflowing descendants, and this section should
+@@ -1399,11 +1437,15 @@ const LayoutResult* TableLayoutAlgorithm::GenerateFragment(
+         // used less space than actually turned out to be available. However,
+         // nobody will probably notice, and besides, our "empty section
+         // handling" isn't identical to other engines anyway.
++        //
++        // Project Incubator: the same goes for a visually hidden section, which
++        // takes up no space.
+         child_block_offset = offset_for_childless_section;
+       }
+     }
+     if (constraint_space.HasBlockFragmentation() &&
+-        (!child_break_token || !is_repeated_section)) {
++        (!child_break_token || !is_repeated_section) &&
++        !(child.IsTableCaption() && child.Style().IsVisuallyHiddenRoot())) {
+       LayoutUnit fragmentainer_block_offset =
+           FragmentainerOffsetForChildren() + child_margins.block_start +
+           child_block_offset - repeated_header_block_size;
+@@ -1439,7 +1481,10 @@ const LayoutResult* TableLayoutAlgorithm::GenerateFragment(
+     container_builder_.AddResult(
+         *child_result, LogicalOffset(child_inline_offset, child_block_offset),
+         child_margins);
+-    child_block_offset += fragment.BlockSize() + child_margins.block_end;
++    child_block_offset +=
++        (child.IsTableCaption() ? UsedCaptionBlockSize(child, fragment)
++                                : fragment.BlockSize()) +
++        child_margins.block_end;
+ 
+     if (child.IsTableSection()) {
+       if (offset_before_repeated_header) {
+diff --git a/third_party/blink/renderer/core/layout/table/table_layout_algorithm_types.cc b/third_party/blink/renderer/core/layout/table/table_layout_algorithm_types.cc
+index abe0770d235ee..bc68e08d42970 100644
+--- a/third_party/blink/renderer/core/layout/table/table_layout_algorithm_types.cc
++++ b/third_party/blink/renderer/core/layout/table/table_layout_algorithm_types.cc
+@@ -91,12 +91,17 @@ TableTypes::Column TableTypes::CreateColumn(
+   std::optional<LayoutUnit> min_inline_size;
+   std::optional<LayoutUnit> max_inline_size;
+   std::optional<float> percentage_inline_size;
+-  InlineSizesFromStyle(style, /* inline_border_padding */ LayoutUnit(),
+-                       /* is_parallel */ true, &inline_size, &min_inline_size,
+-                       &max_inline_size, &percentage_inline_size);
++  // Project Incubator: a visually hidden column or column group adds nothing to
++  // the size of its table.
++  if (!style.IsVisuallyHiddenRoot()) {
++    InlineSizesFromStyle(style, /* inline_border_padding */ LayoutUnit(),
++                         /* is_parallel */ true, &inline_size, &min_inline_size,
++                         &max_inline_size, &percentage_inline_size);
++  }
+   bool is_mergeable;
+-  if (!inline_size)
++  if (!inline_size && !style.IsVisuallyHiddenRoot()) {
+     inline_size = default_inline_size;
++  }
+   if (min_inline_size && inline_size)
+     inline_size = std::max(*inline_size, *min_inline_size);
+   bool is_constrained = inline_size.has_value();
+diff --git a/third_party/blink/renderer/core/layout/table/table_layout_algorithm_types.h b/third_party/blink/renderer/core/layout/table/table_layout_algorithm_types.h
+index ea505c25c0d09..455604a8d0386 100644
+--- a/third_party/blink/renderer/core/layout/table/table_layout_algorithm_types.h
++++ b/third_party/blink/renderer/core/layout/table/table_layout_algorithm_types.h
+@@ -190,6 +190,9 @@ class CORE_EXPORT TableTypes {
+     bool is_constrained;
+     bool has_rowspan_start;  // True if row originates a TD with rowspan > 1
+     bool is_collapsed;
++    // Project Incubator: in a visually hidden row or section. Such a row is
++    // also collapsed.
++    bool is_visually_hidden = false;
+   };
+ 
+   struct Section {
+@@ -200,6 +203,9 @@ class CORE_EXPORT TableTypes {
+     bool is_constrained;
+     bool is_tbody;
+     bool needs_redistribution;
++    // Project Incubator: a visually hidden section, or one with only visually
++    // hidden rows. It takes up no space.
++    bool is_visually_hidden = false;
+   };
+ 
+   static Column CreateColumn(const ComputedStyle&,
+diff --git a/third_party/blink/renderer/core/layout/table/table_layout_utils.cc b/third_party/blink/renderer/core/layout/table/table_layout_utils.cc
+index 39c8902e01805..ed4e68931cdfa 100644
+--- a/third_party/blink/renderer/core/layout/table/table_layout_utils.cc
++++ b/third_party/blink/renderer/core/layout/table/table_layout_utils.cc
+@@ -233,6 +233,18 @@ TableTypes::Row ComputeMinimumRowBlockSize(
+     const auto cell_space = space_builder.ToConstraintSpace();
+     const LayoutResult* layout_result = cell.Layout(cell_space);
+ 
++    // Project Incubator: a visually hidden cell adds nothing to the block-size
++    // or the baseline of its row.
++    if (IsInVisuallyHiddenTablePart(cell)) {
++      cell_block_constraints->push_back(TableTypes::CellBlockConstraint{
++          /* min_block_size */ LayoutUnit(), cell_borders,
++          colspan_cell_tabulator->CurrentColumn(), effective_rowspan,
++          /* is_constrained */ false,
++          layout_result->HasDescendantThatDependsOnPercentageBlockSize()});
++      colspan_cell_tabulator->ProcessCell(cell);
++      continue;
++    }
++
+     const LogicalBoxFragment fragment(
+         table_writing_direction,
+         To<PhysicalBoxFragment>(layout_result->GetPhysicalFragment()));
+@@ -304,8 +316,11 @@ TableTypes::Row ComputeMinimumRowBlockSize(
+   }
+ 
+   // Apply row's CSS block size.
++  const bool is_visually_hidden = IsInVisuallyHiddenTablePart(row);
+   const Length& row_specified_block_length = row.Style().LogicalHeight();
+-  if (row_specified_block_length.IsPercent()) {
++  if (is_visually_hidden) {
++    // Project Incubator: a visually hidden row has no block-size of its own.
++  } else if (row_specified_block_length.IsPercent()) {
+     is_constrained = true;
+     row_percent =
+         std::max(row_percent.value_or(0), row_specified_block_length.Percent());
+@@ -321,16 +336,17 @@ TableTypes::Row ComputeMinimumRowBlockSize(
+   if (!row_baseline_tabulator.BaselineDependsOnPercentageBlockDescendant())
+     row_baseline = row_baseline_tabulator.ComputeBaseline(row_block_size);
+ 
+-  return TableTypes::Row{
+-      row_block_size,
+-      start_cell_index,
+-      cell_block_constraints->size() - start_cell_index,
+-      row_baseline,
+-      row_percent,
+-      is_constrained,
+-      has_rowspan_start,
+-      /* is_collapsed */ is_section_collapsed ||
+-          row.Style().Visibility() == EVisibility::kCollapse};
++  return TableTypes::Row{row_block_size,
++                         start_cell_index,
++                         cell_block_constraints->size() - start_cell_index,
++                         row_baseline,
++                         row_percent,
++                         is_constrained,
++                         has_rowspan_start,
++                         /* is_collapsed */ is_section_collapsed ||
++                             is_visually_hidden ||
++                             row.Style().Visibility() == EVisibility::kCollapse,
++                         is_visually_hidden};
+ }
+ 
+ // Computes inline constraints for COLGROUP/COLs.
+@@ -344,11 +360,20 @@ class ColumnConstraintsBuilder {
+     // COL creates SPAN constraints. Its width is col css width, or enclosing
+     // colgroup css width.
+     TableTypes::Column col_constraint =
+-        TableTypes::CreateColumn(column.Style(),
+-                                 !is_fixed_layout_ && colgroup_constraint_
+-                                     ? colgroup_constraint_->max_inline_size
+-                                     : std::nullopt,
+-                                 is_fixed_layout_);
++        // Project Incubator: a column in a visually hidden column group adds
++        // nothing to the size of its table, like the group.
++        is_colgroup_visually_hidden_
++            ? *colgroup_constraint_
++            : TableTypes::CreateColumn(
++                  column.Style(),
++                  !is_fixed_layout_ && colgroup_constraint_
++                      ? colgroup_constraint_->max_inline_size
++                      : std::nullopt,
++                  is_fixed_layout_);
++    if (is_colgroup_visually_hidden_) {
++      col_constraint.is_collapsed =
++          column.Style().Visibility() == EVisibility::kCollapse;
++    }
+     for (wtf_size_t i = 0; i < span; ++i)
+       column_constraints_->data.push_back(col_constraint);
+     column.GetLayoutBox()->ClearNeedsLayout();
+@@ -358,6 +383,7 @@ class ColumnConstraintsBuilder {
+                      wtf_size_t start_column_index) {
+     colgroup_constraint_ = TableTypes::CreateColumn(
+         colgroup.Style(), std::nullopt, is_fixed_layout_);
++    is_colgroup_visually_hidden_ = colgroup.Style().IsVisuallyHiddenRoot();
+   }
+ 
+   void LeaveColgroup(const LayoutInputNode& colgroup,
+@@ -369,6 +395,7 @@ class ColumnConstraintsBuilder {
+         column_constraints_->data.push_back(*colgroup_constraint_);
+     }
+     colgroup_constraint_.reset();
++    is_colgroup_visually_hidden_ = false;
+     colgroup.GetLayoutBox()->ClearNeedsLayout();
+     To<LayoutTableColumn>(colgroup.GetLayoutBox())
+         ->ClearNeedsLayoutForChildren();
+@@ -383,6 +410,7 @@ class ColumnConstraintsBuilder {
+   TableTypes::Columns* column_constraints_;
+   bool is_fixed_layout_;
+   std::optional<TableTypes::Column> colgroup_constraint_;
++  bool is_colgroup_visually_hidden_ = false;
+ };
+ 
+ // Computes constraints specified on column elements.
+@@ -431,10 +459,19 @@ void ComputeSectionInlineConstraints(
+             section_index, table_writing_direction);
+         BoxStrut cell_padding = table_borders.CellPaddingForMeasure(
+             cell.Style(), table_writing_direction);
++        // Project Incubator: a visually hidden cell adds nothing to the
++        // inline-size of its column.
+         TableTypes::CellInlineConstraint cell_constraint =
+-            TableTypes::CreateCellInlineConstraint(
+-                cell, table_writing_direction, is_fixed_layout, cell_border,
+-                cell_padding);
++            IsInVisuallyHiddenTablePart(cell)
++                ? TableTypes::CellInlineConstraint{
++                      /* min_inline_size */ LayoutUnit(),
++                      /* max_inline_size */ LayoutUnit(),
++                      /* percent */ std::nullopt,
++                      /* percent_border_padding */ LayoutUnit(),
++                      /* is_constrained */ false}
++                : TableTypes::CreateCellInlineConstraint(
++                      cell, table_writing_direction, is_fixed_layout,
++                      cell_border, cell_padding);
+         if (colspan == 1) {
+           std::optional<TableTypes::CellInlineConstraint>& constraint =
+               (*cell_inline_constraints)[colspan_cell_tabulator
+@@ -1166,8 +1203,15 @@ void DistributeExcessBlockSizeToRows(
+   LayoutUnit percent_block_size_deficit;
+   LayoutUnit unconstrained_non_empty_row_block_size;
+ 
++  // Project Incubator: visually hidden rows never grow, and have no border
++  // spacing.
++  wtf_size_t used_row_count = 0;
+   for (auto index = start_row_index; index < end_row_index; ++index) {
+     const auto& row = rows->at(index);
++    if (row.is_visually_hidden) {
++      continue;
++    }
++    ++used_row_count;
+     total_block_size += row.block_size;
+ 
+     // Rowspans are treated specially only during rowspan distribution.
+@@ -1211,8 +1255,12 @@ void DistributeExcessBlockSizeToRows(
+     }
+   }
+ 
++  if (used_row_count == 0) {
++    return;
++  }
++
+   LayoutUnit distributable_block_size =
+-      (desired_block_size - border_block_spacing * (row_count - 1)) -
++      (desired_block_size - border_block_spacing * (used_row_count - 1)) -
+       total_block_size;
+   if (distributable_block_size <= LayoutUnit()) {
+     return;
+@@ -1281,7 +1329,7 @@ void DistributeExcessBlockSizeToRows(
+   // Step 4: Empty row distribution
+   // At this point all rows are empty and/or constrained.
+   if (!empty_rows.empty()) {
+-    const bool has_only_empty_rows = empty_rows.size() == row_count;
++    const bool has_only_empty_rows = empty_rows.size() == used_row_count;
+     if (is_rowspan_distribution) {
+       // If we are doing a rowspan distribution, *and* only have empty rows,
+       // distribute everything to the last empty row.
+@@ -1291,7 +1339,7 @@ void DistributeExcessBlockSizeToRows(
+       }
+     } else if (has_only_empty_rows ||
+                (empty_rows.size() + constrained_non_empty_row_count ==
+-                row_count)) {
++                used_row_count)) {
+       // Grow empty rows if either of these is true:
+       // - All rows are empty.
+       // - Non-empty rows are all constrained.
+@@ -1333,6 +1381,16 @@ void DistributeExcessBlockSizeToRows(
+ 
+ }  // namespace
+ 
++bool IsInVisuallyHiddenTablePart(const BlockNode& cell_or_row) {
++  for (const LayoutObject* part = cell_or_row.GetLayoutBox();
++       part && !part->IsTable(); part = part->Parent()) {
++    if (part->Style().IsVisuallyHiddenRoot()) {
++      return true;
++    }
++  }
++  return false;
++}
++
+ CellBlockSizeData ComputeCellBlockSize(
+     const TableTypes::CellBlockConstraint& cell_block_constraint,
+     const TableTypes::Rows& rows,
+@@ -1523,6 +1581,8 @@ void ComputeSectionMinimumRowBlockSizes(
+   ColspanCellTabulator colspan_cell_tabulator;
+   // total_row_percent must be under 100%
+   float total_row_percent = 0;
++  // Project Incubator: visually hidden rows have no border spacing.
++  wtf_size_t visually_hidden_row_count = 0;
+   // Get minimum block size of each row.
+   for (BlockNode row = To<BlockNode>(section.FirstChild()); row;
+        row = To<BlockNode>(row.NextSibling())) {
+@@ -1539,6 +1599,9 @@ void ComputeSectionMinimumRowBlockSizes(
+           std::min(100.0f - total_row_percent, *row_constraint.percent);
+       total_row_percent += *row_constraint.percent;
+     }
++    if (row_constraint.is_visually_hidden) {
++      ++visually_hidden_row_count;
++    }
+     rows->push_back(row_constraint);
+     section_block_size += row_constraint.block_size;
+     colspan_cell_tabulator.EndRow();
+@@ -1550,8 +1613,10 @@ void ComputeSectionMinimumRowBlockSizes(
+     DistributeRowspanCellToRows(rowspan_cell, block_border_spacing, rows);
+   }
+ 
++  const wtf_size_t used_row_count =
++      current_row - start_row - visually_hidden_row_count;
+   const wtf_size_t block_spacing_count =
+-      current_row == start_row ? 0 : current_row - start_row - 1;
++      used_row_count == 0 ? 0 : used_row_count - 1;
+   const LayoutUnit border_spacing_total =
+       block_border_spacing * block_spacing_count;
+   section_block_size += border_spacing_total;
+@@ -1560,7 +1625,10 @@ void ComputeSectionMinimumRowBlockSizes(
+   const Length& section_specified_block_length =
+       section.Style().LogicalHeight();
+   // TODO(1105272) Handle section_specified_block_length.IsCalculated()
+-  if (section_specified_block_length.IsFixed()) {
++  const bool is_visually_hidden =
++      section.Style().IsVisuallyHiddenRoot() ||
++      (visually_hidden_row_count > 0 && used_row_count == 0);
++  if (section_specified_block_length.IsFixed() && !is_visually_hidden) {
+     const LayoutUnit section_fixed_block_size(
+         section_specified_block_length.Pixels());
+     if (section_fixed_block_size > section_block_size) {
+@@ -1573,6 +1641,10 @@ void ComputeSectionMinimumRowBlockSizes(
+   sections->push_back(
+       TableTypes::CreateSection(section, start_row, current_row - start_row,
+                                 section_block_size, treat_section_as_tbody));
++  if (is_visually_hidden) {
++    sections->back().block_size = LayoutUnit();
++    sections->back().is_visually_hidden = true;
++  }
+ }
+ 
+ void FinalizeTableCellLayout(LayoutUnit unconstrained_intrinsic_block_size,
+@@ -1899,9 +1971,21 @@ void DistributeTableBlockSizeToSections(LayoutUnit border_block_spacing,
+     return;
+   }
+ 
++  // Project Incubator: visually hidden sections never grow, and have no border
++  // spacing.
++  wtf_size_t used_section_count = 0;
++  for (const auto& section : *sections) {
++    if (!section.is_visually_hidden) {
++      ++used_section_count;
++    }
++  }
++  if (used_section_count == 0) {
++    return;
++  }
++
+   // Determine the table's block-size which we can distribute into.
+   const LayoutUnit undistributable_space =
+-      (sections->size() + 1) * border_block_spacing;
++      (used_section_count + 1) * border_block_spacing;
+   const LayoutUnit distributable_table_block_size =
+       (table_block_size - undistributable_space).ClampNegativeToZero();
+ 
+@@ -1934,6 +2018,9 @@ void DistributeTableBlockSizeToSections(LayoutUnit border_block_spacing,
+   // Collect all our different section types.
+   for (wtf_size_t index = 0u; index < sections->size(); ++index) {
+     const auto& section = sections->at(index);
++    if (section.is_visually_hidden) {
++      continue;
++    }
+     minimum_size_guess += section.block_size;
+     percent_size_guess +=
+         section.percent ? ComputePercentageSize(section) : section.block_size;
+diff --git a/third_party/blink/renderer/core/layout/table/table_layout_utils.h b/third_party/blink/renderer/core/layout/table/table_layout_utils.h
+index 32b9722dd8345..99a09e38d7c87 100644
+--- a/third_party/blink/renderer/core/layout/table/table_layout_utils.h
++++ b/third_party/blink/renderer/core/layout/table/table_layout_utils.h
+@@ -121,6 +121,12 @@ class ColspanCellTabulator {
+   Vector<Cell> colspanned_cells_;
+ };
+ 
++// Project Incubator: `visibility: visually-hidden`. Whether a table cell or row
++// is, or is in, a visually hidden root that keeps its place in the table (a
++// cell, a row or a row group). It takes up no space there.
++// https://arronei.github.io/CSS-Additions/visibility-visually-hidden/spec/#layout
++bool IsInVisuallyHiddenTablePart(const BlockNode& cell_or_row);
++
+ // RowBaselineTabulator computes baseline information for row.
+ // Standard: https://www.w3.org/TR/css-tables-3/#row-layout
+ // Baseline is either max-baseline of baseline-aligned cells,
+diff --git a/third_party/blink/renderer/core/layout/table/table_row_layout_algorithm.cc b/third_party/blink/renderer/core/layout/table/table_row_layout_algorithm.cc
+index 2a6ecaf1d9ece..689b5e146bb74 100644
+--- a/third_party/blink/renderer/core/layout/table/table_row_layout_algorithm.cc
++++ b/third_party/blink/renderer/core/layout/table/table_row_layout_algorithm.cc
+@@ -77,7 +77,12 @@ const LayoutResult* TableRowLayoutAlgorithm::Layout() {
+             table_data.has_collapsed_borders, LayoutResultCacheSlot::kLayout,
+             &builder);
+ 
+-        if (GetConstraintSpace().HasBlockFragmentation()) {
++        // Project Incubator: a visually hidden cell isn't fragmented, so it
++        // can't cause a break.
++        if (IsInVisuallyHiddenTablePart(cell)) {
++          builder.SetShouldPropagateChildBreakValues(false);
++          builder.DisableMonolithicOverflowPropagation();
++        } else if (GetConstraintSpace().HasBlockFragmentation()) {
+           SetupSpaceBuilderForFragmentation(
+               container_builder_, cell,
+               /*fragmentainer_offset_delta=*/LayoutUnit(), &builder);
+@@ -102,6 +107,11 @@ const LayoutResult* TableRowLayoutAlgorithm::Layout() {
+     if (cell.IsMonolithic())
+       return false;
+ 
++    // Project Incubator: a visually hidden cell doesn't make its row taller.
++    if (IsInVisuallyHiddenTablePart(cell)) {
++      return false;
++    }
++
+     // If this item has (any) descendant that is percentage based, we can end
+     // up in a situation where we'll constantly try and expand the row. E.g.
+     // <div style="display: table-cell; height: 100px;">
+@@ -183,7 +193,8 @@ const LayoutResult* TableRowLayoutAlgorithm::Layout() {
+                                      /*margins=*/BoxStrut());
+       }
+ 
+-      if (should_propagate_child_break_values) {
++      if (should_propagate_child_break_values &&
++          !IsInVisuallyHiddenTablePart(cell)) {
+         auto cell_break_before = JoinFragmentainerBreakValues(
+             cell_style.BreakBefore(), cell_result->InitialBreakBefore());
+         auto cell_break_after = JoinFragmentainerBreakValues(
+@@ -199,10 +210,14 @@ const LayoutResult* TableRowLayoutAlgorithm::Layout() {
+           To<PhysicalBoxFragment>(cell_result->GetPhysicalFragment());
+       const LogicalBoxFragment fragment(table_data.table_writing_direction,
+                                         physical_fragment);
+-      row_baseline_tabulator.ProcessCell(
+-          fragment, ComputeContentAlignmentForTableCell(cell_style),
+-          has_rowspan,
+-          cell_data.has_descendant_that_depends_on_percentage_block_size);
++      // Project Incubator: nor does a visually hidden cell have a part in the
++      // baseline of its row.
++      if (!IsInVisuallyHiddenTablePart(cell)) {
++        row_baseline_tabulator.ProcessCell(
++            fragment, ComputeContentAlignmentForTableCell(cell_style),
++            has_rowspan,
++            cell_data.has_descendant_that_depends_on_percentage_block_size);
++      }
+       if (min_block_size_should_encompass_intrinsic_size) {
+         max_cell_block_size =
+             std::max(max_cell_block_size, fragment.BlockSize());
+@@ -267,8 +282,11 @@ const LayoutResult* TableRowLayoutAlgorithm::Layout() {
+   container_builder_.SetIsKnownToFitInFragmentainer(!has_inflow_break_inside);
+   container_builder_.SetIntrinsicBlockSize(max_cell_block_size);
+   container_builder_.SetFragmentsTotalBlockSize(row_block_size);
+-  if (row.is_collapsed)
++  // Project Incubator: a visually hidden row has no block-size either, but only
++  // sight loses it.
++  if (row.is_collapsed && !IsInVisuallyHiddenTablePart(Node())) {
+     container_builder_.SetIsHiddenDueToLayout(true);
++  }
+   container_builder_.SetIsTablePart();
+ 
+   if (should_propagate_child_break_values) {
+diff --git a/third_party/blink/renderer/core/layout/table/table_section_layout_algorithm.cc b/third_party/blink/renderer/core/layout/table/table_section_layout_algorithm.cc
+index d2f82c272535e..c1784b302e082 100644
+--- a/third_party/blink/renderer/core/layout/table/table_section_layout_algorithm.cc
++++ b/third_party/blink/renderer/core/layout/table/table_section_layout_algorithm.cc
+@@ -10,6 +10,7 @@
+ #include "third_party/blink/renderer/core/layout/fragmentation_utils.h"
+ #include "third_party/blink/renderer/core/layout/logical_box_fragment.h"
+ #include "third_party/blink/renderer/core/layout/physical_box_fragment.h"
++#include "third_party/blink/renderer/core/layout/table/table_layout_utils.h"
+ 
+ namespace blink {
+ 
+@@ -128,9 +129,14 @@ const LayoutResult* TableSectionLayoutAlgorithm::Layout() {
+     // logical fragment instead of the physical.
+     DCHECK(fragment.FirstBaseline());
+     DCHECK(fragment.LastBaseline());
+-    if (!first_baseline)
+-      first_baseline = offset.block_offset + *physical_fragment.FirstBaseline();
+-    last_baseline = offset.block_offset + *physical_fragment.LastBaseline();
++    // Project Incubator: a visually hidden row isn't the baseline of its table.
++    if (!IsInVisuallyHiddenTablePart(row)) {
++      if (!first_baseline) {
++        first_baseline =
++            offset.block_offset + *physical_fragment.FirstBaseline();
++      }
++      last_baseline = offset.block_offset + *physical_fragment.LastBaseline();
++    }
+ 
+     container_builder_.AddResult(*row_result, offset, /*margins=*/BoxStrut());
+     offset.block_offset += fragment.BlockSize();
+diff --git a/third_party/blink/renderer/core/style/computed_style.cc b/third_party/blink/renderer/core/style/computed_style.cc
+index fd4854a180fa4..785d48319fcd8 100644
+--- a/third_party/blink/renderer/core/style/computed_style.cc
++++ b/third_party/blink/renderer/core/style/computed_style.cc
+@@ -487,6 +487,23 @@ ComputedStyle::ComputeDifferenceIgnoringInheritedFirstLineStyle(
+   if (!old_style.NonIndependentInheritedEqual(new_style)) {
+     return Difference::kInherited;
+   }
++  // Project Incubator: `visibility` is an independent property, except that
++  // visually-hidden changes other properties of the descendants (see
++  // StyleAdjuster), so they need a recalc when it comes or goes.
++  // https://arronei.github.io/CSS-Additions/visibility-visually-hidden/spec/#visually-hidden-boxes
++  if (old_style.Visibility() != new_style.Visibility() &&
++      (old_style.Visibility() == EVisibility::kVisuallyHidden ||
++       new_style.Visibility() == EVisibility::kVisuallyHidden)) {
++    return Difference::kInherited;
++  }
++  // The children of a visually hidden display: contents root are laid out as
++  // roots of their own.
++  if ((old_style.IsVisuallyHiddenRoot() &&
++       old_style.Display() == EDisplay::kContents) !=
++      (new_style.IsVisuallyHiddenRoot() &&
++       new_style.Display() == EDisplay::kContents)) {
++    return Difference::kInherited;
++  }
+   if (old_style.JustifyItems() != new_style.JustifyItems()) {
+     return Difference::kInherited;
+   }
 diff --git a/third_party/blink/renderer/core/style/computed_style.h b/third_party/blink/renderer/core/style/computed_style.h
 index 71326510e921e..36256e5eaed47 100644
 --- a/third_party/blink/renderer/core/style/computed_style.h
@@ -654,10 +1855,10 @@ index 0000000000000..3ea509999187f
 +the element doesn't undo it).
 diff --git a/third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/edge-cases.html b/third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/edge-cases.html
 new file mode 100644
-index 0000000000000..46c546d6dda18
+index 0000000000000..4f64c4809f225
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/edge-cases.html
-@@ -0,0 +1,138 @@
+@@ -0,0 +1,280 @@
 +<!doctype html>
 +<meta charset="utf-8">
 +<title>visibility: visually-hidden: edge cases</title>
@@ -746,7 +1947,149 @@ index 0000000000000..46c546d6dda18
 +    assert_equals($('th').parentElement.cells.length, 2);
 +    assert_equals(position($('c1')), 'absolute', 'a child of a display: contents root is laid out as a root');
 +    assert_equals(visibility($('c1')), 'visually-hidden');
++    const table = fixture(t, '<table><tr class="vh" style="display: contents"><td id="cell" style="padding: 9px">a</td></tr></table>');
++    assert_equals(getComputedStyle(table('cell')).display, 'table-cell', 'but a cell there stays a cell');
++    assert_equals(position(table('cell')), 'static', 'and isn\'t positioned either');
 +  }, 'structural roots keep their place; display: contents passes rootness to its children');
++
++  // A table with visually hidden parts (a), and the same table without them (b). A hidden cell keeps its column, so b has
++  // an empty cell there.
++  const TABLES = `
++    <table id="a">
++      <caption id="caption" class="vh" style="margin: 10px">A caption that is wider than the table</caption>
++      <colgroup><col><col class="vh" style="width: 300px"></colgroup>
++      <thead id="thead" class="vh" style="height: 90px"><tr><th>A long header</th><th>Another</th></tr></thead>
++      <tr><td id="first">x</td><td id="td" class="vh" style="width: 200px; height: 80px; padding: 30px">a hidden cell</td></tr>
++      <tr id="row" class="vh" style="height: 70px"><td style="width: 250px">a hidden row</td><td rowspan="2">z</td></tr>
++      <tr><td>y</td></tr>
++      <tfoot class="vh"><tr><td colspan="2" style="width: 400px">a hidden footer</td></tr></tfoot>
++    </table>
++    <table id="b"><tr><td>x</td><td style="padding: 0"></td></tr><tr><td>y</td></tr></table>`;
++  const size = (el) => [el.getBoundingClientRect().width, el.getBoundingClientRect().height];
++
++  test((t) => {
++    const $ = fixture(t, TABLES);
++    assert_equals(getComputedStyle($('caption')).visibility, 'visually-hidden', 'precondition: the value is supported');
++    assert_array_equals(size($('a')), size($('b')), 'hidden parts add nothing to the size of the table, whatever their own size');
++    assert_equals($('caption').getBoundingClientRect().height, 20, 'the caption is on one line, at its max-content size');
++    const parts = [...$('a').querySelectorAll('.vh')];
++    for (const part of parts) part.classList.remove('vh');
++    assert_greater_than(size($('a'))[0], 300, 'shown again, they count');
++    assert_greater_than(size($('a'))[1], 200);
++    for (const part of parts) part.classList.add('vh');
++    assert_array_equals(size($('a')), size($('b')), 'and hidden again, they don\'t');
++  }, 'visually hidden table parts add nothing to the size of a table, also when that changes');
++
++  test((t) => {
++    const cell = '<th id="th" class="vh" style="font-weight: normal">one two three four<div id="block">five six</div><div id="float" style="float: inline-start">x</div></th>';
++    const $ = fixture(t, `<div id="box"><table style="border-spacing: 0"><tr>${cell}<th>Total</th></tr><tr><td id="td">x</td><td>1</td></tr></table></div>
++      <span id="ref" style="white-space: nowrap">one two three four</span>`);
++    const text = document.createRange();
++    text.selectNode($('th').firstChild);
++    for (const direction of ['ltr', 'rtl']) {
++      const side = direction === 'ltr' ? 'left' : 'right';
++      $('box').dir = direction;
++      const [th, line, block] = [$('th'), text, $('block')].map((x) => x.getBoundingClientRect());
++      assert_equals(th.width, $('td').getBoundingClientRect().width, `${direction}: the cell is as wide as its column`);
++      assert_approx_equals(line.width, $('ref').getBoundingClientRect().width, 0.5, `${direction}: its text is at its max-content size`);
++      assert_equals(text.getClientRects().length, 1, `${direction}: on one line`);
++      assert_approx_equals(line[side], th[side], 0.5, `${direction}: and starts at the start edge of the cell`);
++      assert_approx_equals(block[side], th[side], 0.5, `${direction}: as does a block in it`);
++      assert_approx_equals($('float').getBoundingClientRect()[side], th[side], 0.5, `${direction}: and a float`);
++      assert_approx_equals(block.width, line.width, 0.5, `${direction}: which is as wide as the contents`);
++    }
++  }, 'the contents of a visually hidden cell, in both directions');
++
++  test((t) => {
++    const $ = fixture(t, `<table id="table" style="width: 100px"><tbody id="group"><tr id="row"><td id="cell">text that wraps to several lines</td></tr></tbody>
++      <tr id="next"><td>x</td></tr></table>`);
++    const height = $('row').getBoundingClientRect().height;
++    assert_greater_than(height, 40, 'precondition: the text wraps');
++    for (const id of ['row', 'group', 'cell']) {
++      $(id).classList.add('vh');
++      assert_less_than($('row').getBoundingClientRect().height, 40, `#${id} hidden: its text takes up no space`);
++      $(id).classList.remove('vh');
++      assert_equals($('row').getBoundingClientRect().height, height, `#${id} shown again: the row is as tall as before`);
++      assert_greater_than_equal($('next').getBoundingClientRect().top, $('row').getBoundingClientRect().bottom, `#${id}: and the next row is below it`);
++    }
++  }, 'a table part that is shown again has room for its text');
++
++  test((t) => {
++    const $ = fixture(t, '<div id="outer"><div id="contents" class="vh" style="display: contents"><b id="child">b</b></div></div>');
++    assert_equals(position($('child')), 'absolute', 'a child of a display: contents root is laid out as a root');
++    $('contents').style.display = 'block';
++    assert_equals(position($('child')), 'static', 'but not once its parent has a box');
++    $('contents').style.display = 'contents';
++    assert_equals(position($('child')), 'absolute', 'and again without one');
++    $('outer').classList.add('vh');
++    assert_equals(position($('child')), 'static', 'nor when the parent is no longer a root itself');
++  }, 'a display: contents root that changes');
++
++  test((t) => {
++    const $ = fixture(t, `<div id="outer"><div id="hidden" style="visibility: hidden"><b id="in-hidden">b</b></div>
++      <div id="inherits"><b id="deep">c</b></div><div id="explicit" style="visibility: visible">d</div></div>`);
++    const check = (value) => {
++      for (const id of ['outer', 'inherits', 'deep']) assert_equals(visibility($(id)), value, `#${id} with ${value}`);
++      for (const id of ['hidden', 'in-hidden']) assert_equals(visibility($(id)), 'hidden', `#${id} with ${value}`);
++      assert_equals(visibility($('explicit')), 'visible', `#explicit with ${value}`);
++      assert_equals(position($('deep')), 'static', `#deep with ${value}`);
++    };
++    for (const value of ['hidden', 'visually-hidden', 'collapse', 'visible', 'visually-hidden', 'hidden', 'visible']) {
++      $('outer').style.visibility = value;
++      check(value);
++      const point = $('explicit').getBoundingClientRect();
++      assert_equals(document.elementsFromPoint(point.left + 2, point.top + 2).includes($('explicit')), value !== 'visually-hidden',
++        `a descendant that is visible is hit unless it is in a visually hidden root (${value})`);
++    }
++  }, 'changing between visually-hidden and the other values updates the descendants');
++
++  test((t) => {
++    const $ = fixture(t, `<table id="table" style="height: 200px"><tr><td>x</td></tr>
++      <tr id="row" class="vh"><td>hidden</td></tr><tr id="last"><td>y</td></tr></table>`);
++    assert_equals(getComputedStyle($('row')).visibility, 'visually-hidden', 'precondition: the value is supported');
++    assert_equals($('table').getBoundingClientRect().height, 200, 'the table has the height that it is given');
++    assert_equals($('row').getBoundingClientRect().height, 0, 'and none of it goes to the hidden row');
++    assert_equals($('last').getBoundingClientRect().bottom, $('table').getBoundingClientRect().bottom - 2,
++      'the other rows share all of it, up to the border spacing at the end');
++  }, 'a visually hidden row in a table with a height');
++
++  test((t) => {
++    const $ = fixture(t, `<table id="table"><tr><td id="tall" rowspan="2" style="padding: 0"><div style="height: 100px"></div></td></tr>
++      <tr id="row" class="vh"><td>hidden</td></tr></table>`);
++    assert_equals(getComputedStyle($('row')).visibility, 'visually-hidden', 'precondition: the value is supported');
++    assert_equals($('tall').getBoundingClientRect().height, 100, 'the cell has room for its content in the row that it starts in');
++    assert_equals($('table').getBoundingClientRect().height, 104, 'and so has the table');
++  }, 'a cell that spans a visually hidden row');
++
++  test((t) => {
++    const table = (id, head) => `<table id="${id}">${head}<tr><td>x</td></tr></table>`;
++    const $ = fixture(t, table('with', '<thead><tr id="row" class="vh"><th>hidden</th></tr></thead>') + table('without', ''));
++    assert_equals(getComputedStyle($('row')).visibility, 'visually-hidden', 'precondition: the value is supported');
++    assert_array_equals(size($('with')), size($('without')), 'a row group with only hidden rows has no border spacing either');
++  }, 'a row group whose rows are all visually hidden');
++
++  test((t) => {
++    const table = (id, head, columns = '') => `<table id="${id}" style="border-collapse: collapse; border: 1px solid">
++      ${columns}${head}<tr><td style="border: 1px solid">x</td></tr></table>`;
++    const $ = fixture(t, table('with', '<thead id="head" class="vh"><tr><th style="border: 20px solid">h</th></tr></thead>',
++      '<colgroup id="columns"><col style="width: 50px; border: 10px solid"><col style="width: 50px"></colgroup>') + table('without', ''));
++    assert_equals(getComputedStyle($('head')).visibility, 'visually-hidden', 'precondition: the value is supported');
++    const shown = size($('with'));
++    $('columns').classList.add('vh');
++    assert_array_equals(size($('with')), size($('without')), 'hidden cells and columns have no borders for others to share');
++    $('columns').classList.remove('vh');
++    assert_array_equals(size($('with')), shown, 'the columns count again when they are shown');
++  }, 'visually hidden parts of a table with collapsed borders');
++
++  test((t) => {
++    const table = (head) => `<table style="display: inline-table">${head}<tr><td>x</td></tr></table>`;
++    const $ = fixture(t, `
++      <div><span id="with">a</span>${table('<thead id="thead" class="vh"><tr><td>hidden</td></tr></thead>')}</div>
++      <div><span id="without">a</span>${table('')}</div>`);
++    assert_equals(getComputedStyle($('thead')).visibility, 'visually-hidden', 'precondition: the value is supported');
++    const top = (id) => $(id).getBoundingClientRect().top - $(id).parentElement.getBoundingClientRect().top;
++    assert_equals(top('with'), top('without'), 'the first row that isn\'t hidden gives the table its baseline');
++  }, 'a visually hidden row isn\'t the baseline of its table');
 +
 +  test((t) => {
 +    const $ = fixture(t, '<span id="vh" class="vh">c</span><span id="none" class="vh" style="display: none">d</span>');
@@ -1329,10 +2672,10 @@ index 0000000000000..a14764c0cff92
 +</script>
 diff --git a/third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/visibility-visually-hidden-interaction.html b/third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/visibility-visually-hidden-interaction.html
 new file mode 100644
-index 0000000000000..ae322776619cf
+index 0000000000000..cdeb5485e7770
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/visibility-visually-hidden-interaction.html
-@@ -0,0 +1,163 @@
+@@ -0,0 +1,168 @@
 +<!doctype html>
 +<meta charset="utf-8">
 +<title>visibility: visually-hidden: hit testing, focus, and text</title>
@@ -1454,7 +2797,12 @@ index 0000000000000..ae322776619cf
 +    assert_array_equals(order.map(describe), [$('vh'), $('inner'), $('last')].map(describe),
 +      `visually hidden elements, and a descendant with visibility: visible inside a root, should keep their places ` +
 +      `in the sequential focus navigation order (${BOXES})`);
-+    await test_driver.send_keys(document.activeElement, '\uE008\uE004');
++    if (window.eventSender) {
++      // Chromium's own test runner lets go of Shift before it presses Tab in test_driver.send_keys().
++      eventSender.keyDown('Tab', ['shiftKey']);
++    } else {
++      await test_driver.send_keys(document.activeElement, '\uE008\uE004');
++    }
 +    assert_equals(document.activeElement, $('inner'), `Shift+Tab should go back to the previous visually hidden element (${BOXES})`);
 +  }, 'visually hidden elements keep their places in the tab order, in both directions');
 +
@@ -2558,10 +3906,10 @@ index 0000000000000..b89ceec174208
 +  }, 'visually-hidden inherits through inherit and unset, and a descendant\'s own value is kept');
 +</script>
 diff --git a/tools/metrics/histograms/enums.xml b/tools/metrics/histograms/enums.xml
-index 275d25563a328..33065f143cbd4 100644
+index 07b8fa5c7d750..f27810ffabe8a 100644
 --- a/tools/metrics/histograms/enums.xml
 +++ b/tools/metrics/histograms/enums.xml
-@@ -9340,6 +9340,7 @@ from previous Chrome versions.
+@@ -9341,6 +9341,7 @@ from previous Chrome versions.
    <int value="-1689444567"
        label="AutofillUpdateChromeSettingsLinkToGPayWeb:disabled"/>
    <int value="-1689416978" label="AccessibilityDeprecateTypeAnnounce:enabled"/>
@@ -2569,7 +3917,7 @@ index 275d25563a328..33065f143cbd4 100644
    <int value="-1689041503" label="MigrateSyncingUserToSignedIn:enabled"/>
    <int value="-1688631209"
        label="AutofillEnableRankingFormulaAddressProfiles:enabled"/>
-@@ -16240,6 +16241,7 @@ from previous Chrome versions.
+@@ -16241,6 +16242,7 @@ from previous Chrome versions.
    <int value="313253630" label="AutofillRefreshStyleAndroid:enabled"/>
    <int value="313303258" label="WebPaymentsModifiers:disabled"/>
    <int value="313332551" label="PromiseIcons:disabled"/>
@@ -2577,210 +3925,6 @@ index 275d25563a328..33065f143cbd4 100644
    <int value="314629342" label="HiddenNetworkMigration:enabled"/>
    <int value="314727520" label="RejectNonLeafEcdsaP256ForKnownRoots:enabled"/>
    <int value="315602034" label="LauncherQueryHighlighting:disabled"/>
-diff --git a/third_party/blink/renderer/core/layout/inline/inline_box_state.h b/third_party/blink/renderer/core/layout/inline/inline_box_state.h
-index 9cb689b79c1ff..3cec29da7e39f 100644
---- a/third_party/blink/renderer/core/layout/inline/inline_box_state.h
-+++ b/third_party/blink/renderer/core/layout/inline/inline_box_state.h
-@@ -434,6 +434,11 @@ struct CORE_EXPORT LogicalRubyColumn
-   // `ruby-position` property value.
-   RubyPosition ruby_position = RubyPosition::kOver;
- 
-+  // Project Incubator: whether the annotation is a visually hidden root, which
-+  // takes up no space.
-+  // https://arronei.github.io/CSS-Additions/visibility-visually-hidden/#layout
-+  bool is_visually_hidden = false;
-+
-   InlineLayoutStateStack state_stack;
- 
-   void Trace(Visitor* visitor) const;
-diff --git a/third_party/blink/renderer/core/layout/inline/line_breaker.cc b/third_party/blink/renderer/core/layout/inline/line_breaker.cc
-index f851e2a5a8c6a..75202bed99c18 100644
---- a/third_party/blink/renderer/core/layout/inline/line_breaker.cc
-+++ b/third_party/blink/renderer/core/layout/inline/line_breaker.cc
-@@ -371,10 +371,16 @@ inline LayoutTextCombine* MayBeTextCombine(const InlineItem* item) {
- }
- 
- LayoutUnit MaxLineWidth(const LineInfo& base_line,
--                        const HeapVector<LineInfo, 1>& annotation_lines) {
-+                        const HeapVector<LineInfo, 1>& annotation_lines,
-+                        const Vector<bool, 1>& visually_hidden_annotations) {
-   LayoutUnit max = base_line.Width();
--  for (const auto& line : annotation_lines) {
--    max = std::max(max, line.Width());
-+  for (wtf_size_t i = 0; i < annotation_lines.size(); ++i) {
-+    // Project Incubator: a visually hidden annotation takes up no space.
-+    // https://arronei.github.io/CSS-Additions/visibility-visually-hidden/#layout
-+    if (visually_hidden_annotations[i]) {
-+      continue;
-+    }
-+    max = std::max(max, annotation_lines[i].Width());
-   }
-   return max;
- }
-@@ -3470,7 +3476,10 @@ bool LineBreaker::HandleRuby(LineInfo* line_info, LayoutUnit retry_size) {
-   const wtf_size_t number_of_annotations = annotation_data.size();
-   HeapVector<LineInfo, 1> annotation_line_list;
-   annotation_line_list.reserve(number_of_annotations);
-+  Vector<bool, 1> visually_hidden_annotations;
-   for (const auto& data : annotation_data) {
-+    visually_hidden_annotations.push_back(
-+        annotation_style(data).IsVisuallyHiddenRoot());
-     annotation_line_list.push_back(
-         CreateSubLineInfo(data.start, data.end_item_index,
-                           annotation_style(data), LineBreakerMode::kMaxContent,
-@@ -3478,7 +3487,8 @@ bool LineBreaker::HandleRuby(LineInfo* line_info, LayoutUnit retry_size) {
-     annotation_line_list.back().OverrideLineStyle(annotation_style(data));
-   }
- 
--  LayoutUnit ruby_size = MaxLineWidth(base_line_info, annotation_line_list);
-+  LayoutUnit ruby_size = MaxLineWidth(base_line_info, annotation_line_list,
-+                                      visually_hidden_annotations);
-   LayoutUnit available = RemainingAvailableWidth().ClampNegativeToZero();
-   wtf_size_t ruby_index = line_info->Results().size();
-   AnnotationOverhang overhang = GetOverhang(
-@@ -3559,7 +3569,8 @@ bool LineBreaker::HandleRuby(LineInfo* line_info, LayoutUnit retry_size) {
-     annotation_is_broken = annotation_is_broken || line.GetBreakToken();
-   }
- 
--  ruby_size = MaxLineWidth(base_line_info, annotation_line_list);
-+  ruby_size = MaxLineWidth(base_line_info, annotation_line_list,
-+                           visually_hidden_annotations);
-   InlineItemResult* result =
-       AddRubyColumnResult(item, base_line_info, annotation_line_list,
-                           annotation_data, ruby_size, ruby_token, *line_info);
-diff --git a/third_party/blink/renderer/core/layout/inline/logical_line_builder.cc b/third_party/blink/renderer/core/layout/inline/logical_line_builder.cc
-index 0a4af2a193eea..d196fb8d253e4 100644
---- a/third_party/blink/renderer/core/layout/inline/logical_line_builder.cc
-+++ b/third_party/blink/renderer/core/layout/inline/logical_line_builder.cc
-@@ -622,7 +622,11 @@ InlineBoxState* LogicalLineBuilder::PlaceRubyColumn(
-   for (wtf_size_t i = 0; i < ruby_column.annotation_line_list.size(); ++i) {
-     LogicalRubyColumn& logical_column =
-         box_states_->RubyColumnAt(ruby_column_start_index + i);
--    if (!ruby_column.annotation_line_list[i].IsEmptyLine()) {
-+    logical_column.is_visually_hidden = ruby_column.annotation_line_list[i]
-+                                            .LineStyle()
-+                                            .IsVisuallyHiddenRoot();
-+    if (!ruby_column.annotation_line_list[i].IsEmptyLine() &&
-+        !logical_column.is_visually_hidden) {
-       if (!line_box[start_index].has_over_annotation &&
-           logical_column.ruby_position == RubyPosition::kOver) {
-         for (wtf_size_t j = start_index; j < line_box.size(); ++j) {
-diff --git a/third_party/blink/renderer/core/layout/inline/ruby_utils.cc b/third_party/blink/renderer/core/layout/inline/ruby_utils.cc
-index fb6a1ded33aa0..00d16648d46fe 100644
---- a/third_party/blink/renderer/core/layout/inline/ruby_utils.cc
-+++ b/third_party/blink/renderer/core/layout/inline/ruby_utils.cc
-@@ -1064,12 +1064,19 @@ FontHeight RubyBlockPositionCalculator::HandleRubyLine(
-           create_level_and_update_depth(current_level, depth_stack.back());
-       RubyLine& annotation_line = EnsureRubyLine(annotation_level);
-       annotation_line.Append(*closing_depth.column);
-+      if (closing_depth.column->is_visually_hidden) {
-+        // Project Incubator: so are the annotations inside it.
-+        for (auto& sub_column : closing_depth.column->RubyColumnList()) {
-+          sub_column->is_visually_hidden = true;
-+        }
-+      }
-       FontHeight closing_metrics = HandleRubyLine(
-           annotation_line, closing_depth.column->RubyColumnList());
-       annotation_line.MaybeRecordBaseIndexes(*closing_depth.column);
- 
-       LayoutUnit annotation_height = LayoutUnit();
--      if (closing_depth.column->annotation_items) {
-+      if (closing_depth.column->annotation_items &&
-+          !closing_depth.column->is_visually_hidden) {
-         annotation_height =
-             ComputeLogicalLineEmHeight(*closing_depth.column->annotation_items)
-                 .LineHeight();
-@@ -1123,10 +1130,15 @@ RubyBlockPositionCalculator& RubyBlockPositionCalculator::PlaceLines(
-       ComputeRelativeOffsets(*root, base_line_items, line_box_metrics);
-   ComputeOffsetsFromBase(*root, LayoutUnit());
- 
--  if (!root->OverChildren().empty()) {
-+  // Project Incubator: levels with only visually hidden annotations don't
-+  // count.
-+  auto has_visible_column = [](const Member<RubyLine>& line) {
-+    return line->HasVisibleColumn();
-+  };
-+  if (std::ranges::any_of(root->OverChildren(), has_visible_column)) {
-     annotation_metrics_.ascent = total_subtree_metrics.ascent;
-   }
--  if (!root->UnderChildren().empty()) {
-+  if (std::ranges::any_of(root->UnderChildren(), has_visible_column)) {
-     annotation_metrics_.descent = total_subtree_metrics.descent;
-   }
-   return *this;
-@@ -1196,7 +1208,7 @@ void RubyBlockPositionCalculator::AccumulateColumnOffsets(
-     const LogicalRubyColumn& column,
-     LayoutUnit& min_offset,
-     LayoutUnit& max_offset) const {
--  if (column.annotation_items) {
-+  if (column.annotation_items && !column.is_visually_hidden) {
-     const RubyLine* associated_line = nullptr;
-     for (const auto& line : ruby_lines_) {
-       if (line->ContainsColumn(&column)) {
-@@ -1485,6 +1497,17 @@ FontHeight RubyBlockPositionCalculator::RubyLine::UpdateMetrics() {
-   DCHECK(metrics_.IsEmpty());
-   metrics_ = FontHeight();
-   for (auto& column : column_list_) {
-+    // Project Incubator: a visually hidden annotation adds nothing to the
-+    // metrics. Its contents are at their static position: the top of a line
-+    // with no height.
-+    // https://arronei.github.io/CSS-Additions/visibility-visually-hidden/#layout
-+    if (column->is_visually_hidden) {
-+      const LayoutUnit ascent =
-+          ComputeLogicalLineEmHeight(*column->annotation_items).ascent;
-+      column->annotation_items->MoveInBlockDirection(ascent);
-+      column->state_stack.MoveBoxDataInBlockDirection(ascent);
-+      continue;
-+    }
-     const auto margins = column->state_stack.AnnotationBoxBlockAxisMargins();
-     if (!margins.has_value()) {
-       metrics_.Unite(ComputeLogicalLineEmHeight(*column->annotation_items));
-@@ -1527,7 +1550,7 @@ FontHeight RubyBlockPositionCalculator::RubyLine::ComputeLevelEmphasisHeights(
-     return ComputeEmphasisHeights(base_line_items);
-   }
-   for (const auto& column : column_list_) {
--    if (column->annotation_items) {
-+    if (column->annotation_items && !column->is_visually_hidden) {
-       heights.Unite(ComputeEmphasisHeights(*column->annotation_items));
-     }
-   }
-@@ -1552,7 +1575,7 @@ RubyBlockPositionCalculator::RubyLine::ComputeParentEmphasisHeightsForChild(
-     }
-   } else {
-     for (const auto& node_col : column_list_) {
--      if (node_col->annotation_items) {
-+      if (node_col->annotation_items && !node_col->is_visually_hidden) {
-         heights.Unite(ComputeEmphasisHeights(*node_col->annotation_items));
-       }
-     }
-@@ -1565,6 +1588,13 @@ bool RubyBlockPositionCalculator::RubyLine::ContainsColumn(
-   return std::ranges::find(column_list_, column) != column_list_.end();
- }
- 
-+bool RubyBlockPositionCalculator::RubyLine::HasVisibleColumn() const {
-+  return std::ranges::any_of(
-+      column_list_, [](const Member<LogicalRubyColumn>& column) {
-+        return !column->is_visually_hidden;
-+      });
-+}
-+
- // ================================================================
- 
- void RubyBlockPositionCalculator::AnnotationDepth::Trace(
-diff --git a/third_party/blink/renderer/core/layout/inline/ruby_utils.h b/third_party/blink/renderer/core/layout/inline/ruby_utils.h
-index 02fb97d8a9a4e..85bd321fee19b 100644
---- a/third_party/blink/renderer/core/layout/inline/ruby_utils.h
-+++ b/third_party/blink/renderer/core/layout/inline/ruby_utils.h
-@@ -188,6 +188,9 @@ class CORE_EXPORT RubyBlockPositionCalculator {
- 
-     // Returns true if the given `column` is part of this ruby level.
-     bool ContainsColumn(const LogicalRubyColumn* column) const;
-+    // Project Incubator: returns true if any annotation in this level isn't
-+    // visually hidden.
-+    bool HasVisibleColumn() const;
- 
-     const HeapVector<Member<LogicalRubyColumn>>& ColumnListForTesting() const {
-       return column_list_;
 -- 
 2.54.0.windows.1
 
