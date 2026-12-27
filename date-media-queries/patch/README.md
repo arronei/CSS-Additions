@@ -10,7 +10,7 @@ Project Incubator updates the patch every day so that it still applies to the la
 | View the changes | [Side-by-side diff](https://arronei.github.io/CSS-Additions/diff/?patch=date-media-queries), with the changed files listed on the left |
 | Native demo | [Demo](../demo/): checks the browser's own implementation, with no polyfill, and shows pass, fail, or not supported for each behavior |
 | Chromium revision | [`82d80ef58c5649e3c0adce480df0e1e476d55c7e`](https://chromium.googlesource.com/chromium/src/+/82d80ef58c5649e3c0adce480df0e1e476d55c7e) |
-| Status | Verified 2026-12-25: it applied, built, and passed 415 of 415 tests |
+| Status | Verified 2026-12-27: it applied, built, and passed 415 of 415 tests |
 | Runtime flag | `DateMediaQueries` |
 
 ## Checks
@@ -22,9 +22,9 @@ them cover yet.
 
 | Check | Result | |
 | --- | --- | --- |
-| Works: the proposal's tests and the patch's own tests pass | Passed: 415/415 proposal tests; web_tests: All 10 tests ran as expected. | [Details](RESULTS.md#works) |
-| Memory safety: no errors under AddressSanitizer | Passed: 286 tests ran as expected, 3 didn't: 3 of them also fail without the feature. | [Details](RESULTS.md#memory-safety) |
-| No regressions in existing Chromium tests | Passed: 276 tests ran as expected, 3 didn't: 3 of them also fail without the feature. | [Details](RESULTS.md#regressions) |
+| Works: the proposal's tests and the patch's own tests pass | Passed: 415/415 proposal tests on Chromium 82d80ef58c, in a one-off build with other patches. The features of this patch and of six others were on. web_tests: 10 tests ran as expected. | [Details](RESULTS.md#works) |
+| Memory safety: no errors under AddressSanitizer | Not passed: 287 tests ran as expected, 2 didn't: New failures: inspector-protocol/emulation/astronomy-holiday-media-queries.js, inspector-protocol/emulation/set-date-media-query-instant.js | [Details](RESULTS.md#memory-safety) |
+| No regressions in existing Chromium tests | Passed: 279 tests ran as expected. 2 of them failed in the full build because of an outdated expected file, and passed with the corrected file on Chromium 82d80ef58c. | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
 | Security review | Passed: the notes are in Details | [Details](RESULTS.md#security-review) |
 
@@ -78,7 +78,6 @@ Implements the date and time media queries in Blink's media query parser and eva
 - Time zone names are matched against ICU's system time zone IDs, minus a fixed list of ICU's three-letter Java IDs and SystemV/ IDs; that is ICU's copy of the IANA database, not V8's list of Temporal's available named time zones. A UTC offset in a string with a named time zone must equal the zone's offset to the nanosecond; Temporal accepts an offset written to the minute that rounds to a sub-minute historical offset.
 - Month codes for calendar() come from ICU's month numbers (mapped for Hebrew and Chinese/Dangi leap months), not from Temporal's own calendar code, except the Chinese and Dangi calendars from 1900 to 2100, which come from a table of Temporal's dates; outside those years, and in any other calendar where ICU and V8's Temporal disagree about a date, they disagree here too.
 - moon-phase, season and holiday() moved to the astronomy-holiday-media-queries proposal and are no longer in this patch.
-- Not verified by a build: the new ICU calls (TimeZone::createTimeZoneIDEnumeration, StringEnumeration::snext, TimeZone::getCanonicalID with isSystemID, TimeZone::getGMT), the `HeapHashMap<WeakMember<Page>, int64_t>`, the generated protocol handler signature for setDateMediaQueryInstant, LocalDOMWindow::CanExecuteScripts from style code, and the `base::span<const uint32_t>` over the Chinese and Dangi tables were checked by reading only.
 - The tests need Temporal in V8 (Temporal.Now), as the proposal's tests do. date-clock-change-manual.html is a manual test, which run_web_tests.py doesn't run.
 - Date strings are re-parsed on every evaluation, and a [time zone] name not in the database's own case scans ICU's zone list; with the once-a-second re-evaluation, a page with thousands of such queries only slows itself.
 

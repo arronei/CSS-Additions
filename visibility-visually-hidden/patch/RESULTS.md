@@ -4,61 +4,42 @@ Every test and check behind the [patch page](README.md)'s Checks table. For anyt
 
 ## Works
 
-**Not passed**: 78/81 proposal tests on Chromium dc3b9634bb, in a one-off build with other patches and all their features on. web_tests: 9 tests ran as expected, 1 couldn't be checked here (precondition failed), 2 didn't: New failures: wpt_internal/visibility-visually-hidden/visibility-visually-hidden-interaction.html, wpt_internal/visibility-visually-hidden/visibility-visually-hidden-layout.html
+**Passed**: 81/81 proposal tests on Chromium 82d80ef58c, in a one-off build with other patches. The features of this patch and of six others were on. 1 more subtest needs `visibility: force-hidden`, which Chromium doesn't support, so it isn't counted. web_tests: 11 tests ran as expected, 1 couldn't be checked here (precondition failed).
 
 The proposal's own tests in Chrome with only this feature on, then the patch's web_tests in `wpt_internal/visibility-visually-hidden`.
 
-Ran 2026-12-26 05:48 UTC on Chromium [`dc3b9634bb`](https://chromium.googlesource.com/chromium/src/+/dc3b9634bb4664b52211370ae928274251ffc280).
+Ran 2026-12-27 05:13 UTC on Chromium [`82d80ef58c`](https://chromium.googlesource.com/chromium/src/+/82d80ef58c5649e3c0adce480df0e1e476d55c7e).
 
-14 tests: 10 passed, 1 skipped, 3 failed.
+23 tests: 22 passed, 1 skipped.
 
 ### Didn't pass or didn't run
 
-- `visibility-visually-hidden/tests/visibility-visually-hidden-layout.html`: **failed** (28/31 subtests). Subtests failed in Chrome.
-  <details><summary>Log excerpt</summary>
+- `wpt_internal/visibility-visually-hidden/visibility-visually-hidden-accessibility.html`: **skipped**. Couldn't be checked here: every subtest that didn't pass had a failed precondition (PRECONDITION_FAILED).
 
-  <pre>FAIL  visually hidden table parts keep their place in the table and take up no space
-  assert_less_than: a structural root&#39;s contents take up no space, so the hidden header shouldn&#39;t widen its column (#layout) expected a number less than 40 but got 192.65625
-  FAIL  a visually hidden header cell keeps its place in its row and column, and its padding and border add nothing
-  assert_equals: a visually hidden caption takes up no space, so the first row should start right below the block before the table (#layout) expected 20 but got 60
-  FAIL  visually hidden column groups, columns and row groups keep their display and take up no space
-  assert_equals: a visually hidden header row group takes up no space, so the first body row should start at the top of the table (#layout) expected 20 but got 42</pre>
-
-  </details>
-- `wpt_internal/visibility-visually-hidden/visibility-visually-hidden-interaction.html`: **failed** (FAIL). Failed.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  [FAIL] visually hidden elements keep their places in the tab order, in both directions
-    assert_equals: Shift+Tab should go back to the previous visually hidden element (#visually-hidden-boxes) expected Element node &lt;button id=&quot;inner&quot; style=&quot;visibility: visible&quot;&gt;Inner&lt;/but... but got Element node &lt;button id=&quot;first&quot;&gt;First&lt;/button&gt;</pre>
-
-  </details>
-- `wpt_internal/visibility-visually-hidden/visibility-visually-hidden-layout.html`: **failed** (FAIL). Failed.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  [FAIL] visually hidden table parts keep their place in the table and take up no space
-    assert_less_than: a structural root&#39;s contents take up no space, so the hidden header shouldn&#39;t widen its column (#layout) expected a number less than 40 but got 192
-  [FAIL] a visually hidden header cell keeps its place in its row and column, and its padding and border add nothing
-    assert_equals: a visually hidden caption takes up no space, so the first row should start right below the block before the table (#layout) expected 20 but got 60
-  [FAIL] visually hidden column groups, columns and row groups keep their display and take up no space
-    assert_equals: a visually hidden header row group takes up no space, so the first body row should start at the top of the table (#layout) expected 20 but got 42</pre>
-
-  </details>
-- `wpt_internal/visibility-visually-hidden/visibility-visually-hidden-accessibility.html`: **skipped**. Couldn't be checked in Chrome here: every subtest that didn't pass had a failed precondition (PRECONDITION_FAILED).
-
-<details markdown="1"><summary>10 passed</summary>
+<details markdown="1"><summary>22 passed</summary>
 
 - `visibility-visually-hidden/tests/visibility-visually-hidden-accessibility.html` (7/8 subtests)
 - `visibility-visually-hidden/tests/visibility-visually-hidden-copy.https.html` (1/1 subtests)
 - `visibility-visually-hidden/tests/visibility-visually-hidden-find-in-page.tentative.html` (2/2 subtests)
 - `visibility-visually-hidden/tests/visibility-visually-hidden-interaction.html` (10/10 subtests)
+- `visibility-visually-hidden/tests/visibility-visually-hidden-layout.html` (31/31 subtests)
 - `visibility-visually-hidden/tests/visibility-visually-hidden-other-features.html` (13/13 subtests)
 - `visibility-visually-hidden/tests/visibility-visually-hidden-paint-author-rules.html` (1/1 subtests)
 - `visibility-visually-hidden/tests/visibility-visually-hidden-paint-content.html` (1/1 subtests)
 - `visibility-visually-hidden/tests/visibility-visually-hidden-paint-selection.html` (1/1 subtests)
 - `visibility-visually-hidden/tests/visibility-visually-hidden-paint.html` (1/1 subtests)
 - `visibility-visually-hidden/tests/visibility-visually-hidden-parsing.html` (13/13 subtests)
+- `wpt_internal/visibility-visually-hidden/edge-cases.html`
+- `wpt_internal/visibility-visually-hidden/visibility-visually-hidden-copy.https.html`
+- `wpt_internal/visibility-visually-hidden/visibility-visually-hidden-find-in-page.tentative.html`
+- `wpt_internal/visibility-visually-hidden/visibility-visually-hidden-interaction.html`
+- `wpt_internal/visibility-visually-hidden/visibility-visually-hidden-layout.html`
+- `wpt_internal/visibility-visually-hidden/visibility-visually-hidden-other-features.html`
+- `wpt_internal/visibility-visually-hidden/visibility-visually-hidden-paint-author-rules.html`
+- `wpt_internal/visibility-visually-hidden/visibility-visually-hidden-paint-content.html`
+- `wpt_internal/visibility-visually-hidden/visibility-visually-hidden-paint-selection.html`
+- `wpt_internal/visibility-visually-hidden/visibility-visually-hidden-paint.html`
+- `wpt_internal/visibility-visually-hidden/visibility-visually-hidden-parsing.html`
 
 </details>
 
@@ -66,7 +47,7 @@ Ran 2026-12-26 05:48 UTC on Chromium [`dc3b9634bb`](https://chromium.googlesourc
 
 **Pending**
 
-The patch's web_tests and the regression folders below, in an AddressSanitizer build with leak detection. A crash, memory error or leak fails a test.
+The patch's web_tests and the regression folders below, in an AddressSanitizer build with leak detection. A crash, memory error or leak fails a test, even if it passes when run again.
 
 This check is still running, or hasn't run yet for this version of the patch.
 
@@ -74,7 +55,7 @@ This check is still running, or hasn't run yet for this version of the patch.
 
 **Pending**
 
-Chromium's existing web_tests in the folders patch.json lists, with the feature on. Only a test that fails with the patch and not without it counts.
+Chromium's existing web_tests in the folders patch.json lists, with the feature on. A test counts if it fails with the patch and not without it, or if it only passes some of the time and that isn't shown to happen without the patch too.
 
 This check is still running, or hasn't run yet for this version of the patch.
 
@@ -100,4 +81,4 @@ The patch writer's review against Chromium's security guidelines.
 - Scrollable overflow skips visually hidden boxes.
 - No script runs during style or layout.
 
-Config: [known failures on this PC](https://github.com/arronei/project-incubator/blob/main/config/known-failures.txt) · [how the checks work](https://github.com/arronei/project-incubator#quality-gates)
+Config: [confirmed flaky tests](https://github.com/arronei/project-incubator/blob/main/config/flaky-confirmed.json) · [how the checks work](https://github.com/arronei/project-incubator#quality-gates)

@@ -4,17 +4,13 @@ Every test and check behind the [patch page](README.md)'s Checks table. For anyt
 
 ## Works
 
-**Passed**: 415/415 proposal tests; web_tests: All 10 tests ran as expected.
+**Passed**: 415/415 proposal tests on Chromium 82d80ef58c, in a one-off build with other patches. The features of this patch and of six others were on. web_tests: 10 tests ran as expected.
 
 The proposal's own tests in Chrome with only this feature on, then the patch's web_tests in `wpt_internal/date-media-queries`.
 
-Ran 2026-12-25 05:21 UTC on Chromium [`82d80ef58c`](https://chromium.googlesource.com/chromium/src/+/82d80ef58c5649e3c0adce480df0e1e476d55c7e).
+Ran 2026-12-27 05:13 UTC on Chromium [`82d80ef58c`](https://chromium.googlesource.com/chromium/src/+/82d80ef58c5649e3c0adce480df0e1e476d55c7e).
 
-20 tests: 19 passed, 1 skipped.
-
-### Didn't pass or didn't run
-
-- `wpt_internal/date-media-queries/date-clock-change-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+19 tests: 19 passed.
 
 <details markdown="1"><summary>19 passed</summary>
 
@@ -27,39 +23,32 @@ Ran 2026-12-25 05:21 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
 - `date-media-queries/tests/date-range-wrap.html` (6/6 subtests)
 - `date-media-queries/tests/date-reduced-clock.html` (4/4 subtests)
 - `date-media-queries/tests/date-rules.html` (38/38 subtests)
-- `wpt_internal/date-media-queries/date-evaluation.html`
+- `wpt_internal/date-media-queries/calendar-function.html`
 - `wpt_internal/date-media-queries/date-change-boundary.html`
 - `wpt_internal/date-media-queries/date-change-event.html`
-- `wpt_internal/date-media-queries/date-parsing.html`
-- `wpt_internal/date-media-queries/date-reduced-clock.html`
 - `wpt_internal/date-media-queries/date-comparison.html`
-- `wpt_internal/date-media-queries/date-rules.html`
-- `wpt_internal/date-media-queries/calendar-function.html`
-- `wpt_internal/date-media-queries/edge-cases.html`
+- `wpt_internal/date-media-queries/date-evaluation.html`
+- `wpt_internal/date-media-queries/date-parsing.html`
 - `wpt_internal/date-media-queries/date-range-wrap.html`
+- `wpt_internal/date-media-queries/date-reduced-clock.html`
+- `wpt_internal/date-media-queries/date-rules.html`
+- `wpt_internal/date-media-queries/edge-cases.html`
 
 </details>
 
 ## Memory safety
 
-**Passed**: 286 tests ran as expected, 3 didn't: 3 of them also fail without the feature.
+**Not passed**: 287 tests ran as expected, 2 didn't: New failures: inspector-protocol/emulation/astronomy-holiday-media-queries.js, inspector-protocol/emulation/set-date-media-query-instant.js
 
-The patch's web_tests and the regression folders below, in an AddressSanitizer build with leak detection. A crash, memory error or leak fails a test.
+The patch's web_tests and the regression folders below, in an AddressSanitizer build with leak detection. A crash, memory error or leak fails a test, even if it passes when run again.
 
-Ran 2026-12-25 05:21 UTC on Chromium [`82d80ef58c`](https://chromium.googlesource.com/chromium/src/+/82d80ef58c5649e3c0adce480df0e1e476d55c7e).
+Ran 2026-12-26 21:54 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
 
-291 tests: 283 passed, 2 skipped, 3 expected failures, 3 known failures.
+291 tests: 284 passed, 2 skipped, 3 expected failures, 2 failed.
 
 ### Didn't pass or didn't run
 
-- `fast/media/media-svg-crash.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  PASS - SVG image with media type does not crash.</pre>
-
-  </details>
-- `inspector-protocol/emulation/astronomy-holiday-media-queries.js`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `inspector-protocol/emulation/astronomy-holiday-media-queries.js`: **failed** (FAIL FAIL FAIL FAIL). Failed. It also fails with every proposal feature turned off, but in a different way, so it still counts against this patch.
   <details><summary>Log excerpt</summary>
 
   <pre>Test output:
@@ -80,7 +69,7 @@ Ran 2026-12-25 05:21 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
     holiday(lunar-new-year): false</pre>
 
   </details>
-- `inspector-protocol/emulation/set-date-media-query-instant.js`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
+- `inspector-protocol/emulation/set-date-media-query-instant.js`: **failed** (FAIL FAIL FAIL FAIL). Failed. It also fails with every proposal feature turned off, but in a different way, so it still counts against this patch.
   <details><summary>Log excerpt</summary>
 
   <pre>Test output:
@@ -107,7 +96,7 @@ Ran 2026-12-25 05:21 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
   <pre>Test output:
   This is a testharness.js-based test.
   [FAIL] Ensure browser renders the page without waiting for non matching @import style
-    assert_less_than: expected a number less than 1000 but got 1022.5
+    assert_less_than: expected a number less than 1000 but got 1016
   Harness: the test ran to completion.</pre>
 
   </details>
@@ -116,7 +105,336 @@ Ran 2026-12-25 05:21 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
 
   <pre>Error output:
   There are 1 documents currently alive:
-  - Document 00007EC4021122F8 URL: about:blank?reset-web-test</pre>
+  - Document 00007ED402112A88 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `fast/media/mq-color-gamut-picture.html`: **expected failure** (TIMEOUT (alone: TIMEOUT)). Chromium's test expectations already expect it to fail: TIMEOUT FAIL PASS.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  CONSOLE ERROR: Uncaught TypeError: Cannot set properties of null (setting &#39;innerHTML&#39;)</pre>
+
+  </details>
+- `wpt_internal/date-media-queries/date-clock-change-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/mediaqueries/viewport-script-dynamic.html`: **skipped**. Chromium's NeverFixTests skips it: Tests that require support for `<meta name="viewport">` (`crbug.com/1343368 external/wpt/css/mediaqueries/viewport-script-dynamic.html [ Skip ]`)
+
+<details markdown="1"><summary>284 passed</summary>
+
+- `wpt_internal/date-media-queries/date-rules.html`
+- `wpt_internal/date-media-queries/date-parsing.html`
+- `wpt_internal/date-media-queries/date-range-wrap.html`
+- `wpt_internal/date-media-queries/edge-cases.html`
+- `wpt_internal/date-media-queries/date-change-event.html`
+- `wpt_internal/date-media-queries/date-evaluation.html`
+- `wpt_internal/date-media-queries/date-reduced-clock.html`
+- `wpt_internal/date-media-queries/calendar-function.html`
+- `wpt_internal/date-media-queries/date-comparison.html`
+- `wpt_internal/date-media-queries/date-change-boundary.html`
+- `external/wpt/css/mediaqueries/aspect-ratio-001.html`
+- `external/wpt/css/mediaqueries/mq-deprecated-001.html`
+- `external/wpt/css/mediaqueries/aspect-ratio-serialization.html`
+- `external/wpt/css/mediaqueries/mq-dynamic-empty-children.html`
+- `external/wpt/css/mediaqueries/media-query-matches-in-iframe.html`
+- `external/wpt/css/mediaqueries/prefers-reduced-data.html`
+- `external/wpt/css/mediaqueries/mq-invalid-media-type-002.html`
+- `external/wpt/css/mediaqueries/mq-calc-004.html`
+- `external/wpt/css/mediaqueries/device-aspect-ratio-003.html`
+- `external/wpt/css/mediaqueries/mq-calc-001.html`
+- `external/wpt/css/mediaqueries/mq-gamut-005.html`
+- `external/wpt/css/mediaqueries/mq-escaped-serialization.html`
+- `external/wpt/css/mediaqueries/duplicate-media-stylesheet-crash.html`
+- `external/wpt/css/mediaqueries/relative-units-004.html`
+- `external/wpt/css/mediaqueries/aspect-ratio-004.html`
+- `external/wpt/css/mediaqueries/mq-calc-002.html`
+- `external/wpt/css/mediaqueries/mq-invalid-media-type-006.html`
+- `external/wpt/css/mediaqueries/prefers-bold-text.html`
+- `external/wpt/css/mediaqueries/mq-calc-007.html`
+- `external/wpt/css/mediaqueries/nested-media-queries.html`
+- `external/wpt/css/mediaqueries/mq-case-insensitive-001.html`
+- `external/wpt/css/mediaqueries/prefers-color-scheme-svg-image-normal-with-meta-light.html`
+- `external/wpt/css/mediaqueries/at-custom-media-parsing.html`
+- `external/wpt/css/mediaqueries/style-media-attribute-change-in-iframe.html`
+- `external/wpt/css/mediaqueries/mq-invalid-media-type-005.html`
+- `external/wpt/css/mediaqueries/min-width-tables-001.html`
+- `external/wpt/css/mediaqueries/scripting-print-script.html`
+- `external/wpt/css/mediaqueries/preferences-reducedData.tentative.https.html`
+- `external/wpt/css/mediaqueries/mq-calc-sign-function-004.html`
+- `external/wpt/css/mediaqueries/prefers-color-scheme-svg-as-image.html`
+- `external/wpt/css/mediaqueries/preferences-contrast.tentative.https.html`
+- `external/wpt/css/mediaqueries/aspect-ratio-002.html`
+- `external/wpt/css/mediaqueries/mq-calc-006.html`
+- `external/wpt/css/mediaqueries/overflow-media-features.html`
+- `external/wpt/css/mediaqueries/mq-negative-range-002.html`
+- `external/wpt/css/mediaqueries/device-aspect-ratio-006.html`
+- `external/wpt/css/mediaqueries/prefers-color-scheme-svg-image-normal-with-meta-dark.html`
+- `external/wpt/css/mediaqueries/mq-negative-range-001.html`
+- `external/wpt/css/mediaqueries/negation-001.html`
+- `external/wpt/css/mediaqueries/display-mode.html`
+- `external/wpt/css/mediaqueries/aspect-ratio-006.html`
+- `external/wpt/css/mediaqueries/display-state.tentative.html`
+- `external/wpt/css/mediaqueries/mq-calc-sign-function-002.html`
+- `external/wpt/css/mediaqueries/inverted-colors.html`
+- `external/wpt/css/mediaqueries/device-aspect-ratio-004.html`
+- `external/wpt/css/mediaqueries/mq-calc-resolution.html`
+- `external/wpt/css/mediaqueries/resizable.tentative.html`
+- `external/wpt/css/mediaqueries/mq-calc-008.html`
+- `external/wpt/css/mediaqueries/scripting.html`
+- `external/wpt/css/mediaqueries/mq-calc-005.html`
+- `external/wpt/css/mediaqueries/relative-units-003.html`
+- `external/wpt/css/mediaqueries/mq-calc-003.html`
+- `external/wpt/css/mediaqueries/prefers-color-scheme.html`
+- `external/wpt/css/mediaqueries/relative-units-002.html`
+- `external/wpt/css/mediaqueries/mq-invalid-media-type-003.html`
+- `external/wpt/css/mediaqueries/mq-calc-sign-function-005.html`
+- `external/wpt/css/mediaqueries/aspect-ratio-003.html`
+- `external/wpt/css/mediaqueries/relative-units-005.html`
+- `external/wpt/css/mediaqueries/mq-calc-sign-function-001.html`
+- `external/wpt/css/mediaqueries/prefers-color-scheme-svg-image-normal.html`
+- `external/wpt/css/mediaqueries/mq-invalid-media-type-004.html`
+- `external/wpt/css/mediaqueries/prefers-reduced-motion.html`
+- `external/wpt/css/mediaqueries/mq-calc-sign-function-003.html`
+- `external/wpt/css/mediaqueries/mq-gamut-003.html`
+- `external/wpt/css/mediaqueries/mq-invalid-media-type-layer-001.html`
+- `external/wpt/css/mediaqueries/relative-units-001.html`
+- `external/wpt/css/mediaqueries/mq-unknown-feature-custom-property.html`
+- `external/wpt/css/mediaqueries/scripting-print-noscript.html`
+- `external/wpt/css/mediaqueries/display-mode.tentative.html`
+- `external/wpt/css/mediaqueries/negation-002.html`
+- `external/wpt/css/mediaqueries/navigation-controls.tentative.html`
+- `external/wpt/css/mediaqueries/dynamic-range.html`
+- `external/wpt/css/mediaqueries/min-width-001.xht`
+- `external/wpt/css/mediaqueries/mq-gamut-001.html`
+- `external/wpt/css/mediaqueries/mq-invalid-media-type-001.html`
+- `external/wpt/css/mediaqueries/prefers-contrast.html`
+- `external/wpt/css/mediaqueries/aspect-ratio-005.html`
+- `external/wpt/css/mediaqueries/forced-colors.html`
+- `external/wpt/css/mediaqueries/mq-range-001.html`
+- `external/wpt/css/mediaqueries/device-aspect-ratio-002.html`
+- `external/wpt/css/mediaqueries/mq-gamut-002.html`
+- `external/wpt/css/mediaqueries/preferences-colorScheme.tentative.https.html`
+- `external/wpt/css/mediaqueries/mq-calc-sign-function-006.html`
+- `external/wpt/css/mediaqueries/aspect-ratio-calc-negative.html`
+- `external/wpt/css/mediaqueries/prefers-color-scheme-svg-image.html`
+- `external/wpt/css/mediaqueries/preferences-reducedTransparency.tentative.https.html`
+- `external/wpt/css/mediaqueries/at-custom-media-cssom.html`
+- `external/wpt/css/mediaqueries/test_media_queries.html`
+- `external/wpt/css/mediaqueries/update-media-feature.html`
+- `external/wpt/css/mediaqueries/mq-gamut-004.html`
+- `external/wpt/css/mediaqueries/match-media-parsing.html`
+- `external/wpt/css/mediaqueries/prefers-reduced-transparency.html`
+- `external/wpt/css/mediaqueries/mq-invalid-media-type-layer-002.html`
+- `external/wpt/css/mediaqueries/preferences-reducedMotion.tentative.https.html`
+- `fast/media/mq-relative-constraints-06.html`
+- `fast/media/media-descriptor-syntax-01.html`
+- `fast/media/mq-simple-query-04.html`
+- `fast/media/mq-relative-constraints-03.html`
+- `fast/media/viewport-media-query.html`
+- `fast/media/mq-js-stylesheet-media-03.html`
+- `fast/media/mq-simple-query-02.html`
+- `fast/media/mq-grid-01.html`
+- `fast/media/mq-hover.html`
+- `fast/media/mq-width-absolute-03.html`
+- `fast/media/mq-js-stylesheet-media-02.html`
+- `fast/media/mq-simple-neg-query-02.html`
+- `fast/media/mq-compound-query-05.html`
+- `fast/media/mq-simple-query-01.html`
+- `fast/media/mq-size-include-scrollbars.html`
+- `fast/media/invalid-lengths.html`
+- `fast/media/mq-display-mode.html`
+- `fast/media/mq-resolution-pagezoom.html`
+- `fast/media/mq-compound-query-03.html`
+- `fast/media/mq-width-absolute-04.html`
+- `fast/media/mq-invalid-media-feature-02.html`
+- `fast/media/mq-aspect-ratio.html`
+- `fast/media/media-element-move-to-new-document-crash.html`
+- `fast/media/mq-simple-query-05.html`
+- `fast/media/mq-compound-query-02.html`
+- `fast/media/mq-color-index-01.html`
+- `fast/media/mq-display-mode-fullscreen.html`
+- `fast/media/mq-aspect-ratio-overflow.html`
+- `fast/media/mq-min-constraint.html`
+- `fast/media/monochrome.html`
+- `fast/media/lifetime.html`
+- `fast/media/viewport-media-query-synchronous.html`
+- `fast/media/mq-invalid-syntax-03.html`
+- `fast/media/readystate-update-in-detached-context.html`
+- `fast/media/color-does-not-include-alpha.html`
+- `fast/media/update-media-query-css-parser.html`
+- `fast/media/media-query-list-listener.html`
+- `fast/media/media-query-overflow-value.html`
+- `fast/media/mq-width-absolute-02.html`
+- `fast/media/print-restores-previous-mediatype.html`
+- `fast/media/media-descriptor-syntax-06.html`
+- `fast/media/mq-simple-query-03.html`
+- `fast/media/mq-js-stylesheet-media-01.html`
+- `fast/media/mq-parsing.html`
+- `fast/media/media-query-list-syntax.html`
+- `fast/media/mq-simple-neg-query-01.html`
+- `fast/media/import-media-01.html`
+- `fast/media/media-query-listener-gc.html`
+- `fast/media/move-video-to-new-document-crash.html`
+- `fast/media/mq-scan-01.html`
+- `fast/media/mq-max-pixel-ratio.html`
+- `fast/media/mq-simple-neg-query-05.html`
+- `fast/media/media-descriptor-syntax-03.html`
+- `fast/media/mq-relative-constraints-02.html`
+- `fast/media/mq-width-on-zoom.html`
+- `fast/media/resolution-change-on-page-zoom.html`
+- `fast/media/mq-js-stylesheet-media-04.html`
+- `fast/media/mq-invalid-media-feature-04.html`
+- `fast/media/media-query-list-detached-document.html`
+- `fast/media/mq-invalid-media-feature-01.html`
+- `fast/media/mq-simple-neg-query-04.html`
+- `fast/media/mq-pixel-ratio.html`
+- `fast/media/mq-js-media-except-02.html`
+- `fast/media/empty-media-rule.html`
+- `fast/media/mq-transform-02.html`
+- `fast/media/mq-pointer.html`
+- `fast/media/mq-viewport-units.html`
+- `fast/media/mq-pixel-ratio-print.html`
+- `fast/media/mq-color-index-02.html`
+- `fast/media/mq-scan-02.html`
+- `fast/media/mq-valueless.html`
+- `fast/media/mq-relative-constraints-08.html`
+- `fast/media/mq-unknown-ident-values.html`
+- `fast/media/mq-invalid-syntax-01.html`
+- `fast/media/mq-relative-constraints-07.html`
+- `fast/media/media-descriptor-syntax-02.html`
+- `fast/media/media-descriptor-syntax-05.html`
+- `fast/media/mq-relative-constraints-09.html`
+- `fast/media/mq-simple-neg-query-03.html`
+- `fast/media/mq-resolution.html`
+- `fast/media/mq-color-gamut-api.html`
+- `fast/media/media-query-and.html`
+- `fast/media/media-query-list-dom-events.html`
+- `fast/media/media-svg-crash.html`
+- `fast/media/mq-relative-constraints-10.html`
+- `fast/media/mq-width-absolute-01.html`
+- `fast/media/media-type-syntax-02.html`
+- `fast/media/HTMLMediaElement-construction-in-detached-document.html`
+- `fast/media/media-feature-monochrome.html`
+- `fast/media/mq-js-media-except-01.html`
+- `fast/media/mq-orientation.html`
+- `fast/media/media-descriptor-syntax-04.html`
+- `fast/media/mq-invalid-syntax-02.html`
+- `fast/media/mq-invalid-syntax-05.html`
+- `fast/media/mq-compound-query-04.html`
+- `fast/media/mq-js-update-media.html`
+- `fast/media/content-visibility-video-insert-crash.html`
+- `fast/media/media-query-list-missing-arguments.html`
+- `fast/media/mq-invalid-media-feature-03.html`
+- `fast/media/matchmedium-query-api.html`
+- `fast/media/mq-min-pixel-ratio.html`
+- `fast/media/mq-append-delete.html`
+- `fast/media/mq-js-media-except-03.html`
+- `fast/media/mq-width-pagezoom.html`
+- `fast/media/mq-compound-query-01.html`
+- `fast/media/mq-invalid-syntax-04.html`
+- `fast/media/mq-grid-02.html`
+- `fast/media/media-type-syntax-01.html`
+- `fast/media/implicit-media-all.html`
+- `fast/media/mq-resolution-dpi-dpcm-warning.html`
+- `fast/media/mq-relative-constraints-05.html`
+- `fast/media/media-query-list-01.html`
+- `fast/media/mq-relative-constraints-04.html`
+- `fast/media/media-query-list-callback.html`
+- `fast/media/mq-with-screen-size-in-physical-pixels-quirk.html`
+- `fast/media/mq-invalid-media-type.html`
+- `fast/media/media-query-list-listener-ordering.html`
+- `fast/media/media-query-invalid-value.html`
+- `fast/media/mq-js-media-forward-syntax.html`
+- `inspector-protocol/emulation/device-emulation-restore.js`
+- `inspector-protocol/emulation/device-emulation-insets.js`
+- `inspector-protocol/emulation/device-emulation-multiclient.js`
+- `inspector-protocol/emulation/device-emulation-980.js`
+- `inspector-protocol/emulation/device-emulation-980-2x.js`
+- `inspector-protocol/emulation/device-emulation-none-2x.js`
+- `inspector-protocol/emulation/set-geolocation-override.js`
+- `inspector-protocol/emulation/device-emulation-save-data.js`
+- `inspector-protocol/emulation/set-css-media-feature-override.js`
+- `inspector-protocol/emulation/device-emulation-320-2x.js`
+- `inspector-protocol/emulation/device-emulation-none.js`
+- `inspector-protocol/emulation/device-emulation-dw-2x.js`
+- `inspector-protocol/emulation/device-override-intersection-observer.js`
+- `inspector-protocol/emulation/device-emulation-small-dw.js`
+- `inspector-protocol/emulation/set-device-metrics-override-scrollbar-type.js`
+- `inspector-protocol/emulation/device-emulation-hardware-concurrency.js`
+- `inspector-protocol/emulation/device-emulation-initial-scale.js`
+- `inspector-protocol/emulation/device-emulation-device-posture.js`
+- `inspector-protocol/emulation/set-emulated-os-text-scale.js`
+- `inspector-protocol/emulation/device-scale-not-persistant.js`
+- `inspector-protocol/emulation/capture-screenshot-and-auto-dark-mode.js`
+- `inspector-protocol/emulation/device-emulation-no-size.js`
+- `inspector-protocol/emulation/capture-screenshot-and-text-size-adjust.js`
+- `inspector-protocol/emulation/capture-screenshot-and-touch-emulation.js`
+- `inspector-protocol/emulation/device-emulation-partial.js`
+- `inspector-protocol/emulation/set-device-metrics-override-text-layout-mode.js`
+- `inspector-protocol/emulation/touch-emulation.js`
+- `inspector-protocol/emulation/set-device-metrics-override-invalid-scale.js`
+- `inspector-protocol/emulation/set-invalid-timezone-override.js`
+- `inspector-protocol/emulation/device-emulation-cpu-throttling-multiple.js`
+- `inspector-protocol/emulation/set-navigator-platform.js`
+- `inspector-protocol/emulation/device-emulation-viewport-segments.js`
+- `inspector-protocol/emulation/performance-return-real-time.js`
+- `inspector-protocol/emulation/idle_detection/idle-emulation-tests.js`
+- `inspector-protocol/emulation/device-emulation-desktop.js`
+- `inspector-protocol/emulation/device-emulation-cpu-performance.js`
+- `inspector-protocol/emulation/set-device-metrics-override-viewport-meta.js`
+- `inspector-protocol/emulation/set-automation-override.js`
+- `inspector-protocol/emulation/device-emulation-dw.js`
+- `inspector-protocol/emulation/device-emulation-controls.js`
+- `inspector-protocol/emulation/set-force-dark-mode.js`
+- `inspector-protocol/emulation/set-initial-virtual-time.js`
+- `inspector-protocol/emulation/device-metrics-override-cleared-on-disconnect.js`
+- `inspector-protocol/emulation/device-emulation-text-size-adjust-two-pages.js`
+- `inspector-protocol/emulation/restore-emulated-media-on-disconnect.js`
+- `inspector-protocol/emulation/set-scrollbars-hidden.js`
+- `inspector-protocol/emulation/set-safe-area-insets-override.js`
+- `inspector-protocol/emulation/set-vision-deficiency.js`
+- `inspector-protocol/emulation/device-emulation-980-only-viewport.js`
+- `inspector-protocol/emulation/system-media-queries-developer-tools.js`
+- `inspector-protocol/emulation/device-emulation-text-size-adjust.js`
+- `inspector-protocol/emulation/emulation-device-override.js`
+- `inspector-protocol/emulation/device-emulation-small.js`
+- `inspector-protocol/emulation/screen-orientation-lock-emulation-event-opt-in.js`
+- `inspector-protocol/emulation/set-small-viewport-height-difference-override-negative.js`
+- `inspector-protocol/emulation/set-small-viewport-height-difference-override.js`
+- `inspector-protocol/emulation/device-emulation-320.js`
+- `inspector-protocol/emulation/set-document-cookie-disabled.js`
+- `inspector-protocol/emulation/set-timezone-override.js`
+- `inspector-protocol/emulation/set-device-metrics-override-and-visible-size-bounds.js`
+- `inspector-protocol/emulation/device-emulation-320-only-viewport.js`
+
+</details>
+
+## Regressions
+
+**Passed**: 279 tests ran as expected. 2 of them failed in the full build because of an outdated expected file, and passed with the corrected file on Chromium 82d80ef58c.
+
+Chromium's existing web_tests in the folders patch.json lists, with the feature on. A test counts if it fails with the patch and not without it, or if it only passes some of the time and that isn't shown to happen without the patch too.
+
+Ran 2026-12-26 21:54 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
+
+280 tests: 276 passed, 1 skipped, 3 expected failures.
+
+### Didn't pass or didn't run
+
+- `external/wpt/css/mediaqueries/at-custom-media-basic.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00000304021129E8 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `external/wpt/css/mediaqueries/mq-non-matching-lazy-load.tentative.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Test output:
+  This is a testharness.js-based test.
+  [FAIL] Ensure browser renders the page without waiting for non matching @import style
+    assert_less_than: expected a number less than 1000 but got 1014
+  Harness: the test ran to completion.</pre>
 
   </details>
 - `fast/media/mq-color-gamut-picture.html`: **expected failure** (TIMEOUT (alone: TIMEOUT)). Chromium's test expectations already expect it to fail: FAIL TIMEOUT PASS.
@@ -127,659 +445,285 @@ Ran 2026-12-25 05:21 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
 
   </details>
 - `external/wpt/css/mediaqueries/viewport-script-dynamic.html`: **skipped**. Chromium's NeverFixTests skips it: Tests that require support for `<meta name="viewport">` (`crbug.com/1343368 external/wpt/css/mediaqueries/viewport-script-dynamic.html [ Skip ]`)
-- `wpt_internal/date-media-queries/date-clock-change-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 
-<details markdown="1"><summary>283 passed</summary>
+<details markdown="1"><summary>276 passed</summary>
 
-- `external/wpt/css/mediaqueries/mq-calc-004.html`
-- `external/wpt/css/mediaqueries/device-aspect-ratio-006.html`
-- `external/wpt/css/mediaqueries/negation-002.html`
-- `external/wpt/css/mediaqueries/test_media_queries.html`
-- `external/wpt/css/mediaqueries/preferences-reducedData.tentative.https.html`
-- `external/wpt/css/mediaqueries/at-custom-media-cssom.html`
-- `external/wpt/css/mediaqueries/mq-calc-002.html`
-- `external/wpt/css/mediaqueries/prefers-color-scheme-svg-as-image.html`
-- `external/wpt/css/mediaqueries/scripting.html`
-- `external/wpt/css/mediaqueries/display-state.tentative.html`
-- `external/wpt/css/mediaqueries/mq-range-001.html`
-- `external/wpt/css/mediaqueries/mq-deprecated-001.html`
-- `external/wpt/css/mediaqueries/mq-calc-sign-function-001.html`
-- `external/wpt/css/mediaqueries/prefers-color-scheme-svg-image-normal-with-meta-light.html`
-- `external/wpt/css/mediaqueries/relative-units-002.html`
-- `external/wpt/css/mediaqueries/display-mode.html`
-- `external/wpt/css/mediaqueries/mq-invalid-media-type-003.html`
-- `external/wpt/css/mediaqueries/navigation-controls.tentative.html`
-- `external/wpt/css/mediaqueries/mq-calc-sign-function-005.html`
-- `external/wpt/css/mediaqueries/preferences-reducedMotion.tentative.https.html`
-- `external/wpt/css/mediaqueries/prefers-color-scheme-svg-image.html`
-- `external/wpt/css/mediaqueries/prefers-reduced-data.html`
-- `external/wpt/css/mediaqueries/prefers-color-scheme-svg-image-normal.html`
-- `external/wpt/css/mediaqueries/mq-calc-007.html`
-- `external/wpt/css/mediaqueries/aspect-ratio-003.html`
-- `external/wpt/css/mediaqueries/prefers-color-scheme-svg-image-normal-with-meta-dark.html`
-- `external/wpt/css/mediaqueries/mq-invalid-media-type-006.html`
-- `external/wpt/css/mediaqueries/scripting-print-script.html`
-- `external/wpt/css/mediaqueries/mq-calc-sign-function-002.html`
-- `external/wpt/css/mediaqueries/mq-calc-sign-function-003.html`
-- `external/wpt/css/mediaqueries/mq-calc-sign-function-004.html`
-- `external/wpt/css/mediaqueries/mq-gamut-005.html`
-- `external/wpt/css/mediaqueries/mq-negative-range-002.html`
-- `external/wpt/css/mediaqueries/forced-colors.html`
-- `external/wpt/css/mediaqueries/prefers-reduced-transparency.html`
-- `external/wpt/css/mediaqueries/overflow-media-features.html`
-- `external/wpt/css/mediaqueries/mq-invalid-media-type-001.html`
-- `external/wpt/css/mediaqueries/mq-gamut-003.html`
-- `external/wpt/css/mediaqueries/at-custom-media-parsing.html`
-- `external/wpt/css/mediaqueries/prefers-color-scheme.html`
-- `external/wpt/css/mediaqueries/media-query-matches-in-iframe.html`
-- `external/wpt/css/mediaqueries/device-aspect-ratio-004.html`
-- `external/wpt/css/mediaqueries/aspect-ratio-serialization.html`
-- `external/wpt/css/mediaqueries/mq-calc-001.html`
-- `external/wpt/css/mediaqueries/mq-gamut-004.html`
-- `external/wpt/css/mediaqueries/min-width-tables-001.html`
-- `external/wpt/css/mediaqueries/mq-case-insensitive-001.html`
-- `external/wpt/css/mediaqueries/prefers-bold-text.html`
-- `external/wpt/css/mediaqueries/mq-gamut-001.html`
-- `external/wpt/css/mediaqueries/preferences-contrast.tentative.https.html`
-- `external/wpt/css/mediaqueries/duplicate-media-stylesheet-crash.html`
-- `external/wpt/css/mediaqueries/match-media-parsing.html`
-- `external/wpt/css/mediaqueries/scripting-print-noscript.html`
-- `external/wpt/css/mediaqueries/mq-negative-range-001.html`
-- `external/wpt/css/mediaqueries/mq-calc-resolution.html`
-- `external/wpt/css/mediaqueries/aspect-ratio-calc-negative.html`
-- `external/wpt/css/mediaqueries/mq-invalid-media-type-004.html`
-- `external/wpt/css/mediaqueries/device-aspect-ratio-003.html`
-- `external/wpt/css/mediaqueries/relative-units-003.html`
-- `external/wpt/css/mediaqueries/mq-calc-sign-function-006.html`
-- `external/wpt/css/mediaqueries/aspect-ratio-002.html`
-- `external/wpt/css/mediaqueries/min-width-001.xht`
-- `external/wpt/css/mediaqueries/display-mode.tentative.html`
-- `external/wpt/css/mediaqueries/mq-invalid-media-type-005.html`
-- `external/wpt/css/mediaqueries/inverted-colors.html`
-- `external/wpt/css/mediaqueries/mq-calc-008.html`
-- `external/wpt/css/mediaqueries/nested-media-queries.html`
-- `external/wpt/css/mediaqueries/prefers-reduced-motion.html`
-- `external/wpt/css/mediaqueries/mq-invalid-media-type-002.html`
-- `external/wpt/css/mediaqueries/mq-calc-003.html`
-- `external/wpt/css/mediaqueries/mq-invalid-media-type-layer-002.html`
-- `external/wpt/css/mediaqueries/mq-gamut-002.html`
-- `external/wpt/css/mediaqueries/style-media-attribute-change-in-iframe.html`
-- `external/wpt/css/mediaqueries/negation-001.html`
-- `external/wpt/css/mediaqueries/mq-invalid-media-type-layer-001.html`
-- `external/wpt/css/mediaqueries/dynamic-range.html`
-- `external/wpt/css/mediaqueries/relative-units-001.html`
-- `external/wpt/css/mediaqueries/aspect-ratio-005.html`
-- `external/wpt/css/mediaqueries/mq-escaped-serialization.html`
-- `external/wpt/css/mediaqueries/aspect-ratio-001.html`
-- `external/wpt/css/mediaqueries/mq-calc-006.html`
-- `external/wpt/css/mediaqueries/device-aspect-ratio-002.html`
-- `external/wpt/css/mediaqueries/mq-dynamic-empty-children.html`
-- `external/wpt/css/mediaqueries/resizable.tentative.html`
-- `external/wpt/css/mediaqueries/mq-unknown-feature-custom-property.html`
-- `external/wpt/css/mediaqueries/prefers-contrast.html`
-- `external/wpt/css/mediaqueries/update-media-feature.html`
-- `external/wpt/css/mediaqueries/relative-units-005.html`
-- `external/wpt/css/mediaqueries/aspect-ratio-004.html`
-- `external/wpt/css/mediaqueries/preferences-colorScheme.tentative.https.html`
-- `external/wpt/css/mediaqueries/mq-calc-005.html`
-- `external/wpt/css/mediaqueries/aspect-ratio-006.html`
 - `external/wpt/css/mediaqueries/preferences-reducedTransparency.tentative.https.html`
 - `external/wpt/css/mediaqueries/relative-units-004.html`
-- `wpt_internal/date-media-queries/date-rules.html`
-- `wpt_internal/date-media-queries/date-change-boundary.html`
-- `wpt_internal/date-media-queries/date-reduced-clock.html`
-- `wpt_internal/date-media-queries/edge-cases.html`
-- `wpt_internal/date-media-queries/calendar-function.html`
-- `wpt_internal/date-media-queries/date-parsing.html`
-- `wpt_internal/date-media-queries/date-evaluation.html`
-- `wpt_internal/date-media-queries/date-range-wrap.html`
-- `wpt_internal/date-media-queries/date-comparison.html`
-- `wpt_internal/date-media-queries/date-change-event.html`
-- `fast/media/resolution-change-on-page-zoom.html`
-- `fast/media/mq-invalid-syntax-02.html`
-- `fast/media/mq-width-absolute-01.html`
-- `fast/media/mq-grid-01.html`
-- `fast/media/mq-compound-query-05.html`
-- `fast/media/mq-display-mode-fullscreen.html`
-- `fast/media/media-query-list-detached-document.html`
-- `fast/media/media-query-list-syntax.html`
-- `fast/media/media-descriptor-syntax-03.html`
-- `fast/media/mq-min-constraint.html`
-- `fast/media/media-descriptor-syntax-01.html`
-- `fast/media/mq-width-on-zoom.html`
-- `fast/media/mq-max-pixel-ratio.html`
-- `fast/media/mq-relative-constraints-09.html`
-- `fast/media/mq-relative-constraints-07.html`
-- `fast/media/mq-compound-query-02.html`
-- `fast/media/viewport-media-query.html`
-- `fast/media/mq-compound-query-04.html`
-- `fast/media/mq-aspect-ratio.html`
-- `fast/media/mq-js-stylesheet-media-01.html`
-- `fast/media/mq-unknown-ident-values.html`
-- `fast/media/mq-invalid-media-feature-02.html`
-- `fast/media/media-query-and.html`
-- `fast/media/mq-js-update-media.html`
-- `fast/media/mq-js-media-except-02.html`
-- `fast/media/mq-simple-neg-query-01.html`
-- `fast/media/mq-invalid-syntax-05.html`
-- `fast/media/mq-resolution-dpi-dpcm-warning.html`
-- `fast/media/mq-simple-query-05.html`
-- `fast/media/mq-viewport-units.html`
-- `fast/media/mq-js-stylesheet-media-04.html`
-- `fast/media/mq-invalid-media-feature-01.html`
-- `fast/media/media-type-syntax-01.html`
-- `fast/media/media-descriptor-syntax-04.html`
-- `fast/media/mq-width-absolute-04.html`
-- `fast/media/mq-simple-neg-query-04.html`
-- `fast/media/mq-simple-neg-query-03.html`
-- `fast/media/mq-aspect-ratio-overflow.html`
-- `fast/media/mq-compound-query-03.html`
-- `fast/media/mq-valueless.html`
-- `fast/media/media-descriptor-syntax-02.html`
-- `fast/media/media-query-list-dom-events.html`
-- `fast/media/mq-pixel-ratio.html`
-- `fast/media/mq-orientation.html`
-- `fast/media/mq-width-absolute-03.html`
-- `fast/media/monochrome.html`
-- `fast/media/mq-color-index-01.html`
-- `fast/media/color-does-not-include-alpha.html`
-- `fast/media/mq-grid-02.html`
-- `fast/media/mq-with-screen-size-in-physical-pixels-quirk.html`
-- `fast/media/implicit-media-all.html`
-- `fast/media/media-feature-monochrome.html`
-- `fast/media/mq-color-gamut-api.html`
-- `fast/media/invalid-lengths.html`
-- `fast/media/mq-simple-query-03.html`
-- `fast/media/mq-relative-constraints-03.html`
-- `fast/media/mq-simple-neg-query-02.html`
-- `fast/media/mq-resolution-pagezoom.html`
-- `fast/media/mq-simple-query-02.html`
-- `fast/media/lifetime.html`
-- `fast/media/mq-invalid-syntax-04.html`
-- `fast/media/print-restores-previous-mediatype.html`
-- `fast/media/mq-scan-02.html`
-- `fast/media/move-video-to-new-document-crash.html`
-- `fast/media/mq-min-pixel-ratio.html`
-- `fast/media/media-query-list-listener-ordering.html`
-- `fast/media/mq-transform-02.html`
-- `fast/media/media-query-list-01.html`
-- `fast/media/mq-invalid-media-feature-03.html`
-- `fast/media/mq-color-index-02.html`
-- `fast/media/mq-simple-query-01.html`
-- `fast/media/matchmedium-query-api.html`
-- `fast/media/mq-js-media-except-03.html`
-- `fast/media/mq-relative-constraints-04.html`
-- `fast/media/media-descriptor-syntax-06.html`
-- `fast/media/mq-pointer.html`
-- `fast/media/mq-simple-query-04.html`
-- `fast/media/media-type-syntax-02.html`
-- `fast/media/media-query-overflow-value.html`
-- `fast/media/mq-pixel-ratio-print.html`
-- `fast/media/update-media-query-css-parser.html`
-- `fast/media/mq-simple-neg-query-05.html`
-- `fast/media/HTMLMediaElement-construction-in-detached-document.html`
-- `fast/media/import-media-01.html`
-- `fast/media/mq-js-stylesheet-media-02.html`
-- `fast/media/mq-invalid-syntax-01.html`
-- `fast/media/media-query-listener-gc.html`
-- `fast/media/mq-append-delete.html`
-- `fast/media/mq-invalid-syntax-03.html`
-- `fast/media/mq-relative-constraints-06.html`
-- `fast/media/mq-scan-01.html`
-- `fast/media/readystate-update-in-detached-context.html`
-- `fast/media/mq-invalid-media-feature-04.html`
-- `fast/media/mq-relative-constraints-05.html`
-- `fast/media/media-query-list-missing-arguments.html`
-- `fast/media/mq-hover.html`
-- `fast/media/media-query-list-callback.html`
-- `fast/media/mq-invalid-media-type.html`
-- `fast/media/mq-parsing.html`
-- `fast/media/mq-width-pagezoom.html`
-- `fast/media/mq-display-mode.html`
-- `fast/media/media-query-list-listener.html`
-- `fast/media/mq-width-absolute-02.html`
-- `fast/media/viewport-media-query-synchronous.html`
-- `fast/media/mq-js-media-except-01.html`
-- `fast/media/mq-js-stylesheet-media-03.html`
-- `fast/media/content-visibility-video-insert-crash.html`
-- `fast/media/mq-relative-constraints-02.html`
-- `fast/media/mq-relative-constraints-08.html`
-- `fast/media/mq-relative-constraints-10.html`
-- `fast/media/media-query-invalid-value.html`
-- `fast/media/media-element-move-to-new-document-crash.html`
-- `fast/media/mq-size-include-scrollbars.html`
-- `fast/media/mq-resolution.html`
-- `fast/media/media-descriptor-syntax-05.html`
-- `fast/media/mq-compound-query-01.html`
-- `fast/media/empty-media-rule.html`
-- `fast/media/mq-js-media-forward-syntax.html`
-- `inspector-protocol/emulation/set-geolocation-override.js`
-- `inspector-protocol/emulation/device-emulation-dw-2x.js`
-- `inspector-protocol/emulation/capture-screenshot-and-auto-dark-mode.js`
-- `inspector-protocol/emulation/device-emulation-980-only-viewport.js`
-- `inspector-protocol/emulation/device-emulation-320-only-viewport.js`
-- `inspector-protocol/emulation/device-emulation-cpu-throttling-multiple.js`
-- `inspector-protocol/emulation/device-emulation-none-2x.js`
-- `inspector-protocol/emulation/set-device-metrics-override-text-layout-mode.js`
-- `inspector-protocol/emulation/device-emulation-small-dw.js`
-- `inspector-protocol/emulation/device-emulation-partial.js`
-- `inspector-protocol/emulation/device-emulation-restore.js`
-- `inspector-protocol/emulation/device-emulation-320-2x.js`
-- `inspector-protocol/emulation/device-emulation-device-posture.js`
-- `inspector-protocol/emulation/set-vision-deficiency.js`
-- `inspector-protocol/emulation/set-device-metrics-override-scrollbar-type.js`
-- `inspector-protocol/emulation/device-emulation-small.js`
-- `inspector-protocol/emulation/device-emulation-initial-scale.js`
-- `inspector-protocol/emulation/set-invalid-timezone-override.js`
-- `inspector-protocol/emulation/emulation-device-override.js`
-- `inspector-protocol/emulation/system-media-queries-developer-tools.js`
-- `inspector-protocol/emulation/restore-emulated-media-on-disconnect.js`
-- `inspector-protocol/emulation/set-css-media-feature-override.js`
-- `inspector-protocol/emulation/idle_detection/idle-emulation-tests.js`
-- `inspector-protocol/emulation/device-emulation-desktop.js`
-- `inspector-protocol/emulation/screen-orientation-lock-emulation-event-opt-in.js`
-- `inspector-protocol/emulation/device-override-intersection-observer.js`
-- `inspector-protocol/emulation/set-small-viewport-height-difference-override.js`
-- `inspector-protocol/emulation/set-scrollbars-hidden.js`
-- `inspector-protocol/emulation/performance-return-real-time.js`
-- `inspector-protocol/emulation/device-emulation-text-size-adjust-two-pages.js`
-- `inspector-protocol/emulation/set-initial-virtual-time.js`
-- `inspector-protocol/emulation/set-device-metrics-override-invalid-scale.js`
-- `inspector-protocol/emulation/device-emulation-320.js`
-- `inspector-protocol/emulation/device-emulation-dw.js`
-- `inspector-protocol/emulation/set-navigator-platform.js`
-- `inspector-protocol/emulation/device-emulation-980.js`
-- `inspector-protocol/emulation/device-emulation-insets.js`
-- `inspector-protocol/emulation/set-safe-area-insets-override.js`
-- `inspector-protocol/emulation/set-automation-override.js`
-- `inspector-protocol/emulation/set-device-metrics-override-viewport-meta.js`
-- `inspector-protocol/emulation/device-emulation-cpu-performance.js`
-- `inspector-protocol/emulation/device-emulation-controls.js`
-- `inspector-protocol/emulation/capture-screenshot-and-text-size-adjust.js`
-- `inspector-protocol/emulation/device-scale-not-persistant.js`
-- `inspector-protocol/emulation/device-emulation-multiclient.js`
-- `inspector-protocol/emulation/device-emulation-hardware-concurrency.js`
-- `inspector-protocol/emulation/device-emulation-980-2x.js`
-- `inspector-protocol/emulation/device-emulation-text-size-adjust.js`
-- `inspector-protocol/emulation/device-metrics-override-cleared-on-disconnect.js`
-- `inspector-protocol/emulation/touch-emulation.js`
-- `inspector-protocol/emulation/set-timezone-override.js`
-- `inspector-protocol/emulation/device-emulation-save-data.js`
-- `inspector-protocol/emulation/set-emulated-os-text-scale.js`
-- `inspector-protocol/emulation/device-emulation-no-size.js`
-- `inspector-protocol/emulation/device-emulation-none.js`
-- `inspector-protocol/emulation/set-device-metrics-override-and-visible-size-bounds.js`
-- `inspector-protocol/emulation/set-small-viewport-height-difference-override-negative.js`
-- `inspector-protocol/emulation/capture-screenshot-and-touch-emulation.js`
-- `inspector-protocol/emulation/set-force-dark-mode.js`
-- `inspector-protocol/emulation/device-emulation-viewport-segments.js`
-- `inspector-protocol/emulation/set-document-cookie-disabled.js`
-
-</details>
-
-## Regressions
-
-**Passed**: 276 tests ran as expected, 3 didn't: 3 of them also fail without the feature.
-
-Chromium's existing web_tests in the folders patch.json lists, with the feature on. Only a test that fails with the patch and not without it counts.
-
-Ran 2026-12-25 05:21 UTC on Chromium [`82d80ef58c`](https://chromium.googlesource.com/chromium/src/+/82d80ef58c5649e3c0adce480df0e1e476d55c7e).
-
-280 tests: 273 passed, 1 skipped, 3 expected failures, 3 known failures.
-
-### Didn't pass or didn't run
-
-- `inspector-protocol/emulation/astronomy-holiday-media-queries.js`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  Tests moon-phase, season and holiday() on chosen dates and time zones.
-  2027-02-06 in Asia/Shanghai:
-    holiday(lunar-new-year): true
-    holiday(mid-autumn-festival): false
-  2027-02-07 in Asia/Shanghai:
-    holiday(lunar-new-year): false
-    holiday(mid-autumn-festival): false
-  2030-02-02 in Asia/Shanghai:
-    holiday(lunar-new-year): false
-    holiday(mid-autumn-festival): false
-  2030-02-03 in Asia/Shanghai:
-    holiday(lunar-new-year): true
-    holiday(mid-autumn-festival): false
-  2026-09-25 in Asia/Shanghai:
-    holiday(lunar-new-year): false</pre>
-
-  </details>
-- `inspector-protocol/emulation/set-date-media-query-instant.js`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  Tests Emulation.setDateMediaQueryInstant.
-  Before: (date &gt;= &quot;2030-01-01T00:00Z&quot;) false
-  Emulated: (date &gt;= &quot;2030-01-01T00:00Z&quot;) true
-  Emulated: (date = &quot;2031-06-15T12:00:30Z&quot;) true
-  Emulated: (date &gt; &quot;2031-06-15T12:00:30Z&quot;) false
-  Later: (date = &quot;2031-06-15T12:00:30Z&quot;) true
-  Frame: (date = &quot;2031-06-15T12:00:30Z&quot;) true
-  Date.now() before 2030: true
-  Invalid 2031-06-15: -32602
-  Invalid 2031-06-15T12:00: -32602
-  Invalid nope: -32602
-  Still emulated: (date = &quot;2031-06-15T12:00:30Z&quot;) true
-  Removed: (date &gt;= &quot;2030-01-01T00:00Z&quot;) false
-  Removed: (date = &quot;2031-06-15T12:00:30Z&quot;) false
-  2027-02-06T12:00Z: calendar(chinese, (month: M01) and (day = 1)) true</pre>
-
-  </details>
-- `fast/media/media-svg-crash.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with the feature turned off in this build, so the feature didn't cause it.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  PASS - SVG image with media type does not crash.</pre>
-
-  </details>
-- `external/wpt/css/mediaqueries/at-custom-media-basic.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  There are 1 documents currently alive:
-  - Document 00004A640210AD80 URL: about:blank?reset-web-test</pre>
-
-  </details>
-- `external/wpt/css/mediaqueries/mq-non-matching-lazy-load.tentative.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] Ensure browser renders the page without waiting for non matching @import style
-    assert_less_than: expected a number less than 1000 but got 1017
-  Harness: the test ran to completion.</pre>
-
-  </details>
-- `fast/media/mq-color-gamut-picture.html`: **expected failure** (TIMEOUT (alone: TIMEOUT)). Chromium's test expectations already expect it to fail: PASS FAIL TIMEOUT.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Error output:
-  CONSOLE ERROR: Uncaught TypeError: Cannot set properties of null (setting &#39;innerHTML&#39;)</pre>
-
-  </details>
-- `external/wpt/css/mediaqueries/viewport-script-dynamic.html`: **skipped**. Chromium's NeverFixTests skips it: Tests that require support for `<meta name="viewport">` (`crbug.com/1343368 external/wpt/css/mediaqueries/viewport-script-dynamic.html [ Skip ]`)
-
-<details markdown="1"><summary>273 passed</summary>
-
-- `external/wpt/css/mediaqueries/device-aspect-ratio-003.html`
-- `external/wpt/css/mediaqueries/prefers-color-scheme-svg-as-image.html`
-- `external/wpt/css/mediaqueries/prefers-color-scheme-svg-image-normal-with-meta-light.html`
-- `external/wpt/css/mediaqueries/aspect-ratio-serialization.html`
-- `external/wpt/css/mediaqueries/mq-deprecated-001.html`
-- `external/wpt/css/mediaqueries/dynamic-range.html`
-- `external/wpt/css/mediaqueries/nested-media-queries.html`
-- `external/wpt/css/mediaqueries/device-aspect-ratio-004.html`
-- `external/wpt/css/mediaqueries/negation-001.html`
-- `external/wpt/css/mediaqueries/mq-calc-sign-function-003.html`
-- `external/wpt/css/mediaqueries/mq-calc-006.html`
-- `external/wpt/css/mediaqueries/mq-calc-007.html`
-- `external/wpt/css/mediaqueries/prefers-color-scheme.html`
-- `external/wpt/css/mediaqueries/aspect-ratio-006.html`
-- `external/wpt/css/mediaqueries/mq-gamut-002.html`
-- `external/wpt/css/mediaqueries/preferences-reducedTransparency.tentative.https.html`
-- `external/wpt/css/mediaqueries/mq-invalid-media-type-layer-002.html`
-- `external/wpt/css/mediaqueries/mq-gamut-003.html`
-- `external/wpt/css/mediaqueries/mq-calc-sign-function-005.html`
-- `external/wpt/css/mediaqueries/prefers-reduced-motion.html`
-- `external/wpt/css/mediaqueries/scripting-print-script.html`
-- `external/wpt/css/mediaqueries/relative-units-005.html`
-- `external/wpt/css/mediaqueries/prefers-color-scheme-svg-image.html`
-- `external/wpt/css/mediaqueries/overflow-media-features.html`
-- `external/wpt/css/mediaqueries/preferences-reducedMotion.tentative.https.html`
-- `external/wpt/css/mediaqueries/navigation-controls.tentative.html`
-- `external/wpt/css/mediaqueries/mq-range-001.html`
-- `external/wpt/css/mediaqueries/preferences-colorScheme.tentative.https.html`
-- `external/wpt/css/mediaqueries/mq-calc-003.html`
-- `external/wpt/css/mediaqueries/scripting.html`
-- `external/wpt/css/mediaqueries/mq-calc-002.html`
-- `external/wpt/css/mediaqueries/style-media-attribute-change-in-iframe.html`
-- `external/wpt/css/mediaqueries/mq-calc-sign-function-006.html`
-- `external/wpt/css/mediaqueries/forced-colors.html`
-- `external/wpt/css/mediaqueries/mq-invalid-media-type-005.html`
-- `external/wpt/css/mediaqueries/mq-calc-sign-function-001.html`
-- `external/wpt/css/mediaqueries/prefers-contrast.html`
-- `external/wpt/css/mediaqueries/min-width-001.xht`
-- `external/wpt/css/mediaqueries/min-width-tables-001.html`
-- `external/wpt/css/mediaqueries/negation-002.html`
-- `external/wpt/css/mediaqueries/mq-invalid-media-type-001.html`
-- `external/wpt/css/mediaqueries/aspect-ratio-002.html`
-- `external/wpt/css/mediaqueries/aspect-ratio-calc-negative.html`
-- `external/wpt/css/mediaqueries/mq-calc-sign-function-002.html`
-- `external/wpt/css/mediaqueries/device-aspect-ratio-006.html`
-- `external/wpt/css/mediaqueries/mq-negative-range-002.html`
-- `external/wpt/css/mediaqueries/mq-calc-005.html`
-- `external/wpt/css/mediaqueries/mq-gamut-004.html`
-- `external/wpt/css/mediaqueries/relative-units-001.html`
-- `external/wpt/css/mediaqueries/at-custom-media-cssom.html`
-- `external/wpt/css/mediaqueries/scripting-print-noscript.html`
-- `external/wpt/css/mediaqueries/preferences-reducedData.tentative.https.html`
-- `external/wpt/css/mediaqueries/mq-gamut-001.html`
-- `external/wpt/css/mediaqueries/at-custom-media-parsing.html`
-- `external/wpt/css/mediaqueries/mq-invalid-media-type-layer-001.html`
-- `external/wpt/css/mediaqueries/prefers-reduced-transparency.html`
-- `external/wpt/css/mediaqueries/mq-case-insensitive-001.html`
-- `external/wpt/css/mediaqueries/mq-calc-001.html`
-- `external/wpt/css/mediaqueries/relative-units-002.html`
-- `external/wpt/css/mediaqueries/display-mode.tentative.html`
-- `external/wpt/css/mediaqueries/prefers-color-scheme-svg-image-normal.html`
-- `external/wpt/css/mediaqueries/aspect-ratio-005.html`
-- `external/wpt/css/mediaqueries/display-mode.html`
-- `external/wpt/css/mediaqueries/aspect-ratio-003.html`
 - `external/wpt/css/mediaqueries/aspect-ratio-004.html`
-- `external/wpt/css/mediaqueries/mq-invalid-media-type-004.html`
-- `external/wpt/css/mediaqueries/mq-dynamic-empty-children.html`
-- `external/wpt/css/mediaqueries/device-aspect-ratio-002.html`
-- `external/wpt/css/mediaqueries/resizable.tentative.html`
-- `external/wpt/css/mediaqueries/inverted-colors.html`
-- `external/wpt/css/mediaqueries/preferences-contrast.tentative.https.html`
-- `external/wpt/css/mediaqueries/mq-calc-004.html`
-- `external/wpt/css/mediaqueries/mq-invalid-media-type-006.html`
-- `external/wpt/css/mediaqueries/prefers-bold-text.html`
-- `external/wpt/css/mediaqueries/relative-units-003.html`
-- `external/wpt/css/mediaqueries/mq-escaped-serialization.html`
-- `external/wpt/css/mediaqueries/match-media-parsing.html`
-- `external/wpt/css/mediaqueries/duplicate-media-stylesheet-crash.html`
-- `external/wpt/css/mediaqueries/relative-units-004.html`
-- `external/wpt/css/mediaqueries/mq-gamut-005.html`
-- `external/wpt/css/mediaqueries/mq-calc-resolution.html`
-- `external/wpt/css/mediaqueries/media-query-matches-in-iframe.html`
-- `external/wpt/css/mediaqueries/prefers-reduced-data.html`
-- `external/wpt/css/mediaqueries/prefers-color-scheme-svg-image-normal-with-meta-dark.html`
-- `external/wpt/css/mediaqueries/mq-unknown-feature-custom-property.html`
-- `external/wpt/css/mediaqueries/aspect-ratio-001.html`
-- `external/wpt/css/mediaqueries/display-state.tentative.html`
-- `external/wpt/css/mediaqueries/test_media_queries.html`
-- `external/wpt/css/mediaqueries/mq-invalid-media-type-003.html`
-- `external/wpt/css/mediaqueries/mq-calc-008.html`
+- `external/wpt/css/mediaqueries/negation-002.html`
 - `external/wpt/css/mediaqueries/mq-negative-range-001.html`
+- `external/wpt/css/mediaqueries/scripting-print-noscript.html`
+- `external/wpt/css/mediaqueries/prefers-reduced-motion.html`
+- `external/wpt/css/mediaqueries/device-aspect-ratio-003.html`
+- `external/wpt/css/mediaqueries/mq-calc-007.html`
+- `external/wpt/css/mediaqueries/relative-units-002.html`
+- `external/wpt/css/mediaqueries/display-mode.html`
+- `external/wpt/css/mediaqueries/mq-gamut-005.html`
+- `external/wpt/css/mediaqueries/aspect-ratio-001.html`
+- `external/wpt/css/mediaqueries/device-aspect-ratio-006.html`
+- `external/wpt/css/mediaqueries/relative-units-001.html`
+- `external/wpt/css/mediaqueries/mq-deprecated-001.html`
+- `external/wpt/css/mediaqueries/aspect-ratio-002.html`
+- `external/wpt/css/mediaqueries/mq-calc-sign-function-005.html`
+- `external/wpt/css/mediaqueries/aspect-ratio-006.html`
+- `external/wpt/css/mediaqueries/min-width-tables-001.html`
+- `external/wpt/css/mediaqueries/preferences-contrast.tentative.https.html`
+- `external/wpt/css/mediaqueries/mq-gamut-002.html`
+- `external/wpt/css/mediaqueries/mq-calc-005.html`
+- `external/wpt/css/mediaqueries/prefers-color-scheme-svg-image.html`
+- `external/wpt/css/mediaqueries/mq-calc-008.html`
+- `external/wpt/css/mediaqueries/device-aspect-ratio-004.html`
+- `external/wpt/css/mediaqueries/min-width-001.xht`
+- `external/wpt/css/mediaqueries/aspect-ratio-005.html`
+- `external/wpt/css/mediaqueries/mq-calc-resolution.html`
+- `external/wpt/css/mediaqueries/mq-dynamic-empty-children.html`
+- `external/wpt/css/mediaqueries/relative-units-005.html`
+- `external/wpt/css/mediaqueries/at-custom-media-parsing.html`
+- `external/wpt/css/mediaqueries/duplicate-media-stylesheet-crash.html`
+- `external/wpt/css/mediaqueries/mq-invalid-media-type-006.html`
+- `external/wpt/css/mediaqueries/dynamic-range.html`
+- `external/wpt/css/mediaqueries/prefers-contrast.html`
+- `external/wpt/css/mediaqueries/mq-calc-001.html`
+- `external/wpt/css/mediaqueries/mq-invalid-media-type-layer-002.html`
+- `external/wpt/css/mediaqueries/mq-invalid-media-type-003.html`
+- `external/wpt/css/mediaqueries/match-media-parsing.html`
+- `external/wpt/css/mediaqueries/preferences-reducedData.tentative.https.html`
+- `external/wpt/css/mediaqueries/negation-001.html`
+- `external/wpt/css/mediaqueries/mq-escaped-serialization.html`
+- `external/wpt/css/mediaqueries/mq-calc-002.html`
+- `external/wpt/css/mediaqueries/nested-media-queries.html`
+- `external/wpt/css/mediaqueries/prefers-color-scheme-svg-image-normal-with-meta-light.html`
+- `external/wpt/css/mediaqueries/inverted-colors.html`
+- `external/wpt/css/mediaqueries/preferences-colorScheme.tentative.https.html`
+- `external/wpt/css/mediaqueries/overflow-media-features.html`
+- `external/wpt/css/mediaqueries/prefers-color-scheme-svg-image-normal.html`
+- `external/wpt/css/mediaqueries/mq-case-insensitive-001.html`
+- `external/wpt/css/mediaqueries/mq-calc-sign-function-003.html`
 - `external/wpt/css/mediaqueries/mq-invalid-media-type-002.html`
+- `external/wpt/css/mediaqueries/mq-calc-sign-function-002.html`
+- `external/wpt/css/mediaqueries/mq-invalid-media-type-layer-001.html`
+- `external/wpt/css/mediaqueries/mq-calc-006.html`
+- `external/wpt/css/mediaqueries/forced-colors.html`
+- `external/wpt/css/mediaqueries/mq-invalid-media-type-001.html`
+- `external/wpt/css/mediaqueries/display-mode.tentative.html`
+- `external/wpt/css/mediaqueries/navigation-controls.tentative.html`
+- `external/wpt/css/mediaqueries/prefers-color-scheme-svg-as-image.html`
+- `external/wpt/css/mediaqueries/mq-negative-range-002.html`
+- `external/wpt/css/mediaqueries/scripting.html`
+- `external/wpt/css/mediaqueries/relative-units-003.html`
+- `external/wpt/css/mediaqueries/mq-unknown-feature-custom-property.html`
+- `external/wpt/css/mediaqueries/mq-gamut-004.html`
+- `external/wpt/css/mediaqueries/mq-gamut-001.html`
+- `external/wpt/css/mediaqueries/preferences-reducedMotion.tentative.https.html`
+- `external/wpt/css/mediaqueries/at-custom-media-cssom.html`
+- `external/wpt/css/mediaqueries/mq-calc-sign-function-006.html`
+- `external/wpt/css/mediaqueries/display-state.tentative.html`
+- `external/wpt/css/mediaqueries/prefers-bold-text.html`
+- `external/wpt/css/mediaqueries/mq-gamut-003.html`
+- `external/wpt/css/mediaqueries/prefers-color-scheme.html`
+- `external/wpt/css/mediaqueries/media-query-matches-in-iframe.html`
 - `external/wpt/css/mediaqueries/mq-calc-sign-function-004.html`
+- `external/wpt/css/mediaqueries/mq-range-001.html`
+- `external/wpt/css/mediaqueries/mq-calc-003.html`
 - `external/wpt/css/mediaqueries/update-media-feature.html`
-- `inspector-protocol/emulation/set-device-metrics-override-and-visible-size-bounds.js`
-- `inspector-protocol/emulation/capture-screenshot-and-touch-emulation.js`
-- `inspector-protocol/emulation/idle_detection/idle-emulation-tests.js`
-- `inspector-protocol/emulation/set-device-metrics-override-text-layout-mode.js`
-- `inspector-protocol/emulation/device-emulation-device-posture.js`
-- `inspector-protocol/emulation/emulation-device-override.js`
-- `inspector-protocol/emulation/set-device-metrics-override-invalid-scale.js`
+- `external/wpt/css/mediaqueries/prefers-reduced-data.html`
+- `external/wpt/css/mediaqueries/mq-calc-sign-function-001.html`
+- `external/wpt/css/mediaqueries/aspect-ratio-calc-negative.html`
+- `external/wpt/css/mediaqueries/device-aspect-ratio-002.html`
+- `external/wpt/css/mediaqueries/test_media_queries.html`
+- `external/wpt/css/mediaqueries/mq-invalid-media-type-004.html`
+- `external/wpt/css/mediaqueries/style-media-attribute-change-in-iframe.html`
+- `external/wpt/css/mediaqueries/resizable.tentative.html`
+- `external/wpt/css/mediaqueries/prefers-reduced-transparency.html`
+- `external/wpt/css/mediaqueries/mq-calc-004.html`
+- `external/wpt/css/mediaqueries/mq-invalid-media-type-005.html`
+- `external/wpt/css/mediaqueries/aspect-ratio-serialization.html`
+- `external/wpt/css/mediaqueries/prefers-color-scheme-svg-image-normal-with-meta-dark.html`
+- `external/wpt/css/mediaqueries/scripting-print-script.html`
+- `external/wpt/css/mediaqueries/aspect-ratio-003.html`
 - `inspector-protocol/emulation/device-override-intersection-observer.js`
-- `inspector-protocol/emulation/set-invalid-timezone-override.js`
-- `inspector-protocol/emulation/device-emulation-multiclient.js`
-- `inspector-protocol/emulation/device-emulation-desktop.js`
-- `inspector-protocol/emulation/set-small-viewport-height-difference-override.js`
-- `inspector-protocol/emulation/set-initial-virtual-time.js`
+- `inspector-protocol/emulation/idle_detection/idle-emulation-tests.js`
+- `inspector-protocol/emulation/device-emulation-none-2x.js`
+- `inspector-protocol/emulation/set-automation-override.js`
+- `inspector-protocol/emulation/set-device-metrics-override-and-visible-size-bounds.js`
 - `inspector-protocol/emulation/device-scale-not-persistant.js`
+- `inspector-protocol/emulation/set-emulated-os-text-scale.js`
+- `inspector-protocol/emulation/set-timezone-override.js`
+- `inspector-protocol/emulation/set-navigator-platform.js`
+- `inspector-protocol/emulation/device-emulation-no-size.js`
+- `inspector-protocol/emulation/restore-emulated-media-on-disconnect.js`
+- `inspector-protocol/emulation/device-emulation-device-posture.js`
+- `inspector-protocol/emulation/capture-screenshot-and-touch-emulation.js`
+- `inspector-protocol/emulation/device-emulation-small-dw.js`
+- `inspector-protocol/emulation/device-metrics-override-cleared-on-disconnect.js`
+- `inspector-protocol/emulation/system-media-queries-developer-tools.js`
+- `inspector-protocol/emulation/device-emulation-980.js`
+- `inspector-protocol/emulation/device-emulation-320.js`
+- `inspector-protocol/emulation/device-emulation-text-size-adjust.js`
+- `inspector-protocol/emulation/device-emulation-320-only-viewport.js`
+- `inspector-protocol/emulation/set-initial-virtual-time.js`
+- `inspector-protocol/emulation/device-emulation-small.js`
+- `inspector-protocol/emulation/astronomy-holiday-media-queries.js`
+- `inspector-protocol/emulation/device-emulation-980-2x.js`
+- `inspector-protocol/emulation/set-vision-deficiency.js`
 - `inspector-protocol/emulation/device-emulation-partial.js`
+- `inspector-protocol/emulation/device-emulation-980-only-viewport.js`
+- `inspector-protocol/emulation/device-emulation-dw-2x.js`
+- `inspector-protocol/emulation/set-geolocation-override.js`
+- `inspector-protocol/emulation/set-safe-area-insets-override.js`
+- `inspector-protocol/emulation/set-force-dark-mode.js`
+- `inspector-protocol/emulation/set-device-metrics-override-text-layout-mode.js`
+- `inspector-protocol/emulation/device-emulation-restore.js`
+- `inspector-protocol/emulation/screen-orientation-lock-emulation-event-opt-in.js`
+- `inspector-protocol/emulation/device-emulation-insets.js`
+- `inspector-protocol/emulation/capture-screenshot-and-text-size-adjust.js`
+- `inspector-protocol/emulation/device-emulation-cpu-performance.js`
+- `inspector-protocol/emulation/set-device-metrics-override-viewport-meta.js`
+- `inspector-protocol/emulation/device-emulation-initial-scale.js`
+- `inspector-protocol/emulation/set-small-viewport-height-difference-override-negative.js`
+- `inspector-protocol/emulation/set-device-metrics-override-invalid-scale.js`
 - `inspector-protocol/emulation/device-emulation-hardware-concurrency.js`
-- `inspector-protocol/emulation/device-emulation-320-2x.js`
+- `inspector-protocol/emulation/set-date-media-query-instant.js`
+- `inspector-protocol/emulation/set-invalid-timezone-override.js`
+- `inspector-protocol/emulation/set-scrollbars-hidden.js`
+- `inspector-protocol/emulation/device-emulation-desktop.js`
+- `inspector-protocol/emulation/device-emulation-viewport-segments.js`
+- `inspector-protocol/emulation/set-document-cookie-disabled.js`
+- `inspector-protocol/emulation/device-emulation-save-data.js`
+- `inspector-protocol/emulation/set-small-viewport-height-difference-override.js`
+- `inspector-protocol/emulation/touch-emulation.js`
+- `inspector-protocol/emulation/performance-return-real-time.js`
 - `inspector-protocol/emulation/set-css-media-feature-override.js`
 - `inspector-protocol/emulation/capture-screenshot-and-auto-dark-mode.js`
-- `inspector-protocol/emulation/set-timezone-override.js`
-- `inspector-protocol/emulation/device-emulation-dw.js`
-- `inspector-protocol/emulation/device-emulation-text-size-adjust-two-pages.js`
-- `inspector-protocol/emulation/device-emulation-no-size.js`
-- `inspector-protocol/emulation/device-emulation-980.js`
-- `inspector-protocol/emulation/device-emulation-small.js`
-- `inspector-protocol/emulation/restore-emulated-media-on-disconnect.js`
+- `inspector-protocol/emulation/device-emulation-320-2x.js`
+- `inspector-protocol/emulation/device-emulation-multiclient.js`
+- `inspector-protocol/emulation/emulation-device-override.js`
 - `inspector-protocol/emulation/set-device-metrics-override-scrollbar-type.js`
-- `inspector-protocol/emulation/set-emulated-os-text-scale.js`
-- `inspector-protocol/emulation/set-force-dark-mode.js`
-- `inspector-protocol/emulation/set-scrollbars-hidden.js`
-- `inspector-protocol/emulation/device-emulation-initial-scale.js`
-- `inspector-protocol/emulation/set-automation-override.js`
-- `inspector-protocol/emulation/set-navigator-platform.js`
-- `inspector-protocol/emulation/device-emulation-insets.js`
-- `inspector-protocol/emulation/device-emulation-save-data.js`
-- `inspector-protocol/emulation/device-emulation-cpu-throttling-multiple.js`
-- `inspector-protocol/emulation/set-geolocation-override.js`
-- `inspector-protocol/emulation/device-metrics-override-cleared-on-disconnect.js`
-- `inspector-protocol/emulation/set-safe-area-insets-override.js`
-- `inspector-protocol/emulation/device-emulation-320.js`
-- `inspector-protocol/emulation/set-small-viewport-height-difference-override-negative.js`
-- `inspector-protocol/emulation/screen-orientation-lock-emulation-event-opt-in.js`
-- `inspector-protocol/emulation/device-emulation-small-dw.js`
-- `inspector-protocol/emulation/device-emulation-320-only-viewport.js`
-- `inspector-protocol/emulation/device-emulation-dw-2x.js`
-- `inspector-protocol/emulation/set-device-metrics-override-viewport-meta.js`
-- `inspector-protocol/emulation/device-emulation-text-size-adjust.js`
-- `inspector-protocol/emulation/set-vision-deficiency.js`
+- `inspector-protocol/emulation/device-emulation-text-size-adjust-two-pages.js`
+- `inspector-protocol/emulation/device-emulation-dw.js`
 - `inspector-protocol/emulation/device-emulation-controls.js`
-- `inspector-protocol/emulation/set-document-cookie-disabled.js`
-- `inspector-protocol/emulation/system-media-queries-developer-tools.js`
-- `inspector-protocol/emulation/device-emulation-980-2x.js`
-- `inspector-protocol/emulation/device-emulation-none-2x.js`
-- `inspector-protocol/emulation/device-emulation-cpu-performance.js`
-- `inspector-protocol/emulation/device-emulation-980-only-viewport.js`
-- `inspector-protocol/emulation/capture-screenshot-and-text-size-adjust.js`
-- `inspector-protocol/emulation/performance-return-real-time.js`
-- `inspector-protocol/emulation/device-emulation-restore.js`
-- `inspector-protocol/emulation/touch-emulation.js`
-- `inspector-protocol/emulation/device-emulation-viewport-segments.js`
 - `inspector-protocol/emulation/device-emulation-none.js`
-- `fast/media/media-query-list-callback.html`
-- `fast/media/color-does-not-include-alpha.html`
-- `fast/media/mq-js-stylesheet-media-02.html`
-- `fast/media/mq-simple-neg-query-04.html`
-- `fast/media/mq-display-mode-fullscreen.html`
-- `fast/media/mq-unknown-ident-values.html`
-- `fast/media/monochrome.html`
-- `fast/media/move-video-to-new-document-crash.html`
-- `fast/media/media-query-listener-gc.html`
-- `fast/media/mq-relative-constraints-06.html`
-- `fast/media/mq-aspect-ratio.html`
-- `fast/media/media-query-list-01.html`
-- `fast/media/viewport-media-query-synchronous.html`
-- `fast/media/mq-with-screen-size-in-physical-pixels-quirk.html`
-- `fast/media/mq-invalid-syntax-03.html`
-- `fast/media/mq-width-absolute-03.html`
-- `fast/media/mq-simple-query-01.html`
-- `fast/media/mq-compound-query-01.html`
-- `fast/media/media-query-list-missing-arguments.html`
-- `fast/media/media-query-list-dom-events.html`
-- `fast/media/mq-width-absolute-01.html`
-- `fast/media/mq-simple-query-05.html`
-- `fast/media/media-type-syntax-02.html`
-- `fast/media/viewport-media-query.html`
-- `fast/media/mq-transform-02.html`
-- `fast/media/media-descriptor-syntax-04.html`
-- `fast/media/mq-display-mode.html`
-- `fast/media/mq-simple-neg-query-01.html`
-- `fast/media/mq-relative-constraints-05.html`
-- `fast/media/mq-width-pagezoom.html`
-- `fast/media/media-type-syntax-01.html`
-- `fast/media/media-descriptor-syntax-06.html`
+- `inspector-protocol/emulation/device-emulation-cpu-throttling-multiple.js`
+- `fast/media/mq-size-include-scrollbars.html`
+- `fast/media/mq-relative-constraints-07.html`
+- `fast/media/mq-js-media-except-03.html`
+- `fast/media/mq-simple-query-02.html`
+- `fast/media/media-descriptor-syntax-02.html`
 - `fast/media/mq-resolution-dpi-dpcm-warning.html`
-- `fast/media/lifetime.html`
-- `fast/media/mq-invalid-media-feature-01.html`
-- `fast/media/mq-color-index-01.html`
-- `fast/media/resolution-change-on-page-zoom.html`
-- `fast/media/mq-relative-constraints-03.html`
-- `fast/media/mq-simple-neg-query-03.html`
-- `fast/media/media-element-move-to-new-document-crash.html`
-- `fast/media/mq-aspect-ratio-overflow.html`
-- `fast/media/readystate-update-in-detached-context.html`
-- `fast/media/mq-pixel-ratio.html`
-- `fast/media/mq-invalid-media-feature-02.html`
-- `fast/media/mq-min-pixel-ratio.html`
+- `fast/media/mq-pixel-ratio-print.html`
+- `fast/media/mq-viewport-units.html`
+- `fast/media/media-query-list-callback.html`
+- `fast/media/mq-resolution.html`
+- `fast/media/media-descriptor-syntax-06.html`
+- `fast/media/mq-compound-query-03.html`
+- `fast/media/media-descriptor-syntax-03.html`
+- `fast/media/media-feature-monochrome.html`
+- `fast/media/mq-width-pagezoom.html`
+- `fast/media/media-descriptor-syntax-01.html`
+- `fast/media/mq-simple-neg-query-04.html`
+- `fast/media/mq-compound-query-01.html`
+- `fast/media/mq-simple-neg-query-05.html`
+- `fast/media/monochrome.html`
+- `fast/media/mq-invalid-syntax-01.html`
+- `fast/media/mq-parsing.html`
+- `fast/media/mq-simple-query-01.html`
+- `fast/media/mq-display-mode.html`
 - `fast/media/mq-color-index-02.html`
-- `fast/media/mq-width-absolute-04.html`
+- `fast/media/mq-pointer.html`
+- `fast/media/mq-relative-constraints-04.html`
+- `fast/media/mq-js-media-forward-syntax.html`
+- `fast/media/mq-aspect-ratio.html`
+- `fast/media/mq-resolution-pagezoom.html`
+- `fast/media/update-media-query-css-parser.html`
+- `fast/media/mq-js-stylesheet-media-04.html`
+- `fast/media/mq-pixel-ratio.html`
+- `fast/media/mq-js-stylesheet-media-01.html`
+- `fast/media/matchmedium-query-api.html`
+- `fast/media/move-video-to-new-document-crash.html`
+- `fast/media/empty-media-rule.html`
+- `fast/media/mq-invalid-syntax-04.html`
+- `fast/media/mq-orientation.html`
+- `fast/media/mq-width-absolute-01.html`
+- `fast/media/mq-relative-constraints-10.html`
+- `fast/media/media-descriptor-syntax-05.html`
+- `fast/media/mq-invalid-media-feature-01.html`
+- `fast/media/mq-scan-02.html`
+- `fast/media/mq-js-update-media.html`
+- `fast/media/print-restores-previous-mediatype.html`
 - `fast/media/mq-relative-constraints-08.html`
 - `fast/media/media-query-and.html`
-- `fast/media/mq-pointer.html`
-- `fast/media/mq-viewport-units.html`
-- `fast/media/mq-compound-query-02.html`
-- `fast/media/mq-color-gamut-api.html`
-- `fast/media/mq-invalid-media-feature-03.html`
-- `fast/media/mq-invalid-media-type.html`
-- `fast/media/media-query-list-detached-document.html`
-- `fast/media/mq-simple-query-04.html`
-- `fast/media/mq-hover.html`
-- `fast/media/mq-compound-query-05.html`
-- `fast/media/mq-js-media-forward-syntax.html`
-- `fast/media/content-visibility-video-insert-crash.html`
-- `fast/media/mq-max-pixel-ratio.html`
-- `fast/media/mq-invalid-syntax-01.html`
-- `fast/media/media-query-list-syntax.html`
-- `fast/media/mq-resolution.html`
-- `fast/media/mq-grid-02.html`
-- `fast/media/mq-js-media-except-01.html`
-- `fast/media/media-descriptor-syntax-05.html`
-- `fast/media/media-feature-monochrome.html`
-- `fast/media/mq-width-on-zoom.html`
-- `fast/media/media-query-overflow-value.html`
-- `fast/media/media-query-invalid-value.html`
-- `fast/media/mq-invalid-syntax-02.html`
-- `fast/media/mq-relative-constraints-04.html`
-- `fast/media/print-restores-previous-mediatype.html`
-- `fast/media/mq-invalid-media-feature-04.html`
-- `fast/media/media-descriptor-syntax-03.html`
-- `fast/media/mq-valueless.html`
-- `fast/media/empty-media-rule.html`
-- `fast/media/mq-simple-query-02.html`
-- `fast/media/mq-js-update-media.html`
-- `fast/media/mq-orientation.html`
-- `fast/media/mq-js-stylesheet-media-04.html`
-- `fast/media/mq-invalid-syntax-05.html`
-- `fast/media/media-query-list-listener.html`
-- `fast/media/matchmedium-query-api.html`
-- `fast/media/mq-size-include-scrollbars.html`
 - `fast/media/mq-relative-constraints-02.html`
-- `fast/media/mq-width-absolute-02.html`
-- `fast/media/update-media-query-css-parser.html`
-- `fast/media/mq-relative-constraints-09.html`
-- `fast/media/mq-scan-02.html`
-- `fast/media/mq-js-stylesheet-media-01.html`
-- `fast/media/mq-invalid-syntax-04.html`
-- `fast/media/implicit-media-all.html`
-- `fast/media/mq-scan-01.html`
-- `fast/media/invalid-lengths.html`
-- `fast/media/mq-js-media-except-02.html`
+- `fast/media/media-type-syntax-01.html`
 - `fast/media/mq-simple-neg-query-02.html`
-- `fast/media/HTMLMediaElement-construction-in-detached-document.html`
-- `fast/media/mq-pixel-ratio-print.html`
-- `fast/media/import-media-01.html`
-- `fast/media/mq-simple-neg-query-05.html`
+- `fast/media/mq-simple-query-05.html`
+- `fast/media/readystate-update-in-detached-context.html`
+- `fast/media/mq-simple-neg-query-03.html`
+- `fast/media/mq-grid-02.html`
+- `fast/media/mq-invalid-media-type.html`
 - `fast/media/mq-simple-query-03.html`
+- `fast/media/media-query-list-syntax.html`
+- `fast/media/resolution-change-on-page-zoom.html`
+- `fast/media/mq-aspect-ratio-overflow.html`
+- `fast/media/mq-transform-02.html`
+- `fast/media/mq-color-index-01.html`
+- `fast/media/mq-unknown-ident-values.html`
 - `fast/media/mq-js-stylesheet-media-03.html`
-- `fast/media/mq-resolution-pagezoom.html`
-- `fast/media/media-query-list-listener-ordering.html`
-- `fast/media/mq-append-delete.html`
+- `fast/media/mq-min-pixel-ratio.html`
+- `fast/media/media-query-list-missing-arguments.html`
+- `fast/media/mq-color-gamut-api.html`
+- `fast/media/invalid-lengths.html`
+- `fast/media/mq-relative-constraints-06.html`
+- `fast/media/media-query-list-listener.html`
+- `fast/media/mq-invalid-syntax-03.html`
+- `fast/media/viewport-media-query-synchronous.html`
+- `fast/media/implicit-media-all.html`
+- `fast/media/media-query-listener-gc.html`
+- `fast/media/viewport-media-query.html`
+- `fast/media/mq-invalid-syntax-02.html`
+- `fast/media/mq-invalid-media-feature-02.html`
+- `fast/media/media-query-invalid-value.html`
+- `fast/media/mq-js-media-except-02.html`
+- `fast/media/mq-width-absolute-04.html`
+- `fast/media/mq-width-absolute-02.html`
+- `fast/media/content-visibility-video-insert-crash.html`
+- `fast/media/mq-js-stylesheet-media-02.html`
 - `fast/media/mq-min-constraint.html`
-- `fast/media/mq-compound-query-03.html`
-- `fast/media/mq-grid-01.html`
-- `fast/media/mq-parsing.html`
-- `fast/media/mq-relative-constraints-07.html`
-- `fast/media/media-descriptor-syntax-02.html`
-- `fast/media/mq-js-media-except-03.html`
+- `fast/media/media-query-list-dom-events.html`
+- `fast/media/media-descriptor-syntax-04.html`
+- `fast/media/mq-simple-neg-query-01.html`
+- `fast/media/HTMLMediaElement-construction-in-detached-document.html`
+- `fast/media/mq-invalid-media-feature-04.html`
+- `fast/media/media-element-move-to-new-document-crash.html`
+- `fast/media/mq-invalid-media-feature-03.html`
 - `fast/media/mq-compound-query-04.html`
-- `fast/media/mq-relative-constraints-10.html`
-- `fast/media/media-descriptor-syntax-01.html`
+- `fast/media/mq-with-screen-size-in-physical-pixels-quirk.html`
+- `fast/media/import-media-01.html`
+- `fast/media/color-does-not-include-alpha.html`
+- `fast/media/mq-relative-constraints-09.html`
+- `fast/media/mq-grid-01.html`
+- `fast/media/mq-invalid-syntax-05.html`
+- `fast/media/mq-width-absolute-03.html`
+- `fast/media/mq-valueless.html`
+- `fast/media/media-svg-crash.html`
+- `fast/media/media-query-list-detached-document.html`
+- `fast/media/mq-max-pixel-ratio.html`
+- `fast/media/mq-display-mode-fullscreen.html`
+- `fast/media/mq-simple-query-04.html`
+- `fast/media/mq-scan-01.html`
+- `fast/media/mq-append-delete.html`
+- `fast/media/media-type-syntax-02.html`
+- `fast/media/media-query-list-01.html`
+- `fast/media/media-query-list-listener-ordering.html`
+- `fast/media/mq-js-media-except-01.html`
+- `fast/media/mq-width-on-zoom.html`
+- `fast/media/mq-compound-query-02.html`
+- `fast/media/lifetime.html`
+- `fast/media/mq-relative-constraints-03.html`
+- `fast/media/mq-hover.html`
+- `fast/media/media-query-overflow-value.html`
+- `fast/media/mq-compound-query-05.html`
+- `fast/media/mq-relative-constraints-05.html`
 
 </details>
 
@@ -821,4 +765,4 @@ After a test failed, these tests were changed instead of the code. Each says why
 - `inspector-protocol/emulation/set-date-media-query-instant-expected.txt`: The stored output ends with a blank line, as Chromium's own stored results for these tests do.
   - Why: The test runner prints one, so the test failed though every line matched.
 
-Config: [known failures on this PC](https://github.com/arronei/project-incubator/blob/main/config/known-failures.txt) · [how the checks work](https://github.com/arronei/project-incubator#quality-gates)
+Config: [confirmed flaky tests](https://github.com/arronei/project-incubator/blob/main/config/flaky-confirmed.json) · [how the checks work](https://github.com/arronei/project-incubator#quality-gates)
