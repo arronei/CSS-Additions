@@ -23,7 +23,7 @@ them cover yet.
 | Check | Result | |
 | --- | --- | --- |
 | Works: the proposal's tests and the patch's own tests pass | Passed: 415/415 proposal tests on Chromium 82d80ef58c, in a one-off build with other patches. The features of this patch and of six others were on. web_tests: 10 tests ran as expected. | [Details](RESULTS.md#works) |
-| Memory safety: no errors under AddressSanitizer | Not passed: 287 tests ran as expected, 2 didn't: New failures: inspector-protocol/emulation/astronomy-holiday-media-queries.js, inspector-protocol/emulation/set-date-media-query-instant.js | [Details](RESULTS.md#memory-safety) |
+| Memory safety: no errors under AddressSanitizer | Not passed: 288 tests ran as expected (285 passed, 3 didn't), 1 didn't: New failures: inspector-protocol/emulation/astronomy-holiday-media-queries.js Run with main's own test files for this version; its engine code is the same as the build's. | [Details](RESULTS.md#memory-safety) |
 | No regressions in existing Chromium tests | Passed: 279 tests ran as expected. 2 of them failed in the full build because of an outdated expected file, and passed with the corrected file on Chromium 82d80ef58c. | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
 | Security review | Passed: the notes are in Details | [Details](RESULTS.md#security-review) |
