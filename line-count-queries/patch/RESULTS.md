@@ -4,67 +4,39 @@ Every test and check behind the [patch page](README.md)'s Checks table. For anyt
 
 ## Works
 
-**Not passed**: 223/225 proposal tests on Chromium dc3b9634bb, in a one-off build with other patches and all their features on. web_tests: 9 tests ran as expected, 3 didn't: New failures: wpt_internal/line-count-queries/edge-cases.html, wpt_internal/line-count-queries/line-count-animations.html, wpt_internal/line-count-queries/line-count-changes.html
+**Passed**: 222/222 proposal tests on Chromium 82d80ef58c, in a one-off build with seven other patches. Six of their features were on as well; toolbar-element's was off. 3 more subtests need line-clamp, which Chrome doesn't turn on, so they couldn't run there and aren't counted. The same checks pass in web_tests, where it's on. web_tests: 12 tests ran as expected.
 
 The proposal's own tests in Chrome with only this feature on, then the patch's web_tests in `wpt_internal/line-count-queries`.
 
-Ran 2026-12-26 05:48 UTC on Chromium [`dc3b9634bb`](https://chromium.googlesource.com/chromium/src/+/dc3b9634bb4664b52211370ae928274251ffc280).
+Ran 2026-12-27 00:40 UTC on Chromium [`82d80ef58c`](https://chromium.googlesource.com/chromium/src/+/82d80ef58c5649e3c0adce480df0e1e476d55c7e).
 
-14 tests: 9 passed, 5 failed.
+23 tests: 23 passed.
 
-### Didn't pass or didn't run
+<details markdown="1"><summary>23 passed</summary>
 
-- `line-count-queries/tests/line-count-animations.html`: **failed** (6/7 subtests). Subtests failed in Chrome.
-  <details><summary>Log excerpt</summary>
-
-  <pre>FAIL  an animation that script starts affects the count
-  assert_equals: at 0ms of 1000ms: an animation that script starts runs in the base styles, and affects the count (#base) expected 2 but got 3</pre>
-
-  </details>
-- `line-count-queries/tests/line-count-changes.html`: **failed** (7/8 subtests). Subtests failed in Chrome.
-  <details><summary>Log excerpt</summary>
-
-  <pre>FAIL  text that the query’s rule hides is still counted, and comes back
-  assert_equals: &quot;aaaa aaaaaa aaaaaaa&quot;: the text is counted although the query’s own rule hides it (#base) expected 3 but got 2</pre>
-
-  </details>
-- `wpt_internal/line-count-queries/edge-cases.html`: **failed** (FAIL). Failed.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  Harness Error. harness_status.status = 1 , harness_status.message = ResizeObserver loop completed with undelivered notifications.
-  [FAIL] a container whose display changes between block containers and other boxes
-    assert_equals: display: inline expected (string) &quot;none&quot; but got (number) 2</pre>
-
-  </details>
-- `wpt_internal/line-count-queries/line-count-animations.html`: **failed** (FAIL). Failed.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  [FAIL] an animation that script starts affects the count
-    assert_equals: at 0ms of 1000ms: an animation that script starts runs in the base styles, and affects the count (#base) expected 2 but got 3</pre>
-
-  </details>
-- `wpt_internal/line-count-queries/line-count-changes.html`: **failed** (FAIL). Failed.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  [FAIL] text that the query’s rule hides is still counted, and comes back
-    assert_equals: &quot;aaaa aaaaaa aaaaaaa&quot;: the text is counted although the query’s own rule hides it (#base) expected 3 but got 2</pre>
-
-  </details>
-
-<details markdown="1"><summary>9 passed</summary>
-
+- `line-count-queries/tests/line-count-animations.html` (7/7 subtests)
 - `line-count-queries/tests/line-count-base-queries.html` (40/40 subtests)
 - `line-count-queries/tests/line-count-base.html` (7/7 subtests)
 - `line-count-queries/tests/line-count-boxes.html` (45/45 subtests)
+- `line-count-queries/tests/line-count-changes.html` (8/8 subtests)
 - `line-count-queries/tests/line-count-containment.html` (10/10 subtests)
 - `line-count-queries/tests/line-count-counting.html` (22/22 subtests)
 - `line-count-queries/tests/line-count-fragments.html` (3/3 subtests)
-- `line-count-queries/tests/line-count-lines.html` (34/34 subtests)
+- `line-count-queries/tests/line-count-lines.html` (31/34 subtests)
 - `line-count-queries/tests/line-count-parsing.html` (18/18 subtests)
 - `line-count-queries/tests/line-count-query.html` (31/31 subtests)
+- `wpt_internal/line-count-queries/edge-cases.html`
+- `wpt_internal/line-count-queries/line-count-animations.html`
+- `wpt_internal/line-count-queries/line-count-base-queries.html`
+- `wpt_internal/line-count-queries/line-count-base.html`
+- `wpt_internal/line-count-queries/line-count-boxes.html`
+- `wpt_internal/line-count-queries/line-count-changes.html`
+- `wpt_internal/line-count-queries/line-count-containment.html`
+- `wpt_internal/line-count-queries/line-count-counting.html`
+- `wpt_internal/line-count-queries/line-count-fragments.html`
+- `wpt_internal/line-count-queries/line-count-lines.html`
+- `wpt_internal/line-count-queries/line-count-parsing.html`
+- `wpt_internal/line-count-queries/line-count-query.html`
 
 </details>
 
