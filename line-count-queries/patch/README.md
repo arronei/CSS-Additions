@@ -9,8 +9,8 @@ Project Incubator updates the patch every day so that it still applies to the la
 | Patch | [`line-count-queries.patch`](line-count-queries.patch) · <a href="line-count-queries.patch" download>Download</a> |
 | View the changes | [Side-by-side diff](https://arronei.github.io/CSS-Additions/diff/?patch=line-count-queries), with the changed files listed on the left |
 | Native demo | [Demo](../demo/): checks the browser's own implementation, with no polyfill, and shows pass, fail, or not supported for each behavior |
-| Chromium revision | [`37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259) |
-| Status | **Latest run 2026-12-26 on Chromium 37b5b9c89f:** didn't pass works, memory; see the results page. |
+| Chromium revision | [`82d80ef58c5649e3c0adce480df0e1e476d55c7e`](https://chromium.googlesource.com/chromium/src/+/82d80ef58c5649e3c0adce480df0e1e476d55c7e) |
+| Status | Verified 2026-12-27: it applied, built, and passed 222 of 222 tests |
 | Runtime flag | `LineCountQueries` |
 
 ## Checks
@@ -22,9 +22,9 @@ them cover yet.
 
 | Check | Result | |
 | --- | --- | --- |
-| Works: the proposal's tests and the patch's own tests pass | Not passed: 220/222 proposal tests; web_tests: 9 tests ran as expected, 3 didn't: New failures: wpt_internal/line-count-queries/line-count-animations.html, wpt_internal/line-count-queries/line-count-changes.html, wpt_internal/line-count-queries/edge-cases.html | [Details](RESULTS.md#works) |
-| Memory safety: no errors under AddressSanitizer | Not passed: 498 tests ran as expected, 6 didn't: Unsteady: external/wpt/css/css-transitions/crashtests/interrupted-currentcolor-transition.html. New failures: wpt_internal/line-count-queries/line-count-animations.html, wpt_internal/line-count-queries/line-count-changes.html, wpt_internal/line-count-queries/edge-cases.html | [Details](RESULTS.md#memory-safety) |
-| No regressions in existing Chromium tests | Passed: 490 tests ran as expected, 2 didn't: | [Details](RESULTS.md#regressions) |
+| Works: the proposal's tests and the patch's own tests pass | Passed: 222/222 proposal tests on Chromium 82d80ef58c, in a one-off build with seven other patches. Six of their features were on as well; toolbar-element's was off. 3 more subtests need line-clamp, which Chrome doesn't turn on, so they couldn't run there and aren't counted. The same checks pass in web_tests, where it's on. web_tests: 12 tests ran as expected. | [Details](RESULTS.md#works) |
+| Memory safety: no errors under AddressSanitizer | Pending: not run yet | [Details](RESULTS.md#memory-safety) |
+| No regressions in existing Chromium tests | Pending: not run yet | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
 | Security review | Passed: the notes are in Details | [Details](RESULTS.md#security-review) |
 
@@ -63,13 +63,13 @@ Adds `container-type: line-count` and the `line-count()` container query, so sty
 - **Animations in the base styles that a query replaces** (Ambiguity 14) and **new CSS animations** started only in the base styles still apply at their start value during the base layout; only new *transitions* are suppressed there.
 - **Cost**: every layout of a line-count container that has a matching query restyles its contents twice and lays them out twice.
   - The nesting limit (#nesting) is implemented: a container with four or more flat-tree ancestors whose computed container-type includes line-count does neither the base pass nor the counting, and its queries are unknown, which caps the work at 16 layouts.
-  - A restyle of anything inside a line-count container forces the container to lay out again, even when the change can't affect layout.
+  - A restyle of anything inside a line-count container that a `line-count()` query asks forces the container to lay out again, even when the change can't affect layout, and so does any change of an attribute or a node inside an element that isn't rendered.
   - No caching of the base count.
 - **Multicol contents** inside the container are counted (Ambiguity 2); table cells and other `LayoutBlockFlow` boxes such as a block-level `textarea` or `fieldset` answer as block containers (Ambiguities 3, 8).
 - **Final inline size that depends on the query** (Ambiguity 12): the scrollbar re-layout after the count doesn't count again.
 - Not verified by a build: whether `-webkit-line-clamp`/`line-clamp` lines past the clamp point are always present as line items in Blink (the code counts all line items, hidden or not), and whether ruby annotation lines are always marked as ruby line boxes.
 - No use counter, DevTools or inspector support for the new container type.
-- Nested line-count containers each styled by the outer one's query cost about 2^depth layouts; there is no nesting cap yet.
+- An image without dimensions, or a web font, that loads inside content that a query hides doesn't make the container count again until something else does.
 
 ## Before you start
 
@@ -92,8 +92,8 @@ In your Chromium `src` folder, start a branch at the revision the patch was made
 which keeps the patch's commit message and author:
 
 ```sh
-git fetch origin 37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259
-git checkout -b incubator/line-count-queries 37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259
+git fetch origin 82d80ef58c5649e3c0adce480df0e1e476d55c7e
+git checkout -b incubator/line-count-queries 82d80ef58c5649e3c0adce480df0e1e476d55c7e
 gclient sync
 python3 path/to/apply-patches.py path/to/line-count-queries.patch
 ```
@@ -119,6 +119,7 @@ The patch changes these files:
 - `third_party/blink/renderer/core/css/css_identifier_value_mappings.h`
 - `third_party/blink/renderer/core/css/css_properties.json5`
 - `third_party/blink/renderer/core/css/css_value_keywords.json5`
+- `third_party/blink/renderer/core/css/invalidation/style_invalidator.cc`
 - `third_party/blink/renderer/core/css/media_feature_names.json5`
 - `third_party/blink/renderer/core/css/media_query_evaluator.cc`
 - `third_party/blink/renderer/core/css/media_query_exp.cc`
@@ -128,7 +129,9 @@ The patch changes these files:
 - `third_party/blink/renderer/core/css/properties/longhands/longhands_custom.cc`
 - `third_party/blink/renderer/core/css/style_engine.cc`
 - `third_party/blink/renderer/core/css/style_engine.h`
+- `third_party/blink/renderer/core/dom/container_node.cc`
 - `third_party/blink/renderer/core/dom/element.cc`
+- `third_party/blink/renderer/core/dom/node.cc`
 - `third_party/blink/renderer/core/layout/block_node.cc`
 - `third_party/blink/renderer/core/layout/build.gni`
 - `third_party/blink/renderer/core/layout/line_count_query.cc`
@@ -205,6 +208,10 @@ vpython3 third_party/blink/tools/run_web_tests.py -t Default --additional-driver
 First patch.
 
 - Then: the nesting limit from the spec (#nesting): a container with four or more flat-tree ancestors whose computed container-type includes line-count has no base line count, so its queries are unknown and it does neither the base pass nor the counting; tests re-synced (225 subtests).
+
+- Text, nodes, attributes and animations that change inside an element that a `line-count()` query hides (`display: none`) now make the container count its lines again: the element shows, and counts, in the base styles.
+- A container whose `display` changes from a block container to another box, or back, restyles its contents, so its queries stop or start matching (they kept the old line count for `display: inline`).
+- `edge-cases.html` has new subtests for attributes, nodes, classes of the container and style sheets that change what is inside a hidden element, and for `content-visibility: hidden`.
 
 ## Feedback
 
