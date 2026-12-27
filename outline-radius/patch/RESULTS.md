@@ -2242,4 +2242,11 @@ The patch writer's review against Chromium's security guidelines.
 - No new GC objects held across calls, no script during style or paint, no IPC, nothing cross-origin.
 - The ink-overflow rect is unchanged, so the outline can't paint outside the area it already invalidates.
 
+## Changes to tests
+
+After a test failed, these tests were changed instead of the code. Each says why, and quotes the spec where the old test disagreed with it.
+
+- `edge-cases.html`: "A length and a percentage interpolate to a calc()" now expects calc(10% + 5px) instead of calc(5px + 10%).
+  - Why: CSS Values 4, "sort a calculation's children", puts a percentage before dimensions in a serialized calc(); upstream WPT expects the same order. Approved by the maintainer on 2026-12-25.
+
 Config: [known failures on this PC](https://github.com/arronei/project-incubator/blob/main/config/known-failures.txt) · [how the checks work](https://github.com/arronei/project-incubator#quality-gates)

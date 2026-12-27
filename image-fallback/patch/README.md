@@ -60,20 +60,14 @@ Adds the `:broken` pseudo-class and the `::fallback` pseudo-element for images t
 
 ### Not implemented yet
 
-- `content` on ::fallback other than `normal` and `none` replaces the default rendering but draws nothing in its place: strings, `attr(alt)`, counters and `url()` followed by text aren't drawn (a lone `url()` makes the box that image, as `content` does on any element).
-  - Drawing them needs ::fallback to generate its content like ::before does, not the existing shadow element; and `attr()` there would read the shadow element's attributes, not the img's.
-  - So content.html and replaces-default.html subtests that need the text drawn fail.
+- `counter()` and quotes in `content` on ::fallback aren't drawn. Strings, `attr(alt)` and `url()` with text are drawn now, as in ::before.
+- A gradient mixed with other content in ::fallback isn't sized as it would be in ::before.
 - An image button showing fallback gets no ::before or ::after (Chromium generates none for input), so the spec's order for it isn't implemented.
 - Accessibility is unchanged and wasn't verified: the alt attribute stays the accessible name; author `content` isn't drawn, so the exposed-as-presentation rule isn't exercised.
 - `:broken` also matches an img with no `src`, and an img whose `content: url()` image failed, because both are Blink's broken state. The spec leaves that open.
 - An img with `overflow-clip-margin: content-box` (Blink's UA value for img) clips ::fallback content at the content box, so padding clips too (Ambiguity 8 in the tests).
 - Images turned off by the user aren't handled specially: Chromium holds those requests back, so the element isn't showing fallback.
 - DevTools can't force :broken from the Styles pane, and the protocol gains a `fallback` PseudoType, which the DevTools frontend doesn't know.
-- Unverified: that a LayoutInline for an unsized fallback img (as Blink used before it switched to a block flow) has no remaining assumption elsewhere that the img's box is a block, and that the reattach rule in ComputedStyle::NeedsReattachLayoutTree catches every change between sized and unsized.
-- A broken image that has alternative text and a size keeps that size, as the spec says; Chromium shrinks it to its text.
-- Not a gap, but a difference that follows from the spec: a failed image keeps its size, clips its alternative text and has no gray border, so 11 screenshot tests in Chromium's `images/` folder and `editing/selection/select-missing-image.html` give new results with the feature on. They pass with it off.
-- When only the `display` of a failed image changes, between inline and another value, the broken-image icon keeps its old placement until the image's style changes in another way.
-- When a page gives `::fallback` its own block (`display: inline-block`, for example), a click in it can put the caret on the wrong side of the image.
 
 ## Before you start
 

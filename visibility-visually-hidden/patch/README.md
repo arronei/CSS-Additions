@@ -57,9 +57,8 @@ Adds the `visually-hidden` value to `visibility`, which hides a box from sight b
 ### Not implemented yet
 
 - The user agent's own focus indicator for a focused, :focus-visible visually hidden box (#focus-indicator, a should) isn't drawn: focus on it shows nothing.
-- The contents of a visually hidden table cell are laid out at the width of the cell's column, so they wrap there. The spec lays them out in an anonymous absolutely positioned block, at their max-content size. They take up no space either way, and neither do hidden captions, rows, row groups and columns. Text directly inside a `display: contents` root is laid out in place.
+- A visually hidden table cell that is itself a multicol container isn't laid out at its max-content size. Text directly inside a `display: contents` root is laid out in place.
 - `break-before` and `break-after` on a visually hidden caption, row or row group can still break a page or column. Those inside it can't.
-- `visibility` is no longer an independent inherited property (needed to tell an explicit value from an inherited one), so changing it on an element recalculates its descendants' styles instead of taking the fast path.
 - `force-hidden` is another proposal's value and isn't in this patch, so the subtests that use it fail here.
 - An animation of visibility that crosses into visually-hidden switches position with it at the same moment only because both are computed together; this wasn't checked against the Web Animations subtests.
 
@@ -112,6 +111,8 @@ The patch changes these files:
 - `third_party/blink/renderer/core/editing/iterators/text_iterator.cc`
 - `third_party/blink/renderer/core/editing/iterators/text_iterator_text_node_handler.cc`
 - `third_party/blink/renderer/core/layout/absolute_utils.cc`
+- `third_party/blink/renderer/core/layout/block_layout_algorithm.cc`
+- `third_party/blink/renderer/core/layout/box_fragment_builder.h`
 - `third_party/blink/renderer/core/layout/inline/inline_box_state.h`
 - `third_party/blink/renderer/core/layout/inline/line_breaker.cc`
 - `third_party/blink/renderer/core/layout/inline/logical_line_builder.cc`
@@ -121,6 +122,7 @@ The patch changes these files:
 - `third_party/blink/renderer/core/layout/table/layout_table_cell.cc`
 - `third_party/blink/renderer/core/layout/table/layout_table_column.cc`
 - `third_party/blink/renderer/core/layout/table/layout_table_row.cc`
+- `third_party/blink/renderer/core/layout/table/layout_table_row.h`
 - `third_party/blink/renderer/core/layout/table/layout_table_section.cc`
 - `third_party/blink/renderer/core/layout/table/table_borders.cc`
 - `third_party/blink/renderer/core/layout/table/table_layout_algorithm.cc`
@@ -130,6 +132,7 @@ The patch changes these files:
 - `third_party/blink/renderer/core/layout/table/table_layout_utils.h`
 - `third_party/blink/renderer/core/layout/table/table_row_layout_algorithm.cc`
 - `third_party/blink/renderer/core/layout/table/table_section_layout_algorithm.cc`
+- `third_party/blink/renderer/core/style/computed_style.cc`
 - `third_party/blink/renderer/core/style/computed_style.h`
 - `third_party/blink/renderer/core/style/computed_style_extra_fields.json5`
 - `third_party/blink/renderer/modules/accessibility/ax_node_object.cc`
@@ -202,6 +205,20 @@ vpython3 third_party/blink/tools/run_web_tests.py -t Default --additional-driver
 ```
 
 ## Changes since the last patch
+
+The contents of hidden table cells are at their max-content size, and `visibility` inherits as fast as before.
+
+**What changed**
+
+- The contents of a visually hidden table cell, or of a cell in a hidden row or row group, are laid out at their max-content size instead of the width of the column, from the start edge of the cell (`core/layout/block_layout_algorithm.cc`).
+- `visibility` is an independent inherited property again, so changing it takes Chromium's fast path. Only a change to or from `visually-hidden` recalculates the descendants. This fixes four of Chromium's tests in `fast/css/invalidation` that the patch broke.
+- Cells are laid out again when their row or row group becomes hidden or stops being hidden.
+
+**Tests**
+
+- `edge-cases.html` adds subtests for the contents of a hidden cell in both directions, cells whose row or row group changes, and inheritance after a change.
+
+**Before that**
 
 Hidden table parts take up no space any more.
 

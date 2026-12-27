@@ -1785,19 +1785,19 @@ Ran 2026-12-18 05:43 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesourc
 
 ## Memory safety
 
-**Pending**
+**Passed**: 622 tests ran as expected, 16 didn't: 15 of them also fail without the feature.
 
 The patch's web_tests and the regression folders below, in an AddressSanitizer build with leak detection. A crash, memory error or leak fails a test.
 
-This check is still running, or hasn't run yet for this version of the patch.
+No per-test record: this check ran before the results page existed, or has no tests.
 
 ## Regressions
 
-**Pending**
+**Passed**: 611 tests ran as expected, 16 didn't: 15 of them also fail without the feature.
 
 Chromium's existing web_tests in the folders patch.json lists, with the feature on. Only a test that fails with the patch and not without it counts.
 
-This check is still running, or hasn't run yet for this version of the patch.
+No per-test record: this check ran before the results page existed, or has no tests.
 
 ## Performance
 
@@ -1816,5 +1816,12 @@ The patch writer's review against Chromium's security guidelines.
 - No new IPC, no new web-exposed API beyond CSS values.
 - The resolver is stack-allocated, uses indexes into the z-order list and saturating integer math; recursion depth is bounded by the number of stacked children of one stacking context.
 - References are only read through existing layout and paint layer pointers during the list rebuild.
+
+## Changes to tests
+
+After a test failed, these tests were changed instead of the code. Each says why, and quotes the spec where the old test disagreed with it.
+
+- `wpt_internal/z-index/edge-cases.html`: After the test takes away anchor-name and z-index, it now sets the values it had before (`--ref` and `stack(--ref, 1)`) instead of the empty string. No assertion changed.
+  - Why: The empty string removes the inline declaration, so the reference had no name and the follower no level, and the box could not go back to where the test expects it. Approved on 2026-12-25.
 
 Config: [known failures on this PC](https://github.com/arronei/project-incubator/blob/main/config/known-failures.txt) · [how the checks work](https://github.com/arronei/project-incubator#quality-gates)

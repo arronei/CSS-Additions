@@ -1,4 +1,4 @@
-From 9ca03e61359cb7778829a17f6e9fcf38e717bc37 Mon Sep 17 00:00:00 2001
+From 561d748200955bf527b64d23cc7a681f8ff51032 Mon Sep 17 00:00:00 2001
 From: Arron Eicholz <arronei@me.com>
 Date: Wed, 16 Dec 2026 17:34:29 -0800
 Subject: [PATCH] [Project Incubator] visibility: visually-hidden
@@ -21,14 +21,16 @@ Not upstreamed: an experiment published by Project Incubator.
  chrome/browser/flag-metadata.json             |   7 +
  chrome/browser/flag_descriptions.h            |   6 +
  .../css_visibility_interpolation_type.cc      |   7 +
- .../renderer/core/css/css_properties.json5    |   9 +-
+ .../renderer/core/css/css_properties.json5    |  10 +
  .../core/css/css_value_keywords.json5         |   1 +
- .../properties/longhands/longhands_custom.cc  |  18 +
- .../core/css/resolver/style_adjuster.cc       | 101 ++++
+ .../properties/longhands/longhands_custom.cc  |  19 +
+ .../core/css/resolver/style_adjuster.cc       | 100 ++++
  .../core/editing/element_inner_text.cc        |   4 +-
  .../core/editing/iterators/text_iterator.cc   |   2 +-
  .../text_iterator_text_node_handler.cc        |   2 +-
  .../renderer/core/layout/absolute_utils.cc    |  11 +
+ .../core/layout/block_layout_algorithm.cc     |  47 +-
+ .../core/layout/box_fragment_builder.h        |   6 +
  .../core/layout/inline/inline_box_state.h     |   5 +
  .../core/layout/inline/line_breaker.cc        |  21 +-
  .../layout/inline/logical_line_builder.cc     |   6 +-
@@ -37,8 +39,9 @@ Not upstreamed: an experiment published by Project Incubator.
  .../layout/scrollable_overflow_calculator.cc  |  14 +
  .../core/layout/table/layout_table_cell.cc    |   3 +
  .../core/layout/table/layout_table_column.cc  |  17 +-
- .../core/layout/table/layout_table_row.cc     |   3 +
- .../core/layout/table/layout_table_section.cc |   3 +
+ .../core/layout/table/layout_table_row.cc     |  17 +
+ .../core/layout/table/layout_table_row.h      | 136 +++++
+ .../core/layout/table/layout_table_section.cc |  10 +
  .../core/layout/table/table_borders.cc        |  50 +-
  .../layout/table/table_layout_algorithm.cc    |  67 ++-
  .../table/table_layout_algorithm_types.cc     |  13 +-
@@ -47,13 +50,14 @@ Not upstreamed: an experiment published by Project Incubator.
  .../core/layout/table/table_layout_utils.h    |   6 +
  .../table/table_row_layout_algorithm.cc       |  32 +-
  .../table/table_section_layout_algorithm.cc   |  12 +-
+ .../renderer/core/style/computed_style.cc     |  17 +
  .../renderer/core/style/computed_style.h      |  13 +-
  .../style/computed_style_extra_fields.json5   |  24 +
  .../modules/accessibility/ax_node_object.cc   |   2 +-
  .../modules/accessibility/ax_object.cc        |   6 +-
  .../platform/runtime_enabled_features.json5   |  14 +
  .../visibility-visually-hidden/README.md      |  67 +++
- .../edge-cases.html                           | 217 +++++++
+ .../edge-cases.html                           | 280 +++++++++
  .../support/helpers.js                        | 123 ++++
  ...ibility-visually-hidden-accessibility.html | 136 +++++
  ...ly-hidden-assistive-technology-manual.html |  84 +++
@@ -72,7 +76,8 @@ Not upstreamed: an experiment published by Project Incubator.
  .../visibility-visually-hidden-paint.html     |  13 +
  .../visibility-visually-hidden-parsing.html   |  58 ++
  tools/metrics/histograms/enums.xml            |   2 +
- 55 files changed, 2527 insertions(+), 93 deletions(-)
+ 59 files changed, 2818 insertions(+), 93 deletions(-)
+ create mode 100644 third_party/blink/renderer/core/layout/table/layout_table_row.h
  create mode 100644 third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/README.md
  create mode 100644 third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/edge-cases.html
  create mode 100644 third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/support/helpers.js
@@ -168,15 +173,17 @@ index 034701aa1fe91..091ce08571797 100644
  
  }  // namespace blink
 diff --git a/third_party/blink/renderer/core/css/css_properties.json5 b/third_party/blink/renderer/core/css/css_properties.json5
-index 7c959982fd074..0d33f5e1178ba 100644
+index 7c959982fd074..6373385815415 100644
 --- a/third_party/blink/renderer/core/css/css_properties.json5
 +++ b/third_party/blink/renderer/core/css/css_properties.json5
-@@ -7053,11 +7053,18 @@
+@@ -7053,11 +7053,21 @@
      {
        name: "visibility",
        property_methods: ["CSSValueFromComputedStyleInternal"],
--      independent: true,
-+      // Project Incubator: not independent, and a custom ApplyValue, so that
++      // Independent, except that ComputedStyle::ComputeDifference() asks for a
++      // full recalc when visually-hidden comes or goes (Project Incubator).
+       independent: true,
++      // Project Incubator: a custom ApplyValue, so that
 +      // visibility: visually-hidden can tell an explicit value from an
 +      // inherited one (see VisibilityComputedVisible).
 +      style_builder_custom_functions: ["value"],
@@ -204,10 +211,10 @@ index fa32aebb9af2c..acabdea42f67e 100644
      // white-space and its longhands (white-space-collapse and text-wrap)
      // https://w3c.github.io/csswg-drafts/css-text-4/#white-space-property
 diff --git a/third_party/blink/renderer/core/css/properties/longhands/longhands_custom.cc b/third_party/blink/renderer/core/css/properties/longhands/longhands_custom.cc
-index 8d40bbe794c0f..72f538b762211 100644
+index 8d40bbe794c0f..74a5325856d03 100644
 --- a/third_party/blink/renderer/core/css/properties/longhands/longhands_custom.cc
 +++ b/third_party/blink/renderer/core/css/properties/longhands/longhands_custom.cc
-@@ -11259,9 +11259,27 @@ const CSSValue* Visibility::CSSValueFromComputedStyleInternal(
+@@ -11259,9 +11259,28 @@ const CSSValue* Visibility::CSSValueFromComputedStyleInternal(
      const LayoutObject*,
      bool allow_visited_style,
      CSSValuePhase value_phase) const {
@@ -227,6 +234,7 @@ index 8d40bbe794c0f..72f538b762211 100644
 +  ComputedStyleBuilder& builder = state.StyleBuilder();
 +  builder.SetVisibility(
 +      To<CSSIdentifierValue>(value).ConvertTo<EVisibility>());
++  builder.SetVisibilityIsInherited(false);
 +  // Project Incubator: an explicit value is the element's own computed value,
 +  // not one coerced inside a visually hidden root (see StyleAdjuster).
 +  builder.SetVisibilityComputedVisible(false);
@@ -236,10 +244,10 @@ index 8d40bbe794c0f..72f538b762211 100644
      const ComputedStyle& style,
      const LayoutObject*,
 diff --git a/third_party/blink/renderer/core/css/resolver/style_adjuster.cc b/third_party/blink/renderer/core/css/resolver/style_adjuster.cc
-index 1ec7400d46712..9c0fb7b8e80ef 100644
+index 1ec7400d46712..c92f99b9b4544 100644
 --- a/third_party/blink/renderer/core/css/resolver/style_adjuster.cc
 +++ b/third_party/blink/renderer/core/css/resolver/style_adjuster.cc
-@@ -1319,6 +1319,94 @@ void StyleAdjuster::AdjustComputedStyle(StyleResolverState& state,
+@@ -1319,6 +1319,93 @@ void StyleAdjuster::AdjustComputedStyle(StyleResolverState& state,
      }
    }
  
@@ -284,9 +292,8 @@ index 1ec7400d46712..9c0fb7b8e80ef 100644
 +    // a row and a row group, TableLayoutAlgorithm for a caption, CreateColumn()
 +    // for a column, and LineBreaker::HandleRuby() and
 +    // LogicalRubyColumn::is_visually_hidden for a ruby annotation.
-+    // TODO: arronei: the contents of a cell should be laid out in an anonymous
-+    // absolutely positioned block, at their max-content size; they wrap at the
-+    // width of their column.
++    // BlockLayoutAlgorithm::Layout() gives the contents of a cell their
++    // max-content size.
 +    // A part that is blockified below isn't a structural root: its computed
 +    // display is block.
 +    const EDisplay display = builder.Display();
@@ -334,7 +341,7 @@ index 1ec7400d46712..9c0fb7b8e80ef 100644
    // Top-layer positioning must precede the SVG override, which in turn must
    // precede blockification and the other position-dependent adjustments.
    if (styled_svg_element && !styled_svg_element->IsOutermostSVGSVGElement()) {
-@@ -1728,6 +1816,19 @@ bool StyleAdjuster::IsCacheCompatible(
+@@ -1728,6 +1815,19 @@ bool StyleAdjuster::IsCacheCompatible(
      // that can affect the computed values in the child.
      return false;
    }
@@ -424,6 +431,102 @@ index 68a85d038754b..43abdd70e5783 100644
            return Length::FitContent();
          case AutoSizeBehavior::kStretchExplicit:
            return Length::Stretch();
+diff --git a/third_party/blink/renderer/core/layout/block_layout_algorithm.cc b/third_party/blink/renderer/core/layout/block_layout_algorithm.cc
+index 92215dd66a621..c9efd73271d93 100644
+--- a/third_party/blink/renderer/core/layout/block_layout_algorithm.cc
++++ b/third_party/blink/renderer/core/layout/block_layout_algorithm.cc
+@@ -577,6 +577,32 @@ LogicalOffset BlockLayoutAlgorithm::CalculateLogicalOffset(
+ 
+ const LayoutResult* BlockLayoutAlgorithm::Layout() {
+   const LayoutResult* result = nullptr;
++
++  // Project Incubator: the contents of a visually hidden table cell have their
++  // max-content inline-size and start at the start edge of the cell, whatever
++  // the inline-size of its column.
++  // https://arronei.github.io/CSS-Additions/visibility-visually-hidden/spec/#layout
++  if (GetConstraintSpace().IsTableCell() && IsInVisuallyHiddenTablePart(Node()))
++      [[unlikely]] {
++    const LayoutUnit max_content_size =
++        Node()
++            .ComputeMinMaxSizes(Style().GetWritingMode(), SizeType::kIntrinsic,
++                                GetConstraintSpace(),
++                                MinMaxSizesInput::Unconstrained())
++            .sizes.max_size -
++        BorderScrollbarPadding().InlineSum();
++    if (max_content_size != ChildAvailableSize().inline_size) {
++      container_builder_.SetChildAvailableInlineSize(max_content_size);
++      // Its lines may have been aligned in another inline-size.
++      previous_result_ = nullptr;
++      child_percentage_size_ = CalculateChildPercentageSize(
++          GetConstraintSpace(), Node(), ChildAvailableSize());
++      replaced_child_percentage_size_ = CalculateReplacedChildPercentageSize(
++          GetConstraintSpace(), Node(), ChildAvailableSize(),
++          BorderScrollbarPadding(), BorderPadding());
++    }
++  }
++
+   // Inline children require an inline child layout context to be
+   // passed between siblings. We want to stack-allocate that one, but
+   // only on demand, as it's quite big.
+@@ -693,6 +719,13 @@ const LayoutResult* BlockLayoutAlgorithm::LayoutInlineChild(
+       cloned_algorithm.pending_margin_end_trim_child_ =
+           pending_margin_end_trim_child_;
+       cloned_algorithm.is_measuring_text_fit_ = true;
++      // Project Incubator: these can differ in a visually hidden table cell
++      // (see Layout()).
++      cloned_algorithm.container_builder_.SetChildAvailableInlineSize(
++          ChildAvailableSize().inline_size);
++      cloned_algorithm.child_percentage_size_ = child_percentage_size_;
++      cloned_algorithm.replaced_child_percentage_size_ =
++          replaced_child_percentage_size_;
+       const LayoutResult* result =
+           cloned_algorithm.LayoutInlineChild(node, nullptr);
+       // The layout might abort with non-success status. For example, it may
+@@ -814,6 +847,16 @@ inline const LayoutResult* BlockLayoutAlgorithm::Layout(
+   const auto& constraint_space = GetConstraintSpace();
+   container_builder_.SetBfcLineOffset(
+       constraint_space.GetBfcOffset().line_offset);
++  // Project Incubator: the contents of a visually hidden table cell have their
++  // own inline-size (see Layout()). They start at the start edge of the cell,
++  // which is the line-right one in right-to-left text.
++  if (constraint_space.IsTableCell() && IsRtl(constraint_space.Direction()) &&
++      IsInVisuallyHiddenTablePart(Node())) [[unlikely]] {
++    container_builder_.SetBfcLineOffset(
++        constraint_space.GetBfcOffset().line_offset +
++        ChildAvailableSize().inline_size +
++        BorderScrollbarPadding().InlineSum() - container_builder_.InlineSize());
++  }
+ 
+   if (auto adjoining_object_types =
+           constraint_space.GetAdjoiningObjectTypes()) {
+@@ -1825,7 +1868,9 @@ void BlockLayoutAlgorithm::HandleFloat(
+       LogicalFragment(constraint_space.GetWritingDirection(), physical_fragment)
+           .InlineSize();
+ 
+-  BfcOffset bfc_offset = {constraint_space.GetBfcOffset().line_offset,
++  // Project Incubator: the builder's offset, because it isn't the constraint
++  // space's in a visually hidden table cell (see Layout()).
++  BfcOffset bfc_offset = {container_builder_.BfcLineOffset(),
+                           container_builder_.BfcBlockOffset().value_or(
+                               constraint_space.ExpectedBfcBlockOffset())};
+ 
+diff --git a/third_party/blink/renderer/core/layout/box_fragment_builder.h b/third_party/blink/renderer/core/layout/box_fragment_builder.h
+index 2a069f30b6249..eb30637855938 100644
+--- a/third_party/blink/renderer/core/layout/box_fragment_builder.h
++++ b/third_party/blink/renderer/core/layout/box_fragment_builder.h
+@@ -327,6 +327,12 @@ class CORE_EXPORT BoxFragmentBuilder final : public FragmentBuilder {
+     DCHECK(initial_fragment_geometry_);
+     return child_available_size_;
+   }
++  // Project Incubator: for a visually hidden table cell, whose contents aren't
++  // laid out at the inline-size of the cell.
++  // https://arronei.github.io/CSS-Additions/visibility-visually-hidden/spec/#layout
++  void SetChildAvailableInlineSize(LayoutUnit inline_size) {
++    child_available_size_.inline_size = inline_size;
++  }
+   const BlockNode& Node() const {
+     DCHECK(node_);
+     return To<BlockNode>(node_);
 diff --git a/third_party/blink/renderer/core/layout/inline/inline_box_state.h b/third_party/blink/renderer/core/layout/inline/inline_box_state.h
 index 9cb689b79c1ff..3cec29da7e39f 100644
 --- a/third_party/blink/renderer/core/layout/inline/inline_box_state.h
@@ -704,10 +807,10 @@ index 2ed571923cba8..0a51f01d954a1 100644
          }
        }
 diff --git a/third_party/blink/renderer/core/layout/table/layout_table_row.cc b/third_party/blink/renderer/core/layout/table/layout_table_row.cc
-index ea10be4fe93cb..387a7bafb90ea 100644
+index ea10be4fe93cb..feafb1bbe6231 100644
 --- a/third_party/blink/renderer/core/layout/table/layout_table_row.cc
 +++ b/third_party/blink/renderer/core/layout/table/layout_table_row.cc
-@@ -100,6 +100,9 @@ void LayoutTableRow::StyleDidChange(
+@@ -100,13 +100,30 @@ void LayoutTableRow::StyleDidChange(
    if (LayoutTable* table = Table()) {
      if (old_style &&
          (!old_style->BorderVisuallyEqual(new_style) ||
@@ -717,11 +820,174 @@ index ea10be4fe93cb..387a7bafb90ea 100644
           old_style->GetWritingDirection() != new_style.GetWritingDirection())) {
        table->GridBordersChanged();
      }
+   }
++  // Project Incubator: the contents of the cells are laid out in another way
++  // in a visually hidden row (see BlockLayoutAlgorithm::Layout()).
++  if (old_style &&
++      old_style->IsVisuallyHiddenRoot() != new_style.IsVisuallyHiddenRoot()) {
++    SetCellsNeedLayout();
++  }
+   LayoutBlock::StyleDidChange(diff, old_style, new_style, style_change_context);
+ }
+ 
++void LayoutTableRow::SetCellsNeedLayout() {
++  NOT_DESTROYED();
++  for (LayoutTableCell* cell = FirstCell(); cell; cell = cell->NextCell()) {
++    cell->SetNeedsLayoutAndIntrinsicWidthsRecalc(
++        layout_invalidation_reason::kStyleChange);
++  }
++}
++
+ LayoutBlock* LayoutTableRow::CreateAnonymousChild() const {
+   NOT_DESTROYED();
+   return LayoutTableCell::CreateAnonymousWithParent(*this);
+diff --git a/third_party/blink/renderer/core/layout/table/layout_table_row.h b/third_party/blink/renderer/core/layout/table/layout_table_row.h
+new file mode 100644
+index 0000000000000..1ae0efae36d7d
+--- /dev/null
++++ b/third_party/blink/renderer/core/layout/table/layout_table_row.h
+@@ -0,0 +1,136 @@
++// Copyright 2020 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef THIRD_PARTY_BLINK_RENDERER_CORE_LAYOUT_TABLE_LAYOUT_TABLE_ROW_H_
++#define THIRD_PARTY_BLINK_RENDERER_CORE_LAYOUT_TABLE_LAYOUT_TABLE_ROW_H_
++
++#include "base/dcheck_is_on.h"
++#include "base/notreached.h"
++#include "third_party/blink/renderer/core/core_export.h"
++#include "third_party/blink/renderer/core/layout/layout_block.h"
++
++namespace blink {
++
++class LayoutTableCell;
++class LayoutTableSection;
++class LayoutTable;
++
++// Every child of LayoutTableRow must be LayoutTableCell.
++class CORE_EXPORT LayoutTableRow : public LayoutBlock {
++ public:
++  explicit LayoutTableRow(Element*);
++
++  static LayoutTableRow* CreateAnonymousWithParent(const LayoutObject&);
++
++  LayoutTableCell* FirstCell() const;
++  LayoutTableCell* LastCell() const;
++  LayoutTableRow* NextRow() const;
++  LayoutTableRow* PreviousRow() const;
++  LayoutTableSection* Section() const;
++  LayoutTable* Table() const;
++
++  // Project Incubator: for when the row or its section becomes visually hidden
++  // or stops being so.
++  // https://arronei.github.io/CSS-Additions/visibility-visually-hidden/spec/#layout
++  void SetCellsNeedLayout();
++
++  // LayoutBlock methods start.
++
++  const char* GetName() const override {
++    NOT_DESTROYED();
++    return "LayoutTableRow";
++  }
++
++  void AddChild(LayoutObject* child,
++                LayoutObject* before_child = nullptr) override;
++
++  void RemoveChild(LayoutObject*) override;
++
++  void WillBeRemovedFromTree() override;
++
++  void StyleDidChange(StyleDifference diff,
++                      const ComputedStyle* old_style,
++                      const ComputedStyle& new_style,
++                      const StyleChangeContext&) override;
++
++  LayoutBlock* CreateAnonymousChild() const override;
++  LayoutBox* CreateAnonymousBoxWithSameTypeAs(
++      const LayoutObject* parent) const override;
++
++  LayoutBox* StickyContainer() const override;
++
++  // Whether a row has opaque background depends on many factors, e.g. border
++  // spacing, border collapsing, missing cells, etc.
++  // For simplicity, just conservatively assume all table rows are not opaque.
++  bool ForegroundIsKnownToBeOpaqueInRect(const PhysicalRect&,
++                                         unsigned) const override {
++    NOT_DESTROYED();
++    return false;
++  }
++
++  bool BackgroundIsKnownToBeOpaqueInRect(const PhysicalRect&) const override {
++    NOT_DESTROYED();
++    return false;
++  }
++
++  bool RespectsCSSOverflow() const override {
++    NOT_DESTROYED();
++    return false;
++  }
++
++  bool VisualRectRespectsVisibility() const final {
++    NOT_DESTROYED();
++    return false;
++  }
++
++  PositionWithAffinity PositionForPoint(const PhysicalOffset&) const override;
++
++  // LayoutBlock methods end.
++
++  unsigned RowIndex() const;
++
++ private:
++  bool IsTableRow() const final {
++    NOT_DESTROYED();
++    return true;
++  }
++
++  bool IsEligibleForPaintOrLayoutContainment() const final {
++    NOT_DESTROYED();
++    return false;
++  }
++
++  bool IsEligibleForSizeContainment() const final {
++    NOT_DESTROYED();
++    return false;
++  }
++
++  bool CanBeDirectChild(const LayoutObject& child) const override {
++    NOT_DESTROYED();
++    return child.IsTableCell();
++  }
++
++  bool CanMergeWith(const LayoutBoxModelObject& other) const override {
++    NOT_DESTROYED();
++    return other.IsTableRow();
++  }
++
++  // Table section paints background specially.
++  bool ComputeCanCompositeBackgroundAttachmentFixed() const override {
++    NOT_DESTROYED();
++    return false;
++  }
++};
++
++// wtf/casting.h helper.
++template <>
++struct DowncastTraits<LayoutTableRow> {
++  static bool AllowFrom(const LayoutObject& object) {
++    return object.IsTableRow();
++  }
++};
++
++}  // namespace blink
++
++#endif  // THIRD_PARTY_BLINK_RENDERER_CORE_LAYOUT_TABLE_LAYOUT_TABLE_ROW_H_
 diff --git a/third_party/blink/renderer/core/layout/table/layout_table_section.cc b/third_party/blink/renderer/core/layout/table/layout_table_section.cc
-index fa483700306d1..82fde9eedb83f 100644
+index fa483700306d1..3ae08c945ecc8 100644
 --- a/third_party/blink/renderer/core/layout/table/layout_table_section.cc
 +++ b/third_party/blink/renderer/core/layout/table/layout_table_section.cc
-@@ -79,6 +79,9 @@ void LayoutTableSection::StyleDidChange(
+@@ -79,10 +79,20 @@ void LayoutTableSection::StyleDidChange(
    if (LayoutTable* table = Table()) {
      if (old_style &&
          (!old_style->BorderVisuallyEqual(new_style) ||
@@ -731,6 +997,17 @@ index fa483700306d1..82fde9eedb83f 100644
           old_style->GetWritingDirection() != new_style.GetWritingDirection())) {
        table->GridBordersChanged();
      }
+   }
++  // Project Incubator: see LayoutTableRow::StyleDidChange().
++  if (old_style &&
++      old_style->IsVisuallyHiddenRoot() != new_style.IsVisuallyHiddenRoot()) {
++    for (LayoutTableRow* row = FirstRow(); row; row = row->NextRow()) {
++      row->SetCellsNeedLayout();
++    }
++  }
+   LayoutBlock::StyleDidChange(diff, old_style, new_style, style_change_context);
+ }
+ 
 diff --git a/third_party/blink/renderer/core/layout/table/table_borders.cc b/third_party/blink/renderer/core/layout/table/table_borders.cc
 index e96e9fda86536..5789db7a2da6f 100644
 --- a/third_party/blink/renderer/core/layout/table/table_borders.cc
@@ -1452,6 +1729,34 @@ index d2f82c272535e..c1784b302e082 100644
  
      container_builder_.AddResult(*row_result, offset, /*margins=*/BoxStrut());
      offset.block_offset += fragment.BlockSize();
+diff --git a/third_party/blink/renderer/core/style/computed_style.cc b/third_party/blink/renderer/core/style/computed_style.cc
+index fd4854a180fa4..785d48319fcd8 100644
+--- a/third_party/blink/renderer/core/style/computed_style.cc
++++ b/third_party/blink/renderer/core/style/computed_style.cc
+@@ -487,6 +487,23 @@ ComputedStyle::ComputeDifferenceIgnoringInheritedFirstLineStyle(
+   if (!old_style.NonIndependentInheritedEqual(new_style)) {
+     return Difference::kInherited;
+   }
++  // Project Incubator: `visibility` is an independent property, except that
++  // visually-hidden changes other properties of the descendants (see
++  // StyleAdjuster), so they need a recalc when it comes or goes.
++  // https://arronei.github.io/CSS-Additions/visibility-visually-hidden/spec/#visually-hidden-boxes
++  if (old_style.Visibility() != new_style.Visibility() &&
++      (old_style.Visibility() == EVisibility::kVisuallyHidden ||
++       new_style.Visibility() == EVisibility::kVisuallyHidden)) {
++    return Difference::kInherited;
++  }
++  // The children of a visually hidden display: contents root are laid out as
++  // roots of their own.
++  if ((old_style.IsVisuallyHiddenRoot() &&
++       old_style.Display() == EDisplay::kContents) !=
++      (new_style.IsVisuallyHiddenRoot() &&
++       new_style.Display() == EDisplay::kContents)) {
++    return Difference::kInherited;
++  }
+   if (old_style.JustifyItems() != new_style.JustifyItems()) {
+     return Difference::kInherited;
+   }
 diff --git a/third_party/blink/renderer/core/style/computed_style.h b/third_party/blink/renderer/core/style/computed_style.h
 index 71326510e921e..36256e5eaed47 100644
 --- a/third_party/blink/renderer/core/style/computed_style.h
@@ -1669,10 +1974,10 @@ index 0000000000000..3ea509999187f
 +the element doesn't undo it).
 diff --git a/third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/edge-cases.html b/third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/edge-cases.html
 new file mode 100644
-index 0000000000000..0bb29da1175a6
+index 0000000000000..4f64c4809f225
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/visibility-visually-hidden/edge-cases.html
-@@ -0,0 +1,217 @@
+@@ -0,0 +1,280 @@
 +<!doctype html>
 +<meta charset="utf-8">
 +<title>visibility: visually-hidden: edge cases</title>
@@ -1793,6 +2098,69 @@ index 0000000000000..0bb29da1175a6
 +    for (const part of parts) part.classList.add('vh');
 +    assert_array_equals(size($('a')), size($('b')), 'and hidden again, they don\'t');
 +  }, 'visually hidden table parts add nothing to the size of a table, also when that changes');
++
++  test((t) => {
++    const cell = '<th id="th" class="vh" style="font-weight: normal">one two three four<div id="block">five six</div><div id="float" style="float: inline-start">x</div></th>';
++    const $ = fixture(t, `<div id="box"><table style="border-spacing: 0"><tr>${cell}<th>Total</th></tr><tr><td id="td">x</td><td>1</td></tr></table></div>
++      <span id="ref" style="white-space: nowrap">one two three four</span>`);
++    const text = document.createRange();
++    text.selectNode($('th').firstChild);
++    for (const direction of ['ltr', 'rtl']) {
++      const side = direction === 'ltr' ? 'left' : 'right';
++      $('box').dir = direction;
++      const [th, line, block] = [$('th'), text, $('block')].map((x) => x.getBoundingClientRect());
++      assert_equals(th.width, $('td').getBoundingClientRect().width, `${direction}: the cell is as wide as its column`);
++      assert_approx_equals(line.width, $('ref').getBoundingClientRect().width, 0.5, `${direction}: its text is at its max-content size`);
++      assert_equals(text.getClientRects().length, 1, `${direction}: on one line`);
++      assert_approx_equals(line[side], th[side], 0.5, `${direction}: and starts at the start edge of the cell`);
++      assert_approx_equals(block[side], th[side], 0.5, `${direction}: as does a block in it`);
++      assert_approx_equals($('float').getBoundingClientRect()[side], th[side], 0.5, `${direction}: and a float`);
++      assert_approx_equals(block.width, line.width, 0.5, `${direction}: which is as wide as the contents`);
++    }
++  }, 'the contents of a visually hidden cell, in both directions');
++
++  test((t) => {
++    const $ = fixture(t, `<table id="table" style="width: 100px"><tbody id="group"><tr id="row"><td id="cell">text that wraps to several lines</td></tr></tbody>
++      <tr id="next"><td>x</td></tr></table>`);
++    const height = $('row').getBoundingClientRect().height;
++    assert_greater_than(height, 40, 'precondition: the text wraps');
++    for (const id of ['row', 'group', 'cell']) {
++      $(id).classList.add('vh');
++      assert_less_than($('row').getBoundingClientRect().height, 40, `#${id} hidden: its text takes up no space`);
++      $(id).classList.remove('vh');
++      assert_equals($('row').getBoundingClientRect().height, height, `#${id} shown again: the row is as tall as before`);
++      assert_greater_than_equal($('next').getBoundingClientRect().top, $('row').getBoundingClientRect().bottom, `#${id}: and the next row is below it`);
++    }
++  }, 'a table part that is shown again has room for its text');
++
++  test((t) => {
++    const $ = fixture(t, '<div id="outer"><div id="contents" class="vh" style="display: contents"><b id="child">b</b></div></div>');
++    assert_equals(position($('child')), 'absolute', 'a child of a display: contents root is laid out as a root');
++    $('contents').style.display = 'block';
++    assert_equals(position($('child')), 'static', 'but not once its parent has a box');
++    $('contents').style.display = 'contents';
++    assert_equals(position($('child')), 'absolute', 'and again without one');
++    $('outer').classList.add('vh');
++    assert_equals(position($('child')), 'static', 'nor when the parent is no longer a root itself');
++  }, 'a display: contents root that changes');
++
++  test((t) => {
++    const $ = fixture(t, `<div id="outer"><div id="hidden" style="visibility: hidden"><b id="in-hidden">b</b></div>
++      <div id="inherits"><b id="deep">c</b></div><div id="explicit" style="visibility: visible">d</div></div>`);
++    const check = (value) => {
++      for (const id of ['outer', 'inherits', 'deep']) assert_equals(visibility($(id)), value, `#${id} with ${value}`);
++      for (const id of ['hidden', 'in-hidden']) assert_equals(visibility($(id)), 'hidden', `#${id} with ${value}`);
++      assert_equals(visibility($('explicit')), 'visible', `#explicit with ${value}`);
++      assert_equals(position($('deep')), 'static', `#deep with ${value}`);
++    };
++    for (const value of ['hidden', 'visually-hidden', 'collapse', 'visible', 'visually-hidden', 'hidden', 'visible']) {
++      $('outer').style.visibility = value;
++      check(value);
++      const point = $('explicit').getBoundingClientRect();
++      assert_equals(document.elementsFromPoint(point.left + 2, point.top + 2).includes($('explicit')), value !== 'visually-hidden',
++        `a descendant that is visible is hit unless it is in a visually hidden root (${value})`);
++    }
++  }, 'changing between visually-hidden and the other values updates the descendants');
 +
 +  test((t) => {
 +    const $ = fixture(t, `<table id="table" style="height: 200px"><tr><td>x</td></tr>

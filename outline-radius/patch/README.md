@@ -59,7 +59,6 @@ Adds the `outline-radius` property, which rounds an outline separately from the 
 - No Typed OM support beyond the `auto` keyword (`typedom_types: ["Keyword"]`).
 - The CSSSampleId use counter takes 976, the next free number on this revision. Another CSS Additions patch that adds a property on the same base would pick the same number, so stacking two of them needs one renumbered.
 - In web tests the property is on, because its status is experimental, so the `webexposed/` property listings will show `outline-radius` as new until their baselines are updated.
-- Not built or run: everything was checked by reading only.
 
 ## Before you start
 
