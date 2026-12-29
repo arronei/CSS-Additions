@@ -4,47 +4,52 @@ Every test and check behind the [patch page](README.md)'s Checks table. For anyt
 
 ## Works
 
-**Not passed**: 70/75 proposal tests on Chromium dc3b9634bb, in a one-off build with other patches and all their features on. The patch's own web tests haven't been run on this version yet. The two mixed-direction files ran again on the same build after their test helper was corrected.
+**Not passed**: 74/75 proposal tests on Chromium 82d80ef58c, in a one-off build with other patches, with only this feature on. web_tests: 10 tests ran as expected. 1 didn't, on the subtest that also fails in the proposal's tests: Shift+Right over the ellipsis of a clamped box.
 
 The proposal's own tests in Chrome with only this feature on, then the patch's web_tests in `wpt_internal/truncated-text-copy`.
 
-Ran 2026-12-26 00:02 UTC on Chromium [`dc3b9634bb`](https://chromium.googlesource.com/chromium/src/+/dc3b9634bb4664b52211370ae928274251ffc280).
+Ran 2026-12-29 15:50 UTC on Chromium [`82d80ef58c`](https://chromium.googlesource.com/chromium/src/+/82d80ef58c5649e3c0adce480df0e1e476d55c7e).
 
-10 tests: 8 passed, 2 failed.
+21 tests: 19 passed, 2 failed.
 
 ### Didn't pass or didn't run
 
-- `truncated-text-copy/tests/truncated-text-copy-highlight-gesture.html`: **failed** (0/1 subtests). Subtests failed in Chrome.
+- `truncated-text-copy/tests/truncated-text-copy-selecting.https.html`: **failed** (22/23 subtests). After three key presses the caret is at the very end of the text, where the spec wants it. The test takes that place for hidden text.
   <details><summary>Log excerpt</summary>
 
-  <pre>FAIL  looks like truncated-text-copy-highlight-gesture-ref.html
-  203 pixels differ, by up to 255 (allowed: 0-255 in 0-40 pixels).</pre>
+  <pre>[FAIL] Shift+Right steps over the ellipsis of a clamped box in one key press, and never stops in the hidden lines
+    assert_false: after Shift+Right 3 time(s), the focus should never be inside the clamp&#39;s hidden run, on a hidden line or the rest of the last line shown: one press steps over the marker (#selecting, #line-clamp); got &quot;uvwxyz|&quot; expected false got true</pre>
 
   </details>
-- `truncated-text-copy/tests/truncated-text-copy-selecting.https.html`: **failed** (19/23 subtests). Subtests failed in Chrome.
+- `wpt_internal/truncated-text-copy/truncated-text-copy-selecting.https.html`: **failed** (FAIL). After three key presses the caret is at the very end of the text, where the spec wants it. The test takes that place for hidden text.
   <details><summary>Log excerpt</summary>
 
-  <pre>FAIL  Shift+Right steps over the ellipsis in one key press, and never stops inside the hidden run
-  assert_false: after Shift+Right 3 time(s), the focus should never be inside the hidden run (19–47): the arrow keys step over the marker in one key press (#selecting); got offset 20 expected false got true
-  FAIL  Shift+Left from the end of a truncated line steps back over the ellipsis in one key press, and never stops inside the hidden run
-  assert_false: after Shift+Left 1 time(s) from the end of the line, the focus should never be inside the hidden run: the arrow keys step over the marker in one key press (#selecting); got &quot;gal.pd|f&quot; expected false got true
-  FAIL  in a block with several truncated lines, Shift+Right steps over each line&#39;s ellipsis and never lands past the end of that line&#39;s hidden run
-  assert_false: after Shift+Right 3 time(s), the focus should never be inside the first line&#39;s hidden run (#selecting); got &quot;v2/ord|ers?id&quot; expected false got true
-  FAIL  Shift+Right steps over the ellipsis of a clamped box in one key press, and never stops in the hidden lines
-  assert_false: after Shift+Right 3 time(s), the focus should never be inside the clamp&#39;s hidden run, on a hidden line or the rest of the last line shown: one press steps over the marker (#selecting, #line-clamp); got &quot;efghij|klmnop&quot; expected false got true</pre>
+  <pre>[FAIL] Shift+Right steps over the ellipsis of a clamped box in one key press, and never stops in the hidden lines
+    assert_false: after Shift+Right 3 time(s), the focus should never be inside the clamp&#39;s hidden run, on a hidden line or the rest of the last line shown: one press steps over the marker (#selecting, #line-clamp); got &quot;uvwxyz|&quot; expected false got true</pre>
 
   </details>
 
-<details markdown="1"><summary>8 passed</summary>
+<details markdown="1"><summary>19 passed</summary>
 
 - `truncated-text-copy/tests/truncated-text-copy-accessibility.html` (1/1 subtests)
 - `truncated-text-copy/tests/truncated-text-copy-highlight-cleared-by-script.html` (1/1 subtests)
 - `truncated-text-copy/tests/truncated-text-copy-highlight-cleared-when-undrawn.html` (1/1 subtests)
+- `truncated-text-copy/tests/truncated-text-copy-highlight-gesture.html` (1/1 subtests)
 - `truncated-text-copy/tests/truncated-text-copy-highlight.html` (1/1 subtests)
 - `truncated-text-copy/tests/truncated-text-copy-hit-testing.tentative.html` (2/2 subtests)
 - `truncated-text-copy/tests/truncated-text-copy-mixed-direction-hit-testing.tentative.html` (12/12 subtests)
 - `truncated-text-copy/tests/truncated-text-copy-mixed-direction.https.html` (23/23 subtests)
 - `truncated-text-copy/tests/truncated-text-copy-selection-api.https.html` (10/10 subtests)
+- `wpt_internal/truncated-text-copy/edge-cases.html`
+- `wpt_internal/truncated-text-copy/truncated-text-copy-accessibility.html`
+- `wpt_internal/truncated-text-copy/truncated-text-copy-highlight-cleared-by-script.html`
+- `wpt_internal/truncated-text-copy/truncated-text-copy-highlight-cleared-when-undrawn.html`
+- `wpt_internal/truncated-text-copy/truncated-text-copy-highlight-gesture.html`
+- `wpt_internal/truncated-text-copy/truncated-text-copy-highlight.html`
+- `wpt_internal/truncated-text-copy/truncated-text-copy-hit-testing.tentative.html`
+- `wpt_internal/truncated-text-copy/truncated-text-copy-mixed-direction-hit-testing.tentative.html`
+- `wpt_internal/truncated-text-copy/truncated-text-copy-mixed-direction.https.html`
+- `wpt_internal/truncated-text-copy/truncated-text-copy-selection-api.https.html`
 
 </details>
 
@@ -86,5 +91,8 @@ The patch writer's review against Chromium's security guidelines.
 - The range is computed from layout (InlineCursor, OffsetMapping) after UpdateStyleAndLayout, with null checks on every mapped position and parent.
 - Positions are compared only after null checks.
 - Text control selections are excluded.
+- Update (arrow keys and highlight): no new IPC, parsing or script entry points.
+- The marker flags are two booleans beside the selection, checked against the current layout before painting.
+- The review found two compile errors and a way to skip visible text, all fixed.
 
-Config: [confirmed flaky tests](https://github.com/arronei/project-incubator/blob/main/config/flaky-confirmed.json) · [how the checks work](https://github.com/arronei/project-incubator#quality-gates)
+Config: [confirmed flaky tests](https://github.com/arronei/web-platform-incubator/blob/main/config/flaky-confirmed.json) · [how the checks work](https://github.com/arronei/web-platform-incubator#quality-gates)
