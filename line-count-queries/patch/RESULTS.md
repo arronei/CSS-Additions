@@ -4,13 +4,17 @@ Every test and check behind the [patch page](README.md)'s Checks table. For anyt
 
 ## Works
 
-**Passed**: 222/222 proposal tests on Chromium 82d80ef58c, in a one-off build with seven other patches. Six of their features were on as well; toolbar-element's was off. 3 more subtests need line-clamp, which Chrome doesn't turn on, so they couldn't run there and aren't counted. The same checks pass in web_tests, where it's on. web_tests: 12 tests ran as expected.
+**Passed**: 222/222 proposal tests; web_tests: All 12 tests ran as expected.
 
 The proposal's own tests in Chrome with only this feature on, then the patch's web_tests in `wpt_internal/line-count-queries`.
 
-Ran 2026-12-27 00:40 UTC on Chromium [`82d80ef58c`](https://chromium.googlesource.com/chromium/src/+/82d80ef58c5649e3c0adce480df0e1e476d55c7e).
+Ran 2026-12-29 21:42 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
 
-23 tests: 23 passed.
+24 tests: 23 passed, 1 skipped.
+
+### Didn't pass or didn't run
+
+- `wpt_internal/line-count-queries/line-count-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 
 <details markdown="1"><summary>23 passed</summary>
 
@@ -25,36 +29,1217 @@ Ran 2026-12-27 00:40 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
 - `line-count-queries/tests/line-count-lines.html` (31/34 subtests)
 - `line-count-queries/tests/line-count-parsing.html` (18/18 subtests)
 - `line-count-queries/tests/line-count-query.html` (31/31 subtests)
-- `wpt_internal/line-count-queries/edge-cases.html`
-- `wpt_internal/line-count-queries/line-count-animations.html`
-- `wpt_internal/line-count-queries/line-count-base-queries.html`
-- `wpt_internal/line-count-queries/line-count-base.html`
-- `wpt_internal/line-count-queries/line-count-boxes.html`
-- `wpt_internal/line-count-queries/line-count-changes.html`
-- `wpt_internal/line-count-queries/line-count-containment.html`
 - `wpt_internal/line-count-queries/line-count-counting.html`
+- `wpt_internal/line-count-queries/line-count-base.html`
+- `wpt_internal/line-count-queries/line-count-query.html`
 - `wpt_internal/line-count-queries/line-count-fragments.html`
 - `wpt_internal/line-count-queries/line-count-lines.html`
+- `wpt_internal/line-count-queries/line-count-changes.html`
+- `wpt_internal/line-count-queries/line-count-base-queries.html`
+- `wpt_internal/line-count-queries/line-count-containment.html`
+- `wpt_internal/line-count-queries/line-count-boxes.html`
+- `wpt_internal/line-count-queries/edge-cases.html`
+- `wpt_internal/line-count-queries/line-count-animations.html`
 - `wpt_internal/line-count-queries/line-count-parsing.html`
-- `wpt_internal/line-count-queries/line-count-query.html`
 
 </details>
 
 ## Memory safety
 
-**Pending**
+**Passed**: 502 tests ran as expected, 2 didn't:
 
-The patch's web_tests and the regression folders below, in an AddressSanitizer build with leak detection. A crash, memory error or leak fails a test.
+The patch's web_tests and the regression folders below, in an AddressSanitizer build with leak detection. A crash, memory error or leak fails a test, even if it passes when run again.
 
-This check is still running, or hasn't run yet for this version of the patch.
+Ran 2026-12-29 21:42 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
+
+560 tests: 500 passed, 56 skipped, 2 unexpected pass, 2 expected failures.
+
+### Didn't pass or didn't run
+
+- `external/wpt/css/css-conditional/container-queries/query-style-color.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00007ECC02110B40 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `external/wpt/css/css-transitions/properties-value-inherit-001.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: PASS FAIL.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Test output:
+  This is a testharness.js-based test.
+  Found 290 FAIL, 0 TIMEOUT, 0 NOTRUN.
+  [FAIL] background-color color(rgba) / events
+    assert_equals: Expected TransitionEnd events triggered on .transition expected &quot;&quot; but got &quot;background-color:2s&quot;
+  [FAIL] background-position-x length(pt) / events
+    assert_equals: Expected TransitionEnd events triggered on .transition expected &quot;&quot; but got &quot;background-position-x:2s&quot;
+  [FAIL] background-position-x length(pc) / events
+    assert_equals: Expected TransitionEnd events triggered on .transition expected &quot;&quot; but got &quot;background-position-x:2s&quot;
+  [FAIL] background-position-x length(px) / events
+    assert_equals: Expected TransitionEnd events triggered on .transition expected &quot;&quot; but got &quot;background-position-x:2s&quot;
+  [FAIL] background-position-x length(em) / events
+    assert_equals: Expected TransitionEnd events triggered on .transition expected &quot;&quot; but got &quot;background-position-x:2s&quot;
+  [FAIL] background-position-x length(ex) / events
+    assert_equals: Expected TransitionEnd events triggered on .transition expected &quot;&quot; but got &quot;background-position-x:2s&quot;
+  [FAIL] background-position-x length(mm) / events</pre>
+
+  </details>
+- `external/wpt/css/css-transitions/transition-events-with-document-change.html`: **unexpected pass** (PASS). Passes with the patch; Chromium's test expectations say it fails (TIMEOUT).
+- `external/wpt/css/css-transitions/transitioncancel-002.html`: **unexpected pass** (PASS). Passes with the patch; Chromium's test expectations say it fails (TIMEOUT).
+- `external/wpt/css/css-transitions/transition-timing-function-004-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-timing-function-005-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-043-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-032-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-delay-003-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-011-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-017-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-040-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-duration-004-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-duration-002-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-025-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-delay-000-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-028-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-026-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-timing-function-010-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-timing-function-006-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-041-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-004-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-031-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-020-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-007-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-duration-003-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-009-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-039-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-042-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-023-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-008-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-030-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-034-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-045-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-038-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-015-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-014-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-027-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-010-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-012-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-037-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-018-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-044-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-019-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-005-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-029-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-delay-002-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-024-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-timing-function-002-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-033-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-003-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-021-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-022-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-035-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-timing-function-003-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-036-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-006-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-016-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-013-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `wpt_internal/line-count-queries/line-count-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+
+<details markdown="1"><summary>500 passed</summary>
+
+- `external/wpt/css/css-transitions/KeyframeEffect-target.tentative.html`
+- `external/wpt/css/css-transitions/changing-while-transition-003.html`
+- `external/wpt/css/css-transitions/transition-duration-infinite-cancelation.html`
+- `external/wpt/css/css-transitions/starting-style-rule-none.html`
+- `external/wpt/css/css-transitions/transition-background-position-with-edge-offset.html`
+- `external/wpt/css/css-transitions/transition-after-animation-001.html`
+- `external/wpt/css/css-transitions/dynamic-root-element.html`
+- `external/wpt/css/css-transitions/CSSTransition-canceling.tentative.html`
+- `external/wpt/css/css-transitions/starting-style-rule-basic.html`
+- `external/wpt/css/css-transitions/after-change-style-inherited.html`
+- `external/wpt/css/css-transitions/events-002.html`
+- `external/wpt/css/css-transitions/display-none-transition-finished.html`
+- `external/wpt/css/css-transitions/starting-of-transitions-001.html`
+- `external/wpt/css/css-transitions/top-layer-image-transition-crash.html`
+- `external/wpt/css/css-transitions/CSSTransition-ready.tentative.html`
+- `external/wpt/css/css-transitions/events-005.html`
+- `external/wpt/css/css-transitions/all-interpolates-same-as-explicit-property.html`
+- `external/wpt/css/css-transitions/no-transition-from-css-animations.html`
+- `external/wpt/css/css-transitions/CSSTransition-transitionProperty.tentative.html`
+- `external/wpt/css/css-transitions/pseudo-elements-002.html`
+- `external/wpt/css/css-transitions/transition-delay-001.html`
+- `external/wpt/css/css-transitions/transition-important.html`
+- `external/wpt/css/css-transitions/inherit-height-transition.html`
+- `external/wpt/css/css-transitions/non-rendered-element-002.html`
+- `external/wpt/css/css-transitions/ua-important-003.tentative.html`
+- `external/wpt/css/css-transitions/display-none-exit-transition-not-cancelled.tentative.html`
+- `external/wpt/css/css-transitions/transition-behavior.html`
+- `external/wpt/css/css-transitions/transitioncancel-003.html`
+- `external/wpt/css/css-transitions/AnimationEffect-getComputedTiming.tentative.html`
+- `external/wpt/css/css-transitions/transition-zero-duration-with-delay.html`
+- `external/wpt/css/css-transitions/starting-style-name-defining-rules.html`
+- `external/wpt/css/css-transitions/CSSTransition-currentTime.tentative.html`
+- `external/wpt/css/css-transitions/event-dispatch.tentative.html`
+- `external/wpt/css/css-transitions/idlharness.html`
+- `external/wpt/css/css-transitions/pseudo-elements-001.html`
+- `external/wpt/css/css-transitions/events-001.html`
+- `external/wpt/css/css-transitions/properties-value-implicit-001.html`
+- `external/wpt/css/css-transitions/before-load-001.html`
+- `external/wpt/css/css-transitions/changing-while-transition-002.html`
+- `external/wpt/css/css-transitions/pseudo-element-transform.html`
+- `external/wpt/css/css-transitions/transition-base-response-002.html`
+- `external/wpt/css/css-transitions/starting-style-first-letter-crash.html`
+- `external/wpt/css/css-transitions/changing-while-transition-004.html`
+- `external/wpt/css/css-transitions/historical.html`
+- `external/wpt/css/css-transitions/unregistered-custom-property-transition.html`
+- `external/wpt/css/css-transitions/transition-remove-and-change-immediate.html`
+- `external/wpt/css/css-transitions/CSSTransition-finished.tentative.html`
+- `external/wpt/css/css-transitions/CSSTransition-not-canceling.tentative.html`
+- `external/wpt/css/css-transitions/display-none-no-animations.html`
+- `external/wpt/css/css-transitions/transition-duration-shorthand.html`
+- `external/wpt/css/css-transitions/shadow-root-insertion.html`
+- `external/wpt/css/css-transitions/events-007.html`
+- `external/wpt/css/css-transitions/non-rendered-element-001.html`
+- `external/wpt/css/css-transitions/starting-style-cascade.html`
+- `external/wpt/css/css-transitions/transitioncancel-001.html`
+- `external/wpt/css/css-transitions/inert-while-transitioning-to-display-none.html`
+- `external/wpt/css/css-transitions/starting-style-revert-layer-cascade.html`
+- `external/wpt/css/css-transitions/animations/transition-timing-function.html`
+- `external/wpt/css/css-transitions/animations/z-index-interpolation.html`
+- `external/wpt/css/css-transitions/animations/text-shadow-interpolation.html`
+- `external/wpt/css/css-transitions/animations/color-transition-premultiplied.html`
+- `external/wpt/css/css-transitions/animations/transition-end-event-shorthands.html`
+- `external/wpt/css/css-transitions/animations/vertical-align-interpolation.html`
+- `external/wpt/css/css-transitions/animations/text-shadow-composition.html`
+- `external/wpt/css/css-transitions/animations/move-after-transition.html`
+- `external/wpt/css/css-transitions/animations/animate-with-color-mix-variadic.html`
+- `external/wpt/css/css-transitions/animations/animate-with-color-mix.html`
+- `external/wpt/css/css-transitions/animations/change-duration-during-transition.html`
+- `external/wpt/css/css-transitions/animations/vertical-align-composition.html`
+- `external/wpt/css/css-transitions/zero-duration-multiple-transition.html`
+- `external/wpt/css/css-transitions/after-change-style-inherited-try-fallback.html`
+- `external/wpt/css/css-transitions/transition-001.html`
+- `external/wpt/css/css-transitions/idlharness-2.html`
+- `external/wpt/css/css-transitions/transition-property-001.html`
+- `external/wpt/css/css-transitions/transition-base-response-003.html`
+- `external/wpt/css/css-transitions/crashtests/retarget-overlay-anchor-reattach-crash.html`
+- `external/wpt/css/css-transitions/crashtests/transition-shape-outside-crash.html`
+- `external/wpt/css/css-transitions/crashtests/size-container-transition-crash.html`
+- `external/wpt/css/css-transitions/crashtests/delete-image-set.html`
+- `external/wpt/css/css-transitions/crashtests/transition-transform-translate-calculated-length-crash.html`
+- `external/wpt/css/css-transitions/crashtests/firefox-bug-1941855.html`
+- `external/wpt/css/css-transitions/crashtests/transition-var-gradient-crash.html`
+- `external/wpt/css/css-transitions/crashtests/transition-large-word-spacing-001.html`
+- `external/wpt/css/css-transitions/crashtests/transition-during-style-attr-mutation.html`
+- `external/wpt/css/css-transitions/crashtests/interrupted-currentcolor-transition.html`
+- `external/wpt/css/css-transitions/crashtests/clear-duration-in-transitionend.html`
+- `external/wpt/css/css-transitions/crashtests/transition-asan.html`
+- `external/wpt/css/css-transitions/properties-value-001.html`
+- `external/wpt/css/css-transitions/inherit-background-color-transition.html`
+- `external/wpt/css/css-transitions/ua-important-001.tentative.html`
+- `external/wpt/css/css-transitions/transitions-retarget.html`
+- `external/wpt/css/css-transitions/custom-property-and-allow-discrete.html`
+- `external/wpt/css/css-transitions/transition-test.html`
+- `external/wpt/css/css-transitions/Document-getAnimations.tentative.html`
+- `external/wpt/css/css-transitions/transition-property-002.html`
+- `external/wpt/css/css-transitions/parsing/transition-shorthand.html`
+- `external/wpt/css/css-transitions/parsing/transition-duration-computed.html`
+- `external/wpt/css/css-transitions/parsing/transition-delay-valid.html`
+- `external/wpt/css/css-transitions/parsing/transition-property-computed.html`
+- `external/wpt/css/css-transitions/parsing/transition-timing-function-invalid.html`
+- `external/wpt/css/css-transitions/parsing/transition-timing-function-computed.html`
+- `external/wpt/css/css-transitions/parsing/transition-valid.html`
+- `external/wpt/css/css-transitions/parsing/transition-delay-invalid.html`
+- `external/wpt/css/css-transitions/parsing/starting-style-parsing.html`
+- `external/wpt/css/css-transitions/parsing/transition-delay-computed.html`
+- `external/wpt/css/css-transitions/parsing/transition-duration-invalid.html`
+- `external/wpt/css/css-transitions/parsing/transition-behavior.html`
+- `external/wpt/css/css-transitions/parsing/transition-property-invalid.html`
+- `external/wpt/css/css-transitions/parsing/transition-duration-valid.html`
+- `external/wpt/css/css-transitions/parsing/transition-computed.html`
+- `external/wpt/css/css-transitions/parsing/transition-invalid.html`
+- `external/wpt/css/css-transitions/parsing/transition-timing-function-valid.html`
+- `external/wpt/css/css-transitions/parsing/transition-property-valid.html`
+- `external/wpt/css/css-transitions/retargetted-transition-with-box-sizing.html`
+- `external/wpt/css/css-transitions/starting-style-rule-pseudo-elements.html`
+- `external/wpt/css/css-transitions/color-mix-interrupted-transition-serialization.tentative.html`
+- `external/wpt/css/css-transitions/KeyframeEffect-getKeyframes.tentative.html`
+- `external/wpt/css/css-transitions/display-none-cancels-finished-transition.tentative.html`
+- `external/wpt/css/css-transitions/CSSTransition-startTime.tentative.html`
+- `external/wpt/css/css-transitions/CSSTransition-effect.tentative.html`
+- `external/wpt/css/css-transitions/currentcolor-interrupted-transition.html`
+- `external/wpt/css/css-transitions/transition-in-iframe-001.html`
+- `external/wpt/css/css-transitions/starting-style-size-container.html`
+- `external/wpt/css/css-transitions/currentcolor-animation-001.html`
+- `external/wpt/css/css-transitions/ua-important-002.tentative.html`
+- `external/wpt/css/css-transitions/inheritance.html`
+- `external/wpt/css/css-transitions/root-color-transition.html`
+- `external/wpt/css/css-transitions/KeyframeEffect-getKeyframes-width-and-height-transition.tentative.html`
+- `external/wpt/css/css-transitions/properties-value-002.html`
+- `external/wpt/css/css-transitions/transition-behavior-events.html`
+- `external/wpt/css/css-transitions/starting-style-adjustment.html`
+- `external/wpt/css/css-transitions/Element-getAnimations.tentative.html`
+- `external/wpt/css/css-transitions/render-blocking/no-transition-from-ua-to-blocking-stylesheet.html`
+- `external/wpt/css/css-transitions/transition-cancel-elapsed-time-on-removal.html`
+- `external/wpt/css/css-transitions/transition-duration-001.html`
+- `external/wpt/css/css-transitions/events-004.html`
+- `external/wpt/css/css-transitions/allow-discrete-auto-inset.html`
+- `external/wpt/css/css-transitions/changing-while-transition-001.html`
+- `external/wpt/css/css-transitions/properties-value-inherit-002.html`
+- `external/wpt/css/css-transitions/properties-value-003.html`
+- `external/wpt/css/css-transitions/properties-value-inherit-003.html`
+- `external/wpt/css/css-transitions/events-008.html`
+- `external/wpt/css/css-transitions/no-transition-for-unchanged-pointer-valued-properties.html`
+- `external/wpt/css/css-transitions/KeyframeEffect-setKeyframes.tentative.html`
+- `external/wpt/css/css-transitions/infinite-duration-crash.html`
+- `external/wpt/css/css-transitions/transition-base-response-001.html`
+- `external/wpt/css/css-transitions/events-006.html`
+- `external/wpt/css/css-transitions/disconnected-element-001.html`
+- `external/wpt/css/css-transitions/non-rendered-element-004.tentative.html`
+- `external/wpt/css/css-transitions/transitionevent-interface.html`
+- `external/wpt/css/css-transitions/transition-reparented.html`
+- `external/wpt/css/css-transitions/events-003.html`
+- `external/wpt/css/css-transitions/properties-shorthand-001.html`
+- `external/wpt/css/css-conditional/container-queries/idlharness.html`
+- `external/wpt/css/css-conditional/container-queries/fieldset-legend-change.html`
+- `external/wpt/css/css-conditional/container-queries/at-container-style-serialization.html`
+- `external/wpt/css/css-conditional/container-queries/iframe-in-container-invalidation.html`
+- `external/wpt/css/css-conditional/container-queries/style-query-registered-custom-root-relative-units-change.html`
+- `external/wpt/css/css-conditional/container-queries/pseudo-elements-008.html`
+- `external/wpt/css/css-conditional/container-queries/container-size-rem-change.html`
+- `external/wpt/css/css-conditional/container-queries/style-query-registered-custom-removed-initial.html`
+- `external/wpt/css/css-conditional/container-queries/container-units-invalidation.html`
+- `external/wpt/css/css-conditional/container-queries/var-evaluation.html`
+- `external/wpt/css/css-conditional/container-queries/multiple-size-containers-comma-separated-queries.html`
+- `external/wpt/css/css-conditional/container-queries/font-relative-calc-dynamic.html`
+- `external/wpt/css/css-conditional/container-queries/dialog-backdrop-remove.html`
+- `external/wpt/css/css-conditional/container-queries/chrome-legacy-skip-recalc.html`
+- `external/wpt/css/css-conditional/container-queries/container-inner-at-rules.html`
+- `external/wpt/css/css-conditional/container-queries/top-layer-nested-dialog.html`
+- `external/wpt/css/css-conditional/container-queries/style-query-custom-attr-change-named-container.html`
+- `external/wpt/css/css-conditional/container-queries/style-negation-with-container-name.html`
+- `external/wpt/css/css-conditional/container-queries/nested-size-style-container-invalidation.html`
+- `external/wpt/css/css-conditional/container-queries/comma-separated-skip-invalid.html`
+- `external/wpt/css/css-conditional/container-queries/inner-first-line-non-matching.html`
+- `external/wpt/css/css-conditional/container-queries/style-query-guaranteed-invalid.tentative.html`
+- `external/wpt/css/css-conditional/container-queries/pseudo-elements-011.html`
+- `external/wpt/css/css-conditional/container-queries/deep-nested-inline-size-containers.html`
+- `external/wpt/css/css-conditional/container-queries/style-query-attr-change-svg.html`
+- `external/wpt/css/css-conditional/container-queries/inline-size-containment.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/marker-gcs-after-disconnect-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/chrome-bug-589815788-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/columns-in-table-001-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/table-in-columns-001-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/chrome-remove-insert-evaluator-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/remove-dom-child-change-style.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/table-in-columns-002-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/br-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/svg-resource-in-container-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/container-query-nested-oof-invalidation-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/svg-layout-root-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/chrome-bug-1362391-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/iframe-init-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/top-layer-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/chrome-bug-1429955-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/math-block-container-child-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/chrome-bug-1505250-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/input-column-group-container-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/inline-with-columns-001-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/inline-with-columns-000-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/table-in-columns-005-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/dialog-backdrop-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/container-in-canvas-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/chrome-bug-385317081-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/focus-inside-content-visibility-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/table-in-columns-000-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/chrome-bug-1289718-001-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/force-sibling-style-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/svg-text-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/inline-multicol-inside-container-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/mathml-container-type-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/chrome-bug-439886903-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/orthogonal-replaced-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/chrome-bug-372358471-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/pseudo-container-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/chrome-custom-highlight-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/flex-in-columns-001-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/flex-in-columns-002-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/canvas-as-container-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/chrome-bug-1346969-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/dirty-rowgroup-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/dialog-backdrop-display-none-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/size-change-during-transition-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/table-in-columns-004-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/columns-in-table-002-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/pseudo-element-disconnect-skipped-container-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/grid-in-columns-001-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/outdent-style-query-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/flex-in-columns-003-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/chrome-bug-346264227-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/container-type-change-chrome-legacy-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/chrome-bug-591937781-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/grid-in-columns-000-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/chrome-bug-1289718-000-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/flex-in-columns-000-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/grid-in-columns-003-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/chrome-bug-491994185-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/chrome-layout-root-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/top-layer-nested-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/grid-in-columns-002-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/reversed-ol-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/chrome-quotes-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/table-in-columns-003-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/input-placeholder-inline-size-crash.html`
+- `external/wpt/css/css-conditional/container-queries/animation-nested-animation.html`
+- `external/wpt/css/css-conditional/container-queries/style-container-viewport-unit-invalidation.html`
+- `external/wpt/css/css-conditional/container-queries/style-query-unset-on-root.html`
+- `external/wpt/css/css-conditional/container-queries/container-size-invalidation-after-load.html`
+- `external/wpt/css/css-conditional/container-queries/iframe-invalidation.html`
+- `external/wpt/css/css-conditional/container-queries/content-box-size-invalidation-border-box.html`
+- `external/wpt/css/css-conditional/container-queries/query-style-color-powerless.html`
+- `external/wpt/css/css-conditional/container-queries/container-units-basic.html`
+- `external/wpt/css/css-conditional/container-queries/container-type-containment.html`
+- `external/wpt/css/css-conditional/container-queries/container-units-shadow.html`
+- `external/wpt/css/css-conditional/container-queries/custom-property-style-queries.html`
+- `external/wpt/css/css-conditional/container-queries/multicol-container-001.html`
+- `external/wpt/css/css-conditional/container-queries/container-rule-cssom.html`
+- `external/wpt/css/css-conditional/container-queries/pseudo-elements-003.html`
+- `external/wpt/css/css-conditional/container-queries/container-units-computational-independence.html`
+- `external/wpt/css/css-conditional/container-queries/no-layout-containment-abspos.html`
+- `external/wpt/css/css-conditional/container-queries/container-units-in-at-container-fallback.html`
+- `external/wpt/css/css-conditional/container-queries/container-units-animation.html`
+- `external/wpt/css/css-conditional/container-queries/query-container-name.html`
+- `external/wpt/css/css-conditional/container-queries/top-layer-dialog-container.html`
+- `external/wpt/css/css-conditional/container-queries/orthogonal-wm-container-query.html`
+- `external/wpt/css/css-conditional/container-queries/container-size-invalidation.html`
+- `external/wpt/css/css-conditional/container-queries/resize-while-content-visibility-hidden.html`
+- `external/wpt/css/css-conditional/container-queries/canvas-as-container-002.html`
+- `external/wpt/css/css-conditional/container-queries/nested-style-size-container.html`
+- `external/wpt/css/css-conditional/container-queries/percentage-padding-orthogonal.html`
+- `external/wpt/css/css-conditional/container-queries/display-in-container.html`
+- `external/wpt/css/css-conditional/container-queries/nested-size-container-box-tree-changes.html`
+- `external/wpt/css/css-conditional/container-queries/style-query-with-container-name-custom-change.html`
+- `external/wpt/css/css-conditional/container-queries/pseudo-elements-004.html`
+- `external/wpt/css/css-conditional/container-queries/container-parsing.html`
+- `external/wpt/css/css-conditional/container-queries/size-container-no-principal-box.html`
+- `external/wpt/css/css-conditional/container-queries/viewport-units-dynamic.html`
+- `external/wpt/css/css-conditional/container-queries/container-name-host-slotted-tree-scoped.html`
+- `external/wpt/css/css-conditional/container-queries/scrollbar-container-units-block.html`
+- `external/wpt/css/css-conditional/container-queries/container-for-shadow-dom.html`
+- `external/wpt/css/css-conditional/container-queries/size-container-popover-change.html`
+- `external/wpt/css/css-conditional/container-queries/multiple-style-containers-comma-separated-queries.html`
+- `external/wpt/css/css-conditional/container-queries/counters-in-container.html`
+- `external/wpt/css/css-conditional/container-queries/scrollbar-container-units-inline.html`
+- `external/wpt/css/css-conditional/container-queries/layout-dependent-focus.html`
+- `external/wpt/css/css-conditional/container-queries/pseudo-elements-007.html`
+- `external/wpt/css/css-conditional/container-queries/auto-scrollbars.html`
+- `external/wpt/css/css-conditional/container-queries/aspect-ratio-feature-evaluation.html`
+- `external/wpt/css/css-conditional/container-queries/query-evaluation-style.html`
+- `external/wpt/css/css-conditional/container-queries/get-animations.html`
+- `external/wpt/css/css-conditional/container-queries/style-query-custom-attr-braces-change.html`
+- `external/wpt/css/css-conditional/container-queries/style-query-custom-attr-nested-name-change.html`
+- `external/wpt/css/css-conditional/container-queries/query-container-name-dynamic.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-snapped-wm.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-snapped-pseudo.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/container-type-scroll-state-containment.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-scrolled-scrollbar-button-clicks.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-scrolled-spacebar-scroll.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/multiple-scroll-state-containers-comma-separated-queries.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-scrollable-body-001.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-snapped-both.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-scrollable-change.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-scrolled-home-end-scroll.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-scrollable-layout-change.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-stuck-snapshot.tentative.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/at-container-stuck-serialization.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-scrolled-hv.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-stuck-container-type-change.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-scrolled-pu-pd-scroll.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-snapped-snap-changing.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-initially-scrollable.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-scrollable-layout-change-002.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-snapped-layout-change.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-scrolled-scrollbar-track-clicks.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-target-query-change.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-scrolled-wheel-scroll.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-snapped-container-type-change.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-scrollable-body-002.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/at-container-stuck-parsing.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-scrolled-keyboard-scroll-on-root.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-snapped-none.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-scrolled-keyboard-scroll-on-body.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-scrolled-multiple-scrollers.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-stuck-pseudo.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-scrollable-wm.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/container-type-scroll-state-parsing.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-scrolled-user-touch-scroll.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-scrolled-programmatic-absolute-scrolls.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-scrolled-wm.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-stuck-snapshot-after-scroll.tentative.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-initially-snapped.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/container-type-scroll-state-computed.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-scrollable-root.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-scrolled-arrow-key-scroll.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/at-container-scrolled-parsing.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/at-container-scrollable-serialization.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-stuck-writing-direction.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-scrollable-pseudo.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/at-container-snapped-serialization.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-initially-stuck.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/at-container-scrolled-serialization.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-scrolled-mouse-drag-scroll.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-scrolled-programmatic-relative-scrolls.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-stuck-layout-change.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/at-container-scrollable-parsing.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-scrollable-axis.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-query-with-var.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-scrollable-container-type-change.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-snapped-change.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/at-container-snapped-parsing.html`
+- `external/wpt/css/css-conditional/container-queries/container-type-computed.html`
+- `external/wpt/css/css-conditional/container-queries/pseudo-elements-013.html`
+- `external/wpt/css/css-conditional/container-queries/svg-foreignobject-child-container.html`
+- `external/wpt/css/css-conditional/container-queries/pseudo-elements-006.html`
+- `external/wpt/css/css-conditional/container-queries/reattach-container-with-dirty-child.html`
+- `external/wpt/css/css-conditional/container-queries/conditional-container-status.html`
+- `external/wpt/css/css-conditional/container-queries/query-evaluation-style-range-negative.html`
+- `external/wpt/css/css-conditional/container-queries/size-container-auto-height.html`
+- `external/wpt/css/css-conditional/container-queries/container-units-media-queries.html`
+- `external/wpt/css/css-conditional/container-queries/size-feature-evaluation.html`
+- `external/wpt/css/css-conditional/container-queries/pseudo-elements-005.html`
+- `external/wpt/css/css-conditional/container-queries/at-container-parsing.html`
+- `external/wpt/css/css-conditional/container-queries/container-type-parsing.html`
+- `external/wpt/css/css-conditional/container-queries/container-nested.html`
+- `external/wpt/css/css-conditional/container-queries/style-query-change-with-ancestor-zoom.html`
+- `external/wpt/css/css-conditional/container-queries/first-letter-outside-size-container.html`
+- `external/wpt/css/css-conditional/container-queries/multicol-inside-container.html`
+- `external/wpt/css/css-conditional/container-queries/container-units-gradient-invalidation.html`
+- `external/wpt/css/css-conditional/container-queries/inline-size-bfc-floats.html`
+- `external/wpt/css/css-conditional/container-queries/custom-layout-container-001.https.html`
+- `external/wpt/css/css-conditional/container-queries/container-name-host-nested-tree-scoped.html`
+- `external/wpt/css/css-conditional/container-queries/canvas-as-container-003.html`
+- `external/wpt/css/css-conditional/container-queries/animation-nested-transition.html`
+- `external/wpt/css/css-conditional/container-queries/flex-basis-with-container-type.html`
+- `external/wpt/css/css-conditional/container-queries/container-units-in-at-container.html`
+- `external/wpt/css/css-conditional/container-queries/custom-property-style-query-multiline-var.html`
+- `external/wpt/css/css-conditional/container-queries/style-query-registered-custom-rem-change.html`
+- `external/wpt/css/css-conditional/container-queries/grid-container.html`
+- `external/wpt/css/css-conditional/container-queries/container-longhand-animation-type.html`
+- `external/wpt/css/css-conditional/container-queries/style-change-in-container.html`
+- `external/wpt/css/css-conditional/container-queries/container-name-computed.html`
+- `external/wpt/css/css-conditional/container-queries/container-units-svglength.html`
+- `external/wpt/css/css-conditional/container-queries/column-spanner-in-container.html`
+- `external/wpt/css/css-conditional/container-queries/font-relative-units-dynamic.html`
+- `external/wpt/css/css-conditional/container-queries/grid-item-container.html`
+- `external/wpt/css/css-conditional/container-queries/counters-flex-circular.html`
+- `external/wpt/css/css-conditional/container-queries/comma-separated-invalidation.html`
+- `external/wpt/css/css-conditional/container-queries/container-inside-multicol-with-table.html`
+- `external/wpt/css/css-conditional/container-queries/position-sticky-crash.html`
+- `external/wpt/css/css-conditional/container-queries/font-relative-units.html`
+- `external/wpt/css/css-conditional/container-queries/container-type-invalidation.html`
+- `external/wpt/css/css-conditional/container-queries/pseudo-elements-001.html`
+- `external/wpt/css/css-conditional/container-queries/at-container-serialization.html`
+- `external/wpt/css/css-conditional/container-queries/container-units-small-viewport-fallback.html`
+- `external/wpt/css/css-conditional/container-queries/container-for-cue.html`
+- `external/wpt/css/css-conditional/container-queries/change-display-in-container.html`
+- `external/wpt/css/css-conditional/container-queries/style-query-document-element.html`
+- `external/wpt/css/css-conditional/container-queries/container-inheritance.html`
+- `external/wpt/css/css-conditional/container-queries/size-container-with-quotes.html`
+- `external/wpt/css/css-conditional/container-queries/style-query-registered-custom-invalid.tentative.html`
+- `external/wpt/css/css-conditional/container-queries/inheritance-from-container.html`
+- `external/wpt/css/css-conditional/container-queries/style-range-var-in-function-change.html`
+- `external/wpt/css/css-conditional/container-queries/container-name-tree-scoped.html`
+- `external/wpt/css/css-conditional/container-queries/top-layer-dialog-backdrop.html`
+- `external/wpt/css/css-conditional/container-queries/style-query-registered-custom-em-change.html`
+- `external/wpt/css/css-conditional/container-queries/style-query-custom-attr-change.html`
+- `external/wpt/css/css-conditional/container-queries/canvas-as-container-006.html`
+- `external/wpt/css/css-conditional/container-queries/query-evaluation.html`
+- `external/wpt/css/css-conditional/container-queries/top-layer-dialog.html`
+- `external/wpt/css/css-conditional/container-queries/animation-container-size.html`
+- `external/wpt/css/css-conditional/container-queries/ineligible-containment.html`
+- `external/wpt/css/css-conditional/container-queries/viewport-units.html`
+- `external/wpt/css/css-conditional/container-queries/inline-size-and-min-width.html`
+- `external/wpt/css/css-conditional/container-queries/no-layout-containment-fixedpos.html`
+- `external/wpt/css/css-conditional/container-queries/container-size-shadow-invalidation.html`
+- `external/wpt/css/css-conditional/container-queries/inline-size-containment-vertical-rl.html`
+- `external/wpt/css/css-conditional/container-queries/collapsed-text-minmax-abspos-relayout.html`
+- `external/wpt/css/css-conditional/container-queries/container-units-rule-cache.html`
+- `external/wpt/css/css-conditional/container-queries/svg-g-no-size-container.html`
+- `external/wpt/css/css-conditional/container-queries/container-name-invalidation.html`
+- `external/wpt/css/css-conditional/container-queries/no-layout-containment-fixedpos-dynamic.html`
+- `external/wpt/css/css-conditional/container-queries/style-range-dynamic.html`
+- `external/wpt/css/css-conditional/container-queries/display-none.html`
+- `external/wpt/css/css-conditional/container-queries/whitespace-update-after-removal.html`
+- `external/wpt/css/css-conditional/container-queries/style-container-for-shadow-dom.html`
+- `external/wpt/css/css-conditional/container-queries/fragmented-container-001.html`
+- `external/wpt/css/css-conditional/container-queries/pseudo-elements-010.html`
+- `external/wpt/css/css-conditional/container-queries/no-layout-containment-baseline.html`
+- `external/wpt/css/css-conditional/container-queries/container-computed.html`
+- `external/wpt/css/css-conditional/container-queries/style-query-container-name-change.html`
+- `external/wpt/css/css-conditional/container-queries/style-query-with-unknown-width.html`
+- `external/wpt/css/css-conditional/container-queries/style-query-no-cycle.html`
+- `external/wpt/css/css-conditional/container-queries/backdrop-invalidation.html`
+- `external/wpt/css/css-conditional/container-queries/container-for-slot-descendants.html`
+- `external/wpt/css/css-conditional/container-queries/dialog-backdrop-create.html`
+- `external/wpt/css/css-conditional/container-queries/size-query-with-var.html`
+- `external/wpt/css/css-conditional/container-queries/container-units-typed-om.html`
+- `external/wpt/css/css-conditional/container-queries/registered-color-style-queries.html`
+- `external/wpt/css/css-conditional/container-queries/container-units-content-box.html`
+- `external/wpt/css/css-conditional/container-queries/multiple-conditions-001.html`
+- `external/wpt/css/css-conditional/container-queries/display-contents-dynamic-style-queries.html`
+- `external/wpt/css/css-conditional/container-queries/container-units-selection-pseudo.html`
+- `external/wpt/css/css-conditional/container-queries/container-selection-unknown-features.html`
+- `external/wpt/css/css-conditional/container-queries/container-units-sharing-via-rule-node.html`
+- `external/wpt/css/css-conditional/container-queries/container-units-in-at-container-dynamic.html`
+- `external/wpt/css/css-conditional/container-queries/container-name-parsing.html`
+- `external/wpt/css/css-conditional/container-queries/never-match-container.html`
+- `external/wpt/css/css-conditional/container-queries/sibling-layout-dependency.html`
+- `external/wpt/css/css-conditional/container-queries/container-ident-function.html`
+- `external/wpt/css/css-conditional/container-queries/unsupported-axis.html`
+- `external/wpt/css/css-conditional/container-queries/counters-in-container-dynamic.html`
+- `external/wpt/css/css-conditional/container-queries/transition-scrollbars.html`
+- `external/wpt/css/css-conditional/container-queries/container-units-gradient.html`
+- `external/wpt/css/css-conditional/container-queries/canvas-as-container-004.html`
+- `external/wpt/css/css-conditional/container-queries/style-container-size-unit-invalidation.html`
+- `external/wpt/css/css-conditional/container-queries/canvas-as-container-005.html`
+- `external/wpt/css/css-conditional/container-queries/pseudo-elements-002.html`
+- `external/wpt/css/css-conditional/container-queries/query-content-box.html`
+- `external/wpt/css/css-conditional/container-queries/size-feature-fractional.html`
+- `external/wpt/css/css-conditional/container-queries/display-contents.html`
+- `external/wpt/css/css-conditional/container-queries/svg-foreignobject-no-size-container.html`
+- `external/wpt/css/css-conditional/container-queries/container-selection.html`
+- `external/wpt/css/css-conditional/container-queries/style-container-invalidation-inheritance.html`
+- `external/wpt/css/css-conditional/container-queries/nested-query-containers.html`
+- `external/wpt/css/css-conditional/container-queries/pseudo-elements-012.html`
+- `external/wpt/css/css-conditional/container-queries/container-units-auto.html`
+- `external/wpt/css/css-conditional/container-queries/table-inside-container-changing-display.html`
+- `external/wpt/css/css-conditional/container-queries/no-layout-containment-abspos-dynamic.html`
+- `external/wpt/css/css-conditional/container-queries/pseudo-elements-009.html`
+- `external/wpt/css/css-conditional/container-queries/svg-root-size-container.html`
+- `external/wpt/css/css-conditional/container-queries/animation-custom-property-style-query.html`
+- `external/wpt/css/css-conditional/container-queries/custom-property-style-query-change.html`
+- `external/wpt/css/css-conditional/container-queries/container-units-ineligible-container.html`
+- `external/wpt/css/css-conditional/container-queries/calc-evaluation.html`
+- `external/wpt/css/css-conditional/container-queries/container-type-layout-invalidation.html`
+- `external/wpt/css/css-conditional/container-queries/container-size-nested-invalidation.html`
+- `external/wpt/css/css-conditional/container-queries/style-not-sharing-float.html`
+- `external/wpt/css/css-conditional/container-queries/display-contents-style-query-descendant-restyle.html`
+- `external/wpt/css/css-conditional/container-queries/container-units-selection.html`
+- `external/wpt/css/css-conditional/container-queries/no-layout-containment-scroll.html`
+- `external/wpt/css/css-conditional/container-queries/no-layout-containment-subgrid-crash.html`
+- `external/wpt/css/css-conditional/container-queries/transition-style-change-event-002.html`
+- `external/wpt/css/css-conditional/container-queries/at-container-style-parsing.html`
+- `external/wpt/css/css-conditional/container-queries/pseudo-elements-002b.html`
+- `external/wpt/css/css-conditional/container-queries/transition-style-change-event.html`
+- `external/wpt/css/css-conditional/container-queries/animation-container-type-dynamic.html`
+- `external/wpt/css/css-conditional/container-queries/size-container-writing-mode-change.html`
+- `external/wpt/css/css-conditional/container-queries/canvas-as-container-001.html`
+- `external/wpt/css/css-conditional/container-queries/style-query-attr-tainted.html`
+- `wpt_internal/line-count-queries/line-count-counting.html`
+- `wpt_internal/line-count-queries/line-count-base-queries.html`
+- `wpt_internal/line-count-queries/line-count-parsing.html`
+- `wpt_internal/line-count-queries/line-count-containment.html`
+- `wpt_internal/line-count-queries/edge-cases.html`
+- `wpt_internal/line-count-queries/line-count-base.html`
+- `wpt_internal/line-count-queries/line-count-animations.html`
+- `wpt_internal/line-count-queries/line-count-fragments.html`
+- `wpt_internal/line-count-queries/line-count-lines.html`
+- `wpt_internal/line-count-queries/line-count-boxes.html`
+- `wpt_internal/line-count-queries/line-count-query.html`
+- `wpt_internal/line-count-queries/line-count-changes.html`
+
+</details>
 
 ## Regressions
 
-**Pending**
+**Passed**: 490 tests ran as expected, 2 didn't:
 
-Chromium's existing web_tests in the folders patch.json lists, with the feature on. Only a test that fails with the patch and not without it counts.
+Chromium's existing web_tests in the folders patch.json lists, with the feature on. A test counts if it fails with the patch and not without it, or if it only passes some of the time and that isn't shown to happen without the patch too.
 
-This check is still running, or hasn't run yet for this version of the patch.
+Ran 2026-12-29 21:42 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
+
+547 tests: 488 passed, 55 skipped, 2 unexpected pass, 2 expected failures.
+
+### Didn't pass or didn't run
+
+- `external/wpt/css/css-conditional/container-queries/query-style-color.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: FAIL.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Error output:
+  There are 1 documents currently alive:
+  - Document 00000A9C02113BC8 URL: about:blank?reset-web-test</pre>
+
+  </details>
+- `external/wpt/css/css-transitions/properties-value-inherit-001.html`: **expected failure** (FAIL). Chromium's test expectations already expect it to fail: PASS FAIL.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Test output:
+  This is a testharness.js-based test.
+  Found 290 FAIL, 0 TIMEOUT, 0 NOTRUN.
+  [FAIL] background-color color(rgba) / events
+    assert_equals: Expected TransitionEnd events triggered on .transition expected &quot;&quot; but got &quot;background-color:2s&quot;
+  [FAIL] background-position-x length(pt) / events
+    assert_equals: Expected TransitionEnd events triggered on .transition expected &quot;&quot; but got &quot;background-position-x:2s&quot;
+  [FAIL] background-position-x length(pc) / events
+    assert_equals: Expected TransitionEnd events triggered on .transition expected &quot;&quot; but got &quot;background-position-x:2s&quot;
+  [FAIL] background-position-x length(px) / events
+    assert_equals: Expected TransitionEnd events triggered on .transition expected &quot;&quot; but got &quot;background-position-x:2s&quot;
+  [FAIL] background-position-x length(em) / events
+    assert_equals: Expected TransitionEnd events triggered on .transition expected &quot;&quot; but got &quot;background-position-x:2s&quot;
+  [FAIL] background-position-x length(ex) / events
+    assert_equals: Expected TransitionEnd events triggered on .transition expected &quot;&quot; but got &quot;background-position-x:2s&quot;
+  [FAIL] background-position-x length(mm) / events</pre>
+
+  </details>
+- `external/wpt/css/css-transitions/transition-events-with-document-change.html`: **unexpected pass** (PASS). Passes with the patch; Chromium's test expectations say it fails (TIMEOUT).
+- `external/wpt/css/css-transitions/transitioncancel-002.html`: **unexpected pass** (PASS). Passes with the patch; Chromium's test expectations say it fails (TIMEOUT).
+- `external/wpt/css/css-transitions/transition-property-015-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-031-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-duration-002-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-021-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-032-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-016-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-timing-function-010-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-030-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-045-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-038-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-timing-function-006-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-006-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-042-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-036-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-012-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-033-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-041-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-011-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-timing-function-004-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-026-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-023-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-037-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-019-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-020-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-008-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-timing-function-002-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-028-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-003-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-delay-002-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-timing-function-005-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-013-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-027-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-005-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-034-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-timing-function-003-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-039-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-025-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-014-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-duration-004-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-010-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-018-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-040-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-duration-003-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-delay-000-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-043-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-044-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-024-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-017-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-029-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-007-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-delay-003-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-022-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-004-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-035-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `external/wpt/css/css-transitions/transition-property-009-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+
+<details markdown="1"><summary>488 passed</summary>
+
+- `external/wpt/css/css-transitions/KeyframeEffect-setKeyframes.tentative.html`
+- `external/wpt/css/css-transitions/disconnected-element-001.html`
+- `external/wpt/css/css-transitions/animations/transition-end-event-shorthands.html`
+- `external/wpt/css/css-transitions/animations/color-transition-premultiplied.html`
+- `external/wpt/css/css-transitions/animations/change-duration-during-transition.html`
+- `external/wpt/css/css-transitions/animations/animate-with-color-mix.html`
+- `external/wpt/css/css-transitions/animations/vertical-align-composition.html`
+- `external/wpt/css/css-transitions/animations/text-shadow-composition.html`
+- `external/wpt/css/css-transitions/animations/transition-timing-function.html`
+- `external/wpt/css/css-transitions/animations/animate-with-color-mix-variadic.html`
+- `external/wpt/css/css-transitions/animations/z-index-interpolation.html`
+- `external/wpt/css/css-transitions/animations/move-after-transition.html`
+- `external/wpt/css/css-transitions/animations/vertical-align-interpolation.html`
+- `external/wpt/css/css-transitions/animations/text-shadow-interpolation.html`
+- `external/wpt/css/css-transitions/events-007.html`
+- `external/wpt/css/css-transitions/ua-important-001.tentative.html`
+- `external/wpt/css/css-transitions/transition-property-002.html`
+- `external/wpt/css/css-transitions/transition-behavior.html`
+- `external/wpt/css/css-transitions/properties-value-implicit-001.html`
+- `external/wpt/css/css-transitions/custom-property-and-allow-discrete.html`
+- `external/wpt/css/css-transitions/crashtests/transition-transform-translate-calculated-length-crash.html`
+- `external/wpt/css/css-transitions/crashtests/transition-during-style-attr-mutation.html`
+- `external/wpt/css/css-transitions/crashtests/size-container-transition-crash.html`
+- `external/wpt/css/css-transitions/crashtests/transition-asan.html`
+- `external/wpt/css/css-transitions/crashtests/retarget-overlay-anchor-reattach-crash.html`
+- `external/wpt/css/css-transitions/crashtests/transition-large-word-spacing-001.html`
+- `external/wpt/css/css-transitions/crashtests/interrupted-currentcolor-transition.html`
+- `external/wpt/css/css-transitions/crashtests/clear-duration-in-transitionend.html`
+- `external/wpt/css/css-transitions/crashtests/transition-var-gradient-crash.html`
+- `external/wpt/css/css-transitions/crashtests/transition-shape-outside-crash.html`
+- `external/wpt/css/css-transitions/crashtests/firefox-bug-1941855.html`
+- `external/wpt/css/css-transitions/crashtests/delete-image-set.html`
+- `external/wpt/css/css-transitions/CSSTransition-canceling.tentative.html`
+- `external/wpt/css/css-transitions/idlharness-2.html`
+- `external/wpt/css/css-transitions/unregistered-custom-property-transition.html`
+- `external/wpt/css/css-transitions/parsing/transition-timing-function-valid.html`
+- `external/wpt/css/css-transitions/parsing/transition-property-computed.html`
+- `external/wpt/css/css-transitions/parsing/transition-delay-valid.html`
+- `external/wpt/css/css-transitions/parsing/transition-valid.html`
+- `external/wpt/css/css-transitions/parsing/transition-computed.html`
+- `external/wpt/css/css-transitions/parsing/transition-timing-function-invalid.html`
+- `external/wpt/css/css-transitions/parsing/transition-timing-function-computed.html`
+- `external/wpt/css/css-transitions/parsing/transition-duration-invalid.html`
+- `external/wpt/css/css-transitions/parsing/transition-property-invalid.html`
+- `external/wpt/css/css-transitions/parsing/transition-duration-computed.html`
+- `external/wpt/css/css-transitions/parsing/transition-delay-computed.html`
+- `external/wpt/css/css-transitions/parsing/transition-duration-valid.html`
+- `external/wpt/css/css-transitions/parsing/transition-shorthand.html`
+- `external/wpt/css/css-transitions/parsing/transition-property-valid.html`
+- `external/wpt/css/css-transitions/parsing/transition-delay-invalid.html`
+- `external/wpt/css/css-transitions/parsing/starting-style-parsing.html`
+- `external/wpt/css/css-transitions/parsing/transition-behavior.html`
+- `external/wpt/css/css-transitions/parsing/transition-invalid.html`
+- `external/wpt/css/css-transitions/render-blocking/no-transition-from-ua-to-blocking-stylesheet.html`
+- `external/wpt/css/css-transitions/transition-test.html`
+- `external/wpt/css/css-transitions/events-008.html`
+- `external/wpt/css/css-transitions/CSSTransition-transitionProperty.tentative.html`
+- `external/wpt/css/css-transitions/transition-base-response-003.html`
+- `external/wpt/css/css-transitions/transition-cancel-elapsed-time-on-removal.html`
+- `external/wpt/css/css-transitions/inherit-background-color-transition.html`
+- `external/wpt/css/css-transitions/transitions-retarget.html`
+- `external/wpt/css/css-transitions/properties-value-inherit-002.html`
+- `external/wpt/css/css-transitions/properties-value-inherit-003.html`
+- `external/wpt/css/css-transitions/inheritance.html`
+- `external/wpt/css/css-transitions/changing-while-transition-003.html`
+- `external/wpt/css/css-transitions/non-rendered-element-002.html`
+- `external/wpt/css/css-transitions/after-change-style-inherited-try-fallback.html`
+- `external/wpt/css/css-transitions/transition-background-position-with-edge-offset.html`
+- `external/wpt/css/css-transitions/KeyframeEffect-getKeyframes-width-and-height-transition.tentative.html`
+- `external/wpt/css/css-transitions/shadow-root-insertion.html`
+- `external/wpt/css/css-transitions/transition-after-animation-001.html`
+- `external/wpt/css/css-transitions/transition-duration-shorthand.html`
+- `external/wpt/css/css-transitions/transition-remove-and-change-immediate.html`
+- `external/wpt/css/css-transitions/transition-base-response-002.html`
+- `external/wpt/css/css-transitions/non-rendered-element-004.tentative.html`
+- `external/wpt/css/css-transitions/changing-while-transition-001.html`
+- `external/wpt/css/css-transitions/non-rendered-element-001.html`
+- `external/wpt/css/css-transitions/CSSTransition-finished.tentative.html`
+- `external/wpt/css/css-transitions/transition-base-response-001.html`
+- `external/wpt/css/css-transitions/events-005.html`
+- `external/wpt/css/css-transitions/allow-discrete-auto-inset.html`
+- `external/wpt/css/css-transitions/inert-while-transitioning-to-display-none.html`
+- `external/wpt/css/css-transitions/properties-shorthand-001.html`
+- `external/wpt/css/css-transitions/pseudo-element-transform.html`
+- `external/wpt/css/css-transitions/currentcolor-animation-001.html`
+- `external/wpt/css/css-transitions/transition-reparented.html`
+- `external/wpt/css/css-transitions/events-001.html`
+- `external/wpt/css/css-transitions/infinite-duration-crash.html`
+- `external/wpt/css/css-transitions/events-006.html`
+- `external/wpt/css/css-transitions/properties-value-002.html`
+- `external/wpt/css/css-transitions/starting-style-name-defining-rules.html`
+- `external/wpt/css/css-transitions/starting-style-rule-none.html`
+- `external/wpt/css/css-transitions/starting-style-rule-basic.html`
+- `external/wpt/css/css-transitions/starting-style-cascade.html`
+- `external/wpt/css/css-transitions/retargetted-transition-with-box-sizing.html`
+- `external/wpt/css/css-transitions/transition-001.html`
+- `external/wpt/css/css-transitions/inherit-height-transition.html`
+- `external/wpt/css/css-transitions/transition-zero-duration-with-delay.html`
+- `external/wpt/css/css-transitions/starting-style-adjustment.html`
+- `external/wpt/css/css-transitions/CSSTransition-effect.tentative.html`
+- `external/wpt/css/css-transitions/all-interpolates-same-as-explicit-property.html`
+- `external/wpt/css/css-transitions/properties-value-001.html`
+- `external/wpt/css/css-transitions/dynamic-root-element.html`
+- `external/wpt/css/css-transitions/Document-getAnimations.tentative.html`
+- `external/wpt/css/css-transitions/Element-getAnimations.tentative.html`
+- `external/wpt/css/css-transitions/events-002.html`
+- `external/wpt/css/css-transitions/KeyframeEffect-target.tentative.html`
+- `external/wpt/css/css-transitions/transitionevent-interface.html`
+- `external/wpt/css/css-transitions/events-003.html`
+- `external/wpt/css/css-transitions/CSSTransition-not-canceling.tentative.html`
+- `external/wpt/css/css-transitions/KeyframeEffect-getKeyframes.tentative.html`
+- `external/wpt/css/css-transitions/starting-style-size-container.html`
+- `external/wpt/css/css-transitions/transitioncancel-003.html`
+- `external/wpt/css/css-transitions/currentcolor-interrupted-transition.html`
+- `external/wpt/css/css-transitions/transition-property-001.html`
+- `external/wpt/css/css-transitions/display-none-cancels-finished-transition.tentative.html`
+- `external/wpt/css/css-transitions/CSSTransition-ready.tentative.html`
+- `external/wpt/css/css-transitions/display-none-exit-transition-not-cancelled.tentative.html`
+- `external/wpt/css/css-transitions/events-004.html`
+- `external/wpt/css/css-transitions/no-transition-for-unchanged-pointer-valued-properties.html`
+- `external/wpt/css/css-transitions/CSSTransition-startTime.tentative.html`
+- `external/wpt/css/css-transitions/changing-while-transition-002.html`
+- `external/wpt/css/css-transitions/event-dispatch.tentative.html`
+- `external/wpt/css/css-transitions/starting-style-revert-layer-cascade.html`
+- `external/wpt/css/css-transitions/color-mix-interrupted-transition-serialization.tentative.html`
+- `external/wpt/css/css-transitions/pseudo-elements-001.html`
+- `external/wpt/css/css-transitions/root-color-transition.html`
+- `external/wpt/css/css-transitions/changing-while-transition-004.html`
+- `external/wpt/css/css-transitions/transition-delay-001.html`
+- `external/wpt/css/css-transitions/transitioncancel-001.html`
+- `external/wpt/css/css-transitions/transition-duration-infinite-cancelation.html`
+- `external/wpt/css/css-transitions/after-change-style-inherited.html`
+- `external/wpt/css/css-transitions/ua-important-003.tentative.html`
+- `external/wpt/css/css-transitions/before-load-001.html`
+- `external/wpt/css/css-transitions/idlharness.html`
+- `external/wpt/css/css-transitions/historical.html`
+- `external/wpt/css/css-transitions/properties-value-003.html`
+- `external/wpt/css/css-transitions/top-layer-image-transition-crash.html`
+- `external/wpt/css/css-transitions/display-none-no-animations.html`
+- `external/wpt/css/css-transitions/transition-important.html`
+- `external/wpt/css/css-transitions/pseudo-elements-002.html`
+- `external/wpt/css/css-transitions/transition-behavior-events.html`
+- `external/wpt/css/css-transitions/starting-of-transitions-001.html`
+- `external/wpt/css/css-transitions/ua-important-002.tentative.html`
+- `external/wpt/css/css-transitions/transition-duration-001.html`
+- `external/wpt/css/css-transitions/AnimationEffect-getComputedTiming.tentative.html`
+- `external/wpt/css/css-transitions/zero-duration-multiple-transition.html`
+- `external/wpt/css/css-transitions/starting-style-rule-pseudo-elements.html`
+- `external/wpt/css/css-transitions/display-none-transition-finished.html`
+- `external/wpt/css/css-transitions/transition-in-iframe-001.html`
+- `external/wpt/css/css-transitions/CSSTransition-currentTime.tentative.html`
+- `external/wpt/css/css-transitions/no-transition-from-css-animations.html`
+- `external/wpt/css/css-transitions/starting-style-first-letter-crash.html`
+- `external/wpt/css/css-conditional/container-queries/font-relative-units.html`
+- `external/wpt/css/css-conditional/container-queries/container-selection-unknown-features.html`
+- `external/wpt/css/css-conditional/container-queries/top-layer-dialog-container.html`
+- `external/wpt/css/css-conditional/container-queries/style-query-registered-custom-root-relative-units-change.html`
+- `external/wpt/css/css-conditional/container-queries/grid-container.html`
+- `external/wpt/css/css-conditional/container-queries/canvas-as-container-005.html`
+- `external/wpt/css/css-conditional/container-queries/container-name-computed.html`
+- `external/wpt/css/css-conditional/container-queries/position-sticky-crash.html`
+- `external/wpt/css/css-conditional/container-queries/size-container-writing-mode-change.html`
+- `external/wpt/css/css-conditional/container-queries/container-rule-cssom.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-snapped-none.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/at-container-scrolled-serialization.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/container-type-scroll-state-computed.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-scrolled-hv.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-scrollable-layout-change.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-scrolled-programmatic-absolute-scrolls.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-scrollable-body-002.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-scrolled-keyboard-scroll-on-root.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-scrolled-user-touch-scroll.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/multiple-scroll-state-containers-comma-separated-queries.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-scrollable-layout-change-002.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-snapped-both.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-stuck-writing-direction.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-stuck-layout-change.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-scrolled-wm.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-scrolled-scrollbar-track-clicks.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-scrolled-arrow-key-scroll.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-scrolled-spacebar-scroll.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-stuck-pseudo.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-initially-stuck.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-scrolled-keyboard-scroll-on-body.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-query-with-var.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-scrolled-programmatic-relative-scrolls.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-scrollable-body-001.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-scrolled-mouse-drag-scroll.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-scrollable-pseudo.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-snapped-layout-change.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-scrolled-multiple-scrollers.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/container-type-scroll-state-parsing.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/at-container-scrolled-parsing.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-initially-snapped.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-snapped-pseudo.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-scrolled-pu-pd-scroll.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-scrollable-root.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-scrollable-change.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-scrollable-axis.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/at-container-snapped-serialization.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-scrolled-home-end-scroll.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-snapped-wm.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-snapped-change.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/at-container-scrollable-parsing.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-target-query-change.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-scrollable-wm.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-stuck-snapshot.tentative.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/at-container-stuck-parsing.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-stuck-container-type-change.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/at-container-stuck-serialization.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-snapped-snap-changing.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/container-type-scroll-state-containment.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-initially-scrollable.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-scrolled-scrollbar-button-clicks.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/at-container-scrollable-serialization.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-snapped-container-type-change.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/at-container-snapped-parsing.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-stuck-snapshot-after-scroll.tentative.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-scrollable-container-type-change.html`
+- `external/wpt/css/css-conditional/container-queries/scroll-state/scroll-state-scrolled-wheel-scroll.html`
+- `external/wpt/css/css-conditional/container-queries/style-query-with-unknown-width.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/orthogonal-replaced-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/chrome-bug-1362391-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/container-query-nested-oof-invalidation-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/svg-resource-in-container-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/math-block-container-child-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/chrome-bug-1289718-001-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/columns-in-table-001-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/mathml-container-type-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/columns-in-table-002-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/input-placeholder-inline-size-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/iframe-init-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/size-change-during-transition-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/chrome-bug-1505250-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/container-type-change-chrome-legacy-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/table-in-columns-005-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/flex-in-columns-000-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/remove-dom-child-change-style.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/chrome-bug-589815788-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/flex-in-columns-002-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/chrome-custom-highlight-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/chrome-bug-491994185-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/canvas-as-container-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/chrome-bug-1346969-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/dialog-backdrop-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/chrome-quotes-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/chrome-bug-385317081-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/table-in-columns-000-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/pseudo-container-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/grid-in-columns-003-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/table-in-columns-001-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/container-in-canvas-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/input-column-group-container-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/chrome-bug-346264227-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/grid-in-columns-001-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/chrome-remove-insert-evaluator-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/flex-in-columns-003-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/svg-text-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/grid-in-columns-000-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/table-in-columns-002-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/focus-inside-content-visibility-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/chrome-bug-372358471-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/reversed-ol-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/chrome-bug-591937781-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/table-in-columns-004-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/inline-with-columns-001-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/svg-layout-root-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/dirty-rowgroup-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/pseudo-element-disconnect-skipped-container-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/table-in-columns-003-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/dialog-backdrop-display-none-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/chrome-bug-439886903-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/chrome-bug-1429955-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/br-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/outdent-style-query-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/marker-gcs-after-disconnect-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/chrome-bug-1289718-000-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/top-layer-nested-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/chrome-layout-root-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/flex-in-columns-001-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/top-layer-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/inline-with-columns-000-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/inline-multicol-inside-container-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/force-sibling-style-crash.html`
+- `external/wpt/css/css-conditional/container-queries/crashtests/grid-in-columns-002-crash.html`
+- `external/wpt/css/css-conditional/container-queries/container-name-host-nested-tree-scoped.html`
+- `external/wpt/css/css-conditional/container-queries/pseudo-elements-012.html`
+- `external/wpt/css/css-conditional/container-queries/container-inheritance.html`
+- `external/wpt/css/css-conditional/container-queries/svg-foreignobject-no-size-container.html`
+- `external/wpt/css/css-conditional/container-queries/container-units-svglength.html`
+- `external/wpt/css/css-conditional/container-queries/no-layout-containment-baseline.html`
+- `external/wpt/css/css-conditional/container-queries/container-size-rem-change.html`
+- `external/wpt/css/css-conditional/container-queries/style-query-container-name-change.html`
+- `external/wpt/css/css-conditional/container-queries/custom-property-style-queries.html`
+- `external/wpt/css/css-conditional/container-queries/aspect-ratio-feature-evaluation.html`
+- `external/wpt/css/css-conditional/container-queries/viewport-units-dynamic.html`
+- `external/wpt/css/css-conditional/container-queries/container-name-tree-scoped.html`
+- `external/wpt/css/css-conditional/container-queries/pseudo-elements-006.html`
+- `external/wpt/css/css-conditional/container-queries/collapsed-text-minmax-abspos-relayout.html`
+- `external/wpt/css/css-conditional/container-queries/query-evaluation-style-range-negative.html`
+- `external/wpt/css/css-conditional/container-queries/pseudo-elements-009.html`
+- `external/wpt/css/css-conditional/container-queries/container-inside-multicol-with-table.html`
+- `external/wpt/css/css-conditional/container-queries/size-container-auto-height.html`
+- `external/wpt/css/css-conditional/container-queries/counters-flex-circular.html`
+- `external/wpt/css/css-conditional/container-queries/content-box-size-invalidation-border-box.html`
+- `external/wpt/css/css-conditional/container-queries/multiple-size-containers-comma-separated-queries.html`
+- `external/wpt/css/css-conditional/container-queries/flex-basis-with-container-type.html`
+- `external/wpt/css/css-conditional/container-queries/animation-custom-property-style-query.html`
+- `external/wpt/css/css-conditional/container-queries/container-selection.html`
+- `external/wpt/css/css-conditional/container-queries/font-relative-calc-dynamic.html`
+- `external/wpt/css/css-conditional/container-queries/no-layout-containment-subgrid-crash.html`
+- `external/wpt/css/css-conditional/container-queries/container-type-parsing.html`
+- `external/wpt/css/css-conditional/container-queries/style-query-unset-on-root.html`
+- `external/wpt/css/css-conditional/container-queries/pseudo-elements-008.html`
+- `external/wpt/css/css-conditional/container-queries/style-container-viewport-unit-invalidation.html`
+- `external/wpt/css/css-conditional/container-queries/container-ident-function.html`
+- `external/wpt/css/css-conditional/container-queries/animation-nested-transition.html`
+- `external/wpt/css/css-conditional/container-queries/container-units-media-queries.html`
+- `external/wpt/css/css-conditional/container-queries/inline-size-and-min-width.html`
+- `external/wpt/css/css-conditional/container-queries/sibling-layout-dependency.html`
+- `external/wpt/css/css-conditional/container-queries/container-size-invalidation-after-load.html`
+- `external/wpt/css/css-conditional/container-queries/container-for-slot-descendants.html`
+- `external/wpt/css/css-conditional/container-queries/canvas-as-container-001.html`
+- `external/wpt/css/css-conditional/container-queries/container-size-invalidation.html`
+- `external/wpt/css/css-conditional/container-queries/comma-separated-invalidation.html`
+- `external/wpt/css/css-conditional/container-queries/style-query-custom-attr-change-named-container.html`
+- `external/wpt/css/css-conditional/container-queries/size-container-with-quotes.html`
+- `external/wpt/css/css-conditional/container-queries/container-for-cue.html`
+- `external/wpt/css/css-conditional/container-queries/style-query-attr-tainted.html`
+- `external/wpt/css/css-conditional/container-queries/registered-color-style-queries.html`
+- `external/wpt/css/css-conditional/container-queries/container-units-rule-cache.html`
+- `external/wpt/css/css-conditional/container-queries/container-units-gradient.html`
+- `external/wpt/css/css-conditional/container-queries/display-contents-dynamic-style-queries.html`
+- `external/wpt/css/css-conditional/container-queries/style-query-custom-attr-change.html`
+- `external/wpt/css/css-conditional/container-queries/style-container-size-unit-invalidation.html`
+- `external/wpt/css/css-conditional/container-queries/query-content-box.html`
+- `external/wpt/css/css-conditional/container-queries/container-computed.html`
+- `external/wpt/css/css-conditional/container-queries/fragmented-container-001.html`
+- `external/wpt/css/css-conditional/container-queries/style-query-no-cycle.html`
+- `external/wpt/css/css-conditional/container-queries/query-container-name.html`
+- `external/wpt/css/css-conditional/container-queries/inner-first-line-non-matching.html`
+- `external/wpt/css/css-conditional/container-queries/counters-in-container.html`
+- `external/wpt/css/css-conditional/container-queries/inline-size-containment-vertical-rl.html`
+- `external/wpt/css/css-conditional/container-queries/ineligible-containment.html`
+- `external/wpt/css/css-conditional/container-queries/at-container-serialization.html`
+- `external/wpt/css/css-conditional/container-queries/container-units-invalidation.html`
+- `external/wpt/css/css-conditional/container-queries/nested-query-containers.html`
+- `external/wpt/css/css-conditional/container-queries/size-feature-evaluation.html`
+- `external/wpt/css/css-conditional/container-queries/container-units-gradient-invalidation.html`
+- `external/wpt/css/css-conditional/container-queries/counters-in-container-dynamic.html`
+- `external/wpt/css/css-conditional/container-queries/at-container-style-parsing.html`
+- `external/wpt/css/css-conditional/container-queries/pseudo-elements-010.html`
+- `external/wpt/css/css-conditional/container-queries/grid-item-container.html`
+- `external/wpt/css/css-conditional/container-queries/container-name-parsing.html`
+- `external/wpt/css/css-conditional/container-queries/percentage-padding-orthogonal.html`
+- `external/wpt/css/css-conditional/container-queries/container-units-animation.html`
+- `external/wpt/css/css-conditional/container-queries/table-inside-container-changing-display.html`
+- `external/wpt/css/css-conditional/container-queries/multicol-inside-container.html`
+- `external/wpt/css/css-conditional/container-queries/top-layer-dialog.html`
+- `external/wpt/css/css-conditional/container-queries/canvas-as-container-002.html`
+- `external/wpt/css/css-conditional/container-queries/container-units-shadow.html`
+- `external/wpt/css/css-conditional/container-queries/container-units-sharing-via-rule-node.html`
+- `external/wpt/css/css-conditional/container-queries/display-contents-style-query-descendant-restyle.html`
+- `external/wpt/css/css-conditional/container-queries/top-layer-dialog-backdrop.html`
+- `external/wpt/css/css-conditional/container-queries/container-units-in-at-container.html`
+- `external/wpt/css/css-conditional/container-queries/iframe-in-container-invalidation.html`
+- `external/wpt/css/css-conditional/container-queries/container-type-invalidation.html`
+- `external/wpt/css/css-conditional/container-queries/custom-layout-container-001.https.html`
+- `external/wpt/css/css-conditional/container-queries/no-layout-containment-scroll.html`
+- `external/wpt/css/css-conditional/container-queries/deep-nested-inline-size-containers.html`
+- `external/wpt/css/css-conditional/container-queries/container-units-in-at-container-fallback.html`
+- `external/wpt/css/css-conditional/container-queries/no-layout-containment-abspos.html`
+- `external/wpt/css/css-conditional/container-queries/dialog-backdrop-create.html`
+- `external/wpt/css/css-conditional/container-queries/never-match-container.html`
+- `external/wpt/css/css-conditional/container-queries/container-units-small-viewport-fallback.html`
+- `external/wpt/css/css-conditional/container-queries/size-query-with-var.html`
+- `external/wpt/css/css-conditional/container-queries/style-query-registered-custom-rem-change.html`
+- `external/wpt/css/css-conditional/container-queries/chrome-legacy-skip-recalc.html`
+- `external/wpt/css/css-conditional/container-queries/pseudo-elements-002.html`
+- `external/wpt/css/css-conditional/container-queries/transition-style-change-event.html`
+- `external/wpt/css/css-conditional/container-queries/container-units-basic.html`
+- `external/wpt/css/css-conditional/container-queries/container-units-ineligible-container.html`
+- `external/wpt/css/css-conditional/container-queries/top-layer-nested-dialog.html`
+- `external/wpt/css/css-conditional/container-queries/container-units-typed-om.html`
+- `external/wpt/css/css-conditional/container-queries/calc-evaluation.html`
+- `external/wpt/css/css-conditional/container-queries/style-query-registered-custom-invalid.tentative.html`
+- `external/wpt/css/css-conditional/container-queries/container-units-selection-pseudo.html`
+- `external/wpt/css/css-conditional/container-queries/size-container-popover-change.html`
+- `external/wpt/css/css-conditional/container-queries/style-change-in-container.html`
+- `external/wpt/css/css-conditional/container-queries/nested-size-style-container-invalidation.html`
+- `external/wpt/css/css-conditional/container-queries/column-spanner-in-container.html`
+- `external/wpt/css/css-conditional/container-queries/display-none.html`
+- `external/wpt/css/css-conditional/container-queries/transition-style-change-event-002.html`
+- `external/wpt/css/css-conditional/container-queries/pseudo-elements-002b.html`
+- `external/wpt/css/css-conditional/container-queries/pseudo-elements-013.html`
+- `external/wpt/css/css-conditional/container-queries/auto-scrollbars.html`
+- `external/wpt/css/css-conditional/container-queries/container-parsing.html`
+- `external/wpt/css/css-conditional/container-queries/fieldset-legend-change.html`
+- `external/wpt/css/css-conditional/container-queries/style-query-guaranteed-invalid.tentative.html`
+- `external/wpt/css/css-conditional/container-queries/canvas-as-container-006.html`
+- `external/wpt/css/css-conditional/container-queries/scrollbar-container-units-inline.html`
+- `external/wpt/css/css-conditional/container-queries/canvas-as-container-004.html`
+- `external/wpt/css/css-conditional/container-queries/display-in-container.html`
+- `external/wpt/css/css-conditional/container-queries/query-container-name-dynamic.html`
+- `external/wpt/css/css-conditional/container-queries/multiple-style-containers-comma-separated-queries.html`
+- `external/wpt/css/css-conditional/container-queries/style-range-dynamic.html`
+- `external/wpt/css/css-conditional/container-queries/svg-root-size-container.html`
+- `external/wpt/css/css-conditional/container-queries/style-query-registered-custom-removed-initial.html`
+- `external/wpt/css/css-conditional/container-queries/display-contents.html`
+- `external/wpt/css/css-conditional/container-queries/dialog-backdrop-remove.html`
+- `external/wpt/css/css-conditional/container-queries/size-container-no-principal-box.html`
+- `external/wpt/css/css-conditional/container-queries/orthogonal-wm-container-query.html`
+- `external/wpt/css/css-conditional/container-queries/svg-g-no-size-container.html`
+- `external/wpt/css/css-conditional/container-queries/custom-property-style-query-multiline-var.html`
+- `external/wpt/css/css-conditional/container-queries/container-type-layout-invalidation.html`
+- `external/wpt/css/css-conditional/container-queries/query-style-color-powerless.html`
+- `external/wpt/css/css-conditional/container-queries/style-container-for-shadow-dom.html`
+- `external/wpt/css/css-conditional/container-queries/style-query-document-element.html`
+- `external/wpt/css/css-conditional/container-queries/container-size-shadow-invalidation.html`
+- `external/wpt/css/css-conditional/container-queries/font-relative-units-dynamic.html`
+- `external/wpt/css/css-conditional/container-queries/pseudo-elements-007.html`
+- `external/wpt/css/css-conditional/container-queries/backdrop-invalidation.html`
+- `external/wpt/css/css-conditional/container-queries/pseudo-elements-005.html`
+- `external/wpt/css/css-conditional/container-queries/scrollbar-container-units-block.html`
+- `external/wpt/css/css-conditional/container-queries/animation-nested-animation.html`
+- `external/wpt/css/css-conditional/container-queries/iframe-invalidation.html`
+- `external/wpt/css/css-conditional/container-queries/at-container-style-serialization.html`
+- `external/wpt/css/css-conditional/container-queries/whitespace-update-after-removal.html`
+- `external/wpt/css/css-conditional/container-queries/comma-separated-skip-invalid.html`
+- `external/wpt/css/css-conditional/container-queries/inheritance-from-container.html`
+- `external/wpt/css/css-conditional/container-queries/style-range-var-in-function-change.html`
+- `external/wpt/css/css-conditional/container-queries/multicol-container-001.html`
+- `external/wpt/css/css-conditional/container-queries/container-units-content-box.html`
+- `external/wpt/css/css-conditional/container-queries/first-letter-outside-size-container.html`
+- `external/wpt/css/css-conditional/container-queries/pseudo-elements-004.html`
+- `external/wpt/css/css-conditional/container-queries/pseudo-elements-011.html`
+- `external/wpt/css/css-conditional/container-queries/no-layout-containment-fixedpos-dynamic.html`
+- `external/wpt/css/css-conditional/container-queries/conditional-container-status.html`
+- `external/wpt/css/css-conditional/container-queries/reattach-container-with-dirty-child.html`
+- `external/wpt/css/css-conditional/container-queries/style-container-invalidation-inheritance.html`
+- `external/wpt/css/css-conditional/container-queries/nested-size-container-box-tree-changes.html`
+- `external/wpt/css/css-conditional/container-queries/inline-size-bfc-floats.html`
+- `external/wpt/css/css-conditional/container-queries/style-query-attr-change-svg.html`
+- `external/wpt/css/css-conditional/container-queries/style-query-change-with-ancestor-zoom.html`
+- `external/wpt/css/css-conditional/container-queries/container-nested.html`
+- `external/wpt/css/css-conditional/container-queries/pseudo-elements-001.html`
+- `external/wpt/css/css-conditional/container-queries/canvas-as-container-003.html`
+- `external/wpt/css/css-conditional/container-queries/style-query-registered-custom-em-change.html`
+- `external/wpt/css/css-conditional/container-queries/transition-scrollbars.html`
+- `external/wpt/css/css-conditional/container-queries/style-not-sharing-float.html`
+- `external/wpt/css/css-conditional/container-queries/no-layout-containment-abspos-dynamic.html`
+- `external/wpt/css/css-conditional/container-queries/idlharness.html`
+- `external/wpt/css/css-conditional/container-queries/container-name-invalidation.html`
+- `external/wpt/css/css-conditional/container-queries/viewport-units.html`
+- `external/wpt/css/css-conditional/container-queries/container-longhand-animation-type.html`
+- `external/wpt/css/css-conditional/container-queries/pseudo-elements-003.html`
+- `external/wpt/css/css-conditional/container-queries/query-evaluation.html`
+- `external/wpt/css/css-conditional/container-queries/style-query-custom-attr-braces-change.html`
+- `external/wpt/css/css-conditional/container-queries/container-size-nested-invalidation.html`
+- `external/wpt/css/css-conditional/container-queries/container-name-host-slotted-tree-scoped.html`
+- `external/wpt/css/css-conditional/container-queries/resize-while-content-visibility-hidden.html`
+- `external/wpt/css/css-conditional/container-queries/no-layout-containment-fixedpos.html`
+- `external/wpt/css/css-conditional/container-queries/container-units-in-at-container-dynamic.html`
+- `external/wpt/css/css-conditional/container-queries/animation-container-size.html`
+- `external/wpt/css/css-conditional/container-queries/svg-foreignobject-child-container.html`
+- `external/wpt/css/css-conditional/container-queries/container-type-computed.html`
+- `external/wpt/css/css-conditional/container-queries/container-type-containment.html`
+- `external/wpt/css/css-conditional/container-queries/query-evaluation-style.html`
+- `external/wpt/css/css-conditional/container-queries/layout-dependent-focus.html`
+- `external/wpt/css/css-conditional/container-queries/custom-property-style-query-change.html`
+- `external/wpt/css/css-conditional/container-queries/container-units-selection.html`
+- `external/wpt/css/css-conditional/container-queries/style-query-custom-attr-nested-name-change.html`
+- `external/wpt/css/css-conditional/container-queries/at-container-parsing.html`
+- `external/wpt/css/css-conditional/container-queries/style-query-with-container-name-custom-change.html`
+- `external/wpt/css/css-conditional/container-queries/multiple-conditions-001.html`
+- `external/wpt/css/css-conditional/container-queries/style-negation-with-container-name.html`
+- `external/wpt/css/css-conditional/container-queries/animation-container-type-dynamic.html`
+- `external/wpt/css/css-conditional/container-queries/container-for-shadow-dom.html`
+- `external/wpt/css/css-conditional/container-queries/inline-size-containment.html`
+- `external/wpt/css/css-conditional/container-queries/var-evaluation.html`
+- `external/wpt/css/css-conditional/container-queries/container-inner-at-rules.html`
+- `external/wpt/css/css-conditional/container-queries/container-units-auto.html`
+- `external/wpt/css/css-conditional/container-queries/change-display-in-container.html`
+- `external/wpt/css/css-conditional/container-queries/container-units-computational-independence.html`
+- `external/wpt/css/css-conditional/container-queries/nested-style-size-container.html`
+- `external/wpt/css/css-conditional/container-queries/size-feature-fractional.html`
+- `external/wpt/css/css-conditional/container-queries/get-animations.html`
+- `external/wpt/css/css-conditional/container-queries/unsupported-axis.html`
+
+</details>
 
 ## Performance
 
@@ -90,4 +1275,4 @@ After a test failed, these tests were changed instead of the code. Each says why
 - `wpt_internal/line-count-queries/edge-cases.html`: 'a container removed during the frame that counted its lines' disconnects its ResizeObserver before it removes the container. No assertion changed.
   - Why: Removing an observed element resizes it, which by the standard is a 'ResizeObserver loop' error that fails the file.
 
-Config: [known failures on this PC](https://github.com/arronei/web-platform-incubator/blob/main/config/known-failures.txt) · [how the checks work](https://github.com/arronei/web-platform-incubator#quality-gates)
+Config: [confirmed flaky tests](https://github.com/arronei/web-platform-incubator/blob/main/config/flaky-confirmed.json) · [how the checks work](https://github.com/arronei/web-platform-incubator#quality-gates)
