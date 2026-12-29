@@ -59,6 +59,7 @@ Ideas for new CSS features, each with a spec, tests, a polyfill, and a demo. Mos
 | --- | --- | --- | --- |
 | [Event state](event-state/) | Remembers a click or a key press, so a style sheet can react with no script. | [Demo](event-state/polyfill/demo.html) | [Patch](event-state/patch/) |
 | [Hit area](hit-area/) | Makes a small button easier to hit, without making it look bigger. | [Demo](hit-area/polyfill/demo.html) | [Patch](hit-area/patch/) |
+| [Touch action axes](touch-action-axes/) | Lets a finger scroll along the lines or across them, in horizontal and vertical text. | [Demo](touch-action-axes/polyfill/demo.html) | [Patch](touch-action-axes/patch/) |
 | [Scroll synchronization](scroll-sync/) | Panes that scroll together, like a side-by-side diff or a frozen header row. | [Demo](scroll-sync/polyfill/demo.html) | [Patch](scroll-sync/patch/) |
 | [Selection behavior](selection/) | Selects a whole order number at once, or skips over parts of a page. | [Demo](selection/polyfill/demo.html) | [Patch](selection/patch/) |
 

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>touch-action axes polyfill: tests</title>
+<script src="touch-action-axes.js"></script>
+<link rel="stylesheet" href="test.css">
+<style>
+  .block { touch-action: pan-block-axis pinch-zoom; }
+  .vertical { writing-mode: vertical-rl; }
+  .invalid { touch-action: none; touch-action: pan-block-axis pan-x; }
+</style>
+<div id="sheet" class="block"></div>
+<div id="vertical" class="block vertical"><p id="child">Child</p></div>
+<div id="attr" class="vertical" style="color: blue; touch-action: pan-inline-axis"></div>
+<div id="invalid" class="invalid"></div>
+<div id="linked"></div>
+<pre id="log"></pre>
+<script>
+  'use strict';
+  const log = document.getElementById('log');
+  const tests = [];
+  const test = (name, body) => tests.push([name, body]);
+  const check = (actual, expected) => { if (actual !== expected) throw new Error(`${actual}, not ${expected}`); };
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const action = (id) => getComputedStyle(document.getElementById(id)).touchAction;
+  const until = async (id, value, ms = 2000) => { for (let t = 0; t < ms && action(id) !== value; t += 20) await sleep(20); check(action(id), value); };
+
+  test('a rule in a <style>, in horizontal text', () => check(action('sheet'), 'pan-y pinch-zoom'));
+  test('and in vertical text', () => until('vertical', 'pan-x pinch-zoom'));
+  test('a child has no value of its own', () => check(action('child'), 'auto'));
+  test('a style attribute is rewritten, and its other declarations kept', async () => {
+    await until('attr', 'pan-y');
+    check(getComputedStyle(document.getElementById('attr')).color, 'rgb(0, 0, 255)');
+  });
+  test('a mixture with a direction of the screen stays invalid', () => check(action('invalid'), 'none'));
+  test('a same-origin <link> sheet is rewritten', () => until('linked', 'pan-x'));
+  test('a class that changes the writing mode swaps the axes, and back', async () => {
+    document.getElementById('sheet').classList.add('vertical');
+    await until('sheet', 'pan-x pinch-zoom');
+    document.getElementById('sheet').classList.remove('vertical');
+    await until('sheet', 'pan-y pinch-zoom');
+  });
+
+  addEventListener('load', async () => {
+    let failed = 0;
+    for (const [name, body] of tests) {
+      try {
+        await body();
+        log.textContent += `PASS ${name}\n`;
+      } catch (e) {
+        failed++;
+        log.textContent += `FAIL ${name}: ${e.message}\n`;
+      }
+    }
+    log.textContent += `${tests.length - failed} of ${tests.length} passed\n`;
+  });
+</script>

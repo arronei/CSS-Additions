@@ -1,0 +1,65 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>touch-action: pan-inline-axis and pan-block-axis: computed value</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/touch-action-axes/spec/#computed">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<body>
+<script>
+  'use strict';
+
+  // The writing mode, and what the inline and the block axis are on the screen.
+  const MODES = [['horizontal-tb', 'pan-x', 'pan-y'], ['vertical-rl', 'pan-y', 'pan-x'], ['vertical-lr', 'pan-y', 'pan-x'],
+    ['sideways-rl', 'pan-y', 'pan-x'], ['sideways-lr', 'pan-y', 'pan-x']];
+
+  for (const [mode, inline, block] of MODES) {
+    test((t) => {
+      if (!CSS.supports('writing-mode', mode)) assert_implements_optional(false, `${mode} isn't supported`);
+      const el = fixture(t, `<div style="writing-mode: ${mode}"></div>`).firstChild;
+      const both = 'pan-x pan-y';
+      for (const [value, expected] of [['pan-inline-axis', inline], ['pan-block-axis', block], ['pan-block-axis pan-inline-axis', both],
+        ['pan-inline-axis pinch-zoom', `${inline} pinch-zoom`], ['pinch-zoom pan-block-axis', `${block} pinch-zoom`]]) {
+        set(el, value);
+        assert_equals(touchAction(el), expected, `touch-action: ${value} (#computed)`);
+      }
+    }, `the axes are the element's own in ${mode}`);
+  }
+
+  test((t) => {
+    const el = fixture(t, '<div></div>').firstChild;
+    set(el, 'pan-block-axis');
+    assert_equals(touchAction(el), 'pan-y', 'horizontal text');
+    el.parentNode.style.writingMode = 'vertical-rl';
+    assert_equals(touchAction(el), 'pan-x', 'when the writing mode that it inherits changes, the axis does too (#computed)');
+    el.style.writingMode = 'horizontal-tb';
+    assert_equals(touchAction(el), 'pan-y', 'its own writing mode counts, and not its parent\'s (#computed)');
+  }, 'the computed value follows a change of the writing mode');
+
+  test((t) => {
+    const box = fixture(t, '<style>.late { writing-mode: vertical-rl; }</style><div class="late" style="touch-action: pan-inline-axis"></div><div style="touch-action: pan-inline-axis; writing-mode: vertical-rl"></div>');
+    for (const el of box.querySelectorAll('div')) assert_equals(touchAction(el), 'pan-y', 'the order and the place of the two declarations make no difference (#computed)');
+  }, 'the writing mode can come from a later or another declaration');
+
+  test((t) => {
+    const parent = fixture(t, '<div><p style="touch-action: inherit; writing-mode: vertical-rl"></p><p></p></div>').firstChild;
+    set(parent, 'pan-block-axis');
+    const [inheriting, plain] = parent.children;
+    assert_equals(touchAction(inheriting), 'pan-y', 'inherit takes the parent\'s computed value, a direction of the screen (#computed, note)');
+    assert_equals(touchAction(plain), 'auto', 'and without it, the property isn\'t inherited');
+  }, 'touch-action: inherit takes the direction of the screen');
+
+  test((t) => {
+    const el = fixture(t, '<div dir="rtl"></div>').firstChild;
+    for (const direction of ['ltr', 'rtl']) {
+      el.style.direction = direction;
+      set(el, 'pan-inline-axis');
+      assert_equals(touchAction(el), 'pan-x', `an axis covers both of its directions, in ${direction} too (#computed, note)`);
+    }
+  }, 'direction makes no difference');
+
+  test((t) => {
+    const el = fixture(t, '<style>#before::before { content: "x"; writing-mode: vertical-rl; touch-action: pan-block-axis; }</style><div id="before"></div>').querySelector('div');
+    assert_equals(getComputedStyle(el, '::before').touchAction, 'pan-x', 'a pseudo-element has a writing mode of its own (#computed)');
+  }, 'the axes of a pseudo-element are its own');
+</script>

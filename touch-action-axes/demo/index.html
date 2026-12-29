@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>touch-action axes: native implementation demo</title>
+<!-- This page tests the browser's own implementation. It must never load the polyfill. -->
+<link rel="stylesheet" href="../../resources/native-demo.css">
+<script src="../../resources/native-demo.js"
+        data-feature="touch-action: pan-block-axis"
+        data-native="CSS.supports('touch-action', 'pan-block-axis')"
+        data-flag="Enable CSS Additions"
+        data-polyfill-demo="../polyfill/demo.html"></script>
+<style>
+  :root { color-scheme: light dark; font-family: system-ui, sans-serif; line-height: 1.5; }
+  body { max-width: 56rem; margin: 0 auto; padding: 1rem; }
+  code { font-family: ui-monospace, monospace; }
+  h2 { margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid light-dark(#d1d9e0, #3d444d); }
+  .spec { color: light-dark(#59636e, #9198a1); }
+  .example { padding: 0.75rem 1rem; border: 1px solid light-dark(#d1d9e0, #3d444d); border-radius: 0.375rem; }
+  /* The one declaration this page is about. */
+  .slider { touch-action: pan-block-axis; }
+  .slider { inline-size: 16rem; block-size: 3rem; border-radius: 1.5rem; background: light-dark(#d1d9e0, #3d444d); position: relative; margin: 1rem 0; }
+  .thumb { position: absolute; inset-block: .25rem; inset-inline-start: calc(.25rem + var(--value, 0) * 13rem); inline-size: 2.5rem; border-radius: 50%; background: light-dark(#0969da, #4493f8); }
+  .vertical { writing-mode: vertical-rl; }
+</style>
+
+<div id="native-demo-banner"></div>
+<header>
+  <h1>touch-action axes: native implementation demo</h1>
+  <p>
+    This page checks the browser’s own implementation of <code>touch-action: pan-inline-axis</code> and
+    <code>pan-block-axis</code> against the <a href="../spec/index.html">CSS Touch Action Axes spec</a>. It loads
+    <strong>no polyfill</strong>. In a browser without the feature, every check of the feature reads
+    <strong>NOT SUPPORTED</strong>, checks of behavior the feature must not change read <strong>UNCHANGED</strong>, and the
+    checks by eye are disabled. To see the behavior in any browser, use the <a href="../polyfill/demo.html">polyfill demo</a>.
+  </p>
+</header>
+
+<main>
+  <section aria-labelledby="slider-heading">
+    <h2 id="slider-heading">One rule for two directions of text</h2>
+    <p class="spec">Both sliders have <code>touch-action: pan-block-axis</code>. A finger that moves along the slider drags the
+      thumb, and one that moves across it scrolls the page.</p>
+    <div class="example">
+      <div class="slider" id="horizontal"><div class="thumb"></div></div>
+      <div class="vertical"><div class="slider" id="vertical"><div class="thumb"></div></div></div>
+    </div>
+    <div id="slider-checks"></div>
+  </section>
+
+  <section aria-labelledby="value-heading">
+    <h2 id="value-heading">The computed value</h2>
+    <p class="spec">The keywords compute to <code>pan-x</code> or <code>pan-y</code>, by the element’s own <code>writing-mode</code>.</p>
+    <div id="value-checks"></div>
+  </section>
+
+  <section aria-labelledby="unchanged-heading">
+    <h2 id="unchanged-heading">Unchanged behavior</h2>
+    <p class="spec">The directions of the screen don’t follow the text, with or without the feature.</p>
+    <div id="unchanged-checks"></div>
+  </section>
+</main>
+
+<script>
+  'use strict';
+  const D = NativeDemo;
+  const spec = (anchor) => `../spec/index.html#${anchor}`;
+  const $ = (id) => document.getElementById(id);
+
+  for (const slider of document.querySelectorAll('.slider')) {
+    const move = (event) => {
+      const box = slider.getBoundingClientRect();
+      const value = slider.id === 'vertical' ? (event.clientY - box.top) / box.height : (event.clientX - box.left) / box.width;
+      slider.firstChild.style.setProperty('--value', Math.min(1, Math.max(0, value)));
+    };
+    slider.addEventListener('pointerdown', (event) => { slider.setPointerCapture(event.pointerId); move(event); });
+    slider.addEventListener('pointermove', (event) => { if (slider.hasPointerCapture(event.pointerId)) move(event); });
+  }
+
+  // The computed touch-action of an element with these declarations.
+  const computed = (value, mode = 'horizontal-tb') => {
+    const el = document.createElement('div');
+    el.style.cssText = `writing-mode: ${mode}; touch-action: ${value}`;
+    document.body.append(el);
+    const result = getComputedStyle(el).touchAction;
+    el.remove();
+    return result;
+  };
+
+  D.check('The two sliders let the page scroll along different axes of the screen', spec('computed'),
+    () => D.same('pan-y, pan-x', `${getComputedStyle($('horizontal')).touchAction}, ${getComputedStyle($('vertical')).touchAction}`), { in: '#slider-checks' });
+  D.look('A finger drags both thumbs', spec('values'), {
+    in: '#slider-checks',
+    precondition: () => navigator.maxTouchPoints > 0 || 'This needs a touch screen, or touch emulation in the developer tools.',
+    instruction: '<p>With a finger, drag the thumb of the first slider sideways, and of the second one up and down. Each thumb should ' +
+      'follow the finger to the end, and the page should stay where it is.</p>',
+  });
+  D.look('A finger that moves across a slider scrolls the page', spec('values'), {
+    in: '#slider-checks',
+    precondition: () => navigator.maxTouchPoints > 0 || 'This needs a touch screen, or touch emulation in the developer tools.',
+    instruction: '<p>Put a finger on the first slider and move it up or down. The page should scroll.</p>',
+  });
+
+  D.check('CSS.supports() recognizes both keywords', spec('values'),
+    () => D.same('true, true', ['pan-inline-axis', 'pan-block-axis'].map((value) => CSS.supports('touch-action', value)).join(', ')), { in: '#value-checks' });
+  for (const [value, mode, expected] of [['pan-inline-axis', 'horizontal-tb', 'pan-x'], ['pan-block-axis', 'horizontal-tb', 'pan-y'],
+    ['pan-inline-axis', 'vertical-rl', 'pan-y'], ['pan-block-axis', 'vertical-rl', 'pan-x'], ['pan-block-axis pinch-zoom', 'vertical-lr', 'pan-x pinch-zoom']]) {
+    D.check(`${value} in ${mode} is ${expected}`, spec('computed'), () => D.same(expected, computed(value, mode)), { in: '#value-checks' });
+  }
+  D.check('A mixture with a direction of the screen is invalid', spec('values'),
+    () => D.same('true, false', ['pan-block-axis', 'pan-block-axis pan-x'].map((value) => CSS.supports('touch-action', value)).join(', ')), { in: '#value-checks' });
+
+  D.check('pan-y is pan-y in vertical text', spec('intro'), () => D.same('pan-y', computed('pan-y', 'vertical-rl')), { in: '#unchanged-checks', unchanged: true });
+</script>

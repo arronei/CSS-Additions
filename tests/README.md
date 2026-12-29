@@ -117,5 +117,6 @@ requirement in the spec, and which requirements have no test.
 | --- | --- | --- |
 | [Event state](../event-state/) | [Tests](../event-state/tests/) | [What the spec requires](../event-state/tests/REQUIREMENTS.md) |
 | [Hit area](../hit-area/) | [Tests](../hit-area/tests/) | [What the spec requires](../hit-area/tests/REQUIREMENTS.md) |
+| [Touch action axes](../touch-action-axes/) | [Tests](../touch-action-axes/tests/) | [What the spec requires](../touch-action-axes/tests/REQUIREMENTS.md) |
 | [Scroll synchronization](../scroll-sync/) | [Tests](../scroll-sync/tests/) | [What the spec requires](../scroll-sync/tests/REQUIREMENTS.md) |
 | [Selection behavior](../selection/) | [Tests](../selection/tests/) | [What the spec requires](../selection/tests/REQUIREMENTS.md) |
