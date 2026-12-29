@@ -2,7 +2,7 @@
 
 This folder holds a Chromium patch that implements [Exact filters for `image-rendering`](../) natively, behind a runtime flag. Build Chromium
 with it to try the proposal without its polyfill and to run its conformance tests against a real implementation.
-Project Incubator updates the patch every day so that it still applies to the latest Chromium.
+Web Platform Incubator (WPI) updates the patch every day so that it still applies to the latest Chromium.
 
 | | |
 | --- | --- |
@@ -15,7 +15,7 @@ Project Incubator updates the patch every day so that it still applies to the la
 
 ## Checks
 
-Project Incubator publishes a patch as soon as it's written, marked as not built or tested yet, and fills in these
+WPI publishes a patch as soon as it's written, marked as not built or tested yet, and fills in these
 results as they come in, on the revision above. Its
 [quality gates](https://github.com/arronei/project-incubator#quality-gates) say what each check covers and what none of
 them cover yet.
@@ -50,6 +50,8 @@ Adds five filter keywords and an interpolation color space to `image-rendering`,
 - Replaced images: `img`, `input type=image`, `object`, a video's poster, and `content` and `list-style-image` images.
 - The SVG `image` element.
 - Background and mask images, each tile on its own.
+- Border images, each slice on its own.
+- 2D and `bitmaprenderer` canvases, and a paused video's frame, which are painted instead of drawn as layers.
 
 **How it resamples**
 
@@ -64,24 +66,24 @@ Adds five filter keywords and an interpolation color space to `image-rendering`,
 - The scale factors come from the transform from the painter's coordinates to the root of the property trees.
 - With a scale and a translation, the result covers the device pixels the image touches at its exact (also fractional) scale and offset, and is drawn without a filter, clipped to the part shown. So an image at its own size but half a pixel off is resampled.
 - With a rotation, skew or perspective, the image is resampled to the scale factors at its center and drawn with bilinear.
+- An image whose transform changes without a repaint, as at the end of a transition, is repainted for its new size (`ImageRenderingInvalidator`).
 
 **Hint keywords and fallbacks**
 
 - A hint keyword with `in` (`auto`, `smooth`, `high-quality`) is resampled with a widened bilinear in that space. Without `in`, and for every image without these keywords, painting is unchanged.
 - An image too large to resample is drawn with Skia's mipmapped linear filter, Chromium's closest to bilinear. The limits are 64 million pixels of image or result, a 256 MiB buffer between the passes, or about a billion multiply-adds.
-- Elsewhere (border images, canvas, video frames, cursors) each filter keyword still maps to the closest Skia filter.
+- Elsewhere (a playing video, WebGL and WebGPU canvases, cursors) each filter keyword still maps to the closest Skia filter.
 
 ### Not implemented yet
 
-- Exact resampling doesn't reach border images (each slice on its own), canvas, video frames, cursors or drag images: they use the closest Skia filter (nearest-neighbor and box use nearest sampling, bilinear uses bilinear without mipmaps, and bicubic and lanczos the default mipmapped filter).
-  - Video and accelerated canvas layers pick their cc filter only from `pixelated`/`crisp-edges`.
-  - Expected failures: border-image.html, canvas.html, video.html.
-- The transform to device pixels is read at paint time, but a change of transform doesn't repaint the image (Blink only updates the property tree), so after a transform changes, including at the end of a transition or animation, the image stays resampled for the transform it was painted with until something else repaints it.
-  - Expected failure: after-transition.html.
-  - Pinch-zoom and composited layers rastered at another scale have the same limit, and a recording drawn later (a PaintRecordBuilder) is taken as drawn at its own coordinates.
+- The frames of a playing video, and WebGL, WebGPU, low latency and offscreen canvases, are drawn with the closest filter the compositor has. A paused video's frame and 2D and `bitmaprenderer` canvases are resampled exactly. Cursors and drag images use the closest Skia filter.
+- A resampled canvas is painted instead of being its own layer, so an animated one is read back from the GPU for each frame, which is slower.
+- After a seek the video is repainted when the seek ends. If the new frame arrives later than that, the old one stays until the next repaint.
+- An image is repainted when its transform changes in another way than by whole device pixels, once no animation is running on it. Not covered: a transform on the root element for a page background, and a layer that the compositor rasters at another scale. A recording drawn later (a PaintRecordBuilder) is taken as drawn at its own coordinates.
+- A border image slice that ends within an image pixel (a percentage) counts that whole pixel as a neighbor.
 - A background or mask tile whose size isn't a whole number of device pixels, or that is rotated, is resampled to the nearest whole size and drawn with bilinear, because its tiles land at different fractions of a pixel; whole-pixel tiles are also assumed to start on a device pixel.
 - An animated image keeps cc's own frame timing, with each frame resampled when cc rasterizes it; the spec's allowance to use bilinear for a frame that isn't ready in time isn't used. A repaint with the same inputs reuses the same resampled image (a 64-entry main-thread cache, which keeps those source images' data alive), and an image is decoded at full size to be resampled.
-- The motion rules (a cheaper filter while an image moves) aren't implemented; images are always drawn exactly once painted.
+- While an animation changes the transform, the image painted before is scaled by the compositor, as the motion rules allow. No cheaper filter is used in other cases.
 - The color conversions go through Skia's (16.16 fixed-point ICC) sRGB and Adobe RGB matrices rather than CSS Color 4's exact ones, and Skia's raster pipeline for transfer functions; the difference is well under one 8-bit step, but nearest-neighbor tests that allow no difference rely on it rounding back. The result is stored as 8 bits per channel premultiplied, in the image's color space, so 16-bit and HDR images lose precision.
 - `embed` (an image in its own document) isn't reached, as the proposal's tests note (Ambiguity 4).
 - The root element's image-rendering propagates to the viewport without its color space (StyleResolver::PropagateStyleToViewport copies only the keyword).
@@ -135,13 +137,22 @@ The patch changes these files:
 - `third_party/blink/renderer/core/css/css_property_equality.cc`
 - `third_party/blink/renderer/core/css/css_value_keywords.json5`
 - `third_party/blink/renderer/core/css/properties/longhands/longhands_custom.cc`
+- `third_party/blink/renderer/core/frame/local_frame_view.cc`
+- `third_party/blink/renderer/core/frame/local_frame_view.h`
+- `third_party/blink/renderer/core/html/canvas/html_canvas_element.cc`
+- `third_party/blink/renderer/core/html/canvas/html_canvas_element.h`
+- `third_party/blink/renderer/core/html/media/html_media_element.cc`
+- `third_party/blink/renderer/core/html/media/html_video_element.cc`
+- `third_party/blink/renderer/core/layout/layout_html_canvas.cc`
 - `third_party/blink/renderer/core/paint/box_painter_base.cc`
 - `third_party/blink/renderer/core/paint/build.gni`
 - `third_party/blink/renderer/core/paint/html_canvas_painter.cc`
 - `third_party/blink/renderer/core/paint/image_painter.cc`
 - `third_party/blink/renderer/core/paint/image_rendering_resampler.cc`
 - `third_party/blink/renderer/core/paint/image_rendering_resampler.h`
+- `third_party/blink/renderer/core/paint/nine_piece_image_painter.cc`
 - `third_party/blink/renderer/core/paint/svg_image_painter.cc`
+- `third_party/blink/renderer/core/paint/video_painter.cc`
 - `third_party/blink/renderer/core/style/computed_style.cc`
 - `third_party/blink/renderer/core/style/computed_style_extra_fields.json5`
 - `third_party/blink/renderer/platform/BUILD.gn`
@@ -154,6 +165,7 @@ The patch changes these files:
 - `third_party/blink/web_tests/wpt_internal/image-rendering/README.md`
 - `third_party/blink/web_tests/wpt_internal/image-rendering/REQUIREMENTS.md`
 - `third_party/blink/web_tests/wpt_internal/image-rendering/baseline-passes.json`
+- `third_party/blink/web_tests/wpt_internal/image-rendering/canvas-drawn-again.html`
 - `third_party/blink/web_tests/wpt_internal/image-rendering/edge-cases.html`
 - `third_party/blink/web_tests/wpt_internal/image-rendering/image-rendering-accessible-name.html`
 - `third_party/blink/web_tests/wpt_internal/image-rendering/image-rendering-after-transition.html`
@@ -295,6 +307,7 @@ The patch changes these files:
 - `third_party/blink/web_tests/wpt_internal/image-rendering/support/settle.js`
 - `third_party/blink/web_tests/wpt_internal/image-rendering/support/spec_model.py`
 - `third_party/blink/web_tests/wpt_internal/image-rendering/support/stripes.jpg`
+- `third_party/blink/web_tests/wpt_internal/image-rendering/transform-changed.html`
 - `tools/metrics/histograms/enums.xml`
 
 ## Build
@@ -343,6 +356,15 @@ vpython3 third_party/blink/tools/run_web_tests.py -t Default --additional-driver
 ```
 
 ## Changes since the last patch
+
+Canvas, paused video and border images are resampled exactly, and an image is drawn again at its new size after a transition.
+
+- 2D and `bitmaprenderer` canvases and a paused video's frame are painted and resampled, instead of being drawn as layers with the compositor's filter.
+- Each slice of a border image is resampled on its own, whether it's stretched or tiled.
+- An image is repainted once its transform has changed and no animation is running on it. Scrolling by whole pixels doesn't repaint it.
+- Two new tests: a transform that changes without a transition, and a canvas drawn on after it was shown.
+
+**Before that**
 
 Brought up to the reviewed spec and tests (CSS-Additions 9e611f8, 199 subtests in 72 files, synced into `wpt_internal/image-rendering/`).
 
