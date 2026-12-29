@@ -41,6 +41,7 @@ Ideas for new CSS features, each with a spec, tests, a polyfill, and a demo. Mos
 | [Image rendering filters](image-rendering/) | Names the exact filter that scales an image, for sharp pixel art and clean photos. | [Demo](image-rendering/polyfill/demo.html) | [Patch](image-rendering/patch/) |
 | [Copying truncated text](truncated-text-copy/) | Copies the text that an ellipsis hides, along with the text you can see. | [Demo](truncated-text-copy/polyfill/demo.html) | [Patch](truncated-text-copy/patch/) |
 | [Visually hidden](visibility-visually-hidden/) | Hides an element from sight but keeps it for screen readers, in one declaration. | [Demo](visibility-visually-hidden/polyfill/demo.html) | [Patch](visibility-visually-hidden/patch/) |
+| [Hidden until found](visibility-hidden-until-found/) | Hides closed content completely, and lets find-in-page open it. | [Demo](visibility-hidden-until-found/polyfill/demo.html) | [Patch](visibility-hidden-until-found/patch/) |
 | [Note presentations](note-presentations/) | Shows footnotes in the margin or in a popover, without changing the markup. | [Demo](note-presentations/polyfill/demo.html) | [Patch](note-presentations/patch/) |
 
 ## Tooltips and controls

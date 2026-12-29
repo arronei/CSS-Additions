@@ -1,0 +1,160 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>visibility: hidden-until-found: the root of hidden contents</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/visibility-hidden-until-found/spec/#the-root">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<style>
+  body { margin: 0; font: 20px/1 monospace; }
+  .huf { visibility: hidden-until-found; }
+  .box { padding: 10px; border: 5px solid; margin: 20px; background: yellow; }
+</style>
+<body>
+<script>
+  'use strict';
+
+  test((t) => {
+    const $ = fixture(t, `<div id="static" class="huf">A</div><div id="relative" class="huf" style="position: relative">A</div>
+      <div id="sticky" class="huf" style="position: sticky">A</div><div id="fixed" class="huf" style="position: fixed">A</div>
+      <div id="important" class="huf" style="position: static !important">A</div>`);
+    for (const id of ['static', 'relative', 'sticky', 'important']) {
+      assert_root($(id));
+      assert_equals(getComputedStyle($(id)).position, 'absolute', `${id} computes to absolute (#the-root)`);
+    }
+    assert_equals(getComputedStyle($('fixed')).position, 'fixed', 'fixed is unchanged (#the-root)');
+  }, 'the position of a root computes to absolute');
+
+  test((t) => {
+    const $ = fixture(t, `<span id="inline" class="huf">A</span><span id="flex" class="huf" style="display: inline-flex">A</span>
+      <div id="contents" class="huf" style="display: contents">A</div><div id="none" class="huf" style="display: none">A</div>`);
+    for (const [id, display] of [['inline', 'block'], ['flex', 'flex'], ['contents', 'block']]) {
+      assert_root($(id));
+      assert_equals(getComputedStyle($(id)).display, display, `the display of ${id} is blockified, and contents computes to block (#the-root)`);
+    }
+    assert_equals(getComputedStyle($('none')).display, 'none', 'an element with display: none isn\'t a root, and stays as it is (#the-root)');
+  }, 'the display of a root is blockified');
+
+  test((t) => {
+    const $ = fixture(t, '<div id="a" class="huf"><p id="p"><b id="visible" style="visibility: visible"><i id="again" class="huf">A</i></b></p></div>');
+    assert_root($('a'));
+    assert_equals(getComputedStyle($('p')).position, 'static', 'an element that inherits the value isn\'t a root (#the-root)');
+    assert_equals(getComputedStyle($('p')).contentVisibility, 'visible', 'so its content-visibility is unchanged');
+    assert_equals(getComputedStyle($('visible')).position, 'static', 'nor is one with another value');
+    assert_root($('again'), 'one with the value whose parent has another');
+  }, 'only an element whose parent doesn\'t have the value is a root');
+
+  test((t) => {
+    const $ = fixture(t, `<div id="before">Before</div><div id="a" class="huf box">A<p>Text</p></div><div id="after">After</div>
+      <p id="line"><span id="x">x</span><span id="inline" class="huf box">hidden</span><span id="y">y</span></p>`);
+    assert_root($('a'));
+    assert_equals($('after').getBoundingClientRect().top, $('before').getBoundingClientRect().bottom,
+      'nothing of the box, not its padding, border, or margin either, takes up space (#the-root)');
+    assert_equals($('y').getBoundingClientRect().left, $('x').getBoundingClientRect().right, 'also in a line');
+  }, 'a root takes up no space');
+
+  test((t) => {
+    const $ = fixture(t, `<div style="display: flex; gap: 30px"><div id="fa">A</div><div id="fh" class="huf box">H</div><div id="fb">B</div></div>
+      <div style="display: grid; gap: 30px"><div id="ga">A</div><div id="gh" class="huf box">H</div><div id="gb">B</div></div>`);
+    assert_root($('fh'));
+    assert_root($('gh'));
+    assert_equals($('fb').getBoundingClientRect().left - $('fa').getBoundingClientRect().right, 30, 'it isn\'t a flex item, so there is one gap (#the-root)');
+    assert_equals($('gb').getBoundingClientRect().top - $('ga').getBoundingClientRect().bottom, 30, 'nor a grid item');
+  }, 'a root leaves no gap in a flex or grid container');
+
+  test((t) => {
+    const $ = fixture(t, `<table style="border-spacing: 0"><tr><td id="one">One<td id="cell" class="huf">Two<td id="three">Three<tr id="row" class="huf"><td>R<tr id="last"><td>L</table>`);
+    assert_root($('cell'));
+    assert_root($('row'));
+    assert_equals($('three').getBoundingClientRect().left, $('one').getBoundingClientRect().right, 'a hidden cell leaves its table (#the-root)');
+    assert_equals($('last').getBoundingClientRect().top, $('one').getBoundingClientRect().bottom, 'and so does a hidden row');
+  }, 'a hidden table cell or row leaves its table');
+
+  test((t) => {
+    const $ = fixture(t, `<div id="scroller" style="position: relative; width: 100px; height: 100px; overflow: auto">
+      <div id="a" class="huf" style="left: 500px; top: 500px; width: 300px; height: 300px">A</div></div>`);
+    assert_root($('a'));
+    assert_equals($('scroller').scrollWidth, 100, 'the box adds no scrollable overflow (#the-root)');
+    assert_equals($('scroller').scrollHeight, 100, 'on either axis');
+  }, 'a root adds no scrollable overflow');
+
+  test((t) => {
+    const $ = fixture(t, `<div id="a" class="huf" style="width: 100px; height: 100px; top: 0; left: 0">
+      <b id="visible" style="visibility: visible; position: absolute; inset: 0">A</b></div>`);
+    assert_root($('a'));
+    assert_array_equals(hits($('a')), [], 'neither the box nor a descendant with visibility: visible can be hit (#the-value, #the-root)');
+    assert_false($('visible').checkVisibility(), 'checkVisibility() is false for a descendant, whatever its own visibility (#other-features)');
+    assert_false($('a').checkVisibility({ visibilityProperty: true }), 'and for the root if it is asked about visibility');
+  }, 'a descendant can\'t show itself');
+
+  test((t) => {
+    const $ = fixture(t, `<div id="a" class="huf" tabindex="0"><button id="b">B</button><button id="visible" style="visibility: visible">V</button></div>`);
+    assert_root($('a'));
+    for (const id of ['a', 'b', 'visible']) {
+      $(id).focus();
+      assert_not_equals(document.activeElement, $(id), `${id} can't be focused (#the-value)`);
+    }
+  }, 'neither a root nor anything in it can be focused');
+
+  test((t) => {
+    const $ = fixture(t, '<div id="outer">Shown<div id="a" class="huf">secret <b style="visibility: visible">loud</b></div></div>');
+    assert_root($('a'));
+    assert_equals($('outer').innerText.trim(), 'Shown', 'innerText leaves the hidden text out (#other-features)');
+    getSelection().selectAllChildren($('outer'));
+    t.add_cleanup(() => getSelection().removeAllRanges());
+    assert_equals(getSelection().toString().trim(), 'Shown', 'and it can\'t be selected');
+  }, 'innerText and a selection leave out the hidden text');
+
+  test((t) => {
+    const $ = fixture(t, '<div id="before">Before</div><div id="a" class="huf box"><p id="p">A</p></div>');
+    assert_root($('a'));
+    $('a').className = 'box';
+    const style = getComputedStyle($('a'));
+    assert_equals(`${style.position} ${style.contentVisibility} ${style.visibility}`, 'static visible visible', 'without the value, the box is as it was (#the-root)');
+    assert_equals($('a').getBoundingClientRect().top - $('before').getBoundingClientRect().bottom, 20, 'it is back in the flow');
+    assert_true($('p').checkVisibility(), 'and its contents are rendered');
+    $('a').className = 'huf box';
+    assert_root($('a'));
+    assert_false($('p').checkVisibility(), 'and hidden again');
+  }, 'the value can come and go');
+
+  test((t) => {
+    const $ = fixture(t, '<div id="outer"><div id="a" class="huf">A</div></div>');
+    assert_root($('a'));
+    $('outer').className = 'huf';
+    assert_root($('outer'));
+    assert_equals(getComputedStyle($('a')).position, 'static', 'it stops being a root when its parent gets the value (#the-root)');
+    $('outer').className = '';
+    assert_root($('a'));
+  }, 'whether an element is a root follows its parent');
+
+  test((t) => {
+    const $ = fixture(t, '<style>#a::before { content: "xx"; padding: 10px; visibility: hidden-until-found; }</style><span id="a">A</span><span id="b">A</span>');
+    const before = getComputedStyle($('a'), '::before');
+    assert_equals(before.position, 'absolute', 'a ::before pseudo-element can be a root too (#the-root)');
+    assert_equals($('a').getBoundingClientRect().width, $('b').getBoundingClientRect().width, 'so it takes up no space');
+  }, 'a ::before pseudo-element can be a root');
+
+  test((t) => {
+    const $ = fixture(t, `<style>details::details-content { padding: 40px; } details:not([open])::details-content { visibility: hidden-until-found; }</style>
+      <details id="d"><summary id="s">S</summary><p id="p">Text</p></details>`);
+    assert_equals(getComputedStyle($('d'), '::details-content').position, 'absolute', 'precondition: it is a root (#the-root)');
+    assert_equals($('d').getBoundingClientRect().height, $('s').getBoundingClientRect().height, 'the padding of ::details-content takes up no space while it is closed (#example-details)');
+    $('d').open = true;
+    assert_greater_than($('d').getBoundingClientRect().height, 80, 'and is there when it is open');
+    assert_true($('p').checkVisibility(), 'with the contents');
+  }, 'the ::details-content of a closed details element can be a root');
+
+  test((t) => {
+    const $ = fixture(t, '<div id="a">A</div>');
+    const animation = $('a').animate([{ visibility: 'visible' }, { visibility: 'hidden-until-found' }], { duration: 1000, fill: 'both' });
+    animation.pause();
+    for (const time of [0, 500, 999]) {
+      animation.currentTime = time;
+      assert_equals(getComputedStyle($('a')).visibility, 'visible', `visible at ${time} of 1000 ms (#other-features)`);
+      assert_equals(getComputedStyle($('a')).position, 'static', 'and in the flow');
+    }
+    animation.currentTime = 1000;
+    assert_root($('a'), 'at the end');
+  }, 'an animation to the value is visible until its end');
+</script>

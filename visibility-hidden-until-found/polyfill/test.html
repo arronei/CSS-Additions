@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>visibility: hidden-until-found polyfill: tests</title>
+<script src="hidden-until-found.js"></script>
+<link rel="stylesheet" href="test.css">
+<style>
+  body { margin: 0; font: 16px/1 monospace; }
+  .box { padding: 10px; border: 5px solid; }
+  .huf, [hidden="until-found" i] { visibility: hidden-until-found !important; }
+</style>
+<div id="before">Before</div><div id="sheet" class="box huf">A <b id="child" style="visibility: visible">child</b></div><div id="after">After</div>
+<div id="attr" style="color: blue; visibility: hidden-until-found">attribute</div>
+<div id="linked">linked</div>
+<div id="found" class="box" hidden="until-found"><p id="target">Text</p></div>
+<pre id="log"></pre>
+<script>
+  'use strict';
+  const log = document.getElementById('log');
+  const tests = [];
+  const test = (name, body) => tests.push([name, body]);
+  const check = (ok, message) => { if (!ok) throw new Error(message); };
+  const $ = (id) => document.getElementById(id);
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const until = async (fn, ms = 2000) => { for (let t = 0; t < ms && !fn(); t += 20) await sleep(20); return fn(); };
+  const hidden = (el) => {
+    const { width, height } = el.getBoundingClientRect();
+    return getComputedStyle(el).contentVisibility === 'hidden' && !width && !height;
+  };
+
+  test('a rule in a <style> hides the element, its padding, and its border', () => {
+    check(hidden($('sheet')), 'not hidden');
+    check($('after').getBoundingClientRect().top === $('before').getBoundingClientRect().bottom, 'leaves a gap');
+  });
+  test('a descendant with visibility: visible stays hidden', () => check(!$('child').checkVisibility(), 'shows'));
+  test('a style attribute is rewritten, and its other declarations kept', () => {
+    check(hidden($('attr')), 'not hidden');
+    check(getComputedStyle($('attr')).color === 'rgb(0, 0, 255)', getComputedStyle($('attr')).color);
+  });
+  test('a same-origin <link> sheet is rewritten', async () => check(await until(() => hidden($('linked'))), 'not hidden'));
+  test('a link to a fragment opens an element with hidden="until-found"', async () => {
+    check(hidden($('found')), 'not hidden');
+    location.hash = '#target';
+    await sleep(100);
+    history.replaceState(null, '', location.pathname);
+    check($('target').checkVisibility(), 'still hidden');
+    check($('found').getBoundingClientRect().height > 30, 'without its padding and border');
+  });
+  test('an element added later with a style attribute is hidden', async () => {
+    const el = document.body.appendChild(Object.assign(document.createElement('div'), { textContent: 'late' }));
+    el.setAttribute('style', 'visibility: hidden-until-found');
+    const ok = await until(() => hidden(el));
+    el.remove();
+    check(ok, 'not hidden');
+  });
+
+  addEventListener('load', async () => {
+    let failed = 0;
+    for (const [name, body] of tests) {
+      try {
+        await body();
+        log.textContent += `PASS ${name}\n`;
+      } catch (e) {
+        failed++;
+        log.textContent += `FAIL ${name}: ${e.message}\n`;
+      }
+    }
+    log.textContent += `${tests.length - failed} of ${tests.length} passed\n`;
+  });
+</script>

@@ -1,0 +1,62 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>visibility: hidden-until-found: who opens the box</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/visibility-hidden-until-found/spec/#find-in-page">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<style>
+  [hidden="until-found" i], .huf { visibility: hidden-until-found; }
+  details:not([open])::details-content { visibility: hidden-until-found; }
+  .box { padding: 10px; border: 5px solid; }
+</style>
+<body>
+<script>
+  'use strict';
+
+  // Navigates to a fragment, which runs HTML's ancestor revealing algorithm as find-in-page does.
+  async function goTo(t, id) {
+    t.add_cleanup(() => { history.replaceState(null, '', location.pathname + location.search); scrollTo(0, 0); });
+    location.hash = `#${id}`;
+    await frames();
+  }
+
+  promise_test(async (t) => {
+    const $ = fixture(t, '<div style="height: 300vh"></div><div id="a" class="box" hidden="until-found"><p id="target-a">Text</p></div>');
+    assert_root($('a'));
+    const events = [];
+    $('a').addEventListener('beforematch', (e) => events.push(e.type));
+    await goTo(t, 'target-a');
+    assert_array_equals(events, ['beforematch'], 'HTML\'s steps run (#find-in-page)');
+    assert_false($('a').hasAttribute('hidden'), 'and remove the attribute');
+    assert_equals(getComputedStyle($('a')).position, 'static', 'so the rule doesn\'t match any more, and the box is in the flow (#example-intro)');
+    assert_true($('target-a').checkVisibility(), 'with its contents');
+    const { top } = $('target-a').getBoundingClientRect();
+    assert_true(top >= 0 && top < innerHeight, 'and the page scrolls to them, where they are now');
+  }, 'a link to a fragment opens an element with hidden="until-found"');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, '<details id="d"><summary>S</summary><div id="a" hidden="until-found"><p id="target-d">Text</p></div></details>');
+    assert_equals(getComputedStyle($('d'), '::details-content').position, 'absolute', 'precondition: it is a root (#the-root)');
+    await goTo(t, 'target-d');
+    assert_true($('d').open, 'the details element opens (#find-in-page)');
+    assert_false($('a').hidden, 'and so does the element in it');
+    assert_true($('target-d').checkVisibility(), 'so the target shows');
+  }, 'every root around the target is opened');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, '<div id="a" class="huf"><p id="target-p">Text</p></div>');
+    assert_root($('a'));
+    await goTo(t, 'target-p');
+    assert_root($('a'));
+    assert_false($('target-p').checkVisibility(), 'nothing in HTML can open this element, so it stays hidden (#example-plain)');
+  }, 'a plain element stays hidden');
+
+  promise_test(async (t) => {
+    const $ = fixture(t, '<div id="a" class="huf" hidden="until-found"><p id="target-c">Text</p></div>');
+    assert_root($('a'));
+    await goTo(t, 'target-c');
+    assert_false($('a').hasAttribute('hidden'), 'HTML opens the element');
+    assert_root($('a'), 'which stays hidden, because a style sheet still says so (#find-in-page)');
+  }, 'an element that still has the value after it is opened stays hidden');
+</script>

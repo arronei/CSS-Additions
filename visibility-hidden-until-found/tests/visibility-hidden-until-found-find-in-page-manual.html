@@ -1,0 +1,60 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>visibility: hidden-until-found: find-in-page (manual)</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/visibility-hidden-until-found/spec/#find-in-page">
+<script src="/resources/testharness.js"></script>
+<script>setup({ explicit_timeout: true });</script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helpers.js"></script>
+<style>
+  [hidden="until-found" i], .huf { visibility: hidden-until-found; }
+  details:not([open])::details-content { visibility: hidden-until-found; }
+  .box { padding: 1em; border: 3px solid; }
+  /* The words to search for are written by CSS, which find-in-page doesn't search, so the instructions don't match. */
+  [data-word]::after { content: attr(data-word); font-weight: bold; }
+  .step { border: 1px solid; padding: 0 1em 1em; margin-block: 1em; }
+  .step button { font: inherit; margin-inline-end: 0.5em; }
+</style>
+<body>
+<h1>Find-in-page reaches hidden contents that HTML can open</h1>
+<p>Find-in-page has no web-exposed API, so a person runs this test. For each step, open the browser's find bar (Ctrl+F, or
+  Cmd+F on macOS), search for the word shown in bold, and press Pass or Fail. Close the find bar between steps.</p>
+<div id="attribute" class="box" hidden="until-found">A zephyr is a light wind.</div>
+<details id="details"><summary>More</summary><p>A quokka is a small animal.</p></details>
+<div id="plain" class="huf box">A marmot is a large one.</div>
+
+<div class="step" data-step="attribute">
+  <h2>1. An element with hidden="until-found"</h2>
+  <p>No box should show above. Search for <span data-word="zephyr"></span>. There should be <strong>1 match</strong>, and a
+    box with a thick border and the text should appear, with the word marked in it.</p>
+</div>
+<div class="step" data-step="details">
+  <h2>2. A closed details element</h2>
+  <p>Search for <span data-word="quokka"></span>. There should be <strong>1 match</strong>, and "More" should open.</p>
+</div>
+<div class="step" data-step="plain">
+  <h2>3. An element that nothing can open</h2>
+  <p>Search for <span data-word="marmot"></span>. There should be <strong>no matches</strong>.</p>
+</div>
+<script>
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const checks = {
+    attribute: () => assert_root($('attribute')),
+    details: () => assert_equals(getComputedStyle($('details'), '::details-content').visibility, 'hidden-until-found', 'precondition'),
+    plain: () => assert_root($('plain')),
+  };
+  // Each step is a subtest with Pass and Fail buttons. Without the feature it fails at once.
+  for (const step of document.querySelectorAll('[data-step]')) {
+    let problem = null;
+    try { checks[step.dataset.step](); } catch (error) { problem = error; }
+    const answer = new Promise((resolve, reject) => {
+      const [pass, fail] = ['Pass', 'Fail'].map((textContent) => Object.assign(document.createElement('button'), { textContent, disabled: !!problem }));
+      pass.onclick = resolve;
+      fail.onclick = () => reject(new Error('the tester saw a different result than the step describes'));
+      step.append(pass, fail);
+      if (problem) step.append(Object.assign(document.createElement('p'), { textContent: `Failed before you could check it: ${problem.message}` }));
+    });
+    promise_test(() => (problem ? Promise.reject(problem) : answer), step.querySelector('h2').textContent.replace(/^\d+\.\s*/, ''));
+  }
+</script>

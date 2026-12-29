@@ -99,6 +99,7 @@ requirement in the spec, and which requirements have no test.
 | [Image rendering filters](../image-rendering/) | [Tests](../image-rendering/tests/) | [What the spec requires](../image-rendering/tests/REQUIREMENTS.md) |
 | [Copying truncated text](../truncated-text-copy/) | [Tests](../truncated-text-copy/tests/) | [What the spec requires](../truncated-text-copy/tests/REQUIREMENTS.md) |
 | [Visually hidden](../visibility-visually-hidden/) | [Tests](../visibility-visually-hidden/tests/) | [What the spec requires](../visibility-visually-hidden/tests/REQUIREMENTS.md) |
+| [Hidden until found](../visibility-hidden-until-found/) | [Tests](../visibility-hidden-until-found/tests/) | [What the spec requires](../visibility-hidden-until-found/tests/REQUIREMENTS.md) |
 | [Note presentations](../note-presentations/) | [Tests](../note-presentations/tests/) | [What the spec requires](../note-presentations/tests/REQUIREMENTS.md) |
 
 ### Tooltips and controls
