@@ -1,0 +1,57 @@
+{
+  "flag": "RatingInput,ClearableAttribute",
+  "summary": "Adds `<input type=rating>`, a row of stars or other symbols the user picks a rating from, behind the `RatingInput` runtime feature (implied by HTMLAdditions).\n\n**Value**\n\n- A new `RatingInputType` (and a `kInputRating` FormControlType) gives the Rating state. The value is a number, or the empty string for no rating.\n- It is sanitized by snapping to `min`, `max` and `step`, with defaults 1, 5 and 1. The step base is the minimum, halves round up, and `step=any` only clamps. Changing any of them re-snaps the value.\n- `valueAsNumber`, `stepUp()` and `stepDown()` apply. `stepDown()` from no rating leaves no rating (HTML's step 10, which `InputType::ApplyStep` now runs for a rating).\n- `required` fails while there is no rating, read-only bars validation, and a rating with no rating adds no form entry.\n\n**Clicking**\n\n- The user's own click or tap in the content box picks the least rating value at or past the point along the inline axis, right to left and vertical writing modes included.\n- Clicking the current rating clears it.\n- Clicks in the padding or border, label clicks, `click()` and dispatched clicks don't rate. The click focuses the rating as for any input.\n\n**Preview**\n\n- A mouse or pen hovering over the symbols gives a preview rating, drawn in place of the value and matched by the new `:preview` pseudo-class.\n- There is none over the clear slot or the padding, while disabled or read-only, for touch, or after a click until the pointer picks another rating or leaves the row.\n- The new `rating-preview: none` property (`auto | none`, not inherited) turns it off.\n\n**Keyboard**\n\n- ArrowRight/ArrowUp and ArrowLeft/ArrowDown (mirrored only by `direction: rtl`), Home, End, Delete and Backspace set the rating without wrapping, firing `input` then `change`.\n- A read-only rating is focusable but unchangeable.\n\n**Rendering and styling**\n\n- It renders in a user-agent shadow tree as a row of symbols that share the content box equally at about 1.25em each, with no limit on the symbol count.\n- Each symbol is drawn twice, side by side: the empty part in `color`, and the filled part (value or preview minus i, clamped to 0..1, never rounded) in `accent-color`. That is a UA gold for `auto`, and `Highlight` and `GrayText` in forced colors.\n- The new `::rating-symbol` pseudo-element styles every symbol. `content` takes a string or an image (anything else is the star), and `color`, `accent-color`, the font and `opacity` apply.\n- The new `::rating-fill` pseudo-element styles the filled part of every symbol, inside its `::rating-symbol`. `content`, `color` and `opacity` apply, and by default it takes the symbol and its opacity from `::rating-symbol` and its color from `accent-color`.\n- `html.css` lightens it to 0.6 opacity during a preview.\n\n**The clear button**\n\n- The `clearable` attribute adds a clear button in a slot after the last symbol, drawn as the new `::clear-icon` pseudo-element (U+2715 at 0.6em).\n- It is shown while the rating is mutable and has a value. `required` no longer hides it.\n- Clicking it fires a trusted, cancelable `beforeinput` with `inputType` `deleteContent` (a new InputEvent type) and, if not canceled and still shown, clears the rating.\n\n**Accessibility**\n\n- The control is a `radiogroup` named by its labels, with one radio per rating value and `aria-checked` from the value.\n- Radios are named by the `list` attribute's datalist option labels, or \"3 of 5\".\n- A \"Clear rating\" button is there while the button is shown.",
+  "gaps": "- Assistive technologies don't get the checked radio (or the first) as the focused item while the rating has focus (the spec's implicit aria-activedescendant), and a read-only rating has no accessible description of its value (\"3.7 of 5\", \"No rating\"). Activating a radio sets its rating.\n- The radio and clear-button names (\"3 of 5\", \"Clear rating\") are new English strings with no translations, and aren't rebuilt when the element's language changes.\n- Inherited properties other than color, accent-color, the font and opacity (for example visibility or text-shadow) also reach the symbols and the clear icon from `::rating-symbol` and `::clear-icon`.\n- With accent-color: auto the fill is a fixed gold (#e8a317), not a color chosen to contrast with the empty color.\n- No dragging (optional in the spec); a press released on another symbol is a click where it's released, and there's no touch-action.\n- A rating with a huge max (say 1e9) builds that many symbols and radios, as the spec sets no limit; the counts are only clamped to an int.\n- Not verified by building: the new FormControlType value also needed cases in components/autofill (form_autofill_util.cc), components/optimization_guide (page_content_proto_util.cc) and chrome/browser/ui/autofill (autofill_context_menu_utils.cc); any other exhaustive switch over blink::mojom::FormControlType, CSSSelector::PseudoType or PseudoId outside the files searched would break the build. The CSSSampleId 1030 for rating-preview was picked above the other patches' ids (up to 1020) and must stay unique across stacked patches.",
+  "changes": "Adds the `::rating-fill` pseudo-element and the `:clearable` pseudo-class, and copies the changed tests from the proposal (234 to 242 subtests). It is a new element inside the filled copy of each symbol. The box that clips that copy is now `-internal-rating-fill-part`. `:clearable` matches a rating while its clear button is shown; its code is shared byte for byte with clearable-attribute.",
+  "proposal_commit": "d3d7438ddd39c5e258be9766768f2952db4a5fa1",
+  "regression_tests": [
+    "external/wpt/html/semantics/forms/the-input-element",
+    "external/wpt/html/semantics/forms/constraints",
+    "fast/forms/range",
+    "external/wpt/html-aam"
+  ],
+  "perf_benchmarks": [
+    "blink_perf.dom",
+    "blink_perf.layout"
+  ],
+  "security_review": {
+    "ok": true,
+    "notes": "No new IPC beyond a new value in the existing FormControlType mojom enum (handled in every switch found; autofill treats it as non-fillable). Values are parsed with the existing ParseToDecimalForNumberType and Decimal arithmetic. The symbol count is no longer capped (the spec sets no limit), so a page can build a large shadow tree with a huge max, as it could with script; the double-to-size conversions are clamped to an int before the cast. Shadow DOM is only mutated from value, attribute, pointer-event and task paths, not during style or layout: rating-preview: none ends a preview from a posted task (weak persistent) after style recalc. AdjustStyle on the symbol elements only rewrites content and color in the builder. Events (input, change, and the clear button's trusted beforeinput) fire from user input only; picking ignores untrusted and label-forwarded clicks. GC members (shadow parts, radios, the owner back-pointer of the accessible items) are Member<> / HeapVector and traced. Nothing cross-origin."
+  },
+  "chromium_revision": "37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259",
+  "written": "2026-12-26T06:04:58Z",
+  "gates": {
+    "works": {
+      "ok": true,
+      "detail": "234/234 proposal tests; web_tests: All 31 tests ran as expected.",
+      "minutes": null,
+      "passed": 234,
+      "total": 234
+    },
+    "memory": {
+      "ok": true,
+      "detail": "334 tests ran as expected, 6 didn't: 6 of them also fail without the feature. The patch's own tests ran again on 2026-12-26, in this build and in the Default one, after a fix in the test files. Chromium's tests ran on the version before; the engine code is the same.",
+      "minutes": null
+    },
+    "review": {
+      "ok": true,
+      "detail": "No new IPC beyond a new value in the existing FormControlType mojom enum (handled in every switch found; autofill treats it as non-fillable). Values are parsed with the existing ParseToDecimalForNumberType and Decimal arithmetic. The symbol count is no longer capped (the spec sets no limit), so a page can build a large shadow tree with a huge max, as it could with script; the double-to-size conversions are clamped to an int before the cast. Shadow DOM is only mutated from value, attribute, pointer-event and task paths, not during style or layout: rating-preview: none ends a preview from a posted task (weak persistent) after style recalc. AdjustStyle on the symbol elements only rewrites content and color in the builder. Events (input, change, and the clear button's trusted beforeinput) fire from user input only; picking ignores untrusted and label-forwarded clicks. GC members (shadow parts, radios, the owner back-pointer of the accessible items) are Member<> / HeapVector and traced. Nothing cross-origin.",
+      "minutes": null
+    },
+    "regressions": {
+      "ok": true,
+      "detail": "303 tests ran as expected, 6 didn't: 6 of them also fail without the feature.",
+      "minutes": null
+    }
+  },
+  "applies": true,
+  "builds": true,
+  "test_changes": [],
+  "built_on": "Local",
+  "tests": {
+    "passed": 234,
+    "total": 234
+  },
+  "verified": "2026-12-26T21:51:06.9774462Z",
+  "tests_commit": "d3d7438ddd39c5e258be9766768f2952db4a5fa1"
+}

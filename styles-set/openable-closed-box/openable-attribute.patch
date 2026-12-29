@@ -1,0 +1,3041 @@
+From d4a8d989c3a3fadf30b40cd9128ca5b6ca47246e Mon Sep 17 00:00:00 2001
+From: Arron Eicholz <arronei@me.com>
+Date: Thu, 24 Dec 2026 17:49:42 -0800
+Subject: [PATCH] [WPI] The openable attribute
+
+Adds the openable and openablegroup attributes from the HTML Additions proposal: an element with openable opens and closes with its open attribute, through the toggle, open and close commands and openOpenable(), closeOpenable() and toggleOpenable(). OpenableAttribute runtime feature, implied by HTMLAdditions. Tests in wpt_internal/openable-attribute.
+https://arronei.github.io/HTML-Additions/openable-attribute/
+---
+ chrome/browser/about_flags.cc                      |   3 +
+ chrome/browser/flag-metadata.json                  |   7 +
+ chrome/browser/flag_descriptions.h                 |   6 +
+ .../blink/renderer/bindings/generated_in_core.gni  |   6 +
+ .../blink/renderer/bindings/idl_in_core.gni        |   2 +
+ .../blink/renderer/core/css/selector_checker.cc    |   7 +
+ .../core/display_lock/display_lock_utilities.cc    |  62 +++
+ .../core/display_lock/display_lock_utilities.h     |   3 +
+ third_party/blink/renderer/core/dom/element.cc     |  15 +
+ .../blink/renderer/core/exported/web_node.cc       |   4 +-
+ third_party/blink/renderer/core/html/build.gni     |   2 +
+ .../renderer/core/html/html_attribute_names.json5  |   2 +
+ .../blink/renderer/core/html/html_element.cc       |  52 ++
+ .../blink/renderer/core/html/html_element.idl      |   6 +
+ .../renderer/core/html/html_element_openable.idl   |  15 +
+ .../blink/renderer/core/html/openable_element.cc   | 535 +++++++++++++++++++++
+ .../blink/renderer/core/html/openable_element.h    |  85 ++++
+ .../blink/renderer/core/html/openable_options.idl  |  14 +
+ .../html/parser/html_document_parser_fastpath.cc   |  10 +
+ .../blink/renderer/core/html/resources/html.css    |  39 ++
+ .../modules/accessibility/ax_node_object.cc        |  11 +
+ .../renderer/modules/accessibility/ax_object.cc    |  23 +
+ .../platform/runtime_enabled_features.json5        |  14 +
+ .../wpt_internal/openable-attribute/README.md      |  32 ++
+ .../openable-attribute/REQUIREMENTS.md             |  81 ++++
+ .../openable-attribute/baseline-passes.json        |   1 +
+ .../wpt_internal/openable-attribute/commands.html  | 168 +++++++
+ .../wpt_internal/openable-attribute/events.html    | 281 +++++++++++
+ .../wpt_internal/openable-attribute/focus.html     | 198 ++++++++
+ .../wpt_internal/openable-attribute/groups.html    | 188 ++++++++
+ .../wpt_internal/openable-attribute/idl.html       | 112 +++++
+ .../openable-attribute/manual/openable-manual.html |  64 +++
+ .../openable-attribute/manual/steps.js             |  44 ++
+ .../wpt_internal/openable-attribute/rendering.html | 199 ++++++++
+ .../openable-attribute/resources/openable.js       |  44 ++
+ .../wpt_internal/openable-attribute/revealing.html | 168 +++++++
+ tools/metrics/histograms/enums.xml                 |   2 +
+ 37 files changed, 2504 insertions(+), 1 deletion(-)
+ create mode 100644 third_party/blink/renderer/core/html/html_element_openable.idl
+ create mode 100644 third_party/blink/renderer/core/html/openable_element.cc
+ create mode 100644 third_party/blink/renderer/core/html/openable_element.h
+ create mode 100644 third_party/blink/renderer/core/html/openable_options.idl
+ create mode 100644 third_party/blink/web_tests/wpt_internal/openable-attribute/README.md
+ create mode 100644 third_party/blink/web_tests/wpt_internal/openable-attribute/REQUIREMENTS.md
+ create mode 100644 third_party/blink/web_tests/wpt_internal/openable-attribute/baseline-passes.json
+ create mode 100644 third_party/blink/web_tests/wpt_internal/openable-attribute/commands.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/openable-attribute/events.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/openable-attribute/focus.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/openable-attribute/groups.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/openable-attribute/idl.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/openable-attribute/manual/openable-manual.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/openable-attribute/manual/steps.js
+ create mode 100644 third_party/blink/web_tests/wpt_internal/openable-attribute/rendering.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/openable-attribute/resources/openable.js
+ create mode 100644 third_party/blink/web_tests/wpt_internal/openable-attribute/revealing.html
+
+diff --git a/chrome/browser/about_flags.cc b/chrome/browser/about_flags.cc
+index a306559577d2c..0ba67e04fdbd6 100644
+--- a/chrome/browser/about_flags.cc
++++ b/chrome/browser/about_flags.cc
+@@ -5378,6 +5378,9 @@ const FeatureEntry kFeatureEntries[] = {
+      flag_descriptions::kExperimentalWebPlatformFeaturesName,
+      flag_descriptions::kExperimentalWebPlatformFeaturesDescription, kOsAll,
+      SINGLE_VALUE_TYPE(switches::kEnableExperimentalWebPlatformFeatures)},
++    {"enable-html-additions", flag_descriptions::kHTMLAdditionsName,
++     flag_descriptions::kHTMLAdditionsDescription, kOsAll,
++     FEATURE_VALUE_TYPE(blink::features::kHTMLAdditions)},
+     {"top-chrome-touch-ui", flag_descriptions::kTopChromeTouchUiName,
+      flag_descriptions::kTopChromeTouchUiDescription, kOsDesktop,
+      MULTI_VALUE_TYPE(kTopChromeTouchUiChoices)},
+diff --git a/chrome/browser/flag-metadata.json b/chrome/browser/flag-metadata.json
+index 0fdfe4ba40fcf..1a2e12d59367a 100644
+--- a/chrome/browser/flag-metadata.json
++++ b/chrome/browser/flag-metadata.json
+@@ -4163,6 +4163,13 @@
+     "owners": [ "liberato@chromium.org", "media-dev@chromium.org" ],
+     "expiry_milestone": 170
+   },
++  {
++    "name": "enable-html-additions",
++    "owners": [ "//third_party/blink/renderer/OWNERS" ],
++    // WPI: turns on the HTML Additions proposals patched into
++    // this build. Never upstreamed, so it doesn't expire.
++    "expiry_milestone": -1
++  },
+   {
+     "name": "enable-http-headers-injection",
+     "owners": [ "antoli@google.com", "cbe-cep-eng@google.com" ],
+diff --git a/chrome/browser/flag_descriptions.h b/chrome/browser/flag_descriptions.h
+index 47919e80f5d33..7d8b98e64047e 100644
+--- a/chrome/browser/flag_descriptions.h
++++ b/chrome/browser/flag_descriptions.h
+@@ -2684,6 +2684,12 @@ inline constexpr char kExperimentalWebPlatformFeaturesName[] =
+ inline constexpr char kExperimentalWebPlatformFeaturesDescription[] =
+     "Enables experimental Web Platform features that are in development.";
+ 
++inline constexpr char kHTMLAdditionsName[] = "Enable HTML Additions";
++inline constexpr char kHTMLAdditionsDescription[] =
++    "Turns on the HTML Additions proposals patched into this build: new HTML "
++    "elements and attributes being explored by Web Platform Incubator. See "
++    "https://arronei.github.io/HTML-Additions/";
++
+ inline constexpr char
+     kSafeBrowsingHashPrefixRealTimeLookupsOnIncognitoAndGuestName[] =
+         "Safe Browsing Hash Prefix Real Time Lookups on Incognito and Guest";
+diff --git a/third_party/blink/renderer/bindings/generated_in_core.gni b/third_party/blink/renderer/bindings/generated_in_core.gni
+index 646b7598e6ef8..6a4fbea3035ea 100644
+--- a/third_party/blink/renderer/bindings/generated_in_core.gni
++++ b/third_party/blink/renderer/bindings/generated_in_core.gni
+@@ -384,6 +384,8 @@ generated_dictionary_sources_in_core = [
+   "$root_gen_dir/third_party/blink/renderer/bindings/core/v8/v8_observable_inspector.h",
+   "$root_gen_dir/third_party/blink/renderer/bindings/core/v8/v8_observer.cc",
+   "$root_gen_dir/third_party/blink/renderer/bindings/core/v8/v8_observer.h",
++  "$root_gen_dir/third_party/blink/renderer/bindings/core/v8/v8_open_openable_options.cc",
++  "$root_gen_dir/third_party/blink/renderer/bindings/core/v8/v8_open_openable_options.h",
+   "$root_gen_dir/third_party/blink/renderer/bindings/core/v8/v8_optional_effect_timing.cc",
+   "$root_gen_dir/third_party/blink/renderer/bindings/core/v8/v8_optional_effect_timing.h",
+   "$root_gen_dir/third_party/blink/renderer/bindings/core/v8/v8_overscroll_event_init.cc",
+@@ -540,6 +542,8 @@ generated_dictionary_sources_in_core = [
+   "$root_gen_dir/third_party/blink/renderer/bindings/core/v8/v8_timeline_trigger_options.h",
+   "$root_gen_dir/third_party/blink/renderer/bindings/core/v8/v8_toggle_event_init.cc",
+   "$root_gen_dir/third_party/blink/renderer/bindings/core/v8/v8_toggle_event_init.h",
++  "$root_gen_dir/third_party/blink/renderer/bindings/core/v8/v8_toggle_openable_options.cc",
++  "$root_gen_dir/third_party/blink/renderer/bindings/core/v8/v8_toggle_openable_options.h",
+   "$root_gen_dir/third_party/blink/renderer/bindings/core/v8/v8_toggle_popover_options.cc",
+   "$root_gen_dir/third_party/blink/renderer/bindings/core/v8/v8_toggle_popover_options.h",
+   "$root_gen_dir/third_party/blink/renderer/bindings/core/v8/v8_tool_activated_event_init.cc",
+@@ -2084,6 +2088,8 @@ generated_union_sources_in_core = [
+   "$root_gen_dir/third_party/blink/renderer/bindings/core/v8/v8_union_boolean_string_unrestricteddouble.h",
+   "$root_gen_dir/third_party/blink/renderer/bindings/core/v8/v8_union_boolean_togglepopoveroptions.cc",
+   "$root_gen_dir/third_party/blink/renderer/bindings/core/v8/v8_union_boolean_togglepopoveroptions.h",
++  "$root_gen_dir/third_party/blink/renderer/bindings/core/v8/v8_union_boolean_toggleopenableoptions.cc",
++  "$root_gen_dir/third_party/blink/renderer/bindings/core/v8/v8_union_boolean_toggleopenableoptions.h",
+   "$root_gen_dir/third_party/blink/renderer/bindings/core/v8/v8_union_bytestringbytestringrecord_bytestringsequencesequence.cc",
+   "$root_gen_dir/third_party/blink/renderer/bindings/core/v8/v8_union_bytestringbytestringrecord_bytestringsequencesequence.h",
+   "$root_gen_dir/third_party/blink/renderer/bindings/core/v8/v8_union_compositeoperationorauto_compositeoperationorautosequence.cc",
+diff --git a/third_party/blink/renderer/bindings/idl_in_core.gni b/third_party/blink/renderer/bindings/idl_in_core.gni
+index 4dbd2026e3a8c..97bd31f2a17bc 100644
+--- a/third_party/blink/renderer/bindings/idl_in_core.gni
++++ b/third_party/blink/renderer/bindings/idl_in_core.gni
+@@ -453,6 +453,7 @@ static_idl_files_in_core = [
+   "//third_party/blink/renderer/core/html/html_dlist_element.idl",
+   "//third_party/blink/renderer/core/html/html_document.idl",
+   "//third_party/blink/renderer/core/html/html_element.idl",
++  "//third_party/blink/renderer/core/html/html_element_openable.idl",
+   "//third_party/blink/renderer/core/html/html_embed_element.idl",
+   "//third_party/blink/renderer/core/html/html_credential_element.idl",
+   "//third_party/blink/renderer/core/html/html_font_element.idl",
+@@ -518,6 +519,7 @@ static_idl_files_in_core = [
+   "//third_party/blink/renderer/core/html/media/html_media_element.idl",
+   "//third_party/blink/renderer/core/html/media/html_video_element.idl",
+   "//third_party/blink/renderer/core/html/media/media_error.idl",
++  "//third_party/blink/renderer/core/html/openable_options.idl",
+   "//third_party/blink/renderer/core/html/popover_options.idl",
+   "//third_party/blink/renderer/core/html/time_ranges.idl",
+   "//third_party/blink/renderer/core/html/track/audio_track.idl",
+diff --git a/third_party/blink/renderer/core/css/selector_checker.cc b/third_party/blink/renderer/core/css/selector_checker.cc
+index 7fc990ba92956..847c3c7207b87 100644
+--- a/third_party/blink/renderer/core/css/selector_checker.cc
++++ b/third_party/blink/renderer/core/css/selector_checker.cc
+@@ -90,6 +90,7 @@
+ #include "third_party/blink/renderer/core/html/media/html_audio_element.h"
+ #include "third_party/blink/renderer/core/html/media/html_media_element.h"
+ #include "third_party/blink/renderer/core/html/media/html_video_element.h"
++#include "third_party/blink/renderer/core/html/openable_element.h"
+ #include "third_party/blink/renderer/core/html/parser/html_parser_idioms.h"
+ #include "third_party/blink/renderer/core/html/shadow/shadow_element_names.h"
+ #include "third_party/blink/renderer/core/html/track/vtt/vtt_element.h"
+@@ -3041,6 +3042,12 @@ bool SelectorChecker::CheckPseudoClass(const SelectorCheckingContext& context,
+       if (force_pseudo_state) {
+         return true;
+       }
++      // WPI: an open openable element.
++      // https://arronei.github.io/HTML-Additions/openable-attribute/spec/#the-open-attribute
++      if (RuntimeEnabledFeatures::OpenableAttributeEnabled() &&
++          OpenableElement::IsOpen(element)) {
++        return true;
++      }
+       if (auto* dialog = DynamicTo<HTMLDialogElement>(element)) {
+         return dialog->FastHasAttribute(html_names::kOpenAttr);
+       } else if (auto* details = DynamicTo<HTMLDetailsElement>(element)) {
+diff --git a/third_party/blink/renderer/core/display_lock/display_lock_utilities.cc b/third_party/blink/renderer/core/display_lock/display_lock_utilities.cc
+index ed9ecb7464e87..9d5e96b539417 100644
+--- a/third_party/blink/renderer/core/display_lock/display_lock_utilities.cc
++++ b/third_party/blink/renderer/core/display_lock/display_lock_utilities.cc
+@@ -26,6 +26,7 @@
+ #include "third_party/blink/renderer/core/frame/local_frame_view.h"
+ #include "third_party/blink/renderer/core/html/canvas/html_canvas_element.h"
+ #include "third_party/blink/renderer/core/html/html_details_element.h"
++#include "third_party/blink/renderer/core/html/openable_element.h"
+ #include "third_party/blink/renderer/core/inspector/inspector_trace_events.h"
+ #include "third_party/blink/renderer/core/layout/layout_embedded_content.h"
+ #include "third_party/blink/renderer/core/layout/layout_shift_tracker.h"
+@@ -956,6 +957,10 @@ DisplayLockUtilities::RevealAutoExpandableAncestors(const Node& target) {
+   enum class AncestorType {
+     kDetails = 0,
+     kHiddenUntilFound = 1,
++    // WPI: a closed openable element without
++    // hidden="until-found".
++    // https://arronei.github.io/HTML-Additions/openable-attribute/spec/#revealing
++    kOpenable = 10,
+   };
+   HeapVector<std::pair<Member<HTMLElement>, AncestorType>> ancestors_to_reveal;
+ 
+@@ -968,6 +973,26 @@ DisplayLockUtilities::RevealAutoExpandableAncestors(const Node& target) {
+             std::make_pair(element, AncestorType::kHiddenUntilFound));
+       }
+     }
++    // WPI: an open openable element isn't appended for its
++    // hidden attribute, and a closed one without hidden="until-found" is
++    // appended as "openable".
++    // https://arronei.github.io/HTML-Additions/openable-attribute/spec/#revealing
++    if (RuntimeEnabledFeatures::OpenableAttributeEnabled()) {
++      auto* element = DynamicTo<HTMLElement>(ancestor);
++      if (element && OpenableElement::IsOpenable(*element)) {
++        if (OpenableElement::IsOpen(*element)) {
++          if (!ancestors_to_reveal.empty() &&
++              ancestors_to_reveal.back().first == element &&
++              ancestors_to_reveal.back().second ==
++                  AncestorType::kHiddenUntilFound) {
++            ancestors_to_reveal.pop_back();
++          }
++        } else if (!OpenableElement::HasHiddenUntilFound(*element)) {
++          ancestors_to_reveal.push_back(
++              std::make_pair(element, AncestorType::kOpenable));
++        }
++      }
++    }
+     if (auto* parent_details =
+             DynamicTo<HTMLDetailsElement>(ancestor.parentNode())) {
+       if (!parent_details->FastHasAttribute(html_names::kOpenAttr) &&
+@@ -984,6 +1009,43 @@ DisplayLockUtilities::RevealAutoExpandableAncestors(const Node& target) {
+     if (!reveal_pair.first->isConnected()) {
+       return reveal_result;
+     }
++    // WPI: openable elements, with no beforetoggle event. The
++    // loop goes on to the outer ancestors whatever a listener did.
++    // https://arronei.github.io/HTML-Additions/openable-attribute/spec/#revealing
++    if (reveal_pair.second == AncestorType::kOpenable) {
++      HTMLElement& element = *reveal_pair.first;
++      if (OpenableElement::IsOpenable(element) &&
++          !OpenableElement::IsOpen(element)) {
++        element.SetBooleanAttribute(html_names::kOpenAttr, true);
++        reveal_result.revealed_openable = true;
++      }
++      continue;
++    }
++    if (reveal_pair.second == AncestorType::kHiddenUntilFound &&
++        OpenableElement::IsOpenable(*reveal_pair.first)) {
++      HTMLElement& element = *reveal_pair.first;
++      if (OpenableElement::IsOpen(element)) {
++        continue;
++      }
++      element.DispatchEvent(
++          *Event::CreateBubble(event_type_names::kBeforematch));
++      if (!element.isConnected()) {
++        return reveal_result;
++      }
++      if (OpenableElement::IsOpenable(element)) {
++        // The hidden attribute stays, also if a listener changed it.
++        if (!OpenableElement::IsOpen(element)) {
++          element.SetBooleanAttribute(html_names::kOpenAttr, true);
++        }
++        reveal_result.revealed_hidden_until_found = true;
++        continue;
++      }
++      if (OpenableElement::HasHiddenUntilFound(element)) {
++        element.removeAttribute(html_names::kHiddenAttr);
++        reveal_result.revealed_hidden_until_found = true;
++      }
++      continue;
++    }
+     if (reveal_pair.second == AncestorType::kHiddenUntilFound) {
+       if (!EqualIgnoringAsciiCase(
+               reveal_pair.first->FastGetAttribute(html_names::kHiddenAttr),
+diff --git a/third_party/blink/renderer/core/display_lock/display_lock_utilities.h b/third_party/blink/renderer/core/display_lock/display_lock_utilities.h
+index 2317cffd33362..43eb27c298fbc 100644
+--- a/third_party/blink/renderer/core/display_lock/display_lock_utilities.h
++++ b/third_party/blink/renderer/core/display_lock/display_lock_utilities.h
+@@ -333,6 +333,9 @@ class CORE_EXPORT DisplayLockUtilities {
+   struct RevealResult {
+     bool revealed_details = false;
+     bool revealed_hidden_until_found = false;
++    // WPI: a closed openable element was opened.
++    // WebNode::RevealAutoExpandableAncestors updates layout after it.
++    bool revealed_openable = false;
+   };
+   // Walks up the ancestor chain and expands all elements with the
+   // hidden=until-found attribute and closed <details> elements. If any were
+diff --git a/third_party/blink/renderer/core/dom/element.cc b/third_party/blink/renderer/core/dom/element.cc
+index 31202e2644b58..4312e7572afc0 100644
+--- a/third_party/blink/renderer/core/dom/element.cc
++++ b/third_party/blink/renderer/core/dom/element.cc
+@@ -244,6 +244,7 @@
+ #include "third_party/blink/renderer/core/html/html_table_rows_collection.h"
+ #include "third_party/blink/renderer/core/html/html_template_element.h"
+ #include "third_party/blink/renderer/core/html/menu_safe_triangle.h"
++#include "third_party/blink/renderer/core/html/openable_element.h"
+ #include "third_party/blink/renderer/core/html/parser/fragment_parser.h"
+ #include "third_party/blink/renderer/core/html/parser/html_element_stack.h"
+ #include "third_party/blink/renderer/core/html/parser/html_parser_idioms.h"
+@@ -4616,6 +4617,13 @@ void Element::MovedFrom(ContainerNode& old_parent) {
+   DCHECK(!GetDocument().StatePreservingAtomicMoveInProgress());
+ 
+   UpdateSubframeThrottlingAfterMove(*this);
++
++  // WPI: open openable elements that moveBefore() moved to
++  // another tree give way to their groups.
++  // https://arronei.github.io/HTML-Additions/openable-attribute/spec/#groups
++  if (RuntimeEnabledFeatures::OpenableAttributeEnabled()) {
++    OpenableElement::MovedFrom(*this, old_parent);
++  }
+ }
+ 
+ void Element::UpdateFocusWithinAfterMove(Element* old_focus_within_parent) {
+@@ -9540,6 +9548,13 @@ FocusableState Element::IsFocusableState(UpdateBehavior update_behavior) const {
+   if (!isConnected() || !IsFocusableStyle(update_behavior)) {
+     return FocusableState::kNotFocusable;
+   }
++  // WPI: a closed openable element with hidden="until-found"
++  // keeps an empty box, but isn't focusable, whatever its tabindex.
++  // https://arronei.github.io/HTML-Additions/openable-attribute/spec/#accessibility
++  if (RuntimeEnabledFeatures::OpenableAttributeEnabled() &&
++      OpenableElement::IsClosedAndHiddenUntilFound(*this)) {
++    return FocusableState::kNotFocusable;
++  }
+   return SupportsFocus(update_behavior);
+ }
+ 
+diff --git a/third_party/blink/renderer/core/exported/web_node.cc b/third_party/blink/renderer/core/exported/web_node.cc
+index ba1f630014a0e..dfbe7ddbff985 100644
+--- a/third_party/blink/renderer/core/exported/web_node.cc
++++ b/third_party/blink/renderer/core/exported/web_node.cc
+@@ -343,7 +343,9 @@ bool WebNode::Focused() const {
+ 
+ void WebNode::RevealAutoExpandableAncestors() const {
+   auto result = DisplayLockUtilities::RevealAutoExpandableAncestors(*private_);
+-  if (result.revealed_details || result.revealed_hidden_until_found) {
++  // WPI: also after opening a closed openable element.
++  if (result.revealed_details || result.revealed_hidden_until_found ||
++      result.revealed_openable) {
+     private_->GetDocument().UpdateStyleAndLayout(DocumentUpdateReason::kInput);
+   }
+ }
+diff --git a/third_party/blink/renderer/core/html/build.gni b/third_party/blink/renderer/core/html/build.gni
+index 4f06276fb30f3..7807bbf28f4d2 100644
+--- a/third_party/blink/renderer/core/html/build.gni
++++ b/third_party/blink/renderer/core/html/build.gni
+@@ -553,6 +553,8 @@ blink_core_sources_html = [
+   "menu_safe_triangle.cc",
+   "menu_safe_triangle.h",
+   "nesting_level_incrementer.h",
++  "openable_element.cc",
++  "openable_element.h",
+   "persistent_widgets/document_persistent_widgets.cc",
+   "persistent_widgets/document_persistent_widgets.h",
+   "persistent_widgets/html_persistent_widget_element.cc",
+diff --git a/third_party/blink/renderer/core/html/html_attribute_names.json5 b/third_party/blink/renderer/core/html/html_attribute_names.json5
+index 8d8520308276f..2cc8021d3dd59 100644
+--- a/third_party/blink/renderer/core/html/html_attribute_names.json5
++++ b/third_party/blink/renderer/core/html/html_attribute_names.json5
+@@ -319,6 +319,8 @@
+     "onwebkittransitionend",
+     "onwheel",
+     "open",
++    "openable",
++    "openablegroup",
+     "optimum",
+     "overscrollcontainer",
+     "overscrollarea",
+diff --git a/third_party/blink/renderer/core/html/html_element.cc b/third_party/blink/renderer/core/html/html_element.cc
+index 1cdd4e64ad532..7de43b37c1b98 100644
+--- a/third_party/blink/renderer/core/html/html_element.cc
++++ b/third_party/blink/renderer/core/html/html_element.cc
+@@ -130,6 +130,7 @@
+ #include "third_party/blink/renderer/core/html/html_sub_menu_element.h"
+ #include "third_party/blink/renderer/core/html/html_template_element.h"
+ #include "third_party/blink/renderer/core/html/menu_safe_triangle.h"
++#include "third_party/blink/renderer/core/html/openable_element.h"
+ #include "third_party/blink/renderer/core/html/parser/html_parser_idioms.h"
+ #include "third_party/blink/renderer/core/html/unbounded_event_data.h"
+ #include "third_party/blink/renderer/core/html_names.h"
+@@ -461,6 +462,12 @@ bool HTMLElement::IsPresentationAttribute(const QualifiedName& name) const {
+       name == html_names::kInertAttr) {
+     return true;
+   }
++  // WPI: hidden="until-found" depends on open and openable, so
++  // the presentation attribute style cache has to key on them.
++  // https://arronei.github.io/HTML-Additions/openable-attribute/spec/#rendering
++  if (OpenableElement::IsPresentationAttribute(name)) {
++    return true;
++  }
+   return Element::IsPresentationAttribute(name);
+ }
+ 
+@@ -474,6 +481,15 @@ void HTMLElement::CollectStyleForPresentationAttribute(
+     const QualifiedName& name,
+     const AtomicString& value,
+     HeapVector<CSSPropertyValue, 8>& style) {
++  // WPI: on an open openable element, hidden="until-found"
++  // hides nothing. The UA style sheet can't override this mapping, which has
++  // author-level precedence.
++  // https://arronei.github.io/HTML-Additions/openable-attribute/spec/#rendering
++  if (name == html_names::kHiddenAttr &&
++      OpenableElement::ShowsUntilFoundContents(*this) &&
++      EqualIgnoringAsciiCase(value, keywords::kUntilFound)) {
++    return;
++  }
+   if (name == html_names::kAlignAttr) {
+     if (EqualIgnoringAsciiCase(value, "middle")) {
+       AddPropertyToPresentationAttributeStyle(style, CSSPropertyID::kTextAlign,
+@@ -1077,6 +1093,13 @@ void HTMLElement::AttributeChanged(const AttributeModificationParams& params) {
+                                 /*source=*/nullptr);
+     }
+   }
++
++  // WPI: open, openable and openablegroup. Skips the parser and
++  // cloning itself.
++  // https://arronei.github.io/HTML-Additions/openable-attribute/spec/#attribute-changes
++  if (RuntimeEnabledFeatures::OpenableAttributeEnabled()) {
++    OpenableElement::AttributeChanged(*this, params);
++  }
+ }
+ 
+ void HTMLElement::ParseAttribute(const AttributeModificationParams& params) {
+@@ -3577,6 +3600,12 @@ bool HTMLElement::IsValidBuiltinPopoverCommand(CommandEventType command) {
+ 
+ bool HTMLElement::IsValidBuiltinCommand(HTMLElement& invoker,
+                                         CommandEventType command) {
++  // WPI: toggle, open and close are valid for an openable
++  // element, before any check by element name.
++  // https://arronei.github.io/HTML-Additions/openable-attribute/spec/#commands
++  if (OpenableElement::IsValidCommand(*this, command)) {
++    return true;
++  }
+   if (Element::IsValidBuiltinCommand(invoker, command) ||
+       IsValidBuiltinPopoverCommand(command)) {
+     return true;
+@@ -3602,6 +3631,11 @@ bool HTMLElement::IsValidBuiltinCommand(HTMLElement& invoker,
+ bool HTMLElement::HandleCommandInternal(HTMLElement& invoker,
+                                         CommandEventType command,
+                                         UIEvent* activate_event) {
++  // WPI: toggle, open and close on an openable element.
++  // https://arronei.github.io/HTML-Additions/openable-attribute/spec/#commands
++  if (OpenableElement::HandleCommand(*this, invoker, command)) {
++    return true;
++  }
+   if (!IsValidBuiltinCommand(invoker, command)) {
+     return false;
+   }
+@@ -3840,6 +3874,18 @@ CommandEventType HTMLElement::GetCommandEventType(
+     return CommandEventType::kHidePopover;
+   }
+ 
++  // WPI: toggle and open for openable elements. They map to the
++  // same states as the details commands below (and in builtin-commands).
++  // https://arronei.github.io/HTML-Additions/openable-attribute/spec/#commands
++  if (RuntimeEnabledFeatures::OpenableAttributeEnabled()) {
++    if (EqualIgnoringAsciiCase(action, keywords::kToggle)) {
++      return CommandEventType::kToggle;
++    }
++    if (EqualIgnoringAsciiCase(action, keywords::kOpen)) {
++      return CommandEventType::kOpen;
++    }
++  }
++
+   // Dialog Cases
+   if (EqualIgnoringAsciiCase(action, keywords::kClose)) {
+     return CommandEventType::kClose;
+@@ -4305,6 +4351,12 @@ Node::InsertionNotificationRequest HTMLElement::InsertedInto(
+   Element::InsertedInto(insertion_point);
+   HideNonce();
+ 
++  // WPI: an open openable element gives way to its group.
++  // https://arronei.github.io/HTML-Additions/openable-attribute/spec/#groups
++  if (RuntimeEnabledFeatures::OpenableAttributeEnabled()) {
++    OpenableElement::InsertedInto(*this);
++  }
++
+   if (IsFormAssociatedCustomElement())
+     EnsureElementInternals().InsertedInto(insertion_point);
+ 
+diff --git a/third_party/blink/renderer/core/html/html_element.idl b/third_party/blink/renderer/core/html/html_element.idl
+index 2574682d6beab..096200874c464 100644
+--- a/third_party/blink/renderer/core/html/html_element.idl
++++ b/third_party/blink/renderer/core/html/html_element.idl
+@@ -91,6 +91,12 @@
+     [RuntimeEnabled=ContainerTiming, CEReactions, Reflect=containertiming, Measure] attribute DOMString containerTiming;
+     [RuntimeEnabled=ContainerTiming, CEReactions, Reflect=containertimingignore, Measure] attribute boolean containerTimingIgnore;
+ 
++    // WPI: the openable attribute. The methods are in
++    // html_element_openable.idl.
++    // https://arronei.github.io/HTML-Additions/openable-attribute/spec/#idl
++    [RuntimeEnabled=OpenableAttribute, CEReactions, Reflect] attribute boolean openable;
++    [RuntimeEnabled=OpenableAttribute, CEReactions, Reflect=openablegroup] attribute DOMString openableGroup;
++
+     // Non-standard APIs
+     [CEReactions, RaisesException=Setter, MeasureAs=HTMLElementInnerText, ImplementedAs=innerTextForBinding] attribute ([LegacyNullToEmptyString] DOMString or TrustedScript) innerText;
+     [CEReactions, RaisesException=Setter, MeasureAs=HTMLElementOuterText] attribute [LegacyNullToEmptyString] DOMString outerText;
+diff --git a/third_party/blink/renderer/core/html/html_element_openable.idl b/third_party/blink/renderer/core/html/html_element_openable.idl
+new file mode 100644
+index 0000000000000..289be07777128
+--- /dev/null
++++ b/third_party/blink/renderer/core/html/html_element_openable.idl
+@@ -0,0 +1,15 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++// WPI: the openable attribute.
++// https://arronei.github.io/HTML-Additions/openable-attribute/spec/#idl
++// The openable and openableGroup attributes are in html_element.idl, which
++// reflects them.
++[
++    ImplementedAs=OpenableElement
++] partial interface HTMLElement {
++    [RuntimeEnabled=OpenableAttribute, CEReactions, RaisesException] undefined openOpenable(optional OpenOpenableOptions options = {});
++    [RuntimeEnabled=OpenableAttribute, CEReactions, RaisesException] undefined closeOpenable(optional OpenOpenableOptions options = {});
++    [RuntimeEnabled=OpenableAttribute, CEReactions, RaisesException] boolean toggleOpenable(optional (ToggleOpenableOptions or boolean) options = {});
++};
+diff --git a/third_party/blink/renderer/core/html/openable_element.cc b/third_party/blink/renderer/core/html/openable_element.cc
+new file mode 100644
+index 0000000000000..1ea3359855521
+--- /dev/null
++++ b/third_party/blink/renderer/core/html/openable_element.cc
+@@ -0,0 +1,535 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#include "third_party/blink/renderer/core/html/openable_element.h"
++
++#include <optional>
++
++#include "base/no_destructor.h"
++#include "third_party/blink/public/mojom/input/focus_type.mojom-blink.h"
++#include "third_party/blink/public/platform/task_type.h"
++#include "third_party/blink/renderer/bindings/core/v8/v8_focus_options.h"
++#include "third_party/blink/renderer/bindings/core/v8/v8_open_openable_options.h"
++#include "third_party/blink/renderer/bindings/core/v8/v8_toggle_openable_options.h"
++#include "third_party/blink/renderer/bindings/core/v8/v8_union_boolean_toggleopenableoptions.h"
++#include "third_party/blink/renderer/core/accessibility/ax_object_cache.h"
++#include "third_party/blink/renderer/core/css/css_selector.h"
++#include "third_party/blink/renderer/core/dom/container_node.h"
++#include "third_party/blink/renderer/core/dom/document.h"
++#include "third_party/blink/renderer/core/dom/element_traversal.h"
++#include "third_party/blink/renderer/core/dom/focus_params.h"
++#include "third_party/blink/renderer/core/dom/node_lists_node_data.h"
++#include "third_party/blink/renderer/core/dom/tree_scope.h"
++#include "third_party/blink/renderer/core/event_type_names.h"
++#include "third_party/blink/renderer/core/events/toggle_event.h"
++#include "third_party/blink/renderer/core/html/forms/html_button_element.h"
++#include "third_party/blink/renderer/core/html/forms/html_input_element.h"
++#include "third_party/blink/renderer/core/html/forms/html_select_element.h"
++#include "third_party/blink/renderer/core/html/html_collection.h"
++#include "third_party/blink/renderer/core/html/html_details_element.h"
++#include "third_party/blink/renderer/core/html/html_dialog_element.h"
++#include "third_party/blink/renderer/core/html/html_element.h"
++#include "third_party/blink/renderer/core/html_names.h"
++#include "third_party/blink/renderer/core/keywords.h"
++#include "third_party/blink/renderer/platform/bindings/exception_state.h"
++#include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_map.h"
++#include "third_party/blink/renderer/platform/heap/collection_support/heap_vector.h"
++#include "third_party/blink/renderer/platform/heap/garbage_collected.h"
++#include "third_party/blink/renderer/platform/heap/member.h"
++#include "third_party/blink/renderer/platform/heap/persistent.h"
++#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
++#include "third_party/blink/renderer/platform/scheduler/public/post_cancellable_task.h"
++#include "third_party/blink/renderer/platform/wtf/functional.h"
++
++namespace blink {
++
++namespace {
++
++// The per-element state that the spec gives every HTML element: the pending
++// source, the opener, and the openable toggle task tracker
++// (#opening-and-closing, #attribute-changes). It is kept in a side table
++// rather than in ElementRareData, so the patch stacks with the others.
++// TODO: arronei: move to ElementRareData if this is upstreamed.
++class OpenableState final : public GarbageCollected<OpenableState> {
++ public:
++  void Trace(Visitor* visitor) const {
++    visitor->Trace(pending_source);
++    visitor->Trace(opener);
++  }
++
++  Member<Element> pending_source;
++  Member<Element> opener;
++  // The openable toggle task tracker: its task, and its old state.
++  TaskHandle toggle_task;
++  String toggle_old_state;
++};
++
++using OpenableStateMap =
++    GCedHeapHashMap<WeakMember<HTMLElement>, Member<OpenableState>>;
++
++OpenableStateMap& StateMap() {
++  static base::NoDestructor<Persistent<OpenableStateMap>> map(
++      MakeGarbageCollected<OpenableStateMap>());
++  return **map;
++}
++
++OpenableState* GetState(const HTMLElement& element) {
++  auto it = StateMap().find(const_cast<HTMLElement*>(&element));
++  return it == StateMap().end() ? nullptr : it->value.Get();
++}
++
++OpenableState& EnsureState(HTMLElement& element) {
++  auto result = StateMap().insert(&element, nullptr);
++  if (result.is_new_entry) {
++    result.stored_value->value = MakeGarbageCollected<OpenableState>();
++  }
++  return *result.stored_value->value;
++}
++
++// The four elements that have an open state of their own.
++bool IsExcludedElement(const Element& element) {
++  return IsA<HTMLDetailsElement>(element) || IsA<HTMLDialogElement>(element) ||
++         IsA<HTMLInputElement>(element) || IsA<HTMLSelectElement>(element);
++}
++
++const AtomicString& StateKeyword(bool open) {
++  return open ? keywords::kOpen : keywords::kClosed;
++}
++
++// https://arronei.github.io/HTML-Additions/openable-attribute/spec/#queue-an-openable-toggle-event-task
++void QueueOpenableToggleEventTask(HTMLElement& element,
++                                  bool old_open,
++                                  bool new_open,
++                                  Element* source) {
++  OpenableState& state = EnsureState(element);
++  String old_state = StateKeyword(old_open);
++  if (state.toggle_task.IsActive()) {
++    old_state = state.toggle_old_state;
++    state.toggle_task.Cancel();
++  }
++  state.toggle_old_state = old_state;
++  ToggleEvent* event =
++      ToggleEvent::Create(event_type_names::kToggle, Event::Cancelable::kNo,
++                          old_state, StateKeyword(new_open), source);
++  state.toggle_task = PostCancellableTask(
++      *element.GetDocument().GetTaskRunner(TaskType::kDOMManipulation),
++      FROM_HERE,
++      BindOnce(
++          [](HTMLElement* element, ToggleEvent* event) {
++            DCHECK(element);
++            element->DispatchEvent(*event);
++          },
++          WrapPersistent(&element), WrapPersistent(event)));
++}
++
++// The other members of the element's openable group, in tree order: openable
++// elements in the same tree with the same non-empty openablegroup value,
++// compared case-sensitively (#groups).
++HeapVector<Member<HTMLElement>> OthersInGroup(HTMLElement& element) {
++  HeapVector<Member<HTMLElement>> result;
++  if (!OpenableElement::IsOpenable(element)) {
++    return result;
++  }
++  const AtomicString& name =
++      element.FastGetAttribute(html_names::kOpenablegroupAttr);
++  if (name.empty()) {
++    return result;
++  }
++  // TODO: arronei: this walks the whole tree for each change in a named
++  // group, as HTMLDetailsElement does for its name groups.
++  Node& root = element.TreeRoot();
++  auto consider = [&](HTMLElement& candidate) {
++    if (&candidate != &element && OpenableElement::IsOpenable(candidate) &&
++        candidate.FastGetAttribute(html_names::kOpenablegroupAttr) == name) {
++      result.push_back(&candidate);
++    }
++  };
++  if (auto* root_element = DynamicTo<HTMLElement>(root)) {
++    consider(*root_element);
++  }
++  for (HTMLElement& candidate : Traversal<HTMLElement>::DescendantsOf(root)) {
++    consider(candidate);
++  }
++  return result;
++}
++
++// https://arronei.github.io/HTML-Additions/openable-attribute/spec/#close-the-others-in-the-openable-group
++void CloseOthersInGroup(HTMLElement& element) {
++  for (HTMLElement* other : OthersInGroup(element)) {
++    if (OpenableElement::IsOpen(*other)) {
++      other->removeAttribute(html_names::kOpenAttr);
++    }
++  }
++}
++
++// The button's expanded state and controls relation depend on the target
++// (#accessibility).
++void MarkAccessibilityDirty(HTMLElement& element) {
++  if (!element.isConnected()) {
++    return;
++  }
++  AXObjectCache* cache = element.GetDocument().ExistingAXObjectCache();
++  if (!cache) {
++    return;
++  }
++  cache->MarkElementDirty(&element);
++  for (Element* invoker :
++       *element.GetTreeScope().RootNode().CommandInvokers()) {
++    auto* html_invoker = DynamicTo<HTMLElement>(invoker);
++    if (html_invoker && html_invoker->commandForElement() == &element) {
++      cache->MarkElementDirty(invoker);
++    }
++  }
++}
++
++bool IsOpeningCommand(const HTMLButtonElement& button) {
++  CommandEventType command = HTMLElement::GetCommandEventType(
++      button.command(), button.GetExecutionContext());
++  return command == CommandEventType::kToggle ||
++         command == CommandEventType::kOpen;
++}
++
++// https://arronei.github.io/HTML-Additions/openable-attribute/spec/#return-focus-from-an-openable-element
++void ReturnFocus(HTMLElement& element) {
++  HeapVector<Member<Element>> candidates;
++  if (OpenableState* state = GetState(element); state && state->opener) {
++    candidates.push_back(state->opener);
++  }
++  if (element.isConnected()) {
++    for (Element* invoker :
++         *element.GetTreeScope().RootNode().CommandInvokers()) {
++      auto* button = DynamicTo<HTMLButtonElement>(invoker);
++      if (button && button->commandForElement() == &element &&
++          IsOpeningCommand(*button)) {
++        candidates.push_back(button);
++      }
++    }
++  }
++  for (Element* candidate : candidates) {
++    if (!candidate->isConnected() ||
++        &candidate->GetDocument() != &element.GetDocument() ||
++        element.IsShadowIncludingInclusiveAncestorOf(*candidate)) {
++      continue;
++    }
++    // IsFocusable() updates style and the layout tree, so the layout object
++    // tells whether the candidate is being rendered.
++    if (!candidate->IsFocusable() || !candidate->GetLayoutObject()) {
++      continue;
++    }
++    FocusOptions* focus_options = FocusOptions::Create();
++    focus_options->setPreventScroll(true);
++    candidate->Focus(FocusParams(SelectionBehaviorOnFocus::kRestore,
++                                 mojom::blink::FocusType::kScript,
++                                 /*capabilities=*/nullptr, focus_options));
++    return;
++  }
++}
++
++}  // namespace
++
++// static
++bool OpenableElement::IsOpenable(const Element& element) {
++  return RuntimeEnabledFeatures::OpenableAttributeEnabled() &&
++         element.IsHTMLElement() &&
++         element.FastHasAttribute(html_names::kOpenableAttr) &&
++         !IsExcludedElement(element);
++}
++
++// static
++bool OpenableElement::IsOpen(const Element& element) {
++  return IsOpenable(element) && element.FastHasAttribute(html_names::kOpenAttr);
++}
++
++// static
++bool OpenableElement::HasHiddenUntilFound(const Element& element) {
++  return EqualIgnoringAsciiCase(
++      element.FastGetAttribute(html_names::kHiddenAttr), keywords::kUntilFound);
++}
++
++// static
++bool OpenableElement::IsClosedAndHiddenUntilFound(const Element& element) {
++  return IsOpenable(element) &&
++         !element.FastHasAttribute(html_names::kOpenAttr) &&
++         HasHiddenUntilFound(element);
++}
++
++// static
++void OpenableElement::AttributeChanged(
++    HTMLElement& element,
++    const Element::AttributeModificationParams& params) {
++  if (!RuntimeEnabledFeatures::OpenableAttributeEnabled()) {
++    return;
++  }
++  const QualifiedName& name = params.name;
++  const bool is_open_attr = name == html_names::kOpenAttr;
++  const bool is_openable_attr = name == html_names::kOpenableAttr;
++  if (!is_open_attr && !is_openable_attr &&
++      name != html_names::kOpenablegroupAttr) {
++    return;
++  }
++  // https://arronei.github.io/HTML-Additions/openable-attribute/spec/#attribute-changes
++  // Not for the attributes that the parser or cloning gives a new element.
++  if (params.reason != Element::AttributeModificationReason::kDirectly) {
++    return;
++  }
++
++  // 1-2. Whether it was, and is, an openable element with an open attribute.
++  const bool can_be_openable = !IsExcludedElement(element);
++  bool was_open;
++  bool is_open;
++  if (is_open_attr) {
++    const bool openable =
++        can_be_openable && element.FastHasAttribute(html_names::kOpenableAttr);
++    was_open = openable && !params.old_value.IsNull();
++    is_open = openable && !params.new_value.IsNull();
++  } else if (is_openable_attr) {
++    const bool has_open =
++        can_be_openable && element.FastHasAttribute(html_names::kOpenAttr);
++    was_open = has_open && !params.old_value.IsNull();
++    is_open = has_open && !params.new_value.IsNull();
++  } else {
++    was_open = is_open = IsOpen(element);
++  }
++
++  OpenableState* state = GetState(element);
++  Element* pending_source = state ? state->pending_source.Get() : nullptr;
++
++  // 3. Queue the toggle event.
++  if (was_open != is_open) {
++    QueueOpenableToggleEventTask(element, was_open, is_open, pending_source);
++    element.PseudoStateChanged(CSSSelector::kPseudoOpen);
++  }
++  if (was_open != is_open || is_openable_attr) {
++    MarkAccessibilityDirty(element);
++  }
++
++  // 4. The opener is the source of the change that opened it.
++  if (!was_open && is_open) {
++    EnsureState(element).opener = pending_source;
++  }
++
++  // 5-6. Groups.
++  if (is_open_attr) {
++    if (!was_open && is_open) {
++      CloseOthersInGroup(element);
++    }
++  } else {
++    GiveWay(element);
++  }
++}
++
++// static
++bool OpenableElement::IsPresentationAttribute(const QualifiedName& name) {
++  return RuntimeEnabledFeatures::OpenableAttributeEnabled() &&
++         (name == html_names::kOpenableAttr || name == html_names::kOpenAttr);
++}
++
++// static
++bool OpenableElement::ShowsUntilFoundContents(const HTMLElement& element) {
++  return IsOpen(element);
++}
++
++// static
++void OpenableElement::GiveWay(HTMLElement& element) {
++  // https://arronei.github.io/HTML-Additions/openable-attribute/spec/#give-way-to-an-openable-group
++  if (!IsOpen(element)) {
++    return;
++  }
++  for (HTMLElement* other : OthersInGroup(element)) {
++    if (IsOpen(*other)) {
++      element.removeAttribute(html_names::kOpenAttr);
++      return;
++    }
++  }
++}
++
++// static
++void OpenableElement::InsertedInto(HTMLElement& element) {
++  if (!RuntimeEnabledFeatures::OpenableAttributeEnabled() ||
++      element.IsInAtomicMoveSubtree()) {
++    // A moveBefore() is handled in MovedFrom(), once it is done.
++    return;
++  }
++  GiveWay(element);
++}
++
++// static
++void OpenableElement::MovedFrom(Element& moved, ContainerNode& old_parent) {
++  if (!RuntimeEnabledFeatures::OpenableAttributeEnabled()) {
++    return;
++  }
++  // Only a move to another tree changes the groups (#groups).
++  if (&old_parent.TreeRoot() == &moved.TreeRoot()) {
++    return;
++  }
++  HeapVector<Member<HTMLElement>> elements;
++  for (Element& element : ElementTraversal::InclusiveDescendantsOf(moved)) {
++    if (auto* html_element = DynamicTo<HTMLElement>(element)) {
++      elements.push_back(html_element);
++    }
++  }
++  for (HTMLElement* element : elements) {
++    GiveWay(*element);
++  }
++}
++
++// static
++bool OpenableElement::IsValidCommand(const HTMLElement& target,
++                                     CommandEventType command) {
++  return (command == CommandEventType::kToggle ||
++          command == CommandEventType::kOpen ||
++          command == CommandEventType::kClose) &&
++         IsOpenable(target);
++}
++
++// static
++bool OpenableElement::HandleCommand(HTMLElement& target,
++                                    HTMLElement& invoker,
++                                    CommandEventType command) {
++  // https://arronei.github.io/HTML-Additions/openable-attribute/spec/#commands
++  // The state is read after the command event, which can have changed it.
++  if (!IsValidCommand(target, command)) {
++    return false;
++  }
++  // The activation behavior returns when the target isn't connected.
++  if (!target.isConnected()) {
++    return true;
++  }
++  const bool open = command == CommandEventType::kOpen ||
++                    (command == CommandEventType::kToggle && !IsOpen(target));
++  SetOpenState(target, open, &invoker);
++  return true;
++}
++
++// static
++HTMLElement* OpenableElement::CommandTarget(const Element& invoker) {
++  if (!RuntimeEnabledFeatures::OpenableAttributeEnabled()) {
++    return nullptr;
++  }
++  const auto* button = DynamicTo<HTMLButtonElement>(invoker);
++  if (!button) {
++    return nullptr;
++  }
++  auto* target = DynamicTo<HTMLElement>(button->commandForElement());
++  if (!target) {
++    return nullptr;
++  }
++  CommandEventType command = HTMLElement::GetCommandEventType(
++      button->command(), button->GetExecutionContext());
++  if (!IsValidCommand(*target, command)) {
++    return nullptr;
++  }
++  // A button inside its target, such as a close button, is neither expanded
++  // nor controlling it. Only accessibility uses this; the command still works.
++  if (target->IsShadowIncludingInclusiveAncestorOf(*button)) {
++    return nullptr;
++  }
++  return target;
++}
++
++// static
++void OpenableElement::SetOpenState(HTMLElement& element,
++                                   bool open,
++                                   Element* source) {
++  // https://arronei.github.io/HTML-Additions/openable-attribute/spec/#set-the-open-state
++  const bool was_open = IsOpen(element);
++  if (open == was_open) {
++    return;
++  }
++
++  ToggleEvent* event = ToggleEvent::Create(
++      event_type_names::kBeforetoggle,
++      open ? Event::Cancelable::kYes : Event::Cancelable::kNo,
++      StateKeyword(was_open), StateKeyword(open), source);
++  element.DispatchEvent(*event);
++  if (event->defaultPrevented()) {
++    return;
++  }
++  // A listener may have changed either.
++  if (!IsOpenable(element) || IsOpen(element) == open) {
++    return;
++  }
++
++  OpenableState* state = &EnsureState(element);
++  state->pending_source = source;
++  if (open) {
++    element.SetBooleanAttribute(html_names::kOpenAttr, true);
++    state->pending_source = nullptr;
++    if (element.isConnected()) {
++      // The popover focusing steps.
++      element.SetPopoverFocusOnShow();
++    }
++    return;
++  }
++
++  Element* focused = element.GetDocument().FocusedElement();
++  const bool had_focus =
++      focused && element.IsShadowIncludingInclusiveAncestorOf(*focused);
++  element.removeAttribute(html_names::kOpenAttr);
++  state->pending_source = nullptr;
++  if (had_focus) {
++    ReturnFocus(element);
++  }
++}
++
++// static
++void OpenableElement::openOpenable(HTMLElement& element,
++                                   const OpenOpenableOptions* options,
++                                   ExceptionState& exception_state) {
++  if (!IsOpenable(element)) {
++    exception_state.ThrowDOMException(DOMExceptionCode::kNotSupportedError,
++                                      "The element is not openable.");
++    return;
++  }
++  Element* source =
++      options && options->hasSource() ? options->source() : nullptr;
++  SetOpenState(element, /*open=*/true, source);
++}
++
++// static
++void OpenableElement::closeOpenable(HTMLElement& element,
++                                    const OpenOpenableOptions* options,
++                                    ExceptionState& exception_state) {
++  if (!IsOpenable(element)) {
++    exception_state.ThrowDOMException(DOMExceptionCode::kNotSupportedError,
++                                      "The element is not openable.");
++    return;
++  }
++  Element* source =
++      options && options->hasSource() ? options->source() : nullptr;
++  SetOpenState(element, /*open=*/false, source);
++}
++
++// static
++bool OpenableElement::toggleOpenable(
++    HTMLElement& element,
++    V8UnionBooleanOrToggleOpenableOptions* options,
++    ExceptionState& exception_state) {
++  if (!IsOpenable(element)) {
++    exception_state.ThrowDOMException(DOMExceptionCode::kNotSupportedError,
++                                      "The element is not openable.");
++    return false;
++  }
++  std::optional<bool> force;
++  Element* source = nullptr;
++  if (options && options->IsBoolean()) {
++    force = options->GetAsBoolean();
++  } else if (options && options->IsToggleOpenableOptions()) {
++    const ToggleOpenableOptions* dictionary =
++        options->GetAsToggleOpenableOptions();
++    if (dictionary->hasForce()) {
++      force = dictionary->force();
++    }
++    if (dictionary->hasSource()) {
++      source = dictionary->source();
++    }
++  }
++  if (!force.has_value()) {
++    force = !IsOpen(element);
++  }
++  SetOpenState(element, *force, source);
++  return IsOpen(element);
++}
++
++}  // namespace blink
+diff --git a/third_party/blink/renderer/core/html/openable_element.h b/third_party/blink/renderer/core/html/openable_element.h
+new file mode 100644
+index 0000000000000..c3587d56bbb16
+--- /dev/null
++++ b/third_party/blink/renderer/core/html/openable_element.h
+@@ -0,0 +1,85 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef THIRD_PARTY_BLINK_RENDERER_CORE_HTML_OPENABLE_ELEMENT_H_
++#define THIRD_PARTY_BLINK_RENDERER_CORE_HTML_OPENABLE_ELEMENT_H_
++
++#include "third_party/blink/renderer/core/core_export.h"
++#include "third_party/blink/renderer/core/dom/element.h"
++#include "third_party/blink/renderer/platform/wtf/allocator/allocator.h"
++
++namespace blink {
++
++class ContainerNode;
++class ExceptionState;
++class HTMLElement;
++class OpenOpenableOptions;
++class QualifiedName;
++class V8UnionBooleanOrToggleOpenableOptions;
++
++// WPI: the openable attribute, which lets any HTML element other
++// than details, dialog, input and select open and close in place.
++// https://arronei.github.io/HTML-Additions/openable-attribute/spec/
++//
++// Everything here is gated on
++// RuntimeEnabledFeatures::OpenableAttributeEnabled() by the callers, or returns
++// early when it is off.
++class CORE_EXPORT OpenableElement {
++  STATIC_ONLY(OpenableElement);
++
++ public:
++  // https://arronei.github.io/HTML-Additions/openable-attribute/spec/#openable-element
++  static bool IsOpenable(const Element&);
++  // An openable element with an open attribute.
++  static bool IsOpen(const Element&);
++  // A closed openable element whose hidden attribute is in the Hidden Until
++  // Found state. It keeps its box but isn't focusable or in the accessibility
++  // tree (#accessibility).
++  static bool IsClosedAndHiddenUntilFound(const Element&);
++  static bool HasHiddenUntilFound(const Element&);
++
++  // HTMLElement::AttributeChanged() hook for open, openable and openablegroup
++  // (#attribute-changes).
++  static void AttributeChanged(HTMLElement&,
++                               const Element::AttributeModificationParams&);
++  // open and openable are presentation attributes, so the presentation
++  // attribute style cache keys on them: hidden="until-found" maps to
++  // content-visibility: hidden only while the element is closed (#rendering).
++  static bool IsPresentationAttribute(const QualifiedName&);
++  static bool ShowsUntilFoundContents(const HTMLElement&);
++  // HTMLElement::InsertedInto() and Element::MovedFrom() hooks (#groups).
++  static void InsertedInto(HTMLElement&);
++  static void MovedFrom(Element&, ContainerNode& old_parent);
++  static void GiveWay(HTMLElement&);
++
++  // Commands (#commands).
++  static bool IsValidCommand(const HTMLElement& target, CommandEventType);
++  // Runs toggle, open or close on an openable target and returns true, or
++  // returns false when the target or the command isn't one of these.
++  static bool HandleCommand(HTMLElement& target,
++                            HTMLElement& invoker,
++                            CommandEventType);
++  // For accessibility only: the openable target of a button whose command is
++  // toggle, open or close, or null, also when the button is inside the target
++  // (#accessibility). The command code doesn't use it.
++  static HTMLElement* CommandTarget(const Element& invoker);
++
++  // https://arronei.github.io/HTML-Additions/openable-attribute/spec/#set-the-open-state
++  static void SetOpenState(HTMLElement&, bool open, Element* source);
++
++  // IDL (html_element_openable.idl).
++  static void openOpenable(HTMLElement&,
++                           const OpenOpenableOptions*,
++                           ExceptionState&);
++  static void closeOpenable(HTMLElement&,
++                            const OpenOpenableOptions*,
++                            ExceptionState&);
++  static bool toggleOpenable(HTMLElement&,
++                             V8UnionBooleanOrToggleOpenableOptions*,
++                             ExceptionState&);
++};
++
++}  // namespace blink
++
++#endif  // THIRD_PARTY_BLINK_RENDERER_CORE_HTML_OPENABLE_ELEMENT_H_
+diff --git a/third_party/blink/renderer/core/html/openable_options.idl b/third_party/blink/renderer/core/html/openable_options.idl
+new file mode 100644
+index 0000000000000..bb6b47dfcc590
+--- /dev/null
++++ b/third_party/blink/renderer/core/html/openable_options.idl
+@@ -0,0 +1,14 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++// WPI: the openable attribute.
++// https://arronei.github.io/HTML-Additions/openable-attribute/spec/#idl
++
++dictionary OpenOpenableOptions {
++  HTMLElement source;
++};
++
++dictionary ToggleOpenableOptions : OpenOpenableOptions {
++  boolean force;
++};
+diff --git a/third_party/blink/renderer/core/html/parser/html_document_parser_fastpath.cc b/third_party/blink/renderer/core/html/parser/html_document_parser_fastpath.cc
+index e4a7447ae7f91..e067216f6c13f 100644
+--- a/third_party/blink/renderer/core/html/parser/html_document_parser_fastpath.cc
++++ b/third_party/blink/renderer/core/html/parser/html_document_parser_fastpath.cc
+@@ -1531,6 +1531,16 @@ class HTMLFastPathParser {
+         // This is for the "is" attribute case.
+         return Fail(HtmlFastPathResult::kFailedParsingAttributes);
+       }
++      // WPI: an open element with openablegroup that is inserted
++      // gives way to one that is open already, which changes its attributes.
++      // Here, elements are only told that they were inserted once all of them
++      // are in the tree, so leave this to the general parser.
++      // https://arronei.github.io/HTML-Additions/openable-attribute/spec/#groups
++      if (attr_name.size() == 13 && attr_name[0] == 'o' &&
++          RuntimeEnabledFeatures::OpenableAttributeEnabled() &&
++          StringView(attr_name) == "openablegroup") {
++        return Fail(HtmlFastPathResult::kFailedParsingAttributes);
++      }
+       if (GetNext() != '=') {
+         SkipWhitespace();
+       }
+diff --git a/third_party/blink/renderer/core/html/resources/html.css b/third_party/blink/renderer/core/html/resources/html.css
+index 222825f0de5c4..7ced7d68b2a60 100644
+--- a/third_party/blink/renderer/core/html/resources/html.css
++++ b/third_party/blink/renderer/core/html/resources/html.css
+@@ -2129,6 +2129,45 @@ dialog[open], [popover]:popover-open {
+     display: block;
+ }
+ 
++/* WPI: the openable attribute. After the popover rules, which
++   have the same specificity, so a closed element that is a showing popover is
++   hidden too.
++   https://arronei.github.io/HTML-Additions/openable-attribute/spec/#rendering */
++@supports blink-feature(OpenableAttribute) or blink-feature(HTMLAdditions) {
++    [openable]:not(details, dialog, input, select, [open]) {
++        display: none;
++    }
++
++    /* Nothing of the box is left on the page, but its text can be searched.
++       These declarations do what the spec's visibility: hidden-until-found does,
++       so the patch works without the one that adds that value, except with
++       display: contents or table, which show the contents. */
++    [openable][hidden="until-found" i]:not(details, dialog, input, select, [open], embed,
++        caption, colgroup, col, thead, tbody, tfoot, tr, td, th,
++        area, base, basefont, datalist, head, link, meta, noembed, noframes, param, rp, script, style, template, title) {
++        display: block;
++        content-visibility: hidden !important;
++        position: absolute !important;
++        inline-size: 0 !important;
++        min-inline-size: 0 !important;
++        block-size: 0 !important;
++        min-block-size: 0 !important;
++        margin: 0 !important;
++        border: none !important;
++        padding: 0 !important;
++        outline: none !important;
++        box-shadow: none !important;
++        transition: none !important;
++    }
++
++    /* HTMLElement maps hidden="until-found" to content-visibility: hidden only
++       while an openable element is closed; this rule is the spec's and is
++       otherwise redundant. */
++    [openable][open][hidden="until-found" i]:not(details, dialog, input, select) {
++        content-visibility: visible;
++    }
++}
++
+ dialog:-internal-dialog-in-top-layer::backdrop,
+ [popover]:-internal-popover-in-top-layer::backdrop {
+     /* From the (modified) fullscreen spec: https://fullscreen.spec.whatwg.org/#user-agent-level-style-sheet-defaults: */
+diff --git a/third_party/blink/renderer/modules/accessibility/ax_node_object.cc b/third_party/blink/renderer/modules/accessibility/ax_node_object.cc
+index 22c269d932271..1f1aa2f5f530e 100644
+--- a/third_party/blink/renderer/modules/accessibility/ax_node_object.cc
++++ b/third_party/blink/renderer/modules/accessibility/ax_node_object.cc
+@@ -150,6 +150,7 @@
+ #include "third_party/blink/renderer/core/html/media/html_audio_element.h"
+ #include "third_party/blink/renderer/core/html/media/html_media_element.h"
+ #include "third_party/blink/renderer/core/html/media/html_video_element.h"
++#include "third_party/blink/renderer/core/html/openable_element.h"
+ #include "third_party/blink/renderer/core/html/parser/html_parser_idioms.h"
+ #include "third_party/blink/renderer/core/html/shadow/shadow_element_names.h"
+ #include "third_party/blink/renderer/core/html_names.h"
+@@ -3638,6 +3639,16 @@ AccessibilityExpanded AXNodeObject::IsExpanded() const {
+     return expanded ? kExpandedExpanded : kExpandedCollapsed;
+   }
+ 
++  // WPI: a toggle, open or close button for an openable element
++  // is expanded while the element is open.
++  // https://arronei.github.io/HTML-Additions/openable-attribute/spec/#accessibility
++  if (RuntimeEnabledFeatures::OpenableAttributeEnabled()) {
++    if (HTMLElement* target = OpenableElement::CommandTarget(*element)) {
++      return OpenableElement::IsOpen(*target) ? kExpandedExpanded
++                                              : kExpandedCollapsed;
++    }
++  }
++
+   // An interest invoker is expanded while its rich hint is open. This takes
+   // precedence over commandfor and popovertarget (combining them is an
+   // authoring error). As with popovertarget, this is not exposed when the
+diff --git a/third_party/blink/renderer/modules/accessibility/ax_object.cc b/third_party/blink/renderer/modules/accessibility/ax_object.cc
+index 11bd78581fae5..9b029d5f0c8a0 100644
+--- a/third_party/blink/renderer/modules/accessibility/ax_object.cc
++++ b/third_party/blink/renderer/modules/accessibility/ax_object.cc
+@@ -113,6 +113,7 @@
+ #include "third_party/blink/renderer/core/html/html_table_section_element.h"
+ #include "third_party/blink/renderer/core/html/html_title_element.h"
+ #include "third_party/blink/renderer/core/html/media/html_media_element.h"
++#include "third_party/blink/renderer/core/html/openable_element.h"
+ #include "third_party/blink/renderer/core/html/parser/html_parser_idioms.h"
+ #include "third_party/blink/renderer/core/html/shadow/shadow_element_names.h"
+ #include "third_party/blink/renderer/core/html_names.h"
+@@ -1721,6 +1722,21 @@ AXObject::AXObjectVector AXObject::ControlsForSerialization() const {
+     }
+   }
+ 
++  // WPI: a toggle, open or close button controls its openable
++  // target, unless the author set aria-controls. A closed target isn't in the
++  // tree, so it is only there while it is open.
++  // https://arronei.github.io/HTML-Additions/openable-attribute/spec/#accessibility
++  if (controls.empty() && RuntimeEnabledFeatures::OpenableAttributeEnabled() &&
++      GetElement() &&
++      !HasAriaAttribute(*GetElement(), html_names::kAriaControlsAttr)) {
++    if (HTMLElement* target = OpenableElement::CommandTarget(*GetElement())) {
++      AXObject* ax_target = AXObjectCache().Get(target);
++      if (ax_target && !ax_target->IsIgnored()) {
++        controls.push_back(ax_target);
++      }
++    }
++  }
++
+   if (AXObject* chooser_popup = ChooserPopup()) {
+     controls.push_back(chooser_popup);
+   }
+@@ -5424,6 +5440,13 @@ const ComputedStyle* AXObject::GetComputedStyle() const {
+ // * "content-visibility: auto" is "paint when it's scrolled into the viewport,
+ //   but its layout information is not updated when it isn't"
+ bool AXObject::ComputeIsHiddenViaStyle(const ComputedStyle* style) {
++  // WPI: a closed openable element with hidden="until-found"
++  // keeps its box, but it and its contents aren't in the tree.
++  // https://arronei.github.io/HTML-Additions/openable-attribute/spec/#accessibility
++  if (RuntimeEnabledFeatures::OpenableAttributeEnabled() && GetElement() &&
++      OpenableElement::IsClosedAndHiddenUntilFound(*GetElement())) {
++    return true;
++  }
+   // If the parent element of text is hidden, then the text is hidden too.
+   // This helps provide more consistent results in edge cases, e.g. text inside
+   // of a <canvas> or display:none content.
+diff --git a/third_party/blink/renderer/platform/runtime_enabled_features.json5 b/third_party/blink/renderer/platform/runtime_enabled_features.json5
+index 90770fa9e1fa2..c6db094687bb8 100644
+--- a/third_party/blink/renderer/platform/runtime_enabled_features.json5
++++ b/third_party/blink/renderer/platform/runtime_enabled_features.json5
+@@ -4111,6 +4111,13 @@
+       status: "experimental",
+       base_feature: "none",
+     },
++    // WPI: the Enable HTML Additions switch in chrome://flags.
++    // Turns on every HTML Additions proposal patched into this build.
++    // https://arronei.github.io/HTML-Additions/
++    {
++      name: "HTMLAdditions",
++      status: "experimental",
++    },
+     // Extra steps in HTML Agency Adoption algorithm to remove elements from the
+     // formatting list when the internal loop reached the maximum number of
+     // iterations. This shipped in M148 and the flag can be removed in M150.
+@@ -5470,6 +5477,13 @@
+       public: true,
+       status: "stable",
+     },
++    // WPI: The openable attribute: any HTML element that opens and closes in place.
++    // https://arronei.github.io/HTML-Additions/openable-attribute/
++    {
++      name: "OpenableAttribute",
++      status: "experimental",
++      implied_by: ["HTMLAdditions"],
++    },
+     {
+       // Restrict popover invoker lookup to the same TreeScope as the element.
+       // This will be shipped in M142, and it can be removed in M144.
+diff --git a/third_party/blink/web_tests/wpt_internal/openable-attribute/README.md b/third_party/blink/web_tests/wpt_internal/openable-attribute/README.md
+new file mode 100644
+index 0000000000000..a481e4993bca3
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/openable-attribute/README.md
+@@ -0,0 +1,32 @@
++# Openable attribute: tests
++
++Conformance tests for the [Openable Attribute spec](../spec/), for browsers that implement it. They test the spec, not the
++polyfill, and load no polyfill unless the URL has `?polyfill`. The polyfill has its own self-checking tests: see
++[the polyfill](../polyfill/).
++
++- [REQUIREMENTS.md](REQUIREMENTS.md) lists the testable requirements in the spec, the subtests that check them, and what is manual or not tested yet.
++- [baseline-passes.json](baseline-passes.json) is empty: no subtest passes in a browser without the feature.
++  `node tools/run-tests.mjs --baseline openable-attribute`, in a stock Chrome, fails and names any that does.
++
++## Automated tests
++
++These use [testharness.js](https://web-platform-tests.org/writing-tests/testharness.html), so they run from this
++repository's test runner or a web-platform-tests server, not from this site. [Tests](../../tests/) says how.
++
++| Test | What it checks |
++| --- | --- |
++| [rendering.html](https://github.com/arronei/HTML-Additions/blob/main/openable-attribute/tests/rendering.html) | `openable` and `open`: closed at first, `:open`, which elements it works on, table parts, author styles, and `hidden` and `popover` on the same element. |
++| [commands.html](https://github.com/arronei/HTML-Additions/blob/main/openable-attribute/tests/commands.html) | `toggle`, `open`, and `close`: the state they set, the `command` event, when they are valid, forms, disabled buttons, elements inside each other, and shadow trees. |
++| [events.html](https://github.com/arronei/HTML-Additions/blob/main/openable-attribute/tests/events.html) | `beforetoggle` and `toggle`: when they fire, their states and source, canceling, changes by the page, and several changes in a row. |
++| [groups.html](https://github.com/arronei/HTML-Additions/blob/main/openable-attribute/tests/groups.html) | `openablegroup`: opening one closes the others, joining a group, the first in the markup, and what is in a group. |
++| [focus.html](https://github.com/arronei/HTML-Additions/blob/main/openable-attribute/tests/focus.html) | `autofocus`, where focus goes when an element closes, the tab order, and the keyboard. |
++| [revealing.html](https://github.com/arronei/HTML-Additions/blob/main/openable-attribute/tests/revealing.html) | Links to a fragment, text fragments, slotted content, `beforematch` listeners, and `hidden="until-found"`. |
++| [idl.html](https://github.com/arronei/HTML-Additions/blob/main/openable-attribute/tests/idl.html) | The IDL attributes and the three methods. |
++
++No subtest passes in a browser without the feature. With the polyfill, 122 of the 127 subtests pass.
++[The polyfill's page](../polyfill/#where-the-polyfill-differs-from-the-spec) says why the other 5 don't.
++
++## Manual test
++
++[manual/openable-manual.html](https://github.com/arronei/HTML-Additions/blob/main/openable-attribute/tests/manual/openable-manual.html) is for a person: what assistive technology is told, and find-in-page. In a browser
++without the feature, each step fails at once with its buttons disabled. No one has run it yet, because no browser implements the spec.
+diff --git a/third_party/blink/web_tests/wpt_internal/openable-attribute/REQUIREMENTS.md b/third_party/blink/web_tests/wpt_internal/openable-attribute/REQUIREMENTS.md
+new file mode 100644
+index 0000000000000..95c601db6765f
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/openable-attribute/REQUIREMENTS.md
+@@ -0,0 +1,81 @@
++# Openable attribute: requirements and tests
++
++The testable requirements in the [Openable Attribute spec](https://arronei.github.io/HTML-Additions/openable-attribute/spec/), section by section, with the
++subtests that check them. The introduction, most of the alternatives, and the open issues have no rows.
++
++How it's checked:
++
++- **automated** (testharness.js, no input)
++- **testdriver** (real mouse and keyboard input)
++- **manual** (a person, with the page in [manual/](manual/) or the [native demo](../demo/))
++
++Summary: 44 requirements.
++
++- **42 covered**
++- **2 partly**
++- **0 gaps**
++
++| ID | Section | Requirement | Test and subtest | How | Status |
++| --- | --- | --- | --- | --- | --- |
++| OA-1 | [#the-openable-attribute](https://arronei.github.io/HTML-Additions/openable-attribute/spec/#the-openable-attribute) | `openable` is a boolean attribute that works on any HTML element. | rendering.html: "An openable element is closed unless it has an open attribute"; the 17 subtests "A … element can be openable"; "SVG and MathML elements are not openable elements" | automated | covered |
++| OA-2 | [#the-openable-attribute](https://arronei.github.io/HTML-Additions/openable-attribute/spec/#the-openable-attribute) | It does nothing on `details`, `dialog`, `input`, and `select`. | rendering.html: "details, dialog, input, and select elements are not openable elements" | automated | covered |
++| OA-3 | [#the-open-attribute](https://arronei.github.io/HTML-Additions/openable-attribute/spec/#the-open-attribute) | The element is open while it has `open`, which the page can add and remove. | rendering.html: "The page can open and close an element with the attribute"; commands.html: "Openable elements inside each other keep their own states"; "Clones and moved elements keep the state" | automated | covered |
++| OA-4 | [#the-open-attribute](https://arronei.github.io/HTML-Additions/openable-attribute/spec/#the-open-attribute) | `open` stays when `openable` is removed, and means nothing without it. | rendering.html: "Removing openable leaves an ordinary element with its open attribute", "An open element matches :open" | automated | covered |
++| OA-5 | [#the-open-attribute](https://arronei.github.io/HTML-Additions/openable-attribute/spec/#the-open-attribute) | An open element matches `:open`. | rendering.html: "An open element matches :open" | automated | covered |
++| OA-6 | [#with-other-attributes](https://arronei.github.io/HTML-Additions/openable-attribute/spec/#with-other-attributes) | `hidden`, and `popover` while it isn't showing, still hide an open element. | rendering.html: "hidden and popover are separate states"; commands.html: "The commands and the popover commands change separate states" | automated | covered |
++| OA-7 | [#groups](https://arronei.github.io/HTML-Additions/openable-attribute/spec/#groups) | Two elements are in a group if their non-empty names are the same, in one tree. | groups.html: "What is in a group"; "Groups outside a document", "Changing the group name" | automated | covered |
++| OA-8 | [#groups](https://arronei.github.io/HTML-Additions/openable-attribute/spec/#groups) | Adding `open` in any way removes it from the others, at once. | groups.html: "A command that opens one closes the others", "Setting the attribute or calling a method closes the others", "Setting the attribute closes the others at once", "The last one opened stays open"; revealing.html: "A link opens one element in a group and closes the other" | automated | covered |
++| OA-9 | [#groups](https://arronei.github.io/HTML-Additions/openable-attribute/spec/#groups) | An open element that joins a group gives way to the one that is open. | groups.html: "An open element that joins a group gives way", "The first one in the markup stays open", "Moving an element, and leaving a group", "An element that is put back in its group" | automated | covered |
++| OA-10 | [#groups](https://arronei.github.io/HTML-Additions/openable-attribute/spec/#groups) | The open one can be closed. | groups.html: "A command that opens one closes the others" | automated | covered |
++| OA-11 | [#opening-and-closing](https://arronei.github.io/HTML-Additions/openable-attribute/spec/#opening-and-closing) | Nothing happens if the element is in that state already. | events.html: "A command fires beforetoggle and toggle" | automated | covered |
++| OA-12 | [#opening-and-closing](https://arronei.github.io/HTML-Additions/openable-attribute/spec/#opening-and-closing) | `beforetoggle` fires first, with its states and source, cancelable only when opening. | events.html: "A command fires beforetoggle and toggle", "Canceling beforetoggle stops opening, not closing" | automated | covered |
++| OA-13 | [#opening-and-closing](https://arronei.github.io/HTML-Additions/openable-attribute/spec/#opening-and-closing) | A listener that changes the element or its state is taken into account. | events.html: "A beforetoggle listener can make the element not openable", "A beforetoggle listener can open the element itself", "A beforetoggle listener can call openOpenable()", "A beforetoggle listener can remove the element from the document", "When a beforetoggle listener opens the element, the steps stop", "Closing: a beforetoggle listener can make the element not openable" | automated | covered |
++| OA-14 | [#opening-and-closing](https://arronei.github.io/HTML-Additions/openable-attribute/spec/#opening-and-closing) | Opening moves focus only for `autofocus`, and not when the page sets the attribute. | focus.html: "Opening leaves focus on the button", "autofocus", "autofocus on the element itself" | automated | covered |
++| OA-15 | [#focus](https://arronei.github.io/HTML-Additions/openable-attribute/spec/#focus) | Closing an element that has focus inside moves focus to its opener, or to the first button that can open it and can have focus. | focus.html: "Closing from the inside returns focus to the button that opened it", "Closing an element that was open from the start", "Focus in a shadow tree, and a source that is not a button", "An opener that is gone", "The opener is the one that opened it this time", "Focus on the element itself", "An opener that moved to another document" | automated | covered |
++| OA-16 | [#focus](https://arronei.github.io/HTML-Additions/openable-attribute/spec/#focus) | Focus outside the element stays where it is. | focus.html: "Closing leaves focus elsewhere alone", "Removing the attribute does not return focus"; groups.html: "An element that is closed by its group does not return focus" (the spec has an open issue on this) | automated | covered |
++| OA-17 | [#events](https://arronei.github.io/HTML-Additions/openable-attribute/spec/#events) | `toggle` fires in a later task after every change, and once for several in a row. | events.html: "A command fires beforetoggle and toggle", "Toggle events are coalesced", "A coalesced event has the source of the last change", "toggle fires in a task", "The source does not outlast the change" | automated | covered |
++| OA-18 | [#events](https://arronei.github.io/HTML-Additions/openable-attribute/spec/#events) | A change to the attribute by the page fires only `toggle`. | events.html: "Changing the attribute fires only toggle" | automated | covered |
++| OA-19 | [#events](https://arronei.github.io/HTML-Additions/openable-attribute/spec/#events) | No event fires for an element that is open from the start, parsed or cloned. | events.html: "No event fires for an element that is open from the start", "No event fires for an open element in the page itself" | automated | covered |
++| OA-20 | [#events](https://arronei.github.io/HTML-Additions/openable-attribute/spec/#events) | Neither event bubbles, and both are trusted. | events.html: "A command fires beforetoggle and toggle", "The events are trusted", "The events do not bubble" | automated | covered |
++| OA-21 | [#commands](https://arronei.github.io/HTML-Additions/openable-attribute/spec/#commands) | `toggle`, `open`, and `close` open and close the target. | commands.html: "toggle opens and closes", "open and close set one state", "The commands work in a shadow tree"; focus.html: "The keyboard and the mouse" | automated, testdriver | covered |
++| OA-22 | [#commands](https://arronei.github.io/HTML-Additions/openable-attribute/spec/#commands) | They are valid only for an openable element; for others no `command` event fires. | commands.html: "The commands are valid only on an openable element", "The commands and the popover commands change separate states"; rendering.html: "SVG and MathML elements are not openable elements" | automated | covered |
++| OA-23 | [#commands](https://arronei.github.io/HTML-Additions/openable-attribute/spec/#commands) | The `command` event comes first, and canceling it or removing `openable` stops the command. | commands.html: "A command event fires first", "Canceling the command event stops the command", "A command event listener can make the element not openable", "A command event listener can remove the target", "A command event listener can change the state" | automated | covered |
++| OA-24 | [#commands](https://arronei.github.io/HTML-Additions/openable-attribute/spec/#commands) | The `command` IDL attribute returns the keywords in lowercase. | commands.html: "The command IDL attribute returns the keywords" | automated | covered |
++| OA-25 | [#commands](https://arronei.github.io/HTML-Additions/openable-attribute/spec/#commands) | Derived from HTML: disabled buttons, and buttons in a form without `type=button`, run no command. | commands.html: "A disabled button does nothing", "In a form, a command button needs type=button" | automated | covered |
++| OA-26 | [#revealing](https://arronei.github.io/HTML-Additions/openable-attribute/spec/#revealing) | A link to a fragment opens every closed element around the target, and the target itself, without `beforetoggle`. | revealing.html: "A link to something inside opens the element", "A link to the element itself opens it", "All closed ancestors open", "Three closed ancestors open", "A link to slotted content opens an element in the shadow tree", "A link gives the event no source" | automated | covered |
++| OA-27 | [#revealing](https://arronei.github.io/HTML-Additions/openable-attribute/spec/#revealing) | With `hidden=until-found`, `beforematch` fires, the element opens, and the attribute stays. | revealing.html: "An element with hidden=until-found opens, and can be found again", "A beforematch listener makes the element not openable" | automated | covered |
++| OA-28 | [#revealing](https://arronei.github.io/HTML-Additions/openable-attribute/spec/#revealing) | An open element isn't revealed for its `hidden` attribute. | revealing.html: "A link into an open element with hidden=until-found changes nothing" | automated | covered |
++| OA-29 | [#revealing](https://arronei.github.io/HTML-Additions/openable-attribute/spec/#revealing) | Find-in-page finds closed text only with `hidden=until-found`. | manual/openable-manual.html steps 4 and 5 | manual | partly: needs a person |
++| OA-30 | [#revealing](https://arronei.github.io/HTML-Additions/openable-attribute/spec/#revealing) | A text fragment opens a closed element with `hidden=until-found`. | revealing.html: "A text fragment opens an element with hidden=until-found" | testdriver | covered |
++| OA-31 | [#rendering](https://arronei.github.io/HTML-Additions/openable-attribute/spec/#rendering) | A closed element isn't rendered, and an open one has its own display. Author styles win. | rendering.html: "Table parts and list items open with their own display", "An author display value shows a closed element" | automated | covered |
++| OA-32 | [#rendering](https://arronei.github.io/HTML-Additions/openable-attribute/spec/#rendering) | With `hidden=until-found` a closed element hides its contents and takes up no space, and table parts have no box at all. | rendering.html: "hidden=until-found describes the closed state only", "A closed element with hidden=until-found takes up no space", "Table parts and embed have no box while closed, with hidden=until-found", "hidden=until-found in capitals", "Elements that are never rendered get no box" | automated | covered |
++| OA-33 | [#idl](https://arronei.github.io/HTML-Additions/openable-attribute/spec/#idl) | `openable` and `openableGroup` reflect the attributes. There is no `open` member. | idl.html: "openable and openableGroup reflect their attributes", "There is no open IDL attribute", "Reflection keeps the value as it is" | automated | covered |
++| OA-34 | [#idl](https://arronei.github.io/HTML-Additions/openable-attribute/spec/#idl) | The methods set the state, with a source, and `toggleOpenable()` returns it. | idl.html: "openOpenable() and closeOpenable()", "toggleOpenable()", "The source option", "The methods work outside a document", "The source and force options together", "toggleOpenable() on an element that stops being openable" | automated | covered |
++| OA-35 | [#idl](https://arronei.github.io/HTML-Additions/openable-attribute/spec/#idl) | They throw a `NotSupportedError` on an element that isn't openable. | idl.html: "The methods throw on an element that is not openable" | automated | covered |
++| OA-36 | [#accessibility](https://arronei.github.io/HTML-Additions/openable-attribute/spec/#accessibility) | The button is expanded or collapsed and controls the target while that is open, unless the author says otherwise or the button is inside the target. The target keeps its role, and is absent while closed. | manual/openable-manual.html steps 1 to 3 and 6; rendering.html: "The attribute does not change the role" | manual, testdriver | partly: whether the button is expanded, and what it controls, needs a person |
++| OA-37 | [#alt-tab-order](https://arronei.github.io/HTML-Additions/openable-attribute/spec/#alt-tab-order) | The tab order doesn't change. | focus.html: "The tab order does not change" | testdriver | covered |
++| OA-38 | [#events](https://arronei.github.io/HTML-Additions/openable-attribute/spec/#events) | An open element that loses `openable`, and one with `open` that gains it, fire `toggle` and no `beforetoggle`. | events.html: "Removing openable from an open element fires toggle", "Adding openable to an element with an open attribute fires toggle", "Removing openable right after opening", "Removing openable and adding it back"; groups.html: "An element that becomes openable and gives way fires one event" | automated | covered |
++| OA-39 | [#groups](https://arronei.github.io/HTML-Additions/openable-attribute/spec/#groups) | If opening is canceled, the others in the group stay as they are. | groups.html: "Canceling beforetoggle leaves the group alone" | automated | covered |
++| OA-40 | [#attribute-changes](https://arronei.github.io/HTML-Additions/openable-attribute/spec/#attribute-changes) | The `toggle` event of the element that opens comes before those of the ones that close, which have no source. | groups.html: "The order and the source of the toggle events" | automated | covered |
++| OA-41 | [#events](https://arronei.github.io/HTML-Additions/openable-attribute/spec/#events) | An element that is open in the markup and closed at once by its group fires `toggle`. | groups.html: "An element that is closed by its group from the start fires toggle" | automated | covered |
++| OA-42 | [#focus](https://arronei.github.io/HTML-Additions/openable-attribute/spec/#focus) | Returning focus doesn't scroll the page. | focus.html: "Returning focus does not scroll" | automated | covered |
++| OA-43 | [#revealing](https://arronei.github.io/HTML-Additions/openable-attribute/spec/#revealing) | If a `beforematch` listener opens an element around the target, or removes its `hidden` attribute, the rest still open. | revealing.html: "A beforematch listener opens one of the ancestors itself", "A beforematch listener opens an outer element with hidden=until-found", "A beforematch listener removes the hidden attribute", "A beforematch listener removes openable, and the outer element still opens", "A beforematch listener removes openable and hidden, and the outer element still opens" | automated | covered |
++| OA-44 | [#accessibility](https://arronei.github.io/HTML-Additions/openable-attribute/spec/#accessibility) | A closed element with `hidden=until-found` isn't focusable. | focus.html: "A closed element with hidden=until-found is not focusable" | automated | covered |
++
++## Changes to existing subtests
++
++None. The reviews of 2026-12-25 and 2026-12-29 only added subtests.
++
++## What the polyfill can't pass
++
++| Subtest | Kind |
++| --- | --- |
++| events.html "The events are trusted" | limit of script |
++| rendering.html "An open element matches :open" | limit of script |
++| groups.html "Setting the attribute closes the others at once" | polyfill gap |
++| focus.html "A closed element with hidden=until-found is not focusable" | polyfill gap |
++| revealing.html "A link to slotted content opens an element in the shadow tree" | polyfill gap |
++
++## Not tested
++
++Moving an element to another tree with `moveBefore()`, and the open issues in the spec.
+diff --git a/third_party/blink/web_tests/wpt_internal/openable-attribute/baseline-passes.json b/third_party/blink/web_tests/wpt_internal/openable-attribute/baseline-passes.json
+new file mode 100644
+index 0000000000000..0967ef424bce6
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/openable-attribute/baseline-passes.json
+@@ -0,0 +1 @@
++{}
+diff --git a/third_party/blink/web_tests/wpt_internal/openable-attribute/commands.html b/third_party/blink/web_tests/wpt_internal/openable-attribute/commands.html
+new file mode 100644
+index 0000000000000..c10edc1c4b9fb
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/openable-attribute/commands.html
+@@ -0,0 +1,168 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>Openable attribute: the toggle, open, and close commands</title>
++<link rel="help" href="https://arronei.github.io/HTML-Additions/openable-attribute/spec/#commands">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="resources/openable.js"></script>
++<body>
++<script>
++  'use strict';
++
++  test((t) => {
++    const $ = fixture(t, `<div id="o" openable>O</div>${BUTTONS}`);
++    $('toggle').click();
++    assert_state($('o'), true, 'toggle opens a closed element, with no user activation (#commands)');
++    $('toggle').click();
++    assert_state($('o'), false, 'toggle closes an open one (#commands)');
++  }, 'toggle opens and closes');
++
++  test((t) => {
++    const $ = fixture(t, `<div id="o" openable open>O</div>${BUTTONS}`);
++    $('open').click();
++    assert_state($('o'), true, 'open leaves an open element open (#commands)');
++    $('close').click();
++    $('close').click();
++    assert_state($('o'), false, 'close, run twice, leaves it closed (#commands)');
++    $('open').click();
++    assert_state($('o'), true, 'open opens it (#commands)');
++  }, 'open and close set one state');
++
++  test(() => {
++    const button = document.createElement('button');
++    for (const keyword of ['toggle', 'open', 'close']) {
++      button.setAttribute('command', keyword.toUpperCase());
++      assert_equals(button.command, keyword, `command returns "${keyword}" in lowercase (#commands)`);
++    }
++  }, 'The command IDL attribute returns the keywords');
++
++  test((t) => {
++    const $ = fixture(t, `<div id="o" openable>O</div><button id="b" commandfor="o" command="TOGGLE">T</button>`);
++    const seen = [];
++    $('o').addEventListener('command', (event) => seen.push(event));
++    $('b').click();
++    assert_equals(seen.length, 1, 'one command event fires at the target (#commands)');
++    assert_true(seen[0] instanceof CommandEvent, 'it is a CommandEvent (HTML)');
++    assert_equals(seen[0].command, 'toggle', 'its command is in lowercase (HTML)');
++    assert_equals(seen[0].source, $('b'), 'its source is the button (HTML)');
++    assert_true(seen[0].cancelable, 'it can be canceled (HTML)');
++    assert_state($('o'), true, 'keywords match ASCII case-insensitively (#commands)');
++  }, 'A command event fires first');
++
++  test((t) => {
++    const $ = fixture(t, `<div id="o" openable>O</div>${BUTTONS}`);
++    let count = 0;
++    $('o').addEventListener('command', (event) => { count++; event.preventDefault(); });
++    $('open').click();
++    assert_equals(count, 1, 'positive control: the command event fires (#commands)');
++    assert_state($('o'), false, 'canceling it stops the command (#commands)');
++  }, 'Canceling the command event stops the command');
++
++  test((t) => {
++    const $ = fixture(t, `<div id="o">O</div>${BUTTONS}`);
++    let count = 0;
++    $('o').addEventListener('command', () => count++);
++    for (const id of ['toggle', 'open', 'close']) $(id).click();
++    assert_equals(count, 0, 'the commands are not valid on an ordinary element, so no command event fires (#commands, note)');
++    assert_false($('o').hasAttribute('open'), 'and nothing happens to it (#commands)');
++    $('o').setAttribute('openable', '');
++    $('toggle').click();
++    assert_equals(count, 1, 'they are valid as soon as the element is openable (#commands)');
++  }, 'The commands are valid only on an openable element');
++
++  test((t) => {
++    const $ = fixture(t, `<div id="o" openable>O</div>${BUTTONS}`);
++    $('o').addEventListener('command', () => $('o').removeAttribute('openable'), { once: true });
++    $('open').click();
++    assert_false($('o').hasAttribute('open'), 'an element that stopped being openable during the command event does not open (#commands)');
++    $('o').setAttribute('openable', '');
++    $('open').click();
++    assert_state($('o'), true, 'positive control: it opens the next time');
++  }, 'A command event listener can make the element not openable');
++
++  test((t) => {
++    const $ = fixture(t, `<div id="o" openable>O</div><button id="b" commandfor="o" command="open" disabled>B</button>${BUTTONS}`);
++    $('b').click();
++    assert_state($('o'), false, 'a disabled button does nothing (HTML)');
++    $('toggle').click();
++    assert_state($('o'), true, 'positive control: another button opens it (#commands)');
++  }, 'A disabled button does nothing');
++
++  test((t) => {
++    const $ = fixture(t, `<form id="f"><div id="o" openable>O</div><button id="auto" commandfor="o" command="open">A</button>
++      <button id="b" type="button" commandfor="o" command="open">B</button></form>`);
++    $('f').addEventListener('submit', (event) => event.preventDefault());
++    $('auto').click();
++    assert_state($('o'), false, 'in a form, a button with no type runs no command (HTML)');
++    $('b').click();
++    assert_state($('o'), true, 'one with type=button does (#example-reply)');
++  }, 'In a form, a command button needs type=button');
++
++  test((t) => {
++    const $ = fixture(t, '<div id="outer" openable open><p>Outer</p><div id="inner" openable>Inner</div></div>' +
++      '<button id="a" commandfor="outer" command="toggle">A</button><button id="b" commandfor="inner" command="toggle">B</button>');
++    $('b').click();
++    $('a').click();
++    assert_state($('outer'), false, 'the outer element closes');
++    assert_true($('inner').hasAttribute('open'), 'the inner one keeps its state (#the-open-attribute)');
++    $('a').click();
++    assert_state($('inner'), true, 'the inner one is shown again with the outer one');
++  }, 'Openable elements inside each other keep their own states');
++
++  test((t) => {
++    const $ = fixture(t, `<div id="host"></div>`);
++    const root = $('host').attachShadow({ mode: 'open' });
++    root.innerHTML = `<div id="o" openable>O</div>${BUTTONS}`;
++    root.getElementById('toggle').click();
++    assert_state(root.getElementById('o'), true, 'a button in a shadow tree opens an element there (#commands)');
++  }, 'The commands work in a shadow tree');
++
++  test((t) => {
++    const $ = fixture(t, `<div id="o" popover>O</div><div id="both" popover openable>B</div>${BUTTONS}
++      <button id="state" commandfor="both" command="toggle">S</button><button id="popover" commandfor="both" command="toggle-popover">P</button>`);
++    let count = 0;
++    $('o').addEventListener('command', () => count++);
++    for (const id of ['toggle', 'open', 'close']) $(id).click();
++    assert_equals(count, 0, 'the commands are not valid for a popover that is not openable (#commands)');
++    assert_false($('o').matches(':popover-open'), 'and do not show it');
++    $('state').click();
++    assert_true($('both').hasAttribute('open'), 'toggle opens one that is both (#with-other-attributes)');
++    assert_false($('both').matches(':popover-open'), 'and does not show it as a popover (#with-other-attributes)');
++    $('popover').click();
++    assert_state($('both'), true, 'toggle-popover shows it, now that it is open too (#with-other-attributes)');
++    $('state').click();
++    assert_state($('both'), false, 'toggle closes it');
++    assert_true($('both').matches(':popover-open'), 'and leaves the popover state alone (#with-other-attributes)');
++  }, 'The commands and the popover commands change separate states');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, `<div id="o" openable>O</div>${BUTTONS}`);
++    const element = $('o');
++    const seen = recordToggles(element);
++    element.addEventListener('command', () => element.remove(), { once: true });
++    $('open').click();
++    await settle();
++    assert_false(element.hasAttribute('open'), 'a target that is taken out of the document during the command event does not open (HTML, #commands)');
++    assert_array_equals(seen, [], 'and fires no events');
++    $('open').before(element);
++    $('open').click();
++    assert_state(element, true, 'positive control: it opens the next time');
++  }, 'A command event listener can remove the target');
++
++  test((t) => {
++    const $ = fixture(t, `<div id="o" openable>O</div><div id="p" openable>P</div>${BUTTONS}<button id="b" commandfor="p" command="toggle">B</button>`);
++    $('b').click();
++    $('open').click();
++    assert_state($('p'), true, 'without a group, opening one element leaves others open (#groups)');
++    assert_state($('o'), true, 'positive control: it opened');
++  }, 'Elements without a group are independent');
++
++  test((t) => {
++    const $ = fixture(t, `<div id="o" openable>O</div>${BUTTONS}`);
++    $('o').addEventListener('command', () => $('o').setAttribute('open', ''), { once: true });
++    $('toggle').click();
++    assert_state($('o'), false, 'toggle goes by the state after the command event, so it closes an element that a listener opened (#commands)');
++    $('toggle').click();
++    assert_state($('o'), true, 'positive control: it opens the next time');
++  }, 'A command event listener can change the state');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/openable-attribute/events.html b/third_party/blink/web_tests/wpt_internal/openable-attribute/events.html
+new file mode 100644
+index 0000000000000..4a4a1188f3f81
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/openable-attribute/events.html
+@@ -0,0 +1,281 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>Openable attribute: the beforetoggle and toggle events</title>
++<link rel="help" href="https://arronei.github.io/HTML-Additions/openable-attribute/spec/#events">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="resources/openable.js"></script>
++<body>
++<script>
++  'use strict';
++
++  // Set up before the parser reaches the element below.
++  const fromParser = [];
++  document.addEventListener('toggle', (event) => { if (event.target.id === 'parsed') fromParser.push(event.type); }, true);
++</script>
++<div id="parsed" openable open>Parsed</div>
++<script>
++  'use strict';
++
++  promise_test(async () => {
++    const parsed = document.getElementById('parsed');
++    await settle();
++    assert_feature();
++    assert_state(parsed, true, 'it is open');
++    assert_array_equals(fromParser, [], 'no event fires for an open element in the markup of the page (#events)');
++    parsed.removeAttribute('open');
++    await settle();
++    assert_array_equals(fromParser, ['toggle'], 'positive control: a change fires toggle (#events)');
++  }, 'No event fires for an open element in the page itself');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, `<div id="o" openable>O</div>${BUTTONS}`);
++    const seen = [];
++    for (const type of ['beforetoggle', 'toggle']) {
++      $('o').addEventListener(type, (event) => {
++        assert_true(event instanceof ToggleEvent, `${type} is a ToggleEvent (#events)`);
++        assert_false(event.bubbles, `${type} does not bubble (#events)`);
++        seen.push(`${type} ${event.oldState}-${event.newState} ${event.cancelable} ${event.source?.id} ${shown($('o'))}`);
++      });
++    }
++    $('open').click();
++    assert_array_equals(seen, ['beforetoggle closed-open true open false'],
++      'beforetoggle fires before it opens, cancelable, with the button as its source; toggle comes in a later task (#opening-and-closing)');
++    await settle();
++    $('open').click();
++    $('close').click();
++    await settle();
++    assert_array_equals(seen, [
++      'beforetoggle closed-open true open false', 'toggle closed-open false open true',
++      'beforetoggle open-closed false close true', 'toggle open-closed false close false',
++    ], 'closing fires both too, and can\'t be canceled; a command that changes nothing fires neither (#opening-and-closing)');
++  }, 'A command fires beforetoggle and toggle');
++
++  test((t) => {
++    const $ = fixture(t, `<div id="o" openable open>O</div>${BUTTONS}`);
++    $('o').addEventListener('beforetoggle', (event) => event.preventDefault());
++    $('close').click();
++    assert_state($('o'), false, 'canceling beforetoggle does not stop closing (#events)');
++    $('open').click();
++    assert_state($('o'), false, 'canceling it stops opening (#events)');
++  }, 'Canceling beforetoggle stops opening, not closing');
++
++  test((t) => {
++    const $ = fixture(t, `<div id="o" openable>O</div>${BUTTONS}`);
++    let calls = 0;
++    $('o').addEventListener('beforetoggle', () => { calls++; $('o').removeAttribute('openable'); }, { once: true });
++    $('open').click();
++    assert_equals(calls, 1, 'positive control: beforetoggle fired (#events)');
++    assert_false($('o').hasAttribute('open'), 'an element that stopped being openable during beforetoggle does not open (#opening-and-closing)');
++  }, 'A beforetoggle listener can make the element not openable');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, `<div id="o" openable>O</div>${BUTTONS}`);
++    $('o').addEventListener('beforetoggle', () => $('o').setAttribute('open', ''), { once: true });
++    const seen = recordToggles($('o'));
++    $('open').click();
++    await settle();
++    assert_state($('o'), true, 'it is open');
++    assert_array_equals(seen, ['beforetoggle o closed-open', 'toggle o closed-open'], 'it opens once (#opening-and-closing)');
++  }, 'A beforetoggle listener can open the element itself');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, '<div id="o" openable>O</div>');
++    const seen = recordToggles($('o'));
++    $('o').setAttribute('open', '');
++    await settle();
++    $('o').setAttribute('open', 'again');
++    await settle();
++    $('o').removeAttribute('open');
++    await settle();
++    assert_array_equals(seen, ['toggle o closed-open', 'toggle o open-closed'],
++      'adding and removing the attribute fires toggle and no beforetoggle, and changing its value fires nothing (#events)');
++  }, 'Changing the attribute fires only toggle');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, `<div id="o" openable>O</div>${BUTTONS}`);
++    const seen = recordToggles($('o'));
++    $('open').click();
++    $('close').click();
++    $('open').click();
++    await settle();
++    assert_array_equals(seen, ['beforetoggle o closed-open', 'beforetoggle o open-closed', 'beforetoggle o closed-open', 'toggle o closed-open'],
++      'several changes in a row give one toggle event, with the state from before the first (#events)');
++  }, 'Toggle events are coalesced');
++
++  promise_test(async (t) => {
++    assert_feature();
++    const seen = [];
++    const listener = (event) => seen.push(event.type);
++    document.addEventListener('toggle', listener, true);
++    t.add_cleanup(() => document.removeEventListener('toggle', listener, true));
++    const $ = fixture(t, '<div id="o" openable open>O</div>');
++    $('o').after($('o').cloneNode(true));
++    await settle();
++    assert_array_equals(seen, [], 'no event fires for an element that is open from the start, parsed or cloned (#events)');
++    $('o').removeAttribute('open');
++    await settle();
++    assert_array_equals(seen, ['toggle'], 'positive control: a change fires toggle (#events)');
++  }, 'No event fires for an element that is open from the start');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, '<div id="o" openable open>O</div><div id="c" openable>C</div><dialog id="d" openable open>D</dialog>');
++    await settle();
++    const seen = recordToggles($('o'), $('c'), $('d'));
++    let last;
++    $('o').addEventListener('toggle', (event) => { last = event; });
++    for (const id of ['o', 'c', 'd']) $(id).removeAttribute('openable');
++    assert_array_equals(seen, [], 'nothing fires at once (#events)');
++    await settle();
++    assert_array_equals(seen, ['toggle o open-closed'],
++      'an open element that stops being openable fires toggle and no beforetoggle; a closed one and a dialog fire nothing (#events)');
++    assert_false(last.cancelable, 'it can\'t be canceled (#events)');
++    assert_equals(last.source, null, 'it has no source (#events)');
++    assert_true($('o').hasAttribute('open'), 'the open attribute stays (#the-open-attribute)');
++    $('o').removeAttribute('open');
++    await settle();
++    assert_equals(seen.length, 1, 'changing open on an element that is not openable fires nothing (#events)');
++  }, 'Removing openable from an open element fires toggle');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, '<div id="o" open>O</div><div id="c">C</div>');
++    const seen = recordToggles($('o'), $('c'));
++    for (const id of ['o', 'c']) $(id).setAttribute('openable', '');
++    await settle();
++    assert_state($('o'), true, 'it is open as soon as it is openable');
++    assert_array_equals(seen, ['toggle o closed-open'],
++      'an element with an open attribute that becomes openable fires toggle and no beforetoggle; one without fires nothing (#events)');
++    $('o').setAttribute('openable', 'again');
++    await settle();
++    assert_equals(seen.length, 1, 'changing the value of openable fires nothing (#events)');
++    $('o').removeAttribute('openable');
++    $('o').removeAttribute('open');
++    await settle();
++    assert_array_equals(seen.slice(1), ['toggle o open-closed'], 'removing both attributes gives one event (#events)');
++  }, 'Adding openable to an element with an open attribute fires toggle');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, `<div id="o" openable>O</div>${BUTTONS}`);
++    const trusted = [];
++    for (const type of ['beforetoggle', 'toggle']) $('o').addEventListener(type, (event) => trusted.push(event.isTrusted));
++    $('open').click();
++    await settle();
++    assert_array_equals(trusted, [true, true], 'the user agent fires both events (#opening-and-closing, #events)');
++  }, 'The events are trusted');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, `<div id="o" openable>O</div>${BUTTONS}`);
++    const seen = recordToggles($('o'));
++    $('open').click();
++    $('o').removeAttribute('openable');
++    await settle();
++    assert_array_equals(seen, ['beforetoggle o closed-open', 'toggle o closed-closed'],
++      'an element that opens and at once stops being openable fires one toggle event, which does not say that it is open (#attribute-changes)');
++  }, 'Removing openable right after opening');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, '<div id="o" openable open>O</div>');
++    await settle();
++    const seen = recordToggles($('o'));
++    $('o').removeAttribute('openable');
++    $('o').setAttribute('openable', '');
++    await settle();
++    assert_state($('o'), true, 'it is open again (#the-open-attribute)');
++    assert_array_equals(seen, ['toggle o open-open'], 'the two changes give one event (#attribute-changes)');
++  }, 'Removing openable and adding it back');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, `<div id="o" openable>O</div>${BUTTONS}`);
++    const seen = [];
++    $('o').addEventListener('toggle', (event) => seen.push(`${event.oldState}-${event.newState} ${event.source?.id}`));
++    $('open').click();
++    $('close').click();
++    await settle();
++    assert_array_equals(seen, ['closed-closed close'], 'the old state is from before the first change, and the new state and the source are from the last (#attribute-changes)');
++  }, 'A coalesced event has the source of the last change');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, `<div id="o" openable>O</div>${BUTTONS}`);
++    const seen = recordToggles($('o'));
++    $('open').click();
++    for (let i = 0; i < 10; i++) await null;
++    assert_array_equals(seen, ['beforetoggle o closed-open'], 'toggle does not fire in a microtask: it is a task of its own (#attribute-changes)');
++    await settle();
++    assert_array_equals(seen, ['beforetoggle o closed-open', 'toggle o closed-open'], 'it fires later');
++  }, 'toggle fires in a task');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, `<div id="o" openable>O</div>${BUTTONS}`);
++    $('o').addEventListener('beforetoggle', () => $('o').openOpenable(), { once: true });
++    const seen = recordToggles($('o'));
++    $('open').click();
++    await settle();
++    assert_state($('o'), true, 'it is open');
++    assert_array_equals(seen.filter((event) => event.startsWith('toggle')), ['toggle o closed-open'], 'it opens once (#opening-and-closing)');
++    assert_equals(seen.length, 3, 'and each of the two calls fires beforetoggle (#opening-and-closing)');
++  }, 'A beforetoggle listener can call openOpenable()');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, `<div id="o" openable>O</div>${BUTTONS}`);
++    const element = $('o');
++    const seen = recordToggles(element);
++    element.addEventListener('beforetoggle', () => element.remove(), { once: true });
++    $('open').click();
++    await settle();
++    assert_true(element.hasAttribute('open'), 'an element that is taken out of the document during beforetoggle still opens (#opening-and-closing, note)');
++    assert_array_equals(seen, ['beforetoggle o closed-open', 'toggle o closed-open'], 'and fires toggle (#attribute-changes)');
++  }, 'A beforetoggle listener can remove the element from the document');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, `<div id="outer"><div id="o" openable>O</div></div>${BUTTONS}`);
++    const seen = [];
++    for (const type of ['beforetoggle', 'toggle']) {
++      $('outer').addEventListener(type, () => seen.push(`bubbled ${type}`));
++      $('o').addEventListener(type, (event) => seen.push(`${type} ${event.composed}`));
++    }
++    $('open').click();
++    await settle();
++    assert_array_equals(seen, ['beforetoggle false', 'toggle false'], 'the events reach only the element, and are not composed (#events)');
++  }, 'The events do not bubble');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, `${BUTTONS}<div id="o" openable><input id="i" autofocus></div>`);
++    const sources = [];
++    $('o').addEventListener('beforetoggle', () => $('o').setAttribute('open', ''), { once: true });
++    $('o').addEventListener('toggle', (event) => sources.push(event.source));
++    $('close').focus();
++    $('open').click();
++    await settle();
++    assert_state($('o'), true, 'the listener opened it');
++    assert_array_equals(sources, [null], 'the toggle event is for the change that the listener made, so it has no source (#opening-and-closing)');
++    assert_equals(document.activeElement, $('close'), 'the steps stop there, so autofocus does nothing (#opening-and-closing)');
++    $('close').click();
++    $('open').click();
++    assert_equals(document.activeElement, $('i'), 'positive control: autofocus works the next time');
++  }, 'When a beforetoggle listener opens the element, the steps stop');
++
++  test((t) => {
++    const $ = fixture(t, '<div id="o" openable open>O</div>');
++    let calls = 0;
++    $('o').addEventListener('beforetoggle', () => { calls++; $('o').removeAttribute('openable'); }, { once: true });
++    $('o').closeOpenable();
++    assert_equals(calls, 1, 'positive control: beforetoggle fired (#events)');
++    assert_true($('o').hasAttribute('open'), 'an element that stopped being openable during beforetoggle keeps its open attribute (#opening-and-closing)');
++  }, 'Closing: a beforetoggle listener can make the element not openable');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, `<div id="o" openable>O</div>${BUTTONS}`);
++    const sources = [];
++    $('o').addEventListener('toggle', (event) => sources.push(event.source?.id ?? null));
++    $('open').click();
++    await settle();
++    $('o').removeAttribute('open');
++    await settle();
++    $('open').click();
++    $('close').click();
++    await settle();
++    $('o').setAttribute('open', '');
++    await settle();
++    assert_array_equals(sources, ['open', null, 'close', null], 'a change by the page has no source, whatever button was used before (#opening-and-closing)');
++  }, 'The source does not outlast the change');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/openable-attribute/focus.html b/third_party/blink/web_tests/wpt_internal/openable-attribute/focus.html
+new file mode 100644
+index 0000000000000..f0c47d16a992c
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/openable-attribute/focus.html
+@@ -0,0 +1,198 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>Openable attribute: focus</title>
++<link rel="help" href="https://arronei.github.io/HTML-Additions/openable-attribute/spec/#focus">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="/resources/testdriver.js"></script>
++<script src="/resources/testdriver-vendor.js"></script>
++<script src="/resources/testdriver-actions.js"></script>
++<script src="resources/openable.js"></script>
++<body>
++<script>
++  'use strict';
++
++  const focused = () => document.activeElement.id || document.activeElement.localName;
++
++  promise_test(async (t) => {
++    const $ = fixture(t, `${BUTTONS}<div id="o" openable><input id="i"></div>`);
++    $('open').focus();
++    $('open').click();
++    assert_state($('o'), true, 'positive control: it is open');
++    assert_equals(focused(), 'open', 'opening does not move focus by itself (#opening-and-closing, note)');
++  }, 'Opening leaves focus on the button');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, `${BUTTONS}<div id="o" openable><input><textarea id="i" autofocus></textarea></div>`);
++    $('open').focus();
++    $('open').click();
++    assert_equals(focused(), 'i', 'an element with autofocus gets focus when it opens (#opening-and-closing)');
++    $('close').focus();
++    $('o').removeAttribute('open');
++    $('o').setAttribute('open', '');
++    await settle();
++    assert_equals(focused(), 'close', 'not when the page sets the attribute (#opening-and-closing)');
++  }, 'autofocus');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, `<button id="first" commandfor="o" command="toggle">F</button><button id="second" commandfor="o" command="open">S</button>
++      <div id="o" openable><input id="i"><button id="inside" commandfor="o" command="close">C</button></div>`);
++    $('second').click();
++    $('inside').focus();
++    $('inside').click();
++    assert_state($('o'), false, 'positive control: it is closed');
++    assert_equals(focused(), 'second', 'focus goes to the button that opened it (#focus)');
++  }, 'Closing from the inside returns focus to the button that opened it');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, `<button id="c" commandfor="o" command="close">C</button><button id="h" commandfor="o" command="toggle" hidden>H</button>
++      <button id="d" commandfor="o" command="toggle" disabled>D</button><button id="t" commandfor="o" command="toggle">T</button>
++      <div id="o" openable open><button id="in" commandfor="o" command="toggle">I</button></div>`);
++    $('in').focus();
++    $('in').click();
++    assert_equals(focused(), 't', 'with no opener, focus goes to the first button outside that can open it and can have focus (#focus)');
++  }, 'Closing an element that was open from the start');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, `<input id="elsewhere">${BUTTONS}<div id="o" openable><input id="i"></div>`);
++    $('open').click();
++    $('elsewhere').focus();
++    $('o').closeOpenable();
++    assert_state($('o'), false, 'positive control: it is closed');
++    assert_equals(focused(), 'elsewhere', 'closing leaves focus alone when it is outside (#focus)');
++  }, 'Closing leaves focus elsewhere alone');
++
++  promise_test(async (t) => {
++    assert_feature();
++    const $ = fixture(t, `${BUTTONS}<button id="between">Between</button><div id="o" openable><input id="i"></div>`);
++    $('close').focus();
++    $('open').click();
++    $('close').focus();
++    await new test_driver.Actions().keyDown('\uE004').keyUp('\uE004').send();
++    assert_equals(focused(), 'between', 'Tab follows the document, not the button (#alt-tab-order)');
++    await new test_driver.Actions().keyDown('\uE004').keyUp('\uE004').send();
++    assert_equals(focused(), 'i', 'and reaches the open content in its place');
++  }, 'The tab order does not change');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, `${BUTTONS}<div id="o" openable>O</div>`);
++    $('toggle').focus();
++    await new test_driver.Actions().keyDown(' ').keyUp(' ').send();
++    assert_state($('o'), true, 'Space on the button opens it (#commands)');
++    await test_driver.click($('toggle'));
++    assert_state($('o'), false, 'a click closes it (#commands)');
++  }, 'The keyboard and the mouse');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, `${BUTTONS}<div id="o" openable open><input id="i"></div>`);
++    $('i').focus();
++    $('o').removeAttribute('open');
++    await settle();
++    assert_state($('o'), false, 'positive control: it is closed');
++    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
++    assert_not_equals(focused(), 'open', 'when the page removes the attribute, focus does not go to a button (#focus)');
++    assert_not_equals(focused(), 'toggle', 'nor to another one (#focus)');
++    $('o').setAttribute('open', '');
++    $('i').focus();
++    $('o').closeOpenable();
++    assert_equals(focused(), 'toggle', 'positive control: a method moves it (#focus)');
++  }, 'Removing the attribute does not return focus');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, `<a id="link" href="#x">L</a>${BUTTONS}<div id="o" openable><div id="host"></div></div>`);
++    const root = $('host').attachShadow({ mode: 'open' });
++    root.innerHTML = '<input>';
++    $('o').openOpenable({ source: $('link') });
++    root.querySelector('input').focus();
++    assert_equals(focused(), 'host', 'positive control: focus is in a shadow tree inside the element');
++    $('o').closeOpenable();
++    assert_equals(focused(), 'link', 'focus goes to the source that openOpenable() was given, from a shadow tree inside the element too (#focus)');
++  }, 'Focus in a shadow tree, and a source that is not a button');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, `<button id="first" commandfor="o" command="toggle">F</button><button id="second" commandfor="o" command="open">S</button>
++      <div id="o" openable><input id="i"></div>`);
++    $('second').click();
++    $('i').focus();
++    $('second').hidden = true;
++    $('o').closeOpenable();
++    assert_equals(focused(), 'first', 'when the opener is not rendered, focus goes to another button that can open it (#focus)');
++    $('second').hidden = false;
++    $('second').click();
++    $('i').focus();
++    $('second').remove();
++    $('o').closeOpenable();
++    assert_equals(focused(), 'first', 'and also when it is not in the document (#focus)');
++  }, 'An opener that is gone');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, `<button id="b" commandfor="o" command="open">B</button><div id="gap" style="height: 3000px"></div><div id="o" openable><input id="i"></div><div style="height: 3000px"></div>`);
++    $('b').click();
++    $('i').focus();
++    $('gap').scrollIntoView({ block: 'end', behavior: 'instant' });
++    t.add_cleanup(() => scrollTo(0, 0));
++    const before = scrollY;
++    assert_greater_than(before, 1000, 'positive control: the button is out of view');
++    $('o').closeOpenable();
++    assert_equals(focused(), 'b', 'focus goes to the button');
++    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
++    assert_approx_equals(scrollY, before, 50, 'without scrolling to it (#focus)');
++  }, 'Returning focus does not scroll');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, `${BUTTONS}<div id="o" openable tabindex="-1" autofocus><input id="i" autofocus></div>`);
++    $('open').focus();
++    $('open').click();
++    assert_equals(focused(), 'o', 'the element itself comes first, if it has autofocus (#opening-and-closing)');
++    $('close').focus();
++    $('o').openOpenable();
++    assert_equals(focused(), 'close', 'opening an element that is open already does not move focus (#opening-and-closing)');
++  }, 'autofocus on the element itself');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, `<button id="first" commandfor="o" command="toggle">F</button><button id="second" commandfor="o" command="open">S</button>
++      <div id="o" openable><input id="i"></div>`);
++    for (const [how, reopen] of [['a method with no source', () => $('o').openOpenable()], ['the page', () => $('o').setAttribute('open', '')]]) {
++      $('second').click();
++      $('i').focus();
++      $('o').closeOpenable();
++      assert_equals(focused(), 'second', 'positive control: focus goes to the opener');
++      reopen();
++      await settle();
++      $('i').focus();
++      $('o').closeOpenable();
++      assert_equals(focused(), 'first', `when ${how} opened it, the button that opened it before is no longer its opener (#focus, #attribute-changes)`);
++    }
++  }, 'The opener is the one that opened it this time');
++
++  test((t) => {
++    const $ = fixture(t, `${BUTTONS}<div id="o" openable open tabindex="-1">O</div>`);
++    $('o').focus();
++    assert_equals(focused(), 'o', 'positive control: the element itself has focus');
++    $('o').closeOpenable();
++    assert_equals(focused(), 'toggle', 'focus on the element itself is returned too (#opening-and-closing)');
++  }, 'Focus on the element itself');
++
++  test((t) => {
++    assert_feature();
++    const $ = fixture(t, `${BUTTONS}<div id="o" openable hidden="until-found" tabindex="0">O</div>`);
++    $('close').focus();
++    $('o').focus();
++    assert_equals(focused(), 'close', 'a closed element with hidden=until-found is not focusable (#accessibility)');
++    $('o').openOpenable();
++    $('o').focus();
++    assert_equals(focused(), 'o', 'positive control: an open one is');
++  }, 'A closed element with hidden=until-found is not focusable');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, `<button id="first" commandfor="o" command="toggle">F</button><button id="second" commandfor="o" command="open">S</button>
++      <iframe id="frame"></iframe><div id="o" openable><input id="i"></div>`);
++    const second = $('second');
++    second.click();
++    $('i').focus();
++    $('frame').contentDocument.body.append(second);
++    $('o').closeOpenable();
++    assert_equals(focused(), 'first', 'an opener that is in another document now is passed over (#focus)');
++    assert_not_equals($('frame').contentDocument.activeElement, second, 'and does not get focus there');
++  }, 'An opener that moved to another document');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/openable-attribute/groups.html b/third_party/blink/web_tests/wpt_internal/openable-attribute/groups.html
+new file mode 100644
+index 0000000000000..63b70ad5b3a6d
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/openable-attribute/groups.html
+@@ -0,0 +1,188 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>Openable attribute: groups</title>
++<link rel="help" href="https://arronei.github.io/HTML-Additions/openable-attribute/spec/#groups">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="resources/openable.js"></script>
++<body>
++<script>
++  'use strict';
++
++  const GROUP = '<div id="a" openable openablegroup="g" open>A</div><div id="b" openable openablegroup="g">B</div><div id="c" openable openablegroup="g">C</div>';
++  const open = ($, ids) => ids.split('').filter((id) => $(id).hasAttribute('open')).join('');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, `${GROUP}<button id="x" commandfor="b" command="toggle">B</button>`);
++    const seen = recordToggles($('a'), $('b'));
++    $('x').click();
++    assert_equals(open($, 'abc'), 'b', 'opening one closes the others at once (#groups)');
++    await settle();
++    assert_array_equals(seen.sort(), ['beforetoggle b closed-open', 'toggle a open-closed', 'toggle b closed-open'],
++      'the one that closes gets a toggle event and no beforetoggle event (#events)');
++    $('x').click();
++    assert_equals(open($, 'abc'), '', 'the open one can be closed, which leaves none open (#groups)');
++  }, 'A command that opens one closes the others');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, GROUP);
++    $('c').setAttribute('open', '');
++    await settle();
++    assert_equals(open($, 'abc'), 'c', 'setting the attribute does the same (#groups)');
++    $('b').openOpenable();
++    assert_equals(open($, 'abc'), 'b', 'and so do the methods (#groups)');
++  }, 'Setting the attribute or calling a method closes the others');
++
++  test((t) => {
++    assert_feature();
++    const $ = fixture(t, GROUP);
++    $('c').setAttribute('open', '');
++    assert_equals(open($, 'abc'), 'c', 'the others close as part of setting the attribute (#groups)');
++  }, 'Setting the attribute closes the others at once');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, GROUP);
++    $('b').setAttribute('open', '');
++    $('c').setAttribute('open', '');
++    await settle();
++    assert_equals(open($, 'abc'), 'c', 'of several opened in a row, the last stays open (#groups)');
++  }, 'The last one opened stays open');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, '<div id="a" openable openablegroup="g" open>A</div><div id="b" openable openablegroup="g" open>B</div>');
++    await settle();
++    assert_equals(open($, 'ab'), 'a', 'of several that are open in the markup, the first stays open (#groups)');
++  }, 'The first one in the markup stays open');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, `${GROUP}<div id="d" openable openablegroup="h" open>D</div><div id="e" openablegroup="g" open>E</div>`);
++    await settle();
++    assert_equals(open($, 'abcde'), 'ade', 'positive control: each is open outside the group');
++    $('d').setAttribute('openablegroup', 'g');
++    await settle();
++    assert_equals(open($, 'ad'), 'a', 'an open element that joins by its group name gives way (#groups)');
++    $('e').setAttribute('openable', '');
++    await settle();
++    assert_equals(open($, 'ae'), 'a', 'and so does one that becomes openable (#groups)');
++    const f = document.createElement('div');
++    f.id = 'f';
++    for (const name of ['openable', 'open']) f.setAttribute(name, '');
++    f.setAttribute('openablegroup', 'g');
++    $('a').before(f);
++    await settle();
++    assert_equals(open($, 'af'), 'a', 'and so does one that is inserted, also before the open one (#groups)');
++  }, 'An open element that joins a group gives way');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, `<div id="a" openable openablegroup="g" open>A</div><div id="b" openable openablegroup="G">B</div>
++      <div id="c" openable openablegroup="">C</div><div id="d" openable openablegroup="">D</div><div id="host"></div><div id="e" openable openablegroup="g">E</div>`);
++    const root = $('host').attachShadow({ mode: 'open' });
++    root.innerHTML = '<div id="s" openable openablegroup="g">S</div>';
++    for (const id of ['b', 'c', 'd']) $(id).setAttribute('open', '');
++    root.getElementById('s').openOpenable();
++    await settle();
++    assert_equals(open($, 'abcd'), 'abcd', 'names are compared exactly, an empty name is no group, and each tree has its own groups (#groups)');
++    $('e').openOpenable();
++    assert_equals(open($, 'abcde'), 'bcde', 'positive control: one in the same group closes it (#groups)');
++  }, 'What is in a group');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, GROUP);
++    $('b').addEventListener('beforetoggle', (event) => event.preventDefault(), { once: true });
++    $('b').openOpenable();
++    assert_equals(open($, 'abc'), 'a', 'when opening is canceled, the open one stays open (#groups)');
++    $('b').openOpenable();
++    assert_equals(open($, 'abc'), 'b', 'positive control: it closes when the other opens');
++  }, 'Canceling beforetoggle leaves the group alone');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, `${GROUP}<button id="x" commandfor="b" command="open">B</button>`);
++    await settle();
++    const seen = [];
++    for (const id of ['a', 'b']) $(id).addEventListener('toggle', (event) => seen.push(`${id} ${event.oldState}-${event.newState} ${event.source?.id ?? null}`));
++    $('x').click();
++    await settle();
++    assert_array_equals(seen, ['b closed-open x', 'a open-closed null'],
++      'the toggle event of the one that opens comes first, with the button as its source; the one that closes has no source (#attribute-changes)');
++  }, 'The order and the source of the toggle events');
++
++  promise_test(async (t) => {
++    const seen = [];
++    const listener = (event) => seen.push(`${event.target.id} ${event.oldState}-${event.newState}`);
++    document.addEventListener('toggle', listener, true);
++    t.add_cleanup(() => document.removeEventListener('toggle', listener, true));
++    const $ = fixture(t, '<div id="a" openable openablegroup="g" open>A</div><div id="b" openable openablegroup="g" open>B</div>');
++    await settle();
++    assert_equals(open($, 'ab'), 'a', 'the first stays open (#groups)');
++    assert_array_equals(seen, ['b open-closed'], 'the one that closes at once fires toggle, and the one that stays open does not (#events)');
++  }, 'An element that is closed by its group from the start fires toggle');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, `<p id="p"></p>${GROUP}`);
++    await settle();
++    $('p').append($('a'));
++    await settle();
++    assert_equals(open($, 'abc'), 'a', 'the open one stays open when it is moved, because no other is open (#groups)');
++    $('a').removeAttribute('openable');
++    $('b').openOpenable();
++    await settle();
++    assert_equals(open($, 'abc'), 'ab', 'one that is not openable is in no group (#groups)');
++    $('b').closeOpenable();
++    $('a').setAttribute('openable', '');
++    $('b').openOpenable();
++    await settle();
++    assert_equals(open($, 'abc'), 'b', 'and is back in it when it is openable again (#groups)');
++  }, 'Moving an element, and leaving a group');
++
++  test((t) => {
++    assert_feature();
++    const root = document.createElement('div');
++    root.innerHTML = GROUP;
++    const [a, b] = root.children;
++    b.openOpenable();
++    assert_true(b.hasAttribute('open'), 'an element outside the document opens (#idl)');
++    assert_false(a.hasAttribute('open'), 'and closes the others in its tree (#groups)');
++  }, 'Groups outside a document');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, '<div id="a" openable openablegroup="g" open>A</div><div id="b" openable openablegroup="h" open>B</div><div id="c" openable openablegroup="g">C</div>');
++    await settle();
++    $('a').setAttribute('openablegroup', 'other');
++    $('c').openOpenable();
++    await settle();
++    assert_equals(open($, 'abc'), 'abc', 'an element whose group name changed has left its old group (#groups)');
++    $('c').setAttribute('openablegroup', 'h');
++    await settle();
++    assert_equals(open($, 'abc'), 'ab', 'and one that joins another gives way there (#groups)');
++  }, 'Changing the group name');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, `<button id="x" commandfor="a" command="toggle">A</button><div id="a" openable openablegroup="g" open><input id="i"></div><div id="b" openable openablegroup="g">B</div>`);
++    $('i').focus();
++    $('b').openOpenable();
++    await settle();
++    assert_equals(open($, 'ab'), 'b', 'positive control: the other closed');
++    assert_not_equals(document.activeElement, $('x'), 'focus does not go to the button of an element that its group closed (#focus)');
++  }, 'An element that is closed by its group does not return focus');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, `${GROUP}<div id="d" openablegroup="g" open>D</div>`);
++    await settle();
++    const seen = recordToggles($('d'));
++    $('d').setAttribute('openable', '');
++    await settle();
++    assert_equals(open($, 'ad'), 'a', 'it gives way (#groups)');
++    assert_array_equals(seen, ['toggle d closed-closed'], 'the opening and the closing give one event (#events)');
++  }, 'An element that becomes openable and gives way fires one event');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, `<p id="p"></p>${GROUP}`);
++    await settle();
++    const a = $('a');
++    a.remove();
++    $('b').openOpenable();
++    $('p').append(a);
++    await settle();
++    assert_equals(open($, 'abc'), 'b', 'an open element that is put back gives way to one that opened in the meantime (#the-open-attribute, #groups)');
++  }, 'An element that is put back in its group');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/openable-attribute/idl.html b/third_party/blink/web_tests/wpt_internal/openable-attribute/idl.html
+new file mode 100644
+index 0000000000000..dace84798ffdf
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/openable-attribute/idl.html
+@@ -0,0 +1,112 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>Openable attribute: the IDL attributes and methods</title>
++<link rel="help" href="https://arronei.github.io/HTML-Additions/openable-attribute/spec/#idl">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="resources/openable.js"></script>
++<body>
++<script>
++  'use strict';
++
++  test(() => {
++    const div = document.createElement('div');
++    assert_equals(div.openable, false, 'openable is false without the attribute (#idl)');
++    div.openable = true;
++    assert_equals(div.getAttribute('openable'), '', 'setting it to true adds the attribute (#idl)');
++    assert_equals(div.openable, true, 'openable is true with the attribute (#idl)');
++    div.openable = false;
++    assert_false(div.hasAttribute('openable'), 'setting it to false removes the attribute (#idl)');
++    assert_equals(div.openableGroup, '', 'openableGroup is empty without the attribute (#idl)');
++    div.openableGroup = 'x';
++    assert_equals(div.getAttribute('openablegroup'), 'x', 'it reflects openablegroup (#idl)');
++  }, 'openable and openableGroup reflect their attributes');
++
++  test(() => {
++    assert_feature();
++    assert_false('open' in HTMLElement.prototype, 'there is no open IDL attribute on every element (#idl)');
++    assert_false('open' in document.createElement('div'), 'nor on a div (#idl)');
++  }, 'There is no open IDL attribute');
++
++  test((t) => {
++    const $ = fixture(t, '<div id="o" openable>O</div>');
++    assert_equals($('o').openOpenable(), undefined, 'openOpenable() returns nothing (#idl)');
++    assert_state($('o'), true, 'openOpenable() opens');
++    $('o').openOpenable();
++    assert_state($('o'), true, 'openOpenable() on an open element leaves it open');
++    $('o').closeOpenable();
++    assert_state($('o'), false, 'closeOpenable() closes');
++  }, 'openOpenable() and closeOpenable()');
++
++  test((t) => {
++    const $ = fixture(t, '<div id="o" openable>O</div>');
++    assert_equals($('o').toggleOpenable(), true, 'toggleOpenable() returns true when the element is open after it (#idl)');
++    assert_equals($('o').toggleOpenable(), false, 'and false when it is closed (#idl)');
++    assert_equals($('o').toggleOpenable(false), false, 'false only closes (#idl)');
++    assert_equals($('o').toggleOpenable(true), true, 'true only opens (#idl)');
++    assert_equals($('o').toggleOpenable({ force: true }), true, 'force works in the options too (#idl)');
++    assert_equals($('o').toggleOpenable({ force: false }), false, 'and to close (#idl)');
++    $('o').addEventListener('beforetoggle', (event) => event.preventDefault());
++    assert_equals($('o').toggleOpenable(), false, 'it returns the state there is, also when opening was canceled (#idl)');
++  }, 'toggleOpenable()');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, '<div id="o" openable>O</div><button id="b">B</button>');
++    const sources = [];
++    for (const type of ['beforetoggle', 'toggle']) $('o').addEventListener(type, (event) => sources.push(event.source?.id ?? null));
++    $('o').openOpenable({ source: $('b') });
++    await settle();
++    $('o').toggleOpenable();
++    await settle();
++    assert_array_equals(sources, ['b', 'b', null, null], 'the events have the source that the method was given, or null (#idl)');
++    assert_throws_js(TypeError, () => $('o').openOpenable({ source: 'b' }), 'the source has to be an HTML element (#idl)');
++  }, 'The source option');
++
++  test((t) => {
++    assert_feature();
++    const $ = fixture(t, '<div id="o">O</div>');
++    for (const method of ['openOpenable', 'closeOpenable', 'toggleOpenable']) {
++      assert_throws_dom('NotSupportedError', () => $('o')[method](), `${method}() on an element that is not openable (#idl)`);
++    }
++  }, 'The methods throw on an element that is not openable');
++
++  test(() => {
++    const div = document.createElement('div');
++    div.openable = true;
++    assert_true(div.toggleOpenable(), 'the methods work on an element that is not in a document (#idl)');
++    assert_true(div.hasAttribute('open'), 'and set its state (#idl)');
++  }, 'The methods work outside a document');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, '<div id="o" openable>O</div><button id="b">B</button>');
++    const sources = [];
++    for (const type of ['beforetoggle', 'toggle']) $('o').addEventListener(type, (event) => sources.push(`${type} ${event.source?.id ?? null}`));
++    assert_equals($('o').toggleOpenable({ force: true, source: $('b') }), true, 'toggleOpenable() takes both options (#idl)');
++    await settle();
++    $('o').closeOpenable({ source: $('b') });
++    await settle();
++    assert_array_equals(sources, ['beforetoggle b', 'toggle b', 'beforetoggle b', 'toggle b'], 'toggleOpenable() and closeOpenable() pass the source on (#idl)');
++    $('o').toggleOpenable(true);
++    await settle();
++    assert_array_equals(sources.slice(4), ['beforetoggle null', 'toggle null'], 'a boolean gives no source (#idl)');
++  }, 'The source and force options together');
++
++  test((t) => {
++    const $ = fixture(t, '<div id="o" openable>O</div>');
++    $('o').addEventListener('beforetoggle', () => { $('o').setAttribute('open', ''); $('o').removeAttribute('openable'); }, { once: true });
++    assert_equals($('o').toggleOpenable(), false, 'an element that stopped being openable is not open, whatever its open attribute (#idl)');
++    $('o').openable = true;
++    $('o').removeAttribute('open');
++    assert_equals($('o').toggleOpenable(), true, 'positive control: it opens the next time');
++  }, 'toggleOpenable() on an element that stops being openable');
++
++  test(() => {
++    const div = document.createElement('div');
++    for (const value of ['CheckOut', ' a b ', '']) {
++      div.setAttribute('openablegroup', value);
++      assert_equals(div.openableGroup, value, 'openableGroup returns the value as it is (#idl)');
++    }
++    div.setAttribute('openable', 'false');
++    assert_true(div.openable, 'openable is true whatever the value (#idl)');
++  }, 'Reflection keeps the value as it is');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/openable-attribute/manual/openable-manual.html b/third_party/blink/web_tests/wpt_internal/openable-attribute/manual/openable-manual.html
+new file mode 100644
+index 0000000000000..54a392b454452
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/openable-attribute/manual/openable-manual.html
+@@ -0,0 +1,64 @@
++<!doctype html>
++<meta charset="utf-8">
++<meta name="viewport" content="width=device-width, initial-scale=1">
++<title>Openable attribute: assistive technology and find-in-page (manual)</title>
++<link rel="help" href="https://arronei.github.io/HTML-Additions/openable-attribute/spec/#accessibility">
++<script src="/resources/testharness.js"></script>
++<script>setup({ explicit_timeout: true });</script>
++<script src="/resources/testharnessreport.js"></script>
++<style>
++  .step { border: 1px solid; padding: 0 1em 1em; margin-block: 1em; }
++  .precondition { font-weight: bold; color: #a40e26; }
++</style>
++<body>
++<h1>Assistive technology and find-in-page</h1>
++<p>
++  WebDriver can't read whether a button is expanded or what it controls, and can't use the browser's find-in-page, so a person runs this test. For steps 1 to 3, and 6, turn on a
++  screen reader, or open the browser's accessibility inspector (in Chrome DevTools, the Elements panel's Accessibility pane).
++</p>
++
++<div class="step" data-step="expanded">
++  <h2>1. The buttons are expanded or collapsed, and control the element</h2>
++  <button commandfor="a" command="toggle">Toggle</button> <button commandfor="a" command="open">Open</button> <button commandfor="a" command="close">Close</button>
++  <ul id="a" openable><li>One<li>Two</ul>
++  <p>All three should be collapsed at first, and expanded after you press "Toggle". Each should control the list. With a screen reader, the change should be announced when you press
++    "Toggle".</p>
++</div>
++
++<div class="step" data-step="role">
++  <h2>2. The element keeps its role, and is absent while it is closed</h2>
++  <button commandfor="b" command="toggle">Toggle</button>
++  <ul id="b" openable><li>One<li>Two</ul>
++  <button commandfor="c" command="toggle">Toggle the second</button>
++  <ul id="c" openable hidden="until-found"><li>Three<li>Four</ul>
++  <p>While they are closed, neither list should be in the accessibility tree, and a screen reader shouldn't reach them. While they are open, each is a list with two items.</p>
++</div>
++
++<div class="step" data-step="author">
++  <h2>3. The author's ARIA wins</h2>
++  <button commandfor="d" command="toggle" aria-expanded="true">Toggle</button>
++  <div id="d" openable>Text</div>
++  <p>The button should be expanded, also while the text is closed.</p>
++</div>
++
++<div class="step" data-step="find">
++  <h2>4. Find-in-page opens the element, more than once</h2>
++  <button commandfor="e" command="close">Close</button>
++  <div id="e" openable hidden="until-found">The word is marmalade&#8203;-jar.</div>
++  <p>Use find-in-page to look for the fruit spread that is made from oranges, starting with "marm". The text should open. Press "Close" and search again: it should open again.</p>
++</div>
++
++<div class="step" data-step="not-found">
++  <h2>5. Without hidden=until-found, find-in-page doesn't see it</h2>
++  <div id="f" openable>The word is quince&#8203;-pie.</div>
++  <p>Use find-in-page to look for the yellow fruit whose name starts with "quin". Only text that you can see may match, and nothing should open.</p>
++</div>
++
++<div class="step" data-step="inside">
++  <h2>6. A button inside the element is an ordinary button</h2>
++  <button commandfor="g" command="toggle">Toggle</button>
++  <div id="g" openable open>Text <button commandfor="g" command="close">Got it</button></div>
++  <p>"Got it" should be neither expanded nor collapsed, and control nothing. "Toggle" should be expanded. While the element is closed, "Toggle" should be collapsed, and doesn't have to
++    say what it controls, because a closed element isn't in the accessibility tree.</p>
++</div>
++<script src="steps.js"></script>
+diff --git a/third_party/blink/web_tests/wpt_internal/openable-attribute/manual/steps.js b/third_party/blink/web_tests/wpt_internal/openable-attribute/manual/steps.js
+new file mode 100644
+index 0000000000000..70e4566974dfc
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/openable-attribute/manual/steps.js
+@@ -0,0 +1,44 @@
++// Shared by the manual openable attribute tests. Each element with data-step is one subtest, answered with its Pass and Fail
++// buttons. A step first checks by script that an openable element opens, and fails at once with its buttons disabled when it
++// doesn't, as in a browser without the feature.
++'use strict';
++
++for (const step of document.querySelectorAll('[data-step]')) {
++  const title = step.querySelector('h2').textContent.replace(/^\d+\.\s*/, '');
++  let precondition = null;
++  try {
++    const probe = document.createElement('div');
++    probe.setAttribute('openable', '');
++    probe.textContent = 'Probe';
++    step.append(probe);
++    const closed = getComputedStyle(probe).display;
++    probe.setAttribute('open', '');
++    const open = getComputedStyle(probe).display;
++    probe.remove();
++    assert_equals(`${closed}, ${open}`, 'none, block', 'precondition: an openable element is hidden until it is open (#rendering)');
++  } catch (error) {
++    precondition = error;
++  }
++  const answer = new Promise((resolve, reject) => {
++    const pass = document.createElement('button');
++    const fail = document.createElement('button');
++    pass.type = fail.type = 'button';
++    pass.textContent = 'Pass';
++    fail.textContent = 'Fail';
++    pass.onclick = () => { step.dataset.result = 'pass'; resolve(); };
++    fail.onclick = () => { step.dataset.result = 'fail'; reject(new Error('the tester saw a different result than the step describes')); };
++    const answers = document.createElement('p');
++    answers.append(pass, ' ', fail);
++    step.append(answers);
++    if (precondition) {
++      pass.disabled = fail.disabled = true;
++      step.dataset.result = 'fail';
++      const note = document.createElement('p');
++      note.className = 'precondition';
++      note.textContent = `Failed before you could check it: ${precondition.message}`;
++      step.append(note);
++    }
++  });
++  answer.catch(() => {});
++  promise_test(() => (precondition ? Promise.reject(precondition) : answer), title);
++}
+diff --git a/third_party/blink/web_tests/wpt_internal/openable-attribute/rendering.html b/third_party/blink/web_tests/wpt_internal/openable-attribute/rendering.html
+new file mode 100644
+index 0000000000000..31baadebcf33d
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/openable-attribute/rendering.html
+@@ -0,0 +1,199 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>Openable attribute: the attributes and how they render</title>
++<link rel="help" href="https://arronei.github.io/HTML-Additions/openable-attribute/spec/#the-openable-attribute">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="/resources/testdriver.js"></script>
++<script src="/resources/testdriver-vendor.js"></script>
++<script src="resources/openable.js"></script>
++<body>
++<script>
++  'use strict';
++
++  test((t) => {
++    const $ = fixture(t, '<div id="a" openable>A</div><div id="b" openable open>B</div><div id="c" openable="false">C</div>');
++    assert_state($('a'), false, 'an openable element with no open attribute is closed');
++    assert_state($('b'), true, 'one with an open attribute is open');
++    assert_state($('c'), false, 'openable is a boolean attribute, so any value turns it on (#the-openable-attribute)');
++  }, 'An openable element is closed unless it has an open attribute');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, '<div id="o" openable>O</div>');
++    $('o').setAttribute('open', '');
++    assert_state($('o'), true, 'the page adds open');
++    $('o').removeAttribute('open');
++    assert_state($('o'), false, 'the page removes open');
++  }, 'The page can open and close an element with the attribute');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, `<div id="o" openable>O</div>${BUTTONS}`);
++    $('open').click();
++    $('o').removeAttribute('openable');
++    await settle();
++    assert_true($('o').hasAttribute('open'), 'removing openable leaves open alone (#the-open-attribute, note)');
++    $('o').removeAttribute('open');
++    assert_true(shown($('o')), 'nothing hides an element that is not openable (#rendering)');
++    $('o').setAttribute('openable', '');
++    assert_state($('o'), false, 'it is closed when the attribute comes back');
++  }, 'Removing openable leaves an ordinary element with its open attribute');
++
++  test((t) => {
++    const $ = fixture(t, '<div id="o" openable>O</div><div id="p" open>P</div>');
++    assert_false($('o').matches(':open'), 'a closed openable element does not match :open (#the-open-attribute)');
++    $('o').setAttribute('open', '');
++    assert_true($('o').matches(':open'), 'an open one does (#the-open-attribute)');
++    assert_false($('p').matches(':open'), 'open means nothing on an element that is not openable (#the-open-attribute)');
++  }, 'An open element matches :open');
++
++  test((t) => {
++    assert_feature();
++    const $ = fixture(t, `<details id="details" openable><summary>S</summary>D</details><input id="input" openable>
++      <select id="select" openable><option>S</select><dialog id="dialog" openable open>D</dialog>`);
++    for (const id of ['details', 'input', 'select', 'dialog']) {
++      assert_true(shown($(id)), `openable does not hide a ${id} element (#the-openable-attribute)`);
++      assert_throws_dom('NotSupportedError', () => $(id).openOpenable(), `a ${id} element is never an openable element (#idl)`);
++    }
++  }, 'details, dialog, input, and select elements are not openable elements');
++
++  test((t) => {
++    assert_feature();
++    const $ = fixture(t, '<table><tr><td>1<tbody id="body" openable><tr><td>2</tbody><tr id="row" openable><td>3</table><ul><li id="li" openable>4</ul>');
++    for (const [id, display] of [['body', 'table-row-group'], ['row', 'table-row'], ['li', 'list-item']]) {
++      assert_equals(getComputedStyle($(id)).display, 'none', `a closed ${id} is not rendered (#rendering)`);
++      $(id).openOpenable();
++      assert_equals(getComputedStyle($(id)).display, display, `an open ${id} has the display it would have without the attribute (#rendering)`);
++    }
++  }, 'Table parts and list items open with their own display');
++
++  test((t) => {
++    const $ = fixture(t, '<style>.flex { display: flex }</style><div id="o" class="flex" openable>O</div><div id="p" openable>P</div>');
++    assert_false(shown($('p')), 'positive control: the user agent style hides a closed element (#rendering)');
++    assert_true(shown($('o')), 'an author style that sets display wins over it (#rendering, note)');
++  }, 'An author display value shows a closed element');
++
++  test((t) => {
++    assert_feature();
++    const $ = fixture(t, '<div id="h" openable open hidden>H</div><div id="p" openable open popover>P</div><div id="o" openable open>O</div>');
++    assert_true(shown($('o')), 'positive control: an open element is shown (#rendering)');
++    assert_false(shown($('h')), 'hidden still hides an open element (#with-other-attributes)');
++    assert_false(shown($('p')), 'so does popover while it is not showing (#with-other-attributes)');
++    $('p').showPopover();
++    assert_true(shown($('p')), 'an open element that is a showing popover is shown (#with-other-attributes)');
++    $('p').closeOpenable();
++    assert_false(shown($('p')), 'both states have to allow it (#with-other-attributes)');
++  }, 'hidden and popover are separate states');
++
++  test((t) => {
++    const $ = fixture(t, `<div id="o" openable hidden="until-found">O</div><table><tbody id="b" openable hidden="until-found"><tr><td>B</table>
++      <span id="s" openable hidden="until-found">S</span>`);
++    assert_equals(getComputedStyle($('o')).display, 'block', 'a closed element with hidden=until-found keeps its box (#rendering)');
++    assert_equals(getComputedStyle($('o')).contentVisibility, 'hidden', 'and its contents are not rendered (#rendering)');
++    assert_equals(getComputedStyle($('b')).display, 'none', 'a table part is not rendered at all (#rendering)');
++    assert_equals(getComputedStyle($('s')).display, 'block', 'an inline element gets a box that can hide its contents (#rendering)');
++    for (const id of ['o', 'b', 's']) $(id).setAttribute('open', '');
++    assert_equals(getComputedStyle($('o')).contentVisibility, 'visible', 'an open element shows its contents with hidden=until-found (#rendering)');
++    assert_equals(getComputedStyle($('b')).display, 'table-row-group', 'an open table part is rendered (#rendering)');
++    assert_equals(getComputedStyle($('s')).display, 'inline', 'an open inline element is inline again (#rendering)');
++  }, 'hidden=until-found describes the closed state only');
++
++  test((t) => {
++    assert_feature();
++    const $ = fixture(t, `<style>.space { display: flow-root; padding: 40px; border: 10px solid; margin: 30px; min-block-size: 100px; }</style>
++      <div id="box" style="display: flow-root"><div id="o" class="space" openable hidden="until-found">O</div></div>`);
++    assert_false(shown($('o')), 'it is closed');
++    assert_equals($('box').offsetHeight, 0, 'nothing of its box is left, whatever its padding, border, and margin (#rendering)');
++    $('o').setAttribute('open', '');
++    assert_greater_than_equal($('box').offsetHeight, 260, 'an open one has them all');
++  }, 'A closed element with hidden=until-found takes up no space');
++
++  // Elements of many kinds: with and without boxes of their own, form controls, a media element, an unknown and a custom element.
++  for (const name of ['div', 'span', 'section', 'ul', 'table', 'form', 'fieldset', 'textarea', 'button', 'output', 'img', 'canvas', 'iframe', 'label', 'summary', 'unknown', 'x-panel']) {
++    test((t) => {
++      assert_feature();
++      const $ = fixture(t, '<div id="box"></div>');
++      const [plain, element] = [document.createElement(name), document.createElement(name)];
++      $('box').append(plain, element);
++      element.setAttribute('openable', '');
++      assert_equals(getComputedStyle(element).display, 'none', 'any HTML element but the four is closed at first (#the-openable-attribute)');
++      element.openOpenable();
++      assert_true(element.hasAttribute('open'), 'it opens (#opening-and-closing)');
++      assert_equals(getComputedStyle(element).display, getComputedStyle(plain).display, 'with the display it has without the attribute (#rendering)');
++      assert_not_equals(getComputedStyle(element).display, 'none', 'positive control: this kind of element is rendered');
++    }, `A ${name} element can be openable`);
++  }
++
++  test((t) => {
++    const $ = fixture(t, `<svg id="svg" openable width="10" height="10"><rect width="10" height="10"/></svg><math id="math" openable><mi>x</mi></math><div id="o" openable>O</div>
++      <button id="b" commandfor="svg" command="open">B</button><button id="c" commandfor="o" command="open">C</button>`);
++    assert_state($('o'), false, 'positive control: an HTML element is closed');
++    for (const id of ['svg', 'math']) assert_not_equals(getComputedStyle($(id)).display, 'none', `openable does not hide a ${id} element, which is not an HTML element (#the-openable-attribute)`);
++    const seen = [];
++    for (const id of ['svg', 'o']) $(id).addEventListener('command', () => seen.push(id));
++    $('b').click();
++    $('c').click();
++    assert_array_equals(seen, ['o'], 'the commands are not valid for one either (#commands)');
++    assert_false($('svg').hasAttribute('open'), 'and it does not open');
++    $('svg').setAttribute('open', '');
++    assert_false($('svg').matches(':open'), 'nor match :open (#the-open-attribute)');
++  }, 'SVG and MathML elements are not openable elements');
++
++  test((t) => {
++    const $ = fixture(t, `<div id="o" openable>O</div>${BUTTONS}`);
++    $('open').click();
++    const clone = $('o').cloneNode(true);
++    clone.id = 'clone';
++    $('o').after(clone);
++    assert_state(clone, true, 'a clone of an open element is open (#the-open-attribute)');
++    $('close').click();
++    assert_state(clone, true, 'each has its own state');
++    assert_state($('o'), false, 'the original is closed');
++    const parent = clone.parentNode;
++    clone.remove();
++    parent.append(clone);
++    assert_state(clone, true, 'an element that is taken out and put back keeps its state (#the-open-attribute)');
++  }, 'Clones and moved elements keep the state');
++
++  test((t) => {
++    assert_feature();
++    const $ = fixture(t, `<table><caption id="caption">C</caption><colgroup id="colgroup"><col id="col"></colgroup><thead id="thead"><tr id="tr"><th id="th">H<td id="td">D</thead>
++      <tfoot id="tfoot"><tr><td>F</tfoot></table><embed id="embed"><div id="o" openable hidden="until-found">O</div>`);
++    assert_equals(getComputedStyle($('o')).display, 'block', 'positive control: a div keeps its box');
++    for (const id of ['caption', 'colgroup', 'col', 'thead', 'tr', 'th', 'td', 'tfoot', 'embed']) {
++      $(id).hidden = 'until-found';
++      $(id).openable = true;
++      assert_equals(getComputedStyle($(id)).display, 'none', `a closed ${id} with hidden=until-found has no box (#rendering)`);
++      $(id).openable = false;
++      $(id).hidden = false;
++    }
++  }, 'Table parts and embed have no box while closed, with hidden=until-found');
++
++  test((t) => {
++    const $ = fixture(t, '<div id="o" openable hidden="UNTIL-found">O</div>');
++    assert_equals(getComputedStyle($('o')).display, 'block', 'the value is matched ASCII case-insensitively (#rendering)');
++    assert_false(shown($('o')), 'and its contents are hidden');
++    $('o').openable = true;
++    $('o').setAttribute('open', '');
++    assert_state($('o'), true, 'open shows them');
++  }, 'hidden=until-found in capitals');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, '<ul id="o" openable><li>One<li>Two</ul>');
++    assert_state($('o'), false, 'positive control: it is closed');
++    $('o').setAttribute('open', '');
++    assert_equals(await test_driver.get_computed_role($('o')), 'list', 'an open element has the role it has without the attribute (#accessibility)');
++  }, 'The attribute does not change the role');
++
++  test((t) => {
++    assert_feature();
++    const $ = fixture(t, '<div id="o" openable hidden="until-found">O</div><div id="box"></div>');
++    assert_equals(getComputedStyle($('o')).display, 'block', 'positive control: a div keeps its box (#rendering)');
++    for (const name of ['script', 'style', 'template', 'title', 'datalist', 'rp']) {
++      const element = document.createElement(name);
++      element.setAttribute('openable', '');
++      element.setAttribute('hidden', 'until-found');
++      $('box').append(element);
++      assert_equals(getComputedStyle(element).display, 'none', `a ${name} element is never rendered (#rendering)`);
++    }
++  }, 'Elements that are never rendered get no box');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/openable-attribute/resources/openable.js b/third_party/blink/web_tests/wpt_internal/openable-attribute/resources/openable.js
+new file mode 100644
+index 0000000000000..6800b0cd7c780
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/openable-attribute/resources/openable.js
+@@ -0,0 +1,44 @@
++// Helpers shared by the openable attribute tests.
++'use strict';
++
++// Adds markup to the page for one test, and removes it afterward. Returns a function that finds an element by its ID.
++function fixture(t, html) {
++  const container = document.createElement('div');
++  container.innerHTML = html;
++  document.body.append(container);
++  t.add_cleanup(() => container.remove());
++  return (id) => document.getElementById(id);
++}
++
++const BUTTONS = `<button id="toggle" commandfor="o" command="toggle">Toggle</button>
++  <button id="open" commandfor="o" command="open">Open</button>
++  <button id="close" commandfor="o" command="close">Close</button>`;
++
++const shown = (element) => element.checkVisibility({ contentVisibilityAuto: true }) && getComputedStyle(element).contentVisibility !== 'hidden';
++
++// Long enough for a queued toggle event, and for a polyfill to see a change.
++const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
++
++// Records an element's beforetoggle and toggle events as text.
++function recordToggles(...elements) {
++  const seen = [];
++  for (const element of elements) {
++    for (const type of ['beforetoggle', 'toggle']) {
++      element.addEventListener(type, (event) => {
++        if (event.target === element) seen.push(`${type} ${element.id} ${event.oldState}-${event.newState}`);
++      });
++    }
++  }
++  return seen;
++}
++
++// Assertion messages say what the spec expects and which section says so: "<what> (#section)". Sections are anchors in
++// https://arronei.github.io/HTML-Additions/openable-attribute/spec/.
++function assert_state(element, open, what) {
++  assert_equals(element.hasAttribute('open'), open, `${what}: the open attribute (#the-open-attribute)`);
++  assert_equals(shown(element), open, `${what}: whether it is shown (#rendering)`);
++}
++
++function assert_feature() {
++  assert_true('openable' in HTMLElement.prototype, 'precondition: the browser supports the openable attribute (#example-detect)');
++}
+diff --git a/third_party/blink/web_tests/wpt_internal/openable-attribute/revealing.html b/third_party/blink/web_tests/wpt_internal/openable-attribute/revealing.html
+new file mode 100644
+index 0000000000000..678902d9fc686
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/openable-attribute/revealing.html
+@@ -0,0 +1,168 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>Openable attribute: links and find-in-page</title>
++<link rel="help" href="https://arronei.github.io/HTML-Additions/openable-attribute/spec/#revealing">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="/resources/testdriver.js"></script>
++<script src="/resources/testdriver-vendor.js"></script>
++<script src="resources/openable.js"></script>
++<body>
++<script>
++  'use strict';
++
++  const go = async (t, hash) => {
++    location.hash = hash;
++    t.add_cleanup(() => { history.replaceState(null, '', location.pathname + location.search); });
++    await settle();
++  };
++
++  promise_test(async (t) => {
++    const $ = fixture(t, '<div id="o" openable>O <p id="inside">Text</p></div>');
++    const seen = recordToggles($('o'));
++    await go(t, '#inside');
++    assert_state($('o'), true, 'a link to something inside a closed element opens it (#revealing)');
++    assert_array_equals(seen, ['toggle o closed-open'], 'and fires toggle but no beforetoggle (#events)');
++  }, 'A link to something inside opens the element');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, '<table><tr><td>1<tbody id="target-self" openable><tr><td>2</table>');
++    await go(t, '#target-self');
++    assert_state($('target-self'), true, 'so does a link to the element itself, also a table part (#revealing)');
++  }, 'A link to the element itself opens it');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, `<div id="outer" openable><details id="d"><summary>S</summary><div id="inner" openable hidden="until-found"><p id="deep">Text</p></div></details></div>
++      <div id="other" openable>Other</div>`);
++    await go(t, '#deep');
++    assert_state($('outer'), true, 'every closed element around the target opens (#revealing)');
++    assert_true($('d').open, 'details elements too (HTML)');
++    assert_state($('inner'), true, 'and one with hidden=until-found (#revealing)');
++    assert_state($('other'), false, 'others stay closed');
++  }, 'All closed ancestors open');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, `<div id="o" openable hidden="until-found"><p id="found">Text</p></div>${BUTTONS}`);
++    let matches = 0;
++    $('o').addEventListener('beforematch', () => matches++);
++    const seen = recordToggles($('o'));
++    await go(t, '#found');
++    assert_state($('o'), true, 'the element opens (#revealing)');
++    assert_equals(matches, 1, 'beforematch fires first, as for hidden=until-found on its own (#revealing)');
++    assert_array_equals(seen, ['toggle o closed-open'], 'then toggle, and no beforetoggle (#events)');
++    assert_equals($('o').getAttribute('hidden'), 'until-found', 'the hidden attribute stays (#revealing)');
++    $('close').click();
++    assert_state($('o'), false, 'it closes again');
++    await go(t, '');
++    await go(t, '#found');
++    assert_state($('o'), true, 'and can be found again (#revealing)');
++  }, 'An element with hidden=until-found opens, and can be found again');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, '<div id="o" openable open hidden="until-found"><p id="already">Text</p></div>');
++    let matches = 0;
++    $('o').addEventListener('beforematch', () => matches++);
++    await go(t, '#already');
++    assert_state($('o'), true, 'an open element stays open');
++    assert_equals($('o').getAttribute('hidden'), 'until-found', 'and keeps its hidden attribute (#revealing)');
++    assert_equals(matches, 0, 'with no beforematch event, because it was showing already (#revealing)');
++  }, 'A link into an open element with hidden=until-found changes nothing');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, `<div id="a" openable openablegroup="g" open>A</div><div id="b" openable openablegroup="g"><p id="grouped">Text</p></div>`);
++    await go(t, '#grouped');
++    assert_state($('b'), true, 'the element opens');
++    assert_state($('a'), false, 'and the other in its group closes (#groups)');
++  }, 'A link opens one element in a group and closes the other');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, `<div id="outer" openable><div id="middle" openable><div id="inner" openable hidden="until-found"><p id="listener">Text</p></div></div></div>`);
++    $('inner').addEventListener('beforematch', () => $('middle').setAttribute('open', ''));
++    await go(t, '#listener');
++    assert_state($('inner'), true, 'the inner element opens');
++    assert_state($('middle'), true, 'the one that the listener opened is open');
++    assert_state($('outer'), true, 'and the one around that still opens (#revealing, note)');
++  }, 'A beforematch listener opens one of the ancestors itself');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, `<div id="o" openable hidden="until-found"><p id="stops">Text</p></div>`);
++    $('o').addEventListener('beforematch', () => $('o').removeAttribute('openable'));
++    assert_equals(getComputedStyle($('o')).contentVisibility, 'hidden', 'positive control: it is hidden');
++    assert_feature();
++    await go(t, '#stops');
++    assert_false($('o').hasAttribute('open'), 'an element that stops being openable gets no open attribute (#revealing)');
++    assert_false($('o').hasAttribute('hidden'), 'and its hidden attribute is removed, as HTML does (#revealing)');
++  }, 'A beforematch listener makes the element not openable');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, '<div id="host"><p id="slotted">Text</p></div>');
++    const root = $('host').attachShadow({ mode: 'open' });
++    root.innerHTML = '<div id="o" openable><slot></slot></div>';
++    assert_state(root.getElementById('o'), false, 'positive control: it is closed');
++    await go(t, '#slotted');
++    assert_state(root.getElementById('o'), true, 'an openable element around the slot opens, because the algorithm follows the flat tree (#revealing)');
++  }, 'A link to slotted content opens an element in the shadow tree');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, '<div id="o" openable><p id="source">Text</p></div>');
++    const sources = [];
++    $('o').addEventListener('toggle', (event) => sources.push(event.source));
++    await go(t, '#source');
++    assert_array_equals(sources, [null], 'the toggle event has no source (#opening-and-closing)');
++  }, 'A link gives the event no source');
++
++  promise_test(async (t) => {
++    assert_feature();
++    const $ = fixture(t, `<div id="o" openable hidden="until-found">The word is marmalade.</div><div id="p" openable>The word is quince.</div>
++      <a id="found" href="#:~:text=marmalade">M</a> <a id="missed" href="#:~:text=quince">Q</a>`);
++    t.add_cleanup(() => { history.replaceState(null, '', location.pathname + location.search); });
++    await test_driver.click($('missed'));
++    await settle();
++    await test_driver.click($('found'));
++    await t.step_wait(() => $('o').hasAttribute('open'), 'a text fragment opens a closed element with hidden=until-found (#revealing)');
++    assert_equals($('o').getAttribute('hidden'), 'until-found', 'the hidden attribute stays (#revealing)');
++    assert_state($('p'), false, 'a text fragment does not find closed text without it (#revealing)');
++  }, 'A text fragment opens an element with hidden=until-found');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, '<div id="outer" openable><div id="middle" openable><div id="inner" openable><p id="nested">Text</p></div></div></div>');
++    await go(t, '#nested');
++    for (const id of ['inner', 'middle', 'outer']) assert_state($(id), true, `the ${id} one of three closed elements opens (#revealing)`);
++  }, 'Three closed ancestors open');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, '<div id="outer" openable><div id="o" openable hidden="until-found"><p id="unhidden">Text</p></div></div>');
++    $('o').addEventListener('beforematch', () => $('o').removeAttribute('hidden'));
++    await go(t, '#unhidden');
++    assert_state($('o'), true, 'the element opens, also when a listener removes its hidden attribute (#revealing)');
++    assert_state($('outer'), true, 'and so does the one around it (#revealing, note)');
++  }, 'A beforematch listener removes the hidden attribute');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, '<div id="outer" openable hidden="until-found"><div id="o" openable hidden="until-found"><p id="both">Text</p></div></div>');
++    const seen = [];
++    $('outer').addEventListener('beforematch', (event) => {
++      seen.push(event.target.id);
++      $('outer').setAttribute('open', '');
++    });
++    await go(t, '#both');
++    assert_state($('outer'), true, 'the listener opened the outer element');
++    assert_state($('o'), true, 'and the inner one opened');
++    assert_array_equals(seen, ['o'], 'an element that is open by then gets no beforematch event of its own (#revealing)');
++  }, 'A beforematch listener opens an outer element with hidden=until-found');
++
++  for (const [name, hidden] of [['openable', false], ['openable and hidden', true]]) {
++    promise_test(async (t) => {
++      const id = hidden ? 'stops-both' : 'stops-one';
++      const $ = fixture(t, `<div id="outer" openable><div id="o" openable hidden="until-found"><p id="${id}">Text</p></div></div>`);
++      $('o').addEventListener('beforematch', () => {
++        $('o').removeAttribute('openable');
++        if (hidden) $('o').removeAttribute('hidden');
++      });
++      await go(t, `#${id}`);
++      assert_false($('o').hasAttribute('open'), 'an element that stops being openable gets no open attribute (#revealing)');
++      assert_false($('o').hasAttribute('hidden'), 'and its contents show (#revealing)');
++      assert_state($('outer'), true, 'the element around it still opens (#revealing, note)');
++    }, `A beforematch listener removes ${name}, and the outer element still opens`);
++  }
++</script>
+diff --git a/tools/metrics/histograms/enums.xml b/tools/metrics/histograms/enums.xml
+index 07b8fa5c7d750..731a8059369c4 100644
+--- a/tools/metrics/histograms/enums.xml
++++ b/tools/metrics/histograms/enums.xml
+@@ -10985,6 +10985,7 @@ from previous Chrome versions.
+   <int value="-1221040370" label="OsSettingsAppBadgingToggle:enabled"/>
+   <int value="-1220815756" label="WebAppShortEdgesCutoutMode:disabled"/>
+   <int value="-1220675698" label="OmniboxDeferredKeyboardPopup:enabled"/>
++  <int value="-1219783074" label="HTMLAdditions:disabled"/>
+   <int value="-1219547098" label="SearchWebInSidePanel:disabled"/>
+   <int value="-1218608640" label="disable-offline-load-stale-cache"/>
+   <int value="-1218110631"
+@@ -22398,6 +22399,7 @@ from previous Chrome versions.
+   <int value="2108402242"
+       label="FillingAcrossAffiliatedWebsitesAndroid:disabled"/>
+   <int value="2108461166" label="LanguagePacksInSettings:disabled"/>
++  <int value="2109294321" label="HTMLAdditions:enabled"/>
+   <int value="2109456245" label="MobilePromoOnDesktopWithReminder:disabled"/>
+   <int value="2109483186" label="OmniboxSteadyStateTextColor:disabled"/>
+   <int value="2109769029"
+-- 
+2.54.0.windows.1
+

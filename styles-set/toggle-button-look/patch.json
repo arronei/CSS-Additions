@@ -1,0 +1,64 @@
+{
+  "flag": "ToggleButton",
+  "kinds": {
+    "experimental": {
+      "written": "2026-12-29T15:44:25Z",
+      "chromium_revision": "37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259",
+      "made_from": "c8057d0beb2801fe",
+      "made_by": "5b005ea9"
+    }
+  },
+  "summary": "Adds toggle buttons to `<button>`, gated on `ToggleButton`, implied by HTMLAdditions.\n\n**API**\n\n- The content attributes are `toggle`, `pressed` and `togglegroup`. The IDL attributes are `isToggle`, `pressed` (custom getter and setter) and `toggleGroupName`.\n- A button with `toggle` and no submit or reset type is a toggle button. Its type is recomputed so it isn't a submit or default button and is barred from validation.\n\n**Activation**\n\n- Activation toggles `pressed` after the `click` event and before the command runs.\n- It fires trusted `input` (bubbles, composed) and `change` (bubbles) only when connected.\n- It skips the form owner steps, so commands and popovers work without a type in a form.\n- It leaves buttons that control a built-in target alone.\n\n**Toggle groups**\n\n- A group has one tree, one form owner and an exact non-empty name, also in disconnected trees.\n- Every other button is released, mixed ones too, whenever `pressed` is set to a Pressed value.\n- A pressed button that joins a group by insertion, attribute change or form owner change gives way, in tree order.\n\n**Forms**\n\n- Pressed toggle buttons with a name are submitted (value or `\"on\"`).\n- Each activation remembers a reset state for the whole group. A form reset restores the buttons whose reset state is Pressed first.\n\n**Default styles**\n\n- UA styles for the pressed and mixed states (`appearance` off; filled with the accent color, or a dashed border) are behind `@supports blink-feature(ToggleButton) or blink-feature(HTMLAdditions)`.\n\n**Accessibility**\n\n- A toggle button is exposed as a toggle button with its pressed state, ignoring `aria-pressed`.\n- With `toggle-muted`, `play-pause` or `toggle-fullscreen` commands, it exposes the target's real state.",
+  "gaps": "- **More Built-in Commands state.** A toggle button with a built-in `commandfor` command exposes the target's state for the base commands `toggle-muted` (muted), `play-pause` (playing) and `toggle-fullscreen` (fullscreen element), which are behind `HTMLCommandActionsV2`. The proposal's shorter names `mute` and `fullscreen` work only if the More Built-in Commands patch maps them to the same `CommandEventType` values.\n- **Rendering.** The pressed and mixed states turn the native appearance off (`appearance: none`). There is no painter change, so a pressed toggle button looks like a CSS-drawn button, not a native one. If a page sets the background of all its buttons but not their text color, a pressed one still gets `AccentColorText`.\n- **Forced colors.** A pressed button has `forced-color-adjust: none` with `Highlight` and `HighlightText`, as a selected option has, so a page's own colors for its border and for elements inside it aren't forced.\n- **Form owner changes without an insertion or an attribute change** (a form removed or its ID changed, `form` attribute retargeted, `moveBefore()`) are checked in a microtask, in tree order, so that buttons that join at the same time see each other in tree order. Attribute changes and insertions are checked at once.\n- **Legacy activation path.** Toggling runs in `RunActivationBehavior()`, the path used while `CleanUpActivationBehavior` (stable) is on. With that killswitch off, buttons don't toggle.\n- **Not in the spec yet, so not done:** restoring the state on reload or history navigation (open issue), copying the reset state to a clone or clearing it when a button stops being a toggle button (ambiguity 10), and excluding a button that is the first child of a `select` (ambiguity 13). An author `role` other than `button` still gets the native toggle button's state only if the ARIA role allows it (ambiguity 9).\n- **Nested activation.** Chromium runs the activation behavior of an ancestor with activation behavior after a `type=button` button's, which is unchanged here: a toggle button inside another button or a link also activates that ancestor.\n- **No use counters.**",
+  "changes": "**Since the last version**\n\n- New default look: a pressed button is filled with the system's accent color, and a mixed one has a dashed border in that color. Disabled ones are gray.\n- In forced colors mode a pressed button is filled with `Highlight`.",
+  "proposal_commit": "6d94c590ad09e1266e447820a574ab83ff8fcd9e",
+  "regression_tests": [
+    "external/wpt/html/semantics/forms/the-button-element",
+    "external/wpt/html/semantics/forms/resetting-a-form",
+    "external/wpt/html/semantics/forms/form-submission-0",
+    "external/wpt/html-aam"
+  ],
+  "perf_benchmarks": [
+    "blink_perf.dom"
+  ],
+  "security_review": {
+    "ok": true,
+    "notes": "No new IPC, no parsing of untrusted input beyond attribute keyword comparison (EqualIgnoringAsciiCase, AtomicString equality), no arithmetic or buffers. Script runs only where it already can: the input and change events are dispatched from activation behavior after the click event, as a checkbox does, never during style or layout. Group enforcement removes the pressed attribute of other buttons from ParseAttribute and from InsertedInto, as HTMLDetailsElement's name groups already do (no synchronous script: custom element reactions and mutation records are queued). Form owner changes set a flag and enqueue a microtask bound with WrapWeakPersistent, so a collected button is never touched; the microtask copies the pending buttons into a HeapVector before it mutates attributes. Traversals copy into HeapVector<Member<>> before removing attributes. Accessibility reads the command target's muted, paused and fullscreen state through existing const getters. Nothing is cross-origin: groups are limited to one tree and one form owner. Independent review: ok. No memory-safety or cross-origin issues: group changes collect the affected buttons into garbage-collected vectors before changing them, the deferred form-owner check holds only a weak reference, and the patch follows the same attribute-changing pattern as <details name> at base. The only script it runs is the trusted input and change events after a toggle, and the only data it exposes (a form entry for a pressed, named button, and the accessibility pressed state) is already visible through the page's attributes."
+  },
+  "chromium_revision": "37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259",
+  "written": "2026-12-26T05:43:01Z",
+  "gates": {
+    "works": {
+      "ok": true,
+      "detail": "110/110 proposal tests; web_tests: All 12 tests ran as expected.",
+      "minutes": null,
+      "passed": 110,
+      "total": 110
+    },
+    "memory": {
+      "ok": true,
+      "detail": "117 tests ran as expected, 2 didn't: 2 of them also fail without the feature.",
+      "minutes": null
+    },
+    "review": {
+      "ok": true,
+      "detail": "No new IPC, no parsing of untrusted input beyond attribute keyword comparison (EqualIgnoringAsciiCase, AtomicString equality), no arithmetic or buffers. Script runs only where it already can: the input and change events are dispatched from activation behavior after the click event, as a checkbox does, never during style or layout. Group enforcement removes the pressed attribute of other buttons from ParseAttribute and from InsertedInto, as HTMLDetailsElement's name groups already do (no synchronous script: custom element reactions and mutation records are queued). Form owner changes set a flag and enqueue a microtask bound with WrapWeakPersistent, so a collected button is never touched; the microtask copies the pending buttons into a HeapVector before it mutates attributes. Traversals copy into HeapVector<Member<>> before removing attributes. Accessibility reads the command target's muted, paused and fullscreen state through existing const getters. Nothing is cross-origin: groups are limited to one tree and one form owner. Independent review: ok. No memory-safety or cross-origin issues: group changes collect the affected buttons into garbage-collected vectors before changing them, the deferred form-owner check holds only a weak reference, and the patch follows the same attribute-changing pattern as <details name> at base. The only script it runs is the trusted input and change events after a toggle, and the only data it exposes (a form entry for a pressed, named button, and the accessibility pressed state) is already visible through the page's attributes.",
+      "minutes": null
+    },
+    "regressions": {
+      "ok": true,
+      "detail": "105 tests ran as expected, 2 didn't: 2 of them also fail without the feature.",
+      "minutes": null
+    }
+  },
+  "test_changes": [],
+  "applies": true,
+  "builds": true,
+  "built_on": "Local",
+  "tests": {
+    "passed": 110,
+    "total": 110
+  },
+  "verified": "2026-12-26T23:36:40.5215555Z",
+  "tests_commit": "6d94c590ad09e1266e447820a574ab83ff8fcd9e"
+}

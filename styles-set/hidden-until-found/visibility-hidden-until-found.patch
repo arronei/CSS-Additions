@@ -1,0 +1,1129 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Arron Eicholz <arronei@me.com>
+Date: Tue, 29 Dec 2026 09:00:00 -0800
+Subject: [PATCH] [WPI] visibility: hidden-until-found
+
+Adds the hidden-until-found value of visibility from the CSS Additions
+proposal: https://arronei.github.io/CSS-Additions/visibility-hidden-until-found/
+
+- VisibilityHiddenUntilFound runtime feature, implied by CSSAdditions.
+- The root of hidden contents computes content-visibility to hidden and
+  position to absolute, and adds no scrollable overflow.
+- Find-in-page searches it where HTML can open it.
+- Applies on top of the visibility-visually-hidden patch.
+- Tests in wpt_internal/visibility-hidden-until-found.
+
+Not upstreamed: an experiment published by Web Platform Incubator (WPI).
+---
+ .../animation/css_visibility_interpolation_type.cc |   3 +
+ .../blink/renderer/core/css/css_properties.json5   |   2 +
+ .../renderer/core/css/css_value_keywords.json5     |   1 +
+ .../renderer/core/css/resolver/style_adjuster.cc   |  39 ++++
+ .../renderer/core/css/resolver/style_resolver.cc   |  15 ++
+ .../core/display_lock/display_lock_context.cc      |  30 +++-
+ .../core/display_lock/display_lock_context.h       |   3 +
+ .../core/editing/finder/chunk_graph_utils.cc       |   4 +-
+ .../renderer/core/editing/finder/find_buffer.cc    |  36 +++-
+ .../blink/renderer/core/frame/frame_view.cc        |   3 +
+ .../core/html/forms/internal_popup_menu.cc         |   4 +-
+ .../core/layout/scrollable_overflow_calculator.cc  |   5 +-
+ .../blink/renderer/core/style/computed_style.cc    |   7 +
+ .../blink/renderer/core/style/computed_style.h     |   8 +
+ .../core/style/computed_style_extra_fields.json5   |  36 ++++
+ .../platform/runtime_enabled_features.json5        |   7 +
+ .../visibility-hidden-until-found/README.md        |  30 ++++
+ .../visibility-hidden-until-found/REQUIREMENTS.md  |  55 ++++++
+ .../baseline-passes.json                           |   7 +
+ .../support/helpers.js                             |  33 ++++
+ ...isibility-hidden-until-found-accessibility.html |  22 +++
+ ...ity-hidden-until-found-find-in-page-manual.html |  72 ++++++++
+ ...-hidden-until-found-find-in-page.tentative.html |  42 +++++
+ .../visibility-hidden-until-found-opening.html     |  62 +++++++
+ .../visibility-hidden-until-found-paint-ref.html   |   5 +
+ .../visibility-hidden-until-found-paint.html       |  15 ++
+ .../visibility-hidden-until-found-parsing.html     |  35 ++++
+ .../visibility-hidden-until-found-root.html        | 200 +++++++++++++++++++++
+ 28 files changed, 772 insertions(+), 9 deletions(-)
+ create mode 100644 third_party/blink/web_tests/wpt_internal/visibility-hidden-until-found/README.md
+ create mode 100644 third_party/blink/web_tests/wpt_internal/visibility-hidden-until-found/REQUIREMENTS.md
+ create mode 100644 third_party/blink/web_tests/wpt_internal/visibility-hidden-until-found/baseline-passes.json
+ create mode 100644 third_party/blink/web_tests/wpt_internal/visibility-hidden-until-found/support/helpers.js
+ create mode 100644 third_party/blink/web_tests/wpt_internal/visibility-hidden-until-found/visibility-hidden-until-found-accessibility.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/visibility-hidden-until-found/visibility-hidden-until-found-find-in-page-manual.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/visibility-hidden-until-found/visibility-hidden-until-found-find-in-page.tentative.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/visibility-hidden-until-found/visibility-hidden-until-found-opening.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/visibility-hidden-until-found/visibility-hidden-until-found-paint-ref.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/visibility-hidden-until-found/visibility-hidden-until-found-paint.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/visibility-hidden-until-found/visibility-hidden-until-found-parsing.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/visibility-hidden-until-found/visibility-hidden-until-found-root.html
+
+diff --git a/third_party/blink/renderer/core/animation/css_visibility_interpolation_type.cc b/third_party/blink/renderer/core/animation/css_visibility_interpolation_type.cc
+index 229c17a549293..97ca154fa2eeb 100644
+--- a/third_party/blink/renderer/core/animation/css_visibility_interpolation_type.cc
++++ b/third_party/blink/renderer/core/animation/css_visibility_interpolation_type.cc
+@@ -152,6 +152,9 @@ InterpolationValue CSSVisibilityInterpolationType::MaybeConvertValue(
+     // whole animation except its end at visually-hidden.
+     // https://arronei.github.io/CSS-Additions/visibility-visually-hidden/spec/#other-features
+     case CSSValueID::kVisuallyHidden:
++    // WPI: so does hidden-until-found.
++    // https://arronei.github.io/CSS-Additions/visibility-hidden-until-found/spec/#other-features
++    case CSSValueID::kHiddenUntilFound:
+       return CreateVisibilityValue(identifier_value->ConvertTo<EVisibility>());
+     default:
+       return nullptr;
+diff --git a/third_party/blink/renderer/core/css/css_properties.json5 b/third_party/blink/renderer/core/css/css_properties.json5
+index 36b9f629db01b..a5d84a7036ae3 100644
+--- a/third_party/blink/renderer/core/css/css_properties.json5
++++ b/third_party/blink/renderer/core/css/css_properties.json5
+@@ -7067,6 +7067,8 @@
+       runtime_enabled_keywords: {
+         // https://arronei.github.io/CSS-Additions/visibility-visually-hidden/
+         VisibilityVisuallyHidden: ["visually-hidden"],
++        // https://arronei.github.io/CSS-Additions/visibility-hidden-until-found/
++        VisibilityHiddenUntilFound: ["hidden-until-found"],
+       },
+       typedom_types: ["Keyword"],
+       default_value: "visible",
+diff --git a/third_party/blink/renderer/core/css/css_value_keywords.json5 b/third_party/blink/renderer/core/css/css_value_keywords.json5
+index acabdea42f67e..0150da00eb520 100644
+--- a/third_party/blink/renderer/core/css/css_value_keywords.json5
++++ b/third_party/blink/renderer/core/css/css_value_keywords.json5
+@@ -616,6 +616,7 @@
+     //hidden
+     "collapse",
+     "visually-hidden",
++    "hidden-until-found",
+     //
+     // white-space and its longhands (white-space-collapse and text-wrap)
+     // https://w3c.github.io/csswg-drafts/css-text-4/#white-space-property
+diff --git a/third_party/blink/renderer/core/css/resolver/style_adjuster.cc b/third_party/blink/renderer/core/css/resolver/style_adjuster.cc
+index cfeb8d0882f0e..0f937597c5055 100644
+--- a/third_party/blink/renderer/core/css/resolver/style_adjuster.cc
++++ b/third_party/blink/renderer/core/css/resolver/style_adjuster.cc
+@@ -1406,6 +1406,45 @@ void StyleAdjuster::AdjustComputedStyle(StyleResolverState& state,
+     }
+   }
+ 
++  // WPI: `visibility: hidden-until-found`. Its root takes up no space and skips
++  // its contents, so nothing in it can show itself. Whether find-in-page finds
++  // them is up to HTML: see DisplayLockContext::SetIsHiddenUntilFoundElement()
++  // and SetIsDetailsSlotElement().
++  // https://arronei.github.io/CSS-Additions/visibility-hidden-until-found/spec/#the-root
++  // What isn't laid out by CSS, such as a shape in an SVG image, is only
++  // invisible.
++  const bool can_be_hidden_until_found_root =
++      (element || builder.StyleType() == kPseudoIdBefore ||
++       builder.StyleType() == kPseudoIdAfter) &&
++      (!styled_svg_element || styled_svg_element->IsOutermostSVGSVGElement());
++  if (RuntimeEnabledFeatures::VisibilityHiddenUntilFoundEnabled() &&
++      can_be_hidden_until_found_root && builder.Display() != EDisplay::kNone &&
++      builder.Visibility() == EVisibility::kHiddenUntilFound &&
++      (is_document_element ||
++       parent_style.Visibility() != EVisibility::kHiddenUntilFound)) {
++    if (!builder.IsHiddenUntilFoundRoot()) {
++      // For StyleResolver::ApplyAnimatedStyle().
++      builder.SetIsHiddenUntilFoundRoot(true);
++      builder.SetHiddenUntilFoundOriginalDisplay(
++          static_cast<unsigned>(builder.Display()));
++      builder.SetHiddenUntilFoundOriginalPosition(
++          static_cast<unsigned>(builder.GetPosition()));
++      builder.SetHiddenUntilFoundOriginalContentVisibility(
++          static_cast<unsigned>(builder.ContentVisibility()));
++    }
++    builder.SetContentVisibility(EContentVisibility::kHidden);
++    // A table can't skip its contents, and `contents` has no box.
++    if (builder.Display() == EDisplay::kContents ||
++        builder.Display() == EDisplay::kTable ||
++        builder.Display() == EDisplay::kInlineTable) {
++      builder.SetDisplay(EDisplay::kBlock);
++    }
++    if (!builder.HasOutOfFlowPosition()) {
++      // It is blockified below for that.
++      builder.SetPosition(EPosition::kAbsolute);
++    }
++  }
++
+   // Top-layer positioning must precede the SVG override, which in turn must
+   // precede blockification and the other position-dependent adjustments.
+   if (styled_svg_element && !styled_svg_element->IsOutermostSVGSVGElement()) {
+diff --git a/third_party/blink/renderer/core/css/resolver/style_resolver.cc b/third_party/blink/renderer/core/css/resolver/style_resolver.cc
+index eceaeb17ed965..4379d96acc53d 100644
+--- a/third_party/blink/renderer/core/css/resolver/style_resolver.cc
++++ b/third_party/blink/renderer/core/css/resolver/style_resolver.cc
+@@ -2962,6 +2962,21 @@ bool StyleResolver::ApplyAnimatedStyle(
+               InitialInternalForcedVisitedBackgroundColor());
+     }
+ 
++    // WPI: `visibility: hidden-until-found`. The base style of its root has
++    // been adjusted, but the root can be visible in the animation. The values
++    // are adjusted again afterwards if it isn't.
++    // https://arronei.github.io/CSS-Additions/visibility-hidden-until-found/spec/#other-features
++    if (ComputedStyleBuilder& builder = state.StyleBuilder();
++        builder.IsHiddenUntilFoundRoot()) {
++      builder.SetIsHiddenUntilFoundRoot(false);
++      builder.SetDisplay(
++          static_cast<EDisplay>(builder.HiddenUntilFoundOriginalDisplay()));
++      builder.SetPosition(
++          static_cast<EPosition>(builder.HiddenUntilFoundOriginalPosition()));
++      builder.SetContentVisibility(static_cast<EContentVisibility>(
++          builder.HiddenUntilFoundOriginalContentVisibility()));
++    }
++
+     cascade.Apply(filter);
+ 
+     // Start loading resources used by animations.
+diff --git a/third_party/blink/renderer/core/display_lock/display_lock_context.cc b/third_party/blink/renderer/core/display_lock/display_lock_context.cc
+index 767894fe63cec..f6b79ac3175ea 100644
+--- a/third_party/blink/renderer/core/display_lock/display_lock_context.cc
++++ b/third_party/blink/renderer/core/display_lock/display_lock_context.cc
+@@ -29,9 +29,11 @@
+ #include "third_party/blink/renderer/core/frame/local_frame_view.h"
+ #include "third_party/blink/renderer/core/highlight/highlight_registry.h"
+ #include "third_party/blink/renderer/core/html/canvas/html_canvas_element.h"
++#include "third_party/blink/renderer/core/html/html_details_element.h"
+ #include "third_party/blink/renderer/core/html/html_image_element.h"
+ #include "third_party/blink/renderer/core/html/html_object_element.h"
+ #include "third_party/blink/renderer/core/html_element_type_helpers.h"
++#include "third_party/blink/renderer/core/html_names.h"
+ #include "third_party/blink/renderer/core/inspector/inspector_trace_events.h"
+ #include "third_party/blink/renderer/core/layout/layout_object.h"
+ #include "third_party/blink/renderer/core/layout/layout_object_inlines.h"
+@@ -108,8 +110,31 @@ void DisplayLockContext::UpdateStateForStyle(const ComputedStyle& style) {
+   }
+ }
+ 
++uint16_t DisplayLockContext::ActivationMaskForHidden() const {
++  bool can_be_opened = is_hidden_until_found_ || is_details_slot_;
++  if (can_be_opened && !is_hidden_until_found_ &&
++      RuntimeEnabledFeatures::VisibilityHiddenUntilFoundEnabled()) {
++    // WPI: nothing opens the contents of an open details element that a page
++    // hides.
++    const auto* details =
++        DynamicTo<HTMLDetailsElement>(element_->OwnerShadowHost());
++    can_be_opened =
++        !details || !details->FastHasAttribute(html_names::kOpenAttr);
++  }
++  return can_be_opened
++             ? static_cast<uint16_t>(DisplayLockActivationReason::kFindInPage)
++             : 0u;
++}
++
+ void DisplayLockContext::SetRequestedState(EContentVisibility state) {
+   if (state_ == state) {
++    // WPI: with `visibility: hidden-until-found` from a style sheet, an element
++    // can stay hidden while its hidden or open attribute changes.
++    // https://arronei.github.io/CSS-Additions/visibility-hidden-until-found/spec/#find-in-page
++    if (state_ == EContentVisibility::kHidden &&
++        RuntimeEnabledFeatures::VisibilityHiddenUntilFoundEnabled()) {
++      UpdateActivationMask(ActivationMaskForHidden());
++    }
+     return;
+   }
+   const bool was_style_allowed = ShouldStyleChildrenWithoutAccessibility();
+@@ -133,10 +158,7 @@ void DisplayLockContext::SetRequestedState(EContentVisibility state) {
+       break;
+     case EContentVisibility::kHidden:
+       UseCounter::Count(document_, WebFeature::kContentVisibilityHidden);
+-      RequestLock(
+-          is_hidden_until_found_ || is_details_slot_
+-              ? static_cast<uint16_t>(DisplayLockActivationReason::kFindInPage)
+-              : 0u);
++      RequestLock(ActivationMaskForHidden());
+       break;
+   }
+   // In a new state, we might need to either start or stop observing viewport
+diff --git a/third_party/blink/renderer/core/display_lock/display_lock_context.h b/third_party/blink/renderer/core/display_lock/display_lock_context.h
+index 6ad1a443d854b..9705606d89f99 100644
+--- a/third_party/blink/renderer/core/display_lock/display_lock_context.h
++++ b/third_party/blink/renderer/core/display_lock/display_lock_context.h
+@@ -361,6 +361,9 @@ class CORE_EXPORT DisplayLockContext final
+   // Set which reasons activate, as a mask of DisplayLockActivationReason enums.
+   void UpdateActivationMask(uint16_t activatable_mask);
+ 
++  // WPI: the mask for `content-visibility: hidden`.
++  uint16_t ActivationMaskForHidden() const;
++
+   // Clear the activated flag.
+   void ResetActivation();
+ 
+diff --git a/third_party/blink/renderer/core/editing/finder/chunk_graph_utils.cc b/third_party/blink/renderer/core/editing/finder/chunk_graph_utils.cc
+index 2786cd1e261b7..1d74ef374f6e4 100644
+--- a/third_party/blink/renderer/core/editing/finder/chunk_graph_utils.cc
++++ b/third_party/blink/renderer/core/editing/finder/chunk_graph_utils.cc
+@@ -157,8 +157,8 @@ class ChunkGraphBuilder {
+           }
+         }
+       }
+-      if (style->Visibility() == EVisibility::kVisible &&
+-          node->GetLayoutObject()) {
++      // WPI: `visibility: hidden-until-found` can be found too.
++      if (style->IsVisibleOrHiddenUntilFound() && node->GetLayoutObject()) {
+         // `node` is in its own sub-block separate from our starting position.
+         if (last_added_text_node && !FindBuffer::IsInSameUninterruptedBlock(
+                                         *last_added_text_node, *node)) {
+diff --git a/third_party/blink/renderer/core/editing/finder/find_buffer.cc b/third_party/blink/renderer/core/editing/finder/find_buffer.cc
+index 035e67566b0bf..9e8d07926952d 100644
+--- a/third_party/blink/renderer/core/editing/finder/find_buffer.cc
++++ b/third_party/blink/renderer/core/editing/finder/find_buffer.cc
+@@ -6,7 +6,9 @@
+ 
+ #include "base/time/time.h"
+ #include "third_party/blink/renderer/core/css/style_change_reason.h"
++#include "third_party/blink/renderer/core/display_lock/display_lock_context.h"
+ #include "third_party/blink/renderer/core/dom/document.h"
++#include "third_party/blink/renderer/core/dom/flat_tree_traversal.h"
+ #include "third_party/blink/renderer/core/dom/range.h"
+ #include "third_party/blink/renderer/core/dom/text.h"
+ #include "third_party/blink/renderer/core/editing/editing_utilities.h"
+@@ -64,10 +66,40 @@ const LayoutBlockFlow* GetInlineFormattingContext(const Node& node) {
+ 
+ // Returns true if the search should ignore the given |node|'s contents. In
+ // other words, we don't need to recurse into the node's children.
++namespace {
++
++// WPI: `visibility: hidden-until-found`. Whether `element` is where hidden
++// contents start, and find-in-page can't open it: HTML has no way to, or it
++// isn't laid out by CSS, such as a shape in an SVG image, so that it doesn't
++// skip its contents.
++// https://arronei.github.io/CSS-Additions/visibility-hidden-until-found/spec/#find-in-page
++bool IsHiddenUntilFoundAndCannotBeOpened(const Element& element) {
++  const ComputedStyle* style = element.GetComputedStyle();
++  if (!style || style->Visibility() != EVisibility::kHiddenUntilFound) {
++    return false;
++  }
++  const Element* parent = FlatTreeTraversal::ParentElement(element);
++  const ComputedStyle* parent_style =
++      parent ? parent->GetComputedStyle() : nullptr;
++  if (parent_style &&
++      parent_style->Visibility() == EVisibility::kHiddenUntilFound) {
++    return false;
++  }
++  const DisplayLockContext* context = element.GetDisplayLockContext();
++  return !context || !context->IsLocked() ||
++         !context->IsActivatable(DisplayLockActivationReason::kFindInPage);
++}
++
++}  // namespace
++
+ bool FindBuffer::ShouldIgnoreContents(const Node& node) {
+   if (node.getNodeType() == Node::kCommentNode) {
+     return true;
+   }
++  if (const auto* any_element = DynamicTo<Element>(node);
++      any_element && IsHiddenUntilFoundAndCannotBeOpened(*any_element)) {
++    return true;
++  }
+   const auto* element = DynamicTo<HTMLElement>(node);
+   if (!element)
+     return false;
+@@ -163,7 +195,9 @@ bool VisibleForStyle(const ComputedStyle* style) {
+   if (!style) {
+     return false;
+   }
+-  if (style->Visibility() != EVisibility::kVisible) {
++  // WPI: ShouldIgnoreContents() leaves out what has
++  // `visibility: hidden-until-found` and can't be opened.
++  if (!style->IsVisibleOrHiddenUntilFound()) {
+     return false;
+   }
+   return !style->IsInert();
+diff --git a/third_party/blink/renderer/core/frame/frame_view.cc b/third_party/blink/renderer/core/frame/frame_view.cc
+index 324649cc287d9..fda8165ed066e 100644
+--- a/third_party/blink/renderer/core/frame/frame_view.cc
++++ b/third_party/blink/renderer/core/frame/frame_view.cc
+@@ -281,6 +281,9 @@ void FrameView::UpdateViewportIntersection(
+         (!owner_layout_object  // display:none
+          || owner_layout_object->Style().Visibility() ==
+                 EVisibility::kHidden  // visibility:hidden
++         // WPI: visibility: hidden-until-found
++         || owner_layout_object->Style().Visibility() ==
++                EVisibility::kHiddenUntilFound
+          || owner_layout_object->ReplacedContentRect()
+                 .IsEmpty());  // zero-area layout
+   }
+diff --git a/third_party/blink/renderer/core/html/forms/internal_popup_menu.cc b/third_party/blink/renderer/core/html/forms/internal_popup_menu.cc
+index 940d71dbfea9f..b1c8cf3b3d0fc 100644
+--- a/third_party/blink/renderer/core/html/forms/internal_popup_menu.cc
++++ b/third_party/blink/renderer/core/html/forms/internal_popup_menu.cc
+@@ -479,7 +479,9 @@ void InternalPopupMenu::AddElementStyle(ItemIterationContext& context,
+     AddProperty("display", String("none"), data);
+   }
+   if (style) {
+-    if (style->Visibility() == EVisibility::kHidden) {
++    // WPI: the popup's page has no parent to inherit hidden-until-found from.
++    if (style->Visibility() == EVisibility::kHidden ||
++        style->Visibility() == EVisibility::kHiddenUntilFound) {
+       AddProperty("visibility", String("hidden"), data);
+     }
+     const ComputedStyle& base_style = context.BaseStyle();
+diff --git a/third_party/blink/renderer/core/layout/scrollable_overflow_calculator.cc b/third_party/blink/renderer/core/layout/scrollable_overflow_calculator.cc
+index 1ebaaed710e3c..b2d64d80f9694 100644
+--- a/third_party/blink/renderer/core/layout/scrollable_overflow_calculator.cc
++++ b/third_party/blink/renderer/core/layout/scrollable_overflow_calculator.cc
+@@ -287,7 +287,10 @@ PhysicalRect ScrollableOverflowCalculator::ScrollableOverflowForPropagation(
+   // WPI: visually hidden boxes (`visibility: visually-hidden`)
+   // can't cause scrollbars.
+   // https://arronei.github.io/CSS-Additions/visibility-visually-hidden/#layout
+-  if (child_fragment.Style().Visibility() == EVisibility::kVisuallyHidden) {
++  // WPI: nor can boxes with `visibility: hidden-until-found`.
++  // https://arronei.github.io/CSS-Additions/visibility-hidden-until-found/spec/#the-root
++  if (child_fragment.Style().Visibility() == EVisibility::kVisuallyHidden ||
++      child_fragment.Style().Visibility() == EVisibility::kHiddenUntilFound) {
+     return {};
+   }
+ 
+diff --git a/third_party/blink/renderer/core/style/computed_style.cc b/third_party/blink/renderer/core/style/computed_style.cc
+index 6bf42bf5b6fbe..01b3a2ef9074b 100644
+--- a/third_party/blink/renderer/core/style/computed_style.cc
++++ b/third_party/blink/renderer/core/style/computed_style.cc
+@@ -496,6 +496,13 @@ ComputedStyle::ComputeDifferenceIgnoringInheritedFirstLineStyle(
+        new_style.Visibility() == EVisibility::kVisuallyHidden)) {
+     return Difference::kInherited;
+   }
++  // WPI: the same goes for hidden-until-found: whether an element is the root
++  // of hidden contents depends on the value of its parent.
++  if (old_style.Visibility() != new_style.Visibility() &&
++      (old_style.Visibility() == EVisibility::kHiddenUntilFound ||
++       new_style.Visibility() == EVisibility::kHiddenUntilFound)) {
++    return Difference::kInherited;
++  }
+   // The children of a visually hidden display: contents root are laid out as
+   // roots of their own.
+   if ((old_style.IsVisuallyHiddenRoot() &&
+diff --git a/third_party/blink/renderer/core/style/computed_style.h b/third_party/blink/renderer/core/style/computed_style.h
+index 03cd3ee59cd30..fcfe1dd3fa6e8 100644
+--- a/third_party/blink/renderer/core/style/computed_style.h
++++ b/third_party/blink/renderer/core/style/computed_style.h
+@@ -2108,6 +2108,14 @@ class ComputedStyle final : public ComputedStyleBase {
+            Visibility() == EVisibility::kVisuallyHidden;
+   }
+ 
++  // Text with `visibility: hidden-until-found` (WPI) can be found, if what
++  // hides it can be opened. See FindBuffer::ShouldIgnoreContents().
++  // https://arronei.github.io/CSS-Additions/visibility-hidden-until-found/
++  bool IsVisibleOrHiddenUntilFound() const {
++    return Visibility() == EVisibility::kVisible ||
++           Visibility() == EVisibility::kHiddenUntilFound;
++  }
++
+   bool VisibleToHitTesting() const {
+     return Visibility() == EVisibility::kVisible &&
+            UsedPointerEvents() != EPointerEvents::kNone;
+diff --git a/third_party/blink/renderer/core/style/computed_style_extra_fields.json5 b/third_party/blink/renderer/core/style/computed_style_extra_fields.json5
+index 1ffa493fa5b9e..8cb044f32c9ab 100644
+--- a/third_party/blink/renderer/core/style/computed_style_extra_fields.json5
++++ b/third_party/blink/renderer/core/style/computed_style_extra_fields.json5
+@@ -557,6 +557,42 @@
+       field_group: "*",
+       invalidate: ["layout"],
+     },
++    // WPI: visibility: hidden-until-found. The element is the root of hidden
++    // contents, and these were its values before StyleAdjuster changed them.
++    // They are put back before a transition or an animation is applied, in
++    // which the element can be visible.
++    // https://arronei.github.io/CSS-Additions/visibility-hidden-until-found/spec/#the-root
++    {
++      name: "IsHiddenUntilFoundRoot",
++      field_template: "primitive",
++      type_name: "bool",
++      default_value: "false",
++      field_group: "*",
++    },
++    {
++      name: "HiddenUntilFoundOriginalDisplay",
++      field_template: "primitive",
++      field_size: 6,
++      type_name: "unsigned",
++      default_value: "0",
++      field_group: "*",
++    },
++    {
++      name: "HiddenUntilFoundOriginalPosition",
++      field_template: "primitive",
++      field_size: 3,
++      type_name: "unsigned",
++      default_value: "0",
++      field_group: "*",
++    },
++    {
++      name: "HiddenUntilFoundOriginalContentVisibility",
++      field_template: "primitive",
++      field_size: 2,
++      type_name: "unsigned",
++      default_value: "0",
++      field_group: "*",
++    },
+     // Though overscroll container properties are not themselves inherited,
+     // this flag is set on the overscroll container itself and inherited by
+     // its descendants, which participate in overscroll inertness and gesture
+diff --git a/third_party/blink/renderer/platform/runtime_enabled_features.json5 b/third_party/blink/renderer/platform/runtime_enabled_features.json5
+index e61026bc2eb62..00b8ec7802d7d 100644
+--- a/third_party/blink/renderer/platform/runtime_enabled_features.json5
++++ b/third_party/blink/renderer/platform/runtime_enabled_features.json5
+@@ -8339,6 +8339,13 @@
+     {
+       name: "VisibilityCollapseColumn",
+     },
++    // WPI: visibility: hidden-until-found.
++    // https://arronei.github.io/CSS-Additions/visibility-hidden-until-found/
++    {
++      name: "VisibilityHiddenUntilFound",
++      status: "experimental",
++      implied_by: ["CSSAdditions"],
++    },
+     // WPI: visibility: visually-hidden.
+     // https://arronei.github.io/CSS-Additions/visibility-visually-hidden/
+     {
+diff --git a/third_party/blink/web_tests/wpt_internal/visibility-hidden-until-found/README.md b/third_party/blink/web_tests/wpt_internal/visibility-hidden-until-found/README.md
+new file mode 100644
+index 0000000000000..2765bd7ba0a93
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/visibility-hidden-until-found/README.md
+@@ -0,0 +1,30 @@
++# `visibility: hidden-until-found`: tests
++
++Conformance tests for the [`visibility: hidden-until-found` spec](../spec/), for browsers that implement it. They test the
++spec, not the polyfill, and load no polyfill unless the URL has `?polyfill`. They are in
++[web-platform-tests](https://web-platform-tests.org/) format: [Tests](../../tests/) says how to run them.
++
++- [REQUIREMENTS.md](REQUIREMENTS.md) lists every testable requirement in the spec and the subtests that check it.
++- [baseline-passes.json](baseline-passes.json) lists the only subtests that pass in a browser without the feature: near
++  misses of the keyword, which must stay invalid.
++- To see the behavior by hand, open the [native demo (no polyfill)](../demo/) or the [polyfill demo](../polyfill/demo.html).
++
++| Test | What it checks |
++| --- | --- |
++| [visibility-hidden-until-found-parsing.html](https://github.com/arronei/CSS-Additions/blob/main/visibility-hidden-until-found/tests/visibility-hidden-until-found-parsing.html) | The keyword, in any case, its computed value, near misses, and that it is inherited. |
++| [visibility-hidden-until-found-root.html](https://github.com/arronei/CSS-Additions/blob/main/visibility-hidden-until-found/tests/visibility-hidden-until-found-root.html) | What the value does to the root of the hidden contents: `position`, `display`, and `content-visibility`; no space in blocks, lines, flex and grid containers, tables, and scrollers; no hits, focus, `innerText`, or selection; which element is a root, also when its parent changes; `::before` and `::details-content`; animations. |
++| [visibility-hidden-until-found-opening.html](https://github.com/arronei/CSS-Additions/blob/main/visibility-hidden-until-found/tests/visibility-hidden-until-found-opening.html) | A link to a fragment opens an element with `hidden="until-found"` and a closed `details` element, also one in the other. A plain element stays hidden, and so does one whose style sheet still says so. |
++| [visibility-hidden-until-found-find-in-page.tentative.html](https://github.com/arronei/CSS-Additions/blob/main/visibility-hidden-until-found/tests/visibility-hidden-until-found-find-in-page.tentative.html) | Find doesn't match text in an element that nothing can open. It uses the non-standard `window.find()`, hence `.tentative`. |
++| [visibility-hidden-until-found-accessibility.html](https://github.com/arronei/CSS-Additions/blob/main/visibility-hidden-until-found/tests/visibility-hidden-until-found-accessibility.html) | Hidden text isn't part of an accessible name. |
++| [visibility-hidden-until-found-paint.html](https://github.com/arronei/CSS-Additions/blob/main/visibility-hidden-until-found/tests/visibility-hidden-until-found-paint.html) | Reftest. Nothing is painted, and no space is left. |
++
++## Manual test
++
++| Test | What to check |
++| --- | --- |
++| [visibility-hidden-until-found-find-in-page-manual.html](https://github.com/arronei/CSS-Additions/blob/main/visibility-hidden-until-found/tests/visibility-hidden-until-found-find-in-page-manual.html) | With the browser's find bar: a match opens an element with `hidden="until-found"` and a closed `details` element, and there is none in a plain element. |
++
++## With the polyfill
++
++15 of the 34 subtests pass with the polyfill. [expected-failures.json](../polyfill/expected-failures.json) lists the others,
++and [REQUIREMENTS.md](REQUIREMENTS.md#expected-failures-with-the-polyfill) gives the reasons.
+diff --git a/third_party/blink/web_tests/wpt_internal/visibility-hidden-until-found/REQUIREMENTS.md b/third_party/blink/web_tests/wpt_internal/visibility-hidden-until-found/REQUIREMENTS.md
+new file mode 100644
+index 0000000000000..92cddd97323c6
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/visibility-hidden-until-found/REQUIREMENTS.md
+@@ -0,0 +1,55 @@
++# `visibility: hidden-until-found`: requirements and tests
++
++Every testable requirement in the [CSS Hidden Until Found Visibility
++spec](https://arronei.github.io/CSS-Additions/visibility-hidden-until-found/spec/), section by section, with the subtests
++that check it.
++
++Summary: 27 requirements.
++
++- **22 covered**
++- **1 partly**
++- **4 gaps**
++
++34 subtests in 6 files, and one manual test. 3 pass without the feature: they check that near misses of the keyword stay invalid.
++The file names below leave out `visibility-hidden-until-found-`.
++
++| ID | Section | Requirement | Test and subtest | How | Status |
++| --- | --- | --- | --- | --- | --- |
++| HUF-1 | [#the-value](https://arronei.github.io/CSS-Additions/visibility-hidden-until-found/spec/#the-value) | `hidden-until-found` is a value of `visibility`, in any case, and computes to itself. | parsing.html: "CSS.supports agrees with parsing", "Property visibility value 'hidden-until-found'" | automated | covered |
++| HUF-2 | [#the-value](https://arronei.github.io/CSS-Additions/visibility-hidden-until-found/spec/#the-value) | It inherits like every other value, and a descendant's own value is kept. | parsing.html: "hidden-until-found is inherited" | automated | covered |
++| HUF-3 | [#the-value](https://arronei.github.io/CSS-Additions/visibility-hidden-until-found/spec/#the-value) | Boxes with the value aren't painted. | paint.html | reftest | covered |
++| HUF-4 | [#the-value](https://arronei.github.io/CSS-Additions/visibility-hidden-until-found/spec/#the-value) | They can't be hit. | root.html: "a descendant can't show itself" | automated | covered |
++| HUF-5 | [#the-value](https://arronei.github.io/CSS-Additions/visibility-hidden-until-found/spec/#the-value) | They can't be focused, the root included. | root.html: "neither a root nor anything in it can be focused" | automated | covered |
++| HUF-6 | [#the-value](https://arronei.github.io/CSS-Additions/visibility-hidden-until-found/spec/#the-value) | They aren't exposed to assistive technology. | accessibility.html: "hidden contents aren't exposed to assistive technology" | testdriver | covered |
++| HUF-7 | [#the-root](https://arronei.github.io/CSS-Additions/visibility-hidden-until-found/spec/#the-root) | A root has the value, isn't `display: none`, and its parent element doesn't have the value. | root.html: "only an element whose parent doesn't have the value is a root", "whether an element is a root follows its parent", "the display of a root is blockified" | automated | covered |
++| HUF-8 | [#the-root](https://arronei.github.io/CSS-Additions/visibility-hidden-until-found/spec/#the-root) | The document element, which has no parent element, can be a root. | — | — | gap: needs a page of its own |
++| HUF-9 | [#the-root](https://arronei.github.io/CSS-Additions/visibility-hidden-until-found/spec/#the-root) | `::before` and `::after` can be roots. | root.html: "a ::before pseudo-element can be a root" | automated | covered |
++| HUF-10 | [#the-root](https://arronei.github.io/CSS-Additions/visibility-hidden-until-found/spec/#the-root) | An element-backed pseudo-element can be a root. | root.html: "the ::details-content of a closed details element can be a root" | automated | covered |
++| HUF-11 | [#the-root](https://arronei.github.io/CSS-Additions/visibility-hidden-until-found/spec/#the-root) | `content-visibility` of a root computes to `hidden`, so its contents are skipped and a descendant can't show itself. | root.html: "a descendant can't show itself", "the position of a root computes to absolute"; paint.html | automated, reftest | covered |
++| HUF-12 | [#the-root](https://arronei.github.io/CSS-Additions/visibility-hidden-until-found/spec/#the-root) | `position` computes to `absolute`, unless it is `fixed`. | root.html: "the position of a root computes to absolute" | automated | covered |
++| HUF-13 | [#the-root](https://arronei.github.io/CSS-Additions/visibility-hidden-until-found/spec/#the-root) | `display` is blockified, and `contents` and a table compute to `block`. | root.html: "the display of a root is blockified", "a table can be a root", "a hidden table cell or row leaves its table" | automated | covered |
++| HUF-14 | [#the-root](https://arronei.github.io/CSS-Additions/visibility-hidden-until-found/spec/#the-root) | The box takes up no space, with its padding, border, and margin. | root.html: "a root takes up no space", "a root leaves no gap in a flex or grid container"; paint.html | automated, reftest | covered |
++| HUF-15 | [#the-root](https://arronei.github.io/CSS-Additions/visibility-hidden-until-found/spec/#the-root) | The box adds no scrollable overflow. | root.html: "a root adds no scrollable overflow" | automated | covered |
++| HUF-16 | [#the-root](https://arronei.github.io/CSS-Additions/visibility-hidden-until-found/spec/#the-root) | Without the value, the box is as it was. | root.html: "the value can come and go" | automated | covered |
++| HUF-17 | [#find-in-page](https://arronei.github.io/CSS-Additions/visibility-hidden-until-found/spec/#find-in-page) | Find-in-page searches the text if the host language can open every root around it, and then opens it. | find-in-page-manual.html steps 1, 2 and 4; native demo | manual | partly: find-in-page has no web-exposed API |
++| HUF-18 | [#find-in-page](https://arronei.github.io/CSS-Additions/visibility-hidden-until-found/spec/#find-in-page) | Otherwise it must not match the text. | find-in-page.tentative.html: "find doesn't match text in an element that nothing can open", "find doesn't match the text of a hidden table or in an SVG image"; find-in-page-manual.html step 3 | automated (proxy), manual | covered |
++| HUF-19 | [#find-in-page](https://arronei.github.io/CSS-Additions/visibility-hidden-until-found/spec/#find-in-page) | Navigation to a fragment opens the contents, also through several roots. | opening.html: "a link to a fragment opens an element with hidden="until-found"", "every root around the target is opened", "a plain element stays hidden" | automated | covered |
++| HUF-20 | [#find-in-page](https://arronei.github.io/CSS-Additions/visibility-hidden-until-found/spec/#find-in-page) | So does navigation to a text fragment. | — | — | gap: the browser needs a user activation for it |
++| HUF-21 | [#find-in-page](https://arronei.github.io/CSS-Additions/visibility-hidden-until-found/spec/#find-in-page) | An element that still has the value after it is opened stays hidden. | opening.html: "an element that still has the value after it is opened stays hidden" | automated | covered |
++| HUF-22 | [#other-features](https://arronei.github.io/CSS-Additions/visibility-hidden-until-found/spec/#other-features) | `innerText` and a selection leave the text out. | root.html: "innerText and a selection leave out the hidden text" | automated | covered |
++| HUF-23 | [#other-features](https://arronei.github.io/CSS-Additions/visibility-hidden-until-found/spec/#other-features) | `checkVisibility()` is false for the descendants, and for the root when it is asked about `visibility`. | root.html: "a descendant can't show itself" | automated | covered |
++| HUF-24 | [#other-features](https://arronei.github.io/CSS-Additions/visibility-hidden-until-found/spec/#other-features) | An animation to the value is `visible` until its end, and the other computed values change with it. | root.html: "an animation to the value is visible until its end", "a transition to the value keeps the box in place until its end" | automated | covered |
++| HUF-25 | [#other-features](https://arronei.github.io/CSS-Additions/visibility-hidden-until-found/spec/#other-features) | A root in the top layer is invisible too. | — | — | gap |
++| HUF-26 | [#other-features](https://arronei.github.io/CSS-Additions/visibility-hidden-until-found/spec/#other-features) | Inside visually hidden content, and around it, the value hides from everyone. | — | — | gap: needs both proposals |
++| HUF-27 | [#the-root](https://arronei.github.io/CSS-Additions/visibility-hidden-until-found/spec/#the-root) | A shape or text inside an SVG image is only invisible, so a descendant with `visibility: visible` shows. | root.html: "in an SVG image the value hides like hidden" | automated | covered |
++
++## Expected failures with the polyfill
++
++15 of 34 subtests pass with the polyfill. The 19 in [expected-failures.json](../polyfill/expected-failures.json) fail for these reasons:
++
++- **Limit of script** (9): the browser drops the value, so parsing (5 in parsing.html), the end of an animation, and a transition can't
++  work; the box adds scrollable overflow; and `checkVisibility()` can't know the value ("a descendant can't show itself").
++- **Polyfill gap** (10): author rules win over the declarations that take its place (paint.html, and "the position of a root
++  computes to absolute"); `display: contents` and tables aren't changed (root.html and find-in-page.tentative.html); an SVG image isn't treated differently; the element itself can take focus; nested roots aren't
++  told apart ("whether an element is a root follows its parent"); and style sheets added by script take effect a moment too late
++  for "a ::before pseudo-element can be a root" and "the ::details-content of a closed details element can be a root".
+diff --git a/third_party/blink/web_tests/wpt_internal/visibility-hidden-until-found/baseline-passes.json b/third_party/blink/web_tests/wpt_internal/visibility-hidden-until-found/baseline-passes.json
+new file mode 100644
+index 0000000000000..781b4aac42cd8
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/visibility-hidden-until-found/baseline-passes.json
+@@ -0,0 +1,7 @@
++{
++  "visibility-hidden-until-found-parsing.html": {
++    "e.style['visibility'] = \"hidden until-found\" should not set the property value": "No-regression guard: this isn't a value of visibility, with or without the feature, so it must stay invalid; it checks that an implementation doesn't accept near misses of hidden-until-found (#the-value).",
++    "e.style['visibility'] = \"hidden-until-found hidden\" should not set the property value": "No-regression guard: this isn't a value of visibility, with or without the feature, so it must stay invalid; it checks that an implementation doesn't accept near misses of hidden-until-found (#the-value).",
++    "e.style['visibility'] = \"until-found\" should not set the property value": "No-regression guard: this isn't a value of visibility, with or without the feature, so it must stay invalid; it checks that an implementation doesn't accept near misses of hidden-until-found (#the-value)."
++  }
++}
+diff --git a/third_party/blink/web_tests/wpt_internal/visibility-hidden-until-found/support/helpers.js b/third_party/blink/web_tests/wpt_internal/visibility-hidden-until-found/support/helpers.js
+new file mode 100644
+index 0000000000000..396b064e8fab6
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/visibility-hidden-until-found/support/helpers.js
+@@ -0,0 +1,33 @@
++// Shared by the visibility-hidden-until-found tests. Each assertion message says what the spec expects and which section
++// says so: "<what>: <expectation> (#<section>)".
++//
++// Sections are anchors in https://arronei.github.io/CSS-Additions/visibility-hidden-until-found/spec/.
++'use strict';
++
++// Adds the HTML to the page for the length of one subtest, and returns a lookup by id.
++function fixture(t, html, parent = document.body) {
++  const container = document.createElement('div');
++  container.innerHTML = html;
++  parent.append(container);
++  t.add_cleanup(() => { container.remove(); });
++  return (id) => container.querySelector(`#${id}`);
++}
++
++// Positive precondition for a hidden-until-found root. In a browser without the value the declaration is dropped and this
++// fails (parsing.html checks the computed visibility), so a later "is hidden" or "has no effect" assertion can't pass there by accident.
++function assert_root(el, what = `#${el.id}`) {
++  const style = getComputedStyle(el);
++  assert_equals(style.contentVisibility, 'hidden', `${what}: content-visibility of a root computes to hidden (#the-root)`);
++  assert_in_array(style.position, ['absolute', 'fixed'], `${what}: a root is out of the flow (#the-root)`);
++}
++
++// The elements at the middle of el that are el or inside it.
++function hits(el) {
++  const { left, top, width, height } = el.getBoundingClientRect();
++  return document.elementsFromPoint(left + width / 2, top + height / 2).filter((hit) => el.contains(hit));
++}
++
++const frames = (n = 2) => new Promise((resolve) => {
++  const step = () => (--n < 0 ? resolve() : requestAnimationFrame(step));
++  step();
++});
+diff --git a/third_party/blink/web_tests/wpt_internal/visibility-hidden-until-found/visibility-hidden-until-found-accessibility.html b/third_party/blink/web_tests/wpt_internal/visibility-hidden-until-found/visibility-hidden-until-found-accessibility.html
+new file mode 100644
+index 0000000000000..a4d88c3d7ac80
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/visibility-hidden-until-found/visibility-hidden-until-found-accessibility.html
+@@ -0,0 +1,22 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>visibility: hidden-until-found: accessibility</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/visibility-hidden-until-found/spec/#the-value">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="/resources/testdriver.js"></script>
++<script src="/resources/testdriver-vendor.js"></script>
++<script src="support/helpers.js"></script>
++<style>.huf { visibility: hidden-until-found; }</style>
++<body>
++<script>
++  'use strict';
++
++  promise_test(async (t) => {
++    const $ = fixture(t, '<button id="b">Save<span id="a" class="huf"> secretly <i style="visibility: visible">loud</i></span></button>');
++    assert_root($('a'));
++    assert_equals(await test_driver.get_computed_label($('b')), 'Save', 'the hidden text isn\'t part of the name of its ancestor (#the-value)');
++    $('a').className = '';
++    assert_equals((await test_driver.get_computed_label($('b'))).replace(/\s+/g, ' '), 'Save secretly loud', 'and is when it shows');
++  }, 'hidden contents aren\'t exposed to assistive technology');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/visibility-hidden-until-found/visibility-hidden-until-found-find-in-page-manual.html b/third_party/blink/web_tests/wpt_internal/visibility-hidden-until-found/visibility-hidden-until-found-find-in-page-manual.html
+new file mode 100644
+index 0000000000000..c3a95dfe33f7e
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/visibility-hidden-until-found/visibility-hidden-until-found-find-in-page-manual.html
+@@ -0,0 +1,72 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>visibility: hidden-until-found: find-in-page (manual)</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/visibility-hidden-until-found/spec/#find-in-page">
++<script src="/resources/testharness.js"></script>
++<script>setup({ explicit_timeout: true });</script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="support/helpers.js"></script>
++<style>
++  [hidden="until-found" i], .huf { visibility: hidden-until-found; }
++  details:not([open])::details-content { visibility: hidden-until-found; }
++  .box { padding: 1em; border: 3px solid; }
++  /* The words to search for are written by CSS, which find-in-page doesn't search, so the instructions don't match. */
++  [data-word]::after { content: attr(data-word); font-weight: bold; }
++  .step { border: 1px solid; padding: 0 1em 1em; margin-block: 1em; }
++  .step button { font: inherit; margin-inline-end: 0.5em; }
++</style>
++<body>
++<h1>Find-in-page reaches hidden contents that HTML can open</h1>
++<p>Find-in-page has no web-exposed API, so a person runs this test. For each step, open the browser's find bar (Ctrl+F, or
++  Cmd+F on macOS), search for the word shown in bold, and press Pass or Fail. Close the find bar between steps.</p>
++<div id="attribute" class="box" hidden="until-found">A zephyr is a light wind. <ruby>聖<rt>agate</rt></ruby> is a stone.</div>
++<details id="details"><summary>More</summary><p>A quokka is a small animal.</p></details>
++<div id="plain" class="huf box">A marmot is a large one.</div>
++<div id="late" class="huf box">A jackdaw is a black bird.</div>
++
++<div class="step" data-step="attribute">
++  <h2>1. An element with hidden="until-found"</h2>
++  <p>No box should show above. Search for <span data-word="zephyr"></span>. There should be <strong>1 match</strong>, and a
++    box with a thick border and the text should appear, with the word marked in it. Reload the page, and search for <span data-word="agate"></span>, which is
++    small text above another word in that box: the same should happen.</p>
++</div>
++<div class="step" data-step="details">
++  <h2>2. A closed details element</h2>
++  <p>Search for <span data-word="quokka"></span>. There should be <strong>1 match</strong>, and "More" should open.</p>
++</div>
++<div class="step" data-step="plain">
++  <h2>3. An element that nothing can open</h2>
++  <p>Search for <span data-word="marmot"></span>. There should be <strong>no matches</strong>.</p>
++</div>
++<div class="step" data-step="late">
++  <h2>4. An element that gets hidden="until-found" while it has the value</h2>
++  <p>Search for <span data-word="jackdaw"></span>. There should be <strong>1 match</strong>, and a box with it should appear.</p>
++</div>
++<script>
++  'use strict';
++  const $ = (id) => document.getElementById(id);
++  const checks = {
++    attribute: () => assert_root($('attribute')),
++    details: () => assert_equals(getComputedStyle($('details'), '::details-content').visibility, 'hidden-until-found', 'precondition'),
++    plain: () => assert_root($('plain')),
++    late: () => {
++      assert_root($('late'));
++      $('late').hidden = 'until-found';
++      // The style sheet of this page would keep it hidden.
++      $('late').addEventListener('beforematch', () => $('late').classList.remove('huf'));
++    },
++  };
++  // Each step is a subtest with Pass and Fail buttons. Without the feature it fails at once.
++  for (const step of document.querySelectorAll('[data-step]')) {
++    let problem = null;
++    try { checks[step.dataset.step](); } catch (error) { problem = error; }
++    const answer = new Promise((resolve, reject) => {
++      const [pass, fail] = ['Pass', 'Fail'].map((textContent) => Object.assign(document.createElement('button'), { textContent, disabled: !!problem }));
++      pass.onclick = resolve;
++      fail.onclick = () => reject(new Error('the tester saw a different result than the step describes'));
++      step.append(pass, fail);
++      if (problem) step.append(Object.assign(document.createElement('p'), { textContent: `Failed before you could check it: ${problem.message}` }));
++    });
++    promise_test(() => (problem ? Promise.reject(problem) : answer), step.querySelector('h2').textContent.replace(/^\d+\.\s*/, ''));
++  }
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/visibility-hidden-until-found/visibility-hidden-until-found-find-in-page.tentative.html b/third_party/blink/web_tests/wpt_internal/visibility-hidden-until-found/visibility-hidden-until-found-find-in-page.tentative.html
+new file mode 100644
+index 0000000000000..c6f5028c5be15
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/visibility-hidden-until-found/visibility-hidden-until-found-find-in-page.tentative.html
+@@ -0,0 +1,42 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>visibility: hidden-until-found: find skips what nothing can open (through window.find())</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/visibility-hidden-until-found/spec/#find-in-page">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<meta name="assert" content="Find-in-page has no web-exposed API, so this uses the non-standard window.find() as a proxy, hence .tentative.">
++<script src="support/helpers.js"></script>
++<style>.huf { visibility: hidden-until-found; }</style>
++<body>
++<script>
++  'use strict';
++
++  // The words are built here, so this script's own text never contains them.
++  const word = (...parts) => parts.join('');
++  function finds(text) {
++    getSelection().removeAllRanges();
++    const found = window.find(text, false, false, false);
++    getSelection().removeAllRanges();
++    return found;
++  }
++
++  test((t) => {
++    assert_implements(typeof window.find === 'function', 'this proxy needs the non-standard window.find()');
++    const [hidden, loud, visible] = [word('zep', 'hyr'), word('mar', 'mot'), word('lan', 'tern')];
++    const $ = fixture(t, `<div id="a" class="huf">${hidden} <b style="visibility: visible">${loud}</b></div><p>${visible}</p>`);
++    assert_root($('a'));
++    assert_true(finds(visible), 'precondition: visible text is found');
++    assert_false(finds(hidden), 'the text of an element that the host language can\'t open must not match (#find-in-page)');
++    assert_false(finds(loud), 'nor the text of a descendant with visibility: visible');
++  }, 'find doesn\'t match text in an element that nothing can open');
++
++  test((t) => {
++    assert_implements(typeof window.find === 'function', 'this proxy needs the non-standard window.find()');
++    const [table, image, visible] = [word('bas', 'alt'), word('gne', 'iss'), word('mar', 'ble')];
++    const $ = fixture(t, `<table id="table" class="huf"><tr><td>${table}</table><svg width="200" height="50"><text id="text" class="huf" y="20">${image}</text><text y="40">${visible}</text></svg>`);
++    assert_equals(getComputedStyle($('text')).visibility, 'hidden-until-found', 'precondition: the value');
++    assert_true(finds(visible), 'precondition: visible text in an image is found');
++    assert_false(finds(table), 'the text of a hidden table must not match (#find-in-page)');
++    assert_false(finds(image), 'nor hidden text in an SVG image (#the-root)');
++  }, 'find doesn\'t match the text of a hidden table or in an SVG image');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/visibility-hidden-until-found/visibility-hidden-until-found-opening.html b/third_party/blink/web_tests/wpt_internal/visibility-hidden-until-found/visibility-hidden-until-found-opening.html
+new file mode 100644
+index 0000000000000..c9d7e02be8696
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/visibility-hidden-until-found/visibility-hidden-until-found-opening.html
+@@ -0,0 +1,62 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>visibility: hidden-until-found: who opens the box</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/visibility-hidden-until-found/spec/#find-in-page">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="support/helpers.js"></script>
++<style>
++  [hidden="until-found" i], .huf { visibility: hidden-until-found; }
++  details:not([open])::details-content { visibility: hidden-until-found; }
++  .box { padding: 10px; border: 5px solid; }
++</style>
++<body>
++<script>
++  'use strict';
++
++  // Navigates to a fragment, which runs HTML's ancestor revealing algorithm as find-in-page does.
++  async function goTo(t, id) {
++    t.add_cleanup(() => { history.replaceState(null, '', location.pathname + location.search); scrollTo(0, 0); });
++    location.hash = `#${id}`;
++    await frames();
++  }
++
++  promise_test(async (t) => {
++    const $ = fixture(t, '<div style="height: 300vh"></div><div id="a" class="box" hidden="until-found"><p id="target-a">Text</p></div>');
++    assert_root($('a'));
++    const events = [];
++    $('a').addEventListener('beforematch', (e) => events.push(e.type));
++    await goTo(t, 'target-a');
++    assert_array_equals(events, ['beforematch'], 'HTML\'s steps run (#find-in-page)');
++    assert_false($('a').hasAttribute('hidden'), 'and remove the attribute');
++    assert_equals(getComputedStyle($('a')).position, 'static', 'so the rule doesn\'t match any more, and the box is in the flow (#example-intro)');
++    assert_true($('target-a').checkVisibility(), 'with its contents');
++    const { top } = $('target-a').getBoundingClientRect();
++    assert_true(top >= 0 && top < innerHeight, 'and the page scrolls to them, where they are now');
++  }, 'a link to a fragment opens an element with hidden="until-found"');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, '<details id="d"><summary>S</summary><div id="a" hidden="until-found"><p id="target-d">Text</p></div></details>');
++    assert_equals(getComputedStyle($('d'), '::details-content').position, 'absolute', 'precondition: it is a root (#the-root)');
++    await goTo(t, 'target-d');
++    assert_true($('d').open, 'the details element opens (#find-in-page)');
++    assert_false($('a').hidden, 'and so does the element in it');
++    assert_true($('target-d').checkVisibility(), 'so the target shows');
++  }, 'every root around the target is opened');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, '<div id="a" class="huf"><p id="target-p">Text</p></div>');
++    assert_root($('a'));
++    await goTo(t, 'target-p');
++    assert_root($('a'));
++    assert_false($('target-p').checkVisibility(), 'nothing in HTML can open this element, so it stays hidden (#example-plain)');
++  }, 'a plain element stays hidden');
++
++  promise_test(async (t) => {
++    const $ = fixture(t, '<div id="a" class="huf" hidden="until-found"><p id="target-c">Text</p></div>');
++    assert_root($('a'));
++    await goTo(t, 'target-c');
++    assert_false($('a').hasAttribute('hidden'), 'HTML opens the element');
++    assert_root($('a'), 'which stays hidden, because a style sheet still says so (#find-in-page)');
++  }, 'an element that still has the value after it is opened stays hidden');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/visibility-hidden-until-found/visibility-hidden-until-found-paint-ref.html b/third_party/blink/web_tests/wpt_internal/visibility-hidden-until-found/visibility-hidden-until-found-paint-ref.html
+new file mode 100644
+index 0000000000000..a8ea33c0d0912
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/visibility-hidden-until-found/visibility-hidden-until-found-paint-ref.html
+@@ -0,0 +1,5 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>Reference: a green square</title>
++<style>body { margin: 0; } div { width: 100px; height: 100px; background: green; }</style>
++<div></div>
+diff --git a/third_party/blink/web_tests/wpt_internal/visibility-hidden-until-found/visibility-hidden-until-found-paint.html b/third_party/blink/web_tests/wpt_internal/visibility-hidden-until-found/visibility-hidden-until-found-paint.html
+new file mode 100644
+index 0000000000000..7b76be21de118
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/visibility-hidden-until-found/visibility-hidden-until-found-paint.html
+@@ -0,0 +1,15 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>visibility: hidden-until-found: nothing is painted, and no space is left</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/visibility-hidden-until-found/spec/#the-root">
++<link rel="match" href="visibility-hidden-until-found-paint-ref.html">
++<meta name="assert" content="Nothing of a hidden-until-found root is painted: not its background, border, shadow, or outline, and no descendant, whatever its visibility. It leaves no space.">
++<style>
++  body { margin: 0; }
++  .green { width: 100px; height: 50px; background: green; }
++  .huf { visibility: hidden-until-found; padding: 20px; margin: 20px; border: 10px solid red; background: red; box-shadow: 0 0 20px red; outline: 5px solid red; }
++  .huf > div { visibility: visible; position: relative; width: 50px; height: 50px; background: red; }
++</style>
++<div class="green"></div>
++<div class="huf"><div>Text</div></div>
++<div class="green"></div>
+diff --git a/third_party/blink/web_tests/wpt_internal/visibility-hidden-until-found/visibility-hidden-until-found-parsing.html b/third_party/blink/web_tests/wpt_internal/visibility-hidden-until-found/visibility-hidden-until-found-parsing.html
+new file mode 100644
+index 0000000000000..f58484ad671c1
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/visibility-hidden-until-found/visibility-hidden-until-found-parsing.html
+@@ -0,0 +1,35 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>visibility: hidden-until-found: parsing and computed value</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/visibility-hidden-until-found/spec/#the-value">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="/css/support/parsing-testcommon.js"></script>
++<script src="/css/support/computed-testcommon.js"></script>
++<body>
++<div id="target"></div>
++<div id="parent" style="visibility: hidden-until-found"><span id="child"></span></div>
++<script>
++  test_valid_value('visibility', 'hidden-until-found');
++  test_valid_value('visibility', 'Hidden-Until-FOUND', 'hidden-until-found');
++  test_computed_value('visibility', 'hidden-until-found');
++  // Near misses stay invalid (no-regression guards: they pass without the feature too).
++  test_invalid_value('visibility', 'until-found');
++  test_invalid_value('visibility', 'hidden until-found');
++  test_invalid_value('visibility', 'hidden-until-found hidden');
++
++  test(() => {
++    assert_true(CSS.supports('visibility', 'hidden-until-found'), 'hidden-until-found is a new value of visibility (#the-value)');
++  }, 'CSS.supports agrees with parsing');
++
++  test(() => {
++    const [parent, child] = ['parent', 'child'].map((id) => document.getElementById(id));
++    assert_equals(getComputedStyle(parent).visibility, 'hidden-until-found', 'precondition');
++    for (const value of ['', 'inherit', 'unset']) {
++      child.style.visibility = value;
++      assert_equals(getComputedStyle(child).visibility, 'hidden-until-found', `the value inherits, with "${value}" on the child (#the-value)`);
++    }
++    child.style.visibility = 'visible';
++    assert_equals(getComputedStyle(child).visibility, 'visible', 'a value of its own on a descendant is kept, though it can\'t show itself (#the-root)');
++  }, 'hidden-until-found is inherited');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/visibility-hidden-until-found/visibility-hidden-until-found-root.html b/third_party/blink/web_tests/wpt_internal/visibility-hidden-until-found/visibility-hidden-until-found-root.html
+new file mode 100644
+index 0000000000000..c3c7e68a22383
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/visibility-hidden-until-found/visibility-hidden-until-found-root.html
+@@ -0,0 +1,200 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>visibility: hidden-until-found: the root of hidden contents</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/visibility-hidden-until-found/spec/#the-root">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="support/helpers.js"></script>
++<style>
++  body { margin: 0; font: 20px/1 monospace; }
++  .huf { visibility: hidden-until-found; }
++  .box { padding: 10px; border: 5px solid; margin: 20px; background: yellow; }
++</style>
++<body>
++<script>
++  'use strict';
++
++  test((t) => {
++    const $ = fixture(t, `<div id="static" class="huf">A</div><div id="relative" class="huf" style="position: relative">A</div>
++      <div id="sticky" class="huf" style="position: sticky">A</div><div id="fixed" class="huf" style="position: fixed">A</div>
++      <div id="important" class="huf" style="position: static !important">A</div>`);
++    for (const id of ['static', 'relative', 'sticky', 'important']) {
++      assert_root($(id));
++      assert_equals(getComputedStyle($(id)).position, 'absolute', `${id} computes to absolute (#the-root)`);
++    }
++    assert_equals(getComputedStyle($('fixed')).position, 'fixed', 'fixed is unchanged (#the-root)');
++  }, 'the position of a root computes to absolute');
++
++  test((t) => {
++    const $ = fixture(t, `<span id="inline" class="huf">A</span><span id="flex" class="huf" style="display: inline-flex">A</span>
++      <div id="contents" class="huf" style="display: contents">A</div><div id="none" class="huf" style="display: none">A</div>`);
++    for (const [id, display] of [['inline', 'block'], ['flex', 'flex'], ['contents', 'block']]) {
++      assert_root($(id));
++      assert_equals(getComputedStyle($(id)).display, display, `the display of ${id} is blockified, and contents computes to block (#the-root)`);
++    }
++    assert_equals(getComputedStyle($('none')).display, 'none', 'an element with display: none isn\'t a root, and stays as it is (#the-root)');
++  }, 'the display of a root is blockified');
++
++  test((t) => {
++    const $ = fixture(t, '<div id="a" class="huf"><p id="p"><b id="visible" style="visibility: visible"><i id="again" class="huf">A</i></b></p></div>');
++    assert_root($('a'));
++    assert_equals(getComputedStyle($('p')).position, 'static', 'an element that inherits the value isn\'t a root (#the-root)');
++    assert_equals(getComputedStyle($('p')).contentVisibility, 'visible', 'so its content-visibility is unchanged');
++    assert_equals(getComputedStyle($('visible')).position, 'static', 'nor is one with another value');
++    assert_root($('again'), 'one with the value whose parent has another');
++  }, 'only an element whose parent doesn\'t have the value is a root');
++
++  test((t) => {
++    const $ = fixture(t, `<div id="before">Before</div><div id="a" class="huf box">A<p>Text</p></div><div id="after">After</div>
++      <p id="line"><span id="x">x</span><span id="inline" class="huf box">hidden</span><span id="y">y</span></p>`);
++    assert_root($('a'));
++    assert_equals($('after').getBoundingClientRect().top, $('before').getBoundingClientRect().bottom,
++      'nothing of the box, not its padding, border, or margin either, takes up space (#the-root)');
++    assert_equals($('y').getBoundingClientRect().left, $('x').getBoundingClientRect().right, 'also in a line');
++  }, 'a root takes up no space');
++
++  test((t) => {
++    const $ = fixture(t, `<div style="display: flex; gap: 30px"><div id="fa">A</div><div id="fh" class="huf box">H</div><div id="fb">B</div></div>
++      <div style="display: grid; gap: 30px"><div id="ga">A</div><div id="gh" class="huf box">H</div><div id="gb">B</div></div>`);
++    assert_root($('fh'));
++    assert_root($('gh'));
++    assert_equals($('fb').getBoundingClientRect().left - $('fa').getBoundingClientRect().right, 30, 'it isn\'t a flex item, so there is one gap (#the-root)');
++    assert_equals($('gb').getBoundingClientRect().top - $('ga').getBoundingClientRect().bottom, 30, 'nor a grid item');
++  }, 'a root leaves no gap in a flex or grid container');
++
++  test((t) => {
++    const $ = fixture(t, `<table style="border-spacing: 0"><tr><td id="one">One<td id="cell" class="huf">Two<td id="three">Three<tr id="row" class="huf"><td>R<tr id="last"><td>L</table>`);
++    assert_root($('cell'));
++    assert_root($('row'));
++    assert_equals($('three').getBoundingClientRect().left, $('one').getBoundingClientRect().right, 'a hidden cell leaves its table (#the-root)');
++    assert_equals($('last').getBoundingClientRect().top, $('one').getBoundingClientRect().bottom, 'and so does a hidden row');
++  }, 'a hidden table cell or row leaves its table');
++
++  test((t) => {
++    const $ = fixture(t, `<div id="before">Before</div><table id="table" class="huf"><tr><td><b id="visible" style="visibility: visible">T</b></table>
++      <div id="css" class="huf" style="display: inline-table">T</div><div id="after">After</div>`);
++    for (const id of ['table', 'css']) {
++      assert_root($(id));
++      assert_equals(getComputedStyle($(id)).display, 'block', `${id} computes to block, because a table can't skip its contents (#the-root)`);
++    }
++    assert_equals($('after').getBoundingClientRect().top, $('before').getBoundingClientRect().bottom, 'so a hidden table takes up no space');
++    assert_false($('visible').checkVisibility(), 'and nothing in it can show itself');
++  }, 'a table can be a root');
++
++  test((t) => {
++    const $ = fixture(t, `<svg width="100" height="100"><g id="g" class="huf"><rect id="in" width="40" height="40"/><rect id="visible" x="50" width="40" height="40" style="visibility: visible"/></g></svg>`);
++    assert_equals(getComputedStyle($('g')).visibility, 'hidden-until-found', 'precondition: the value');
++    const { left, top } = $('g').ownerSVGElement.getBoundingClientRect();
++    assert_not_equals(document.elementFromPoint(left + 20, top + 20), $('in'), 'a shape with the value is invisible (#the-root)');
++    assert_equals(document.elementFromPoint(left + 70, top + 20), $('visible'), 'and one that is visible shows, as in a hidden group (#the-root)');
++  }, 'in an SVG image the value hides like hidden');
++
++  test((t) => {
++    const $ = fixture(t, `<div id="scroller" style="position: relative; width: 100px; height: 100px; overflow: auto">
++      <div id="a" class="huf" style="left: 500px; top: 500px; width: 300px; height: 300px">A</div></div>`);
++    assert_root($('a'));
++    assert_equals($('scroller').scrollWidth, 100, 'the box adds no scrollable overflow (#the-root)');
++    assert_equals($('scroller').scrollHeight, 100, 'on either axis');
++  }, 'a root adds no scrollable overflow');
++
++  test((t) => {
++    const $ = fixture(t, `<div id="a" class="huf" style="width: 100px; height: 100px; top: 0; left: 0">
++      <b id="visible" style="visibility: visible; position: absolute; inset: 0">A</b></div>`);
++    assert_root($('a'));
++    assert_array_equals(hits($('a')), [], 'neither the box nor a descendant with visibility: visible can be hit (#the-value, #the-root)');
++    assert_false($('visible').checkVisibility(), 'checkVisibility() is false for a descendant, whatever its own visibility (#other-features)');
++    assert_false($('a').checkVisibility({ visibilityProperty: true }), 'and for the root if it is asked about visibility');
++  }, 'a descendant can\'t show itself');
++
++  test((t) => {
++    const $ = fixture(t, `<div id="a" class="huf" tabindex="0"><button id="b">B</button><button id="visible" style="visibility: visible">V</button></div>`);
++    assert_root($('a'));
++    for (const id of ['a', 'b', 'visible']) {
++      $(id).focus();
++      assert_not_equals(document.activeElement, $(id), `${id} can't be focused (#the-value)`);
++    }
++  }, 'neither a root nor anything in it can be focused');
++
++  test((t) => {
++    const $ = fixture(t, '<div id="outer">Shown<div id="a" class="huf">secret <b style="visibility: visible">loud</b></div></div>');
++    assert_root($('a'));
++    assert_equals($('outer').innerText.trim(), 'Shown', 'innerText leaves the hidden text out (#other-features)');
++    getSelection().selectAllChildren($('outer'));
++    t.add_cleanup(() => getSelection().removeAllRanges());
++    assert_equals(getSelection().toString().trim(), 'Shown', 'and it can\'t be selected');
++  }, 'innerText and a selection leave out the hidden text');
++
++  test((t) => {
++    const $ = fixture(t, '<div id="before">Before</div><div id="a" class="huf box"><p id="p">A</p></div>');
++    assert_root($('a'));
++    $('a').className = 'box';
++    const style = getComputedStyle($('a'));
++    assert_equals(`${style.position} ${style.contentVisibility} ${style.visibility}`, 'static visible visible', 'without the value, the box is as it was (#the-root)');
++    assert_equals($('a').getBoundingClientRect().top - $('before').getBoundingClientRect().bottom, 20, 'it is back in the flow');
++    assert_true($('p').checkVisibility(), 'and its contents are rendered');
++    $('a').className = 'huf box';
++    assert_root($('a'));
++    assert_false($('p').checkVisibility(), 'and hidden again');
++  }, 'the value can come and go');
++
++  test((t) => {
++    const $ = fixture(t, '<div id="outer"><div id="a" class="huf">A</div></div>');
++    assert_root($('a'));
++    $('outer').className = 'huf';
++    assert_root($('outer'));
++    assert_equals(getComputedStyle($('a')).position, 'static', 'it stops being a root when its parent gets the value (#the-root)');
++    $('outer').className = '';
++    assert_root($('a'));
++  }, 'whether an element is a root follows its parent');
++
++  test((t) => {
++    const $ = fixture(t, '<style>#a::before { content: "xx"; padding: 10px; visibility: hidden-until-found; }</style><span id="a">A</span><span id="b">A</span>');
++    const before = getComputedStyle($('a'), '::before');
++    assert_equals(before.position, 'absolute', 'a ::before pseudo-element can be a root too (#the-root)');
++    assert_equals($('a').getBoundingClientRect().width, $('b').getBoundingClientRect().width, 'so it takes up no space');
++  }, 'a ::before pseudo-element can be a root');
++
++  test((t) => {
++    const $ = fixture(t, `<style>details::details-content { padding: 40px; } details:not([open])::details-content { visibility: hidden-until-found; }</style>
++      <details id="d"><summary id="s">S</summary><p id="p">Text</p></details>`);
++    assert_equals(getComputedStyle($('d'), '::details-content').position, 'absolute', 'precondition: it is a root (#the-root)');
++    assert_equals($('d').getBoundingClientRect().height, $('s').getBoundingClientRect().height, 'the padding of ::details-content takes up no space while it is closed (#example-details)');
++    $('d').open = true;
++    assert_greater_than($('d').getBoundingClientRect().height, 80, 'and is there when it is open');
++    assert_true($('p').checkVisibility(), 'with the contents');
++  }, 'the ::details-content of a closed details element can be a root');
++
++  test((t) => {
++    const $ = fixture(t, '<div id="a">A</div>');
++    const animation = $('a').animate([{ visibility: 'visible' }, { visibility: 'hidden-until-found' }], { duration: 1000, fill: 'both' });
++    animation.pause();
++    for (const time of [0, 500, 999]) {
++      animation.currentTime = time;
++      assert_equals(getComputedStyle($('a')).visibility, 'visible', `visible at ${time} of 1000 ms (#other-features)`);
++      assert_equals(getComputedStyle($('a')).position, 'static', 'and in the flow');
++    }
++    animation.currentTime = 1000;
++    assert_root($('a'), 'at the end');
++  }, 'an animation to the value is visible until its end');
++
++  test((t) => {
++    const $ = fixture(t, '<style>#a { display: flex; transition: visibility 1s linear; }</style><div id="before">Before</div><div id="a" class="box"><p id="p">A</p></div><div id="after">After</div>');
++    const values = () => { const { display, position, contentVisibility, visibility } = getComputedStyle($('a')); return [display, position, contentVisibility, visibility].join(' '); };
++    const top = () => $('after').getBoundingClientRect().top;
++    const open = 'flex static visible visible';
++    assert_equals(values(), open, 'precondition: open');
++    const opened = top();
++    $('a').classList.add('huf');
++    getComputedStyle($('a')).visibility;
++    const [transition] = $('a').getAnimations();
++    assert_true(!!transition, 'a transition starts (#other-features)');
++    transition.pause();
++    transition.currentTime = 500;
++    assert_equals(values(), open, 'half way, the box is as it was, and nothing else has changed either (#other-features)');
++    assert_equals(top(), opened, 'it still takes up its space');
++    assert_true($('p').checkVisibility(), 'and its contents are rendered');
++    transition.finish();
++    assert_root($('a'), 'at the end');
++    assert_equals(top(), $('before').getBoundingClientRect().bottom, 'and then takes up no space');
++  }, 'a transition to the value keeps the box in place until its end');
++</script>
+-- 
+2.43.0
+

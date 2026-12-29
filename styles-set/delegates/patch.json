@@ -1,0 +1,80 @@
+{
+  "flag": "LinkDelegation",
+  "summary": "Makes an element with `activates` a click area whose clicks go to a link or a button, behind `LinkDelegation` (implied by HTMLAdditions). With the flag off, the click and dispatch paths check it inline and build nothing.\n\n**Attribute and IDL**\n\n- `activates` is a global attribute. `activatesElement` reflects it as `HTMLElement?`, like `commandForElement`: an ID gives the first HTML element with it in the area's tree, and an element that script sets is kept until the attribute changes.\n- The sanitizer's default configuration is unchanged, so it removes `activates`.\n\n**Areas and targets**\n\n- A click area is an HTML element with `activates` that is not editable and has no built-in control at or above it in the flat tree (interactive content other than `<details>`, `<a>` with or without `href`, `<area>`, SVG `<a>`, a details' first `<summary>`).\n- Finding the area walks the flat tree and stops at a built-in control, any `tabindex`, an editor and the top layer (an open popover, a modal dialog, a fullscreen element). A pseudo-element or element with its own activation behavior, such as `::scroll-button()` or a MathML link, keeps its click.\n- The target is a `<button>` (submit and reset included) or an `<a href>` that has a box, is not inert or disabled, and whose `visibility` is `visible`.\n\n**Activation**\n\n- The area is settled when the click is dispatched; the activation behavior runs after every listener and default handler, and checks the area and target again by the page as it then is.\n- `preventDefault()` stops it and `stopPropagation()` doesn't. `click()` and `dispatchEvent()` clicks delegate too.\n- For the user's click, the press and the release must both find the area, and a press that selected text by moving the pointer beyond the drag threshold doesn't count. Shift+click and the clicks of a double-click delegate.\n- The delegated event is a `PointerEvent` of the same type, bubbling, cancelable and composed, with the same `isTrusted`, every modifier, button, buttons, detail, coordinates, pointer ID and type. Focus doesn't move.\n\n**Other ways to open a link**\n\n- A middle click goes to a link (not a button) as `auxclick`, and pressing the middle button in an area for a link doesn't start autoscroll. The right button delegates nothing.\n- Over an area for a link, the browser shows the link's address and the context menu has its commands.\n\n**Popovers**\n\n- For popover light dismiss, a node in an area for a button counts as an invoker of that button's popover, at the press and the release. The open popover that the area is in still counts too.\n\n**Style**\n\n- `:delegate-hover` and `:delegate-active` match the target, found again when the hover or active element changes and at each rendering update, with the style there is: style is never forced for them.\n- `:delegates` matches a click area whose target is a link with an `href` or an enabled button, by the DOM alone. The areas that style has asked about are kept in a weak map, and checked again when the pointer moves and at each rendering update, if the DOM has changed since.\n- The UA style sheet gives an area that matches `:delegates` `cursor: pointer`, and `auto` to the parts that don't delegate, with no specificity.",
+  "gaps": "- No UA cursor rule for a fullscreen element inside an area: `:fullscreen` can't be keyed on a tag or an attribute, and an unkeyed rule fails the universal-bucket check.\n- `:delegate-hover` and `:delegate-active` follow a change to the page at the next rendering update, so they can lag one frame, or two when the change also dirties style. Releasing the press outside the frame, or removing the pressed node, also clears `:delegate-active` only at the next update.\n- Loading ahead (preconnect or prefetch for the target on hover) isn't done for areas.\n- With pointer capture, the release node is the one the browser reports, the captured element (REQUIREMENTS.md ambiguity 3).\n- Blink keeps no FnLock, Hyper, Super or SymbolLock state, so `getModifierState()` is false for them on both the click and the delegated click.\n- Blink gives every `<summary>` activation behavior. A `<summary>` that isn't its details' first one is treated as having none, as in HTML, so a click on it still delegates.\n- One subtest of `edge-cases.html`, for a MathML link in an area, checks nothing, because MathML links don't work in this Chromium.\n- `:delegates` takes what is editable from `contenteditable` and `designMode`, not from `-webkit-user-modify`, which it can't read while style is being resolved.\n- After a change that needs no rendering update of its own, such as a new ID on the link, the cursor follows at the next update or pointer move.",
+  "changes": "Adds the `:delegates` pseudo-class, uses it for the default cursor, and copies the changed tests from the proposal (147 to 159 subtests).\n\n- An area whose ID finds nothing no longer has the pointer, and one that script connected has it.\n- The delegation target is now found in two steps: the connected target, by the DOM, and then whether it is rendered, visible and not inert. The result is the same.\n\n**Earlier**\n\nSecond version, after an independent review of 0794fa24328eb.\n\n**Fixes**\n\n- Popover light dismiss: an area for a button now changes only the invoker lookup, so an area in open popover P whose button is outside P keeps P open.\n- Selection: the press counts as selecting text only if the pointer also moved beyond the drag threshold, so Shift+click and the second click of a double-click delegate.\n- Double activation: an element with its own activation behavior in an area, such as a MathML link or `<menuitem>`, activates alone.\n- Modifiers: every modifier Blink tracks is copied (AltGraph, CapsLock, Fn, NumLock, ScrollLock and Symbol too).\n\n**Cost**\n\n- `:delegate-hover` and `:delegate-active` no longer force a style update at each frame. While style is dirty they use the current style and ask for one more frame.\n- The flag is checked inline at the click, dispatch and frame call sites, and the press-and-release scope is a `std::optional`, built only with the flag on.\n- The pseudo-class name lookup moved to a gap that select-multiple doesn't use.\n\n**Tests**\n\n- The click with the new-tab key goes through the input of Chromium's own test runner when the tests run there. No assertion changes.\n- `edge-cases.html`: one test's cleanup looked for an element that was already gone, so the last two tests didn't run.\n- `edge-cases.html` adds the popover case, Shift+click, a double-click, a MathML link in an area and every modifier.\n\n**First version** (0794fa24328eb, HTML-Additions aed699f)\n\n- Implements the whole spec, with the press and release check, the middle button, popover light dismiss, both pseudo-classes, the UA cursor rules, and the link's address and context menu commands for an area.\n- Adds `edge-cases.html` with tests for invalid values, targets with no box, script `auxclick`, elements that can't be connected, changes made by listeners during the click (attribute, target, area), `<details>` and `<body>` as areas, and the pseudo-classes after removal and `href` changes.",
+  "proposal_commit": "4ed665b390ef7acbc56634d501d6ace7f35818d5",
+  "regression_tests": [
+    "external/wpt/html/semantics/popovers",
+    "external/wpt/html/semantics/links",
+    "external/wpt/html/semantics/forms/the-button-element",
+    "external/wpt/dom/events",
+    "external/wpt/uievents/click",
+    "external/wpt/css/selectors/invalidation",
+    "fast/events"
+  ],
+  "perf_benchmarks": [
+    "blink_perf.css",
+    "blink_perf.dom",
+    "blink_perf.events"
+  ],
+  "security_review": {
+    "ok": true,
+    "notes": "The patch adds no new IPC and nothing that crosses origins. It parses no input in C++, and every GC pointer is traced or on the stack.\n\n**Input and parsing**\n\n- `activates` is an ID, looked up through the tree scope's ID map. Nothing is parsed by hand.\n- The pseudo-class names are compared as whole strings.\n\n**Lifetimes**\n\n- `:delegate-hover` and `:delegate-active` targets are `WeakMember`s in a `Supplement<Document>`.\n- The scope that holds the press and the release is `STACK_ALLOCATED`, with raw pointers that live only on the stack during one click's dispatch.\n- The area found before dispatch is a stack pointer, so Oilpan keeps it alive.\n- A disposed pseudo-element is never followed to its element (independent review finding, fixed).\n\n**Script and lifecycle**\n\n- The delegated event is dispatched after the first one's post-processing, outside any script-forbidden scope.\n- Style is brought up to date only where events are handled, never during style or layout. At the start of a frame the pseudo-classes read the style there is and force nothing.\n- A delegated click can't delegate again, because its target is a built-in control. An element with its own activation behavior in an area stops the delegation, so one click activates one thing.\n- Light dismiss maps a node to its button only for the invoker lookup, with no recursion.\n\n**Origins and trust**\n\n- An ID only finds a target in the area's own tree, and an element set by script is returned only while it is in that tree or one around it. Markup can't reach into a shadow tree or another document.\n- The delegated event is trusted only when the user's click was, so script can't make a trusted click.\n- The context menu passes on the link's `download` and `rel=noreferrer`.\n\n**Independent review**\n\n- OK after four fixes: the disposed pseudo-element, the context menu's referrer policy, a selection made before the press, and a style update on every click with no popover open.\n- OK after a second review's six fixes: the popover lookup, the drag threshold, double activation, the modifiers, the per-frame style update and the cost with the flag off."
+  },
+  "written": "2026-12-27T01:17:36Z",
+  "gates": {
+    "works": {
+      "ok": true,
+      "detail": "147/147 proposal tests on Chromium 82d80ef58c, in a one-off build with other patches. The features of this patch and of six others were on. web_tests: 7 tests ran as expected, 1 couldn't be checked here (precondition failed).",
+      "minutes": null,
+      "ran": "2026-12-27T05:13:00Z",
+      "chromium_revision": "82d80ef58c5649e3c0adce480df0e1e476d55c7e",
+      "passed": 147,
+      "total": 147
+    },
+    "review": {
+      "ok": true,
+      "detail": "The patch adds no new IPC and nothing that crosses origins. It parses no input in C++, and every GC pointer is traced or on the stack.\n\n**Input and parsing**\n\n- `activates` is an ID, looked up through the tree scope's ID map. Nothing is parsed by hand.\n- The pseudo-class names are compared as whole strings.\n\n**Lifetimes**\n\n- `:delegate-hover` and `:delegate-active` targets are `WeakMember`s in a `Supplement<Document>`.\n- The scope that holds the press and the release is `STACK_ALLOCATED`, with raw pointers that live only on the stack during one click's dispatch.\n- The area found before dispatch is a stack pointer, so Oilpan keeps it alive.\n- A disposed pseudo-element is never followed to its element (independent review finding, fixed).\n\n**Script and lifecycle**\n\n- The delegated event is dispatched after the first one's post-processing, outside any script-forbidden scope.\n- Style is brought up to date only where events are handled, never during style or layout. At the start of a frame the pseudo-classes read the style there is and force nothing.\n- A delegated click can't delegate again, because its target is a built-in control. An element with its own activation behavior in an area stops the delegation, so one click activates one thing.\n- Light dismiss maps a node to its button only for the invoker lookup, with no recursion.\n\n**Origins and trust**\n\n- An ID only finds a target in the area's own tree, and an element set by script is returned only while it is in that tree or one around it. Markup can't reach into a shadow tree or another document.\n- The delegated event is trusted only when the user's click was, so script can't make a trusted click.\n- The context menu passes on the link's `download` and `rel=noreferrer`.\n\n**Independent review**\n\n- OK after four fixes: the disposed pseudo-element, the context menu's referrer policy, a selection made before the press, and a style update on every click with no popover open.\n- OK after a second review's six fixes: the popover lookup, the drag threshold, double activation, the modifiers, the per-frame style update and the cost with the flag off.",
+      "minutes": null
+    },
+    "memory": {
+      "ok": false,
+      "detail": "1418 tests ran as expected (1396 passed, 22 didn't), 9 didn't: 6 of them also fail without the feature. Unsteady: fast/events/pointerevents/synthesized-middle-click-use-counter.html, which leaks as often with every proposal off (93 of 100 runs) as with only this feature on (93 of 100), so nothing points to this patch. Chromium without the patches was not tested. The check is not counted as passed until it runs again. Run with main's own test files for this version; its engine code is the same as the build's.",
+      "minutes": 11.1
+    },
+    "regressions": {
+      "ok": false,
+      "detail": "1412 tests ran as expected, 7 didn't: 6 of them also fail without the feature. Unsteady: fast/events/middleClickAutoscroll-latching.html.",
+      "minutes": null,
+      "summary": "1412 tests ran as expected, 7 didn't:",
+      "patch_version": "27bc3fb318bdfb6e",
+      "ran": "2026-12-27T00:39:19.4465318Z",
+      "chromium_revision": "37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259"
+    }
+  },
+  "chromium_revision": "82d80ef58c5649e3c0adce480df0e1e476d55c7e",
+  "applies": true,
+  "builds": true,
+  "built_on": "Remote",
+  "tests": {
+    "passed": 147,
+    "total": 147
+  },
+  "verified": "2026-12-27T05:13:00Z",
+  "test_changes": [
+    {
+      "file": "wpt_internal/link-delegation/edge-cases.html",
+      "change": "The Shift+click in 'edge-cases.html' uses eventSender in Chromium's own test runner. No assertion changed.",
+      "why": "testdriver there can't mix keys and the pointer in one sequence.",
+      "spec": null
+    },
+    {
+      "file": "link-delegation/tests/delegation.html",
+      "change": "The image map subtest is now the last in its file. No assertion changed.",
+      "why": "Its middle click opens a tab, and Chromium's own test runner then loses the next subtest's first click.",
+      "spec": null
+    }
+  ],
+  "tests_commit": "39ea4510c335c440b0ad713e40cf78da073c3d8f"
+}
