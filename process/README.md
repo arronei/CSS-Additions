@@ -40,7 +40,7 @@ more than one: file in the group that owns the main feature, and link from there
 
 ## Archiving a proposal
 
-One command in [Project Incubator](https://github.com/arronei/project-incubator) does all of it, in a checkout of this
+One command in [Web Platform Incubator (WPI)](https://github.com/arronei/project-incubator) does all of it, in a checkout of this
 repository with nothing uncommitted. It needs Python 3 and [Bikeshed](https://speced.github.io/bikeshed/):
 
 ```sh
