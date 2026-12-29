@@ -1,7 +1,7 @@
 From 2f249b313558b8ecbfe1d9be21b0d54684cedd78 Mon Sep 17 00:00:00 2001
 From: Arron Eicholz <arronei@me.com>
 Date: Wed, 23 Dec 2026 17:29:59 -0800
-Subject: [PATCH] [Project Incubator] CSS event-attribute and event-fire
+Subject: [PATCH] [WPI] CSS event-attribute and event-fire
 
 Adds the event-attribute and event-fire properties: an event dispatched
 through the path collects set/clear/toggle changes to data-* attributes
@@ -10,7 +10,7 @@ the last listener, before activation behavior, unless it was canceled.
 Gated on the CSSEventState runtime feature, implied by CSSAdditions.
 Tests are in web_tests/wpt_internal/event-state/.
 
-Not upstreamed: an experiment published by Project Incubator.
+Not upstreamed: an experiment published by Web Platform Incubator (WPI).
 ---
  chrome/browser/about_flags.cc                 |   3 +
  chrome/browser/flag-metadata.json             |   7 +
@@ -83,7 +83,7 @@ index a306559577d2c..87238b44805c9 100644
       flag_descriptions::kExperimentalWebPlatformFeaturesName,
       flag_descriptions::kExperimentalWebPlatformFeaturesDescription, kOsAll,
 diff --git a/chrome/browser/flag-metadata.json b/chrome/browser/flag-metadata.json
-index cedf4a6153944..212e3ccb5a32c 100644
+index cedf4a6153944..1bd18f2c50e5c 100644
 --- a/chrome/browser/flag-metadata.json
 +++ b/chrome/browser/flag-metadata.json
 @@ -3841,6 +3841,13 @@
@@ -93,7 +93,7 @@ index cedf4a6153944..212e3ccb5a32c 100644
 +  {
 +    "name": "enable-css-additions",
 +    "owners": [ "//third_party/blink/renderer/OWNERS" ],
-+    // Project Incubator: turns on the CSS Additions proposals patched into
++    // WPI: turns on the CSS Additions proposals patched into
 +    // this build. Never upstreamed, so it doesn't expire.
 +    "expiry_milestone": -1
 +  },
@@ -101,7 +101,7 @@ index cedf4a6153944..212e3ccb5a32c 100644
      "name": "enable-d3d12-video-encoder",
      "owners": [ "eugene@chromium.org", "media-dev@chromium.org" ],
 diff --git a/chrome/browser/flag_descriptions.h b/chrome/browser/flag_descriptions.h
-index 47919e80f5d33..9450be70392bc 100644
+index 47919e80f5d33..98e9348513216 100644
 --- a/chrome/browser/flag_descriptions.h
 +++ b/chrome/browser/flag_descriptions.h
 @@ -2679,6 +2679,12 @@ inline constexpr char kEnableWasmTieringDescription[] =
@@ -111,21 +111,21 @@ index 47919e80f5d33..9450be70392bc 100644
 +inline constexpr char kCSSAdditionsName[] = "Enable CSS Additions";
 +inline constexpr char kCSSAdditionsDescription[] =
 +    "Turns on the CSS Additions proposals patched into this build: new CSS "
-+    "properties, values, selectors and at-rules being explored by Project "
++    "properties, values, selectors and at-rules being explored by Web Platform "
 +    "Incubator. See https://arronei.github.io/CSS-Additions/";
 +
  inline constexpr char kExperimentalWebPlatformFeaturesName[] =
      "Experimental Web Platform features";
  inline constexpr char kExperimentalWebPlatformFeaturesDescription[] =
 diff --git a/third_party/blink/public/mojom/use_counter/metrics/css_property_id.mojom b/third_party/blink/public/mojom/use_counter/metrics/css_property_id.mojom
-index ef5a037548fa4..73964fc10d5bd 100644
+index ef5a037548fa4..0529b9eb84731 100644
 --- a/third_party/blink/public/mojom/use_counter/metrics/css_property_id.mojom
 +++ b/third_party/blink/public/mojom/use_counter/metrics/css_property_id.mojom
 @@ -1049,6 +1049,9 @@ enum CSSSampleId {
      kBorderRightRadius = 973,
      kBorderTopRadius = 974,
      kAnimationNavigationBehavior = 975,
-+    // Project Incubator: https://arronei.github.io/CSS-Additions/event-state/
++    // WPI: https://arronei.github.io/CSS-Additions/event-state/
 +    kEventAttribute = 1057,
 +    kEventFire = 1058,
      // 1. Add new features above this line (don't change the assigned numbers of
@@ -146,7 +146,7 @@ index 42a11453ef218..f0e108eefa591 100644
    "css_font_face.cc",
 diff --git a/third_party/blink/renderer/core/css/css_event_state.cc b/third_party/blink/renderer/core/css/css_event_state.cc
 new file mode 100644
-index 0000000000000..a0fc585e15a90
+index 0000000000000..52c0307e0672b
 --- /dev/null
 +++ b/third_party/blink/renderer/core/css/css_event_state.cc
 @@ -0,0 +1,574 @@
@@ -154,7 +154,7 @@ index 0000000000000..a0fc585e15a90
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
 +
-+// Project Incubator: the event-attribute and event-fire properties.
++// WPI: the event-attribute and event-fire properties.
 +// https://arronei.github.io/CSS-Additions/event-state/spec/
 +
 +#include "third_party/blink/renderer/core/css/css_event_state.h"
@@ -726,7 +726,7 @@ index 0000000000000..a0fc585e15a90
 +}  // namespace blink
 diff --git a/third_party/blink/renderer/core/css/css_event_state.h b/third_party/blink/renderer/core/css/css_event_state.h
 new file mode 100644
-index 0000000000000..b37fd8af09fc1
+index 0000000000000..30ea54a952a62
 --- /dev/null
 +++ b/third_party/blink/renderer/core/css/css_event_state.h
 @@ -0,0 +1,63 @@
@@ -753,7 +753,7 @@ index 0000000000000..b37fd8af09fc1
 +class Event;
 +class Node;
 +
-+// Project Incubator: the attribute changes that 'event-fire' calls for, for
++// WPI: the attribute changes that 'event-fire' calls for, for
 +// one dispatch of an event. The constructor collects them, once the event's
 +// path is built and before any listener runs. Apply() makes them, after the
 +// last listener and before activation behavior, unless the event was canceled.
@@ -794,14 +794,14 @@ index 0000000000000..b37fd8af09fc1
 +
 +#endif  // THIRD_PARTY_BLINK_RENDERER_CORE_CSS_CSS_EVENT_STATE_H_
 diff --git a/third_party/blink/renderer/core/css/css_properties.json5 b/third_party/blink/renderer/core/css/css_properties.json5
-index 7c959982fd074..baf26c0acba6a 100644
+index 7c959982fd074..153fab44dc81a 100644
 --- a/third_party/blink/renderer/core/css/css_properties.json5
 +++ b/third_party/blink/renderer/core/css/css_properties.json5
 @@ -3584,6 +3584,43 @@
        default_value: "show",
        invalidate: ["layout", "paint"],
      },
-+    // Project Incubator: event-state.
++    // WPI: event-state.
 +    // https://arronei.github.io/CSS-Additions/event-state/spec/#properties
 +    // Neither property has an -internal-visited- counterpart, so the cascade
 +    // drops both from rules that match only because a link was visited, as the
@@ -842,14 +842,14 @@ index 7c959982fd074..baf26c0acba6a 100644
        name: "fill",
        property_methods: ["CSSValueFromComputedStyleInternal", "ColorIncludingFallback"],
 diff --git a/third_party/blink/renderer/core/css/css_property_equality.cc b/third_party/blink/renderer/core/css/css_property_equality.cc
-index 45a01d0df2538..6c6eaca720fea 100644
+index 45a01d0df2538..d8353495d61e9 100644
 --- a/third_party/blink/renderer/core/css/css_property_equality.cc
 +++ b/third_party/blink/renderer/core/css/css_property_equality.cc
 @@ -454,6 +454,12 @@ bool CSSPropertyEquality::PropertiesEqual(const PropertyHandle& property,
        return ValueEquals(a.GetDynamicRangeLimit(), b.GetDynamicRangeLimit());
      case CSSPropertyID::kEmptyCells:
        return ValueEquals(a.EmptyCells(), b.EmptyCells());
-+    // Project Incubator: event-state. Not animatable; each case has its own
++    // WPI: event-state. Not animatable; each case has its own
 +    // body so that other patches can insert cases around it.
 +    case CSSPropertyID::kEventAttribute:
 +      return a.EventAttribute() == b.EventAttribute();
@@ -859,7 +859,7 @@ index 45a01d0df2538..6c6eaca720fea 100644
        return a.FillPaint().EqualTypeOrColor(b.FillPaint()) &&
               a.InternalVisitedFillPaint().EqualTypeOrColor(
 diff --git a/third_party/blink/renderer/core/css/css_value_keywords.json5 b/third_party/blink/renderer/core/css/css_value_keywords.json5
-index fa32aebb9af2c..3d4fbfb087e83 100644
+index fa32aebb9af2c..a3dc71c0782e6 100644
 --- a/third_party/blink/renderer/core/css/css_value_keywords.json5
 +++ b/third_party/blink/renderer/core/css/css_value_keywords.json5
 @@ -2171,5 +2171,10 @@
@@ -867,14 +867,14 @@ index fa32aebb9af2c..3d4fbfb087e83 100644
      // "continuous" already exists above
      "abrupt",
 +
-+    // Project Incubator: event-fire's keydown() function. Its other words are
++    // WPI: event-fire's keydown() function. Its other words are
 +    // stored as custom identifiers.
 +    // https://arronei.github.io/CSS-Additions/event-state/spec/#event-fire
 +    "keydown",
    ],
  }
 diff --git a/third_party/blink/renderer/core/dom/events/event_dispatcher.cc b/third_party/blink/renderer/core/dom/events/event_dispatcher.cc
-index 0dbf4f9507baf..9ae2c58690446 100644
+index 0dbf4f9507baf..19ac80e2fc4ae 100644
 --- a/third_party/blink/renderer/core/dom/events/event_dispatcher.cc
 +++ b/third_party/blink/renderer/core/dom/events/event_dispatcher.cc
 @@ -38,6 +38,7 @@
@@ -889,7 +889,7 @@ index 0dbf4f9507baf..9ae2c58690446 100644
    DEVTOOLS_TIMELINE_TRACE_EVENT("EventDispatch",
                                  inspector_event_dispatch_event::Data, *event_,
                                  document.GetAgent().isolate());
-+  // Project Incubator: event-state. Collect the attribute changes that
++  // WPI: event-state. Collect the attribute changes that
 +  // event-fire calls for, now that the path is built and before any listener.
 +  // https://arronei.github.io/CSS-Additions/event-state/spec/#applying
 +  CSSEventStateChanges css_event_state_changes(*event_);
@@ -900,21 +900,21 @@ index 0dbf4f9507baf..9ae2c58690446 100644
        DispatchEventAtBubbling();
      }
    }
-+  // Project Incubator: event-state. Make the changes after the last listener
++  // WPI: event-state. Make the changes after the last listener
 +  // and before activation behavior, unless a listener canceled the event.
 +  css_event_state_changes.Apply(*event_);
    DispatchEventPostProcess(activation_target,
                             pre_dispatch_event_handler_result);
  
 diff --git a/third_party/blink/renderer/platform/runtime_enabled_features.json5 b/third_party/blink/renderer/platform/runtime_enabled_features.json5
-index 90770fa9e1fa2..3aa1d1218cfd7 100644
+index 90770fa9e1fa2..6380fb86d7633 100644
 --- a/third_party/blink/renderer/platform/runtime_enabled_features.json5
 +++ b/third_party/blink/renderer/platform/runtime_enabled_features.json5
 @@ -1822,6 +1822,13 @@
        name: "CSSActiveCaptionMapsToCanvas",
        status: "stable",
      },
-+    // Project Incubator: the Enable CSS Additions switch in chrome://flags.
++    // WPI: the Enable CSS Additions switch in chrome://flags.
 +    // Turns on every CSS Additions proposal patched into this build.
 +    // https://arronei.github.io/CSS-Additions/
 +    {
@@ -928,7 +928,7 @@ index 90770fa9e1fa2..3aa1d1218cfd7 100644
        name: "CSSEnumeratedCustomProperties",
        status: "stable",
      },
-+    // Project Incubator: The event-attribute and event-fire properties.
++    // WPI: The event-attribute and event-fire properties.
 +    // https://arronei.github.io/CSS-Additions/event-state/
 +    {
 +      name: "CSSEventState",
@@ -3620,7 +3620,7 @@ index 7afe668b0ce75..26a7169ccc286 100644
  
  <!-- LINT.ThenChange(//third_party/blink/public/mojom/use_counter/metrics/css_property_id.mojom:CSSSampleId) -->
 diff --git a/third_party/blink/renderer/core/css/parser/css_parser_impl.cc b/third_party/blink/renderer/core/css/parser/css_parser_impl.cc
-index 86543905645e2..5a94c508a368f 100644
+index 86543905645e2..14bccb52d4071 100644
 --- a/third_party/blink/renderer/core/css/parser/css_parser_impl.cc
 +++ b/third_party/blink/renderer/core/css/parser/css_parser_impl.cc
 @@ -18,6 +18,7 @@
@@ -3635,7 +3635,7 @@ index 86543905645e2..5a94c508a368f 100644
  
    TRACE_EVENT_BEGIN("blink,blink_style",
                      "CSSParserImpl::parseStyleSheet.parse");
-+  // Project Incubator: event-state. Whether a sheet uses event-fire can't wait
++  // WPI: event-state. Whether a sheet uses event-fire can't wait
 +  // for its declarations to be parsed, which may be only once they match.
 +  // https://arronei.github.io/CSS-Additions/event-state/spec/#applying
 +  if (RuntimeEnabledFeatures::CSSEventStateEnabled() &&
@@ -3646,7 +3646,7 @@ index 86543905645e2..5a94c508a368f 100644
    CSSParserImpl parser(context, style_sheet);
    if (defer_property_parsing == CSSDeferPropertyParsing::kYes) {
 diff --git a/third_party/blink/renderer/core/css/style_sheet_contents.cc b/third_party/blink/renderer/core/css/style_sheet_contents.cc
-index ea77ead814bb3..b7c3d3b80b8b1 100644
+index ea77ead814bb3..bc586ae379798 100644
 --- a/third_party/blink/renderer/core/css/style_sheet_contents.cc
 +++ b/third_party/blink/renderer/core/css/style_sheet_contents.cc
 @@ -20,6 +20,7 @@
@@ -3691,7 +3691,7 @@ index ea77ead814bb3..b7c3d3b80b8b1 100644
      return;
    }
  
-+  // Project Incubator: event-state. The memory cache can share these contents
++  // WPI: event-state. The memory cache can share these contents
 +  // with a document that didn't parse them.
 +  if (uses_event_fire_) {
 +    CSSEventStateChanges::MarkUsedIn(*sheet->OwnerDocument());
@@ -3701,14 +3701,14 @@ index ea77ead814bb3..b7c3d3b80b8b1 100644
      if (sheet->OwnerDocument() != document) {
        has_single_owner_document_ = false;
 diff --git a/third_party/blink/renderer/core/css/style_sheet_contents.h b/third_party/blink/renderer/core/css/style_sheet_contents.h
-index b32a3b900aa67..0f1d3bfc7c27d 100644
+index b32a3b900aa67..95b6f794fb665 100644
 --- a/third_party/blink/renderer/core/css/style_sheet_contents.h
 +++ b/third_party/blink/renderer/core/css/style_sheet_contents.h
 @@ -127,6 +127,10 @@ class CORE_EXPORT StyleSheetContents final
    void SetHasFontFaceRule() { has_font_face_rule_ = true; }
    bool HasFontFaceRule() const { return has_font_face_rule_; }
  
-+  // Project Incubator: event-state. The sheet's text names event-fire, so the
++  // WPI: event-state. The sheet's text names event-fire, so the
 +  // documents that use the sheet, now or later, collect attribute changes.
 +  void SetUsesEventFire();
 +
@@ -3724,7 +3724,7 @@ index b32a3b900aa67..0f1d3bfc7c27d 100644
    Member<const CSSParserContext> parser_context_;
    Member<PropertyRegistry> private_property_registry_;
 diff --git a/third_party/blink/renderer/core/input/pointer_event_manager.cc b/third_party/blink/renderer/core/input/pointer_event_manager.cc
-index 24417e17666ad..6fd8adabed23b 100644
+index 24417e17666ad..759e2968a372a 100644
 --- a/third_party/blink/renderer/core/input/pointer_event_manager.cc
 +++ b/third_party/blink/renderer/core/input/pointer_event_manager.cc
 @@ -9,6 +9,7 @@
@@ -3740,7 +3740,7 @@ index 24417e17666ad..6fd8adabed23b 100644
        IsDiscretePointerEventType(event_type);
  
 -  if (!always_dispatch &&
-+  // Project Incubator: event-state. event-fire makes its changes for
++  // WPI: event-state. event-fire makes its changes for
 +  // pointerenter and pointerleave also when nothing listens for them. Only
 +  // targets whose style has event-fire are added, not every ancestor entered
 +  // or left.
