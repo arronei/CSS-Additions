@@ -117,7 +117,7 @@ still go to the ordinary target.) Numbers are the differences in the [proposal R
 | paint: "looks like hit-area-paint-ref.html" | polyfill gap | The areas aren't there yet when the page's script runs (7). |
 | events: "the event is trusted, and its offset is from the box" | polyfill gap | (1) A mouse moves before it is pressed, so this one could be done. |
 | input: the 9 that fail | polyfill gap | No enter, over, wheel, or drag events (2), attributes instead of the real `:hover` and `:active` (2), and shadow trees (3). |
-| touch: all 3 | not run | The local runner sends no touches, so they report PRECONDITION_FAILED. The polyfill sends no touch events, and `touch-action` doesn't apply in the area (2). A finger's first contact is probably a limit of script. |
+| touch: all 3 | polyfill gap | The polyfill sends no touch events, and `touch-action` doesn't apply in the area (2). A finger's first contact is probably a limit of script. |
 | ancestors: "an element in a shadow tree takes hits from the host and its ancestors", "an area doesn’t reach outside its frame" | polyfill gap | Shadow trees (3); the polyfill isn't loaded in the frame. |
 | ancestors: "a slotted element takes no hits from a box in the shadow tree that isn’t around its slot" | polyfill bug | It looks at the DOM tree, not the flat tree (3). |
 | clipping: the 4 for clip-path, "an ancestor’s contain: paint …", "an ancestor’s overflow-clip-margin counts", "an ancestor’s rounded corners …" | polyfill gap | (3) |

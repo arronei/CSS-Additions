@@ -1,0 +1,82 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>touch-action: pan-inline-axis and pan-block-axis: scrolling with a finger</title>
+<link rel="help" href="https://arronei.github.io/CSS-Additions/touch-action-axes/spec/#values">
+<link rel="help" href="https://arronei.github.io/CSS-Additions/touch-action-axes/spec/#computed">
+<meta name="timeout" content="long">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="support/helpers.js"></script>
+<style>
+  /* The box scrolls both ways, so what a finger can't do is up to touch-action alone. */
+  .scroller { width: 300px; height: 300px; overflow: scroll; position: relative; scrollbar-width: none; }
+  .room { width: 2000px; height: 2000px; }
+  .target { position: absolute; left: 400px; top: 400px; width: 300px; height: 300px; background: silver; }
+</style>
+<body>
+<script>
+  'use strict';
+
+  const MARKUP = '<div class="scroller"><div class="room"></div><div class="target"></div></div>';
+
+  // Drags a finger from the middle of the scroller by (x, y), and returns how far the box scrolled on each axis, and
+  // whether the browser took the movement away from the page.
+  async function drag(scroller, x, y) {
+    scroller.scrollTo(400, 400);
+    await frames();
+    const [left, top] = [scroller.scrollLeft, scroller.scrollTop];
+    let canceled = false;
+    const listener = () => { canceled = true; };
+    scroller.addEventListener('pointercancel', listener);
+    const at = (part) => [Math.round(x * part), Math.round(y * part), { origin: scroller }];
+    let actions = new test_driver.Actions().addPointer('finger', 'touch').pointerMove(0, 0, { origin: scroller }).pointerDown();
+    for (const part of [0.25, 0.5, 0.75, 1]) actions = actions.pointerMove(...at(part)).pause(60, 'pointer');
+    await actions.pointerUp().send();
+    await frames(5);
+    scroller.removeEventListener('pointercancel', listener);
+    return { x: Math.abs(scroller.scrollLeft - left) > 5, y: Math.abs(scroller.scrollTop - top) > 5, canceled };
+  }
+
+  const setup = (t, value, mode = 'horizontal-tb') => {
+    const scroller = fixture(t, MARKUP).firstChild;
+    const target = scroller.lastChild;
+    target.style.writingMode = mode;
+    set(target, value);
+    return [scroller, target];
+  };
+
+  for (const [value, mode, axis] of [['pan-block-axis', 'horizontal-tb', 'y'], ['pan-inline-axis', 'horizontal-tb', 'x'],
+    ['pan-block-axis', 'vertical-rl', 'x'], ['pan-inline-axis', 'vertical-rl', 'y']]) {
+    promise_test(async (t) => {
+      const [scroller] = setup(t, value, mode);
+      const along = await drag(scroller, ...(axis === 'x' ? [-100, 0] : [0, -100]));
+      assert_true(along[axis] && along.canceled, 'a finger that moves along the axis scrolls, and the page gets pointercancel (#values)');
+      const across = await drag(scroller, ...(axis === 'x' ? [0, -100] : [-100, 0]));
+      assert_false(across.x || across.y || across.canceled, 'one that moves across it doesn\'t, and the page keeps its events (#values)');
+    }, `${value} in ${mode} scrolls along ${axis} only`);
+  }
+
+  promise_test(async (t) => {
+    const [scroller, target] = setup(t, 'pan-inline-axis pan-block-axis');
+    assert_equals(touchAction(target), 'pan-x pan-y', 'precondition');
+    assert_true((await drag(scroller, -100, 0)).x, 'along the inline axis (#values)');
+    assert_true((await drag(scroller, 0, -100)).y, 'along the block axis (#values)');
+  }, 'both keywords together allow both axes');
+
+  promise_test(async (t) => {
+    const [scroller, target] = setup(t, 'pan-block-axis');
+    target.innerHTML = '<div style="width: 300px; height: 300px"></div>';
+    const inner = target.firstChild;
+    inner.style.writingMode = 'vertical-rl';
+    set(inner, 'pan-inline-axis');
+    assert_true((await drag(scroller, 0, -100)).y, 'both values are about the vertical axis of the screen, so it scrolls (#computed)');
+    set(inner, 'pan-block-axis');
+    await frames();
+    assert_equals(touchAction(inner), 'pan-x', 'precondition');
+    const [down, side] = [await drag(scroller, 0, -100), await drag(scroller, -100, 0)];
+    assert_false(down.x || down.y || side.x || side.y, 'the two allow different axes of the screen, so nothing scrolls (#computed)');
+  }, 'an element and its ancestor are combined by the directions of the screen');
+</script>
