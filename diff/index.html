@@ -7,7 +7,8 @@
 <!--
   Side-by-side viewer for a proposal's Chromium patch.
   Open it as diff/?patch=<proposal>; it loads <proposal>/patch/<proposal>.patch from this site.
-  The same file lives in HTML-Additions and CSS-Additions; keep them identical.
+  &version=<id> opens another version of the patch, <proposal>/patch/<proposal>-<id>.patch: see VERSIONS below.
+  The same file lives in HTML-Additions, CSS-Additions and JavaScript-Additions; keep them identical.
 -->
 <script>document.documentElement.dataset.theme = localStorage.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");</script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/diff2html@3.8.16/bundles/css/diff2html.min.css" integrity="sha384-auOCTR7JEOGk/iI/WK2O9uq5Roadfl+UKfz/FD4ESCHYX7wdVzjewjYV1J7P3ycj" crossorigin="anonymous">
@@ -53,6 +54,8 @@
   #theme svg { width: 20px; height: 20px; fill: currentColor; }
   #theme .sun, [data-theme=dark] #theme .moon { display: none; }
   [data-theme=dark] #theme .sun { display: block; }
+  header .version { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
+  header select { max-width: 100%; padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); font-size: 14px; }
   a.icon-btn { text-decoration: none; color: inherit; }
   .icon-btn { border: 1px solid var(--line); background: var(--bg); border-radius: 6px; padding: 3px 10px; cursor: pointer; }
 
@@ -108,6 +111,7 @@
     <h1 id="title">Patch diff</h1>
     <div class="crumbs" id="crumbs"></div>
   </div>
+  <label class="version" id="version-label" hidden>Version <select id="version"></select></label>
   <span id="totals"></span>
   <span class="spacer"></span>
   <div class="seg" role="group" aria-label="Diff layout">
@@ -130,12 +134,24 @@
 <script>
 "use strict";
 
-const SITE = /\/CSS-Additions\//i.test(location.pathname) ? "CSS Additions" : "HTML Additions";
+const FAMILY = (location.pathname.match(/\/(HTML|CSS|JavaScript)-Additions\//i) || [])[1] || "HTML";
+const SITE = `${FAMILY} Additions`;
+// The versions in the download menus, in the same order. The names are from _data/patches.yml and the health page: change them
+// together. The first is the one patch.json describes directly; any other can be chosen when patch.json has it under kinds.<id>.
+const VERSIONS = [
+  ["", `Chromium, ${FAMILY} Additions flag`, `Off until you turn on Enable ${FAMILY} Additions in chrome://flags.`],
+  ["experimental", "Chromium, experimental features flag", "On with Experimental Web Platform features in chrome://flags."],
+  ["no-flag", "Chromium, no flag", "Always on, for a browser that wants the change without a flag."],
+  ["firefox", "Firefox", "", "soon"],
+  ["safari", "Safari", "", "soon"],
+];
 const params = new URLSearchParams(location.search);
 const proposal = params.get("patch") || "";
 const view = document.getElementById("view");
 const list = document.getElementById("files");
 const filter = document.getElementById("filter");
+const picker = document.getElementById("version");
+let version = VERSIONS[0];
 let format = localStorage.diffFormat === "line-by-line" ? "line-by-line" : "side-by-side";
 let files = [];     // { path, oldPath, kind, add, del, diff }
 let message = "";   // commit message from the patch header
@@ -243,6 +259,7 @@ function show(i, push) {
   view.scrollTop = 0;
   if (current < 0) {
     view.append(el("h2", { className: "file-title" }, el("span", { textContent: "Commit message" }), pager()),
+      el("p", { className: "hint", textContent: `${version[1]}. ${version[2]}` }),
       el("pre", { className: "message", textContent: message || "(none)" }),
       el("p", { className: "hint" }, "Pick a file on the left, or press ", el("kbd", { textContent: "j" }), " / ",
         el("kbd", { textContent: "k" }), " (or ", el("kbd", { textContent: "↓" }), " / ", el("kbd", { textContent: "↑" }),
@@ -310,34 +327,76 @@ applyTheme();
     list.replaceChildren();
     return;
   }
-  const name = proposal.split("/").pop();
-  const patchUrl = `../${proposal}/patch/${name}.patch`;
+  const folder = `../${proposal}/patch/`;
+  const wanted = () => VERSIONS.find(v => v[0] === (new URLSearchParams(location.search).get("version") || "")) || VERSIONS[0];
+  version = wanted();
+  const loaded = load(folder);
+  const kinds = await fetch(folder + "patch.json", { cache: "no-cache" }).then(r => r.ok ? r.json() : {}).then(p => p.kinds || {}).catch(() => ({}));
+  for (const [id, label, , soon] of VERSIONS) {
+    const there = !id || id in kinds;
+    if (!there && !soon && id !== version[0]) continue;
+    picker.append(el("option", { value: id, textContent: there ? label : label + " (not available yet)", disabled: !there }));
+  }
+  picker.value = version[0];
+  document.getElementById("version-label").hidden = false;
+  picker.onchange = () => {
+    const query = new URLSearchParams(location.search);
+    if (picker.value) query.set("version", picker.value); else query.delete("version");
+    history.pushState(null, "", `${location.pathname}?${query.toString().replaceAll("%2F", "/")}${location.hash}`);
+    version = wanted();
+    load(folder);
+  };
+  addEventListener("popstate", () => {
+    if (wanted() === version) return;
+    picker.value = (version = wanted())[0];
+    load(folder);
+  });
+  await loaded;
+})();
+
+// Shows the chosen version of the patch, at the file that was open if this version changes it too.
+async function load(folder) {
+  const mine = version, name = proposal.split("/").pop() + (mine[0] && "-" + mine[0]);
+  const patchUrl = `${folder}${name}.patch`;
   document.title = `${name}.patch · ${SITE}`;
   document.getElementById("title").textContent = `${name}.patch`;
-  document.getElementById("crumbs").append(
+  document.getElementById("crumbs").replaceChildren(
     el("a", { href: "../", textContent: SITE }), " / ",
     el("a", { href: `../${proposal}/`, textContent: proposal }), " / ",
-    el("a", { href: `../${proposal}/patch/`, textContent: "patch" }), " · ",
+    el("a", { href: folder, textContent: "patch" }), " · ",
     el("a", { href: patchUrl, textContent: "raw .patch" }));
   const download = document.getElementById("download");
   download.href = patchUrl;
-  download.hidden = false;
+  let loaded = [], error = "";
   try {
     const res = await fetch(patchUrl, { cache: "no-cache" });
-    if (!res.ok) throw new Error(`No patch found at ${patchUrl} (HTTP ${res.status}).`);
-    files = parsePatch(await res.text());
+    if (!res.ok) throw new Error(res.status === 404 && mine[0] ? `This proposal has no patch for “${mine[1]}” yet.` : `No patch found at ${patchUrl} (HTTP ${res.status}).`);
+    const text = await res.text();
+    if (mine !== version) return;                 // another one was chosen meanwhile
+    loaded = parsePatch(text);
   } catch (err) {
-    view.replaceChildren(el("p", { className: "error", textContent: err.message }));
+    if (mine !== version) return;
+    error = err.message;
+  }
+  const place = view.scrollTop;
+  files = loaded;
+  download.hidden = !!error;
+  const add = files.reduce((s, f) => s + f.add, 0), del = files.reduce((s, f) => s + f.del, 0);
+  document.getElementById("totals").replaceChildren(...error ? [] : [`${files.length} files `,
+    el("span", { className: "stat-add", textContent: "+" + add }), " ",
+    el("span", { className: "stat-del", textContent: "−" + del })]);
+  if (error) {
+    current = null;
+    list.replaceChildren();
+    view.replaceChildren(el("p", { className: "error", textContent: error }));
     return;
   }
-  const add = files.reduce((s, f) => s + f.add, 0), del = files.reduce((s, f) => s + f.del, 0);
-  document.getElementById("totals").replaceChildren(`${files.length} files `,
-    el("span", { className: "stat-add", textContent: "+" + add }), " ",
-    el("span", { className: "stat-del", textContent: "−" + del }));
-  current = -1;
+  const open = decodeURIComponent((location.hash.match(/^#file=(.*)$/) || [])[1] || "");
+  current = files.findIndex(f => f.path === open);
   renderList();
-  fromHash();
-})();
+  show(current, true);                            // also clears the address when the open file isn't in this version
+  view.scrollTop = place;
+}
 </script>
 </body>
 </html>
