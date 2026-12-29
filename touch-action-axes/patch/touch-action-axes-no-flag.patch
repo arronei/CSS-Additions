@@ -1,0 +1,475 @@
+From 63684a4a8eb8d2801e7704522953cf0ca43f52e7 Mon Sep 17 00:00:00 2001
+From: Arron Eicholz <arronei@me.com>
+Date: Tue, 29 Dec 2026 09:00:00 -0800
+Subject: [PATCH] [WPI] touch-action: pan-inline-axis and pan-block-axis
+
+Adds the pan-inline-axis and pan-block-axis values of touch-action from the
+CSS Additions proposal:
+https://arronei.github.io/CSS-Additions/touch-action-axes/
+
+- The values compute to pan-x or pan-y by the element's own writing mode.
+- Tests in wpt_internal/touch-action-axes.
+
+Not upstreamed: an experiment published by Web Platform Incubator (WPI).
+
+This version has no runtime flag: the feature is always on.
+---
+ .../renderer/core/css/css_properties.json5    |  8 +-
+ .../core/css/css_value_keywords.json5         |  2 +
+ .../properties/longhands/longhands_custom.cc  | 21 +++++
+ .../css/resolver/style_builder_converter.cc   | 26 ++++++
+ .../css/resolver/style_builder_converter.h    |  2 +
+ .../wpt_internal/touch-action-axes/README.md  | 20 +++++
+ .../touch-action-axes/REQUIREMENTS.md         | 31 +++++++
+ .../touch-action-axes/baseline-passes.json    |  1 +
+ .../touch-action-axes/support/helpers.js      | 21 +++++
+ .../touch-action-axes-computed.html           | 65 +++++++++++++++
+ .../touch-action-axes-parsing.html            | 43 ++++++++++
+ .../touch-action-axes-touch.html              | 82 +++++++++++++++++++
+ 12 files changed, 320 insertions(+), 2 deletions(-)
+ create mode 100644 third_party/blink/web_tests/wpt_internal/touch-action-axes/README.md
+ create mode 100644 third_party/blink/web_tests/wpt_internal/touch-action-axes/REQUIREMENTS.md
+ create mode 100644 third_party/blink/web_tests/wpt_internal/touch-action-axes/baseline-passes.json
+ create mode 100644 third_party/blink/web_tests/wpt_internal/touch-action-axes/support/helpers.js
+ create mode 100644 third_party/blink/web_tests/wpt_internal/touch-action-axes/touch-action-axes-computed.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/touch-action-axes/touch-action-axes-parsing.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/touch-action-axes/touch-action-axes-touch.html
+
+diff --git a/third_party/blink/renderer/core/css/css_properties.json5 b/third_party/blink/renderer/core/css/css_properties.json5
+index 7c959982fd074..18bdf092033ca 100644
+--- a/third_party/blink/renderer/core/css/css_properties.json5
++++ b/third_party/blink/renderer/core/css/css_properties.json5
+@@ -6798,8 +6798,12 @@
+       include_paths: ["third_party/blink/renderer/platform/graphics/touch_action.h"],
+       default_value: "TouchAction::kAuto",
+       type_name: "TouchAction",
+-      converter: "ConvertFlags<blink::TouchAction>",
+-      keywords: ["auto", "none", "pan-x", "pan-left", "pan-right", "pan-y", "pan-up", "pan-down", "pinch-zoom", "manipulation"],
++      converter: "ConvertTouchAction",
++      keywords: [
++        "auto", "none", "pan-x", "pan-left", "pan-right", "pan-y", "pan-up",
++        "pan-down", "pinch-zoom", "manipulation", "pan-inline-axis",
++        "pan-block-axis",
++      ],
+       typedom_types: ["Keyword"],
+     },
+     {
+diff --git a/third_party/blink/renderer/core/css/css_value_keywords.json5 b/third_party/blink/renderer/core/css/css_value_keywords.json5
+index fa32aebb9af2c..08823cf022e93 100644
+--- a/third_party/blink/renderer/core/css/css_value_keywords.json5
++++ b/third_party/blink/renderer/core/css/css_value_keywords.json5
+@@ -1374,6 +1374,8 @@
+     "pan-down",
+     "manipulation",
+     "pinch-zoom",
++    "pan-inline-axis",
++    "pan-block-axis",
+ 
+     // justify-items / justify-self
+     // auto
+diff --git a/third_party/blink/renderer/core/css/properties/longhands/longhands_custom.cc b/third_party/blink/renderer/core/css/properties/longhands/longhands_custom.cc
+index 8d40bbe794c0f..192c8a9b74a4c 100644
+--- a/third_party/blink/renderer/core/css/properties/longhands/longhands_custom.cc
++++ b/third_party/blink/renderer/core/css/properties/longhands/longhands_custom.cc
+@@ -10709,11 +10709,32 @@ const CSSValue* Top::CSSValueFromComputedStyleInternal(
+ 
+ namespace {
+ 
++static bool IsLogicalPan(const CSSValue& value) {
++  const CSSValueID id = To<CSSIdentifierValue>(value).GetValueID();
++  return id == CSSValueID::kPanInlineAxis || id == CSSValueID::kPanBlockAxis;
++}
++
+ static bool ConsumePan(CSSParserTokenStream& stream,
+                        CSSValue*& pan_x,
+                        CSSValue*& pan_y,
+                        CSSValue*& pinch_zoom) {
+   CSSValueID id = stream.Peek().Id();
++  // WPI: the logical axes. They can't be mixed with the physical ones, so the
++  // second axis has to be of the same kind as the first.
++  if (id == CSSValueID::kPanInlineAxis || id == CSSValueID::kPanBlockAxis) {
++    CSSValue*& axis = id == CSSValueID::kPanInlineAxis ? pan_x : pan_y;
++    CSSValue* other_axis = id == CSSValueID::kPanInlineAxis ? pan_y : pan_x;
++    if (axis || (other_axis && !IsLogicalPan(*other_axis))) {
++      return false;
++    }
++    axis = css_parsing_utils::ConsumeIdent(stream);
++    return true;
++  }
++  if ((pan_x && IsLogicalPan(*pan_x)) || (pan_y && IsLogicalPan(*pan_y))) {
++    if (id != CSSValueID::kPinchZoom) {
++      return false;
++    }
++  }
+   if ((id == CSSValueID::kPanX || id == CSSValueID::kPanRight ||
+        id == CSSValueID::kPanLeft) &&
+       !pan_x) {
+diff --git a/third_party/blink/renderer/core/css/resolver/style_builder_converter.cc b/third_party/blink/renderer/core/css/resolver/style_builder_converter.cc
+index 5aba34d6a5266..9621bbe4b08cf 100644
+--- a/third_party/blink/renderer/core/css/resolver/style_builder_converter.cc
++++ b/third_party/blink/renderer/core/css/resolver/style_builder_converter.cc
+@@ -110,6 +110,7 @@
+ #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
+ #include "third_party/blink/renderer/platform/instrumentation/use_counter.h"
+ #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
++#include "third_party/blink/renderer/platform/text/writing_mode.h"
+ #include "third_party/blink/renderer/platform/wtf/hash_map.h"
+ #include "third_party/blink/renderer/platform/wtf/text/atomic_string.h"
+ #include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
+@@ -3290,6 +3291,31 @@ Length StyleBuilderConverter::ConvertTextUnderlineOffset(
+   return ConvertLengthOrAuto(state, value);
+ }
+ 
++// WPI: the logical axes compute to the physical ones by the element's own
++// writing mode, which the cascade has applied before (writing-mode has a higher
++// priority). https://arronei.github.io/CSS-Additions/touch-action-axes/spec/
++TouchAction StyleBuilderConverter::ConvertTouchAction(StyleResolverState& state,
++                                                      const CSSValue& value) {
++  const bool is_horizontal =
++      IsHorizontalWritingMode(state.StyleBuilder().GetWritingMode());
++  TouchAction flags = TouchAction::kNone;
++  for (const auto& item : To<CSSValueList>(value)) {
++    const auto& keyword = To<CSSIdentifierValue>(*item);
++    switch (keyword.GetValueID()) {
++      case CSSValueID::kPanInlineAxis:
++        flags |= is_horizontal ? TouchAction::kPanX : TouchAction::kPanY;
++        break;
++      case CSSValueID::kPanBlockAxis:
++        flags |= is_horizontal ? TouchAction::kPanY : TouchAction::kPanX;
++        break;
++      default:
++        flags |= keyword.ConvertTo<TouchAction>();
++        break;
++    }
++  }
++  return flags;
++}
++
+ TransformOperations StyleBuilderConverter::ConvertTransformOperations(
+     StyleResolverState& state,
+     const CSSValue& value) {
+diff --git a/third_party/blink/renderer/core/css/resolver/style_builder_converter.h b/third_party/blink/renderer/core/css/resolver/style_builder_converter.h
+index 600c94c9e3977..19be1b957ccdb 100644
+--- a/third_party/blink/renderer/core/css/resolver/style_builder_converter.h
++++ b/third_party/blink/renderer/core/css/resolver/style_builder_converter.h
+@@ -68,6 +68,7 @@
+ #include "third_party/blink/renderer/platform/fonts/font_variant_emoji.h"
+ #include "third_party/blink/renderer/platform/geometry/length_size.h"
+ #include "third_party/blink/renderer/platform/graphics/image_orientation.h"
++#include "third_party/blink/renderer/platform/graphics/touch_action.h"
+ #include "third_party/blink/renderer/platform/text/quotes_data.h"
+ #include "third_party/blink/renderer/platform/text/tab_size.h"
+ #include "third_party/blink/renderer/platform/transforms/rotation.h"
+@@ -348,6 +349,7 @@ class StyleBuilderConverter {
+       const CSSValue& value);
+   static Length ConvertTextUnderlineOffset(StyleResolverState& state,
+                                            const CSSValue& value);
++  static TouchAction ConvertTouchAction(StyleResolverState&, const CSSValue&);
+   static TransformOperations ConvertTransformOperations(StyleResolverState&,
+                                                         const CSSValue&);
+   static TransformOrigin ConvertTransformOrigin(StyleResolverState&,
+diff --git a/third_party/blink/web_tests/wpt_internal/touch-action-axes/README.md b/third_party/blink/web_tests/wpt_internal/touch-action-axes/README.md
+new file mode 100644
+index 0000000000000..e00d43d06e935
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/touch-action-axes/README.md
+@@ -0,0 +1,20 @@
++# `touch-action` axes: tests
++
++Conformance tests for the [`pan-inline-axis` and `pan-block-axis` spec](../spec/), for browsers that implement it. They test the
++spec, not the polyfill, and load no polyfill unless the URL has `?polyfill`. They are in
++[web-platform-tests](https://web-platform-tests.org/) format: [Tests](../../tests/) says how to run them.
++
++- [REQUIREMENTS.md](REQUIREMENTS.md) lists every testable requirement in the spec and the subtests that check it.
++- No subtest passes in a browser without the feature, so [baseline-passes.json](baseline-passes.json) is empty.
++- To see the behavior by hand, open the [native demo (no polyfill)](../demo/) or the [polyfill demo](../polyfill/demo.html).
++
++| Test | What it checks |
++| --- | --- |
++| [touch-action-axes-parsing.html](https://github.com/arronei/CSS-Additions/blob/main/touch-action-axes/tests/touch-action-axes-parsing.html) | The keywords in any case and order, with `pinch-zoom`, and what is invalid. |
++| [touch-action-axes-computed.html](https://github.com/arronei/CSS-Additions/blob/main/touch-action-axes/tests/touch-action-axes-computed.html) | The computed value in every writing mode, when the writing mode changes or comes from another rule, with `inherit`, `direction`, and on a pseudo-element. |
++| [touch-action-axes-touch.html](https://github.com/arronei/CSS-Additions/blob/main/touch-action-axes/tests/touch-action-axes-touch.html) | With a finger: what scrolls and what doesn't, in horizontal and vertical text, and an element combined with its ancestor. |
++
++## With the polyfill
++
++[expected-failures.json](../polyfill/expected-failures.json) lists the subtests that fail with the polyfill, and
++[REQUIREMENTS.md](REQUIREMENTS.md#expected-failures-with-the-polyfill) gives the reasons.
+diff --git a/third_party/blink/web_tests/wpt_internal/touch-action-axes/REQUIREMENTS.md b/third_party/blink/web_tests/wpt_internal/touch-action-axes/REQUIREMENTS.md
+new file mode 100644
+index 0000000000000..00de91d5906e3
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/touch-action-axes/REQUIREMENTS.md
+@@ -0,0 +1,31 @@
++# `touch-action` axes: requirements and tests
++
++Every testable requirement in the [CSS Touch Action Axes
++spec](https://arronei.github.io/CSS-Additions/touch-action-axes/spec/), section by section, with the subtests that check it.
++
++Summary: 9 requirements.
++
++- **8 covered**
++- **1 gap**
++
++27 subtests in 3 files. None passes without the feature. The file names below leave out `touch-action-axes-`.
++
++| ID | Section | Requirement | Test and subtest | How | Status |
++| --- | --- | --- | --- | --- | --- |
++| TA-1 | [#values](https://arronei.github.io/CSS-Additions/touch-action-axes/spec/#values) | `pan-inline-axis` and `pan-block-axis` are values of `touch-action`, in any case and order, alone, together, and with `pinch-zoom`. | parsing.html: the 8 subtests for valid values, "CSS.supports agrees with parsing", "CSS Typed OM takes the new keywords" | automated | covered |
++| TA-2 | [#values](https://arronei.github.io/CSS-Additions/touch-action-axes/spec/#values) | They can't be combined with the directions of the screen, `auto`, `none`, or `manipulation`. | parsing.html: "near misses and mixtures with directions of the screen are invalid" | automated | covered |
++| TA-3 | [#values](https://arronei.github.io/CSS-Additions/touch-action-axes/spec/#values) | A movement along the axis scrolls, in either direction. | touch.html: "pan-block-axis in horizontal-tb scrolls along y only" and the 3 like it, "both keywords together allow both axes" | testdriver | covered |
++| TA-4 | [#values](https://arronei.github.io/CSS-Additions/touch-action-axes/spec/#values) | A movement along the other axis doesn't, and the page gets its events. | touch.html: "pan-block-axis in horizontal-tb scrolls along y only" and the 3 like it | testdriver | covered |
++| TA-5 | [#values](https://arronei.github.io/CSS-Additions/touch-action-axes/spec/#values) | Without `pinch-zoom`, two fingers don't zoom. | — | — | gap: the page can't be zoomed with testdriver |
++| TA-6 | [#computed](https://arronei.github.io/CSS-Additions/touch-action-axes/spec/#computed) | The values compute to `pan-x` or `pan-y` by the element's own `writing-mode`. | computed.html: "the axes are the element's own in horizontal-tb" and the 4 like it, "the computed value follows a change of the writing mode", "the writing mode can come from a later or another declaration", "the axes of a pseudo-element are its own" | automated | covered |
++| TA-7 | [#computed](https://arronei.github.io/CSS-Additions/touch-action-axes/spec/#computed) | An element and its ancestors are combined by the computed values. | touch.html: "an element and its ancestor are combined by the directions of the screen" | testdriver | covered |
++| TA-8 | [#computed](https://arronei.github.io/CSS-Additions/touch-action-axes/spec/#computed) | `touch-action: inherit` takes the parent's computed value. | computed.html: "touch-action: inherit takes the direction of the screen" | automated | covered |
++| TA-9 | [#computed](https://arronei.github.io/CSS-Additions/touch-action-axes/spec/#computed) | `direction` and sideways writing modes make no difference. | computed.html: "direction makes no difference", "the axes are the element's own in sideways-rl", "the axes are the element's own in sideways-lr" | automated | covered |
++
++## Expected failures with the polyfill
++
++5 of 27 subtests pass with the polyfill. The 22 in [expected-failures.json](../polyfill/expected-failures.json) fail for these reasons:
++
++- **Limit of script** (21): `CSS.supports()` and `el.style` don't know the values, so all of parsing.html fails; and the polyfill sees a
++  style attribute only after the script that sets it, so the tests in computed.html, which read the value at once, see `auto`.
++- **Polyfill gap** (1): "both keywords together allow both axes" reads the value at once too, as its precondition.
+diff --git a/third_party/blink/web_tests/wpt_internal/touch-action-axes/baseline-passes.json b/third_party/blink/web_tests/wpt_internal/touch-action-axes/baseline-passes.json
+new file mode 100644
+index 0000000000000..0967ef424bce6
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/touch-action-axes/baseline-passes.json
+@@ -0,0 +1 @@
++{}
+diff --git a/third_party/blink/web_tests/wpt_internal/touch-action-axes/support/helpers.js b/third_party/blink/web_tests/wpt_internal/touch-action-axes/support/helpers.js
+new file mode 100644
+index 0000000000000..1cd1c6830658a
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/touch-action-axes/support/helpers.js
+@@ -0,0 +1,21 @@
++'use strict';
++
++// Adds markup to the page, removes it when the test is over, and returns the element that holds it.
++function fixture(t, html) {
++  const box = document.createElement('div');
++  box.innerHTML = html;
++  document.body.append(box);
++  t.add_cleanup(() => box.remove());
++  return box;
++}
++
++// Sets touch-action with a style attribute, and keeps the rest of the attribute. A browser without the feature drops the value.
++function set(el, value) {
++  const { writingMode, direction, width, height } = el.style;
++  const rest = Object.entries({ 'writing-mode': writingMode, direction, width, height }).filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`);
++  el.setAttribute('style', [...rest, `touch-action: ${value}`].join('; '));
++}
++
++const touchAction = (el) => getComputedStyle(el).touchAction;
++
++const frames = async (count = 2) => { while (count--) await new Promise((resolve) => requestAnimationFrame(resolve)); };
+diff --git a/third_party/blink/web_tests/wpt_internal/touch-action-axes/touch-action-axes-computed.html b/third_party/blink/web_tests/wpt_internal/touch-action-axes/touch-action-axes-computed.html
+new file mode 100644
+index 0000000000000..72f5c854c0d0b
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/touch-action-axes/touch-action-axes-computed.html
+@@ -0,0 +1,65 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>touch-action: pan-inline-axis and pan-block-axis: computed value</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/touch-action-axes/spec/#computed">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="support/helpers.js"></script>
++<body>
++<script>
++  'use strict';
++
++  // The writing mode, and what the inline and the block axis are on the screen.
++  const MODES = [['horizontal-tb', 'pan-x', 'pan-y'], ['vertical-rl', 'pan-y', 'pan-x'], ['vertical-lr', 'pan-y', 'pan-x'],
++    ['sideways-rl', 'pan-y', 'pan-x'], ['sideways-lr', 'pan-y', 'pan-x']];
++
++  for (const [mode, inline, block] of MODES) {
++    test((t) => {
++      if (!CSS.supports('writing-mode', mode)) assert_implements_optional(false, `${mode} isn't supported`);
++      const el = fixture(t, `<div style="writing-mode: ${mode}"></div>`).firstChild;
++      const both = 'pan-x pan-y';
++      for (const [value, expected] of [['pan-inline-axis', inline], ['pan-block-axis', block], ['pan-block-axis pan-inline-axis', both],
++        ['pan-inline-axis pinch-zoom', `${inline} pinch-zoom`], ['pinch-zoom pan-block-axis', `${block} pinch-zoom`]]) {
++        set(el, value);
++        assert_equals(touchAction(el), expected, `touch-action: ${value} (#computed)`);
++      }
++    }, `the axes are the element's own in ${mode}`);
++  }
++
++  test((t) => {
++    const el = fixture(t, '<div></div>').firstChild;
++    set(el, 'pan-block-axis');
++    assert_equals(touchAction(el), 'pan-y', 'horizontal text');
++    el.parentNode.style.writingMode = 'vertical-rl';
++    assert_equals(touchAction(el), 'pan-x', 'when the writing mode that it inherits changes, the axis does too (#computed)');
++    el.style.writingMode = 'horizontal-tb';
++    assert_equals(touchAction(el), 'pan-y', 'its own writing mode counts, and not its parent\'s (#computed)');
++  }, 'the computed value follows a change of the writing mode');
++
++  test((t) => {
++    const box = fixture(t, '<style>.late { writing-mode: vertical-rl; }</style><div class="late" style="touch-action: pan-inline-axis"></div><div style="touch-action: pan-inline-axis; writing-mode: vertical-rl"></div>');
++    for (const el of box.querySelectorAll('div')) assert_equals(touchAction(el), 'pan-y', 'the order and the place of the two declarations make no difference (#computed)');
++  }, 'the writing mode can come from a later or another declaration');
++
++  test((t) => {
++    const parent = fixture(t, '<div><p style="touch-action: inherit; writing-mode: vertical-rl"></p><p></p></div>').firstChild;
++    set(parent, 'pan-block-axis');
++    const [inheriting, plain] = parent.children;
++    assert_equals(touchAction(inheriting), 'pan-y', 'inherit takes the parent\'s computed value, a direction of the screen (#computed, note)');
++    assert_equals(touchAction(plain), 'auto', 'and without it, the property isn\'t inherited');
++  }, 'touch-action: inherit takes the direction of the screen');
++
++  test((t) => {
++    const el = fixture(t, '<div dir="rtl"></div>').firstChild;
++    for (const direction of ['ltr', 'rtl']) {
++      el.style.direction = direction;
++      set(el, 'pan-inline-axis');
++      assert_equals(touchAction(el), 'pan-x', `an axis covers both of its directions, in ${direction} too (#computed, note)`);
++    }
++  }, 'direction makes no difference');
++
++  test((t) => {
++    const el = fixture(t, '<style>#before::before { content: "x"; writing-mode: vertical-rl; touch-action: pan-block-axis; }</style><div id="before"></div>').querySelector('div');
++    assert_equals(getComputedStyle(el, '::before').touchAction, 'pan-x', 'a pseudo-element has a writing mode of its own (#computed)');
++  }, 'the axes of a pseudo-element are its own');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/touch-action-axes/touch-action-axes-parsing.html b/third_party/blink/web_tests/wpt_internal/touch-action-axes/touch-action-axes-parsing.html
+new file mode 100644
+index 0000000000000..b876ae88a8f3f
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/touch-action-axes/touch-action-axes-parsing.html
+@@ -0,0 +1,43 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>touch-action: pan-inline-axis and pan-block-axis: parsing</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/touch-action-axes/spec/#values">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="/css/support/parsing-testcommon.js"></script>
++<body>
++<script>
++  test_valid_value('touch-action', 'pan-inline-axis');
++  test_valid_value('touch-action', 'pan-block-axis');
++  test_valid_value('touch-action', 'Pan-BLOCK-Axis', 'pan-block-axis');
++  test_valid_value('touch-action', 'pan-inline-axis pan-block-axis');
++  test_valid_value('touch-action', 'pan-block-axis pan-inline-axis', 'pan-inline-axis pan-block-axis');
++  test_valid_value('touch-action', 'pan-inline-axis pinch-zoom');
++  test_valid_value('touch-action', 'pinch-zoom pan-block-axis', 'pan-block-axis pinch-zoom');
++  test_valid_value('touch-action', 'pan-block-axis pinch-zoom pan-inline-axis', 'pan-inline-axis pan-block-axis pinch-zoom');
++
++  test(() => {
++    const invalid = ['pan-block', 'pan-inline', 'pan-block-axis pan-block-axis', 'pan-block-axis none', 'auto pan-inline-axis', 'pan-inline-axis manipulation'];
++    for (const axis of ['pan-inline-axis', 'pan-block-axis']) {
++      assert_true(CSS.supports('touch-action', axis), `precondition: ${axis} alone is valid`);
++      for (const physical of ['pan-x', 'pan-y', 'pan-left', 'pan-right', 'pan-up', 'pan-down']) {
++        invalid.push(`${axis} ${physical}`, `${physical} ${axis}`, `${physical} pinch-zoom ${axis}`);
++      }
++    }
++    for (const value of invalid) assert_false(CSS.supports('touch-action', value), `${value} (#values)`);
++  }, 'near misses and mixtures with directions of the screen are invalid');
++
++  test(() => {
++    for (const axis of ['pan-inline-axis', 'pan-block-axis']) assert_true(CSS.supports('touch-action', axis), `${axis} is a new value of touch-action (#values)`);
++  }, 'CSS.supports agrees with parsing');
++
++  test((t) => {
++    assert_implements_optional('attributeStyleMap' in HTMLElement.prototype, 'CSS Typed OM');
++    const element = document.createElement('p');
++    for (const axis of ['pan-inline-axis', 'pan-block-axis']) {
++      element.attributeStyleMap.set('touch-action', new CSSKeywordValue(axis));
++      assert_equals(element.style.touchAction, axis, `${axis}, set as a keyword (#values)`);
++      assert_equals(element.attributeStyleMap.get('touch-action').value, axis, `${axis}, read as a keyword (#values)`);
++    }
++  }, 'CSS Typed OM takes the new keywords');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/touch-action-axes/touch-action-axes-touch.html b/third_party/blink/web_tests/wpt_internal/touch-action-axes/touch-action-axes-touch.html
+new file mode 100644
+index 0000000000000..af136a7d714d8
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/touch-action-axes/touch-action-axes-touch.html
+@@ -0,0 +1,82 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>touch-action: pan-inline-axis and pan-block-axis: scrolling with a finger</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/touch-action-axes/spec/#values">
++<link rel="help" href="https://arronei.github.io/CSS-Additions/touch-action-axes/spec/#computed">
++<meta name="timeout" content="long">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="/resources/testdriver.js"></script>
++<script src="/resources/testdriver-actions.js"></script>
++<script src="/resources/testdriver-vendor.js"></script>
++<script src="support/helpers.js"></script>
++<style>
++  /* The box scrolls both ways, so what a finger can't do is up to touch-action alone. */
++  .scroller { width: 300px; height: 300px; overflow: scroll; position: relative; scrollbar-width: none; }
++  .room { width: 2000px; height: 2000px; }
++  .target { position: absolute; left: 400px; top: 400px; width: 300px; height: 300px; background: silver; }
++</style>
++<body>
++<script>
++  'use strict';
++
++  const MARKUP = '<div class="scroller"><div class="room"></div><div class="target"></div></div>';
++
++  // Drags a finger from the middle of the scroller by (x, y), and returns how far the box scrolled on each axis, and
++  // whether the browser took the movement away from the page.
++  async function drag(scroller, x, y) {
++    scroller.scrollTo(400, 400);
++    await frames();
++    const [left, top] = [scroller.scrollLeft, scroller.scrollTop];
++    let canceled = false;
++    const listener = () => { canceled = true; };
++    scroller.addEventListener('pointercancel', listener);
++    const at = (part) => [Math.round(x * part), Math.round(y * part), { origin: scroller }];
++    let actions = new test_driver.Actions().addPointer('finger', 'touch').pointerMove(0, 0, { origin: scroller }).pointerDown();
++    for (const part of [0.25, 0.5, 0.75, 1]) actions = actions.pointerMove(...at(part)).pause(60, 'pointer');
++    await actions.pointerUp().send();
++    await frames(5);
++    scroller.removeEventListener('pointercancel', listener);
++    return { x: Math.abs(scroller.scrollLeft - left) > 5, y: Math.abs(scroller.scrollTop - top) > 5, canceled };
++  }
++
++  const setup = (t, value, mode = 'horizontal-tb') => {
++    const scroller = fixture(t, MARKUP).firstChild;
++    const target = scroller.lastChild;
++    target.style.writingMode = mode;
++    set(target, value);
++    return [scroller, target];
++  };
++
++  for (const [value, mode, axis] of [['pan-block-axis', 'horizontal-tb', 'y'], ['pan-inline-axis', 'horizontal-tb', 'x'],
++    ['pan-block-axis', 'vertical-rl', 'x'], ['pan-inline-axis', 'vertical-rl', 'y']]) {
++    promise_test(async (t) => {
++      const [scroller] = setup(t, value, mode);
++      const along = await drag(scroller, ...(axis === 'x' ? [-100, 0] : [0, -100]));
++      assert_true(along[axis] && along.canceled, 'a finger that moves along the axis scrolls, and the page gets pointercancel (#values)');
++      const across = await drag(scroller, ...(axis === 'x' ? [0, -100] : [-100, 0]));
++      assert_false(across.x || across.y || across.canceled, 'one that moves across it doesn\'t, and the page keeps its events (#values)');
++    }, `${value} in ${mode} scrolls along ${axis} only`);
++  }
++
++  promise_test(async (t) => {
++    const [scroller, target] = setup(t, 'pan-inline-axis pan-block-axis');
++    assert_equals(touchAction(target), 'pan-x pan-y', 'precondition');
++    assert_true((await drag(scroller, -100, 0)).x, 'along the inline axis (#values)');
++    assert_true((await drag(scroller, 0, -100)).y, 'along the block axis (#values)');
++  }, 'both keywords together allow both axes');
++
++  promise_test(async (t) => {
++    const [scroller, target] = setup(t, 'pan-block-axis');
++    target.innerHTML = '<div style="width: 300px; height: 300px"></div>';
++    const inner = target.firstChild;
++    inner.style.writingMode = 'vertical-rl';
++    set(inner, 'pan-inline-axis');
++    assert_true((await drag(scroller, 0, -100)).y, 'both values are about the vertical axis of the screen, so it scrolls (#computed)');
++    set(inner, 'pan-block-axis');
++    await frames();
++    assert_equals(touchAction(inner), 'pan-x', 'precondition');
++    const [down, side] = [await drag(scroller, 0, -100), await drag(scroller, -100, 0)];
++    assert_false(down.x || down.y || side.x || side.y, 'the two allow different axes of the screen, so nothing scrolls (#computed)');
++  }, 'an element and its ancestor are combined by the directions of the screen');
++</script>
