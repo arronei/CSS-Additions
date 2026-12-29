@@ -160,3 +160,17 @@ For a new spec, copy `copyright.include` from another proposal's `spec/` folder,
 ## Checks on every push
 
 `.github/workflows/checks.yml` runs this script, and builds every spec with Bikeshed, on each push and pull request.
+
+## figure-screenshots.mjs
+
+Regenerates a spec's images, `<proposal>/spec/images/`, by screenshotting `<proposal>/polyfill/figures.html` in headless
+Chrome. That page holds only the spec's figures, drawn by the polyfill, so they show what the spec says.
+
+```sh
+node tools/figure-screenshots.mjs hit-area connectors   # one or more proposals
+```
+
+It uses the same `CHROME`, `CHROME_ARGS`, and `NO_PROXY` as the other scripts. To add an image, put it in an element with
+`class="shot"` and `id="shot-<name>"` on that page, run the script, and use `images/<name>.png` in `index.bs` with the width and
+height that the script prints. Every image needs alternative text that says what it shows. Then rebuild the spec with
+`bikeshed spec <proposal>/spec/index.bs <proposal>/spec/index.html`.
