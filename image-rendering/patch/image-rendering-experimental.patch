@@ -1,4 +1,4 @@
-From 50338fd3b3805111a04b7ec917d2cb138aba1b2d Mon Sep 17 00:00:00 2001
+From da593ec7aa4d3328d0f57ef39154eb0b08f4373f Mon Sep 17 00:00:00 2001
 From: Arron Eicholz <arronei@me.com>
 Date: Wed, 16 Dec 2026 23:49:18 -0800
 Subject: [PATCH] [WPI] image-rendering filter keywords and in <color-space>
@@ -19,18 +19,27 @@ Experimental Web Platform features flag turns on.
  .../core/css/css_property_equality.cc         |   5 +
  .../core/css/css_value_keywords.json5         |   8 +
  .../properties/longhands/longhands_custom.cc  | 117 +++
- .../renderer/core/paint/box_painter_base.cc   |  17 +
+ .../renderer/core/frame/local_frame_view.cc   |  13 +
+ .../renderer/core/frame/local_frame_view.h    |   6 +
+ .../core/html/canvas/html_canvas_element.cc   |  32 +-
+ .../core/html/canvas/html_canvas_element.h    |   5 +
+ .../core/html/media/html_media_element.cc     |   8 +
+ .../core/html/media/html_video_element.cc     |   5 +
+ .../core/layout/layout_html_canvas.cc         |   4 +
+ .../renderer/core/paint/box_painter_base.cc   |  20 +
  .../blink/renderer/core/paint/build.gni       |   2 +
- .../core/paint/html_canvas_painter.cc         |  10 +
- .../renderer/core/paint/image_painter.cc      |  55 ++
- .../core/paint/image_rendering_resampler.cc   | 313 ++++++++
- .../core/paint/image_rendering_resampler.h    |  66 ++
- .../renderer/core/paint/svg_image_painter.cc  |  49 ++
+ .../core/paint/html_canvas_painter.cc         |  20 +-
+ .../renderer/core/paint/image_painter.cc      |  56 ++
+ .../core/paint/image_rendering_resampler.cc   | 495 +++++++++++
+ .../core/paint/image_rendering_resampler.h    | 105 +++
+ .../core/paint/nine_piece_image_painter.cc    |  41 +
+ .../renderer/core/paint/svg_image_painter.cc  |  50 ++
+ .../renderer/core/paint/video_painter.cc      |  35 +
  .../renderer/core/style/computed_style.cc     |  16 +
  .../style/computed_style_extra_fields.json5   |  16 +
  third_party/blink/renderer/platform/BUILD.gn  |   2 +
- .../graphics/exact_image_resampler.cc         | 760 ++++++++++++++++++
- .../platform/graphics/exact_image_resampler.h |  73 ++
+ .../graphics/exact_image_resampler.cc         | 778 ++++++++++++++++++
+ .../platform/graphics/exact_image_resampler.h |  76 ++
  .../platform/runtime_enabled_features.json5   |   6 +
  .../image-rendering-computed-expected.txt     |   7 -
  .../image-rendering-valid-expected.txt        |   7 -
@@ -38,6 +47,7 @@ Experimental Web Platform features flag turns on.
  .../wpt_internal/image-rendering/README.md    | 111 +++
  .../image-rendering/REQUIREMENTS.md           | 254 ++++++
  .../image-rendering/baseline-passes.json      |  46 ++
+ .../image-rendering/canvas-drawn-again.html   |  28 +
  .../image-rendering/edge-cases.html           | 165 ++++
  .../image-rendering-accessible-name.html      |  22 +
  .../image-rendering-after-transition.html     |  25 +
@@ -179,7 +189,8 @@ Experimental Web Platform features flag turns on.
  .../image-rendering/support/settle.js         |  18 +
  .../image-rendering/support/spec_model.py     | 176 ++++
  .../image-rendering/support/stripes.jpg       | Bin 0 -> 100516 bytes
- 164 files changed, 5415 insertions(+), 23 deletions(-)
+ .../image-rendering/transform-changed.html    |  23 +
+ 175 files changed, 5870 insertions(+), 25 deletions(-)
  create mode 100644 third_party/blink/renderer/core/paint/image_rendering_resampler.cc
  create mode 100644 third_party/blink/renderer/core/paint/image_rendering_resampler.h
  create mode 100644 third_party/blink/renderer/platform/graphics/exact_image_resampler.cc
@@ -190,6 +201,7 @@ Experimental Web Platform features flag turns on.
  create mode 100644 third_party/blink/web_tests/wpt_internal/image-rendering/README.md
  create mode 100644 third_party/blink/web_tests/wpt_internal/image-rendering/REQUIREMENTS.md
  create mode 100644 third_party/blink/web_tests/wpt_internal/image-rendering/baseline-passes.json
+ create mode 100644 third_party/blink/web_tests/wpt_internal/image-rendering/canvas-drawn-again.html
  create mode 100644 third_party/blink/web_tests/wpt_internal/image-rendering/edge-cases.html
  create mode 100644 third_party/blink/web_tests/wpt_internal/image-rendering/image-rendering-accessible-name.html
  create mode 100644 third_party/blink/web_tests/wpt_internal/image-rendering/image-rendering-after-transition.html
@@ -331,6 +343,7 @@ Experimental Web Platform features flag turns on.
  create mode 100644 third_party/blink/web_tests/wpt_internal/image-rendering/support/settle.js
  create mode 100644 third_party/blink/web_tests/wpt_internal/image-rendering/support/spec_model.py
  create mode 100644 third_party/blink/web_tests/wpt_internal/image-rendering/support/stripes.jpg
+ create mode 100644 third_party/blink/web_tests/wpt_internal/image-rendering/transform-changed.html
 
 diff --git a/third_party/blink/renderer/core/css/css_properties.json5 b/third_party/blink/renderer/core/css/css_properties.json5
 index 7c959982fd074..fa4a9f9606530 100644
@@ -536,8 +549,237 @@ index 8d40bbe794c0f..11bbbce536532 100644
  const CSSValue* InitialLetter::CSSValueFromComputedStyleInternal(
      const ComputedStyle& style,
      const LayoutObject*,
+diff --git a/third_party/blink/renderer/core/frame/local_frame_view.cc b/third_party/blink/renderer/core/frame/local_frame_view.cc
+index d42231f27fef7..018279c3d0bb5 100644
+--- a/third_party/blink/renderer/core/frame/local_frame_view.cc
++++ b/third_party/blink/renderer/core/frame/local_frame_view.cc
+@@ -165,6 +165,7 @@
+ #include "third_party/blink/renderer/core/paint/cull_rect_updater.h"
+ #include "third_party/blink/renderer/core/paint/frame_paint_security_origin.h"
+ #include "third_party/blink/renderer/core/paint/frame_painter.h"
++#include "third_party/blink/renderer/core/paint/image_rendering_resampler.h"
+ #include "third_party/blink/renderer/core/paint/paint_info.h"
+ #include "third_party/blink/renderer/core/paint/paint_layer.h"
+ #include "third_party/blink/renderer/core/paint/paint_layer_painter.h"
+@@ -437,6 +438,7 @@ void LocalFrameView::Trace(Visitor* visitor) const {
+   visitor->Trace(fullscreen_video_elements_);
+   visitor->Trace(pending_transform_updates_);
+   visitor->Trace(pending_opacity_updates_);
++  visitor->Trace(image_rendering_invalidator_);
+   visitor->Trace(pending_sticky_updates_);
+   visitor->Trace(pending_snap_updates_);
+   visitor->Trace(pending_perform_snap_);
+@@ -3425,6 +3427,9 @@ bool LocalFrameView::RunPrePaintLifecyclePhase(
+     ForAllNonThrottledLocalFrameViews([](LocalFrameView& view) {
+       view.frame_->UpdateFrameColorOverlayPrePaint();
+       view.frame_->CheckPositionAnchorsForCssVisibilityChanges();
++      if (view.image_rendering_invalidator_) {
++        view.image_rendering_invalidator_->InvalidateChanged();
++      }
+     });
+     if (auto* web_local_frame_impl = WebLocalFrameImpl::FromFrame(frame_))
+       web_local_frame_impl->UpdateDevToolsOverlaysPrePaint();
+@@ -6197,6 +6202,14 @@ bool LocalFrameView::RemovePendingTransformUpdate(const LayoutObject& object) {
+   return true;
+ }
+ 
++ImageRenderingInvalidator& LocalFrameView::EnsureImageRenderingInvalidator() {
++  if (!image_rendering_invalidator_) {
++    image_rendering_invalidator_ =
++        MakeGarbageCollected<ImageRenderingInvalidator>();
++  }
++  return *image_rendering_invalidator_;
++}
++
+ void LocalFrameView::AddPendingOpacityUpdate(LayoutObject& object) {
+   if (!pending_opacity_updates_) {
+     pending_opacity_updates_ =
+diff --git a/third_party/blink/renderer/core/frame/local_frame_view.h b/third_party/blink/renderer/core/frame/local_frame_view.h
+index 07e226b47c1fe..83702fabccbd4 100644
+--- a/third_party/blink/renderer/core/frame/local_frame_view.h
++++ b/third_party/blink/renderer/core/frame/local_frame_view.h
+@@ -102,6 +102,7 @@ class HTMLCanvasElement;
+ class HTMLVideoElement;
+ class HitTestLocation;
+ class HitTestResult;
++class ImageRenderingInvalidator;
+ class JSONObject;
+ class KURL;
+ class LayoutBox;
+@@ -910,6 +911,10 @@ class CORE_EXPORT LocalFrameView final
+   void AddPendingTransformUpdate(LayoutObject& object);
+   bool RemovePendingTransformUpdate(const LayoutObject& object);
+ 
++  // WPI: repaints the images that image-rendering resamples when their
++  // transform changes.
++  ImageRenderingInvalidator& EnsureImageRenderingInvalidator();
++
+   void AddPendingOpacityUpdate(LayoutObject& object);
+   bool RemovePendingOpacityUpdate(const LayoutObject& object);
+ 
+@@ -1458,6 +1463,7 @@ class CORE_EXPORT LocalFrameView final
+   // TODO(yotha): unify these into one HeapHashMap.
+   Member<GCedHeapHashSet<Member<LayoutObject>>> pending_transform_updates_;
+   Member<GCedHeapHashSet<Member<LayoutObject>>> pending_opacity_updates_;
++  Member<ImageRenderingInvalidator> image_rendering_invalidator_;
+ 
+   // A set of objects needing sticky constraint updates. These updates are
+   // registered during layout, and deferred until the end of layout.
+diff --git a/third_party/blink/renderer/core/html/canvas/html_canvas_element.cc b/third_party/blink/renderer/core/html/canvas/html_canvas_element.cc
+index 8c10a5558f3a4..5616b3fd655c2 100644
+--- a/third_party/blink/renderer/core/html/canvas/html_canvas_element.cc
++++ b/third_party/blink/renderer/core/html/canvas/html_canvas_element.cc
+@@ -107,6 +107,7 @@
+ #include "third_party/blink/renderer/core/page/chrome_client.h"
+ #include "third_party/blink/renderer/core/page/page.h"
+ #include "third_party/blink/renderer/core/page/page_animator.h"
++#include "third_party/blink/renderer/core/paint/image_rendering_resampler.h"
+ #include "third_party/blink/renderer/core/paint/paint_auto_dark_mode.h"
+ #include "third_party/blink/renderer/core/paint/paint_layer.h"
+ #include "third_party/blink/renderer/core/probe/core_probes.h"
+@@ -652,6 +653,10 @@ bool HTMLCanvasElement::ShouldSkipPaintInvalidation() const {
+     // canvases fire paint events when they change.
+     return false;
+   }
++  // WPI: it's painted, so a change of the bitmap needs a repaint.
++  if (ResamplesForImageRendering()) {
++    return false;
++  }
+   return (context_ && context_->IsComposited()) || (!!surface_layer_bridge_);
+ }
+ 
+@@ -1319,7 +1324,7 @@ void HTMLCanvasElement::Paint(GraphicsContext& context,
+   // If the canvas is gpu composited, it has another way of getting to screen
+   if (!PaintsIntoCanvasBuffer()) {
+     // For click-and-drag or printing we still want to draw
+-    if (!(flatten_composited_layers ||
++    if (!(flatten_composited_layers || ResamplesForImageRendering() ||
+           GetDocument().IsPrintingOrPaintingPreview())) {
+       return;
+     }
+@@ -1404,8 +1409,23 @@ void HTMLCanvasElement::PaintInternal(GraphicsContext& context,
+ 
+     // GraphicsContext cannot handle gpu resource serialization.
+     snapshot = snapshot->MakeUnaccelerated();
++    // WPI: null when the pixels can't be read back, as after the GPU is lost.
++    if (!snapshot) {
++      return;
++    }
+     snapshot->SetOriginClean(OriginClean());
+     DCHECK(!snapshot->IsTextureBacked());
++    if (ResamplesForImageRendering()) {
++      const ComputedStyle& style = GetLayoutObject()->Style();
++      const gfx::RectF dest_rect(ToPixelSnappedRect(r));
++      const ImageRenderingResample resample = ResampleForImageRendering(
++          style, *snapshot, dest_rect, kRespectImageOrientation, context);
++      if (resample.image) {
++        DrawResampledImage(style, resample, dest_rect, composite_operator,
++                           context);
++        return;
++      }
++    }
+     context.DrawImage(*snapshot, Image::kSyncDecode,
+                       ImageAutoDarkMode::Disabled(), ReportPaintTiming::kReport,
+                       gfx::RectF(ToPixelSnappedRect(r)), &src_rect,
+@@ -2240,6 +2260,16 @@ scoped_refptr<StaticBitmapImage> HTMLCanvasElement::GetTransparentImage() {
+   return transparent_image_;
+ }
+ 
++bool HTMLCanvasElement::ResamplesForImageRendering() const {
++  // TODO: arronei: WebGL, WebGPU, low latency and offscreen canvases are drawn
++  // with the closest filter that the compositor has.
++  const LayoutObject* const layout_object = GetLayoutObject();
++  return layout_object && context_ && !surface_layer_bridge_ &&
++         (IsRenderingContext2D() || IsImageBitmapRenderingContext()) &&
++         !LowLatencyEnabled() && !HasOffscreenCanvasFrame() &&
++         ImageRenderingResamples(layout_object->Style());
++}
++
+ cc::Layer* HTMLCanvasElement::ContentsCcLayer() const {
+   if (surface_layer_bridge_)
+     return surface_layer_bridge_->GetCcLayer();
+diff --git a/third_party/blink/renderer/core/html/canvas/html_canvas_element.h b/third_party/blink/renderer/core/html/canvas/html_canvas_element.h
+index 237ab964f939d..9640a5e7304bd 100644
+--- a/third_party/blink/renderer/core/html/canvas/html_canvas_element.h
++++ b/third_party/blink/renderer/core/html/canvas/html_canvas_element.h
+@@ -358,6 +358,11 @@ class CORE_EXPORT HTMLCanvasElement final
+   // composited.
+   cc::Layer* ContentsCcLayer() const;
+ 
++  // WPI: whether image-rendering resamples the bitmap, with a filter keyword or
++  // a hint keyword with `in`. It's then painted, not drawn as a layer.
++  // https://arronei.github.io/CSS-Additions/image-rendering/spec/#images
++  bool ResamplesForImageRendering() const;
++
+   // Return the image orientation setting from the layout object, if available.
+   // In the absence of a layout object, kRespectImageOrientation will be
+   // returned.
+diff --git a/third_party/blink/renderer/core/html/media/html_media_element.cc b/third_party/blink/renderer/core/html/media/html_media_element.cc
+index e40cead0557cf..a9cb6963c4b9e 100644
+--- a/third_party/blink/renderer/core/html/media/html_media_element.cc
++++ b/third_party/blink/renderer/core/html/media/html_media_element.cc
+@@ -115,6 +115,7 @@
+ #include "third_party/blink/renderer/core/loader/mixed_content_checker.h"
+ #include "third_party/blink/renderer/core/page/chrome_client.h"
+ #include "third_party/blink/renderer/core/page/page.h"
++#include "third_party/blink/renderer/core/paint/image_rendering_resampler.h"
+ #include "third_party/blink/renderer/core/timing/soft_navigation_heuristics.h"
+ #include "third_party/blink/renderer/platform/audio/audio_bus.h"
+ #include "third_party/blink/renderer/platform/audio/audio_source_provider_client.h"
+@@ -2887,6 +2888,13 @@ void HTMLMediaElement::FinishSeek() {
+   // 16 - Queue a task to fire a simple event named timeupdate at the element.
+   ScheduleTimeupdateEvent(false);
+ 
++  // WPI: a paused video whose frame image-rendering resamples is painted, so it
++  // shows the new frame only after a repaint.
++  if (LayoutObject* layout_object = GetLayoutObject();
++      layout_object && ImageRenderingResamples(layout_object->Style())) {
++    layout_object->SetShouldDoFullPaintInvalidation();
++  }
++
+   // 17 - Queue a task to fire a simple event named seeked at the element.
+   ScheduleNamedEvent(event_type_names::kSeeked);
+ }
+diff --git a/third_party/blink/renderer/core/html/media/html_video_element.cc b/third_party/blink/renderer/core/html/media/html_video_element.cc
+index ad277197c6419..1ef35a94fb5d7 100644
+--- a/third_party/blink/renderer/core/html/media/html_video_element.cc
++++ b/third_party/blink/renderer/core/html/media/html_video_element.cc
+@@ -79,6 +79,7 @@
+ #include "third_party/blink/renderer/core/loader/lazy_media_helper.h"
+ #include "third_party/blink/renderer/core/loader/resource/video_timing.h"
+ #include "third_party/blink/renderer/core/page/page.h"
++#include "third_party/blink/renderer/core/paint/image_rendering_resampler.h"
+ #include "third_party/blink/renderer/core/paint/timing/paint_timing_detector.h"
+ #include "third_party/blink/renderer/platform/blob/blob_data.h"
+ #include "third_party/blink/renderer/platform/graphics/canvas_snapshot_info.h"
+@@ -823,6 +824,10 @@ void HTMLVideoElement::OnFirstFrame(base::TimeTicks frame_time,
+   has_received_first_frame_ = true;
+ 
+   LayoutObject* layout_object = GetLayoutObject();
++  // WPI: a paused video whose frame image-rendering resamples is painted.
++  if (layout_object && ImageRenderingResamples(layout_object->Style())) {
++    layout_object->SetShouldDoFullPaintInvalidation();
++  }
+   // HasLocalBorderBoxProperties will be false in some cases, specifically
+   // picture-in-picture video may return false here.
+   if (layout_object &&
+diff --git a/third_party/blink/renderer/core/layout/layout_html_canvas.cc b/third_party/blink/renderer/core/layout/layout_html_canvas.cc
+index f0ffd9b1a778f..e5958caf58045 100644
+--- a/third_party/blink/renderer/core/layout/layout_html_canvas.cc
++++ b/third_party/blink/renderer/core/layout/layout_html_canvas.cc
+@@ -83,6 +83,10 @@ bool LayoutHTMLCanvas::DrawsBackgroundOntoContentLayer() const {
+   }
+   if (canvas->SurfaceLayerBridge())
+     return false;
++  // WPI: the canvas is painted without its layer.
++  if (canvas->ResamplesForImageRendering()) {
++    return false;
++  }
+   CanvasRenderingContext* context = canvas->RenderingContext();
+   if (!context || !context->IsComposited() || !context->CcLayer())
+     return false;
 diff --git a/third_party/blink/renderer/core/paint/box_painter_base.cc b/third_party/blink/renderer/core/paint/box_painter_base.cc
-index 06b16bde9b934..9ab592c2ae125 100644
+index 06b16bde9b934..fb73dae25151d 100644
 --- a/third_party/blink/renderer/core/paint/box_painter_base.cc
 +++ b/third_party/blink/renderer/core/paint/box_painter_base.cc
 @@ -20,6 +20,7 @@
@@ -548,7 +790,7 @@ index 06b16bde9b934..9ab592c2ae125 100644
  #include "third_party/blink/renderer/core/paint/nine_piece_image_painter.h"
  #include "third_party/blink/renderer/core/paint/paint_auto_dark_mode.h"
  #include "third_party/blink/renderer/core/paint/paint_info.h"
-@@ -1431,6 +1432,22 @@ void BoxPainterBase::PaintFillLayer(
+@@ -1431,6 +1432,25 @@ void BoxPainterBase::PaintFillLayer(
      image_rendering_settings_context.emplace(context,
                                               style_.GetInterpolationQuality(),
                                               style_.GetDynamicRangeLimit());
@@ -557,6 +799,9 @@ index 06b16bde9b934..9ab592c2ae125 100644
 +    // the tile's device size, so a tile's neighbors come only from that tile.
 +    // https://arronei.github.io/CSS-Additions/image-rendering/spec/#resampling
 +    if (image && ImageRenderingResamples(style_)) {
++      if (node && node->GetLayoutObject()) {
++        ImageRenderingInvalidator::DidPaint(*node->GetLayoutObject());
++      }
 +      ImageRenderingResample resample = ResampleForImageRendering(
 +          style_, *image, gfx::RectF(gfx::SizeF(geometry.TileSize())),
 +          fill_layer_info.respect_image_orientation, context,
@@ -585,10 +830,18 @@ index fc9232da33b28..61b783e5841b3 100644
    "inline_box_fragment_painter.h",
    "inline_paint_context.cc",
 diff --git a/third_party/blink/renderer/core/paint/html_canvas_painter.cc b/third_party/blink/renderer/core/paint/html_canvas_painter.cc
-index 9373410e79deb..8eeff5481bbc2 100644
+index 9373410e79deb..de3be83230242 100644
 --- a/third_party/blink/renderer/core/paint/html_canvas_painter.cc
 +++ b/third_party/blink/renderer/core/paint/html_canvas_painter.cc
-@@ -28,6 +28,16 @@ InterpolationQuality InterpolationQualityForCanvas(const ComputedStyle& style) {
+@@ -9,6 +9,7 @@
+ #include "third_party/blink/renderer/core/html/canvas/html_canvas_element.h"
+ #include "third_party/blink/renderer/core/layout/layout_html_canvas.h"
+ #include "third_party/blink/renderer/core/paint/box_painter.h"
++#include "third_party/blink/renderer/core/paint/image_rendering_resampler.h"
+ #include "third_party/blink/renderer/core/paint/paint_info.h"
+ #include "third_party/blink/renderer/core/paint/timing/paint_timing.h"
+ #include "third_party/blink/renderer/platform/graphics/paint/drawing_recorder.h"
+@@ -28,6 +29,16 @@ InterpolationQuality InterpolationQualityForCanvas(const ComputedStyle& style) {
      return kInterpolationNone;
    }
  
@@ -605,8 +858,31 @@ index 9373410e79deb..8eeff5481bbc2 100644
    return CanvasDefaultInterpolationQuality;
  }
  
+@@ -66,7 +77,10 @@ void HTMLCanvasPainter::PaintReplaced(const PaintInfo& paint_info,
+     return;
+   }
+ 
+-  if (auto* layer = canvas->ContentsCcLayer()) {
++  // WPI: a filter keyword resamples the bitmap here, not in the compositor.
++  // https://arronei.github.io/CSS-Additions/image-rendering/spec/#images
++  const bool resamples = canvas->ResamplesForImageRendering();
++  if (auto* layer = canvas->ContentsCcLayer(); layer && !resamples) {
+     // TODO(crbug.com/705019): For a texture layer canvas, setting the layer
+     // background color to an opaque color will cause the layer to be treated as
+     // opaque. For a surface layer canvas, contents could be opaque, but that
+@@ -96,6 +110,10 @@ void HTMLCanvasPainter::PaintReplaced(const PaintInfo& paint_info,
+     return;
+   }
+ 
++  if (resamples) {
++    ImageRenderingInvalidator::DidPaint(layout_html_canvas_);
++  }
++
+   BoxDrawingRecorder recorder(context, layout_html_canvas_, paint_info.phase,
+                               paint_offset);
+   ScopedImageRenderingSettings image_rendering_settings_scope(
 diff --git a/third_party/blink/renderer/core/paint/image_painter.cc b/third_party/blink/renderer/core/paint/image_painter.cc
-index add75ea9f4f05..d3e2d03cfd97b 100644
+index add75ea9f4f05..ac5613ce3ac43 100644
 --- a/third_party/blink/renderer/core/paint/image_painter.cc
 +++ b/third_party/blink/renderer/core/paint/image_painter.cc
 @@ -21,6 +21,7 @@
@@ -625,7 +901,7 @@ index add75ea9f4f05..d3e2d03cfd97b 100644
  #include "third_party/blink/renderer/platform/graphics/image_node_animation_info.h"
  #include "third_party/blink/renderer/platform/graphics/paint/display_item_cache_skipper.h"
  #include "third_party/blink/renderer/platform/graphics/paint/drawing_recorder.h"
-@@ -233,6 +235,59 @@ void ImagePainter::PaintIntoRect(GraphicsContext& context,
+@@ -233,6 +235,60 @@ void ImagePainter::PaintIntoRect(GraphicsContext& context,
    if (!image || image->IsNull())
      return;
  
@@ -642,6 +918,7 @@ index add75ea9f4f05..d3e2d03cfd97b 100644
 +    if (shown_rect.IsEmpty()) {
 +      return;
 +    }
++    ImageRenderingInvalidator::DidPaint(layout_image_);
 +    const ImageRenderingResample resample = ResampleForImageRendering(
 +        layout_image_.Style(), *image, gfx::RectF(pixel_snapped_dest_rect),
 +        image_resource.ImageOrientation(), context);
@@ -687,10 +964,10 @@ index add75ea9f4f05..d3e2d03cfd97b 100644
    auto respect_orientation = image->HasDefaultOrientation()
 diff --git a/third_party/blink/renderer/core/paint/image_rendering_resampler.cc b/third_party/blink/renderer/core/paint/image_rendering_resampler.cc
 new file mode 100644
-index 0000000000000..ae158b4eb09b8
+index 0000000000000..f32d87da6635d
 --- /dev/null
 +++ b/third_party/blink/renderer/core/paint/image_rendering_resampler.cc
-@@ -0,0 +1,313 @@
+@@ -0,0 +1,495 @@
 +// Copyright 2026 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -704,16 +981,28 @@ index 0000000000000..ae158b4eb09b8
 +#include <utility>
 +
 +#include "third_party/blink/renderer/core/css_value_keywords.h"
++#include "third_party/blink/renderer/core/frame/local_frame_view.h"
++#include "third_party/blink/renderer/core/layout/layout_box.h"
++#include "third_party/blink/renderer/core/layout/layout_object.h"
++#include "third_party/blink/renderer/core/paint/object_paint_invalidator.h"
++#include "third_party/blink/renderer/core/paint/paint_layer_scrollable_area.h"
 +#include "third_party/blink/renderer/core/style/computed_style.h"
 +#include "third_party/blink/renderer/platform/graphics/exact_image_resampler.h"
 +#include "third_party/blink/renderer/platform/graphics/graphics_context.h"
++#include "third_party/blink/renderer/platform/graphics/graphics_context_state_saver.h"
 +#include "third_party/blink/renderer/platform/graphics/image.h"
 +#include "third_party/blink/renderer/platform/graphics/paint/geometry_mapper.h"
 +#include "third_party/blink/renderer/platform/graphics/paint/paint_controller.h"
++#include "third_party/blink/renderer/platform/graphics/paint/property_tree_state.h"
 +#include "third_party/blink/renderer/platform/graphics/paint/transform_paint_property_node.h"
++#include "third_party/blink/renderer/platform/graphics/scoped_image_rendering_settings.h"
 +#include "third_party/blink/renderer/platform/graphics/unaccelerated_static_bitmap_image.h"
++#include "third_party/blink/renderer/platform/heap/collection_support/heap_vector.h"
 +#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 +#include "ui/gfx/geometry/point_f.h"
++#include "ui/gfx/geometry/rect.h"
++#include "ui/gfx/geometry/rect_conversions.h"
++#include "ui/gfx/geometry/skia_conversions.h"
 +#include "ui/gfx/geometry/transform.h"
 +#include "ui/gfx/geometry/vector2d_f.h"
 +
@@ -853,6 +1142,19 @@ index 0000000000000..ae158b4eb09b8
 +  return mapping;
 +}
 +
++// One axis of a tile of `size` result pixels that shows the image pixels from
++// `source_start` to `source_start + source_length`, resampled from the whole
++// image pixels `first` to `first + count`.
++ImageResampleAxis TileAxis(double size,
++                           double source_start,
++                           double source_length,
++                           int first,
++                           int count) {
++  const double scale = size / source_length;
++  return {static_cast<int>(size), Snap((first - source_start) * scale),
++          Snap(count * scale)};
++}
++
 +// The length, in device pixels, that the transform gives one image pixel
 +// along `half_pixel` (half an image pixel in the painter's coordinates),
 +// measured at `center` (#transforms, step 1).
@@ -862,6 +1164,57 @@ index 0000000000000..ae158b4eb09b8
 +  const gfx::Vector2dF span = transform.MapPoint(center + half_pixel) -
 +                              transform.MapPoint(center - half_pixel);
 +  return span.Length();
++}
++
++// The state that `object` is painted in, without its own scrolling, or an
++// uninitialized one if it has none.
++PropertyTreeStateOrAlias PaintStateOf(const LayoutObject& object) {
++  PropertyTreeStateOrAlias state(PropertyTreeStateOrAlias::kUninitialized);
++  object.GetPropertyContainer(/*skip_info=*/nullptr, &state);
++  return state;
++}
++
++bool HasTransformAnimation(const PropertyTreeStateOrAlias& state) {
++  for (const TransformPaintPropertyNode* node = &state.Transform().Unalias();
++       node; node = node->UnaliasedParent()) {
++    if (node->HasActiveTransformAnimation()) {
++      return true;
++    }
++  }
++  return false;
++}
++
++// Whether an image painted with `a` has the same pixels with `b`. Moving it by
++// whole device pixels, as scrolling does, changes nothing.
++bool SameResampling(const gfx::Transform& a, const gfx::Transform& b) {
++  for (int row = 0; row < 4; ++row) {
++    for (int col = 0; col < 4; ++col) {
++      double difference = b.rc(row, col) - a.rc(row, col);
++      double tolerance = 1e-6;
++      if (col == 3 && row < 2 && a.Is2dTransform() && b.Is2dTransform()) {
++        // With a rotation or skew, only the scale factors matter.
++        difference =
++            a.IsScaleOrTranslation() ? difference - std::round(difference) : 0;
++        tolerance = 1e-3;
++      }
++      if (!(std::abs(difference) <= tolerance)) {
++        return false;
++      }
++    }
++  }
++  return true;
++}
++
++void InvalidateImageClients(const LayoutObject& object) {
++  ObjectPaintInvalidator(object)
++      .SlowSetPaintingLayerNeedsRepaintAndInvalidateDisplayItemClient(
++          object, PaintInvalidationReason::kImage);
++  if (const auto* box = DynamicTo<LayoutBox>(object)) {
++    if (const auto* scrollable_area = box->GetScrollableArea()) {
++      scrollable_area->GetScrollingBackgroundDisplayItemClient().Invalidate(
++          PaintInvalidationReason::kImage);
++    }
++  }
 +}
 +
 +}  // namespace
@@ -877,7 +1230,8 @@ index 0000000000000..ae158b4eb09b8
 +    const gfx::RectF& image_rect,
 +    RespectImageOrientationEnum respect_orientation,
 +    const GraphicsContext& context,
-+    ImageRenderingResampleTarget target) {
++    ImageRenderingResampleTarget target,
++    const gfx::RectF* source_rect) {
 +  ImageRenderingResample result;
 +  result.dest_rect = image_rect;
 +  result.quality = style.GetInterpolationQuality();
@@ -886,7 +1240,8 @@ index 0000000000000..ae158b4eb09b8
 +  }
 +  const std::optional<ResampleSettings> settings = SettingsFor(style);
 +  // Vector and generated images have no pixels to resample (#images).
-+  if (!settings || !image.IsBitmapImage() || image_rect.IsEmpty()) {
++  if (!settings || !(image.IsBitmapImage() || image.IsStaticBitmapImage()) ||
++      image_rect.IsEmpty()) {
 +    return result;
 +  }
 +  PaintImage source = image.PaintImageForCurrentFrame();
@@ -898,11 +1253,33 @@ index 0000000000000..ae158b4eb09b8
 +          ? image.Orientation().Orientation()
 +          : ImageOrientationEnum::kDefault;
 +  const bool transposed = orientation >= ImageOrientationEnum::kOriginLeftTop;
-+  const int image_width = transposed ? source.height() : source.width();
-+  const int image_height = transposed ? source.width() : source.height();
-+  if (image_width <= 0 || image_height <= 0) {
++  const gfx::Rect whole_image =
++      transposed ? gfx::Rect(source.height(), source.width())
++                 : gfx::Rect(source.width(), source.height());
++  if (whole_image.IsEmpty()) {
 +    return result;
 +  }
++  const gfx::RectF source_part =
++      source_rect ? *source_rect : gfx::RectF(whole_image);
++  if (source_part.IsEmpty()) {
++    return result;
++  }
++  // The image pixels that are neighbors: the ones that are at least partly in
++  // `source_part`. Its edges are whole numbers, apart from errors in the
++  // arithmetic, unless it's a slice given as a percentage.
++  gfx::RectF whole_pixels = source_part;
++  whole_pixels.Inset(1.0f / 1024);
++  const gfx::Rect pixels =
++      gfx::IntersectRects(gfx::ToEnclosingRect(whole_pixels), whole_image);
++  if (pixels.IsEmpty()) {
++    return result;
++  }
++  const int image_width = pixels.width();
++  const int image_height = pixels.height();
++  // Where `pixels` is drawn, when `source_part` is drawn at `image_rect`.
++  const gfx::RectF pixels_rect =
++      source_rect ? gfx::MapRect(gfx::RectF(pixels), source_part, image_rect)
++                  : image_rect;
 +
 +  // The scale factors include everything that sizes the image: its box,
 +  // object-fit, background-size, zoom, transforms and the device scale factor,
@@ -923,17 +1300,19 @@ index 0000000000000..ae158b4eb09b8
 +      if (width >= 1 && height >= 1 && width == std::round(width) &&
 +          height == std::round(height) && width <= kMaxResultPixels &&
 +          height <= kMaxResultPixels) {
-+        x = {static_cast<int>(width), 0, width};
-+        y = {static_cast<int>(height), 0, height};
++        x = TileAxis(width, source_part.x(), source_part.width(), pixels.x(),
++                     image_width);
++        y = TileAxis(height, source_part.y(), source_part.height(), pixels.y(),
++                     image_height);
 +        aligned = true;
 +      }
 +    } else {
 +      const std::optional<AxisMapping> across =
-+          MapAxis(transform.rc(0, 0), transform.rc(0, 3), image_rect.x(),
-+                  image_rect.width());
++          MapAxis(transform.rc(0, 0), transform.rc(0, 3), pixels_rect.x(),
++                  pixels_rect.width());
 +      const std::optional<AxisMapping> down =
-+          MapAxis(transform.rc(1, 1), transform.rc(1, 3), image_rect.y(),
-+                  image_rect.height());
++          MapAxis(transform.rc(1, 1), transform.rc(1, 3), pixels_rect.y(),
++                  pixels_rect.height());
 +      if (!across || !down) {
 +        return result;
 +      }
@@ -964,31 +1343,45 @@ index 0000000000000..ae158b4eb09b8
 +    // TODO: arronei: a tile whose size isn't a whole number of device pixels
 +    // is resampled to the nearest whole size and drawn with bilinear, since
 +    // its tiles land at different fractions of a pixel.
-+    const gfx::PointF center = image_rect.CenterPoint();
++    const gfx::PointF center = pixels_rect.CenterPoint();
 +    const double scale_x =
 +        DeviceLength(transform, center,
-+                     gfx::Vector2dF(image_rect.width() / image_width / 2, 0));
-+    const double scale_y =
-+        DeviceLength(transform, center,
-+                     gfx::Vector2dF(0, image_rect.height() / image_height / 2));
-+    const double width = std::max(1.0, std::round(image_width * scale_x));
-+    const double height = std::max(1.0, std::round(image_height * scale_y));
++                     gfx::Vector2dF(pixels_rect.width() / image_width / 2, 0));
++    const double scale_y = DeviceLength(
++        transform, center,
++        gfx::Vector2dF(0, pixels_rect.height() / image_height / 2));
++    // A tile is `source_part`; an image is all of `pixels`, and its painter
++    // clips it.
++    const bool is_tile = target == ImageRenderingResampleTarget::kTile;
++    const double width = std::max(
++        1.0,
++        std::round((is_tile ? source_part.width() : image_width) * scale_x));
++    const double height = std::max(
++        1.0,
++        std::round((is_tile ? source_part.height() : image_height) * scale_y));
 +    if (!std::isfinite(width) || !std::isfinite(height) ||
 +        width > kMaxResultPixels || height > kMaxResultPixels) {
 +      return result;
 +    }
-+    result.dest_rect = image_rect;
++    result.dest_rect = is_tile ? image_rect : pixels_rect;
 +    result.quality = kInterpolationLow;
 +    if (width == image_width && height == image_height) {
 +      return result;
 +    }
-+    x = {static_cast<int>(width), 0, width};
-+    y = {static_cast<int>(height), 0, height};
++    if (is_tile) {
++      x = TileAxis(width, source_part.x(), source_part.width(), pixels.x(),
++                   image_width);
++      y = TileAxis(height, source_part.y(), source_part.height(), pixels.y(),
++                   image_height);
++    } else {
++      x = {static_cast<int>(width), 0, width};
++      y = {static_cast<int>(height), 0, height};
++    }
 +  }
 +
 +  // Empty when it exceeds the limits on memory and work (#resampling).
 +  PaintImage resampled = CreateResampledPaintImage(
-+      source, orientation, settings->filter, settings->space, x, y);
++      source, pixels, orientation, settings->filter, settings->space, x, y);
 +  if (!resampled) {
 +    // Too large to resample: drawn with bilinear, as #resampling allows for
 +    // an image it would otherwise fail to draw.
@@ -1003,13 +1396,79 @@ index 0000000000000..ae158b4eb09b8
 +  return result;
 +}
 +
++void DrawResampledImage(const ComputedStyle& style,
++                        const ImageRenderingResample& resample,
++                        const gfx::RectF& clip_rect,
++                        SkBlendMode blend_mode,
++                        GraphicsContext& context) {
++  CHECK(resample.image);
++  const gfx::RectF resampled_rect(resample.image->Rect());
++  GraphicsContextStateSaver clip(context);
++  context.ClipRect(gfx::RectFToSkRect(clip_rect), kAntiAliased);
++  ScopedImageRenderingSettings settings(context, resample.quality,
++                                        style.GetDynamicRangeLimit());
++  context.DrawImage(*resample.image, Image::kSyncDecode,
++                    ImageAutoDarkMode::Disabled(), ReportPaintTiming::kReport,
++                    resample.dest_rect, &resampled_rect, blend_mode,
++                    kDoNotRespectImageOrientation);
++}
++
++// static
++void ImageRenderingInvalidator::DidPaint(const LayoutObject& object) {
++  LocalFrameView* const view = object.GetFrameView();
++  const PropertyTreeStateOrAlias state = PaintStateOf(object);
++  if (!view || !state.IsInitialized()) {
++    return;
++  }
++  view->EnsureImageRenderingInvalidator().painted_.Set(
++      &object, GeometryMapper::SourceToDestinationProjection(
++                   state.Transform(), TransformPaintPropertyNode::Root()));
++}
++
++void ImageRenderingInvalidator::InvalidateChanged() {
++  HeapVector<Member<const LayoutObject>> not_resampled;
++  for (auto& entry : painted_) {
++    const LayoutObject* const object = LayoutObject::GetWeak(entry.key);
++    if (!object) {
++      // Destroyed: the weak reference goes away by itself.
++      continue;
++    }
++    if (!ImageRenderingResamples(object->Style())) {
++      not_resampled.push_back(object);
++      continue;
++    }
++    const PropertyTreeStateOrAlias state = PaintStateOf(*object);
++    // While an animation changes the transform, the image that was painted
++    // before is scaled by the compositor, which #motion allows.
++    if (!state.IsInitialized() || HasTransformAnimation(state)) {
++      continue;
++    }
++    const gfx::Transform transform =
++        GeometryMapper::SourceToDestinationProjection(
++            state.Transform(), TransformPaintPropertyNode::Root());
++    if (SameResampling(entry.value, transform)) {
++      continue;
++    }
++    // Painting sets it too, but an image that is out of view isn't painted.
++    entry.value = transform;
++    InvalidateImageClients(*object);
++  }
++  for (const auto& object : not_resampled) {
++    painted_.erase(object);
++  }
++}
++
++void ImageRenderingInvalidator::Trace(Visitor* visitor) const {
++  visitor->Trace(painted_);
++}
++
 +}  // namespace blink
 diff --git a/third_party/blink/renderer/core/paint/image_rendering_resampler.h b/third_party/blink/renderer/core/paint/image_rendering_resampler.h
 new file mode 100644
-index 0000000000000..2527c240a7554
+index 0000000000000..c2f1b25f26efc
 --- /dev/null
 +++ b/third_party/blink/renderer/core/paint/image_rendering_resampler.h
-@@ -0,0 +1,66 @@
+@@ -0,0 +1,105 @@
 +// Copyright 2026 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -1020,13 +1479,18 @@ index 0000000000000..2527c240a7554
 +#include "base/memory/scoped_refptr.h"
 +#include "third_party/blink/renderer/platform/graphics/graphics_context_types.h"
 +#include "third_party/blink/renderer/platform/graphics/image_orientation.h"
++#include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_map.h"
++#include "third_party/blink/renderer/platform/heap/garbage_collected.h"
++#include "third_party/blink/renderer/platform/heap/member.h"
 +#include "ui/gfx/geometry/rect_f.h"
++#include "ui/gfx/geometry/transform.h"
 +
 +namespace blink {
 +
 +class ComputedStyle;
 +class GraphicsContext;
 +class Image;
++class LayoutObject;
 +
 +// WPI: the exact filters of image-rendering.
 +// https://arronei.github.io/CSS-Additions/image-rendering/spec/#resampling
@@ -1065,19 +1529,133 @@ index 0000000000000..2527c240a7554
 +// factors at the image's center and drawn through the rest with bilinear
 +// (#transforms). An image too large to resample is drawn with Skia's
 +// mipmapped linear filter, Chromium's closest to bilinear (#resampling).
++//
++// With `source_rect`, a rect in image pixels after the orientation is applied,
++// only that part is drawn at `image_rect`, and only its pixels are neighbors,
++// as for a slice of a border image.
 +ImageRenderingResample ResampleForImageRendering(
 +    const ComputedStyle& style,
 +    Image& image,
 +    const gfx::RectF& image_rect,
 +    RespectImageOrientationEnum respect_orientation,
 +    const GraphicsContext& context,
-+    ImageRenderingResampleTarget target = ImageRenderingResampleTarget::kImage);
++    ImageRenderingResampleTarget target = ImageRenderingResampleTarget::kImage,
++    const gfx::RectF* source_rect = nullptr);
++
++// Draws `resample`, which must have an image, clipped to `clip_rect`: the rect
++// that the original image, or the part of it that was resampled, is drawn at.
++void DrawResampledImage(const ComputedStyle& style,
++                        const ImageRenderingResample& resample,
++                        const gfx::RectF& clip_rect,
++                        SkBlendMode blend_mode,
++                        GraphicsContext& context);
++
++// Painted images are cached, and a transform can change without a repaint. This
++// remembers the transform that each resampled image was painted with, and
++// repaints the ones whose pixels map to device pixels in another way, once no
++// animation is changing their transform.
++// https://arronei.github.io/CSS-Additions/image-rendering/spec/#motion
++class ImageRenderingInvalidator final
++    : public GarbageCollected<ImageRenderingInvalidator> {
++ public:
++  // Called when `object` paints an image that image-rendering resamples, or
++  // that it would resample at another size.
++  static void DidPaint(const LayoutObject& object);
++
++  // Called for each frame between pre-paint and paint.
++  void InvalidateChanged();
++
++  void Trace(Visitor*) const;
++
++ private:
++  HeapHashMap<WeakMember<const LayoutObject>, gfx::Transform> painted_;
++};
 +
 +}  // namespace blink
 +
 +#endif  // THIRD_PARTY_BLINK_RENDERER_CORE_PAINT_IMAGE_RENDERING_RESAMPLER_H_
+diff --git a/third_party/blink/renderer/core/paint/nine_piece_image_painter.cc b/third_party/blink/renderer/core/paint/nine_piece_image_painter.cc
+index 850a133f3796a..93add2c9e0715 100644
+--- a/third_party/blink/renderer/core/paint/nine_piece_image_painter.cc
++++ b/third_party/blink/renderer/core/paint/nine_piece_image_painter.cc
+@@ -7,6 +7,7 @@
+ #include "third_party/blink/renderer/core/dom/document.h"
+ #include "third_party/blink/renderer/core/inspector/inspector_trace_events.h"
+ #include "third_party/blink/renderer/core/layout/geometry/physical_rect.h"
++#include "third_party/blink/renderer/core/paint/image_rendering_resampler.h"
+ #include "third_party/blink/renderer/core/paint/nine_piece_image_grid.h"
+ #include "third_party/blink/renderer/core/paint/paint_auto_dark_mode.h"
+ #include "third_party/blink/renderer/core/style/computed_style.h"
+@@ -117,6 +118,10 @@ void PaintPieces(GraphicsContext& context,
+ 
+   ScopedImageRenderingSettings image_rendering_settings_scope(
+       context, style.GetInterpolationQuality(), style.GetDynamicRangeLimit());
++  // WPI: with an image-rendering filter keyword, or a hint keyword with `in`,
++  // each slice is resampled on its own, so its neighbors come only from it.
++  // https://arronei.github.io/CSS-Additions/image-rendering/spec/#images
++  const bool resamples = ImageRenderingResamples(style);
+   for (NinePiece piece = kMinPiece; piece < kMaxPiece; ++piece) {
+     NinePieceImageGrid::NinePieceDrawInfo draw_info =
+         grid.GetNinePieceDrawInfo(piece);
+@@ -124,6 +129,16 @@ void PaintPieces(GraphicsContext& context,
+       continue;
+ 
+     if (!ShouldTile(draw_info)) {
++      if (resamples) {
++        const ImageRenderingResample resample = ResampleForImageRendering(
++            style, image, draw_info.destination, respect_orientation, context,
++            ImageRenderingResampleTarget::kImage, &draw_info.source);
++        if (resample.image) {
++          DrawResampledImage(style, resample, draw_info.destination,
++                             SkBlendMode::kSrcOver, context);
++          continue;
++        }
++      }
+       // When respecting image orientation, the drawing code expects the source
+       // rect to be in the unrotated image space, but we have computed it here
+       // in the rotated space in order to position and size the background. Undo
+@@ -167,6 +182,29 @@ void PaintPieces(GraphicsContext& context,
+         draw_info.destination.origin() +
+         (gfx::PointF(h_tile->phase, v_tile->phase) - tile_origin_in_dest_space);
+     tiling_info.spacing = gfx::SizeF(h_tile->spacing, v_tile->spacing);
++    if (resamples) {
++      const gfx::RectF tile_rect(
++          draw_info.source.width() * tiling_info.scale.x(),
++          draw_info.source.height() * tiling_info.scale.y());
++      const ImageRenderingResample resample = ResampleForImageRendering(
++          style, image, tile_rect, respect_orientation, context,
++          ImageRenderingResampleTarget::kTile, &draw_info.source);
++      if (resample.image) {
++        tiling_info.image_rect = gfx::RectF(resample.image->Rect());
++        tiling_info.scale = gfx::Vector2dF(
++            tile_rect.width() / tiling_info.image_rect.width(),
++            tile_rect.height() / tiling_info.image_rect.height());
++        tiling_info.phase = draw_info.destination.origin() +
++                            gfx::Vector2dF(h_tile->phase, v_tile->phase);
++        ScopedImageRenderingSettings resample_settings(
++            context, resample.quality, style.GetDynamicRangeLimit());
++        context.DrawImageTiled(
++            *resample.image, draw_info.destination, tiling_info,
++            image_auto_dark_mode, ReportPaintTiming::kReport,
++            SkBlendMode::kSrcOver, kDoNotRespectImageOrientation);
++        continue;
++      }
++    }
+     // TODO(crbug.com/40234506): investigate and set ReportPaintTiming
+     // correctly.
+     context.DrawImageTiled(image, draw_info.destination, tiling_info,
+@@ -237,6 +275,9 @@ bool NinePieceImagePainter::Paint(GraphicsContext& graphics_context,
+       TRACE_DISABLED_BY_DEFAULT("devtools.timeline"), "PaintImage",
+       inspector_paint_image_event::Data, node, *style_image,
+       gfx::RectF(image->Rect()), gfx::RectF(border_image_rect));
++  if (node && node->GetLayoutObject() && ImageRenderingResamples(style)) {
++    ImageRenderingInvalidator::DidPaint(*node->GetLayoutObject());
++  }
+   PaintPieces(graphics_context, border_image_rect, style, nine_piece_image,
+               *image, unzoomed_image_size, respect_orientation,
+               sides_to_include);
 diff --git a/third_party/blink/renderer/core/paint/svg_image_painter.cc b/third_party/blink/renderer/core/paint/svg_image_painter.cc
-index cdf306ccabd90..a0f6368f573a6 100644
+index cdf306ccabd90..1bd5f47c83afa 100644
 --- a/third_party/blink/renderer/core/paint/svg_image_painter.cc
 +++ b/third_party/blink/renderer/core/paint/svg_image_painter.cc
 @@ -7,6 +7,7 @@
@@ -1096,7 +1674,7 @@ index cdf306ccabd90..a0f6368f573a6 100644
  #include "third_party/blink/renderer/platform/graphics/paint/drawing_recorder.h"
  #include "third_party/blink/renderer/platform/graphics/scoped_image_rendering_settings.h"
  #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
-@@ -135,6 +137,53 @@ void SVGImagePainter::PaintForeground(const PaintInfo& paint_info) {
+@@ -135,6 +137,54 @@ void SVGImagePainter::PaintForeground(const PaintInfo& paint_info) {
    PaintTiming& timing = PaintTiming::From(layout_svg_image_.GetDocument());
    timing.MarkFirstContentfulPaint();
  
@@ -1117,6 +1695,7 @@ index cdf306ccabd90..a0f6368f573a6 100644
 +    }
 +    const gfx::RectF image_rect =
 +        gfx::MapRect(whole_src, shown_src, shown_dest);
++    ImageRenderingInvalidator::DidPaint(layout_svg_image_);
 +    const ImageRenderingResample resample = ResampleForImageRendering(
 +        layout_svg_image_.Style(), *image, image_rect, respect_orientation,
 +        paint_info.context);
@@ -1150,6 +1729,63 @@ index cdf306ccabd90..a0f6368f573a6 100644
    ScopedImageRenderingSettings image_rendering_settings_scope(
        paint_info.context, layout_svg_image_.Style().GetInterpolationQuality(),
        layout_svg_image_.Style().GetDynamicRangeLimit());
+diff --git a/third_party/blink/renderer/core/paint/video_painter.cc b/third_party/blink/renderer/core/paint/video_painter.cc
+index 97e7169daa58e..a3815b73b6c34 100644
+--- a/third_party/blink/renderer/core/paint/video_painter.cc
++++ b/third_party/blink/renderer/core/paint/video_painter.cc
+@@ -12,10 +12,12 @@
+ #include "third_party/blink/renderer/core/layout/layout_video.h"
+ #include "third_party/blink/renderer/core/paint/box_painter.h"
+ #include "third_party/blink/renderer/core/paint/image_painter.h"
++#include "third_party/blink/renderer/core/paint/image_rendering_resampler.h"
+ #include "third_party/blink/renderer/core/paint/paint_auto_dark_mode.h"
+ #include "third_party/blink/renderer/core/paint/paint_info.h"
+ #include "third_party/blink/renderer/platform/graphics/paint/drawing_recorder.h"
+ #include "third_party/blink/renderer/platform/graphics/paint/foreign_layer_display_item.h"
++#include "third_party/blink/renderer/platform/graphics/static_bitmap_image.h"
+ 
+ namespace blink {
+ 
+@@ -93,6 +95,39 @@ void VideoPainter::PaintReplaced(const PaintInfo& paint_info,
+   bool force_software_video_paint =
+       paint_info.ShouldOmitCompositingInfo() && !force_video_poster;
+ 
++  // WPI: a paused video's frame is resampled as image-rendering's filter
++  // keyword says. HTMLMediaElement repaints when the video plays, pauses or
++  // seeks.
++  // TODO: arronei: the frames of a playing video are drawn with the closest
++  // filter that the compositor has.
++  // https://arronei.github.io/CSS-Additions/image-rendering/spec/#motion
++  if (paint_info.phase == PaintPhase::kForeground && !should_display_poster &&
++      !force_software_video_paint &&
++      ImageRenderingResamples(layout_video_.Style())) {
++    ImageRenderingInvalidator::DidPaint(layout_video_);
++    HTMLVideoElement* const video = layout_video_.VideoElement();
++    if (video->paused() && video->HasReadableVideoFrame()) {
++      scoped_refptr<StaticBitmapImage> frame = video->CreateStaticBitmapImage();
++      if (frame) {
++        frame = frame->MakeUnaccelerated();
++      }
++      // An unscaled frame is drawn by the compositor, below.
++      if (frame) {
++        const gfx::RectF frame_rect(snapped_replaced_rect);
++        const ImageRenderingResample resample =
++            ResampleForImageRendering(layout_video_.Style(), *frame, frame_rect,
++                                      kRespectImageOrientation, context);
++        if (resample.image) {
++          BoxDrawingRecorder recorder(context, layout_video_, paint_info.phase,
++                                      paint_offset);
++          DrawResampledImage(layout_video_.Style(), resample, frame_rect,
++                             SkBlendMode::kSrcOver, context);
++          return;
++        }
++      }
++    }
++  }
++
+   bool paint_with_foreign_layer = paint_info.phase == PaintPhase::kForeground &&
+                                   !should_display_poster &&
+                                   !force_software_video_paint;
 diff --git a/third_party/blink/renderer/core/style/computed_style.cc b/third_party/blink/renderer/core/style/computed_style.cc
 index fd4854a180fa4..4e1113162d305 100644
 --- a/third_party/blink/renderer/core/style/computed_style.cc
@@ -1219,10 +1855,10 @@ index c655097829dfb..6019d64f30799 100644
      "graphics/filters/distant_light_source.cc",
 diff --git a/third_party/blink/renderer/platform/graphics/exact_image_resampler.cc b/third_party/blink/renderer/platform/graphics/exact_image_resampler.cc
 new file mode 100644
-index 0000000000000..ace06eda29973
+index 0000000000000..011fdcd091048
 --- /dev/null
 +++ b/third_party/blink/renderer/platform/graphics/exact_image_resampler.cc
-@@ -0,0 +1,760 @@
+@@ -0,0 +1,778 @@
 +// Copyright 2026 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -1577,6 +2213,7 @@ index 0000000000000..ace06eda29973
 +                              PaintImage source,
 +                              int width,
 +                              int height,
++                              const gfx::Rect& source_rect,
 +                              ImageOrientationEnum orientation,
 +                              ImageResampleFilter filter,
 +                              ImageResampleSpace space,
@@ -1586,6 +2223,7 @@ index 0000000000000..ace06eda29973
 +        source_(std::move(source)),
 +        width_(width),
 +        height_(height),
++        source_rect_(source_rect),
 +        orientation_(orientation),
 +        filter_(filter),
 +        space_(space),
@@ -1639,6 +2277,8 @@ index 0000000000000..ace06eda29973
 +  // The source's size after `orientation_`, which FitsLimits() checked.
 +  const int width_;
 +  const int height_;
++  // The part of it to resample, which is within it.
++  const gfx::Rect source_rect_;
 +  const ImageOrientationEnum orientation_;
 +  const ImageResampleFilter filter_;
 +  const ImageResampleSpace space_;
@@ -1699,13 +2339,16 @@ index 0000000000000..ace06eda29973
 +      reversed_pixels = true;
 +      break;
 +  }
-+  const int width = transposed ? frame->height() : frame->width();
-+  const int height = transposed ? frame->width() : frame->height();
++  const int full_width = transposed ? frame->height() : frame->width();
++  const int full_height = transposed ? frame->width() : frame->height();
 +  // The limits were checked for these sizes when the image was made; a frame
 +  // of any other size isn't resampled.
-+  if (width != width_ || height != height_) {
++  if (full_width != width_ || full_height != height_) {
 +    return false;
 +  }
++  // Only the pixels of `source_rect_` are read, so no others are neighbors.
++  const int width = source_rect_.width();
++  const int height = source_rect_.height();
 +
 +  sk_sp<SkColorSpace> working = WorkingColorSpace(space_);
 +  sk_sp<SkColorSpace> image_space = GetSkImageInfo().refColorSpace();
@@ -1722,7 +2365,7 @@ index 0000000000000..ace06eda29973
 +  // without clamping (F32 isn't clamped), then premultiplied.
 +  SkBitmap line;
 +  if (!line.tryAllocPixels(SkImageInfo::Make(
-+          transposed ? 1 : width, transposed ? width : 1,
++          transposed ? 1 : full_width, transposed ? full_width : 1,
 +          kRGBA_F32_SkColorType, kUnpremul_SkAlphaType, working))) {
 +    return false;
 +  }
@@ -1737,13 +2380,17 @@ index 0000000000000..ace06eda29973
 +  }
 +  // `height` lines of the frame, rows or columns.
 +  for (int y = 0; y < height; ++y) {
-+    const int frame_line = reversed_lines ? height - 1 - y : y;
++    const int line_index = source_rect_.y() + y;
++    const int frame_line =
++        reversed_lines ? full_height - 1 - line_index : line_index;
 +    if (!frame->readPixels(nullptr, line.pixmap(), transposed ? frame_line : 0,
 +                           transposed ? 0 : frame_line)) {
 +      return false;
 +    }
 +    for (int x = 0; x < width; ++x) {
-+      const int at = reversed_pixels ? width - 1 - x : x;
++      const int pixel_index = source_rect_.x() + x;
++      const int at =
++          reversed_pixels ? full_width - 1 - pixel_index : pixel_index;
 +      ResamplePixel p = transposed ? PixelAt(line.pixmap(), 0, at)
 +                                   : PixelAt(line.pixmap(), at, 0);
 +      ToInterpolationSpace(p);
@@ -1838,6 +2485,7 @@ index 0000000000000..ace06eda29973
 +  PaintImage::CompletionState completion_state;
 +  int repetition_count;
 +  PaintImage::AnimationSequenceId reset_animation_sequence_id;
++  gfx::Rect source_rect;
 +  ImageOrientationEnum orientation;
 +  ImageResampleFilter filter;
 +  ImageResampleSpace space;
@@ -1868,6 +2516,7 @@ index 0000000000000..ace06eda29973
 +PaintImage BuildResampledPaintImage(const PaintImage& source,
 +                                    int width,
 +                                    int height,
++                                    const gfx::Rect& source_rect,
 +                                    ImageOrientationEnum orientation,
 +                                    ImageResampleFilter filter,
 +                                    ImageResampleSpace space,
@@ -1892,10 +2541,10 @@ index 0000000000000..ace06eda29973
 +      animated ? source.GetFrameMetadata()
 +               : std::vector<FrameMetadata>{FrameMetadata()};
 +
-+  auto generator = sk_sp<ExactResampleImageGenerator>(
-+      new ExactResampleImageGenerator(info, std::move(frames), source, width,
-+                                      height, orientation, filter, space, x,
-+                                      y));
++  auto generator =
++      sk_sp<ExactResampleImageGenerator>(new ExactResampleImageGenerator(
++          info, std::move(frames), source, width, height, source_rect,
++          orientation, filter, space, x, y));
 +  return PaintImageBuilder::WithDefault()
 +      .set_id(PaintImage::GetNextId())
 +      .set_paint_image_generator(std::move(generator))
@@ -1927,6 +2576,7 @@ index 0000000000000..ace06eda29973
 +}
 +
 +PaintImage CreateResampledPaintImage(const PaintImage& source,
++                                     const gfx::Rect& source_rect,
 +                                     ImageOrientationEnum orientation,
 +                                     ImageResampleFilter filter,
 +                                     ImageResampleSpace space,
@@ -1938,14 +2588,17 @@ index 0000000000000..ace06eda29973
 +  const bool transposed = orientation >= ImageOrientationEnum::kOriginLeftTop;
 +  const int width = transposed ? source.height() : source.width();
 +  const int height = transposed ? source.width() : source.height();
-+  if (!FitsLimits(filter, width, height, x, y)) {
++  if (source_rect.IsEmpty() ||
++      !gfx::Rect(width, height).Contains(source_rect) ||
++      static_cast<double>(width) * height > kMaxSourcePixels ||
++      !FitsLimits(filter, source_rect.width(), source_rect.height(), x, y)) {
 +    return PaintImage();
 +  }
 +  // A repaint with the same inputs reuses the same image: a new id would
 +  // drop cc's decoded frames and restart an animation at its first frame.
 +  if (!IsMainThread() || !source.IsLazyGenerated()) {
-+    return BuildResampledPaintImage(source, width, height, orientation, filter,
-+                                    space, x, y);
++    return BuildResampledPaintImage(source, width, height, source_rect,
++                                    orientation, filter, space, x, y);
 +  }
 +  const ResampleCacheKey key = {
 +      source.stable_id(),
@@ -1954,6 +2607,7 @@ index 0000000000000..ace06eda29973
 +      source.completion_state(),
 +      source.repetition_count(),
 +      source.reset_animation_sequence_id(),
++      source_rect,
 +      orientation,
 +      filter,
 +      space,
@@ -1973,8 +2627,8 @@ index 0000000000000..ace06eda29973
 +      return image;
 +    }
 +  }
-+  PaintImage image = BuildResampledPaintImage(source, width, height,
-+                                              orientation, filter, space, x, y);
++  PaintImage image = BuildResampledPaintImage(
++      source, width, height, source_rect, orientation, filter, space, x, y);
 +  if (cache.size() >= kResampleCacheSize) {
 +    cache.EraseAt(0);
 +  }
@@ -1985,10 +2639,10 @@ index 0000000000000..ace06eda29973
 +}  // namespace blink
 diff --git a/third_party/blink/renderer/platform/graphics/exact_image_resampler.h b/third_party/blink/renderer/platform/graphics/exact_image_resampler.h
 new file mode 100644
-index 0000000000000..31deb8c158c27
+index 0000000000000..bc4deff745111
 --- /dev/null
 +++ b/third_party/blink/renderer/platform/graphics/exact_image_resampler.h
-@@ -0,0 +1,73 @@
+@@ -0,0 +1,76 @@
 +// Copyright 2026 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -2001,6 +2655,7 @@ index 0000000000000..31deb8c158c27
 +#include "third_party/blink/renderer/platform/graphics/image_orientation_enum.h"
 +#include "third_party/blink/renderer/platform/graphics/paint/paint_image.h"
 +#include "third_party/blink/renderer/platform/platform_export.h"
++#include "ui/gfx/geometry/rect.h"
 +
 +namespace blink {
 +
@@ -2044,15 +2699,17 @@ index 0000000000000..31deb8c158c27
 +// How far the filter's kernel reaches, in image pixels, before it widens.
 +PLATFORM_EXPORT double ImageResampleSupport(ImageResampleFilter);
 +
-+// Returns an image of `x.count` by `y.count` pixels: `source`, after
-+// `orientation` is applied, resampled with `filter` in `space`. The pixels are
-+// computed when the image is rasterized, for each frame of an animated image,
-+// so animations keep playing. `source` must be a raster image that isn't
++// Returns an image of `x.count` by `y.count` pixels: `source_rect`, a part of
++// `source` after `orientation` is applied, resampled with `filter` in `space`
++// as if it were an image of its own. `x` and `y` are for that part. The pixels
++// are computed when the image is rasterized, for each frame of an animated
++// image, so animations keep playing. `source` must be a raster image that isn't
 +// texture-backed. Returns an empty PaintImage if the sizes don't fit the
 +// limits of #resampling: 64M pixels of image or result, 256 MiB between the
 +// passes and of stored weights, and about 1e9 multiply-adds.
 +PLATFORM_EXPORT PaintImage
 +CreateResampledPaintImage(const PaintImage& source,
++                          const gfx::Rect& source_rect,
 +                          ImageOrientationEnum orientation,
 +                          ImageResampleFilter filter,
 +                          ImageResampleSpace space,
@@ -2547,6 +3204,40 @@ index 0000000000000..0a63d0f304ae5
 +    "e.style['image-rendering'] = \"auto in oklch\" should not set the property value": "No-regression guard: a hint keyword takes only a rectangular color space too (#property), so the value must stay invalid with or without the feature; this checks that an implementation doesn't accept near misses."
 +  }
 +}
+diff --git a/third_party/blink/web_tests/wpt_internal/image-rendering/canvas-drawn-again.html b/third_party/blink/web_tests/wpt_internal/image-rendering/canvas-drawn-again.html
+new file mode 100644
+index 0000000000000..cc2ef1b01f5aa
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/image-rendering/canvas-drawn-again.html
+@@ -0,0 +1,28 @@
++<!doctype html>
++<html class="reftest-wait">
++<meta charset="utf-8">
++<title>image-rendering: box on a canvas that is drawn again</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/image-rendering/spec/#images">
++<link rel="match" href="image-rendering-box-shrink-ref.html">
++<meta name="assert" content="A canvas element with a filter keyword shows what is drawn after it was first shown.">
++<meta name="fuzzy" content="maxDifference=0-1;totalPixels=0-64">
++<script src="support/settle.js" data-called></script>
++<style>
++  body { margin: 0; background: white; }
++</style>
++<body>
++<canvas width="24" height="24" style="position: absolute; left: 10px; top: 10px; width: 8px; height: 8px; image-rendering: box"></canvas>
++<script>
++  (async () => {
++    const image = new Image();
++    image.src = 'data:image/png;base64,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';
++    await image.decode();
++    const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
++    const context = document.querySelector('canvas').getContext('2d');
++    context.fillRect(0, 0, 24, 24);
++    for (let i = 0; i < 4; i++) await frame();
++    context.drawImage(image, 0, 0);
++    settle();
++  })();
++</script>
++</html>
 diff --git a/third_party/blink/web_tests/wpt_internal/image-rendering/edge-cases.html b/third_party/blink/web_tests/wpt_internal/image-rendering/edge-cases.html
 new file mode 100644
 index 0000000000000..bca18c40daa30
@@ -6932,3 +7623,32 @@ z3&Mi1AS?(A!h*0MEC>t2g0LVg2n)i3uplf53&Mi1AS?(A!h*0MEdGbEcuIqB$Np`G
 literal 0
 HcmV?d00001
 
+diff --git a/third_party/blink/web_tests/wpt_internal/image-rendering/transform-changed.html b/third_party/blink/web_tests/wpt_internal/image-rendering/transform-changed.html
+new file mode 100644
+index 0000000000000..a89e0cf220a38
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/image-rendering/transform-changed.html
+@@ -0,0 +1,23 @@
++<!doctype html>
++<html class="reftest-wait">
++<meta charset="utf-8">
++<title>image-rendering: the exact result after a transform changes</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/image-rendering/spec/#motion">
++<link rel="match" href="image-rendering-box-shrink-ref.html">
++<meta name="assert" content="When a transform changes without a transition, the image is resampled again to its new size.">
++<meta name="fuzzy" content="maxDifference=0-1;totalPixels=0-64">
++<script src="support/settle.js" data-called></script>
++<style>
++  body { margin: 0; background: white; }
++</style>
++<body>
++<img alt="" src="data:image/png;base64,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" style="position: absolute; left: 10px; top: 10px; transform-origin: 0 0; transform: scale(2); image-rendering: box">
++<script>
++  addEventListener('load', async () => {
++    const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
++    for (let i = 0; i < 4; i++) await frame();
++    document.querySelector('img').style.transform = 'scale(calc(1 / 3))';
++    settle();
++  });
++</script>
++</html>
