@@ -1,4 +1,4 @@
-From 43b79aa0305e332838d13199228d8003e781e4c8 Mon Sep 17 00:00:00 2001
+From ae9baf1a89555c39cf0174f89e458df285478bb6 Mon Sep 17 00:00:00 2001
 From: Arron Eicholz <arronei@me.com>
 Date: Thu, 24 Dec 2026 04:33:40 -0800
 Subject: [PATCH] [WPI] connector(), a line between two anchors
@@ -22,16 +22,16 @@ Not upstreamed: an experiment published by Web Platform Incubator (WPI).
  .../renderer/core/css/css_function_value.h    |   7 +
  .../blink/renderer/core/css/css_value.cc      |   3 +
  .../core/css/css_value_keywords.json5         |   7 +
- .../core/css/properties/css_parsing_utils.cc  | 143 ++++
+ .../core/css/properties/css_parsing_utils.cc  | 143 +++++
  .../core/css/properties/css_parsing_utils.h   |   6 +
  .../properties/longhands/longhands_custom.cc  |  23 +
  .../css/resolver/style_builder_converter.cc   |  21 +
  .../blink/renderer/core/layout/build.gni      |   2 +
- .../renderer/core/layout/connector_path.cc    | 631 ++++++++++++++++++
- .../renderer/core/layout/connector_path.h     |  79 +++
+ .../renderer/core/layout/connector_path.cc    | 606 ++++++++++++++++++
+ .../renderer/core/layout/connector_path.h     |  81 +++
  .../blink/renderer/core/layout/layout_box.cc  |  18 +
  .../blink/renderer/core/layout/layout_box.h   |  13 +
- .../core/layout/out_of_flow_layout_part.cc    |  17 +
+ .../core/layout/out_of_flow_layout_part.cc    |  24 +
  .../core/layout/physical_box_fragment.cc      |   6 +
  .../renderer/core/paint/border_shape_utils.cc |  31 +
  .../renderer/core/paint/border_shape_utils.h  |  15 +
@@ -51,7 +51,7 @@ Not upstreamed: an experiment published by Web Platform Incubator (WPI).
  .../connectors/connector-background.html      |  19 +
  .../connector-border-shape-ref.html           |  11 +
  .../connectors/connector-border-shape.html    |  26 +
- .../connectors/connector-changes.html         | 111 +++
+ .../connectors/connector-changes.html         | 111 ++++
  .../connectors/connector-clip-path.html       |  62 ++
  .../connectors/connector-computed.html        |  49 ++
  .../connectors/connector-curve.html           |  57 ++
@@ -59,15 +59,15 @@ Not upstreamed: an experiment published by Web Platform Incubator (WPI).
  .../connectors/connector-ends.html            |  65 ++
  .../connectors/connector-manual.html          |  99 +++
  .../connectors/connector-names.html           | 122 ++++
- .../connectors/connector-offset.html          | 107 +++
+ .../connectors/connector-offset.html          | 107 ++++
  .../connectors/connector-paint-box-ref.html   |  18 +
  .../connectors/connector-paint-box.html       |  29 +
  .../connector-paint-changes-ref.html          |  17 +
- .../connectors/connector-paint-changes.html   |  36 +
+ .../connectors/connector-paint-changes.html   |  36 ++
  .../connectors/connector-paint-clip-ref.html  |  16 +
  .../connectors/connector-paint-clip.html      |  27 +
  .../connector-paint-contents-ref.html         |  28 +
- .../connectors/connector-paint-contents.html  |  36 +
+ .../connectors/connector-paint-contents.html  |  36 ++
  .../connector-paint-dashes-ref.html           |  11 +
  .../connectors/connector-paint-dashes.html    |  41 ++
  .../connector-paint-nothing-ref.html          |  18 +
@@ -87,7 +87,7 @@ Not upstreamed: an experiment published by Web Platform Incubator (WPI).
  .../wpt_internal/connectors/support/chart.js  | 103 +++
  .../connectors/support/helpers.js             |   6 +
  tools/metrics/histograms/enums.xml            |   2 +
- 76 files changed, 4142 insertions(+), 4 deletions(-)
+ 76 files changed, 4126 insertions(+), 4 deletions(-)
  create mode 100644 third_party/blink/renderer/core/layout/connector_path.cc
  create mode 100644 third_party/blink/renderer/core/layout/connector_path.h
  create mode 100644 third_party/blink/web_tests/wpt_internal/connectors/README.md
@@ -1105,10 +1105,10 @@ index 71ef4d02a084e..85107242313a1 100644
    "constraint_space_builder.h",
 diff --git a/third_party/blink/renderer/core/layout/connector_path.cc b/third_party/blink/renderer/core/layout/connector_path.cc
 new file mode 100644
-index 0000000000000..1564a403f5c8f
+index 0000000000000..54cf4fd083314
 --- /dev/null
 +++ b/third_party/blink/renderer/core/layout/connector_path.cc
-@@ -0,0 +1,631 @@
+@@ -0,0 +1,606 @@
 +// Copyright 2026 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -1134,11 +1134,9 @@ index 0000000000000..1564a403f5c8f
 +#include "third_party/blink/renderer/core/paint/paint_layer.h"
 +#include "third_party/blink/renderer/core/style/basic_shapes.h"
 +#include "third_party/blink/renderer/core/style/computed_style.h"
-+#include "third_party/blink/renderer/core/style/default_anchor_data.h"
 +#include "third_party/blink/renderer/core/style/shape_clip_path_operation.h"
 +#include "third_party/blink/renderer/core/style/shape_offset_path_operation.h"
 +#include "third_party/blink/renderer/core/style/style_border_shape.h"
-+#include "third_party/blink/renderer/core/style/style_position_anchor.h"
 +#include "third_party/blink/renderer/platform/geometry/path_builder.h"
 +#include "third_party/blink/renderer/platform/geometry/stroke_data.h"
 +#include "third_party/blink/renderer/platform/graphics/graphics_context.h"
@@ -1481,30 +1479,6 @@ index 0000000000000..1564a403f5c8f
 +      connector.Round());
 +}
 +
-+// The default anchor of `box`, or null. LayoutBox::FindDefaultAnchor() asks the
-+// containing block's fragment, which isn't there yet.
-+const LayoutObject* ConnectorDefaultAnchor(const LayoutBox& box,
-+                                           const AnchorMap& anchor_map) {
-+  using Type = StylePositionAnchor::Type;
-+  const DefaultAnchorData data = box.Style().GetDefaultAnchorData();
-+  switch (data.GetType()) {
-+    case Type::kNone:
-+      return nullptr;
-+    case Type::kAuto: {
-+      const Element* implicit_anchor =
-+          To<Element>(box.GetNode())->ImplicitAnchorElement();
-+      return implicit_anchor
-+                 ? anchor_map.AnchorLayoutObject(box, implicit_anchor)
-+                 : nullptr;
-+    }
-+    case Type::kName:
-+      return anchor_map.AnchorLayoutObject(
-+          box, ToAnchorScopedName(data.GetName(), box));
-+    case Type::kNormal:
-+      NOTREACHED();
-+  }
-+}
-+
 +// The scroll offset of the anchor's scroll containers inside the containing
 +// block, which the anchor map leaves out. "It follows scrolling ... in the
 +// same way, and to the same extent, as a box positioned with anchor()", so, as
@@ -1517,9 +1491,8 @@ index 0000000000000..1564a403f5c8f
 +PhysicalOffset ConnectorAnchorScrollOffset(
 +    const PhysicalAnchorReference& reference,
 +    const LayoutBox& box,
-+    const AnchorMap& anchor_map) {
++    const LayoutObject* default_anchor) {
 +  const LayoutObject* anchor = reference.GetLayoutObject();
-+  const LayoutObject* default_anchor = ConnectorDefaultAnchor(box, anchor_map);
 +  if (!anchor || !default_anchor) {
 +    return PhysicalOffset();
 +  }
@@ -1565,6 +1538,7 @@ index 0000000000000..1564a403f5c8f
 +std::optional<gfx::RectF> ConnectorAnchorBox(const ScopedCSSName& name,
 +                                             const LayoutBox& box,
 +                                             const AnchorMap& anchor_map,
++                                             const LayoutObject* default_anchor,
 +                                             const PhysicalOffset& box_offset) {
 +  const ScopedCSSName* scoped_name = &name;
 +  if (!name.GetTreeScope()) {
@@ -1581,7 +1555,7 @@ index 0000000000000..1564a403f5c8f
 +  }
 +  gfx::RectF rect = reference->GetTransformState().MappedQuad().BoundingBox();
 +  rect.Offset(-gfx::Vector2dF(
-+      ConnectorAnchorScrollOffset(*reference, box, anchor_map)));
++      ConnectorAnchorScrollOffset(*reference, box, default_anchor)));
 +  rect.Offset(-gfx::Vector2dF(box_offset));
 +  return rect;
 +}
@@ -1642,6 +1616,7 @@ index 0000000000000..1564a403f5c8f
 +
 +void UpdateConnectorPaths(LayoutBox& box,
 +                          const AnchorMap* anchor_map,
++                          const LayoutObject* default_anchor,
 +                          const PhysicalOffset& box_offset,
 +                          WritingDirectionMode container_writing_direction) {
 +  const ComputedStyle& style = box.Style();
@@ -1661,9 +1636,9 @@ index 0000000000000..1564a403f5c8f
 +      }
 +      // "If either end has no target anchor element, the path is empty."
 +      std::optional<gfx::RectF> start = ConnectorAnchorBox(
-+          connector->StartName(), box, *anchor_map, box_offset);
++          connector->StartName(), box, *anchor_map, default_anchor, box_offset);
 +      std::optional<gfx::RectF> end = ConnectorAnchorBox(
-+          connector->EndName(), box, *anchor_map, box_offset);
++          connector->EndName(), box, *anchor_map, default_anchor, box_offset);
 +      if (start && end) {
 +        paths->paths[static_cast<wtf_size_t>(property)] = ConnectorPathBetween(
 +            *connector, *start, *end, container_writing_direction);
@@ -1742,10 +1717,10 @@ index 0000000000000..1564a403f5c8f
 +}  // namespace blink
 diff --git a/third_party/blink/renderer/core/layout/connector_path.h b/third_party/blink/renderer/core/layout/connector_path.h
 new file mode 100644
-index 0000000000000..33d2a9d0291c5
+index 0000000000000..beb7175d00762
 --- /dev/null
 +++ b/third_party/blink/renderer/core/layout/connector_path.h
-@@ -0,0 +1,79 @@
+@@ -0,0 +1,81 @@
 +// Copyright 2026 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -1808,9 +1783,11 @@ index 0000000000000..33d2a9d0291c5
 +
 +// Finds the paths of `box`, which has just been laid out at `box_offset` in
 +// the container whose anchors are in `anchor_map`. With no `anchor_map` the
-+// paths are empty. Invalidates paint if they changed.
++// paths are empty. `default_anchor` is the box's default anchor, or null.
++// Invalidates paint if they changed.
 +void UpdateConnectorPaths(LayoutBox& box,
 +                          const AnchorMap* anchor_map,
++                          const LayoutObject* default_anchor,
 +                          const PhysicalOffset& box_offset,
 +                          WritingDirectionMode container_writing_direction);
 +
@@ -1907,7 +1884,7 @@ index bdd9c79aecafa..5572505126f9e 100644
    // acceptable anchor element.
    // https://drafts.csswg.org/css-anchor-position-1/#ref-for-valdef-anchor-implicit
 diff --git a/third_party/blink/renderer/core/layout/out_of_flow_layout_part.cc b/third_party/blink/renderer/core/layout/out_of_flow_layout_part.cc
-index 8bbf839af0a50..81c5bdf66d843 100644
+index 8bbf839af0a50..e0a7f0368bba9 100644
 --- a/third_party/blink/renderer/core/layout/out_of_flow_layout_part.cc
 +++ b/third_party/blink/renderer/core/layout/out_of_flow_layout_part.cc
 @@ -22,6 +22,7 @@
@@ -1918,7 +1895,7 @@ index 8bbf839af0a50..81c5bdf66d843 100644
  #include "third_party/blink/renderer/core/layout/constraint_space_builder.h"
  #include "third_party/blink/renderer/core/layout/disable_layout_side_effects_scope.h"
  #include "third_party/blink/renderer/core/layout/fragmentation_utils.h"
-@@ -1335,6 +1336,22 @@ void OutOfFlowLayoutPart::LayoutCandidates(
+@@ -1335,6 +1336,29 @@ void OutOfFlowLayoutPart::LayoutCandidates(
      }
  
      const LayoutResult* result = LayoutOOFNode(node_to_layout);
@@ -1927,10 +1904,17 @@ index 8bbf839af0a50..81c5bdf66d843 100644
 +    // https://arronei.github.io/CSS-Additions/connectors/spec/#layout
 +    if (RuntimeEnabledFeatures::CSSConnectorsEnabled()) {
 +      // TODO: arronei: inside block fragmentation the paths are empty.
++      const AnchorMap* anchor_map = is_inside_fragmentation_context
++                                        ? nullptr
++                                        : container_builder_.GetAnchorMap();
++      const Element* default_anchor =
++          HasConnector(node_info.node.Style())
++              ? GetPositionAnchorElement(node_info.node, node_info.node.Style(),
++                                         anchor_map)
++              : nullptr;
 +      UpdateConnectorPaths(
-+          *layout_box,
-+          is_inside_fragmentation_context ? nullptr
-+                                          : container_builder_.GetAnchorMap(),
++          *layout_box, anchor_map,
++          default_anchor ? default_anchor->GetLayoutObject() : nullptr,
 +          WritingModeConverter(container_builder_.GetWritingDirection(),
 +                               container_builder_.Size())
 +              .ToPhysical(offset_info.offset +
