@@ -1,4 +1,4 @@
-From 2a053f4b4a9e72d549a8706b79b30e853eb4d18c Mon Sep 17 00:00:00 2001
+From 360eeeff2a260e73fbedbefd5251a87afe932810 Mon Sep 17 00:00:00 2001
 From: Arron Eicholz <arronei@me.com>
 Date: Thu, 17 Dec 2026 09:45:53 -0800
 Subject: [PATCH] [WPI] CSS Scroll Synchronization (scroll-sync)
@@ -26,31 +26,32 @@ Experimental Web Platform features flag turns on.
  .../css/resolver/style_builder_converter.h    |    6 +
  .../core/css/style_property_serializer.cc     |   61 +
  .../renderer/core/frame/local_frame_view.cc   |   36 +
+ .../core/input/mouse_wheel_event_manager.cc   |    9 +
  .../core/paint/paint_layer_scrollable_area.cc |   18 +
  .../blink/renderer/core/scroll/build.gni      |    2 +
- .../renderer/core/scroll/css_scroll_sync.cc   | 1116 +++++++++++++++++
- .../renderer/core/scroll/css_scroll_sync.h    |   80 ++
+ .../renderer/core/scroll/css_scroll_sync.cc   | 1312 +++++++++++++++++
+ .../renderer/core/scroll/css_scroll_sync.h    |   91 ++
  .../renderer/core/scroll/scrollable_area.cc   |   34 +
  .../platform/runtime_enabled_features.json5   |    6 +
- .../wpt_internal/scroll-sync/README.md        |   70 ++
- .../wpt_internal/scroll-sync/REQUIREMENTS.md  |  192 +++
+ .../wpt_internal/scroll-sync/README.md        |   70 +
+ .../wpt_internal/scroll-sync/REQUIREMENTS.md  |  211 +++
  .../scroll-sync/baseline-passes.json          |   28 +
- .../wpt_internal/scroll-sync/edge-cases.html  |  166 +++
+ .../wpt_internal/scroll-sync/edge-cases.html  |  233 +++
  .../scroll-sync/scroll-sync-animation.html    |   30 +
- .../scroll-sync/scroll-sync-axes.html         |  143 +++
+ .../scroll-sync/scroll-sync-axes.html         |  143 ++
  .../scroll-sync/scroll-sync-computed.html     |   93 ++
  .../scroll-sync-example-minimap.html          |   38 +
  .../scroll-sync/scroll-sync-examples.html     |   91 ++
  .../scroll-sync-group-position.html           |   84 ++
  .../scroll-sync/scroll-sync-groups.html       |  171 +++
- .../scroll-sync-held-user-input.html          |  146 +++
- .../scroll-sync/scroll-sync-held.html         |  146 +++
+ .../scroll-sync-held-user-input.html          |  146 ++
+ .../scroll-sync/scroll-sync-held.html         |  146 ++
  .../scroll-sync/scroll-sync-joining.html      |  255 ++++
  .../scroll-sync-layout-changes.html           |  112 ++
  .../scroll-sync/scroll-sync-modes.html        |   99 ++
  .../scroll-sync/scroll-sync-one-document.html |   29 +
  .../scroll-sync/scroll-sync-parsing.html      |   97 ++
- .../scroll-sync/scroll-sync-scope.html        |  144 +++
+ .../scroll-sync/scroll-sync-scope.html        |  144 ++
  .../scroll-sync-snap-and-anchor.html          |  101 ++
  .../scroll-sync-synchronizing.html            |  207 +++
  .../scroll-sync/scroll-sync-triggers.html     |   94 ++
@@ -61,9 +62,9 @@ Experimental Web Platform features flag turns on.
  .../scroll-sync-viewport-writing-mode.html    |   35 +
  .../scroll-sync/scroll-sync-viewport.html     |   90 ++
  .../scroll-sync/support/fixture.js            |   87 ++
- .../scroll-sync/support/reference-model.js    |  420 +++++++
+ .../scroll-sync/support/reference-model.js    |  420 ++++++
  .../histograms/metadata/blink/enums.xml       |    5 +
- 49 files changed, 5109 insertions(+)
+ 50 files changed, 5411 insertions(+)
  create mode 100644 third_party/blink/renderer/core/scroll/css_scroll_sync.cc
  create mode 100644 third_party/blink/renderer/core/scroll/css_scroll_sync.h
  create mode 100644 third_party/blink/web_tests/wpt_internal/scroll-sync/README.md
@@ -694,6 +695,34 @@ index d42231f27fef7..1cbfbd9ecdb18 100644
        scroller->GetScrollAnchor()->Adjust();
      }
    }
+diff --git a/third_party/blink/renderer/core/input/mouse_wheel_event_manager.cc b/third_party/blink/renderer/core/input/mouse_wheel_event_manager.cc
+index 3c3ddfd8a8b91..d7d3913dbb8fc 100644
+--- a/third_party/blink/renderer/core/input/mouse_wheel_event_manager.cc
++++ b/third_party/blink/renderer/core/input/mouse_wheel_event_manager.cc
+@@ -18,7 +18,9 @@
+ #include "third_party/blink/renderer/core/layout/hit_test_result.h"
+ #include "third_party/blink/renderer/core/layout/layout_view.h"
+ #include "third_party/blink/renderer/core/page/pointer_lock_controller.h"
++#include "third_party/blink/renderer/core/scroll/css_scroll_sync.h"
+ #include "third_party/blink/renderer/core/scroll/scrollable_area.h"
++#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
+ #include "ui/gfx/geometry/point_conversions.h"
+ 
+ namespace blink {
+@@ -126,6 +128,13 @@ WebInputEventResult MouseWheelEventManager::HandleWheelEvent(
+                  ? WebInputEventResult::kNotHandled
+                  : event_handling_util::ToWebInputEventResult(dom_event_result);
+     }
++    // WPI: CSS Scroll Synchronization. The wheel over a member that is at the
++    // end of its own range moves the group on or back.
++    // https://arronei.github.io/CSS-Additions/scroll-sync/spec/#held
++    if (RuntimeEnabledFeatures::ScrollSyncEnabled() && wheel_target_ &&
++        CSSScrollSync::HandleWheelEvent(*wheel_target_, event)) [[unlikely]] {
++      return WebInputEventResult::kHandledSystem;
++    }
+   }
+ 
+   return WebInputEventResult::kNotHandled;
 diff --git a/third_party/blink/renderer/core/paint/paint_layer_scrollable_area.cc b/third_party/blink/renderer/core/paint/paint_layer_scrollable_area.cc
 index 0cbfd53b8c634..36d4490e95f88 100644
 --- a/third_party/blink/renderer/core/paint/paint_layer_scrollable_area.cc
@@ -752,10 +781,10 @@ index f2779ad1902d3..23ec7a5ae2e92 100644
    "scroll_alignment.cc",
 diff --git a/third_party/blink/renderer/core/scroll/css_scroll_sync.cc b/third_party/blink/renderer/core/scroll/css_scroll_sync.cc
 new file mode 100644
-index 0000000000000..cf96df661d8c4
+index 0000000000000..54369e7b58fbb
 --- /dev/null
 +++ b/third_party/blink/renderer/core/scroll/css_scroll_sync.cc
-@@ -0,0 +1,1116 @@
+@@ -0,0 +1,1312 @@
 +// Copyright 2026 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -764,32 +793,38 @@ index 0000000000000..cf96df661d8c4
 +
 +#include <algorithm>
 +#include <array>
++#include <cmath>
 +#include <limits>
 +#include <optional>
 +#include <utility>
 +
 +#include "base/auto_reset.h"
++#include "build/build_config.h"
 +#include "cc/trees/scroll_source_type.h"
++#include "third_party/blink/public/common/input/web_mouse_wheel_event.h"
 +#include "third_party/blink/public/mojom/scroll/scroll_enums.mojom-blink.h"
 +#include "third_party/blink/renderer/core/css_value_keywords.h"
 +#include "third_party/blink/renderer/core/dom/document.h"
 +#include "third_party/blink/renderer/core/dom/element.h"
++#include "third_party/blink/renderer/core/frame/event_handler_registry.h"
 +#include "third_party/blink/renderer/core/frame/local_frame.h"
 +#include "third_party/blink/renderer/core/frame/local_frame_view.h"
 +#include "third_party/blink/renderer/core/layout/layout_box.h"
++#include "third_party/blink/renderer/core/layout/layout_embedded_content.h"
++#include "third_party/blink/renderer/core/layout/layout_view.h"
 +#include "third_party/blink/renderer/core/layout/naming_scope.h"
 +#include "third_party/blink/renderer/core/paint/paint_layer_scrollable_area.h"
 +#include "third_party/blink/renderer/core/scroll/scrollable_area.h"
 +#include "third_party/blink/renderer/core/style/computed_style.h"
 +#include "third_party/blink/renderer/core/style/scoped_css_name.h"
 +#include "third_party/blink/renderer/core/style/style_name_scope.h"
-+#include "third_party/blink/renderer/platform/wtf/vector_traits.h"
 +#include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_map.h"
 +#include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_set.h"
 +#include "third_party/blink/renderer/platform/heap/collection_support/heap_vector.h"
 +#include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 +#include "third_party/blink/renderer/platform/supplementable.h"
 +#include "third_party/blink/renderer/platform/text/writing_direction_mode.h"
++#include "third_party/blink/renderer/platform/wtf/vector_traits.h"
 +#include "ui/gfx/geometry/point_f.h"
 +
 +namespace blink {
@@ -947,6 +982,17 @@ index 0000000000000..cf96df661d8c4
 +  CSSScrollSyncAxisState state;
 +  state.offset = std::max(0.f, from_start) / zoom;
 +  state.max = std::max(0.f, high - low) / zoom;
++  return state;
++}
++
++// The spec's scroll offset, the rounded one that script reads, which gives a
++// group its position.
++// https://arronei.github.io/CSS-Additions/scroll-sync/spec/#scroll-offset
++CSSScrollSyncAxisState GetExposedAxisState(const PaintLayerScrollableArea& box,
++                                           bool block) {
++  CSSScrollSyncAxisState state =
++      GetAxisState(box, box.GetWebExposedScrollOffset(), block);
++  state.offset = std::min(state.offset, state.max);
 +  return state;
 +}
 +
@@ -1109,7 +1155,12 @@ index 0000000000000..cf96df661d8c4
 +  // name (see CSSScrollSync::DidResolveScrollSyncName()).
 +  bool uses_scroll_sync_name = false;
 +
++  // The nodes that have a blocking wheel event handler from
++  // UpdateWheelEventHandlers().
++  HeapHashSet<WeakMember<Node>> wheel_event_nodes;
++
 +  void Trace(Visitor* visitor) const override {
++    visitor->Trace(wheel_event_nodes);
 +    visitor->Trace(elements_);
 +    Supplement<Document>::Trace(visitor);
 +  }
@@ -1351,7 +1402,8 @@ index 0000000000000..cf96df661d8c4
 +// "find the new group position" of `box`, which got scrolled on `axis` from
 +// `old_offset`. For a scroll by a distance, the distance is what the box
 +// moved: a compositor scroll doesn't tell the main thread the distance past
-+// the end of the box's range (see HandleUserScroll for the main thread).
++// the end of the box's range (see HandleUserScroll and HandleWheelEvent for
++// the main thread).
 +float FindNewGroupPosition(PaintLayerScrollableArea& box,
 +                           CSSScrollSyncElementState& state,
 +                           wtf_size_t axis,
@@ -1363,7 +1415,7 @@ index 0000000000000..cf96df661d8c4
 +      GetAxisState(box, box.GetScrollOffset(), block);
 +  if (!by_distance) {
 +    state.held[axis] = std::nullopt;
-+    return now.offset;
++    return GetExposedAxisState(box, block).offset;
 +  }
 +  // Without a held offset the box moved by the whole distance and stays in
 +  // its own range, so the group position is its offset. Returning here also
@@ -1371,7 +1423,7 @@ index 0000000000000..cf96df661d8c4
 +  // its own UpdateScrollOffset(), which would cancel a running scroll
 +  // animation and leave its ScrollAnimator's current offset stale.
 +  if (!state.held[axis]) {
-+    return now.offset;
++    return GetExposedAxisState(box, block).offset;
 +  }
 +  const CSSScrollSyncAxisState before = GetAxisState(box, old_offset, block);
 +  float position =
@@ -1392,9 +1444,7 @@ index 0000000000000..cf96df661d8c4
 +  if (element_state && element_state->held[axis]) {
 +    return *element_state->held[axis];
 +  }
-+  return GetAxisState(*member.box, member.box->GetScrollOffset(),
-+                      axis == kBlock)
-+      .offset;
++  return GetExposedAxisState(*member.box, axis == kBlock).offset;
 +}
 +
 +// https://arronei.github.io/CSS-Additions/scroll-sync/spec/#synchronizing
@@ -1438,9 +1488,7 @@ index 0000000000000..cf96df661d8c4
 +                                EntryOn(target_entries, axis).proportional;
 +      float value;
 +      if (proportional) {
-+        value = FollowAxis(GetAxisState(*source_member.box,
-+                                        source_member.box->GetScrollOffset(),
-+                                        block),
++        value = FollowAxis(GetExposedAxisState(*source_member.box, block),
 +                           target_axis, /*proportional=*/true);
 +        target_state.held[axis] = std::nullopt;
 +      } else {
@@ -1462,6 +1510,99 @@ index 0000000000000..cf96df661d8c4
 +    }
 +  }
 +  return scrolled;
++}
++
++// The node whose layout box's whole area is the scrollport of `element`'s
++// synced box.
++Node& WheelEventNode(Element& element) {
++  if (&element == element.GetDocument().documentElement()) {
++    return element.GetDocument();
++  }
++  return element;
++}
++
++// The compositor scrolls a box for the wheel without the main thread, and at
++// the end of the box's range goes on to the box around it. Over a member that
++// has less to scroll than its group, the main thread has to see the event
++// first (HandleWheelEvent), as with a wheel event listener that isn't passive.
++// Every other box keeps scrolling on the compositor thread only. Returns
++// whether any handler was added or removed.
++bool UpdateWheelEventHandlers(Document& document,
++                              const HeapVector<CSSScrollSyncMember>& members,
++                              CSSScrollSyncDocumentState& state) {
++  LocalFrame* frame = document.GetFrame();
++  if (!frame) {
++    return false;
++  }
++  HeapHashSet<Member<Node>> needed;
++  for (wtf_size_t i = 0; i < members.size(); ++i) {
++    for (wtf_size_t axis : {kBlock, kInline}) {
++      if (members[i].box->UserInputScrollable(
++              IsPhysicalX(*members[i].box, axis == kBlock)
++                  ? kHorizontalScrollbar
++                  : kVerticalScrollbar) &&
++          GroupRange(members, i, axis) > MaxOn(members[i], axis)) {
++        needed.insert(&WheelEventNode(*members[i].element));
++      }
++    }
++  }
++  EventHandlerRegistry& registry = frame->GetEventHandlerRegistry();
++  constexpr auto kHandlerClass = EventHandlerRegistry::kWheelEventBlocking;
++  HeapHashSet<WeakMember<Node>>& registered = state.wheel_event_nodes;
++  HeapVector<Member<Node>> dropped;
++  for (const auto& node : registered) {
++    // The registry forgets a node that leaves the page, or whose listeners are
++    // all removed.
++    const bool known = registry.EventHandlerTargets(kHandlerClass)
++                           ->Contains(static_cast<EventTarget*>(node.Get()));
++    if (!known || !needed.Contains(node.Get())) {
++      dropped.push_back(node.Get());
++    }
++  }
++  bool changed = false;
++  for (const auto& node : dropped) {
++    registered.erase(node.Get());
++    if (registry.EventHandlerTargets(kHandlerClass)
++            ->Contains(static_cast<EventTarget*>(node.Get()))) {
++      registry.DidRemoveEventHandler(*node, kHandlerClass);
++      changed = true;
++    }
++  }
++  for (const auto& node : needed) {
++    if (registered.insert(node.Get()).is_new_entry) {
++      registry.DidAddEventHandler(*node, kHandlerClass);
++      changed = true;
++    }
++  }
++  return changed;
++}
++
++// The next box in the scroll chain, a scroll container or not, through the
++// frames of this process.
++LayoutBox* EnclosingScrollChainBox(LayoutBox& box) {
++  if (IsA<LayoutView>(box)) {
++    return box.GetFrame()->OwnerLayoutObject();
++  }
++  return box.ContainingBox();
++}
++
++// Whether a scroll goes on to the enclosing box at the end of the range.
++bool Chains(EOverscrollBehavior behavior) {
++  return behavior == EOverscrollBehavior::kAuto ||
++         behavior == EOverscrollBehavior::kChain;
++}
++
++// Whether a wheel turned by `delta` scrolls `area` itself.
++bool CanScrollBy(const ScrollableArea& area, const ScrollOffset& delta) {
++  const ScrollOffset current = area.GetScrollOffset();
++  const ScrollOffset min = area.MinimumScrollOffset();
++  const ScrollOffset max = area.MaximumScrollOffset();
++  if (delta.x() != 0 && area.UserInputScrollable(kHorizontalScrollbar) &&
++      (delta.x() > 0 ? current.x() < max.x() : current.x() > min.x())) {
++    return true;
++  }
++  return delta.y() != 0 && area.UserInputScrollable(kVerticalScrollbar) &&
++         (delta.y() > 0 ? current.y() < max.y() : current.y() > min.y());
 +}
 +
 +}  // namespace
@@ -1619,11 +1760,12 @@ index 0000000000000..cf96df661d8c4
 +    if (!held && start + distance >= 0 && start + distance <= now.max) {
 +      return false;
 +    }
-+    const float position = std::clamp(
-+        start + distance, 0.f,
-+        std::max(GroupRange(members, *index, axis), now.max));
-+    if (position == start) {
-+      // The group is at its end: what is left goes on as usual.
++    const float range = std::max(GroupRange(members, *index, axis), now.max);
++    const float position = std::clamp(start + distance, 0.f, range);
++    const float room = distance > 0 ? range - start : start;
++    if (room < std::min(1.f, std::abs(distance))) {
++      // The group is at its end, but for a rounding difference: what is left
++      // goes on as usual.
 +      return false;
 +    }
 +    positions[axis] = position;
@@ -1661,6 +1803,86 @@ index 0000000000000..cf96df661d8c4
 +  result = ScrollConsumption(did_scroll_x, did_scroll_y, unused.x(),
 +                             unused.y());
 +  return true;
++}
++
++// static
++bool CSSScrollSync::HandleWheelEvent(Node& target,
++                                     const WebMouseWheelEvent& event) {
++  // An event that can't be canceled is only a notification: the compositor
++  // is scrolling already. Ctrl and the wheel zoom the page.
++  if (!event.IsCancelable() ||
++      event.event_action == WebMouseWheelEvent::EventAction::kPageZoom ||
++      event.delta_units == ui::ScrollGranularity::kScrollByPage) {
++    return false;
++  }
++  // Most documents have no members.
++  bool uses_scroll_sync_name = false;
++  for (Document* document = &target.GetDocument(); document;
++       document = document->ParentDocument()) {
++    const CSSScrollSyncDocumentState* state =
++        CSSScrollSyncDocumentState::Existing(*document);
++    if (state && state->uses_scroll_sync_name) {
++      uses_scroll_sync_name = true;
++      break;
++    }
++  }
++  if (!uses_scroll_sync_name) {
++    return false;
++  }
++  // The deltas of the event are positive up and left.
++  ScrollOffset delta(-event.DeltaXInRootFrame(), -event.DeltaYInRootFrame());
++#if !BUILDFLAG(IS_MAC)
++  // Shift turns the wheel sideways, as in MouseWheelEventQueue.
++  if (event.event_action ==
++          WebMouseWheelEvent::EventAction::kScrollHorizontal &&
++      delta.x() == 0) {
++    delta = ScrollOffset(delta.y(), 0);
++  }
++#endif  // !BUILDFLAG(IS_MAC)
++  if (event.rails_mode == WebInputEvent::RailsMode::kRailsModeHorizontal) {
++    delta.set_y(0);
++  } else if (event.rails_mode == WebInputEvent::RailsMode::kRailsModeVertical) {
++    delta.set_x(0);
++  }
++  // Listeners may have changed the page.
++  target.GetDocument().UpdateStyleAndLayout(DocumentUpdateReason::kInput);
++  // The first box in the chain that the wheel scrolls, or whose group it
++  // moves, takes the whole distance.
++  // This walks the boxes itself: ScrollableAreaTraversal passes over a box with
++  // nothing to scroll, but that box can be a member of a group that has.
++  LayoutObject* target_object = target.GetLayoutObject();
++  LayoutBox* box = target_object ? target_object->EnclosingBox() : nullptr;
++  for (; box; box = EnclosingScrollChainBox(*box)) {
++    PaintLayerScrollableArea* area = box->GetScrollableArea();
++    if (!area || !box->IsScrollContainer()) {
++      continue;
++    }
++    if (delta.IsZero()) {
++      return false;
++    }
++    ScrollConsumption result;
++    if (HandleUserScroll(*area, delta, result)) {
++      return true;
++    }
++    // A trackpad rarely moves straight: when the group can't take a diagonal
++    // scroll, it takes the main part of it.
++    const ScrollOffset main_delta = std::abs(delta.x()) > std::abs(delta.y())
++                                        ? ScrollOffset(delta.x(), 0)
++                                        : ScrollOffset(0, delta.y());
++    if (main_delta != delta && HandleUserScroll(*area, main_delta, result)) {
++      return true;
++    }
++    if (CanScrollBy(*area, delta)) {
++      return false;
++    }
++    if (!Chains(box->Style().OverscrollBehaviorX())) {
++      delta.set_x(0);
++    }
++    if (!Chains(box->Style().OverscrollBehaviorY())) {
++      delta.set_y(0);
++    }
++  }
++  return false;
 +}
 +
 +// static
@@ -1795,6 +2017,9 @@ index 0000000000000..cf96df661d8c4
 +    SynchronizeTargets(members, state, leader, positions);
 +  }
 +
++  if (UpdateWheelEventHandlers(*document, members, state)) {
++    return true;
++  }
 +  for (wtf_size_t i = 0; i < members.size(); ++i) {
 +    if (members[i].box->GetScrollOffset() != offsets_before[i]) {
 +      return true;
@@ -1874,10 +2099,10 @@ index 0000000000000..cf96df661d8c4
 +}  // namespace blink
 diff --git a/third_party/blink/renderer/core/scroll/css_scroll_sync.h b/third_party/blink/renderer/core/scroll/css_scroll_sync.h
 new file mode 100644
-index 0000000000000..5d54f27e90617
+index 0000000000000..f6ca1ccb44aa8
 --- /dev/null
 +++ b/third_party/blink/renderer/core/scroll/css_scroll_sync.h
-@@ -0,0 +1,80 @@
+@@ -0,0 +1,91 @@
 +// Copyright 2026 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -1898,8 +2123,10 @@ index 0000000000000..5d54f27e90617
 +
 +class Document;
 +class LocalFrameView;
++class Node;
 +class PaintLayerScrollableArea;
 +class ScrollableArea;
++class WebMouseWheelEvent;
 +
 +// WPI: CSS Scroll Synchronization (the scroll-sync properties).
 +// https://arronei.github.io/CSS-Additions/scroll-sync/spec/
@@ -1931,6 +2158,13 @@ index 0000000000000..5d54f27e90617
 +                               const ScrollOffset& pixel_delta,
 +                               ScrollConsumption& result);
 +
++  // The default action of a wheel event at `target` that no listener canceled,
++  // when the scroll that the wheel would do reaches a member that holds an
++  // offset, or that the distance would take past its end: moves the group as
++  // HandleUserScroll() does. Returns true if it did, and nothing else may
++  // scroll; false to scroll as usual, on the compositor thread.
++  static bool HandleWheelEvent(Node& target, const WebMouseWheelEvent& event);
++
 +  // Called when style resolution gives an element of `document` a
 +  // scroll-sync-name other than none. Until then, UpdateRendering() returns
 +  // early: a document whose style never named a group has no members.
@@ -1939,7 +2173,9 @@ index 0000000000000..5d54f27e90617
 +  // The steps that run once per rendering update, after the last style and
 +  // layout update and before paint: an element that joined a group, or whose
 +  // maximum scroll offset changed, lines its group up again with the group's
-+  // leader (#joining). Returns true if it scrolled anything.
++  // leader (#joining). Also has the wheel events over the members with less to
++  // scroll than their group sent to the main thread. Returns true if it
++  // scrolled anything or changed those, and pre-paint has to run again.
 +  static bool UpdateRendering(LocalFrameView& view);
 +
 +  // Keeps `snap_point` from snapping `scrollable_area` on an axis on which it
@@ -2043,7 +2279,7 @@ index 90770fa9e1fa2..58fca22f56e7e 100644
        // is expected to land after the initial launch of ScrollTimeline.
 diff --git a/third_party/blink/web_tests/wpt_internal/scroll-sync/README.md b/third_party/blink/web_tests/wpt_internal/scroll-sync/README.md
 new file mode 100644
-index 0000000000000..9560c3ed0e453
+index 0000000000000..99a75ec6b2264
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/scroll-sync/README.md
 @@ -0,0 +1,70 @@
@@ -2052,7 +2288,7 @@ index 0000000000000..9560c3ed0e453
 +Conformance tests for the [Scroll synchronization spec](../spec/), for browsers that implement it. They test the spec,
 +not the polyfill, and load no polyfill. The polyfill has its own self-checking tests: see [the polyfill](../polyfill/).
 +These are in [web-platform-tests](https://web-platform-tests.org/) format, so they run from a WPT server or this
-+repository's runner: [Running the tests](../../#tests) says how.
++repository's runner: [Running the tests](../../tests/) says how.
 +
 +- [REQUIREMENTS.md](REQUIREMENTS.md) lists every testable requirement in the spec, the subtests that check it, what is
 +  manual or untestable, and the choices in the spec that could go the other way.
@@ -2119,27 +2355,41 @@ index 0000000000000..9560c3ed0e453
 +| [scroll-sync-example-minimap.html](https://github.com/arronei/CSS-Additions/blob/main/scroll-sync/tests/scroll-sync-example-minimap.html) | With scroll-sync: --page block proportional on the root element and an outline, the outline keeps the page's proportion, on the block axis only. |
 diff --git a/third_party/blink/web_tests/wpt_internal/scroll-sync/REQUIREMENTS.md b/third_party/blink/web_tests/wpt_internal/scroll-sync/REQUIREMENTS.md
 new file mode 100644
-index 0000000000000..cf0d6bc72cff7
+index 0000000000000..b6fdebb673a56
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/scroll-sync/REQUIREMENTS.md
-@@ -0,0 +1,192 @@
+@@ -0,0 +1,211 @@
 +# Scroll synchronization: requirements and tests
 +
-+Every testable requirement in the [Scroll synchronization spec](https://arronei.github.io/CSS-Additions/scroll-sync/spec/),
-+section by section, with the subtests that check it. It covers the explicit "must" statements and the requirements the
-+spec states as plain declaratives: the grammars and computed values, the definitions (synced box, group name, sync
-+scope, offsets), the algorithms, and what the notes and examples promise. Rows marked "Derived" follow from a sentence
-+of the spec rather than restating one.
++Every testable requirement in the [Scroll synchronization
++spec](https://arronei.github.io/CSS-Additions/scroll-sync/spec/), section by section, with the subtests that check it.
 +
-+How it's checked: **automated** (testharness.js, no input), **testdriver** (real wheel and key input through
-+testdriver.js, run by `tools/run-tests.mjs`), **manual** (a person, with
-+[scroll-sync-user-scrolling-manual.html](scroll-sync-user-scrolling-manual.html) or the [native demo](../demo/)). Each
-+subtest is named after its file: "held" is `scroll-sync-held.html`.
++It covers the explicit "must" statements and the requirements the spec states as plain declaratives: the grammars and
++computed values, the definitions (synced box, group name, sync scope, offsets), the algorithms, and what the notes and
++examples promise.
 +
-+**Coverage: 84 requirements.** 73 covered, 6 partly (what is left has no API, so a person checks it or no one can), no gaps,
-+4 untestable, 1 not applicable. The 244 subtests are in 23 files, with one manual page. In a stock Chrome 22 of
-+them pass, all listed as guards in [baseline-passes.json](baseline-passes.json); every other subtest first proves in the
-+same subtest that the group moves, so it fails in a browser without the feature.
++Rows marked "Derived" follow from a sentence of the spec rather than restating one.
++
++How it's checked:
++
++- **automated** (testharness.js, no input)
++- **testdriver** (real wheel and key input through testdriver.js, run by `tools/run-tests.mjs`)
++- **manual** (a person, with [scroll-sync-user-scrolling-manual.html](scroll-sync-user-scrolling-manual.html) or the
++  [native demo](../demo/))
++
++Each subtest is named after its file: "held" is `scroll-sync-held.html`.
++
++**Coverage: 84 requirements.**
++
++- 73 covered
++- 6 partly (what is left has no API, so a person checks it or no one can)
++- no gaps
++- 4 untestable
++- 1 not applicable
++
++The 244 subtests are in 23 files, with one manual page. In a stock Chrome 22 of them pass, all listed as guards in
++[baseline-passes.json](baseline-passes.json); every other subtest first proves in the same subtest that the group
++moves, so it fails in a browser without the feature.
 +
 +**What can't be observed.** What is drawn in each frame of a user's scroll (the reason for the proposal), find-in-page,
 +touch panning, scrollbar buttons, and pinch zoom have no web-exposed API here, so a person checks them.
@@ -2238,9 +2488,9 @@ index 0000000000000..cf0d6bc72cff7
 +
 +| Subtest | Old behavior | New behavior | Why |
 +| --- | --- | --- | --- |
-+| group-position: "when a whole group forms at once, the others move to its first member in tree order" → "when a whole group forms at once, the others move to the member scrolled last" | Expected both panes at 30, where the first one was. | Expects both at 70, where the second one, scrolled later, was. | [Joining](https://arronei.github.io/CSS-Additions/scroll-sync/spec/#joining): "The leader of a set of elements on an axis is the one whose synced box was most recently scrolled on that axis, whether or not it was in a group then". The first in tree order leads only "if none of the elements has been scrolled". Before, a scroll outside a group didn't count, so when a media query put panes side by side, the one the user was just reading could jump. |
++| group-position: "when a whole group forms at once, the others move to its first member in tree order" → "when a whole group forms at once, the others move to the member scrolled last" | Expected both panes at 30, where the first one was. | Expects both at 70, where the second one, scrolled later, was. | [Joining](https://arronei.github.io/CSS-Additions/scroll-sync/spec/#joining): "The leader of a set of elements on an axis is the one whose synced box was most recently scrolled on that axis, whether or not it was in a group then".<br><br>The first in tree order leads only "if none of the elements has been scrolled".<br><br>Before, a scroll outside a group didn't count, so when a media query put panes side by side, the one the user was just reading could jump. |
 +| groups: "elements with another name, or none, don't follow", "a media query can take an element out of its group", "a name from a shadow tree's style sheet doesn't match the same name in the page" | Asserted only that nothing moved, so they passed in a browser without the feature. | First check that a pane with the same name (new, `same`) does move. The old assertions are unchanged. | Vacuous without the feature. |
-+| group-position: "a wheel scroll on a member stopped at its end moves the group by that distance" | The short pane had `overflow: auto` with a classic scrollbar, and the test expected its maximum to be 400. | The pane also has `scrollbar-width: none`. The assertions are unchanged. | The [maximum scroll offset](https://arronei.github.io/CSS-Additions/scroll-sync/spec/#scroll-offsets) is the overflow size "minus the size on |axis| of its scrollport", and a 15px horizontal scrollbar makes that 415, so the test failed in a correct browser with classic scrollbars. |
++| group-position: "a wheel scroll on a member stopped at its end moves the group by that distance" | The short pane had `overflow: auto` with a classic scrollbar, and the test expected its maximum to be 400. | The pane also has `scrollbar-width: none`. The assertions are unchanged. | The [maximum scroll offset](https://arronei.github.io/CSS-Additions/scroll-sync/spec/#scroll-offsets) is the overflow size "minus the size on &#124;axis&#124; of its scrollport", and a 15px horizontal scrollbar makes that 415, so the test failed in a correct browser with classic scrollbars. |
 +| computed: "scroll-sync-name is not inherited", "scroll-sync-axis is not inherited", "scroll-sync-mode is not inherited", "scroll-sync-scope is not inherited" | Read the computed value of a child on which earlier subtests in the file had left an inline value, so it wasn't the initial value in any browser. | First remove that inline value. The assertions are unchanged. | The spec's "Inherited: no" is about an element with no value of its own. |
 +
 +The patched build's results (`patch/RESULTS.md`) bear out the last two rows: group-position failed with "expected
@@ -2271,16 +2521,21 @@ index 0000000000000..cf0d6bc72cff7
 +
 +[polyfill/varying-results.json](../polyfill/varying-results.json) lists one subtest whose result with the polyfill
 +depends on timing, so either result is accepted: joining, "an element that joins is lined up in the next rendering
-+update". The polyfill has a 50 ms fallback timer beside its animation frame, and a timer left from an earlier change can
-+run the update before the frame. It is a gap too: the polyfill doesn't have the spec's one step in each frame.
++update".
++
++The polyfill has a 50 ms fallback timer beside its animation frame, and a timer left from an earlier change can run
++the update before the frame. It is a gap too: the polyfill doesn't have the spec's one step in each frame.
 +
 +## Mutation check
 +
 +The polyfill fails too much of the suite for mutants of it to test much, so the mutants are of a reference model of
-+the whole spec, [support/reference-model.js](support/reference-model.js). It is **not a polyfill**, and no test or page
-+loads it. It was swapped in for the polyfill in a scratch copy, where it passes all 244 subtests. 75 mutants of it
-+were run against all the tests. The 74 below were caught (the number of failing subtests in parentheses). One wasn't,
-+and can't be: scrolling a target that is already in place has no effect that a page can see.
++the whole spec, [support/reference-model.js](support/reference-model.js). It is **not a polyfill**, and no test or
++page loads it.
++
++It was swapped in for the polyfill in a scratch copy, where it passes all 244 subtests. 75 mutants of it were run
++against all the tests. The 74 below were caught (the number of failing subtests in parentheses).
++
++One wasn't, and can't be: scrolling a target that is already in place has no effect that a page can see.
 +
 +| Area | Mutants (the tempting mistakes) |
 +| --- | --- |
@@ -2351,10 +2606,10 @@ index 0000000000000..0004764179a53
 +}
 diff --git a/third_party/blink/web_tests/wpt_internal/scroll-sync/edge-cases.html b/third_party/blink/web_tests/wpt_internal/scroll-sync/edge-cases.html
 new file mode 100644
-index 0000000000000..03acb943a05bd
+index 0000000000000..1c9fbf0e427de
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/scroll-sync/edge-cases.html
-@@ -0,0 +1,166 @@
+@@ -0,0 +1,233 @@
 +<!doctype html>
 +<meta charset="utf-8">
 +<title>CSS Scroll Synchronization: edge cases</title>
@@ -2363,6 +2618,9 @@ index 0000000000000..03acb943a05bd
 +<script src="/resources/testharnessreport.js"></script>
 +<script src="/css/support/parsing-testcommon.js"></script>
 +<script src="/css/support/computed-testcommon.js"></script>
++<script src="/resources/testdriver.js"></script>
++<script src="/resources/testdriver-vendor.js"></script>
++<script src="/resources/testdriver-actions.js"></script>
 +<script src="support/fixture.js"></script>
 +<body>
 +<div id="target"></div>
@@ -2520,6 +2778,70 @@ index 0000000000000..03acb943a05bd
 +    await frame();
 +    assert_equals($('a').scrollTop, 120, 'an element removed before the rendering update moves no one');
 +  }, 'removing an element that was about to join');
++
++  // Turns the wheel over an element and waits until nothing moves.
++  async function wheelOver(element, panes, deltaY) {
++    const rect = element.getBoundingClientRect();
++    const settled = moved_and_settled(panes, 1000);
++    await new test_driver.Actions().scroll(Math.round(rect.left + 50), Math.round(rect.top + 50), 0, deltaY).send();
++    await settled;
++  }
++  const wheelable = (id, style, size) => member(id, '--g block', `overflow: auto; scrollbar-width: none; ${style}`, size);
++
++  promise_test(async (t) => {
++    const $ = await fixture(t, member('long', '--g block', '', TALL) + wheelable('short'));
++    $('long').scrollTop = 800;
++    await frame();
++    assert_equals($('short').scrollTop, 400, 'precondition: #short stops at its end');
++    const cancel = (event) => event.preventDefault();
++    $('short').addEventListener('wheel', cancel, { passive: false });
++    await wheelOver($('short'), [$('long')], -40);
++    assert_equals($('long').scrollTop, 800, 'a canceled wheel event moves nothing');
++    $('short').removeEventListener('wheel', cancel);
++    await frame();
++    await wheelOver($('short'), [$('long')], -40);
++    assert_approx_equals($('long').scrollTop, 760, 2, 'without the listener, the wheel moves the group');
++  }, 'a wheel event that is canceled moves no group, and removing its listener doesn\'t turn the wheel off');
++
++  promise_test(async (t) => {
++    const $ = await fixture(t, member('long', '--g block', '', TALL) +
++      wheelable('short').replace('<div style="', '<div id="inner" style="height: 100px; overflow: auto; scrollbar-width: none"><div style="height: 160px"></div></div><div style="'));
++    $('long').scrollTop = 800;
++    await frame();
++    $('short').scrollTop = 0;
++    await frame();
++    await wheelOver($('inner'), [$('inner')], 30);
++    assert_approx_equals($('inner').scrollTop, 30, 2, 'a scroll container in a member scrolls first');
++    assert_equals($('long').scrollTop, 0, 'and the group stays');
++  }, 'the wheel over a scroll container in a member scrolls that one first');
++
++  promise_test(async (t) => {
++    const $ = await fixture(t, member('long', '--g block', '', TALL) + wheelable('short'));
++    $('long').scrollTop = 800;
++    await frame();
++    $('long').remove();
++    await frame();
++    $('short').scrollTop = 300;
++    await wheelOver($('short'), [$('short')], -40);
++    assert_approx_equals($('short').scrollTop, 260, 2, 'the member scrolls by itself');
++  }, 'the wheel over a member scrolls it once the longer member is gone');
++
++  promise_test(async (t) => {
++    const $ = await fixture(t, member('long', '--g block', '', TALL) + wheelable('empty', '', 'height: 50px'));
++    await wheelOver($('empty'), [$('long')], 40);
++    assert_approx_equals($('long').scrollTop, 40, 2, 'the group moves on');
++    await wheelOver($('empty'), [$('long')], -40);
++    assert_equals($('long').scrollTop, 0, 'and back');
++  }, 'the wheel over a member with nothing to scroll moves the group');
++
++  promise_test(async (t) => {
++    // The source can scroll 1825px, and the target 5900px.
++    const $ = await fixture(t, member('source', '--g block proportional', '', 'height: 1925px') +
++      member('target', '--g block proportional', '', 'height: 6000px'));
++    $('source').scrollTop = 912.5;
++    await frame();
++    assert_approx_equals($('target').scrollTop, 5900 * $('source').scrollTop / 1825, 1, 'the proportion is that of the offset that script reads');
++  }, 'a proportional member follows the rounded offset that script reads');
 +</script>
 diff --git a/third_party/blink/web_tests/wpt_internal/scroll-sync/scroll-sync-animation.html b/third_party/blink/web_tests/wpt_internal/scroll-sync/scroll-sync-animation.html
 new file mode 100644
