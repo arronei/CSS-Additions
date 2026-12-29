@@ -10,7 +10,7 @@ Web Platform Incubator (WPI) updates the patch every day so that it still applie
 | View the changes | [Side-by-side diff](https://arronei.github.io/CSS-Additions/diff/?patch=connectors), with the changed files listed on the left |
 | Native demo | [Demo](../demo/): checks the browser's own implementation, with no polyfill, and shows pass, fail, or not supported for each behavior |
 | Chromium revision | [`82d80ef58c5649e3c0adce480df0e1e476d55c7e`](https://chromium.googlesource.com/chromium/src/+/82d80ef58c5649e3c0adce480df0e1e476d55c7e) |
-| Status | **Built; passed 348 of 348 tests on 2026-12-26.** See the Checks table and the results page. |
+| Status | Verified 2026-12-26: it applied, built, and passed 348 of 348 tests |
 | Runtime flag | `CSSConnectors` |
 
 ## Checks
@@ -225,6 +225,12 @@ vpython3 third_party/blink/tools/run_web_tests.py -t Default --additional-driver
 ```
 
 ## Changes since the last patch
+
+The patch now builds together with the pointer anchor patch, which adds a way to choose a box's default anchor.
+
+- The default anchor of a connector's box comes from the function that the layout of positioned boxes already uses, instead of from a list of cases of its own. For a box that `anchor()` can already place, nothing changes.
+
+**Earlier**
 
 An anchor in a scroll container that is already scrolled is now where `anchor()` puts it for the same box. Before, the line went to its place without the scroll offset. A new check in `edge-cases.html` compares the two with three default anchors.
 
