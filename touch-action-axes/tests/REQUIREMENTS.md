@@ -8,11 +8,11 @@ Summary: 9 requirements.
 - **8 covered**
 - **1 gap**
 
-26 subtests in 3 files. None passes without the feature. The file names below leave out `touch-action-axes-`.
+27 subtests in 3 files. None passes without the feature. The file names below leave out `touch-action-axes-`.
 
 | ID | Section | Requirement | Test and subtest | How | Status |
 | --- | --- | --- | --- | --- | --- |
-| TA-1 | [#values](https://arronei.github.io/CSS-Additions/touch-action-axes/spec/#values) | `pan-inline-axis` and `pan-block-axis` are values of `touch-action`, in any case and order, alone, together, and with `pinch-zoom`. | parsing.html: the 8 subtests for valid values, "CSS.supports agrees with parsing" | automated | covered |
+| TA-1 | [#values](https://arronei.github.io/CSS-Additions/touch-action-axes/spec/#values) | `pan-inline-axis` and `pan-block-axis` are values of `touch-action`, in any case and order, alone, together, and with `pinch-zoom`. | parsing.html: the 8 subtests for valid values, "CSS.supports agrees with parsing", "CSS Typed OM takes the new keywords" | automated | covered |
 | TA-2 | [#values](https://arronei.github.io/CSS-Additions/touch-action-axes/spec/#values) | They can't be combined with the directions of the screen, `auto`, `none`, or `manipulation`. | parsing.html: "near misses and mixtures with directions of the screen are invalid" | automated | covered |
 | TA-3 | [#values](https://arronei.github.io/CSS-Additions/touch-action-axes/spec/#values) | A movement along the axis scrolls, in either direction. | touch.html: "pan-block-axis in horizontal-tb scrolls along y only" and the 3 like it, "both keywords together allow both axes" | testdriver | covered |
 | TA-4 | [#values](https://arronei.github.io/CSS-Additions/touch-action-axes/spec/#values) | A movement along the other axis doesn't, and the page gets its events. | touch.html: "pan-block-axis in horizontal-tb scrolls along y only" and the 3 like it | testdriver | covered |
@@ -24,8 +24,8 @@ Summary: 9 requirements.
 
 ## Expected failures with the polyfill
 
-5 of 26 subtests pass with the polyfill. The 21 in [expected-failures.json](../polyfill/expected-failures.json) fail for these reasons:
+5 of 27 subtests pass with the polyfill. The 22 in [expected-failures.json](../polyfill/expected-failures.json) fail for these reasons:
 
-- **Limit of script** (20): `CSS.supports()` and `el.style` don't know the values, so all of parsing.html fails; and the polyfill sees a
+- **Limit of script** (21): `CSS.supports()` and `el.style` don't know the values, so all of parsing.html fails; and the polyfill sees a
   style attribute only after the script that sets it, so the tests in computed.html, which read the value at once, see `auto`.
 - **Polyfill gap** (1): "both keywords together allow both axes" reads the value at once too, as its precondition.
