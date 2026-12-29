@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>visibility: hidden-until-found: native implementation demo</title>
+<!-- This page tests the browser's own implementation. It must never load the polyfill. -->
+<link rel="stylesheet" href="../../resources/native-demo.css">
+<script src="../../resources/native-demo.js"
+        data-feature="visibility: hidden-until-found"
+        data-native="CSS.supports('visibility', 'hidden-until-found')"
+        data-flag="Enable CSS Additions"
+        data-polyfill-demo="../polyfill/demo.html"></script>
+<style>
+  :root { color-scheme: light dark; font-family: system-ui, sans-serif; line-height: 1.5; }
+  body { max-width: 56rem; margin: 0 auto; padding: 1rem; }
+  code { font-family: ui-monospace, monospace; }
+  h2 { margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid light-dark(#d1d9e0, #3d444d); }
+  .spec { color: light-dark(#59636e, #9198a1); }
+  .example { padding: 0.75rem 1rem; border: 1px solid light-dark(#d1d9e0, #3d444d); border-radius: 0.375rem; }
+  .box { padding: 1rem; border: 3px solid light-dark(#0969da, #4493f8); border-radius: 0.375rem; }
+  /* The one declaration this page is about. */
+  .huf, .new[hidden="until-found"], details.new:not([open])::details-content { visibility: hidden-until-found; }
+  details.new::details-content { padding: 1rem; border: 3px solid light-dark(#0969da, #4493f8); }
+  /* Words to search for are drawn by CSS, which find-in-page doesn't search, so the instructions don't match. */
+  [data-word]::after { content: attr(data-word); font-weight: 700; }
+</style>
+
+<div id="native-demo-banner"></div>
+<header>
+  <h1>visibility: hidden-until-found: native implementation demo</h1>
+  <p>
+    This page checks the browser’s own implementation of <code>visibility: hidden-until-found</code> against the
+    <a href="../spec/index.html">CSS Hidden Until Found Visibility spec</a>. It loads <strong>no polyfill</strong>. In a
+    browser without the feature, every check of the feature reads <strong>NOT SUPPORTED</strong>, checks of behavior the
+    feature must not change read <strong>UNCHANGED</strong>, and the checks by eye are disabled. To see the behavior in any
+    browser, use the <a href="../polyfill/demo.html">polyfill demo</a>.
+  </p>
+</header>
+
+<main>
+  <section aria-labelledby="box-heading">
+    <h2 id="box-heading">Nothing of the box is left</h2>
+    <p class="spec">The box between the two lines has a border, padding, and a margin. While it is hidden, it takes up no
+      space, and a descendant with <code>visibility: visible</code> can’t show itself.</p>
+    <div class="example">
+      <div id="before">First line</div>
+      <div id="hidden" class="huf box" style="margin: 1rem"><b id="loud" style="visibility: visible">VISIBLE CHILD</b> <button id="button">Button</button></div>
+      <div id="after">Second line</div>
+    </div>
+    <div id="box-checks"></div>
+  </section>
+
+  <section aria-labelledby="open-heading">
+    <h2 id="open-heading">A link or a search opens it</h2>
+    <p class="spec">HTML opens an element with <code>hidden="until-found"</code>, or a closed <code>details</code> element,
+      when a link or find-in-page leads to text in it. Nothing opens a plain <code>div</code>, so find-in-page skips it.</p>
+    <div class="example">
+      <p>Before the hidden box. <a href="#wind">Go to the text in it.</a></p>
+      <div id="attribute" class="new box" hidden="until-found"><span id="wind">A <span data-put="0"></span> is a light wind.</span></div>
+      <details id="details" class="new"><summary>More</summary>A <span data-put="1"></span> is a small animal.</details>
+      <div id="plain" class="huf box">A <span data-put="2"></span> is a large one.</div>
+      <p>After the hidden boxes.</p>
+    </div>
+    <div id="open-checks"></div>
+  </section>
+
+  <section aria-labelledby="unchanged-heading">
+    <h2 id="unchanged-heading">Unchanged behavior</h2>
+    <p class="spec">With <code>visibility: hidden</code>, a box still takes up space, with or without the feature.</p>
+    <div class="example"><div id="ordinary" style="visibility: hidden">Hidden, with an empty line here</div></div>
+    <div id="unchanged-checks"></div>
+  </section>
+</main>
+
+<script>
+  'use strict';
+  const D = NativeDemo;
+  const spec = (anchor) => `../spec/index.html#${anchor}`;
+  const $ = (id) => document.getElementById(id);
+  // The words to search for are put in by script, so that this script and the instructions don't match too.
+  const WORDS = [['zep', 'hyr'], ['quo', 'kka'], ['mar', 'mot']].map((parts) => parts.join(''));
+  document.querySelectorAll('[data-put]').forEach((el) => { const parent = el.parentNode; el.replaceWith(WORDS[el.dataset.put]); parent.normalize(); });
+
+  const isRoot = (el) => {
+    const { contentVisibility, position } = getComputedStyle(el);
+    return contentVisibility === 'hidden' && position === 'absolute';
+  };
+  const needsRoot = (el) => (isRoot(el) ? '' : 'The element isn’t hidden by the new value here, so this proves nothing. ');
+
+  D.check('CSS.supports() recognizes visibility: hidden-until-found', spec('the-value'),
+    () => D.same(true, CSS.supports('visibility', 'hidden-until-found')), { in: '#box-checks' });
+  D.check('The box is out of the flow, and its contents are skipped', spec('the-root'), () => {
+    const { visibility, position, contentVisibility } = getComputedStyle($('hidden'));
+    return D.same('hidden-until-found, absolute, hidden', `${visibility}, ${position}, ${contentVisibility}`);
+  }, { in: '#box-checks' });
+  D.check('The second line is right under the first', spec('the-root'), () => {
+    const gap = $('after').getBoundingClientRect().top - $('before').getBoundingClientRect().bottom;
+    return D.same('0px between them', `${needsRoot($('hidden'))}${Math.round(gap)}px between them`);
+  }, { in: '#box-checks' });
+  D.check('A descendant with visibility: visible isn’t rendered, and a button in the box can’t be focused', spec('the-root'), () => {
+    $('button').focus();
+    const focused = document.activeElement === $('button');
+    $('button').blur();
+    return D.same('not rendered, not focused', `${needsRoot($('hidden'))}${$('loud').checkVisibility() ? 'rendered' : 'not rendered'}, ${focused ? 'focused' : 'not focused'}`);
+  }, { in: '#box-checks' });
+
+  const canSearch = (el, pseudo) => {
+    const { contentVisibility, position } = getComputedStyle(el, pseudo);
+    return (contentVisibility === 'hidden' && position === 'absolute') || 'It isn’t hidden by the new value here. Load the page again if you have opened it.';
+  };
+  D.look('Find-in-page opens the box', spec('find-in-page'), {
+    in: '#open-checks',
+    precondition: () => canSearch($('attribute')),
+    instruction: '<p>No blue box should show in the example. Open the find bar (Ctrl+F, or Cmd+F on macOS) and search for <span data-word="' + WORDS[0] + '"></span>. ' +
+      'There should be <strong>1 match</strong>, and a blue box with the text should appear.</p>',
+    reference: '<div class="box">A … is a light wind.</div>',
+    referenceCaption: 'Reference: the box after the search',
+  });
+  D.look('Find-in-page opens the details element', spec('find-in-page'), {
+    in: '#open-checks',
+    precondition: () => canSearch($('details'), '::details-content'),
+    instruction: '<p>Search for <span data-word="' + WORDS[1] + '"></span>. There should be <strong>1 match</strong>, and “More” should open, with a blue border around its text.</p>',
+    reference: '<div class="box">A … is a small animal.</div>',
+    referenceCaption: 'Reference: the contents after the search',
+  });
+  D.look('Find-in-page skips an element that nothing can open', spec('find-in-page'), {
+    in: '#open-checks',
+    precondition: () => canSearch($('plain')),
+    instruction: '<p>Search for <span data-word="' + WORDS[2] + '"></span>. There should be <strong>no matches</strong>.</p>',
+    reference: '<p style="margin: 0">0 of 0</p>',
+    referenceCaption: 'Reference: the find bar',
+  });
+
+  D.check('A box with visibility: hidden still takes up space', spec('compare'),
+    () => D.same('takes up space', $('ordinary').getBoundingClientRect().height > 10 ? 'takes up space' : 'takes up no space'),
+    { in: '#unchanged-checks', unchanged: true });
+</script>

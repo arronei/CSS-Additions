@@ -1,0 +1,357 @@
+<pre class=metadata>
+Title: CSS Hidden Until Found Visibility
+Shortname: css-visibility-hidden-until-found
+Level: none
+Status: LD
+ED: https://arronei.github.io/CSS-Additions/visibility-hidden-until-found/spec/
+Repository: arronei/CSS-Additions
+Editor: Arron Eicholz
+Local Boilerplate: copyright yes
+Abstract: This specification adds a ''visibility/hidden-until-found'' value to the 'visibility' property. It hides an
+    element and everything inside it from everyone, and takes it out of the flow so it takes up no space, but lets
+    find-in-page and links to fragments reach the content when the host language can open it. It is the
+    CSS for what HTML does with <code>hidden="until-found"</code> and closed <code>details</code> elements, without
+    the empty box that those can leave on the page.
+Markup Shorthands: markdown yes, css yes
+Complain About: accidental-2119 no, missing-example-ids yes
+Assume Explicit For: yes
+</pre>
+
+<pre class=link-defaults>
+spec:css-display-4; type:property; text:visibility
+spec:css-display-4; type:value; for:visibility; text:visible
+spec:css-display-4; type:value; for:visibility; text:hidden
+spec:css-display-4; type:value; for:visibility; text:force-hidden
+spec:css-display-4; type:value; for:visibility; text:collapse
+spec:css-display-4; type:property; text:display
+spec:css-display-4; type:value; for:display; text:none
+spec:css-position-3; type:property; text:position
+spec:css-position-3; type:value; for:position; text:absolute
+spec:css-position-3; type:value; for:position; text:fixed
+spec:css-position-3; type:value; for:position; text:static
+spec:css-position-3; type:value; for:position; text:relative
+spec:css-position-3; type:value; for:position; text:sticky
+spec:css-overflow-3; type:dfn; text:scrollable overflow
+spec:css-contain-2; type:property; text:content-visibility
+spec:css-contain-2; type:dfn; text:skips its contents
+</pre>
+
+<pre class=anchors>
+spec: css-display-4; urlPrefix: https://drafts.csswg.org/css-display-4/
+    type: dfn
+        text: invisible; url: #invisible-box
+spec: css-visibility-visually-hidden; urlPrefix: https://arronei.github.io/CSS-Additions/visibility-visually-hidden/spec/
+    type: value; for: visibility; text: visually-hidden; url: #valdef-visibility-visually-hidden
+spec: html; urlPrefix: https://html.spec.whatwg.org/multipage/
+    urlPrefix: interaction.html
+        type: dfn
+            text: find-in-page; url: #find-in-page-2
+            text: ancestor revealing algorithm; url: #ancestor-revealing-algorithm
+            text: hidden until found; url: #attr-hidden-until-found-state
+</pre>
+
+<pre class=biblio>
+{
+    "VISUALLY-HIDDEN": {
+        "title": "CSS Visually Hidden Visibility",
+        "href": "https://arronei.github.io/CSS-Additions/visibility-visually-hidden/spec/",
+        "authors": ["Arron Eicholz"],
+        "publisher": "CSS Additions"
+    },
+    "TABS-ELEMENT": {
+        "title": "The tabs element",
+        "href": "https://arronei.github.io/HTML-Additions/tabs-element/spec/",
+        "authors": ["Arron Eicholz"],
+        "publisher": "HTML Additions"
+    },
+    "OPENABLE-ATTRIBUTE": {
+        "title": "The openable attribute",
+        "href": "https://arronei.github.io/HTML-Additions/openable-attribute/spec/",
+        "authors": ["Arron Eicholz"],
+        "publisher": "HTML Additions"
+    }
+}
+</pre>
+
+
+<h2 id=intro>Introduction</h2>
+
+*This section is non-normative.*
+
+A closed tab panel, a closed section of an FAQ, or a "Show more" block hides text that the user may still be looking
+for. Browsers can search such text and open it when there is a match, but no single CSS value hides a box that way:
+
+* ''display: none'' and ''visibility: hidden'' hide the box from everyone, and from find-in-page too.
+* ''visibility: visually-hidden'' [[VISUALLY-HIDDEN]] is the opposite. It hides the box from sight only, so assistive
+    technology and the <kbd>Tab</kbd> key still reach it, and find-in-page skips it.
+* ''content-visibility: hidden'' hides an element's contents, and find-in-page can reach them. But it doesn't hide the
+    element: its padding, border, background, and margin are still there, and it can still take focus.
+
+HTML uses the last one for <code>hidden="until-found"</code>. So this leaves an empty box on the page:
+
+<div class=example id=example-empty-box>
+    <pre highlight=html>
+    &lt;div hidden="until-found" style="padding: 1em; border: 1px solid">Returns are free for 30 days.&lt;/div>
+    </pre>
+
+    Until the text is found, the page shows a border with 2em of nothing in it.
+</div>
+
+This specification adds a value that hides the whole box:
+
+<div class=example id=example-intro>
+    <pre highlight=css>
+    [hidden="until-found" i] { visibility: hidden-until-found; }
+    </pre>
+
+    Now nothing shows and nothing takes up space. When the user searches for "returns", HTML removes the attribute, the
+    rule stops matching, and the box appears with its padding and border.
+</div>
+
+CSS only hides the box. Something has to open it when there is a match, and that is the host language's job. Where
+nothing can, find-in-page skips the text: see [[#find-in-page]].
+
+
+<h2 id=the-value>The ''visibility/hidden-until-found'' value</h2>
+
+<pre class=propdef partial>
+Name: visibility
+New values: hidden-until-found
+</pre>
+
+<dl dfn-for=visibility dfn-type=value>
+    <dt><dfn>hidden-until-found</dfn>
+    <dd>
+        The element and everything inside it are hidden from everyone and take up no space, as described in
+        [[#the-root]]. [=Find-in-page=] can still reach the contents if the host language can open them, as described
+        in [[#find-in-page]].
+</dl>
+
+The value inherits like every other value of 'visibility'. Boxes with this value are [=invisible=], as with
+''visibility/hidden'': they aren't painted, can't be hit or focused, and aren't exposed to assistive technology.
+
+<h3 id=the-root>The root of hidden contents</h3>
+
+An element is a <dfn export>hidden-until-found root</dfn> if its computed 'visibility' is
+''visibility/hidden-until-found'', its computed 'display' is not ''display/none'', and it has no parent element or its
+parent element's computed 'visibility' is not ''visibility/hidden-until-found''. A '::before' or '::after'
+pseudo-element, and an [=element-backed pseudo-element=] such as '::details-content', is a [=hidden-until-found root=]
+under the same conditions, with its [=originating element=] as its parent.
+
+For a [=hidden-until-found root=]:
+
+* 'content-visibility' computes to ''content-visibility/hidden'', so the root [=skips its contents=]. A descendant can't
+    show itself, whatever its own 'visibility' is.
+* If its specified 'position' is ''position/static'', ''position/relative'', or ''position/sticky'', 'position'
+    computes to ''position/absolute''. A root that is already ''position/absolute'' or ''position/fixed'' is unchanged.
+* 'display' is blockified, as for any absolutely positioned box, and ''display/contents'' computes to
+    ''display/block''. So a hidden table row or cell leaves its table, as it does with ''display: none''.
+* Its box doesn't contribute to the [=scrollable overflow=] of any box, so it can't cause scrollbars.
+
+Because the box is [=invisible=], out of the flow, and adds no overflow, its own size, padding, border, and margin have
+no effect that a user can see. They are not changed, so a transition of one of them doesn't start when the box is opened.
+
+Note: In a flex or grid container the root isn't an item, so it leaves no gap [[CSS-FLEXBOX-1]] [[CSS-GRID-1]].
+
+<div class=example id=example-descendant>
+    <pre highlight=css>
+    .closed { visibility: hidden-until-found; }
+    .icon { visibility: visible; }
+    </pre>
+
+    An icon inside a closed box stays hidden. With ''visibility: hidden'' it would show through.
+</div>
+
+<h3 id=find-in-page>Find-in-page, and who opens the box</h3>
+
+The contents of a [=hidden-until-found root=] are <dfn export>openable by the host language</dfn> if the host language
+defines a way to open them when they are found, that applies to the root as it is now. In HTML, the way is the
+[=ancestor revealing algorithm=], and it applies to:
+
+* an element whose <{html-global/hidden}> attribute is in the [=hidden until found=] state;
+* the contents of a <{details}> element that isn't open, such as its '::details-content' pseudo-element.
+
+Other specifications can add to these.
+
+When the user agent runs [=find-in-page=], it must search the text in a [=hidden-until-found root=] as if it were
+visible, if the contents of that root, and of every other [=hidden-until-found root=] around the text, are
+[=openable by the host language=]. Otherwise it must not match the text. When a match becomes the active one, the host
+language opens the contents.
+
+The same is true of the other ways to reach a place in a page that run the host language's steps, which in HTML are
+navigation to a [=url/fragment=] and to a text fragment.
+
+If the element still has ''visibility: hidden-until-found'' after the host language has opened it, it stays hidden. A
+style sheet should set the value only while the element is closed.
+
+<div class=example id=example-plain>
+    <pre highlight=html>
+    &lt;div class="closed">Returns are free for 30 days.&lt;/div>
+    </pre>
+
+    Nothing in HTML can open this <code>div</code>, so find-in-page skips its text. Otherwise the user would be taken to
+    a match that never appears. Here ''visibility/hidden-until-found'' hides like ''display: none''.
+</div>
+
+<div class=example id=example-details>
+    A page that draws a border around the contents of <code>details</code> elements:
+
+    <pre highlight=css>
+    details::details-content { border: 1px solid; padding: 1em; }
+    details:not([open])::details-content { visibility: hidden-until-found; }
+    </pre>
+
+    Without the second rule, the border and the padding show while the element is closed.
+</div>
+
+
+<h2 id=compare>The values of 'visibility' side by side</h2>
+
+*This section is non-normative.*
+
+<table class=data>
+    <thead>
+        <tr><th>Value<th>Seen<th>Takes up space<th>Assistive technology<th>Focus<th>Find-in-page<th>Can a descendant show itself?
+    <tbody>
+        <tr><th>''visibility/visible''<td>Yes<td>Yes<td>Yes<td>Yes<td>Yes<td>&ndash;
+        <tr><th>''visibility/hidden''<td>No<td>Yes<td>No<td>No<td>No<td>Yes
+        <tr><th>''visibility/force-hidden''<td>No<td>Yes<td>No<td>No<td>No<td>No
+        <tr><th>''visibility/collapse''<td>No<td>Not for table rows and columns, and flex items<td>No<td>No<td>No<td>Yes
+        <tr><th>''visibility/visually-hidden'' [[VISUALLY-HIDDEN]]<td>No<td>No<td>Yes<td>Yes<td>No<td>No
+        <tr><th>''visibility/hidden-until-found''<td>No<td>No<td>No<td>No<td>Yes, if the host language can open it<td>No
+</table>
+
+
+<h2 id=other-features>Interaction with other features</h2>
+
+: ''visibility: visually-hidden''
+:: A [=hidden-until-found root=] inside visually hidden content is hidden from everyone. Visually hidden content inside
+    a [=hidden-until-found root=] is skipped with the rest, so assistive technology doesn't reach it.
+: {{HTMLElement/innerText}}
+:: The {{HTMLElement/innerText}} of an element leaves out the text in a [=hidden-until-found root=] inside it, as it does
+    for ''visibility: hidden''.
+: Selection
+:: Skipped contents can't be selected [[!CSS-CONTAIN-2]], so a selection across the root doesn't copy its text.
+: {{Element/checkVisibility()}}
+:: Returns false for the descendants of a [=hidden-until-found root=], because their boxes are skipped. For the root
+    itself it returns false if the <code>visibilityProperty</code> or <code>checkVisibilityCSS</code> option is true, as
+    for ''visibility: hidden''.
+: Animations and transitions
+:: 'visibility' animates as specified in [[CSS-VALUES-4]]: between ''visibility/visible'' and
+    ''visibility/hidden-until-found'', the value is ''visibility/visible'' for the whole of the animation except its end
+    at ''visibility/hidden-until-found''. The computed 'position', 'display', and 'content-visibility' change at the same
+    moment, so a page can fade a closing box out.
+: The top layer
+:: An element in the top layer is laid out by the top layer's rules. If it is a [=hidden-until-found root=], it is still
+    [=invisible=] and [=skips its contents=].
+
+
+<h2 id=html>Use in HTML</h2>
+
+*This section is non-normative.*
+
+HTML's user agent style sheet could use the value in place of ''content-visibility: hidden'':
+
+<div class=example id=example-html>
+    <pre highlight=css>
+    [hidden="until-found" i]:not(embed) { visibility: hidden-until-found; }
+    details:not([open])::details-content { visibility: hidden-until-found; }
+    </pre>
+</div>
+
+That would remove the empty box that both can leave. It also changes pages that exist today: some may count on the
+padding or the margin that is left. See <a href="#issue-html">the open issue</a>. This specification doesn't make the
+change.
+
+New features don't have that problem. The proposals for a tabs element [[TABS-ELEMENT]] and an
+<code>openable</code> attribute [[OPENABLE-ATTRIBUTE]] use the value for closed panels and closed elements, and open
+them when text in them is found.
+
+
+<h2 id=fallback>Fallback</h2>
+
+*This section is non-normative.*
+
+User agents without support drop the declaration, so the content is visible. With
+<code>hidden="until-found"</code>, HTML's own rule still hides it, and only the empty box is left. For other
+elements, a page can say first what to do:
+
+<div class=example id=example-fallback>
+    <pre highlight=css>
+    .closed { visibility: hidden; visibility: hidden-until-found; }
+    </pre>
+</div>
+
+
+<h2 id=a11y>Accessibility considerations</h2>
+
+* The content is hidden from assistive technology as well as from sight, as closed content should be. So the page needs a
+    control that opens it, such as a button with <code>aria-expanded</code>. Find-in-page isn't a replacement for that:
+    the user has to know what to search for.
+* Content that should be read but not seen needs ''visibility: visually-hidden'' [[VISUALLY-HIDDEN]] instead.
+* The root can't be focused, unlike an element with ''content-visibility: hidden'', where focus can land on an empty box.
+* Some users find text with a command of their assistive technology and not with the browser's. That command searches
+    what is exposed to it, so it doesn't find this content. HTML has the same limit today.
+
+
+<h2 id=privacy>Privacy and security considerations</h2>
+
+When find-in-page opens content, the page can notice, and so learn that the user searched for something in it. HTML
+has this today, with the <code>beforematch</code> event and the <{details}> element, and says how user agents can limit
+it. This value adds no way to notice, because CSS doesn't open anything.
+
+Hidden text can be used to fill pages with keywords. This value makes that no easier than ''display: none'' does.
+
+
+<h2 id=alternate-proposals>Alternate proposals</h2>
+
+*This section is non-normative.*
+
+<h3 id=alt-content-visibility>A 'content-visibility' value</h3>
+
+''content-visibility: collapsed'' could hide the box as well as the contents. It would be a small step from
+''content-visibility/hidden''. But 'content-visibility' is about an element's contents and about skipping work, while
+this is about whether a box is seen, which is what authors look for in 'visibility'. It would also not pair with
+''visibility/visually-hidden''.
+
+<h3 id=alt-until-found>''until-found''</h3>
+
+The value could have the name of HTML's keyword. On its own, <code>visibility: until-found</code> doesn't say that the
+box is hidden.
+
+<h3 id=alt-find>Making ''visibility/visually-hidden'' findable</h3>
+
+One value could serve both uses if find-in-page searched visually hidden text. But a closed panel must not be read by
+assistive technology or be reached with the <kbd>Tab</kbd> key, and visually hidden text must be. And a match in
+visually hidden text never has anything to show.
+
+<h3 id=alt-event>An event for any element</h3>
+
+Find-in-page could search every element with this value and fire an event such as <code>beforematch</code>, so that a
+script opens it. A page that didn't listen would then have matches that never appear. HTML's
+<code>hidden="until-found"</code> already fires that event.
+
+
+<h2 id=issues>Open issues</h2>
+
+<div class=issue id=issue-plain>
+    **Elements that nothing can open.** Find-in-page skips the text of an element that the host language can't open, as in
+    <a href="#example-plain">the plain <code>div</code> example</a>. Should it be found all the same, with an event that
+    tells the page to open it? Should a developer tool warn that the value does nothing more than ''display: none'' there?
+</div>
+
+<div class=issue id=issue-html>
+    **Changing HTML's own rules.** Can <code>hidden="until-found"</code> and <code>details</code> use this value without
+    breaking pages? Until they do, authors can use it as in <a href="#example-intro">the introduction</a>.
+</div>
+
+<div class=issue id=issue-computed>
+    **Changing other computed values.** 'position', 'display', and 'content-visibility' compute to something else because
+    of 'visibility'. ''visibility/visually-hidden'' does the same with 'position'. The alternative is to change only what
+    is used, which <code>getComputedStyle()</code> doesn't show.
+</div>
+
+<div class=issue id=issue-name>
+    **The name.** ''visibility/hidden-until-found'' is long. Is there a shorter name that says both that the box is hidden
+    and that a search can reach it?
+</div>
