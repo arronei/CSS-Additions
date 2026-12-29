@@ -26,5 +26,5 @@ spec, not the polyfill, and load no polyfill unless the URL has `?polyfill`. The
 
 ## With the polyfill
 
-15 of the 30 subtests pass with the polyfill. [expected-failures.json](../polyfill/expected-failures.json) lists the others,
+15 of the 34 subtests pass with the polyfill. [expected-failures.json](../polyfill/expected-failures.json) lists the others,
 and [REQUIREMENTS.md](REQUIREMENTS.md#expected-failures-with-the-polyfill) gives the reasons.

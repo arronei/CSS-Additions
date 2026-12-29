@@ -71,6 +71,25 @@
   }, 'a hidden table cell or row leaves its table');
 
   test((t) => {
+    const $ = fixture(t, `<div id="before">Before</div><table id="table" class="huf"><tr><td><b id="visible" style="visibility: visible">T</b></table>
+      <div id="css" class="huf" style="display: inline-table">T</div><div id="after">After</div>`);
+    for (const id of ['table', 'css']) {
+      assert_root($(id));
+      assert_equals(getComputedStyle($(id)).display, 'block', `${id} computes to block, because a table can't skip its contents (#the-root)`);
+    }
+    assert_equals($('after').getBoundingClientRect().top, $('before').getBoundingClientRect().bottom, 'so a hidden table takes up no space');
+    assert_false($('visible').checkVisibility(), 'and nothing in it can show itself');
+  }, 'a table can be a root');
+
+  test((t) => {
+    const $ = fixture(t, `<svg width="100" height="100"><g id="g" class="huf"><rect id="in" width="40" height="40"/><rect id="visible" x="50" width="40" height="40" style="visibility: visible"/></g></svg>`);
+    assert_equals(getComputedStyle($('g')).visibility, 'hidden-until-found', 'precondition: the value');
+    const { left, top } = $('g').ownerSVGElement.getBoundingClientRect();
+    assert_not_equals(document.elementFromPoint(left + 20, top + 20), $('in'), 'a shape with the value is invisible (#the-root)');
+    assert_equals(document.elementFromPoint(left + 70, top + 20), $('visible'), 'and one that is visible shows, as in a hidden group (#the-root)');
+  }, 'in an SVG image the value hides like hidden');
+
+  test((t) => {
     const $ = fixture(t, `<div id="scroller" style="position: relative; width: 100px; height: 100px; overflow: auto">
       <div id="a" class="huf" style="left: 500px; top: 500px; width: 300px; height: 300px">A</div></div>`);
     assert_root($('a'));
@@ -157,4 +176,25 @@
     animation.currentTime = 1000;
     assert_root($('a'), 'at the end');
   }, 'an animation to the value is visible until its end');
+
+  test((t) => {
+    const $ = fixture(t, '<style>#a { display: flex; transition: visibility 1s linear; }</style><div id="before">Before</div><div id="a" class="box"><p id="p">A</p></div><div id="after">After</div>');
+    const values = () => { const { display, position, contentVisibility, visibility } = getComputedStyle($('a')); return [display, position, contentVisibility, visibility].join(' '); };
+    const top = () => $('after').getBoundingClientRect().top;
+    const open = 'flex static visible visible';
+    assert_equals(values(), open, 'precondition: open');
+    const opened = top();
+    $('a').classList.add('huf');
+    getComputedStyle($('a')).visibility;
+    const [transition] = $('a').getAnimations();
+    assert_true(!!transition, 'a transition starts (#other-features)');
+    transition.pause();
+    transition.currentTime = 500;
+    assert_equals(values(), open, 'half way, the box is as it was, and nothing else has changed either (#other-features)');
+    assert_equals(top(), opened, 'it still takes up its space');
+    assert_true($('p').checkVisibility(), 'and its contents are rendered');
+    transition.finish();
+    assert_root($('a'), 'at the end');
+    assert_equals(top(), $('before').getBoundingClientRect().bottom, 'and then takes up no space');
+  }, 'a transition to the value keeps the box in place until its end');
 </script>
