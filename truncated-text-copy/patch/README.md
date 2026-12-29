@@ -10,7 +10,7 @@ Web Platform Incubator (WPI) updates the patch every day so that it still applie
 | View the changes | [Side-by-side diff](https://arronei.github.io/CSS-Additions/diff/?patch=truncated-text-copy), with the changed files listed on the left |
 | Native demo | [Demo](../demo/): checks the browser's own implementation, with no polyfill, and shows pass, fail, or not supported for each behavior |
 | Chromium revision | [`82d80ef58c5649e3c0adce480df0e1e476d55c7e`](https://chromium.googlesource.com/chromium/src/+/82d80ef58c5649e3c0adce480df0e1e476d55c7e) |
-| Status | **Built; passed 74 of 75 tests on 2026-12-29.** See the Checks table and the results page. |
+| Status | Verified 2026-12-29: it applied, built, and passed 75 of 75 tests |
 | Runtime flag | `TruncatedTextCopy` |
 
 ## Checks
@@ -22,7 +22,7 @@ them cover yet.
 
 | Check | Result | |
 | --- | --- | --- |
-| Works: the proposal's tests and the patch's own tests pass | Not passed: 74/75 proposal tests on Chromium 82d80ef58c, in a one-off build with other patches, with only this feature on. web_tests: 10 tests ran as expected. 1 didn't, on the subtest that also fails in the proposal's tests: Shift+Right over the ellipsis of a clamped box. | [Details](RESULTS.md#works) |
+| Works: the proposal's tests and the patch's own tests pass | Passed: 75/75 proposal tests on Chromium 82d80ef58c, in a one-off build with other patches, with only this feature on. web_tests: All 11 tests ran as expected. | [Details](RESULTS.md#works) |
 | Memory safety: no errors under AddressSanitizer | Pending: not run yet | [Details](RESULTS.md#memory-safety) |
 | No regressions in existing Chromium tests | Pending: not run yet | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
@@ -203,6 +203,12 @@ vpython3 third_party/blink/tools/run_web_tests.py -t Default --additional-driver
 ```
 
 ## Changes since the last patch
+
+A test takes the end of a clamped box's text for the end of the box.
+
+- Only the Shift+Right test in a clamped box changed. The patch's code is the same.
+
+**Before that**
 
 The arrow keys step over an ellipsis, and a drag that ends on it highlights it.
 

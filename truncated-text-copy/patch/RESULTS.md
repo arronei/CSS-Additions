@@ -4,32 +4,15 @@ Every test and check behind the [patch page](README.md)'s Checks table. For anyt
 
 ## Works
 
-**Not passed**: 74/75 proposal tests on Chromium 82d80ef58c, in a one-off build with other patches, with only this feature on. web_tests: 10 tests ran as expected. 1 didn't, on the subtest that also fails in the proposal's tests: Shift+Right over the ellipsis of a clamped box.
+**Passed**: 75/75 proposal tests on Chromium 82d80ef58c, in a one-off build with other patches, with only this feature on. web_tests: All 11 tests ran as expected.
 
 The proposal's own tests in Chrome with only this feature on, then the patch's web_tests in `wpt_internal/truncated-text-copy`.
 
-Ran 2026-12-29 15:50 UTC on Chromium [`82d80ef58c`](https://chromium.googlesource.com/chromium/src/+/82d80ef58c5649e3c0adce480df0e1e476d55c7e).
+Ran 2026-12-29 20:05 UTC on Chromium [`82d80ef58c`](https://chromium.googlesource.com/chromium/src/+/82d80ef58c5649e3c0adce480df0e1e476d55c7e).
 
-21 tests: 19 passed, 2 failed.
+21 tests: 21 passed.
 
-### Didn't pass or didn't run
-
-- `truncated-text-copy/tests/truncated-text-copy-selecting.https.html`: **failed** (22/23 subtests). After three key presses the caret is at the very end of the text, where the spec wants it. The test takes that place for hidden text.
-  <details><summary>Log excerpt</summary>
-
-  <pre>[FAIL] Shift+Right steps over the ellipsis of a clamped box in one key press, and never stops in the hidden lines
-    assert_false: after Shift+Right 3 time(s), the focus should never be inside the clamp&#39;s hidden run, on a hidden line or the rest of the last line shown: one press steps over the marker (#selecting, #line-clamp); got &quot;uvwxyz|&quot; expected false got true</pre>
-
-  </details>
-- `wpt_internal/truncated-text-copy/truncated-text-copy-selecting.https.html`: **failed** (FAIL). After three key presses the caret is at the very end of the text, where the spec wants it. The test takes that place for hidden text.
-  <details><summary>Log excerpt</summary>
-
-  <pre>[FAIL] Shift+Right steps over the ellipsis of a clamped box in one key press, and never stops in the hidden lines
-    assert_false: after Shift+Right 3 time(s), the focus should never be inside the clamp&#39;s hidden run, on a hidden line or the rest of the last line shown: one press steps over the marker (#selecting, #line-clamp); got &quot;uvwxyz|&quot; expected false got true</pre>
-
-  </details>
-
-<details markdown="1"><summary>19 passed</summary>
+<details markdown="1"><summary>21 passed</summary>
 
 - `truncated-text-copy/tests/truncated-text-copy-accessibility.html` (1/1 subtests)
 - `truncated-text-copy/tests/truncated-text-copy-highlight-cleared-by-script.html` (1/1 subtests)
@@ -39,6 +22,7 @@ Ran 2026-12-29 15:50 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
 - `truncated-text-copy/tests/truncated-text-copy-hit-testing.tentative.html` (2/2 subtests)
 - `truncated-text-copy/tests/truncated-text-copy-mixed-direction-hit-testing.tentative.html` (12/12 subtests)
 - `truncated-text-copy/tests/truncated-text-copy-mixed-direction.https.html` (23/23 subtests)
+- `truncated-text-copy/tests/truncated-text-copy-selecting.https.html` (23/23 subtests)
 - `truncated-text-copy/tests/truncated-text-copy-selection-api.https.html` (10/10 subtests)
 - `wpt_internal/truncated-text-copy/edge-cases.html`
 - `wpt_internal/truncated-text-copy/truncated-text-copy-accessibility.html`
@@ -49,6 +33,7 @@ Ran 2026-12-29 15:50 UTC on Chromium [`82d80ef58c`](https://chromium.googlesourc
 - `wpt_internal/truncated-text-copy/truncated-text-copy-hit-testing.tentative.html`
 - `wpt_internal/truncated-text-copy/truncated-text-copy-mixed-direction-hit-testing.tentative.html`
 - `wpt_internal/truncated-text-copy/truncated-text-copy-mixed-direction.https.html`
+- `wpt_internal/truncated-text-copy/truncated-text-copy-selecting.https.html`
 - `wpt_internal/truncated-text-copy/truncated-text-copy-selection-api.https.html`
 
 </details>
