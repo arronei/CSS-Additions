@@ -9,8 +9,8 @@ Web Platform Incubator (WPI) updates the patch every day so that it still applie
 | Patch | [`scroll-sync.patch`](scroll-sync.patch) · <a href="scroll-sync.patch" download>Download</a> |
 | View the changes | [Side-by-side diff](https://arronei.github.io/CSS-Additions/diff/?patch=scroll-sync), with the changed files listed on the left |
 | Native demo | [Demo](../demo/): checks the browser's own implementation, with no polyfill, and shows pass, fail, or not supported for each behavior |
-| Chromium revision | [`37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259) |
-| Status | **Latest run 2026-12-26 on Chromium 37b5b9c89f:** didn't pass works, memory; see the results page. |
+| Chromium revision | [`82d80ef58c5649e3c0adce480df0e1e476d55c7e`](https://chromium.googlesource.com/chromium/src/+/82d80ef58c5649e3c0adce480df0e1e476d55c7e) |
+| Status | Verified 2026-12-29: it applied, built, and passed 244 of 244 tests |
 | Runtime flag | `ScrollSync` |
 
 ## Checks
@@ -22,9 +22,9 @@ them cover yet.
 
 | Check | Result | |
 | --- | --- | --- |
-| Works: the proposal's tests and the patch's own tests pass | Not passed: 239/244 proposal tests; web_tests: 22 tests ran as expected, 2 didn't: New failures: wpt_internal/scroll-sync/scroll-sync-held-user-input.html, wpt_internal/scroll-sync/scroll-sync-examples.html | [Details](RESULTS.md#works) |
-| Memory safety: no errors under AddressSanitizer | Not passed: 565 tests ran as expected, 3 didn't: Unsteady: external/wpt/css/cssom-view/cssom-geometryutils-connected-callback.html. New failures: wpt_internal/scroll-sync/scroll-sync-examples.html, wpt_internal/scroll-sync/scroll-sync-held-user-input.html | [Details](RESULTS.md#memory-safety) |
-| No regressions in existing Chromium tests | Passed: All 544 tests ran as expected. | [Details](RESULTS.md#regressions) |
+| Works: the proposal's tests and the patch's own tests pass | Passed: 244/244 proposal tests on Chromium 82d80ef58c, in a one-off build with other patches, with only this feature on. web_tests: 24 tests ran as expected. | [Details](RESULTS.md#works) |
+| Memory safety: no errors under AddressSanitizer | Pending: not run yet | [Details](RESULTS.md#memory-safety) |
+| No regressions in existing Chromium tests | Pending: not run yet | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
 | Security review | Passed: the notes are in Details | [Details](RESULTS.md#security-review) |
 
@@ -54,7 +54,9 @@ Adds the `scroll-sync` shorthand and its four longhands, which make scroll conta
 - Each synced box keeps a held offset per axis (`#held`), dropped only when its range reaches it or its group name, sync scope or box changes.
 - A scroll by a distance moves the group position by that distance, limited to the group range.
 - On the main thread (arrow and page keys, through `ScrollableArea::UserScroll`) that is the whole, unclamped distance. So keys on a member at its end move the group on, and chain to an ancestor only at the group's end.
-- For compositor scrolls it is what the box moved.
+- The wheel works the same way over a member that is at its end or holds an offset: `MouseWheelEventManager` gives the event, if no listener canceled it, to `CSSScrollSync::HandleWheelEvent`, which finds the first box in the scroll chain that can scroll or whose group can move. Members with less to scroll than their group are registered as blocking wheel event targets, so the compositor asks first.
+- For other compositor scrolls it is what the box moved.
+- Group positions and proportions use the rounded offset that script reads.
 
 **Joining a group**
 
@@ -70,15 +72,18 @@ Adds the `scroll-sync` shorthand and its four longhands, which make scroll conta
 
 ### Not implemented yet
 
-- Compositor-thread scrolls (wheel, touch, compositor-driven fling): the compositor doesn't tell the main thread the distance past the end of a box's range, and chains to the ancestor itself, so a wheel or touch scroll on a member at its end, or by more than a held member's own range, moves the group only by what the box moved, and the ancestor scrolls; the compositor also snaps a held box at the end of a gesture. Moving the group on the compositor thread (the same-frame guarantee for threaded scrolls) is not implemented either: targets can lag a frame during a fling.
+- Wheel: a turn of the wheel that starts over a member that is at its end or holds an offset moves the group on the main thread, instantly rather than smoothly.
+  - A single gesture that starts inside the member's own range and passes its end stops there until the next gesture, because the compositor is already scrolling and doesn't tell the main thread the distance past the end.
+  - Touch panning and flings have the same limit: they move the group only by what the box moved, and the ancestor scrolls.
+  - Moving the group on the compositor thread isn't implemented, so members can lag a frame during a fling.
+- While a member has less to scroll than its group, the wheel over it waits for the main thread, as it does with a wheel event listener that isn't passive. Other members and pages scroll as before.
 - Arrow and page keys handled for a member at its end or holding an offset move the group instantly, not as a smooth animation step by step. The viewport's key scrolls go through RootFrameViewport and aren't handled that way.
 - The joining, layout-change, snapping and scroll-anchoring rules, and each scroll of a member, collect every scroll container of the frame (no group index).
 - A scrollbar thumb drag counts as a scroll to a position only when Blink sees the thumb as pressed; compositor-thread thumb drags may count as scrolls by a distance.
 - Pinch zoom: the viewport group uses the layout viewport's offset, which is what the spec asks, but this wasn't checked.
 - Typed OM (attributeStyleMap) has no special handling for the tree-scoped 'all' of scroll-sync-scope beyond what anchor-scope gets.
-- webexposed css-property-listing expectations are not updated.
+- Chromium's list of CSS properties (webexposed/css-property-listing) is not updated.
 - The make_computed_style_base.py ALIGNMENT_ORDER list gains '`Vector<CSSValueID>`' for the axis and mode fields.
-- Not verified by building: the hand-written C++ was checked by reading headers at the base revision; the joining step's extra lifecycle pass (scrolling after pre-paint and repeating the loop) and the discrete animation path weren't run.
 
 ## Before you start
 
@@ -101,8 +106,8 @@ In your Chromium `src` folder, start a branch at the revision the patch was made
 which keeps the patch's commit message and author:
 
 ```sh
-git fetch origin 37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259
-git checkout -b incubator/scroll-sync 37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259
+git fetch origin 82d80ef58c5649e3c0adce480df0e1e476d55c7e
+git checkout -b incubator/scroll-sync 82d80ef58c5649e3c0adce480df0e1e476d55c7e
 gclient sync
 python3 path/to/apply-patches.py path/to/scroll-sync.patch
 ```
@@ -132,6 +137,7 @@ The patch changes these files:
 - `third_party/blink/renderer/core/css/resolver/style_builder_converter.h`
 - `third_party/blink/renderer/core/css/style_property_serializer.cc`
 - `third_party/blink/renderer/core/frame/local_frame_view.cc`
+- `third_party/blink/renderer/core/input/mouse_wheel_event_manager.cc`
 - `third_party/blink/renderer/core/paint/paint_layer_scrollable_area.cc`
 - `third_party/blink/renderer/core/scroll/build.gni`
 - `third_party/blink/renderer/core/scroll/css_scroll_sync.cc`
@@ -218,22 +224,13 @@ vpython3 third_party/blink/tools/run_web_tests.py -t Default --additional-driver
 
 ## Changes since the last patch
 
-Brought up to the reviewed spec and tests (CSS-Additions ac5984b).
+The wheel over a member that is stopped at its end now moves its group, and proportions follow the offset that script reads.
 
-- Scrolls of synced boxes in no group are recorded for the leader.
-- Clamping and anchoring no longer sync or change the leader.
-- Leaders with nothing to scroll are passed over. 'Joined' now means the element's name, scope or box changed.
-- The held offset is dropped only when the range reaches it or on such a change, or when the element stops being a member, and a held box goes to its held offset or new end when its range changes.
-- A scroll by a distance is the group position plus the distance limited to the group range, with a new main-thread hook in `ScrollableArea::UserScroll` for the unclamped key distance and chaining only at the group's end.
-- Targets are moved in shadow-including tree order, before the source's scroll event is queued.
-- The joining step moved from every style and layout update to once per rendering update after resize observations and before paint.
-- Snap checks are per axis, for held boxes too, in `ScrollableArea::PerformSnapping` (replacing the whole-box skip in `ExecutePendingSnapUpdates`).
-- Discrete animation needs no code (the properties are valid in keyframes and have equality cases).
-- Re-synced every test file, including the new ones, and extended `edge-cases.html`; the `test_changes` entry for `scroll-sync-computed.html` is gone, since the proposal's test now fixes it.
-
-**After review**
-
-- When the group correction moves a source box inside its own scroll (a held box sent back to its end), `ScrollableArea::ScrollOffsetChanged` now gives the scroll animator the corrected offset instead of the stale one, so the next animated scroll doesn't jump; and when the joining step scrolls and repeats the lifecycle loop, the post-layout snapshot steps run again, as after resize observations, so scroll timelines don't lag a frame.
+- `CSSScrollSync::HandleWheelEvent` handles the wheel on the main thread for members at their end or holding an offset, with nested scroll containers, `overscroll-behavior`, Shift and diagonal scrolls taken into account.
+- Members with less to scroll than their group are registered as blocking wheel event targets, once per rendering update, and removed again when they no longer need it.
+- The group position and scroll proportion come from the web-exposed offset, as the spec now says.
+- A scroll of less than a pixel no longer counts as the end of the group.
+- `edge-cases.html` has five new subtests: a canceled wheel event, a scroll container in a member, a member whose longer partner is gone, a member with nothing to scroll, and rounding.
 
 ## Feedback
 

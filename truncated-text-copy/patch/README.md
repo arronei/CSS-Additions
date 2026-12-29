@@ -9,8 +9,8 @@ Web Platform Incubator (WPI) updates the patch every day so that it still applie
 | Patch | [`truncated-text-copy.patch`](truncated-text-copy.patch) · <a href="truncated-text-copy.patch" download>Download</a> |
 | View the changes | [Side-by-side diff](https://arronei.github.io/CSS-Additions/diff/?patch=truncated-text-copy), with the changed files listed on the left |
 | Native demo | [Demo](../demo/): checks the browser's own implementation, with no polyfill, and shows pass, fail, or not supported for each behavior |
-| Chromium revision | [`37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259) |
-| Status | **Latest run 2026-12-26 on Chromium 37b5b9c89f:** didn't pass works, memory, regressions; see the results page. |
+| Chromium revision | [`82d80ef58c5649e3c0adce480df0e1e476d55c7e`](https://chromium.googlesource.com/chromium/src/+/82d80ef58c5649e3c0adce480df0e1e476d55c7e) |
+| Status | **Built; passed 74 of 75 tests on 2026-12-29.** See the Checks table and the results page. |
 | Runtime flag | `TruncatedTextCopy` |
 
 ## Checks
@@ -22,9 +22,9 @@ them cover yet.
 
 | Check | Result | |
 | --- | --- | --- |
-| Works: the proposal's tests and the patch's own tests pass | Not passed: 70/75 proposal tests; web_tests: 9 tests ran as expected, 2 didn't: New failures: wpt_internal/truncated-text-copy/truncated-text-copy-selecting.https.html, wpt_internal/truncated-text-copy/truncated-text-copy-highlight-gesture.html | [Details](RESULTS.md#works) |
-| Memory safety: no errors under AddressSanitizer | Not passed: 312 tests ran as expected, 12 didn't: 5 of them also fail without the feature. Unsteady: external/wpt/clipboard-apis/async-write-image-read-image.https.html, external/wpt/clipboard-apis/async-write-blobs-read-blobs.https.html, external/wpt/clipboard-apis/async-write-html-read-html.https.html, external/wpt/clipboard-apis/async-html-script-removal.https.html. New failures: external/wpt/clipboard-apis/async-navigator-clipboard-write-domstring.https.html, wpt_internal/truncated-text-copy/truncated-text-copy-selecting.https.html, wpt_internal/truncated-text-copy/truncated-text-copy-highlight-gesture.html | [Details](RESULTS.md#memory-safety) |
-| No regressions in existing Chromium tests | Not passed: 302 tests ran as expected, 11 didn't: 5 of them also fail without the feature. Unsteady: external/wpt/clipboard-apis/async-svg-read-write.tentative.https.html, external/wpt/clipboard-apis/async-write-image-read-image.https.html, external/wpt/clipboard-apis/async-html-script-removal.https.html, external/wpt/clipboard-apis/async-write-html-read-html.https.html, external/wpt/clipboard-apis/async-write-blobs-read-blobs.https.html. New failures: external/wpt/clipboard-apis/async-navigator-clipboard-write-domstring.https.html | [Details](RESULTS.md#regressions) |
+| Works: the proposal's tests and the patch's own tests pass | Not passed: 74/75 proposal tests on Chromium 82d80ef58c, in a one-off build with other patches, with only this feature on. web_tests: 10 tests ran as expected. 1 didn't, on the subtest that also fails in the proposal's tests: Shift+Right over the ellipsis of a clamped box. | [Details](RESULTS.md#works) |
+| Memory safety: no errors under AddressSanitizer | Pending: not run yet | [Details](RESULTS.md#memory-safety) |
+| No regressions in existing Chromium tests | Pending: not run yet | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
 | Security review | Passed: the notes are in Details | [Details](RESULTS.md#security-review) |
 
@@ -62,10 +62,10 @@ Adds the proposal's extended copy as a Blink editing command, `CopyWithHiddenTex
 - No browser UI.
   - The context menu item ("Copy with hidden text", shown only when the selection includes an ellipsis, optionally with a character count), the touch toolbar entry and any shortcut need chrome/app strings and command ids and a ContextMenuParams flag through content/, which this sparse checkout doesn't have.
   - The command exists for the browser to call, by name, through the existing ExecuteEditCommand path.
-- No marker flag on selection endpoints, and the ellipsis isn't painted with ::selection: a selection the user ends on the ellipsis looks like one that ends before it, and a DOM range can't tell the end of the visible text from the ellipsis.
-  - So the command counts a selection that ends exactly where the visible text ends (also one made by script) as including the ellipsis, and "only the ellipsis" is a caret on the truncation point, or a selection that starts there.
-  - The highlight reftests (highlight, highlight-gesture, highlight-cleared-by-script, highlight-cleared-when-undrawn) fail for this.
-- Shift+Right and Shift+Left still step through the hidden text one character at a time (the four keyboard subtests in selecting fail), and autoscroll during a drag near the box's edge can still show hidden text.
+- Which selections offer the command: a selection that ends exactly where the visible text ends, also one made by script, still counts as including the ellipsis, though the spec asks for a gesture that ends on it. The ellipsis is highlighted only for a gesture, as the spec says.
+- The highlight after a gesture works for the mouse, not for touch handles or for a double click on the ellipsis alone, and not for a drag that starts on an ellipsis whose truncation point is between two elements.
+- The arrow keys don't step over the text hidden on a line that shows text on both sides of it (mixed directions), or inside a hidden inline block; they go through it one character at a time. In editable text they always do.
+- Autoscroll during a drag near the box's edge can still show hidden text.
 - Only the first fragment of a block-fragmented inline formatting context (multicol, printing) is searched for ellipses.
 - The attached word uses Blink's word boundaries, so punctuation right before the ellipsis (for example a hyphen) can count as the word.
 - The MappedEditingCommands histogram enum isn't updated for the new command id (141). The previous command, PasteFromImageUrl, isn't in it either.
@@ -95,8 +95,8 @@ In your Chromium `src` folder, start a branch at the revision the patch was made
 which keeps the patch's commit message and author:
 
 ```sh
-git fetch origin 37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259
-git checkout -b incubator/truncated-text-copy 37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259
+git fetch origin 82d80ef58c5649e3c0adce480df0e1e476d55c7e
+git checkout -b incubator/truncated-text-copy 82d80ef58c5649e3c0adce480df0e1e476d55c7e
 gclient sync
 python3 path/to/apply-patches.py path/to/truncated-text-copy.patch
 ```
@@ -114,14 +114,21 @@ The patch changes these files:
 - `chrome/browser/about_flags.cc`
 - `chrome/browser/flag-metadata.json`
 - `chrome/browser/flag_descriptions.h`
+- `third_party/blink/renderer/core/editing/build.gni`
 - `third_party/blink/renderer/core/editing/commands/clipboard_commands.cc`
 - `third_party/blink/renderer/core/editing/commands/clipboard_commands.h`
 - `third_party/blink/renderer/core/editing/commands/editing_command_type.h`
 - `third_party/blink/renderer/core/editing/commands/editor_command.cc`
 - `third_party/blink/renderer/core/editing/commands/editor_command_names.h`
+- `third_party/blink/renderer/core/editing/dom_selection.cc`
+- `third_party/blink/renderer/core/editing/frame_selection.cc`
+- `third_party/blink/renderer/core/editing/frame_selection.h`
 - `third_party/blink/renderer/core/editing/layout_selection.cc`
 - `third_party/blink/renderer/core/editing/layout_selection.h`
 - `third_party/blink/renderer/core/editing/selection_controller.cc`
+- `third_party/blink/renderer/core/editing/selection_modifier.cc`
+- `third_party/blink/renderer/core/editing/truncated_text.cc`
+- `third_party/blink/renderer/core/editing/truncated_text.h`
 - `third_party/blink/renderer/core/layout/inline/inline_cursor.cc`
 - `third_party/blink/renderer/core/layout/inline/inline_cursor.h`
 - `third_party/blink/renderer/core/layout/layout_text.cc`
@@ -196,6 +203,14 @@ vpython3 third_party/blink/tools/run_web_tests.py -t Default --additional-driver
 ```
 
 ## Changes since the last patch
+
+The arrow keys step over an ellipsis, and a drag that ends on it highlights it.
+
+- Extending or moving the selection by characters or words goes over an ellipsis and the text it hides in one press (new `editing/truncated_text.cc`, used by `SelectionModifier`), also in a clamped box.
+- `FrameSelection` keeps the spec's marker flag for each end of the selection. A mouse press or drag on an ellipsis sets it; moving that end, a selection made by script, or the ellipsis not being drawn anymore clears it. An end with the flag highlights the ellipsis.
+- Four new subtests in `edge-cases.html`: stepping by characters and words, a clamped box with an earlier ellipsis, editable text, and mixed directions.
+
+**Before that**
 
 Brought up to the rewritten tests (40 subtests in 8 automated files, `REQUIREMENTS.md`).
 
