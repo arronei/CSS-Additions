@@ -2,7 +2,7 @@
 
 This folder holds a Chromium patch that implements [Copying truncated text](../) natively, behind a runtime flag. Build Chromium
 with it to try the proposal without its polyfill and to run its conformance tests against a real implementation.
-Project Incubator updates the patch every day so that it still applies to the latest Chromium.
+Web Platform Incubator (WPI) updates the patch every day so that it still applies to the latest Chromium.
 
 | | |
 | --- | --- |
@@ -15,7 +15,7 @@ Project Incubator updates the patch every day so that it still applies to the la
 
 ## Checks
 
-Project Incubator publishes a patch as soon as it's written, marked as not built or tested yet, and fills in these
+WPI publishes a patch as soon as it's written, marked as not built or tested yet, and fills in these
 results as they come in, on the revision above. Its
 [quality gates](https://github.com/arronei/project-incubator#quality-gates) say what each check covers and what none of
 them cover yet.
@@ -62,10 +62,10 @@ Adds the proposal's extended copy as a Blink editing command, `CopyWithHiddenTex
 - No browser UI.
   - The context menu item ("Copy with hidden text", shown only when the selection includes an ellipsis, optionally with a character count), the touch toolbar entry and any shortcut need chrome/app strings and command ids and a ContextMenuParams flag through content/, which this sparse checkout doesn't have.
   - The command exists for the browser to call, by name, through the existing ExecuteEditCommand path.
-- No marker flag on selection endpoints, and the ellipsis isn't painted with ::selection: a selection the user ends on the ellipsis looks like one that ends before it, and a DOM range can't tell the end of the visible text from the ellipsis.
-  - So the command counts a selection that ends exactly where the visible text ends (also one made by script) as including the ellipsis, and "only the ellipsis" is a caret on the truncation point, or a selection that starts there.
-  - The highlight reftests (highlight, highlight-gesture, highlight-cleared-by-script, highlight-cleared-when-undrawn) fail for this.
-- Shift+Right and Shift+Left still step through the hidden text one character at a time (the four keyboard subtests in selecting fail), and autoscroll during a drag near the box's edge can still show hidden text.
+- Which selections offer the command: a selection that ends exactly where the visible text ends, also one made by script, still counts as including the ellipsis, though the spec asks for a gesture that ends on it. The ellipsis is highlighted only for a gesture, as the spec says.
+- The highlight after a gesture works for the mouse, not for touch handles or for a double click on the ellipsis alone, and not for a drag that starts on an ellipsis whose truncation point is between two elements.
+- The arrow keys don't step over the text hidden on a line that shows text on both sides of it (mixed directions), or inside a hidden inline block; they go through it one character at a time. In editable text they always do.
+- Autoscroll during a drag near the box's edge can still show hidden text.
 - Only the first fragment of a block-fragmented inline formatting context (multicol, printing) is searched for ellipses.
 - The attached word uses Blink's word boundaries, so punctuation right before the ellipsis (for example a hyphen) can count as the word.
 - The MappedEditingCommands histogram enum isn't updated for the new command id (141). The previous command, PasteFromImageUrl, isn't in it either.
@@ -114,14 +114,21 @@ The patch changes these files:
 - `chrome/browser/about_flags.cc`
 - `chrome/browser/flag-metadata.json`
 - `chrome/browser/flag_descriptions.h`
+- `third_party/blink/renderer/core/editing/build.gni`
 - `third_party/blink/renderer/core/editing/commands/clipboard_commands.cc`
 - `third_party/blink/renderer/core/editing/commands/clipboard_commands.h`
 - `third_party/blink/renderer/core/editing/commands/editing_command_type.h`
 - `third_party/blink/renderer/core/editing/commands/editor_command.cc`
 - `third_party/blink/renderer/core/editing/commands/editor_command_names.h`
+- `third_party/blink/renderer/core/editing/dom_selection.cc`
+- `third_party/blink/renderer/core/editing/frame_selection.cc`
+- `third_party/blink/renderer/core/editing/frame_selection.h`
 - `third_party/blink/renderer/core/editing/layout_selection.cc`
 - `third_party/blink/renderer/core/editing/layout_selection.h`
 - `third_party/blink/renderer/core/editing/selection_controller.cc`
+- `third_party/blink/renderer/core/editing/selection_modifier.cc`
+- `third_party/blink/renderer/core/editing/truncated_text.cc`
+- `third_party/blink/renderer/core/editing/truncated_text.h`
 - `third_party/blink/renderer/core/layout/inline/inline_cursor.cc`
 - `third_party/blink/renderer/core/layout/inline/inline_cursor.h`
 - `third_party/blink/renderer/core/layout/layout_text.cc`
@@ -196,6 +203,14 @@ vpython3 third_party/blink/tools/run_web_tests.py -t Default --additional-driver
 ```
 
 ## Changes since the last patch
+
+The arrow keys step over an ellipsis, and a drag that ends on it highlights it.
+
+- Extending or moving the selection by characters or words goes over an ellipsis and the text it hides in one press (new `editing/truncated_text.cc`, used by `SelectionModifier`), also in a clamped box.
+- `FrameSelection` keeps the spec's marker flag for each end of the selection. A mouse press or drag on an ellipsis sets it; moving that end, a selection made by script, or the ellipsis not being drawn anymore clears it. An end with the flag highlights the ellipsis.
+- Four new subtests in `edge-cases.html`: stepping by characters and words, a clamped box with an earlier ellipsis, editable text, and mixed directions.
+
+**Before that**
 
 Brought up to the rewritten tests (40 subtests in 8 automated files, `REQUIREMENTS.md`).
 
