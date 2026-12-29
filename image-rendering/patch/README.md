@@ -10,7 +10,7 @@ Web Platform Incubator (WPI) updates the patch every day so that it still applie
 | View the changes | [Side-by-side diff](https://arronei.github.io/CSS-Additions/diff/?patch=image-rendering), with the changed files listed on the left |
 | Native demo | [Demo](../demo/): checks the browser's own implementation, with no polyfill, and shows pass, fail, or not supported for each behavior |
 | Chromium revision | [`37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259) |
-| Status | **Latest run 2026-12-26 on Chromium 37b5b9c89f:** didn't pass works, memory, regressions; see the results page. |
+| Status | Verified 2026-12-29: it applied, built, and passed 199 of 199 tests |
 | Runtime flag | `ImageRenderingFilters` |
 
 ## Checks
@@ -22,9 +22,9 @@ them cover yet.
 
 | Check | Result | |
 | --- | --- | --- |
-| Works: the proposal's tests and the patch's own tests pass | Not passed: 195/199 proposal tests; web_tests: 69 tests ran as expected, 4 didn't: New failures: wpt_internal/image-rendering/image-rendering-after-transition.html, wpt_internal/image-rendering/image-rendering-border-image.html, wpt_internal/image-rendering/image-rendering-video.html, wpt_internal/image-rendering/image-rendering-canvas.html | [Details](RESULTS.md#works) |
-| Memory safety: no errors under AddressSanitizer | Not passed: 319 tests ran as expected, 20 didn't: 16 of them also fail without the feature. New failures: wpt_internal/image-rendering/image-rendering-video.html, wpt_internal/image-rendering/image-rendering-border-image.html, wpt_internal/image-rendering/image-rendering-canvas.html, wpt_internal/image-rendering/image-rendering-after-transition.html | [Details](RESULTS.md#memory-safety) |
-| No regressions in existing Chromium tests | Not passed: 249 tests ran as expected, 17 didn't: 16 of them also fail without the feature. Unsteady: images/icon-0colors.html. | [Details](RESULTS.md#regressions) |
+| Works: the proposal's tests and the patch's own tests pass | Passed: 199/199 proposal tests; web_tests: All 75 tests ran as expected. | [Details](RESULTS.md#works) |
+| Memory safety: no errors under AddressSanitizer | Passed: 325 tests ran as expected, 16 didn't: 16 of them also fail without the feature. | [Details](RESULTS.md#memory-safety) |
+| No regressions in existing Chromium tests | Passed: 250 tests ran as expected, 16 didn't: 16 of them also fail without the feature. | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
 | Security review | Passed: the notes are in Details | [Details](RESULTS.md#security-review) |
 
@@ -135,13 +135,22 @@ The patch changes these files:
 - `third_party/blink/renderer/core/css/css_property_equality.cc`
 - `third_party/blink/renderer/core/css/css_value_keywords.json5`
 - `third_party/blink/renderer/core/css/properties/longhands/longhands_custom.cc`
+- `third_party/blink/renderer/core/frame/local_frame_view.cc`
+- `third_party/blink/renderer/core/frame/local_frame_view.h`
+- `third_party/blink/renderer/core/html/canvas/html_canvas_element.cc`
+- `third_party/blink/renderer/core/html/canvas/html_canvas_element.h`
+- `third_party/blink/renderer/core/html/media/html_media_element.cc`
+- `third_party/blink/renderer/core/html/media/html_video_element.cc`
+- `third_party/blink/renderer/core/layout/layout_html_canvas.cc`
 - `third_party/blink/renderer/core/paint/box_painter_base.cc`
 - `third_party/blink/renderer/core/paint/build.gni`
 - `third_party/blink/renderer/core/paint/html_canvas_painter.cc`
 - `third_party/blink/renderer/core/paint/image_painter.cc`
 - `third_party/blink/renderer/core/paint/image_rendering_resampler.cc`
 - `third_party/blink/renderer/core/paint/image_rendering_resampler.h`
+- `third_party/blink/renderer/core/paint/nine_piece_image_painter.cc`
 - `third_party/blink/renderer/core/paint/svg_image_painter.cc`
+- `third_party/blink/renderer/core/paint/video_painter.cc`
 - `third_party/blink/renderer/core/style/computed_style.cc`
 - `third_party/blink/renderer/core/style/computed_style_extra_fields.json5`
 - `third_party/blink/renderer/platform/BUILD.gn`
@@ -154,6 +163,7 @@ The patch changes these files:
 - `third_party/blink/web_tests/wpt_internal/image-rendering/README.md`
 - `third_party/blink/web_tests/wpt_internal/image-rendering/REQUIREMENTS.md`
 - `third_party/blink/web_tests/wpt_internal/image-rendering/baseline-passes.json`
+- `third_party/blink/web_tests/wpt_internal/image-rendering/canvas-drawn-again.html`
 - `third_party/blink/web_tests/wpt_internal/image-rendering/edge-cases.html`
 - `third_party/blink/web_tests/wpt_internal/image-rendering/image-rendering-accessible-name.html`
 - `third_party/blink/web_tests/wpt_internal/image-rendering/image-rendering-after-transition.html`
@@ -295,6 +305,7 @@ The patch changes these files:
 - `third_party/blink/web_tests/wpt_internal/image-rendering/support/settle.js`
 - `third_party/blink/web_tests/wpt_internal/image-rendering/support/spec_model.py`
 - `third_party/blink/web_tests/wpt_internal/image-rendering/support/stripes.jpg`
+- `third_party/blink/web_tests/wpt_internal/image-rendering/transform-changed.html`
 - `tools/metrics/histograms/enums.xml`
 
 ## Build
