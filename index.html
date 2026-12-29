@@ -33,11 +33,11 @@ Colors and sizes are at the top of the style element below.
     --on: #ffffff;          /* text and buttons on the header */
     --tint: rgb(0 0 0 / 0.2); --tint-hover: rgb(0 0 0 / 0.5);   /* the group buttons */
     --here: var(--link);      /* the bar beside this site's name in the menu */
-    --ok: #1a7f37; --bad: #cf222e;
+    --ok: #1a7f37; --bad: #cf222e; --warn: #9a6700;
   }
   [data-theme=dark] {
     color-scheme: dark;
-    --ok: #3fb950; --bad: #f85149;
+    --ok: #3fb950; --bad: #f85149; --warn: #d29922;
     --page: #161615;
     --edge: #b48be0;
     --mark: #2a2036;
@@ -135,10 +135,18 @@ Colors and sizes are at the top of the style element below.
   .links .kinds li:hover, .links .kinds li:focus-within { background: var(--tab); }
   .soon { opacity: 0.65; cursor: not-allowed; } .links .kinds .soon:hover { background: none; } .soon > span { padding: 9px 16px; font-size: 15px; font-weight: 600; }
   .kinds small { display: block; margin-top: 2px; color: var(--soft); font-size: 13px; font-weight: 400; }
-  .built { position: relative; width: 48px; padding: 0; border: 0; background: none; color: var(--soft); font-size: 18px; font-weight: 700; }
-  .built.ok { color: var(--ok); } .built.bad { color: var(--bad); }
-  .built span { position: absolute; bottom: calc(100% - 4px); right: 4px; z-index: 1; width: max-content; max-width: 260px; padding: 8px 12px; border-radius: 6px; background: var(--text); color: var(--page); font-size: 13px; font-weight: 600; line-height: 1.4; text-align: left; visibility: hidden; }
-  .built:hover span, .built:focus span { visibility: visible; }
+  .links .kinds li a { position: relative; display: flex; align-items: center; anchor-name: --row; anchor-scope: --row; text-decoration: none; }
+  .marks { display: flex; flex: none; justify-content: flex-end; gap: 6px; min-width: 48px; margin-inline-start: auto; padding-inline: 10px 16px; color: var(--soft); font-size: 18px; font-weight: 700; }
+  .marks .ok { color: var(--ok); } .marks .bad { color: var(--bad); } .marks .warn { color: var(--warn); }
+  /* A row's status: beside the menu, or above the row where there's no space. */
+  .tip { position: absolute; bottom: 100%; right: 4px; z-index: 1; width: max-content; max-width: 310px; padding: 8px 12px; border-radius: 6px; background: var(--text); color: var(--page); font-size: 13px; font-weight: 600; line-height: 1.4; pointer-events: none; display: none; }
+  .tip span { display: block; } .tip span + span { margin-top: 6px; }
+  @supports (position-area: span-all inline-end) { .tip { position: fixed; inset: auto; margin: 8px; position-anchor: --row; position-area: span-all inline-end; position-try-fallbacks: flip-inline, block-start; } }
+  .links .kinds li a:hover { text-decoration: none; }
+  .links .kinds li a:is(:hover, :focus-visible) .tip:not(:empty) { display: block; }
+  .links .kinds:has(a:hover) li a:not(:hover) .tip:not(:empty) { display: none; }
+  /* A touch screen has no hover, so each row says it. */
+  @media (hover: none) { .links .kinds li a { flex-wrap: wrap; } .links .kinds li a > :first-child { flex: 1; } .links .kinds li a .tip { position: static; width: 100%; max-width: none; margin: 4px 0 0; padding: 0 16px 0 0; background: none; color: var(--text); } .links .kinds li a .tip:not(:empty) { display: block !important; } .tip span + span { margin-top: 2px; } .tip .since { color: var(--warn); } }
   #none { padding-top: 56px; font-size: 19px; }
 
   footer { padding-block: 44px 48px; background: #141414; color: #ffffff; --link: #d9bff5; font-size: 15px; line-height: 1.55; }
@@ -343,17 +351,35 @@ Colors and sizes are at the top of the style element below.
     }
   });
   for (const item of document.querySelectorAll("[data-patch]")) seen.observe(item);
-  for (const kinds of document.querySelectorAll(".kinds")) kinds.addEventListener("toggle", (event) => {
-    if (event.newState === "open") load(kinds.dataset.folder).then((patch) => {
-      for (const mark of kinds.querySelectorAll(".built")) {
-        const [state, , text] = result(patch, mark.value);
-        mark.className = `built ${state}`;
-        mark.firstChild.data = { ok: "✓", bad: "✗" }[state] ?? "–";
-        mark.lastElementChild.textContent = text;
-        mark.setAttribute("aria-label", text);
-        mark.hidden = false;
+  // Which patches were made before the latest change to their spec or tests. The health page's data says.
+  let changed;
+  const loadChanged = () => changed ??= fetch("https://arronei.github.io/web-platform-incubator/status.json").then((r) => r.json())
+    .then((status) => Object.fromEntries(status.proposals.filter((p) => p.needs === "update").map((p) => [p.name, p.changed])));
+  const changes = { spec: "Spec", tests: "Tests" };
+  function mark(kinds, patch, change) {
+    for (const marks of kinds.querySelectorAll(".marks")) {
+      const [state, , text] = result(patch, marks.dataset.kind), add = (to, name, text) => {
+        const part = document.createElement("span");
+        part.className = name;
+        part.textContent = text;
+        to.append(part);
+      }, tip = marks.nextElementSibling;
+      marks.textContent = tip.textContent = "";
+      if (change) {
+        add(marks, "warn", "●");
+        add(tip, "since", `● ${changes[change] ?? "Spec and tests"} changed since this patch was made`);
       }
-    }).catch(() => {}); // No marks.
+      add(marks, state, { ok: "✓", bad: "✗" }[state] ?? "–");
+      add(tip, "", text);
+    }
+  }
+  for (const kinds of document.querySelectorAll(".kinds")) kinds.addEventListener("toggle", (event) => {
+    if (event.newState !== "open") return;
+    const folder = kinds.dataset.folder;
+    load(folder).then((patch) => {
+      mark(kinds, patch);
+      return loadChanged().then((changed) => { if (folder in changed) mark(kinds, patch, changed[folder] || "both"); });
+    }).catch(() => {}); // No marks, or none about the spec.
   });
 </script>
 </body>
