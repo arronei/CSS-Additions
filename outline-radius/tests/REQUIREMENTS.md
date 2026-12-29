@@ -1,42 +1,61 @@
 # `outline-radius`: requirements and tests
 
-Every testable requirement in the [CSS Outline Radius spec](https://arronei.github.io/CSS-Additions/outline-radius/spec/),
-section by section, with the subtests that check it. It covers the explicit statements of what a user agent does and
-the requirements the spec states as plain declaratives: the terms, the property definition table, the values, the
-four steps of the shape, a negative offset, outlines that aren't one rectangle, and what doesn't change. Rows marked
-"Derived" follow from CSS Values, CSSOM, CSS UI, CSS Transitions, or Web Animations rather than from a sentence of
-this spec.
+Every testable requirement in the [CSS Outline Radius
+spec](https://arronei.github.io/CSS-Additions/outline-radius/spec/), section by section, with the subtests that check
+it.
 
-How it's checked: **automated** (testharness.js, no input), **reftest** (a screenshot compared with a reference page
-drawn without `outline-radius`), **manual** (a person, with [outline-radius-manual.html](outline-radius-manual.html) or
-the [native demo](../demo/)).
+It covers the explicit statements of what a user agent does and the requirements the spec states as plain
+declaratives: the terms, the property definition table, the values, the four steps of the shape, a negative offset,
+outlines that aren't one rectangle, and what doesn't change.
+
+Rows marked "Derived" follow from CSS Values, CSSOM, CSS UI, CSS Transitions, or Web Animations rather than from a
+sentence of this spec.
+
+How it's checked:
+
+- **automated** (testharness.js, no input)
+- **reftest** (a screenshot compared with a reference page drawn without `outline-radius`)
+- **manual** (a person, with [outline-radius-manual.html](outline-radius-manual.html) or the [native demo](../demo/))
 
 **How it is drawn.** Script can't see the shape of an outline, so the shape is checked by reftests. Most references
 draw the expected ring as an outline that follows a `border-radius` on an empty box the size of the outline's inner
-edge, with `outline-offset: 0`. That is the browser's own drawing, so a correct implementation matches it closely; it
-gives the spec's shape whenever every radius is 0 or at least the outline width, where the spec's outer radius is
-r + w (#shape step 3) and browsers already draw r + w. Where a radius is smaller than the width,
-[outline-radius-outer-small-ref.html](outline-radius-outer-small-ref.html) draws the ring as an SVG path from the
-spec's formula, and allows a larger antialiasing difference (up to 128 of 255 per pixel; a wrong shape differs by 255).
+edge, with `outline-offset: 0`.
 
-Summary: 52 requirements. **37 covered**, **6 partly** (OR-28, the used outline width, tested with whole pixels only;
-OR-32, separate outlines around fragments, tested for an inline box and for columns but not for pages; OR-34 and OR-35,
-one outline around several boxes, which the user agent may choose not to draw, checked by hand; OR-42, ink overflow,
-which script can't read: a reftest checks that the ring isn't cut off, and a scroll subtest is only a no-regression
-proxy; OR-45, forced colors, a manual step), **no gaps**, **4 untestable** (OR-31, the limit CSS UI 4 puts on a negative offset, a "should" with no exact rule;
-OR-36 and OR-37, `outline-style: auto`, which a user agent "may" draw its own way; OR-49, privacy), **5 n/a** (OR-38,
-OR-47, OR-48, OR-50, OR-51: an open question, advice, the introduction and examples, the open questions, and a note).
+That is the browser's own drawing, so a correct implementation matches it closely; it gives the spec's shape whenever
+every radius is 0 or at least the outline width, where the spec's outer radius is r + w (#shape step 3) and browsers
+already draw r + w.
+
+Where a radius is smaller than the width, [outline-radius-outer-small-ref.html](outline-radius-outer-small-ref.html)
+draws the ring as an SVG path from the spec's formula, and allows a larger antialiasing difference (up to 128 of 255
+per pixel; a wrong shape differs by 255).
+
+Summary: 52 requirements.
+
+- **37 covered**
+- **6 partly** (OR-28, the used outline width, tested with whole pixels only; OR-32, separate outlines around
+  fragments, tested for an inline box and for columns but not for pages; OR-34 and OR-35, one outline around several
+  boxes, which the user agent may choose not to draw, checked by hand; OR-42, ink overflow, which script can't read: a
+  reftest checks that the ring isn't cut off, and a scroll subtest is only a no-regression proxy; OR-45, forced
+  colors, a manual step)
+- **no gaps**
+- **4 untestable** (OR-31, the limit CSS UI 4 puts on a negative offset, a "should" with no exact rule; OR-36 and
+  OR-37, `outline-style: auto`, which a user agent "may" draw its own way; OR-49, privacy)
+- **5 n/a** (OR-38, OR-47, OR-48, OR-50, OR-51: an open question, advice, the introduction and examples, the open
+  questions, and a note)
 
 Before this work, the tests had 31 subtests in 8 files (1 testharness file with 24 subtests and 7 reftests) and there
 was no requirement list; 11 of them passed in a browser without the feature: the 10 invalid-value checks, and
-outline-radius-auto.html, which compared two pages that are the same when the property is ignored. Now there are 107
-automated subtests in 28 files (4 testharness files with 83 subtests, and 24 reftests) and a manual page with 3 steps,
-and the 20 subtests that pass without the feature are the invalid-value guards in
+outline-radius-auto.html, which compared two pages that are the same when the property is ignored.
+
+Now there are 107 automated subtests in 28 files (4 testharness files with 83 subtests, and 24 reftests) and a manual
+page with 3 steps, and the 20 subtests that pass without the feature are the invalid-value guards in
 [baseline-passes.json](baseline-passes.json).
 
 Subtest names are quoted exactly; file names drop the `outline-radius-` prefix. "(guard)" marks a subtest in
-baseline-passes.json. Every other subtest that asserts that something doesn't change first proves, in the same
-subtest, that the `outline-radius` it sets reaches the element (`assert_outline_radius_active()` in
+baseline-passes.json.
+
+Every other subtest that asserts that something doesn't change first proves, in the same subtest, that the
+`outline-radius` it sets reaches the element (`assert_outline_radius_active()` in
 [support/helpers.js](support/helpers.js)), and every reftest of something that doesn't change draws, on the same page,
 an explicit radius that only a browser with the feature draws, so it fails in a browser without the feature.
 
@@ -84,13 +103,13 @@ an explicit radius that only a browser with the feature draws, so it fails in a 
 | OR-39 | [#fragments](https://arronei.github.io/CSS-Additions/outline-radius/spec/#fragments) | `outline-style: none` and `hidden`: there is no outline, so the property has no visible effect. | style-none.html (reftest: `none`, and a zero `outline-width`, draw nothing; a precondition box draws an explicit radius) | reftest | covered (`hidden` isn't a valid `outline-style`: Ambiguity 2) |
 | OR-40 | [#fragments](https://arronei.github.io/CSS-Additions/outline-radius/spec/#fragments) | "outline-radius produces round corners, whatever the element's corner-shape is." | corner-shape.html (reftest: `bevel` with a matching `border-radius`, `scoop` with a different one, and `bevel` with no `border-radius`); native demo "Explicit radii are round even on a box with corner-shape: bevel" | reftest | covered |
 | OR-41 | [#unchanged](https://arronei.github.io/CSS-Additions/outline-radius/spec/#unchanged) | Layout: "An outline takes no space, and a radius doesn't change that." | unchanged.html: "outline-radius doesn't change layout" (the element, its next sibling, and its shrink-to-fit parent) | automated | covered |
-| OR-42 | [#unchanged](https://arronei.github.io/CSS-Additions/outline-radius/spec/#unchanged) | Ink overflow: the outline's contribution is its outer edge's bounding rectangle, which a radius never enlarges, "so it can't make a page scroll that didn't before". | ink-overflow.html (reftest: the element has `will-change: transform`, so it is painted into a layer the size of its ink overflow, and a ring with `0 40px 40px` must not be cut off); unchanged.html: "outline-radius doesn't make a scroller scroll" (a ring 30px wide and 30px outside its scroller's only child, with `0px 200px`) | reftest + automated | partly: script can't read ink overflow. The reftest checks that the ink rectangle isn't too small. That a radius doesn't enlarge it is untestable: scrollable overflow never includes outlines, so the scroll subtest can't fail because of the ink rectangle; it is a no-regression proxy (a radius that made the element take space or scroll would fail it) |
+| OR-42 | [#unchanged](https://arronei.github.io/CSS-Additions/outline-radius/spec/#unchanged) | Ink overflow: the outline's contribution is its outer edge's bounding rectangle, which a radius never enlarges, "so it can't make a page scroll that didn't before". | ink-overflow.html (reftest: the element has `will-change: transform`, so it is painted into a layer the size of its ink overflow, and a ring with `0 40px 40px` must not be cut off); unchanged.html: "outline-radius doesn't make a scroller scroll" (a ring 30px wide and 30px outside its scroller's only child, with `0px 200px`) | reftest + automated | partly: script can't read ink overflow. The reftest checks that the ink rectangle isn't too small.<br><br>That a radius doesn't enlarge it is untestable: scrollable overflow never includes outlines, so the scroll subtest can't fail because of the ink rectangle; it is a no-regression proxy (a radius that made the element take space or scroll would fail it) |
 | OR-43 | [#unchanged](https://arronei.github.io/CSS-Additions/outline-radius/spec/#unchanged) | Hit testing: "Outlines aren't hit tested." | as OR-19 | automated | covered |
 | OR-44 | [#unchanged](https://arronei.github.io/CSS-Additions/outline-radius/spec/#unchanged) | Painting order: "An outline is painted where [[CSS-UI-4]] says, and a radius doesn't move it." | painting-order.html (reftest: a later positioned sibling and a later in-flow sibling, both lime on the black ring so a wrong order differs by 255 per pixel, overlap the ring as they overlap an outline that follows the same `border-radius`) | reftest | covered |
 | OR-45 | [#unchanged](https://arronei.github.io/CSS-Additions/outline-radius/spec/#unchanged) | Forced colors: "The shape applies, and only the colors are replaced by the user agent." | manual step 1; native demo "Forced colors replace the color, and keep the shape" | manual | partly: WPT has no portable way to turn on forced colors, so this is a manual step |
 | OR-46 | [#a11y](https://arronei.github.io/CSS-Additions/outline-radius/spec/#a11y) | Non-normative, and checked anyway: "A radius doesn't change an outline's width, color, offset, or style." | unchanged.html: "outline-radius doesn't change the other outline properties" | automated | covered |
 | OR-47 | [#a11y](https://arronei.github.io/CSS-Additions/outline-radius/spec/#a11y) | Non-normative: a large radius on a small box is still visible; pages should check focus-indicator contrast and size. | — | — | n/a (advice to authors) |
-| OR-48 | [#intro](https://arronei.github.io/CSS-Additions/outline-radius/spec/#intro), [#example-intro](https://arronei.github.io/CSS-Additions/outline-radius/spec/#example-intro), [#example-forms](https://arronei.github.io/CSS-Additions/outline-radius/spec/#example-forms), [#example-shape](https://arronei.github.io/CSS-Additions/outline-radius/spec/#example-shape) | Non-normative: the introduction and examples. Their values are in the tests (the forms in parsing.html and corners.html; 8px with a 3px outline and a 2px offset, the shape example, follows OR-3 and OR-23), and the card, image, and pill are rows of the native demo. | native demo "A square card gets a ring with 12px corners, and keeps its own square corners", "An image gets a round ring: 50% of its inner edge", "A 999px radius on a text field is scaled down to a pill" | manual | n/a (informative) |
+| OR-48 | [#intro](https://arronei.github.io/CSS-Additions/outline-radius/spec/#intro), [#example-intro](https://arronei.github.io/CSS-Additions/outline-radius/spec/#example-intro), [#example-forms](https://arronei.github.io/CSS-Additions/outline-radius/spec/#example-forms), [#example-shape](https://arronei.github.io/CSS-Additions/outline-radius/spec/#example-shape) | Non-normative: the introduction and examples.<br><br>Their values are in the tests (the forms in parsing.html and corners.html; 8px with a 3px outline and a 2px offset, the shape example, follows OR-3 and OR-23), and the card, image, and pill are rows of the native demo. | native demo "A square card gets a ring with 12px corners, and keeps its own square corners", "An image gets a round ring: 50% of its inner edge", "A 999px radius on a text field is scaled down to a pill" | manual | n/a (informative) |
 | OR-49 | [#privacy](https://arronei.github.io/CSS-Additions/outline-radius/spec/#privacy) | Non-normative: the property exposes nothing about the user and adds no clickjacking surface. | — | — | untestable: a statement that nothing is exposed can't be proven by a test |
 | OR-50 | [#open](https://arronei.github.io/CSS-Additions/outline-radius/spec/#open) | Open questions: the 2014 resolution, longhands, the `auto` shape, animation from `auto`, an outline corner shape. | — | — | n/a (open questions; not tested) |
 | OR-51 | [#fragments](https://arronei.github.io/CSS-Additions/outline-radius/spec/#fragments) | Note: step 3 is the whole `box-shadow` spread rule, and the spec "doesn't say how to do it for auto". | as OR-14 (auto-cases.html checks that the rule isn't applied to `auto`) | — | n/a (a note; its consequence is OR-14) |
@@ -104,63 +123,78 @@ new subtests and new files.
 | --- | --- | --- | --- |
 | auto.html (reftest, "looks like outline-radius-auto-ref.html") | One box with `border-radius: 20px; outline-radius: auto`, compared with the same box without `outline-radius`. | A second box, square, with `outline-radius: 20px`, is added to the test, and the same box with `border-radius: 20px` to the reference. The first box is unchanged. | Vacuous on stock: in a browser without the feature, `outline-radius: auto` is dropped and the page is the reference, so it passed. Now the second box makes it fail there, and the first box still checks `auto`. |
 | parsing.html: "The initial value is auto", "outline-radius is not inherited", "CSS.supports agrees with parsing" | Assertions without messages. | The same assertions, with messages that say what the spec expects and which section says so. | — |
-| parsing.html (file) | — | 24 subtests were added after the existing ones (11 valid values, 10 invalid values, a style rule, `@supports`, and "CSS.supports rejects a negative percentage"). The existing subtests don't use anything new; `-1%` went into a new subtest rather than into "CSS.supports agrees with parsing". | — |
+| parsing.html (file) | — | 24 subtests were added after the existing ones (11 valid values, 10 invalid values, a style rule, `@supports`, and "CSS.supports rejects a negative percentage").<br><br>The existing subtests don't use anything new; `-1%` went into a new subtest rather than into "CSS.supports agrees with parsing". | — |
 
 [outline-radius-percent.html](outline-radius-percent.html) has no `<meta name="fuzzy">`, so it allows no difference at
 all; the reference model below (an outline drawn by the browser on a box at the inner edge) differed from its
-reference in 1 pixel, by 2 of 255. A native implementation that draws the ring through the same code as an outline
-along `border-radius` should match exactly, so it is unchanged; if it doesn't, a fuzzy tolerance like the other
-reftests' (`maxDifference=0-64;totalPixels=0-400`) is the change to approve.
+reference in 1 pixel, by 2 of 255.
+
+A native implementation that draws the ring through the same code as an outline along `border-radius` should match
+exactly, so it is unchanged; if it doesn't, a fuzzy tolerance like the other reftests'
+(`maxDifference=0-64;totalPixels=0-400`) is the change to approve.
 
 **Owner note: the reftest tolerances are tuned to one drawing path.** Every reference but outer-small-ref.html draws
 the ring as the browser's own outline along a `border-radius`, and the tolerances (`maxDifference=0-64` with a few
-hundred pixels) were set so that a ring drawn the same way passes. A correct ring drawn another way doesn't: the
-reference model drawing every ring as an SVG path, with the spec's geometry, fails 13 reftests (auto, auto-cases,
-corner-shape, corners, explicit, fragments-columns, ink-overflow, overlap, replaced, scale, scale-thick, style-none,
-styles) on antialiasing alone, by at most 63 to 95 per pixel, in 119 to 1904 pixels (at most 67 to 76 in the 10 of
-them that existed before the review; it fails percent.html too, which the model fails by 1 pixel anyway). A native implementation that draws an explicit radius through the
-same code as an outline along `border-radius` passes them; one with a separate path may need looser tolerances, and
-raising them to `maxDifference=0-128` (as outer-small.html has) is the change to approve then. A wrong shape still
-differs by 255.
+hundred pixels) were set so that a ring drawn the same way passes.
+
+A correct ring drawn another way doesn't: the reference model drawing every ring as an SVG path, with the spec's
+geometry, fails 13 reftests (auto, auto-cases, corner-shape, corners, explicit, fragments-columns, ink-overflow,
+overlap, replaced, scale, scale-thick, style-none, styles) on antialiasing alone, by at most 63 to 95 per pixel, in
+119 to 1904 pixels (at most 67 to 76 in the 10 of them that existed before the review; it fails percent.html too,
+which the model fails by 1 pixel anyway).
+
+A native implementation that draws an explicit radius through the same code as an outline along `border-radius` passes
+them; one with a separate path may need looser tolerances, and raising them to `maxDifference=0-128` (as
+outer-small.html has) is the change to approve then. A wrong shape still differs by 255.
 
 ## Polyfill expected failures
 
 [polyfill/expected-failures.json](../polyfill/expected-failures.json) is new; it was written with
 `--update-expectations` after every failure was triaged. Before this work, 20 of 31 subtests failed with the polyfill
-and none was listed. Now 87 of 107 fail, all listed, and `--polyfill` exits 0. The 20 that pass are the guards. The
-labels say which kind of difference each is: **limit of script** (impossible in JS), **polyfill gap** (possible, not
-done), **polyfill bug** (wrong). The numbers are the polyfill's differences in the [proposal README](../README.md#polyfill).
+and none was listed. Now 87 of 107 fail, all listed, and `--polyfill` exits 0.
+
+The 20 that pass are the guards. The labels say which kind of difference each is: **limit of script** (impossible in
+JS), **polyfill gap** (possible, not done), **polyfill bug** (wrong). The numbers are the polyfill's differences in
+the [proposal README](../README.md#polyfill).
 
 Each subtest is listed under the reason it fails first; where it would also fail for another reason, that is said too.
 
 | Subtests | Label | Why |
 | --- | --- | --- |
-| parsing.html: the 28 that aren't guards. computed.html: all 15. animation.html: all 13. unchanged.html: all 7 (their precondition) | polyfill gap | The property isn't in CSSOM (difference 6): the polyfill rewrites `outline-radius` in style sheet text to `--outline-radius`, a custom property registered with syntax `*`, so `CSS.supports()`, `@supports`, `style.outlineRadius`, `getPropertyValue('outline-radius')`, `replaceSync()`, and `getComputedStyle().outlineRadius` don't know it, nothing is computed (`1em` stays `1em`), and it animates only discretely. A script could wrap those APIs and register per-corner length-percentages, as the reference model below does. |
+| parsing.html: the 28 that aren't guards. computed.html: all 15. animation.html: all 13. unchanged.html: all 7 (their precondition) | polyfill gap | The property isn't in CSSOM (difference 6): the polyfill rewrites `outline-radius` in style sheet text to `--outline-radius`, a custom property registered with syntax `*`, so `CSS.supports()`, `@supports`, `style.outlineRadius`, `getPropertyValue('outline-radius')`, `replaceSync()`, and `getComputedStyle().outlineRadius` don't know it, nothing is computed (`1em` stays `1em`), and it animates only discretely.<br><br>A script could wrap those APIs and register per-corner length-percentages, as the reference model below does. |
 | All 24 reftests | polyfill gap | Only the focused element gets a ring (difference 1): no element of a reftest is focused, so every outline keeps its native shape. A script could draw a ring for every element that has an outline and an `outline-radius`, as the reference model does. |
-| outer-small.html (also) | polyfill bug | A radius smaller than the outline width (difference 7): the ring is an outline along a `border-radius`, which Chromium grows by the whole width (8px with a 24px outline gives 32px, not about 24.9px). Checked by focusing that element with the polyfill: 545 pixels differ, by up to 255. A script could draw the ring as a path, as the reference model does. |
+| outer-small.html (also) | polyfill bug | A radius smaller than the outline width (difference 7): the ring is an outline along a `border-radius`, which Chromium grows by the whole width (8px with a 24px outline gives 32px, not about 24.9px).<br><br>Checked by focusing that element with the polyfill: 545 pixels differ, by up to 255. A script could draw the ring as a path, as the reference model does. |
 | fragments.html, fragments-columns.html (also) | polyfill bug | One ring around a wrapped inline box or a box broken across columns (difference 8): the ring is drawn from `getBoundingClientRect()`, one rectangle around every line or column fragment, not one per fragment. `getClientRects()` gives the fragments. |
-| painting-order.html (also) | polyfill bug | The ring is painted above everything (difference 9): it has `z-index: 2147483647` in `<body>`, so content that is painted over an outline is under the ring. Checked by focusing the element with the polyfill: the siblings (green then, lime now) are covered. Inserting the ring next to the element, as the reference model does, keeps the order in these cases. |
+| painting-order.html (also) | polyfill bug | The ring is painted above everything (difference 9): it has `z-index: 2147483647` in `<body>`, so content that is painted over an outline is under the ring.<br><br>Checked by focusing the element with the polyfill: the siblings (green then, lime now) are covered.<br><br>Inserting the ring next to the element, as the reference model does, keeps the order in these cases. |
 
 ## Mutation check
 
-The polyfill passes only the 20 guards (above), so mutants of it would prove little. To test the subtests of the
-feature, a reference model of the spec's script-visible behavior and shape was written in a scratch folder (it isn't a
-polyfill, and isn't in the repository) and swapped in for `polyfill/outline-radius.js` for each `--polyfill` run; the
-file was restored and checked with `cmp` after each. The model wraps `CSS.supports()`, the `CSSStyleDeclaration`
-accessors and methods, `getComputedStyle()`, `Element.animate()`, and `replaceSync()`; rewrites `outline-radius` in
-style sheets, style attributes, `@supports`, `@keyframes`, and `transition` lists to nine registered custom properties
-(the specified value, discrete, and eight non-inherited `<length-percentage>` radii); and draws a ring for every
-element whose outline has an explicit radius, after resolving percentages against the inner edge, scaling by one factor,
-and growing the outer radii by step 3, as an outline on a box at the inner edge (or an SVG path when a radius is smaller
-than the width), inserted after the element, with the element's own outline hidden.
+The polyfill passes only the 20 guards (above), so mutants of it would prove little.
 
-The correct model passes 103 of 107 subtests. It fails 3 transition subtests, because it transitions nine custom
-properties where a browser transitions one property ("a CSS transition interpolates outline-radius" and "a transition
-from auto with allow-discrete flips at the midpoint" count 8 transitions; in "a transition from auto doesn't run
-without allow-discrete" the radii transition from 0), and percent.html by 1 pixel (above): limits of the model, not of
-the tests. Each of these thirty-six broken variants was caught (subtests that the correct model passes and the variant
-fails; a reftest is named by its file). After the review, the suite was rerun against all of them, including the
-reviewer's, and the new subtests were added until each was caught.
+To test the subtests of the feature, a reference model of the spec's script-visible behavior and shape was written in
+a scratch folder (it isn't a polyfill, and isn't in the repository) and swapped in for `polyfill/outline-radius.js`
+for each `--polyfill` run; the file was restored and checked with `cmp` after each.
+
+The model wraps `CSS.supports()`, the `CSSStyleDeclaration` accessors and methods, `getComputedStyle()`,
+`Element.animate()`, and `replaceSync()`; rewrites `outline-radius` in style sheets, style attributes, `@supports`,
+`@keyframes`, and `transition` lists to nine registered custom properties (the specified value, discrete, and eight
+non-inherited `<length-percentage>` radii); and draws a ring for every element whose outline has an explicit radius,
+after resolving percentages against the inner edge, scaling by one factor, and growing the outer radii by step 3, as
+an outline on a box at the inner edge (or an SVG path when a radius is smaller than the width), inserted after the
+element, with the element's own outline hidden.
+
+The correct model passes 103 of 107 subtests.
+
+It fails 3 transition subtests, because it transitions nine custom properties where a browser transitions one property
+("a CSS transition interpolates outline-radius" and "a transition from auto with allow-discrete flips at the midpoint"
+count 8 transitions; in "a transition from auto doesn't run without allow-discrete" the radii transition from 0), and
+percent.html by 1 pixel (above): limits of the model, not of the tests.
+
+Each of these thirty-six broken variants was caught (subtests that the correct model passes and the variant fails; a
+reftest is named by its file).
+
+After the review, the suite was rerun against all of them, including the reviewer's, and the new subtests were added
+until each was caught.
 
 A control variant draws every ring as an SVG path with the spec's geometry: it fails 13 reftests on antialiasing alone
 (the owner note above). The three variants marked † draw their rings the same way, so only the reftests outside those

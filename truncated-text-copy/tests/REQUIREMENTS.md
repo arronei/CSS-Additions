@@ -1,60 +1,83 @@
 # Copying truncated text: requirements and tests
 
-Every testable requirement in the [Copying Truncated Text spec](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/),
-section by section, with the subtests that check it. It covers the explicit "must" statements and the requirements the
-spec states as plain declaratives: the definitions, the selection rules and the marker flag, the two copy algorithms,
-the hidden run's bounds, the user interface, accessibility, and what script sees. Rows marked "Derived" follow from a
-sentence of the spec rather than restating one.
+Every testable requirement in the [Copying Truncated Text
+spec](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/), section by section, with the subtests that
+check it.
 
-How it's checked: **automated** (testharness.js, no input), **testdriver** (real mouse and key input and the
-accessibility tree, through testdriver.js, run by `tools/run-tests.mjs`), **reftest** (a screenshot compared with a
-reference; three of them make a person's drag through testdriver first, with `class="reftest-wait"`, which this
-runner supports as WPT does), **manual** (a person, with [truncated-text-copy-manual.html](truncated-text-copy-manual.html), case IDs
-A1–A13 and B1–B24, or the [native demo](../demo/)).
+It covers the explicit "must" statements and the requirements the spec states as plain declaratives: the definitions,
+the selection rules and the marker flag, the two copy algorithms, the hidden run's bounds, the user interface,
+accessibility, and what script sees.
+
+Rows marked "Derived" follow from a sentence of the spec rather than restating one.
+
+How it's checked:
+
+- **automated** (testharness.js, no input)
+- **testdriver** (real mouse and key input and the accessibility tree, through testdriver.js, run by
+  `tools/run-tests.mjs`)
+- **reftest** (a screenshot compared with a reference; three of them make a person's drag through testdriver first,
+  with `class="reftest-wait"`, which this runner supports as WPT does)
+- **manual** (a person, with [truncated-text-copy-manual.html](truncated-text-copy-manual.html), case IDs A1–A13 and
+  B1–B24, or the [native demo](../demo/))
 
 **What can be observed.** The ellipsis isn't a node and has no API, and both copy commands are browser interface: a
-page can't open the context menu, run "copy with hidden text", or read what it copied. What script *can* observe, and
-the tests check, is a selection a person's gesture made: where a drag that ends or starts on the ellipsis, a double
-click on it, or Shift+→ and Shift+← over it put the endpoints (the truncation point, never inside the hidden text),
-its `toString()` and ranges, what plain copy (`execCommand('copy')`) then puts on the clipboard and what a drag and
-drop of it carries (the `dragstart` event's `dataTransfer`), the copy event, that nothing scrolls, where
-`caretPositionFromPoint()` puts a point on the ellipsis (derived, so tentative), the highlight (reftests: selections
-that run past the ellipsis, and selections that a person's drag ends on it, then changed by script or by layout), and
-the behavior that must not change.
-Everything extended copy does (the extended range, the attached word, the hidden run's extent, what serialization
-leaves out) and the menus are checked by a person; the native demo checks each extended-copy result by script once
-the person pastes it. The tests find each ellipsis from layout, as a page would, in
-[support/helpers.js](support/helpers.js) (`markers()`): the characters' boxes and the width of the marker in the font
-("…", or the string of `text-overflow: "<string>"`, read from the computed style), in monospace boxes N.5ch wide so the cut point doesn't depend on rounding. In Chromium, the patch's `wpt_internal` tests
-can run the extended command with `testRunner.execCommand('CopyWithHiddenText')`; that hook isn't web-exposed or in
-WPT, so these tests don't use it.
+page can't open the context menu, run "copy with hidden text", or read what it copied.
 
-Summary: 59 requirements. **24 covered**, **13 partly** (a person's gestures are checked by script, but the copy
-commands' menus, what extended copy takes, and the extended command's copy event aren't observable), **no gaps**,
-**16 untestable automatically** (the extended command, the context menu, touch, and the absence of APIs; 14 of them
-have manual cases, and the native demo checks the extended-copy results once pasted; TTC-36 can't be drawn in
-Chromium, which runs these tests, and TTC-53 is the absence of an API), **6 n/a** (definitions, middle markers, which no
-engine draws, a "can", and the informative sections).
+What script *can* observe, and the tests check, is a selection a person's gesture made: where a drag that ends or
+starts on the ellipsis, a double click on it, or Shift+→ and Shift+← over it put the endpoints (the truncation point,
+never inside the hidden text), its `toString()` and ranges, what plain copy (`execCommand('copy')`) then puts on the
+clipboard and what a drag and drop of it carries (the `dragstart` event's `dataTransfer`), the copy event, that
+nothing scrolls, where `caretPositionFromPoint()` puts a point on the ellipsis (derived, so tentative), the highlight
+(reftests: selections that run past the ellipsis, and selections that a person's drag ends on it, then changed by
+script or by layout), and the behavior that must not change.
+
+Everything extended copy does (the extended range, the attached word, the hidden run's extent, what serialization
+leaves out) and the menus are checked by a person; the native demo checks each extended-copy result by script once the
+person pastes it.
+
+The tests find each ellipsis from layout, as a page would, in [support/helpers.js](support/helpers.js) (`markers()`):
+the characters' boxes and the width of the marker in the font ("…", or the string of `text-overflow: "<string>"`, read
+from the computed style), in monospace boxes N.5ch wide so the cut point doesn't depend on rounding.
+
+In Chromium, the patch's `wpt_internal` tests can run the extended command with
+`testRunner.execCommand('CopyWithHiddenText')`; that hook isn't web-exposed or in WPT, so these tests don't use it.
+
+Summary: 59 requirements.
+
+- **24 covered**
+- **13 partly** (a person's gestures are checked by script, but the copy commands' menus, what extended copy takes,
+  and the extended command's copy event aren't observable)
+- **no gaps**
+- **16 untestable automatically** (the extended command, the context menu, touch, and the absence of APIs; 14 of them
+  have manual cases, and the native demo checks the extended-copy results once pasted; TTC-36 can't be drawn in
+  Chromium, which runs these tests, and TTC-53 is the absence of an API)
+- **6 n/a** (definitions, middle markers, which no engine draws, a "can", and the informative sections)
 
 Before this work there were three automated subtests, in a file that wasn't `.https.html`, so the two that read the
 clipboard couldn't get the permission (`set_permission` is refused in an insecure context) and failed, and the third
 passed without the feature; the core behavior was manual only, and the manual page didn't check that its lines were
-cut where it said, or that the feature was there. Now there are 75 automated subtests in ten files. The 11 that pass
-without the feature are the guards in [baseline-passes.json](baseline-passes.json); the 64 others fail in stock
-Chromium, each for the feature's own reason (a drag onto the ellipsis ends inside the hidden text, a double click
-selects a word, Shift+→ and Shift+← step into the hidden text, the ellipsis isn't highlighted, and the reftests that
-start with a drag show their failed precondition).
+cut where it said, or that the feature was there.
+
+Now there are 75 automated subtests in ten files.
+
+The 11 that pass without the feature are the guards in [baseline-passes.json](baseline-passes.json); the 64 others
+fail in stock Chromium, each for the feature's own reason (a drag onto the ellipsis ends inside the hidden text, a
+double click selects a word, Shift+→ and Shift+← step into the hidden text, the ellipsis isn't highlighted, and the
+reftests that start with a drag show their failed precondition).
 
 File names drop the `truncated-text-copy-` prefix: **selecting** is `selecting.https.html`, **api** is
-`selection-api.https.html`, **hit** is `hit-testing.tentative.html`, **mixed** is `mixed-direction.https.html`, **mixed-hit** is
-`mixed-direction-hit-testing.tentative.html`, **highlight** is `highlight.html` (a reftest),
-**highlight-gesture**, **highlight-cleared-by-script**, and **highlight-cleared-when-undrawn** are the reftests of those
-names that start with a person's drag, and **a11y** is `accessibility.html`. "(guard)" marks a subtest in
-baseline-passes.json. Every other subtest that asserts that something is unchanged, isn't exposed, or doesn't move
-first proves, in the same subtest, that a drag onto the right part of an ellipsis ends at its truncation point
-(`assert_marker_selectable()`, or in a reftest `highlight_after_gesture()` in
-[support/highlight-after-gesture.js](support/highlight-after-gesture.js), which otherwise draws "Precondition failed"
-in large red text), or asserts that as its own first step, so it fails without the feature.
+`selection-api.https.html`, **hit** is `hit-testing.tentative.html`, **mixed** is `mixed-direction.https.html`,
+**mixed-hit** is `mixed-direction-hit-testing.tentative.html`, **highlight** is `highlight.html` (a reftest),
+**highlight-gesture**, **highlight-cleared-by-script**, and **highlight-cleared-when-undrawn** are the reftests of
+those names that start with a person's drag, and **a11y** is `accessibility.html`.
+
+"(guard)" marks a subtest in baseline-passes.json.
+
+Every other subtest that asserts that something is unchanged, isn't exposed, or doesn't move first proves, in the same
+subtest, that a drag onto the right part of an ellipsis ends at its truncation point (`assert_marker_selectable()`, or
+in a reftest `highlight_after_gesture()` in [support/highlight-after-gesture.js](support/highlight-after-gesture.js),
+which otherwise draws "Precondition failed" in large red text), or asserts that as its own first step, so it fails
+without the feature.
 
 | ID | Section | Requirement | Test and subtest | How | Status |
 | --- | --- | --- | --- | --- | --- |
@@ -114,13 +137,17 @@ in large red text), or asserts that as its own first step, so it fails without t
 | TTC-54 | [#script](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#script) | A page that handles the event and calls `preventDefault()` sets the clipboard itself. | selecting: "after a drag onto the ellipsis, a page's copy handler that calls preventDefault() still sets the clipboard" | testdriver | partly: plain copy only |
 | TTC-55 | [#script](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#script) | The Selection API is unchanged: `toString()` and the ranges describe the same selection, a marker adds no range, an endpoint on a marker is reported as its truncation point, the flag isn't exposed, and the extended range isn't exposed. | api: "a selection that ends where the ellipsis begins reports the same range and text", "a selection made by script that ends at the truncation point or inside the hidden run stays as it is …" (guards); selecting: TTC-3's subtests (`toString()`, one range), TTC-5 | automated + testdriver | covered (the extended range's absence: untestable, as TTC-53) |
 | TTC-56 | [#interactions](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#interactions), [#privacy](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#privacy), [#security](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#security) | Informative: `visibility: hidden`, scrolling overflow, shadow trees and iframes, bidi, privacy, and security. Spoofed markers ("a page can draw its own '…' … which is ordinary text") are checked anyway. | selecting: "a line that fits draws no marker to select, and a \"…\" typed in the text is ordinary text"; api: "plain copy of a \"…\" typed in the text copies it" (guard); bidi as TTC-24, TTC-35 | testdriver + automated | n/a (informative) |
-| TTC-57 | [#mixed-direction](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#mixed-direction), [#terms](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#terms) | On every line, whatever its directions, the truncation point is just before the first hidden character in document order; if all the hidden text comes before all the visible text, it is just after the last hidden character. A piece the marker hides whole counts the same as one it cuts. | mixed: the twelve "…: a drag onto the ellipsis, a drag from it, and a double click on it are at the truncation point"; mixed-hit: all twelve | testdriver, hit testing | covered |
-| TTC-58 | [#mixed-direction](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#mixed-direction) | With the marker at the end, the hidden run goes from the truncation point to the end of the line's content (or of the clamped box), visible text between hidden pieces included: plain copy from the start of the line's text through the marker contains no hidden text, and extended copy gives the whole line. A selection between visible text inside the run and the marker goes to the truncation point, hidden text included. | mixed: the nine "…: plain copy from the start of the line through the ellipsis copies no hidden text", "plain copy from visible text inside the hidden run to the ellipsis …"; manual B25, B26 | testdriver + manual | partly: plain copy is checked; what extended copy takes, by hand |
+| TTC-57 | [#mixed-direction](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#mixed-direction), [#terms](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#terms) | On every line, whatever its directions, the truncation point is just before the first hidden character in document order; if all the hidden text comes before all the visible text, it is just after the last hidden character.<br><br>A piece the marker hides whole counts the same as one it cuts. | mixed: the twelve "…: a drag onto the ellipsis, a drag from it, and a double click on it are at the truncation point"; mixed-hit: all twelve | testdriver, hit testing | covered |
+| TTC-58 | [#mixed-direction](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#mixed-direction) | With the marker at the end, the hidden run goes from the truncation point to the end of the line's content (or of the clamped box), visible text between hidden pieces included: plain copy from the start of the line's text through the marker contains no hidden text, and extended copy gives the whole line.<br><br>A selection between visible text inside the run and the marker goes to the truncation point, hidden text included. | mixed: the nine "…: plain copy from the start of the line through the ellipsis copies no hidden text", "plain copy from visible text inside the hidden run to the ellipsis …"; manual B25, B26 | testdriver + manual | partly: plain copy is checked; what extended copy takes, by hand |
 | TTC-59 | [#mixed-direction](https://arronei.github.io/CSS-Additions/truncated-text-copy/spec/#mixed-direction) | An endpoint the user puts on a visible character stays there, also when the character is between two pieces the marker hides; the arrow keys step over the hidden characters only. | mixed: "a drag that ends on a visible character inside the hidden run ends at that character" | testdriver | covered; the arrow keys on such a line aren't tested, because browsers may move by the order of the text or of the screen there |
 
-Counts: covered TTC-2, 3, 5, 7, 8, 9, 10, 11, 12, 13, 16, 17, 19, 21, 26, 28, 38, 40, 42, 49, 50, 55, 57, 59
-(24); partly TTC-6, 14, 15, 33, 34, 35, 37, 39, 41, 48, 52, 54, 58 (13); untestable automatically TTC-4, 18, 22, 23, 24, 27, 29, 30, 31,
-36, 43, 44, 46, 47, 51, 53 (16); n/a TTC-1, 20, 25, 32, 45, 56 (6).
+Counts:
+
+- covered TTC-2, 3, 5, 7, 8, 9, 10, 11, 12, 13, 16, 17, 19, 21, 26, 28, 38, 40, 42, 49, 50, 55, 57
+- 59 (24); partly TTC-6, 14, 15, 33, 34, 35, 37, 39, 41, 48, 52, 54
+- 58 (13); untestable automatically TTC-4, 18, 22, 23, 24, 27, 29, 30, 31, 36, 43, 44, 46, 47, 51
+- 53 (16); n/a TTC-1, 20, 25, 32, 45
+- 56 (6)
 
 ## Changes to existing subtests (needs owner approval)
 
@@ -128,40 +155,51 @@ No subtest was renamed, and no assertion was removed or loosened. New cases are 
 
 | Subtest | Old behavior | New behavior | Why |
 | --- | --- | --- | --- |
-| The file `truncated-text-copy-selection-api.html` | Not `.https.html`, so the page wasn't a secure context: `test_driver.set_permission()` for the clipboard was refused ("Permission can't be granted in current context") and the two copy subtests failed in every browser; the third passed without the feature. | Renamed to `truncated-text-copy-selection-api.https.html`; the three subtests keep their names and assertions. | A test bug: the asynchronous clipboard API that reads the copied text needs a secure context, as in visibility-visually-hidden's copy test. The Chromium patch's `wpt_internal/truncated-text-copy/` copy still has the old name (patch/ isn't edited here); the next daily sync should take the new one. |
+| The file `truncated-text-copy-selection-api.html` | Not `.https.html`, so the page wasn't a secure context: `test_driver.set_permission()` for the clipboard was refused ("Permission can't be granted in current context") and the two copy subtests failed in every browser; the third passed without the feature. | Renamed to `truncated-text-copy-selection-api.https.html`; the three subtests keep their names and assertions. | A test bug: the asynchronous clipboard API that reads the copied text needs a secure context, as in visibility-visually-hidden's copy test.<br><br>The Chromium patch's `wpt_internal/truncated-text-copy/` copy still has the old name (patch/ isn't edited here); the next daily sync should take the new one. |
 | api: "a selection that ends where the ellipsis begins reports the same range and text", "plain copy of a selection that ends at the ellipsis copies the visible text, with one copy event", "plain copy of a selection that covers the whole line still copies the hidden text" | Messages `toString()`, `rangeCount`, `focusNode`, `focusOffset`, `copy events`, or none. | Messages only: each says what the spec expects and the section. The file also loads [support/helpers.js](support/helpers.js) and links #multiple and #ui. All three are now listed in baseline-passes.json as guards. | They pass without the feature by design: plain copy and the Selection API must not change for selections made by script (#endpoint, #script, #ui). The positive checks are new, in selecting. |
-| truncated-text-copy-manual.html (manual page) | 32 cases a person judged and recorded, with no check that each line was cut where its case said (at 100% zoom in Chromium, B5 and B6 were cut elsewhere: B5 ended in a space, B6 asked the tester to adjust the width; A7 and B7 showed no "gamma"; widths in whole `ch` were cut one character early or late), and no check that the feature was there. | Before a result can be recorded, each case checks by script that its line is cut where it says (and its `::selection` rule applies, its list items are all cut, the clamp hides the second paragraph, the cut is inside the link, the browser supports a string in `text-overflow`); the cases that need a selectable ellipsis (B1, B5, B6, B12, B13, B20, B21, B22, B24) also check for one, by hit testing (`ellipsis_is_one_position()` in helpers.js); the other spec cases, extended copy among them, aren't gated on it, because script can't detect the extended command and a browser can have it without a selectable ellipsis (the Chromium patch does). Otherwise the case says why, and pass and fail are disabled (n/a and unsure stay); a pass or fail saved earlier is kept, never cleared, and marked stale on the page and in the export. Widths are now N.5ch; B5 is 33.5ch ("the thi…"), B6 30.5ch (ends in a space, expected text given), A7/B7 use "alpha beta gamma delta epsilon" ("…beta gamma delta epsilon"); B19's button selects to the measured truncation point. The export includes whether a selectable ellipsis was detected. New spec cases B20 (the flag clears when the marker stops being drawn), B21 (a script change clears it), B22 (the attached word follows word rules), B23 (a string marker), B24 (drag and drop uses the plain selection). Existing case IDs and titles are kept, and every expectation but B6's. Changed: B6's steps and expectation (it asked the tester to adjust the width until a space touched the ellipsis, and expected "Only the hidden text arrives, with no word added. Write N/A if the browser never cuts on a space"; now the fixture cuts on a space, and it expects "Only the hidden text arrives, with no word added: `third quarter of the year.`"), B5's steps (they described the cut as "like 'Revenue grew strongly in the t…'", now "'Revenue grew strongly in the thi…'", the cut the fixture makes), and B7's steps (they now say what the line shows, "…beta gamma delta epsilon"); B5's and B7's expectations are unchanged. | Template item 4: manual pages self-check their preconditions. The old fixtures didn't produce the cuts their steps described in Chromium. |
+| truncated-text-copy-manual.html (manual page) | 32 cases a person judged and recorded, with no check that each line was cut where its case said (at 100% zoom in Chromium, B5 and B6 were cut elsewhere: B5 ended in a space, B6 asked the tester to adjust the width; A7 and B7 showed no "gamma"; widths in whole `ch` were cut one character early or late), and no check that the feature was there. | Before a result can be recorded, each case checks by script that its line is cut where it says (and its `::selection` rule applies, its list items are all cut, the clamp hides the second paragraph, the cut is inside the link, the browser supports a string in `text-overflow`); the cases that need a selectable ellipsis (B1, B5, B6, B12, B13, B20, B21, B22, B24) also check for one, by hit testing (`ellipsis_is_one_position()` in helpers.js); the other spec cases, extended copy among them, aren't gated on it, because script can't detect the extended command and a browser can have it without a selectable ellipsis (the Chromium patch does).<br><br>Otherwise the case says why, and pass and fail are disabled (n/a and unsure stay); a pass or fail saved earlier is kept, never cleared, and marked stale on the page and in the export.<br><br>Widths are now N.5ch; B5 is 33.5ch ("the thi…"), B6 30.5ch (ends in a space, expected text given), A7/B7 use "alpha beta gamma delta epsilon" ("…beta gamma delta epsilon"); B19's button selects to the measured truncation point.<br><br>The export includes whether a selectable ellipsis was detected.<br><br>New spec cases B20 (the flag clears when the marker stops being drawn), B21 (a script change clears it), B22 (the attached word follows word rules), B23 (a string marker), B24 (drag and drop uses the plain selection).<br><br>Existing case IDs and titles are kept, and every expectation but B6's.<br><br>Changed: B6's steps and expectation (it asked the tester to adjust the width until a space touched the ellipsis, and expected "Only the hidden text arrives, with no word added. Write N/A if the browser never cuts on a space"; now the fixture cuts on a space, and it expects "Only the hidden text arrives, with no word added: `third quarter of the year.`"), B5's steps (they described the cut as "like 'Revenue grew strongly in the t…'", now "'Revenue grew strongly in the thi…'", the cut the fixture makes), and B7's steps (they now say what the line shows, "…beta gamma delta epsilon"); B5's and B7's expectations are unchanged. | Template item 4: manual pages self-check their preconditions. The old fixtures didn't produce the cuts their steps described in Chromium. |
 
 ## Polyfill expected failures
 
 [polyfill/expected-failures.json](../polyfill/expected-failures.json) is new; it was written with
-`--update-expectations` after every failure was triaged. Before this work, 2 of 3 subtests failed with the polyfill
-(the insecure-context bug above) and none was listed. Now 64 of 75 fail, all listed, each a polyfill gap; `--polyfill`
-exits 0 (run twice). The 11 that pass are the guards. The polyfill README's differences list has the new entries 7–9.
+`--update-expectations` after every failure was triaged.
+
+Before this work, 2 of 3 subtests failed with the polyfill (the insecure-context bug above) and none was listed. Now
+64 of 75 fail, all listed, each a polyfill gap; `--polyfill` exits 0 (run twice).
+
+The 11 that pass are the guards. The polyfill README's differences list has the new entries 7–9.
 
 | Subtests | Label | Why |
 | --- | --- | --- |
-| All 23 in selecting | polyfill gap | The polyfill leaves a person's selection where the browser puts it (its README, differences 1 and 2): a drag onto the ellipsis or a string marker ends inside the hidden text, a double click selects a word, Shift+→ and Shift+← step into the hidden text, so plain copy and drag and drop carry hidden characters. A script could move those endpoints after the gesture, as the reference model below does, so this isn't a limit of script. The subtests that check unchanged behavior fail at their positive precondition for the same reason. |
+| All 23 in selecting | polyfill gap | The polyfill leaves a person's selection where the browser puts it (its README, differences 1 and 2): a drag onto the ellipsis or a string marker ends inside the hidden text, a double click selects a word, Shift+→ and Shift+← step into the hidden text, so plain copy and drag and drop carry hidden characters.<br><br>A script could move those endpoints after the gesture, as the reference model below does, so this isn't a limit of script.<br><br>The subtests that check unchanged behavior fail at their positive precondition for the same reason. |
 | All 23 in mixed | polyfill gap | As selecting: the drags and double clicks aren't moved to the truncation point. The polyfill's own command gives the whole of each of the twelve lines. |
 | Both in hit, and all 12 in mixed-hit | polyfill gap | `caretPositionFromPoint()` isn't wrapped; a script could wrap it (the model does). |
 | highlight-cleared-by-script, highlight-cleared-when-undrawn | polyfill gap | They fail at their precondition, as selecting does: the drag isn't moved to the truncation point. |
-| highlight, highlight-gesture | polyfill gap | The polyfill doesn't highlight the ellipsis (highlight-gesture also fails at its precondition first). The browser draws the ellipsis, and its `::selection` painting doesn't reach it, but a script could paint a `pointer-events: none` box over each ellipsis the selection includes, in the colors of `getComputedStyle(element, '::selection')`, which leaves hit testing alone and would match these reftests. It wouldn't be the browser's own selection painting (it would have to track every selection and layout change, and wouldn't combine with decorations, shadows, or other highlights as selected text does), which is why the polyfill doesn't; it is still possible, so it's a gap, not a limit of script. |
+| highlight, highlight-gesture | polyfill gap | The polyfill doesn't highlight the ellipsis (highlight-gesture also fails at its precondition first).<br><br>The browser draws the ellipsis, and its `::selection` painting doesn't reach it, but a script could paint a `pointer-events: none` box over each ellipsis the selection includes, in the colors of `getComputedStyle(element, '::selection')`, which leaves hit testing alone and would match these reftests.<br><br>It wouldn't be the browser's own selection painting (it would have to track every selection and layout change, and wouldn't combine with decorations, shadows, or other highlights as selected text does), which is why the polyfill doesn't; it is still possible, so it's a gap, not a limit of script. |
 
 ## Mutation check
 
 The polyfill passes only the guards (above), so mutants of it test the guards. To test the subtests of the feature, a
 reference model of the spec's script-visible behavior is kept in
-[support/reference-model.js](support/reference-model.js). It is **not a polyfill**, and no test or page loads it. After a
-person's gesture it moves an endpoint that lies inside a hidden run to the truncation point, makes a double click on a
-marker select it alone, makes Shift+→ at a truncation point step over the run and Shift+← at the end of the run step
-back, keeps the box from scrolling, measures a `text-overflow` string as the helpers do, and wraps
-`caretPositionFromPoint()`. It passes 73 of 75 subtests: all but highlight and highlight-gesture, because it doesn't
-model the highlight. Each variant was swapped in for `polyfill/truncated-text-copy.js` for a full `--polyfill` run, and
-the file was restored and checked with `cmp`. Every one of the 27 below was caught (failures beyond the model's, or
-beyond the polyfill's, in parentheses); all were rerun on the final tests. The six about mixed direction were added with
-those tests, and were run on the two mixed-direction files only. The mutants marked "Model" were first written
-against an earlier draft of the model, in a scratch folder; their counts are beyond that draft's failures. An
-independent review's mutants were caught too: six more of the model (an inclusive run end, an anchor not moved, an
+[support/reference-model.js](support/reference-model.js). It is **not a polyfill**, and no test or page loads it.
+
+After a person's gesture it moves an endpoint that lies inside a hidden run to the truncation point, makes a double
+click on a marker select it alone, makes Shift+→ at a truncation point step over the run and Shift+← at the end of the
+run step back, keeps the box from scrolling, measures a `text-overflow` string as the helpers do, and wraps
+`caretPositionFromPoint()`.
+
+It passes 73 of 75 subtests: all but highlight and highlight-gesture, because it doesn't model the highlight. Each
+variant was swapped in for `polyfill/truncated-text-copy.js` for a full `--polyfill` run, and the file was restored
+and checked with `cmp`.
+
+Every one of the 27 below was caught (failures beyond the model's, or beyond the polyfill's, in parentheses); all were
+rerun on the final tests. The six about mixed direction were added with those tests, and were run on the two
+mixed-direction files only.
+
+The mutants marked "Model" were first written against an earlier draft of the model, in a scratch folder; their counts
+are beyond that draft's failures.
+
+An independent review's mutants were caught too: six more of the model (an inclusive run end, an anchor not moved, an
 ellipsis added to a flagged copy, a double click that selects the hidden run, no line-clamp, a double click that
 scrolls; 1–5 subtests each) and one of the polyfill, below.
 
@@ -197,26 +235,35 @@ scrolls; 1–5 subtests each) and one of the polyfill, below.
 
 The highlight reftest was checked separately: against a reference in which the first two ellipses aren't highlighted
 (what stock Chromium draws), the test matches within its fuzzy allowance, so the only difference from the real
-reference is the two ellipses (394 pixels), and a highlight on the last line's ellipsis (a flag set by script) would add
-about 190 more. The clamped box's ellipsis highlighted in the root's `::selection` colors instead of the box's own rule
-differs from the reference in 180 pixels, past the allowance of 40. With the model, highlight-gesture differs in 200
-pixels (the ellipsis isn't highlighted), and the two cleared-flag reftests match; in stock Chromium all three show
-their failed precondition (about 22,000 pixels).
+reference is the two ellipses (394 pixels), and a highlight on the last line's ellipsis (a flag set by script) would
+add about 190 more.
+
+The clamped box's ellipsis highlighted in the root's `::selection` colors instead of the box's own rule differs from
+the reference in 180 pixels, past the allowance of 40.
+
+With the model, highlight-gesture differs in 200 pixels (the ellipsis isn't highlighted), and the two cleared-flag
+reftests match; in stock Chromium all three show their failed precondition (about 22,000 pixels).
 
 ## Ambiguities and possible problems in the spec
 
 Listed for the editor; the spec is unchanged, except where an entry says it is settled.
 
-1. **Left-to-right text in a right-to-left line.** Settled on 2026-12-25: #mixed-direction defines the truncation point
-   and the hidden run for every line by document order, so left-to-right text in a right-to-left paragraph, which is cut
-   at its logical start, has its marker at the start, as the tests and manual B7 already had it. On a line that mixes
-   directions, the hidden run is still one range, which can contain visible text.
+1. **Left-to-right text in a right-to-left line.**
+
+   Settled on 2026-12-25: #mixed-direction defines the truncation point and the hidden run for every line by document
+   order, so left-to-right text in a right-to-left paragraph, which is cut at its logical start, has its marker at the
+   start, as the tests and manual B7 already had it.
+
+   On a line that mixes directions, the hidden run is still one range, which can contain visible text.
 2. **Hit testing.** The spec says the marker "occupies one position" for selection purposes, but not what
-   `caretPositionFromPoint()` (or `caretRangeFromPoint()`) returns for a point on it. The hit-testing test is tentative
-   for that reason. The native demo and the manual page don't detect the feature with it: they use it only to gate the
-   rows and cases that need a selectable ellipsis, because nothing else about that is observable without a gesture.
-   Copy with hidden text can't be detected by script at all, so its rows and cases stay open in any browser that
-   draws the ellipses.
+   `caretPositionFromPoint()` (or `caretRangeFromPoint()`) returns for a point on it. The hit-testing test is
+   tentative for that reason.
+
+   The native demo and the manual page don't detect the feature with it: they use it only to gate the rows and cases
+   that need a selectable ellipsis, because nothing else about that is observable without a gesture.
+
+   Copy with hidden text can't be detected by script at all, so its rows and cases stay open in any browser that draws
+   the ellipses.
 3. **Plain copy of only the ellipsis.** "Copies the empty string": the spec doesn't say whether the clipboard is
    written with an empty string or left alone, nor whether the selection is collapsed (`isCollapsed`, `type`) when it
    includes only a marker. The test accepts an empty string or an unchanged clipboard, and checks `toString()` and the

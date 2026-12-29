@@ -1,28 +1,42 @@
 # Note presentations: requirements and tests
 
-Every testable requirement in the [Note Presentations spec](https://arronei.github.io/CSS-Additions/note-presentations/spec/),
-section by section, with the subtests that check it. It covers the explicit *must*s and the requirements the spec states
-as plain declaratives: the two values of `float`, where a sidenote is, how a popover note behaves, the user agent style
-sheet, activation and the tab order, printing, and accessibility. Rows marked "Derived" follow from this spec together
-with the [note element spec](https://arronei.github.io/HTML-Additions/note-element/spec/), HTML's popovers, or CSS. The
-examples, "For later", "Alternate proposals", and "Open issues" aren't normative and have no rows. Requirements of the
-note element itself (what a scope, a number, a notes area, or a footnote is) are tested
-[beside that proposal](https://github.com/arronei/HTML-Additions/tree/main/note-element/tests), not here.
+Every testable requirement in the [Note Presentations
+spec](https://arronei.github.io/CSS-Additions/note-presentations/spec/), section by section, with the subtests that
+check it.
 
-How it's checked: **automated** (testharness.js, no input), **testdriver** (testdriver.js keys, clicks, or an element's
-computed role and label, run by `tools/run-tests.mjs`), **manual** (a person, with
-[note-presentations-manual.html](note-presentations-manual.html) or
-[note-presentations-print-manual.html](note-presentations-print-manual.html), or the [native demo](../demo/)).
+It covers the explicit *must*s and the requirements the spec states as plain declaratives: the two values of `float`,
+where a sidenote is, how a popover note behaves, the user agent style sheet, activation and the tab order, printing,
+and accessibility.
 
-Summary: 46 requirements. **37 covered** (6 of them derived; NP-28, find-in-page, is covered only by
-the manual page), **6 partly** (printing, and what a screen reader gets for the call: a person checks them, because
-no runner command can), **0 gaps**, **3 untestable**.
+Rows marked "Derived" follow from this spec together with the [note element
+spec](https://arronei.github.io/HTML-Additions/note-element/spec/), HTML's popovers, or CSS. The examples, "For
+later", "Alternate proposals", and "Open issues" aren't normative and have no rows.
 
-The tests have 90 subtests in 10 files. In a stock browser none passes, so [baseline-passes.json](baseline-passes.json)
-is empty: there are no no-regression guards, because every subtest first checks both preconditions below. With the
-polyfill 69 pass, and the other 21 are expected failures: 0 limits of script, 14 polyfill gaps, and 7 polyfill bugs
-([below](#polyfill-differences-found-by-the-subtests)). Before the requirement-by-requirement pass of 2026-12-24 there
-were 7 subtests in 4 files. None of them passed in a stock browser.
+Requirements of the note element itself (what a scope, a number, a notes area, or a footnote is) are tested [beside
+that proposal](https://github.com/arronei/HTML-Additions/tree/main/note-element/tests), not here.
+
+How it's checked:
+
+- **automated** (testharness.js, no input)
+- **testdriver** (testdriver.js keys, clicks, or an element's computed role and label, run by `tools/run-tests.mjs`)
+- **manual** (a person, with [note-presentations-manual.html](note-presentations-manual.html) or
+  [note-presentations-print-manual.html](note-presentations-print-manual.html), or the [native demo](../demo/))
+
+Summary: 46 requirements.
+
+- **37 covered** (6 of them derived; NP-28, find-in-page, is covered only by the manual page)
+- **6 partly** (printing, and what a screen reader gets for the call: a person checks them, because no runner command
+  can)
+- **0 gaps**
+- **3 untestable**
+
+The tests have 90 subtests in 10 files. In a stock browser none passes, so
+[baseline-passes.json](baseline-passes.json) is empty: there are no no-regression guards, because every subtest first
+checks both preconditions below.
+
+With the polyfill 69 pass, and the other 21 are expected failures: 0 limits of script, 14 polyfill gaps, and 7
+polyfill bugs ([below](#polyfill-differences-found-by-the-subtests)). Before the requirement-by-requirement pass of
+2026-12-24 there were 7 subtests in 4 files. None of them passed in a stock browser.
 
 ## The two preconditions
 
@@ -145,9 +159,11 @@ repository. The polyfill fails 21 subtests, so it can't show whether those catch
 change to the scratch copy described above, which passes them all. A mutant is caught when a subtest that passes without
 the change fails with it.
 
-All 40 are caught. Three got through at first. m12 (a `hint` popover in place of an `auto` one) led to the new subtest
-popover.html "showing a popover note hides an ordinary auto popover". m16 and m32 led to stronger assertions in keyboard.html
-"the marker of a popover note hides the note and goes back to the call" and popover.html "events that script dispatches
+All 40 are caught.
+
+Three got through at first. m12 (a `hint` popover in place of an `auto` one) led to the new subtest popover.html
+"showing a popover note hides an ordinary auto popover". m16 and m32 led to stronger assertions in keyboard.html "the
+marker of a popover note hides the note and goes back to the call" and popover.html "events that script dispatches
 don't show a popover note" (two scripted clicks had cancelled out).
 
 | # | Broken implementation | Caught by (one of the subtests that fail) |
@@ -199,17 +215,21 @@ The tests take the reading given here, or leave the case out.
 
 1. **Settled by the owner on 2026-12-24, and now in the spec.** A sidenote moves down for every earlier sidenote that it would
    overlap, not only those with the same containing block. Script can show and hide a popover note with the popover methods.
-2. **A fragment that script sets.** With `location.hash`, "the user agent must show the note" for "a fragment that points at
-   an element inside the note", but "when the user goes to a match". The tests check only links that the user follows.
-   In the same way, the tests say that a click that script dispatches at a call doesn't show the note, which rests on
-   "it opens only in response to the user" (#security-privacy).
+2. **A fragment that script sets.** With `location.hash`, "the user agent must show the note" for "a fragment that
+   points at an element inside the note", but "when the user goes to a match".
+
+   The tests check only links that the user follows. In the same way, the tests say that a click that script
+   dispatches at a call doesn't show the note, which rests on "it opens only in response to the user"
+   (#security-privacy).
 3. **Which block-start edge?** "Its block-start edge is level with the top of the line box": the margin edge or the
    border edge? The sentence about the other axis says "margin edge". It matters when an author sets
    `margin-block-start`. Not tested.
-4. **Which of HTML's `[popover]` rules apply?** If a note "behaves as if it had a `popover` attribute", it presumably gets
-   the border, the padding, and `width: fit-content` of HTML's style sheet too, but #user-agent-styles lists only four
-   declarations. And in HTML an author's `display: block` shows a closed popover, where "it is not rendered until it is
-   shown" says it doesn't. The tests allow for any border and padding, and don't set `display` on a popover note.
+4. **Which of HTML's `[popover]` rules apply?** If a note "behaves as if it had a `popover` attribute", it presumably
+   gets the border, the padding, and `width: fit-content` of HTML's style sheet too, but #user-agent-styles lists only
+   four declarations.
+
+   And in HTML an author's `display: block` shows a closed popover, where "it is not rendered until it is shown" says
+   it doesn't. The tests allow for any border and padding, and don't set `display` on a popover note.
 5. **What is `ToggleEvent.source`?** In HTML it is the element that shows the popover, and here that is the call, a
    pseudo-element. Null and the note are both possible. Not tested.
 6. **Which fragment targets?** "A fragment that points at an element inside the note" leaves out the note itself, and

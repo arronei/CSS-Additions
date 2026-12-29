@@ -1,49 +1,70 @@
 # Relative stacking (`z-index: top-most | bottom-most | stack()`): requirements and tests
 
 Every testable requirement in the [CSS Relative Stacking spec](https://arronei.github.io/CSS-Additions/z-index/spec/),
-section by section, with the subtests that check it. It covers the explicit statements of what a user agent does and
-the requirements the spec states as plain declaratives: the partial property definition, the grammar, the algorithms
-for `top-most`, `bottom-most`, and `stack()`, clamping and the painting order within a level, naming the other box,
-the notes and examples that follow from them, and "Interaction with other features". Rows marked "Derived" follow from
-CSS Values, CSSOM, CSS Scoping, CSS Anchor Positioning, or CSS Transitions rather than from a sentence of this spec.
+section by section, with the subtests that check it.
 
-How it's checked: **automated** (testharness.js, no input), **testdriver** (testdriver.js input, run by
-`tools/run-tests.mjs`), **reftest** (a screenshot compared with a reference page drawn with integers), **manual** (a
-person, with the [native demo](../demo/)).
+It covers the explicit statements of what a user agent does and the requirements the spec states as plain
+declaratives: the partial property definition, the grammar, the algorithms for `top-most`, `bottom-most`, and
+`stack()`, clamping and the painting order within a level, naming the other box, the notes and examples that follow
+from them, and "Interaction with other features".
+
+Rows marked "Derived" follow from CSS Values, CSSOM, CSS Scoping, CSS Anchor Positioning, or CSS Transitions rather
+than from a sentence of this spec.
+
+How it's checked:
+
+- **automated** (testharness.js, no input)
+- **testdriver** (testdriver.js input, run by `tools/run-tests.mjs`)
+- **reftest** (a screenshot compared with a reference page drawn with integers)
+- **manual** (a person, with the [native demo](../demo/))
 
 **How levels are read.** The spec doesn't say what script sees of a used level, and `getComputedStyle()` returns the
-computed value (the keyword or function). So the tests read the painting order with `document.elementsFromPoint()`,
-which lists the boxes at a point from the top down: hit testing follows stack levels, which the spec leaves unchanged
-(#interaction). Exact levels are checked with ties: two boxes at the same level paint in tree order, so a box at
-`stack(--card)` that is under a *later* box at 6 and over a later box at 5 is at exactly 6. Whether a value ended up
-`auto` is checked with `assert_used_auto()` in [support/helpers.js](support/helpers.js): the box holds a child at 5 and a
-later sibling at 3 overlaps both; with `auto` the box is no stacking context, so its child paints above the sibling and
-the box itself below it, and no integer gives that order. Two reftests check the painting itself against pages drawn with
-the integers the spec finds.
+computed value (the keyword or function).
 
-Summary: 55 requirements. **49 covered**, **1 partly** (ZI-52: the accessibility tree order has no testdriver.js
-command; the focus order and hit testing are tested), **no gaps**, **3 untestable** (ZI-25, "nothing else is laid out
-again", which script can't observe; ZI-46, the name "adds nothing", which has no observable effect; ZI-45, the implicit
-anchor of a popover or dialog, whose box is in the top layer where `z-index` has no effect: Ambiguity 7), **2 n/a**
-(ZI-53 and ZI-54: the non-normative privacy, introduction, open questions, and changes sections).
+So the tests read the painting order with `document.elementsFromPoint()`, which lists the boxes at a point from the
+top down: hit testing follows stack levels, which the spec leaves unchanged (#interaction).
+
+Exact levels are checked with ties: two boxes at the same level paint in tree order, so a box at `stack(--card)` that
+is under a *later* box at 6 and over a later box at 5 is at exactly 6.
+
+Whether a value ended up `auto` is checked with `assert_used_auto()` in [support/helpers.js](support/helpers.js): the
+box holds a child at 5 and a later sibling at 3 overlaps both; with `auto` the box is no stacking context, so its
+child paints above the sibling and the box itself below it, and no integer gives that order.
+
+Two reftests check the painting itself against pages drawn with the integers the spec finds.
+
+Summary: 55 requirements.
+
+- **49 covered**
+- **1 partly** (ZI-52: the accessibility tree order has no testdriver.js command; the focus order and hit testing are
+  tested)
+- **no gaps**
+- **3 untestable** (ZI-25, "nothing else is laid out again", which script can't observe; ZI-46, the name "adds
+  nothing", which has no observable effect; ZI-45, the implicit anchor of a popover or dialog, whose box is in the top
+  layer where `z-index` has no effect: Ambiguity 7)
+- **2 n/a** (ZI-53 and ZI-54: the non-normative privacy, introduction, open questions, and changes sections)
 
 Before this work, the tests had 56 subtests in 6 files and no requirement list, and 28 of the subtests passed in a
 browser without the feature: 20 were parsing and computed-value guards, and 8 were vacuous (listed in the approval
-table below). Now there are 147 subtests in 10 files (8 testharness.js files and 2 reftests). In a stock browser 32 pass,
-all of them no-regression guards listed in [baseline-passes.json](baseline-passes.json); `node tools/run-tests.mjs
---baseline z-index` exits 0.
+table below).
+
+Now there are 147 subtests in 10 files (8 testharness.js files and 2 reftests). In a stock browser 32 pass, all of
+them no-regression guards listed in [baseline-passes.json](baseline-passes.json); `node tools/run-tests.mjs --baseline
+z-index` exits 0.
 
 Subtest names are quoted exactly; file names drop the `z-index-relative-` prefix. "(guard)" marks a subtest in
-[baseline-passes.json](baseline-passes.json). Every subtest that asserts that a value is `auto`, has no effect, or
-doesn't change something first proves, in the same subtest, that the feature is active: with
-`assert_relative_stacking_active()` (or `assert_relative_stacking_active_now()` in the synchronous subtests that existed
-before), which checks a small probe of `top-most` and `stack()` out of the way of the fixtures, or with a positive
-precondition in its own fixture (the same box with the reference in place, or a control box beside it).
+[baseline-passes.json](baseline-passes.json).
+
+Every subtest that asserts that a value is `auto`, has no effect, or doesn't change something first proves, in the
+same subtest, that the feature is active: with `assert_relative_stacking_active()` (or
+`assert_relative_stacking_active_now()` in the synchronous subtests that existed before), which checks a small probe
+of `top-most` and `stack()` out of the way of the fixtures, or with a positive precondition in its own fixture (the
+same box with the reference in place, or a control box beside it).
 
 | ID | Section | Requirement | Test and subtest | How | Status |
 | --- | --- | --- | --- | --- | --- |
 | ZI-1 | [#property](https://arronei.github.io/CSS-Additions/z-index/spec/#property) | `z-index` accepts `top-most` and `bottom-most`. Derived (CSS Values): the keywords are ASCII case-insensitive and serialize in lowercase. | parsing.html: "e.style['z-index'] = \"top-most\" should set the property value", "… \"bottom-most\" …", "… \"TOP-MOST\" …", "… \"Bottom-Most\" …" | automated | covered |
-| ZI-2 | [#property](https://arronei.github.io/CSS-Additions/z-index/spec/#property) | `stack() = stack( [ <dashed-ident> \| anchor ] [, <integer>]? )`: a dashed name or `anchor`, then an optional integer of any sign after a comma. Derived: the function name and `anchor` are case-insensitive, the dashed name is case-sensitive, white space is free, `+2` and `-0` serialize as `2` and `0`, and `<integer>` accepts `calc()`. | parsing.html: the ten `stack(…)` "should set the property value" subtests, including "stack(--Card)", "stack( --card , -1 )", "stack(--card, -0)", "stack(--card, calc(1 + 1))" | automated | covered |
+| ZI-2 | [#property](https://arronei.github.io/CSS-Additions/z-index/spec/#property) | `stack() = stack( [ <dashed-ident> \| anchor ] [, <integer>]? )`: a dashed name or `anchor`, then an optional integer of any sign after a comma.<br><br>Derived: the function name and `anchor` are case-insensitive, the dashed name is case-sensitive, white space is free, `+2` and `-0` serialize as `2` and `0`, and `<integer>` accepts `calc()`. | parsing.html: the ten `stack(…)` "should set the property value" subtests, including "stack(--Card)", "stack( --card , -1 )", "stack(--card, -0)", "stack(--card, calc(1 + 1))" | automated | covered |
 | ZI-3 | [#property](https://arronei.github.io/CSS-Additions/z-index/spec/#property) | Nothing else is added: near misses, the earlier drafts' `element()`, `above()`, and `below()`, and malformed `stack()` stay invalid. | parsing.html: the 28 "should not set the property value" subtests (guard) | automated | covered |
 | ZI-4 | [#property](https://arronei.github.io/CSS-Additions/z-index/spec/#property) | Derived (CSSOM, CSS Conditional): `CSS.supports()`, `@supports`, and style rules know the values. | parsing.html: "CSS.supports() accepts the new values", "style rules keep the new values, and @supports knows them" | automated | covered |
 | ZI-5 | [#property](https://arronei.github.io/CSS-Additions/z-index/spec/#property) | The initial value is `auto`, and `auto` and integers parse and compute as before. | parsing.html: "… \"auto\" should set the property value", "… \"-3\" …" (guard); computed.html: "Property z-index value 'auto'", "Property z-index value '4'" (guard) | automated | covered |
@@ -80,7 +101,7 @@ precondition in its own fixture (the same box with the reference in place, or a 
 | ZI-35 | [#note-negative](https://arronei.github.io/CSS-Additions/z-index/spec/#note-negative) | A peer with `auto` isn't a stacking context: its positioned descendants keep their own levels in the box's stacking context. | stack.html: "a referenced box with z-index: auto counts as level 0, and its positioned descendants keep their own levels" | automated | covered |
 | ZI-36 | [#example-relative](https://arronei.github.io/CSS-Additions/z-index/spec/#example-relative) | Example: a badge one level above a card that is a stacking context by its `transform`, in an isolated list item; above everything in the card, not above the next list item. | stack.html: "the badge example: a box one level above a card that is a stacking context by its transform"; native demo "stack() in its own stacking context" | automated + manual | covered |
 | ZI-37 | [#relative](https://arronei.github.io/CSS-Additions/z-index/spec/#relative), [#interaction](https://arronei.github.io/CSS-Additions/z-index/spec/#interaction) | The level follows the referenced box when its level changes, and the referenced element follows changes to `anchor-name`. | stack.html: "the level follows the box it is relative to", "the referenced element follows changes to anchor-name, …"; animation.html: "a change of the used level that comes from another box is not a transition" | automated | covered |
-| ZI-38 | [#reference](https://arronei.github.io/CSS-Additions/z-index/spec/#reference) | The referenced element is one whose `anchor-name` includes the dashed name, found by the tree-scoped rules: a name in a shadow tree is visible in it and not outside; a name of the document is visible from a shadow tree. | stack.html: "the referenced element is one whose anchor-name list includes the name", "a name in a shadow tree is found by a box in the same shadow tree", "a name defined in a shadow tree isn't visible to a box outside it", "a box in a shadow tree can name an element of the document around it" | automated | covered. Why a box in a shadow tree sees the document's name: #reference defers to the tree-scoped rules of CSS Anchor Positioning, which says "Each anchor name is a loosely matched tree-scoped name" (css-anchor-position-1, `anchor-name`), and the dashed name in a reference is a tree-scoped reference (§ Finding an Anchor). CSS Scoping (now css-shadow-1, § Tree-Scoped Names) associates each with the root of the element hosting the style sheet that declares it, and says "A loosely matched tree-scoped name also matches if the tree-scoped name is associated with an ancestor tree." In the subtest, `anchor-name: --outer` is declared in the document (a `style` attribute of a document element) and `stack(--outer)` in the shadow root's style sheet; the document is an ancestor tree of the shadow tree, so the name matches. The reverse case ("a name defined in a shadow tree isn't visible …") doesn't match: the shadow tree isn't an ancestor of the document. Chromium 158's own anchor positioning doesn't do this yet: `position-anchor: --outer` and `anchor(--outer …)` in a shadow root's style sheet don't find an element named `--outer` by the document's styles (both fall back), and the patch's gaps say its lookup only matches names in the same tree scope, so a patch that reuses that lookup fails this subtest. |
+| ZI-38 | [#reference](https://arronei.github.io/CSS-Additions/z-index/spec/#reference) | The referenced element is one whose `anchor-name` includes the dashed name, found by the tree-scoped rules: a name in a shadow tree is visible in it and not outside; a name of the document is visible from a shadow tree. | stack.html: "the referenced element is one whose anchor-name list includes the name", "a name in a shadow tree is found by a box in the same shadow tree", "a name defined in a shadow tree isn't visible to a box outside it", "a box in a shadow tree can name an element of the document around it" | automated | covered.<br><br>Why a box in a shadow tree sees the document's name: #reference defers to the tree-scoped rules of CSS Anchor Positioning, which says "Each anchor name is a loosely matched tree-scoped name" (css-anchor-position-1, `anchor-name`), and the dashed name in a reference is a tree-scoped reference (§ Finding an Anchor).<br><br>CSS Scoping (now css-shadow-1, § Tree-Scoped Names) associates each with the root of the element hosting the style sheet that declares it, and says "A loosely matched tree-scoped name also matches if the tree-scoped name is associated with an ancestor tree."<br><br>In the subtest, `anchor-name: --outer` is declared in the document (a `style` attribute of a document element) and `stack(--outer)` in the shadow root's style sheet; the document is an ancestor tree of the shadow tree, so the name matches.<br><br>The reverse case ("a name defined in a shadow tree isn't visible …") doesn't match: the shadow tree isn't an ancestor of the document.<br><br>Chromium 158's own anchor positioning doesn't do this yet: `position-anchor: --outer` and `anchor(--outer …)` in a shadow root's style sheet don't find an element named `--outer` by the document's styles (both fall back), and the patch's gaps say its lookup only matches names in the same tree scope, so a patch that reuses that lookup fails this subtest. |
 | ZI-39 | [#reference](https://arronei.github.io/CSS-Additions/z-index/spec/#reference) | …and by the `anchor-scope` rules. | stack.html: "anchor-scope limits which boxes can see a name" | automated | covered |
 | ZI-40 | [#reference](https://arronei.github.io/CSS-Additions/z-index/spec/#reference) | The box need not have an anchor or be positioned by one. | every `stack(--name)` subtest: no box in them has `position-anchor` | automated | covered |
 | ZI-41 | [#reference](https://arronei.github.io/CSS-Additions/z-index/spec/#reference) | The other acceptable-anchor conditions don't apply: the referenced element can come later in tree order, or be in another containing block chain. | stack.html: "the referenced element can come after the box in tree order", "a reference in another stacking context is compared at the shared stacking context", "a chain of stack() references is resolved in order, whatever the tree order" ; native demo "stack(--named, 1) finds the element named --named that comes later, …" | automated + manual | covered |
@@ -106,7 +127,7 @@ new subtests and new files. Six files now load [support/helpers.js](support/help
 | Subtest | Old behavior | New behavior | Why |
 | --- | --- | --- | --- |
 | anchor-top-layer.html: "stack(anchor) with no default anchor element is auto" | Set `position-anchor: none` and checked that the tip paints under the boxes at 6. | The same, after `assert_relative_stacking_active_now()`. | Vacuous on stock: without the feature the tip is `auto` anyway, so it passed. |
-| anchor-top-layer.html: "a reference to a box in the top layer is auto" | Opened the popover and checked that `stack(--pop)` paints over a box at 0. | The same, after `assert_relative_stacking_active_now()`. | Vacuous on stock. **Also weak by design:** the popover is outside row 3's stacking context, so the reference is `auto` whether or not the popover is in the top layer, and the box would paint over the box at 0 at `auto` or at any positive level. The two new subtests "stack() that refers by … to a box in the top layer is auto" test the rule (the same popover is in the box's stacking context while closed, and is displayed by an author rule). The owner may want to drop this one. |
+| anchor-top-layer.html: "a reference to a box in the top layer is auto" | Opened the popover and checked that `stack(--pop)` paints over a box at 0. | The same, after `assert_relative_stacking_active_now()`. | Vacuous on stock.<br><br>**Also weak by design:** the popover is outside row 3's stacking context, so the reference is `auto` whether or not the popover is in the top layer, and the box would paint over the box at 0 at `auto` or at any positive level.<br><br>The two new subtests "stack() that refers by … to a box in the top layer is auto" test the rule (the same popover is in the box's stacking context while closed, and is displayed by an author rule). The owner may want to drop this one. |
 | applies.html: "the values have no effect on a box that z-index doesn't apply to" | Checked that a static box with `top-most` paints under positioned boxes. | The same, after `assert_relative_stacking_active_now()`. | Vacuous on stock. |
 | computed.html: "z-index is not inherited" | Set `top-most` on the parent and checked that the child computes to `auto`. | Also asserts first that the parent computes to `top-most`. | Vacuous on stock: the parent's value was dropped, so both were `auto`. |
 | extremes.html: "top-most doesn't put a box above boxes outside its stacking context" | Checked that a `top-most` box in a stacking context at 1 is under a box at 2. | The same, after `assert_relative_stacking_active_now()`. | Vacuous on stock. |
@@ -126,10 +147,10 @@ The [polyfill's limits](../README.md#polyfill) list them too.
 | **Limit of script: the values aren't in CSSOM.** The browser's parser drops them, so `el.style`, `getComputedStyle()`, `CSS.supports()`, `@supports`, and style rules don't know them, and the computed value is the integer the polyfill writes. | parsing.html: the 17 valid-value subtests, "CSS.supports() accepts the new values", "style rules keep the new values, and @supports knows them" (19); computed.html: the 7 new-value `test_computed_value` subtests, "the computed value is the keyword or function, not the used level", "z-index: inherit takes the function from the parent", "z-index is not inherited", "an invalid value leaves the earlier one in place" (11, counting the last two) |
 | **Limit of script: animations.** Keyframes and transitions of `z-index` go through the browser's parser too. | animation.html: the four "z-index animates discretely …", "a change to top-most doesn't transition …", "with allow-discrete, a transition to stack() flips at the midpoint" (6) |
 | **Limit of script: the order within a level.** Two boxes at one level paint in tree order; a script can't put a `top-most` box last (or `bottom-most` first) without moving elements. | extremes.html: "top-most stays above a later box at the largest integer", "bottom-most stays below an earlier box at the least integer" (also a polyfill bug: it clamps to −2147483647, not the browser's least integer, −2147483648); paint-clamp.html (3) |
-| **Polyfill gap: levels are found in a later frame.** The polyfill rewrites style sheets and finds levels from a mutation observer, in an animation frame. The subtests that existed before this work run while the page is parsed, or change a style and look at once, and see the old order. (The same checks, after a frame, pass; a script could find the levels synchronously in its observer callback.) | anchor-top-layer.html: "stack(anchor) is one level above the default anchor element", "stack(anchor) with no default anchor element is auto", "top-most is not the top layer", "a reference to a box in the top layer is auto"; applies.html: "the values apply to flex items", "the values apply to grid items", "the values have no effect on a box that z-index doesn't apply to"; extremes.html: "top-most is above and bottom-most is below every other box in the stacking context", "top-most doesn't put a box above boxes outside its stacking context", "boxes that share top-most or bottom-most paint in tree order", "top-most in a stacking context with no other box still paints"; stack.html: "stack() paints the number of levels …", "a reference in another stacking context …", "a box that refers to what holds it …", "a cycle, and a name that nothing has, are auto" (also a bug, below), "a name on more than one box refers to the last one before the box in tree order", "the level follows the box it is relative to" (17) |
+| **Polyfill gap: levels are found in a later frame.** The polyfill rewrites style sheets and finds levels from a mutation observer, in an animation frame.<br><br>The subtests that existed before this work run while the page is parsed, or change a style and look at once, and see the old order.<br><br>(The same checks, after a frame, pass; a script could find the levels synchronously in its observer callback.) | anchor-top-layer.html: "stack(anchor) is one level above the default anchor element", "stack(anchor) with no default anchor element is auto", "top-most is not the top layer", "a reference to a box in the top layer is auto"; applies.html: "the values apply to flex items", "the values apply to grid items", "the values have no effect on a box that z-index doesn't apply to"; extremes.html: "top-most is above and bottom-most is below every other box in the stacking context", "top-most doesn't put a box above boxes outside its stacking context", "boxes that share top-most or bottom-most paint in tree order", "top-most in a stacking context with no other box still paints"; stack.html: "stack() paints the number of levels …", "a reference in another stacking context …", "a box that refers to what holds it …", "a cycle, and a name that nothing has, are auto" (also a bug, below), "a name on more than one box refers to the last one before the box in tree order", "the level follows the box it is relative to" (17) |
 | **Polyfill gap: the level is the computed value.** The polyfill writes the level into `z-index`, so a change of the level is a change of the property and transitions. | animation.html: "a change of the used level that comes from another box is not a transition" (1) |
 | **Polyfill gap: shadow trees and `anchor-scope`** (already listed limits). | stack.html: "a name in a shadow tree is found by a box in the same shadow tree", "a box in a shadow tree can name an element of the document around it", "anchor-scope limits which boxes can see a name" (3) |
-| **Polyfill bug: only elements before the box are found.** The spec lets the referenced element come later in tree order. A cycle always has a reference to a later element, so the polyfill never sees one: in the cycle subtest, `stack(--cyc-y)` finds nothing and is `auto`, and `stack(--cyc-x)` gets a level from it. | stack.html: "the referenced element can come after the box in tree order", "a chain of stack() references is resolved in order, whatever the tree order", "every box in a cycle is auto, and a box that refers to one of them counts it as 0"; extremes.html: "a box placed relative to a top-most box is above it, and top-most is above every ordinary box" (also the frame gap) (4) |
+| **Polyfill bug: only elements before the box are found.** The spec lets the referenced element come later in tree order.<br><br>A cycle always has a reference to a later element, so the polyfill never sees one: in the cycle subtest, `stack(--cyc-y)` finds nothing and is `auto`, and `stack(--cyc-x)` gets a level from it. | stack.html: "the referenced element can come after the box in tree order", "a chain of stack() references is resolved in order, whatever the tree order", "every box in a cycle is auto, and a box that refers to one of them counts it as 0"; extremes.html: "a box placed relative to a top-most box is above it, and top-most is above every ordinary box" (also the frame gap) (4) |
 | **Polyfill bug: elements that generate no box are found.** | stack.html: the four "a referenced element that generates no box, …" subtests (4) |
 | **Polyfill bug: a reference into the top layer isn't `auto`.** The polyfill compares the popover by its place in the tree. | anchor-top-layer.html: "stack() that refers by a name to a box in the top layer is auto", "stack() that refers by anchor to a box in the top layer is auto" (2) |
 | **Polyfill bug: clamping to ±2147483647**, not to the browser's range (Chromium's least integer is −2147483648). | stack.html: "a stack() level below the least integer is clamped to it" (1) |
@@ -168,13 +189,17 @@ with `cmp`, after each. A mutant is caught when a subtest that the real polyfill
 | A peer with `auto` counts as 1 | stack.html: "a referenced box with z-index: auto counts as level 0, …" (a later box at 2 must paint over `stack(--card, 2)`), "the badge example: …", "a negative level paints behind the in-flow content, …" |
 
 All 24 are caught. The last ten came from an independent review, which found that the first four of them survived the
-earlier tests; the four subtests that catch them were added then. Each new subtest was also run against a corrected
-copy of the polyfill (later references, cycles, elements with no box, and the top layer fixed), which passes all of
-them. A fifteenth mutant, no clamping at all, is equivalent in a polyfill: the browser's CSS parser clamps
-the integer the polyfill writes into `z-index`, so nothing differs (a native implementation that doesn't clamp would
-be caught by the two `stack()` clamping subtests, which check both that the level isn't wrapped and that it isn't beyond
-the range). The real polyfill's own bugs (later references, elements with no box, the top layer, the least integer) are
-caught by the subtests listed above as its expected failures.
+earlier tests; the four subtests that catch them were added then.
+
+Each new subtest was also run against a corrected copy of the polyfill (later references, cycles, elements with no
+box, and the top layer fixed), which passes all of them.
+
+A fifteenth mutant, no clamping at all, is equivalent in a polyfill: the browser's CSS parser clamps the integer the
+polyfill writes into `z-index`, so nothing differs (a native implementation that doesn't clamp would be caught by the
+two `stack()` clamping subtests, which check both that the level isn't wrapped and that it isn't beyond the range).
+
+The real polyfill's own bugs (later references, elements with no box, the top layer, the least integer) are caught by
+the subtests listed above as its expected failures.
 
 ## Ambiguities and possible problems in the spec
 
@@ -182,16 +207,23 @@ Listed for the editor; the spec is unchanged except for item 13, and the tests a
 
 1. **Do positioned boxes with `z-index: auto` count for `top-most` and `bottom-most`?** An ordinary box is one "with a
    stack level", and #interaction says an `auto` box "counts as level 0" when it is referenced, but not whether it
-   counts when an extreme is found. If it doesn't, `top-most` in a stacking context whose only other boxes are `auto` is
-   0 and ties them, and with boxes only at negative levels `top-most` is below every `auto` box, against "above every
-   other box". (The polyfill doesn't count them.)
-2. **In-flow content.** Non-positioned boxes have no stack level, so by the algorithm `bottom-most` among boxes at 3 and
-   5 is 2, which paints above the stacking context's in-flow content and floats, and `top-most` among boxes at −7 is
-   −6, behind it, though the property definition says "the box's stack level is less (greater) than that of every other
-   box". Read as stack levels, the definition still holds, since in-flow content has none; the note in #relative
-   ("`bottom-most` is at least that far down") is about a context that holds the box at −1, so it agrees. The tests
-   follow the algorithm: extremes.html, "top-most among boxes at negative levels only …" and "bottom-most among boxes
-   at positive levels only …". If the editor means an extreme to be beyond the in-flow content too, those two change.
+   counts when an extreme is found.
+
+   If it doesn't, `top-most` in a stacking context whose only other boxes are `auto` is 0 and ties them, and with
+   boxes only at negative levels `top-most` is below every `auto` box, against "above every other box". (The polyfill
+   doesn't count them.)
+2. **In-flow content.**
+
+   Non-positioned boxes have no stack level, so by the algorithm `bottom-most` among boxes at 3 and 5 is 2, which
+   paints above the stacking context's in-flow content and floats, and `top-most` among boxes at −7 is −6, behind it,
+   though the property definition says "the box's stack level is less (greater) than that of every other box".
+
+   Read as stack levels, the definition still holds, since in-flow content has none; the note in #relative
+   ("`bottom-most` is at least that far down") is about a context that holds the box at −1, so it agrees.
+
+   The tests follow the algorithm: extremes.html, "top-most among boxes at negative levels only …" and "bottom-most
+   among boxes at positive levels only …". If the editor means an extreme to be beyond the in-flow content too, those
+   two change.
 3. **Ties at a level that wasn't clamped.** #clamping says the extra painting order "only changes anything when a level
    was clamped", but `top-most` is 0 in a context with no ordinary box, which ties `auto` and `z-index: 0` boxes there.
    Whether `top-most` then paints after them (as the rule says) or in tree order (as the sentence implies) is open.

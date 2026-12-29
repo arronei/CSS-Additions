@@ -1,20 +1,34 @@
 # Scroll synchronization: requirements and tests
 
-Every testable requirement in the [Scroll synchronization spec](https://arronei.github.io/CSS-Additions/scroll-sync/spec/),
-section by section, with the subtests that check it. It covers the explicit "must" statements and the requirements the
-spec states as plain declaratives: the grammars and computed values, the definitions (synced box, group name, sync
-scope, offsets), the algorithms, and what the notes and examples promise. Rows marked "Derived" follow from a sentence
-of the spec rather than restating one.
+Every testable requirement in the [Scroll synchronization
+spec](https://arronei.github.io/CSS-Additions/scroll-sync/spec/), section by section, with the subtests that check it.
 
-How it's checked: **automated** (testharness.js, no input), **testdriver** (real wheel and key input through
-testdriver.js, run by `tools/run-tests.mjs`), **manual** (a person, with
-[scroll-sync-user-scrolling-manual.html](scroll-sync-user-scrolling-manual.html) or the [native demo](../demo/)). Each
-subtest is named after its file: "held" is `scroll-sync-held.html`.
+It covers the explicit "must" statements and the requirements the spec states as plain declaratives: the grammars and
+computed values, the definitions (synced box, group name, sync scope, offsets), the algorithms, and what the notes and
+examples promise.
 
-**Coverage: 84 requirements.** 73 covered, 6 partly (what is left has no API, so a person checks it or no one can), no gaps,
-4 untestable, 1 not applicable. The 244 subtests are in 23 files, with one manual page. In a stock Chrome 22 of
-them pass, all listed as guards in [baseline-passes.json](baseline-passes.json); every other subtest first proves in the
-same subtest that the group moves, so it fails in a browser without the feature.
+Rows marked "Derived" follow from a sentence of the spec rather than restating one.
+
+How it's checked:
+
+- **automated** (testharness.js, no input)
+- **testdriver** (real wheel and key input through testdriver.js, run by `tools/run-tests.mjs`)
+- **manual** (a person, with [scroll-sync-user-scrolling-manual.html](scroll-sync-user-scrolling-manual.html) or the
+  [native demo](../demo/))
+
+Each subtest is named after its file: "held" is `scroll-sync-held.html`.
+
+**Coverage: 84 requirements.**
+
+- 73 covered
+- 6 partly (what is left has no API, so a person checks it or no one can)
+- no gaps
+- 4 untestable
+- 1 not applicable
+
+The 244 subtests are in 23 files, with one manual page. In a stock Chrome 22 of them pass, all listed as guards in
+[baseline-passes.json](baseline-passes.json); every other subtest first proves in the same subtest that the group
+moves, so it fails in a browser without the feature.
 
 **What can't be observed.** What is drawn in each frame of a user's scroll (the reason for the proposal), find-in-page,
 touch panning, scrollbar buttons, and pinch zoom have no web-exposed API here, so a person checks them.
@@ -113,9 +127,9 @@ the setup changed. No subtest was removed, and no assertion was loosened.
 
 | Subtest | Old behavior | New behavior | Why |
 | --- | --- | --- | --- |
-| group-position: "when a whole group forms at once, the others move to its first member in tree order" → "when a whole group forms at once, the others move to the member scrolled last" | Expected both panes at 30, where the first one was. | Expects both at 70, where the second one, scrolled later, was. | [Joining](https://arronei.github.io/CSS-Additions/scroll-sync/spec/#joining): "The leader of a set of elements on an axis is the one whose synced box was most recently scrolled on that axis, whether or not it was in a group then". The first in tree order leads only "if none of the elements has been scrolled". Before, a scroll outside a group didn't count, so when a media query put panes side by side, the one the user was just reading could jump. |
+| group-position: "when a whole group forms at once, the others move to its first member in tree order" → "when a whole group forms at once, the others move to the member scrolled last" | Expected both panes at 30, where the first one was. | Expects both at 70, where the second one, scrolled later, was. | [Joining](https://arronei.github.io/CSS-Additions/scroll-sync/spec/#joining): "The leader of a set of elements on an axis is the one whose synced box was most recently scrolled on that axis, whether or not it was in a group then".<br><br>The first in tree order leads only "if none of the elements has been scrolled".<br><br>Before, a scroll outside a group didn't count, so when a media query put panes side by side, the one the user was just reading could jump. |
 | groups: "elements with another name, or none, don't follow", "a media query can take an element out of its group", "a name from a shadow tree's style sheet doesn't match the same name in the page" | Asserted only that nothing moved, so they passed in a browser without the feature. | First check that a pane with the same name (new, `same`) does move. The old assertions are unchanged. | Vacuous without the feature. |
-| group-position: "a wheel scroll on a member stopped at its end moves the group by that distance" | The short pane had `overflow: auto` with a classic scrollbar, and the test expected its maximum to be 400. | The pane also has `scrollbar-width: none`. The assertions are unchanged. | The [maximum scroll offset](https://arronei.github.io/CSS-Additions/scroll-sync/spec/#scroll-offsets) is the overflow size "minus the size on |axis| of its scrollport", and a 15px horizontal scrollbar makes that 415, so the test failed in a correct browser with classic scrollbars. |
+| group-position: "a wheel scroll on a member stopped at its end moves the group by that distance" | The short pane had `overflow: auto` with a classic scrollbar, and the test expected its maximum to be 400. | The pane also has `scrollbar-width: none`. The assertions are unchanged. | The [maximum scroll offset](https://arronei.github.io/CSS-Additions/scroll-sync/spec/#scroll-offsets) is the overflow size "minus the size on &#124;axis&#124; of its scrollport", and a 15px horizontal scrollbar makes that 415, so the test failed in a correct browser with classic scrollbars. |
 | computed: "scroll-sync-name is not inherited", "scroll-sync-axis is not inherited", "scroll-sync-mode is not inherited", "scroll-sync-scope is not inherited" | Read the computed value of a child on which earlier subtests in the file had left an inline value, so it wasn't the initial value in any browser. | First remove that inline value. The assertions are unchanged. | The spec's "Inherited: no" is about an element with no value of its own. |
 
 The patched build's results (`patch/RESULTS.md`) bear out the last two rows: group-position failed with "expected
@@ -146,16 +160,21 @@ a **polyfill gap**: something a script could do and the polyfill doesn't. None i
 
 [polyfill/varying-results.json](../polyfill/varying-results.json) lists one subtest whose result with the polyfill
 depends on timing, so either result is accepted: joining, "an element that joins is lined up in the next rendering
-update". The polyfill has a 50 ms fallback timer beside its animation frame, and a timer left from an earlier change can
-run the update before the frame. It is a gap too: the polyfill doesn't have the spec's one step in each frame.
+update".
+
+The polyfill has a 50 ms fallback timer beside its animation frame, and a timer left from an earlier change can run
+the update before the frame. It is a gap too: the polyfill doesn't have the spec's one step in each frame.
 
 ## Mutation check
 
 The polyfill fails too much of the suite for mutants of it to test much, so the mutants are of a reference model of
-the whole spec, [support/reference-model.js](support/reference-model.js). It is **not a polyfill**, and no test or page
-loads it. It was swapped in for the polyfill in a scratch copy, where it passes all 244 subtests. 75 mutants of it
-were run against all the tests. The 74 below were caught (the number of failing subtests in parentheses). One wasn't,
-and can't be: scrolling a target that is already in place has no effect that a page can see.
+the whole spec, [support/reference-model.js](support/reference-model.js). It is **not a polyfill**, and no test or
+page loads it.
+
+It was swapped in for the polyfill in a scratch copy, where it passes all 244 subtests. 75 mutants of it were run
+against all the tests. The 74 below were caught (the number of failing subtests in parentheses).
+
+One wasn't, and can't be: scrolling a target that is already in place has no effect that a page can see.
 
 | Area | Mutants (the tempting mistakes) |
 | --- | --- |

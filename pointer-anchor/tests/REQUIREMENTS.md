@@ -1,48 +1,76 @@
 # Anchoring to the pointer (`position-anchor: pointer`): requirements and tests
 
-Every testable requirement in the [Anchoring to the pointer spec](https://arronei.github.io/CSS-Additions/pointer-anchor/spec/),
-section by section, with the subtests that check it. It covers the value and its definition, the pointer anchor box,
-`match-parent`, the last pointer position, the triggering interaction, the record steps and when they run, scrolling and
-the containing block, and the accessibility, interaction, privacy, and security sections. Rows marked "Derived" follow
-from CSS Anchor Positioning, CSS Values, CSSOM, or HTML rather than from a sentence of this spec. The non-normative
-section "Changes to other specifications" (#integration) isn't a requirement; where the tests rely on it (popovers and
-dialogs record the point when they are shown) the row says so.
+Every testable requirement in the [Anchoring to the pointer
+spec](https://arronei.github.io/CSS-Additions/pointer-anchor/spec/), section by section, with the subtests that check
+it.
 
-How it's checked: **automated** (testharness.js, no input), **testdriver** (testdriver.js input, run by
-`tools/run-tests.mjs`, which sends the left, middle, or right mouse button that an action names), **manual** (a person, with [position-anchor-pointer-manual.html](position-anchor-pointer-manual.html),
-whose steps check by script that the feature is present and disable Pass and Fail without it, or with the
-[native demo](../demo/)).
+It covers the value and its definition, the pointer anchor box, `match-parent`, the last pointer position, the
+triggering interaction, the record steps and when they run, scrolling and the containing block, and the accessibility,
+interaction, privacy, and security sections.
 
-**How the point is read.** The pointer anchor box has no size and isn't an element, so the tests read where it is from
-the positioned box: `getBoundingClientRect()` of a box with `position-area: bottom span-right` (its top-left corner is
-at the point), or with `top: anchor(top); left: anchor(left)`. A box with no point and no anchor uses `anchor()` fallbacks of 77px
-from the top and 33px from the left where that matters, so "no point" is a position that no point gives.
+Rows marked "Derived" follow from CSS Anchor Positioning, CSS Values, CSSOM, or HTML rather than from a sentence of
+this spec.
+
+The non-normative section "Changes to other specifications" (#integration) isn't a requirement; where the tests rely
+on it (popovers and dialogs record the point when they are shown) the row says so.
+
+How it's checked:
+
+- **automated** (testharness.js, no input)
+- **testdriver** (testdriver.js input, run by `tools/run-tests.mjs`, which sends the left, middle, or right mouse
+  button that an action names)
+- **manual** (a person, with [position-anchor-pointer-manual.html](position-anchor-pointer-manual.html), whose steps
+  check by script that the feature is present and disable Pass and Fail without it, or with the [native
+  demo](../demo/))
+
+**How the point is read.**
+
+The pointer anchor box has no size and isn't an element, so the tests read where it is from the positioned box:
+`getBoundingClientRect()` of a box with `position-area: bottom span-right` (its top-left corner is at the point), or
+with `top: anchor(top); left: anchor(left)`.
+
+A box with no point and no anchor uses `anchor()` fallbacks of 77px from the top and 33px from the left where that
+matters, so "no point" is a position that no point gives.
 
 **Forgetting the pointer.** A box shown by script, with no current triggering interaction, gets the point where the
-mouse rests. To test the cases that follow, [support/pointer.js](support/pointer.js) sends a key press, Shift, and then
-waits until the window has no transient activation, so the document has no current triggering interaction and the
-pointer isn't resting. Chromium gives Shift no activation, so the wait is only for what is left of an earlier click's
-activation (up to about 5 seconds); `rest_at()` relies on that, and the one subtest that calls it while a transition
-runs checks afterwards that the transition is still running. `rest_at()` then moves the mouse far away and back, which
-is more than any user-agent-defined distance in practice (Ambiguity 5).
+mouse rests.
 
-Summary: 66 requirements. **53 covered** (2 of them, PA-27 and PA-30, only by the manual page), **1 proxy** (PA-46,
-assistive technology, through a keyboard click), **8 partly** (PA-17, where the spec's own example is wrong: Ambiguity
-1; PA-12, PA-35, PA-37, PA-41, PA-45, PA-62, PA-64, each saying which part is untested and why), **no gaps**, **1
-untestable** (PA-18, developer tools), **3 n/a** (PA-63, PA-65, PA-66: informative or non-normative text).
+To test the cases that follow, [support/pointer.js](support/pointer.js) sends a key press, Shift, and then waits until
+the window has no transient activation, so the document has no current triggering interaction and the pointer isn't
+resting.
+
+Chromium gives Shift no activation, so the wait is only for what is left of an earlier click's activation (up to about
+5 seconds); `rest_at()` relies on that, and the one subtest that calls it while a transition runs checks afterwards
+that the transition is still running.
+
+`rest_at()` then moves the mouse far away and back, which is more than any user-agent-defined distance in practice
+(Ambiguity 5).
+
+Summary: 66 requirements.
+
+- **53 covered** (2 of them, PA-27 and PA-30, only by the manual page)
+- **1 proxy** (PA-46, assistive technology, through a keyboard click)
+- **8 partly** (PA-17, where the spec's own example is wrong: Ambiguity 1; PA-12, PA-35, PA-37, PA-41, PA-45, PA-62,
+  PA-64, each saying which part is untested and why)
+- **no gaps**
+- **1 untestable** (PA-18, developer tools)
+- **3 n/a** (PA-63, PA-65, PA-66: informative or non-normative text)
 
 Before this work, the tests had 27 subtests in 6 files and no requirement list, and 10 of them passed in a browser
 without the feature: 7 parsing guards and 3 vacuous subtests (listed in the approval table below). Now there are 77
-subtests in 10 automated files, and a manual page with 6 steps. In a stock browser 8 pass, all of them no-regression
-guards listed in [baseline-passes.json](baseline-passes.json); `node tools/run-tests.mjs --baseline pointer-anchor`
-exits 0. Every other subtest fails in a stock browser at a positive assertion or a precondition, with no harness error
-or timeout.
+subtests in 10 automated files, and a manual page with 6 steps.
+
+In a stock browser 8 pass, all of them no-regression guards listed in [baseline-passes.json](baseline-passes.json);
+`node tools/run-tests.mjs --baseline pointer-anchor` exits 0. Every other subtest fails in a stock browser at a
+positive assertion or a precondition, with no harness error or timeout.
 
 Subtest names are quoted exactly; file names drop the `position-anchor-pointer-` prefix. "(guard)" marks a subtest in
-[baseline-passes.json](baseline-passes.json). Every subtest that asserts that a box has no point, isn't hidden, doesn't
-move, or that something has no effect first proves, in the same subtest, that the feature is active: with a positive
-precondition on the same box or a box beside it (the box is at a point that only `position-anchor: pointer` puts it
-at), or, in no-interaction.html, with `assert_implements` on `CSS.supports()` and then a positive assertion on a box beside it.
+[baseline-passes.json](baseline-passes.json).
+
+Every subtest that asserts that a box has no point, isn't hidden, doesn't move, or that something has no effect first
+proves, in the same subtest, that the feature is active: with a positive precondition on the same box or a box beside
+it (the box is at a point that only `position-anchor: pointer` puts it at), or, in no-interaction.html, with
+`assert_implements` on `CSS.supports()` and then a positive assertion on a box beside it.
 
 | ID | Section | Requirement | Test and subtest | How | Status |
 | --- | --- | --- | --- | --- | --- |
@@ -132,14 +160,16 @@ new subtests and five new files (record.html, expiry.html, frames.html, interest
 ## Polyfill expected failures
 
 With `--polyfill`, 33 of 77 subtests pass; the 44 others are in
-[polyfill/expected-failures.json](../polyfill/expected-failures.json), each for one of these reasons. "Limit of script"
-means a script can't do it, "polyfill gap" that it could but doesn't, and "polyfill bug" that it does something wrong.
-The [polyfill's limits](../README.md#polyfill) list them too. A subtest is listed under the first reason it fails for;
-"behind it" names a later reason the same subtest would meet.
+[polyfill/expected-failures.json](../polyfill/expected-failures.json), each for one of these reasons.
+
+"Limit of script" means a script can't do it, "polyfill gap" that it could but doesn't, and "polyfill bug" that it
+does something wrong. The [polyfill's limits](../README.md#polyfill) list them too.
+
+A subtest is listed under the first reason it fails for; "behind it" names a later reason the same subtest would meet.
 
 | Reason | Subtests |
 | --- | --- |
-| **Polyfill gap: the point is recorded later.** The polyfill records in a microtask, after `beforetoggle` or from a `MutationObserver`, so a box measured in the same task as `showPopover()` has no point yet. A script could record synchronously in `beforetoggle`. | anchor-box.html: all but "anchor-scope doesn't apply …", "… keeps its place in the focus order", and the three in the next row (13); expiry.html: all four (4); frames.html (1, the parent's precondition; behind it a limit of script: the frame doesn't load the polyfill); popover.html: "events that script dispatches don't change …", "a popover that script shows after pointer input …" (2); triggering-interaction.html: "a popover shown after the pointer drifted …", "a key press stops the pointer resting …", "events that script dispatches don't give a point after a key press", "a right-click is a triggering interaction at its point, …", "a middle-button click is a triggering interaction at its point, …" (5; the last two pass their first assertion, a box shown during the event, and fail the second, a box shown later in the same task as `showPopover()`). Behind it in anchor-box.html: `anchor-size()` resolves to 0 (polyfill gap, existing limit), the anchor is an element (limit of script, existing limit). |
+| **Polyfill gap: the point is recorded later.**<br><br>The polyfill records in a microtask, after `beforetoggle` or from a `MutationObserver`, so a box measured in the same task as `showPopover()` has no point yet. A script could record synchronously in `beforetoggle`. | anchor-box.html: all but "anchor-scope doesn't apply …", "… keeps its place in the focus order", and the three in the next row (13); expiry.html: all four (4); frames.html (1, the parent's precondition; behind it a limit of script: the frame doesn't load the polyfill); popover.html: "events that script dispatches don't change …", "a popover that script shows after pointer input …" (2); triggering-interaction.html: "a popover shown after the pointer drifted …", "a key press stops the pointer resting …", "events that script dispatches don't give a point after a key press", "a right-click is a triggering interaction at its point, …", "a middle-button click is a triggering interaction at its point, …" (5; the last two pass their first assertion, a box shown during the event, and fail the second, a box shown later in the same task as `showPopover()`).<br><br>Behind it in anchor-box.html: `anchor-size()` resolves to 0 (polyfill gap, existing limit), the anchor is an element (limit of script, existing limit). |
 | **Polyfill gap: `match-parent`.** Chromium 158, which the polyfill builds on, doesn't support it, and the polyfill doesn't rewrite it, so the precondition fails. | anchor-box.html: the three "… position-anchor: match-parent …" (3) |
 | **Limit of script: the value isn't in CSSOM.** The browser's parser drops it, so `el.style`, `getComputedStyle()`, `CSS.supports()`, `@supports` and style rules don't know it; the polyfill rewrites it to an anchor name. | parsing.html: "e.style['position-anchor'] = \"pointer\" …", "… \"POINTER\" …", "Property position-anchor value 'pointer'", "pointer is a keyword of position-anchor only", "CSS.supports() accepts position-anchor: pointer", "a style rule keeps position-anchor: pointer, …", "position-anchor: pointer isn't inherited, …" (7); no-interaction.html: all four (4: their `assert_implements` on `CSS.supports()`; behind it, for "position-visibility: anchor-valid hides …" and "with no pointer input, anchor-size() measures …", the point recorded later) |
 | **Polyfill gap: a change of containing block isn't noticed.** | record.html: "a new point is recorded when the containing block changes" (1) |
@@ -148,8 +178,13 @@ The [polyfill's limits](../README.md#polyfill) list them too. A subtest is liste
 | **Polyfill bug: transforms.** A scaled containing block puts the point in the wrong place (existing limit), and one that can't be inverted still gets a point. | record.html: "the point is mapped into a transformed containing block", "a containing block whose transform can't be inverted gives no point" (2) |
 
 `@supports (position-anchor: pointer) applies in a style sheet` passes with the polyfill only because the polyfill
-rewrites the rule; it isn't an expected failure. The reference model below passes 65 of 77 (worked out, not run again, since the `match-parent` preconditions of 2026-12-25). Its 12 failures, which no implementation has passed yet (the polyfill
-fails them too, and no browser ships the feature), are:
+rewrites the rule; it isn't an expected failure.
+
+The reference model below passes 65 of 77 (worked out, not run again, since the `match-parent` preconditions of
+2026-12-25).
+
+Its 12 failures, which no implementation has passed yet (the polyfill fails them too, and no browser ships the
+feature), are:
 
 - the CSSOM limit, 6: parsing.html "e.style['position-anchor'] = \"pointer\" should set the property value", "… \"POINTER\" …",
   "Property position-anchor value 'pointer'", "pointer is a keyword of position-anchor only", "a style rule keeps
@@ -167,16 +202,24 @@ fails them too, and no browser ships the feature), are:
 ## Mutation check
 
 The polyfill fails most of the new subtests at their first assertion, so its broken copies would be caught for the
-wrong reason. So the mutation check used a **reference model**: a script, kept outside the repository, that records the
-point synchronously in `beforetoggle` and in `showModal()` and `show()`, and whenever style is read, so a box that a
-`:hover` rule shows is noticed; maps it through transforms; tracks the triggering interaction from transient activation
-and the event times; clears the position over a frame and while the pointer is locked, and loads itself into
-same-origin frames; records again on a change of containing block and on a `display` transition; and wraps
-`CSS.supports()` and `getPropertyValue()`. It passes 65 of the 77 subtests (its 12 failures are listed above). Each
-mutant was a copy of the model with one mistake, swapped in for one `--polyfill` run in place of
-`polyfill/pointer-anchor.js`, which was then restored and checked with `cmp` against a copy of the original (sha256
-88ea9662…). A mutant is caught when a subtest that the model passes fails with it. The first 14 are the writer's, the
-other 14 an independent reviewer's; all were run against the 77 subtests.
+wrong reason.
+
+So the mutation check used a **reference model**:
+
+- a script, kept outside the repository, that records the point synchronously in `beforetoggle` and in `showModal()`
+  and `show()`, and whenever style is read, so a box that a `:hover` rule shows is noticed
+- maps it through transforms
+- tracks the triggering interaction from transient activation and the event times
+- clears the position over a frame and while the pointer is locked, and loads itself into same-origin frames
+- records again on a change of containing block and on a `display` transition
+- wraps `CSS.supports()` and `getPropertyValue()`.
+
+It passes 65 of the 77 subtests (its 12 failures are listed above). Each mutant was a copy of the model with one
+mistake, swapped in for one `--polyfill` run in place of `polyfill/pointer-anchor.js`, which was then restored and
+checked with `cmp` against a copy of the original (sha256 88ea9662…).
+
+A mutant is caught when a subtest that the model passes fails with it. The first 14 are the writer's, the other 14 an
+independent reviewer's; all were run against the 77 subtests.
 
 | Mutant (the tempting mistake) | Caught by |
 | --- | --- |
@@ -237,9 +280,11 @@ Listed for the editor; the spec is unchanged, and the tests avoid each case, exc
 7. **The resting condition for a pointer that is locked or over a frame** is spelled out only for the last pointer
    position; whether a click inside a frame ends the parent's resting pointer isn't said.
 8. **The existing `match-parent` subtest** can pass without `match-parent` through the static position, when the child
-   sits at its parent's corner. The new subtest "a box with position-anchor: match-parent doesn't record a point of its
-   own" pads the parent so it can't. Since 2026-12-25, with the owner's approval, all three `match-parent` subtests
-   report a failed precondition where the browser doesn't support `position-anchor: match-parent`, which CSS Anchor
-   Positioning defines, so the first can't pass there.
+   sits at its parent's corner. The new subtest "a box with position-anchor: match-parent doesn't record a point of
+   its own" pads the parent so it can't.
+
+   Since 2026-12-25, with the owner's approval, all three `match-parent` subtests report a failed precondition where
+   the browser doesn't support `position-anchor: match-parent`, which CSS Anchor Positioning defines, so the first
+   can't pass there.
 9. **Names.** The spec uses `anchor-visible` and `anchor-valid`; Chromium also knows the older `anchors-visible` and
    `anchors-valid`. The tests pick whichever `CSS.supports()` accepts.

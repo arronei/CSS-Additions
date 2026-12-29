@@ -3,12 +3,21 @@
 Every testable requirement in the [CSS Grid Decoration spec](https://arronei.github.io/CSS-Additions/grid-decoration/spec/), with the subtests that check it. It covers the explicit
 statements and the plain declaratives. "Derived" marks what follows from a spec this one builds on: CSS Grid, Selectors, CSS Syntax, CSS Scoping, Backgrounds, or CSSOM.
 
-**How it is measured.** Script can't see what is painted, so there are two kinds of test. Harness tests read the style of one decoration with `getComputedStyle(grid, "::grid-row(2)")`, which says
-which rules match which rows. Reftests compare the picture with one made of ordinary elements: boxes at places worked out from the spec, or the same grid with an item on the
-same lines, where a margin does what `inset` does. Each subtest that says that something doesn't match or doesn't change first shows that a decoration is there. The guards in
-[baseline-passes.json](baseline-passes.json) pass anyway; every other subtest fails in a browser without the feature. File names drop the `grid-decoration-` prefix. A reftest has one subtest, "looks like …-ref.html".
+**How it is measured.** Script can't see what is painted, so there are two kinds of test. Harness tests read the style
+of one decoration with `getComputedStyle(grid, "::grid-row(2)")`, which says which rules match which rows.
 
-Summary: 68 requirements. **66 covered**, **no gaps**, **2 n/a** (informative; two of the statements in the accessibility section have manual steps).
+Reftests compare the picture with one made of ordinary elements: boxes at places worked out from the spec, or the same
+grid with an item on the same lines, where a margin does what `inset` does.
+
+Each subtest that says that something doesn't match or doesn't change first shows that a decoration is there. The
+guards in [baseline-passes.json](baseline-passes.json) pass anyway; every other subtest fails in a browser without the
+feature. File names drop the `grid-decoration-` prefix. A reftest has one subtest, "looks like …-ref.html".
+
+Summary: 68 requirements.
+
+- **66 covered**
+- **no gaps**
+- **2 n/a** (informative; two of the statements in the accessibility section have manual steps)
 
 Before this work there were 63 subtests in 5 files, and 30 of them passed without the feature. Now there are 356 in 38 files, and a manual page with 4 steps.
 The 26 that pass without the feature are the guards.
@@ -128,8 +137,13 @@ grid-placement properties, so they are right as they were.
 
 ## Mutation check
 
-The polyfill fails too many subtests to test them, so a reference model was written in a scratch folder (it isn't in the repository): a script that puts one box for each row, column, cell, and area in a shadow tree, on the grid's own
-lines. It passes all 356 subtests in Chrome 159 with grid lanes turned on. Each of the 98 broken variants below is caught (the number is how many subtests fail). The first one that fails is named; many also fail others. Counts for all but the last five are from the run before the review, less the subtests that were taken out then.
+The polyfill fails too many subtests to test them, so a reference model was written in a scratch folder (it isn't in
+the repository): a script that puts one box for each row, column, cell, and area in a shadow tree, on the grid's own
+lines. It passes all 356 subtests in Chrome 159 with grid lanes turned on.
+
+Each of the 98 broken variants below is caught (the number is how many subtests fail). The first one that fails is
+named; many also fail others. Counts for all but the last five are from the run before the review, less the subtests
+that were taken out then.
 
 Four more variants were tried and left out. Two changed the specificity of the pseudo-element alone, which nothing can observe, because no selector without a pseudo-element competes with it. The other two changed nothing in the model.
 

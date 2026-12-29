@@ -1,44 +1,63 @@
 # The `::fallback` pseudo-element: requirements and tests
 
-Every testable requirement in the [CSS Image Fallback Pseudo-element spec](https://arronei.github.io/CSS-Additions/image-fallback/spec/),
-section by section, with the subtests that check it. It covers the explicit statements of what a user agent does and
-the requirements the spec states as plain declaratives: the selector, when the pseudo-element is generated and for which
-elements, the box of an element showing fallback, the values of `content`, the properties that apply and their limits,
-inheritance, accessibility, and privacy. Rows marked "Derived" follow from CSS Syntax, Selectors, or CSSOM rather than
-from a sentence of this spec.
+Every testable requirement in the [CSS Image Fallback Pseudo-element
+spec](https://arronei.github.io/CSS-Additions/image-fallback/spec/), section by section, with the subtests that check
+it.
 
-How it's checked: **automated** (testharness.js, no input), **testdriver** (the accessibility tree, through
-testdriver.js, run by `tools/run-tests.mjs`), **reftest** (a screenshot compared with a reference page drawn without
-`::fallback`), **manual** (a person, with [fallback-manual.html](fallback-manual.html) or the [native demo](../demo/)).
+It covers the explicit statements of what a user agent does and the requirements the spec states as plain
+declaratives: the selector, when the pseudo-element is generated and for which elements, the box of an element showing
+fallback, the values of `content`, the properties that apply and their limits, inheritance, accessibility, and
+privacy.
+
+Rows marked "Derived" follow from CSS Syntax, Selectors, or CSSOM rather than from a sentence of this spec.
+
+How it's checked:
+
+- **automated** (testharness.js, no input)
+- **testdriver** (the accessibility tree, through testdriver.js, run by `tools/run-tests.mjs`)
+- **reftest** (a screenshot compared with a reference page drawn without `::fallback`)
+- **manual** (a person, with [fallback-manual.html](fallback-manual.html) or the [native demo](../demo/))
 
 **How it is measured.** The tests draw in Ahem, where every glyph and the space are squares as wide as the font size,
-so in `font: 20px/1 Ahem` the text "abc" is 60px by 20px. A failed image whose only content is its `::fallback` box is
-as wide as that box, so the width of the image says what `::fallback` drew; a `::fallback` box of `display:
-inline-block; width: 37px` makes a failed image exactly 37px wide, which no other rendering is. Subtests wait for the
-image's `error` or `load` event, for Ahem, and for two frames before they measure. What is painted, the order of the
-boxes, the absence of the browser's icon, and clipping are checked by reftests.
+so in `font: 20px/1 Ahem` the text "abc" is 60px by 20px.
 
-Summary: 52 requirements. **38 covered** (IF-17 and IF-38 through the rows they restate), **2 proxy** (IF-14 and
-IF-15, the video poster and the SVG `image`, where the absence of `::fallback` is read from the element's own box or
-painting), **5 partly** (IF-23, the properties that don't apply to the box, where `image-rendering` has nothing to act on; IF-31, what `content: normal` draws, the icon being the user agent's choice;
-IF-39, "all properties that apply to `::before`", checked on a sample; IF-45, the alt text announced once, where
-testdriver reads the accessible name but not what a screen reader says; IF-48, the privacy statement about `:broken`,
-whose timing is checked but not what a page can learn), **no gaps**, **4 untestable automatically** (IF-8, images
-turned off by the user, and IF-47, forced colors, which have manual steps; IF-49 and IF-50, privacy guarantees that
-need a browser setting, or a cross-origin error response from a handler of this proposal's own), **3 n/a** (IF-29, a note restating IF-27; IF-51, the
-introduction and examples; IF-52, the open issues).
+A failed image whose only content is its `::fallback` box is as wide as that box, so the width of the image says what
+`::fallback` drew; a `::fallback` box of `display: inline-block; width: 37px` makes a failed image exactly 37px wide,
+which no other rendering is.
+
+Subtests wait for the image's `error` or `load` event, for Ahem, and for two frames before they measure. What is
+painted, the order of the boxes, the absence of the browser's icon, and clipping are checked by reftests.
+
+Summary: 52 requirements.
+
+- **38 covered** (IF-17 and IF-38 through the rows they restate)
+- **2 proxy** (IF-14 and IF-15, the video poster and the SVG `image`, where the absence of `::fallback` is read from
+  the element's own box or painting)
+- **5 partly** (IF-23, the properties that don't apply to the box, where `image-rendering` has nothing to act on;
+  IF-31, what `content: normal` draws, the icon being the user agent's choice; IF-39, "all properties that apply to
+  `::before`", checked on a sample; IF-45, the alt text announced once, where testdriver reads the accessible name but
+  not what a screen reader says; IF-48, the privacy statement about `:broken`, whose timing is checked but not what a
+  page can learn)
+- **no gaps**
+- **4 untestable automatically** (IF-8, images turned off by the user, and IF-47, forced colors, which have manual
+  steps; IF-49 and IF-50, privacy guarantees that need a browser setting, or a cross-origin error response from a
+  handler of this proposal's own)
+- **3 n/a** (IF-29, a note restating IF-27; IF-51, the introduction and examples; IF-52, the open issues)
 
 Before this work, the two automated tests had 19 subtests and there was no requirement list; 5 of them passed in a
 browser without the feature (4 guards and 1 vacuous), the width measurements didn't wait for Ahem, and there was no
-manual page. Now there are 82 automated subtests in 12 files (7 testharness files and 5 reftests) and a manual page
-with 5 steps, and the 7 subtests that pass without the feature are the guards in
-[baseline-passes.json](baseline-passes.json).
+manual page.
+
+Now there are 82 automated subtests in 12 files (7 testharness files and 5 reftests) and a manual page with 5 steps,
+and the 7 subtests that pass without the feature are the guards in [baseline-passes.json](baseline-passes.json).
 
 Subtest names are quoted exactly; file names drop the `fallback-` prefix. "(guard)" marks a subtest in
-baseline-passes.json. Every other subtest that asserts that something isn't generated, doesn't apply, or doesn't
-change first proves, in the same subtest, that `::fallback` is generated and styled for a failed image
-(`assert_fallback_active()` in [support/helpers.js](support/helpers.js), or a measurement of the element itself), so
-it fails in a browser without the feature.
+baseline-passes.json.
+
+Every other subtest that asserts that something isn't generated, doesn't apply, or doesn't change first proves, in the
+same subtest, that `::fallback` is generated and styled for a failed image (`assert_fallback_active()` in
+[support/helpers.js](support/helpers.js), or a measurement of the element itself), so it fails in a browser without
+the feature.
 
 | ID | Section | Requirement | Test and subtest | How | Status |
 | --- | --- | --- | --- | --- | --- |
@@ -51,7 +70,7 @@ it fails in a browser without the feature.
 | IF-7 | [#when](https://arronei.github.io/CSS-Additions/image-fallback/spec/#when) | "An input element whose type attribute is in the Image Button state" and whose image fails is showing fallback. | generation.html: "an image button whose image fails generates ::fallback" (a `::fallback` box 40px wider makes the button 40px wider, whatever its decoration); box.html: "an image button that fails has a ::fallback" | automated | covered |
 | IF-8 | [#when](https://arronei.github.io/CSS-Additions/image-fallback/spec/#when) | An element is showing fallback "when the user has told the user agent not to show images". | manual step 1 (done last, since it needs a reload; with images off, Chromium holds image requests back, so the step checks only that the selector parses and that its rule reaches an image, and steps 2 to 5 accept an image that neither loaded nor failed); native demo "Images turned off: ::fallback is drawn too" | manual | untestable automatically: no web API turns images off |
 | IF-9 | [#when](https://arronei.github.io/CSS-Additions/image-fallback/spec/#when) | An element "with no source at all" is showing fallback, and "a selector doesn't need :broken": `img::fallback` styles it. | generation.html: "an img with no src attribute generates ::fallback", "an img with an empty src generates ::fallback"; box.html: "an img with no src is showing fallback without :broken in the selector" | automated | covered (an empty `src` is taken as no source: Ambiguity 3) |
-| IF-10 | [#when](https://arronei.github.io/CSS-Additions/image-fallback/spec/#when) | Not showing fallback "while its image is loading, including an image with loading=lazy that hasn't been fetched yet". | generation.html: "an img whose image is loading has no ::fallback until it fails" (measured in the same task that adds an `img` with an HTTP URL no request has used, so its request can't have finished; then again once it fails), "an img with loading=lazy that hasn't been fetched has no ::fallback" | automated | covered (a new request after a failure: Ambiguity 10). The loading state is checked synchronously, so it needs no server that delays a response; the runner's server could delay one only through another proposal's handler (external-queries/tests/support/answer.py), which these tests don't depend on |
+| IF-10 | [#when](https://arronei.github.io/CSS-Additions/image-fallback/spec/#when) | Not showing fallback "while its image is loading, including an image with loading=lazy that hasn't been fetched yet". | generation.html: "an img whose image is loading has no ::fallback until it fails" (measured in the same task that adds an `img` with an HTTP URL no request has used, so its request can't have finished; then again once it fails), "an img with loading=lazy that hasn't been fetched has no ::fallback" | automated | covered (a new request after a failure: Ambiguity 10).<br><br>The loading state is checked synchronously, so it needs no server that delays a response; the runner's server could delay one only through another proposal's handler (external-queries/tests/support/answer.py), which these tests don't depend on |
 | IF-11 | [#when](https://arronei.github.io/CSS-Additions/image-fallback/spec/#when) | Not showing fallback "when its image loaded", including after it had failed. | generation.html: "an img whose image loaded has no ::fallback", "an img generates ::fallback while its image is failed, and stops once a new image loads"; box.html: "an img that loaded isn't showing fallback"; parsing.html: "An img that loads has no ::fallback" | automated | covered |
 | IF-12 | [#when](https://arronei.github.io/CSS-Additions/image-fallback/spec/#when), [#content](https://arronei.github.io/CSS-Additions/image-fallback/spec/#content) | Not showing fallback "when its content property gives it an image that loaded, which replaces the element's own image", although its `src` failed. | generation.html: "an img whose content property gives it an image that loaded has no ::fallback" | automated | covered (a `content` image that fails too: Ambiguity 11) |
 | IF-13 | [#when](https://arronei.github.io/CSS-Additions/image-fallback/spec/#when) | `object` is out of scope and never has a `::fallback`; its fallback is its child elements. | generation.html: "an object never has ::fallback" (failed `data`, and no `data`); out-of-scope.html (reftest) | automated + reftest | covered |
@@ -91,7 +110,7 @@ it fails in a browser without the feature.
 | IF-47 | [#accessibility](https://arronei.github.io/CSS-Additions/image-fallback/spec/#accessibility) | "forced-color-adjust and forced colors apply as for any other box"; the author's colors can't take the alt text below the contrast forced colors mode guarantees. | manual step 4; native demo "Forced colors apply to ::fallback" | manual | untestable automatically: WPT has no portable way to turn on forced colors |
 | IF-48 | [#privacy](https://arronei.github.io/CSS-Additions/image-fallback/spec/#privacy) | "For a failed image, ::fallback exists when :broken matches, and :broken matches only when the error event fires." | parsing.html: "A failed img generates ::fallback and takes author style" (both at the `error` event); generation.html: "an img whose image is loading has no ::fallback until it fails", "an img with loading=lazy that hasn't been fetched has no ::fallback" (none before the `error` event) | automated | partly: that a page learns nothing more than from the `error` event can't be proven by a test |
 | IF-49 | [#privacy](https://arronei.github.io/CSS-Additions/image-fallback/spec/#privacy) | With images turned off, the pseudo-element's existence "isn't exposed except through the same layout"; a user agent that keeps the image's box at the image's size "has to keep doing so whatever ::fallback contains". | — | — | untestable: needs images turned off and a user agent that hides the setting |
-| IF-50 | [#privacy](https://arronei.github.io/CSS-Additions/image-fallback/spec/#privacy) | A cross-origin `no-cors` image "doesn't expose its HTTP status through :broken any more than it does through error". | — | — | untestable here: needs a cross-origin response that carries an image body with an error status. The runner's server can send one only through another proposal's handler (external-queries/tests/support/answer.py, which takes `status`, `type`, `body`, and `delay`), and these tests don't depend on another proposal's files; a WPT checkout would need a handler of this proposal's own. And it is a statement about `:broken`, which this spec doesn't define (issue-ua) |
+| IF-50 | [#privacy](https://arronei.github.io/CSS-Additions/image-fallback/spec/#privacy) | A cross-origin `no-cors` image "doesn't expose its HTTP status through :broken any more than it does through error". | — | — | untestable here: needs a cross-origin response that carries an image body with an error status.<br><br>The runner's server can send one only through another proposal's handler (external-queries/tests/support/answer.py, which takes `status`, `type`, `body`, and `delay`), and these tests don't depend on another proposal's files; a WPT checkout would need a handler of this proposal's own.<br><br>And it is a statement about `:broken`, which this spec doesn't define (issue-ua) |
 | IF-51 | [#intro](https://arronei.github.io/CSS-Additions/image-fallback/spec/#intro), [#example-intro](https://arronei.github.io/CSS-Additions/image-fallback/spec/#example-intro), [#example-box](https://arronei.github.io/CSS-Additions/image-fallback/spec/#example-box) | Non-normative: the introduction and the examples. The second example (a sized `inline-grid` with the fallback centered) is a row of the native demo. | native demo "The spec's example: a sized box with the alt text centered in it" | manual | n/a (informative) |
 | IF-52 | [#issues](https://arronei.github.io/CSS-Additions/image-fallback/spec/#issues) | Open issues: the name, Image Preview, other elements, selection of the alt text, `:broken` not yet specified. | — | — | n/a (open questions; not tested) |
 
@@ -112,43 +131,51 @@ new subtests. Every assertion message now says what the spec expects and which s
 
 [polyfill/expected-failures.json](../polyfill/expected-failures.json) is new; it was written with
 `--update-expectations` after every failure was triaged. Before this work, 13 of 19 subtests failed with the polyfill
-and none was listed. Now 70 of 82 fail, all listed, and `--polyfill` exits 0. The 12 that pass are the 7 guards and 5
-checks of sized images, whose size the polyfill's flex box keeps: "a failed img with a width and height keeps them",
-"min- and max- sizes apply to a failed img that behaves as inline-block", "box-sizing applies to the box of a failed
-img", "an author can change overflow on a failed img", and "with an empty alt, content: normal draws nothing, and the
-box keeps its size". The numbers in the last column are the polyfill's differences in the
-[proposal README](../README.md#polyfill).
+and none was listed. Now 70 of 82 fail, all listed, and `--polyfill` exits 0.
+
+The 12 that pass are the 7 guards and 5 checks of sized images, whose size the polyfill's flex box keeps: "a failed
+img with a width and height keeps them", "min- and max- sizes apply to a failed img that behaves as inline-block",
+"box-sizing applies to the box of a failed img", "an author can change overflow on a failed img", and "with an empty
+alt, content: normal draws nothing, and the box keeps its size".
+
+The numbers in the last column are the polyfill's differences in the [proposal README](../README.md#polyfill).
 
 Each subtest is listed under the reason it fails first; where a later assertion would fail for another reason, that is
 said too.
 
 | Subtests | Label | Why |
 | --- | --- | --- |
-| parsing.html: the 12 that aren't guards. properties.html: "display: contents on ::fallback computes to inline", "position: absolute and fixed on ::fallback compute to static", "float: right and inline-start on ::fallback compute to none", "properties that apply to ::before apply to ::fallback". box.html: "::fallback can't be positioned out of the box, floated, or given display: none", "::fallback inherits from the img, and its content is normal by default". content.html: "content: normal draws the alt text, styled by ::fallback". generation.html: "an img in a picture whose selected source loads has no ::fallback", "an img whose image is loading has no ::fallback until it fails", "an img with loading=lazy that hasn't been fetched has no ::fallback", "an img whose image loaded has no ::fallback", "an img whose content property gives it an image that loaded has no ::fallback", "an object never has ::fallback", "a video's failed poster never generates ::fallback", "an element that isn't an image has no ::fallback". accessibility.html: "with content: normal, the alt text is the name once", "an img with no alt gets no name from ::fallback content", "a link or button around a failed img with an empty alt gets no name from ::fallback content", "a link or button around a failed img with no alt gets no name from ::fallback content" | polyfill gap | The selectors aren't in CSSOM (difference 4): `CSS.supports()` is false, `querySelector()` and `matches(':broken')` throw, `insertRule()` and `replaceSync()` drop the rule, and `getComputedStyle(img, '::fallback')` returns an empty declaration. A script could wrap those APIs, as the reference model below does. The generation and accessibility subtests here stop at their positive precondition, `CSS.supports()`. |
-| box-model.html: all 11 that fail ("… only a width …", "… only a height …", "… only an aspect-ratio …", "the computed display of a sized failed img stays inline", "an unsized failed img is an inline box that wraps with the line", "min- and max- sizes don't apply to an unsized failed img, which is an inline box", "padding and border apply to the box of a failed img", "margin applies to the box of a failed img", "a failed img with display: block is a block box", "overflow is clip on a failed img that isn't an inline box", and "a failed img with display: inline-block and no size fits its content", where the page's `display` beats the polyfill's and the browser's own drawing shows: difference 6). box.html: "a failed img with no size is as long as its ::fallback content", "content: none draws nothing" (also difference 6). content.html: "content: none draws nothing, and the element's box is empty", "content: attr(alt) draws the alt text without the icon", "a string and attr(alt) replace the default rendering", "content: url() attr(alt) draws the author's icon and the alt text". generation.html: "a failed img generates ::fallback", "an img in a picture whose image fails generates ::fallback", "an img generates ::fallback while its image is failed, and stops once a new image loads". properties.html: "::fallback is an inline box by default, and its display can be set", "position: relative and sticky on ::fallback are kept", "::fallback inherits from its originating element, also through inherit" (and difference 4 after them). accessibility.html: "the alt attribute stays the accessible name when ::fallback content replaces what is drawn", "a link around a failed img is named by its alt, not by ::fallback content" (their precondition). out-of-scope.html (its first line, the failed `img`) | polyfill bug | A failed image becomes a flex box (difference 5): `display: flex; flex-direction: column; overflow: hidden; box-sizing: border-box` on every failed image of a page with a `::fallback` rule. An image with no size is a block as wide as the line (784px here), not an inline box as long as its content; a sized one reports `display: flex` and `overflow: hidden` and puts padding and border inside its size. A script could leave `display` alone and size the box itself (the reference model keeps it inline and makes a sized one inline-block), so this isn't a limit. |
-| replaces-default.html, alt-empty.html, sized-clip.html (reftests) | limit of script | The browser's icon and alt text can't be removed (difference 6): Chromium draws them inside the failed image, where no style sheet reaches. The polyfill clips them below its box, which leaves them visible when the page sets `overflow: visible` or the box has no height, and an image with an empty `alt` and a size still gets Chromium's icon and border. The reference model, which hides the alt text with `font-size: 0`, can't hide the icon either. |
+| parsing.html: the 12 that aren't guards. properties.html: "display: contents on ::fallback computes to inline", "position: absolute and fixed on ::fallback compute to static", "float: right and inline-start on ::fallback compute to none", "properties that apply to ::before apply to ::fallback". box.html: "::fallback can't be positioned out of the box, floated, or given display: none", "::fallback inherits from the img, and its content is normal by default". content.html: "content: normal draws the alt text, styled by ::fallback". generation.html: "an img in a picture whose selected source loads has no ::fallback", "an img whose image is loading has no ::fallback until it fails", "an img with loading=lazy that hasn't been fetched has no ::fallback", "an img whose image loaded has no ::fallback", "an img whose content property gives it an image that loaded has no ::fallback", "an object never has ::fallback", "a video's failed poster never generates ::fallback", "an element that isn't an image has no ::fallback". accessibility.html: "with content: normal, the alt text is the name once", "an img with no alt gets no name from ::fallback content", "a link or button around a failed img with an empty alt gets no name from ::fallback content", "a link or button around a failed img with no alt gets no name from ::fallback content" | polyfill gap | The selectors aren't in CSSOM (difference 4): `CSS.supports()` is false, `querySelector()` and `matches(':broken')` throw, `insertRule()` and `replaceSync()` drop the rule, and `getComputedStyle(img, '::fallback')` returns an empty declaration.<br><br>A script could wrap those APIs, as the reference model below does.<br><br>The generation and accessibility subtests here stop at their positive precondition, `CSS.supports()`. |
+| box-model.html: all 11 that fail ("… only a width …", "… only a height …", "… only an aspect-ratio …", "the computed display of a sized failed img stays inline", "an unsized failed img is an inline box that wraps with the line", "min- and max- sizes don't apply to an unsized failed img, which is an inline box", "padding and border apply to the box of a failed img", "margin applies to the box of a failed img", "a failed img with display: block is a block box", "overflow is clip on a failed img that isn't an inline box", and "a failed img with display: inline-block and no size fits its content", where the page's `display` beats the polyfill's and the browser's own drawing shows: difference 6). box.html: "a failed img with no size is as long as its ::fallback content", "content: none draws nothing" (also difference 6). content.html: "content: none draws nothing, and the element's box is empty", "content: attr(alt) draws the alt text without the icon", "a string and attr(alt) replace the default rendering", "content: url() attr(alt) draws the author's icon and the alt text". generation.html: "a failed img generates ::fallback", "an img in a picture whose image fails generates ::fallback", "an img generates ::fallback while its image is failed, and stops once a new image loads". properties.html: "::fallback is an inline box by default, and its display can be set", "position: relative and sticky on ::fallback are kept", "::fallback inherits from its originating element, also through inherit" (and difference 4 after them). accessibility.html: "the alt attribute stays the accessible name when ::fallback content replaces what is drawn", "a link around a failed img is named by its alt, not by ::fallback content" (their precondition). out-of-scope.html (its first line, the failed `img`) | polyfill bug | A failed image becomes a flex box (difference 5): `display: flex; flex-direction: column; overflow: hidden; box-sizing: border-box` on every failed image of a page with a `::fallback` rule.<br><br>An image with no size is a block as wide as the line (784px here), not an inline box as long as its content; a sized one reports `display: flex` and `overflow: hidden` and puts padding and border inside its size.<br><br>A script could leave `display` alone and size the box itself (the reference model keeps it inline and makes a sized one inline-block), so this isn't a limit. |
+| replaces-default.html, alt-empty.html, sized-clip.html (reftests) | limit of script | The browser's icon and alt text can't be removed (difference 6): Chromium draws them inside the failed image, where no style sheet reaches.<br><br>The polyfill clips them below its box, which leaves them visible when the page sets `overflow: visible` or the box has no height, and an image with an empty `alt` and a size still gets Chromium's icon and border.<br><br>The reference model, which hides the alt text with `font-size: 0`, can't hide the icon either. |
 | box.html: "::before and ::after generate boxes on either side of ::fallback". content.html: "with content: none, the box holds only ::before and ::after". order.html (reftest) | limit of script | `::before` is used up (difference 7): an image has two generated boxes and the spec needs three, so the page's `::before` and `::fallback` share one box and the order can't be kept. (The two subtests also fail first on difference 5.) |
 | generation.html: "an image button whose image fails generates ::fallback". box.html: "an image button that fails has a ::fallback". content.html: "for an image button, content: normal draws its alt text, styled by ::fallback" | limit of script | Image buttons (difference 8): Chromium generates no `::before` or `::after` for an `input`, so no script can put a box in a failed image button. (The computed-style subtest also fails on difference 4.) |
 | generation.html: "an img with no src attribute generates ::fallback", "an img with an empty src generates ::fallback". box.html: "an img with no src is showing fallback without :broken in the selector", "an img that loaded isn't showing fallback" (its precondition, an image with no `src`) | polyfill gap | Images with no source (difference 9): the polyfill marks an image only when a request failed, so an image with no `src`, or an empty one, isn't given the flex box, and the browser's own icon and alt text draw next to the rewritten `::before`. |
 
 ## Mutation check
 
-The polyfill passes only the guards and five checks of sized images (above), so mutants of it would prove little. To
-test the subtests of the feature, a reference model of the spec's script-visible behavior was written in a scratch
-folder (it isn't a polyfill, and isn't in the repository) and swapped in for `polyfill/fallback.js` for each
-`--polyfill` run; the file was restored and checked with `cmp` after each. The model wraps `CSS.supports()`,
-`querySelector()` and its relatives, `insertRule()`, `replaceSync()`, `selectorText`, and `getComputedStyle()`;
-rewrites `::fallback` to `::before` and `:broken` to an attribute in the page's style sheets; marks an `img` as showing
-fallback when it has failed or has no source, and not while it loads, once it has loaded, or when `content: url()`
-gave it an image; hides Chromium's alt text with `font-size: 0` and makes up for its 16px icon in the layout; makes a
-sized inline image inline-block while reporting `inline`; and clamps `position`, `float`, and `display` on the box.
+The polyfill passes only the guards and five checks of sized images (above), so mutants of it would prove little.
 
-The correct model passes 64 of 82 subtests. It fails the 5 reftests (Chromium's icon still paints), the 3 image button
-subtests (no generated boxes on an `input`), the 2 testharness subtests that need `::before` beside `::fallback`, the
-2 `content: none` subtests that measure an empty box (Chromium then draws only its icon), and 6 that need the box to be
-a real inline box or to have no icon in its line (wrapping, `min-width` on an inline box, the height of an inline-block
-with no size, of one with only an aspect-ratio, and of `display: block`, and an empty `alt` with only a width): all
-limits of Chromium's own rendering of a failed image, which the model builds on, not of the tests.
+To test the subtests of the feature, a reference model of the spec's script-visible behavior was written in a scratch
+folder (it isn't a polyfill, and isn't in the repository) and swapped in for `polyfill/fallback.js` for each
+`--polyfill` run; the file was restored and checked with `cmp` after each.
+
+The model wraps `CSS.supports()`, `querySelector()` and its relatives, `insertRule()`, `replaceSync()`,
+`selectorText`, and `getComputedStyle()`; rewrites `::fallback` to `::before` and `:broken` to an attribute in the
+page's style sheets; marks an `img` as showing fallback when it has failed or has no source, and not while it loads,
+once it has loaded, or when `content: url()` gave it an image; hides Chromium's alt text with `font-size: 0` and makes
+up for its 16px icon in the layout; makes a sized inline image inline-block while reporting `inline`; and clamps
+`position`, `float`, and `display` on the box.
+
+The correct model passes 64 of 82 subtests.
+
+It fails the 5 reftests (Chromium's icon still paints), the 3 image button subtests (no generated boxes on an
+`input`), the 2 testharness subtests that need `::before` beside `::fallback`, the 2 `content: none` subtests that
+measure an empty box (Chromium then draws only its icon), and 6 that need the box to be a real inline box or to have
+no icon in its line (wrapping, `min-width` on an inline box, the height of an inline-block with no size, of one with
+only an aspect-ratio, and of `display: block`, and an empty `alt` with only a width): all limits of Chromium's own
+rendering of a failed image, which the model builds on, not of the tests.
+
 Each of these fourteen broken variants was caught (subtests that the correct model passes and the variant fails, with
 examples):
 
@@ -171,16 +198,22 @@ examples):
 
 A fifteenth variant, an image that is showing fallback while its image loads, couldn't be built on the model: Chromium
 generates no `::before` for a loading image, so the variant draws nothing different, and its run matched the correct
-model's. In a browser, generation.html's "an img whose image is loading has no ::fallback until it fails" (measured in
-the task that adds the image) and "an img with loading=lazy that hasn't been fetched has no ::fallback" target it.
+model's.
 
-The reftests can't be run against the model, which can't hide Chromium's icon. Each compares with a reference drawn
-without `::fallback`, so the variants they target show as differences in the screenshot: the browser's icon or alt text
-still drawn, or `content: none` drawing the default (replaces-default.html); `::fallback` before `::before`, or the
-`::before` rule's color on the fallback box (order.html); no clipping, or `object-fit`/`object-position` moving the
-content (sized-clip.html); an icon or border drawn for an empty `alt`, or no fallback for it at all (alt-empty.html); and
-a `::fallback` drawn on an SVG `image`, a video, or an `object` (out-of-scope.html, whose last three lines were checked
-to match their reference in stock Chromium, so only `::fallback` can make them differ).
+In a browser, generation.html's "an img whose image is loading has no ::fallback until it fails" (measured in the task
+that adds the image) and "an img with loading=lazy that hasn't been fetched has no ::fallback" target it.
+
+The reftests can't be run against the model, which can't hide Chromium's icon.
+
+Each compares with a reference drawn without `::fallback`, so the variants they target show as differences in the
+screenshot:
+
+- the browser's icon or alt text still drawn, or `content: none` drawing the default (replaces-default.html)
+- `::fallback` before `::before`, or the `::before` rule's color on the fallback box (order.html)
+- no clipping, or `object-fit`/`object-position` moving the content (sized-clip.html)
+- an icon or border drawn for an empty `alt`, or no fallback for it at all (alt-empty.html)
+- a `::fallback` drawn on an SVG `image`, a video, or an `object` (out-of-scope.html, whose last three lines were
+  checked to match their reference in stock Chromium, so only `::fallback` can make them differ).
 
 ## Ambiguities and possible problems in the spec
 
@@ -201,13 +234,17 @@ Listed for the editor; the spec is unchanged.
    h`, which "isn't auto"; it is always set together with `width` and `height`, so it doesn't matter, but the spec could
    say that only the `<ratio>` part counts.
 5. **`getComputedStyle()` for an element that isn't showing fallback.** CSSOM returns a computed style for a
-   pseudo-element whether or not it generates a box, and the spec only says `::fallback` isn't generated. The existing
-   subtest box.html "an img that loaded isn't showing fallback" asserts that a `::fallback` rule without `:broken`
-   doesn't give a loaded image's `::fallback` its color, which assumes the pseudo-element doesn't exist for
-   `getComputedStyle()` either. The spec could say what `getComputedStyle(img, '::fallback')` returns then. This
-   also bears on #privacy, which says the pseudo-element's existence "isn't exposed except through the same layout":
-   if `getComputedStyle()` answers differently for an image showing fallback (as that subtest assumes), it exposes
-   whether `::fallback` exists, with images off too, without reading layout.
+   pseudo-element whether or not it generates a box, and the spec only says `::fallback` isn't generated.
+
+   The existing subtest box.html "an img that loaded isn't showing fallback" asserts that a `::fallback` rule without
+   `:broken` doesn't give a loaded image's `::fallback` its color, which assumes the pseudo-element doesn't exist for
+   `getComputedStyle()` either.
+
+   The spec could say what `getComputedStyle(img, '::fallback')` returns then.
+
+   This also bears on #privacy, which says the pseudo-element's existence "isn't exposed except through the same
+   layout": if `getComputedStyle()` answers differently for an image showing fallback (as that subtest assumes), it
+   exposes whether `::fallback` exists, with images off too, without reading layout.
 6. **The height of an inline failed image.** The height of an inline box is its font's, and the icon of `content:
    normal` sits in the line; none of this is specified, and the tests don't measure the height of an inline image.
 7. **`image-rendering` "doesn't apply".** It is inherited, so the spec could say whether it reaches a `url()` image in
@@ -216,9 +253,10 @@ Listed for the editor; the spec is unchanged.
    but is an inline-block box, and the tests take the box, so it gets `clip`. `overflow-clip-margin`, which HTML's
    style sheet sets to `content-box` for images, isn't mentioned; with it, padding would clip content too.
 9. **An image button's box.** #box says an element showing fallback "isn't a replaced element", while HTML renders a
-   failed image button as "a replaced element consisting of a button" with button-like decoration. The tests compare
-   two buttons, so the decoration doesn't matter, but the spec could say which wins, and what `content: normal` is for
-   an image button with no `alt` (a user agent string, in HTML).
+   failed image button as "a replaced element consisting of a button" with button-like decoration.
+
+   The tests compare two buttons, so the decoration doesn't matter, but the spec could say which wins, and what
+   `content: normal` is for an image button with no `alt` (a user agent string, in HTML).
 10. **An image whose new request is loading after a failure.** When `src` changes on a failed image, HTML keeps the old
     request's state until the new one has data. Whether the element is still showing fallback, or is "loading", isn't
     said. Not tested; the plain loading state is (IF-10).

@@ -1,49 +1,72 @@
 # The `::tooltip` pseudo-element: requirements and tests
 
-Every testable requirement in the [CSS Tooltip Pseudo-element spec](https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/),
-section by section, with the subtests that check it. It covers the explicit *must*s and the requirements the spec states
-as plain declaratives: the selector, which tooltips it styles and when the pseudo-element exists, its content, box,
-placement and bounds, the cascade, the early fetch of images, computed values, the tooltip properties, the delay and the
-effect, the user agent style sheet and the system colors, forced colors, and the behavior a styled tooltip keeps. Rows
-marked "Derived" follow from Selectors, CSSOM, CSS Cascade, or CSS Scoping rather than from a sentence of this spec. The
-non-normative sections (#interactions, #privacy, #security, #alternate-proposals, #integration) and the open issues
-aren't requirements; where #privacy repeats a *must* of another section, the row of that section covers it.
+Every testable requirement in the [CSS Tooltip Pseudo-element
+spec](https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/), section by section, with the subtests that check
+it.
 
-How it's checked: **automated** (testharness.js, no input), **testdriver** (the accessibility tree, through
-testdriver.js, run by `tools/run-tests.mjs`), **manual** (a person, with [tooltip-manual.html](tooltip-manual.html),
-whose steps check by script that `::tooltip` parses and that the step's rule reaches its element, and disable Pass and
-Fail without it, or with the [native demo](../demo/)).
+It covers the explicit *must*s and the requirements the spec states as plain declaratives: the selector, which
+tooltips it styles and when the pseudo-element exists, its content, box, placement and bounds, the cascade, the early
+fetch of images, computed values, the tooltip properties, the delay and the effect, the user agent style sheet and the
+system colors, forced colors, and the behavior a styled tooltip keeps.
 
-**How it is measured.** The user agent shows a tooltip, and nothing about a displayed tooltip is visible to script: not
-its box, its size, its position, or its events (#computed, #privacy). So the automated tests read the style that
-`getComputedStyle(element, '::tooltip')` returns, which is the style the tooltip would have if it were displayed
-(#computed), and what the page can see around it: its layout, the accessibility tree, and the requests it makes
-(Resource Timing). No test sends pointer input, so no tooltip is displayed while they run. Everything about a displayed
-tooltip (its look, its delay and fade, where it goes, dismissing it, its events) is manual.
+Rows marked "Derived" follow from Selectors, CSSOM, CSS Cascade, or CSS Scoping rather than from a sentence of this
+spec.
 
-Summary: 78 requirements. **60 covered** (23 of them only by the manual page, and by eye in the native demo, because they need a
-displayed tooltip or user input: TP-5, TP-9, TP-11, TP-15, TP-18, TP-20, TP-23, TP-47, TP-49, TP-53, TP-54, TP-56,
-TP-57, TP-66 to TP-73, TP-75, TP-76), **9 partly** (TP-6, TP-8, TP-13, TP-16, TP-19, TP-21, TP-30, TP-38, TP-51, each
-saying which part is untested and why), **no gaps**, **3 untestable** (TP-34, a resource still loading when a person
-sees the tooltip; TP-60, user-agent-defined maximums; TP-62, whether the platform supplies tooltip colors), **6 n/a**
-(TP-7, TP-35, TP-52, TP-74, TP-77, TP-78: scope statements, permissions, and non-normative text).
+The non-normative sections (#interactions, #privacy, #security, #alternate-proposals, #integration) and the open
+issues aren't requirements; where #privacy repeats a *must* of another section, the row of that section covers it.
+
+How it's checked:
+
+- **automated** (testharness.js, no input)
+- **testdriver** (the accessibility tree, through testdriver.js, run by `tools/run-tests.mjs`)
+- **manual** (a person, with [tooltip-manual.html](tooltip-manual.html), whose steps check by script that `::tooltip`
+  parses and that the step's rule reaches its element, and disable Pass and Fail without it, or with the [native
+  demo](../demo/))
+
+**How it is measured.** The user agent shows a tooltip, and nothing about a displayed tooltip is visible to script:
+not its box, its size, its position, or its events (#computed, #privacy).
+
+So the automated tests read the style that `getComputedStyle(element, '::tooltip')` returns, which is the style the
+tooltip would have if it were displayed (#computed), and what the page can see around it: its layout, the
+accessibility tree, and the requests it makes (Resource Timing).
+
+No test sends pointer input, so no tooltip is displayed while they run. Everything about a displayed tooltip (its
+look, its delay and fade, where it goes, dismissing it, its events) is manual.
+
+Summary: 78 requirements.
+
+- **60 covered** (23 of them only by the manual page, and by eye in the native demo, because they need a displayed
+  tooltip or user input: TP-5, TP-9, TP-11, TP-15, TP-18, TP-20, TP-23, TP-47, TP-49, TP-53, TP-54, TP-56, TP-57,
+  TP-66 to TP-73, TP-75, TP-76)
+- **9 partly** (TP-6, TP-8, TP-13, TP-16, TP-19, TP-21, TP-30, TP-38, TP-51, each saying which part is untested and
+  why)
+- **no gaps**
+- **3 untestable** (TP-34, a resource still loading when a person sees the tooltip; TP-60, user-agent-defined
+  maximums; TP-62, whether the platform supplies tooltip colors)
+- **6 n/a** (TP-7, TP-35, TP-52, TP-74, TP-77, TP-78: scope statements, permissions, and non-normative text)
 
 Before this work, the tests had 79 subtests in 2 files and no requirement list, and 31 of them passed in a browser
 without the feature: 7 guards (malformed selectors) and 24 vacuous subtests (listed in the approval table below). The
-manual page had no Pass or Fail and no preconditions. Now there are 200 subtests in 8 automated files, and a manual page
-with 20 steps. In a stock browser 10 pass, all of them no-regression guards listed in
-[baseline-passes.json](baseline-passes.json); `node tools/run-tests.mjs --baseline tooltip-pseudo` exits 0. Every other
-subtest fails in a stock browser at a positive assertion or a precondition, with no harness error or timeout.
+manual page had no Pass or Fail and no preconditions.
+
+Now there are 200 subtests in 8 automated files, and a manual page with 20 steps. In a stock browser 10 pass, all of
+them no-regression guards listed in [baseline-passes.json](baseline-passes.json); `node tools/run-tests.mjs --baseline
+tooltip-pseudo` exits 0.
+
+Every other subtest fails in a stock browser at a positive assertion or a precondition, with no harness error or
+timeout.
 
 Subtest names are quoted exactly; file names drop the `tooltip-` prefix. "(guard)" marks a subtest in
-baseline-passes.json. Every subtest that asserts that something doesn't apply, isn't exposed, or doesn't change first
-proves, in the same subtest, that `::tooltip` parses and that a `::tooltip` rule reaches the element's tooltip (a
-tooltip property in the same rule applies: `assert_tooltip_rule_applies()` in [support/helpers.js](support/helpers.js),
-or the `color: rgb(9, 8, 7)` marker in computed-style.html and properties.html).
+baseline-passes.json.
+
+Every subtest that asserts that something doesn't apply, isn't exposed, or doesn't change first proves, in the same
+subtest, that `::tooltip` parses and that a `::tooltip` rule reaches the element's tooltip (a tooltip property in the
+same rule applies: `assert_tooltip_rule_applies()` in [support/helpers.js](support/helpers.js), or the `color: rgb(9,
+8, 7)` marker in computed-style.html and properties.html).
 
 | ID | Section | Requirement | Test and subtest | How | Status |
 | --- | --- | --- | --- | --- | --- |
-| TP-1 | [#pseudo](https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#pseudo) | `::tooltip` is a pseudo-element. It ends a compound selector, after a type, class, attribute, or pseudo-class selector, a combinator before it, or `::part()`. Derived (Selectors): ASCII case-insensitive. A selector needn't mention `:hover`, and `[title]:hover::tooltip` is still valid. | parsing.html: "CSS.supports(selector(::tooltip))", "\"::tooltip\" should be a valid selector", "\"abbr[title]::tooltip\" …", "\".toolbar button::tooltip\" …", "\"::part(button)::tooltip\" …", "\"::TOOLTIP\" …", "\"[title]:hover::tooltip\" …", "\"svg rect::tooltip\" …", "\".toolbar ::tooltip\" …" | automated | covered |
+| TP-1 | [#pseudo](https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#pseudo) | `::tooltip` is a pseudo-element.<br><br>It ends a compound selector, after a type, class, attribute, or pseudo-class selector, a combinator before it, or `::part()`.<br><br>Derived (Selectors): ASCII case-insensitive. A selector needn't mention `:hover`, and `[title]:hover::tooltip` is still valid. | parsing.html: "CSS.supports(selector(::tooltip))", "\"::tooltip\" should be a valid selector", "\"abbr[title]::tooltip\" …", "\".toolbar button::tooltip\" …", "\"::part(button)::tooltip\" …", "\"::TOOLTIP\" …", "\"[title]:hover::tooltip\" …", "\"svg rect::tooltip\" …", "\".toolbar ::tooltip\" …" | automated | covered |
 | TP-2 | [#pseudo](https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#pseudo) | Derived (Selectors): nothing follows `::tooltip`, it takes no arguments, it has no single-colon form, and it isn't a pseudo-element of another pseudo-element. | parsing.html: the 10 "… should be an invalid selector" subtests (guards) | automated | covered |
 | TP-3 | [#pseudo](https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#pseudo) | Derived (CSSOM, CSS Conditional): `@supports selector(::tooltip)` is true and a style rule keeps the selector and its declarations. | parsing.html: "@supports selector(::tooltip) applies in a style sheet", "a style rule keeps the ::tooltip selector and its declarations" | automated | covered |
 | TP-4 | [#sources](https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#sources), [#terms](https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#terms) | It styles the tooltip for an HTML element's `title`; the originating element is the element with the attribute, even when the pointer is on a descendant. | manual.html step 1, step 9 (`.origin b::tooltip` doesn't style the tooltip of the `b` under the pointer); native demo "The element with the title is the originating element"; cascade.html: "the selector before ::tooltip chooses which tooltips a rule styles, and the cascade orders rules by specificity" (each element's own style) | manual + automated | covered (the display only by hand) |
@@ -124,10 +147,11 @@ or the `color: rgb(9, 8, 7)` marker in computed-style.html and properties.html).
 
 The manual page's 20 steps each check by script that `::tooltip` parses and that the step's `::tooltip` rule reaches
 its element (and, for the delay steps, that `interest-delay-start` computes as the step says, which for step 20 means
-that it inherits; for step 7, that the frame's rule applies), and disable Pass and Fail when they don't. Step 16 also
-checks whether the extended set applies: if `animation` does, the step runs; if no property of the extended set does
-(a user agent can omit all of it, #extended-set), the step passes at once as not applicable, with its buttons
-disabled; if `animation` doesn't but another one does, it fails.
+that it inherits; for step 7, that the frame's rule applies), and disable Pass and Fail when they don't.
+
+Step 16 also checks whether the extended set applies: if `animation` does, the step runs; if no property of the
+extended set does (a user agent can omit all of it, #extended-set), the step passes at once as not applicable, with
+its buttons disabled; if `animation` doesn't but another one does, it fails.
 
 ## Changes to existing subtests (needs owner approval)
 
@@ -142,47 +166,59 @@ accessibility.html), with [support/helpers.js](support/helpers.js) and [support/
 | parsing.html: "TooltipText and TooltipBackground resolve to colors" | Set `color: TooltipText` and `background-color: TooltipBackground` on an element and checked that each computed value is an `rgb()`. | First asserts that the element's style keeps the keyword (it is valid), then the same; the declaration is removed afterwards. | Vacuous on stock: the invalid keyword is dropped and the computed value is the inherited color, an `rgb()`. |
 | computed-style.html: every other subtest; parsing.html: "CSS.supports(selector(::tooltip))" | Assertions without messages, or with one-word messages. | The same assertions, with messages that say what the spec expects and cite the section. | Messages only. |
 | File-level | — | computed-style.html has a helper for the marked rule; parsing.html has an `@supports selector(::tooltip)` rule and its probe element, for a new subtest. The existing subtests don't use them. | For the new subtests. |
-| tooltip-manual.html (no subtests before) | Ten sections to read, with no Pass or Fail and no check that the feature was there. | 20 steps, each a subtest with Pass and Fail buttons and a script precondition. The ten old sections are steps 1–7, 14, 15, and 17, with the same elements and rules, plus: the `#ignored` rule declares a color (its precondition), step 4 adds a `dir=auto` element with an Arabic title and an empty title inside a titled element, step 6 adds Tab, text selection, and a title that changes while its tooltip shows, the frame's rule adds `interest-delay-start: 0s`, and forced colors (step 17) has its own elements. The old delay section's element that inherits its delay is step 20, with its own precondition. | The brief's template for manual pages. |
+| tooltip-manual.html (no subtests before) | Ten sections to read, with no Pass or Fail and no check that the feature was there. | 20 steps, each a subtest with Pass and Fail buttons and a script precondition.<br><br>The ten old sections are steps 1–7, 14, 15, and 17, with the same elements and rules, plus: the `#ignored` rule declares a color (its precondition), step 4 adds a `dir=auto` element with an Arabic title and an empty title inside a titled element, step 6 adds Tab, text selection, and a title that changes while its tooltip shows, the frame's rule adds `interest-delay-start: 0s`, and forced colors (step 17) has its own elements.<br><br>The old delay section's element that inherits its delay is step 20, with its own precondition. | The brief's template for manual pages. |
 
 ## Polyfill expected failures
 
 [polyfill/expected-failures.json](../polyfill/expected-failures.json) is new; it was written with
-`--update-expectations` after every failure was triaged. Before this work, 48 of 79 subtests failed with the polyfill
-and none was listed (the 31 that passed were the ones that pass with no feature at all). Now 190 of 200 fail, all
-listed, and `--polyfill` exits 0. The 10 that pass are the guards. The numbers are the polyfill's differences in
+`--update-expectations` after every failure was triaged.
+
+Before this work, 48 of 79 subtests failed with the polyfill and none was listed (the 31 that passed were the ones
+that pass with no feature at all). Now 190 of 200 fail, all listed, and `--polyfill` exits 0.
+
+The 10 that pass are the guards. The numbers are the polyfill's differences in
 [polyfill/README.md](../polyfill/README.md#where-the-polyfill-differs-from-the-spec).
 
 | Subtests | Label | Why |
 | --- | --- | --- |
-| parsing.html: the 19 that aren't guards. computed-style.html: all 64. properties.html: all 85. cascade.html: all 10. no-box.html: all 3. system-colors.html: all 3. accessibility.html: both (their precondition) | polyfill gap | `::tooltip` and the tooltip system colors aren't in CSSOM (difference 9): `getComputedStyle(element, '::tooltip')` returns an empty declaration, `CSS.supports()` and `@supports` don't know the selector or the colors, `querySelector()`, `matches()`, `insertRule()`, and `replaceSync()` reject the selector, and `el.style` drops `TooltipText`. A script could wrap those APIs and compute the style, as the reference model below does. |
+| parsing.html: the 19 that aren't guards. computed-style.html: all 64. properties.html: all 85. cascade.html: all 10. no-box.html: all 3. system-colors.html: all 3. accessibility.html: both (their precondition) | polyfill gap | `::tooltip` and the tooltip system colors aren't in CSSOM (difference 9): `getComputedStyle(element, '::tooltip')` returns an empty declaration, `CSS.supports()` and `@supports` don't know the selector or the colors, `querySelector()`, `matches()`, `insertRule()`, and `replaceSync()` reject the selector, and `el.style` drops `TooltipText`.<br><br>A script could wrap those APIs and compute the style, as the reference model below does. |
 | images.html: all 4 | polyfill gap | Images and fonts are fetched when a tooltip is displayed (difference 7): the polyfill's box doesn't exist until then. A script could fetch them for the rendered elements that a rule's selector matches, as the reference model does. |
 
 ## Mutation check
 
 The polyfill passes only the guards (above), so its broken copies would prove nothing. So the mutation check used a
-**reference model**: a script, kept outside the repository, of the spec's script-visible behavior. It maps `::tooltip`
-to `::before` (which, like `::tooltip`, inherits from its originating element) in the page's style sheets, in shadow
-roots, and in `CSS.supports()`, `querySelector()` and its relatives, `matches()`, `closest()`, `insertRule()`,
-`replaceSync()`, and `selectorText`; keeps only the tooltip properties in those rules, and expands `all`; adds the user
-agent style sheet in a low layer; maps `TooltipText` and `TooltipBackground` to `ButtonText` and `ButtonFace` in style
-text, `CSS.supports()`, and `el.style` (keeping the keyword for serialization); answers `getComputedStyle(element,
-'::tooltip')` from the element's `::before`, with `max-width` or `max-height` ignored by the tooltip's writing mode; and
-fetches the images and fonts a rule names for the rendered elements with a title that it matches. It names the tooltip
-properties as custom properties, every `font-*` property (all CSS Fonts properties are named so), and the other
-properties and shorthands of #core-set and #extended-set with each shorthand's real longhands spelled out, so
-`border-collapse`, `border-spacing`, `background-blend-mode`, `text-decoration-skip-ink`, `text-underline-offset`, and
-`outline-offset` are not tooltip properties in it. (An earlier version matched prefixes such as `border-*`, which let
-`border-collapse`, `background-blend-mode`, and `text-decoration-skip-ink` through; it is now one of the mutants.) For each run it was
-swapped in for `polyfill/tooltip.js`, which was then restored and checked with `cmp` against a copy of the original
-(sha256 2118643f…).
+**reference model**: a script, kept outside the repository, of the spec's script-visible behavior.
 
-The correct model passes 197 of 200 subtests. Its 3 failures are limits of the model, not of the tests:
-computed-style.html "transform applies to ::tooltip" (Chromium resolves `transform` of a pseudo-element with no box to
-`none`; Ambiguity 5), cascade.html "a rule in a shadow tree styles only the tooltips of that tree, and :host::tooltip
-the host's" (the model's user agent rules are author rules in the document, which beat `:host` rules from inside a
-shadow tree), and parsing.html "a style rule keeps the ::tooltip selector and its declarations" (the model doesn't keep
-the `TooltipText` keyword in a rule's declarations). A mutant is caught when a subtest that the model passes fails with
-it. Each of these 15 was caught:
+It maps `::tooltip` to `::before` (which, like `::tooltip`, inherits from its originating element) in the page's style
+sheets, in shadow roots, and in `CSS.supports()`, `querySelector()` and its relatives, `matches()`, `closest()`,
+`insertRule()`, `replaceSync()`, and `selectorText`; keeps only the tooltip properties in those rules, and expands
+`all`; adds the user agent style sheet in a low layer; maps `TooltipText` and `TooltipBackground` to `ButtonText` and
+`ButtonFace` in style text, `CSS.supports()`, and `el.style` (keeping the keyword for serialization); answers
+`getComputedStyle(element, '::tooltip')` from the element's `::before`, with `max-width` or `max-height` ignored by
+the tooltip's writing mode; and fetches the images and fonts a rule names for the rendered elements with a title that
+it matches.
+
+It names the tooltip properties as custom properties, every `font-*` property (all CSS Fonts properties are named so),
+and the other properties and shorthands of #core-set and #extended-set with each shorthand's real longhands spelled
+out, so `border-collapse`, `border-spacing`, `background-blend-mode`, `text-decoration-skip-ink`,
+`text-underline-offset`, and `outline-offset` are not tooltip properties in it.
+
+(An earlier version matched prefixes such as `border-*`, which let `border-collapse`, `background-blend-mode`, and
+`text-decoration-skip-ink` through; it is now one of the mutants.)
+
+For each run it was swapped in for `polyfill/tooltip.js`, which was then restored and checked with `cmp` against a
+copy of the original (sha256 2118643f…).
+
+The correct model passes 197 of 200 subtests.
+
+Its 3 failures are limits of the model, not of the tests: computed-style.html "transform applies to ::tooltip"
+(Chromium resolves `transform` of a pseudo-element with no box to `none`; Ambiguity 5), cascade.html "a rule in a
+shadow tree styles only the tooltips of that tree, and :host::tooltip the host's" (the model's user agent rules are
+author rules in the document, which beat `:host` rules from inside a shadow tree), and parsing.html "a style rule
+keeps the ::tooltip selector and its declarations" (the model doesn't keep the `TooltipText` keyword in a rule's
+declarations).
+
+A mutant is caught when a subtest that the model passes fails with it. Each of these 15 was caught:
 
 | Mutant (the tempting mistake) | Caught by (subtests the model passes and the mutant fails) |
 | --- | --- |
@@ -208,26 +244,33 @@ through; `max-width` as a plain alias, or chosen by the element's writing mode; 
 attribute, or for SVG; fixed default colors, or the root's color scheme; an early fetch only once per element, without
 fonts, for elements that aren't rendered, or for elements without a title; part of the font properties; no custom
 properties; percentages resolved; no logical core properties; `color-scheme` that computes but isn't used; no
-`::part()::tooltip`). Rebuilt on the current model, 20 are caught. The one that isn't, fetching for an element a rule
-matches that has no title, is Ambiguity 6. A model that leaves out the whole extended set, as #extended-set allows,
-passes all 197 subtests that the model passes, as it should.
+`::part()::tooltip`).
+
+Rebuilt on the current model, 20 are caught. The one that isn't, fetching for an element a rule matches that has no
+title, is Ambiguity 6. A model that leaves out the whole extended set, as #extended-set allows, passes all 197
+subtests that the model passes, as it should.
 
 The native demo was also loaded with the model and with each of these 35 mutants injected (through `page.route`, never
-by the page): with the model, all 18 automated checks pass. 21 mutants fail at least one check, among them the
-text-reset mutant, which the user agent style check now catches because it reads an element whose parent sets other
-values; the other 14 are caught only by the tests, which check far more than the demo's 18 rows. With the model that
-leaves out the extended set, all 18 pass, "No transition or animation events" stays open (it is gated on the
-transition), and "Keyframes can’t escape the list" is disabled as not applicable.
+by the page): with the model, all 18 automated checks pass.
+
+21 mutants fail at least one check, among them the text-reset mutant, which the user agent style check now catches
+because it reads an element whose parent sets other values; the other 14 are caught only by the tests, which check far
+more than the demo's 18 rows.
+
+With the model that leaves out the extended set, all 18 pass, "No transition or animation events" stays open (it is
+gated on the transition), and "Keyframes can’t escape the list" is disabled as not applicable.
 
 ## Ambiguities and possible problems in the spec
 
 Listed for the editor; the spec is unchanged.
 
-1. **Which default values a user agent can change.** #ua-sheet says "A user agent can use different values to match its
-   platform's tooltips", after a sheet split into values an author can't set and values an author can. The tests assume
-   the first group (`display`, `white-space`, `text-align`, `text-indent`, `visibility`) is fixed, and that the default
-   colors are `TooltipText` on `TooltipBackground`, which #system-colors relies on ("The default colors of a tooltip are
-   then those of the originating element's color scheme"); they don't check `font-size`, `padding`, or `box-shadow`.
+1. **Which default values a user agent can change.** #ua-sheet says "A user agent can use different values to match
+   its platform's tooltips", after a sheet split into values an author can't set and values an author can.
+
+   The tests assume the first group (`display`, `white-space`, `text-align`, `text-indent`, `visibility`) is fixed,
+   and that the default colors are `TooltipText` on `TooltipBackground`, which #system-colors relies on ("The default
+   colors of a tooltip are then those of the originating element's color scheme"); they don't check `font-size`,
+   `padding`, or `box-shadow`.
 2. **Do the tooltip system colors have to differ between light and dark?** #system-colors says they depend on the used
    `color-scheme`, but a platform could supply one color for both. The tests assume they differ, as `ButtonText` and
    `ButtonFace`, the fallbacks, do.
@@ -254,19 +297,21 @@ Listed for the editor; the spec is unchanged.
     the originating element then isn't said; HTML says an empty `title` means no tooltip, which the manual step follows.
 11. **The longhands of `outline` and `animation`.** `outline-offset` isn't a longhand of the `outline` shorthand, and
     `animation-timeline` and `animation-range` are reset-only sub-properties of `animation`. Whether they are in the
-    extended set isn't said, and they aren't tested. The tests do read "and its longhands" as the shorthand's longhands
-    only: `border-collapse`, `border-spacing`, `background-blend-mode`, `text-decoration-skip-ink`, and
-    `text-underline-offset`, named like longhands but not longhands of `border`, `background`, or `text-decoration`, are
-    checked as ignored.
+    extended set isn't said, and they aren't tested.
+
+    The tests do read "and its longhands" as the shorthand's longhands only: `border-collapse`, `border-spacing`,
+    `background-blend-mode`, `text-decoration-skip-ink`, and `text-underline-offset`, named like longhands but not
+    longhands of `border`, `background`, or `text-decoration`, are checked as ignored.
 12. **`interest-delay-start` inherits** in CSS UI 4 (the note in #delay relies on it), and Chromium 158 doesn't inherit
     it. Manual step 20 and the native demo's "The delay inherits" follow CSS UI 4: their precondition checks that the
     element inherits `0s`, so in Chromium 158 they fail before a person can answer.
-13. **What the computed `width`, `height`, `top`, and `left` of `::tooltip` are.** #computed says resolved values equal
-    computed values when no tooltip is displayed, and the sheet in #ua-sheet sets none of these, so they compute to
-    `auto`, which no-box.html expects. But #ua-sheet also lets a user agent "use different values to match its
-    platform's tooltips"; one that set, say, `width: max-content` in its sheet would fail without exposing a used size.
-    The tests keep `auto`: a check for "not a length" would be no safer, since a user agent sheet could also set a
-    length.
+13. **What the computed `width`, `height`, `top`, and `left` of `::tooltip` are.** #computed says resolved values
+    equal computed values when no tooltip is displayed, and the sheet in #ua-sheet sets none of these, so they compute
+    to `auto`, which no-box.html expects.
+
+    But #ua-sheet also lets a user agent "use different values to match its platform's tooltips"; one that set, say,
+    `width: max-content` in its sheet would fail without exposing a used size. The tests keep `auto`: a check for "not
+    a length" would be no safer, since a user agent sheet could also set a length.
 14. **"The information in it is no longer valid."** #wcag lists it as one of the ends of persistence, which reads as a
     permission to close, not a requirement. Manual step 6 item 7 expects that a tooltip whose title changes stops
     showing the old text (it closes, or shows the new one), which is how WCAG 2.1 SC 1.4.13 reads it.

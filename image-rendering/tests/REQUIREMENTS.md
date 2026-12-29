@@ -1,43 +1,66 @@
 # Exact filters for `image-rendering`: requirements and tests
 
-Every testable requirement in the [image rendering filters spec](https://arronei.github.io/CSS-Additions/image-rendering/spec/),
-section by section, with the tests that check it: the explicit "must" statements, and what the spec states as plain
-declaratives (the property definition table, the values, the resampling steps). Rows marked "Derived" follow from
-another specification rather than from a sentence of this one. The introduction, the examples (except where a row
-quotes one), the alternatives considered, and the open questions are non-normative and have no rows.
+Every testable requirement in the [image rendering filters
+spec](https://arronei.github.io/CSS-Additions/image-rendering/spec/), section by section, with the tests that check
+it: the explicit "must" statements, and what the spec states as plain declaratives (the property definition table, the
+values, the resampling steps).
 
-Summary: 68 requirements. **56 covered**, **1 by proxy** (IR-25), **6 partly**
-(IR-3, IR-16, IR-34, IR-40, IR-62, IR-63), **1 gap** (IR-29, `embed`, which waits for an answer to Ambiguity 4), and **4 untestable**
-(IR-17, IR-50, IR-61, IR-68). The status column says why for each.
+Rows marked "Derived" follow from another specification rather than from a sentence of this one. The introduction, the
+examples (except where a row quotes one), the alternatives considered, and the open questions are non-normative and
+have no rows.
+
+Summary: 68 requirements.
+
+- **56 covered**
+- **1 by proxy** (IR-25)
+- **6 partly** (IR-3, IR-16, IR-34, IR-40, IR-62, IR-63)
+- **1 gap** (IR-29, `embed`, which waits for an answer to Ambiguity 4)
+- **4 untestable** (IR-17, IR-50, IR-61, IR-68)
+
+The status column says why for each.
 
 Before this work there were 66 subtests in 16 files (one testharness file with 51 subtests, and 15 reftests) and no
-requirement list. 13 of them passed in a browser without the feature, all of them invalid values. Now there are 199
-subtests in 72 files (4 testharness files with 131 subtests, and 68 reftests), and a manual page with 3 steps. The 40
-that pass without the feature are the guards in [baseline-passes.json](baseline-passes.json).
+requirement list. 13 of them passed in a browser without the feature, all of them invalid values.
 
-How it's checked: **automated** (testharness.js, no input), **reftest** (a screenshot compared with a reference page
-that draws the expected pixels at their own size), **manual** (a person, with
-[image-rendering-manual.html](image-rendering-manual.html) or the [native demo](../demo/)).
+Now there are 199 subtests in 72 files (4 testharness files with 131 subtests, and 68 reftests), and a manual page
+with 3 steps. The 40 that pass without the feature are the guards in [baseline-passes.json](baseline-passes.json).
 
-**Where the expected pixels come from.** [support/generate.py](support/generate.py) makes the first references with
-Pillow, and [support/generate_more.py](support/generate_more.py) makes the others with
+How it's checked:
+
+- **automated** (testharness.js, no input)
+- **reftest** (a screenshot compared with a reference page that draws the expected pixels at their own size)
+- **manual** (a person, with [image-rendering-manual.html](image-rendering-manual.html) or the [native
+  demo](../demo/))
+
+**Where the expected pixels come from.**
+
+[support/generate.py](support/generate.py) makes the first references with Pillow, and
+[support/generate_more.py](support/generate_more.py) makes the others with
 [support/spec_model.py](support/spec_model.py), which computes the spec's formulas directly and checks itself against
-Pillow before it writes anything. As a third check, all the references of generate.py were computed again from the
-spec's text by a separate program, which isn't in the repository: they agree to within rounding (at most 0.55 of 255).
+Pillow before it writes anything.
 
-**How tight the tolerances are.** Reftests allow 1 of 255 in each channel, which is what [#precision](https://arronei.github.io/CSS-Additions/image-rendering/spec/#precision)
-allows, and 2 where the reference is itself rounded a second time (transparency, a video, or color-managed colors). The
-two filters that are hardest to tell apart, `bicubic` and `lanczos` when shrinking, differ by at least 11 in those
-tests, and the two color spaces that are, `a98-rgb` and `rec2020`, by 4.6. The linear-light spaces (`srgb-linear`,
-`display-p3-linear`, and `xyz`) draw the same picture by definition, so no test can tell one from another; each has a
-test, which fails any space that isn't linear. The totalPixels value is the area of the images, so
-any pixel outside them must be exact.
+As a third check, all the references of generate.py were computed again from the spec's text by a separate program,
+which isn't in the repository: they agree to within rounding (at most 0.55 of 255).
 
-File names drop the `image-rendering-` prefix. "Guard" marks a subtest in baseline-passes.json. No reftest passes
-without the feature: each one whose own subject wouldn't change (unscaled.html, no-pixels.html, space-no-blend.html)
-also draws an image shrunk with `box`, which only a browser with the feature draws right. The
-subtests of cascade.html and accessible-name.html first check, in the same subtest, that the value they set reaches the
-element.
+**How tight the tolerances are.** Reftests allow 1 of 255 in each channel, which is what
+[#precision](https://arronei.github.io/CSS-Additions/image-rendering/spec/#precision) allows, and 2 where the
+reference is itself rounded a second time (transparency, a video, or color-managed colors).
+
+The two filters that are hardest to tell apart, `bicubic` and `lanczos` when shrinking, differ by at least 11 in those
+tests, and the two color spaces that are, `a98-rgb` and `rec2020`, by 4.6.
+
+The linear-light spaces (`srgb-linear`, `display-p3-linear`, and `xyz`) draw the same picture by definition, so no
+test can tell one from another; each has a test, which fails any space that isn't linear.
+
+The totalPixels value is the area of the images, so any pixel outside them must be exact.
+
+File names drop the `image-rendering-` prefix. "Guard" marks a subtest in baseline-passes.json.
+
+No reftest passes without the feature: each one whose own subject wouldn't change (unscaled.html, no-pixels.html,
+space-no-blend.html) also draws an image shrunk with `box`, which only a browser with the feature draws right.
+
+The subtests of cascade.html and accessible-name.html first check, in the same subtest, that the value they set
+reaches the element.
 
 | ID | Section | Requirement | Tests | How | Status |
 | --- | --- | --- | --- | --- | --- |
@@ -49,7 +72,7 @@ element.
 | IR-6 | [#propdef-image-rendering](https://arronei.github.io/CSS-Additions/image-rendering/spec/#propdef-image-rendering) | Value: any hint or filter keyword. | filters-parsing.html: "… should set the property value" for the five filter keywords; values.html: the same for the five hint keywords (`auto`, `pixelated`, `crisp-edges` are guards) | automated | covered |
 | IR-7 | [#valdef-image-rendering-in-rectangular-color-space](https://arronei.github.io/CSS-Additions/image-rendering/spec/#valdef-image-rendering-in-rectangular-color-space) | Value: `in` and any `<rectangular-color-space>` after either kind of keyword (CSS Color 4's list, `display-p3-linear` included). | filters-parsing.html: the subtests with `in`; values.html: "bilinear in …", "auto in …", "box in xyz"; cascade.html: "@supports in a style sheet knows the filter keywords and the in clause"; filters-parsing.html: "CSS.supports agrees with parsing" | automated | covered (Ambiguity 1) |
 | IR-8 | [#propdef-image-rendering](https://arronei.github.io/CSS-Additions/image-rendering/spec/#propdef-image-rendering) | Nothing else is valid: no polar color space or hue method, no second keyword or clause, no `in` alone, no order but the grammar's, none of the values left out. | filters-parsing.html: 12 "should not set the property value"; values.html: 20 more (guards); cascade.html: "an invalid value is dropped and the filter keyword before it stays" | automated | covered |
-| IR-9 | [#propdef-image-rendering](https://arronei.github.io/CSS-Additions/image-rendering/spec/#propdef-image-rendering) | Derived (CSS Values): keywords are ASCII case-insensitive, and white space and comments may separate them. | values.html: `BOX`, `Lanczos IN sRGB-Linear`, `Nearest-Neighbor In SRGB`, `  bicubic/**/in   oklab ` | automated | covered |
+| IR-9 | [#propdef-image-rendering](https://arronei.github.io/CSS-Additions/image-rendering/spec/#propdef-image-rendering) | Derived (CSS Values): keywords are ASCII case-insensitive, and white space and comments may separate them. | values.html: `BOX`, `Lanczos IN sRGB-Linear`, `Nearest-Neighbor In SRGB`, <code>&#32;&#32;bicubic/&#42;&#42;/in   oklab&#32;</code> | automated | covered |
 | IR-10 | [#propdef-image-rendering](https://arronei.github.io/CSS-Additions/image-rendering/spec/#propdef-image-rendering) | "Initial: auto". | cascade.html: "initial is auto, and unset and inherit take the parent's keyword and color space" | automated | covered |
 | IR-11 | [#propdef-image-rendering](https://arronei.github.io/CSS-Additions/image-rendering/spec/#propdef-image-rendering) | "Applies to: all elements", pseudo-elements and the SVG presentation attribute (Derived, SVG 2) included. | cascade.html: "filter keywords and the in clause apply to all elements", "… to pseudo-elements", "the SVG presentation attribute takes a filter keyword and an in clause"; content.html (`::before`), svg-image.html | automated + reftest | covered |
 | IR-12 | [#propdef-image-rendering](https://arronei.github.io/CSS-Additions/image-rendering/spec/#propdef-image-rendering) | "Inherited: yes", as one value: a value without `in` doesn't keep the parent's color space. | filters-parsing.html: "image-rendering with a filter keyword is inherited"; cascade.html: "a value without in replaces an inherited value with in as a whole"; inherited-from-parent.html (reftest; inherited.html's own style also sets `box` on the image, so it doesn't check this) | automated + reftest | covered |
@@ -117,7 +140,7 @@ addition was made to the 15 reftests that existed, through generate.py:
 
 | Subtest | Old | New | Why |
 | --- | --- | --- | --- |
-| The 15 existing reftests (background, bicubic-enlarge, bicubic-shrink, bilinear-enlarge, bilinear-shrink, box-enlarge, box-shrink, inherited, lanczos-enlarge, lanczos-shrink, nearest-neighbor-enlarge, nearest-neighbor-shrink, object-fit-cover, premultiplied, srgb-linear) | Captured two frames after the load event. | The root element has `class="reftest-wait"`, and [support/settle.js](support/settle.js) removes it once the images are decoded and 30 frames have been drawn. | A browser can decode and draw an image after the load event. With the polyfill, which always does, whether a test passed depended on how busy the machine was: up to 9 of them and of the new ones differed from run to run. The picture that is compared is the same. The spec allows the delay: "Only the result is defined. A user agent can compute it any way it likes" ([#resampling](https://arronei.github.io/CSS-Additions/image-rendering/spec/#resampling)). |
+| The 15 existing reftests (background, bicubic-enlarge, bicubic-shrink, bilinear-enlarge, bilinear-shrink, box-enlarge, box-shrink, inherited, lanczos-enlarge, lanczos-shrink, nearest-neighbor-enlarge, nearest-neighbor-shrink, object-fit-cover, premultiplied, srgb-linear) | Captured two frames after the load event. | The root element has `class="reftest-wait"`, and [support/settle.js](support/settle.js) removes it once the images are decoded and 30 frames have been drawn. | A browser can decode and draw an image after the load event.<br><br>With the polyfill, which always does, whether a test passed depended on how busy the machine was: up to 9 of them and of the new ones differed from run to run.<br><br>The picture that is compared is the same. The spec allows the delay: "Only the result is defined. A user agent can compute it any way it likes" ([#resampling](https://arronei.github.io/CSS-Additions/image-rendering/spec/#resampling)). |
 
 One proposed change, not made: in srgb-linear.html, `<meta name="assert" content="Black and white rows shrunk to half with
 "box in srgb-linear" average …">` has unescaped quotes, so the assertion text ends at "with". generate.py should escape
@@ -125,16 +148,21 @@ them. Nothing that is checked depends on it.
 
 A second one, not made: inherited.html claims to test inheritance, but the style that generate.py gives every test,
 `img { … image-rendering: box; }`, also sets the property on the image itself, so the test passes in a browser that
-doesn't inherit it. "Inherited: yes" ([#propdef-image-rendering](https://arronei.github.io/CSS-Additions/image-rendering/spec/#propdef-image-rendering))
-is checked by the new inherited-from-parent.html, where only the parent has a value. inherited.html could be removed.
+doesn't inherit it.
+
+"Inherited: yes"
+([#propdef-image-rendering](https://arronei.github.io/CSS-Additions/image-rendering/spec/#propdef-image-rendering)) is
+checked by the new inherited-from-parent.html, where only the parent has a value. inherited.html could be removed.
 
 ## Polyfill expected failures
 
 [polyfill/expected-failures.json](../polyfill/expected-failures.json) is new; it was written with
 `--update-expectations` after every failure was triaged. Before this work, 39 of 66 subtests failed with the polyfill
-and none was listed. Now 74 of 199 pass and 125 fail, all listed. The labels: **limit of script** (no script could
-pass), **polyfill gap** (possible, not done), **polyfill bug** (wrong). The numbers are the differences in the
-[polyfill README](../polyfill/README.md#differences-from-the-spec).
+and none was listed.
+
+Now 74 of 199 pass and 125 fail, all listed. The labels: **limit of script** (no script could pass), **polyfill gap**
+(possible, not done), **polyfill bug** (wrong). The numbers are the differences in the [polyfill
+README](../polyfill/README.md#differences-from-the-spec).
 
 None is a limit of script: the reference model of the mutation check below is a script, and passes every subtest.
 
@@ -155,9 +183,11 @@ None is a limit of script: the reference model of the mutation check below is a 
 
 A reference model of the spec was written in a scratch folder (it isn't in the repository, and isn't a polyfill): a
 script that patches CSSOM, resamples every kind of image, and takes the polyfill's place in a copy of the tree. The
-correct model passes all 199 subtests, so the tests can all be passed at once. Each of the 50 broken variants below was
-run on the whole suite, and each was caught. Up to ten files are listed for each. One more variant, which runs `bicubic`
-on images at their own size, passes, as it should: every filter gives such an image its own pixels.
+correct model passes all 199 subtests, so the tests can all be passed at once.
+
+Each of the 50 broken variants below was run on the whole suite, and each was caught. Up to ten files are listed for
+each. One more variant, which runs `bicubic` on images at their own size, passes, as it should: every filter gives
+such an image its own pixels.
 
 | Mutant | Subtests that fail | Files |
 | --- | --- | --- |
@@ -228,10 +258,13 @@ Listed for the editor; the spec is unchanged.
 5. **The precision of transparent pixels.** "every channel of every pixel is within 1" can't be met by a buffer of 8 bits
    premultiplied by alpha: at low alpha, one step of the premultiplied color is many steps of the color. The tests compare
    the pixels drawn on a background. The spec should ask for the precision of the premultiplied, or the composited, color.
-6. **Transforms.** "to the size those two factors give" doesn't say how a size that isn't whole is rounded, and nothing
-   says how the partly covered pixels at the image's edges are drawn. It also isn't said if a flip (a negative
-   scale) is "a scale and a translation". The tests use sizes that are whole, compare edges with the
-   browser's own drawing of the expected image, and take the flip as the same result, mirrored.
+6. **Transforms.** "to the size those two factors give" doesn't say how a size that isn't whole is rounded, and
+   nothing says how the partly covered pixels at the image's edges are drawn.
+
+   It also isn't said if a flip (a negative scale) is "a scale and a translation".
+
+   The tests use sizes that are whole, compare edges with the browser's own drawing of the expected image, and take
+   the flip as the same result, mirrored.
 7. **A hint keyword with `in`** can only be seen where the browser's filter blends, so only a proxy is possible.
    hint-auto-linear.html and hint-smooth-linear.html would fail a browser whose `auto`, `smooth`, or `high-quality`
    skips pixels when shrinking to half. The spec allows that, so
@@ -245,10 +278,15 @@ Listed for the editor; the spec is unchanged.
 11. **`rec2020`.** CSS Color 4 now defines its transfer function as a gamma of 2.4. Chrome's `color-mix()` still uses the
     older piecewise function, so an implementation that reuses it fails space-rec2020.html, by up to 5. The
     test follows CSS Color 4.
-12. **Rounding at the ends of the box kernel.** [#precision](https://arronei.github.io/CSS-Additions/image-rendering/spec/#precision)
-    lets `nearest-neighbor`, and `box` when enlarging, show either pixel when a center is within 1/256 of an edge, but says
-    nothing for `box` when shrinking, where a pixel's center can also fall on the end of the interval, and rounding moves the
-    whole pixel in or out. Shrunk from 7 to 6, the plain formula in 64-bit floating point gives the third device pixel
-    one image pixel, not the average of two that real numbers give. As written, that doesn't conform.
-    box-uneven.html uses 3 to 2, where floating point is exact, and no test checks the others. The spec should give `box` the same
-    allowance when shrinking, or say that it is computed exactly.
+12. **Rounding at the ends of the box kernel.**
+
+    [#precision](https://arronei.github.io/CSS-Additions/image-rendering/spec/#precision) lets `nearest-neighbor`, and
+    `box` when enlarging, show either pixel when a center is within 1/256 of an edge, but says nothing for `box` when
+    shrinking, where a pixel's center can also fall on the end of the interval, and rounding moves the whole pixel in
+    or out.
+
+    Shrunk from 7 to 6, the plain formula in 64-bit floating point gives the third device pixel one image pixel, not
+    the average of two that real numbers give.
+
+    As written, that doesn't conform. box-uneven.html uses 3 to 2, where floating point is exact, and no test checks
+    the others. The spec should give `box` the same allowance when shrinking, or say that it is computed exactly.

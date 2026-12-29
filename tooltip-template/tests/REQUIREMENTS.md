@@ -1,50 +1,72 @@
 # Tooltip templates: requirements and tests
 
-Every testable requirement in the [Tooltip templates spec](https://arronei.github.io/CSS-Additions/tooltip-template/spec/),
-section by section, with the subtests that check it. It covers the explicit *must*s and the requirements the spec states
-as plain declaratives: the property, finding the template, making the tree, the slot, encapsulation and `:host`, the
-box, inertness, the allowed elements and attributes, fetching, accessibility, and hovering. Rows marked "Derived"
-follow from CSS Scoping or CSSOM rather than from a sentence of this spec. The non-normative sections (#intro,
-#authoring, #examples, #popover, #alternate-proposals, #privacy, #security, #integration), the open issues, and the
-questionnaire aren't requirements; where they repeat a requirement of another section, that section's row covers it.
+Every testable requirement in the [Tooltip templates
+spec](https://arronei.github.io/CSS-Additions/tooltip-template/spec/), section by section, with the subtests that
+check it.
 
-How it's checked: **automated** (testharness.js, no input), **testdriver** (the accessibility tree, through
-testdriver.js, run by `tools/run-tests.mjs`), **proxy** (an automated check of the tree as the user agent prepares it
-when an element is rendered, with no tooltip displayed, for a requirement about a displayed tree), **manual** (a
-person, with
-[tooltip-template-manual.html](tooltip-template-manual.html), whose steps check by script that `tooltip-template` is
-supported and that the step's template is used, or not used, as the step needs, and disable Pass and Fail otherwise, or
-with the [native demo](../demo/)).
+It covers the explicit *must*s and the requirements the spec states as plain declaratives: the property, finding the
+template, making the tree, the slot, encapsulation and `:host`, the box, inertness, the allowed elements and
+attributes, fetching, accessibility, and hovering.
 
-**How it is measured.** Script can't see a displayed tooltip or its tree: the tree isn't a shadow root, nothing exposes
-it, and no test sends pointer input, so no tooltip is displayed while they run. The automated tests read the style that
-`getComputedStyle(element, '::tooltip')` returns, which is the style the tooltip would have if it were displayed
-(CSS-TOOLTIP #computed). Whether the tooltip has a tooltip tree is read from the box's `white-space`: the user agent
-style sheet gives the box `white-space: normal` when the tooltip has a tree and leaves `pre-line` when it doesn't
-(#slotting), and `white-space` isn't a tooltip property, so no author rule changes it. `assert_template_used()` and
-`assert_template_not_used()` in [support/helpers.js](support/helpers.js) read it. A `:host` rule's declarations are read
-from the box's tooltip properties, and fetching from Resource Timing. Everything about how a displayed tree looks and
-behaves (slots and fallback, the box's limits, focus, events, hovering) is manual.
+Rows marked "Derived" follow from CSS Scoping or CSSOM rather than from a sentence of this spec.
 
-Summary: 72 requirements (TT-72 was added in review, and sits beside TT-65). **54 covered** (16 of them only by the
-manual page, and by eye in the native demo, because they need a displayed tooltip or user input: TT-19, TT-22, TT-24 to
-TT-26, TT-29, TT-42, TT-43, TT-45 to TT-50, TT-56, TT-67), **3 covered by a proxy** (TT-41, TT-52, TT-66: the automated
-subtests check the tree as prepared, with no tooltip displayed, and the displayed case is manual only), **3 partly**
-(TT-27, TT-55, TT-60, each saying which part is untested and why), **no gaps**, **4 untestable** (TT-21, TT-23, TT-57,
-TT-65), **8 n/a** (TT-7, TT-58, TT-59, TT-62, TT-68 to TT-71: pointers, scope statements, summaries, and non-normative
-text).
+The non-normative sections (#intro, #authoring, #examples, #popover, #alternate-proposals, #privacy, #security, #integration), the open issues, and the questionnaire aren't requirements; where they repeat a requirement of another
+section, that section's row covers it.
+
+How it's checked:
+
+- **automated** (testharness.js, no input)
+- **testdriver** (the accessibility tree, through testdriver.js, run by `tools/run-tests.mjs`)
+- **proxy** (an automated check of the tree as the user agent prepares it when an element is rendered, with no tooltip
+  displayed, for a requirement about a displayed tree)
+- **manual** (a person, with [tooltip-template-manual.html](tooltip-template-manual.html), whose steps check by script
+  that `tooltip-template` is supported and that the step's template is used, or not used, as the step needs, and
+  disable Pass and Fail otherwise, or with the [native demo](../demo/))
+
+**How it is measured.** Script can't see a displayed tooltip or its tree: the tree isn't a shadow root, nothing
+exposes it, and no test sends pointer input, so no tooltip is displayed while they run.
+
+The automated tests read the style that `getComputedStyle(element, '::tooltip')` returns, which is the style the
+tooltip would have if it were displayed (CSS-TOOLTIP #computed).
+
+Whether the tooltip has a tooltip tree is read from the box's `white-space`: the user agent style sheet gives the box
+`white-space: normal` when the tooltip has a tree and leaves `pre-line` when it doesn't (#slotting), and `white-space`
+isn't a tooltip property, so no author rule changes it.
+
+`assert_template_used()` and `assert_template_not_used()` in [support/helpers.js](support/helpers.js) read it. A
+`:host` rule's declarations are read from the box's tooltip properties, and fetching from Resource Timing.
+
+Everything about how a displayed tree looks and behaves (slots and fallback, the box's limits, focus, events,
+hovering) is manual.
+
+Summary: 72 requirements (TT-72 was added in review, and sits beside TT-65).
+
+- **54 covered** (16 of them only by the manual page, and by eye in the native demo, because they need a displayed
+  tooltip or user input: TT-19, TT-22, TT-24 to TT-26, TT-29, TT-42, TT-43, TT-45 to TT-50, TT-56, TT-67)
+- **3 covered by a proxy** (TT-41, TT-52, TT-66: the automated subtests check the tree as prepared, with no tooltip
+  displayed, and the displayed case is manual only)
+- **3 partly** (TT-27, TT-55, TT-60, each saying which part is untested and why)
+- **no gaps**
+- **4 untestable** (TT-21, TT-23, TT-57, TT-65)
+- **8 n/a** (TT-7, TT-58, TT-59, TT-62, TT-68 to TT-71: pointers, scope statements, summaries, and non-normative text)
 
 Before this work, the tests had 25 subtests in 2 files and no requirement list. 9 of them passed in a browser without
-the feature, all invalid values (sound guards, but not listed, so `--baseline` only warned). The manual page had no Pass
-or Fail and no preconditions. Now there are 108 subtests in 8 automated files, and a manual page with 19 steps. In a
-stock browser 19 pass, all of them no-regression guards listed in [baseline-passes.json](baseline-passes.json); `node
-tools/run-tests.mjs --baseline tooltip-template` exits 0. Every other subtest fails in a stock browser at a positive
-assertion or a precondition, with no harness error or timeout.
+the feature, all invalid values (sound guards, but not listed, so `--baseline` only warned). The manual page had no
+Pass or Fail and no preconditions.
+
+Now there are 108 subtests in 8 automated files, and a manual page with 19 steps. In a stock browser 19 pass, all of
+them no-regression guards listed in [baseline-passes.json](baseline-passes.json); `node tools/run-tests.mjs --baseline
+tooltip-template` exits 0.
+
+Every other subtest fails in a stock browser at a positive assertion or a precondition, with no harness error or
+timeout.
 
 Subtest names are quoted exactly; file names drop the `tooltip-template-` prefix. "(guards)" marks subtests in
-baseline-passes.json. Every subtest that asserts that a template isn't used, or that something doesn't apply, isn't
-fetched, isn't reachable, or doesn't change, also proves in the same subtest that the feature is there: the property is
-supported (`assert_feature()`), a template is used (`white-space: normal`), or the template's image is fetched.
+baseline-passes.json.
+
+Every subtest that asserts that a template isn't used, or that something doesn't apply, isn't fetched, isn't
+reachable, or doesn't change, also proves in the same subtest that the feature is there: the property is supported
+(`assert_feature()`), a template is used (`white-space: normal`), or the template's image is fetched.
 
 | ID | Section | Requirement | Test and subtest | How | Status |
 | --- | --- | --- | --- | --- | --- |
@@ -88,7 +110,7 @@ supported (`assert_feature()`), a template is used (`white-space: normal`), or t
 | TT-38 | [#encapsulation](https://arronei.github.io/CSS-Additions/tooltip-template/spec/#encapsulation) | A normal `::tooltip` declaration in the page beats a normal `:host` declaration of the same property. | host.html: "a normal ::tooltip declaration in the page beats a normal :host declaration"; manual.html step 11; native demo "The page's ::tooltip rule beats the template's :host rule" | automated + manual | covered |
 | TT-39 | [#encapsulation](https://arronei.github.io/CSS-Additions/tooltip-template/spec/#encapsulation) | Derived (CSS Cascade, as a shadow host's `:host` rule): a `:host !important` declaration beats the page's normal and `!important` declarations. | host.html: ":host !important declarations take part in the cascade as a shadow host's do" | automated | covered (Ambiguity 9) |
 | TT-40 | [#encapsulation](https://arronei.github.io/CSS-Additions/tooltip-template/spec/#encapsulation) | Derived (CSS Scoping): rules of the tree without `:host` as their subject don't style the box. | host.html: "rules of the tree that don't have :host as their subject don't style the box" | automated | covered |
-| TT-41 | [#encapsulation](https://arronei.github.io/CSS-Additions/tooltip-template/spec/#encapsulation), [#privacy](https://arronei.github.io/CSS-Additions/tooltip-template/spec/#privacy) | The tree can't be reached by script: it isn't a shadow root, no property exposes it, and `getComputedStyle()`, `elementFromPoint()`, `getAnimations()`, and `querySelector()` don't see its nodes. | inert.html: "the tree can't be reached through the document" (`querySelectorAll()`, `getElementById()`, `shadowRoot`, `document.styleSheets`), "getAnimations() doesn't see the tree's animations"; manual.html step 19 | proxy + manual | proxy (the tree as prepared, not as displayed): no tooltip is displayed while the subtests run, so they show that nothing of a template in use is exposed, not that a displayed tree is hidden. The displayed case is manual only: in step 19 the page's script looks for a displayed tree's nodes and its animation with `querySelector()`, `getElementById()`, `shadowRoot`, `getAnimations()`, and `elementsFromPoint()` around the element, and logs what it finds |
+| TT-41 | [#encapsulation](https://arronei.github.io/CSS-Additions/tooltip-template/spec/#encapsulation), [#privacy](https://arronei.github.io/CSS-Additions/tooltip-template/spec/#privacy) | The tree can't be reached by script: it isn't a shadow root, no property exposes it, and `getComputedStyle()`, `elementFromPoint()`, `getAnimations()`, and `querySelector()` don't see its nodes. | inert.html: "the tree can't be reached through the document" (`querySelectorAll()`, `getElementById()`, `shadowRoot`, `document.styleSheets`), "getAnimations() doesn't see the tree's animations"; manual.html step 19 | proxy + manual | proxy (the tree as prepared, not as displayed): no tooltip is displayed while the subtests run, so they show that nothing of a template in use is exposed, not that a displayed tree is hidden.<br><br>The displayed case is manual only: in step 19 the page's script looks for a displayed tree's nodes and its animation with `querySelector()`, `getElementById()`, `shadowRoot`, `getAnimations()`, and `elementsFromPoint()` around the element, and logs what it finds |
 | TT-42 | [#encapsulation](https://arronei.github.io/CSS-Additions/tooltip-template/spec/#encapsulation) | The tree gets no hover state: a `:hover` rule in it has no effect. | manual.html step 17; native demo "No hover state in the tree" | manual | covered (manual only) |
 | TT-43 | [#box](https://arronei.github.io/CSS-Additions/tooltip-template/spec/#box) | The box is sized, placed, clipped, delayed, and transitioned as CSS-TOOLTIP says; the tree is laid out inside it as the children of a block container. | manual.html steps 1, 10; native demo "A template" | manual | covered (manual only) |
 | TT-44 | [#box](https://arronei.github.io/CSS-Additions/tooltip-template/spec/#box) | A template doesn't change any default of the box: the default background, padding, and shadow stay. | host.html: "a template doesn't change the default style of the tooltip box"; manual.html step 1 (the page removes them); native demo "A template doesn't change the box's defaults" | automated + manual | covered |
@@ -110,11 +132,11 @@ supported (`assert_feature()`), a template is used (`white-space: normal`), or t
 | TT-60 | [#allowed](https://arronei.github.io/CSS-Additions/tooltip-template/spec/#allowed) | `tabindex`, `contenteditable`, `autofocus`, `popover`, and `draggable` have no effect. | slot.html: "the popover attribute has no effect, so it doesn't hide a slot"; manual.html step 6 (`tabindex`, `contenteditable`) | automated + manual | partly: `autofocus` and `draggable` need a displayed tooltip, and nothing in the tree can be focused or dragged anyway (TT-49, TT-50) |
 | TT-61 | [#allowed](https://arronei.github.io/CSS-Additions/tooltip-template/spec/#allowed) | An attribute whose value is a URL has no effect, except `src` and `srcset` on `img` and `source` and a same-tree fragment reference on an SVG element. | resources.html: "URL attributes in a template have no effect, except src and srcset" (`background` on `td` and `table`, an external `use`, `feImage` in a filter that the tree uses; a fetch is recognized whatever fragment its URL has), "srcset on img and on a picture's source is fetched …"; manual.html steps 6, 7 | automated + manual | covered |
 | TT-62 | [#inert-rules](https://arronei.github.io/CSS-Additions/tooltip-template/spec/#inert-rules) | Images are allowed: `img`, `picture`, and `svg` render, and their resources are fetched early. | — (the rows TT-55, TT-63, TT-64) | — | n/a: a summary of TT-55 and #resources |
-| TT-63 | [#resources](https://arronei.github.io/CSS-Additions/tooltip-template/spec/#resources) | Displaying a tooltip must not start a fetch. A template's images, the images its style sheets name, and the fonts its text needs are fetched when an element that has tooltip text is rendered and its `tooltip-template` resolves to the template, whether or not a tooltip is displayed. | resources.html: "an img in a template is fetched when an element that uses the template is rendered", "srcset on img and on a picture's source is fetched …", "an image named by the template's style sheet is fetched …", "a font that the template's text needs is fetched …"; manual.html step 16 (no request on display); native demo "A template's image was fetched when the element was rendered, …", "No request when a tooltip is displayed" | automated + manual | covered |
+| TT-63 | [#resources](https://arronei.github.io/CSS-Additions/tooltip-template/spec/#resources) | Displaying a tooltip must not start a fetch.<br><br>A template's images, the images its style sheets name, and the fonts its text needs are fetched when an element that has tooltip text is rendered and its `tooltip-template` resolves to the template, whether or not a tooltip is displayed. | resources.html: "an img in a template is fetched when an element that uses the template is rendered", "srcset on img and on a picture's source is fetched …", "an image named by the template's style sheet is fetched …", "a font that the template's text needs is fetched …"; manual.html step 16 (no request on display); native demo "A template's image was fetched when the element was rendered, …", "No request when a tooltip is displayed" | automated + manual | covered |
 | TT-64 | [#resources](https://arronei.github.io/CSS-Additions/tooltip-template/spec/#resources) | Nothing is fetched for an element that isn't rendered (until it is), whether it or an ancestor has `display: none`, for one that has no tooltip text or uses no template, or for a template that resolves to no tooltip template. | resources.html: "an element that isn't rendered doesn't fetch its template's image until it is", "an element inside a display: none ancestor isn't rendered, and doesn't fetch its template's image until it is", "a template's images are fetched only for a rendered element with tooltip text that uses it", "a template that isn't a tooltip template fetches nothing"; native demo "A template that no tooltip uses fetches nothing" (unchanged) | automated | covered (Ambiguity 2) |
 | TT-65 | [#resources](https://arronei.github.io/CSS-Additions/tooltip-template/spec/#resources) | At most once for each template while it doesn't change; a tooltip displayed before a resource loads is shown without it and repainted. | — | — | untestable: the memory cache hides a second request, and the repaint is a moment no person or script can time |
-| TT-72 | [#resources](https://arronei.github.io/CSS-Additions/tooltip-template/spec/#resources), [#instantiating](https://arronei.github.io/CSS-Additions/tooltip-template/spec/#instantiating) | "At most once … while the template doesn't change": a change to the template is followed. A resource that the template gains after its first fetch is fetched too, with no tooltip displayed, because the next tooltip shows the change and displaying it must not start a fetch. | resources.html: "an image added to a template after its resources were fetched is fetched too, with no tooltip displayed" | automated | covered (Ambiguity 12) |
-| TT-66 | [#inert-rules](https://arronei.github.io/CSS-Additions/tooltip-template/spec/#inert-rules) | The accessibility tree is unchanged: the tree isn't exposed; the title is still the description (or the name, with no other); `alt`, `aria-label`, and `role` in the tree have no effect. | accessibility.html: both subtests; manual.html step 15 | proxy (testdriver) + manual | proxy (the tree as prepared, not as displayed): testdriver.js reads the name and the role with no tooltip displayed, and can't read the description. The accessibility tree while a tooltip is displayed, and the description, are manual only (step 15, with a screen reader) |
+| TT-72 | [#resources](https://arronei.github.io/CSS-Additions/tooltip-template/spec/#resources), [#instantiating](https://arronei.github.io/CSS-Additions/tooltip-template/spec/#instantiating) | "At most once … while the template doesn't change": a change to the template is followed.<br><br>A resource that the template gains after its first fetch is fetched too, with no tooltip displayed, because the next tooltip shows the change and displaying it must not start a fetch. | resources.html: "an image added to a template after its resources were fetched is fetched too, with no tooltip displayed" | automated | covered (Ambiguity 12) |
+| TT-66 | [#inert-rules](https://arronei.github.io/CSS-Additions/tooltip-template/spec/#inert-rules) | The accessibility tree is unchanged: the tree isn't exposed; the title is still the description (or the name, with no other); `alt`, `aria-label`, and `role` in the tree have no effect. | accessibility.html: both subtests; manual.html step 15 | proxy (testdriver) + manual | proxy (the tree as prepared, not as displayed): testdriver.js reads the name and the role with no tooltip displayed, and can't read the description.<br><br>The accessibility tree while a tooltip is displayed, and the description, are manual only (step 15, with a screen reader) |
 | TT-67 | [#wcag](https://arronei.github.io/CSS-Additions/tooltip-template/spec/#wcag) | The pointer is over the tooltip when it is over any visible part of the box or the tree, an arrow outside the box included. | manual.html step 9; native demo "An arrow outside the box, which keeps the tooltip open" | manual | covered (manual only) |
 | TT-68 | [#intro](https://arronei.github.io/CSS-Additions/tooltip-template/spec/#intro), [#examples](https://arronei.github.io/CSS-Additions/tooltip-template/spec/#examples), [#authoring](https://arronei.github.io/CSS-Additions/tooltip-template/spec/#authoring) | Non-normative. A template can add words of its own (#slot-required says so too). | manual.html steps 13, 14 (the examples "Data from the element" and "A component with its own template"); resolving.html and slot.html (the shadow and custom-property examples) | manual | n/a: examples and advice |
 | TT-69 | [#privacy](https://arronei.github.io/CSS-Additions/tooltip-template/spec/#privacy), [#security](https://arronei.github.io/CSS-Additions/tooltip-template/spec/#security) | Non-normative; restates TT-3, TT-41, TT-54, TT-63, and #slot-required. "Style sheets in the tree are subject to the page's Content Security Policy" is said only here. | — | — | n/a: non-normative (Ambiguity 10) |
@@ -132,54 +154,64 @@ with [support/helpers.js](support/helpers.js), [support/tip.svg](support/tip.svg
 | --- | --- | --- | --- |
 | white-space.html: all 8 subtests; parsing.html: "tooltip-template on ::tooltip" | Assertions without messages, or with short ones ("with a template", "initial value", "on ::tooltip"). | The same assertions, with messages that say what the spec expects and cite the section. | Messages only. |
 | parsing.html, file-level | — | Loads support/helpers.js, for the new subtests' fixtures and `assert_feature()`. The existing subtests don't use it. | For the new subtests. |
-| tooltip-template-manual.html (no subtests before) | Nine sections to read, with no Pass or Fail and no check that the feature was there. | 19 steps, each a subtest with Pass and Fail buttons and a script precondition (the property is supported, and the step's template is used, or isn't, as the step needs). The nine old sections are steps 1–4, 6, 9, 11, 12, and 18, with the same elements and templates, plus: every element has `interest-delay-start: 0s`; step 2's `#a-div` has a slot and is `hidden`, so that only "isn't a template" can refuse it; step 6 adds a `tabindex`/`contenteditable` span, Tab, and its log is in the step; steps 5, 7, 8, 10, 13–17, and 19 are new. | The brief's template for manual pages. |
-| tooltip-template-manual.html, cosmetic edits to the old sections' templates and script | The arrow of `#arrow-template` was `top: -10px` with `border: 6px`. `.tip` in `#labelled` set no `color`. `log(text)` wrote to one `<pre id="log">` at the end of the page. | The arrow is `top: -18px` with `border: 9px`, big enough to rest the pointer on. `.tip` has `color: black`, so the text is readable on its pale background in a dark color scheme. `log(id, text)` takes the id of the log to write to: the old log is inside step 6, as `<pre id="inert-log">` (testharness.js, which the page now loads, writes its results into an element with the id `log`), and step 19 has its own. The click listener logs the same clicks as before (any outside a live element or a button). | Cosmetic. No expectation changes. |
-| tooltip-template-manual.html step 4, "No slot" | Said the tooltip shows "Only this text" and "named fallback", and not "The title". | Says the template isn't used: the tooltip is the plain one and says "The title", and shows neither "Only this text" nor "named fallback". The old sentence "A screen reader still reads "The title" as the description of the box" is gone from this step: step 15 checks the description, with a template that is used. | **Behavior change.** The old text was wrong per the spec: a template with no tooltip slot isn't a tooltip template (#resolving step 4, #slot-required). |
+| tooltip-template-manual.html (no subtests before) | Nine sections to read, with no Pass or Fail and no check that the feature was there. | 19 steps, each a subtest with Pass and Fail buttons and a script precondition (the property is supported, and the step's template is used, or isn't, as the step needs).<br><br>The nine old sections are steps 1–4, 6, 9, 11, 12, and 18, with the same elements and templates, plus: every element has `interest-delay-start: 0s`; step 2's `#a-div` has a slot and is `hidden`, so that only "isn't a template" can refuse it; step 6 adds a `tabindex`/`contenteditable` span, Tab, and its log is in the step; steps 5, 7, 8, 10, 13–17, and 19 are new. | The brief's template for manual pages. |
+| tooltip-template-manual.html, cosmetic edits to the old sections' templates and script | The arrow of `#arrow-template` was `top: -10px` with `border: 6px`. `.tip` in `#labelled` set no `color`. `log(text)` wrote to one `<pre id="log">` at the end of the page. | The arrow is `top: -18px` with `border: 9px`, big enough to rest the pointer on. `.tip` has `color: black`, so the text is readable on its pale background in a dark color scheme.<br><br>`log(id, text)` takes the id of the log to write to: the old log is inside step 6, as `<pre id="inert-log">` (testharness.js, which the page now loads, writes its results into an element with the id `log`), and step 19 has its own.<br><br>The click listener logs the same clicks as before (any outside a live element or a button). | Cosmetic. No expectation changes. |
+| tooltip-template-manual.html step 4, "No slot" | Said the tooltip shows "Only this text" and "named fallback", and not "The title". | Says the template isn't used: the tooltip is the plain one and says "The title", and shows neither "Only this text" nor "named fallback".<br><br>The old sentence "A screen reader still reads "The title" as the description of the box" is gone from this step: step 15 checks the description, with a template that is used. | **Behavior change.** The old text was wrong per the spec: a template with no tooltip slot isn't a tooltip template (#resolving step 4, #slot-required). |
 
-The four white-space.html subtests that expect `pre-line` ("a template that has no slot isn't used, …", "with an id that
-no element has, …", "with the id of an element that isn't a template, …", "a document rule doesn't find a template in a
-shadow tree, …") would pass in a browser that had `::tooltip` but not `tooltip-template`. They aren't vacuous in a stock
-browser, where `getComputedStyle()` returns an empty value, so they were left unchanged; the new subtests that expect a
-template not to be used assert the feature first.
+The four white-space.html subtests that expect `pre-line` ("a template that has no slot isn't used, …", "with an id
+that no element has, …", "with the id of an element that isn't a template, …", "a document rule doesn't find a
+template in a shadow tree, …") would pass in a browser that had `::tooltip` but not `tooltip-template`.
+
+They aren't vacuous in a stock browser, where `getComputedStyle()` returns an empty value, so they were left
+unchanged; the new subtests that expect a template not to be used assert the feature first.
 
 ## Polyfill expected failures
 
 [polyfill/expected-failures.json](../polyfill/expected-failures.json) is new; it was written with
-`--update-expectations` after every failure was triaged. Before this work, 16 of 25 subtests failed with the polyfill
-and none was listed (the 9 that passed are the invalid-value guards). Now 89 of 108 fail, all listed, and `--polyfill`
-exits 0. The 19 that pass are the guards. The numbers are the polyfill's differences in
-[polyfill/README.md](../polyfill/README.md).
+`--update-expectations` after every failure was triaged.
+
+Before this work, 16 of 25 subtests failed with the polyfill and none was listed (the 9 that passed are the
+invalid-value guards). Now 89 of 108 fail, all listed, and `--polyfill` exits 0. The 19 that pass are the guards.
+
+The numbers are the polyfill's differences in [polyfill/README.md](../polyfill/README.md).
 
 | Subtests | Label | Why |
 | --- | --- | --- |
-| 81 subtests. parsing.html: the 24 that aren't guards. white-space.html: all 8. resolving.html: all 10. slot.html: all 19. host.html: all 9. inert.html: all 4. accessibility.html: both (their precondition). resources.html: 5 of 13 ("an img in a template is fetched …", "srcset on img and on a picture's source is fetched …", "an image named by the template's style sheet is fetched …", "a font that the template's text needs is fetched …", "an image added to a template after its resources were fetched is fetched too, …", which fail first at their `assert_feature()` precondition) | polyfill gap | `tooltip-template` isn't in CSSOM (difference 7): `CSS.supports()` doesn't know it, `el.style` drops it, and `getComputedStyle(element, '::tooltip')` returns an empty declaration, so the property, the box's `white-space`, and a `:host` rule's declarations can't be read. A script could wrap those APIs, as the reference model below does. |
-| resources.html: the other 8 | polyfill gap | A template's images are fetched when its tooltip is first displayed, not when an element that uses it is rendered (difference 5). A script could fetch them for the rendered elements whose tooltips use the template, as the reference model does. All 13 subtests of the file would fail for this reason. |
+| 81 subtests. parsing.html: the 24 that aren't guards. white-space.html: all 8. resolving.html: all 10. slot.html: all 19. host.html: all 9. inert.html: all 4. accessibility.html: both (their precondition). resources.html: 5 of 13 ("an img in a template is fetched …", "srcset on img and on a picture's source is fetched …", "an image named by the template's style sheet is fetched …", "a font that the template's text needs is fetched …", "an image added to a template after its resources were fetched is fetched too, …", which fail first at their `assert_feature()` precondition) | polyfill gap | `tooltip-template` isn't in CSSOM (difference 7): `CSS.supports()` doesn't know it, `el.style` drops it, and `getComputedStyle(element, '::tooltip')` returns an empty declaration, so the property, the box's `white-space`, and a `:host` rule's declarations can't be read.<br><br>A script could wrap those APIs, as the reference model below does. |
+| resources.html: the other 8 | polyfill gap | A template's images are fetched when its tooltip is first displayed, not when an element that uses it is rendered (difference 5).<br><br>A script could fetch them for the rendered elements whose tooltips use the template, as the reference model does. All 13 subtests of the file would fail for this reason. |
 
-Two of the slot.html subtests would also fail for a **polyfill bug** if they got past difference 7: "an HTML element with
-the name of a listed SVG element is removed, …" and "an element in another namespace with the name of a listed HTML
-element is removed, …". The polyfill's list is matched by local name alone, so it keeps an HTML `title` or `g` and an SVG
-`div` (difference 9).
+Two of the slot.html subtests would also fail for a **polyfill bug** if they got past difference 7: "an HTML element
+with the name of a listed SVG element is removed, …" and "an element in another namespace with the name of a listed
+HTML element is removed, …".
+
+The polyfill's list is matched by local name alone, so it keeps an HTML `title` or `g` and an SVG `div` (difference
+9).
 
 ## Mutation check
 
-The polyfill passes only the guards, so its broken copies would prove nothing. So the mutation check used a **reference
-model**, a script kept outside the repository: the `::tooltip` reference model used for tooltip-pseudo (which maps
-`::tooltip` to `::before` in style sheets, CSSOM, and `getComputedStyle()`, keeps only the tooltip properties, and adds
-the user agent style sheet), with a template layer on top. The layer registers `tooltip-template` as a custom property
-whose value records the root of the style sheet that declared it; resolves it as #resolving says (the declaration's
-tree, the first element with the id, an HTML `template`); clones its contents, removes what #allowed doesn't list, and
-strips the attributes that have no effect; puts the clone in a closed shadow root on a hidden probe that inherits the
-tooltip box's custom properties, to compute whether the tooltip slot is hidden; answers `white-space` and the `:host`
-rule's tooltip properties in `getComputedStyle(element, '::tooltip')`; and fetches a used template's `src`, `srcset`,
-style-sheet images, and fonts for the rendered elements with a title. For each run it was swapped in for
-`tooltip-pseudo/polyfill/tooltip.js`, which was then restored and checked with `cmp` against a copy of the original
-(sha256 2118643f…).
+The polyfill passes only the guards, so its broken copies would prove nothing.
+
+So the mutation check used a **reference model**, a script kept outside the repository: the `::tooltip` reference
+model used for tooltip-pseudo (which maps `::tooltip` to `::before` in style sheets, CSSOM, and `getComputedStyle()`,
+keeps only the tooltip properties, and adds the user agent style sheet), with a template layer on top.
+
+The layer registers `tooltip-template` as a custom property whose value records the root of the style sheet that
+declared it; resolves it as #resolving says (the declaration's tree, the first element with the id, an HTML
+`template`); clones its contents, removes what #allowed doesn't list, and strips the attributes that have no effect;
+puts the clone in a closed shadow root on a hidden probe that inherits the tooltip box's custom properties, to compute
+whether the tooltip slot is hidden; answers `white-space` and the `:host` rule's tooltip properties in
+`getComputedStyle(element, '::tooltip')`; and fetches a used template's `src`, `srcset`, style-sheet images, and fonts
+for the rendered elements with a title.
+
+For each run it was swapped in for `tooltip-pseudo/polyfill/tooltip.js`, which was then restored and checked with
+`cmp` against a copy of the original (sha256 2118643f…).
 
 The `::before` mapping isn't what makes the template subtests pass: the model's user agent layer gives `::before`
 `white-space: pre-line`, which an author rule can't change, so the model reports `normal` only when the template layer
-has resolved a tooltip template, and the mutants below that break the layer fail those subtests. The correct model passes all 108 subtests. It
-doesn't understand declarative shadow roots, so the manual page's step 14 fails its precondition with it, as it
-should.
+has resolved a tooltip template, and the mutants below that break the layer fail those subtests.
+
+The correct model passes all 108 subtests. It doesn't understand declarative shadow roots, so the manual page's step
+14 fails its precondition with it, as it should.
 
 A mutant is caught when a subtest that the model passes fails with it. Each of these 27 was caught; all 27 were run
 again on the final suite of 108 subtests, and the table lists what catches each there:
@@ -233,26 +265,45 @@ that the review asked for. All 42 were run on the final suite, and each is caugh
 | The list is matched by local name alone, whatever the namespace (the polyfill's behavior) | slot.html: "an HTML element with the name of a listed SVG element is removed, …", "an element in another namespace with the name of a listed HTML element is removed, …", "an HTML element that isn't on the list …" (HTML's `title`) |
 | An HTML element is kept when its name is on either list | slot.html: "an HTML element with the name of a listed SVG element is removed, …", "an HTML element that isn't on the list …" (HTML's `title`) |
 
-The other 33 of the review's mutants: an empty `name` counts as a name; the first `template` with the id; the id is
-found in any shadow tree; `localName` alone makes a template; `visibility: collapse` is accepted; the template
-element's children are cloned too; media queries always match; `style` attributes are stripped; `srcset` isn't
-fetched; `iframe`, `video`, `audio`, `embed`, `object`, `input`, SVG `image`, `table` and `td` backgrounds, and
-`feImage` each keep their URL; `:host !important` is dropped, or loses to the page; the tree inherits the element's
-`visibility`, or its custom properties and not the box's; a blank `title` fetches; `:host` applies for a refused
-template; the id is lowercased; the tree stays attached, or is copied into the page; `opacity: 0` refuses; any removed
-element refuses; the tooltip slot must be the first slot, or near the top; and `@import` alone is honored.
+The other 33 of the review's mutants:
+
+- an empty `name` counts as a name
+- the first `template` with the id
+- the id is found in any shadow tree
+- `localName` alone makes a template
+- `visibility: collapse` is accepted
+- the template element's children are cloned too
+- media queries always match
+- `style` attributes are stripped
+- `srcset` isn't fetched
+- `iframe`, `video`, `audio`, `embed`, `object`, `input`, SVG `image`, `table` and `td` backgrounds, and `feImage`
+  each keep their URL
+- `:host !important` is dropped, or loses to the page
+- the tree inherits the element's `visibility`, or its custom properties and not the box's
+- a blank `title` fetches
+- `:host` applies for a refused template
+- the id is lowercased
+- the tree stays attached, or is copied into the page
+- `opacity: 0` refuses
+- any removed element refuses
+- the tooltip slot must be the first slot, or near the top
+- `@import` alone is honored.
 
 With the keep-everything mutant, the three "… is removed, with the slot in it" subtests report every one of their 35,
 13, and 8 entries, so no entry of them is idle. (`textarea`, `progress`, `meter`, and `audio` were left out for that
 reason: they render none of their children.)
 
 The native demo was also loaded with the model (through `page.route`, never by the page): the banner is green, all 16
-automated checks pass, the 2 unchanged checks stay unchanged, and the 16 checks by eye are enabled. In a stock Chrome,
-and with the polyfill injected, the banner is red, the 16 checks are NOT SUPPORTED, the 2 unchanged checks are
-UNCHANGED, and the checks by eye are disabled. On the manual page, in a stock Chrome and with the polyfill, all 19 steps
-fail their precondition with their buttons disabled; with the model, 18 are open and step 14 fails its precondition,
-as said above. Step 19's script was checked too: it logs nothing with the model, and logs the tree's nodes and
-animation with the mutant that copies the tree into the page.
+automated checks pass, the 2 unchanged checks stay unchanged, and the 16 checks by eye are enabled.
+
+In a stock Chrome, and with the polyfill injected, the banner is red, the 16 checks are NOT SUPPORTED, the 2 unchanged
+checks are UNCHANGED, and the checks by eye are disabled.
+
+On the manual page, in a stock Chrome and with the polyfill, all 19 steps fail their precondition with their buttons
+disabled; with the model, 18 are open and step 14 fails its precondition, as said above.
+
+Step 19's script was checked too: it logs nothing with the model, and logs the tree's nodes and animation with the
+mutant that copies the tree into the page.
 
 ## Ambiguities and possible problems in the spec
 
@@ -275,10 +326,14 @@ Listed for the editor; the spec is unchanged.
 6. **An animation that hides the slot.** #slot-required checks the slot "while it is displayed", but step 4 runs
    before the display, when an animation in the tree hasn't started. The manual step expects the template first, then
    the plain tooltip.
-7. **The `white-space` measure.** The tests read whether a tooltip has a tree from the box's computed `white-space`,
-   which assumes `getComputedStyle(element, '::tooltip')` reflects step 4 with no tooltip displayed (the "style it
-   would have if it were displayed"). If an implementation resolved the template only on display, every automated
-   subtest about resolution would fail. The spec could say so in #slotting.
+7. **The `white-space` measure.**
+
+   The tests read whether a tooltip has a tree from the box's computed `white-space`, which assumes
+   `getComputedStyle(element, '::tooltip')` reflects step 4 with no tooltip displayed (the "style it would have if it
+   were displayed").
+
+   If an implementation resolved the template only on display, every automated subtest about resolution would fail.
+   The spec could say so in #slotting.
 8. **Inline style URLs.** "The images its style sheets name" doesn't say whether a `style` attribute in the tree counts.
    Not tested.
 9. **`:host !important`.** #encapsulation says only that a normal page declaration beats a normal `:host` one. The
@@ -289,11 +344,12 @@ Listed for the editor; the spec is unchanged.
 11. **The allowlist and `rp`.** HTML's user agent style gives `rp` `display: none`, so a slot inside it hides the text
     and refuses the template, though `rp` is on the list. That is consistent, but worth a note in #allowed.
 12. **A template that changes after its resources were fetched.** #resources fetches when `tooltip-template` "first
-    resolves to that template", and "at most once for each template while the template doesn't change". It doesn't
-    say in so many words that a changed template is fetched again. The tests read it that way (TT-72), because
-    #instantiating says the next tooltip shows the change and #resources says displaying it must not start a fetch.
-    When the fetch happens after a change (at once, or at the next rendering update) isn't said; the test waits up to
-    two seconds.
+    resolves to that template", and "at most once for each template while the template doesn't change". It doesn't say
+    in so many words that a changed template is fetched again.
+
+    The tests read it that way (TT-72), because #instantiating says the next tooltip shows the change and #resources
+    says displaying it must not start a fetch. When the fetch happens after a change (at once, or at the next
+    rendering update) isn't said; the test waits up to two seconds.
 13. **A slot in a listed element that renders none of its children.** Step 4 of #resolving looks only at computed
     `display` and `visibility`. A slot that script puts inside an `img` or a `br` with the DOM (the parser can't) has
     neither, though nothing in it is rendered, so step 4 accepts a template that doesn't show the text. Not tested.

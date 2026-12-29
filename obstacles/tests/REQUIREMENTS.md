@@ -4,22 +4,32 @@ Every testable requirement in the [CSS Position Obstacles spec](https://arronei.
 section, with the subtests that check it. Rows marked "Derived" follow from a spec it builds on, mostly
 [CSS Anchor Positioning](https://drafts.csswg.org/css-anchor-position-1/), checked against its source on 2026-12-23.
 
-How it's checked: **automated** (testharness.js, no input) or **manual** (a person, with
-[position-avoid-manual.html](position-avoid-manual.html) or the [native demo](../demo/)).
+How it's checked:
 
-**How it is measured.** A 40px by 30px box is anchored to a 40px by 20px point in a 400px by 200px map. It prefers the top and falls
-back to the bottom, the right, and the left, so its place says which options failed. Every expected place and area is worked out
-from the specs' text, and the areas are in comments. Where the spec defers to `anchor()`, a probe that uses `anchor()` says what the
-obstacle's rectangle is.
+- **automated** (testharness.js, no input)
+- **manual** (a person, with [position-avoid-manual.html](position-avoid-manual.html) or the [native demo](../demo/))
 
-Summary: 54 requirements. **48 covered**, **1 partly** (PO-10, which follows what `anchor()` does in the browser under test),
-**1 gap** (PO-27, where the spec has to be settled first), **1 untestable automatically** (PO-50, which needs the Pointer Anchoring proposal as well and has a manual step),
-**3 n/a** (non-normative sections).
+**How it is measured.** A 40px by 30px box is anchored to a 40px by 20px point in a 400px by 200px map. It prefers the
+top and falls back to the bottom, the right, and the left, so its place says which options failed.
 
-Before this work there were 37 subtests in 4 files, 19 of which passed in a browser without the feature: 7 parsing guards and 12
-that proved nothing. Now there are 163 in 11 files, and a manual page with 3 steps. The 14 that pass without the feature are
-the parsing guards in [baseline-passes.json](baseline-passes.json). Every other subtest that asserts that something has no effect first
-shows, in the same subtest, a box that moves off an obstacle, usually in the same map with only the condition under test changed.
+Every expected place and area is worked out from the specs' text, and the areas are in comments. Where the spec defers
+to `anchor()`, a probe that uses `anchor()` says what the obstacle's rectangle is.
+
+Summary: 54 requirements.
+
+- **48 covered**
+- **1 partly** (PO-10, which follows what `anchor()` does in the browser under test)
+- **1 gap** (PO-27, where the spec has to be settled first)
+- **1 untestable automatically** (PO-50, which needs the Pointer Anchoring proposal as well and has a manual step)
+- **3 n/a** (non-normative sections)
+
+Before this work there were 37 subtests in 4 files, 19 of which passed in a browser without the feature: 7 parsing
+guards and 12 that proved nothing. Now there are 163 in 11 files, and a manual page with 3 steps.
+
+The 14 that pass without the feature are the parsing guards in [baseline-passes.json](baseline-passes.json).
+
+Every other subtest that asserts that something has no effect first shows, in the same subtest, a box that moves off
+an obstacle, usually in the same map with only the condition under test changed.
 
 Subtest names are quoted exactly; file names drop the `position-avoid-` prefix.
 
@@ -139,11 +149,15 @@ The tests don't assert what the spec leaves open here, except where a row above 
 
 1. **#position-avoid, computed value.** "each a tree-scoped name": the names refer to `anchor-name`s, so css-shadow-1 calls them tree-scoped
    references, as for `position-anchor`. The two match differently.
-2. **#collisions, scrolling.** "Scrolling is taken into account where the box compensates for it" and "as it would be used for anchor()"
-   differ for an obstacle in another scroll container than the anchor's. css-anchor-position-1 gives `anchor()` the scroll offset from when the box
-   was first displayed, and doesn't follow later scrolling, so the box would avoid a place the obstacle has left. Chrome 159
-   uses no offset at all. The clips are where things are drawn, so an unscrolled rectangle cut by them can be empty while the
-   obstacle is in full view. Avoiding where the obstacle is drawn may be what authors expect.
+2. **#collisions, scrolling.**
+
+   "Scrolling is taken into account where the box compensates for it" and "as it would be used for anchor()" differ
+   for an obstacle in another scroll container than the anchor's. css-anchor-position-1 gives `anchor()` the scroll
+   offset from when the box was first displayed, and doesn't follow later scrolling, so the box would avoid a place
+   the obstacle has left.
+
+   Chrome 159 uses no offset at all. The clips are where things are drawn, so an unscrolled rectangle cut by them can
+   be empty while the obstacle is in full view. Avoiding where the obstacle is drawn may be what authors expect.
 3. **Trees.** css-anchor-position-1 lets a box in a shadow tree use a name of the tree around it. Chrome 159 doesn't find it.
 4. **#fallback, everything overflows.** "Placed as if position-avoid were none": in a first layout that is the base styles. After an
    option was successful, css-anchor-position-1 keeps the current one, which may have been chosen because of an obstacle.

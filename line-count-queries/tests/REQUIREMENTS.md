@@ -5,13 +5,20 @@ the explicit statements and the plain declaratives. "Derived" marks what follows
 [css-conditional-5](https://drafts.csswg.org/css-conditional-5/), [css-inline-3](https://drafts.csswg.org/css-inline-3/),
 css-contain, css-transitions, or CSSOM.
 
-**How it is measured.** A container holds an element that every `lines = N` query, N from 0 to 24, gives the custom property `--n`. Its value
-is the line count, or "none" when no query matches, so 0 lines and an unknown query differ. The new tests draw in Ahem, where a 200px line
-holds ten characters of 20px. "(guard)" marks a subtest in [baseline-passes.json](baseline-passes.json); every other subtest fails in a
-browser without the feature. File names drop the `line-count-` prefix.
+**How it is measured.** A container holds an element that every `lines = N` query, N from 0 to 24, gives the custom
+property `--n`. Its value is the line count, or "none" when no query matches, so 0 lines and an unknown query differ.
 
-Summary: 64 requirements. **58 covered**, **1 partly** (which properties a rule can set, checked on a sample),
-**no gaps**, **2 untestable automatically** (printed pages, and the user's text size; both have manual steps), **3 n/a**.
+The new tests draw in Ahem, where a 200px line holds ten characters of 20px. "(guard)" marks a subtest in
+[baseline-passes.json](baseline-passes.json); every other subtest fails in a browser without the feature. File names
+drop the `line-count-` prefix.
+
+Summary: 64 requirements.
+
+- **58 covered**
+- **1 partly** (which properties a rule can set, checked on a sample)
+- **no gaps**
+- **2 untestable automatically** (printed pages, and the user's text size; both have manual steps)
+- **3 n/a**
 
 Before this work there were 36 subtests in 3 files, and 6 of them passed without the feature. Now there are 225 in 11 files, and a manual page with
 3 steps. The 4 that pass without the feature are the guards.
@@ -118,9 +125,11 @@ None is a limit of script: the reference model below is a script, and passes all
 
 ## Mutation check
 
-The polyfill fails too many subtests to test them, so a reference model was written in a scratch folder (it isn't in the repository): a script that
-evaluates whole conditions with three values, counts lines on a copy of the container, settles nested containers from the outside in, and
-wraps CSSOM and the layout getters. It passes all 225 subtests, the three "line-clamp" ones in Chrome with `CSSLineClamp` on. Each broken variant below is
+The polyfill fails too many subtests to test them, so a reference model was written in a scratch folder (it isn't in
+the repository): a script that evaluates whole conditions with three values, counts lines on a copy of the container,
+settles nested containers from the outside in, and wraps CSSOM and the layout getters.
+
+It passes all 225 subtests, the three "line-clamp" ones in Chrome with `CSSLineClamp` on. Each broken variant below is
 caught (the number is how many more subtests fail).
 
 | Mutant | Caught by |
@@ -187,9 +196,13 @@ Listed for the editor. The spec is unchanged, except for 10. None of these is as
 10. **An outer query and its cost.** Settled: the cost is 2 to the power of the depth, so [#nesting](https://arronei.github.io/CSS-Additions/line-count-queries/spec/#nesting) now sets a limit of four levels.
 11. **Captions.** By the definition of the line count, a caption counts: a table's wrapper box is a block-level block container, and the caption is a block
     container in it. The list below the definition says that lines in tables don't count. The caption subtest follows the list.
-12. **"Final inline size" can depend on the query.** Inline-size containment doesn't prevent it: a rule that makes the contents taller can give a scroller
-    around the container a scrollbar, which makes the container narrower and can add a line, so that the rule no longer matches. "At its final inline
-    size" and "doesn't count again after that" can't both hold then. It could be the inline size at the time of the count, whatever happens later. No test covers this.
+12. **"Final inline size" can depend on the query.**
+
+    Inline-size containment doesn't prevent it: a rule that makes the contents taller can give a scroller around the
+    container a scrollbar, which makes the container narrower and can add a line, so that the rule no longer matches.
+
+    "At its final inline size" and "doesn't count again after that" can't both hold then. It could be the inline size
+    at the time of the count, whatever happens later. No test covers this.
 13. **Animations of another container's query.** "A line-count query's rules" covers every line-count query, but queries on containers inside and
     around this one are "evaluated as usual" in the base styles, which includes their animations.
 14. **An animation in the base styles that a query's rule replaces** has no current value to use, for example with `animation: none` or `display: none`.

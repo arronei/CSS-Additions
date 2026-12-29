@@ -4,12 +4,21 @@ Every testable requirement in the [CSS Hit Area spec](https://arronei.github.io/
 statements and the plain declaratives. "Derived" marks what follows from a spec this one builds on: CSSOM, CSSOM View, Web Animations, css-overflow,
 css-viewport, Pointer Events, or UI Events.
 
-**How it is measured.** Most subtests ask `elementFromPoint()` what is hit at points on both sides of an edge, 2px or more from it. The input and touch tests send real input with
-testdriver. Each subtest that says something isn't hit, or doesn't change, first shows that an element has an extended area. The guards in
-[baseline-passes.json](baseline-passes.json) pass anyway; every other subtest fails in a browser without the feature. File names drop the `hit-area-` prefix.
+**How it is measured.** Most subtests ask `elementFromPoint()` what is hit at points on both sides of an edge, 2px or
+more from it. The input and touch tests send real input with testdriver.
 
-Summary: 55 requirements. **49 covered**, **1 partly** (page zoom and pinch zoom: a proxy and manual steps), **no gaps**,
-**3 untestable automatically** (the cursor, which has a manual step; replaced targets; and the browser's own tap adjustment), **2 n/a**.
+Each subtest that says something isn't hit, or doesn't change, first shows that an element has an extended area. The
+guards in [baseline-passes.json](baseline-passes.json) pass anyway; every other subtest fails in a browser without the
+feature. File names drop the `hit-area-` prefix.
+
+Summary: 55 requirements.
+
+- **49 covered**
+- **1 partly** (page zoom and pinch zoom: a proxy and manual steps)
+- **no gaps**
+- **3 untestable automatically** (the cursor, which has a manual step; replaced targets; and the browser's own tap
+  adjustment)
+- **2 n/a**
 
 Before this work there were 43 subtests in 4 files, and 18 of them passed without the feature. Now there are 291 in 16 files, and a manual page with
 4 steps. The 15 that pass without the feature are the guards.
@@ -91,11 +100,16 @@ The spec's editor approved these two on 2026-12-23. Their expected values are th
 
 ## Polyfill expected failures
 
-152 of 291 subtests pass with the polyfill; [expected-failures.json](../polyfill/expected-failures.json) lists the other 139 (11 before this work).
-One kind is probably a limit of script: a real event at a point where the pointer wasn't before. The reference model below passes all of them, but with help from the test runner. (For events it puts a transparent `::after` box of the element under the pointer, so the browser
-sends its own trusted events, and the runner tells it where the pointer goes next. A polyfill learns that only from the event. It could follow a mouse that
-moves, but the first contact of a finger, and the first enter or over event at a new place, would still go to the ordinary target.) Numbers are the differences in the
-[proposal README](../README.md#polyfill).
+152 of 291 subtests pass with the polyfill; [expected-failures.json](../polyfill/expected-failures.json) lists the
+other 139 (11 before this work). One kind is probably a limit of script: a real event at a point where the pointer
+wasn't before.
+
+The reference model below passes all of them, but with help from the test runner.
+
+(For events it puts a transparent `::after` box of the element under the pointer, so the browser sends its own trusted
+events, and the runner tells it where the pointer goes next. A polyfill learns that only from the event. It could
+follow a mouse that moves, but the first contact of a finger, and the first enter or over event at a new place, would
+still go to the ordinary target.) Numbers are the differences in the [proposal README](../README.md#polyfill).
 
 | Subtests | Label | Why |
 | --- | --- | --- |
@@ -115,9 +129,11 @@ moves, but the first contact of a finger, and the first enter or over event at a
 
 ## Mutation check
 
-The polyfill fails too many subtests to test them, so a reference model was written in a scratch folder (it isn't in the repository): a script that does what the spec's steps say, in
-each element's own coordinate system. It passes all 291 subtests, the touch ones with a copy of the runner that sends touches. Each of the 76 broken variants below is caught (the number is how many
-subtests fail).
+The polyfill fails too many subtests to test them, so a reference model was written in a scratch folder (it isn't in
+the repository): a script that does what the spec's steps say, in each element's own coordinate system.
+
+It passes all 291 subtests, the touch ones with a copy of the runner that sends touches. Each of the 76 broken
+variants below is caught (the number is how many subtests fail).
 
 | Mutant | Caught by |
 | --- | --- |
@@ -205,9 +221,11 @@ Listed for the editor; the spec is unchanged. None of these is asserted, except 
 1. **"The given parts."** The computed value doesn't say if `at-least 44px 44px` stays two lengths. The tests follow CSSOM's rule for the shortest form.
 2. **Interpolation of different numbers of lengths.** `at-least 10px` to `at-least 20px 40px`: by the letter of "by computed value" the numbers of components don't match, so it is discrete. But
    "one length is used for both" and "as for `margin`" suggest that they are expanded first. The spec should say.
-3. **The corners and step 3.** The numbered steps remove the whole border box, and only the paragraph after them puts the corners back. The paragraph also starts by describing the gap as if it
-   existed. A fourth step would be clearer. It also isn't said whether a corner that the element's own `clip-path` hides is put back.
-   The hole has an odd result: a part of the box that `clip-path` hides isn't hit, but the space around that part is.
+3. **The corners and step 3.** The numbered steps remove the whole border box, and only the paragraph after them puts
+   the corners back. The paragraph also starts by describing the gap as if it existed. A fourth step would be clearer.
+
+   It also isn't said whether a corner that the element's own `clip-path` hides is put back. The hole has an odd
+   result: a part of the box that `clip-path` hides isn't hit, but the space around that part is.
 4. **"Nearest" under a transform.** The area is in the element's own coordinate system, but the space that distances are compared in isn't given. With two candidates at different scales, the
    winner can differ. The tests use cases where both agree.
 5. **Replaced targets.** An image, video, or frame has no descendants with boxes. The one case may be `<svg>` with a `foreignObject`, if an inline `<svg>` counts as replaced; that isn't settled here.

@@ -4,17 +4,34 @@ Every testable requirement in the [CSS Connectors spec](https://arronei.github.i
 statements and the plain declaratives. "Derived" marks what follows from a spec this one builds on, mostly [CSS Anchor Positioning](https://drafts.csswg.org/css-anchor-position-1/),
 [Motion Path](https://drafts.csswg.org/motion-1/), and `border-shape` in [Borders and Box Decorations](https://drafts.csswg.org/css-borders-4/), checked against their sources on 2026-12-24.
 
-How it's checked: **automated** (testharness.js or a reftest, no input) or **manual** (a person, with [connector-manual.html](connector-manual.html) or the [native demo](../demo/)).
+How it's checked:
 
-**How it is measured.** A small box with `offset-path` shows where the path is. Most subtests put 21 of them along a `connector()`, and 21 along a `path()` whose coordinates were worked out by hand from
-the spec, with the sums in comments, and compare the pairs. So the shape, the direction, and the length all have to agree. Hit testing shows what `clip-path` leaves, and reftests compare the lines of
-`border-shape` with ordinary boxes and SVG paths. Where the spec defers to `anchor()`, a box positioned with it says where the anchor is.
+- **automated** (testharness.js or a reftest, no input)
+- **manual** (a person, with [connector-manual.html](connector-manual.html) or the [native demo](../demo/))
 
-Summary: 76 requirements. **72 covered**, **1 partly** (it names the ambiguity that leaves the rest open), **no gaps**, **3 n/a** (non-normative).
+**How it is measured.** A small box with `offset-path` shows where the path is. Most subtests put 21 of them along a
+`connector()`, and 21 along a `path()` whose coordinates were worked out by hand from the spec, with the sums in
+comments, and compare the pairs.
 
-Before this work there were 70 subtests in 5 files, and 23 of them passed without the feature. Now there are 348 in 25 files, and a manual page with 3 steps. The 54 that pass without the feature are the guards in
-[baseline-passes.json](baseline-passes.json), and each is a value that must stay invalid. Every subtest that says that a path is empty, or that something has no effect, first shows a box that is on a path
-or a line that is drawn, usually in the same chart with only the condition under test changed.
+So the shape, the direction, and the length all have to agree. Hit testing shows what `clip-path` leaves, and reftests
+compare the lines of `border-shape` with ordinary boxes and SVG paths. Where the spec defers to `anchor()`, a box
+positioned with it says where the anchor is.
+
+Summary: 76 requirements.
+
+- **72 covered**
+- **1 partly** (it names the ambiguity that leaves the rest open)
+- **no gaps**
+- **3 n/a** (non-normative)
+
+Before this work there were 70 subtests in 5 files, and 23 of them passed without the feature. Now there are 348 in 25
+files, and a manual page with 3 steps.
+
+The 54 that pass without the feature are the guards in [baseline-passes.json](baseline-passes.json), and each is a
+value that must stay invalid.
+
+Every subtest that says that a path is empty, or that something has no effect, first shows a box that is on a path or
+a line that is drawn, usually in the same chart with only the condition under test changed.
 
 Subtest names are quoted exactly; file names drop the `connector-` prefix. A reftest has one subtest, "looks like …-ref.html".
 
@@ -170,9 +187,13 @@ The tests don't assert what the spec leaves open here. 4 and 8 matter most to an
    what is a quarter circle there?
 7. **#using, "placed on the page, not in the box".** That is about the box's position and its reference box. By css-transforms-1, a `transform` on the element still moves the line that its `border-shape` draws, and its clip. One sentence
    in the spec would help. For `offset-path`, motion-1 puts the path after `translate`, `rotate`, and `scale`, and before `transform`.
-8. **#ends, scrolling.** An anchor in another scroll container than the element's containing block: css-anchor-position-1 gives `anchor()` the scroll offset from when the box was first displayed (#scroll) and then only follows the default anchor, by moving
-   the box. A `connector()` has two anchors and no default one. "To the same extent as a box positioned with `anchor()`" can mean that the line stays behind, which authors won't expect. A test asserts the first position only. Nothing makes the names in
-   `connector()` "anchor references" either, which is what offsets are remembered for.
+8. **#ends, scrolling.** An anchor in another scroll container than the element's containing block:
+   css-anchor-position-1 gives `anchor()` the scroll offset from when the box was first displayed (#scroll) and then
+   only follows the default anchor, by moving the box. A `connector()` has two anchors and no default one.
+
+   "To the same extent as a box positioned with `anchor()`" can mean that the line stays behind, which authors won't
+   expect. A test asserts the first position only. Nothing makes the names in `connector()` "anchor references"
+   either, which is what offsets are remembered for.
 9. **`border-shape`, sides that differ.** css-borders-4 takes only the width from the relevant side if there is one shape. The color of the relevant side is defined for two shapes, and the style for neither. The tests give all sides one color.
 10. **`border-shape`, how a line is cut.** Settled: css-borders-4 doesn't say, because it has closed shapes in mind, and #using now says square ends and mitered corners, as two older reftests, border-shape
     and background, already assumed.

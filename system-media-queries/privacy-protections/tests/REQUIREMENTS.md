@@ -11,9 +11,19 @@ The spec defines no media feature. Its tests use one of the family that has the 
 - **Delayed change delivery, frame-scoped exposure, and reduced exposure** are tested where a feature uses them. The rows here name those tests, and
   nothing is checked twice.
 
-How it's checked: **automated** (testharness.js), or **manual** (a person with a browser and a device, and script checks what it can).
+How it's checked:
 
-Summary: 56 requirements. **37 covered** (6 of them by another proposal's tests), **1 partly**, **14 manual**, **no gaps**, **3 untestable**, **1 n/a**.
+- **automated** (testharness.js)
+- **manual** (a person with a browser and a device, and script checks what it can)
+
+Summary: 56 requirements.
+
+- **37 covered** (6 of them by another proposal's tests)
+- **1 partly**
+- **14 manual**
+- **no gaps**
+- **3 untestable**
+- **1 n/a**
 
 Before this work the tests had 2 manual pages, and no automated test. Now there are 157 subtests in 3 files and 3 manual pages. In a stock browser none of
 them passes, so [baseline-passes.json](baseline-passes.json) is empty.
@@ -22,13 +32,22 @@ Short names: `evaluation.html`, `capture.https.html`, and `painted.https.html` a
 and `protected-evaluation-painted.https.html`. The last two need a runner that accepts a capture of the tab:
 [the screen-capture tests](../../screen-capture/tests/README.md#capture-tests) say how.
 
-**The change tests** in the rows for delayed change delivery are [delayed-change-delivery-manual.html](delayed-change-delivery-manual.html) here, for any feature that uses it, and a page for each
-of them: [network](../../network/tests/connection-change-manual.html), [power saver](../../power-saver/tests/prefers-reduced-power-change-manual.html), [keyboard](../../keyboard/tests/keyboard-change-manual.html), and [accessibility preferences](../../accessibility-preferences/tests/accessibility-preferences-change-manual.html). They share
-[support/delayed-delivery.js](../../../support/delayed-delivery.js), which measures when each document gets a change. The requirements of those proposals say what each step checks, and what script can't tell.
+**The change tests** in the rows for delayed change delivery are
+[delayed-change-delivery-manual.html](delayed-change-delivery-manual.html) here, for any feature that uses it, and a
+page for each of them: [network](../../network/tests/connection-change-manual.html), [power
+saver](../../power-saver/tests/prefers-reduced-power-change-manual.html),
+[keyboard](../../keyboard/tests/keyboard-change-manual.html), and [accessibility
+preferences](../../accessibility-preferences/tests/accessibility-preferences-change-manual.html).
 
-**Why the same checks run twice.** Without a capture, evaluation.html finds a browser that doesn't know the feature, or gets its observable value wrong, in
-any runner. It passes in a browser that would show a capture to the page. capture.https.html runs the same checks
-([support/protected.js](support/protected.js)) while the tab is captured, and first proves with a captured frame that the painted style is on the screen.
+They share [support/delayed-delivery.js](../../../support/delayed-delivery.js), which measures when each document gets
+a change. The requirements of those proposals say what each step checks, and what script can't tell.
+
+**Why the same checks run twice.** Without a capture, evaluation.html finds a browser that doesn't know the feature,
+or gets its observable value wrong, in any runner.
+
+It passes in a browser that would show a capture to the page. capture.https.html runs the same checks
+([support/protected.js](support/protected.js)) while the tab is captured, and first proves with a captured frame that
+the painted style is on the screen.
 
 | ID | Section | Requirement | Subtests and pages | How | Status |
 | --- | --- | --- | --- | --- | --- |
@@ -125,9 +144,14 @@ doesn't replace `matchMedia()` (difference 1 in the [polyfill README](../polyfil
 
 ## Mutation check
 
-Copies of a reference model of a native implementation. It keeps the observable style in the document, and while `getDisplayMedia()` captures the tab, it shows a clone of the
-document with the painted style over it. The correct model passes all 157 subtests: in three runs out of three, in one with 8 busy processes on 4 cores, and, for the two files with captures, at device scale factors 1.25, 1.5, 2, and 2.625. A script can't reach the document of an SVG image or its painting, so the
-model answers the queries in a `data:` image's text.
+Copies of a reference model of a native implementation. It keeps the observable style in the document, and while
+`getDisplayMedia()` captures the tab, it shows a clone of the document with the painted style over it.
+
+The correct model passes all 157 subtests: in three runs out of three, in one with 8 busy processes on 4 cores, and,
+for the two files with captures, at device scale factors 1.25, 1.5, 2, and 2.625.
+
+A script can't reach the document of an SVG image or its painting, so the model answers the queries in a `data:`
+image's text.
 
 | Mutant (the tempting mistake) | Caught by |
 | --- | --- |
@@ -157,9 +181,13 @@ model answers the queries in a `data:` image's text.
 
 Not shown by a mutant: that capture.https.html notices a paint or layout entry that only the painted style causes, or that `checkVisibility()` or the accessibility tree alone leaks.
 
-Both protected evaluation pages were checked with a script that types what each model paints. The correct model enables Pass. It stays disabled without the feature, and for
-models that never paint, paint late, paint only the top-level document, let style follow the actual value, or request the image of a painted rule. Test 3 of the preferences page also stays disabled when
-the change comes too late or never.
+Both protected evaluation pages were checked with a script that types what each model paints. The correct model
+enables Pass.
+
+It stays disabled without the feature, and for models that never paint, paint late, paint only the top-level document,
+let style follow the actual value, or request the image of a painted rule.
+
+Test 3 of the preferences page also stays disabled when the change comes too late or never.
 
 ## Ambiguities and possible problems in the spec
 

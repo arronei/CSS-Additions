@@ -4,23 +4,36 @@ Every testable requirement in the [CSS Event State spec](https://arronei.github.
 section by section, with the subtests that check it. Rows marked "Derived" follow from CSS Syntax, CSS Cascade, CSSOM,
 or DOM rather than from a sentence of this spec.
 
-How it's checked: **automated** (testharness.js; events come from script, which the spec counts), **testdriver** (input
-from testdriver.js, as a user's), **manual** (a person, with [event-fire-manual.html](event-fire-manual.html), whose
-steps check by script that the feature is there and disable Pass and Fail without it, or with the
-[native demo](../demo/)).
+How it's checked:
 
-Summary: 82 requirements. **76 covered** (2 of them only by the manual page), **1 partly** (ES-76), **no gaps**,
-**2 untestable**, **3 n/a**.
+- **automated** (testharness.js; events come from script, which the spec counts)
+- **testdriver** (input from testdriver.js, as a user's)
+- **manual** (a person, with [event-fire-manual.html](event-fire-manual.html), whose steps check by script that the
+  feature is there and disable Pass and Fail without it, or with the [native demo](../demo/))
 
-Before this work, the tests had 131 subtests in 5 files and no requirement list. Now there are 264 subtests in 12 files,
-and a manual page with 6 steps. In a stock browser 31 pass, as before, all of them no-regression guards in
+Summary: 82 requirements.
+
+- **76 covered** (2 of them only by the manual page)
+- **1 partly** (ES-76)
+- **no gaps**
+- **2 untestable**
+- **3 n/a**
+
+Before this work, the tests had 131 subtests in 5 files and no requirement list. Now there are 264 subtests in 12
+files, and a manual page with 6 steps.
+
+In a stock browser 31 pass, as before, all of them no-regression guards in
 [baseline-passes.json](baseline-passes.json) (values outside the grammar, which must stay invalid); `node
 tools/run-tests.mjs --baseline event-state` exits 0. All 133 new subtests fail in a stock browser.
 
 Subtest names are quoted exactly. File names drop the `event-fire-` prefix, except for event-state-parsing.html and
-event-fire-manual.html. Every new subtest that asserts that nothing changes, or that a value is invalid, also proves in
-the same subtest that the feature is active. For an invalid value, that is an earlier valid declaration in the same
-`style` attribute: only a browser with the feature makes its change, and only if it drops the invalid one.
+event-fire-manual.html.
+
+Every new subtest that asserts that nothing changes, or that a value is invalid, also proves in the same subtest that
+the feature is active.
+
+For an invalid value, that is an earlier valid declaration in the same `style` attribute: only a browser with the
+feature makes its change, and only if it drops the invalid one.
 
 | ID | Section | Requirement | Test and subtest | How | Status |
 | --- | --- | --- | --- | --- | --- |
@@ -115,16 +128,19 @@ be wrong or to pass for the wrong reason. `support/helpers.js` has new helpers a
 ## Polyfill expected failures
 
 With `--polyfill`, 204 of 264 subtests pass. The 60 others are in
-[polyfill/expected-failures.json](../polyfill/expected-failures.json): the 38 that were there and 22 new ones. "Limit of
-script" means that no script can do it, "polyfill gap" that a script could and this one doesn't, and "polyfill bug" that
-it does something wrong. **None is a limit of script**: the reference model below is a script, and it passes all 264. The
-list had no labels before, and the README said that the parsing test "needs the real properties"; it doesn't.
+[polyfill/expected-failures.json](../polyfill/expected-failures.json): the 38 that were there and 22 new ones.
+
+"Limit of script" means that no script can do it, "polyfill gap" that a script could and this one doesn't, and
+"polyfill bug" that it does something wrong. **None is a limit of script**: the reference model below is a script, and
+it passes all 264.
+
+The list had no labels before, and the README said that the parsing test "needs the real properties"; it doesn't.
 
 | Reason | Subtests |
 | --- | --- |
 | **Polyfill gap: the properties aren't in CSSOM.** `el.style`, `getComputedStyle()`, and `CSS.supports()` don't know them. A script can add accessors to `CSSStyleDeclaration.prototype` and wrap `CSS.supports()`. | event-state-parsing.html: 36 (all but the guards); values.html: "CSS.supports() knows the values", "script can read and write the properties through style" (38) |
 | **Polyfill gap: a stopped event.** The change is made in a task after the event, not before `click()` returns and not before the activation behavior. A script can wrap `stopPropagation()` and `addEventListener()`. | processing.html: "stopPropagation() doesn't stop the changes"; dispatch.html: "an event that a capturing listener on the window stops makes its changes", "the changes are made before the activation behavior when a listener stops the event" (3) |
-| **Polyfill gap: shadow trees.** Style sheets and `style` attributes in shadow trees aren't read, and closed trees aren't seen. A script can wrap `attachShadow()`. (A closed tree from the parser, with `shadowrootmode`, would be a limit of script, and isn't tested.) | descendants.html: "a closed shadow tree works the same, and its own styles apply in it"; path.html: "a component can use the properties on its host and inside its tree", "the nearest toggle counts across a shadow tree" (3) |
+| **Polyfill gap: shadow trees.** Style sheets and `style` attributes in shadow trees aren't read, and closed trees aren't seen.<br><br>A script can wrap `attachShadow()`. (A closed tree from the parser, with `shadowrootmode`, would be a limit of script, and isn't tested.) | descendants.html: "a closed shadow tree works the same, and its own styles apply in it"; path.html: "a component can use the properties on its host and inside its tree", "the nearest toggle counts across a shadow tree" (3) |
 | **Polyfill gap: frames.** Only the document that loads the polyfill gets it. A script can install itself in same-origin frames, also where script is turned off. (A document of its own with script turned off would be a limit of script.) | documents.html: all 5 |
 | **Polyfill gap: constructed style sheets aren't read.** | values.html: "a constructed style sheet can use the properties" (1) |
 | **Polyfill gap: `all` doesn't reset the properties.** A script can add the two properties beside each `all` that it finds. | values.html: "all: initial resets the properties" (1) |
@@ -137,9 +153,10 @@ list had no labels before, and the README said that the parsing test "needs the 
 ## Mutation check
 
 The polyfill fails 60 subtests, so the check used a **reference model**: a script, kept outside the repository, that
-does what the polyfill does and closes every gap and bug above. It passes all 264 subtests. Each of 84 mutants was a copy
-of the model with one mistake, run with `--polyfill` in a scratch copy of the repository. All are caught, 31 of them only
-by the new files. The mutants:
+does what the polyfill does and closes every gap and bug above. It passes all 264 subtests.
+
+Each of 84 mutants was a copy of the model with one mistake, run with `--polyfill` in a scratch copy of the
+repository. All are caught, 31 of them only by the new files. The mutants:
 
 | Area | Mutants (the tempting mistake), all caught |
 | --- | --- |
@@ -158,18 +175,23 @@ by the new files. The mutants:
 
 Listed for the editor. The spec is unchanged.
 
-1. **"Only events that the user causes".** The introduction says "**Only events that the user causes.** The events are a
-   short list", and #events says "An event doesn't have to be trusted. Script that can dispatch an event can change the
-   attribute itself, so checking would protect nothing, and `element.click()` would stop working." The second is the
-   precise one, and the algorithm has no check for trust, so the tests count untrusted events. The introduction and the
-   README could say that the list has only kinds of events that a user causes.
+1. **"Only events that the user causes".**
+
+   The introduction says "**Only events that the user causes.** The events are a short list", and #events says "An
+   event doesn't have to be trusted. Script that can dispatch an event can change the attribute itself, so checking
+   would protect nothing, and `element.click()` would stop working."
+
+   The second is the precise one, and the algorithm has no check for trust, so the tests count untrusted events. The
+   introduction and the README could say that the list has only kinds of events that a user causes.
 2. **U+0000 in a name.** #attribute-names lists "U+0000 NULL" among the characters "which an identifier could contain only
    as an escape". CSS Syntax turns `\0` into U+FFFD, so an identifier can never contain it. The tests
    follow CSS Syntax: `data-a\0 b` is a valid name with U+FFFD in it.
 3. **Escape in another case.** #events matches the key as "an ASCII case-insensitive match", and #descendants keeps a
-   `keydown` whose key "isn't "`Escape`"", an exact comparison. A script's event with the key `escape` in a field
-   matches `keydown(escape)` and belongs to the field. Tested as written: limits.html, "keydown() matches a key in any
-   case, and only "Escape" passes a control". It may not be what is meant.
+   `keydown` whose key "isn't "`Escape`"", an exact comparison.
+
+   A script's event with the key `escape` in a field matches `keydown(escape)` and belongs to the field. Tested as
+   written: limits.html, "keydown() matches a key in any case, and only "Escape" passes a control". It may not be what
+   is meant.
 4. **SVG links.** A control is "An `a` or `area` element with an `href` attribute", which the spec links to HTML, so an
    SVG `a` in a card isn't one: a click follows the link and also toggles the card. That looks like an oversight. Not
    tested.

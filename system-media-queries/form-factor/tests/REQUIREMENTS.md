@@ -1,17 +1,28 @@
 # Form factor media query: requirements and tests
 
-Every testable requirement in the [Form Factor Media Query spec](https://arronei.github.io/CSS-Additions/system-media-queries/form-factor/spec/),
-with the subtests that check it: the explicit "must" statements, the requirements the spec states as plain
-declaratives, and the parts of [Privacy Protections for Media Features](https://arronei.github.io/CSS-Additions/system-media-queries/privacy-protections/spec/#frame-scoped)
-that it uses. Rows marked "Derived" follow from Media Queries or CSS syntax, because `form-factor` is a discrete media
-feature, rather than from a sentence of this spec.
+Every testable requirement in the [Form Factor Media Query
+spec](https://arronei.github.io/CSS-Additions/system-media-queries/form-factor/spec/), with the subtests that check
+it: the explicit "must" statements, the requirements the spec states as plain declaratives, and the parts of [Privacy
+Protections for Media
+Features](https://arronei.github.io/CSS-Additions/system-media-queries/privacy-protections/spec/#frame-scoped) that it
+uses.
 
-How it's checked: **automated** (testharness.js, no input) or **manual** (a person, with a `*-manual*.html` page or the
-[native demo](../demo/)).
+Rows marked "Derived" follow from Media Queries or CSS syntax, because `form-factor` is a discrete media feature,
+rather than from a sentence of this spec.
 
-Summary: 45 requirements. **21 covered**, **15 partly** (all are fully checked only on some devices),
-**7 manual** (what the device is, a television, another presented device, and the browser's settings), **no
-gaps**, **1 untestable** (rules for authors), **1 n/a**.
+How it's checked:
+
+- **automated** (testharness.js, no input)
+- **manual** (a person, with a `*-manual*.html` page or the [native demo](../demo/))
+
+Summary: 45 requirements.
+
+- **21 covered**
+- **15 partly** (all are fully checked only on some devices)
+- **7 manual** (what the device is, a television, another presented device, and the browser's settings)
+- **no gaps**
+- **1 untestable** (rules for authors)
+- **1 n/a**
 
 Before this work there was one file with 24 subtests and no requirement list. Now there are 70 automated subtests in nine
 files, and a manual page.
@@ -22,9 +33,12 @@ must hold exactly the keywords the spec gives it. So none passes in a browser wi
 [baseline-passes.json](baseline-passes.json) is empty.
 
 **What a desktop run can't show.** On most computers and phones the only form factor is the coarse one, so the value a
-frame gets when it is allowed the policy and when it isn't are the same. There the frame subtests still catch a wrong
-restricted value (none, `other`, or the wrong mobile bit), but not a browser that ignores the policy. WPT has no
-command that changes the device a browser presents. So run them once on a device with another form factor, or run
+frame gets when it is allowed the policy and when it isn't are the same.
+
+There the frame subtests still catch a wrong restricted value (none, `other`, or the wrong mobile bit), but not a
+browser that ignores the policy. WPT has no command that changes the device a browser presents.
+
+So run them once on a device with another form factor, or run
 [form-factor-device-manual.https.html](form-factor-device-manual.https.html), where DevTools presents a watch. A
 browser's own test suite can do the same with the DevTools protocol (`Emulation.setUserAgentOverride` takes
 `formFactors`).
@@ -104,18 +118,20 @@ All 70 subtests fail with the polyfill, and are listed in
 
 | Subtests | Label | Why |
 | --- | --- | --- |
-| Every subtest not in the next row (57) | polyfill gap | The polyfill only rewrites `@media` rules in the style sheets of its own document. It doesn't replace `matchMedia()`, which nearly every subtest uses, at least to prove that the feature is there. A script could replace it, rewrite the media of `@import`, `link`, `style`, `source`, and constructed style sheets, read the page's own policy, and reach same-origin frames, with or without script. |
+| Every subtest not in the next row (57) | polyfill gap | The polyfill only rewrites `@media` rules in the style sheets of its own document. It doesn't replace `matchMedia()`, which nearly every subtest uses, at least to prove that the feature is there.<br><br>A script could replace it, rewrite the media of `@import`, `link`, `style`, `source`, and constructed style sheets, read the page's own policy, and reach same-origin frames, with or without script. |
 | form-factor-frames.https.html: the subtests with a cross-origin or a sandboxed frame (8), except the frame with the page's own origin inside a cross-origin one; form-factor-policy-header.https.html: "frames of a page that isn't allowed ch-ua-form-factors have the coarse form factor, whatever their allow attribute" (1); form-factor-policy-header-delegates.https.html (2); form-factor-policy-header-self.https.html: the cross-origin frame (1); form-factor-insecure-context.html: the HTTPS frame (1) | limit of script | A page's script can't reach into a frame of another origin. (Such a frame can load the polyfill itself; these don't.) |
 
 ## Mutation check
 
 The polyfill fails every subtest, so the tests were checked with a script that models a native implementation in every
 frame, on seven emulated devices: a desktop computer, a watch (`watch` and `mobile`), an e-ink tablet (`eink` and
-`tablet`, not mobile), a television (`desktop` and `tv`), a television whose hint is empty (`tv`), another device whose
-hint is empty (`other`), and a browser whose hint says it isn't mobile while its `User-Agent` string says "Mobile". All
-70 subtests pass on each. The model without
-`navigator.userAgentData` passes too, except "the form factors are those of the client hint, plus tv", which is optional
-there. These 24 copies of the model each have one plausible mistake:
+`tablet`, not mobile), a television (`desktop` and `tv`), a television whose hint is empty (`tv`), another device
+whose hint is empty (`other`), and a browser whose hint says it isn't mobile while its `User-Agent` string says
+"Mobile".
+
+All 70 subtests pass on each. The model without `navigator.userAgentData` passes too, except "the form factors are
+those of the client hint, plus tv", which is optional there. These 24 copies of the model each have one plausible
+mistake:
 
 | Mistake | Caught on a desktop computer | Caught on the watch or the e-ink tablet |
 | --- | --- | --- |
@@ -145,10 +161,11 @@ there. These 24 copies of the model each have one plausible mistake:
 | Becomes a watch in a small viewport | yes | yes, on the tablet |
 
 The manual page was checked the same way. With the watch it enables the first Pass for the model, and fails the copy
-that ignores the policy, one that reports a keyword the hint doesn't have, and one that changes without a reload. For the
-browser's setting it enables Pass when the feature is turned off between two loads, and not when nothing changes, when
-`other` is left, or when only DevTools was changed back. A television with an empty hint, and a browser with the
-feature turned off, don't fail.
+that ignores the policy, one that reports a keyword the hint doesn't have, and one that changes without a reload.
+
+For the browser's setting it enables Pass when the feature is turned off between two loads, and not when nothing
+changes, when `other` is left, or when only DevTools was changed back. A television with an empty hint, and a browser
+with the feature turned off, don't fail.
 
 ## Ambiguities and possible problems in the spec
 

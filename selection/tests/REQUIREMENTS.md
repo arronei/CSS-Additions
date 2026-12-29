@@ -1,24 +1,38 @@
 # Selection behavior: requirements and tests
 
-Every testable requirement in the [CSS Selection Behavior spec](https://arronei.github.io/CSS-Additions/selection/spec/),
-section by section, with the subtests that check it: the property definition, the rules the spec states as plain
-declaratives (where an end goes, what is skipped, what a selection holds), and the few "should" and "may" statements.
+Every testable requirement in the [CSS Selection Behavior
+spec](https://arronei.github.io/CSS-Additions/selection/spec/), section by section, with the subtests that check it:
+the property definition, the rules the spec states as plain declaratives (where an end goes, what is skipped, what a
+selection holds), and the few "should" and "may" statements.
+
 "(derived)" marks a subtest that follows from a sentence of the spec rather than restating one.
 
-How it's checked: **automated** (testharness.js, no input), **testdriver** (real mouse and key input, the clipboard,
-and accessible roles and names, through testdriver.js), **reftest** (a screenshot compared with a reference), **manual**
-(a person, with [selection-copy-manual.html](selection-copy-manual.html), sections 1–12). The [native demo](../demo/)
-repeats the main checks in the page, and asks for a real gesture where it needs one.
+How it's checked:
 
-Summary: 90 requirements. **75 covered**, **6 partly**, **1 proxy** (`window.find()` stands
-in for closing find-in-page), **no gaps**, **4 untestable automatically** (touch handles, the browser's
-own commands, spelling suggestions, and what assistive technology is told; each has a manual section), **4 n/a**
-(two that leave the choice to the user agent, the absence of an exposure, and the open issues).
+- **automated** (testharness.js, no input)
+- **testdriver** (real mouse and key input, the clipboard, and accessible roles and names, through testdriver.js)
+- **reftest** (a screenshot compared with a reference)
+- **manual** (a person, with [selection-copy-manual.html](selection-copy-manual.html), sections 1–12)
+
+The [native demo](../demo/) repeats the main checks in the page, and asks for a real gesture where it needs one.
+
+Summary: 90 requirements.
+
+- **75 covered**
+- **6 partly**
+- **1 proxy** (`window.find()` stands in for closing find-in-page)
+- **no gaps**
+- **4 untestable automatically** (touch handles, the browser's own commands, spelling suggestions, and what assistive
+  technology is told; each has a manual section)
+- **4 n/a** (two that leave the choice to the user agent, the absence of an exposure, and the open issues)
 
 170 automated subtests in 26 files, 4 of them reftests. 7 pass without the feature: the invalid values in
-[baseline-passes.json](baseline-passes.json), which are deliberate guards. Before this work there were 41 subtests in 6
-files, and 12 passed without the feature. Every subtest that asserts that something is unchanged, or has no effect, first
-proves in the same subtest that this browser does `atomic` or `skip`, so it fails without the feature.
+[baseline-passes.json](baseline-passes.json), which are deliberate guards.
+
+Before this work there were 41 subtests in 6 files, and 12 passed without the feature.
+
+Every subtest that asserts that something is unchanged, or has no effect, first proves in the same subtest that this
+browser does `atomic` or `skip`, so it fails without the feature.
 
 File names drop the `selection-` prefix: **holds** is `holds-script.html`, **keyboard** `atomic-keyboard.html`,
 **pointer** `atomic-pointer.html`, **geometry** `atomic-geometry.html`, **words** `atomic-words.html`, **editing**
@@ -186,12 +200,15 @@ Still open in the spec: which edge is nearer for a unit with more than one line
 
 ## Mutation check
 
-The polyfill fails too many subtests to test them by breaking it, so [support/reference-model.js](support/reference-model.js)
-is a script model of the spec, written from the spec and not from the polyfill. It is **not a polyfill**, and no test or
-page loads it. In place of the polyfill in a scratch copy of the repository, it passes 169 of the 170 subtests: it
-paints with `user-select: none`, which "neither user-select nor selection changes the other's value" sees. Each mutant
-below is a copy of the model with one mistake, run in a scratch copy, and all 72 were caught. The last column names the
-files of up to four of the subtests that caught it.
+The polyfill fails too many subtests to test them by breaking it, so
+[support/reference-model.js](support/reference-model.js) is a script model of the spec, written from the spec and not
+from the polyfill. It is **not a polyfill**, and no test or page loads it.
+
+In place of the polyfill in a scratch copy of the repository, it passes 169 of the 170 subtests: it paints with
+`user-select: none`, which "neither user-select nor selection changes the other's value" sees. Each mutant below is a
+copy of the model with one mistake, run in a scratch copy, and all 72 were caught.
+
+The last column names the files of up to four of the subtests that caught it.
 
 The first 48 were run against every test, and their counts are from then. With the rules settled later (above), and the
 tests for them, each was run again on the files that had caught it, and was caught again. The other 24 are of the

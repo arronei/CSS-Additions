@@ -1,48 +1,66 @@
 # Moon phase, season, and holiday media queries: requirements and tests
 
-Every testable requirement in the [Moon Phase, Season, and Holiday Media Queries spec](https://arronei.github.io/CSS-Additions/astronomy-holiday-media-queries/spec/),
-section by section, with the subtests that check it: the grammar, the two features, `holiday()` and its registry, and
-what the spec takes over from [Date and Time Media Queries](../../date-media-queries/) (its own requirements are in
-[that proposal's list](../../date-media-queries/tests/REQUIREMENTS.md)). Rows marked "Derived" follow from Media Queries,
-CSS Syntax, CSSOM, or Date and Time Media Queries rather than from a sentence of this spec.
+Every testable requirement in the [Moon Phase, Season, and Holiday Media Queries
+spec](https://arronei.github.io/CSS-Additions/astronomy-holiday-media-queries/spec/), section by section, with the
+subtests that check it: the grammar, the two features, `holiday()` and its registry, and what the spec takes over from
+[Date and Time Media Queries](../../date-media-queries/) (its own requirements are in [that proposal's
+list](../../date-media-queries/tests/REQUIREMENTS.md)).
 
-How it's checked: **automated** (testharness.js, no input) or **manual** (a person, with
-[clock-change-manual.html](clock-change-manual.html), whose steps check by script that the features are there and that
-the change they ask for has happened).
+Rows marked "Derived" follow from Media Queries, CSS Syntax, CSSOM, or Date and Time Media Queries rather than from a
+sentence of this spec.
+
+How it's checked:
+
+- **automated** (testharness.js, no input)
+- **manual** (a person, with [clock-change-manual.html](clock-change-manual.html), whose steps check by script that
+  the features are there and that the change they ask for has happened)
 
 **Where the expected results come from.** The tests run with the real clock and time zone, and work out what each query
 should give for the current date:
 
-- *Moon and seasons*: [support/sky.js](support/sky.js) has the instants of every principal phase, equinox, and solstice from
-  2025 to 2045, from the Jet Propulsion Laboratory's ephemeris DE421 and not from the algorithms in Meeus's book, which
-  the polyfill and the patch use. The spec allows an error of one minute, so on a date where 2 minutes either way (one
-  for the user agent, the rest for the rounding of the table and leap seconds to come) make a difference, both values
-  are accepted: about 1 date in 1,000. In other years the tests use the mean lengths of the lunar month and of the
-  year, and accept two values near a change.
+- *Moon and seasons*: [support/sky.js](support/sky.js) has the instants of every principal phase, equinox, and
+  solstice from 2025 to 2045, from the Jet Propulsion Laboratory's ephemeris DE421 and not from the algorithms in
+  Meeus's book, which the polyfill and the patch use.
+
+  The spec allows an error of one minute, so on a date where 2 minutes either way (one for the user agent, the rest
+  for the rounding of the table and leap seconds to come) make a difference, both values are accepted: about 1 date in
+  1,000.
+
+  In other years the tests use the mean lengths of the lunar month and of the year, and accept two values near a
+  change.
 - *Hemispheres*: the same file lists the 545 time zones with a location in the Time Zone Database 2026f, by the sign of its
   latitude. A zone that isn't listed, because it was added later, may have either hemisphere.
 - *Holidays*: [support/holidays.js](support/holidays.js) has the registry's rules, which were compared with published dates
   from other programs for every year from 2020 to 2060.
 
-**What depends on the date.** Whether `holiday(easter)` is false can be tested on any day, and whether it is true only on
-Easter. So a browser with a wrong rule for one holiday, or with an instant that is wrong by an hour, passes on most
-days. The syntax, the lookup of regions, the difference between false and unknown, and the hemisphere are tested on
-every day; for the rest, step 3 of the manual page goes through all 36 dates that matter.
+**What depends on the date.** Whether `holiday(easter)` is false can be tested on any day, and whether it is true only
+on Easter. So a browser with a wrong rule for one holiday, or with an instant that is wrong by an hour, passes on most
+days.
+
+The syntax, the lookup of regions, the difference between false and unknown, and the hemisphere are tested on every
+day; for the rest, step 3 of the manual page goes through all 36 dates that matter.
 
 **The time zone matters.** On a computer in UTC, a browser that ignores the time zone passes, and on one in the northern
 hemisphere, a browser that knows only northern seasons does. Run the tests in a southern time zone too, such as
 Pacific/Auckland. Chromium's web tests run in America/Los_Angeles.
 
-Summary: 54 requirements. **41 covered** (2 of them, AH-43 and AH-44, only by the manual page), **6 partly** (AH-5, AH-14, AH-18, AH-19, AH-20, AH-21,
-each saying what is untested and why), **1 gap** (AH-48, automation, which needs WebDriver BiDi tests), **1 untestable**
-(AH-33), **5 n/a** (AH-6, AH-51, AH-52, AH-53, AH-54).
+Summary: 54 requirements.
+
+- **41 covered** (2 of them, AH-43 and AH-44, only by the manual page)
+- **6 partly** (AH-5, AH-14, AH-18, AH-19, AH-20, AH-21, each saying what is untested and why)
+- **1 gap** (AH-48, automation, which needs WebDriver BiDi tests)
+- **1 untestable** (AH-33)
+- **5 n/a** (AH-6, AH-51, AH-52, AH-53, AH-54)
 
 Before this work, the tests had 73 subtests in 3 files and no requirement list, and 20 of them passed in a browser
-without the feature. Now there are 245 subtests in 6 automated files, and a manual page with 3 steps. In a stock browser
-1 passes, listed in [baseline-passes.json](baseline-passes.json): it checks the tests' own Easter algorithms and asks no
-query. `node tools/run-tests.mjs --baseline astronomy-holiday-media-queries` exits 0. Every other subtest fails there at
-a positive assertion or a precondition, with no harness error or timeout: a subtest that expects "false" or "unknown"
-first checks that a valid query with the same feature or function is known, or that its negation matches.
+without the feature. Now there are 245 subtests in 6 automated files, and a manual page with 3 steps.
+
+In a stock browser 1 passes, listed in [baseline-passes.json](baseline-passes.json): it checks the tests' own Easter
+algorithms and asks no query. `node tools/run-tests.mjs --baseline astronomy-holiday-media-queries` exits 0.
+
+Every other subtest fails there at a positive assertion or a precondition, with no harness error or timeout: a subtest
+that expects "false" or "unknown" first checks that a valid query with the same feature or function is known, or that
+its negation matches.
 
 Subtest names are quoted as they are, except where "…" stands for the rest; "(guard)" marks the subtest in
 baseline-passes.json.
@@ -106,10 +124,13 @@ baseline-passes.json.
 
 ## Clock and time zone in tests
 
-A test can't choose the date or the time zone. The commands that would, `emulation.setTimezoneOverride` and this family's
-own `emulation.setDateMediaQueryInstant`, need WebDriver BiDi tests in Python (web-platform-tests'
-`webdriver/tests/bidi/emulation/`): testdriver.js has neither, and this repository's runner neither. When a browser has
-them, these are the tests to write first:
+A test can't choose the date or the time zone.
+
+The commands that would, `emulation.setTimezoneOverride` and this family's own `emulation.setDateMediaQueryInstant`,
+need WebDriver BiDi tests in Python (web-platform-tests' `webdriver/tests/bidi/emulation/`): testdriver.js has
+neither, and this repository's runner neither.
+
+When a browser has them, these are the tests to write first:
 
 - The dates in step 3 of the manual page, and the day before and after each: every holiday, principal phase, and season.
 - 22 Nisan (`holiday(passover)` is true, `holiday(il, passover)` isn't), the last day of Hanukkah after a Kislev of 29 days
@@ -136,18 +157,22 @@ No subtest was removed or renamed. Two wrong assertions were corrected (the seco
 
 | Subtest | What was wrong | Now |
 | --- | --- | --- |
-| moon-phase-and-season.html "moon-phase follows the lunar cycle" | It worked from the mean lunar cycle, and a true phase comes up to 23 hours before or 15 hours after the one that gives, so it failed a correct browser during about 1.3% of all hours. The spec: "The principal phase whose date is the current date, if there is one. Otherwise, the phase after the most recent of the principal phases" (#moon-phase-feature) | Uses the dates of the phases, `accepted_phases()` in [support/sky.js](support/sky.js), and checks that one phase matches |
+| moon-phase-and-season.html "moon-phase follows the lunar cycle" | It worked from the mean lunar cycle, and a true phase comes up to 23 hours before or 15 hours after the one that gives, so it failed a correct browser during about 1.3% of all hours.<br><br>The spec: "The principal phase whose date is the current date, if there is one. Otherwise, the phase after the most recent of the principal phases" (#moon-phase-feature) | Uses the dates of the phases, `accepted_phases()` in [support/sky.js](support/sky.js), and checks that one phase matches |
 | moon-phase-and-season.html "season follows the equinoxes and solstices, and the hemisphere of the time zone" | It said that the June solstice is on June 20 to 22 in this century. In time zones far behind UTC it is on June 19 in leap years from 2068 on (2068 in UTC-12, 2076 in Pago Pago, 2096 in Los Angeles) | Accepts June 19 too |
 
 ## Polyfill expected failures
 
-With the polyfill (`node tools/run-tests.mjs --polyfill astronomy-holiday-media-queries`), 14 of the 245 subtests pass, and
-the 231 others are in [polyfill/expected-failures.json](../polyfill/expected-failures.json). All of them are a **polyfill
-gap** in the [Date and Time Media Queries polyfill](../../date-media-queries/polyfill/README.md#where-the-polyfill-differs-from-the-spec),
-which does the rewriting of rules. None is a limit of script: the model used for the mutation check below is a script,
-and passes all of them. None is a polyfill bug: asked through `DateMediaQueries.evaluate()`, this polyfill gives the
-expected phase and season at noon on every day from 2025 to 2045 in five time zones, the expected result for every
-holiday, and the expected hemisphere for all 545 time zones.
+With the polyfill (`node tools/run-tests.mjs --polyfill astronomy-holiday-media-queries`), 14 of the 245 subtests
+pass, and the 231 others are in [polyfill/expected-failures.json](../polyfill/expected-failures.json).
+
+All of them are a **polyfill gap** in the [Date and Time Media Queries
+polyfill](../../date-media-queries/polyfill/README.md#where-the-polyfill-differs-from-the-spec), which does the
+rewriting of rules. None is a limit of script: the model used for the mutation check below is a script, and passes all
+of them.
+
+None is a polyfill bug: asked through `DateMediaQueries.evaluate()`, this polyfill gives the expected phase and season
+at noon on every day from 2025 to 2045 in five time zones, the expected result for every holiday, and the expected
+hemisphere for all 545 time zones.
 
 | Subtests | Label | Why |
 | --- | --- | --- |
@@ -159,17 +184,23 @@ holiday, and the expected hemisphere for all 545 time zones.
 
 ## Mutation check
 
-The polyfill fails most subtests at `matchMedia()`, so it can't show whether they catch a wrong browser. Instead, a
-script that implements both specs (`matchMedia()` and its events, every kind of rule and media attribute, `if()`, and
-frames without script) stood in for a browser, in a copy of the repository outside it. It places the phases and seasons
-with Meeus's algorithms, which are independent of the tests' own table: at most 19 seconds from DE421 for the phases and
-46 for the seasons. It passes all 245 subtests in America/Los_Angeles.
+The polyfill fails most subtests at `matchMedia()`, so it can't show whether they catch a wrong browser.
 
-It was also run with its clock and the tests' set to 41 other moments and zones: the seconds before midnight on New
-Year's Eve, on the days before holidays, and on February 29; the first and the last day of the holidays that move;
-the day and the minute of phases, equinoxes, and solstices, in zones from Pago Pago to Kiritimati; a daylight saving
-change at midnight (Santiago); a zone with an offset only; Coyhaique, Asmara, and Chuuk; and 2050 and 2060, outside the
-table. It passes all 245 there too.
+Instead, a script that implements both specs (`matchMedia()` and its events, every kind of rule and media attribute,
+`if()`, and frames without script) stood in for a browser, in a copy of the repository outside it.
+
+It places the phases and seasons with Meeus's algorithms, which are independent of the tests' own table: at most 19
+seconds from DE421 for the phases and 46 for the seasons. It passes all 245 subtests in America/Los_Angeles.
+
+It was also run with its clock and the tests' set to 41 other moments and zones:
+
+- the seconds before midnight on New Year's Eve, on the days before holidays, and on February 29
+- the first and the last day of the holidays that move
+- the day and the minute of phases, equinoxes, and solstices, in zones from Pago Pago to Kiritimati
+- a daylight saving change at midnight (Santiago)
+- a zone with an offset only
+- Coyhaique, Asmara, and Chuuk
+- 2050 and 2060, outside the table. It passes all 245 there too.
 
 Finally, the accepted values were compared with what a correct browser gives every 3 to 12 hours from 2020 to 2099 in 13
 time zones, with instants from DE421, from DE421 one minute early and one minute late, and from Meeus: no correct value
@@ -225,26 +256,33 @@ without script on any day in the right time zone, and the others only on a date 
 
 Listed for the editor; the spec is unchanged, and the tests avoid each case, except where an item says what they assume.
 
-1. **Four links lead to the wrong hemisphere.** #season-feature says "User agents use the entry for the time zone's own
-   identifier where the database lists one, and otherwise the entry for the zone it links to". The database lists no
-   location for `Africa/Asmera`, `Pacific/Truk`, `Pacific/Yap`, and `Pacific/Ponape`, and links them to `Africa/Nairobi`,
-   `Pacific/Port_Moresby`, and `Pacific/Guadalcanal`, which are southern. So by the letter Eritrea and most of Micronesia
-   have southern seasons under these names, and northern ones under `Africa/Asmara`, `Pacific/Chuuk`, and
-   `Pacific/Pohnpei`. It isn't a corner case: Chrome reports the old names (`Pacific/Truk`, `Pacific/Ponape`,
-   `Africa/Asmera`) as the time zone of computers set to the new ones. The polyfill treats all four as northern, against
-   the letter. The tests accept both. The answer also depends on how
-   the database is built: with its `PACKRATDATA=backzone` option, as Ubuntu builds it, the same names link to
-   `Africa/Asmara`, `Pacific/Chuuk`, and `Pacific/Pohnpei`, which are northern. Naming the four as exceptions would settle it.
+1. **Four links lead to the wrong hemisphere.** #season-feature says "User agents use the entry for the time zone's
+   own identifier where the database lists one, and otherwise the entry for the zone it links to".
+
+   The database lists no location for `Africa/Asmera`, `Pacific/Truk`, `Pacific/Yap`, and `Pacific/Ponape`, and links
+   them to `Africa/Nairobi`, `Pacific/Port_Moresby`, and `Pacific/Guadalcanal`, which are southern.
+
+   So by the letter Eritrea and most of Micronesia have southern seasons under these names, and northern ones under
+   `Africa/Asmara`, `Pacific/Chuuk`, and `Pacific/Pohnpei`.
+
+   It isn't a corner case: Chrome reports the old names (`Pacific/Truk`, `Pacific/Ponape`, `Africa/Asmera`) as the
+   time zone of computers set to the new ones. The polyfill treats all four as northern, against the letter. The tests
+   accept both.
+
+   The answer also depends on how the database is built: with its `PACKRATDATA=backzone` option, as Ubuntu builds it,
+   the same names link to `Africa/Asmara`, `Pacific/Chuuk`, and `Pacific/Pohnpei`, which are northern. Naming the four
+   as exceptions would settle it.
 2. **"Must … within one minute" has no range of years.** The requirement applies to every date, but the notes say that
    Meeus's method "is accurate enough for dates near the present". The difference between UTC and the time scale of the
    planets can't be predicted to a minute beyond about a century, so for far dates no user agent can meet it.
 3. **Two correct user agents can disagree for a whole day.** With one minute allowed, a phase or a season that begins
    within a minute of midnight can have either date. The tests accept both.
-4. **Which calendar data.** The rules use `CalendarISOToDate` (Temporal), while #holiday-function speaks of "a calendar
-   that the user agent doesn't support" and #holiday-registry of the ones "`Intl.DateTimeFormat` supports". In Chrome 159
-   Temporal and `Intl.DateTimeFormat` disagree about the Chinese calendar: the lunar new year is February 6, 2027 and
-   February 3, 2030 in Temporal, as published, and February 7, 2027 and February 2, 2030 in `Intl.DateTimeFormat`. The
-   tests follow Temporal.
+4. **Which calendar data.** The rules use `CalendarISOToDate` (Temporal), while #holiday-function speaks of "a
+   calendar that the user agent doesn't support" and #holiday-registry of the ones "`Intl.DateTimeFormat` supports".
+
+   In Chrome 159 Temporal and `Intl.DateTimeFormat` disagree about the Chinese calendar: the lunar new year is
+   February 6, 2027 and February 3, 2030 in Temporal, as published, and February 7, 2027 and February 2, 2030 in
+   `Intl.DateTimeFormat`. The tests follow Temporal.
 5. **The registry's own count.** #registry-process says "It lists four regions", and its last issue that the table "has ten
    United States, Canada, United Kingdom, and Mexico entries and none for any other region", but the table also has a
    `passover` entry for `il`: five regions.

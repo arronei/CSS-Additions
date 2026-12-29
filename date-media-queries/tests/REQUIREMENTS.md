@@ -1,43 +1,58 @@
 # Date and time media queries: requirements and tests
 
-Every testable requirement in the [Date and Time Media Queries spec](https://arronei.github.io/CSS-Additions/date-media-queries/spec/),
-section by section, with the subtests that check it: the grammar, the current date and time, reduced clock contexts,
-automation, date and time strings, the five media features, ranges that wrap, `calendar()`, and the places the
-introduction and #alt-home say the queries work. Rows marked "Derived" follow from Media Queries, CSS Syntax, or CSSOM
-rather than from a sentence of this spec.
+Every testable requirement in the [Date and Time Media Queries
+spec](https://arronei.github.io/CSS-Additions/date-media-queries/spec/), section by section, with the subtests that
+check it: the grammar, the current date and time, reduced clock contexts, automation, date and time strings, the five
+media features, ranges that wrap, `calendar()`, and the places the introduction and #alt-home say the queries work.
 
-How it's checked: **automated** (testharness.js, no input) or **manual** (a person, with
-[date-clock-change-manual.html](date-clock-change-manual.html), whose steps check by script that the feature is present
-and that the change they ask for has happened, or with the [native demo](../demo/)).
+Rows marked "Derived" follow from Media Queries, CSS Syntax, or CSSOM rather than from a sentence of this spec.
 
-**How the tests work with the real clock.** A test can't set the clock, so each expected result is worked out with
-`Temporal` from the current date and time when the queries are evaluated, and the values compared with are built around
-it: this second and the ones beside it, today and the days beside it, the same moment in other time zones. The helpers
-in [support/now.js](support/now.js) keep that right at midnight, at the end of a month or year, on a leap day, and when
-daylight saving time starts or ends: a synchronous check runs again if the second changed while it ran, and an
-asynchronous one waits until the next minute is far enough away, because dates, time zone offsets, and every boundary
-the tests write to the minute change only at the start of a minute.
+How it's checked:
+
+- **automated** (testharness.js, no input)
+- **manual** (a person, with [date-clock-change-manual.html](date-clock-change-manual.html), whose steps check by
+  script that the feature is present and that the change they ask for has happened, or with the [native
+  demo](../demo/))
+
+**How the tests work with the real clock.**
+
+A test can't set the clock, so each expected result is worked out with `Temporal` from the current date and time when
+the queries are evaluated, and the values compared with are built around it: this second and the ones beside it, today
+and the days beside it, the same moment in other time zones.
+
+The helpers in [support/now.js](support/now.js) keep that right at midnight, at the end of a month or year, on a leap
+day, and when daylight saving time starts or ends: a synchronous check runs again if the second changed while it ran,
+and an asynchronous one waits until the next minute is far enough away, because dates, time zone offsets, and every
+boundary the tests write to the minute change only at the start of a minute.
 
 **What depends on the date.** Most rules about dates are checked on any day, some with queries that are always true:
 `("--03-01" <= date <= "--02-29")` wraps around the whole year, but is false on most days in a user agent that turns
-February 29 into March 1. Two things show only on some days. A month's code differs from its number only from the leap
-month to the end of a leap year (in the Hebrew calendar, next from February 8 to October 1, 2027). And `date` equals
-`"--02-29"` only on February 29.
+February 29 into March 1.
+
+Two things show only on some days. A month's code differs from its number only from the leap month to the end of a
+leap year (in the Hebrew calendar, next from February 8 to October 1, 2027). And `date` equals `"--02-29"` only on
+February 29.
 
 **The time zone matters.** On a computer in UTC, a user agent that ignores the local time zone, or gives a document
 without script local time, passes. Run the tests in another time zone; Chromium's web tests run in America/Los_Angeles.
 
-Summary: 79 requirements. **63 covered** (3 of them, DT-15, DT-16, and DT-20, only by the manual page), **5
-partly** (DT-7, DT-10, DT-11, DT-12, DT-71, each saying what is untested and why), **5 gaps** (DT-24 to DT-28, the
-#automation section, which needs WebDriver BiDi tests), **3 untestable** (DT-21, DT-22, DT-76), **3 n/a**
-(DT-77 to DT-79).
+Summary: 79 requirements.
+
+- **63 covered** (3 of them, DT-15, DT-16, and DT-20, only by the manual page)
+- **5 partly** (DT-7, DT-10, DT-11, DT-12, DT-71, each saying what is untested and why)
+- **5 gaps** (DT-24 to DT-28, the #automation section, which needs WebDriver BiDi tests)
+- **3 untestable** (DT-21, DT-22, DT-76)
+- **3 n/a** (DT-77 to DT-79)
 
 Before this work, the tests had 132 subtests in 4 files and no requirement list, and 41 of them passed in a browser
-without the feature. Now there are 415 subtests in 9 automated files, and a manual page with 4 steps. In a stock browser
-1 passes, a no-regression guard listed in [baseline-passes.json](baseline-passes.json);
-`node tools/run-tests.mjs --baseline date-media-queries` exits 0. Every other subtest fails there at a positive assertion
-or a precondition, with no harness error or timeout: a subtest that expects "false" or "unknown", which every date query
-is without the feature, first checks that a valid query with the same feature or function is known.
+without the feature. Now there are 415 subtests in 9 automated files, and a manual page with 4 steps.
+
+In a stock browser 1 passes, a no-regression guard listed in [baseline-passes.json](baseline-passes.json); `node
+tools/run-tests.mjs --baseline date-media-queries` exits 0.
+
+Every other subtest fails there at a positive assertion or a precondition, with no harness error or timeout: a subtest
+that expects "false" or "unknown", which every date query is without the feature, first checks that a valid query with
+the same feature or function is known.
 
 Subtest names are quoted as they are, except where "…" stands for the rest; "(guard)" marks the subtest in
 baseline-passes.json.
@@ -126,11 +141,14 @@ baseline-passes.json.
 
 ## Clock and time zone in tests
 
-The [#automation](https://arronei.github.io/CSS-Additions/date-media-queries/spec/#automation) section exists because a test
-that can't set the clock can't choose a leap day or a time zone change. Its requirements (DT-24 to DT-28) need
-WebDriver BiDi tests in Python (web-platform-tests' `webdriver/tests/bidi/emulation/`), because testdriver.js has no
-command for the time zone, and the new command exists only in this spec. This repository's runner has neither. When a
-browser has the command, these are the tests to write first:
+The [#automation](https://arronei.github.io/CSS-Additions/date-media-queries/spec/#automation) section exists because
+a test that can't set the clock can't choose a leap day or a time zone change.
+
+Its requirements (DT-24 to DT-28) need WebDriver BiDi tests in Python (web-platform-tests'
+`webdriver/tests/bidi/emulation/`), because testdriver.js has no command for the time zone, and the new command exists
+only in this spec.
+
+This repository's runner has neither. When a browser has the command, these are the tests to write first:
 
 - `emulation.setDateMediaQueryInstant` with an instant in the past and one in the future: every feature, in the page
   and its frames, and `change` events when it is sent; the value stands still for a few seconds; null brings the clock
@@ -181,12 +199,17 @@ model used for the mutation check below is a script, and passes all of them. The
 
 The polyfill fails most subtests at `matchMedia()`, so it can't show whether they catch a wrong browser. Instead, a
 script that implements the whole spec (`matchMedia()` and its events, every kind of rule and media attribute, `if()`,
-and frames without script) stood in for a browser, in a copy of the repository outside it. It passes all 415 subtests. It
-also passes them, with its clock and the tests' set to other moments, a few seconds before: midnight on New Year's
+and frames without script) stood in for a browser, in a copy of the repository outside it.
+
+It passes all 415 subtests.
+
+It also passes them, with its clock and the tests' set to other moments, a few seconds before: midnight on New Year's
 Eve (Los Angeles), February 28 and 29 in 2028 (Tokyo, UTC), and February 28, 2027 (London); clocks going forward and
 back (New York), by half an hour (Lord Howe Island), and at midnight (Santiago); and in a Hebrew and a Chinese leap
-month (Jerusalem, Shanghai), and in Kiritimati and Pago Pago. That run found one mistake in a new subtest, in the
-minute before clocks go back, now fixed, and all of them were run again after the fix. Each wrong version below then ran in America/Los_Angeles:
+month (Jerusalem, Shanghai), and in Kiritimati and Pago Pago.
+
+That run found one mistake in a new subtest, in the minute before clocks go back, now fixed, and all of them were run
+again after the fix. Each wrong version below then ran in America/Los_Angeles:
 
 | Wrong implementation | Caught by |
 | --- | --- |
@@ -233,26 +256,31 @@ All 36 are caught, the ordinal month only on dates that can show it.
 
 Listed for the editor; the spec is unchanged, and the tests avoid each case, except where an item says what they assume.
 
-1. **A time zone on a month-day is silently ignored.** #date-strings step 1 says of a string with a bracketed time zone
-   that "the string names a time zone" and makes it an instant, but AnnotatedMonthDay in step 4 also allows one, so
-   `"--12-25[America/New_York]"` is a valid month-day in *local* time, and so is `"--12-25[Mars/Olympus]"`, since nothing
-   looks the name up. An author would expect New York's December 25. The tests follow the steps (for time zones that
-   exist). Making it a failure seems better.
+1. **A time zone on a month-day is silently ignored.** #date-strings step 1 says of a string with a bracketed time
+   zone that "the string names a time zone" and makes it an instant, but AnnotatedMonthDay in step 4 also allows one,
+   so `"--12-25[America/New_York]"` is a valid month-day in *local* time, and so is `"--12-25[Mars/Olympus]"`, since
+   nothing looks the name up.
+
+   An author would expect New York's December 25. The tests follow the steps (for time zones that exist). Making it a
+   failure seems better.
 2. **Which calendars.** #calendar-function says that the calendar types "are the ones `Intl.DateTimeFormat` supports", but
    its step 1 uses CanonicalizeCalendar, which throws for `islamic` and `islamic-rgsa`: `Intl.DateTimeFormat` accepts those
    (with a fallback), and Temporal in Chrome 159 doesn't. By the steps they are unknown, by the sentence supported.
 3. **Calendar names in instant strings.** Step 2 of #date-strings (an offset or `Z`, no brackets) never checks the
    calendar annotation, so `"2026-09-09T10:30Z[u-ca=klingon]"` is valid while the same string without `Z` isn't.
-4. **`MediaQueryList.matches` between a boundary and the event.** The spec doesn't say whether a list's `matches`, or a
-   rule read with `getComputedStyle()`, may be up to a second old. The tests allow that for lists and rules that exist
-   when a boundary passes, but expect a *new* `matchMedia()` list to use the clock at that moment (as the existing
-   "the current instant is rounded down to a whole second" does).
+4. **`MediaQueryList.matches` between a boundary and the event.** The spec doesn't say whether a list's `matches`, or
+   a rule read with `getComputedStyle()`, may be up to a second old.
+
+   The tests allow that for lists and rules that exist when a boundary passes, but expect a *new* `matchMedia()` list
+   to use the clock at that moment (as the existing "the current instant is rounded down to a whole second" does).
 5. **Which document's clock** `frame.contentWindow.matchMedia()` uses, when the caller runs script and the frame can't.
    The tests assume the frame's, since #reduced speaks of the document whose queries are evaluated.
-6. **Rounding an emulated instant.** #now says the current instant "is the emulated instant if the document's top-level
-   traversable has one, and otherwise SystemUTCEpochNanoseconds(), rounded down to a whole second", which can be read as
-   rounding both or only the system's. The command takes strings with a fraction of a second, so it matters. The next
-   sentence, "In a reduced clock context it is rounded down to a whole minute instead", seems to cover both.
+6. **Rounding an emulated instant.** #now says the current instant "is the emulated instant if the document's
+   top-level traversable has one, and otherwise SystemUTCEpochNanoseconds(), rounded down to a whole second", which
+   can be read as rounding both or only the system's.
+
+   The command takes strings with a fraction of a second, so it matters. The next sentence, "In a reduced clock
+   context it is rounded down to a whole minute instead", seems to cover both.
 7. **Dates accept annotations and times don't.** `"2026-09-09[foo=bar]"` is a date string, and `"10:30[u-ca=iso8601]"`,
    which `Temporal.PlainTime` accepts, isn't a time string, though the introduction says strings are "in exactly the
    formats that Temporal parses". The tests follow the steps.

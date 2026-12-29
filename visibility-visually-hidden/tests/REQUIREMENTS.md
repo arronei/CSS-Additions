@@ -1,31 +1,45 @@
 # `visibility: visually-hidden`: requirements and tests
 
-Every testable requirement in the [CSS Visually Hidden Visibility spec](https://arronei.github.io/CSS-Additions/visibility-visually-hidden/spec/),
-section by section, with the subtests that check it. It covers the explicit "must" statements and the requirements the
-spec states as plain declaratives: the value definition, the definitions of a visually hidden root and box, the layout
-rules, and the interactions in "Interaction with other features". Rows from the non-normative "Author rules" section
-are marked as derived: they follow from the normative layout rules and the cascade.
+Every testable requirement in the [CSS Visually Hidden Visibility
+spec](https://arronei.github.io/CSS-Additions/visibility-visually-hidden/spec/), section by section, with the subtests
+that check it.
 
-How it's checked: **automated** (testharness.js, no input), **testdriver** (testdriver.js input, accessibility, or
-permissions, run by `tools/run-tests.mjs`), **reftest** (screenshot compared with a reference), **proxy** (an automated
-test through a non-standard API that stands in for the real feature; the file is `.tentative`), **manual** (a person,
-with a `*-manual.html` page or the [native demo](../demo/)).
+It covers the explicit "must" statements and the requirements the spec states as plain declaratives: the value
+definition, the definitions of a visually hidden root and box, the layout rules, and the interactions in "Interaction
+with other features".
 
-Summary: 73 requirements. **57 covered** (2 of them, VVH-10 and VVH-11, need `visibility: force-hidden`, which
-Chromium doesn't implement yet), **1 covered by a proxy** (find-in-page, through the non-standard `window.find()`,
-plus a manual page), **8 partly** (states, descriptions, the focus ring, a frame's content, the spacing must beyond the
-accessible name, and `content-visibility: auto` beyond focus: no testdriver.js API, or only part tested), **no
-gaps**, **6 untestable** (2 of them, speech and the user agent's focus
-indicator, have manual steps; the others are a "may", informative sections, authoring advice, and a design claim),
-**1 n/a** (the fallback section describes browsers without the feature).
+Rows from the non-normative "Author rules" section are marked as derived: they follow from the normative layout rules
+and the cascade.
+
+How it's checked:
+
+- **automated** (testharness.js, no input)
+- **testdriver** (testdriver.js input, accessibility, or permissions, run by `tools/run-tests.mjs`)
+- **reftest** (screenshot compared with a reference)
+- **proxy** (an automated test through a non-standard API that stands in for the real feature; the file is
+  `.tentative`)
+- **manual** (a person, with a `*-manual.html` page or the [native demo](../demo/))
+
+Summary: 73 requirements.
+
+- **57 covered** (2 of them, VVH-10 and VVH-11, need `visibility: force-hidden`, which Chromium doesn't implement yet)
+- **1 covered by a proxy** (find-in-page, through the non-standard `window.find()`, plus a manual page)
+- **8 partly** (states, descriptions, the focus ring, a frame's content, the spacing must beyond the accessible name,
+  and `content-visibility: auto` beyond focus: no testdriver.js API, or only part tested)
+- **no gaps**
+- **6 untestable** (2 of them, speech and the user agent's focus indicator, have manual steps; the others are a "may",
+  informative sections, authoring advice, and a design claim)
+- **1 n/a** (the fallback section describes browsers without the feature)
 
 Before this work, the five tests had 22 subtests and no requirement list, and 9 of the subtests passed in a browser
 without the feature.
 
-Subtest names are quoted exactly; file names drop the `visibility-visually-hidden-` prefix. "(guard)" marks a subtest in
-[baseline-passes.json](baseline-passes.json). Every other subtest that asserts something is hidden, unchanged, or has no
-effect first checks, in the same subtest, that the element is a visually hidden root (`assert_visually_hidden_root()`
-in [support/helpers.js](support/helpers.js): it computes to `position: absolute`, has a box, and can't be hit at its
+Subtest names are quoted exactly; file names drop the `visibility-visually-hidden-` prefix. "(guard)" marks a subtest
+in [baseline-passes.json](baseline-passes.json).
+
+Every other subtest that asserts something is hidden, unchanged, or has no effect first checks, in the same subtest,
+that the element is a visually hidden root (`assert_visually_hidden_root()` in
+[support/helpers.js](support/helpers.js): it computes to `position: absolute`, has a box, and can't be hit at its
 center), or for structural roots that it has a box that can't be hit, so it fails in a browser without the value.
 
 | ID | Section | Requirement | Test and subtest | How | Status |
@@ -82,7 +96,7 @@ center), or for structural roots that it has a box that can't be hit, so it fail
 | VVH-50 | [#other-features](https://arronei.github.io/CSS-Additions/visibility-visually-hidden/spec/#other-features) | Spacing: a root is blockified, so `innerText` "puts line breaks around it". | interaction.html: "innerText puts line breaks around the text of a visually hidden root" | automated | covered |
 | VVH-51 | [#other-features](https://arronei.github.io/CSS-Additions/visibility-visually-hidden/spec/#other-features) | "User agents must expose the text to assistive technology this way [with spaces around it] wherever they join the text of adjacent boxes." | accessibility.html: "the text of a visually hidden root is exposed with spaces around it" (accessible name) | testdriver | partly: checked for the accessible name; descriptions and assistive technology text interfaces have no testdriver command (Ambiguity 10) |
 | VVH-52 | [#other-features](https://arronei.github.io/CSS-Additions/visibility-visually-hidden/spec/#other-features) | `innerText`: the rendered text collection steps "must treat visually-hidden as visible, and treat a descendant of a visually hidden root by its own value"; a root's own `innerText` is its rendered text. | interaction.html: "innerText includes visually hidden text but not hidden descendants", "the innerText of a visually hidden root is its rendered text", "innerText puts line breaks around the text of a visually hidden root" | automated | covered |
-| VVH-53 | [#other-features](https://arronei.github.io/CSS-Additions/visibility-visually-hidden/spec/#other-features) | Find-in-page "must not match text in a visually hidden box" (the root, its descendants, a `visible` descendant). | find-in-page.tentative.html: both subtests; find-in-page-manual.html steps 1–4; native demo "Find-in-page doesn't find the hidden word" | proxy + manual | covered by a proxy: find-in-page has no web-exposed or WebDriver API, so the test uses the non-standard `window.find()`, which in Chromium matches text that is clipped but rendered. Each case first checks that the text is visually hidden and that visible text is found. The manual page checks the find bar itself |
+| VVH-53 | [#other-features](https://arronei.github.io/CSS-Additions/visibility-visually-hidden/spec/#other-features) | Find-in-page "must not match text in a visually hidden box" (the root, its descendants, a `visible` descendant). | find-in-page.tentative.html: both subtests; find-in-page-manual.html steps 1–4; native demo "Find-in-page doesn't find the hidden word" | proxy + manual | covered by a proxy: find-in-page has no web-exposed or WebDriver API, so the test uses the non-standard `window.find()`, which in Chromium matches text that is clipped but rendered.<br><br>Each case first checks that the text is visually hidden and that visible text is found. The manual page checks the find bar itself |
 | VVH-54 | [#other-features](https://arronei.github.io/CSS-Additions/visibility-visually-hidden/spec/#other-features) | Scrolling into view, by fragment navigation or focus, "scrolls to where its box is, and doesn't reveal it". | other-features.html: "scrolling a visually hidden element into view, or focusing it, scrolls to its box without revealing it", "fragment navigation to a visually hidden element scrolls to its box without revealing it" | automated | covered |
 | VVH-55 | [#other-features](https://arronei.github.io/CSS-Additions/visibility-visually-hidden/spec/#other-features) | `checkVisibility()` returns true, but false with `visibilityProperty` or `checkVisibilityCSS` (also for a `visible` descendant). | other-features.html: "checkVisibility() returns true unless asked about visibility, for the root and its descendants"; native demo | automated | covered |
 | VVH-56 | [#other-features](https://arronei.github.io/CSS-Additions/visibility-visually-hidden/spec/#other-features) | Intersection Observer: "it intersects like any other box". | other-features.html: "Intersection Observer sees a visually hidden box like any other" (the intersection is compared with the same text laid out alone at max-content, so a 0×0 or 1px intersection fails); native demo | automated | covered |
@@ -107,9 +121,12 @@ center), or for structural roots that it has a box that can't be hit, so it fail
 ## Subtests that pass in a browser without the feature
 
 `node tools/run-tests.mjs --baseline visibility-visually-hidden`, run in a stock Chromium, fails if any subtest passes
-that isn't in [baseline-passes.json](baseline-passes.json), or a listed one fails. Before this work there was no list,
-and 9 of 22 subtests passed in stock Chromium (2 accessibility, 3 interaction, 1 layout, 3 parsing near misses). Now 5
-of 82 pass, and they are exactly the ones listed, each a deliberate no-regression guard:
+that isn't in [baseline-passes.json](baseline-passes.json), or a listed one fails.
+
+Before this work there was no list, and 9 of 22 subtests passed in stock Chromium (2 accessibility, 3 interaction, 1
+layout, 3 parsing near misses).
+
+Now 5 of 82 pass, and they are exactly the ones listed, each a deliberate no-regression guard:
 
 | Subtest | Why it passes without the feature |
 | --- | --- |
@@ -144,15 +161,17 @@ new subtests. Every assertion message was rewritten to say what the spec expects
 
 [polyfill/expected-failures.json](../polyfill/expected-failures.json) is new; it was written with
 `--update-expectations` after each failure below was triaged. Before this work, 12 of 22 subtests failed with the
-polyfill and none was listed. Now 41 of 82 fail, all listed; `--polyfill` exits 0. Labels: **limit of script** (a
-script can't do it), **polyfill gap** (it could, but doesn't), **polyfill bug** (it does something wrong). The numbers
-are the differences in the [proposal README](../README.md#polyfill).
+polyfill and none was listed.
+
+Now 41 of 82 fail, all listed; `--polyfill` exits 0. Labels: **limit of script** (a script can't do it), **polyfill
+gap** (it could, but doesn't), **polyfill bug** (it does something wrong). The numbers are the differences in the
+[proposal README](../README.md#polyfill).
 
 | Subtests | Label | Why |
 | --- | --- | --- |
 | parsing.html: "e.style['visibility'] = \"visually-hidden\" should set the property value", the same for "VISUALLY-HIDDEN" and "Visually-Hidden", "Property visibility value 'visually-hidden'", "Property visibility value 'VISUALLY-HIDDEN'", "visually-hidden is inherited", "visually-hidden inherits through inherit and unset, and a descendant's own value is kept", "CSS.supports agrees with parsing"; layout.html: "only the root is taken out of the flow" | limit of script | The browser's parser drops the value, and CSSOM reflects the parser (7). |
 | layout.html: "the fallback example hides the element at its natural size where the value is supported" | limit of script | Its precondition is that `@supports (visibility: visually-hidden)` matches, and `CSS.supports()` reflects the browser's parser (7). (Past that, the class's box is 1px, a polyfill gap (2).) |
-| layout.html: "a visually hidden root computes to position: absolute and is blockified", "author rules that set position, even with !important, or the class's other properties don't undo it"; paint-author-rules.html | polyfill gap | The class's declarations are ordinary cascade entries, so an author `position` (inline, or `!important`), or an author `width`, `height`, `overflow`, `clip-path`, or `white-space` with `!important`, wins. A script could win instead, by setting the declarations inline with `!important` (for example `position: absolute !important`), but the polyfill doesn't (1). |
+| layout.html: "a visually hidden root computes to position: absolute and is blockified", "author rules that set position, even with !important, or the class's other properties don't undo it"; paint-author-rules.html | polyfill gap | The class's declarations are ordinary cascade entries, so an author `position` (inline, or `!important`), or an author `width`, `height`, `overflow`, `clip-path`, or `white-space` with `!important`, wins.<br><br>A script could win instead, by setting the declarations inline with `!important` (for example `position: absolute !important`), but the polyfill doesn't (1). |
 | layout.html: "visually hidden boxes add no scrollable overflow", "a visually hidden root moved by its insets adds no scrollable overflow, to a scroller or to the page" | limit of script | CSS has no way to leave a box out of scrollable overflow (8). |
 | find-in-page.tentative.html: both subtests | limit of script | A script can't change what find matches (3). |
 | layout.html: "an author rule that sets visibility undoes it", "an author rule in a style sheet that sets visibility: visible or hidden on the element undoes it" | polyfill bug | The class's declarations stay when an author rule sets `visibility` on the element (5); the reviewer's finding. |
@@ -162,7 +181,7 @@ are the differences in the [proposal README](../README.md#polyfill).
 | layout.html: "the root element, which has no parent element, can be a visually hidden root" | polyfill gap | The polyfill doesn't reach frames: it acts only on the document that loads it, and the test's frame doesn't load it (7). |
 | other-features.html: "checkVisibility() returns true unless asked about visibility, for the root and its descendants" | polyfill gap | `checkVisibility()` isn't wrapped (7). |
 | other-features.html: "a visually hidden popover in the top layer is still visually hidden", "a modal dialog inside a visually hidden root is still visually hidden in the top layer" | polyfill gap | The class's `position: absolute` replaces the popover's `fixed`, and a top-layer dialog escapes the class's clip (9). |
-| other-features.html: "visibility animates from visible to visually-hidden discretely, visible until the end, and position changes with it", "visibility animates from visually-hidden to visible discretely, visible as soon as it starts", "a CSS animation of visibility to visually-hidden is visible until the end" | limit of script | Each checks the computed `visibility` value at the `visually-hidden` end, which is never `visually-hidden` with a script (7). Besides, `element.animate()` keyframes aren't rewritten, and in `@keyframes` the class's `position` switches halfway (polyfill gap) (10). |
+| other-features.html: "visibility animates from visible to visually-hidden discretely, visible until the end, and position changes with it", "visibility animates from visually-hidden to visible discretely, visible as soon as it starts", "a CSS animation of visibility to visually-hidden is visible until the end" | limit of script | Each checks the computed `visibility` value at the `visually-hidden` end, which is never `visually-hidden` with a script (7).<br><br>Besides, `element.animate()` keyframes aren't rewritten, and in `@keyframes` the class's `position` switches halfway (polyfill gap) (10). |
 | accessibility.html: "under an ancestor with visibility: force-hidden, visually hidden content is invisible" | polyfill gap | Needs `visibility: force-hidden`, which Chromium lacks and the polyfill doesn't add (11). |
 
 ## Mutation check
@@ -186,10 +205,13 @@ for the run and then restored (checked with `cmp`). Each was caught: subtests th
 
 Listed for the editor; the spec is unchanged.
 
-1. **Shadow trees and "parent element".** A child of a shadow root has no parent element, so by the definition in
-   #the-value every top-level element of a shadow tree whose host is visually hidden is a visually hidden root, and
-   each would be taken out of the flow. Inheritance follows the flat tree, so a slotted element is in the opposite
-   case. The definition probably means the flat-tree parent. Not tested.
+1. **Shadow trees and "parent element".**
+
+   A child of a shadow root has no parent element, so by the definition in #the-value every top-level element of a
+   shadow tree whose host is visually hidden is a visually hidden root, and each would be taken out of the flow.
+
+   Inheritance follows the flat tree, so a slotted element is in the opposite case. The definition probably means the
+   flat-tree parent. Not tested.
 2. **`force-hidden` ancestors and layout.** Under a `force-hidden` ancestor a root's boxes are invisible, not visually
    hidden, but the spec doesn't say whether it is still a root for #layout (computes to `position: absolute`). Only
    the hiding is tested.

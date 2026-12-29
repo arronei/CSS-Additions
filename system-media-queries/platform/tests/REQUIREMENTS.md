@@ -5,14 +5,21 @@ with the subtests that check it: the explicit "must" statements, and the require
 declaratives. Rows marked "Derived" follow from Media Queries or CSS syntax, because `platform` is a discrete media
 feature, rather than from a sentence of this spec.
 
-How it's checked: **automated** (testharness.js, no input), **testdriver** (testdriver.js, run by
-`tools/run-tests.mjs`), **manual** (a person, with a `*-manual*.html` page or the [native demo](../demo/)).
+How it's checked:
 
-Summary: 41 requirements. **30 covered**, **3 partly** (PMQ-9, PMQ-19, and PMQ-41: a run checks only the platform it
-runs on),
-**1 by a proxy** (PMQ-20: `navigator.userAgent` stands in for the `User-Agent` header), **5 manual** (a browser that
-presents another platform, reduced exposure, and the look of the example), **no gaps**, **1 untestable** (rules for
-authors), **1 n/a**.
+- **automated** (testharness.js, no input)
+- **testdriver** (testdriver.js, run by `tools/run-tests.mjs`)
+- **manual** (a person, with a `*-manual*.html` page or the [native demo](../demo/))
+
+Summary: 41 requirements.
+
+- **30 covered**
+- **3 partly** (PMQ-9, PMQ-19, and PMQ-41: a run checks only the platform it runs on)
+- **1 by a proxy** (PMQ-20: `navigator.userAgent` stands in for the `User-Agent` header)
+- **5 manual** (a browser that presents another platform, reduced exposure, and the look of the example)
+- **no gaps**
+- **1 untestable** (rules for authors)
+- **1 n/a**
 
 Before this work there was one file with 22 subtests and no requirement list. Now there are 52 automated subtests in
 five files, and a manual page.
@@ -45,7 +52,7 @@ keyword.
 | PMQ-16 | [#new-keywords](https://arronei.github.io/CSS-Additions/system-media-queries/platform/spec/#new-keywords) | `matchMedia("(platform: x), not all and (platform: x)").matches` is true when the keyword is known and false when it isn't. | every "… is known" and "… is unknown" subtest: they use this expression | automated | covered |
 | PMQ-17 | [#platform-source](https://arronei.github.io/CSS-Additions/system-media-queries/platform/spec/#platform-source) | Step 1: where `navigator.userAgentData` exists, the reported platform is its `platform`, mapped with the table. | platform-frames.https.html: "only the reported platform matches, and the negation of every other keyword does"; platform.https.html: "platform is the reported platform" | automated | covered |
 | PMQ-18 | [#platform-source](https://arronei.github.io/CSS-Additions/system-media-queries/platform/spec/#platform-source) | Step 1: …"or would have if the document were a secure context". | platform-insecure-context.html: "platform doesn't depend on whether the document is a secure context", "platform is available in a document that isn't a secure context" | testdriver (`bless()`, to open a secure window) | covered |
-| PMQ-19 | [#platform-source](https://arronei.github.io/CSS-Additions/system-media-queries/platform/spec/#platform-source) | The table: Android, Chrome OS, Chromium OS, iOS, Linux, macOS, and Windows, and `other` for any other value. | the subtests of PMQ-17; platform-user-agent-manual.https.html | automated + manual | partly: a run checks the row of the machine it runs on. WPT has no command that changes the platform a browser presents, so the other rows need runs on other systems, or the manual page. The subtests were checked against the model with six emulated platforms (see Mutation check) |
+| PMQ-19 | [#platform-source](https://arronei.github.io/CSS-Additions/system-media-queries/platform/spec/#platform-source) | The table: Android, Chrome OS, Chromium OS, iOS, Linux, macOS, and Windows, and `other` for any other value. | the subtests of PMQ-17; platform-user-agent-manual.https.html | automated + manual | partly: a run checks the row of the machine it runs on.<br><br>WPT has no command that changes the platform a browser presents, so the other rows need runs on other systems, or the manual page.<br><br>The subtests were checked against the model with six emulated platforms (see Mutation check) |
 | PMQ-20 | [#platform-source](https://arronei.github.io/CSS-Additions/system-media-queries/platform/spec/#platform-source) | Step 2: otherwise, the platform that the `User-Agent` header identifies. | the subtests of PMQ-17, in a browser without `navigator.userAgentData` | automated | proxy: `navigator.userAgent` stands in for the header (HTML gives both the same default `User-Agent` value). A server that echoes the header would need a wptserve handler, which this repository's runner can't run |
 | PMQ-21 | [#platform-source](https://arronei.github.io/CSS-Additions/system-media-queries/platform/spec/#platform-source) | A user agent that presents itself as another platform reports that one. | platform-user-agent-manual.https.html; native demo "It follows a browser that presents itself as another platform, from the next load on" | manual | manual: no test API makes a browser present another platform |
 | PMQ-22 | [#platform-source](https://arronei.github.io/CSS-Additions/system-media-queries/platform/spec/#platform-source) | A user agent that hides or normalizes the platform reports the normalized one, or `other` if it identifies none. | platform-user-agent-manual.https.html, optional step; native demo "A private window reports the same" | manual | manual: no test API turns these modes on. The automated subtests check it when run in such a mode |
@@ -83,7 +90,7 @@ All 52 subtests fail with the polyfill, and are listed in
 
 | Subtests | Label | Why |
 | --- | --- | --- |
-| Every subtest of platform.https.html, platform-syntax.html, platform-contexts.html, and platform-insecure-context.html; in platform-frames.https.html, "only the reported platform matches, …", the about:blank subtest, the subtest without script, and the frame nested in a cross-origin frame | polyfill gap | The polyfill only rewrites `@media` rules in the style sheets of its own document. It doesn't replace `matchMedia()`, which nearly every subtest uses, at least to prove that the feature is there. A script could replace it, rewrite the media of `@import`, `link`, `style`, `source`, and constructed style sheets, and reach same-origin frames, with or without script. |
+| Every subtest of platform.https.html, platform-syntax.html, platform-contexts.html, and platform-insecure-context.html; in platform-frames.https.html, "only the reported platform matches, …", the about:blank subtest, the subtest without script, and the frame nested in a cross-origin frame | polyfill gap | The polyfill only rewrites `@media` rules in the style sheets of its own document. It doesn't replace `matchMedia()`, which nearly every subtest uses, at least to prove that the feature is there.<br><br>A script could replace it, rewrite the media of `@import`, `link`, `style`, `source`, and constructed style sheets, and reach same-origin frames, with or without script. |
 | platform-frames.https.html: "platform is the same in a cross-origin frame", "… in a cross-origin frame whose policy blocks the platform client hint", "… in a sandboxed frame with an opaque origin" | limit of script | A page's script can't reach into a frame of another origin. (Such a frame can load the polyfill itself; these don't.) |
 
 ## Mutation check
@@ -109,28 +116,37 @@ frame. All 52 pass on it. These 14 copies of it each have one plausible mistake,
 | Drops a whole list because of one unknown query | the list subtests |
 
 The model was also run with the browser presenting Windows, macOS, iOS, Android, Chromium OS, Fuchsia, and FreeBSD
-(through the DevTools protocol, which WPT doesn't have). The values are `windows`, `macos`, `ios`, `android`,
-`chromeos`, `other`, and `other`, and the subtests pass, except that "platform doesn't depend on whether the document is
-a secure context" fails on some of them, because the emulation doesn't reach the window that it opens. The
-manual page was checked the same way: a model that reads the platform live fails it before the reload, and one that
-fixes it when the document is created passes.
+(through the DevTools protocol, which WPT doesn't have).
+
+The values are `windows`, `macos`, `ios`, `android`, `chromeos`, `other`, and `other`, and the subtests pass, except
+that "platform doesn't depend on whether the document is a secure context" fails on some of them, because the
+emulation doesn't reach the window that it opens.
+
+The manual page was checked the same way: a model that reads the platform live fails it before the reload, and one
+that fixes it when the document is created passes.
 
 ## Ambiguities and possible problems in the spec
 
 Listed for the editor; the spec is unchanged, and the tests avoid each case.
 
-1. **An insecure document can learn more than its requests say.** The abstract says the feature "adds no information to
-   any context", but step 1 uses the value `userAgentData.platform` "would have if the document were a secure context".
+1. **An insecure document can learn more than its requests say.** The abstract says the feature "adds no information
+   to any context", but step 1 uses the value `userAgentData.platform` "would have if the document were a secure
+   context".
+
    Where a browser's client hints and `User-Agent` header disagree, an insecure document, which gets no client hints,
    learns the hint's platform from a style sheet. The note in #platform-source mentions browsers that report different
    platforms in different places, but not this case. The tests follow step 1.
-2. **A frame created after the platform changed.** #changes fixes the value when each document is created, and
-   #privacy-third-party says that a cross-origin frame has "the same value … as in the top-level document". If the user
-   changes what the browser presents without a reload, and the page then adds a frame, both can't hold. The automated
-   tests don't cover it. The native demo does: its frame rows add new frames each time the checks run, and compare each
-   with what the browser presents to it at that moment, as #changes and #platform-source say.
+2. **A frame created after the platform changed.** #changes fixes the value when each document is created, and #privacy-third-party says that a cross-origin frame has "the same value … as in the top-level document".
+
+   If the user changes what the browser presents without a reload, and the page then adds a frame, both can't hold.
+   The automated tests don't cover it.
+
+   The native demo does: its frame rows add new frames each time the checks run, and compare each with what the
+   browser presents to it at that moment, as #changes and #platform-source say.
 3. **What the `User-Agent` header identifies.** Step 2 has no algorithm for finding the platform in a `User-Agent`
-   string, for example which of two names wins. The tests use the usual tokens, look for Android and CrOS before Linux,
-   and take any string with Linux, X11, or BSD as `linux`. A television whose string has a Linux token (webOS's "Web0S;
-   Linux/SmartTV", Tizen's "Linux; Tizen") could rightly be `other`, and so could a browser without client hints that
-   names FreeBSD, because `linux` is for systems reported as Linux. The tests would fail such a browser: judge it by hand.
+   string, for example which of two names wins. The tests use the usual tokens, look for Android and CrOS before
+   Linux, and take any string with Linux, X11, or BSD as `linux`.
+
+   A television whose string has a Linux token (webOS's "Web0S; Linux/SmartTV", Tizen's "Linux; Tizen") could rightly
+   be `other`, and so could a browser without client hints that names FreeBSD, because `linux` is for systems reported
+   as Linux. The tests would fail such a browser: judge it by hand.

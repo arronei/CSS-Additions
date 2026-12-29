@@ -5,20 +5,27 @@ section, with the subtests that check it. Rows marked "Derived" follow from a sp
 [CSS Flexbox](https://drafts.csswg.org/css-flexbox-1/) and [CSS Conditional 5](https://drafts.csswg.org/css-conditional-5/), checked against
 their sources on 2026-12-24.
 
-How it's checked: **automated** (testharness.js or a reftest, no input) or **manual** (a person, with
-[fit-priority-manual.html](fit-priority-manual.html) or the [native demo](../demo/)).
+How it's checked:
+
+- **automated** (testharness.js or a reftest, no input)
+- **manual** (a person, with [fit-priority-manual.html](fit-priority-manual.html) or the [native demo](../demo/))
 
 **How it is measured.** A 300px wide container holds items of 100px that don't flex, so three fit. An item that is hidden has no client rectangles
 (#hidden-items), which says which ones are left. Every expected set, place, and size is worked out from the algorithm in the spec, with
 the sums in comments.
 
-Summary: 70 requirements. **65 covered** (one of them, FP-64, only by hand), **1 partly** (FP-60, which needs a browser that collapses flex items), **4 n/a**
-(non-normative sections).
+Summary: 70 requirements.
 
-Before this work there were 54 subtests in 4 files, 23 of which passed in a browser without the feature: 14 parsing guards and 9
-that proved nothing. Now there are 215 in 14 files, and a manual page with 4 steps. The 14 that pass without the feature are
-the parsing guards in [baseline-passes.json](baseline-passes.json). Every other subtest that asserts that something is still shown or has no effect
-first shows, in the same subtest, a container that hides an item.
+- **65 covered** (one of them, FP-64, only by hand)
+- **1 partly** (FP-60, which needs a browser that collapses flex items)
+- **4 n/a** (non-normative sections)
+
+Before this work there were 54 subtests in 4 files, 23 of which passed in a browser without the feature: 14 parsing
+guards and 9 that proved nothing. Now there are 215 in 14 files, and a manual page with 4 steps.
+
+The 14 that pass without the feature are the parsing guards in [baseline-passes.json](baseline-passes.json). Every
+other subtest that asserts that something is still shown or has no effect first shows, in the same subtest, a
+container that hides an item.
 
 Subtest names are quoted exactly; file names drop the `fit-priority-` prefix.
 
@@ -130,9 +137,12 @@ described below passes all of them. A **polyfill gap** is possible and not done;
 
 ## Mutation check
 
-The polyfill fails too many subtests to be mutated, so the tests were run against a reference model in script, kept out of the
-repository. It follows the spec, and covers what the polyfill leaves out: CSSOM, intrinsic sizes, anonymous items, pseudo-elements, collapsed items, computed
-styles, and the snapshot. It passes all 215 subtests in Chrome 159. Each of these 61 wrong variants of it fails at least one:
+The polyfill fails too many subtests to be mutated, so the tests were run against a reference model in script, kept
+out of the repository.
+
+It follows the spec, and covers what the polyfill leaves out: CSSOM, intrinsic sizes, anonymous items,
+pseudo-elements, collapsed items, computed styles, and the snapshot. It passes all 215 subtests in Chrome 159. Each of
+these 61 wrong variants of it fails at least one:
 
 - **Rank:** the highest number first; numbers clamped to 8 bits; the first of equal items first; ties by document order without `order`, or by place on the line; `order` before `fit-priority`;
   smaller items brought back into the room that is left; `overflow-items` inherited.
@@ -156,16 +166,25 @@ One more variant, in which a collapsed item is never the one that goes, passes e
 
 The tests don't assert what the spec leaves open here, except where a row above says how. 2 to 5 matter most to an implementation.
 
-1. **#algorithm, sizes that depend on the contents.** Settled by the author (2026-12-24): items are hidden whenever the room is limited, also in a `float`, an `inline-flex` or absolutely positioned
-   container, with `width: fit-content`, and in a column with `height: auto` and a `max-height`. The spec said "definite inner main size" before, which left these out. #intrinsic now says what limits the room, and
-   #algorithm that the container keeps its size when items are hidden.
+1. **#algorithm, sizes that depend on the contents.**
+
+   Settled by the author (2026-12-24): items are hidden whenever the room is limited, also in a `float`, an
+   `inline-flex` or absolutely positioned container, with `width: fit-content`, and in a column with `height: auto`
+   and a `max-height`.
+
+   The spec said "definite inner main size" before, which left these out. #intrinsic now says what limits the room,
+   and #algorithm that the container keeps its size when items are hidden.
 2. **#intrinsic, min-content larger than max-content.** The indicators are in the min-content size and not in the max-content size, so with one `always` item of 60px, one
    candidate of 10px, and an indicator of 40px they are 100px and 70px. The first could be capped at the second. With no candidate items the indicators never show, and could be left
    out of both.
 3. **#overflow-items, multi-line containers and `when-hidden`.** "In a multi-line container the value has no effect" says that an indicator shows like any item, and "shown
    only while at least one item … is fit-hidden" says that it doesn't.
-4. **#interaction, `visibility: collapse`.** A collapsed candidate is in *shown* and has a rank, so step 4 can remove it. That frees no room, but it is the "one candidate item",
-   so if everything fits then, "More" appears with nothing behind it, and the count is 0. A collapsed item could be left out of the candidates.
+4. **#interaction, `visibility: collapse`.** A collapsed candidate is in *shown* and has a rank, so step 4 can remove
+   it.
+
+   That frees no room, but it is the "one candidate item", so if everything fits then, "More" appears with nothing
+   behind it, and the count is 0. A collapsed item could be left out of the candidates.
+
    It isn't said either whether it leaves its strut and is left out of the gaps, as in css-flexbox-1.
 5. **#focus, slotted elements.** "Shadow-including descendants" don't include elements slotted into the item: an item in a shadow tree that holds a `slot` isn't kept when a
    slotted button has focus. Flat tree descendants are probably meant. For indicators the text says only "descendants". A frame with focus inside isn't mentioned.

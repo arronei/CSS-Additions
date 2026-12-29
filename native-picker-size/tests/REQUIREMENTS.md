@@ -1,47 +1,69 @@
 # Native picker size: requirements and tests
 
-Every testable requirement in the [CSS Native Picker Size spec](https://arronei.github.io/CSS-Additions/native-picker-size/spec/),
-section by section, with the subtests that check it. It covers the explicit "must" and "should" statements and the
-requirements the spec states as plain declaratives: the grammar, the matching and cascade rules of the new
-pseudo-element, the definitions, the resolution of values, the user agent's rule and limits, and the list of what
-doesn't change. Rows marked "Derived" follow from CSS Syntax or CSSOM rather than from a sentence of this spec.
+Every testable requirement in the [CSS Native Picker Size
+spec](https://arronei.github.io/CSS-Additions/native-picker-size/spec/), section by section, with the subtests that
+check it.
 
-How it's checked: **automated** (testharness.js, no input), **testdriver** (real clicks and keys, and the
-accessibility tree, through testdriver.js, run by `tools/run-tests.mjs`), **manual** (a person, with
-[picker-native-manual.html](picker-native-manual.html) or the [native demo](../demo/)).
+It covers the explicit "must" and "should" statements and the requirements the spec states as plain declaratives: the
+grammar, the matching and cascade rules of the new pseudo-element, the definitions, the resolution of values, the user
+agent's rule and limits, and the list of what doesn't change.
 
-**What can be observed.** The native picker is drawn outside the document, and the spec says on purpose that its
-used size isn't exposed (#unchanged, #detecting, #privacy). So no automated test can see the width, wrapping,
-position, or limits of a native picker. What script *can* observe, and the tests check, is everything up to the
-computed style: the selector's grammar and CSSOM, where `::picker(select native)` matches, that declarations don't
-cross between it and `::picker(select)`, inheritance from the `select`, `em` resolution and the logical/physical
-mapping, that `getComputedStyle()` reports computed and never used sizes (also while the picker is open), and the
-behavior around the picker that must not change: the `select`'s own box, the picker staying native, a picker with base
-appearance keeping its own width (its options are boxes in the document, so their width is measurable), keyboard
-and events, and accessible names and roles. The width itself is checked by the manual page, whose steps first check by
-script that the feature is supported, that the step's rule reaches its `select`, and that the `select` has a native
-picker, and disable Pass and Fail otherwise. A browser's own tests aren't limited to what a page can see: in Chromium,
-the patch's `wpt_internal/native-picker-size` tests could read the open popup's width through Chromium-internal
-automation (`internals`, and `internals.pagePopupWindow` for the popup Chromium draws as a page), and so automate much of
-the manual page there. Those hooks aren't web-exposed or in WPT, so these tests don't use them.
+Rows marked "Derived" follow from CSS Syntax or CSSOM rather than from a sentence of this spec.
 
-Summary: 51 requirements. **22 covered**, **7 partly** (the rest of "other properties have no effect", `anchor-size()`
-and percentages beyond their computed values, the user agent's rule, the accessible name in the picker itself, the
-absence of any other way to read the width, and assistive technology beyond names and roles), **no gaps**,
-**20 untestable automatically** (the used size and rendering of the native picker, which the spec keeps from the page;
-19 of them have manual steps), **2 n/a** (the "Changes to other specifications" section restates rows above; the
-accessibility and privacy sections are non-normative).
+How it's checked:
+
+- **automated** (testharness.js, no input)
+- **testdriver** (real clicks and keys, and the accessibility tree, through testdriver.js, run by
+  `tools/run-tests.mjs`)
+- **manual** (a person, with [picker-native-manual.html](picker-native-manual.html) or the [native demo](../demo/))
+
+**What can be observed.** The native picker is drawn outside the document, and the spec says on purpose that its used
+size isn't exposed (#unchanged, #detecting, #privacy). So no automated test can see the width, wrapping, position, or
+limits of a native picker.
+
+What script *can* observe, and the tests check, is everything up to the computed style: the selector's grammar and
+CSSOM, where `::picker(select native)` matches, that declarations don't cross between it and `::picker(select)`,
+inheritance from the `select`, `em` resolution and the logical/physical mapping, that `getComputedStyle()` reports
+computed and never used sizes (also while the picker is open), and the behavior around the picker that must not
+change: the `select`'s own box, the picker staying native, a picker with base appearance keeping its own width (its
+options are boxes in the document, so their width is measurable), keyboard and events, and accessible names and roles.
+
+The width itself is checked by the manual page, whose steps first check by script that the feature is supported, that
+the step's rule reaches its `select`, and that the `select` has a native picker, and disable Pass and Fail otherwise.
+
+A browser's own tests aren't limited to what a page can see: in Chromium, the patch's
+`wpt_internal/native-picker-size` tests could read the open popup's width through Chromium-internal automation
+(`internals`, and `internals.pagePopupWindow` for the popup Chromium draws as a page), and so automate much of the
+manual page there.
+
+Those hooks aren't web-exposed or in WPT, so these tests don't use them.
+
+Summary: 51 requirements.
+
+- **22 covered**
+- **7 partly** (the rest of "other properties have no effect", `anchor-size()` and percentages beyond their computed
+  values, the user agent's rule, the accessible name in the picker itself, the absence of any other way to read the
+  width, and assistive technology beyond names and roles)
+- **no gaps**
+- **20 untestable automatically** (the used size and rendering of the native picker, which the spec keeps from the
+  page; 19 of them have manual steps)
+- **2 n/a** (the "Changes to other specifications" section restates rows above; the accessibility and privacy sections
+  are non-normative)
 
 Before this work, the two automated tests had 14 subtests and there was no requirement list; 6 of the subtests passed
 in a browser without the feature (5 of them deliberate guards, 1 vacuous), and the manual page didn't check that the
-feature was there. Now there are 43 automated subtests in three files, and the 10 that pass without the feature are
-the guards in [baseline-passes.json](baseline-passes.json).
+feature was there.
+
+Now there are 43 automated subtests in three files, and the 10 that pass without the feature are the guards in
+[baseline-passes.json](baseline-passes.json).
 
 Subtest names are quoted exactly; file names drop the `picker-native-` prefix. "(guard)" marks a subtest in
-baseline-passes.json. Every other subtest that asserts that something doesn't apply, doesn't change, or isn't exposed
-first proves, in the same subtest, that a `::picker(select native)` rule reaches the element
-(`assert_native_rule_matches()` in [support/helpers.js](support/helpers.js)), so it fails in a browser without the
-feature, where `getComputedStyle()` returns an empty declaration for the unknown pseudo-element.
+baseline-passes.json.
+
+Every other subtest that asserts that something doesn't apply, doesn't change, or isn't exposed first proves, in the
+same subtest, that a `::picker(select native)` rule reaches the element (`assert_native_rule_matches()` in
+[support/helpers.js](support/helpers.js)), so it fails in a browser without the feature, where `getComputedStyle()`
+returns an empty declaration for the unknown pseudo-element.
 
 | ID | Section | Requirement | Test and subtest | How | Status |
 | --- | --- | --- | --- | --- | --- |
@@ -106,7 +128,7 @@ new subtests. Every assertion message now says what the spec expects and which s
 | --- | --- | --- | --- |
 | computed.html: "a rule for ::picker(select native) doesn't apply to ::picker(select)" | Checked only that `max-inline-size` of the native `select`'s `::picker(select)` is `none`. | Same check, after two preconditions: the `select::picker(select native)` rule reaches `::picker(select native)` (240px), and the `select::picker(select)` rule reaches `::picker(select)` (300px). | Vacuous on stock: without the feature the whole native rule is dropped, so `none` passed. #native-argument. |
 | computed.html: the other four subtests; parsing.html: "CSS.supports(selector(::picker(select native)))" | — | Messages only. computed.html now loads [support/helpers.js](support/helpers.js) and links #values and #unchanged; parsing.html links #detecting. | — |
-| picker-native-manual.html (manual page) | Eleven sections a person read and judged, with no way to record a result and no check that the feature was there. | Each section is a testharness.js step with Pass and Fail buttons, which are disabled, and the step fails, when a script precondition fails (the selector parses, the step's rule reaches its `select`, and the `select` has a native picker; step 13 checks base appearance instead). Old sections 1–8 keep their numbers and expectations; old 9 is now 13 (its "skip this section" became a precondition), old 10 is 15, old 11 is 14. Two titles changed to name what the step now also checks: step 2 "Exactly as wide as the select" is now "Exactly as wide as the select, and long options wrap", and step 5 "Narrower than the select" is now "Narrower than the select, and the user agent's rule". Step 5 adds a `select` with no rule (the user agent's rule), step 8 adds `max-block-size` and `font-size` to the ignored properties. New steps 9–12: percentages, `box-sizing`, `em`, `max-content`; 16–19: the physical `width` and `max-width`, a vertical `select`, a long word with no break opportunity, and a picker moved before it is narrowed (#limits). The first press of Pass or Fail is the answer: both buttons are then disabled and the step says which was chosen. | Template item 4: manual pages self-check their preconditions. A list of the usual width looks right in a browser without the feature. |
+| picker-native-manual.html (manual page) | Eleven sections a person read and judged, with no way to record a result and no check that the feature was there. | Each section is a testharness.js step with Pass and Fail buttons, which are disabled, and the step fails, when a script precondition fails (the selector parses, the step's rule reaches its `select`, and the `select` has a native picker; step 13 checks base appearance instead).<br><br>Old sections 1–8 keep their numbers and expectations; old 9 is now 13 (its "skip this section" became a precondition), old 10 is 15, old 11 is 14.<br><br>Two titles changed to name what the step now also checks: step 2 "Exactly as wide as the select" is now "Exactly as wide as the select, and long options wrap", and step 5 "Narrower than the select" is now "Narrower than the select, and the user agent's rule".<br><br>Step 5 adds a `select` with no rule (the user agent's rule), step 8 adds `max-block-size` and `font-size` to the ignored properties.<br><br>New steps 9–12: percentages, `box-sizing`, `em`, `max-content`; 16–19: the physical `width` and `max-width`, a vertical `select`, a long word with no break opportunity, and a picker moved before it is narrowed (#limits).<br><br>The first press of Pass or Fail is the answer: both buttons are then disabled and the step says which was chosen. | Template item 4: manual pages self-check their preconditions. A list of the usual width looks right in a browser without the feature. |
 
 ## Polyfill expected failures
 
@@ -116,16 +138,18 @@ and none was listed. Now 33 of 43 fail, all listed; `--polyfill` exits 0. The 10
 
 | Subtests | Label | Why |
 | --- | --- | --- |
-| All 33: every subtest in computed.html and rendering.html, and the 10 parsing.html subtests that aren't guards | polyfill gap (deliberate non-goal: the polyfill stands in a base-select picker and doesn't emulate CSSOM; a script could wrap CSSOM as the model shows) | The browser's CSS parser drops `::picker(select native)`, and the polyfill doesn't wrap CSSOM, so `CSS.supports()` is false, `querySelector()` and `insertRule()` throw, `@supports selector(…)` blocks don't apply, the rules are dropped from the style sheets, and `getComputedStyle(select, '::picker(select native)')` returns an empty declaration, so every positive precondition fails (difference 5 in the [proposal README](../README.md#polyfill)). A script could wrap those APIs to give the spec's answers, as the reference model in the mutation check below does, so this isn't a limit of script; the polyfill leaves it out on purpose, because it sizes a base appearance stand-in for the native picker rather than emulating the pseudo-element. Beyond the preconditions, the stand-in has base appearance (difference 1), so "never a box", "appearance on ::picker(select native) …" and "opening, closing, keyboard use and events …" would fail with it anyway. |
+| All 33: every subtest in computed.html and rendering.html, and the 10 parsing.html subtests that aren't guards | polyfill gap (deliberate non-goal: the polyfill stands in a base-select picker and doesn't emulate CSSOM; a script could wrap CSSOM as the model shows) | The browser's CSS parser drops `::picker(select native)`, and the polyfill doesn't wrap CSSOM, so `CSS.supports()` is false, `querySelector()` and `insertRule()` throw, `@supports selector(…)` blocks don't apply, the rules are dropped from the style sheets, and `getComputedStyle(select, '::picker(select native)')` returns an empty declaration, so every positive precondition fails (difference 5 in the [proposal README](../README.md#polyfill)).<br><br>A script could wrap those APIs to give the spec's answers, as the reference model in the mutation check below does, so this isn't a limit of script; the polyfill leaves it out on purpose, because it sizes a base appearance stand-in for the native picker rather than emulating the pseudo-element.<br><br>Beyond the preconditions, the stand-in has base appearance (difference 1), so "never a box", "appearance on ::picker(select native) …" and "opening, closing, keyboard use and events …" would fail with it anyway. |
 
 ## Mutation check
 
-The polyfill passes no subtest of the feature (above), so mutants of it would prove nothing. Instead, a reference
-model of the spec's script-visible behavior (in a scratch folder, not in the repository) was swapped in for
-`polyfill/native-picker.js` for each run and the file restored and checked with `cmp`: it rewrites
+The polyfill passes no subtest of the feature (above), so mutants of it would prove nothing.
+
+Instead, a reference model of the spec's script-visible behavior (in a scratch folder, not in the repository) was
+swapped in for `polyfill/native-picker.js` for each run and the file restored and checked with `cmp`: it rewrites
 `X::picker(select native)` to an attribute-marked `::after` on drop-down selects and wraps `CSS.supports()`,
-`querySelector()`, `insertRule()`, `replaceSync()`, `selectorText`, and `getComputedStyle()`. The correct model passes
-all 43 subtests. Each of these eleven broken variants was caught:
+`querySelector()`, `insertRule()`, `replaceSync()`, `selectorText`, and `getComputedStyle()`.
+
+The correct model passes all 43 subtests. Each of these eleven broken variants was caught:
 
 | Mutant (the tempting mistake) | Caught by (examples) |
 | --- | --- |
@@ -142,12 +166,20 @@ all 43 subtests. Each of these eleven broken variants was caught:
 | The rule's declarations size the `select` itself | rendering.html: "never a box …", "anchor-name on ::picker(select native) makes no anchor …"; computed.html: inheritance (4) |
 
 An independent review added twelve more variants to a second copy of the model, and each is caught too (failures in
-parentheses): only an allowlist of sizing properties computes (10); `auto` reported as a used width (3); native rules
-reach `::picker(select)` only on base-appearance selects (2); `change` events suppressed on sized selects (1); physical
-properties always map horizontally (1); physical properties dropped (2); the pseudo-element's own `font-size` ignored
-(1); percentages reported resolved (2); the rule makes a real box next to the `select` (2, one of them the
-`anchor-name` subtest); `size` ignored when matching (2); matching not updated after a change (1); `@supports
-selector(…)` false in a style sheet (1).
+parentheses):
+
+- only an allowlist of sizing properties computes (10)
+- `auto` reported as a used width (3)
+- native rules reach `::picker(select)` only on base-appearance selects (2)
+- `change` events suppressed on sized selects (1)
+- physical properties always map horizontally (1)
+- physical properties dropped (2)
+- the pseudo-element's own `font-size` ignored (1)
+- percentages reported resolved (2)
+- the rule makes a real box next to the `select` (2, one of them the `anchor-name` subtest)
+- `size` ignored when matching (2)
+- matching not updated after a change (1)
+- `@supports selector(…)` false in a style sheet (1).
 
 ## Ambiguities and possible problems in the spec
 
@@ -161,10 +193,11 @@ Listed for the editor; the spec is unchanged.
    that case out.
 3. **The computed value of `anchor-size()` on a pseudo-element that is never a box.** CSS Anchor Positioning makes
    `anchor-size()` valid only on an absolutely positioned box, and `::picker(select native)` computes to `position:
-   static` unless something sets it (the spec says it is sized "as if" it were absolutely positioned). So what
-   `getComputedStyle()` reports for the user agent's `min-inline-size: anchor-size(self-inline)`, or an author's
-   `inline-size: anchor-size(self-inline)`, isn't defined: the Chromium patch reports the initial value. The tests
-   don't assert it; the user agent's rule is checked only by eye.
+   static` unless something sets it (the spec says it is sized "as if" it were absolutely positioned).
+
+   So what `getComputedStyle()` reports for the user agent's `min-inline-size: anchor-size(self-inline)`, or an
+   author's `inline-size: anchor-size(self-inline)`, isn't defined: the Chromium patch reports the initial value. The
+   tests don't assert it; the user agent's rule is checked only by eye.
 4. **`display` and `position` of the pseudo-element.** The spec says it is never a box but not what `display` or
    `position` compute to (the patch uses `display: none !important` in its user agent style sheet). Authors and tests
    can see the difference in `getComputedStyle()`.
@@ -176,16 +209,21 @@ Listed for the editor; the spec is unchanged.
    that parses isn't said. Not tested.
 8. **More than one identifier** (issue-grammar) and **mixed font-relative values** (issue-font) are open issues in the
    spec, and not tested.
-9. **Transitions and animations on the pseudo-element.** The spec doesn't say whether a `transition` or an
-   `@keyframes` animation of `inline-size` on `::picker(select native)` animates the native picker's width, or runs at
-   all on a pseudo-element that is never a box (CSS Transitions doesn't start transitions on an element that isn't
-   rendered). If one runs, its `transitionrun`, `transitionend`, and `animationend` events, and
-   `getAnimations({ subtree: true })`, would tell a page when the picker opened or closed, which #unchanged says doesn't
-   change. Not tested.
+9. **Transitions and animations on the pseudo-element.**
+
+   The spec doesn't say whether a `transition` or an `@keyframes` animation of `inline-size` on `::picker(select
+   native)` animates the native picker's width, or runs at all on a pseudo-element that is never a box (CSS
+   Transitions doesn't start transitions on an element that isn't rendered).
+
+   If one runs, its `transitionrun`, `transitionend`, and `animationend` events, and `getAnimations({ subtree: true
+   })`, would tell a page when the picker opened or closed, which #unchanged says doesn't change. Not tested.
 10. **A vertical `select` whose platform list is horizontal.** #terms maps the physical properties to the picker's
-    inline axis "under its writing mode", which it inherits from the `select`. If the platform draws the list
-    horizontally anyway, the spec doesn't say whether `max-height` (the pseudo-element's `max-inline-size`) limits the
-    list's width, its height, or nothing. Manual step 17 asks only that `width`, the block size, has no effect then.
+    inline axis "under its writing mode", which it inherits from the `select`.
+
+    If the platform draws the list horizontally anyway, the spec doesn't say whether `max-height` (the
+    pseudo-element's `max-inline-size`) limits the list's width, its height, or nothing.
+
+    Manual step 17 asks only that `width`, the block size, has no effect then.
 11. **`anchor-size()` with a fallback, or a named anchor.** #values says `anchor-size()` resolves against the border
     box of the `select`, but not whether the fallback of `anchor-size(self-inline, 100px)` is ever used (for example,
     when the `select` isn't an acceptable anchor for a box whose containing block is the viewport), nor what
