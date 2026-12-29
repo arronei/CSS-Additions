@@ -17,7 +17,7 @@ Web Platform Incubator (WPI) updates the patch every day so that it still applie
 
 WPI publishes a patch as soon as it's written, marked as not built or tested yet, and fills in these
 results as they come in, on the revision above. Its
-[quality gates](https://github.com/arronei/project-incubator#quality-gates) say what each check covers and what none of
+[quality gates](https://github.com/arronei/web-platform-incubator#quality-gates) say what each check covers and what none of
 them cover yet.
 
 | Check | Result | |
@@ -107,7 +107,7 @@ gclient sync
 python3 path/to/apply-patches.py path/to/scroll-sync.patch
 ```
 
-[`apply-patches.py`](https://github.com/arronei/project-incubator/blob/main/tools/apply-patches.py) runs `git am` for you. The patch stands alone, and you can stack it
+[`apply-patches.py`](https://github.com/arronei/web-platform-incubator/blob/main/tools/apply-patches.py) runs `git am` for you. The patch stands alone, and you can stack it
 with other CSS Additions patches made on the same day: list them all in one command, or run it again for each. Every patch
 carries the same **Enable CSS Additions** switch for `chrome://flags`, and where two patches add entries to the same spot in
 one of Chromium's lists, the script keeps both. It stops only on a conflict that needs a person.

@@ -1919,4 +1919,4 @@ The patch writer's review against Chromium's security guidelines.
 - Elements are held as traced Members for one dispatch and checked for being connected before each change.
 - Rules that match only because a link was visited can't carry event-attribute or event-fire: Blink's cascade link filter drops properties without a visited counterpart, and two tests check it.
 
-Config: [confirmed flaky tests](https://github.com/arronei/project-incubator/blob/main/config/flaky-confirmed.json) · [how the checks work](https://github.com/arronei/project-incubator#quality-gates)
+Config: [confirmed flaky tests](https://github.com/arronei/web-platform-incubator/blob/main/config/flaky-confirmed.json) · [how the checks work](https://github.com/arronei/web-platform-incubator#quality-gates)

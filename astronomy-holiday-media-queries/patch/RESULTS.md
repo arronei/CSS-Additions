@@ -814,4 +814,4 @@ After a test failed, these tests were changed instead of the code. Each says why
   - Why: Without the parentheses the query isn't valid, so the test passed only on Christmas Day.
   - Spec: Media Queries: `<media-and>` takes a `<media-in-parens>`, and a `<media-not>` needs parentheses to be one.
 
-Config: [confirmed flaky tests](https://github.com/arronei/project-incubator/blob/main/config/flaky-confirmed.json) · [how the checks work](https://github.com/arronei/project-incubator#quality-gates)
+Config: [confirmed flaky tests](https://github.com/arronei/web-platform-incubator/blob/main/config/flaky-confirmed.json) · [how the checks work](https://github.com/arronei/web-platform-incubator#quality-gates)

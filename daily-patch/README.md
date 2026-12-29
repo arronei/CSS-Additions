@@ -1,6 +1,6 @@
 # Daily patches
 
-[Web Platform Incubator (WPI)](https://github.com/arronei/project-incubator) writes Chromium patches for the proposals here, so you
+[Web Platform Incubator (WPI)](https://github.com/arronei/web-platform-incubator) writes Chromium patches for the proposals here, so you
 can build a browser that runs a proposal natively, without its polyfill, and run the proposal's tests against it. Each
 patch lives with its proposal, in the proposal's `patch/` folder. This page says how the patches are made and how to
 use them.
@@ -38,8 +38,8 @@ Go by the date and Chromium revision shown with each patch:
 
 A patch implements the proposal as its spec was when the patch was written. The spec may have changed since, so check
 the patch's page before reporting a difference between the two. The
-[dashboard](https://arronei.github.io/project-incubator/) shows where every patch stands, and WPI's
-[quality gates](https://github.com/arronei/project-incubator#quality-gates) say what the checks cover and what they
+[dashboard](https://arronei.github.io/web-platform-incubator/) shows where every patch stands, and WPI's
+[quality gates](https://github.com/arronei/web-platform-incubator#quality-gates) say what the checks cover and what they
 don't.
 
 ## Build and test it
@@ -63,7 +63,7 @@ The patch's page has these steps with its own revision and flag filled in. In sh
    ```
 
    To apply several CSS Additions patches together, use
-   [`apply-patches.py`](https://github.com/arronei/project-incubator/blob/main/tools/apply-patches.py), which handles
+   [`apply-patches.py`](https://github.com/arronei/web-platform-incubator/blob/main/tools/apply-patches.py), which handles
    patches that add to the same spot in a file. Choose patches made against the same revision:
 
    ```sh

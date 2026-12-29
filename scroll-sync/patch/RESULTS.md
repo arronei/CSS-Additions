@@ -1430,4 +1430,4 @@ The patch writer's review against Chromium's security guidelines.
 - Scrolling a target enqueues scroll events but runs no script synchronously; a static AutoReset guard prevents recursion.
 - Float math is clamped; no integer arithmetic on untrusted values.
 
-Config: [confirmed flaky tests](https://github.com/arronei/project-incubator/blob/main/config/flaky-confirmed.json) · [how the checks work](https://github.com/arronei/project-incubator#quality-gates)
+Config: [confirmed flaky tests](https://github.com/arronei/web-platform-incubator/blob/main/config/flaky-confirmed.json) · [how the checks work](https://github.com/arronei/web-platform-incubator#quality-gates)

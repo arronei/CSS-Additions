@@ -1067,4 +1067,4 @@ The patch writer's review against Chromium's security guidelines.
 - The review fixed one null-pointer crash that script could cause, when a beforetoggle handler disposed of a note's marker during activation.
 - The sidenote placement loop always ends, though in the worst case it can slow the page's own layout.
 
-Config: [confirmed flaky tests](https://github.com/arronei/project-incubator/blob/main/config/flaky-confirmed.json) · [how the checks work](https://github.com/arronei/project-incubator#quality-gates)
+Config: [confirmed flaky tests](https://github.com/arronei/web-platform-incubator/blob/main/config/flaky-confirmed.json) · [how the checks work](https://github.com/arronei/web-platform-incubator#quality-gates)

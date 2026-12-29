@@ -40,18 +40,18 @@ more than one: file in the group that owns the main feature, and link from there
 
 ## Archiving a proposal
 
-One command in [Web Platform Incubator (WPI)](https://github.com/arronei/project-incubator) does all of it, in a checkout of this
+One command in [Web Platform Incubator (WPI)](https://github.com/arronei/web-platform-incubator) does all of it, in a checkout of this
 repository with nothing uncommitted. It needs Python 3 and [Bikeshed](https://speced.github.io/bikeshed/):
 
 ```sh
-python3 path/to/project-incubator/tools/archive-proposal.py <proposal> --repo . --reason "Why it stopped." --replaced-by <proposal or URL>
+python3 path/to/web-platform-incubator/tools/archive-proposal.py <proposal> --repo . --reason "Why it stopped." --replaced-by <proposal or URL>
 ```
 
 - Leave out `--replaced-by` when nothing replaces it.
 - It moves the proposal from the home page, the README and the tests page to the [archive page](../archive/), marks its
   spec, README and patch pages as archived, and commits. Check the commit, then push it, or add `--push`.
 - The folder stays where it is, so links to it keep working. The commit that held its last version is recorded.
-- The daily run then leaves the patch alone, and the [health page](https://arronei.github.io/project-incubator/) shows
+- The daily run then leaves the patch alone, and the [health page](https://arronei.github.io/web-platform-incubator/) shows
   its last results under Archived.
 
 To bring a proposal back, revert that commit. Keep the line `No-Design-Change: true` in the message, so that its patch

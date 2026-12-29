@@ -106,4 +106,4 @@ The patch writer's review against Chromium's security guidelines.
 - connector() only reads layout geometry the anchor-positioning code already exposes, through the same AnchorMap and anchor-scope rules as anchor(), so it reveals nothing new across tree scopes or origins.
 - All new GC references are traced.
 
-Config: [confirmed flaky tests](https://github.com/arronei/project-incubator/blob/main/config/flaky-confirmed.json) · [how the checks work](https://github.com/arronei/project-incubator#quality-gates)
+Config: [confirmed flaky tests](https://github.com/arronei/web-platform-incubator/blob/main/config/flaky-confirmed.json) · [how the checks work](https://github.com/arronei/web-platform-incubator#quality-gates)

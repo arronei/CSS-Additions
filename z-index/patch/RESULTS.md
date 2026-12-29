@@ -1676,4 +1676,4 @@ After a test failed, these tests were changed instead of the code. Each says why
 - `wpt_internal/z-index/edge-cases.html`: After the test takes away anchor-name and z-index, it now sets the values it had before (`--ref` and `stack(--ref, 1)`) instead of the empty string. No assertion changed.
   - Why: The empty string removes the inline declaration, so the reference had no name and the follower no level, and the box could not go back to where the test expects it. Approved on 2026-12-25.
 
-Config: [known failures on this PC](https://github.com/arronei/project-incubator/blob/main/config/known-failures.txt) · [how the checks work](https://github.com/arronei/project-incubator#quality-gates)
+Config: [known failures on this PC](https://github.com/arronei/web-platform-incubator/blob/main/config/known-failures.txt) · [how the checks work](https://github.com/arronei/web-platform-incubator#quality-gates)

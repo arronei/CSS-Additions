@@ -725,4 +725,4 @@ After a test failed, these tests were changed instead of the code. Each says why
 - `inspector-protocol/emulation/set-date-media-query-instant-expected.txt`: The stored output ends with a blank line, as Chromium's own stored results for these tests do.
   - Why: The test runner prints one, so the test failed though every line matched.
 
-Config: [confirmed flaky tests](https://github.com/arronei/project-incubator/blob/main/config/flaky-confirmed.json) · [how the checks work](https://github.com/arronei/project-incubator#quality-gates)
+Config: [confirmed flaky tests](https://github.com/arronei/web-platform-incubator/blob/main/config/flaky-confirmed.json) · [how the checks work](https://github.com/arronei/web-platform-incubator#quality-gates)

@@ -1330,4 +1330,4 @@ The patch writer's review against Chromium's security guidelines.
 - Work per grid is capped at 1000 tracks per axis, 10000 cells and 1000 areas.
 - The patch also widens ComputedStyle's StyleType field to 7 bits, because the stacked patches together add more PseudoIds than 6 bits hold.
 
-Config: [confirmed flaky tests](https://github.com/arronei/project-incubator/blob/main/config/flaky-confirmed.json) · [how the checks work](https://github.com/arronei/project-incubator#quality-gates)
+Config: [confirmed flaky tests](https://github.com/arronei/web-platform-incubator/blob/main/config/flaky-confirmed.json) · [how the checks work](https://github.com/arronei/web-platform-incubator#quality-gates)

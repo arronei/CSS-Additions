@@ -1532,4 +1532,4 @@ The patch writer's review against Chromium's security guidelines.
 - The step only runs when ordinary hit testing has already found a target in the same document, and it can only pass the hit to that target's descendants, clipped by every ancestor and frame clip.
 - One thing to know: an iframe given a hit-area lets a same-process child frame receive wheel events, with their coordinates, from just outside its box; only the embedding page can opt into this.
 
-Config: [confirmed flaky tests](https://github.com/arronei/project-incubator/blob/main/config/flaky-confirmed.json) · [how the checks work](https://github.com/arronei/project-incubator#quality-gates)
+Config: [confirmed flaky tests](https://github.com/arronei/web-platform-incubator/blob/main/config/flaky-confirmed.json) · [how the checks work](https://github.com/arronei/web-platform-incubator#quality-gates)

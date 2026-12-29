@@ -3539,4 +3539,4 @@ The patch writer's review against Chromium's security guidelines.
 - With the feature off, the at-rule names aren't recognized and nothing changes.
 - The proposal's fetch and script-running parts, which would need a full security review, are not implemented.
 
-Config: [confirmed flaky tests](https://github.com/arronei/project-incubator/blob/main/config/flaky-confirmed.json) · [how the checks work](https://github.com/arronei/project-incubator#quality-gates)
+Config: [confirmed flaky tests](https://github.com/arronei/web-platform-incubator/blob/main/config/flaky-confirmed.json) · [how the checks work](https://github.com/arronei/web-platform-incubator#quality-gates)

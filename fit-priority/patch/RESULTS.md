@@ -91,4 +91,4 @@ The patch writer's review against Chromium's security guidelines.
 - Independent review of the 61a2369 room rule: ok after one fix (a column that keeps its max-height size now flexes its line in that size).
 - The change only does layout arithmetic on values already computed in the same pass, plus one call to the cached intrinsic-size path.
 
-Config: [known failures on this PC](https://github.com/arronei/project-incubator/blob/main/config/known-failures.txt) · [how the checks work](https://github.com/arronei/project-incubator#quality-gates)
+Config: [known failures on this PC](https://github.com/arronei/web-platform-incubator/blob/main/config/known-failures.txt) · [how the checks work](https://github.com/arronei/web-platform-incubator#quality-gates)

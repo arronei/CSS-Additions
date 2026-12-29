@@ -90,4 +90,4 @@ After a test failed, these tests were changed instead of the code. Each says why
 - `wpt_internal/line-count-queries/edge-cases.html`: 'a container removed during the frame that counted its lines' disconnects its ResizeObserver before it removes the container. No assertion changed.
   - Why: Removing an observed element resizes it, which by the standard is a 'ResizeObserver loop' error that fails the file.
 
-Config: [known failures on this PC](https://github.com/arronei/project-incubator/blob/main/config/known-failures.txt) · [how the checks work](https://github.com/arronei/project-incubator#quality-gates)
+Config: [known failures on this PC](https://github.com/arronei/web-platform-incubator/blob/main/config/known-failures.txt) · [how the checks work](https://github.com/arronei/web-platform-incubator#quality-gates)

@@ -2227,4 +2227,4 @@ The patch writer's review against Chromium's security guidelines.
 - The only references kept between events are traced Oilpan members, and a page that marks very large elements atomic slows selection only on its own page.
 - Fixed before publishing: toString() could run past a range ending inside a skipped node, a stale press node from an old document could be used, and internal editing deletes (indent, lists, paragraph moves) no longer widen to whole units, so they can't lose a unit's content.
 
-Config: [confirmed flaky tests](https://github.com/arronei/project-incubator/blob/main/config/flaky-confirmed.json) · [how the checks work](https://github.com/arronei/project-incubator#quality-gates)
+Config: [confirmed flaky tests](https://github.com/arronei/web-platform-incubator/blob/main/config/flaky-confirmed.json) · [how the checks work](https://github.com/arronei/web-platform-incubator#quality-gates)

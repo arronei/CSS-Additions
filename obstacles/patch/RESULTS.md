@@ -1424,4 +1424,4 @@ The patch writer's review against Chromium's security guidelines.
 - The one new invalidation, a relayout when an anchor's visibility or a surrounding clip-path changes, happens in StyleDidChange where base already invalidates layout, and the review limited it to documents that use position-avoid.
 - No GC-unsafe pointers are added, and the extra work grows only with the page's own anchors and obstacles.
 
-Config: [confirmed flaky tests](https://github.com/arronei/project-incubator/blob/main/config/flaky-confirmed.json) · [how the checks work](https://github.com/arronei/project-incubator#quality-gates)
+Config: [confirmed flaky tests](https://github.com/arronei/web-platform-incubator/blob/main/config/flaky-confirmed.json) · [how the checks work](https://github.com/arronei/web-platform-incubator#quality-gates)
