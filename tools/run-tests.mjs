@@ -84,7 +84,9 @@ for (const folder of (await testFolders()).sort()) {
     if (/<link\s[^>]*rel=["']?(match|mismatch)\b/i.test(source) && !source.includes('/resources/testharness.js')) reftests.add(file);
   }
 }
-const matches = (file) => !filters.length || filters.some((filter) => file === filter || file.startsWith(`${filter}/`));
+// Archived proposals aren't maintained, so their tests run only when they're named.
+const archived = JSON.parse(await readFile(join(root, '_data/archived.json'), 'utf8')).map((proposal) => proposal.folder);
+const matches = (file) => (!filters.length && !archived.includes(file.split('/')[0])) || filters.some((filter) => file === filter || file.startsWith(`${filter}/`));
 const selected = files.filter(matches);
 const skipped = manual.filter(matches);
 const unmatched = filters.filter((filter) => ![...files, ...manual].some((file) => file === filter || file.startsWith(`${filter}/`)));

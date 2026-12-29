@@ -61,6 +61,11 @@ Ideas for new CSS features, each with a spec, tests, a polyfill, and a demo. Mos
 | [Scroll synchronization](scroll-sync/) | Panes that scroll together, like a side-by-side diff or a frozen header row. | [Demo](scroll-sync/polyfill/demo.html) | [Patch](scroll-sync/patch/) |
 | [Selection behavior](selection/) | Selects a whole order number at once, or skips over parts of a page. | [Demo](selection/polyfill/demo.html) | [Patch](selection/patch/) |
 
+## Archived proposals
+
+Ideas that are no longer worked on, and why each one stopped, are in the
+[archive](https://arronei.github.io/CSS-Additions/archive/).
+
 ## Patches are provided as is
 
 The patches are experiments, written and updated by [Web Platform Incubator](https://arronei.github.io/project-incubator/).

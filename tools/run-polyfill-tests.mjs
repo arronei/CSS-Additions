@@ -41,7 +41,11 @@ function findPages(dir, found = []) {
 }
 
 function pagesFrom(args) {
-  if (!args.length) return findPages(root).sort();
+  if (!args.length) {
+    // Archived proposals aren't maintained, so their pages run only when they're named.
+    const archived = JSON.parse(readFileSync(join(root, '_data/archived.json'), 'utf8')).map((proposal) => proposal.folder);
+    return findPages(root).filter((page) => !archived.includes(relative(root, page).split(sep)[0])).sort();
+  }
   const pages = [];
   for (const arg of args) {
     const path = resolve(arg);
