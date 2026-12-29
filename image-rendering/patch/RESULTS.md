@@ -1181,5 +1181,9 @@ The patch writer's review against Chromium's security guidelines.
 - These limits are checked in double precision before anything is allocated, and again against the decoded frame's size at raster time.
 - An image over the limits is drawn with Skia's ordinary bilinear filter, the result keeps the source's cross-origin read-back taint, and images that don't use the new keywords take the unchanged path.
 - Independent review: ok after it fixed uncounted filter-weight memory (an extreme stretch or shrink could exhaust memory on a raster thread), moved the limits into the platform function itself, and made a NaN extent safe.
+- Update (canvas, video, border images): no new IPC or script entry points.
+- A tainted canvas or video still isn't drawn into recordings that a page can read, and the resampled image keeps the read-back restriction.
+- A slice is checked to be inside the image before its pixels are read.
+- The review found two compile errors, a missing repaint and a null pointer after the GPU is lost, all fixed.
 
 Config: [confirmed flaky tests](https://github.com/arronei/web-platform-incubator/blob/main/config/flaky-confirmed.json) · [how the checks work](https://github.com/arronei/web-platform-incubator#quality-gates)
