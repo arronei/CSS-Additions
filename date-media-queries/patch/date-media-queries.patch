@@ -1,7 +1,7 @@
 From 28ce473cae20b2d967cb0cdd164df913b7e97fbb Mon Sep 17 00:00:00 2001
 From: Arron Eicholz <arronei@me.com>
 Date: Thu, 17 Dec 2026 00:03:45 -0800
-Subject: [PATCH] [Project Incubator] Date and time media queries
+Subject: [PATCH] [WPI] Date and time media queries
 
 Adds the date, time, weekday, month and day media features (with min-/max-
 forms for the range ones), <string> values parsed as Temporal ISO 8601
@@ -13,7 +13,7 @@ Gated on the DateMediaQueries runtime feature, implied by CSSAdditions.
 Documents that use them re-evaluate their media queries each second. Tests
 are in web_tests/wpt_internal/date-media-queries/.
 
-Not upstreamed: an experiment published by Project Incubator.
+Not upstreamed: an experiment published by Web Platform Incubator (WPI).
 ---
  chrome/browser/about_flags.cc                 |    3 +
  chrome/browser/flag-metadata.json             |    7 +
@@ -92,7 +92,7 @@ index a306559577d2c..87238b44805c9 100644
       flag_descriptions::kExperimentalWebPlatformFeaturesName,
       flag_descriptions::kExperimentalWebPlatformFeaturesDescription, kOsAll,
 diff --git a/chrome/browser/flag-metadata.json b/chrome/browser/flag-metadata.json
-index cedf4a6153944..212e3ccb5a32c 100644
+index cedf4a6153944..1bd18f2c50e5c 100644
 --- a/chrome/browser/flag-metadata.json
 +++ b/chrome/browser/flag-metadata.json
 @@ -3841,6 +3841,13 @@
@@ -102,7 +102,7 @@ index cedf4a6153944..212e3ccb5a32c 100644
 +  {
 +    "name": "enable-css-additions",
 +    "owners": [ "//third_party/blink/renderer/OWNERS" ],
-+    // Project Incubator: turns on the CSS Additions proposals patched into
++    // WPI: turns on the CSS Additions proposals patched into
 +    // this build. Never upstreamed, so it doesn't expire.
 +    "expiry_milestone": -1
 +  },
@@ -110,7 +110,7 @@ index cedf4a6153944..212e3ccb5a32c 100644
      "name": "enable-d3d12-video-encoder",
      "owners": [ "eugene@chromium.org", "media-dev@chromium.org" ],
 diff --git a/chrome/browser/flag_descriptions.h b/chrome/browser/flag_descriptions.h
-index 47919e80f5d33..9450be70392bc 100644
+index 47919e80f5d33..98e9348513216 100644
 --- a/chrome/browser/flag_descriptions.h
 +++ b/chrome/browser/flag_descriptions.h
 @@ -2679,6 +2679,12 @@ inline constexpr char kEnableWasmTieringDescription[] =
@@ -120,21 +120,21 @@ index 47919e80f5d33..9450be70392bc 100644
 +inline constexpr char kCSSAdditionsName[] = "Enable CSS Additions";
 +inline constexpr char kCSSAdditionsDescription[] =
 +    "Turns on the CSS Additions proposals patched into this build: new CSS "
-+    "properties, values, selectors and at-rules being explored by Project "
++    "properties, values, selectors and at-rules being explored by Web Platform "
 +    "Incubator. See https://arronei.github.io/CSS-Additions/";
 +
  inline constexpr char kExperimentalWebPlatformFeaturesName[] =
      "Experimental Web Platform features";
  inline constexpr char kExperimentalWebPlatformFeaturesDescription[] =
 diff --git a/third_party/blink/public/devtools_protocol/domains/Emulation.pdl b/third_party/blink/public/devtools_protocol/domains/Emulation.pdl
-index b0aa9e227fb1d..06bff57a5e07b 100644
+index b0aa9e227fb1d..49accfdd195a2 100644
 --- a/third_party/blink/public/devtools_protocol/domains/Emulation.pdl
 +++ b/third_party/blink/public/devtools_protocol/domains/Emulation.pdl
 @@ -533,6 +533,15 @@ domain Emulation
        # If empty, disables the override and restores default host system timezone.
        string timezoneId
  
-+  # Project Incubator: sets the instant that the date and time media queries of the page see, which
++  # WPI: sets the instant that the date and time media queries of the page see, which
 +  # then stands still, or removes it. It doesn't change the clock that script, timers or the network
 +  # see. https://arronei.github.io/CSS-Additions/date-media-queries/spec/#automation
 +  experimental command setDateMediaQueryInstant
@@ -178,7 +178,7 @@ index 42a11453ef218..42f654a14dc1f 100644
    "document_style_environment_variables.h",
    "dom_window_css.cc",
 diff --git a/third_party/blink/renderer/core/css/css_value_keywords.json5 b/third_party/blink/renderer/core/css/css_value_keywords.json5
-index fa32aebb9af2c..1648144745052 100644
+index fa32aebb9af2c..474743ef2b906 100644
 --- a/third_party/blink/renderer/core/css/css_value_keywords.json5
 +++ b/third_party/blink/renderer/core/css/css_value_keywords.json5
 @@ -2171,5 +2171,16 @@
@@ -186,7 +186,7 @@ index fa32aebb9af2c..1648144745052 100644
      // "continuous" already exists above
      "abrupt",
 +
-+    // Project Incubator: date and time media queries.
++    // WPI: date and time media queries.
 +    // https://arronei.github.io/CSS-Additions/date-media-queries/
 +    // weekday
 +    "monday",
@@ -200,7 +200,7 @@ index fa32aebb9af2c..1648144745052 100644
  }
 diff --git a/third_party/blink/renderer/core/css/date_media_query.cc b/third_party/blink/renderer/core/css/date_media_query.cc
 new file mode 100644
-index 0000000000000..cc88b01a97339
+index 0000000000000..998cad5a2cd1b
 --- /dev/null
 +++ b/third_party/blink/renderer/core/css/date_media_query.cc
 @@ -0,0 +1,1749 @@
@@ -208,7 +208,7 @@ index 0000000000000..cc88b01a97339
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
 +
-+// Project Incubator: date and time media queries.
++// WPI: date and time media queries.
 +// https://arronei.github.io/CSS-Additions/date-media-queries/
 +
 +#include "third_party/blink/renderer/core/css/date_media_query.h"
@@ -1955,7 +1955,7 @@ index 0000000000000..cc88b01a97339
 +}  // namespace blink
 diff --git a/third_party/blink/renderer/core/css/date_media_query.h b/third_party/blink/renderer/core/css/date_media_query.h
 new file mode 100644
-index 0000000000000..b73847b8b5a4c
+index 0000000000000..cea3f0a8e63f2
 --- /dev/null
 +++ b/third_party/blink/renderer/core/css/date_media_query.h
 @@ -0,0 +1,146 @@
@@ -1963,7 +1963,7 @@ index 0000000000000..b73847b8b5a4c
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
 +
-+// Project Incubator: date and time media queries.
++// WPI: date and time media queries.
 +// https://arronei.github.io/CSS-Additions/date-media-queries/
 +
 +#ifndef THIRD_PARTY_BLINK_RENDERER_CORE_CSS_DATE_MEDIA_QUERY_H_
@@ -2106,14 +2106,14 @@ index 0000000000000..b73847b8b5a4c
 +
 +#endif  // THIRD_PARTY_BLINK_RENDERER_CORE_CSS_DATE_MEDIA_QUERY_H_
 diff --git a/third_party/blink/renderer/core/css/media_feature_names.json5 b/third_party/blink/renderer/core/css/media_feature_names.json5
-index 8a8d33a177d8b..ddc856f2f0d4f 100644
+index 8a8d33a177d8b..e4cd81d68d543 100644
 --- a/third_party/blink/renderer/core/css/media_feature_names.json5
 +++ b/third_party/blink/renderer/core/css/media_feature_names.json5
 @@ -81,5 +81,22 @@
      "resizable",
      "scrollable",
      "scrolled",
-+    // Project Incubator: date and time media queries.
++    // WPI: date and time media queries.
 +    // https://arronei.github.io/CSS-Additions/date-media-queries/
 +    "date",
 +    "min-date",
@@ -2133,7 +2133,7 @@ index 8a8d33a177d8b..ddc856f2f0d4f 100644
    ],
  }
 diff --git a/third_party/blink/renderer/core/css/media_query_evaluator.cc b/third_party/blink/renderer/core/css/media_query_evaluator.cc
-index c000ce7435011..7542d922ea259 100644
+index c000ce7435011..412c991d4c38b 100644
 --- a/third_party/blink/renderer/core/css/media_query_evaluator.cc
 +++ b/third_party/blink/renderer/core/css/media_query_evaluator.cc
 @@ -45,6 +45,7 @@
@@ -2148,7 +2148,7 @@ index c000ce7435011..7542d922ea259 100644
  bool MediaQueryEvaluator::Eval(const MediaQuerySet& query_set,
                                 MediaQueryResultFlags* result_flags,
                                 const CustomMediaRulesMap* custom_medias) const {
-+  // Project Incubator: one current instant for the date and time media
++  // WPI: one current instant for the date and time media
 +  // queries of the list.
 +  // https://arronei.github.io/CSS-Additions/date-media-queries/spec/#now
 +  DateMediaQueryInstantScope date_instant_scope;
@@ -2159,7 +2159,7 @@ index c000ce7435011..7542d922ea259 100644
      const ConditionalExpNode& node,
      MediaQueryResultFlags* result_flags,
      const CustomMediaRulesMap* custom_medias) const {
-+  // Project Incubator: one current instant for the date and time media
++  // WPI: one current instant for the date and time media
 +  // queries of the condition.
 +  // https://arronei.github.io/CSS-Additions/date-media-queries/spec/#now
 +  DateMediaQueryInstantScope date_instant_scope;
@@ -2170,7 +2170,7 @@ index c000ce7435011..7542d922ea259 100644
  
    const auto& bounds = feature.Bounds();
  
-+  // Project Incubator: a range of month-days or of times whose lower bound is
++  // WPI: a range of month-days or of times whose lower bound is
 +  // after its upper bound is true when either comparison is.
 +  // https://arronei.github.io/CSS-Additions/date-media-queries/spec/#wrapping
 +  if (RuntimeEnabledFeatures::DateMediaQueriesEnabled() &&
@@ -2186,7 +2186,7 @@ index c000ce7435011..7542d922ea259 100644
  
    if (!bounds.IsRange() || bounds.right.IsValid()) {
 diff --git a/third_party/blink/renderer/core/css/media_query_exp.cc b/third_party/blink/renderer/core/css/media_query_exp.cc
-index fff205ca1317e..667321e343cd6 100644
+index fff205ca1317e..061fa3c0ff0bd 100644
 --- a/third_party/blink/renderer/core/css/media_query_exp.cc
 +++ b/third_party/blink/renderer/core/css/media_query_exp.cc
 @@ -34,6 +34,7 @@
@@ -2201,7 +2201,7 @@ index fff205ca1317e..667321e343cd6 100644
        << "Under the assumption that custom properties in style() container "
           "queries are currently the only case sensitive features";
  
-+  // Project Incubator: date and time media queries, whose values include
++  // WPI: date and time media queries, whose values include
 +  // <string>s and month codes.
 +  // https://arronei.github.io/CSS-Additions/date-media-queries/
 +  if (RuntimeEnabledFeatures::DateMediaQueriesEnabled() &&
@@ -2213,7 +2213,7 @@ index fff205ca1317e..667321e343cd6 100644
    // query, this should probably be specified.
    CSSParserLocalContext local_context =
 diff --git a/third_party/blink/renderer/core/css/media_query_matcher.cc b/third_party/blink/renderer/core/css/media_query_matcher.cc
-index c461be89135d3..abca41f83c1f5 100644
+index c461be89135d3..fd6a47f576d5f 100644
 --- a/third_party/blink/renderer/core/css/media_query_matcher.cc
 +++ b/third_party/blink/renderer/core/css/media_query_matcher.cc
 @@ -22,6 +22,7 @@
@@ -2228,7 +2228,7 @@ index c461be89135d3..abca41f83c1f5 100644
    if (!document_) {
      return;
    }
-+  // Project Incubator: one current instant for the date and time media
++  // WPI: one current instant for the date and time media
 +  // queries of every MediaQueryList.
 +  // https://arronei.github.io/CSS-Additions/date-media-queries/spec/#now
 +  DateMediaQueryInstantScope date_instant_scope;
@@ -2236,7 +2236,7 @@ index c461be89135d3..abca41f83c1f5 100644
    // Update favicon and theme color when a media query value has changed.
    if (document_->GetFrame()) {
 diff --git a/third_party/blink/renderer/core/css/parser/media_query_parser.cc b/third_party/blink/renderer/core/css/parser/media_query_parser.cc
-index f14a042b846e2..39c53293a2bbb 100644
+index f14a042b846e2..9d20f0955f4ff 100644
 --- a/third_party/blink/renderer/core/css/parser/media_query_parser.cc
 +++ b/third_party/blink/renderer/core/css/parser/media_query_parser.cc
 @@ -5,6 +5,7 @@
@@ -2251,7 +2251,7 @@ index f14a042b846e2..39c53293a2bbb 100644
  bool MediaQueryParser::MediaQueryFeatureSet::IsAllowedWithoutValue(
      const AtomicString& feature,
      const ExecutionContext* execution_context) const {
-+  // Project Incubator: date and time media queries.
++  // WPI: date and time media queries.
 +  // https://arronei.github.io/CSS-Additions/date-media-queries/
 +  if (RuntimeEnabledFeatures::DateMediaQueriesEnabled() &&
 +      IsDateMediaFeatureAllowedWithoutValue(feature)) {
@@ -2264,7 +2264,7 @@ index f14a042b846e2..39c53293a2bbb 100644
  
  bool MediaQueryParser::MediaQueryFeatureSet::IsRangeTypeFeature(
      const AtomicString& feature) const {
-+  // Project Incubator: date and time media queries.
++  // WPI: date and time media queries.
 +  // https://arronei.github.io/CSS-Additions/date-media-queries/
 +  if (RuntimeEnabledFeatures::DateMediaQueriesEnabled() &&
 +      IsDateRangeMediaFeature(feature)) {
@@ -2279,7 +2279,7 @@ index f14a042b846e2..39c53293a2bbb 100644
  const ConditionalExpNode* MediaQueryParser::ConsumeFunction(
 -    CSSParserTokenStream&) {
 +    CSSParserTokenStream& stream) {
-+  // Project Incubator: calendar().
++  // WPI: calendar().
 +  // https://arronei.github.io/CSS-Additions/date-media-queries/
 +  if (RuntimeEnabledFeatures::DateMediaQueriesEnabled()) {
 +    return ConsumeDateMediaFunction(stream, *this);
@@ -2288,7 +2288,7 @@ index f14a042b846e2..39c53293a2bbb 100644
  }
  
 diff --git a/third_party/blink/renderer/core/css/style_engine.cc b/third_party/blink/renderer/core/css/style_engine.cc
-index 6ddb9b383ea31..e140a4df06509 100644
+index 6ddb9b383ea31..1578c616c0f44 100644
 --- a/third_party/blink/renderer/core/css/style_engine.cc
 +++ b/third_party/blink/renderer/core/css/style_engine.cc
 @@ -53,6 +53,7 @@
@@ -2303,7 +2303,7 @@ index 6ddb9b383ea31..e140a4df06509 100644
  }
  
  void StyleEngine::MediaQueryAffectingValueChanged(MediaValueChange change) {
-+  // Project Incubator: one current instant for every date and time media
++  // WPI: one current instant for every date and time media
 +  // query that this checks.
 +  // https://arronei.github.io/CSS-Additions/date-media-queries/spec/#now
 +  DateMediaQueryInstantScope date_instant_scope;
@@ -2314,7 +2314,7 @@ index 6ddb9b383ea31..e140a4df06509 100644
    CHECK(GetDocument().IsActive());
    CHECK(IsMainThread());
    TRACE_EVENT0("blink", "Document::updateActiveStyle");
-+  // Project Incubator: one current instant for every date and time media
++  // WPI: one current instant for every date and time media
 +  // query of the style sheets that this updates.
 +  // https://arronei.github.io/CSS-Additions/date-media-queries/spec/#now
 +  DateMediaQueryInstantScope date_instant_scope;
@@ -2322,7 +2322,7 @@ index 6ddb9b383ea31..e140a4df06509 100644
    UpdateActiveStyleSheets();
    UpdateGlobalRuleSet();
 diff --git a/third_party/blink/renderer/core/inspector/inspector_emulation_agent.cc b/third_party/blink/renderer/core/inspector/inspector_emulation_agent.cc
-index b05315c45ad0e..60cbeb967603c 100644
+index b05315c45ad0e..332773ebcb4bd 100644
 --- a/third_party/blink/renderer/core/inspector/inspector_emulation_agent.cc
 +++ b/third_party/blink/renderer/core/inspector/inspector_emulation_agent.cc
 @@ -14,6 +14,7 @@
@@ -2353,7 +2353,7 @@ index b05315c45ad0e..60cbeb967603c 100644
      setAutoDarkModeOverride(auto_dark_mode_override_.Get());
    if (!timezone_id_override_.Get().IsNull())
      setTimezoneOverride(timezone_id_override_.Get());
-+  // Project Incubator: date and time media queries.
++  // WPI: date and time media queries.
 +  if (!date_media_query_instant_.Get().IsNull()) {
 +    setDateMediaQueryInstant(date_media_query_instant_.Get());
 +  }
@@ -2364,7 +2364,7 @@ index b05315c45ad0e..60cbeb967603c 100644
      setAutoDarkModeOverride(std::nullopt);
    }
    timezone_override_.reset();
-+  // Project Incubator: date and time media queries.
++  // WPI: date and time media queries.
 +  if (!date_media_query_instant_.Get().IsNull()) {
 +    setDateMediaQueryInstant(std::nullopt);
 +  }
@@ -2375,7 +2375,7 @@ index b05315c45ad0e..60cbeb967603c 100644
    return protocol::Response::Success();
  }
  
-+// Project Incubator: the emulated instant of date and time media queries,
++// WPI: the emulated instant of date and time media queries,
 +// for WebDriver BiDi's emulation.setDateMediaQueryInstant.
 +// https://arronei.github.io/CSS-Additions/date-media-queries/spec/#automation
 +protocol::Response InspectorEmulationAgent::setDateMediaQueryInstant(
@@ -2405,14 +2405,14 @@ index b05315c45ad0e..60cbeb967603c 100644
    if (disabled_image_types_.IsEmpty())
      return;
 diff --git a/third_party/blink/renderer/core/inspector/inspector_emulation_agent.h b/third_party/blink/renderer/core/inspector/inspector_emulation_agent.h
-index ec9d6521f8795..da3ebc7139617 100644
+index ec9d6521f8795..2541be223e31d 100644
 --- a/third_party/blink/renderer/core/inspector/inspector_emulation_agent.h
 +++ b/third_party/blink/renderer/core/inspector/inspector_emulation_agent.h
 @@ -68,6 +68,10 @@ class CORE_EXPORT InspectorEmulationAgent final
        std::optional<double> initial_virtual_time,
        double* virtual_time_ticks_base_ms) override;
    protocol::Response setTimezoneOverride(const String& timezone_id) override;
-+  // Project Incubator: the emulated instant of date and time media queries.
++  // WPI: the emulated instant of date and time media queries.
 +  // https://arronei.github.io/CSS-Additions/date-media-queries/spec/#automation
 +  protocol::Response setDateMediaQueryInstant(
 +      std::optional<String> instant) override;
@@ -2423,7 +2423,7 @@ index ec9d6521f8795..da3ebc7139617 100644
    InspectorAgentState::Boolean emulate_focus_;
    InspectorAgentState::Boolean emulate_auto_dark_mode_;
    InspectorAgentState::Boolean auto_dark_mode_override_;
-+  // Project Incubator: date and time media queries.
++  // WPI: date and time media queries.
 +  InspectorAgentState::String date_media_query_instant_;
    InspectorAgentState::String timezone_id_override_;
    InspectorAgentState::BooleanMap disabled_image_types_;
@@ -2441,14 +2441,14 @@ index dfba56e878312..642bdd030f6f3 100644
                  "include_events": ["virtualTimeBudgetExpired", "virtualTimeAdvanced", "virtualTimePaused"]
              },
 diff --git a/third_party/blink/renderer/platform/runtime_enabled_features.json5 b/third_party/blink/renderer/platform/runtime_enabled_features.json5
-index 90770fa9e1fa2..b9ec04e267c40 100644
+index 90770fa9e1fa2..f820992a2fe59 100644
 --- a/third_party/blink/renderer/platform/runtime_enabled_features.json5
 +++ b/third_party/blink/renderer/platform/runtime_enabled_features.json5
 @@ -1822,6 +1822,13 @@
        name: "CSSActiveCaptionMapsToCanvas",
        status: "stable",
      },
-+    // Project Incubator: the Enable CSS Additions switch in chrome://flags.
++    // WPI: the Enable CSS Additions switch in chrome://flags.
 +    // Turns on every CSS Additions proposal patched into this build.
 +    // https://arronei.github.io/CSS-Additions/
 +    {
@@ -2462,7 +2462,7 @@ index 90770fa9e1fa2..b9ec04e267c40 100644
        name: "DataUrlSubframeSecureContext",
        status: "stable",
      },
-+    // Project Incubator: Media features and functions that test the current date and time: date, time, weekday, month, day and calendar().
++    // WPI: Media features and functions that test the current date and time: date, time, weekday, month, day and calendar().
 +    // https://arronei.github.io/CSS-Additions/date-media-queries/
 +    {
 +      name: "DateMediaQueries",
@@ -2500,12 +2500,12 @@ index 0000000000000..cfb46453c975c
 +
 diff --git a/third_party/blink/web_tests/inspector-protocol/emulation/set-date-media-query-instant.js b/third_party/blink/web_tests/inspector-protocol/emulation/set-date-media-query-instant.js
 new file mode 100644
-index 0000000000000..74864124e687f
+index 0000000000000..809917ea6f7a8
 --- /dev/null
 +++ b/third_party/blink/web_tests/inspector-protocol/emulation/set-date-media-query-instant.js
 @@ -0,0 +1,62 @@
 +(async function(/** @type {import('test_runner').TestRunner} */ testRunner) {
-+  // Project Incubator: the emulated instant of date and time media queries.
++  // WPI: the emulated instant of date and time media queries.
 +  // https://arronei.github.io/CSS-Additions/date-media-queries/spec/#automation
 +  const {session, dp} = await testRunner.startBlank(
 +      'Tests Emulation.setDateMediaQueryInstant.');
