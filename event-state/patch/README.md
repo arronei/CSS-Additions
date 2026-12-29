@@ -2,7 +2,7 @@
 
 This folder holds a Chromium patch that implements [CSS Event State](../) natively, behind a runtime flag. Build Chromium
 with it to try the proposal without its polyfill and to run its conformance tests against a real implementation.
-Project Incubator updates the patch every day so that it still applies to the latest Chromium.
+Web Platform Incubator (WPI) updates the patch every day so that it still applies to the latest Chromium.
 
 | | |
 | --- | --- |
@@ -15,7 +15,7 @@ Project Incubator updates the patch every day so that it still applies to the la
 
 ## Checks
 
-Project Incubator publishes a patch as soon as it's written, marked as not built or tested yet, and fills in these
+WPI publishes a patch as soon as it's written, marked as not built or tested yet, and fills in these
 results as they come in, on the revision above. Its
 [quality gates](https://github.com/arronei/project-incubator#quality-gates) say what each check covers and what none of
 them cover yet.
@@ -64,7 +64,7 @@ Adds the `event-attribute` and `event-fire` properties, which let CSS toggle `da
 - Collecting is skipped where script is forbidden or the document lifecycle doesn't allow DOM changes (during style, layout or paint). No event of the listed types is expected there, but if one were, it would change nothing.
 - Developer tools don't show which rule changed an attribute, and don't warn about click on an element that can't get focus (the spec's "should").
 - Typed OM reifies only the keyword none; other values are CSSUnsupportedStyleValue.
-- Use counters are only the automatic per-property CSS counters (CSSSampleId 1057 and 1058, picked to avoid the numbers other Project Incubator patches use).
+- Use counters are only the automatic per-property CSS counters (CSSSampleId 1057 and 1058, picked to avoid the numbers other Web Platform Incubator patches use).
 - For touch, pointerenter and pointerleave fire only where something already makes the browser send pointer events for the touch: a pointer or touch event listener, or a touch-action region. event-attribute alone doesn't ask for them.
 
 ## Before you start

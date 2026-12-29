@@ -63,7 +63,7 @@ Ideas for new CSS features, each with a spec, tests, a polyfill, and a demo. Mos
 
 ## Patches are provided as is
 
-The patches are experiments, written and updated by [Project Incubator](https://arronei.github.io/project-incubator/).
+The patches are experiments, written and updated by [Web Platform Incubator](https://arronei.github.io/project-incubator/).
 **They come with no guarantee that they build, work correctly, or are secure.** Some are published before they have been
 built or tested, and some are behind the current spec. Each patch's page says where it stands, and "last verified" only
 means it was tested on the Chromium revision shown, not that it is free of bugs. Use them in a separate test build, not
