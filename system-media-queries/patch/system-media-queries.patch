@@ -1,4 +1,4 @@
-From fa5877e2ab91b0a4bce16d92e6b23c58d7605fee Mon Sep 17 00:00:00 2001
+From be9acb8db385993e00fa40a8b8d0997d8c030bf4 Mon Sep 17 00:00:00 2001
 From: Arron Eicholz <arronei@me.com>
 Date: Thu, 17 Dec 2026 00:19:10 -0800
 Subject: [PATCH] [WPI] System media queries
@@ -157,10 +157,10 @@ Not upstreamed: an experiment published by Web Platform Incubator (WPI).
  .../regional-preferences/support/helpers.js   |  133 ++
  .../regional-preferences/support/report.html  |   28 +
  .../screen-capture/README.md                  |   63 +
- .../screen-capture/REQUIREMENTS.md            |  145 ++
+ .../screen-capture/REQUIREMENTS.md            |  161 ++
  .../screen-capture/baseline-passes.json       |    1 +
  .../screen-capture-contexts.html              |   70 +
- .../screen-capture-display-media.https.html   |   66 +
+ .../screen-capture-display-media.https.html   |   75 +
  .../screen-capture/screen-capture-frames.html |   75 +
  .../screen-capture-manual.https.html          |  175 +++
  .../screen-capture-painted.https.html         |  124 ++
@@ -199,7 +199,7 @@ Not upstreamed: an experiment published by Web Platform Incubator (WPI).
  .../window-focus/window-focus.html            |   46 +
  tools/metrics/histograms/enums.xml            |    2 +
  .../histograms/metadata/blink/enums.xml       |    4 +
- 187 files changed, 15131 insertions(+)
+ 187 files changed, 15156 insertions(+)
  create mode 100644 third_party/blink/renderer/core/css/system_media_query.cc
  create mode 100644 third_party/blink/renderer/core/css/system_media_query.h
  create mode 100644 third_party/blink/renderer/core/css/system_media_query_delivery.cc
@@ -13051,7 +13051,7 @@ index 0000000000000..f164da1589d15
 +</html>
 diff --git a/third_party/blink/web_tests/wpt_internal/system-media-queries/screen-capture/README.md b/third_party/blink/web_tests/wpt_internal/system-media-queries/screen-capture/README.md
 new file mode 100644
-index 0000000000000..666c160c245e4
+index 0000000000000..b7f9a4d2e8099
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/system-media-queries/screen-capture/README.md
 @@ -0,0 +1,63 @@
@@ -13116,14 +13116,14 @@ index 0000000000000..666c160c245e4
 +800 by 600 page of the tests. Without it a capture shows only part of the page, and in headless Chrome screenshots after a capture, such as those of
 +reftests, are wrong. The same switch works with web-platform-tests: `./wpt run --binary-arg=--auto-accept-this-tab-capture chrome <test>`.
 +
-+In a browser that has the feature, and a runner that doesn't accept the capture, both tests end with PRECONDITION_FAILED after a few seconds, which says nothing about
++In a browser that has the feature, and a runner that doesn't accept the capture, or captures a made-up picture as Chromium's content_shell does, both tests end with PRECONDITION_FAILED after a few seconds, which says nothing about
 +the browser. So do most subtests that read captured frames when the capture is scaled down. In a browser without the feature, all fail at once.
 diff --git a/third_party/blink/web_tests/wpt_internal/system-media-queries/screen-capture/REQUIREMENTS.md b/third_party/blink/web_tests/wpt_internal/system-media-queries/screen-capture/REQUIREMENTS.md
 new file mode 100644
-index 0000000000000..852cd47522e7a
+index 0000000000000..349fc6b02adbf
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/system-media-queries/screen-capture/REQUIREMENTS.md
-@@ -0,0 +1,145 @@
+@@ -0,0 +1,161 @@
 +# Screen capture media query: requirements and tests
 +
 +Every testable requirement in the [Screen Capture Media Query spec](https://arronei.github.io/CSS-Additions/system-media-queries/screen-capture/spec/),
@@ -13135,10 +13135,20 @@ index 0000000000000..852cd47522e7a
 +are painted, and everything that must not change. Rows here that say "covered there" mean
 +[its requirements](../../privacy-protections/tests/REQUIREMENTS.md), and nothing is checked twice.
 +
-+How it's checked: **automated** (testharness.js, and one reftest), or **manual** (a person with a browser, with
-+[screen-capture-manual.https.html](screen-capture-manual.https.html) or the [native demo](../demo/), and script checks what it can).
++How it's checked:
 +
-+Summary: 39 requirements. **22 covered**, **0 partly**, **13 manual**, **no gaps**, **2 untestable**, **2 n/a**.
++- **automated** (testharness.js, and one reftest)
++- **manual** (a person with a browser, with [screen-capture-manual.https.html](screen-capture-manual.https.html) or
++  the [native demo](../demo/), and script checks what it can)
++
++Summary: 39 requirements.
++
++- **22 covered**
++- **0 partly**
++- **13 manual**
++- **no gaps**
++- **2 untestable**
++- **2 n/a**
 +
 +Before this work the tests had 19 subtests in 2 files, and a manual page without checks. Now there are 53 subtests in 7 files and 1 manual page. In a stock
 +browser none of them passes (2 did before), so [baseline-passes.json](baseline-passes.json) is empty.
@@ -13195,7 +13205,7 @@ index 0000000000000..852cd47522e7a
 +
 +## Changes to existing subtests
 +
-+No subtest was renamed, and no assertion was removed or loosened. One subtest can now end without a result about the browser: the project owner approved that.
++No subtest was renamed, and no assertion was removed or loosened. One subtest can now end without a result about the browser, in two cases: the project owner approved both.
 +
 +| Subtest or file | Kind | Old | New | Why |
 +| --- | --- | --- | --- | --- |
@@ -13203,7 +13213,8 @@ index 0000000000000..852cd47522e7a
 +| screen-capture.html "style sheets whose media query uses screen-capture are fetched whether or not it matches" | added precondition | Both sheets are fetched. | The same. | The same: browsers also fetch a sheet whose query is unknown. |
 +| screen-capture-display-media.https.html, its only subtest | added precondition | It began with `getDisplayMedia()`, and a stock browser timed out. | First proves that the feature is known. | It now ends in a clear failure without the feature. Its assertions are unchanged. |
 +| screen-capture-display-media.https.html, its only subtest | changed, approved by the project owner (2026-12-24) | Where the runner doesn't accept `getDisplayMedia()`, it waited until the file timed out. | After 5 seconds without an answer it ends with `assert_implements_optional()`, so with PRECONDITION_FAILED. | A timeout says nothing about the browser, and looks like a failure. |
-+| screen-capture-manual.html | changed (manual page) | Steps, a log, and conditions to compare by eye, with no buttons and no check of whether the browser knows the feature. | [screen-capture-manual.https.html](screen-capture-manual.https.html): eleven tests, each with its own Pass and Fail, because not every tester has the devices for all. The tester types codes that only the right painted style shows, in three documents. Pass is disabled until all are right and script saw nothing change. | A person could judge it in a browser without the feature. `.https.` because `getDisplayMedia()` needs a secure context, which WPT gives only to files with that name. |
++| screen-capture-display-media.https.html, its only subtest | added precondition, approved by the project owner (2026-12-30) | Where the runner accepts `getDisplayMedia()` but gives a stream that doesn't show the page, the last assertion failed. | A strip of black and white squares at the top of the page must show in the captured frame. If it doesn't, the subtest ends with PRECONDITION_FAILED. Its assertions are unchanged. | Chromium's content_shell answers with a made-up picture, so the captured color says nothing about how the browser paints. painted.https.html already checks this. |
++| screen-capture-manual.html | changed (manual page) | Steps, a log, and conditions to compare by eye, with no buttons and no check of whether the browser knows the feature. | [screen-capture-manual.https.html](screen-capture-manual.https.html): eleven tests, each with its own Pass and Fail, because not every tester has the devices for all.<br><br>The tester types codes that only the right painted style shows, in three documents. Pass is disabled until all are right and script saw nothing change. | A person could judge it in a browser without the feature. `.https.` because `getDisplayMedia()` needs a secure context, which WPT gives only to files with that name. |
 +
 +Where each condition of the old manual page is now, in screen-capture-manual.https.html:
 +
@@ -13261,10 +13272,15 @@ index 0000000000000..852cd47522e7a
 +| `change` events fire though `matches` stays false | display-media.https.html |
 +| Everything follows the capture, as for an ordinary media feature | display-media.https.html; painted.https.html "the actual value of a captured document …" |
 +
-+The manual page was checked with a script that types what each model paints. The correct model enables Pass in all eleven tests. For test 1, Pass stays disabled in a
-+browser without the feature, and for models that never paint, paint 400 milliseconds late, paint only the top-level document, leave out documents without script, let `matchMedia()`, computed style, or
-+both follow the capture, fire `change` events, request the image of a painted rule, or stop painting while another tab is in front. For tests 9 and 10 it stays disabled in a browser that has no way to
-+turn the feature off.
++The manual page was checked with a script that types what each model paints. The correct model enables Pass in all
++eleven tests.
++
++For test 1, Pass stays disabled in a browser without the feature, and for models that never paint, paint 400
++milliseconds late, paint only the top-level document, leave out documents without script, let `matchMedia()`, computed
++style, or both follow the capture, fire `change` events, request the image of a painted rule, or stop painting while
++another tab is in front.
++
++For tests 9 and 10 it stays disabled in a browser that has no way to turn the feature off.
 +
 +## Ambiguities and possible problems in the spec
 +
@@ -13354,10 +13370,10 @@ index 0000000000000..0ac123f3e2598
 +</script>
 diff --git a/third_party/blink/web_tests/wpt_internal/system-media-queries/screen-capture/screen-capture-display-media.https.html b/third_party/blink/web_tests/wpt_internal/system-media-queries/screen-capture/screen-capture-display-media.https.html
 new file mode 100644
-index 0000000000000..94d2333c4aceb
+index 0000000000000..0261a0663fac7
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/system-media-queries/screen-capture/screen-capture-display-media.https.html
-@@ -0,0 +1,66 @@
+@@ -0,0 +1,75 @@
 +<!doctype html>
 +<meta charset="utf-8">
 +<title>screen-capture: a capture of the tab</title>
@@ -13369,6 +13385,7 @@ index 0000000000000..94d2333c4aceb
 +<script src="/resources/testharnessreport.js"></script>
 +<script src="/resources/testdriver.js"></script>
 +<script src="/resources/testdriver-vendor.js"></script>
++<script src="../support/capture.js"></script>
 +<style>
 +  #overlay {
 +    position: fixed;
@@ -13393,6 +13410,10 @@ index 0000000000000..94d2333c4aceb
 +    list.addEventListener('change', () => seen.push('change'));
 +    overlay.addEventListener('transitionrun', () => seen.push('transitionrun'));
 +    const width = overlay.offsetWidth;
++    // A strip at the top of the page, which a captured frame of this page shows.
++    const beacon = new Beacon();
++    document.documentElement.append(beacon.strip);
++    t.add_cleanup(() => beacon.strip.remove());
 +
 +    const request = test_driver.bless('start a capture of this tab', () =>
 +      navigator.mediaDevices.getDisplayMedia({
@@ -13408,6 +13429,10 @@ index 0000000000000..94d2333c4aceb
 +    video.srcObject = stream;
 +    await video.play();
 +    await new Promise((resolve) => t.step_timeout(resolve, 1000));
++
++    // A test browser can answer with a stream of a made-up picture, which says nothing about how it paints a captured page.
++    // The capture can be scaled down, so the strip is looked for at any place and scale.
++    assert_implements_optional(new CapturedFrame(video, { anywhere: true }).number === beacon.number, 'precondition: the captured video shows this page (see README.md)');
 +
 +    const canvas = document.createElement('canvas');
 +    canvas.width = video.videoWidth;

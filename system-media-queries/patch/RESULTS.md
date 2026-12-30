@@ -409,7 +409,7 @@ Ran 2026-12-26 09:05 UTC on Chromium [`dc3b9634bb`](https://chromium.googlesourc
 
 **Pending**
 
-The patch's web_tests and the regression folders below, in an AddressSanitizer build with leak detection. A crash, memory error or leak fails a test.
+The patch's web_tests and the regression folders below, in an AddressSanitizer build with leak detection. A crash, memory error or leak fails a test, even if it passes when run again.
 
 This check is still running, or hasn't run yet for this version of the patch.
 
@@ -417,7 +417,7 @@ This check is still running, or hasn't run yet for this version of the patch.
 
 **Passed**: 247 tests ran as expected, 15 didn't: 14 of them also fail with every proposal feature off, and image-fallback, which was in the same build, causes the other.
 
-Chromium's existing web_tests in the folders patch.json lists, with the feature on. Only a test that fails with the patch and not without it counts.
+Chromium's existing web_tests in the folders patch.json lists, with the feature on. A test counts if it fails with the patch and not without it, or if it only passes some of the time and that isn't shown to happen without the patch too.
 
 Ran 2026-12-26 09:05 UTC on Chromium [`dc3b9634bb`](https://chromium.googlesource.com/chromium/src/+/dc3b9634bb4664b52211370ae928274251ffc280).
 
@@ -639,5 +639,7 @@ After a test failed, these tests were changed instead of the code. Each says why
   - Why: Harness path: the proposal repo's shared support folder doesn't exist under wpt_internal.
 - `wpt_internal/system-media-queries/screen-capture/screen-capture-syntax.html`: Script src ../../../support/ changed to ../support/, with the helpers copied to wpt_internal/system-media-queries/support/.
   - Why: Harness path: the proposal repo's shared support folder doesn't exist under wpt_internal.
+- `wpt_internal/system-media-queries/screen-capture/screen-capture-display-media.https.html`: Script src ../../../support/ changed to ../support/, with the helpers copied to wpt_internal/system-media-queries/support/.
+  - Why: Harness path: the proposal repo's shared support folder doesn't exist under wpt_internal.
 
-Config: [known failures on this PC](https://github.com/arronei/project-incubator/blob/main/config/known-failures.txt) · [how the checks work](https://github.com/arronei/project-incubator#quality-gates)
+Config: [confirmed flaky tests](https://github.com/arronei/web-platform-incubator/blob/main/config/flaky-confirmed.json) · [how the checks work](https://github.com/arronei/web-platform-incubator#quality-gates)

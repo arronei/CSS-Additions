@@ -2,7 +2,7 @@
 
 This folder holds a Chromium patch that implements [System media queries](../) natively, behind a runtime flag. Build Chromium
 with it to try the proposal without its polyfill and to run its conformance tests against a real implementation.
-Project Incubator updates the patch every day so that it still applies to the latest Chromium.
+Web Platform Incubator (WPI) updates the patch every day so that it still applies to the latest Chromium.
 
 | | |
 | --- | --- |
@@ -14,9 +14,9 @@ Project Incubator updates the patch every day so that it still applies to the la
 
 ## Checks
 
-Project Incubator publishes a patch as soon as it's written, marked as not built or tested yet, and fills in these
+WPI publishes a patch as soon as it's written, marked as not built or tested yet, and fills in these
 results as they come in, on the revision above. Its
-[quality gates](https://github.com/arronei/project-incubator#quality-gates) say what each check covers and what none of
+[quality gates](https://github.com/arronei/web-platform-incubator#quality-gates) say what each check covers and what none of
 them cover yet.
 
 | Check | Result | |
@@ -179,7 +179,7 @@ gclient sync
 python3 path/to/apply-patches.py path/to/system-media-queries.patch
 ```
 
-[`apply-patches.py`](https://github.com/arronei/project-incubator/blob/main/tools/apply-patches.py) runs `git am` for you. The patch stands alone, and you can stack it
+[`apply-patches.py`](https://github.com/arronei/web-platform-incubator/blob/main/tools/apply-patches.py) runs `git am` for you. The patch stands alone, and you can stack it
 with other CSS Additions patches made on the same day: list them all in one command, or run it again for each. Every patch
 carries the same **Enable CSS Additions** switch for `chrome://flags`, and where two patches add entries to the same spot in
 one of Chromium's lists, the script keeps both. It stops only on a conflict that needs a person.
@@ -454,6 +454,7 @@ Update for the screen-capture and privacy-protections reviews (CSS-Additions a53
 
 - Creating a page no longer needs the network's online state to be set first, which crashed Chromium's unit tests in builds with DCHECKs.
 - An empty Accept-Language preference gives the browser's default language, as `navigator.languages` does.
+- `screen-capture-display-media.https.html` first checks that the captured video shows its page. `content_shell` gives a made-up picture instead, so there the test doesn't count. Screen captures still aren't detected (see the gaps).
 
 ## Feedback
 
