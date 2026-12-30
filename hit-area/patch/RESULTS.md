@@ -4,30 +4,19 @@ Every test and check behind the [patch page](README.md)'s Checks table. For anyt
 
 ## Works
 
-**Passed**: 287/287 proposal tests; web_tests: All 17 tests ran as expected.
+**Passed**: 290/290 proposal tests; web_tests: All 17 tests ran as expected.
 
 The proposal's own tests in Chrome with only this feature on, then the patch's web_tests in `wpt_internal/hit-area`.
 
-Ran 2026-12-29 21:42 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
+Ran 2026-12-30 07:23 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
 
-34 tests: 32 passed, 2 skipped.
+34 tests: 33 passed, 1 skipped.
 
 ### Didn't pass or didn't run
 
-- `hit-area/tests/hit-area-touch.html`: **skipped**. Couldn't run in Chrome here: every subtest's precondition failed.
-  <details><summary>Log excerpt</summary>
-
-  <pre>PRECONDITION_FAILED  a tap in the area goes to the element
-  this subtest needs a test runner that sends touches
-  PRECONDITION_FAILED  touch-action: none applies in the area
-  this subtest needs a test runner that sends touches
-  PRECONDITION_FAILED  touch-action of an ancestor counts in the area too
-  this subtest needs a test runner that sends touches</pre>
-
-  </details>
 - `wpt_internal/hit-area/hit-area-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 
-<details markdown="1"><summary>32 passed</summary>
+<details markdown="1"><summary>33 passed</summary>
 
 - `hit-area/tests/hit-area-ancestors.html` (35/35 subtests)
 - `hit-area/tests/hit-area-animation.html` (13/13 subtests)
@@ -41,26 +30,27 @@ Ran 2026-12-29 21:42 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
 - `hit-area/tests/hit-area-paint.html` (1/1 subtests)
 - `hit-area/tests/hit-area-parsing.html` (25/25 subtests)
 - `hit-area/tests/hit-area-size.html` (7/7 subtests)
+- `hit-area/tests/hit-area-touch.html` (3/3 subtests)
 - `hit-area/tests/hit-area-transforms.html` (14/14 subtests)
 - `hit-area/tests/hit-area-unchanged.html` (6/6 subtests)
 - `hit-area/tests/hit-area-values.html` (60/60 subtests)
-- `wpt_internal/hit-area/hit-area-clipping.html`
-- `wpt_internal/hit-area/hit-area-size.html`
 - `wpt_internal/hit-area/hit-area-input.html`
-- `wpt_internal/hit-area/hit-area-transforms.html`
-- `wpt_internal/hit-area/hit-area-events.html`
-- `wpt_internal/hit-area/hit-area-animation.html`
-- `wpt_internal/hit-area/hit-area-arbitration.html`
-- `wpt_internal/hit-area/hit-area-values.html`
-- `wpt_internal/hit-area/hit-area-paint.html`
+- `wpt_internal/hit-area/hit-area-clipping.html`
 - `wpt_internal/hit-area/hit-area-parsing.html`
-- `wpt_internal/hit-area/hit-area-unchanged.html`
-- `wpt_internal/hit-area/hit-area-touch.html`
+- `wpt_internal/hit-area/hit-area-transforms.html`
 - `wpt_internal/hit-area/hit-area-fragments.html`
-- `wpt_internal/hit-area/hit-area-nearest.html`
-- `wpt_internal/hit-area/hit-area-ancestors.html`
-- `wpt_internal/hit-area/edge-cases.html`
 - `wpt_internal/hit-area/hit-area-area.html`
+- `wpt_internal/hit-area/hit-area-arbitration.html`
+- `wpt_internal/hit-area/hit-area-unchanged.html`
+- `wpt_internal/hit-area/hit-area-paint.html`
+- `wpt_internal/hit-area/hit-area-animation.html`
+- `wpt_internal/hit-area/edge-cases.html`
+- `wpt_internal/hit-area/hit-area-events.html`
+- `wpt_internal/hit-area/hit-area-values.html`
+- `wpt_internal/hit-area/hit-area-nearest.html`
+- `wpt_internal/hit-area/hit-area-touch.html`
+- `wpt_internal/hit-area/hit-area-ancestors.html`
+- `wpt_internal/hit-area/hit-area-size.html`
 
 </details>
 
@@ -68,7 +58,7 @@ Ran 2026-12-29 21:42 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
 
 **Passed**: 538 tests ran as expected, 26 didn't: 23 of them also fail without the feature.
 
-The patch's web_tests and the regression folders below, in an AddressSanitizer build with leak detection. A crash, memory error or leak fails a test, even if it passes when run again.
+The patch's web_tests and the regression folders below, in an AddressSanitizer build with leak detection. A crash, memory error or leak fails a test, even if it passes when run again. A leak doesn't count only if it's as common with the feature off and Chromium's own leak tests show it too.
 
 Ran 2026-12-29 21:42 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
 
