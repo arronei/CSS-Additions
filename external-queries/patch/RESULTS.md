@@ -4,13 +4,13 @@ Every test and check behind the [patch page](README.md)'s Checks table. For anyt
 
 ## Latest attempt, not published
 
-The daily run on 2026-12-29 rebuilt this patch on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259), and it didn't pass every check, so the patch below stays the published one.
+The daily run on 2026-12-30 rebuilt this patch on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259), and it didn't pass every check, so the patch below stays the published one.
 
 ### Works: Not passed
 
-93/600 proposal tests; web_tests: 1 tests ran as expected, 27 didn't: New failures: wpt_internal/external-queries/declarations.html, wpt_internal/external-queries/not-blocking.https.html, wpt_internal/external-queries/script.https.html, wpt_internal/external-queries/param-literal.https.html, wpt_internal/external-queries/script-loading.https.html, wpt_internal/external-queries/abandoned.https.html, wpt_internal/external-queries/insecure-context.html, wpt_internal/external-queries/rules.html, wpt_internal/external-queries/late-answers.https.html, wpt_internal/external-queries/csp.https.html, wpt_internal/external-queries/names.https.html, wpt_internal/external-queries/parsing.https.html, wpt_internal/external-queries/csp-directives.https.html, wpt_internal/external-queries/api-responses.https.html, wpt_internal/external-queries/api.https.html, wpt_internal/external-queries/api-request.https.html, wpt_internal/external-queries/api-request-parts.https.html, wpt_internal/external-queries/conditions.https.html, wpt_internal/external-queries/script-refresh.https.html, wpt_internal/external-queries/timeouts.https.html, wpt_internal/external-queries/without-script.https.html, wpt_internal/external-queries/external-query-set.https.html, wpt_internal/external-queries/script-asking.https.html, wpt_internal/external-queries/rendering.https.html, wpt_internal/external-queries/timeout-and-display.https.html, wpt_internal/external-queries/external-query-details.https.html, wpt_internal/external-queries/evaluation.https.html
+93/600 proposal tests; web_tests: 1 tests ran as expected, 27 didn't: New failures: wpt_internal/external-queries/api-responses.https.html, wpt_internal/external-queries/param-literal.https.html, wpt_internal/external-queries/rendering.https.html, wpt_internal/external-queries/timeout-and-display.https.html, wpt_internal/external-queries/api-request.https.html, wpt_internal/external-queries/script-loading.https.html, wpt_internal/external-queries/external-query-details.https.html, wpt_internal/external-queries/api-request-parts.https.html, wpt_internal/external-queries/csp.https.html, wpt_internal/external-queries/insecure-context.html, wpt_internal/external-queries/without-script.https.html, wpt_internal/external-queries/rules.html, wpt_internal/external-queries/abandoned.https.html, wpt_internal/external-queries/csp-directives.https.html, wpt_internal/external-queries/timeouts.https.html, wpt_internal/external-queries/external-query-set.https.html, wpt_internal/external-queries/parsing.https.html, wpt_internal/external-queries/declarations.html, wpt_internal/external-queries/late-answers.https.html, wpt_internal/external-queries/api.https.html, wpt_internal/external-queries/script-refresh.https.html, wpt_internal/external-queries/conditions.https.html, wpt_internal/external-queries/evaluation.https.html, wpt_internal/external-queries/not-blocking.https.html, wpt_internal/external-queries/names.https.html, wpt_internal/external-queries/script-asking.https.html, wpt_internal/external-queries/script.https.html
 
-Ran 2026-12-29 21:42 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
+Ran 2026-12-30 07:23 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
 
 56 tests: 1 passed, 1 skipped, 54 failed.
 
@@ -39,39 +39,6 @@ Ran 2026-12-29 21:42 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
   assert_true: precondition: document.externalQueries exists expected true got false</pre>
 
   </details>
-- `wpt_internal/external-queries/not-blocking.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] a pending question doesn&#39;t block scripts or delay DOMContentLoaded and load
-    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;
-  [FAIL] rendering waits for a pending question no longer than its block period
-    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;
-  Harness: the test ran to completion.</pre>
-
-  </details>
-- `wpt_internal/external-queries/script.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] a function that returns true answers true
-    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;
-  [FAIL] a function that returns false answers false
-    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;
-  [FAIL] a function that returns promise-true answers true
-    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;
-  [FAIL] a function that returns later-false answers false
-    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;
-  [FAIL] a function that answers with truthy is invalid
-    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;
-  [FAIL] a function that answers with nothing is invalid
-    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;
-  [FAIL] a function that answers with promise-string is invalid
-    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;</pre>
-
-  </details>
 - `wpt_internal/external-queries/param-literal.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
   <details><summary>Log excerpt</summary>
 
@@ -90,346 +57,6 @@ Ran 2026-12-29 21:42 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
   [FAIL] nothing but a comma from var(): false, and asks nothing
     assert_true: precondition: document.externalQueries exists expected true got false
   [FAIL] a value from attr(): false, and asks nothing
-    assert_true: precondition: document.externalQueries exists expected true got false</pre>
-
-  </details>
-- `wpt_internal/external-queries/script-loading.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  Found 56 FAIL, 0 TIMEOUT, 0 NOTRUN.
-  [FAIL] a module is loaded when one of its questions is first needed
-    assert_true: precondition: document.externalQueries exists expected true got false
-  [FAIL] the request is a module script&#39;s
-    assert_true: precondition: document.externalQueries exists expected true got false
-  [FAIL] a module in a same-origin &lt;link&gt; style sheet
-    assert_true: precondition: document.externalQueries exists expected true got false
-  [FAIL] cross-origin(use-credentials) and referrer-policy() apply to the module&#39;s request
-    assert_true: precondition: document.externalQueries exists expected true got false
-  [FAIL] a same-origin style sheet can declare a module on another origin
-    assert_true: precondition: document.externalQueries exists expected true got false
-  [FAIL] a cross-origin module must allow CORS
-    assert_true: precondition: document.externalQueries exists expected true got false
-  [FAIL] integrity(): a module runs only if its contents match</pre>
-
-  </details>
-- `wpt_internal/external-queries/abandoned.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] optional: a late answer is ignored
-    assert_true: precondition: document.externalQueries exists expected true got false
-  [FAIL] optional: a late error is ignored
-    assert_true: precondition: document.externalQueries exists expected true got false
-  [FAIL] optional: a timeout that comes later is ignored
-    assert_true: precondition: document.externalQueries exists expected true got false
-  [FAIL] fallback: an answer after the swap period is ignored
-    assert_true: precondition: document.externalQueries exists expected true got false
-  [FAIL] an abandoned question stays abandoned when its rules are removed and added again
-    assert_true: precondition: document.externalQueries exists expected true got false
-  [FAIL] an abandoned question stays abandoned when a name with swap asks it
-    assert_true: precondition: document.externalQueries exists expected true got false
-  [FAIL] optional: a late answer from a module is ignored
-    assert_true: precondition: document.externalQueries exists expected true got false</pre>
-
-  </details>
-- `wpt_internal/external-queries/insecure-context.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] questions are unavailable outside a secure context
-    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;
-  [FAIL] a query module isn&#39;t fetched outside a secure context
-    assert_true: precondition: document.externalQueries exists expected true got false
-  [FAIL] an https: frame in a page that isn&#39;t a secure context isn&#39;t one either
-    assert_true: precondition: document.externalQueries exists in the frame expected true got false
-  Harness: the test ran to completion.</pre>
-
-  </details>
-- `wpt_internal/external-queries/rules.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  Found 3 FAIL, 0 TIMEOUT, 0 NOTRUN.
-  [FAIL] ExternalQuerySet, as its IDL says
-    assert_not_equals: ExternalQuerySet is exposed on Window got disallowed value undefined
-  [FAIL] ExternalQuery, as its IDL says
-    assert_not_equals: ExternalQuery is exposed on Window got disallowed value undefined
-  [FAIL] onchange, get(), and the members every rule has
-    ExternalQuery is not defined
-  Harness: the test ran to completion.</pre>
-
-  </details>
-- `wpt_internal/external-queries/late-answers.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] no keyword: an answer after 4.5 seconds applies
-    assert_true: precondition: document.externalQueries exists expected true got false
-  [FAIL] swap: an answer after 4.5 seconds applies
-    assert_true: precondition: document.externalQueries exists expected true got false
-  [FAIL] block: an answer after 4.5 seconds applies
-    assert_true: precondition: document.externalQueries exists expected true got false
-  [FAIL] fallback: an answer after 1 second applies, when one with optional doesn&#39;t
-    assert_true: precondition: document.externalQueries exists expected true got false
-  [FAIL] fallback: an answer to a question asked again applies, however late
-    assert_true: precondition: document.externalQueries exists expected true got false
-  Harness: the test ran to completion.</pre>
-
-  </details>
-- `wpt_internal/external-queries/csp.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] connect-src governs @api, and script-src governs @script
-    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;
-  Harness: the test ran to completion.</pre>
-
-  </details>
-- `wpt_internal/external-queries/names.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] the last declaration of a name in a style sheet wins
-    assert_true: precondition: document.externalQueries exists expected true got false
-  [FAIL] @api and @script share one set of names
-    assert_true: precondition: document.externalQueries exists expected true got false
-  [FAIL] the last in document order wins, not the last that was added
-    assert_true: precondition: document.externalQueries exists expected true got false
-  [FAIL] a declaration counts only while its @media is true, and each source is asked once
-    assert_true: precondition: document.externalQueries exists expected true got false
-  [FAIL] @param is a conditional group rule, so a declaration in it counts only while its condition is true
-    assert_true: precondition: document.externalQueries exists expected true got false
-  [FAIL] a style sheet that doesn&#39;t apply declares nothing
-    assert_true: precondition: document.externalQueries exists expected true got false
-  [FAIL] constructed style sheets, once they are adopted
-    assert_true: precondition: document.externalQueries exists expected true got false</pre>
-
-  </details>
-- `wpt_internal/external-queries/parsing.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] the interfaces
-    assert_equals: ExternalQuerySet expected &quot;function&quot; but got &quot;undefined&quot;
-  Harness: the test ran to completion.</pre>
-
-  </details>
-- `wpt_internal/external-queries/declarations.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  Found 118 FAIL, 0 TIMEOUT, 0 NOTRUN.
-  [FAIL] declares --x: &quot;@api --x &#39;/x&#39;;&quot;
-    assert_true: precondition: document.externalQueries exists expected true got false
-  [FAIL] declares --x: &quot;@api --x url(/x);&quot;
-    assert_true: precondition: document.externalQueries exists expected true got false
-  [FAIL] declares --x: &quot;@api --x url( \\&quot;/x\\&quot; );&quot;
-    assert_true: precondition: document.externalQueries exists expected true got false
-  [FAIL] declares --x: &quot;@api --x\\&quot;/x\\&quot;;&quot;
-    assert_true: precondition: document.externalQueries exists expected true got false
-  [FAIL] declares --x: &quot;@script --x \\&quot;/x.js\\&quot;;&quot;
-    assert_true: precondition: document.externalQueries exists expected true got false
-  [FAIL] declares --x: &quot;@script --x url(/x.js);&quot;
-    assert_true: precondition: document.externalQueries exists expected true got false
-  [FAIL] declares --x: &quot;@API --x \\&quot;/x\\&quot;;&quot;</pre>
-
-  </details>
-- `wpt_internal/external-queries/csp-directives.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] @api is governed by connect-src
-    assert_true: precondition: document.externalQueries exists expected true got false
-  [FAIL] @script is governed by script-src
-    assert_true: precondition: document.externalQueries exists expected true got false
-  [FAIL] both fall back to default-src
-    assert_true: precondition: document.externalQueries exists expected true got false
-  [FAIL] connect-src can allow one API by its URL
-    assert_true: precondition: document.externalQueries exists expected true got false
-  [FAIL] connect-src governs the URL that an API redirects to
-    assert_true: precondition: document.externalQueries exists expected true got false
-  [FAIL] a policy can allow a module by URL, and not by nonce
-    assert_true: precondition: document.externalQueries exists expected true got false
-  [FAIL] a policy can allow a module by the hash in its integrity()
-    assert_true: precondition: document.externalQueries exists expected true got false</pre>
-
-  </details>
-- `wpt_internal/external-queries/api.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] true and false answers
-    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;
-  [FAIL] a question with no values
-    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;
-  [FAIL] param() in if()
-    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;
-  [FAIL] a 404 status is an error: 404
-    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;
-  [FAIL] a 500 status with a valid body is an error: 500
-    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;
-  [FAIL] another MIME type is an error: invalid
-    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;
-  [FAIL] a result that isn&#39;t a boolean is an error: invalid
-    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;</pre>
-
-  </details>
-- `wpt_internal/external-queries/api-request.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] values are sent in one param, comma-separated, percent-encoded, with numbers as CSS serializes them
-    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;
-  [FAIL] the request has an Accept header, and the document as referrer for a &lt;style&gt; element
-    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;
-  [FAIL] a same-origin request sends cookies
-    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;
-  [FAIL] the same question, through any name or style sheet, is asked once
-    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;
-  [FAIL] a question is asked once per document, even if its rules are removed and added again
-    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;
-  [FAIL] declaring a source asks nothing, and a question is asked only when a style sheet needs it
-    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;
-  [FAIL] a rule added later asks the question then
-    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;</pre>
-
-  </details>
-- `wpt_internal/external-queries/api-request-parts.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] the request for a &lt;style&gt; element&#39;s question
-    assert_true: precondition: document.externalQueries exists expected true got false
-  [FAIL] the request to another origin
-    assert_true: precondition: document.externalQueries exists expected true got false
-  [FAIL] the referrer is the style sheet that declares the source
-    assert_true: precondition: document.externalQueries exists expected true got false
-  [FAIL] the Referer header names the style sheet that declares the source, not the one that asks
-    assert_true: precondition: document.externalQueries exists expected true got false
-  [FAIL] cross-origin(anonymous) asks with credentials mode same-origin
-    assert_true: precondition: document.externalQueries exists expected true got false
-  [FAIL] cross-origin(use-credentials) asks with credentials mode include
-    assert_true: precondition: document.externalQueries exists expected true got false
-  [FAIL] referrer-policy(no-referrer)
-    assert_true: precondition: document.externalQueries exists expected true got false</pre>
-
-  </details>
-- `wpt_internal/external-queries/conditions.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] true, false, and unknown combine as in media queries
-    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;
-  [FAIL] @param-error with HTTP statuses
-    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;
-  [FAIL] the last declaration of a name wins, across style sheets
-    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;
-  [FAIL] declarations count only at the top level and in true conditional group rules
-    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;
-  [FAIL] param() asks only with values written literally in the style sheet
-    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;
-  [FAIL] @param works nested in style rules, and before its name is declared
-    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;
-  [FAIL] source names are tree-scoped
-    step_wait_func: the shadow tree gets its answer Timed out waiting on condition</pre>
-
-  </details>
-- `wpt_internal/external-queries/script-refresh.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] refresh() asks again once per frame, and the signal aborts when the module is no longer declared
-    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;
-  [FAIL] a module declared again after it was unloaded isn&#39;t run again, but watch() is called again
-    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;
-  Harness: the test ran to completion.</pre>
-
-  </details>
-- `wpt_internal/external-queries/timeouts.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] @api: the time from when the question was asked
-    assert_true: precondition: document.externalQueries exists expected true got false
-  [FAIL] @api: the time includes the body, and a timeout aborts the fetch
-    assert_true: precondition: document.externalQueries exists expected true got false
-  [FAIL] @api: without timeout(), there is no limit
-    assert_true: precondition: document.externalQueries exists expected true got false
-  [FAIL] a test keeps the timeout of the declaration through which it was first asked, whatever name asks it later
-    assert_true: precondition: document.externalQueries exists expected true got false
-  [FAIL] @script: a call that settles too late
-    assert_true: precondition: document.externalQueries exists expected true got false
-  [FAIL] @script: a module that loads too late
-    assert_true: precondition: document.externalQueries exists expected true got false
-  [FAIL] @script: a question that is asked again has the full time again
-    assert_true: precondition: document.externalQueries exists expected true got false</pre>
-
-  </details>
-- `wpt_internal/external-queries/without-script.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] a sandboxed frame without allow-scripts: @api works, and @script is unavailable
-    assert_true: precondition: document.externalQueries exists expected true got false
-  [FAIL] a sandboxed frame with allow-scripts: both work
-    assert_true: precondition: document.externalQueries exists expected true got false
-  Harness: the test ran to completion.</pre>
-
-  </details>
-- `wpt_internal/external-queries/external-query-set.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] document.externalQueries
-    ExternalQuerySet is not defined
-  [FAIL] get() and the attributes of an unasked question
-    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;
-  [FAIL] status, answered, ready, and change events follow the question
-    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;
-  [FAIL] two names for one source get two objects, which report the same question
-    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;
-  [FAIL] when a name refers to another source, get() returns another object, and the first reports its own question
-    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;
-  Harness: the test ran to completion.</pre>
-
-  </details>
-- `wpt_internal/external-queries/script-asking.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
-  <details><summary>Log excerpt</summary>
-
-  <pre>Test output:
-  This is a testharness.js-based test.
-  [FAIL] the function () =&gt; true: true
-    assert_true: precondition: document.externalQueries exists expected true got false
-  [FAIL] the function async () =&gt; true: true
-    assert_true: precondition: document.externalQueries exists expected true got false
-  [FAIL] the function () =&gt; Promise.resolve(Promise.resolve(true)): true
-    assert_true: precondition: document.externalQueries exists expected true got false
-  [FAIL] the function () =&gt; new Promise((resolve) =&gt; setTimeout(resolve, 50, true)): true
-    assert_true: precondition: document.externalQueries exists expected true got false
-  [FAIL] the function () =&gt; false: false
-    assert_true: precondition: document.externalQueries exists expected true got false
-  [FAIL] the function async () =&gt; false: false
-    assert_true: precondition: document.externalQueries exists expected true got false
-  [FAIL] the function () =&gt; {}: error: invalid
     assert_true: precondition: document.externalQueries exists expected true got false</pre>
 
   </details>
@@ -472,25 +99,46 @@ Ran 2026-12-29 21:42 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
   Harness: the test ran to completion.</pre>
 
   </details>
-- `wpt_internal/external-queries/api-responses.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
+- `wpt_internal/external-queries/api-request.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
   <details><summary>Log excerpt</summary>
 
   <pre>Test output:
   This is a testharness.js-based test.
-  Found 69 FAIL, 0 TIMEOUT, 0 NOTRUN.
-  [FAIL] {&quot;result&quot;: true}: true
+  [FAIL] values are sent in one param, comma-separated, percent-encoded, with numbers as CSS serializes them
+    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;
+  [FAIL] the request has an Accept header, and the document as referrer for a &lt;style&gt; element
+    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;
+  [FAIL] a same-origin request sends cookies
+    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;
+  [FAIL] the same question, through any name or style sheet, is asked once
+    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;
+  [FAIL] a question is asked once per document, even if its rules are removed and added again
+    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;
+  [FAIL] declaring a source asks nothing, and a question is asked only when a style sheet needs it
+    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;
+  [FAIL] a rule added later asks the question then
+    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;</pre>
+
+  </details>
+- `wpt_internal/external-queries/script-loading.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Test output:
+  This is a testharness.js-based test.
+  Found 56 FAIL, 0 TIMEOUT, 0 NOTRUN.
+  [FAIL] a module is loaded when one of its questions is first needed
     assert_true: precondition: document.externalQueries exists expected true got false
-  [FAIL] {&quot;result&quot;: false}: false
+  [FAIL] the request is a module script&#39;s
     assert_true: precondition: document.externalQueries exists expected true got false
-  [FAIL] white space around the object: true
+  [FAIL] a module in a same-origin &lt;link&gt; style sheet
     assert_true: precondition: document.externalQueries exists expected true got false
-  [FAIL] a byte order mark: true
+  [FAIL] cross-origin(use-credentials) and referrer-policy() apply to the module&#39;s request
     assert_true: precondition: document.externalQueries exists expected true got false
-  [FAIL] other members before and after: true
+  [FAIL] a same-origin style sheet can declare a module on another origin
     assert_true: precondition: document.externalQueries exists expected true got false
-  [FAIL] the last of two result members, as JSON is parsed: false
+  [FAIL] a cross-origin module must allow CORS
     assert_true: precondition: document.externalQueries exists expected true got false
-  [FAIL] a media type with parameters: true</pre>
+  [FAIL] integrity(): a module runs only if its contents match</pre>
 
   </details>
 - `wpt_internal/external-queries/external-query-details.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
@@ -514,6 +162,262 @@ Ran 2026-12-29 21:42 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
     assert_true: precondition: document.externalQueries exists expected true got false</pre>
 
   </details>
+- `wpt_internal/external-queries/api-request-parts.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Test output:
+  This is a testharness.js-based test.
+  [FAIL] the request for a &lt;style&gt; element&#39;s question
+    assert_true: precondition: document.externalQueries exists expected true got false
+  [FAIL] the request to another origin
+    assert_true: precondition: document.externalQueries exists expected true got false
+  [FAIL] the referrer is the style sheet that declares the source
+    assert_true: precondition: document.externalQueries exists expected true got false
+  [FAIL] the Referer header names the style sheet that declares the source, not the one that asks
+    assert_true: precondition: document.externalQueries exists expected true got false
+  [FAIL] cross-origin(anonymous) asks with credentials mode same-origin
+    assert_true: precondition: document.externalQueries exists expected true got false
+  [FAIL] cross-origin(use-credentials) asks with credentials mode include
+    assert_true: precondition: document.externalQueries exists expected true got false
+  [FAIL] referrer-policy(no-referrer)
+    assert_true: precondition: document.externalQueries exists expected true got false</pre>
+
+  </details>
+- `wpt_internal/external-queries/csp.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Test output:
+  This is a testharness.js-based test.
+  [FAIL] connect-src governs @api, and script-src governs @script
+    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;
+  Harness: the test ran to completion.</pre>
+
+  </details>
+- `wpt_internal/external-queries/insecure-context.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Test output:
+  This is a testharness.js-based test.
+  [FAIL] questions are unavailable outside a secure context
+    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;
+  [FAIL] a query module isn&#39;t fetched outside a secure context
+    assert_true: precondition: document.externalQueries exists expected true got false
+  [FAIL] an https: frame in a page that isn&#39;t a secure context isn&#39;t one either
+    assert_true: precondition: document.externalQueries exists in the frame expected true got false
+  Harness: the test ran to completion.</pre>
+
+  </details>
+- `wpt_internal/external-queries/without-script.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Test output:
+  This is a testharness.js-based test.
+  [FAIL] a sandboxed frame without allow-scripts: @api works, and @script is unavailable
+    assert_true: precondition: document.externalQueries exists expected true got false
+  [FAIL] a sandboxed frame with allow-scripts: both work
+    assert_true: precondition: document.externalQueries exists expected true got false
+  Harness: the test ran to completion.</pre>
+
+  </details>
+- `wpt_internal/external-queries/rules.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Test output:
+  This is a testharness.js-based test.
+  Found 3 FAIL, 0 TIMEOUT, 0 NOTRUN.
+  [FAIL] ExternalQuerySet, as its IDL says
+    assert_not_equals: ExternalQuerySet is exposed on Window got disallowed value undefined
+  [FAIL] ExternalQuery, as its IDL says
+    assert_not_equals: ExternalQuery is exposed on Window got disallowed value undefined
+  [FAIL] onchange, get(), and the members every rule has
+    ExternalQuery is not defined
+  Harness: the test ran to completion.</pre>
+
+  </details>
+- `wpt_internal/external-queries/api-responses.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Test output:
+  This is a testharness.js-based test.
+  Found 69 FAIL, 0 TIMEOUT, 0 NOTRUN.
+  [FAIL] {&quot;result&quot;: true}: true
+    assert_true: precondition: document.externalQueries exists expected true got false
+  [FAIL] {&quot;result&quot;: false}: false
+    assert_true: precondition: document.externalQueries exists expected true got false
+  [FAIL] white space around the object: true
+    assert_true: precondition: document.externalQueries exists expected true got false
+  [FAIL] a byte order mark: true
+    assert_true: precondition: document.externalQueries exists expected true got false
+  [FAIL] other members before and after: true
+    assert_true: precondition: document.externalQueries exists expected true got false
+  [FAIL] the last of two result members, as JSON is parsed: false
+    assert_true: precondition: document.externalQueries exists expected true got false
+  [FAIL] a media type with parameters: true</pre>
+
+  </details>
+- `wpt_internal/external-queries/abandoned.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Test output:
+  This is a testharness.js-based test.
+  [FAIL] optional: a late answer is ignored
+    assert_true: precondition: document.externalQueries exists expected true got false
+  [FAIL] optional: a late error is ignored
+    assert_true: precondition: document.externalQueries exists expected true got false
+  [FAIL] optional: a timeout that comes later is ignored
+    assert_true: precondition: document.externalQueries exists expected true got false
+  [FAIL] fallback: an answer after the swap period is ignored
+    assert_true: precondition: document.externalQueries exists expected true got false
+  [FAIL] an abandoned question stays abandoned when its rules are removed and added again
+    assert_true: precondition: document.externalQueries exists expected true got false
+  [FAIL] an abandoned question stays abandoned when a name with swap asks it
+    assert_true: precondition: document.externalQueries exists expected true got false
+  [FAIL] optional: a late answer from a module is ignored
+    assert_true: precondition: document.externalQueries exists expected true got false</pre>
+
+  </details>
+- `wpt_internal/external-queries/timeouts.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Test output:
+  This is a testharness.js-based test.
+  [FAIL] @api: the time from when the question was asked
+    assert_true: precondition: document.externalQueries exists expected true got false
+  [FAIL] @api: the time includes the body, and a timeout aborts the fetch
+    assert_true: precondition: document.externalQueries exists expected true got false
+  [FAIL] @api: without timeout(), there is no limit
+    assert_true: precondition: document.externalQueries exists expected true got false
+  [FAIL] a test keeps the timeout of the declaration through which it was first asked, whatever name asks it later
+    assert_true: precondition: document.externalQueries exists expected true got false
+  [FAIL] @script: a call that settles too late
+    assert_true: precondition: document.externalQueries exists expected true got false
+  [FAIL] @script: a module that loads too late
+    assert_true: precondition: document.externalQueries exists expected true got false
+  [FAIL] @script: a question that is asked again has the full time again
+    assert_true: precondition: document.externalQueries exists expected true got false</pre>
+
+  </details>
+- `wpt_internal/external-queries/external-query-set.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Test output:
+  This is a testharness.js-based test.
+  [FAIL] document.externalQueries
+    ExternalQuerySet is not defined
+  [FAIL] get() and the attributes of an unasked question
+    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;
+  [FAIL] status, answered, ready, and change events follow the question
+    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;
+  [FAIL] two names for one source get two objects, which report the same question
+    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;
+  [FAIL] when a name refers to another source, get() returns another object, and the first reports its own question
+    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;
+  Harness: the test ran to completion.</pre>
+
+  </details>
+- `wpt_internal/external-queries/parsing.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Test output:
+  This is a testharness.js-based test.
+  [FAIL] the interfaces
+    assert_equals: ExternalQuerySet expected &quot;function&quot; but got &quot;undefined&quot;
+  Harness: the test ran to completion.</pre>
+
+  </details>
+- `wpt_internal/external-queries/declarations.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Test output:
+  This is a testharness.js-based test.
+  Found 118 FAIL, 0 TIMEOUT, 0 NOTRUN.
+  [FAIL] declares --x: &quot;@api --x &#39;/x&#39;;&quot;
+    assert_true: precondition: document.externalQueries exists expected true got false
+  [FAIL] declares --x: &quot;@api --x url(/x);&quot;
+    assert_true: precondition: document.externalQueries exists expected true got false
+  [FAIL] declares --x: &quot;@api --x url( \\&quot;/x\\&quot; );&quot;
+    assert_true: precondition: document.externalQueries exists expected true got false
+  [FAIL] declares --x: &quot;@api --x\\&quot;/x\\&quot;;&quot;
+    assert_true: precondition: document.externalQueries exists expected true got false
+  [FAIL] declares --x: &quot;@script --x \\&quot;/x.js\\&quot;;&quot;
+    assert_true: precondition: document.externalQueries exists expected true got false
+  [FAIL] declares --x: &quot;@script --x url(/x.js);&quot;
+    assert_true: precondition: document.externalQueries exists expected true got false
+  [FAIL] declares --x: &quot;@API --x \\&quot;/x\\&quot;;&quot;</pre>
+
+  </details>
+- `wpt_internal/external-queries/late-answers.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Test output:
+  This is a testharness.js-based test.
+  [FAIL] no keyword: an answer after 4.5 seconds applies
+    assert_true: precondition: document.externalQueries exists expected true got false
+  [FAIL] swap: an answer after 4.5 seconds applies
+    assert_true: precondition: document.externalQueries exists expected true got false
+  [FAIL] block: an answer after 4.5 seconds applies
+    assert_true: precondition: document.externalQueries exists expected true got false
+  [FAIL] fallback: an answer after 1 second applies, when one with optional doesn&#39;t
+    assert_true: precondition: document.externalQueries exists expected true got false
+  [FAIL] fallback: an answer to a question asked again applies, however late
+    assert_true: precondition: document.externalQueries exists expected true got false
+  Harness: the test ran to completion.</pre>
+
+  </details>
+- `wpt_internal/external-queries/api.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Test output:
+  This is a testharness.js-based test.
+  [FAIL] true and false answers
+    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;
+  [FAIL] a question with no values
+    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;
+  [FAIL] param() in if()
+    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;
+  [FAIL] a 404 status is an error: 404
+    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;
+  [FAIL] a 500 status with a valid body is an error: 500
+    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;
+  [FAIL] another MIME type is an error: invalid
+    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;
+  [FAIL] a result that isn&#39;t a boolean is an error: invalid
+    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;</pre>
+
+  </details>
+- `wpt_internal/external-queries/script-refresh.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Test output:
+  This is a testharness.js-based test.
+  [FAIL] refresh() asks again once per frame, and the signal aborts when the module is no longer declared
+    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;
+  [FAIL] a module declared again after it was unloaded isn&#39;t run again, but watch() is called again
+    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;
+  Harness: the test ran to completion.</pre>
+
+  </details>
+- `wpt_internal/external-queries/conditions.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Test output:
+  This is a testharness.js-based test.
+  [FAIL] true, false, and unknown combine as in media queries
+    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;
+  [FAIL] @param-error with HTTP statuses
+    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;
+  [FAIL] the last declaration of a name wins, across style sheets
+    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;
+  [FAIL] declarations count only at the top level and in true conditional group rules
+    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;
+  [FAIL] param() asks only with values written literally in the style sheet
+    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;
+  [FAIL] @param works nested in style rules, and before its name is declared
+    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;
+  [FAIL] source names are tree-scoped
+    step_wait_func: the shadow tree gets its answer Timed out waiting on condition</pre>
+
+  </details>
 - `wpt_internal/external-queries/evaluation.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
   <details><summary>Log excerpt</summary>
 
@@ -533,6 +437,102 @@ Ran 2026-12-29 21:42 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
     assert_true: precondition: document.externalQueries exists expected true got false
   [FAIL] @param-error: a kind that isn&#39;t in the spec makes the test unknown
     assert_true: precondition: document.externalQueries exists expected true got false</pre>
+
+  </details>
+- `wpt_internal/external-queries/not-blocking.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Test output:
+  This is a testharness.js-based test.
+  [FAIL] a pending question doesn&#39;t block scripts or delay DOMContentLoaded and load
+    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;
+  [FAIL] rendering waits for a pending question no longer than its block period
+    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;
+  Harness: the test ran to completion.</pre>
+
+  </details>
+- `wpt_internal/external-queries/names.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Test output:
+  This is a testharness.js-based test.
+  [FAIL] the last declaration of a name in a style sheet wins
+    assert_true: precondition: document.externalQueries exists expected true got false
+  [FAIL] @api and @script share one set of names
+    assert_true: precondition: document.externalQueries exists expected true got false
+  [FAIL] the last in document order wins, not the last that was added
+    assert_true: precondition: document.externalQueries exists expected true got false
+  [FAIL] a declaration counts only while its @media is true, and each source is asked once
+    assert_true: precondition: document.externalQueries exists expected true got false
+  [FAIL] @param is a conditional group rule, so a declaration in it counts only while its condition is true
+    assert_true: precondition: document.externalQueries exists expected true got false
+  [FAIL] a style sheet that doesn&#39;t apply declares nothing
+    assert_true: precondition: document.externalQueries exists expected true got false
+  [FAIL] constructed style sheets, once they are adopted
+    assert_true: precondition: document.externalQueries exists expected true got false</pre>
+
+  </details>
+- `wpt_internal/external-queries/csp-directives.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Test output:
+  This is a testharness.js-based test.
+  [FAIL] @api is governed by connect-src
+    assert_true: precondition: document.externalQueries exists expected true got false
+  [FAIL] @script is governed by script-src
+    assert_true: precondition: document.externalQueries exists expected true got false
+  [FAIL] both fall back to default-src
+    assert_true: precondition: document.externalQueries exists expected true got false
+  [FAIL] connect-src can allow one API by its URL
+    assert_true: precondition: document.externalQueries exists expected true got false
+  [FAIL] connect-src governs the URL that an API redirects to
+    assert_true: precondition: document.externalQueries exists expected true got false
+  [FAIL] a policy can allow a module by URL, and not by nonce
+    assert_true: precondition: document.externalQueries exists expected true got false
+  [FAIL] a policy can allow a module by the hash in its integrity()
+    assert_true: precondition: document.externalQueries exists expected true got false</pre>
+
+  </details>
+- `wpt_internal/external-queries/script-asking.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Test output:
+  This is a testharness.js-based test.
+  [FAIL] the function () =&gt; true: true
+    assert_true: precondition: document.externalQueries exists expected true got false
+  [FAIL] the function async () =&gt; true: true
+    assert_true: precondition: document.externalQueries exists expected true got false
+  [FAIL] the function () =&gt; Promise.resolve(Promise.resolve(true)): true
+    assert_true: precondition: document.externalQueries exists expected true got false
+  [FAIL] the function () =&gt; new Promise((resolve) =&gt; setTimeout(resolve, 50, true)): true
+    assert_true: precondition: document.externalQueries exists expected true got false
+  [FAIL] the function () =&gt; false: false
+    assert_true: precondition: document.externalQueries exists expected true got false
+  [FAIL] the function async () =&gt; false: false
+    assert_true: precondition: document.externalQueries exists expected true got false
+  [FAIL] the function () =&gt; {}: error: invalid
+    assert_true: precondition: document.externalQueries exists expected true got false</pre>
+
+  </details>
+- `wpt_internal/external-queries/script.https.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
+  <details><summary>Log excerpt</summary>
+
+  <pre>Test output:
+  This is a testharness.js-based test.
+  [FAIL] a function that returns true answers true
+    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;
+  [FAIL] a function that returns false answers false
+    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;
+  [FAIL] a function that returns promise-true answers true
+    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;
+  [FAIL] a function that returns later-false answers false
+    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;
+  [FAIL] a function that answers with truthy is invalid
+    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;
+  [FAIL] a function that answers with nothing is invalid
+    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;
+  [FAIL] a function that answers with promise-string is invalid
+    promise_test: Unhandled rejection with value: object &quot;TypeError: Cannot read properties of undefined (reading &#39;get&#39;)&quot;</pre>
 
   </details>
 - `external-queries/tests/timeouts.https.html`: **failed** (0/7 subtests). Subtests failed in Chrome with only this feature on.
@@ -1258,7 +1258,7 @@ Ran 2026-12-29 21:42 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
   assert_true: precondition: document.externalQueries exists expected true got false
   FAIL  the source URL is relative to the style sheet: url()
   assert_true: precondition: document.externalQueries exists expected true got false
-  FAIL  the source URL is relative to the style sheet: url(&quot;…&quot;) with a modifier
+  FAIL  the source URL is relative to the style sheet: url(&quot;Γ&#199;&#170;&quot;) with a modifier
   assert_true: precondition: document.externalQueries exists expected true got false
   FAIL  a shadow tree finds a name declared in the document
   assert_true: precondition: document.externalQueries exists expected true got false
@@ -3310,7 +3310,7 @@ Ran 2026-12-29 21:42 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
 - @api, @script, @param and @param-error are only parsed and exposed through the CSSOM: nothing is fetched or run, href is kept as written and never resolved, and none of these rules applies styles.
 - Every author-supplied part of cssText and conditionText is escaped or comes from a fixed keyword list or a parsed number or time, so a CSSOM round-trip can't inject text outside the rule.
 
-Ran 2026-12-29 21:42 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
+Ran 2026-12-30 07:23 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
 No per-test record: this check ran before the results page existed, or has no tests.
 
 ## Published patch
@@ -3512,7 +3512,7 @@ Ran 2026-12-18 05:39 UTC on Chromium [`1e0e8cc03e`](https://chromium.googlesourc
 
 **Pending**
 
-The patch's web_tests and the regression folders below, in an AddressSanitizer build with leak detection. A crash, memory error or leak fails a test, even if it passes when run again.
+The patch's web_tests and the regression folders below, in an AddressSanitizer build with leak detection. A crash, memory error or leak fails a test, even if it passes when run again. A leak doesn't count only if it's as common with the feature off and Chromium's own leak tests show it too.
 
 This check is still running, or hasn't run yet for this version of the patch.
 
