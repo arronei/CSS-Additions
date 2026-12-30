@@ -54,14 +54,14 @@ Ran 2026-12-30 20:03 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
 
 ### Didn't pass or didn't run
 
-- `external/wpt/clipboard-apis/async-navigator-clipboard-write-domstring.https.html`: **failed** (FAIL FAIL FAIL FAIL). Crashed or leaked memory, also with every proposal feature turned off. The patches' code is still in that build, so it counts until the same crash is seen in plain Chromium.
+- `external/wpt/clipboard-apis/async-navigator-clipboard-write-domstring.https.html`: **failed** (FAIL FAIL FAIL FAIL). Leaks memory with or without this patch, and in plain Chromium, where the same things stay in memory: 100 of 100 runs with the feature on, 100 of 100 with it off, 100 of 100 in plain Chromium. Checked December 30, 2026. The checks found more left in memory than these runs did, or didn't record how much, so it counts.
   <details><summary>Log excerpt</summary>
 
   <pre>Leak log:
   ({&quot;numberOfLiveContextLifecycleStateObservers&quot;:[1,2],&quot;numberOfLiveDocuments&quot;:[1,2],&quot;numberOfLiveFrames&quot;:[1,2],&quot;numberOfLiveNodes&quot;:[4,18],&quot;numberOfLiveResourceFetchers&quot;:[1,2]})</pre>
 
   </details>
-- `external/wpt/clipboard-apis/async-navigator-clipboard-basics.https.html`: **failed** (FAIL). Crashed or leaked memory, also with every proposal feature turned off. The patches' code is still in that build, so it counts until the same crash is seen in plain Chromium.
+- `external/wpt/clipboard-apis/async-navigator-clipboard-basics.https.html`: **failed** (FAIL). Leaks memory with or without this patch, and in plain Chromium, where the same things stay in memory: 100 of 100 runs with the feature on, 100 of 100 with it off, 100 of 100 in plain Chromium. Checked December 30, 2026. The checks found more left in memory than these runs did, or didn't record how much, so it counts.
   <details><summary>Log excerpt</summary>
 
   <pre>Leak log:
@@ -467,21 +467,21 @@ Ran 2026-12-30 20:03 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
 
 ### Didn't pass or didn't run
 
-- `external/wpt/clipboard-apis/async-navigator-clipboard-basics.https.html`: **failed** (FAIL). Crashed or leaked memory, also with every proposal feature turned off. The patches' code is still in that build, so it counts until the same crash is seen in plain Chromium.
+- `external/wpt/clipboard-apis/async-navigator-clipboard-basics.https.html`: **failed** (FAIL). Leaks memory with or without this patch, and in plain Chromium, where the same things stay in memory: 100 of 100 runs with the feature on, 100 of 100 with it off, 100 of 100 in plain Chromium. Checked December 30, 2026. The checks found more left in memory than these runs did, or didn't record how much, so it counts.
   <details><summary>Log excerpt</summary>
 
   <pre>Leak log:
   ({&quot;numberOfLiveContextLifecycleStateObservers&quot;:[1,2],&quot;numberOfLiveDocuments&quot;:[1,2],&quot;numberOfLiveFrames&quot;:[1,2],&quot;numberOfLiveNodes&quot;:[4,18],&quot;numberOfLiveResourceFetchers&quot;:[1,2]})</pre>
 
   </details>
-- `external/wpt/clipboard-apis/async-navigator-clipboard-write-domstring.https.html`: **failed** (FAIL FAIL FAIL FAIL). Crashed or leaked memory, also with every proposal feature turned off. The patches' code is still in that build, so it counts until the same crash is seen in plain Chromium.
+- `external/wpt/clipboard-apis/async-navigator-clipboard-write-domstring.https.html`: **failed** (FAIL FAIL FAIL FAIL). Leaks memory with or without this patch, and in plain Chromium, where the same things stay in memory: 100 of 100 runs with the feature on, 100 of 100 with it off, 100 of 100 in plain Chromium. Checked December 30, 2026. The checks found more left in memory than these runs did, or didn't record how much, so it counts.
   <details><summary>Log excerpt</summary>
 
   <pre>Leak log:
   ({&quot;numberOfLiveContextLifecycleStateObservers&quot;:[1,2],&quot;numberOfLiveDocuments&quot;:[1,2],&quot;numberOfLiveFrames&quot;:[1,2],&quot;numberOfLiveNodes&quot;:[4,18],&quot;numberOfLiveResourceFetchers&quot;:[1,2]})</pre>
 
   </details>
-- `external/wpt/clipboard-apis/async-write-image-read-image.https.html`: **unsteady** (FAIL PASS). Failed, then passed when run again (FAIL PASS). Not yet compared with the feature off.
+- `external/wpt/clipboard-apis/async-write-image-read-image.https.html`: **unsteady** (FAIL PASS). Failed, then passed when run again. It didn't fail again: 0 of 300 runs with the feature on, 0 of 300 with it off, 0 of 300 in plain Chromium. It counts until the next full run passes. Checked December 30, 2026.
   <details><summary>Log excerpt</summary>
 
   <pre>Test output:
@@ -491,7 +491,7 @@ Ran 2026-12-30 20:03 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
   Harness: the test ran to completion.</pre>
 
   </details>
-- `external/wpt/clipboard-apis/async-svg-read-write.tentative.https.html`: **unsteady** (FAIL PASS). Failed, then passed when run again (FAIL PASS). Not yet compared with the feature off.
+- `external/wpt/clipboard-apis/async-svg-read-write.tentative.https.html`: **unsteady** (FAIL PASS). Failed, then passed when run again. It didn't fail again: 0 of 300 runs with the feature on, 0 of 300 with it off, 0 of 300 in plain Chromium. It counts until the next full run passes. Checked December 30, 2026.
   <details><summary>Log excerpt</summary>
 
   <pre>Test output:
