@@ -55,6 +55,7 @@ These are reftests, which compare a picture with one made of ordinary elements:
 | [grid-decoration-paint-groups.html](https://github.com/arronei/CSS-Additions/blob/main/grid-decoration/tests/grid-decoration-paint-groups.html) | Columns, rows, cells, and areas, whatever the order of the rules, their specificity, or `z-index`. |
 | [grid-decoration-paint-tracks.html](https://github.com/arronei/CSS-Additions/blob/main/grid-decoration/tests/grid-decoration-paint-tracks.html) | The order in each group. |
 | [grid-decoration-paint-atomic.html](https://github.com/arronei/CSS-Additions/blob/main/grid-decoration/tests/grid-decoration-paint-atomic.html) | Each decoration is painted completely before the next one. |
+| [grid-decoration-isolation.html](https://github.com/arronei/CSS-Additions/blob/main/grid-decoration/tests/grid-decoration-isolation.html) | `mix-blend-mode` blends a decoration only with what is in the grid's stacking context. |
 | [grid-decoration-paint-contents.html](https://github.com/arronei/CSS-Additions/blob/main/grid-decoration/tests/grid-decoration-paint-contents.html) | Above the grid's background and border, below its items and text, and negative `z-index`. |
 | [grid-decoration-paint-around.html](https://github.com/arronei/CSS-Additions/blob/main/grid-decoration/tests/grid-decoration-paint-around.html) | A grid that isn't a stacking context, and what is around it. |
 | [grid-decoration-gap-rules.html](https://github.com/arronei/CSS-Additions/blob/main/grid-decoration/tests/grid-decoration-gap-rules.html) | Below `row-rule` and `column-rule`. |
@@ -62,6 +63,7 @@ These are reftests, which compare a picture with one made of ordinary elements:
 | [grid-decoration-scroll.html](https://github.com/arronei/CSS-Additions/blob/main/grid-decoration/tests/grid-decoration-scroll.html) | Decorations scroll with the contents. |
 | [grid-decoration-fragmentation.html](https://github.com/arronei/CSS-Additions/blob/main/grid-decoration/tests/grid-decoration-fragmentation.html) | Rows and columns that a column break cuts, and `box-decoration-break`. |
 | [grid-decoration-fragmentation-moved.html](https://github.com/arronei/CSS-Additions/blob/main/grid-decoration/tests/grid-decoration-fragmentation-moved.html) | Rows that a column break moves. |
+| [grid-decoration-fragmentation-corners.html](https://github.com/arronei/CSS-Additions/blob/main/grid-decoration/tests/grid-decoration-fragmentation-corners.html) | A column break inside a border and inside a rounded corner. |
 | [grid-decoration-subgrid.html](https://github.com/arronei/CSS-Additions/blob/main/grid-decoration/tests/grid-decoration-subgrid.html) | A subgrid and its parent, both decorated. |
 | [grid-decoration-lanes.html](https://github.com/arronei/CSS-Additions/blob/main/grid-decoration/tests/grid-decoration-lanes.html) | Grid lanes. It needs `display: grid-lanes`, and fails without it. |
 | [grid-decoration-repaint.html](https://github.com/arronei/CSS-Additions/blob/main/grid-decoration/tests/grid-decoration-repaint.html) | The picture after changes to the grid, its items, and its style sheet. |
