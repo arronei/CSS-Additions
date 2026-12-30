@@ -8,7 +8,7 @@ Every test and check behind the [patch page](README.md)'s Checks table. For anyt
 
 The proposal's own tests in Chrome with only this feature on, then the patch's web_tests in `wpt_internal/fit-priority`.
 
-Ran 2026-12-29 22:56 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
+Ran 2026-12-30 07:30 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
 
 30 tests: 27 passed, 3 skipped.
 
@@ -17,10 +17,10 @@ Ran 2026-12-29 22:56 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
 - `fit-priority/tests/fit-priority-collapse.html`: **skipped**. Couldn't run in Chrome here: every subtest's precondition failed.
   <details><summary>Log excerpt</summary>
 
-  <pre>PRECONDITION_FAILED  a collapsed item takes no room and isn’t counted when everything fits
-  flex items with visibility: collapse aren’t collapsed in this browser
-  PRECONDITION_FAILED  a collapsed item isn’t counted beside a hidden one
-  flex items with visibility: collapse aren’t collapsed in this browser</pre>
+  <pre>PRECONDITION_FAILED  a collapsed item takes no room and isnΓ&#199;&#214;t counted when everything fits
+  flex items with visibility: collapse arenΓ&#199;&#214;t collapsed in this browser
+  PRECONDITION_FAILED  a collapsed item isnΓ&#199;&#214;t counted beside a hidden one
+  flex items with visibility: collapse arenΓ&#199;&#214;t collapsed in this browser</pre>
 
   </details>
 - `wpt_internal/fit-priority/fit-priority-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
@@ -41,20 +41,20 @@ Ran 2026-12-29 22:56 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
 - `fit-priority/tests/fit-priority-parsing.html` (27/27 subtests)
 - `fit-priority/tests/fit-priority-query.html` (20/20 subtests)
 - `fit-priority/tests/fit-priority-sizes.html` (22/23 subtests)
-- `wpt_internal/fit-priority/fit-priority-paint.html`
-- `wpt_internal/fit-priority/fit-priority-intrinsic.html`
-- `wpt_internal/fit-priority/fit-priority-fit.html`
-- `wpt_internal/fit-priority/fit-priority-computed.html`
-- `wpt_internal/fit-priority/fit-priority-query.html`
 - `wpt_internal/fit-priority/fit-priority-algorithm.html`
+- `wpt_internal/fit-priority/fit-priority-sizes.html`
+- `wpt_internal/fit-priority/fit-priority-intrinsic.html`
+- `wpt_internal/fit-priority/fit-priority-focus.html`
+- `wpt_internal/fit-priority/fit-priority-fit.html`
+- `wpt_internal/fit-priority/fit-priority-changes.html`
+- `wpt_internal/fit-priority/fit-priority-order.html`
+- `wpt_internal/fit-priority/fit-priority-hidden-boxes.html`
+- `wpt_internal/fit-priority/fit-priority-paint.html`
 - `wpt_internal/fit-priority/edge-cases.html`
 - `wpt_internal/fit-priority/fit-priority-hidden-items.html`
-- `wpt_internal/fit-priority/fit-priority-changes.html`
+- `wpt_internal/fit-priority/fit-priority-query.html`
+- `wpt_internal/fit-priority/fit-priority-computed.html`
 - `wpt_internal/fit-priority/fit-priority-parsing.html`
-- `wpt_internal/fit-priority/fit-priority-hidden-boxes.html`
-- `wpt_internal/fit-priority/fit-priority-order.html`
-- `wpt_internal/fit-priority/fit-priority-focus.html`
-- `wpt_internal/fit-priority/fit-priority-sizes.html`
 
 </details>
 
@@ -62,7 +62,7 @@ Ran 2026-12-29 22:56 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
 
 **Passed**: All 438 tests ran as expected.
 
-The patch's web_tests and the regression folders below, in an AddressSanitizer build with leak detection. A crash, memory error or leak fails a test, even if it passes when run again.
+The patch's web_tests and the regression folders below, in an AddressSanitizer build with leak detection. A crash, memory error or leak fails a test, even if it passes when run again. A leak doesn't count only if it's as common with the feature off and Chromium's own leak tests show it too.
 
 Ran 2026-12-29 22:56 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
 
