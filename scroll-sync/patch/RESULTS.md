@@ -76,11 +76,11 @@ The patch's web_tests and the regression folders below, in an AddressSanitizer b
 
 Ran 2026-12-30 05:56 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
 
-570 tests: 565 passed, 2 skipped, 2 expected failures, 1 unsteady.
+570 tests: 565 passed, 2 skipped, 2 expected failures, 1 less steady.
 
 ### Didn't pass or didn't run
 
-- `external/wpt/css/cssom-view/cssom-geometryutils-connected-callback.html`: **unsteady** (TIMEOUT PASS). Failed, then passed when run again (TIMEOUT PASS). Not yet compared with the feature off.
+- `external/wpt/css/cssom-view/cssom-geometryutils-connected-callback.html`: **less steady** (TIMEOUT PASS). Fails more often with this patch, or in a different way: 14 of 300 runs with the feature on, 10 of 300 with it off, 0 of 300 in plain Chromium. Checked December 30, 2026. One test at a time: 0 of 25 failed with the feature on, 0 of 25 with it off.
   <details><summary>Log excerpt</summary>
 
   <pre>Error output:

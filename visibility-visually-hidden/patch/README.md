@@ -24,7 +24,7 @@ them cover yet.
 | --- | --- | --- |
 | Works: the proposal's tests and the patch's own tests pass | Passed: 81/81 proposal tests; web_tests: All 11 tests ran as expected. | [Details](RESULTS.md#works) |
 | Memory safety: no errors under AddressSanitizer | Passed: 1598 tests ran as expected, 69 didn't: 67 of them also fail without the feature. | [Details](RESULTS.md#memory-safety) |
-| No regressions in existing Chromium tests | Not passed: 1585 tests ran as expected, 71 didn't: 67 of them also fail without the feature. Unsteady: external/wpt/css/css-position/multicol/vrl-ltr-rtl-in-multicols.tentative.html, external/wpt/css/css-position/position-relative-table-tr-left-absolute-child.html. | [Details](RESULTS.md#regressions) |
+| No regressions in existing Chromium tests | Passed: 1586 tests ran as expected (1565 passed, 21 didn't), 70 didn't: 68 of them also fail without the feature. | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
 | Security review | Passed: the notes are in Details | [Details](RESULTS.md#security-review) |
 

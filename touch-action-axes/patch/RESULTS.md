@@ -25,17 +25,17 @@ Ran 2026-12-30 06:48 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
 
 ## Memory safety
 
-**Not passed**: 406 tests ran as expected, 27 didn't: 23 of them also fail without the feature. Unsteady: external/wpt/pointerevents/pointerevent_boundary_events_on_image_map.html.
+**Passed**: 406 tests ran as expected, 27 didn't: 23 of them also fail without the feature. 1 is flaky in Chromium with or without the patch.
 
 The patch's web_tests and the regression folders below, in an AddressSanitizer build with leak detection. A crash, memory error or leak fails a test, even if it passes when run again. A leak doesn't count only if it's as common with the feature off and Chromium's own leak tests show it too.
 
 Ran 2026-12-30 06:48 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
 
-441 tests: 389 passed, 8 skipped, 3 unexpected pass, 17 expected failures, 23 known failures, 1 unsteady.
+441 tests: 389 passed, 8 skipped, 3 unexpected pass, 17 expected failures, 23 known failures, 1 flaky in Chromium.
 
 ### Didn't pass or didn't run
 
-- `external/wpt/pointerevents/pointerevent_boundary_events_on_image_map.html`: **unsteady** (FAIL PASS). Failed, then passed when run again (FAIL PASS). Not yet compared with the feature off.
+- `external/wpt/pointerevents/pointerevent_boundary_events_on_image_map.html`: **flaky in Chromium** (FAIL PASS). Fails now and then with or without this patch: 21 of 100 runs with the feature on, 22 of 100 with it off, 19 of 100 in plain Chromium. Checked December 30, 2026.
   <details><summary>Log excerpt</summary>
 
   <pre>Test output:
@@ -691,17 +691,17 @@ Ran 2026-12-30 06:48 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
 
 ## Regressions
 
-**Not passed**: 403 tests ran as expected, 27 didn't: 23 of them also fail without the feature. Unsteady: external/wpt/pointerevents/pointerevent_boundary_events_on_image_map.html.
+**Passed**: 403 tests ran as expected, 27 didn't: 23 of them also fail without the feature. 1 is flaky in Chromium with or without the patch.
 
 Chromium's existing web_tests in the folders patch.json lists, with the feature on. A test counts if it fails with the patch and not without it, or if it only passes some of the time and that isn't shown to happen without the patch too.
 
 Ran 2026-12-30 06:48 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
 
-438 tests: 388 passed, 8 skipped, 3 unexpected pass, 15 expected failures, 23 known failures, 1 unsteady.
+438 tests: 388 passed, 8 skipped, 3 unexpected pass, 15 expected failures, 23 known failures, 1 flaky in Chromium.
 
 ### Didn't pass or didn't run
 
-- `external/wpt/pointerevents/pointerevent_boundary_events_on_image_map.html`: **unsteady** (FAIL PASS). Failed, then passed when run again (FAIL PASS). Not yet compared with the feature off.
+- `external/wpt/pointerevents/pointerevent_boundary_events_on_image_map.html`: **flaky in Chromium** (FAIL PASS). Fails now and then with or without this patch: 17 of 100 runs with the feature on, 20 of 100 with it off, 14 of 100 in plain Chromium. Checked December 30, 2026.
   <details><summary>Log excerpt</summary>
 
   <pre>Test output:
