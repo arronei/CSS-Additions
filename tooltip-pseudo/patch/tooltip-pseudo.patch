@@ -1,4 +1,4 @@
-From 13fa44baa9066615369bf453cf5bf434f42041f9 Mon Sep 17 00:00:00 2001
+From efe179307287c16a14d3531814b0b08ee8b0cdaa Mon Sep 17 00:00:00 2001
 From: Arron Eicholz <arronei@me.com>
 Date: Thu, 17 Dec 2026 09:46:43 -0800
 Subject: [PATCH] [WPI] tooltip pseudo-element
@@ -41,7 +41,7 @@ Not upstreamed: an experiment published by Web Platform Incubator (WPI).
  .../css/resolver/element_style_resources.h    |   8 +
  .../core/css/resolver/style_adjuster.cc       |  16 +
  .../core/css/resolver/style_cascade.cc        |  12 +
- .../core/css/resolver/style_resolver.cc       |  17 +
+ .../core/css/resolver/style_resolver.cc       |  24 +-
  .../core/css/resolver/style_resolver_state.cc |  19 +
  .../core/css/resolver/style_resolver_state.h  |   4 +
  .../blink/renderer/core/css/rule_set.cc       |   6 +
@@ -92,7 +92,7 @@ Not upstreamed: an experiment published by Web Platform Incubator (WPI).
  .../displayed-max-inline-size-ref.html        |   7 +
  .../displayed-max-inline-size.html            |  21 +
  .../tooltip-pseudo/displayed-none-ref.html    |   6 +
- .../tooltip-pseudo/displayed-not-exposed.html |  49 ++
+ .../tooltip-pseudo/displayed-not-exposed.html |  52 ++
  .../displayed-pointer-leaves.html             |  23 +
  .../tooltip-pseudo/displayed-press.html       |  31 +
  .../displayed-svg-title-ref.html              |   7 +
@@ -119,7 +119,7 @@ Not upstreamed: an experiment published by Web Platform Incubator (WPI).
  .../tooltip-pseudo/tooltip-properties.html    | 241 +++++++
  .../tooltip-pseudo/tooltip-system-colors.html |  56 ++
  tools/metrics/histograms/enums.xml            |   2 +
- 105 files changed, 4056 insertions(+), 15 deletions(-)
+ 105 files changed, 4065 insertions(+), 16 deletions(-)
  create mode 100644 third_party/blink/renderer/core/css/tooltip.css
  create mode 100644 third_party/blink/renderer/core/dom/tooltip_controller.cc
  create mode 100644 third_party/blink/renderer/core/dom/tooltip_controller.h
@@ -980,7 +980,7 @@ index cbf9d2e967cd53f7bab6f21bf5c4f4c70f8f52ab..4671745734937bce393f8a734b99463c
            }
          });
 diff --git a/third_party/blink/renderer/core/css/resolver/style_resolver.cc b/third_party/blink/renderer/core/css/resolver/style_resolver.cc
-index eceaeb17ed9650cb2a456252c1e1daaa3de9505b..0d722b39db44d27d5b3fea581b811a994eafd117 100644
+index eceaeb17ed9650cb2a456252c1e1daaa3de9505b..dec73ba7ba1a86dc02113a1447a23ccdd4e8a1e2 100644
 --- a/third_party/blink/renderer/core/css/resolver/style_resolver.cc
 +++ b/third_party/blink/renderer/core/css/resolver/style_resolver.cc
 @@ -103,6 +103,7 @@
@@ -1028,6 +1028,20 @@ index eceaeb17ed9650cb2a456252c1e1daaa3de9505b..0d722b39db44d27d5b3fea581b811a99
    const MatchResult& match_result = cascade.GetMatchResult();
  
    if (IsForPseudoElement(*element, style_request)) {
+@@ -2894,7 +2911,12 @@ bool StyleResolver::ApplyAnimatedStyle(
+       (animating_element->IsSVGElement() &&
+        To<SVGElement>(animating_element)->CorrespondingElement() == &element) ||
+       DynamicTo<PseudoElement>(animating_element)
+-              ->UltimateOriginatingElement() == &element);
++              ->UltimateOriginatingElement() == &element ||
++      // WPI: a displayed tooltip is a child of the document element, and has
++      // the style of the ::tooltip of its originating element.
++      (IsA<TooltipPseudoElement>(animating_element) &&
++       &To<TooltipPseudoElement>(animating_element)->OriginatingElement() ==
++           &element));
+ 
+   if (!IsAnimationStyleChange(*animating_element) ||
+       !state.StyleBuilder().BaseData()) {
 diff --git a/third_party/blink/renderer/core/css/resolver/style_resolver_state.cc b/third_party/blink/renderer/core/css/resolver/style_resolver_state.cc
 index 9897d9cbfc7ff3784c0baca7192b76b280749214..e483a6f2ee3188ee161ab61765267ecdc908e0d7 100644
 --- a/third_party/blink/renderer/core/css/resolver/style_resolver_state.cc
@@ -3585,10 +3599,10 @@ index 0000000000000000000000000000000000000000..44ed1498ab159f82963438d7097fc635
 +<div class="target"></div>
 diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-not-exposed.html b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-not-exposed.html
 new file mode 100644
-index 0000000000000000000000000000000000000000..3e291fbad1463e7b54d388644ce9a832e226e1e7
+index 0000000000000000000000000000000000000000..58987a114bfb1f692d9d51788d7898a8e372e2e6
 --- /dev/null
 +++ b/third_party/blink/web_tests/wpt_internal/tooltip-pseudo/displayed-not-exposed.html
-@@ -0,0 +1,49 @@
+@@ -0,0 +1,52 @@
 +<!doctype html>
 +<meta charset="utf-8">
 +<title>Script does not see a displayed tooltip</title>
@@ -3607,7 +3621,10 @@ index 0000000000000000000000000000000000000000..3e291fbad1463e7b54d388644ce9a832
 +<body>
 +<div class="target" title="XX"></div>
 +<script>
++const loaded = new Promise((resolve) => addEventListener('load', resolve, {once: true}));
 +promise_test(async (t) => {
++  // The parser still adds nodes before this.
++  await loaded;
 +  const seen = [];
 +  for (const type of ['transitionrun', 'transitionstart', 'transitionend', 'animationstart', 'scroll', 'resize',
 +                      'toggle', 'beforetoggle', 'slotchange', 'focusin']) {
