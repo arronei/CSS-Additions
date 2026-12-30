@@ -632,7 +632,7 @@ Ran 2026-12-29 16:42 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
 
 ### Didn't pass or didn't run
 
-- `fast/borders/table-borders.html`: **unsteady** (TIMEOUT PASS). Failed, then passed when run again (TIMEOUT PASS). Not yet compared with the feature off.
+- `fast/borders/table-borders.html`: **unsteady** (TIMEOUT PASS). Failed, then passed when run again. It didn't fail again: 0 of 300 runs with the feature on, 0 of 300 with it off, 0 of 300 in plain Chromium. It counts until the next full run passes. Checked December 30, 2026.
 - `fast/borders/border-radius-with-composited-child.html`: **known failure** (FAIL FAIL FAIL FAIL). Also fails with every proposal feature turned off in this build, four times out of four, so no proposal caused it.
   <details><summary>Log excerpt</summary>
 

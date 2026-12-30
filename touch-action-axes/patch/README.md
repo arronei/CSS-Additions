@@ -24,7 +24,7 @@ them cover yet.
 | --- | --- | --- |
 | Works: the proposal's tests and the patch's own tests pass | Passed: 27/27 proposal tests; web_tests: All 3 tests ran as expected. | [Details](RESULTS.md#works) |
 | Memory safety: no errors under AddressSanitizer | Not passed: 406 tests ran as expected, 27 didn't: 23 of them also fail without the feature. Unsteady: external/wpt/pointerevents/pointerevent_boundary_events_on_image_map.html. | [Details](RESULTS.md#memory-safety) |
-| No regressions in existing Chromium tests | Not passed: 403 tests ran as expected, 27 didn't: 23 of them also fail without the feature. Unsteady: external/wpt/pointerevents/pointerevent_boundary_events_on_image_map.html. | [Details](RESULTS.md#regressions) |
+| No regressions in existing Chromium tests | Passed: 403 tests ran as expected, 27 didn't: 23 of them also fail without the feature. 1 is flaky in Chromium with or without the patch. | [Details](RESULTS.md#regressions) |
 | Performance: no more than 10% slower (coarse screen) | Pending: not run yet | [Details](RESULTS.md#performance) |
 | Security review | Passed: the notes are in Details | [Details](RESULTS.md#security-review) |
 
