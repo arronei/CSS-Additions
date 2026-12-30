@@ -532,7 +532,7 @@ Ran 2026-12-29 20:20 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
 
 #### Didn't pass or didn't run
 
-- `fast/css/getComputedStyle/computed-style-without-renderer-listing.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
+- `fast/css/getComputedStyle/computed-style-without-renderer-listing.html`: **failed** (FAIL FAIL FAIL FAIL). Fails more often with this patch, or in a different way: 100 of 100 runs with the feature on, 0 of 100 with it off, 0 of 100 in plain Chromium. Checked December 30, 2026.
   <details><summary>Log excerpt</summary>
 
   <pre>Test output:
@@ -553,7 +553,7 @@ Ran 2026-12-29 20:20 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
   -webkit-line-break: auto</pre>
 
   </details>
-- `fast/css/getComputedStyle/computed-style-listing.html`: **failed** (FAIL FAIL FAIL FAIL). Failed.
+- `fast/css/getComputedStyle/computed-style-listing.html`: **failed** (FAIL FAIL FAIL FAIL). Fails more often with this patch, or in a different way: 100 of 100 runs with the feature on, 0 of 100 with it off, 0 of 100 in plain Chromium. Checked December 30, 2026.
   <details><summary>Log excerpt</summary>
 
   <pre>Test output:
