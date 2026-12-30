@@ -2,7 +2,7 @@
 
 This folder holds a Chromium patch that implements [CSS Grid Decoration](../) natively, behind a runtime flag. Build Chromium
 with it to try the proposal without its polyfill and to run its conformance tests against a real implementation.
-Project Incubator updates the patch every day so that it still applies to the latest Chromium.
+Web Platform Incubator (WPI) updates the patch every day so that it still applies to the latest Chromium.
 
 | | |
 | --- | --- |
@@ -15,9 +15,9 @@ Project Incubator updates the patch every day so that it still applies to the la
 
 ## Checks
 
-Project Incubator publishes a patch as soon as it's written, marked as not built or tested yet, and fills in these
+WPI publishes a patch as soon as it's written, marked as not built or tested yet, and fills in these
 results as they come in, on the revision above. Its
-[quality gates](https://github.com/arronei/project-incubator#quality-gates) say what each check covers and what none of
+[quality gates](https://github.com/arronei/web-platform-incubator#quality-gates) say what each check covers and what none of
 them cover yet.
 
 | Check | Result | |
@@ -46,25 +46,33 @@ Adds the `::grid-row()`, `::grid-column()`, `::grid-cell()` and `::grid-area()` 
 
 **Style**
 
-- All four are one internal pseudo-element, with no `PseudoElement` or layout object.
+- All four are one internal pseudo-element, with no layout object. A decoration gets a `PseudoElement` only when its style has animations or transitions.
 - When the grid container is styled, matching rules record which kinds of decoration it may have in a new 4-bit ComputedStyle field.
 - A decoration's style is resolved with a key that names its row and column numbers (counted from line 1 and from the end) or its area. It inherits from the container and is cached on the container's style.
 - `getComputedStyle(grid, '::grid-row(3)')` and the like update layout and return the style of the decoration that the integer, integer pair or name identifies, or nothing.
+
+**Animations**
+
+- Animations, transitions and `@starting-style` run on decorations, from the rendering update in which the decoration first exists.
+- A track keeps its animations when tracks after it are added or removed.
+- Animation and transition events are sent to the grid container, with a `pseudoElement` such as `::grid-row(2)`.
 
 **Painting**
 
 - The grid container's painter draws decorations after its background and border and before gap decorations, as one cached display item. In a scroll container they are painted in the scrolling contents.
 - The order is columns, rows, cells, areas (by first row, then column). Each is an isolated group with `opacity` and `mix-blend-mode`.
-- They use `inset` (`auto` is 0, percentages are of the rectangle), `box-shadow`, `background-color`, `border`, `border-radius`, `corner-shape` and `outline`.
+- They use `inset` (`auto` is 0, percentages are of the rectangle), `box-shadow`, the background properties (with images and gradients), `border`, `border-image`, `border-radius`, `corner-shape` and `outline`.
+- They are clipped by `overflow: clip` as well as by a scroll container.
+- In a grid broken across columns or pages, each decoration is broken with the tracks it covers, and `box-decoration-break` says how.
+- A `display: grid-lanes` container has decorations for the rows or columns it has. A row or column decoration is as long as the content box.
 - The grid repaints when its style changes or it is laid out again.
 
 ### Not implemented yet
 
-- Background images and gradients (and so background-blend-mode, background-clip: text and multiple layers) aren't painted: only background-color is, clipped to the border or padding box as the bottom layer's background-clip says. Image painting works from a layout object's own box.
-- border-image and border-shape aren't painted, and the decoration's images are never loaded (its style is resolved as for getComputedStyle). outline-style: auto isn't painted.
-- Transitions and animations don't run on decorations (they have no element to run on).
-- A grid broken across fragmentainers isn't decorated (box-decoration-break has nothing to act on).
-- display: grid-lanes containers aren't decorated (they aren't LayoutGrid).
+- `border-shape` and `outline-style: auto` aren't painted, and `background-clip: text` clips everything away, because a decoration has no text.
+- `element.animate()` with a `pseudoElement` such as `::grid-row(2)` has no effect.
+- The animations of a track before line 1 start again when the number of tracks after it changes.
+- In a broken grid lanes container, rows aren't moved to where the breaks put them.
 - Decorations aren't added to the grid's ink overflow, so one that reaches outside a grid that is itself outside the viewport may be culled.
 - Subgrid geometry is unverified: a subgrid's track collection is used as LayoutGrid hands it out.
 - Only the first 1000 tracks in each axis and the first 10000 cells and 1000 areas are decorated, because each decoration resolves its own style.
@@ -100,7 +108,7 @@ gclient sync
 python3 path/to/apply-patches.py path/to/grid-decoration.patch
 ```
 
-[`apply-patches.py`](https://github.com/arronei/project-incubator/blob/main/tools/apply-patches.py) runs `git am` for you. The patch stands alone, and you can stack it
+[`apply-patches.py`](https://github.com/arronei/web-platform-incubator/blob/main/tools/apply-patches.py) runs `git am` for you. The patch stands alone, and you can stack it
 with other CSS Additions patches made on the same day: list them all in one command, or run it again for each. Every patch
 carries the same **Enable CSS Additions** switch for `chrome://flags`, and where two patches add entries to the same spot in
 one of Chromium's lists, the script keeps both. It stops only on a conflict that needs a person.
@@ -128,8 +136,11 @@ The patch changes these files:
 - `third_party/blink/renderer/core/css/rule_set.cc`
 - `third_party/blink/renderer/core/css/selector_checker.cc`
 - `third_party/blink/renderer/core/dom/element.cc`
+- `third_party/blink/renderer/core/dom/pseudo_element.cc`
 - `third_party/blink/renderer/core/inspector/inspector_dom_agent.cc`
 - `third_party/blink/renderer/core/layout/layout_object.cc`
+- `third_party/blink/renderer/core/paint/box_background_paint_context.cc`
+- `third_party/blink/renderer/core/paint/box_background_paint_context.h`
 - `third_party/blink/renderer/core/paint/box_fragment_painter.cc`
 - `third_party/blink/renderer/core/paint/box_paint_invalidator.cc`
 - `third_party/blink/renderer/core/paint/box_painter.cc`
@@ -262,7 +273,16 @@ vpython3 third_party/blink/tools/run_web_tests.py -t Default --additional-driver
 
 ## Changes since the last patch
 
-First patch.
+**New**
+
+- Background images, gradients and `border-image` are painted, and load.
+- Animations, transitions and `@starting-style` run on decorations.
+- Grids broken across columns or pages have decorations, with `box-decoration-break`.
+- `display: grid-lanes` containers have decorations.
+
+**Fixed**
+
+- `overflow: clip` clips decorations.
 
 ## Feedback
 
