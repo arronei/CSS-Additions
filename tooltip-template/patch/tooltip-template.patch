@@ -1,17 +1,17 @@
-From 36fdb2227b5eee5966c86a30e127e68d22d4d937 Mon Sep 17 00:00:00 2001
+From b5b62dc73ba4067bcc076f9409491d50367dc851 Mon Sep 17 00:00:00 2001
 From: Arron Eicholz <arronei@me.com>
 Date: Thu, 17 Dec 2026 09:56:40 -0800
 Subject: [PATCH] [WPI] tooltip-template property
 
 Adds the tooltip-template property (none | <id-selector>, not inherited).
 On a ::tooltip whose value names a <template>, the tooltip box gets a
-tooltip tree made from it (core/css/tooltip_tree.h): the template's :host
-rules style the box, a template whose slot is missing or hidden isn't
-used, and the template's images and fonts are fetched when an element
-that uses it is rendered. Nothing draws the tree yet. Gated on the
-TooltipTemplate runtime feature (implied by CSSAdditions); ::tooltip
-itself comes from the tooltip-pseudo patch. Tests are in
-web_tests/wpt_internal/tooltip-template/.
+tooltip tree made from it (core/css/tooltip_tree.h): the template's
+:host rules style the box, a template whose slot is missing or hidden
+isn't used, and the template's images and fonts are fetched when an
+element that uses it is rendered. Each displayed tooltip gets a copy of
+the tree. Gated on the TooltipTemplate runtime feature (implied by
+CSSAdditions); ::tooltip itself comes from the tooltip-pseudo patch.
+Tests are in web_tests/wpt_internal/tooltip-template/.
 
 Not upstreamed: an experiment published by Web Platform Incubator (WPI).
 ---
@@ -20,6 +20,7 @@ Not upstreamed: an experiment published by Web Platform Incubator (WPI).
  chrome/browser/flag_descriptions.h            |    6 +
  .../use_counter/metrics/css_property_id.mojom |    1 +
  third_party/blink/renderer/core/css/build.gni |    2 +
+ .../core/css/container_query_evaluator.cc     |    7 +
  .../core/css/css_custom_ident_value.cc        |   14 +
  .../core/css/css_custom_ident_value.h         |    7 +
  .../renderer/core/css/css_properties.json5    |   18 +
@@ -27,38 +28,87 @@ Not upstreamed: an experiment published by Web Platform Incubator (WPI).
  .../core/css/element_rule_collector.cc        |   31 +
  .../core/css/element_rule_collector.h         |    9 +
  .../properties/longhands/longhands_custom.cc  |   33 +
- .../core/css/resolver/style_resolver.cc       |   53 +-
+ .../core/css/resolver/style_adjuster.cc       |   15 +
+ .../core/css/resolver/style_resolver.cc       |   60 +-
  .../core/css/resolver/style_resolver.h        |    1 +
  .../blink/renderer/core/css/style_request.h   |   10 +
- .../blink/renderer/core/css/tooltip_tree.cc   | 1024 +++++++++++++++++
- .../blink/renderer/core/css/tooltip_tree.h    |  266 +++++
+ .../blink/renderer/core/css/tooltip_tree.cc   | 1348 +++++++++++++++++
+ .../blink/renderer/core/css/tooltip_tree.h    |  301 ++++
  .../blink/renderer/core/dom/element.cc        |   13 +
+ third_party/blink/renderer/core/dom/element.h |    8 +
+ .../renderer/core/html/html_image_element.h   |    7 +
  .../platform/runtime_enabled_features.json5   |   14 +
- .../wpt_internal/tooltip-template/README.md   |   73 ++
- .../tooltip-template/REQUIREMENTS.md          |  355 ++++++
+ .../wpt_internal/tooltip-template/README.md   |   73 +
+ .../tooltip-template/REQUIREMENTS.md          |  355 +++++
  .../tooltip-template/baseline-passes.json     |   23 +
- .../tooltip-template/edge-cases.html          |  402 +++++++
+ .../displayed-encapsulation-ref.html          |   10 +
+ .../displayed-encapsulation.html              |   28 +
+ .../displayed-host-rules-ref.html             |    7 +
+ .../displayed-host-rules.html                 |   25 +
+ .../displayed-images-ref.html                 |   11 +
+ .../tooltip-template/displayed-images.html    |   33 +
+ .../displayed-line-feed-ref.html              |    7 +
+ .../tooltip-template/displayed-line-feed.html |   29 +
+ .../tooltip-template/displayed-no-fetch.html  |   46 +
+ .../displayed-no-slot-ref.html                |    7 +
+ .../tooltip-template/displayed-no-slot.html   |   25 +
+ .../displayed-overflow-ref.html               |   10 +
+ .../tooltip-template/displayed-overflow.html  |   25 +
+ .../displayed-slot-hidden-later-ref.html      |    7 +
+ .../displayed-slot-hidden-later.html          |   28 +
+ .../displayed-template-changes-ref.html       |   10 +
+ .../displayed-template-changes.html           |   29 +
+ .../displayed-title-changes-ref.html          |   10 +
+ .../displayed-title-changes.html              |   29 +
+ .../tooltip-template/displayed-tree-ref.html  |   11 +
+ .../tooltip-template/displayed-tree.html      |   27 +
+ .../tooltip-template/edge-cases.html          |  402 +++++
+ .../tooltip-template/support/displayed.css    |   12 +
+ .../tooltip-template/support/displayed.js     |   33 +
  .../tooltip-template/support/helpers.js       |  171 +++
  .../tooltip-template/support/hide-slot.css    |    3 +
  .../tooltip-template/support/noop.js          |    2 +
  .../tooltip-template/support/tip.svg          |    1 +
  .../tooltip-template-accessibility.html       |   42 +
- .../tooltip-template-host.html                |  129 +++
- .../tooltip-template-inert.html               |   69 ++
- .../tooltip-template-manual.html              |  428 +++++++
+ .../tooltip-template-host.html                |  129 ++
+ .../tooltip-template-inert.html               |   69 +
+ .../tooltip-template-manual.html              |  428 ++++++
  .../tooltip-template-parsing.html             |  114 ++
  .../tooltip-template-resolving.html           |  124 ++
- .../tooltip-template-resources.html           |  212 ++++
- .../tooltip-template-slot.html                |  273 +++++
- .../tooltip-template-white-space.html         |   71 ++
+ .../tooltip-template-resources.html           |  212 +++
+ .../tooltip-template-slot.html                |  273 ++++
+ .../tooltip-template-white-space.html         |   71 +
  tools/metrics/histograms/enums.xml            |    2 +
- 37 files changed, 4008 insertions(+), 1 deletion(-)
+ 64 files changed, 4870 insertions(+), 1 deletion(-)
  create mode 100644 third_party/blink/renderer/core/css/tooltip_tree.cc
  create mode 100644 third_party/blink/renderer/core/css/tooltip_tree.h
  create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-template/README.md
  create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-template/REQUIREMENTS.md
  create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-template/baseline-passes.json
+ create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-encapsulation-ref.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-encapsulation.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-host-rules-ref.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-host-rules.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-images-ref.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-images.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-line-feed-ref.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-line-feed.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-no-fetch.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-no-slot-ref.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-no-slot.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-overflow-ref.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-overflow.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-slot-hidden-later-ref.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-slot-hidden-later.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-template-changes-ref.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-template-changes.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-title-changes-ref.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-title-changes.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-tree-ref.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-tree.html
  create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-template/edge-cases.html
+ create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-template/support/displayed.css
+ create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-template/support/displayed.js
  create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-template/support/helpers.js
  create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-template/support/hide-slot.css
  create mode 100644 third_party/blink/web_tests/wpt_internal/tooltip-template/support/noop.js
@@ -147,6 +197,31 @@ index 42a1145..d484288 100644
    "try_tactic_transform.h",
    "try_value_flips.cc",
    "try_value_flips.h",
+diff --git a/third_party/blink/renderer/core/css/container_query_evaluator.cc b/third_party/blink/renderer/core/css/container_query_evaluator.cc
+index cd21d40..514c7a4 100644
+--- a/third_party/blink/renderer/core/css/container_query_evaluator.cc
++++ b/third_party/blink/renderer/core/css/container_query_evaluator.cc
+@@ -15,6 +15,7 @@
+ #include "third_party/blink/renderer/core/css/style_change_reason.h"
+ #include "third_party/blink/renderer/core/css/style_engine.h"
+ #include "third_party/blink/renderer/core/css/style_recalc_context.h"
++#include "third_party/blink/renderer/core/css/tooltip_tree.h"
+ #include "third_party/blink/renderer/core/dom/document.h"
+ #include "third_party/blink/renderer/core/dom/flat_tree_traversal.h"
+ #include "third_party/blink/renderer/core/dom/node-inl.h"
+@@ -124,6 +125,12 @@ Element* ContainerQueryEvaluator::FindContainer(
+   // TODO(crbug.com/1213888): Cache results.
+   for (Element* element = starting_element; element;
+        element = FlatTreeTraversal::ParentElement(*element)) {
++    // WPI: tooltip-template. A container query in a tooltip tree can't look
++    // out of it, to the box or the page.
++    // https://arronei.github.io/CSS-Additions/tooltip-template/spec/#encapsulation
++    if (TooltipTemplates::IsDisplayedBox(*element)) {
++      return nullptr;
++    }
+     if (const ComputedStyle* style = element->GetComputedStyle()) {
+       if (style->StyleType() == kPseudoIdNone) {
+         if (Matches(*style, container_selector)) {
 diff --git a/third_party/blink/renderer/core/css/css_custom_ident_value.cc b/third_party/blink/renderer/core/css/css_custom_ident_value.cc
 index 8790bc8..e5ee040 100644
 --- a/third_party/blink/renderer/core/css/css_custom_ident_value.cc
@@ -373,8 +448,41 @@ index 8d40bbe..e273b14 100644
  const CSSValue* ViewTransitionName::ParseSingleValue(
      CSSParserTokenStream& stream,
      const CSSParserContext& context,
+diff --git a/third_party/blink/renderer/core/css/resolver/style_adjuster.cc b/third_party/blink/renderer/core/css/resolver/style_adjuster.cc
+index 1ec7400..8091f71 100644
+--- a/third_party/blink/renderer/core/css/resolver/style_adjuster.cc
++++ b/third_party/blink/renderer/core/css/resolver/style_adjuster.cc
+@@ -36,6 +36,7 @@
+ #include "third_party/blink/renderer/core/css/resolver/style_resolver_state.h"
+ #include "third_party/blink/renderer/core/css/style_change_reason.h"
+ #include "third_party/blink/renderer/core/css/style_engine.h"
++#include "third_party/blink/renderer/core/css/tooltip_tree.h"
+ #include "third_party/blink/renderer/core/css_value_keywords.h"
+ #include "third_party/blink/renderer/core/dom/container_node.h"
+ #include "third_party/blink/renderer/core/dom/document.h"
+@@ -1612,6 +1613,20 @@ void StyleAdjuster::RunUncacheableStyleAdjustment(
+     const Element* element_or_pseudo_element,
+     const Element* styled_element,
+     const ComputedStyle* parent_style) {
++  // WPI: tooltip-template. Nothing in a displayed tooltip scrolls. This isn't
++  // in AdjustComputedStyle(), because the style there can be shared.
++  // https://arronei.github.io/CSS-Additions/tooltip-template/spec/#inert
++  if (TooltipTemplates::IsInDisplayedTooltip(element)) {
++    if (builder.OverflowX() == EOverflow::kAuto ||
++        builder.OverflowX() == EOverflow::kScroll) {
++      builder.SetOverflowX(EOverflow::kHidden);
++    }
++    if (builder.OverflowY() == EOverflow::kAuto ||
++        builder.OverflowY() == EOverflow::kScroll) {
++      builder.SetOverflowY(EOverflow::kHidden);
++    }
++  }
++
+   // Elements are almost never view transition scopes (i.e., we get an
+   // early-out), so it's just as cheap to do the logic here as in
+   // AdjustComputedStyle().
 diff --git a/third_party/blink/renderer/core/css/resolver/style_resolver.cc b/third_party/blink/renderer/core/css/resolver/style_resolver.cc
-index eceaeb1..dd06b3b 100644
+index eceaeb1..5f83e0f 100644
 --- a/third_party/blink/renderer/core/css/resolver/style_resolver.cc
 +++ b/third_party/blink/renderer/core/css/resolver/style_resolver.cc
 @@ -94,6 +94,7 @@
@@ -385,7 +493,21 @@ index eceaeb1..dd06b3b 100644
  #include "third_party/blink/renderer/core/dom/element.h"
  #include "third_party/blink/renderer/core/dom/first_letter_pseudo_element.h"
  #include "third_party/blink/renderer/core/dom/flat_tree_traversal.h"
-@@ -1103,6 +1104,27 @@ void MatchOuterScopeRules(const Element& matching_element,
+@@ -987,6 +988,13 @@ void MatchElementScopeRules(const Element& element,
+ void MatchOuterScopeRules(const Element& matching_element,
+                           ElementRuleCollector& collector,
+                           StyleRuleUsageTracker* tracker) {
++  // WPI: tooltip-template. The page's rules never reach a displayed tooltip
++  // tree, not even with ::part().
++  // https://arronei.github.io/CSS-Additions/tooltip-template/spec/#encapsulation
++  if (TooltipTemplates::IsInDisplayedTooltip(matching_element)) {
++    return;
++  }
++
+   // Because ::part() is never allowed after ::part(), or after another
+   // pseudo-element, and because elements (generally those in UA shadow trees,
+   // but this is also used for VTT) that are exposed as pseudos ("shadow
+@@ -1103,6 +1111,27 @@ void MatchOuterScopeRules(const Element& matching_element,
  
  }  // namespace
  
@@ -413,7 +535,7 @@ index eceaeb1..dd06b3b 100644
  void StyleResolver::MatchPositionTryRules(ElementRuleCollector& collector) {
    collector.AddTryStyleProperties();
    collector.AddTryTacticsStyleProperties();
-@@ -1362,6 +1384,7 @@ void StyleResolver::MatchAllRules(StyleResolverState& state,
+@@ -1362,6 +1391,7 @@ void StyleResolver::MatchAllRules(StyleResolverState& state,
    // mapped from HTML.
    MatchPresentationalHints(state, collector);
  
@@ -421,7 +543,7 @@ index eceaeb1..dd06b3b 100644
    MatchAuthorRules(element, collector);
  
    if (element.IsStyledElement() && !state.IsForPseudoElement()) {
-@@ -1463,6 +1486,18 @@ const ComputedStyle* StyleResolver::ResolveStyle(
+@@ -1463,6 +1493,18 @@ const ComputedStyle* StyleResolver::ResolveStyle(
    DCHECK(GetDocument().GetFrame());
    DCHECK(GetDocument().GetSettings());
  
@@ -440,7 +562,7 @@ index eceaeb1..dd06b3b 100644
    // The StyleResolverState is where we actually end up accumulating the
    // computed style. It's just a convenient way of not having to send
    // a lot of input/output variables around between the different functions.
-@@ -1483,13 +1518,22 @@ const ComputedStyle* StyleResolver::ResolveStyle(
+@@ -1483,13 +1525,22 @@ const ComputedStyle* StyleResolver::ResolveStyle(
      state.StyleBuilder().SetIsEnsuredInDisplayNone(true);
    }
  
@@ -464,7 +586,7 @@ index eceaeb1..dd06b3b 100644
      INCREMENT_STYLE_STATS_COUNTER(GetDocument().GetStyleEngine(),
                                    styles_animated, 1);
      StyleAdjuster::AdjustComputedStyle(
-@@ -2070,6 +2114,13 @@ void StyleResolver::ApplyBaseStyleNoCache(
+@@ -2070,6 +2121,13 @@ void StyleResolver::ApplyBaseStyleNoCache(
          style_request.matching_behavior != kMatchAllRulesExcludingSMIL);
    }
  
@@ -520,10 +642,10 @@ index 357f68c..5f399fa 100644
        : parent_override(parent_override),
 diff --git a/third_party/blink/renderer/core/css/tooltip_tree.cc b/third_party/blink/renderer/core/css/tooltip_tree.cc
 new file mode 100644
-index 0000000..9e6073f
+index 0000000..a465c67
 --- /dev/null
 +++ b/third_party/blink/renderer/core/css/tooltip_tree.cc
-@@ -0,0 +1,1024 @@
+@@ -0,0 +1,1348 @@
 +// Copyright 2026 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -534,9 +656,13 @@ index 0000000..9e6073f
 +#include <initializer_list>
 +#include <utility>
 +
++#include "base/functional/function_ref.h"
 +#include "base/location.h"
++#include "third_party/blink/public/common/metrics/document_update_reason.h"
 +#include "third_party/blink/public/platform/task_type.h"
 +#include "third_party/blink/renderer/bindings/core/v8/v8_mutation_observer_init.h"
++#include "third_party/blink/renderer/core/css/css_property_value.h"
++#include "third_party/blink/renderer/core/css/css_property_value_set.h"
 +#include "third_party/blink/renderer/core/css/css_selector.h"
 +#include "third_party/blink/renderer/core/css/media_list.h"
 +#include "third_party/blink/renderer/core/css/mixin_map.h"
@@ -545,6 +671,7 @@ index 0000000..9e6073f
 +#include "third_party/blink/renderer/core/css/resolver/scoped_style_resolver.h"
 +#include "third_party/blink/renderer/core/css/resolver/style_resolver.h"
 +#include "third_party/blink/renderer/core/css/rule_set.h"
++#include "third_party/blink/renderer/core/css/style_change_reason.h"
 +#include "third_party/blink/renderer/core/css/style_engine.h"
 +#include "third_party/blink/renderer/core/css/style_recalc_context.h"
 +#include "third_party/blink/renderer/core/css/style_sheet_contents.h"
@@ -564,14 +691,18 @@ index 0000000..9e6073f
 +#include "third_party/blink/renderer/core/frame/csp/content_security_policy.h"
 +#include "third_party/blink/renderer/core/html/custom/custom_element_registry_assignment.h"
 +#include "third_party/blink/renderer/core/html/html_div_element.h"
++#include "third_party/blink/renderer/core/html/html_image_element.h"
++#include "third_party/blink/renderer/core/html/html_source_element.h"
 +#include "third_party/blink/renderer/core/html/html_style_element.h"
 +#include "third_party/blink/renderer/core/html/html_template_element.h"
 +#include "third_party/blink/renderer/core/html/parser/html_parser_idioms.h"
 +#include "third_party/blink/renderer/core/html_names.h"
++#include "third_party/blink/renderer/core/loader/resource/image_resource_content.h"
 +#include "third_party/blink/renderer/core/style/computed_style_constants.h"
 +#include "third_party/blink/renderer/core/style/content_data.h"
 +#include "third_party/blink/renderer/core/style/scoped_css_name.h"
 +#include "third_party/blink/renderer/core/svg/svg_element.h"
++#include "third_party/blink/renderer/core/svg/svg_title_element.h"
 +#include "third_party/blink/renderer/core/svg/svg_uri_reference.h"
 +#include "third_party/blink/renderer/core/svg_names.h"
 +#include "third_party/blink/renderer/platform/bindings/exception_state.h"
@@ -581,6 +712,7 @@ index 0000000..9e6073f
 +#include "third_party/blink/renderer/platform/weborigin/kurl.h"
 +#include "third_party/blink/renderer/platform/wtf/casting.h"
 +#include "third_party/blink/renderer/platform/wtf/functional.h"
++#include "third_party/blink/renderer/platform/wtf/text/strcat.h"
 +#include "third_party/blink/renderer/platform/wtf/text/string_view.h"
 +#include "third_party/blink/renderer/platform/wtf/text/text_position.h"
 +#include "third_party/blink/renderer/platform/wtf/wtf.h"
@@ -802,6 +934,9 @@ index 0000000..9e6073f
 +      // A tooltip's images are fetched before it is displayed, so they can't
 +      // wait to be near the viewport.
 +      "loading",
++      // In a user agent shadow tree, this would make the element match a
++      // pseudo-element selector.
++      "pseudo",
 +  });
 +  for (const char* ignored : kIgnoredAttributes) {
 +    if (name == ignored) {
@@ -829,9 +964,107 @@ index 0000000..9e6073f
 +      /*reference_target=*/g_null_atom);
 +}
 +
++// The title attribute, or the title child of an SVG element. Null if there is
++// none.
++// https://arronei.github.io/CSS-Additions/tooltip-pseudo/spec/#sources
++String TooltipText(const Element& element) {
++  if (element.IsHTMLElement()) {
++    return element.FastGetAttribute(html_names::kTitleAttr);
++  }
++  if (element.IsSVGElement() && !element.IsDocumentElement()) {
++    if (const auto* title = Traversal<SVGTitleElement>::FirstChild(element)) {
++      return title->textContent();
++    }
++  }
++  return String();
++}
++
 +bool HasTooltipText(const Element& element) {
-+  const AtomicString& title = element.FastGetAttribute(html_names::kTitleAttr);
-+  return !title.IsNull() && !title.GetString().ContainsOnlyWhitespaceOrEmpty();
++  return !TooltipText(element).ContainsOnlyWhitespaceOrEmpty();
++}
++
++// Copies the descendants of a node. `copy_element` returns the copy of an
++// element, or null to leave it out with its descendants. The descendants are
++// also left out if the copy has children already. The loop doesn't recurse:
++// script can nest elements deeper than the parser does.
++void CopyDescendants(const ContainerNode& from,
++                     ContainerNode& to,
++                     Document& document,
++                     base::FunctionRef<Element*(const Element&)> copy_element) {
++  const Node* source = from.firstChild();
++  ContainerNode* parent = &to;
++  while (source) {
++    Element* copy = nullptr;
++    if (const auto* element = DynamicTo<Element>(source)) {
++      copy = copy_element(*element);
++      if (copy) {
++        parent->AppendChild(copy);
++      }
++    } else if (const auto* text = DynamicTo<Text>(source)) {
++      parent->AppendChild(Text::Create(document, text->data()));
++    }
++
++    if (copy && !copy->hasChildren() && source->hasChildren()) {
++      parent = copy;
++      source = source->firstChild();
++      continue;
++    }
++    while (source && !source->nextSibling()) {
++      source = source->parentNode();
++      if (source == &from) {
++        source = nullptr;
++      } else {
++        parent = parent->parentNode();
++      }
++    }
++    if (source) {
++      source = source->nextSibling();
++    }
++  }
++}
++
++// The user agent's rule for the tooltip slot. It is in the first layer, so any
++// other rule in the tree wins.
++// https://arronei.github.io/CSS-Additions/tooltip-template/spec/#slotting
++constexpr char kSlotAttribute[] = "-internal-tooltip-slot";
++constexpr char kSlotStyleSheet[] =
++    "@layer -internal-tooltip {"
++    " slot[-internal-tooltip-slot] { white-space: pre-line } }";
++
++CSSStyleSheet* CreateAdoptedStyleSheet(Document& document,
++                                       StyleSheetContents* contents) {
++  auto* sheet = MakeGarbageCollected<CSSStyleSheet>(contents);
++  sheet->SetConstructorDocument(document);
++  return sheet;
++}
++
++// Makes the copy of an image show what the original has loaded, or is loading.
++// https://arronei.github.io/CSS-Additions/tooltip-template/spec/#resources
++void SetLoadedImage(const HTMLImageElement& image, Element& copy) {
++  const ImageResourceContent* content = image.CachedImage();
++  if (content ? content->ErrorOccurred() : image.complete()) {
++    // Another try would be a fetch.
++    return;
++  }
++  // If the original is still about to start its fetch, both share it.
++  const KURL image_url =
++      image.GetDocument().CompleteURL(image.ImageSourceURL());
++  const String url = image_url.GetString();
++  const float ratio = image.ImageDevicePixelRatio();
++  if ((IsA<HTMLImageElement>(copy) && ratio == 1) || url.ends_with(',') ||
++      !(ratio > 0)) {
++    copy.setAttribute(html_names::kSrcAttr, AtomicString(url));
++    return;
++  }
++  copy.setAttribute(
++      html_names::kSrcsetAttr,
++      AtomicString(StrCat({url, " ", String::Number(1 / ratio), "x"})));
++}
++
++// The image that shows this <source>, or null.
++const HTMLImageElement* ImageWithSource(const Element& source) {
++  const auto* image = Traversal<HTMLImageElement>::NextSibling(source);
++  return image && image->SelectedSource() == &source ? image : nullptr;
 +}
 +
 +}  // namespace
@@ -867,47 +1100,104 @@ index 0000000..9e6073f
 +// contain, as cloning into the document and then removing them would do, but
 +// without ever making those elements or an attribute that has no effect.
 +// Elements are made raw, so no custom element is upgraded, and <script> isn't
-+// on the list. The loop doesn't recurse: script can nest elements deeper than
-+// the parser does.
++// on the list.
 +// https://arronei.github.io/CSS-Additions/tooltip-template/spec/#instantiating
 +void TooltipTree::Build(const ContainerNode& template_content) {
 +  Document& document = host_->GetDocument();
-+  const Node* source = template_content.firstChild();
-+  ContainerNode* parent = root_;
-+  while (source) {
-+    Element* copy = nullptr;
-+    if (const auto* element = DynamicTo<Element>(source)) {
-+      if (IsTooltipTreeElement(*element)) {
-+        copy = document.CreateRawElement(element->TagQName(),
-+                                         CreateElementFlags::ByCloneNode());
-+        CopyAttributes(*element, *copy);
-+        parent->AppendChild(copy);
++  CopyDescendants(
++      template_content, *root_, document,
++      [&](const Element& element) -> Element* {
++        if (!IsTooltipTreeElement(element)) {
++          return nullptr;
++        }
++        Element* copy = document.CreateRawElement(
++            element.TagQName(), CreateElementFlags::ByCloneNode());
++        CopyAttributes(element, *copy);
 +        if (!slot_ && copy->HasTagName(html_names::kSlotTag) &&
 +            copy->FastGetAttribute(html_names::kNameAttr).empty()) {
 +          slot_ = copy;
 +        }
-+      }
-+    } else if (const auto* text = DynamicTo<Text>(source)) {
-+      parent->AppendChild(Text::Create(document, text->data()));
-+    }
++        return copy;
++      });
++}
 +
-+    if (copy && source->hasChildren()) {
-+      parent = copy;
-+      source = source->firstChild();
++Element* TooltipTree::CopyInto(ShadowRoot& shadow_root,
++                               const String& text) const {
++  Document& document = shadow_root.GetDocument();
++  DCHECK(&document == &host_->GetDocument());
++  DCHECK(!shadow_root.hasChildren());
++
++  // The parsed style sheets are shared, and with them the images they loaded.
++  // The copies of the <style> elements do nothing.
++  auto* slot_contents = MakeGarbageCollected<StyleSheetContents>(
++      MakeGarbageCollected<CSSParserContext>(document));
++  slot_contents->ParseString(String(kSlotStyleSheet));
++  HeapVector<Member<CSSStyleSheet>> sheets;
++  sheets.push_back(CreateAdoptedStyleSheet(document, slot_contents));
++  for (CSSStyleSheet* sheet : style_sheets_) {
++    CSSStyleSheet* copy = CreateAdoptedStyleSheet(document, sheet->Contents());
++    copy->SetMediaQueries(sheet->MediaQueries());
++    sheets.push_back(copy);
++  }
++  shadow_root.AppendAdoptedStyleSheets(std::move(sheets));
++
++  Element* slot_copy = nullptr;
++  DocumentFragment* fragment = DocumentFragment::Create(document);
++  CopyDescendants(
++      *root_, *fragment, document, [&](const Element& element) -> Element* {
++        Element* copy = CopyForDisplay(element);
++        if (&element == slot_) {
++          // The tooltip text takes the place of the slot's own
++          // children.
++          copy->setAttribute(AtomicString(kSlotAttribute), g_empty_atom);
++          copy->AppendChild(Text::Create(document, text));
++          slot_copy = copy;
++        }
++        return copy;
++      });
++  shadow_root.AppendChild(fragment);
++  return slot_copy;
++}
++
++// Not a clone: the clone of an <img> would start to load it before its
++// attributes can be changed.
++Element* TooltipTree::CopyForDisplay(const Element& element) const {
++  Element* copy = host_->GetDocument().CreateRawElement(
++      element.TagQName(), CreateElementFlags::ByCloneNode());
++  const auto* image = DynamicTo<HTMLImageElement>(element);
++  const bool is_image_source = TakesImageSource(element);
++  for (const Attribute& attribute : element.Attributes()) {
++    const QualifiedName& name = attribute.GetName();
++    if (is_image_source &&
++        (name == html_names::kSrcAttr || name == html_names::kSrcsetAttr ||
++         name == html_names::kSizesAttr || name == html_names::kMediaAttr ||
++         name == html_names::kTypeAttr)) {
 +      continue;
 +    }
-+    while (source && !source->nextSibling()) {
-+      source = source->parentNode();
-+      if (source == &template_content) {
-+        source = nullptr;
-+      } else {
-+        parent = parent->parentNode();
-+      }
-+    }
-+    if (source) {
-+      source = source->nextSibling();
++    if (name != html_names::kStyleAttr) {
++      copy->setAttribute(name, attribute.Value());
 +    }
 +  }
++  // The values of the style attribute are shared, and with them the images they
++  // loaded.
++  if (const CSSPropertyValueSet* style = element.InlineStyle()) {
++    for (const CSSPropertyValue& property : style->Properties()) {
++      copy->SetInlineStyleProperty(property.Name(), property.Value(),
++                                   property.IsImportant());
++    }
++  }
++  if (IsA<HTMLStyleElement>(element)) {
++    copy->setAttribute(html_names::kTypeAttr, AtomicString("text/plain"));
++  } else if (image) {
++    if (!image->SelectedSource()) {
++      SetLoadedImage(*image, *copy);
++    }
++  } else if (is_image_source) {
++    if (const HTMLImageElement* user = ImageWithSource(element)) {
++      SetLoadedImage(*user, *copy);
++    }
++  }
++  return copy;
 +}
 +
 +void TooltipTree::CopyAttributes(const Element& from, Element& to) {
@@ -1314,7 +1604,9 @@ index 0000000..9e6073f
 +}
 +
 +TooltipTemplates::TooltipTemplates(Document& document)
-+    : Supplement<Document>(document) {}
++    : Supplement<Document>(document) {
++  g_fill_tooltip = &TooltipTemplates::FillTooltip;
++}
 +
 +// static
 +PseudoId TooltipTemplates::TooltipPseudoId(const Document& document) {
@@ -1338,6 +1630,11 @@ index 0000000..9e6073f
 +    const StyleRequest& request) {
 +  Document& document = element.GetDocument();
 +  StyleResolver& resolver = document.GetStyleResolver();
++  if (request.styled_element) {
++    // The request of a ::tooltip that is displayed.
++    return From(document).ResolveDisplayedStyle(element, style_recalc_context,
++                                                request);
++  }
 +
 +  // The style without a template is what names the template, and what the box
 +  // has if that isn't a tooltip template.
@@ -1358,8 +1655,8 @@ index 0000000..9e6073f
 +  const bool can_make_nodes = document.Lifecycle().StateAllowsTreeMutations() &&
 +                              !document.InStyleRecalc();
 +  if (is_rendered && !can_make_nodes) {
-+    // Nothing displays the style of a rendered element's ::tooltip yet: it is
-+    // resolved to load what it needs, which can wait until after style recalc.
++    // Nothing displays this style: it is resolved to load what the tooltip
++    // needs, which can wait until after style recalc.
 +    templates.ScheduleLoad(element);
 +    return plain_style;
 +  }
@@ -1392,12 +1689,12 @@ index 0000000..9e6073f
 +  if (!box_style || tree->IsSlotHidden(*box_style)) {
 +    return plain_style;
 +  }
++  templates.resolved_tree_ = tree;
 +  if (is_rendered) {
 +    box_request.type = StyleRequest::kForRenderer;
 +    box_style =
 +        resolver.ResolveStyle(&element, style_recalc_context, box_request);
-+    tree->LoadResources(element, *box_style,
-+                        element.FastGetAttribute(html_names::kTitleAttr));
++    tree->LoadResources(element, *box_style, TooltipText(element));
 +  }
 +  return box_style;
 +}
@@ -1423,6 +1720,146 @@ index 0000000..9e6073f
 +  }
 +  reference->MakeTree();
 +  return resolve();
++}
++
++// static
++bool TooltipTemplates::IsDisplayedBox(const Element& element) {
++  return element.IsPseudoElement() &&
++         RuntimeEnabledFeatures::TooltipTemplateEnabled() &&
++         element.GetPseudoId() == TooltipPseudoId(element.GetDocument());
++}
++
++// static
++bool TooltipTemplates::IsInDisplayedTooltip(const Element& element) {
++  if (!RuntimeEnabledFeatures::TooltipTemplateEnabled()) {
++    return false;
++  }
++  // An SVG <use> in the tree has a shadow tree of its own.
++  for (const ShadowRoot* shadow_root = element.ContainingShadowRoot();
++       shadow_root; shadow_root = shadow_root->host().ContainingShadowRoot()) {
++    if (shadow_root->host().IsPseudoElement()) {
++      return shadow_root->host().GetPseudoId() ==
++             TooltipPseudoId(element.GetDocument());
++    }
++  }
++  return false;
++}
++
++// static
++bool TooltipTemplates::FillTooltip(Element& originating_element,
++                                   ShadowRoot& shadow_root,
++                                   const String& text) {
++  return RuntimeEnabledFeatures::TooltipTemplateEnabled() &&
++         From(originating_element.GetDocument())
++             .FillDisplayedTooltip(originating_element, shadow_root, text);
++}
++
++bool TooltipTemplates::FillDisplayedTooltip(Element& element,
++                                            ShadowRoot& shadow_root,
++                                            const String& text) {
++  Document& document = element.GetDocument();
++  DCHECK(document.Lifecycle().StateAllowsTreeMutations());
++  DCHECK(!document.InStyleRecalc());
++  if (displayed_tooltip_ == &shadow_root.host()) {
++    // Only the text has changed. The tooltip keeps its tree, or its lack of
++    // one, until it is hidden.
++    if (!displayed_slot_) {
++      return false;
++    }
++    displayed_slot_->RemoveChildren();
++    displayed_slot_->AppendChild(Text::Create(document, text));
++    return true;
++  }
++  displayed_tooltip_ = &shadow_root.host();
++  displayed_tree_ = nullptr;
++  displayed_slot_ = nullptr;
++  if (shadow_root.hasChildren()) {
++    // It was displayed before this document had a template, and only its text
++    // has changed. It keeps its lack of a tree.
++    return false;
++  }
++
++  // What the element needed when it was rendered, if it is this recent. The
++  // tooltip itself loads nothing.
++  if (elements_to_load_.Contains(&element)) {
++    LoadNow();
++  }
++  const ComputedStyle* style =
++      ComputedStyle::NullifyEnsured(element.GetComputedStyle());
++  const PseudoId pseudo_id = TooltipPseudoId(document);
++  if (!style || pseudo_id == kPseudoIdNone) {
++    return false;
++  }
++  StyleRequest request(pseudo_id, style, style);
++  request.type = StyleRequest::kForComputedStyle;
++  request.can_trigger_animations = false;
++  resolved_tree_ = nullptr;
++  document.GetStyleResolver().ResolveStyle(
++      &element,
++      StyleRecalcContext::FromPseudoElementAncestors(element, pseudo_id),
++      request);
++  displayed_tree_ = resolved_tree_.Release();
++  if (!displayed_tree_) {
++    return false;
++  }
++  displayed_slot_ = displayed_tree_->CopyInto(shadow_root, text);
++  return true;
++}
++
++const ComputedStyle* TooltipTemplates::ResolveDisplayedStyle(
++    Element& element,
++    const StyleRecalcContext& style_recalc_context,
++    const StyleRequest& request) {
++  Document& document = element.GetDocument();
++  StyleRequest box_request(request);
++  box_request.use_tooltip_template = false;
++  if (displayed_tree_ && displayed_tooltip_ == request.styled_element) {
++    displayed_tree_->UpdateActiveStyleSheets();
++    box_request.tooltip_tree = displayed_tree_;
++    if (!is_slot_check_scheduled_) {
++      // The slot gets its style after the box.
++      is_slot_check_scheduled_ = true;
++      document.GetTaskRunner(TaskType::kInternalDefault)
++          ->PostTask(FROM_HERE, BindOnce(&TooltipTemplates::CheckDisplayedSlot,
++                                         WrapWeakPersistent(this)));
++    }
++  }
++  return document.GetStyleResolver().ResolveStyle(
++      &element, style_recalc_context, box_request);
++}
++
++// https://arronei.github.io/CSS-Additions/tooltip-template/spec/#slot-required
++void TooltipTemplates::CheckDisplayedSlot() {
++  Document& document = *GetSupplementable();
++  if (displayed_tree_ && document.IsActive() && document.View()) {
++    // Layout, too: a container query can decide it. While this flag is set, the
++    // update doesn't schedule another check.
++    document.UpdateStyleAndLayout(DocumentUpdateReason::kInput);
++  }
++  is_slot_check_scheduled_ = false;
++  if (!displayed_tree_ || !displayed_tooltip_ || !displayed_slot_ ||
++      !displayed_tooltip_->isConnected() || !displayed_slot_->isConnected()) {
++    return;
++  }
++  const ComputedStyle* box_style = displayed_tooltip_->GetComputedStyle();
++  if (!box_style || box_style->Display() == EDisplay::kNone) {
++    return;
++  }
++  const ComputedStyle* slot_style =
++      ComputedStyle::NullifyEnsured(displayed_slot_->GetComputedStyle());
++  if (slot_style && !IsHiddenStyle(*slot_style)) {
++    return;
++  }
++  ShadowRoot& shadow_root = *displayed_slot_->ContainingShadowRoot();
++  const String text = displayed_slot_->textContent();
++  displayed_tree_ = nullptr;
++  displayed_slot_ = nullptr;
++  shadow_root.RemoveChildren();
++  shadow_root.ClearAdoptedStyleSheets();
++  shadow_root.AppendChild(Text::Create(shadow_root.GetDocument(), text));
++  displayed_tooltip_->SetNeedsStyleRecalc(
++      kLocalStyleChange,
++      StyleChangeReasonForTracing::Create(style_change_reason::kPseudoClass));
 +}
 +
 +TooltipTemplateReference& TooltipTemplates::ReferenceFor(TreeScope& tree_scope,
@@ -1465,6 +1902,11 @@ index 0000000..9e6073f
 +    // This can schedule more elements, which are loaded below too.
 +    document.UpdateStyleAndLayoutTree();
 +  }
++  LoadNow();
++}
++
++void TooltipTemplates::LoadNow() {
++  Document& document = *GetSupplementable();
 +  is_load_scheduled_ = false;
 +  HeapVector<Member<Element>> elements;
 +  for (const auto& element : elements_to_load_) {
@@ -1542,6 +1984,10 @@ index 0000000..9e6073f
 +
 +void TooltipTemplates::Trace(Visitor* visitor) const {
 +  visitor->Trace(references_);
++  visitor->Trace(displayed_tooltip_);
++  visitor->Trace(displayed_tree_);
++  visitor->Trace(displayed_slot_);
++  visitor->Trace(resolved_tree_);
 +  visitor->Trace(reference_without_tree_);
 +  visitor->Trace(elements_to_load_);
 +  Supplement<Document>::Trace(visitor);
@@ -1550,10 +1996,10 @@ index 0000000..9e6073f
 +}  // namespace blink
 diff --git a/third_party/blink/renderer/core/css/tooltip_tree.h b/third_party/blink/renderer/core/css/tooltip_tree.h
 new file mode 100644
-index 0000000..ee9729b
+index 0000000..9a73739
 --- /dev/null
 +++ b/third_party/blink/renderer/core/css/tooltip_tree.h
-@@ -0,0 +1,266 @@
+@@ -0,0 +1,301 @@
 +// Copyright 2026 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -1605,9 +2051,9 @@ index 0000000..ee9729b
 +// elements differ from user to user (they inherit from the tooltip box), so
 +// they are never kept on the elements.
 +//
-+// TODO: arronei: nothing draws the tree yet: ::tooltip itself isn't drawn by
-+// the engine (see the tooltip-pseudo patch). It decides whether the template
-+// is used, applies :host rules, and loads the template's images and fonts.
++// This tree is never drawn. It decides whether the template is used, applies
++// :host rules, and loads the template's images and fonts. Each displayed
++// tooltip, which the tooltip-pseudo patch draws, gets a copy of it.
 +class CORE_EXPORT TooltipTree final : public GarbageCollected<TooltipTree> {
 + public:
 +  // Returns null if the tree has no tooltip slot. Makes nodes, so it can't be
@@ -1620,6 +2066,11 @@ index 0000000..ee9729b
 +
 +  // Matches the tree's style sheets with the document's media query results.
 +  void UpdateActiveStyleSheets();
++
++  // Puts a copy of the tree in the (empty) shadow root of a displayed tooltip,
++  // with the tooltip text in the slot. Returns the copy of the slot. The copy
++  // doesn't start any fetch.
++  Element* CopyInto(ShadowRoot&, const String& text) const;
 +
 +  // Whether the tooltip slot or one of its ancestors in the tree has display:
 +  // none, or a visibility other than visible, in a box with this style.
@@ -1656,6 +2107,7 @@ index 0000000..ee9729b
 +  };
 +
 +  void Build(const ContainerNode& template_content);
++  Element* CopyForDisplay(const Element&) const;
 +  void CopyAttributes(const Element& from, Element& to);
 +  void AddStyleSheet(HTMLStyleElement&);
 +  void RestoreWithheldAttributes();
@@ -1791,6 +2243,11 @@ index 0000000..ee9729b
 +
 +  explicit TooltipTemplates(Document&);
 +
++  // Whether the element is the box of a displayed ::tooltip.
++  static bool IsDisplayedBox(const Element&);
++  // Whether the element is in the shadow tree of a displayed ::tooltip.
++  static bool IsInDisplayedTooltip(const Element&);
++
 +  // Loads the resources of the element's tooltip soon, outside style recalc.
 +  void ScheduleLoad(Element&);
 +
@@ -1805,12 +2262,36 @@ index 0000000..ee9729b
 +                                         const AtomicString& id,
 +                                         Element* user);
 +  void LoadScheduled();
++  void LoadNow();
 +  void LoadTooltipResources(Element&);
 +  // Until the element's tooltip is resolved again, it uses no template.
 +  void RemoveUser(Element&);
 +  void RemoveUnusedReferences();
 +
 +  HeapHashMap<WeakMember<TreeScope>, Member<ReferenceMap>> references_;
++  // https://arronei.github.io/CSS-Additions/tooltip-template/spec/#instantiating
++  static bool FillTooltip(Element& originating_element,
++                          ShadowRoot&,
++                          const String& text);
++  bool FillDisplayedTooltip(Element& originating_element,
++                            ShadowRoot&,
++                            const String& text);
++  const ComputedStyle* ResolveDisplayedStyle(Element& originating_element,
++                                             const StyleRecalcContext&,
++                                             const StyleRequest&);
++  // Shows the plain tooltip if a style has hidden the slot.
++  void CheckDisplayedSlot();
++
++  // The ::tooltip that is, or was last, displayed in this document. The tree is
++  // the one it was displayed with, whatever happens to the template, or null
++  // if it has no template. The slot is the one in its own shadow tree.
++  WeakMember<Element> displayed_tooltip_;
++  Member<TooltipTree> displayed_tree_;
++  WeakMember<Element> displayed_slot_;
++  bool is_slot_check_scheduled_ = false;
++  // The tree that ResolveTooltipStyle() used last.
++  Member<TooltipTree> resolved_tree_;
++
 +  // What EnsureTooltipStyle() found without a current tree.
 +  Member<TooltipTemplateReference> reference_without_tree_;
 +  HeapLinkedHashSet<WeakMember<Element>> elements_to_load_;
@@ -1850,6 +2331,43 @@ index 31202e2..8f769aa 100644
 +
    StyleEngine::InEnsureComputedStyleScope ensure_scope(
        GetDocument().GetStyleEngine());
+ 
+diff --git a/third_party/blink/renderer/core/dom/element.h b/third_party/blink/renderer/core/dom/element.h
+index fc26da6..a0603fe 100644
+--- a/third_party/blink/renderer/core/dom/element.h
++++ b/third_party/blink/renderer/core/dom/element.h
+@@ -206,6 +206,14 @@ using AttributeNamesView =
+ 
+ using ColumnPseudoElementsVector = GCedHeapVector<Member<ColumnPseudoElement>>;
+ 
++// WPI: fills the shadow tree of a displayed ::tooltip with something else than
++// the tooltip text. Returns false if it didn't. tooltip-template sets it.
++// https://arronei.github.io/CSS-Additions/tooltip-template/
++using FillTooltipCallback = bool (*)(Element& originating_element,
++                                     ShadowRoot&,
++                                     const String& text);
++inline FillTooltipCallback g_fill_tooltip = nullptr;
++
+ enum SpellcheckAttributeState {
+   kSpellcheckAttributeTrue,
+   kSpellcheckAttributeFalse,
+diff --git a/third_party/blink/renderer/core/html/html_image_element.h b/third_party/blink/renderer/core/html/html_image_element.h
+index 7323483..61ab02a 100644
+--- a/third_party/blink/renderer/core/html/html_image_element.h
++++ b/third_party/blink/renderer/core/html/html_image_element.h
+@@ -103,6 +103,13 @@ class CORE_EXPORT HTMLImageElement
+ 
+   const String& currentSrc() const;
+ 
++  // WPI: tooltip-template. What was chosen from the source set: the <source>
++  // of the <picture>, or null, and one over the image's density. A displayed
++  // tooltip shows that same image, so that it doesn't start another fetch.
++  // https://arronei.github.io/CSS-Additions/tooltip-template/spec/#resources
++  const HTMLSourceElement* SelectedSource() const { return source_.Get(); }
++  float ImageDevicePixelRatio() const { return image_device_pixel_ratio_; }
++
+   HTMLMapElement* GetImageMap() const;
+   bool IsServerMap() const;
  
 diff --git a/third_party/blink/renderer/platform/runtime_enabled_features.json5 b/third_party/blink/renderer/platform/runtime_enabled_features.json5
 index 90770fa..29510fb 100644
@@ -2352,6 +2870,546 @@ index 0000000..17b93de
 +    "e.style['tooltip-template'] = \"0\" should not set the property value": "No-regression guard: a number isn't a value of tooltip-template, so \"0\" must stay invalid, with or without the feature (#property)."
 +  }
 +}
+diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-encapsulation-ref.html b/third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-encapsulation-ref.html
+new file mode 100644
+index 0000000..7a8408d
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-encapsulation-ref.html
+@@ -0,0 +1,10 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>Reference: The page cannot style a displayed tooltip tree</title>
++<link rel="stylesheet" href="support/displayed.css">
++<style>
++i { display: block; width: 60px; height: 10px; background: purple; }
++</style>
++<body>
++<div class="target"></div>
++<div class="box" style="left: 110px; top: 80px; white-space: normal"><i></i>XX</div>
+diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-encapsulation.html b/third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-encapsulation.html
+new file mode 100644
+index 0000000..4f2fe08
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-encapsulation.html
+@@ -0,0 +1,28 @@
++<!doctype html>
++<html class="reftest-wait">
++<meta charset="utf-8">
++<title>The page cannot style a displayed tooltip tree</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-template/spec/#encapsulation">
++<link rel="match" href="displayed-encapsulation-ref.html">
++<meta name="assert" content="Neither a rule of the page nor ::part() reaches the tree, and the tree does not style the page.">
++<link rel="stylesheet" href="support/displayed.css">
++<script src="/common/reftest-wait.js"></script>
++<script src="/resources/testdriver.js"></script>
++<script src="/resources/testdriver-actions.js"></script>
++<script src="/resources/testdriver-vendor.js"></script>
++<script src="support/displayed.js"></script>
++<style>
++.target::tooltip { tooltip-template: #tip; }
++i, .x, *::part(x), html::part(x) { background: red !important; }
++html { container-name: page; }
++</style>
++<body>
++<template id="tip">
++  <style>i { display: block; width: 60px; height: 10px; background: purple; } .target { background: red; } @container page { i { background: red; } }</style>
++  <i class="x" part="x"></i>
++  <slot></slot>
++</template>
++<div class="target" title="XX"></div>
++<script>
++drawn(() => pointTo(110, 60));
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-host-rules-ref.html b/third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-host-rules-ref.html
+new file mode 100644
+index 0000000..c57bce9
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-host-rules-ref.html
+@@ -0,0 +1,7 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>Reference: :host rules style the displayed box</title>
++<link rel="stylesheet" href="support/displayed.css">
++<body>
++<div class="target"></div>
++<div class="box" style="left: 110px; top: 80px; border-radius: 8px">XX</div>
+diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-host-rules.html b/third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-host-rules.html
+new file mode 100644
+index 0000000..2c9e7a9
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-host-rules.html
+@@ -0,0 +1,25 @@
++<!doctype html>
++<html class="reftest-wait">
++<meta charset="utf-8">
++<title>:host rules style the displayed box</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-template/spec/#encapsulation">
++<link rel="match" href="displayed-host-rules-ref.html">
++<meta name="assert" content="A :host rule in the template styles the box, and a ::tooltip rule of the page wins over it.">
++<link rel="stylesheet" href="support/displayed.css">
++<script src="/common/reftest-wait.js"></script>
++<script src="/resources/testdriver.js"></script>
++<script src="/resources/testdriver-actions.js"></script>
++<script src="/resources/testdriver-vendor.js"></script>
++<script src="support/displayed.js"></script>
++<style>
++.target::tooltip { tooltip-template: #tip; }
++</style>
++<body>
++<template id="tip">
++  <style>:host { border-radius: 8px; padding: 30px; }</style>
++  <slot></slot>
++</template>
++<div class="target" title="XX"></div>
++<script>
++drawn(() => pointTo(110, 60));
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-images-ref.html b/third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-images-ref.html
+new file mode 100644
+index 0000000..840ced4
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-images-ref.html
+@@ -0,0 +1,11 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>Reference: Images in a displayed tooltip tree</title>
++<link rel="stylesheet" href="support/displayed.css">
++<style>
++img { display: block; }
++.a, .b { width: 40px; height: 20px; background: url(support/tip.svg?a) blue; }
++</style>
++<body>
++<div class="target"></div>
++<div class="box" style="left: 110px; top: 80px; white-space: normal"><img src="support/tip.svg?img"><picture><source srcset="support/tip.svg?source 2x"><img src="support/tip.svg?unused"></picture><div class="a"></div><div class="b"></div>XX</div>
+diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-images.html b/third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-images.html
+new file mode 100644
+index 0000000..ef71ee3
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-images.html
+@@ -0,0 +1,33 @@
++<!doctype html>
++<html class="reftest-wait">
++<meta charset="utf-8">
++<title>Images in a displayed tooltip tree</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-template/spec/#resources">
++<link rel="match" href="displayed-images-ref.html">
++<meta name="assert" content="An img, a picture with a density, an image in a style sheet, and an image in a style attribute are drawn.">
++<link rel="stylesheet" href="support/displayed.css">
++<script src="/common/reftest-wait.js"></script>
++<script src="/resources/testdriver.js"></script>
++<script src="/resources/testdriver-actions.js"></script>
++<script src="/resources/testdriver-vendor.js"></script>
++<script src="support/displayed.js"></script>
++<style>
++.target::tooltip { tooltip-template: #tip; }
++</style>
++<body>
++<template id="tip">
++  <style>img { display: block; } .a, .b { width: 40px; height: 20px; } .a { background: url(support/tip.svg?a) blue; }</style>
++  <img src="support/tip.svg?img">
++  <picture><source srcset="support/tip.svg?source 2x"><img src="support/tip.svg?unused"></picture>
++  <div class="a"></div>
++  <div class="b" style="background: url(support/tip.svg?b) blue"></div>
++  <slot></slot>
++</template>
++<div class="target" title="XX"></div>
++<script>
++drawn(async () => {
++  // The images are fetched before the tooltip is displayed.
++  await settle(500);
++  await pointTo(110, 60);
++});
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-line-feed-ref.html b/third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-line-feed-ref.html
+new file mode 100644
+index 0000000..31e2cda
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-line-feed-ref.html
+@@ -0,0 +1,7 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>Reference: White space in a displayed tooltip tree</title>
++<link rel="stylesheet" href="support/displayed.css">
++<body>
++<div class="target"></div>
++<div class="box" style="left: 110px; top: 80px; white-space: normal">XX<br>XXXX</div>
+diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-line-feed.html b/third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-line-feed.html
+new file mode 100644
+index 0000000..36473f2
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-line-feed.html
+@@ -0,0 +1,29 @@
++<!doctype html>
++<html class="reftest-wait">
++<meta charset="utf-8">
++<title>White space in a displayed tooltip tree</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-template/spec/#slotting">
++<link rel="match" href="displayed-line-feed-ref.html">
++<meta name="assert" content="The markup of the template adds no line breaks, and a line feed in the text ends a line.">
++<link rel="stylesheet" href="support/displayed.css">
++<script src="/common/reftest-wait.js"></script>
++<script src="/resources/testdriver.js"></script>
++<script src="/resources/testdriver-actions.js"></script>
++<script src="/resources/testdriver-vendor.js"></script>
++<script src="support/displayed.js"></script>
++<style>
++.target::tooltip { tooltip-template: #tip; }
++</style>
++<body>
++<template id="tip">
++  <style></style>
++  <div>
++
++    <slot></slot>
++
++  </div>
++</template>
++<div class="target" title="XX&#10;XXXX"></div>
++<script>
++drawn(() => pointTo(110, 60));
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-no-fetch.html b/third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-no-fetch.html
+new file mode 100644
+index 0000000..9acd8ab
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-no-fetch.html
+@@ -0,0 +1,46 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>Displaying a tooltip with a template starts no fetch</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-template/spec/#resources">
++<meta name="assert" content="Neither an image that failed, nor one that only a displayed tree asks for, is fetched when the tooltip is displayed. That it was displayed is shown by a press that is not delivered.">
++<link rel="stylesheet" href="support/displayed.css">
++<script src="/resources/testharness.js"></script>
++<script src="/resources/testharnessreport.js"></script>
++<script src="/resources/testdriver.js"></script>
++<script src="/resources/testdriver-actions.js"></script>
++<script src="/resources/testdriver-vendor.js"></script>
++<script src="support/displayed.js"></script>
++<style>
++.target::tooltip { tooltip-template: #tip; }
++</style>
++<body>
++<template id="tip">
++  <style>
++    .query { container-type: inline-size; width: 60px; height: 20px; }
++    @container (width > 10px) { .query div { height: 20px; background: url(support/tip.svg?query); } }
++  </style>
++  <div class="query"><div></div></div>
++  <img src="support/tip.svg?loaded">
++  <img src="support/missing.png?failed" alt="">
++  <slot></slot>
++</template>
++<div class="target" title="XX"></div>
++<script>
++const requests = () => performance.getEntriesByType('resource')
++    .map((entry) => entry.name).filter((name) => /loaded|failed|query/.test(name))
++    .map((name) => name.split('?')[1]).sort();
++
++promise_test(async (t) => {
++  await document.fonts.ready;
++  await settle(1000);
++  const before = requests();
++  assert_true(before.includes('loaded'), 'the image is fetched before the tooltip is displayed');
++  await pointTo(110, 60);
++  await settle(1000);
++  assert_array_equals(requests(), before);
++  const seen = [];
++  addEventListener('mousedown', () => seen.push('mousedown'), {signal: t.get_signal()});
++  await press(120, 95);
++  assert_array_equals(seen, [], 'a tooltip was displayed, and got the press');
++}, 'displaying the tooltip starts no fetch');
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-no-slot-ref.html b/third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-no-slot-ref.html
+new file mode 100644
+index 0000000..b5384b8
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-no-slot-ref.html
+@@ -0,0 +1,7 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>Reference: A displayed tooltip whose template has no slot</title>
++<link rel="stylesheet" href="support/displayed.css">
++<body>
++<div class="target"></div>
++<div class="box" style="left: 110px; top: 80px">XX</div>
+diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-no-slot.html b/third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-no-slot.html
+new file mode 100644
+index 0000000..80b41c3
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-no-slot.html
+@@ -0,0 +1,25 @@
++<!doctype html>
++<html class="reftest-wait">
++<meta charset="utf-8">
++<title>A displayed tooltip whose template has no slot</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-template/spec/#slot-required">
++<link rel="match" href="displayed-no-slot-ref.html">
++<meta name="assert" content="The template is not used, and the plain tooltip is displayed.">
++<link rel="stylesheet" href="support/displayed.css">
++<script src="/common/reftest-wait.js"></script>
++<script src="/resources/testdriver.js"></script>
++<script src="/resources/testdriver-actions.js"></script>
++<script src="/resources/testdriver-vendor.js"></script>
++<script src="support/displayed.js"></script>
++<style>
++.target::tooltip { tooltip-template: #tip; }
++</style>
++<body>
++<template id="tip">
++  <style></style>
++  <i>no slot</i>
++</template>
++<div class="target" title="XX"></div>
++<script>
++drawn(() => pointTo(110, 60));
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-overflow-ref.html b/third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-overflow-ref.html
+new file mode 100644
+index 0000000..0196ee7
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-overflow-ref.html
+@@ -0,0 +1,10 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>Reference: A displayed tooltip tree does not scroll</title>
++<link rel="stylesheet" href="support/displayed.css">
++<style>
++i { display: block; width: 60px; height: 30px; background: purple; }
++</style>
++<body>
++<div class="target"></div>
++<div class="box" style="left: 110px; top: 80px; white-space: normal">XX<i></i></div>
+diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-overflow.html b/third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-overflow.html
+new file mode 100644
+index 0000000..e8e92c0
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-overflow.html
+@@ -0,0 +1,25 @@
++<!doctype html>
++<html class="reftest-wait">
++<meta charset="utf-8">
++<title>A displayed tooltip tree does not scroll</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-template/spec/#inert">
++<link rel="match" href="displayed-overflow-ref.html">
++<meta name="assert" content="Overflow that would make the tree scroll clips instead.">
++<link rel="stylesheet" href="support/displayed.css">
++<script src="/common/reftest-wait.js"></script>
++<script src="/resources/testdriver.js"></script>
++<script src="/resources/testdriver-actions.js"></script>
++<script src="/resources/testdriver-vendor.js"></script>
++<script src="support/displayed.js"></script>
++<style>
++.target::tooltip { tooltip-template: #tip; }
++</style>
++<body>
++<template id="tip">
++  <style>div { width: 60px; height: 30px; overflow: scroll; } i { display: block; width: 100px; height: 100px; background: purple; }</style>
++  <slot></slot><div><i></i></div>
++</template>
++<div class="target" title="XX"></div>
++<script>
++drawn(() => pointTo(110, 60));
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-slot-hidden-later-ref.html b/third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-slot-hidden-later-ref.html
+new file mode 100644
+index 0000000..de6be86
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-slot-hidden-later-ref.html
+@@ -0,0 +1,7 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>Reference: The tree hides its slot while the tooltip is displayed</title>
++<link rel="stylesheet" href="support/displayed.css">
++<body>
++<div class="target"></div>
++<div class="box" style="left: 110px; top: 80px">XX</div>
+diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-slot-hidden-later.html b/third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-slot-hidden-later.html
+new file mode 100644
+index 0000000..159bd3c
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-slot-hidden-later.html
+@@ -0,0 +1,28 @@
++<!doctype html>
++<html class="reftest-wait">
++<meta charset="utf-8">
++<title>The tree hides its slot while the tooltip is displayed</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-template/spec/#slot-required">
++<link rel="match" href="displayed-slot-hidden-later-ref.html">
++<meta name="assert" content="The tooltip is displayed without the template from then on.">
++<link rel="stylesheet" href="support/displayed.css">
++<script src="/common/reftest-wait.js"></script>
++<script src="/resources/testdriver.js"></script>
++<script src="/resources/testdriver-actions.js"></script>
++<script src="/resources/testdriver-vendor.js"></script>
++<script src="support/displayed.js"></script>
++<style>
++.target::tooltip { tooltip-template: #tip; }
++</style>
++<body>
++<template id="tip">
++  <style>i { display: block; width: 60px; height: 10px; background: purple; } slot { display: block; animation: hide .3s forwards; } @keyframes hide { to { visibility: hidden; } }</style>
++  <i></i><slot></slot>
++</template>
++<div class="target" title="XX"></div>
++<script>
++drawn(async () => {
++  await pointTo(110, 60);
++  await settle(1000);
++});
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-template-changes-ref.html b/third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-template-changes-ref.html
+new file mode 100644
+index 0000000..8d7a399
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-template-changes-ref.html
+@@ -0,0 +1,10 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>Reference: A template changes while its tooltip is displayed</title>
++<link rel="stylesheet" href="support/displayed.css">
++<style>
++i { display: block; width: 60px; height: 10px; background: purple; }
++</style>
++<body>
++<div class="target"></div>
++<div class="box" style="left: 110px; top: 80px; white-space: normal"><i></i>XX</div>
+diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-template-changes.html b/third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-template-changes.html
+new file mode 100644
+index 0000000..353feb0
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-template-changes.html
+@@ -0,0 +1,29 @@
++<!doctype html>
++<html class="reftest-wait">
++<meta charset="utf-8">
++<title>A template changes while its tooltip is displayed</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-template/spec/#instantiating">
++<link rel="match" href="displayed-template-changes-ref.html">
++<meta name="assert" content="The displayed tooltip keeps its tree.">
++<link rel="stylesheet" href="support/displayed.css">
++<script src="/common/reftest-wait.js"></script>
++<script src="/resources/testdriver.js"></script>
++<script src="/resources/testdriver-actions.js"></script>
++<script src="/resources/testdriver-vendor.js"></script>
++<script src="support/displayed.js"></script>
++<style>
++.target::tooltip { tooltip-template: #tip; }
++</style>
++<body>
++<template id="tip">
++  <style>i { display: block; width: 60px; height: 10px; background: purple; }</style>
++  <i></i><slot></slot>
++</template>
++<div class="target" title="XX"></div>
++<script>
++drawn(async () => {
++  await pointTo(110, 60);
++  await settle();
++  document.getElementById('tip').innerHTML = '<style>slot { color: red; }</style><slot></slot>';
++});
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-title-changes-ref.html b/third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-title-changes-ref.html
+new file mode 100644
+index 0000000..e8b4502
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-title-changes-ref.html
+@@ -0,0 +1,10 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>Reference: The title changes while a tooltip with a template is displayed</title>
++<link rel="stylesheet" href="support/displayed.css">
++<style>
++i { display: block; width: 60px; height: 10px; background: purple; }
++</style>
++<body>
++<div class="target"></div>
++<div class="box" style="left: 110px; top: 80px; white-space: normal"><i></i>XXXX</div>
+diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-title-changes.html b/third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-title-changes.html
+new file mode 100644
+index 0000000..f858535
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-title-changes.html
+@@ -0,0 +1,29 @@
++<!doctype html>
++<html class="reftest-wait">
++<meta charset="utf-8">
++<title>The title changes while a tooltip with a template is displayed</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-template/spec/#slotting">
++<link rel="match" href="displayed-title-changes-ref.html">
++<meta name="assert" content="The slot shows the new text, in the same tree.">
++<link rel="stylesheet" href="support/displayed.css">
++<script src="/common/reftest-wait.js"></script>
++<script src="/resources/testdriver.js"></script>
++<script src="/resources/testdriver-actions.js"></script>
++<script src="/resources/testdriver-vendor.js"></script>
++<script src="support/displayed.js"></script>
++<style>
++.target::tooltip { tooltip-template: #tip; }
++</style>
++<body>
++<template id="tip">
++  <style>i { display: block; width: 60px; height: 10px; background: purple; }</style>
++  <i></i><slot></slot>
++</template>
++<div class="target" title="XX"></div>
++<script>
++drawn(async () => {
++  await pointTo(110, 60);
++  await settle();
++  document.querySelector('.target').title = 'XXXX';
++});
++</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-tree-ref.html b/third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-tree-ref.html
+new file mode 100644
+index 0000000..015b1ca
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-tree-ref.html
+@@ -0,0 +1,11 @@
++<!doctype html>
++<meta charset="utf-8">
++<title>Reference: A displayed tooltip has the tree of its template</title>
++<link rel="stylesheet" href="support/displayed.css">
++<style>
++i { display: block; width: 60px; height: 10px; background: purple; }
++b { display: block; font-weight: normal; color: teal; }
++</style>
++<body>
++<div class="target"></div>
++<div class="box" style="left: 110px; top: 80px; white-space: normal"><i></i><b>XX</b><i style="background: orange"></i></div>
+diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-tree.html b/third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-tree.html
+new file mode 100644
+index 0000000..e2020ef
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/tooltip-template/displayed-tree.html
+@@ -0,0 +1,27 @@
++<!doctype html>
++<html class="reftest-wait">
++<meta charset="utf-8">
++<title>A displayed tooltip has the tree of its template</title>
++<link rel="help" href="https://arronei.github.io/CSS-Additions/tooltip-template/spec/#instantiating">
++<link rel="match" href="displayed-tree-ref.html">
++<meta name="assert" content="The nodes of the template are drawn in the tooltip, with the style sheet of the template and the tooltip text in the slot.">
++<link rel="stylesheet" href="support/displayed.css">
++<script src="/common/reftest-wait.js"></script>
++<script src="/resources/testdriver.js"></script>
++<script src="/resources/testdriver-actions.js"></script>
++<script src="/resources/testdriver-vendor.js"></script>
++<script src="support/displayed.js"></script>
++<style>
++.target::tooltip { tooltip-template: #tip; }
++</style>
++<body>
++<template id="tip">
++  <style>i { display: block; width: 60px; height: 10px; background: purple; } slot { display: block; color: teal; }</style>
++  <i></i>
++  <slot></slot>
++  <i style="background: orange"></i>
++</template>
++<div class="target" title="XX"></div>
++<script>
++drawn(() => pointTo(110, 60));
++</script>
 diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-template/edge-cases.html b/third_party/blink/web_tests/wpt_internal/tooltip-template/edge-cases.html
 new file mode 100644
 index 0000000..e7d5161
@@ -2760,6 +3818,63 @@ index 0000000..e7d5161
 +    assert_equals(getComputedStyle(target).whiteSpace, 'normal', 'the page\'s own styles are still there');
 +  }, 'a template with every kind of attribute, used first from getComputedStyle()');
 +</script>
+diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-template/support/displayed.css b/third_party/blink/web_tests/wpt_internal/tooltip-template/support/displayed.css
+new file mode 100644
+index 0000000..c4ecc37
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/tooltip-template/support/displayed.css
+@@ -0,0 +1,12 @@
++@import "/fonts/ahem.css";
++/* A target at 100,40, and tooltips that are easy to draw a reference for. */
++body { margin: 0; }
++.target {
++  position: absolute; left: 100px; top: 40px; width: 60px; height: 40px;
++  background: silver; interest-delay-start: 0s;
++}
++.target::tooltip, .box {
++  font: 20px/1 Ahem; color: green; background: yellow; border: 2px solid blue;
++  padding: 10px; box-shadow: none;
++}
++.box { position: fixed; white-space: pre-line; }
+diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-template/support/displayed.js b/third_party/blink/web_tests/wpt_internal/tooltip-template/support/displayed.js
+new file mode 100644
+index 0000000..9366b12
+--- /dev/null
++++ b/third_party/blink/web_tests/wpt_internal/tooltip-template/support/displayed.js
+@@ -0,0 +1,33 @@
++// Helpers for the tests of a displayed tooltip. Script can't see one, so the
++// tests compare pictures, or press on the tooltip: that press isn't delivered.
++// The place of the box is this engine's: 20px below the pointer.
++
++const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
++
++// Long enough for the tooltip to be shown or hidden, and drawn.
++async function settle(ms = 200) {
++  await wait(ms);
++  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
++}
++
++async function pointTo(x, y) {
++  await new test_driver.Actions().pointerMove(x, y).send();
++}
++
++async function press(x, y) {
++  await new test_driver.Actions().pointerMove(x, y).pointerDown().pointerUp().send();
++}
++
++// Runs the steps, then lets the picture be taken. An error leaves a page that
++// matches no reference.
++async function drawn(steps) {
++  try {
++    await new Promise((resolve) => addEventListener('load', resolve, {once: true}));
++    await document.fonts.ready;
++    await steps();
++    await settle();
++  } catch (error) {
++    document.body.textContent = `Error: ${error}`;
++  }
++  takeScreenshot();
++}
 diff --git a/third_party/blink/web_tests/wpt_internal/tooltip-template/support/helpers.js b/third_party/blink/web_tests/wpt_internal/tooltip-template/support/helpers.js
 new file mode 100644
 index 0000000..d326d01
