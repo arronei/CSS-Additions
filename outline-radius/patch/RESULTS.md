@@ -8,7 +8,7 @@ Every test and check behind the [patch page](README.md)'s Checks table. For anyt
 
 The proposal's own tests in Chrome with only this feature on, then the patch's web_tests in `wpt_internal/outline-radius`.
 
-Ran 2026-12-29 16:42 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
+Ran 2026-12-30 06:50 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
 
 58 tests: 57 passed, 1 skipped.
 
@@ -46,35 +46,35 @@ Ran 2026-12-29 16:42 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
 - `outline-radius/tests/outline-radius-styles.html` (1/1 subtests)
 - `outline-radius/tests/outline-radius-unchanged.html` (7/7 subtests)
 - `outline-radius/tests/outline-radius-zero.html` (1/1 subtests)
-- `wpt_internal/outline-radius/outline-radius-fragments-columns.html`
-- `wpt_internal/outline-radius/outline-radius-replaced.html`
-- `wpt_internal/outline-radius/outline-radius-ink-overflow.html`
-- `wpt_internal/outline-radius/outline-radius-scale.html`
-- `wpt_internal/outline-radius/outline-radius-style-none.html`
-- `wpt_internal/outline-radius/outline-radius-corner-shape.html`
-- `wpt_internal/outline-radius/outline-radius-zero.html`
-- `wpt_internal/outline-radius/outline-radius-unchanged.html`
-- `wpt_internal/outline-radius/outline-radius-percent-ellipse.html`
-- `wpt_internal/outline-radius/outline-radius-computed.html`
+- `wpt_internal/outline-radius/outline-radius-scale-thick.html`
+- `wpt_internal/outline-radius/outline-radius-replaced-elements.html`
+- `wpt_internal/outline-radius/outline-radius-auto.html`
+- `wpt_internal/outline-radius/outline-radius-not-border.html`
+- `wpt_internal/outline-radius/outline-radius-overlap.html`
 - `wpt_internal/outline-radius/outline-radius-animation.html`
+- `wpt_internal/outline-radius/outline-radius-offset.html`
+- `wpt_internal/outline-radius/outline-radius-parsing.html`
+- `wpt_internal/outline-radius/outline-radius-fragments-columns.html`
+- `wpt_internal/outline-radius/outline-radius-outer-small.html`
+- `wpt_internal/outline-radius/outline-radius-corner-shape.html`
+- `wpt_internal/outline-radius/outline-radius-ink-overflow.html`
+- `wpt_internal/outline-radius/outline-radius-box-unchanged.html`
+- `wpt_internal/outline-radius/outline-radius-unchanged.html`
+- `wpt_internal/outline-radius/outline-radius-painting-order.html`
+- `wpt_internal/outline-radius/outline-radius-replaced.html`
+- `wpt_internal/outline-radius/outline-radius-style-none.html`
+- `wpt_internal/outline-radius/outline-radius-styles.html`
+- `wpt_internal/outline-radius/outline-radius-zero.html`
+- `wpt_internal/outline-radius/outline-radius-percent-ellipse.html`
+- `wpt_internal/outline-radius/outline-radius-negative-offset.html`
+- `wpt_internal/outline-radius/outline-radius-scale.html`
 - `wpt_internal/outline-radius/edge-cases.html`
 - `wpt_internal/outline-radius/outline-radius-auto-cases.html`
-- `wpt_internal/outline-radius/outline-radius-not-border.html`
-- `wpt_internal/outline-radius/outline-radius-negative-offset.html`
-- `wpt_internal/outline-radius/outline-radius-outer-small.html`
-- `wpt_internal/outline-radius/outline-radius-offset.html`
-- `wpt_internal/outline-radius/outline-radius-percent.html`
-- `wpt_internal/outline-radius/outline-radius-corners.html`
-- `wpt_internal/outline-radius/outline-radius-overlap.html`
-- `wpt_internal/outline-radius/outline-radius-painting-order.html`
-- `wpt_internal/outline-radius/outline-radius-styles.html`
-- `wpt_internal/outline-radius/outline-radius-box-unchanged.html`
-- `wpt_internal/outline-radius/outline-radius-parsing.html`
-- `wpt_internal/outline-radius/outline-radius-explicit.html`
+- `wpt_internal/outline-radius/outline-radius-computed.html`
 - `wpt_internal/outline-radius/outline-radius-fragments.html`
-- `wpt_internal/outline-radius/outline-radius-scale-thick.html`
-- `wpt_internal/outline-radius/outline-radius-auto.html`
-- `wpt_internal/outline-radius/outline-radius-replaced-elements.html`
+- `wpt_internal/outline-radius/outline-radius-percent.html`
+- `wpt_internal/outline-radius/outline-radius-explicit.html`
+- `wpt_internal/outline-radius/outline-radius-corners.html`
 
 </details>
 
@@ -82,7 +82,7 @@ Ran 2026-12-29 16:42 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
 
 **Passed**: 299 tests ran as expected, 22 didn't: 22 of them also fail without the feature.
 
-The patch's web_tests and the regression folders below, in an AddressSanitizer build with leak detection. A crash, memory error or leak fails a test, even if it passes when run again.
+The patch's web_tests and the regression folders below, in an AddressSanitizer build with leak detection. A crash, memory error or leak fails a test, even if it passes when run again. A leak doesn't count only if it's as common with the feature off and Chromium's own leak tests show it too.
 
 Ran 2026-12-29 16:42 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
 
