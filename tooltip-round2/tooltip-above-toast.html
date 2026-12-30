@@ -1,0 +1,45 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Check for Cloud only: a tooltip is displayed above a toast</title>
+<link rel="stylesheet" href="support/displayed.css">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="support/displayed.js"></script>
+<style>
+::toasts { inset: 0; margin: 0; width: 100%; height: 100%; }
+#toast { margin: 0; padding: 0; border: 0; width: 400px; height: 300px; }
+#scroller { position: absolute; top: 200px; width: 100px; height: 50px; overflow: scroll; }
+#scroller div { height: 500px; }
+</style>
+<body>
+<div id="toast" popover="toast" title="XX"><div id="scroller"><div></div></div>text</div>
+<script>
+const loaded = new Promise((resolve) => addEventListener('load', resolve, {once: true}));
+promise_test(async (t) => {
+  await loaded;
+  await document.fonts.ready;
+  toast.showPopover();
+  await settle(300);
+  const box = toast.getBoundingClientRect();
+  assert_greater_than(box.width, 300, 'the toast is displayed');
+  const x = Math.round(box.left + 110), y = Math.round(box.top + 60);
+  // Counts layout changes of the content of the toast.
+  let resizes = 0;
+  const observer = new ResizeObserver(() => ++resizes);
+  observer.observe(scroller);
+  await settle(200);
+  const before = resizes;
+  await pointTo(x, y);
+  await settle(1000);
+  assert_equals(resizes, before, 'the toast is not laid out again and again');
+  const seen = [];
+  addEventListener('mousedown', () => seen.push('mousedown'), {capture: true, signal: t.get_signal()});
+  await press(x + 10, y + 35);
+  assert_array_equals(seen, [], 'the tooltip is above the toast, and got the press');
+  await press(x + 10, y + 35);
+  assert_array_equals(seen, ['mousedown'], 'the next press reaches the toast');
+}, 'a tooltip is displayed above a toast');
+</script>
