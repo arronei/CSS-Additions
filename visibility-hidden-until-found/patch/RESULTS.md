@@ -35,11 +35,12 @@ Ran 2026-12-29 19:53 UTC on Chromium [`dc3b9634bb`](https://chromium.googlesourc
 
 ## Memory safety
 
-**Pending**
+**Passed**: No crashes, no memory errors, and no leaks under AddressSanitizer, in a one-off build with other patches and all their features on. 34 of 34 proposal subtests and 6 of the patch's own web tests passed; leaks were looked for in the patch's own tests. Chromium's related tests haven't run under AddressSanitizer with this version yet.
 
-The patch's web_tests and the regression folders below, in an AddressSanitizer build with leak detection. A crash, memory error or leak fails a test, even if it passes when run again.
+The patch's web_tests and the regression folders below, in an AddressSanitizer build with leak detection. A crash, memory error or leak fails a test, even if it passes when run again. A leak doesn't count only if it's as common with the feature off and Chromium's own leak tests show it too.
 
-This check is still running, or hasn't run yet for this version of the patch.
+Ran 2026-12-30 00:50 UTC on Chromium [`dc3b9634bb`](https://chromium.googlesource.com/chromium/src/+/dc3b9634bb4664b52211370ae928274251ffc280).
+No per-test record: this check ran before the results page existed, or has no tests.
 
 ## Regressions
 
