@@ -8,7 +8,7 @@ Every test and check behind the [patch page](README.md)'s Checks table. For anyt
 
 The proposal's own tests in Chrome with only this feature on, then the patch's web_tests in `wpt_internal/pointer-anchor`.
 
-Ran 2026-12-29 18:02 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
+Ran 2026-12-30 07:08 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
 
 22 tests: 20 passed, 2 skipped.
 
@@ -29,16 +29,16 @@ Ran 2026-12-29 18:02 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
 - `pointer-anchor/tests/position-anchor-pointer-record.html` (9/9 subtests)
 - `pointer-anchor/tests/position-anchor-pointer-scroll.html` (7/7 subtests)
 - `pointer-anchor/tests/position-anchor-pointer-triggering-interaction.html` (9/9 subtests)
-- `wpt_internal/pointer-anchor/position-anchor-pointer-record.html`
-- `wpt_internal/pointer-anchor/position-anchor-pointer-no-interaction.html`
-- `wpt_internal/pointer-anchor/edge-cases.html`
-- `wpt_internal/pointer-anchor/position-anchor-pointer-popover.html`
-- `wpt_internal/pointer-anchor/position-anchor-pointer-scroll.html`
-- `wpt_internal/pointer-anchor/position-anchor-pointer-interest.html`
-- `wpt_internal/pointer-anchor/position-anchor-pointer-frames.html`
-- `wpt_internal/pointer-anchor/position-anchor-pointer-triggering-interaction.html`
 - `wpt_internal/pointer-anchor/position-anchor-pointer-expiry.html`
+- `wpt_internal/pointer-anchor/position-anchor-pointer-record.html`
+- `wpt_internal/pointer-anchor/position-anchor-pointer-triggering-interaction.html`
+- `wpt_internal/pointer-anchor/position-anchor-pointer-frames.html`
+- `wpt_internal/pointer-anchor/position-anchor-pointer-scroll.html`
+- `wpt_internal/pointer-anchor/position-anchor-pointer-popover.html`
+- `wpt_internal/pointer-anchor/position-anchor-pointer-no-interaction.html`
 - `wpt_internal/pointer-anchor/position-anchor-pointer-parsing.html`
+- `wpt_internal/pointer-anchor/edge-cases.html`
+- `wpt_internal/pointer-anchor/position-anchor-pointer-interest.html`
 
 </details>
 
@@ -46,7 +46,7 @@ Ran 2026-12-29 18:02 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
 
 **Passed**: All 594 tests ran as expected.
 
-The patch's web_tests and the regression folders below, in an AddressSanitizer build with leak detection. A crash, memory error or leak fails a test, even if it passes when run again.
+The patch's web_tests and the regression folders below, in an AddressSanitizer build with leak detection. A crash, memory error or leak fails a test, even if it passes when run again. A leak doesn't count only if it's as common with the feature off and Chromium's own leak tests show it too.
 
 Ran 2026-12-29 18:02 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
 
