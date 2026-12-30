@@ -54,7 +54,7 @@ Ran 2026-12-30 05:56 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
 
 ### Didn't pass or didn't run
 
-- `external/wpt/clipboard-apis/async-navigator-clipboard-write-domstring.https.html`: **failed** (FAIL FAIL FAIL FAIL). Crashed or leaked memory, also with every proposal feature turned off. The patches' code is still in that build, so it counts until the same crash is seen in plain Chromium.
+- `external/wpt/clipboard-apis/async-navigator-clipboard-write-domstring.https.html`: **failed** (FAIL FAIL FAIL FAIL). Leaked memory when repeated: 100 of 100 runs with the feature on, 100 of 100 with it off. Chromium's own leak tests don't clearly show it: it failed in 0 of 1217 runs there in the last 14 days. Checked December 30, 2026.
   <details><summary>Log excerpt</summary>
 
   <pre>Leak log:
@@ -476,7 +476,7 @@ Ran 2026-12-30 05:56 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
 
 ### Didn't pass or didn't run
 
-- `external/wpt/clipboard-apis/async-navigator-clipboard-write-domstring.https.html`: **failed** (FAIL FAIL FAIL FAIL). Crashed or leaked memory, also with every proposal feature turned off. The patches' code is still in that build, so it counts until the same crash is seen in plain Chromium.
+- `external/wpt/clipboard-apis/async-navigator-clipboard-write-domstring.https.html`: **failed** (FAIL FAIL FAIL FAIL). Leaked memory when repeated: 100 of 100 runs with the feature on, 100 of 100 with it off. Chromium's own leak tests don't clearly show it: it failed in 0 of 1217 runs there in the last 14 days. Checked December 30, 2026.
   <details><summary>Log excerpt</summary>
 
   <pre>Leak log:
