@@ -8,7 +8,7 @@ Every test and check behind the [patch page](README.md)'s Checks table. For anyt
 
 The proposal's own tests in Chrome with only this feature on, then the patch's web_tests in `wpt_internal/date-media-queries`.
 
-Ran 2026-12-29 19:37 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
+Ran 2026-12-30 07:08 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
 
 20 tests: 19 passed, 1 skipped.
 
@@ -27,16 +27,16 @@ Ran 2026-12-29 19:37 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
 - `date-media-queries/tests/date-range-wrap.html` (6/6 subtests)
 - `date-media-queries/tests/date-reduced-clock.html` (4/4 subtests)
 - `date-media-queries/tests/date-rules.html` (38/38 subtests)
-- `wpt_internal/date-media-queries/date-change-event.html`
-- `wpt_internal/date-media-queries/calendar-function.html`
-- `wpt_internal/date-media-queries/edge-cases.html`
-- `wpt_internal/date-media-queries/date-parsing.html`
-- `wpt_internal/date-media-queries/date-evaluation.html`
-- `wpt_internal/date-media-queries/date-range-wrap.html`
-- `wpt_internal/date-media-queries/date-reduced-clock.html`
-- `wpt_internal/date-media-queries/date-rules.html`
 - `wpt_internal/date-media-queries/date-change-boundary.html`
+- `wpt_internal/date-media-queries/calendar-function.html`
+- `wpt_internal/date-media-queries/date-rules.html`
+- `wpt_internal/date-media-queries/date-range-wrap.html`
+- `wpt_internal/date-media-queries/date-change-event.html`
 - `wpt_internal/date-media-queries/date-comparison.html`
+- `wpt_internal/date-media-queries/date-parsing.html`
+- `wpt_internal/date-media-queries/edge-cases.html`
+- `wpt_internal/date-media-queries/date-reduced-clock.html`
+- `wpt_internal/date-media-queries/date-evaluation.html`
 
 </details>
 
@@ -44,7 +44,7 @@ Ran 2026-12-29 19:37 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
 
 **Passed**: All 289 tests ran as expected.
 
-The patch's web_tests and the regression folders below, in an AddressSanitizer build with leak detection. A crash, memory error or leak fails a test, even if it passes when run again.
+The patch's web_tests and the regression folders below, in an AddressSanitizer build with leak detection. A crash, memory error or leak fails a test, even if it passes when run again. A leak doesn't count only if it's as common with the feature off and Chromium's own leak tests show it too.
 
 Ran 2026-12-29 19:37 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
 
