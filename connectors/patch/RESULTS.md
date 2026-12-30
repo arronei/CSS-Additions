@@ -8,7 +8,7 @@ Every test and check behind the [patch page](README.md)'s Checks table. For anyt
 
 The proposal's own tests in Chrome with only this feature on, then the patch's web_tests in `wpt_internal/connectors`.
 
-Ran 2026-12-29 22:56 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
+Ran 2026-12-30 07:30 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
 
 52 tests: 51 passed, 1 skipped.
 
@@ -43,32 +43,32 @@ Ran 2026-12-29 22:56 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
 - `connectors/tests/connector-routes.html` (10/10 subtests)
 - `connectors/tests/connector-sides.html` (47/47 subtests)
 - `connectors/tests/connector-values.html` (50/50 subtests)
-- `wpt_internal/connectors/edge-cases.html`
-- `wpt_internal/connectors/connector-animation.html`
-- `wpt_internal/connectors/connector-paint-contents.html`
-- `wpt_internal/connectors/connector-paint-sides.html`
-- `wpt_internal/connectors/connector-names.html`
-- `wpt_internal/connectors/connector-paint-box.html`
-- `wpt_internal/connectors/connector-paint-transform.html`
-- `wpt_internal/connectors/connector-elbow.html`
-- `wpt_internal/connectors/connector-offset.html`
 - `wpt_internal/connectors/connector-values.html`
-- `wpt_internal/connectors/connector-ends.html`
-- `wpt_internal/connectors/connector-paint-changes.html`
-- `wpt_internal/connectors/connector-computed.html`
-- `wpt_internal/connectors/connector-changes.html`
 - `wpt_internal/connectors/connector-background.html`
-- `wpt_internal/connectors/connector-sides.html`
-- `wpt_internal/connectors/connector-paint-clip.html`
-- `wpt_internal/connectors/connector-parsing.html`
-- `wpt_internal/connectors/connector-paint-dashes.html`
-- `wpt_internal/connectors/connector-placement.html`
-- `wpt_internal/connectors/connector-clip-path.html`
-- `wpt_internal/connectors/connector-paint-nothing.html`
-- `wpt_internal/connectors/connector-border-shape.html`
-- `wpt_internal/connectors/connector-routes.html`
-- `wpt_internal/connectors/connector-paint-routes.html`
 - `wpt_internal/connectors/connector-curve.html`
+- `wpt_internal/connectors/connector-animation.html`
+- `wpt_internal/connectors/connector-paint-box.html`
+- `wpt_internal/connectors/connector-clip-path.html`
+- `wpt_internal/connectors/connector-elbow.html`
+- `wpt_internal/connectors/edge-cases.html`
+- `wpt_internal/connectors/connector-paint-contents.html`
+- `wpt_internal/connectors/connector-names.html`
+- `wpt_internal/connectors/connector-paint-nothing.html`
+- `wpt_internal/connectors/connector-paint-transform.html`
+- `wpt_internal/connectors/connector-paint-changes.html`
+- `wpt_internal/connectors/connector-changes.html`
+- `wpt_internal/connectors/connector-parsing.html`
+- `wpt_internal/connectors/connector-paint-sides.html`
+- `wpt_internal/connectors/connector-computed.html`
+- `wpt_internal/connectors/connector-border-shape.html`
+- `wpt_internal/connectors/connector-paint-clip.html`
+- `wpt_internal/connectors/connector-placement.html`
+- `wpt_internal/connectors/connector-paint-dashes.html`
+- `wpt_internal/connectors/connector-paint-routes.html`
+- `wpt_internal/connectors/connector-offset.html`
+- `wpt_internal/connectors/connector-routes.html`
+- `wpt_internal/connectors/connector-ends.html`
+- `wpt_internal/connectors/connector-sides.html`
 
 </details>
 
@@ -76,7 +76,7 @@ Ran 2026-12-29 22:56 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
 
 **Passed**: 461 tests ran as expected, 1 didn't: 1 of them also fail without the feature.
 
-The patch's web_tests and the regression folders below, in an AddressSanitizer build with leak detection. A crash, memory error or leak fails a test, even if it passes when run again.
+The patch's web_tests and the regression folders below, in an AddressSanitizer build with leak detection. A crash, memory error or leak fails a test, even if it passes when run again. A leak doesn't count only if it's as common with the feature off and Chromium's own leak tests show it too.
 
 Ran 2026-12-29 22:56 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
 
