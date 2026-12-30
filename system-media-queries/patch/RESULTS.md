@@ -4,13 +4,13 @@ Every test and check behind the [patch page](README.md)'s Checks table. For anyt
 
 ## Latest attempt, not published
 
-The daily run on 2026-12-29 rebuilt this patch on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259), and it didn't pass every check, so the patch below stays the published one.
+The daily run on 2026-12-30 rebuilt this patch on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259), and it didn't pass every check, so the patch below stays the published one.
 
 ### Works: Not passed
 
 698/698 proposal tests; web_tests: 57 tests ran as expected, 1 didn't: New failures: wpt_internal/system-media-queries/screen-capture/screen-capture-display-media.https.html
 
-Ran 2026-12-29 19:37 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
+Ran 2026-12-30 07:16 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
 
 141 tests: 114 passed, 26 skipped, 1 failed.
 
@@ -69,21 +69,21 @@ Ran 2026-12-29 19:37 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
   precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()</pre>
 
   </details>
-- `wpt_internal/system-media-queries/network/connection-change-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `wpt_internal/system-media-queries/network/network-change-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-sharing-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-private-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-change-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `wpt_internal/system-media-queries/platform/platform-user-agent-manual.https.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `wpt_internal/system-media-queries/screen-capture/screen-capture-painted.https.html`: **skipped**. Couldn't be checked in Chrome here: every subtest that didn't pass had a failed precondition (PRECONDITION_FAILED).
 - `wpt_internal/system-media-queries/screen-capture/screen-capture-manual.https.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `wpt_internal/system-media-queries/power-saver/prefers-reduced-power-battery-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `wpt_internal/system-media-queries/power-saver/prefers-reduced-power-change-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `wpt_internal/system-media-queries/regional-preferences/regional-preferences-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `wpt_internal/system-media-queries/form-factor/form-factor-device-manual.https.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `wpt_internal/system-media-queries/keyboard/keyboard-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
-- `wpt_internal/system-media-queries/keyboard/keyboard-change-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `wpt_internal/system-media-queries/window-focus/window-focus-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `wpt_internal/system-media-queries/power-saver/prefers-reduced-power-change-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `wpt_internal/system-media-queries/power-saver/prefers-reduced-power-battery-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `wpt_internal/system-media-queries/network/network-change-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `wpt_internal/system-media-queries/network/connection-change-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `wpt_internal/system-media-queries/platform/platform-user-agent-manual.https.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `wpt_internal/system-media-queries/keyboard/virtual-keyboard-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `wpt_internal/system-media-queries/regional-preferences/regional-preferences-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `wpt_internal/system-media-queries/keyboard/keyboard-change-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-change-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-private-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-sharing-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `wpt_internal/system-media-queries/privacy-protections/protected-evaluation-capture.https.html`: **skipped**. Couldn't be checked in Chrome here: every subtest that didn't pass had a failed precondition (PRECONDITION_FAILED).
 - `wpt_internal/system-media-queries/privacy-protections/protected-evaluation-painted.https.html`: **skipped**. Couldn't be checked in Chrome here: every subtest that didn't pass had a failed precondition (PRECONDITION_FAILED).
 - `wpt_internal/system-media-queries/privacy-protections/delayed-change-delivery-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
@@ -362,7 +362,7 @@ Ran 2026-12-29 19:37 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
   precondition: the test runner lets getDisplayMedia() capture this tab (see system-media-queries/screen-capture/tests/README.md): no answer to getDisplayMedia()</pre>
 
   </details>
-- `wpt_internal/system-media-queries/keyboard/virtual-keyboard-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
+- `wpt_internal/system-media-queries/keyboard/keyboard-manual.html`: **skipped**. A manual test: it needs a person, so run_web_tests never runs it.
 - `wpt_internal/system-media-queries/regional-preferences/regional-preferences-emulated-locale.html`: **skipped**. Couldn't be checked in Chrome here: every subtest that didn't pass had a failed precondition (PRECONDITION_FAILED).
 
 <details markdown="1"><summary>114 passed</summary>
@@ -425,61 +425,61 @@ Ran 2026-12-29 19:37 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
 - `system-media-queries/window-focus/tests/window-focus-windows.html` (2/2 subtests)
 - `system-media-queries/window-focus/tests/window-focus.html` (18/18 subtests)
 - `wpt_internal/system-media-queries/privacy-protections/protected-evaluation.html`
-- `wpt_internal/system-media-queries/window-focus/window-focus-policy-header-delegates.html`
-- `wpt_internal/system-media-queries/window-focus/window-focus-policy-header-self.html`
-- `wpt_internal/system-media-queries/window-focus/window-focus-frames.html`
-- `wpt_internal/system-media-queries/window-focus/window-focus-contexts.html`
-- `wpt_internal/system-media-queries/window-focus/window-focus.html`
-- `wpt_internal/system-media-queries/window-focus/window-focus-changes.html`
-- `wpt_internal/system-media-queries/window-focus/window-focus-policy-header.html`
-- `wpt_internal/system-media-queries/window-focus/window-focus-windows.html`
-- `wpt_internal/system-media-queries/window-focus/window-focus-syntax.html`
-- `wpt_internal/system-media-queries/keyboard/keyboard-policy.html`
+- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-policy.html`
+- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-contexts.html`
+- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-syntax.html`
+- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-protected.html`
+- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-policy-header.html`
+- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-protected-paint.html`
+- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences.html`
+- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-frames.html`
 - `wpt_internal/system-media-queries/keyboard/keyboard-syntax.html`
-- `wpt_internal/system-media-queries/keyboard/keyboard-policy-header.html`
-- `wpt_internal/system-media-queries/keyboard/keyboard-contexts.html`
-- `wpt_internal/system-media-queries/keyboard/keyboard-computer.html`
 - `wpt_internal/system-media-queries/keyboard/keyboard-frames.html`
 - `wpt_internal/system-media-queries/keyboard/keyboard.html`
-- `wpt_internal/system-media-queries/form-factor/form-factor-policy-header-delegates.https.html`
-- `wpt_internal/system-media-queries/form-factor/form-factor-policy-header.https.html`
-- `wpt_internal/system-media-queries/form-factor/form-factor-syntax.html`
-- `wpt_internal/system-media-queries/form-factor/form-factor-hint.https.html`
-- `wpt_internal/system-media-queries/form-factor/form-factor-frames.https.html`
-- `wpt_internal/system-media-queries/form-factor/form-factor-insecure-context.html`
-- `wpt_internal/system-media-queries/form-factor/form-factor-policy-header-self.https.html`
-- `wpt_internal/system-media-queries/form-factor/form-factor-contexts.html`
-- `wpt_internal/system-media-queries/form-factor/form-factor.https.html`
-- `wpt_internal/system-media-queries/power-saver/prefers-reduced-power-syntax.html`
-- `wpt_internal/system-media-queries/power-saver/prefers-reduced-power.html`
-- `wpt_internal/system-media-queries/power-saver/prefers-reduced-power-contexts.html`
-- `wpt_internal/system-media-queries/power-saver/prefers-reduced-power-frames.html`
-- `wpt_internal/system-media-queries/screen-capture/screen-capture-screenshot.html`
-- `wpt_internal/system-media-queries/screen-capture/screen-capture-frames.html`
-- `wpt_internal/system-media-queries/screen-capture/screen-capture-syntax.html`
-- `wpt_internal/system-media-queries/screen-capture/screen-capture.html`
-- `wpt_internal/system-media-queries/screen-capture/screen-capture-contexts.html`
-- `wpt_internal/system-media-queries/platform/platform-insecure-context.html`
+- `wpt_internal/system-media-queries/keyboard/keyboard-contexts.html`
+- `wpt_internal/system-media-queries/keyboard/keyboard-policy.html`
+- `wpt_internal/system-media-queries/keyboard/keyboard-policy-header.html`
+- `wpt_internal/system-media-queries/keyboard/keyboard-computer.html`
 - `wpt_internal/system-media-queries/platform/platform.https.html`
-- `wpt_internal/system-media-queries/platform/platform-contexts.html`
+- `wpt_internal/system-media-queries/platform/platform-insecure-context.html`
 - `wpt_internal/system-media-queries/platform/platform-syntax.html`
+- `wpt_internal/system-media-queries/platform/platform-contexts.html`
 - `wpt_internal/system-media-queries/platform/platform-frames.https.html`
-- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-syntax.html`
-- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-policy-header.html`
-- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-protected.html`
-- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-protected-paint.html`
-- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-frames.html`
-- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-contexts.html`
-- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences.html`
-- `wpt_internal/system-media-queries/accessibility-preferences/accessibility-preferences-policy.html`
-- `wpt_internal/system-media-queries/network/network-syntax.html`
 - `wpt_internal/system-media-queries/network/network-contexts.html`
+- `wpt_internal/system-media-queries/network/network-syntax.html`
 - `wpt_internal/system-media-queries/network/network-frames.html`
 - `wpt_internal/system-media-queries/network/network.html`
-- `wpt_internal/system-media-queries/regional-preferences/regional-preferences-syntax.html`
+- `wpt_internal/system-media-queries/power-saver/prefers-reduced-power.html`
+- `wpt_internal/system-media-queries/power-saver/prefers-reduced-power-syntax.html`
+- `wpt_internal/system-media-queries/power-saver/prefers-reduced-power-frames.html`
+- `wpt_internal/system-media-queries/power-saver/prefers-reduced-power-contexts.html`
+- `wpt_internal/system-media-queries/window-focus/window-focus-frames.html`
+- `wpt_internal/system-media-queries/window-focus/window-focus-policy-header.html`
+- `wpt_internal/system-media-queries/window-focus/window-focus-windows.html`
+- `wpt_internal/system-media-queries/window-focus/window-focus-policy-header-delegates.html`
+- `wpt_internal/system-media-queries/window-focus/window-focus-contexts.html`
+- `wpt_internal/system-media-queries/window-focus/window-focus-policy-header-self.html`
+- `wpt_internal/system-media-queries/window-focus/window-focus.html`
+- `wpt_internal/system-media-queries/window-focus/window-focus-changes.html`
+- `wpt_internal/system-media-queries/window-focus/window-focus-syntax.html`
+- `wpt_internal/system-media-queries/form-factor/form-factor-contexts.html`
+- `wpt_internal/system-media-queries/form-factor/form-factor-policy-header.https.html`
+- `wpt_internal/system-media-queries/form-factor/form-factor-insecure-context.html`
+- `wpt_internal/system-media-queries/form-factor/form-factor.https.html`
+- `wpt_internal/system-media-queries/form-factor/form-factor-policy-header-delegates.https.html`
+- `wpt_internal/system-media-queries/form-factor/form-factor-syntax.html`
+- `wpt_internal/system-media-queries/form-factor/form-factor-hint.https.html`
+- `wpt_internal/system-media-queries/form-factor/form-factor-policy-header-self.https.html`
+- `wpt_internal/system-media-queries/form-factor/form-factor-frames.https.html`
+- `wpt_internal/system-media-queries/screen-capture/screen-capture-screenshot.html`
+- `wpt_internal/system-media-queries/screen-capture/screen-capture-syntax.html`
+- `wpt_internal/system-media-queries/screen-capture/screen-capture-frames.html`
+- `wpt_internal/system-media-queries/screen-capture/screen-capture-contexts.html`
+- `wpt_internal/system-media-queries/screen-capture/screen-capture.html`
 - `wpt_internal/system-media-queries/regional-preferences/regional-preferences.html`
-- `wpt_internal/system-media-queries/regional-preferences/regional-preferences-locale.html`
 - `wpt_internal/system-media-queries/regional-preferences/regional-preferences-contexts.html`
+- `wpt_internal/system-media-queries/regional-preferences/regional-preferences-syntax.html`
+- `wpt_internal/system-media-queries/regional-preferences/regional-preferences-locale.html`
 - `wpt_internal/system-media-queries/edge-cases.html`
 
 </details>
@@ -1503,7 +1503,7 @@ Ran 2026-12-29 19:37 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesourc
 - Cross-origin frames without virtual-keyboard-state see only their own keyboard state, and a script-opened window takes only its opener page's delivered values.
 - Residual privacy risk: the delay is per page and per renderer process, so a fresh cross-site iframe or window in another process, or a cross-site self-navigation, starts from the actual value; several windows in one process also narrow the delay.
 
-Ran 2026-12-29 19:37 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
+Ran 2026-12-30 07:16 UTC on Chromium [`37b5b9c89f`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259).
 No per-test record: this check ran before the results page existed, or has no tests.
 
 ## Published patch
@@ -1915,7 +1915,7 @@ Ran 2026-12-26 09:05 UTC on Chromium [`dc3b9634bb`](https://chromium.googlesourc
 
 **Pending**
 
-The patch's web_tests and the regression folders below, in an AddressSanitizer build with leak detection. A crash, memory error or leak fails a test, even if it passes when run again.
+The patch's web_tests and the regression folders below, in an AddressSanitizer build with leak detection. A crash, memory error or leak fails a test, even if it passes when run again. A leak doesn't count only if it's as common with the feature off and Chromium's own leak tests show it too.
 
 This check is still running, or hasn't run yet for this version of the patch.
 

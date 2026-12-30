@@ -9,7 +9,7 @@ Web Platform Incubator (WPI) updates the patch every day so that it still applie
 | Patch | [`system-media-queries.patch`](system-media-queries.patch) · <a href="system-media-queries.patch" download>Download</a> |
 | View the changes | [Side-by-side diff](https://arronei.github.io/CSS-Additions/diff/?patch=system-media-queries), with the changed files listed on the left |
 | Chromium revision | [`37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259`](https://chromium.googlesource.com/chromium/src/+/37b5b9c89f40f48dfe28fd1b0fdc83cf9303f259) |
-| Status | **Latest run 2026-12-29 on Chromium 37b5b9c89f:** didn't pass works, memory; see the results page. |
+| Status | **Latest run 2026-12-30 on Chromium 37b5b9c89f:** didn't pass works, memory; see the results page. |
 | Runtime flag | `SystemMediaQueries` |
 
 ## Checks
