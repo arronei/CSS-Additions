@@ -79,7 +79,7 @@ first proves that the feature is known.
 
 ## Changes to existing subtests
 
-No subtest was renamed, and no assertion was removed or loosened. One subtest can now end without a result about the browser: the project owner approved that.
+No subtest was renamed, and no assertion was removed or loosened. One subtest can now end without a result about the browser, in two cases: the project owner approved both.
 
 | Subtest or file | Kind | Old | New | Why |
 | --- | --- | --- | --- | --- |
@@ -87,6 +87,7 @@ No subtest was renamed, and no assertion was removed or loosened. One subtest ca
 | screen-capture.html "style sheets whose media query uses screen-capture are fetched whether or not it matches" | added precondition | Both sheets are fetched. | The same. | The same: browsers also fetch a sheet whose query is unknown. |
 | screen-capture-display-media.https.html, its only subtest | added precondition | It began with `getDisplayMedia()`, and a stock browser timed out. | First proves that the feature is known. | It now ends in a clear failure without the feature. Its assertions are unchanged. |
 | screen-capture-display-media.https.html, its only subtest | changed, approved by the project owner (2026-12-24) | Where the runner doesn't accept `getDisplayMedia()`, it waited until the file timed out. | After 5 seconds without an answer it ends with `assert_implements_optional()`, so with PRECONDITION_FAILED. | A timeout says nothing about the browser, and looks like a failure. |
+| screen-capture-display-media.https.html, its only subtest | added precondition, approved by the project owner (2026-12-30) | Where the runner accepts `getDisplayMedia()` but gives a stream that doesn't show the page, the last assertion failed. | A strip of black and white squares at the top of the page must show in the captured frame. If it doesn't, the subtest ends with PRECONDITION_FAILED. Its assertions are unchanged. | Chromium's content_shell answers with a made-up picture, so the captured color says nothing about how the browser paints. painted.https.html already checks this. |
 | screen-capture-manual.html | changed (manual page) | Steps, a log, and conditions to compare by eye, with no buttons and no check of whether the browser knows the feature. | [screen-capture-manual.https.html](screen-capture-manual.https.html): eleven tests, each with its own Pass and Fail, because not every tester has the devices for all.<br><br>The tester types codes that only the right painted style shows, in three documents. Pass is disabled until all are right and script saw nothing change. | A person could judge it in a browser without the feature. `.https.` because `getDisplayMedia()` needs a secure context, which WPT gives only to files with that name. |
 
 Where each condition of the old manual page is now, in screen-capture-manual.https.html:
